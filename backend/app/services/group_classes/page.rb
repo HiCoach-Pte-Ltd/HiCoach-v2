@@ -388,15 +388,33 @@ module GroupClasses
     # Under the join button of a weekly class, or nil. For a child the other parent booked every week, who has
     # given up this one, it adds what adding them back means: "Adding Chloe back is for Wed 16 Dec only: you pay
     # for that class, and Lisa still pays for the other weeks." Not when a paid month covers this one already.
-    # A one-off class has only the line about a holiday (away_here_line).
+    # A one-off class has only the lines about a holiday (away_here_line) and the same time (same_time_lines).
     def weekly_line
-      return away_here_line unless @series
+      return [ away_here_line, *same_time_lines ].compact.join(" ").presence unless @series
 
       back = one_week_members.group_by(&:payer).map do |payer, members|
         "Adding #{members.map { |m| Copy.first_name(m.learner.name) }.to_sentence} back is for #{Copy.day(@group_class.starts_at)} only: " \
           "you pay for that class, and #{Copy.first_name(payer.name)} still pays for the other weeks."
       end
-      [ every_week_line, *back, *away_here_line, *holiday_lines ].join(" ")
+      [ every_week_line, *back, *away_here_line, *holiday_lines, *same_time_lines ].join(" ")
+    end
+
+    # "Chloe has a lesson with Daniel at the same time: Sat 16 Jan, 4:00 pm.", for each of the family who isn't in this
+    # class and has something then: both would be paid for. They can still join, as at a time that is "Busy for you".
+    def same_time_lines
+      learners = @user ? @user.learners.to_a | Children.acting_for(@user) : []
+      learners.reject! { Join.in_ids(@group_class).include?(_1.id) }
+      return [] if learners.empty?
+
+      at_once = ->(records) { records.where("starts_at < ? AND ends_at > ?", @group_class.ends_at, @group_class.starts_at) }
+      lessons = at_once.(Lesson.where(status: "confirmed", learner: learners)).map { [ _1.learner_id, "a lesson", _1 ] }
+      classes = GroupClassPlace.confirmed.where(learner: learners, group_class: at_once.(GroupClass.where(status: "open"))).includes(:group_class)
+                               .map { [ _1.learner_id, _1.group_class.shown_title, _1.group_class ] }
+      (lessons + classes).sort_by { _1.last.starts_at }.map do |learner_id, what, booked|
+        learner = learners.find { _1.id == learner_id }
+        "#{learner.user_id == @user.id ? 'You have' : "#{Copy.first_name(learner.name)} has"} #{what} with " \
+          "#{Copy.first_name(booked.coach_profile.user.name)} at the same time: #{Copy.day_time(booked.starts_at)}."
+      end
     end
 
     # The learners that line says this week only for. The join form sends them (Join's one_week), so the line
@@ -540,7 +558,20 @@ module GroupClasses
     # Ticked to start with, unless the family has a place already, or only its children wait for one: a parent
     # there for a child would join the class themselves with one press. Ticked too for someone who comes every week
     # and has no place this time, so that one press gives it back.
-    def myself_ticked? = (away? && my_members.any? { own?(_1) }) || (my_places + my_members).empty? && (my_waits.empty? || my_waits.any? { own?(_1) })
+    def myself_ticked?
+      return true if (away? && my_members.any? { own?(_1) }) || my_waits.any? { own?(_1) } && (my_places + my_members).empty?
+
+      (my_places + my_members + my_waits).empty? && !books_for_a_child?
+    end
+
+    # The lesson or class place this account paid for last was somebody else's: "Who is it for?" on the booking page
+    # goes by that too. No child is ticked instead, as a place costs money (child_left).
+    def books_for_a_child?
+      return false unless @user
+
+      last = [ Lesson, GroupClassPlace ].filter_map { _1.where(payer: @user).includes(:learner).order(:created_at).last }.max_by(&:created_at)
+      last.present? && !own?(last)
+    end
 
     # The one child ticked to start with: when another of the family's children has a place or is in line, and only
     # this one hasn't. A place costs money, so with several left the page doesn't guess.
@@ -895,10 +926,11 @@ module GroupClasses
       [ said, next_week_line ].compact.join(" ")
     end
 
-    def cancelled_intro
+    # all_over: nil where that is said already (Push::Words::Classes#class_cancelled).
+    public def cancelled_intro(all_over: all_over_line)
       return starter_cancelled_intro if @group_class.cancelled_reason == "starter"
 
-      ask = "#{month_back_line}#{next_week_line || "#{all_over_line}Ask #{coach_first_name} if another class is coming up."}"
+      ask = "#{month_back_line}#{next_week_line || "#{all_over}Ask #{coach_first_name} if another class is coming up."}"
       case @group_class.cancelled_reason
       when "too_few"
         "#{too_few_intro}, so it was cancelled. Nobody is charged. #{ask}"

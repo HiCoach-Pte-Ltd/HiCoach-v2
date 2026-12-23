@@ -388,6 +388,8 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
       assert_select "h1", text: "Daniel cancelled this class"
       assert_not_includes CGI.unescapeHTML(response.body), "so this page shows"
       assert_includes CGI.unescapeHTML(response.body), "The weeks after it are cancelled too. Ask Daniel if another class is coming up."
+      assert_equal "Chloe's class, Beginners' clinic, is cancelled from Wed 16 Dec on. Nobody is charged. Ask Daniel if another class is coming up.",
+                   Push::Words.for(Notification.where(user: users(:lisa), kind: "class_cancelled").sole).body
     end
   end
 
@@ -603,7 +605,7 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
       get path
     end
     assert_select ".web-head-back[href='/lessons']", text: "Lessons"
-    assert_select "form.web-box label.web-toggle input[type=checkbox][name=myself][checked]"
+    assert_select "form.web-box label.web-toggle input[type=checkbox][name=myself]"
     assert_select "form.web-box details.web-who-children:not([open]) summary", text: "Add a child"
     assert_select "form.web-box button[type=submit]", text: "Join the class", count: 1
   end
@@ -642,7 +644,52 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
       assert_equal [ "2017" ], css_select("select[name='child_birth_years[]'] option[selected]").map { _1["value"] }
 
       get path
-      assert_select "input[name=myself][checked]"
+      assert_empty css_select("input[name='child_names[]']").filter_map { _1["value"].presence }
+    end
+  end
+
+  # As "Who is it for?" on the booking page starts at whoever had the latest lesson.
+  test "a parent whose latest booking was a child's doesn't start ticked, so ticking the child books one place" do
+    other = make_class(starts_at: "2026-12-17T08:00:00+08:00")
+    Lesson.update_all(created_at: now - 1.day)
+    ticked = lambda do
+      get path
+      css_select("input[name=myself][checked]").size
+    end
+    at_sample_time do
+      sign_in_on_the_page(:lisa)
+      assert_equal 0, ticked.call, "her lessons are Chloe's"
+
+      GroupClasses::Join.new(other, users(:lisa), now: Time.current, myself: true).call
+      assert_equal 1, ticked.call, "the last place was her own"
+      other.places.update_all(created_at: 1.minute.ago)
+      GroupClasses::Join.new(other, users(:lisa), now: Time.current, child_names: [ "Chloe" ]).call
+      assert_equal 0, ticked.call
+    end
+  end
+
+  test "the form says who in the family has something at the same time, and they can still join" do
+    other = make_class(starts_at: "2026-12-17T08:00:00+08:00", title: "Serve clinic")
+    said = lambda do
+      get path
+      css_select("form[action$='/join'] p.web-money").map(&:text).join(" ").scan(/[^.]*at the same time: [^.]*\./).map(&:strip)
+    end
+    at_sample_time do
+      sign_in_on_the_page(:lisa)
+      assert_empty said.call
+      lesson = Lesson.where(payer: users(:lisa), learner: learners(:chloe), status: "confirmed").order(:starts_at).last
+      { "2026-12-16 07:00" => [], "2026-12-16 07:30" => [ "Chloe has a lesson with Daniel at the same time: Wed 16 Dec, 7:30 am." ], "2026-12-16 10:00" => [] }.each do |at, lines|
+        lesson.update_columns(starts_at: t(at), ends_at: t(at) + 1.hour)
+        assert_equal lines, said.call, at
+      end
+
+      GroupClasses::Join.new(other, users(:lisa), now: Time.current, myself: true).call
+      assert_empty said.call
+      # With another coach, as nobody can teach two at once.
+      other.update_columns(coach_profile_id: coach_profiles(:mei).id, starts_at: @class.starts_at, ends_at: @class.ends_at)
+      assert_equal [ "You have Serve clinic with #{Copy.first_name(coach_profiles(:mei).user.name)} at the same time: Wed 16 Dec, 8:00 am." ], said.call
+      post "#{path}/join", params: { myself: "1" }
+      assert_equal %w[Lisa], @class.places.confirmed.map { Copy.first_name(_1.learner.name) }
     end
   end
 
@@ -652,7 +699,7 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
       sign_in_on_the_page(:lisa)
       Children.add(users(:lisa), name: "Ethan", birth_year: 2019, now: now)
       get path
-      assert_equal %w[1], ticked.call, "nobody has a place yet"
+      assert_empty ticked.call, "nobody has a place yet, and her lessons are Chloe's"
 
       post "#{path}/join", params: { children: [ "Chloe" ] }
       get path
