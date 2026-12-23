@@ -43,7 +43,7 @@
                   <% elsif refund.failed? && approver %>
                     <%= button_to "Send it again", refund_again_admin_coach_removal_path(coach, refund.id),
                                   class: "admin-button admin-button-secondary", form_class: "admin-row-form",
-                                  form: { onsubmit: "return confirm('#{j "Send #{Copy.money(refund.amount_cents)} back to #{purchase.payer.name}'s #{purchase.paynow? ? "bank account" : "card"} again? It can't be taken back."}')" } %>
+                                  form: { data: { ask: "Send #{Copy.money(refund.amount_cents)} back to #{purchase.payer.name}'s #{purchase.paynow? ? "bank account" : "card"} again? It can't be taken back." } } %>
                   <% end %>
                 </td>
               </tr>
@@ -102,7 +102,7 @@
       <% will = [ ("#{Copy.money(plan.cents)} goes back to students." if plan.cents.positive?), plan.left_line,
                   (SwitchedOff::Booked.new(user, now: now).line unless Identity::Access.refused?(user)) ].compact.join(" ") %>
       <%= form_with url: admin_coach_removal_path(coach), method: :post, class: "admin-inline-form",
-                    html: { onsubmit: "return confirm('#{j "Remove #{user.name}? #{will} Money sent back can't be taken back."}')" } do %>
+                    data: { ask: "Remove #{user.name}? #{will} Money sent back can't be taken back." } do %>
         <label class="admin-field">
           <span class="admin-label">Why remove this coach?</span>
           <input type="text" name="reason" required maxlength="<%= AccountSwitch::NOTE_MAX %>">

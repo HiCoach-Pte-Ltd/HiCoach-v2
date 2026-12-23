@@ -711,6 +711,33 @@ void main() {
     expect(find.text('Remove this holiday?'), findsOneWidget);
   });
 
+  testPhone('removed with the answer lost: pressing again says it is removed', (
+    t,
+  ) async {
+    var removed = false;
+    final app = changeApp(
+      deleteReply: (o) {
+        if (removed) return errorReply(404, 'not_found');
+        removed = true;
+        return noAnswer(o);
+      },
+    );
+    await openHoliday(t, app);
+    await t.tap(removeOnList());
+    await t.pumpAndSettle();
+    await t.ensureVisible(removeButton());
+    await t.tap(removeButton());
+    await t.pumpAndSettle();
+    expect(find.textContaining('This may have gone through'), findsOneWidget);
+    await t.ensureVisible(removeButton());
+    await t.tap(removeButton());
+    await t.pumpAndSettle();
+    expect(app.requestsTo('DELETE', christmasPath), hasLength(2));
+    expect(find.text('Holiday removed'), findsOneWidget);
+    expect(find.text('Thu 24 – Sun 27 Dec'), findsOneWidget);
+    expect(find.text('test message for not_found'), findsNothing);
+  });
+
   // The page reloaded in the browser: which holiday, and what was being done
   // with it, are gone.
   for (final address in [
