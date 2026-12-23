@@ -101,7 +101,7 @@ class ApiClient {
       if (data is Map<String, dynamic>) return data;
       throw ApiError(
         'unexpected_response',
-        'The server sent something the app does not understand.',
+        unreadableAnswer,
         response.statusCode ?? 0,
       );
     } on DioException catch (e) {
@@ -176,7 +176,7 @@ class ApiClient {
       // never says that nothing happened.
       status >= 500
           ? 'Something went wrong at HiCoach. Try again in a minute.'
-          : 'The server sent something the app does not understand.',
+          : unreadableAnswer,
       status,
     );
   }

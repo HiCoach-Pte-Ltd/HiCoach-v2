@@ -52,8 +52,8 @@ module SkippedWeeks
       assert_nil button.(lisa), "it still waits"
 
       lesson.update!(status: "declined")
-      pick = [ "Pick another time for Sat 26 Dec by Sat 23 Jan.", week ]
-      assert_equal [ pick ] * 3, %w[booking_declined time_taken request_expired].map(&note)
+      pick = [ "Pick another time for the skipped week.", week ]
+      assert_equal [ pick, [ "Pick a new time for the skipped week.", week ], pick ], %w[booking_declined time_taken request_expired].map(&note)
       assert_equal week, button.(lisa)
 
       # Another time asked for since: the week is taken care of.

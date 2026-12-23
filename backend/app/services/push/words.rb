@@ -197,6 +197,15 @@ module Push
       "/my/coaches/#{coach_profile.slug}/book?#{Student::BookingPage.wanted_query(wanted, (@lesson || series).duration_minutes)}"
     end
 
+    # What to do about a request that came to nothing, and where: "Pick another time on Daniel's booking page.". Another
+    # time for a skipped week is picked on that week's page, while it still can be.
+    def pick_again(which, wanted)
+      week = SkippedWeeks.instead_of(@lesson, user, now: Time.current) if @lesson
+      return [ "Pick #{which} time for the skipped week.", "/my/weeks/#{week.id}" ] if week
+
+      [ "Pick #{which} time on #{coach_first}'s booking page.", booking_page(wanted) ]
+    end
+
     # "the lesson with Marcus Tan" for the coach, "your lesson" or "Chloe's lesson" for the family.
     def lesson_ref = coach? ? "the lesson with #{learner.name}" : "#{whose} lesson"
 
