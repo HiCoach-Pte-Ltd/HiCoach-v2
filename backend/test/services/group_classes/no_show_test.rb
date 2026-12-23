@@ -67,7 +67,8 @@ class GroupClasses::NoShowTest < ActiveSupport::TestCase
       assert_empty NoShows::AcceptUnanswered.new(now: at("23:59")).call
       travel_to(t("2026-12-17 00:00")) { LapseRequestsJob.perform_now }
       assert_equal [ "accepted", nil ], place.no_show_report.then { [ _1.status, _1.answered_by ] }
-      assert_includes words("no_show_accepted"), [ daniel, "You didn't answer Lisa's report in time, so you aren't paid for Chloe's place in Beginners' clinic on Wed 16 Dec, 8:00 am." ]
+      assert_includes words("no_show_accepted"), [ daniel, "You didn't answer Lisa's report in time, so you aren't paid for Chloe's place in Beginners' clinic on Wed 16 Dec, 8:00 am. " \
+                                                       "If you disagree, you can report it for 48 hours after the class." ]
       run_job(t("2026-12-17 00:05"))
       assert_equal %w[Marcus Priya], charged.keys.sort
       assert_equal t("2026-12-17 00:05"), @class.reload.settled_at
@@ -81,7 +82,7 @@ class GroupClasses::NoShowTest < ActiveSupport::TestCase
       run_job(at("09:00"))
       answer(false, clock: "09:30")
       assert_includes words("no_show_declined"), [ lisa, "Daniel says Beginners' clinic on Wed 16 Dec, 8:00 am went ahead, so Chloe's place is charged in full. " \
-                                                         "If that's not right, write to hello@hicoach.app." ]
+                                                         "If you disagree, you can report it for 48 hours after the class." ]
       run_job(at("09:35"))
       assert_equal 5000, charged["Chloe"]
       assert_equal("not_waiting", refusal { answer(true, clock: "09:40") })
@@ -98,6 +99,25 @@ class GroupClasses::NoShowTest < ActiveSupport::TestCase
                  words("no_show_withdrawn")
     report(clock: "08:30")
     assert_equal 1, NoShowReport.count
+  end
+
+  test "pressed a second before the end, and saved only after the class was charged: refused, so the money taken stands" do
+    with_payments do
+      everyone_joins
+      lock = CoachLock.method(:with)
+      waited = false
+      wait = lambda do |coach, &work|
+        unless waited
+          waited = true
+          travel_to(at("09:00"))
+          ClassPaymentsJob.perform_now
+        end
+        lock.call(coach, &work)
+      end
+      travel_to(at("08:59:59"))
+      code = CoachLock.stub(:with, wait) { refusal { NoShows::Report.new(lisa, place, now: Time.current).call } }
+      assert_equal [ "not_reportable", 0, 5000 ], [ code, NoShowReport.count, charged["Chloe"] ]
+    end
   end
 
   test "two students report the same class: each is a report of its own, answered on its own" do
@@ -197,7 +217,8 @@ class GroupClasses::NoShowTest < ActiveSupport::TestCase
       assert_equal [ { id: place.id, learner_name: "Chloe",
                        line: "Lisa reported at 8:12 am that you didn't show up. If you agree, Lisa isn't charged for Chloe's place. " \
                              "The other students' places don't change. You get no penalty point.",
-                       answer_by_line: "Answer by midnight. If you don't, Lisa isn't charged and you aren't paid for Chloe's place." } ], reports.("08:13")
+                       answer_by_line: "Answer by midnight. If you don't, Lisa isn't charged and you aren't paid for Chloe's place.",
+                       disagreement: nil, disagree: nil } ], reports.("08:13")
       answer(true)
       assert_equal [ [ "You agreed that you didn't show up for Chloe, so Lisa isn't charged.", nil ] ], reports.("08:21").map { _1.values_at(:line, :answer_by_line) }
       # Only the class could let them.

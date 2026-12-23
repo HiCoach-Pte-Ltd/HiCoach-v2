@@ -7,8 +7,8 @@ module NoShows
   # user: whoever can change the lesson or the place (Family). The controller finds it through Family.
   #
   # Refused (Requests::Refused): not_reportable (not booked, too early, ended, a no-show already
-  # reported and not taken back, or weather reported that waits or was accepted; a second call gets
-  # this and changes nothing).
+  # reported and not taken back, weather reported that waits or was accepted, or its money taken already; a second
+  # call gets this and changes nothing).
   class Report
     MINUTES_IN = 10
 
@@ -36,9 +36,12 @@ module NoShows
     # The NoShowReport.
     def call
       coach = ForLessonOrClass.occasion(@subject).coach_profile
+      asked = Time.current
       CoachLock.with(coach) do
+        # The wait for the lock counts: the lesson or class may have ended, and been charged, meanwhile.
+        @now += Time.current - asked
         @subject.reload
-        raise Requests::Refused.new("not_reportable", NoShows.not_reportable(@subject)) unless self.class.open?(@subject, now: @now)
+        raise Requests::Refused.new("not_reportable", NoShows.not_reportable(@subject)) if !self.class.open?(@subject, now: @now) || charged?
 
         # One taken back is used again.
         report = NoShowReport.about(@subject).first_or_initialize
@@ -47,5 +50,9 @@ module NoShows
         report
       end
     end
+
+    private
+
+    def charged? = @subject.card_payments.exists?(status: "charged")
   end
 end
