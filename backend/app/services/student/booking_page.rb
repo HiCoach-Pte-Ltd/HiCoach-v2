@@ -138,8 +138,9 @@ module Student
 
     # "Your card" for a request that waits for one: what goes out once it is saved. asked: Requests::Book#asked.
     def asking_line = "Add a card and your booking goes to #{coach_first_name}."
-    # For CardPage#none_line under it, which would otherwise contradict "Paid with your credit."
-    def credit_with = (coach_first_name if credit_lines.any?)
+    # For CardPage#none_line under it, which would otherwise contradict "Paid with your credit." Credit doesn't pay for
+    # a class.
+    def credit_with(book) = (coach_first_name if credit_lines.any? && !book.class?)
 
     def asking_times(asked, weekly:)
       asked.runs.map { |starts_at, ends_at| "#{WEEKLY_FROM if weekly}#{Copy.day(starts_at)}, #{Copy.times(starts_at, ends_at)}" }
@@ -159,7 +160,16 @@ module Student
     def price_lines = sports.map { |_, label| label }
 
     # What the signed-in login has left to book with, under the rate: "10 h of credit until 22 Dec 2027", as Home says it.
-    def credit_lines = @user && state != :own ? Agenda.new(@user, now: @now).credit_lines(@coach) : []
+    def credit_lines = @credit_lines ||= @user && state != :own ? Agenda.new(@user, now: @now).credit_lines(@coach) : []
+
+    # A coach's link opens this page, not Home: someone who signed in with another email than in the old app has a new,
+    # empty account, and would pay by card beside the credit they have. In the words of Home::OLD_APP_LINE, to the same people.
+    def old_app_line
+      return unless state == :open && Home.just_moved?(@now) && !HasCoach.call(@user)
+
+      "Used HiCoach before? If your credit with #{coach_first_name} isn't here, sign out and sign in with the email you used then, " \
+        "or write to #{Emails::HELP}."
+    end
 
     def verified? = @coach.verified?
 
@@ -490,7 +500,7 @@ module Student
     def request_money_line(book)
       late = book.late_to_cancel
       free = cancel_line(late, all: late.positive? && !book.weekly? && late == book.asked.runs.size, noun: book.class? ? "class" : "lesson")
-      [ other_plans_line(book), money_line(book.held_cents, credit: book.credit_pays?, split: book.split, free: free, booked: (booked_credit_line unless book.class?)), renewal_line(book), book.least_line ].compact.join(" ")
+      [ other_plans_line(book), (weekly_credit_line(book) if book.weekly?), money_line(book.held_cents, credit: book.credit_pays?, split: book.split, free: free, booked: (booked_credit_line unless book.class?)), renewal_line(book), book.least_line ].compact.join(" ")
     end
 
     def other_plans_line(book)
@@ -518,11 +528,19 @@ module Student
         "#{RenewalLine.sum(each)} is then taken from your card."
     end
 
+    # How a weekly lesson is paid when credit pays for the first; nil otherwise. "If", as a package that renews
+    # may never run out.
+    def weekly_credit_line(book)
+      return unless book.credit_pays_first?
+
+      "Paid with your credit, and by card if the credit runs out: #{Copy.money(book.weekly_lesson_cents)} a lesson."
+    end
+
     # "S$80 a lesson." in front of hicoach.app's money line while the request is weekly, as nothing is held yet to
     # name the price, with the distance charge shown counted in, as the held amount has it; nil for a group class, or
-    # when the promo code's sentence has the price. The app's heading says it.
+    # when the promo code's sentence or weekly_credit_line has the price. The app's heading says it.
     def weekly_price_line(book)
-      return if !book.weekly? || book.class? || book.promo_line_if_weekly
+      return if !book.weekly? || book.class? || book.promo_line_if_weekly || book.credit_pays_first?
 
       book.weekly_lesson_cents&.then { "#{Copy.money(_1)} a lesson." }
     end

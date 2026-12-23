@@ -21,6 +21,9 @@
       <a class="web-button web-button-secondary" href="<%= card_page_path(return_to: page_with(@page.promo_code)) %>">Change your card</a>
     <% end %>
   <% end %>
+  <% if flash[:card_paid] %>
+    <p class="web-notice" role="status"><%= flash[:card_paid] %></p>
+  <% end %>
   <% if approving %>
     <%= render "approve" %>
   <% end %>
@@ -135,7 +138,7 @@
     <% end %>
   <% end %>
 
-  <% if state == :other_account || (state == :bought_other && current_user) %>
+  <% if state == :other_account || (state == :bought_other && current_user && !@page.by_coach?) %>
     <%= form_with url: "/auth", method: :delete do %>
       <%= hidden_field_tag :return_to, request.path %>
       <button type="submit" class="web-button web-button-secondary">Sign out</button>
@@ -157,7 +160,7 @@
     </div>
   <% end %>
 
-  <% chat_path = Chat::StudentChat.path(@link.coach_profile, current_user) unless current_user && current_user.id == @link.coach_profile.user_id %>
+  <% chat_path = Chat::StudentChat.path(@link.coach_profile, current_user) unless @page.by_coach? %>
   <% if chat_path %>
     <div class="web-actions" role="group" aria-label="Ask about this package">
       <a class="web-action" href="<%= chat_path %>">Message <%= @page.coach_first_name %><%= icon(:messages) %></a>

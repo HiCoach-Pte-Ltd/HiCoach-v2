@@ -7,6 +7,7 @@ import '../core/auth/session_controller.dart';
 import '../core/calendar/phone_calendar_sync.dart';
 import '../core/push/push_devices.dart';
 import '../core/push/push_phone.dart';
+import '../core/widgets/typed_text.dart';
 import '../features/chat/chat_controller.dart';
 import '../features/home/earnings_trend.dart';
 import '../features/home/home_controller.dart';
@@ -227,6 +228,11 @@ class PushOpening {
     // Signing up isn't finished: nothing opens, and nothing is kept.
     if (session.side == null) return;
     final router = _ref.read(routerProvider);
+    if (!overList) {
+      final screens = router.routerDelegate.navigatorKey;
+      final may = TypedText.mayGo(screens.currentContext);
+      if (!(may is bool ? may : await may)) return;
+    }
     if (notice.login == null ? waited : _otherLogin(notice, session)) {
       router.go(Routes.home);
       return;

@@ -15,6 +15,8 @@
 #   told before the first of those holds (class_month_ending), so that goes before the holds here.
 # - Holds left on places given up in time, and on classes that aren't happening, are let go.
 #
+# Before any of it, Airwallex is asked about each payment that waits for the student's bank (Payments::AskApprovals).
+#
 # What Airwallex can't be reached for is left for the next run. So is a class, a place or a hold that fails for another
 # reason, which is reported; the rest go on.
 class ClassPaymentsJob < ApplicationJob
@@ -24,6 +26,7 @@ class ClassPaymentsJob < ApplicationJob
     return unless Payments.on?
 
     now = Time.current
+    @asked = Payments::AskApprovals.new(CardPayment.for_classes, now: now)
     charge(now)
     finish_late_payments(now)
     subscriptions = GroupClasses::Subscriptions.new(now: now)
@@ -40,6 +43,8 @@ class ClassPaymentsJob < ApplicationJob
     ended = GroupClass.where(status: "open", ends_at: ..now)
     by_starter = GroupClass.where(status: "cancelled", cancelled_reason: "starter")
     ended.or(by_starter).where(settled_at: nil).find_each do |group_class|
+      next if group_class.places.any? { @asked.wait?(_1, since: group_class.cancelled_at || group_class.ends_at) }
+
       trying("class #{group_class.id} not charged for yet") { GroupClasses::Settle.new(group_class, now: now).call }
     rescue StandardError => e
       Rails.error.report(e, handled: true, context: { class_not_charged: "GroupClass #{group_class.id}" })
@@ -63,6 +68,7 @@ class ClassPaymentsJob < ApplicationJob
       next unless place.payer.airwallex_customer_id && Payments::ClassHold.due?(place.group_class, now)
       # Got past the switching off: SwitchedOff.sweep gives it up free, not lost as a card that couldn't be held.
       next if Identity::Access.refused_now?(place.payer)
+      next if @asked.wait?(place, since: Payments::ClassHold.deadline(place.group_class))
 
       payment = trying("place #{place.id} not held yet") { Payments::ClassHold.new(place, now: now).call }
       next if payment&.held?
@@ -96,6 +102,8 @@ class ClassPaymentsJob < ApplicationJob
       next if GroupClasses::Join.finish(group_class, payer, now: now)
 
       latest = [ *places.map(&:updated_at), CardPayment.where(group_class_place: places).maximum(:updated_at) ].compact.max
+      next if places.any? { |place| @asked.wait?(place, since: latest + CardHoldsJob::LEFT_BEHIND_AFTER) }
+
       GroupClasses::Join.let_go(group_class, payer, now: now) if latest < now - CardHoldsJob::LEFT_BEHIND_AFTER
     rescue Requests::Refused => e
       Rails.logger.info("ClassPaymentsJob: #{payer.id} didn't join class #{group_class.id}: #{e.code}")
@@ -105,7 +113,8 @@ class ClassPaymentsJob < ApplicationJob
   end
 
   def release(now)
-    given_up = CardPayment.open.joins(group_class_place: :group_class)
+    # Not money Airwallex has taken: it can't be let go, and staff have it on their list (LeftOverPayment).
+    given_up = CardPayment.open.where.missing(:left_over_payment).joins(group_class_place: :group_class)
                           .where("(group_class_places.status = 'cancelled' AND group_class_places.late_charge_cents IS NULL) " \
                                  "OR group_class_places.monthly OR (group_classes.status <> 'open' AND " \
                                  "(group_classes.cancelled_reason IS DISTINCT FROM 'starter' OR group_class_places.late_charge_cents IS NULL))")

@@ -23,7 +23,7 @@ class AdminStudentsTest < ActiveSupport::TestCase
   end
 
   test "cancellations count the student's own, out of lessons booked for a day this year" do
-    assert_equal "No lessons booked yet", page.cancellation_line
+    assert_equal "No lessons booked this year", page.cancellation_line
 
     travel_to(t(NOW)) do
       lesson("2026-03-01")
@@ -36,6 +36,25 @@ class AdminStudentsTest < ActiveSupport::TestCase
       cancelled("2025-11-01", "student")            # last year
     end
     assert_equal "2 of 5 lessons (40%)", page.cancellation_line
+  end
+
+  # An "or" with a query inside it can't use the indexes, so everybody's lessons were read, six times for one page. Here
+  # there are few lessons, so reading them all is switched off: it is only planned when nothing else can answer.
+  test "their lessons are found by an index: those they pay for, and those they take that someone else pays for" do
+    travel_to(t(NOW))
+    paid = lesson("2026-12-01", learner: learners(:chloe))
+    taken = lesson("2026-12-02", payer: users(:lisa))
+    ahead = lesson("2026-12-19", status: "confirmed", payer: users(:lisa))
+    lesson("2026-12-03", learner: learners(:chloe), payer: users(:lisa)) # not theirs
+    assert_equal [ taken, paid ], page.past.to_a
+    assert_equal [ ahead ], page.upcoming.to_a
+    assert_equal [ 0, 3 ], page.year_lessons
+
+    database = ActiveRecord::Base.connection
+    database.execute("SET LOCAL enable_seqscan = off")
+    [ page.past, page.upcoming ].each do |lessons|
+      assert_no_match "Seq Scan on lessons", database.select_values("EXPLAIN #{lessons.to_sql}").join("\n")
+    end
   end
 
   test "spent is card charges and packages this year, less money a bank took back in a dispute" do
