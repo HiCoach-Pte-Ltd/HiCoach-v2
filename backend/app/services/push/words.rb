@@ -316,11 +316,12 @@ module Push
     end
 
     # What a no-show report is about, for the coach: "the lesson on Sat 12 Dec, 11:00 am", or "Mira's place in Saturday
-    # beginners on Sat 12 Dec, 9:00 am".
+    # beginners on Sat 12 Dec, 9:00 am", or the class alone when it is the reporter's own place.
     def no_show_of
       return "the lesson on #{Copy.day_time(@lesson.starts_at)}" if @lesson
 
-      "#{Copy.first_name(@data.fetch('learner_name'))}'s place in #{class_title} on #{Copy.day_time(class_starts)}"
+      whose = "#{Copy.first_name(@data.fetch('learner_name'))}'s place in " unless class_place&.no_show_report&.about_own_place?
+      "#{whose}#{class_title} on #{Copy.day_time(class_starts)}"
     end
 
     def no_show_screen(report)
