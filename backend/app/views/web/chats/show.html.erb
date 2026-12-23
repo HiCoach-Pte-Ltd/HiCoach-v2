@@ -129,6 +129,11 @@
       target.scrollIntoView({ block: "end" });
     }
 
+    // Whether the end of the messages is in view, or nearly. Further up, someone is reading what was said before.
+    function atEnd() {
+      return document.getElementById("chat-end").getBoundingClientRect().top < window.innerHeight + 80;
+    }
+
     if (form) {
       var text = form.querySelector("textarea"), send = form.querySelector("button");
       // The box grows with what is typed where the browser can't do it from the page's style.
@@ -148,11 +153,12 @@
       });
     }
 
-    // A page of earlier messages stays where it is, and isn't refreshed.
+    // A page of older ones opens at its last too: reading goes on upwards from there.
+    toEnd();
+    // A page of earlier messages isn't refreshed.
     <% if @chat.earlier_page? %>
     return;
     <% end %>
-    toEnd();
     if (!window.fetch) return;
     var path = "<%= j page_path %>";
     var token = document.querySelector('meta[name="csrf-token"]');
@@ -197,9 +203,11 @@
           // Blocked or unblocked: the box to write in changes too.
           if (fresh.getAttribute("data-blocked") !== box.getAttribute("data-blocked")) { window.location.reload(); return; }
           var last = box.getAttribute("data-last"), grew = fresh.getAttribute("data-last") !== last;
+          var follow = grew && atEnd();
           box.parentNode.replaceChild(fresh, box);
           box = fresh;
-          if (grew) { toEnd(); say(last); }
+          if (follow) toEnd();
+          if (grew) say(last);
           // The coach started the chat meanwhile: it can now be listened to.
           if (!started && fresh.getAttribute("data-last")) { started = true; connect(); }
         })
