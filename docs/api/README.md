@@ -196,7 +196,7 @@ Body: `{"email": "...", "password": "..."}` (email is matched ignoring case and 
 
 `201` `{"token": "...", "user": {...}}`. `401 invalid_login` otherwise. `403 account_switched_off` when the password is right and HiCoach has switched the account off.
 
-`429 too_many_tries`, with a sentence to show: more than 10 tries with one email from one connection in 15 minutes, or more than 1,000 tries from one connection in an hour, right or wrong. An email with no account gets the same. The app and hicoach.app share the count, and `POST /api/v1/sessions/google` with a `password` counts too.
+`429 too_many_tries`, with a sentence to show: more than 10 tries with one email from one connection in 15 minutes, or more than 1,000 tries from one connection in an hour, right or wrong. An email with no account gets the same. The app and hicoach.app share the count, and `POST /api/v1/sessions/google` with a `password` counts too. A connection is an IPv4 address or an IPv6 /64; for the tries with one email it is an IPv6 /48.
 
 ### POST /api/v1/sessions/google
 
@@ -276,7 +276,7 @@ Body: `{"email": "...", "code": "12345678", "password": "..."}`
 - `400 bad_request`: `email`, `code` or `password` is a list or an object, not text.
 - `422 invalid_password`: the password is shorter than 8 characters or longer than 72 bytes. The code is not tried, so it still works.
 - `422 invalid_code`: the code is wrong, ran out, was used, was replaced by a newer one, or has had 5 wrong tries (the fifth burns it). The same answer when the email has no account or was sent no code.
-- `429 too_many_tries`: more than 30 tries from one connection in an hour.
+- `429 too_many_tries`: more than 400 tries from one connection in an hour.
 - `403 account_switched_off`: the code was right, and HiCoach switched the account off after the code was sent. The code is used up, the password is not changed and nobody is signed in.
 
 Show `error.message` for the last four. The logs hide `email`, `code` and `password`.
@@ -305,7 +305,7 @@ Nobody is signed in without a code that is right in that same request. Sent agai
 
 - `422 invalid_code`: the code is wrong, ran out, was used for something else, was replaced by a newer one, or has had 5 wrong tries (the fifth burns it). The same answer when no code was sent, and when the code was sent for a different sign-in (Google's code with an Apple sign-in, a forgotten-password code).
 - `422 sign_in_again`: as above, whatever the code. Also when two requests link the same Google or Apple account in the same moment: one gets through.
-- `429 too_many_tries`: more than 30 tries from one connection in an hour.
+- `429 too_many_tries`: more than 400 tries from one connection in an hour.
 - `400 bad_request`: `confirmation` or `code` is a list or an object, not text.
 
 Show `error.message` for the first three. The logs hide `confirmation` and `code`.
@@ -1779,7 +1779,7 @@ Busy times are read for the next 12 weeks, every 15 minutes (`CalendarBusyJob`),
 
 ## Student pages (not API)
 
-Pages a student opens in a browser, served by the same backend at `WEB_BASE_URL` (a session cookie, not a token; every page is kept out of search engines, sends no address to other sites, and slows down more than 30 requests a minute from one address):
+Pages a student opens in a browser, served by the same backend at `WEB_BASE_URL` (a session cookie, not a token; every page is kept out of search engines, sends no address to other sites, and slows down more than 30 requests a minute from one address, or 120 for signing in and for somebody signed out on the pages a link or a first visit opens: Home, the account page, Find a coach and the lesson, class, parent and package links):
 
 - `GET /l/:code`: the lesson link. Open: the lesson, its price and who books the court, "Others can still book this time until you accept.", then sign in (Google, Apple, an email and password, or a code sent by email) and accept (the button says "Accept"; it is what `POST /l/:code/confirm` does), or decline; a new student gives their name (for a child, the child's), and a link that leaves the place to the student asks for it. While payments are off (a test site) accepting takes no payment, and the page says so. Other states: for another account, booked (the details for the account it's for), the time taken (with the coach's booking page), closed at the lesson's end, cancelled by the coach, and "This lesson has ended" for a booked one that is over.
 - A place the student chooses (spec, "A place the student chooses on a lesson link"): while place search works (`Places.working?`), `GET /l/:code` shows a search box for a link that leaves the place to the student, in place of the typed place. `POST /account/places {q, session}` (JSON, signed in with the page's cookie) answers `{"suggestions": [{"name", "address", "ticket"}], "credit": "Google Maps"}`: Google's suggestions from the third letter, each with a signed `ticket` (`Places::Ticket`: Google's id and the name, good for an hour). Signed out `401`, search off or Google not answering `503` (`places_unavailable`; the page then lets the place be typed), more than 30 a minute `429` (`places_slow_down`), each as `{"error": {"code", "message"}}`. `POST /l/:code/place {ticket, session}` (`LessonLinks::ChoosePlace`) saves the place and its distance charge on the link's lesson, or on a weekly link's series and waiting lessons, and goes back to the page, which now shows the place, its address and the price with the charge. Refused, with the reason shown on the page: `place_pick` (a wrong or old ticket), `place_not_found`, `places_unavailable`, `link_distance_unmeasured` (Google couldn't measure the trip, so the place isn't taken), `link_place_fixed` (the coach set the place), `link_closed`, `link_other_account`. `POST /l/:code/confirm` then needs no `location_name`; while place search works and no place is picked it is refused with `place_pick`, and while it doesn't the typed `location_name` is taken as before, with no charge. It also takes the optional `location_detail` ("Court or meeting point", up to 60 characters).
