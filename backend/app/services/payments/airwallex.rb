@@ -20,6 +20,8 @@ module Payments
     PAYOUTS_VERSION = "2025-06-30".freeze
 
     CONSENT_PAGES = 20
+    # Of 100 each, in LostHours: more than HiCoach makes in the 7 days a database can go back to the second.
+    LIST_PAGES = 100
 
     # http: what sends a request and returns the response (tests pass their own).
     def initialize(client_id:, api_key:, live: false, http: nil)
@@ -225,6 +227,23 @@ module Payments
       raise Unavailable, "more lines than are read at once"
     end
 
+    def payments_made(from:)
+      listed("/api/v1/pa/payment_intents?from_created_at=#{from.utc.iso8601}&page_size=100") { |found, page| "page_num=#{page}" if found["has_more"] }.map do |item|
+        PaymentMade.new(id: item.fetch("id"), status: item["status"], order_id: item["merchant_order_id"].to_s, customer_id: item["customer_id"],
+                        amount_cents: cents(item["amount"]), taken_cents: cents(item["captured_amount"] || item["amount"]), at: utc(item))
+      end
+    end
+
+    # Its pages have bookmarks in place of numbers (Airwallex's Transfers page, 23 Dec 2026).
+    def payouts_made(from:)
+      listed("/api/v1/transfers?from_created_at=#{from.utc.iso8601}&page_size=100", version: PAYOUTS_VERSION) do |found, _|
+        "page=#{URI.encode_www_form_component(found['page_after'])}" if found["page_after"].present?
+      end.map do |item|
+        PayoutMade.new(id: item.fetch("id"), status: item["status"], request_id: item["request_id"], recipient_id: item["beneficiary_id"],
+                       amount_cents: cents(item["transfer_amount"]), at: utc(item))
+      end
+    end
+
     def attempt_id(intent_id) = get("/api/v1/pa/payment_intents/#{path_part(intent_id)}").dig("latest_payment_attempt", "id")
 
     def balance_cents
@@ -236,12 +255,29 @@ module Payments
 
     private
 
+    # Every page of one of Airwallex's lists, or Unavailable: half a list would read as if the rest weren't there. The
+    # block says what asks for the page after this answer (its number is given), or nil after the last.
+    def listed(path, version: nil)
+      all = []
+      asks = nil
+      (1..LIST_PAGES).each do |following|
+        found = get([ path, asks ].compact.join("&"), version: version)
+        raise Unavailable, "a list that can't be read" unless found.is_a?(Hash) && found["items"].is_a?(Array)
+
+        all.concat(found["items"])
+        return all if found["items"].empty? || (asks = yield(found, following)).nil?
+      end
+      raise Unavailable, "more than is read at once"
+    end
+
     # Its times have been seen without a time zone (Airwallex's own example): those are read as UTC.
     def transaction(item)
       Transaction.new(source_id: item["source_id"], type: item["transaction_type"].to_s, currency: item["currency"],
                       amount_cents: cents(item["amount"]), fee_cents: item["fee"] && cents(item["fee"]),
-                      at: ActiveSupport::TimeZone["UTC"].parse(item["created_at"].to_s))
+                      at: utc(item))
     end
+
+    def utc(item) = ActiveSupport::TimeZone["UTC"].parse(item["created_at"].to_s)
 
     def cents(amount) = (BigDecimal(amount.to_s.presence || "0") * 100).round
 

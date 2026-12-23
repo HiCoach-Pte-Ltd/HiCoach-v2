@@ -517,9 +517,8 @@ used, **the job that charges lessons stops at that lesson and the ones after it 
 names the oldest version that is safe). Leave the new version
 running, tell Claude what is wrong, and release a fix. If you did go back, release the newer version again: the lessons that waited are then charged.
 
-**Data was damaged, not the site.** Tell Claude first. Going back to a point in time makes a new database beside the old one (as `restore-test` does,
-with another name) and the server is then pointed at it. Everything written after that time is lost, and card payments made
-after it stay taken at Airwallex, so it is the last thing to try and never done alone.
+**Data was damaged, not the site.** Tell Claude first. The steps, and what they cost, are in `bad-days.md`, "The data is gone or wrong". Everything written
+after the time you go back to is lost, and Airwallex keeps what it took, so it is the last thing to try and never done alone.
 
 ## Taking it away again
 
@@ -695,7 +694,7 @@ variable, and a `LIVE_` one of the same name replaces it.
 Left alone, because the code's own value is right: `COACH_APP_URL`, `EMAIL_FROM`, `SMTP_PORT`, `STAFF_GOOGLE_DOMAIN`,
 `RAILS_LOG_LEVEL`, `RAILS_MAX_THREADS`, `JOB_CONCURRENCY`, `WEB_CONCURRENCY`, `PIDFILE`, `BUNDLE_GEMFILE`. The jobs worker sets `JOBS_WORKER` for itself, and the web server `WEB_SERVER`. Google sets `PORT` and `K_REVISION`.
 
-Used by one command only, never by the server: `EMAIL` (`live.sh staff`); `WRITE`, `MONEY_ROWS`, `PEOPLE`, `SETTLED`, `V1_CARDS_LIST`, `V1_FILES_DIR`, `V1_TEST_ACCOUNTS` and
+Used by one command only, never by the server: `EMAIL` (`live.sh staff`); `BACK_TO` (`live.sh lost-hours`); `WRITE`, `MONEY_ROWS`, `PEOPLE`, `SETTLED`, `V1_CARDS_LIST`, `V1_FILES_DIR`, `V1_TEST_ACCOUNTS` and
 `DISABLE_DATABASE_ENVIRONMENT_CHECK` (the import and the emptying); `ONLY_IF_MISSING` (the test site's sample week).
 
 ## Where the test site's address could still reach real people

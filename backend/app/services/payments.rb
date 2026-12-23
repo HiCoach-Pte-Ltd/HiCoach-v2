@@ -39,6 +39,8 @@
 #   payout(id)                 -> Transfer, as it stands now
 #   find_payout(request_id)    -> Transfer or nil: the transfer made for a request whose answer was lost
 #   transactions(from:)        -> [Transaction]: what Airwallex's own list says moved in HiCoach's account since then
+#   payments_made(from:)       -> [PaymentMade]: every payment made at Airwallex since then, whatever became of it
+#   payouts_made(from:)        -> [PayoutMade]: every transfer made there since then
 #   attempt_id(intent_id)      -> Airwallex's id for the last try of a payment, or nil
 #   balance_cents              -> what HiCoach's Airwallex account has available, in Singapore dollars
 #
@@ -125,6 +127,11 @@ module Payments
       new(id: id, status: status, state: state.to_s, failure_reason: failure_reason)
     end
   end
+
+  # A payment and a transfer as Airwallex lists them, for LostHours. taken_cents: what was taken of a payment.
+  PaymentMade = Data.define(:id, :status, :order_id, :customer_id, :amount_cents, :taken_cents, :at)
+  PayoutMade = Data.define(:id, :status, :request_id, :recipient_id, :amount_cents, :at)
+
   # One of a payment's refunds: how much, when, and the request_id of whoever asked for it.
   RefundMade = Data.define(:refund, :request_id, :amount_cents, :made_at)
 

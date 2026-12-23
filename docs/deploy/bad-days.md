@@ -24,10 +24,11 @@ any money, so it can stop anywhere and carry on without doing it twice. The dang
 ## Never, on any of these days
 
 - **Never charge, refund or pay anyone in Airwallex's own pages.** HiCoach may not know you did it, and can do it again. The exception is
-  money that a page of the admin panel tells you to settle there (Disagreements, Unpaid): mark it as settled on that page straight after.
+  money that a page of the admin panel tells you to settle there (Disagreements, Unpaid): mark it as settled on that page straight after. The other
+  exception is the day the database goes back ("The data is gone or wrong", below).
 - **Never ask a student to pay again** because a payment looks stuck. Wait until the service is back and an hour has passed.
 - **Never mark a lesson paid or a payment settled** on Unpaid unless you know the money arrived.
-- **Never delete or edit anything in the database**, and never go back to an older copy of it alone (`live.md`).
+- **Never delete or edit anything in the database**, and never go back to an older copy of it alone ("The data is gone or wrong", below).
 - **Never start a second jobs worker** to catch up. One is right, and it catches up by itself.
 
 ## Airwallex is down
@@ -54,6 +55,89 @@ any money, so it can stop anywhere and carry on without doing it twice. The dang
   something in the next 12 hours rings in the night. So start them at once, at any hour.
 - **Not longer than 20 hours,** and back on before the first class of the day. After that a lesson can be taught with nobody paying, or a class
   charged that should have been cancelled, and HiCoach doesn't say so (`cutover.md`, "The jobs off for longer").
+
+## The data is gone or wrong, and HiCoach must go back to an earlier time
+
+The last thing to try, never alone: **tell Claude first.** If only some things are wrong, don't go back. Claude reads the right values from a copy made beside
+the live database (`live.md`, step 8) and repairs those. Go back only when the data is gone, or wrong nearly everywhere.
+
+**What you see.** People's lessons, coaches or credit are missing, or wrong for everybody. Or Google says that the database is gone.
+
+**What HiCoach does.** It forgets everything after the time you go back to. **Airwallex forgets nothing.** So these happen, and HiCoach says none of it:
+
+| In the lost hours | After going back |
+|---|---|
+| A lesson or a package was paid | HiCoach thinks that it wasn't. The card pays **again**, for some by itself as soon as the jobs are on |
+| A card was held | It is held a second time. The first hold stays until the bank drops it, about 7 days |
+| A payout was sent | It is on the Payouts page again. Approved again, the coach is paid **twice** |
+| A lesson was cancelled | It is booked again, and charged when it ends |
+| A lesson or a class was booked | It is gone. The coach may come and the student not, or two people get the same hour |
+| A card was changed | HiCoach has the old one. The lesson can be cancelled because that card doesn't work |
+| A coach changed their bank account | HiCoach has the old one, which Airwallex was told to delete. The payout most likely fails **(not checked)** |
+| Somebody joined | They join again and add their card again |
+| A new password, a sign-out, an account closed or switched off | All undone. **A phone that was signed out is signed in again** |
+| Chats, reviews, notes, photos added | Gone |
+| Emails and notices that waited at that time | They go out a second time |
+
+Two things go right by themselves: a hold from before that time that was charged in the lost hours counts as paid, once. And money given back to a
+card in the lost hours isn't sent again: the page says how much already went back.
+
+**What you do, in this order.** The jobs stay off until step 9.
+
+1. **Switch the jobs `off`** (the top of this page), and approve no payout.
+2. **Close the site**, so that nobody books or pays into the wrong data. People see an error page, and the apps say that something went wrong. In Cloud Shell:
+
+   ```sh
+   gcloud run services update hicoach-live-web --project hicoach-live --region asia-southeast1 --ingress internal
+   ```
+
+3. **Choose the time with Claude:** the last minute when all was well, at most 7 days ago. Write it down. Every hour further back is more to put right by hand.
+4. **Make the database as it was then**, beside the damaged one (10 to 15 minutes or more). The damaged one stays: the lost hours can still be read in it.
+
+   ```sh
+   (
+   read -r -p "Go back to, Singapore time (like 2026-12-24 14:05): " at
+   [ -n "$at" ] && back=$(date -u -d "$at +0800" +%Y-%m-%dT%H:%M:%SZ) || { echo "That isn't a time. Paste this again."; exit 1; }
+   echo "In Google's time that is $back"
+   gcloud sql instances clone hicoach-live hicoach-live-2 --project hicoach-live --point-in-time="$back"
+   )
+   ```
+
+   If Google says that `hicoach-live` isn't there, stop: a deleted database comes back another way. Tell Claude.
+5. **Point HiCoach at it.** GitHub → HiCoach-v2 → **Settings → Secrets and variables → Actions → Variables → New repository variable**. Name `LIVE_CLOUD_SQL`, value
+   `hicoach-live:asia-southeast1:hicoach-live-2`. Then run **Live** as in the top of this page, with the jobs `off`. This also opens the site again.
+6. **Ask what Airwallex did since.** It only reads:
+
+   ```sh
+   bash live.sh lost-hours
+   ```
+
+7. **Put each line right.** This is the one day when you do it by hand in Airwallex's web app. Look up the payment's id there:
+   - `CANCEL IT`: cancel the payment. The money on the card is free again.
+   - `GIVE BACK`: refund exactly that amount. HiCoach then takes it once more, once. If the card says no by then, the lesson shows as owed.
+   - `HOLD BACK`: in the admin panel, **Payouts → Hold back**, with the reason "Sent already" and the transfer's id. Never release it. If it isn't on the page yet, look
+     again before you approve anything, for some weeks. Claude enters these payouts in HiCoach later. Until then that coach's wallet says that the money is still to come.
+
+   Then run step 6 again, until it says "Nothing is left" or "The payments are right". **One that is forgotten is charged twice.**
+8. **Tell people**, with the text below. Give them some hours to do again what is lost, cancelled lessons above all.
+9. **Switch the jobs `on`**: at most 20 hours after step 1, and before 8 pm if there are classes the next day ("The jobs stop", above).
+10. **The two mornings after**, an "Error report:" says "Airwallex and HiCoach differ" and lists the payments, refunds and payouts of the lost hours. That is right. Send
+    it to Claude, who looks for one that step 6 didn't name. It lists no holds.
+
+`bash live.sh check` and Google's alerts still look at the old database, `hicoach-live`. Claude changes them after. Delete the old one only when Claude says so.
+
+**The text to send**, to all coaches and students (fill in the times). HiCoach has no button that writes to everybody: ask Claude for the way.
+
+> A fault made HiCoach lose what happened between [2:05 PM] and [5:30 PM] on [Thursday 24 December]. We are sorry. Please open HiCoach and look at your lessons.
+> Whatever you did in that time, do it again: a lesson booked, moved or cancelled, a package bought, a card or bank account added, a new password. If you
+> joined in that time, please join again. A payment you made in that time goes back to your card. That can take some days.
+> If you had cancelled a lesson and can't cancel it free now, write to us and we will put it right.
+
+To put such a lesson right before it is charged: ask the coach to cancel it with the reason **Other**. The student then pays nothing. ("The student asked to cancel" would
+charge a late one.) Less than 24 hours before the lesson the coach gets a penalty point for it: take it away on the coach's page in the admin panel.
+
+**Not decided yet:** Airwallex most likely keeps its fee on money that is given back (3.3% + S$0.50, so S$13.70 on S$400). Recommended: HiCoach pays it, neither the student nor
+the coach.
 
 ## The site or the database is down
 
@@ -153,5 +237,11 @@ at least 2 of the 10 places stay free for charges, holds and payouts. When Amazo
 moment waits about 3 and a half minutes. With Amazon, Firebase, Google Calendar and Apple all saying nothing, charges and holds still began within a second. A
 second group of 3 threads for the urgent ones was tried and isn't used: a release at the busiest time would open 188 of the 190 database connections there are for
 HiCoach.
+
+Going back to an earlier time was tried on Claude's machine (24 Dec 2026), **not on Google Cloud**: a real PostgreSQL was put back to an exact second, and phones,
+codes and waiting jobs were looked at on it. Then the week above was put back by 1 hour and by 20 hours, at 38 moments each, with a stand-in for Airwallex that
+remembered everything. In the order above, all 76 ended with each card charged once, nothing left held and no payout sent twice. With step 7 left out,
+13 of the 38 that went back 20 hours ended wrong (`backend/test/slow/set_back.rb`). Not tried: steps 2, 4 and 5 at Google and GitHub, the names of Airwallex's buttons, and whether
+its list shows a payment within minutes.
 
 Not tried: the live server, Google's own alerts, a real phone, and Airwallex itself.

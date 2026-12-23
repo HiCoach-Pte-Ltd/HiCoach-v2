@@ -19,6 +19,7 @@
 #   bash live.sh watch          the checks and alerts that email you
 #   bash live.sh restore-test   copy the database as it was an hour ago, to see that a backup works
 #   bash live.sh restore-done   delete that copy
+#   bash live.sh lost-hours     after the database went back: what Airwallex did since that HiCoach forgot. It changes nothing
 #   bash live.sh take-away      delete the live server and everything in it (asks for typed words)
 #
 # It stops at the first error. Every command can be run again: what is there is kept, and no key is ever replaced
@@ -1270,6 +1271,28 @@ restore_done() {
   say "Deleted. The live database wasn't touched."
 }
 
+# ---- the database went back (docs/deploy/bad-days.md, "The data is gone or wrong") ----
+
+lost_hours() {
+  need_project
+  local at runs result=0 said
+  read -r -p "The time the database went back to, Singapore time (like 2026-12-24 14:05): " at || true
+  # The same time read by a clock, so 14:65 or 31 November stops here.
+  [ -n "$at" ] && [ "$(TZ=Asia/Singapore date -d "$at" '+%Y-%m-%d %H:%M' 2> /dev/null)" = "$at" ] || halt "That isn't a time like 2026-12-24 14:05. Nothing was read."
+  step "Asking Airwallex what it did since $at (1 to 3 minutes). Nothing is changed"
+  run_task --args=airwallex:lost_hours --update-env-vars="BACK_TO=$at" > /dev/null || result=$?
+  runs=$(gcloud run jobs executions list --job "$TASK" --project "$PROJECT" --region="$REGION" --sort-by='~metadata.creationTimestamp' --limit=1 --format='value(metadata.name)') || runs=""
+  # Its lines reach the log some seconds after it ends.
+  sleep "$PAUSE"; sleep "$PAUSE"
+  said=""
+  [ -z "$runs" ] || said=$(gcloud logging read "resource.type=\"cloud_run_job\" AND labels.\"run.googleapis.com/execution_name\"=\"$runs\"" --project "$PROJECT" --order=asc --limit=2000 --format='value(textPayload)' | grep -v '^$') || true
+  say "$said"
+  # Its last line, or the list isn't whole. No list must never read as "nothing to do".
+  if [ "$result" != 0 ] || ! grep -qE '^(NOT YET|The payments are right|Nothing is left)' <<< "$said"; then
+    halt "The list didn't come, or not all of it. That does NOT mean that nothing is left. Wait a minute and run it again. Twice the same: send Claude these lines. The jobs stay off."
+  fi
+}
+
 # ---- take it away -----------------------------------------------------------
 
 take_away() {
@@ -1338,7 +1361,8 @@ case "${1:-}" in
   watch) watch ;;
   restore-test) restore_test ;;
   restore-done) restore_done ;;
+  lost-hours) lost_hours ;;
   take-away) take_away ;;
   "") plan; say ""; say "Nothing was made. To make it: bash live.sh make" ;;
-  *) halt "There is no command \"$1\". The commands are: make, check, ready, records, keys, staff, reviewers, explore, watch, restore-test, restore-done, take-away." ;;
+  *) halt "There is no command \"$1\". The commands are: make, check, ready, records, keys, staff, reviewers, explore, watch, restore-test, restore-done, lost-hours, take-away." ;;
 esac

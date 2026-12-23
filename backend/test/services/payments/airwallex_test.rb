@@ -435,6 +435,25 @@ class PaymentsAirwallexTest < ActiveSupport::TestCase
     assert_raises(Payments::Unavailable) { @gateway.transactions(from: t("2026-12-14 00:00")) }
   end
 
+  test "every payment and transfer made since a time is listed, page after page, or it says that it can't" do
+    made = ->(id, **more) { { id: id, status: "SUCCEEDED", merchant_order_id: "lesson-1", customer_id: "cus_1", amount: 80, captured_amount: 60.5, created_at: "2026-12-15T03:02:00+0000" }.merge(more) }
+    @replies.push(signed_in, reply(200, has_more: true, items: [ made.("int_1") ]), reply(200, has_more: false, items: [ made.("int_2", captured_amount: nil) ]))
+    first, second = @gateway.payments_made(from: t("2026-12-14 00:00"))
+    assert_equal [ "int_1", "SUCCEEDED", "lesson-1", "cus_1", 8000, 6050, t("2026-12-15 11:02") ], first.deconstruct
+    # Without the amount taken, all of it counts: never "nothing was taken".
+    assert_equal 8000, second.taken_cents
+    assert_equal "/api/v1/pa/payment_intents?from_created_at=2026-12-13T16:00:00Z&page_size=100&page_num=1", @requests.last.path
+
+    sent = { id: "tfr_1", status: "PAID", request_id: "req-1", beneficiary_id: "ben_1", transfer_amount: 76.12, created_at: "2026-12-15T03:02:00+0000" }
+    # Its last page can still carry a bookmark: an empty page after it is the end.
+    @replies.push(reply(200, page_after: "a b", items: [ sent ]), reply(200, page_after: "c", items: []))
+    assert_equal [ [ "tfr_1", "PAID", "req-1", "ben_1", 7612, t("2026-12-15 11:02") ] ], @gateway.payouts_made(from: t("2026-12-14 00:00")).map(&:deconstruct)
+    assert_equal "/api/v1/transfers?from_created_at=2026-12-13T16:00:00Z&page_size=100&page=a+b", @requests.last.path
+
+    @replies.push(reply(200, []))
+    assert_raises(Payments::Unavailable) { @gateway.payments_made(from: t("2026-12-14 00:00")) }
+  end
+
   test "the id of a payment's last try is read" do
     @replies.push(signed_in, reply(200, id: "int_1", latest_payment_attempt: { id: "att_1" }), reply(200, id: "int_2"))
     assert_equal [ "att_1", nil ], [ @gateway.attempt_id("int_1"), @gateway.attempt_id("int_2") ]
