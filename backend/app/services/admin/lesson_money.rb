@@ -29,7 +29,7 @@ module Admin
 
     # Lines in the order staff read them; empty when no money is recorded for the lesson.
     def lines
-      [ *old_app, *owed, *waiting, *held, *charged, *credit, *refunds, *credit_back, *earnings ]
+      [ *old_app, *to_give_back, *owed, *waiting, *held, *charged, *credit, *refunds, *credit_back, *earnings ]
     end
 
     private
@@ -38,6 +38,13 @@ module Admin
     def old_app
       paid = Copy.old_app_paid(@lesson)
       Line.new("Payment", paid) if paid
+    end
+
+    # The old app took the money and the coach didn't show up. Its price here is worked out from what the old app asked.
+    def to_give_back
+      return unless Lesson.old_app_to_give_back.exists?(@lesson.id)
+
+      Line.new("To give back by hand, in Stripe", "#{Copy.money(@lesson.price_cents)}: the coach didn't show up")
     end
 
     def owed

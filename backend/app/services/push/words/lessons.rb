@@ -130,11 +130,11 @@ module Push
         late = "#{coach_first} didn't answer in time. " unless @data["answered"]
         unless coach?
           return [ "No-show report accepted", "#{late}#{whose.upcase_first} lesson on #{Copy.day_time(@lesson.starts_at)} was cancelled " \
-                                              "because #{coach_first} didn't show up. Nothing is charged.", "/my/lessons/#{@lesson.id}" ]
+                                              "because #{coach_first} didn't show up. #{Copy.no_show_money(@lesson)}", "/my/lessons/#{@lesson.id}" ]
         end
 
         who = Copy.first_name((@lesson.no_show_report&.reported_by || @lesson.payer).name)
-        paid = " and you aren't paid" unless Cancellations::Rules.free?(@lesson)
+        paid = " and you aren't paid" unless Cancellations::Rules.free?(@lesson) || @lesson.paid_in_old_app
         [ "No-show report accepted", "You didn't answer #{who}'s report in time, so the lesson on #{Copy.day_time(@lesson.starts_at)} " \
                                      "is cancelled#{paid}. #{Disagreements::Page.later_line}", "/lessons/#{@lesson.id}" ]
       end

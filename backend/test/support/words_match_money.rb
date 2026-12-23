@@ -15,6 +15,7 @@ module WordsMatchMoney
     "distance charge only with a trip" => { surcharge_cents: 1000, surcharge_when_no_trip: false },
     "the lowest card payment" => { rate_cents: 300, credit: [ [ 55 ] ] },
     "free" => { rate_cents: 0 },
+    "paid in the old app" => { paid_in_old_app: true },
     "expired credit" => { credit: [ [ 60, EXPIRED ] ] },
     "part expired credit" => { credit: [ [ 30, EXPIRED ], [ 30 ] ] }
   }.freeze

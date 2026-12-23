@@ -89,6 +89,10 @@ class Lesson < ApplicationRecord
   scope :completed, -> { where(status: "completed") }
   scope :cancelled_or_declined, -> { where(status: %w[cancelled declined]) }
   scope :waiting_for_coach, -> { where(status: "waiting_for_coach") }
+  # The old app took the money and the coach didn't show up: HiCoach's staff give it back in Stripe, by hand.
+  # shortcut: nothing records that it is given back, so it stays on their list; add a mark if there are ever more
+  # than a few (only a lesson under way at the move can get here).
+  scope :old_app_to_give_back, -> { where(paid_in_old_app: true, status: "cancelled").joins(:cancellation).where(cancellations: { reason: "coach_no_show" }) }
   # Requests the coach has left for as long as a chat may go unanswered: the admin panel's "not answering"
   # list. A weekly lesson counts once, by its first week.
   scope :request_not_answered, ->(now) do
