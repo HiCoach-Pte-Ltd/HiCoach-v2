@@ -12,6 +12,7 @@ class LiveSetupTest < ActiveSupport::TestCase
   TYPED = %w[CLIENTID12345 APIKEY1234567890123456789 whsec_1234567890abcdef AKIA1234567890123456 SmtpPass1234567890123456/+=].freeze
   YES = ([ "yes" ] + TYPED).join("\n").freeze
   DOOR = "203.0.113.9"
+  DOOR6 = "2001:db8:0:9::"
 
   setup do
     @fake = Dir.mktmpdir
@@ -44,8 +45,8 @@ class LiveSetupTest < ActiveSupport::TestCase
   # GoDaddy's records are in, and the first release is done with the jobs off.
   def release!(**changes)
     records = %w[hicoach.app www.hicoach.app api.hicoach.app admin.hicoach.app].map { "_acme-challenge.#{_1} CNAME #{_1}.authorize.certificatemanager.goog." }
-    write("dns", (records + [ "api.hicoach.app A #{DOOR}", "admin.hicoach.app A #{DOOR}" ]).join("\n") + "\n")
-    settings = { AIRWALLEX_LIVE: "1", WEB_BASE_URL: "https://hicoach.app", ADMIN_HOST: "admin.hicoach.app", LOAD_BALANCER_IPS: DOOR }.merge(changes)
+    write("dns", (records + %w[api admin].flat_map { [ "#{_1}.hicoach.app A #{DOOR}", "#{_1}.hicoach.app AAAA #{DOOR6}" ] }).join("\n") + "\n")
+    settings = { AIRWALLEX_LIVE: "1", WEB_BASE_URL: "https://hicoach.app", ADMIN_HOST: "admin.hicoach.app", LOAD_BALANCER_IPS: "#{DOOR},#{DOOR6}/64" }.merge(changes)
     write("web.json", { metadata: { annotations: { "run.googleapis.com/ingress": "internal-and-cloud-load-balancing" } },
                         spec: { template: { spec: { containers: [ { env: settings.map { |name, value| { name:, value: } } } ] } } } }.to_json)
   end
@@ -55,10 +56,15 @@ class LiveSetupTest < ActiveSupport::TestCase
 
     assert well, said
     assert_match(/ right, 0 red, /, said)
-    assert_match(/^A +api +#{DOOR}$/, said)
+    assert_match(/^A +api +#{DOOR}\nA +admin +#{DOOR}\nNot now: .*first release\.\nAAAA +api +#{DOOR6}\nAAAA +admin +#{DOOR6}$/, said)
     assert_match(/^CNAME +_acme-challenge\.www +www\.hicoach\.app\.authorize\.certificatemanager\.goog$/, said)
     assert_includes made, "sql_instances--hicoach-live"
-    assert_includes made, "compute_forwarding-rules--hicoach-live-https"
+    # Two addresses, each with its rule for https and for http, to the same place.
+    { "" => "IPV4", "-v6" => "IPV6" }.each do |v6, version|
+      assert_match(/compute addresses create hicoach-live#{v6} --global --ip-version=#{version} /, calls)
+      assert_match(/forwarding-rules create hicoach-live-https#{v6} .*--address=hicoach-live#{v6} --target-https-proxy=hicoach-live --ports=443 /, calls)
+      assert_match(/forwarding-rules create hicoach-live-http#{v6} .*--address=hicoach-live#{v6} --target-http-proxy=hicoach-live-http --ports=80 /, calls)
+    end
     # One machine, with the backups and the protection of the page.
     assert_match(/sql instances create hicoach-live .*--availability-type=zonal .*--database-flags=max_connections=200,log_error_verbosity=terse,log_min_error_statement=panic .*--retained-backups-count=14 .*--retained-transaction-log-days=7 .*--deletion-protection/, calls)
     # The bill's email is there before the first part that costs money.
@@ -174,6 +180,19 @@ class LiveSetupTest < ActiveSupport::TestCase
     assert_no_match(/live-copy-private-key/, kept("iam"))
   end
 
+  test "the list tells whether the server may keep and show photos" do
+    made!
+    roles = kept("iam")
+    assert_match(/OK +The server may keep and show photos and videos/, run_it("check").first)
+
+    { "keep" => /storage.objectAdmin/, "show" => /serviceAccountTokenCreator/, "keep or show" => /storage.objectAdmin|serviceAccountTokenCreator/ }.each do |cannot, role|
+      write("iam", roles.lines.grep_v(role).join)
+      said, well = run_it("check")
+      assert_not well
+      assert_match(/RED +The server may not #{cannot} photos and videos/, said)
+    end
+  end
+
   test "the list is green after a good release, and red for each thing that would hurt" do
     made!
     release!
@@ -183,6 +202,7 @@ class LiveSetupTest < ActiveSupport::TestCase
     assert_match(/OK +The server sees each visitor's own address/, said)
 
     { { SEEN: DOOR } => /RED +The server takes every visitor for the front door/,
+      { SEEN6: "Started GET \"/\" for 2001:db8:0:9::1" } => /RED +The server takes visitors who come by IPv6 for the front door/,
       { LINK_FILE: "{}" } => /RED +Through the front door: .*assetlinks.json doesn't name the app/,
       { DATABASE_IS: "RUNNABLE False True True ZONAL" } => /RED +The database runs, but its backups/ }.each do |env, line|
       said, well = run_it("check", **env)
@@ -198,6 +218,28 @@ class LiveSetupTest < ActiveSupport::TestCase
     write("pages", "https://hicoach.app/about 404\n")
     said, = run_it("check")
     assert_match(%r{RED +Through the front door: /about answers 404; Don't move hicoach.app yet}.source.then { Regexp.new(_1.sub("404;", "404;\\.?")) }, said)
+  end
+
+  # A phone on IPv6 goes where the AAAA record says, whatever the A record says.
+  test "the list tells whether both addresses of hicoach.app lead to the front door" do
+    made!
+    { [ DOOR, DOOR6 ] => /OK +hicoach.app has moved/, [ DOOR, nil ] => /later +hicoach.app has moved, and has no AAAA record yet/,
+      [ DOOR, "2001:db8:7::1" ] => /RED +hicoach.app is half moved/, [ "198.51.100.1", DOOR6 ] => /RED +hicoach.app is half moved/,
+      [ "198.51.100.1", "2001:db8:7::1" ] => /later +hicoach.app hasn't moved/ }.each do |(four, six), line|
+      release!
+      File.open(File.join(@fake, "dns"), "a") { |dns| dns.puts "hicoach.app A #{four}", ("hicoach.app AAAA #{six}" if six) }
+      assert_match line, run_it("check").first
+    end
+
+    release!(LOAD_BALANCER_IPS: DOOR)
+    assert_match(%r{RED +The web server's settings: LOAD_BALANCER_IPS is not #{DOOR},#{DOOR6}/64}, run_it("check").first)
+    write("dns", kept("dns").sub("api.hicoach.app AAAA #{DOOR6}", "api.hicoach.app AAAA 2001:db8:7::1"))
+    assert_match(/RED +GoDaddy: the AAAA record api is 2001:db8:7::1. It must be #{DOOR6}/, run_it("check").first)
+  end
+
+  # What "check" asks of the running server is what the release gives it.
+  test "the release draft tells the server both addresses of the front door, the second as a range" do
+    assert_includes WORKFLOW.read, 'LOAD_BALANCER_IPS=$address,$address6/64"'
   end
 
   # Until the night a visitor who presses "Find a coach" would join, and be deleted when v2 is emptied.
@@ -241,11 +283,13 @@ class LiveSetupTest < ActiveSupport::TestCase
     said, = run_it("take-away", typed: "yes")
     assert_match(/Nothing was deleted/, said)
 
-    write("dns", "hicoach.app A #{DOOR}\n")
-    said, well = run_it("take-away", typed: "DELETE HICOACH LIVE")
-    assert_not well
-    assert_match(/would take HiCoach off the internet/, said)
-    assert_includes made, "sql_instances--hicoach-live"
+    [ "hicoach.app A #{DOOR}\n", "hicoach.app A 198.51.100.1\nhicoach.app AAAA #{DOOR6}\n" ].each do |served|
+      write("dns", served)
+      said, well = run_it("take-away", typed: "DELETE HICOACH LIVE")
+      assert_not well
+      assert_match(/would take HiCoach off the internet/, said)
+      assert_includes made, "sql_instances--hicoach-live"
+    end
 
     write("dns", "hicoach.app A 198.51.100.1\n")
     said, well = run_it("take-away", typed: "DELETE HICOACH LIVE")
@@ -264,10 +308,12 @@ class LiveSetupTest < ActiveSupport::TestCase
       assert_match words, said
     end
 
-    write("dns", "")
-    said, well = run_it("take-away", typed: "DELETE HICOACH LIVE")
-    assert_not well
-    assert_match(/Couldn't see whether hicoach.app is served from here. Nothing was deleted/, said)
+    [ "", "hicoach.app AAAA 2001:db8:7::1\n" ].each do |answers|
+      write("dns", answers)
+      said, well = run_it("take-away", typed: "DELETE HICOACH LIVE")
+      assert_not well
+      assert_match(/Couldn't see whether hicoach.app is served from here. Nothing was deleted/, said)
+    end
     assert_includes made, "projects--hicoach-live"
     assert_includes made, "sql_instances--hicoach-live"
     assert_no_match(/ delete /, calls)
