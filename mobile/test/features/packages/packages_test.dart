@@ -399,6 +399,56 @@ void main() {
     expect(find.text('New package'), findsNothing);
   });
 
+  testPhone('a package whose answer is lost is made once', (t) async {
+    var made = false;
+    final app = packagesApp(
+      replies: {
+        ('GET', '/api/v1/coach/packages'): (_) => jsonReply(
+          200,
+          made ? packagesWith() : packagesWith({'packages': <Object?>[]}),
+        ),
+        ('POST', '/api/v1/coach/packages'): (o) {
+          made = true;
+          return noAnswer(o);
+        },
+      },
+    );
+    await openNew(t, app);
+    await tapKey(t, 'package-hours-10');
+    await t.enterText(box('package-price'), '750');
+    await tapText(t, 'Continue');
+    await tapText(t, 'Add package');
+    expect(app.requestsTo('POST', '/api/v1/coach/packages'), hasLength(1));
+    // Back on the list, with it.
+    expect(find.text('New package'), findsNothing);
+    expect(find.text('10 hours of tennis'), findsOneWidget);
+  });
+
+  testPhone('a package link whose answer is lost is made once, and can be '
+      'shared', (t) async {
+    var made = false;
+    final app = packagesApp(
+      replies: {
+        ('GET', '/api/v1/coach/packages'): (_) => jsonReply(
+          200,
+          packagesWith({
+            'links': [if (made) _links.first],
+          }),
+        ),
+        ('POST', '/api/v1/coach/package_links'): (o) {
+          made = true;
+          return noAnswer(o);
+        },
+      },
+    );
+    await openPackages(t, app);
+    await tapKey(t, 'packages-send');
+    await tapKey(t, 'send-student-l1');
+    await tapKey(t, 'send-package');
+    expect(app.requestsTo('POST', '/api/v1/coach/package_links'), hasLength(1));
+    expect(find.text('10 hours of tennis with Daniel Reyes'), findsOneWidget);
+  });
+
   testPhone('on a phone, Continue scrolls to what the package says', (t) async {
     await openNew(t, packagesApp());
     await tapKey(t, 'package-hours-10');
@@ -819,7 +869,7 @@ void main() {
     await t.enterText(search, 'zoe');
     await t.pump(const Duration(milliseconds: 400));
     await t.pumpAndSettle();
-    expect(find.text('No student with that name.'), findsOneWidget);
+    expect(find.text('No student or parent with that name.'), findsOneWidget);
     await t.enterText(search, '9');
     await t.pump(const Duration(milliseconds: 400));
     await t.pumpAndSettle();
@@ -911,7 +961,7 @@ void main() {
       await openPackages(t, it);
       await tapKey(t, 'packages-send');
       await type(t, 'qqq');
-      expect(find.text('No student with that name.'), findsOneWidget);
+      expect(find.text('No student or parent with that name.'), findsOneWidget);
       down = true;
       await type(t, 'qq');
       expect(find.text("Couldn't load your students."), findsOneWidget);
@@ -920,7 +970,7 @@ void main() {
       down = false;
       await tapText(t, 'Try again');
       expect(find.text("Couldn't load your students."), findsNothing);
-      expect(find.text('No student with that name.'), findsOneWidget);
+      expect(find.text('No student or parent with that name.'), findsOneWidget);
     });
 
     testPhone('opened from the card of a student past the first 50, they are '

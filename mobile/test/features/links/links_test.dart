@@ -457,6 +457,50 @@ void main() {
       expect(find.text('Waiting for Lisa Moh to confirm'), findsOneWidget);
     });
 
+    testPhone('a link whose answer is lost is made once, and opens Share the '
+        'link', (t) async {
+      // Another link already waits at the same time: it isn't this one.
+      final waiting = {
+        ...(readExample('coach_schedule')! as Map)['lessons'][0] as Map,
+        'id': 'older',
+        'starts_at': '2026-12-13T09:00:00+08:00',
+        'ends_at': '2026-12-13T10:00:00+08:00',
+        'status': 'waiting_for_student',
+      };
+      var lessons = <Object?>[waiting];
+      final app = await open(
+        t,
+        linksApp(
+          reply: (o) {
+            if (o.path == '/api/v1/coach/schedule' &&
+                o.queryParameters['from'] == '2026-12-13') {
+              return jsonReply(200, {
+                ...readExample('coach_schedule')! as Map<String, dynamic>,
+                'lessons': lessons,
+              });
+            }
+            if (o.method == 'POST' && o.path.endsWith('lesson_links')) {
+              lessons = [
+                waiting,
+                {...waiting, 'id': lessonId},
+              ];
+              return noAnswer(o);
+            }
+            return null;
+          },
+        ),
+        Routes.lessonLink,
+      );
+      await tapText(t, 'Lisa Moh');
+      await typeIn(t, 'Place', 'Condo court');
+      await tapText(t, 'Send lesson link');
+      expect(
+        app.requestsTo('POST', '/api/v1/coach/lesson_links'),
+        hasLength(1),
+      );
+      expect(find.text("Chloe's serve with Daniel Reyes"), findsOneWidget);
+    });
+
     testPhone('a taken time shows why and the link cannot be sent', (t) async {
       await open(
         t,
@@ -1166,11 +1210,11 @@ void main() {
             : null,
       );
       await open(t, app, Routes.lessonLink);
-      expect(find.text('No student with that name.'), findsNothing);
+      expect(find.text('No student or parent with that name.'), findsNothing);
       await t.enterText(find.byType(TextField).first, 'zoe');
       await t.pump(const Duration(milliseconds: 400));
       await t.pumpAndSettle();
-      expect(find.text('No student with that name.'), findsOneWidget);
+      expect(find.text('No student or parent with that name.'), findsOneWidget);
       expect(find.text('New student'), findsOneWidget);
       // Someone only invited isn't on the list: the coach reads where to go.
       expect(find.textContaining('even if you invited them'), findsOneWidget);
@@ -1185,7 +1229,7 @@ void main() {
             : null,
       );
       await open(t, app, Routes.lessonLink);
-      expect(find.text('No student with that name.'), findsNothing);
+      expect(find.text('No student or parent with that name.'), findsNothing);
       expect(find.text('New student'), findsOneWidget);
     });
 
@@ -1568,6 +1612,41 @@ void main() {
         ],
       );
       expect(find.text('test message for invite_mobile'), findsNothing);
+    });
+
+    testPhone('a student whose answer is lost is added once', (t) async {
+      var added = false;
+      final app = await open(
+        t,
+        linksApp(
+          reply: (o) {
+            if (!o.path.endsWith('invited_students')) return null;
+            if (o.method == 'POST') {
+              added = true;
+              return noAnswer(o);
+            }
+            final json = inviteJson();
+            final marcus = (json['students'] as List).single as Map;
+            return jsonReply(200, {
+              ...json,
+              'students': [
+                marcus,
+                if (added) {...marcus, 'id': 's2', 'name': 'Ann Lee'},
+              ],
+            });
+          },
+        ),
+        Routes.invite,
+      );
+      await typeIn(t, 'Name', 'Ann Lee');
+      await typeIn(t, 'Mobile', '9876 5432');
+      await tapText(t, 'Add student');
+      expect(
+        app.requestsTo('POST', '/api/v1/coach/invited_students'),
+        hasLength(1),
+      );
+      expect(find.text('Ann Lee'), findsOneWidget);
+      expect(boxText(t, 'Name'), isEmpty);
     });
 
     testPhone('Add from contacts adds each one picked', (t) async {
