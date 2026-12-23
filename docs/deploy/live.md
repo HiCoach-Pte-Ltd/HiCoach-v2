@@ -6,6 +6,7 @@ set-up (`staging.md`), its workflow, the `Dockerfile` and the code, without sign
 Google accepts them together is not checked. Lines marked **(not checked)** come from memory or from a page Claude couldn't open.
 
 `cutover.md` is the night itself. `joshua-steps.md`, O, is the stores. This page is the server both of them lean on.
+What comes before and after it is in one table: `joshua-steps.md`, "The order, from today to the week after the move".
 
 Never paste a password or a key into a chat, an email or the repository. The repository is public: anyone can read this page.
 
