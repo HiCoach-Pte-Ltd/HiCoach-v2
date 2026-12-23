@@ -290,7 +290,7 @@ module Payments
       # Until it is known whether that one went through, nobody knows if another stands in for it.
       raise Admin::Refused, "HiCoach's own refund of this payment is still under way. Try again once it has gone through or failed." if payment.card_refunds.under_way.any?
 
-      known = payment.card_refunds.pluck(:request_id, :airwallex_id).flatten + CardDispute.where(card_payment: payment).pluck(:recorded_refund_ids).flatten
+      known = payment.card_refunds.pluck(:request_id, :airwallex_id).flatten.compact + CardDispute.where(card_payment: payment).pluck(:recorded_refund_ids).flatten
       found = made.select { _1.made_at && _1.made_at >= dispute.opened_at && !known.include?(_1.request_id) && !known.include?(_1.refund.id) }
       done = found.select { _1.refund.status == "done" }
       done.presence || raise(Admin::Refused, why_not_recorded(found, dispute))
