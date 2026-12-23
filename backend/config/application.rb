@@ -25,6 +25,10 @@ module Hicoach
     #
     config.time_zone = "Asia/Singapore"
 
+    # A question names its columns, not "all of them". While a release adds a column, the servers already running go
+    # on; without this, each of their database connections failed one booking or charge (tried 23 Dec 2026).
+    config.active_record.enumerate_columns_in_select_statements = true
+
     # The coach app in the browser calls the API from its own address (lib/middleware/api_cors.rb).
     config.middleware.insert_before 0, ApiCors
     # Pages, styles and the API's answers go out compressed: Cloud Run doesn't do it, and the booking page with its

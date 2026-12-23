@@ -58,6 +58,13 @@ class Api::V1::Coach::PromoCodesTest < ActionDispatch::IntegrationTest
     assert_equal "With this code a 1-hour lesson at S$80 costs your student S$1.04 (HiCoach doesn't allow a payment below S$1.04). " \
                  "You receive S$0 after HiCoach's S$1.04 fee (3.6% + S$1).", body["receive_line"]
 
+    # HiCoach's limit of S$80 is for HiCoach's own codes, never for the coach's.
+    daniel.coach_sports.update_all(hourly_rate_cents: 12_000)
+    preview(percent_off: 100)
+    assert_equal "With this code a 1-hour lesson at S$120 is free for your student, and you receive nothing for it.", body["receive_line"]
+    preview(amount_off_cents: 10_000)
+    assert_includes body["receive_line"], "costs your student S$20."
+
     preview(percent_off: 0)
     refused 422, "promo_discount", "Pick a percentage from 1 to 100, or an amount off from S$1 to S$1,000."
     preview(percent_off: 10, amount_off_cents: 500)
@@ -124,6 +131,8 @@ class Api::V1::Coach::PromoCodesTest < ActionDispatch::IntegrationTest
   test "a word Daniel or HiCoach already has is refused; another coach may use Daniel's word" do
     make
     assert_response :created
+    # The same code with the same terms is the one just made, its answer lost.
+    assert_same_when_sent_again
     make(code: "SUMMER10", percent_off: 10)
     refused 422, "promo_taken", "That word is already a code. Pick another."
 
@@ -191,6 +200,27 @@ class Api::V1::Coach::PromoCodesTest < ActionDispatch::IntegrationTest
     daniel.promo_codes.find_by!(code: "CODE10").update!(stopped_at: Time.current)
     make
     assert_response :created
+  end
+
+  test "the codes students can type come first, and one with every use taken says so and can be stopped" do
+    make_code = ->(code, **fields) { daniel.promo_codes.create!(code:, percent_off: 10, **fields) }
+    make_code.("RUNNING1")
+    full = make_code.("FULL1", max_uses: 1)
+    full.uses.create!(user: users(:lisa))
+    make_code.("ENDED1", ends_on: Date.new(2026, 12, 21))
+    travel 1.minute
+    make_code.("STOPPED1", stopped_at: Time.current)
+    make_code.("RUNNING2")
+
+    get "/api/v1/coach/promo_codes", headers: auth(:daniel)
+    assert_equal %w[RUNNING2 RUNNING1 FULL1 ENDED1 STOPPED1], body["codes"].pluck("code")
+    assert_equal [ true, true, false, false, false ], body["codes"].map { _1["receive_line"].present? }
+    assert_equal [ "running", "All its uses are taken", "Used 1 of 1 time", true ],
+                 body["codes"][2].values_at("state", "state_line", "used_line", "can_stop")
+
+    full.uses.sole.update!(given_back_at: Time.current)
+    get "/api/v1/coach/promo_codes", headers: auth(:daniel)
+    assert_equal "Running", body["codes"].find { _1["code"] == "FULL1" }["state_line"]
   end
 
   test "a student, and nobody signed in, get no promo codes screen" do

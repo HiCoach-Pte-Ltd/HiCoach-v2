@@ -40,6 +40,9 @@ class BookingScreen {
             }
           : null,
       priceLines = jsonStrings(j, 'price_lines'),
+      creditLines = j.containsKey('credit_lines')
+          ? jsonStrings(j, 'credit_lines')
+          : const [],
       classes = _classes(j),
       state = jsonString(j, 'state'),
       stateLine = jsonOptString(j, 'state_line'),
@@ -191,6 +194,9 @@ class BookingScreen {
 
   /// "Tennis · S$80 an hour".
   final List<String> priceLines;
+
+  /// The credit left with this coach: "10 h of credit until 22 Dec 2027".
+  final List<String> creditLines;
 
   /// The coach's classes anyone can join, the first [shown] of them open and
   /// the rest behind [moreLabel]; null without any, and from a server older

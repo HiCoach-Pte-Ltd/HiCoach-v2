@@ -1,10 +1,13 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/app/router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_api.dart';
+import '../students/students_screen_test.dart' show loadAppFonts;
 import '../holiday/holiday_support.dart';
 import '../lesson/lesson_support.dart' show pumpLesson;
+import '../../support/small_large.dart';
 
 // A coach's holiday for one student (spec, "A coach's holiday for one
 // student", Joshua, 9 Dec 2026). Sat 12 Dec 2026, 8:45 am: Lisa tells Daniel
@@ -82,42 +85,45 @@ Map<String, dynamic> removePreview() => {
 TestApp studentHolidayApp({
   List<Map<String, Object?>> holidays = const [],
   ResponseBody Function(RequestOptions)? previewReply,
+  bool Function(RequestOptions)? fails,
+  ResponseBody? Function(RequestOptions)? other,
 }) => TestApp(
   token: 'tok',
   now: saturdayMorning,
-  reply: (o) => switch ((o.method, o.path)) {
-    ('GET', '/api/v1/me') => jsonReply(200, {'user': userJson()}),
-    ('GET', '/api/v1/coach/home') => jsonReply(200, example('coach_home')),
-    ('GET', '/api/v1/coach/schedule') => jsonReply(200, scheduleWith()),
-    ('GET', '/api/v1/coach/requests') => jsonReply(
-      200,
-      example('coach_requests'),
-    ),
-    ('GET', '/api/v1/coach/students') => jsonReply(200, {
-      'students': [chloe],
-    }),
-    ('GET', '/api/v1/coach/student_holidays') => jsonReply(200, {
-      'holidays': holidays,
-    }),
-    ('GET', '/api/v1/coach/student_holidays/preview') =>
-      previewReply != null ? previewReply(o) : jsonReply(200, preview()),
-    ('POST', '/api/v1/coach/student_holidays') => jsonReply(201, {
-      'holiday': setHoliday,
-      'notice':
-          "Chloe's holiday, Sat 19 – Sun 20 Dec, is set. Lisa has been told.",
-    }),
-    ('GET', '/api/v1/coach/student_holidays/H1/change_preview') => jsonReply(
-      200,
-      removePreview(),
-    ),
-    ('DELETE', '/api/v1/coach/student_holidays/H1') => jsonReply(200, {
-      'holiday': null,
-      'notice':
-          'The holiday is removed. 1 lesson is back on. Lisa has been '
-          'told.',
-    }),
-    _ => errorReply(404, 'not_found'),
-  },
+  reply: (o) =>
+      other?.call(o) ??
+      switch ((o.method, o.path)) {
+        _ when fails?.call(o) ?? false => errorReply(500, 'server_error'),
+        ('GET', '/api/v1/coach/holidays') => jsonReply(200, {'holidays': []}),
+        ('GET', '/api/v1/me') => jsonReply(200, {'user': userJson()}),
+        ('GET', '/api/v1/coach/home') => jsonReply(200, example('coach_home')),
+        ('GET', '/api/v1/coach/schedule') => jsonReply(200, scheduleWith()),
+        ('GET', '/api/v1/coach/requests') => jsonReply(
+          200,
+          example('coach_requests'),
+        ),
+        ('GET', '/api/v1/coach/students') => jsonReply(200, {
+          'students': [chloe],
+        }),
+        ('GET', '/api/v1/coach/student_holidays') => jsonReply(200, {
+          'holidays': holidays,
+        }),
+        ('GET', '/api/v1/coach/student_holidays/preview') =>
+          previewReply != null ? previewReply(o) : jsonReply(200, preview()),
+        ('POST', '/api/v1/coach/student_holidays') => jsonReply(201, {
+          'holiday': setHoliday,
+          'notice': "Chloe's holiday, Sat 19 – Sun 20 Dec, is set. Lisa has been told.",
+        }),
+        ('GET', '/api/v1/coach/student_holidays/H1/change_preview') =>
+          jsonReply(200, removePreview()),
+        ('DELETE', '/api/v1/coach/student_holidays/H1') => jsonReply(200, {
+          'holiday': null,
+          'notice':
+              'The holiday is removed. 1 lesson is back on. Lisa has been '
+              'told.',
+        }),
+        _ => errorReply(404, 'not_found'),
+      },
 );
 
 /// Schedule, Week view, "Set a holiday": who is away.
@@ -132,6 +138,48 @@ Future<TestApp> openWho(WidgetTester t, TestApp app) async {
 }
 
 void main() {
+  testPhone('lists that fail to load say so with Try again at once', (t) async {
+    var down = true;
+    final app = studentHolidayApp(
+      fails: (o) =>
+          down &&
+          const {
+            '/api/v1/coach/students',
+            '/api/v1/coach/holidays',
+            '/api/v1/coach/student_holidays',
+          }.contains(o.path),
+    );
+    await openWho(t, app);
+    // One for the coach's own holidays, one for the students, one for the
+    // holidays already set.
+    expect(find.text("Couldn't load your holidays."), findsOneWidget);
+    expect(find.text('Try again'), findsNWidgets(3));
+    // Asked once: tried again on its own, it showed a spinner for 40 seconds.
+    expect(app.requestsTo('GET', '/api/v1/coach/students'), hasLength(1));
+    app.container.read(routerProvider).push(Routes.holidays);
+    await t.pumpAndSettle();
+    expect(find.text('Try again'), findsOneWidget);
+    expect(app.requestsTo('GET', '/api/v1/coach/holidays'), hasLength(1));
+    down = false;
+    await t.tap(find.text('Try again'));
+    await t.pumpAndSettle();
+    expect(find.text('Try again'), findsNothing);
+  });
+
+  testPhone("Try again brings the coach's own holidays back", (t) async {
+    var down = true;
+    final app = studentHolidayApp(
+      fails: (o) => down && o.path == '/api/v1/coach/holidays',
+    );
+    await openWho(t, app);
+    expect(find.text("Couldn't load your holidays."), findsOneWidget);
+    down = false;
+    await t.tap(find.text('Try again'));
+    await t.pumpAndSettle();
+    expect(find.text("Couldn't load your holidays."), findsNothing);
+    expect(app.requestsTo('GET', '/api/v1/coach/holidays'), hasLength(2));
+  });
+
   testPhone('Daniel sets Chloe a holiday and waives the late charge', (
     t,
   ) async {
@@ -225,12 +273,17 @@ void main() {
   });
 
   testPhone('a holiday Daniel set can be removed', (t) async {
+    await t.runAsync(loadAppFonts);
     final app = await openWho(t, studentHolidayApp(holidays: [setHoliday]));
     expect(find.text('Holidays you set for students'), findsOneWidget);
     await t.ensureVisible(find.text('Sat 19 Dec – Sat 9 Jan'));
     await t.tap(find.text('Sat 19 Dec – Sat 9 Jan'));
     await t.pumpAndSettle();
     expect(find.text('Change dates'), findsOneWidget);
+    // Taller than the phone, the sheet scrolls.
+    await smallPhoneLargeText(t);
+    await t.ensureVisible(find.text('Remove holiday'));
+    await t.pumpAndSettle();
     await t.tap(find.text('Remove holiday'));
     await t.pumpAndSettle();
 
@@ -243,6 +296,80 @@ void main() {
       hasLength(1),
     );
     expect(find.text('Holiday removed'), findsOneWidget);
+  });
+
+  testPhone('set with the answer lost: the review stays, and pressing again '
+      'says it is set', (t) async {
+    var set = false;
+    final app = await openWho(
+      t,
+      studentHolidayApp(
+        previewReply: (_) => set
+            ? errorReply(409, 'holiday_overlaps')
+            : jsonReply(200, preview()),
+        other: (o) {
+          if (o.method != 'POST' || set) return null;
+          set = true;
+          return noAnswer(o);
+        },
+      ),
+    );
+    await t.tap(find.text('Chloe'));
+    await t.pumpAndSettle();
+    await pickDays(t, 'Sat 19 Dec', 'Sun 20 Dec');
+    await t.tap(find.text('Continue'));
+    await t.pumpAndSettle();
+    await t.tap(find.widgetWithText(OutlinedButton, 'Set holiday'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('This may have gone through'), findsOneWidget);
+    // The message covers the button for a few seconds.
+    await t.pump(const Duration(seconds: 5));
+    await t.pumpAndSettle();
+    await t.tap(find.widgetWithText(OutlinedButton, 'Set holiday'));
+    await t.pumpAndSettle();
+    expect(find.text('Holiday set'), findsOneWidget);
+    expect(
+      app.requestsTo('POST', '/api/v1/coach/student_holidays'),
+      hasLength(2),
+    );
+  });
+
+  testPhone('removed with the answer lost: pressing again says it is removed', (
+    t,
+  ) async {
+    var removed = false;
+    final app = await openWho(
+      t,
+      studentHolidayApp(
+        holidays: [setHoliday],
+        other: (o) {
+          if (removed && o.path.contains('/H1')) {
+            return errorReply(404, 'not_found');
+          }
+          if (o.method != 'DELETE') return null;
+          removed = true;
+          return noAnswer(o);
+        },
+      ),
+    );
+    await t.ensureVisible(find.text('Sat 19 Dec – Sat 9 Jan'));
+    await t.tap(find.text('Sat 19 Dec – Sat 9 Jan'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Remove holiday'));
+    await t.pumpAndSettle();
+    await t.tap(find.widgetWithText(FilledButton, 'Remove holiday'));
+    await t.pumpAndSettle();
+    // The message covers the button for a few seconds.
+    await t.pump(const Duration(seconds: 5));
+    await t.pumpAndSettle();
+    await t.tap(find.widgetWithText(FilledButton, 'Remove holiday'));
+    await t.pumpAndSettle();
+    expect(
+      app.requestsTo('DELETE', '/api/v1/coach/student_holidays/H1'),
+      hasLength(2),
+    );
+    expect(find.text('Holiday removed'), findsOneWidget);
+    expect(find.text('The holiday is removed.'), findsOneWidget);
   });
 
   testPhone("a lesson's Holiday button opens the dates for its student", (

@@ -1,4 +1,3 @@
-require "googleauth"
 require "net/http"
 
 module Push
@@ -14,11 +13,14 @@ module Push
   # high-priority message, with no notification block: the phone shows nothing itself, and the app's
   # background handler shows it as a full-screen notice over the lock screen
   # (mobile/lib/core/push/firebase_push_phone.dart), from the title and body in data. It lives an hour
-  # (android.ttl): a phone that was off longer doesn't ring for a stale request, and the next reminder
+  # (ALARM_FOR): a phone that was off longer doesn't ring for a stale request, and the next reminder
   # carries the alarm anyway. No v2 app is live yet, so every v2 build that gets this has the handler;
   # no older form is sent by app version. Every other push is an ordinary notification, and on Android
   # names its notice channel (Push::Words), which the app makes at start with the phone's notification
   # sound.
+  #
+  # Every push says until when it is kept for a phone that is off (expires_at, an alarm's an hour at most):
+  # android.ttl, and the iPhone's apns-expiration.
   #
   # data is what the app reads (mobile/lib/core/push/push_phone.dart, PushNotice): the kind, the
   # address it opens, the alarm, the channel, and the login it is for, so a notice still on a phone
@@ -26,8 +28,10 @@ module Push
   # conversation's id, and a notice's the notice's.
   class Fcm
     SCOPE = "https://www.googleapis.com/auth/firebase.messaging".freeze
-    # How long Firebase keeps an Android alarm for a phone that is off (a protobuf Duration).
-    ALARM_TTL = "3600s".freeze
+    # How long an alarm is kept for a phone that is off, at most.
+    ALARM_FOR = 1.hour
+    # The longest Firebase keeps any message; it refuses a longer ttl.
+    KEPT_FOR = 28.days
 
     # The server couldn't sign in to Firebase.
     class Unreachable < StandardError; end
@@ -55,30 +59,35 @@ module Push
     private
 
     def payload(device, message)
+      now = Time.current
+      kept_until = [ message.expires_at, now + (message.alarm ? ALARM_FOR : KEPT_FOR) ].min
+      # A protobuf Duration, in whole seconds.
+      ttl = "#{(kept_until - now).ceil}s"
       aps = { sound: "default" }
       aps["interruption-level"] = "time-sensitive" if message.alarm
       data = { kind: message.kind, address: message.address, alarm: message.alarm.to_s, channel: message.channel,
                user: device.user_id, notice: message.notice }.compact
       if message.alarm && device.platform == "android"
-        return { token: device.token, data: data.merge(title: message.title, body: message.body), android: { priority: "high", ttl: ALARM_TTL } }
+        return { token: device.token, data: data.merge(title: message.title, body: message.body), android: { priority: "high", ttl: ttl } }
       end
 
-      android = { channel_id: message.channel }
-      apns = { payload: { aps: aps } }
+      # The app's own name for it (androidChannelId in push_phone.dart), so a plain "requests" of the old app's can't silence it.
+      android = { channel_id: "hicoach_#{message.channel}" }
+      apns = { headers: { "apns-expiration" => kept_until.to_i.to_s }, payload: { aps: aps } }
       # Shown once on the phone: Android replaces the notice with the same tag, the iPhone the one with the
       # same apns-collapse-id (64 bytes at most). For a chat that is its newest message, and the iPhone groups
       # by thread-id; for a notice, a push sent again because Firebase's first answer never came.
       once = message.chat ? "chat-#{message.chat}" : (message.notice && "notice-#{message.notice}")
       if once
         android[:tag] = once
-        apns[:headers] = { "apns-collapse-id" => once }
+        apns[:headers]["apns-collapse-id"] = once
       end
       if message.chat
         data[:conversation] = message.chat
         aps["thread-id"] = once
       end
       { token: device.token, notification: { title: message.title, body: message.body }, data: data,
-        android: { notification: android }, apns: apns }
+        android: { ttl: ttl, notification: android }, apns: apns }
     end
 
     # 200 is sent. A phone Firebase no longer knows (UNREGISTERED, or a token it calls invalid) is
@@ -120,7 +129,7 @@ module Push
     end
 
     def credentials
-      @credentials ||= Google::Auth.get_application_default([ SCOPE ])
+      @credentials ||= GoogleLogin.credentials(SCOPE)
     end
 
     def send_request(request)

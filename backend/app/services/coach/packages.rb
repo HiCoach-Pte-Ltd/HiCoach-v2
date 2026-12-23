@@ -61,7 +61,8 @@ module Coach
 
     # Deleting: it can't be bought again. Credit already bought from it stays.
     def remove!(id)
-      CoachLock.with(@coach) { find(id).update!(status: "deleted") }
+      # Deleted already (a second press after a lost answer) answers the same.
+      CoachLock.with(@coach) { find(id).update!(status: "deleted") } unless @coach.packages.exists?(id: id.to_s, status: "deleted")
       call
     end
 

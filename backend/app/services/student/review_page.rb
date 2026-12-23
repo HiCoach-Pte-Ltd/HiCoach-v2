@@ -80,7 +80,7 @@ module Student
     def written_line
       return unless review
 
-      "You rated #{coach_first_name} #{Reviews.stars(review.stars)}. Last changed #{Copy.day(review.updated_at)}."
+      "You rated #{coach_first_name} #{Reviews.stars(review.stars)}. Last changed #{Copy.past_day(review.updated_at, @now)}."
     end
 
     # Under "Post anonymously": who still sees the name. On a review that shows it now, that the coach may have

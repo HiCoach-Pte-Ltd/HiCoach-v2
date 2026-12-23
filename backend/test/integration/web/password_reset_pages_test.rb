@@ -39,9 +39,11 @@ class WebPasswordResetPagesTest < ActionDispatch::IntegrationTest
 
   test "the emailed code and a new password sign Lisa in, where she came from" do
     ask(LISA)
-    assert_select "p[role=status]", /If lisa.moh@example.sg has a HiCoach password, a code is on its way\s+to it. The code lasts 15 minutes./
+    assert_select "p[role=status]", /If lisa.moh@example.sg has a HiCoach password, HiCoach emails a code\s+to it. Each code lasts 15 minutes./
     assert_select "input[name=code][autocomplete=one-time-code][inputmode=numeric]:not([maxlength])"
-    assert_select "#code-rule", "8 digits."
+    assert_select "#code-rule", "8 digits. The email can take a few minutes. Look in your spam folder too."
+    # So that a phone saves the new password under the email, not under the code.
+    assert_select "input[type=email][autocomplete=username][readonly]:not([name])[value=?]", LISA
     assert_select "input[name=password][autocomplete=new-password][minlength='8']"
     assert_select "#password-rule", "8 characters or more."
 
@@ -60,6 +62,7 @@ class WebPasswordResetPagesTest < ActionDispatch::IntegrationTest
     assert_no_emails { ask("nobody@example.sg") }
     assert_select "h1", "Set a new password"
     assert_includes response.body, "If <strong>nobody@example.sg</strong> has a HiCoach password"
+    assert_select "p", /No email after a few minutes\?.*write to hello@hicoach\.app\./m
   end
 
   test "a wrong code and a short password come back to the form with the reason" do
@@ -71,7 +74,7 @@ class WebPasswordResetPagesTest < ActionDispatch::IntegrationTest
     finish(emailed_code == "11111111" ? "22222222" : "11111111")
     assert_redirected_to "/auth/reset?return_to=%2Fhome"
     follow_redirect!
-    assert_select "p.web-error[role=alert]", "That code is not right or has run out. Ask for a new one."
+    assert_select "p.web-error[role=alert]", "That code is not right or has run out. Type the one from the newest email, or ask for a new one."
     refute signed_in_as_lisa?
   end
 
@@ -102,12 +105,36 @@ class WebPasswordResetPagesTest < ActionDispatch::IntegrationTest
     follow_redirect!
     assert_select "header.web-head h1", "Forgot your password?"
     assert_select "header.web-head a[href='/home']", "Back"
-    assert_select ".web-detail > p.web-error[role=alert]:first-child", "That is the most codes for one email in a day. Try again tomorrow."
+    assert_select ".web-detail > p.web-error[role=alert]:first-child", "That is the most codes for one email in a day. The newest one works for 15 minutes. After that, try again tomorrow."
     assert_select "form[action='/auth/forgot'] input[name=email][value=?]", LISA
     assert_select "form[action='/auth/forgot'] button.web-button:not(.web-button-secondary)", "Email me a code"
 
     get "/auth/forgot", params: { return_to: "/home" }
     assert_select "form[action='/auth/forgot'] input[name=email][value=?]", ""
+  end
+
+  test "someone who closed the page to read the email types that code without asking for another" do
+    get "/auth/forgot"
+    assert_select "a", text: "I have a code already", count: 0
+    ask(LISA)
+    get "/auth/forgot", params: { return_to: "/home" }
+    assert_select "a.web-keep[href=?]", "/auth/reset?return_to=%2Fhome", text: "I have a code already"
+    get "/auth/reset", params: { return_to: "/home" }
+    finish(emailed_code)
+    assert signed_in_as_lisa?
+  end
+
+  test "Send a new code past the day's limit stays on the page, where the newest code still works" do
+    store = ActiveSupport::Cache::MemoryStore.new
+    ActionController::Base.cache_store.stub(:increment, ->(*args, **options) { store.increment(*args, **options) }) do
+      EmailCodeLimits::ASKS_AN_EMAIL_A_DAY.times { ask(LISA) }
+      post "/auth/forgot", params: { email: LISA, return_to: "/home", again: "1" }
+      assert_redirected_to "/auth/reset?return_to=%2Fhome"
+      follow_redirect!
+      assert_select "p.web-error[role=alert]", "That is the most codes for one email in a day. The newest one works for 15 minutes. After that, try again tomorrow."
+      finish(emailed_code)
+      assert signed_in_as_lisa?
+    end
   end
 
   test "a list where the email, the code or the password should be is refused" do
@@ -147,9 +174,9 @@ class WebPasswordResetPagesTest < ActionDispatch::IntegrationTest
     cookies[name] = jar[name]
   end
 
-  test "a code pasted with spaces around it or in it is the same code" do
+  test "a code pasted with a space, a full stop or an unseen character is the same code" do
     ask(LISA)
-    finish(" #{emailed_code.insert(4, " ")}\n")
+    finish("\u200b #{emailed_code.insert(4, " ")}.\n")
     assert signed_in_as_lisa?
   end
 

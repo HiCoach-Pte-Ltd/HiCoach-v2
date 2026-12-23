@@ -45,6 +45,7 @@ class _HolidayChangeDatesScreenState
   Widget build(BuildContext context) {
     final today = sgDay(ref.watch(clockProvider)());
     final draft = ref.watch(holidayChangeControllerProvider);
+    if (draft.holiday == null) return _NotPicked(id: widget.id);
     final controller = ref.read(holidayChangeControllerProvider.notifier);
     final first = draft.from ?? today;
     final shown = first.isBefore(today) ? today : first;
@@ -88,6 +89,23 @@ class _HolidayChangeDatesScreenState
   }
 }
 
+/// Opened by its address (the page reloaded in the browser): nothing says
+/// whether the holiday was being changed or removed, so back to the list.
+class _NotPicked extends StatelessWidget {
+  const _NotPicked({required this.id});
+
+  final String id;
+
+  @override
+  Widget build(BuildContext context) => HcInnerPage(
+    band: holidayBand(context),
+    fill: FilledButton(
+      onPressed: () => context.go(Routes.holidayDetails(id)),
+      child: const Text('See your holidays'),
+    ),
+  );
+}
+
 /// What removing the holiday, or its new dates, would do, before the coach
 /// confirms: lessons back on, lessons that stay cancelled, lessons the new
 /// days cancel, who is told. Every sentence is the API's.
@@ -120,7 +138,7 @@ class _HolidayChangeReviewScreenState
         controller.send,
       );
       if (mounted && stillOpen(this)) {
-        context.pushReplacement(Routes.holidayChangeDone(widget.id));
+        replacePage(context, Routes.holidayChangeDone(widget.id));
       } else {
         messenger
           ..hideCurrentSnackBar()
@@ -138,6 +156,7 @@ class _HolidayChangeReviewScreenState
   Widget build(BuildContext context) {
     final c = context.colors;
     final draft = ref.watch(holidayChangeControllerProvider);
+    if (draft.holiday == null) return _NotPicked(id: widget.id);
     final preview = draft.preview;
     final value = preview?.value;
     final removing = draft.removing;
@@ -146,9 +165,26 @@ class _HolidayChangeReviewScreenState
       body = const Center(child: CircularProgressIndicator());
     } else if (value == null) {
       final error = preview.error;
-      body = Text(
-        error is ApiError ? error.message : 'Something went wrong.',
-        style: HiCoachText.bodyText.copyWith(color: c.danger),
+      // The API refusing the change itself is not cured by asking again.
+      final refused =
+          error is ApiError && error.status >= 400 && error.status < 500;
+      body = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: HiCoachShape.space12,
+        children: [
+          Text(
+            error is ApiError ? error.message : "Couldn't check your holiday.",
+            style: HiCoachText.bodyText.copyWith(color: c.danger),
+          ),
+          if (!refused)
+            OutlinedButton(
+              onPressed: () => ref
+                  .read(holidayChangeControllerProvider.notifier)
+                  .preview()
+                  .then<void>((_) {}, onError: (Object _) {}),
+              child: const Text('Try again'),
+            ),
+        ],
       );
     } else {
       body = _ChangeReview(change: value);
@@ -238,12 +274,8 @@ class _ChangeReview extends StatelessWidget {
             change.warning!,
             style: HiCoachText.bodyStrong.copyWith(color: c.danger),
           ),
-        if (change.backLine != null) ...[
+        if (change.back.isNotEmpty) ...[
           const HcSectionLabel('Back on'),
-          Text(
-            change.backLine!,
-            style: HiCoachText.label.copyWith(color: c.ink),
-          ),
           HcList(
             children: [
               for (final l in change.back)
@@ -419,7 +451,9 @@ class HolidayChangeDoneScreen extends ConsumerWidget {
 }
 
 /// The lessons the change brought back or cancelled, then who was told. The
-/// API's own lines stand in when it sent no lessons.
+/// API's own lines stand in when it sent no lessons; beside lessons only the
+/// one about classes that stay cancelled is shown, which the review said in
+/// the same words and no list says.
 List<Widget> _doneLessons(HolidayChange change, HolidayChangeDone done) {
   final lessons = [
     if (change.back.isNotEmpty)
@@ -468,14 +502,16 @@ List<Widget> _doneLessons(HolidayChange change, HolidayChangeDone done) {
         ],
       ),
   ];
+  final lines = [
+    for (final line in done.lines)
+      if (lessons.isEmpty || change.whatHappens.contains(line)) line,
+  ];
   return [
-    if (lessons.isNotEmpty)
-      ...lessons
-    else if (done.lines.isNotEmpty)
+    ...lessons,
+    if (lines.isNotEmpty)
       HcList(
         children: [
-          for (final line in done.lines)
-            _DoneRow(kind: _Kind.note, title: line),
+          for (final line in lines) _DoneRow(kind: _Kind.note, title: line),
         ],
       ),
     if (done.told != null)

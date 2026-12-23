@@ -415,6 +415,46 @@ void main() {
     });
   });
 
+  testPhone('a coach with no weekly hours is sent to set them, and the times '
+      'are read again after', (t) async {
+    var set = false;
+    final app = await openPicker(
+      t,
+      optionsReply: (_) {
+        final body = example('coach_reschedule_options');
+        if (!set) {
+          body['next_free_date'] = null;
+          for (final Map<String, dynamic> d in body['days'] as List) {
+            d
+              ..['day_off'] = true
+              ..['hours'] = <Object>[]
+              ..['hours_line'] = null
+              ..['slots'] = <Object>[]
+              ..['no_free_line'] = null
+              ..['next_free'] = null;
+          }
+        }
+        return jsonReply(200, body);
+      },
+    );
+    expect(
+      find.text(
+        "You haven't set your weekly hours yet, so there are no times to "
+        'pick here.',
+      ),
+      findsOneWidget,
+    );
+    await t.tap(find.text('Set your hours'));
+    await t.pumpAndSettle();
+    final router = app.container.read(routerProvider);
+    expect(router.state.uri.path, Routes.setupHours);
+    set = true;
+    router.pop();
+    await t.pumpAndSettle();
+    expect(find.text('Set your hours'), findsNothing);
+    expect(find.text('9:00 am'), findsOneWidget);
+  });
+
   testPhone('button disabled while sending', (t) async {
     final gate = Completer<void>();
     final app = await openPicker(t, proposeReply: sentReply);
@@ -467,6 +507,33 @@ void main() {
       app.requestsTo('GET', '/api/v1/coach/lessons/$lessonId'),
       hasLength(2),
     );
+  });
+
+  testPhone('with no signal the picked time stays, to be sent again', (
+    t,
+  ) async {
+    var loads = 0;
+    await openPicker(
+      t,
+      optionsReply: (_) {
+        loads++;
+        return jsonReply(200, example('coach_reschedule_options'));
+      },
+      proposeReply: offline,
+    );
+    await t.tap(find.text('9:00 am'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Send Sun 13 Dec, 9:00 am to Lisa'));
+    await t.pumpAndSettle();
+    expect(
+      find.text(
+        'Could not reach HiCoach. Check your connection and try again.',
+      ),
+      findsOneWidget,
+    );
+    // Nothing was sent, so nothing can have changed.
+    expect(find.text('Send Sun 13 Dec, 9:00 am to Lisa'), findsOneWidget);
+    expect(loads, 1);
   });
 
   testPhone('Close while sending: a failed call still reloads the lesson', (

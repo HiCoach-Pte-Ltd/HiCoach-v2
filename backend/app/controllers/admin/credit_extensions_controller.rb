@@ -14,7 +14,7 @@ module Admin
                   notice: "#{batch.payer.name}'s #{batch.sport.name.downcase} credit with #{batch.coach_profile.user.name} " \
                           "now lasts until #{to.strftime('%a %-d %b %Y')}."
     rescue Refused => e
-      redirect_to admin_student_path(batch.payer, anchor: "money"), alert: e.message
+      redirect_to admin_student_path(batch.payer, anchor: "money"), **refusal(e)
     end
   end
 end

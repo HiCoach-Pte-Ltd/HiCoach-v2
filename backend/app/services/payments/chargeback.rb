@@ -72,6 +72,16 @@ module Payments
         return "#{now}Wait until the dispute is over. If it is won or dropped, send it then. If it is lost, this page says what to do."
       end
 
+      # Accepting an enquiry (RFI) means that HiCoach refunds it there.
+      if paid.card_disputes.any? { _1.stage == "RFI" && _1.status == "ACCEPTED" }
+        return "HiCoach accepted the bank's enquiry about this payment at Airwallex, and its refund is made there, so #{sum} can't be sent from here: " \
+               "#{name} could get it twice. Check in Airwallex's web app that #{name} got it, or refund it there. Then mark it settled by hand." if taken.empty?
+        # Beside another dispute of the payment that the bank won.
+        return "#{bank}, which is all of it, so the #{sum} isn't sent any more." if taken.sum(&:amount_cents) >= (refund.card_payment ? paid.charged_cents : paid.taken_cents)
+
+        return "#{bank}, and HiCoach accepted an enquiry about it too, so #{sum} can't be sent from here. Check in Airwallex's web app what " \
+               "#{name} got, then settle by hand what is still #{name}'s."
+      end
       return if taken.empty?
 
       if refund.card_payment then covered = beyond_coach(paid)
@@ -212,7 +222,7 @@ module Payments
       return unless payment || purchase || month
 
       coach = payment ? payment.occasion.coach_profile : (purchase || month).coach_profile
-      CoachLock.with(coach) do
+      settled = CoachLock.with(coach) do
         # Asked again under the lock: the first answer only said whose lock to take. Of two messages
         # about one dispute, whichever writes last then writes what Airwallex said last, not an older answer.
         told = told_it_may_come_back?
@@ -229,6 +239,8 @@ module Payments
         tell_lost(dispute, coach) if told && dispute.over? && dispute.money_taken?
         dispute
       end
+      purchase&.card_refunds&.each { ::Packages::PayBack.follow_up(_1) }
+      settled
     end
 
     private

@@ -37,6 +37,7 @@ module Coach
     end
 
     def coach_name = @coach.user.name
+    def coach_page = WebAddress.shown(@coach.booking_page_url)
     def from = Date.new(@year, 1, 1)
     def to = so_far? ? @today : Date.new(@year, 12, 31)
     def paid = months.sum(&:paid)
@@ -80,8 +81,16 @@ module Coach
         lesson&.card_payments&.find { _1.status == "charged" }&.earned_from_cents || lesson&.unpaid_charge&.amount_cents || earning.amount_cents
       when "class_month" then earning.group_class_place&.month_share&.cents || earning.amount_cents
       when "package_upfront", "package_credit_used", "package_credit_expired" then package_shares.fetch(earning.id, earning.amount_cents)
+      when "refund" then never_paid_cents(earning.lesson) || earning.amount_cents
       else earning.amount_cents
       end
+    end
+
+    # HiCoach paid the coach for a lesson the student owed, then decided that nobody pays (Disagreements::GiveBack): what was
+    # counted as paid goes off again, not only the coach's part of it.
+    def never_paid_cents(lesson)
+      owed = lesson&.unpaid_charge
+      -owed.amount_cents if owed&.paid_to == UnpaidCharge::NOBODY
     end
 
     # { earning id => cents }: each payment out of a package's price, in step with what the coach has

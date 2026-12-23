@@ -257,6 +257,28 @@ class GoogleCalendarWriteLessonsTest < ActiveSupport::TestCase
     end
   end
 
+  test "a calendar Google answers slowly for is left after a minute; what was written stays, and the next run writes the rest" do
+    google do |fake|
+      limits = []
+      really_insert = fake.method(:insert_event)
+      slow = lambda do |*args|
+        limits << GoogleCalendar.seconds_left
+        raise GoogleCalendar::Unavailable, "Google took too long" if limits.size > 1
+
+        really_insert.call(*args)
+      end
+      fake.stub(:insert_event, slow) { CalendarEventsJob.perform_now(connection.id, now: now) }
+      assert_equal 2, limits.size
+      assert(limits.all? { _1 && _1 <= 60 })
+      assert_equal 1, connection.calendar_events.count
+
+      CalendarEventsJob.perform_now(connection.id, now: now)
+      titles = fake.titles(calendar)
+      assert_operator titles.size, :>, 1
+      assert_equal connection.calendar_events.count, titles.size
+    end
+  end
+
   # HiCoach can't clear the calendar while Google is down or once its access has gone, and Google can make an
   # event although its answer never comes.
   test "events HiCoach no longer knows are taken away, so no lesson is there twice; the coach's own stay" do
@@ -365,6 +387,20 @@ class GoogleCalendarWriteLessonsTest < ActiveSupport::TestCase
       assert_equal "left", GoogleCalendar::Disconnect.new(daniel).call(now: now)
       assert_not CalendarConnection.exists?(user: daniel)
       assert_equal "gone", GoogleCalendar::Disconnect.new(daniel).call(now: now), "nothing was connected"
+    end
+  end
+
+  test "another Google account: connecting says where the lessons in the first one are" do
+    google do |fake|
+      write
+      lisa_shares_it
+      fake.calendar_list = [ GoogleCalendar::Calendar.new(id: "daniel.work@example", name: "Work", main: true) ]
+      fake.stub(:delete_event, ->(*) { raise GoogleCalendar::Unavailable, "down" }) do
+        assert_equal "connected_soon", GoogleCalendar::Connect.new(daniel, code: "c", now: now).call
+      end
+      # Nothing of Daniel's was in the second yet.
+      fake.calendar_list = [ GoogleCalendar::Calendar.new(id: "daniel.third@example", name: "Third", main: true) ]
+      assert_equal "connected", GoogleCalendar::Connect.new(daniel, code: "c", now: now).call
     end
   end
 

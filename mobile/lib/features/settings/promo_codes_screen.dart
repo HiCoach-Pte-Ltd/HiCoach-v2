@@ -7,14 +7,15 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
+import '../../core/widgets/dialogs.dart';
 import '../setup/setup_scaffold.dart' show SetupLoading;
 import 'promo_codes.dart';
 import 'rates_screen.dart' show SettingsPage;
 
 /// The coach's "Promo codes" (spec, "Promo codes"; slice 11, piece 12), from
 /// "Your profile and settings": each code with what it takes off, what it
-/// works on, how often it was used and what a lesson then brings, the newest
-/// first. A running code can be stopped, after a question; the button adds
+/// works on, how often it was used and what a lesson then brings, the ones
+/// students can type first. A running code can be stopped, after a question; the button adds
 /// another. Every word but Back and the loading failure is the API's.
 class PromoCodesScreen extends ConsumerStatefulWidget {
   const PromoCodesScreen({super.key});
@@ -32,17 +33,15 @@ class _PromoCodesScreenState extends ConsumerState<PromoCodesScreen> {
     final sure = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(code.code),
+        scrollable: true,
+        title: HcDialogTitle(code.code),
         content: Text(words.line),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
             child: Text(words.no),
           ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(words.yes),
-          ),
+          HcDangerAnswer(words.yes),
         ],
       ),
     );

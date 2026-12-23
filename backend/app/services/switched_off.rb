@@ -17,6 +17,8 @@
 #
 # The other side is told in the app only, once for each lesson and once for each weekly lesson
 # (lesson_cancelled_account_off), and by the class notices there are (class_left, class_cancelled).
+# Someone whose card was charged early for a lesson link they hadn't accepted yet is told that it is credit now
+# (link_money_back), on the phone too.
 # Switching on again brings nothing back.
 #
 # The account is switched off first, on its own, and this closing follows (Recommended: Claude's
@@ -34,6 +36,9 @@ module SwitchedOff
   NOTICE = "lesson_cancelled_account_off".freeze
   # Said to staff where a lesson cancelled this way is listed in the admin panel.
   SENTENCE = "Cancelled because the account was switched off. Nothing is charged.".freeze
+  # The same for staff, and for the coach, of a lesson whose money had been taken already and came back as credit (Payments::TakenEarly.came_back?).
+  SENTENCE_ONLY = "Cancelled because the account was switched off.".freeze
+  CANCELLED = "HiCoach cancelled this lesson.".freeze
   # Said to the student and to the coach, in every case (Claude's choice, 12 Dec 2026). It never says
   # whose account: a student who reads "the account" can take it as their own, and nobody is told that
   # someone else's account was switched off.
@@ -255,11 +260,12 @@ module SwitchedOff
           next unless Booked::OPEN_SERIES.include?(series.reload.status) && off?(series)
 
           weeks = @booked.lessons.where(recurring_series_id: series.id).order(:starts_at).to_a
+          paid = LessonLinks::MoneyBack.waiting(weeks)
           weeks.each { cancel(_1) }
           write(series, status: "cancelled")
           # One on a week that has started goes too: nothing is left to move.
           withdraw_moves(Lesson.where(recurring_series_id: series.id))
-          tell(weeks, series)
+          tell(weeks, series, paid)
         end
       end
     end
@@ -269,9 +275,10 @@ module SwitchedOff
       @booked.lessons.order(:starts_at).each do |lesson|
         closed = one(lesson, lesson.coach_profile) do
           if open?(lesson)
+            paid = LessonLinks::MoneyBack.waiting([ lesson ])
             cancel(lesson)
             withdraw_moves(Lesson.where(id: lesson.id))
-            tell([ lesson ], nil)
+            tell([ lesson ], nil, paid)
           end
           true
         end
@@ -302,9 +309,11 @@ module SwitchedOff
     # the step is recorded, the other side is told. The report names the lesson and what couldn't be done.
     def force(lesson)
       coach = lesson.coach_profile
+      paid = []
       forced = one(lesson, coach) do
         next unless open?(lesson)
 
+        paid = LessonLinks::MoneyBack.waiting([ lesson ])
         Cancellation.upsert({ lesson_id: lesson.id, reason: REASON, inside_window: @now > lesson.cancellation_window_closes_at,
                               cancelled_at: @now }, unique_by: :lesson_id)
         lesson.update_columns(status: "cancelled", updated_at: @now)
@@ -315,19 +324,26 @@ module SwitchedOff
       one(lesson, coach) { Credits::Settle.new(lesson.reload, now: @now).call }
       one(lesson, coach) { PromoCodes::Uses.settle(lesson.reload, now: @now) }
       one(lesson, coach) { LessonEvent.record!(lesson, "cancelled", at: @now, user: nil, data: { reason: REASON }) }
-      one(lesson, coach) { tell([ lesson ], nil) }
+      one(lesson, coach) { tell([ lesson ], nil, paid) }
     end
 
-    # The coach and the one who pays, whichever of them still has an account to read it in.
-    def tell(lessons, series)
+    # The coach and the one who pays, whichever of them still has an account to read it in. paid: the money that was
+    # taken early for these lessons (Payments::TakenEarly) and is credit now. The payer's notice says it of theirs: for a
+    # weekly lesson with line, for one lesson Push::Words adds it. Anyone else whose card paid gets a notice of it: a new
+    # student's lesson link has no payer yet.
+    def tell(lessons, series, paid)
       about = series || lessons.first
       starts_at = lessons.first&.starts_at || series.first_starts_at
       data = { starts_at: starts_at.in_time_zone.iso8601, weekly: !series.nil?, learner_name: about.learner.name,
                coach_name: about.coach_profile.user.name,
                lessons: lessons.map { { starts_at: _1.starts_at.in_time_zone.iso8601, ends_at: _1.ends_at.in_time_zone.iso8601 } } }
+      theirs, others = paid.partition { _1.payer_id == about.payer_id }
+      line = theirs.select { series && _1.reload.status == "credited" }.map { Payments::TakenEarly.came_back_line(_1) }.join(" ").presence
       [ about.coach_profile.user, about.payer ].compact.uniq.reject { Identity::Access.refused?(_1) }.each do |user|
-        Notify.record(user: user, kind: NOTICE, lesson: (lessons.first unless series), series: series, data: data)
+        Notify.record(user: user, kind: NOTICE, lesson: (lessons.first unless series), series: series,
+                      data: { **data, line: (line if user == about.payer) }.compact)
       end
+      LessonLinks::MoneyBack.tell(others)
     end
 
     def leave_classes
@@ -402,7 +418,13 @@ module SwitchedOff
   # while it is off, for staff: [{ starts_at, what, cents, lesson, subject }], soonest first (subject:
   # the lesson, or the place in a class). Once the account is switched on again the jobs charge these as
   # they charge any other (CardChargesJob, ClassPaymentsJob). One HiCoach covered (cover) is owed instead.
+  # A lesson taught is listed for what is left once credit the payer got since is used, as cover uses it first.
   def self.not_charged(user, now:)
+    waiting(user, now: now) { Credits::Settle.would_hold(_1, now: now) if _1.status == "confirmed" }
+  end
+
+  # The same as the lessons stand. The block: the minutes of credit to count for one, nil for what it has.
+  def self.waiting(user, now:)
     return [] unless Payments.on?
 
     lessons = Lesson.where(payer: user, status: "confirmed", ends_at: ..now).to_a +
@@ -412,11 +434,12 @@ module SwitchedOff
                             .reject { _1.card_payments.exists?(status: "charged") || _1.unpaid_charge }
     rows = lessons.map do |lesson|
       { starts_at: lesson.starts_at, what: lesson.status == "cancelled" ? "Lesson cancelled late" : "Lesson taught",
-        cents: Lessons::Payment.new(lesson, now: now).card_cents, lesson: lesson, subject: lesson }
+        cents: Lessons::Payment.new(lesson, now: now, credit: (yield lesson if block_given?)).card_cents, lesson: lesson, subject: lesson }
     end
     rows += places.map { { starts_at: _1.group_class.starts_at, what: "Group class", cents: GroupClasses::Price.place_cents(_1), subject: _1 } }
     rows.select { _1[:cents].positive? }.sort_by { _1[:starts_at] }
   end
+  private_class_method :waiting
 
   # Those of these logins that not_charged may list something for, so a page about many accounts asks
   # about few.
@@ -453,7 +476,7 @@ module SwitchedOff
 
       payer = User.uncached { User.lock("FOR SHARE").find(subject.payer_id) }
       raise Admin::Refused, "#{payer.name}'s account is switched on, so HiCoach charges the card as usual." unless Identity::Access.refused?(payer)
-      unless not_charged(payer, now: now).any? { _1[:subject] == subject }
+      unless waiting(payer, now: now).any? { _1[:subject] == subject }
         raise Admin::Refused, "That #{what} isn't waiting to be charged any more."
       end
 

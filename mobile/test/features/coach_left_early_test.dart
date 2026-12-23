@@ -236,6 +236,27 @@ void main() {
       expect(find.text('Saved.'), findsOneWidget);
     });
 
+    // Its page would have said it (the class's own tests).
+    testPhone('a class cancelled after leaving is told', (t) async {
+      final app = await links.open(
+        t,
+        classes.classApp(
+          reply: (o) => o.method == 'POST'
+              ? jsonReply(200, classes.cancelledAnswer('Class cancelled.'))
+              : null,
+        ),
+        Routes.groupClass(classes.classId),
+      );
+      await links.tapText(t, 'Cancel class');
+      await answeredAfter(
+        t,
+        app,
+        find.text('Cancel this class'),
+        () => home(t, app),
+      );
+      expect(find.text('Class cancelled.'), findsOneWidget);
+    });
+
     testPhone('an answer refused after leaving is told', (t) async {
       final app = await links.open(
         t,
@@ -471,7 +492,7 @@ void main() {
         );
         expect(find.byKey(const ValueKey('rule-surcharges')), findsOneWidget);
         expect(
-          refuses ? refused : find.text('Distance surcharges saved'),
+          refuses ? refused : find.text('Distance surcharges saved.'),
           findsOneWidget,
         );
       });
@@ -527,7 +548,7 @@ void main() {
       await answeredAfter(
         t,
         app,
-        find.widgetWithText(TextButton, 'Stop teaching Tennis'),
+        find.widgetWithText(OutlinedButton, 'Stop teaching Tennis'),
         () => home(t, app),
       );
       expect(refused, findsOneWidget);
@@ -613,7 +634,7 @@ void main() {
       await answeredAfter(
         t,
         app,
-        find.widgetWithText(TextButton, 'Stop teaching Pickleball'),
+        find.widgetWithText(OutlinedButton, 'Stop teaching Pickleball'),
         () => home(t, app),
       );
       expect(refused, findsOneWidget);

@@ -174,7 +174,7 @@ class WebBookingPagePackagesTest < ActionDispatch::IntegrationTest
       follow_redirect!
       assert_includes response.body, "10 hours of tennis"
       assert_includes response.body, "S$955 · S$95.50 an hour"
-      assert_includes response.body, "It pays for your tennis lessons with Daniel, of any length, until it is used up."
+      assert_includes response.body, "It pays for your tennis lessons in person with Daniel, of any length, until it is used up."
       assert_includes response.body, "Get this package"
 
       # Picked again (the back button, a second click): the same link, not another.
@@ -195,7 +195,7 @@ class WebBookingPagePackagesTest < ActionDispatch::IntegrationTest
         post "/p/#{link.display_code}/buy"
         get "/p/#{link.display_code}"
         assert_includes response.body, "Your package is bought"
-        assert_includes response.body, "Daniel has been told. You now have 10 h of tennis credit, expires 11 Dec 2027."
+        assert_includes response.body, "Daniel has been told. You now have 10 h of tennis credit. It expires on 11 Dec 2027."
 
         purchase = PackagePurchase.sole
         assert_equal [ link, lisa, "paid", 95_500, 10, 95_500, 52, "per_lesson", true ],
@@ -319,6 +319,7 @@ class WebBookingPagePackagesTest < ActionDispatch::IntegrationTest
       post "/p/#{link.display_code}/buy"
       listed = Coach::PackageLinks.new(coach, now: Time.current).call.sole
       assert_equal [ link.id, "Lisa Moh", "bought", "Bought Sat 12 Dec for S$955" ], listed.values_at(:id, :student, :status, :line)
+      assert_equal "Bought Sat 12 Dec 2026 for S$955", Coach::PackageLinks.new(coach, now: t("2027-01-02 09:00")).call.sole[:line]
     end
   end
 end

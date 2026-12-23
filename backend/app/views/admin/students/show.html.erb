@@ -10,6 +10,8 @@
   <% if (ways = Admin::SignIns.ways_line(user)) %><%= ways %> · <% end %>Joined <%= sg_time(user.created_at) %> ·
   <%= user.last_seen_at ? "Last seen #{sg_time(user.last_seen_at)}" : "Not seen since this was recorded" %></p>
 
+<% if (unanswered = Admin::SignIns.unanswered_line(user)) %><p class="admin-hint"><%= unanswered %></p><% end %>
+
 <%= render "admin/shared/account_switch", user: user %>
 
 <section class="admin-card" id="booking">
@@ -18,12 +20,12 @@
     <p><%= user.name %> can't book, confirm a lesson link, buy a package or join a class. Stopped by <%= stop.stopped_by.name %>,
       <%= sg_time(stop.stopped_at) %>: <span class="admin-text"><%= stop.reason %></span></p>
     <%= button_to "Let them book again", admin_student_booking_stop_path(user), method: :delete, class: "admin-button admin-button-secondary",
-                  form: { onsubmit: "return confirm('#{j "Let #{user.name} book again? Nobody is told: tell them in WhatsApp."}')" } %>
+                  form: { data: { ask: "Let #{user.name} book again? Nobody is told: #{tell_them(user)}." } } %>
   <% elsif Identity::Access.closed?(user) %>
     <p class="admin-hint">The account is closed, so <%= user.name %> can't book.</p>
   <% else %>
     <p class="admin-hint">Stopping <%= user.name %> booking keeps lessons already booked, weekly ones included, and charges them as usual.
-      They can still move or cancel them. Coaches aren't told, and nor is <%= user.name %>: tell them in WhatsApp.</p>
+      They can still move or cancel them. Coaches aren't told, and nor is <%= user.name %>: <%= tell_them(user) %>.</p>
     <%= form_with url: admin_student_booking_stop_path(user), method: :post, class: "admin-inline-form" do %>
       <label class="admin-field">
         <span class="admin-label">Why can't they book?</span>
@@ -75,7 +77,7 @@
       <% @page.children.each do |child| %>
         <% others = @page.other_parents.fetch(child.id, []) %>
         <li><%= child.name %><% if child.birth_year %>, born <%= child.birth_year %><% end %><% if others.any? %>.
-          Also a parent: <%= to_sentence(others.map { link_to(_1.name, admin_student_path(_1)) }) %><% end %></li>
+          Also a parent: <%= to_sentence(others.map { person_link(_1) }) %><% end %></li>
       <% end %>
     </ul>
   <% else %>
@@ -115,11 +117,9 @@
             <td><%= Copy.duration(batch.left_minutes) %></td>
             <td><%= batch.expires_on.strftime("%a %-d %b %Y") %></td>
             <td>
-              <% extend_to = [ j("Make #{user.name}'s #{batch.sport.name.downcase} credit with #{batch.coach_profile.user.name} last until "),
-                               j("? #{user.name} is told, and it can't be made shorter again.") ] %>
               <%= form_with url: admin_credit_batch_extension_path(batch), method: :post, class: "admin-row-form",
-                            html: { onsubmit: "return confirm('#{extend_to.first}' + this.expires_on.valueAsDate.toLocaleDateString('en-GB', " \
-                                              "{ timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' }) + '#{extend_to.last}')" } do %>
+                            data: { ask: "Make #{user.name}'s #{batch.sport.name.downcase} credit with #{batch.coach_profile.user.name} last until {expires_on}? " \
+                                         "#{user.name} is told, and it can't be made shorter again." } do %>
                 <label class="admin-field">
                   <span class="admin-label">New last day</span>
                   <input type="date" name="expires_on" required min="<%= (batch.expires_on + 1).iso8601 %>" max="<%= @page.extend_until.iso8601 %>">
@@ -139,6 +139,17 @@
     <p class="admin-hint">Extending moves no money. <%= user.name %> is told; the coach sees the new date. Credit that has expired can't be extended: the coach may already have been paid for it.</p>
   <% else %>
     <p class="admin-muted">No credit left to book with.</p>
+  <% end %>
+  <% if @page.past_credit.any? %>
+    <% newest, older = @page.past_credit.partition.with_index { |_, index| index < Admin::Students::PAST_CREDIT_SHOWN } %>
+    <h3 class="admin-table-title" id="credit-gone">Credit with nothing left to book</h3>
+    <%= render "past_credit", batches: newest, label: "Credit with nothing left to book" %>
+    <% if older.any? %>
+      <details>
+        <summary>Older credit (<%= older.size %>)</summary>
+        <%= render "past_credit", batches: older, label: "Older credit" %>
+      </details>
+    <% end %>
   <% end %>
   <% if @page.extensions.any? %>
     <ul class="admin-list">
@@ -197,9 +208,7 @@
         </tbody>
       </table>
       </div>
-      <% if title == "Past lessons" && lessons.size == Admin::Students::PAST_SHOWN %>
-        <p class="admin-hint">The last <%= Admin::Students::PAST_SHOWN %> are shown. <%= link_to "Find an older one", admin_lessons_path(q: user.email) %></p>
-      <% end %>
+      <%= cut_short lessons, "last", link_to("Find an older one", admin_lessons_path(q: user.email)) %>
     <% else %>
       <p class="admin-muted"><%= none %></p>
     <% end %>

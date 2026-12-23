@@ -37,6 +37,7 @@ class CoachProfile < ApplicationRecord
   has_many :coach_students, dependent: :destroy
   has_many :student_notes, dependent: :destroy
   has_many :weekly_availabilities, dependent: :destroy
+  has_many :single_date_hours, class_name: "SingleDateHours", dependent: :delete_all
   has_many :coach_holidays, dependent: :destroy
   has_many :day_hours, class_name: "CoachDayHours", dependent: :delete_all
   has_many :coach_earnings, dependent: :destroy
@@ -74,6 +75,13 @@ class CoachProfile < ApplicationRecord
   validates :bio, length: { maximum: BIO_LENGTH }, if: :bio_changed?
   validate :tags_are_known
   validate :surcharge_tiers_in_order
+
+  # The coach's hours on that Singapore date, as [start_minute, end_minute] pairs, earliest first: the date's own
+  # (SingleDateHours) when it has any, else the usual ones of its weekday. Holidays are not looked at.
+  def hours_on(date)
+    own = single_date_hours.select { _1.on == date }
+    (own.presence || weekly_availabilities.select { _1.weekday == date.cwday }).map { [ _1.start_minute, _1.end_minute ] }.sort
+  end
 
   # What a lesson or series takes from the coach's settings when it is booked and then keeps (rule 11
   # of the plan review): the cancellation window and the weather step.

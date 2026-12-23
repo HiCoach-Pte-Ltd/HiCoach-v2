@@ -13,6 +13,7 @@ import '../../core/format/sg_format.dart';
 import '../../core/models/short_name.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/day_strip.dart';
+import '../../core/widgets/label_and_value.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
@@ -193,6 +194,14 @@ class _RescheduleScreenState extends ConsumerState<RescheduleScreen> {
       if (mounted) _leave();
     } on ApiError catch (e) {
       if (e.status == 401) return;
+      if (neverSent(e) && mounted) {
+        // Nothing has changed: what was picked stays, to be sent again.
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(e.message)));
+        setState(() => _sending = false);
+        return;
+      }
       _failed(messenger, container, e.message);
     } on FormatException {
       _failed(
@@ -402,7 +411,7 @@ class _Picker extends ConsumerWidget {
     final days = options.days;
     final shown = days.isEmpty ? null : _shown;
     final booked = SgFormat.toSingapore(lesson.startsAt);
-    final place = lesson.locationName;
+    final place = lesson.placeLine;
     final today = () {
       final t = SgFormat.toSingapore(ref.watch(clockProvider)());
       return DateTime.utc(t.year, t.month, t.day);
@@ -457,6 +466,8 @@ class _Picker extends ConsumerWidget {
             )
           else if (error != null)
             _Failed(error: error!, onRetry: onRetry)
+          else if (options.noHours)
+            _NoHours(onSet: onRetry)
           else
             _Times(
               options: options,
@@ -606,6 +617,34 @@ class _Week extends StatelessWidget {
   }
 }
 
+/// A coach with no weekly hours has no time to pick on any day: says so, and
+/// opens the hours. [onSet] reads the times again on the way back.
+class _NoHours extends StatelessWidget {
+  const _NoHours({required this.onSet});
+
+  final VoidCallback onSet;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    spacing: HiCoachShape.space12,
+    children: [
+      Text(
+        "You haven't set your weekly hours yet, so there are no times to pick "
+        'here.',
+        style: HiCoachText.label.copyWith(color: context.colors.ink),
+      ),
+      OutlinedButton(
+        onPressed: () async {
+          await context.push(Routes.fromSettings(Routes.setupHours));
+          if (context.mounted) onSet();
+        },
+        child: const Text('Set your hours'),
+      ),
+    ],
+  );
+}
+
 class _Times extends StatelessWidget {
   const _Times({
     required this.options,
@@ -626,26 +665,25 @@ class _Times extends StatelessWidget {
     final c = context.colors;
     final slots = day.slots;
     final next = day.nextFree;
+    final heading = HcSectionLabel(
+      '${SgFormat.day(day.date)} · ${options.lengthLine}',
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: HiCoachShape.space8,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.baseline,
-          textBaseline: TextBaseline.alphabetic,
-          children: [
-            Expanded(
-              child: HcSectionLabel(
-                '${SgFormat.day(day.date)} · ${options.lengthLine}',
-              ),
+        if (slots.isEmpty)
+          heading
+        else
+          HcLabelAndValue(
+            gap: 0,
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            label: heading,
+            value: Text(
+              'Crossed out: busy',
+              style: HiCoachText.caption.copyWith(color: c.grey),
             ),
-            if (slots.isNotEmpty)
-              Text(
-                'Crossed out: busy',
-                style: HiCoachText.caption.copyWith(color: c.grey),
-              ),
-          ],
-        ),
+          ),
         Text(
           day.offWord ?? day.hoursLine ?? '',
           style: HiCoachText.caption.copyWith(color: c.grey),

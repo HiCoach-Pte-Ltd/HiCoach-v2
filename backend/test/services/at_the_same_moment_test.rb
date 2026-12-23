@@ -27,7 +27,8 @@ class AtTheSameMomentTest < ActiveSupport::TestCase
     request = anns
     answers = at_once(-> { Requests::TakeBack.new(ann, Lesson.find(request.id), now: now - 1).call },
                       -> { Requests::AcceptBooking.new(mia, request, now: now - 1).call }, -> { Requests::Lapse.new(now: now).call })
-    assert_equal [ :done, Copy.refusal("not_waiting"), :done ], answers
+    # In the order they finished, which can be any: who won is what the lesson says.
+    assert_equal({ :done => 2, Copy.refusal("not_waiting") => 1 }, answers.tally)
     assert_equal [ "cancelled", [ "request_withdrawn" ] ], [ anns.status, Cancellation.pluck(:reason) ]
     assert_books("2027-01-07 12:00")
     assert_empty @bank.captured
@@ -287,6 +288,7 @@ class AtTheSameMomentTest < ActiveSupport::TestCase
     @link = PackageLink.create!(coach_profile: @mia, package: @package)
     travel 1.minute
     last_hours = lambda do
+      travel 1.second
       book_for(@ann, "2027-01-07 10:00")
       book_for(@ann, "2027-01-08 10:00")
       renews.call
@@ -294,7 +296,7 @@ class AtTheSameMomentTest < ActiveSupport::TestCase
     # Her press is refused while the renewal is still going on, or once it is done.
     refused, renewed = as_the_card_is_held(buys, last_hours).partition { _1 != :done }
     assert_equal [ :done ], renewed
-    assert_includes [ Copy.refusal("package_renewing"), Copy.refusal("package_stopped") ], refused.sole
+    assert_includes [ Copy.refusal("package_renewing"), Copy.refusal("package_renewed") ], refused.sole
     assert_package_paid_once
     assert @first.reload.renewal.paid?
   end

@@ -1,10 +1,10 @@
 module Admin
   # Staff adding a penalty point to a coach, or removing one, with a reason (Admin::PenaltyPoints).
   class PenaltyPointsController < BaseController
-    # POST /coaches/:coach_id/penalty_points {note}
+    # POST /coaches/:coach_id/penalty_points {note, press}
     def create
       act do
-        PenaltyPoints.new(coach, by: current_staff).add!(text_param(:note))
+        PenaltyPoints.new(coach, by: current_staff).add!(text_param(:note), press: text_param(:press))
         "Point added. #{coach.user.name} has #{points_line}."
       end
     end
@@ -29,7 +29,7 @@ module Admin
     def act
       redirect_to admin_coach_path(coach, anchor: "points"), notice: yield
     rescue Refused => e
-      redirect_to admin_coach_path(coach, anchor: "points"), alert: e.message
+      redirect_to admin_coach_path(coach, anchor: "points"), **refusal(e)
     end
   end
 end

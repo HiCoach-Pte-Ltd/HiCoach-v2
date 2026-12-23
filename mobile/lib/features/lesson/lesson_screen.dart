@@ -8,12 +8,12 @@ import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
-import '../../core/layout/wide_layout.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/models/lesson_card.dart' show LessonStatus;
 import '../../core/models/short_name.dart';
 import '../../core/sharing/sharing.dart';
+import '../../core/widgets/answer_pair.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/lesson_action_bar.dart';
@@ -137,14 +137,16 @@ String? _recipient(LessonDetails details) {
   return learner == 'New student' ? null : _firstName(learner);
 }
 
-/// "Sat 12 Dec, 9:00 to 10:00 am"; past midnight it says the day it ends.
-String _range(DateTime start, DateTime end) {
+/// "Sat 12 Dec, 9:00 to 10:00 am"; past midnight it says the day it ends. With
+/// [now], a lesson of an earlier year says its year.
+String _range(DateTime start, DateTime end, {DateTime? now}) {
   final s = SgFormat.toSingapore(start);
   final e = SgFormat.toSingapore(end);
   final sameDay = s.year == e.year && s.month == e.month && s.day == e.day;
+  final day = now == null ? SgFormat.day(s) : SgFormat.pastDay(s, now);
   return sameDay
-      ? '${SgFormat.day(s)}, ${SgFormat.times(s, e)}'
-      : '${SgFormat.day(s)}, ${SgFormat.time(s)} to '
+      ? '$day, ${SgFormat.times(s, e)}'
+      : '$day, ${SgFormat.time(s)} to '
             '${SgFormat.day(e)}, ${SgFormat.time(e)}';
 }
 
@@ -760,7 +762,6 @@ class _AnswerRescheduleState extends ConsumerState<_AnswerReschedule> {
     final c = context.colors;
     final times = widget.reschedule.times;
     final waitsForPick = times != null && _picked == null;
-    final large = HcLayout.largeTextOf(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: HiCoachShape.space8,
@@ -784,35 +785,20 @@ class _AnswerRescheduleState extends ConsumerState<_AnswerReschedule> {
             ],
           ),
         ],
-        // With large text the two go one under another, the answer that
-        // moves the lesson on top: side by side, "Decline" split.
-        Flex(
-          direction: large ? Axis.vertical : Axis.horizontal,
-          verticalDirection: large
-              ? VerticalDirection.up
-              : VerticalDirection.down,
-          crossAxisAlignment: large
-              ? CrossAxisAlignment.stretch
-              : CrossAxisAlignment.center,
-          spacing: HiCoachShape.space8,
-          children: [
-            Expanded(
-              flex: large ? 0 : 10,
-              child: OutlinedButton(
-                onPressed: _sending ? null : () => _answer(accept: false),
-                child: const Text('Decline'),
-              ),
+        HcAnswerPair(
+          decline: OutlinedButton(
+            onPressed: _sending ? null : () => _answer(accept: false),
+            style: OutlinedButton.styleFrom(
+              padding: const EdgeInsets.all(HiCoachShape.space12),
             ),
-            Expanded(
-              flex: large ? 0 : 16,
-              child: FilledButton(
-                onPressed: _sending || waitsForPick
-                    ? null
-                    : () => _answer(accept: true),
-                child: Text(_sending ? 'Sending…' : 'Accept new time'),
-              ),
-            ),
-          ],
+            child: const Text('Decline'),
+          ),
+          accept: FilledButton(
+            onPressed: _sending || waitsForPick
+                ? null
+                : () => _answer(accept: true),
+            child: Text(_sending ? 'Sending…' : 'Accept new time'),
+          ),
         ),
         Text(
           'If you decline, ${widget.student} is told and the lesson stays as '
@@ -889,7 +875,7 @@ class _Facts extends StatelessWidget {
     final who = switch (c.cancelledBy) {
       'student' => _sentence('${c.cancelledByName ?? student} cancelled'),
       'coach' => 'You cancelled',
-      _ => 'Cancelled',
+      _ => details.card.expired ? 'Expired' : 'Cancelled',
     };
     return '$who at ${SgFormat.time(at)} $when';
   }
@@ -928,13 +914,13 @@ class _Facts extends StatelessWidget {
         HcListRow(
           icon: Symbols.calendar_today_rounded,
           caption: waiting ? 'Booked time' : 'When',
-          title: _range(card.startsAt, card.endsAt),
+          title: _range(card.startsAt, card.endsAt, now: now),
           sub: whenLines.isEmpty ? null : whenLines.join('\n'),
         ),
         HcListRow(
           lead: HcAvatar(name: card.learnerName, photoUrl: null),
           caption: 'Student',
-          title: card.whoLabel,
+          title: card.nameLabel,
           sub: card.learnerAge,
         ),
         // Until the lesson is over, a place still to agree is said, with who
@@ -980,8 +966,10 @@ class _Facts extends StatelessWidget {
           ),
         if (cancellation != null)
           HcListRow(
-            icon: Symbols.cancel_rounded,
-            caption: 'Cancelled',
+            icon: card.expired
+                ? Symbols.timer_off_rounded
+                : Symbols.cancel_rounded,
+            caption: card.expired ? 'Expired' : 'Cancelled',
             title: _cancelledLine(cancellation),
             sub: _cancelledSub(cancellation),
           ),
@@ -1030,7 +1018,7 @@ class _Facts extends StatelessWidget {
             caption: 'Credit given back',
             title: waived,
             // No label for it comes from the API: "Change" while it is allowed.
-            trailing:
+            action:
                 onChangeWaiver != null &&
                     (cancellation?.waiver ?? weather?.waiver ?? refund?.waiver)
                             ?.currentMinutes !=
@@ -1110,7 +1098,8 @@ class _Notes extends StatelessWidget {
               : 'Previous note for $student',
           who2: notes.forStudentFrom == null
               ? _sentence('$student sees this')
-              : '${notes.forStudentFrom} · $student sees this',
+              : '${notes.forStudentFrom} · $student '
+                    "${notes.forStudentHidden ? "doesn't see" : 'sees'} this",
           text: notes.forStudent!,
         ),
       if (notes.fromStudent != null && !onRequest)

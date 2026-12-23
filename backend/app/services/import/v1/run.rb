@@ -18,12 +18,12 @@ module Import
       class WrittenAndLeftOut < StandardError; end
 
       # A run that failed. A database error's own message can quote a person's row, so only the kind of
-      # error, the database rule that was broken and the place in the code are kept.
+      # error, the step it was in, the database rule that was broken and the place in the code are kept.
       class Stopped < StandardError
-        def initialize(error)
+        def initialize(error, step = nil)
           rule = error.cause.try(:result)&.error_field(PG::PG_DIAG_CONSTRAINT_NAME)
           place = error.backtrace_locations&.find { _1.path.start_with?(Rails.root.to_s) }
-          super([ "The v1 import stopped and nothing was written: #{error.class}", rule, place ].compact.join(", "))
+          super([ "The v1 import stopped and nothing was written: #{[ error.class, error.cause&.class ].compact.join(' from ')}", ("in the step #{step.class.name.demodulize}" if step&.class&.name), rule, place ].compact.join(", "))
         end
       end
 
@@ -34,10 +34,12 @@ module Import
         scrub ? scrub.check_site! : ContactScrub.check_plain_import!
 
         report = Report.new(wrote: write)
+        step = nil
         Quiet.during do
           without_sql_log do
             ApplicationRecord.transaction(requires_new: true) do
-              steps.each { _1.call(report) }
+              steps.each { |each| (step = each).call(report) }
+              step = nil
               raise WrittenAndLeftOut if V1Import.group(:v1_table, :v1_id).having("count(*) > 1 AND bool_or(v2_table IS NULL)").exists?
               report.contacts = scrub.call if scrub
               raise ActiveRecord::Rollback unless write
@@ -48,7 +50,7 @@ module Import
       rescue AlreadyImported, ContactScrub::Refused, AboutCoaches::ColumnsNotAsExpected
         raise
       rescue StandardError => error
-        raise Stopped.new(error), cause: nil
+        raise Stopped.new(error, step), cause: nil
       end
 
       # The SQL log would hold every email and password hash the import reads and writes, and the
