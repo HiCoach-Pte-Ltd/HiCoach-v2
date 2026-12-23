@@ -34,6 +34,18 @@ module Coach
       assert_equal "Counted from 2 Dec 2026. Your own visits don't count.", page[:note]
     end
 
+    test "a weekly lesson asked for is one booking, and a lesson the coach made is none" do
+      view("2026-12-02 10:00")
+      series = RecurringSeries.create!(coach_profile: coach, sport: sports(:tennis), learner: learners(:marcus), payer: users(:marcus), weekday: 1,
+                                       start_minute: 420, duration_minutes: 60, starts_on: "2027-01-04", status: "waiting_for_coach", rate_cents: 8000)
+      [ "2027-01-04 07:00", "2027-01-11 07:00" ].each do |starts|
+        create_request(learner: :marcus, starts_at: t(starts), ends_at: t(starts) + 1.hour, coach_profile: coach, recurring_series: series,
+                       series_usual_starts_at: t(starts), created_at: t("2026-12-03 09:00"))
+      end
+      lesson("2026-12-20 17:00", status: "confirmed", created_at: t("2026-12-03 10:00"))
+      assert_equal [ [ "Views", "1" ], [ "Asked to book", "1" ], [ "Booked", "0" ] ], stats[:booking_page][:rows].map { _1.values_at(:label, :line) }
+    end
+
     test "new and returning students" do
       assert_nil stats[:students]
       lesson("2026-11-10 17:00")
@@ -64,6 +76,13 @@ module Coach
       buy[:marcus, "2026-10-20 10:00"]
       assert_equal({ label: "Packages bought again", line: "1 of 2", note: "Within 30 days of finishing the last one" }, stats("2026-10")[:students][:packages])
       assert_nil stats[:students][:packages], "Ravi Nair has until 1 January"
+
+      # Marcus's first package was finished on 5 Oct at 6:00 pm.
+      again = PackagePurchase.where(payer: users(:marcus)).order(:paid_at).last
+      { "2026-11-04 18:00" => "1 of 2", "2026-11-04 18:01" => "0 of 2" }.each do |bought, line|
+        again.update_columns(paid_at: t(bought))
+        assert_equal line, stats("2026-10")[:students][:packages][:line]
+      end
     end
 
     test "what weather took, by time of day, over the months the graphs draw" do

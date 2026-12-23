@@ -52,7 +52,11 @@ module Admin
       raise Refused.new("Keep the reason under #{AccountSwitch::NOTE_MAX} characters.", field: :reason) if reason.length > AccountSwitch::NOTE_MAX
 
       AccountSwitches.off(user, reason: reason, by: by, now: now) unless Identity::Access.refused?(user)
-      coach.with_lock do
+      # The account's row first, as switching it on takes the two (AccountSwitches.on), or two staff could wait for each other.
+      user.with_lock("FOR NO KEY UPDATE") do
+        raise Refused, "#{user.name}'s account was switched on again just now, so nothing is removed or paid back. Look again." unless Identity::Access.refused?(user)
+
+        coach.lock!
         raise Refused, "#{user.name} is already removed." if coach.removed_at
 
         coach.update_columns(removed_at: now, updated_at: now)

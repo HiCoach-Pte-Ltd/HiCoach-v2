@@ -14,6 +14,7 @@ import '../../core/api/api_error.dart';
 import '../../core/layout/wide_layout.dart';
 import '../../core/offline/last_loaded.dart';
 import '../../core/widgets/whole_text.dart';
+import '../../core/widgets/ink_band.dart';
 import '../../core/widgets/last_updated_strip.dart';
 import '../../core/widgets/new_lesson_button.dart';
 import '../../core/widgets/segmented_control.dart';
@@ -288,21 +289,11 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     // The screen's dark area (docs/brand.md, "One dark area per screen").
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.fromLTRB(
-        HiCoachShape.space20,
-        MediaQuery.paddingOf(context).top + HiCoachShape.space16,
-        HiCoachShape.space20,
-        HiCoachShape.space16,
-      ),
-      decoration: BoxDecoration(
-        color: c.ink,
-        borderRadius: const BorderRadius.vertical(
-          bottom: Radius.circular(HiCoachShape.radiusLg),
-        ),
+    return HcInkBand(
+      padding: const EdgeInsets.symmetric(
+        horizontal: HiCoachShape.space20,
+        vertical: HiCoachShape.space16,
       ),
       child: HcLayout.wideOf(context)
           ? _wide(context)

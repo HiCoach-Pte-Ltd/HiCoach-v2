@@ -90,6 +90,15 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
     assert_equal [ nil, nil ], details(:chloe_dec_19)[:notes].values_at(:private, :private_from)
   end
 
+  test "a previous note is this coach's own about this student, not another coach's and not another student's" do
+    create_confirmed(learner: :chloe, payer: users(:lisa), coach_profile: coach_profiles(:new_coach), starts_at: t("2026-12-18 17:00"),
+                     ends_at: t("2026-12-18 18:00"), coach_private_note: "Ben's own", coach_note_for_student: "Ben's words for Lisa")
+    shown = %i[private private_from for_student for_student_from]
+    assert_equal [ "Unit #12-04, tell the guard it's the tennis coach", "Sat 12 Dec", "Two-handed backhand today. Bring water.", "Sat 12 Dec" ],
+                 details(:chloe_dec_19)[:notes].values_at(*shown)
+    assert_equal [ nil ] * 4, details(:priya_next_sunday)[:notes].values_at(*shown)
+  end
+
   test "James Wong's late cancellation offers twelve 5-minute amounts, the last as drawn" do
     d = details(:james_wong_cancelled)
     assert_equal "S$80 charged to James's card", d.dig(:cancellation, :charged_line)
@@ -386,6 +395,16 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
   test "a moved lesson says where it was" do
     lessons(:chloe_today).move_to!(t("2026-12-12 16:00"), t("2026-12-12 17:00"))
     assert_equal "2026-12-12T11:00:00+08:00", details(:chloe_today)[:original_starts_at]
+  end
+
+  test "a lesson only made longer, or moved back to its first time, doesn't say it moved" do
+    lesson = lessons(:chloe_today)
+    lesson.move_to!(t("2026-12-12 11:00"), t("2026-12-12 12:30"))
+    assert_nil details(:chloe_today)[:original_starts_at]
+    lesson.move_to!(t("2026-12-12 16:00"), t("2026-12-12 17:00"))
+    assert_equal "2026-12-12T11:00:00+08:00", details(:chloe_today)[:original_starts_at]
+    lesson.move_to!(t("2026-12-12 11:00"), t("2026-12-12 12:00"))
+    assert_nil details(:chloe_today)[:original_starts_at]
   end
 
   test "payment lines: a card lesson, and part credit and part card" do
