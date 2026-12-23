@@ -22,13 +22,15 @@ module GroupClasses
     def answer_by_line = "Answer by #{@report.answer_by_words}. If you don't, #{unanswered}."
 
     # Once it is settled, on the class's screen: "You agreed that you didn't show up for Chloe, so Lisa isn't charged."
-    # nil for one taken back, or decided the other way by HiCoach.
+    # nil for one taken back.
     def settled_line
       case @report.status
       when "accepted"
         said = @report.answered_by_id ? "You agreed that you didn't show up for #{student}" : "You didn't answer #{reporter}'s report about #{student} in time"
         "#{said}, so #{free? ? "nothing is charged" : back_or_not_charged}."
       when "declined" then "#{reporter} reported that you didn't show up for #{student}. You said the class went ahead."
+      # How that ended is said under it (Disagreements::ClassPage).
+      when "overruled" then "#{reporter} reported that you didn't show up for #{student}."
       end
     end
 

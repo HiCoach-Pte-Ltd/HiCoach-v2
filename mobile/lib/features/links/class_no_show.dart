@@ -6,7 +6,8 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_client.dart';
 import '../../core/layout/wide_layout.dart';
 import '../../core/models/json_fields.dart';
-import '../lesson/lesson_details.dart' show StudentReportKind;
+import '../lesson/lesson_details.dart'
+    show DisagreeForm, DisagreementInfo, StudentReportKind;
 import '../lesson/student_report.dart' show StudentReportWords;
 
 /// A student's report that the coach didn't show up for a group class, about
@@ -17,6 +18,8 @@ class ClassNoShow {
     required this.learnerName,
     required this.line,
     required this.answerByLine,
+    this.disagreement,
+    this.disagree,
   });
 
   /// The place: it answers the report, with the class's id.
@@ -29,11 +32,27 @@ class ClassNoShow {
   /// Until when, and what no answer means. Null once it is settled.
   final String? answerByLine;
 
+  /// What each side wrote about how it was settled, as on a lesson; null while
+  /// nobody has.
+  final DisagreementInfo? disagreement;
+
+  /// The form, while the coach can disagree or answer the student who did.
+  final DisagreeForm? disagree;
+
   factory ClassNoShow.fromJson(Map<String, dynamic> json) => ClassNoShow(
     id: jsonString(json, 'id'),
     learnerName: jsonString(json, 'learner_name'),
     line: jsonString(json, 'line'),
     answerByLine: jsonOptString(json, 'answer_by_line'),
+    // Requests lists reports that still wait, without these two.
+    disagreement: switch (json['disagreement']) {
+      null => null,
+      _ => DisagreementInfo.fromJson(jsonMap(json, 'disagreement')),
+    },
+    disagree: switch (json['disagree']) {
+      null => null,
+      _ => DisagreeForm.fromJson(jsonMap(json, 'disagree')),
+    },
   );
 }
 

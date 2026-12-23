@@ -252,7 +252,7 @@ class _StudentLessonScreenState extends ConsumerState<StudentLessonScreen>
                   spacing: HiCoachShape.space8,
                   children: [
                     DisagreementBox(
-                      lessonId: widget.id,
+                      filesPath: '${disagreementPath(widget.id)}/files',
                       disagreement: disagreement,
                       asked: lesson.reportDisagreement != null,
                     ),

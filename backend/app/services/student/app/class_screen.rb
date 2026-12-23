@@ -110,7 +110,7 @@ module Student
         page = disagreed.page
         DisagreementScreen.box(page, page.subject).merge(
           report: (disagree_button(disagreed, disagreed.label) if page.writable?),
-          add_files: (disagree_button(disagreed, Disagreements::Page::FILES_LABEL) if !page.writable? && page.files_form)
+          add_files_button: (disagree_button(disagreed, Disagreements::Page::FILES_LABEL) if !page.writable? && page.files_form)
         )
       end
 

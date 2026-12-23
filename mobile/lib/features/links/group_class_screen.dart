@@ -15,6 +15,7 @@ import '../../core/widgets/left_early.dart';
 import '../../core/widgets/link_line.dart';
 import '../../core/widgets/not_loaded.dart';
 import '../../core/widgets/page_list.dart';
+import '../lesson/disagreement.dart';
 import '../lesson/lesson_details.dart' show StudentReportKind;
 import '../lesson/student_report.dart' show StudentReportWords;
 import '../places/open_in_maps.dart';
@@ -386,6 +387,24 @@ class _Body extends StatelessWidget {
                             ? onItsWay?.yes
                             : null,
                         onAnswer: (agree) => onAnswerNoShow(report, agree),
+                      ),
+                    // As on a lesson, about this student's place.
+                    if (report.disagreement case final disagreement?)
+                      DisagreementSection(
+                        key: ValueKey('disagreement-${report.id}'),
+                        about: classDisagreedAbout(details.id, report.id),
+                        disagreement: disagreement,
+                        form: report.disagree,
+                      )
+                    else if (report.disagree case final form?)
+                      OutlinedButton.icon(
+                        onPressed: () => showDisagreeSheet(
+                          context,
+                          classDisagreedAbout(details.id, report.id),
+                          form,
+                        ),
+                        icon: const Icon(disagreementIcon),
+                        label: Text(form.label),
                       ),
                   ],
                 ],

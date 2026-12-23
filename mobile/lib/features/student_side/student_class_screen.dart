@@ -13,6 +13,7 @@ import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/lesson_action_bar.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
 import '../../core/widgets/whole_text.dart';
+import '../lesson/disagreement.dart' show DisagreementBox, disagreementIcon;
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
 import '../links/link_form_widgets.dart' show LinkDropdown;
 import '../links/share_link_sheet.dart' show showShareLinkSheet;
@@ -84,6 +85,11 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
   Future<void> _join(String title, ClassJoinStep step) => _sheet(
     (_) => _JoinSheet(classKey: widget.classKey, title: title, step: step),
   );
+
+  void _disagree(GroupClassPage page, ClassDisagreeAction action) {
+    setState(() => _refusal = null);
+    context.push(Routes.studentClassDisagreement(page.id, action.placeId));
+  }
 
   /// hicoach.app takes a place in line back, changes its way of waiting, and
   /// takes a no-show report back, without asking, so the app does too.
@@ -160,6 +166,31 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
                               c.answerNoShow(report.apiPath, report.learnerId),
                         ),
                   child: Text(report.label, textAlign: TextAlign.center),
+                ),
+              // As on a lesson: the family's own button sits under what was
+              // written about the place.
+              for (final one in page.disagreements)
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: HiCoachShape.space8,
+                  children: [
+                    DisagreementBox(
+                      // The API names where each file opens.
+                      filesPath: '',
+                      disagreement: one.said,
+                      asked: one.report != null,
+                    ),
+                    if (one.report case final report?)
+                      FilledButton(
+                        onPressed: () => _disagree(page, report),
+                        child: Text(report.label, textAlign: TextAlign.center),
+                      )
+                    else if (one.addFiles case final add?)
+                      OutlinedButton(
+                        onPressed: () => _disagree(page, add),
+                        child: Text(add.label, textAlign: TextAlign.center),
+                      ),
+                  ],
                 ),
               for (final wait in page.waits)
                 _WaitBox(
@@ -242,6 +273,12 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
                       onTap: () => context.push(
                         Routes.studentClassNoShow(page.id, report.learnerId),
                       ),
+                    ),
+                  for (final report in page.reportDisagreement)
+                    HcLessonAction(
+                      icon: disagreementIcon,
+                      label: report.label,
+                      onTap: () => _disagree(page, report),
                     ),
                   for (final learner in page.learners)
                     HcLessonAction(
