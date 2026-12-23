@@ -319,6 +319,7 @@ class WebBookingPagePackagesTest < ActionDispatch::IntegrationTest
       post "/p/#{link.display_code}/buy"
       listed = Coach::PackageLinks.new(coach, now: Time.current).call.sole
       assert_equal [ link.id, "Lisa Moh", "bought", "Bought Sat 12 Dec for S$955" ], listed.values_at(:id, :student, :status, :line)
+      assert_equal "Bought Sat 12 Dec 2026 for S$955", Coach::PackageLinks.new(coach, now: t("2027-01-02 09:00")).call.sole[:line]
     end
   end
 end

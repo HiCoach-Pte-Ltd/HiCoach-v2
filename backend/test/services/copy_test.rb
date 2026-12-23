@@ -25,6 +25,13 @@ class CopyTest < ActiveSupport::TestCase
     assert_equal "Sun 13 Dec", Copy.day(DateTime.new(2026, 12, 12, 16, 30)) # 12:30 am on Sunday in Singapore
   end
 
+  test "a past day of an earlier year says its year, from midnight in Singapore on 1 January" do
+    lesson = t("2026-12-31 18:00")
+    assert_equal "Thu 31 Dec", Copy.past_day(lesson, t("2026-12-31 23:59"))
+    assert_equal "Thu 31 Dec 2026", Copy.past_day(lesson, t("2027-01-01 00:00"))
+    assert_equal "Fri 1 Jan", Copy.past_day(t("2027-01-01 00:30"), t("2026-12-31 23:59")), "a day to come needs no year"
+  end
+
   test "weekdays run 1 (Monday) to 7 (Sunday)" do
     assert_equal [ "Mondays", "Saturdays", "Sundays" ], [ 1, 6, 7 ].map { Copy.weekday_plural(_1) }
     assert_equal [ "Mon", "Sat", "Sun" ], [ 1, 6, 7 ].map { Copy.weekday_short(_1) }
