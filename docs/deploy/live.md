@@ -794,7 +794,8 @@ Costs stop the same day. Google keeps a deleted project's name for 30 days, so m
 1. **coach.hicoach.app.** The test site publishes there after every merge. Before the live app goes there, the test app needs an address of its
    own, or the next merge puts it back in front of real coaches. It is built and waits for you: `staging.md`, step 2, "An address of its own".
 2. **The workflow itself**, from the drafts below. It needs steps 1 to 4 first.
-3. **Files and saved cards** from v1: pieces 10 and 11 of the import plan.
+3. **The pastes for files and saved cards** from v1. The commands are written (pieces 10 and 11 of the import plan), but `bash rehearsal.sh live
+   import` doesn't run them yet: the job needs the folder with the copies and v2's storage, and Airwallex's list as a file.
 4. **One dress rehearsal of the whole night** on the empty live server, before the real one.
 
 Built for this on 23 Dec 2026: whether the jobs are running (`/up/jobs`, #839), the visitor's address behind the load balancer (#840), an
