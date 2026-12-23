@@ -40,6 +40,7 @@ works, for the ones that have a recommendation.
 | M42 | Send money back when Airwallex took it and HiCoach only meant to hold it? | Yes |
 | Q7 | A late cancellation whose card is declined: is it owed? | Yes, as built |
 | M113 | A week charged because of a late holiday: does another time for it cost the full price again? | None: your money rule |
+| M122 | A card that came across from the old app fails the first time: give the student until 24 hours before the lesson? | Yes |
 | M120 | A lesson partly refunded, then disputed: who bears the part that the student got twice? | HiCoach |
 | M121 | A weekly booking that needs two packages: buy both that day? | No, one at a time |
 | P20 | Can a parent remove someone added by a parent they removed? | Yes |
@@ -562,6 +563,11 @@ Nothing is waiting here now.
   money on a card from abroad, which HiCoach doesn't accept. Airwallex won't cancel a payment it has taken, so
   neither the student paying again nor staff marking the lesson paid works, and only the server's log says so.
   Nothing is charged twice. Recommended: send that money back too, and let the student pay with another card.
+- **M122. A moved card that doesn't work the first time.** Say Lisa's saved card comes across from Stripe. HiCoach holds the
+  money for her lesson 6 days before, and her bank says no. The usual rule cancels that lesson at once. In the 2 weeks after
+  the move, a student whose card did not come across is treated more gently: a message each day, and the lesson is cancelled
+  only if there is no working card 24 hours before. Shall a moved card that fails in those 2 weeks get the same? If
+  something is wrong with all the moved cards, the usual rule would cancel many lessons at once. Recommended: yes.
 - **M120. A lesson partly refunded, and then disputed at the bank.** A lesson cost S$80 and HiCoach refunded S$40. The
   student then disputes the payment, and the bank takes the full S$80. The student has had S$120 back for S$80. Today
   the coach's wallet goes down by both, S$120. Who should bear the extra S$40? The coach, as now; HiCoach; or HiCoach
