@@ -125,7 +125,11 @@ module Student
       disputes = paid.card_disputes.select(&:money_taken?).map do |dispute|
         row(dispute.opened_at, about, [ about[:when], "Taken back by your bank" ], -dispute.amount_cents, way, "Refund: ")
       end
-      refunds + disputes
+      # Refunded at Airwallex for an enquiry of the bank, once staff can record that (#1320 adds the two columns).
+      asked = paid.card_disputes.select { _1.try(:refunded_cents).to_i.positive? }.map do |dispute|
+        row(dispute.refund_recorded_at, about, [ about[:when], "Sent back" ], -dispute.refunded_cents, way, "Refund: ")
+      end
+      refunds + disputes + asked
     end
 
     # What was owed and paid outside the app, as staff marked it. Paid by card, it is the card's payment.
