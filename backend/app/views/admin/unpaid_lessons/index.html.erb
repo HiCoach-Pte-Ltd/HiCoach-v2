@@ -60,7 +60,7 @@
   until it is paid, and the coach is paid once the money arrives. The student pays on their "Your card" page.</p>
 <p class="admin-hint">If they pay HiCoach another way (PayNow, say) or pay the coach in cash, mark it here. If they
   don't pay, HiCoach can pay the coach itself: the student still owes, and what they pay later is HiCoach's.
-  <% unless @approver %>Only staff named to approve payouts can do these.<% end %></p>
+  <% unless @approver %>Only staff named to approve payouts can do these.<%= ask_an_approver %><% end %></p>
 <p class="admin-hint">Credit a student used from a package whose payment their bank took back is owed here too. The coach kept
   their pay for it, so what the student pays is HiCoach's. No card is tried for it: mark it paid to HiCoach once it is.</p>
 
@@ -116,7 +116,7 @@
   <h2 class="admin-subtitle" id="left-over">Money taken that paid for nothing</h2>
   <p class="admin-hint">HiCoach has this money, and nobody has earned it or got credit for it. Settle it with the student, in
     Airwallex if it goes back to the card, then mark it here. Marking it moves no money.
-    <% unless @approver %>Only staff named to approve payouts can mark it.<% end %></p>
+    <% unless @approver %>Only staff named to approve payouts can mark it.<%= ask_an_approver %><% end %></p>
   <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Money taken that paid for nothing">
   <table class="admin-table">
     <thead><tr><th>Lesson or class</th><th>Paid by</th><th>Coach</th><th>Left over</th><th>Of</th><th>Why</th><th>Airwallex's id</th><th>Since</th><th></th></tr></thead>
