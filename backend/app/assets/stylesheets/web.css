@@ -159,8 +159,8 @@ p.web-label { margin: 0; }
 
 .web-button {
   display: flex; align-items: center; justify-content: center; width: 100%; min-height: 52px; margin-top: var(--space-5);
-  padding: 0 var(--space-5); border: 0; border-radius: var(--radius-md); background: var(--emerald-500); color: var(--ink);
-  font: 600 16px var(--font-body); text-decoration: none; cursor: pointer;
+  padding: var(--space-2) var(--space-5); border: 0; border-radius: var(--radius-md); background: var(--emerald-500); color: var(--ink);
+  font: 600 16px/20px var(--font-body); text-align: center; text-decoration: none; cursor: pointer;
 }
 .web-form .web-button { margin-top: 0; }
 .web-button:active { background: var(--emerald-600); }
@@ -591,7 +591,7 @@ a.web-past:active, a.web-chat-row:active, a.web-row-link:active { background: va
 .web-past-when { font: 600 16px/24px var(--font-display); letter-spacing: -0.01em; }
 .web-past-title { font-size: 14px; line-height: 20px; }
 .web-past-state { font: 600 14px/20px var(--font-body); }
-.web-past-line { color: var(--grey); font-size: 14px; line-height: 20px; }
+.web-past-line { color: var(--grey); font-size: 14px; line-height: 20px; text-wrap: pretty; }
 .web-history-pages { margin-top: var(--space-4); }
 
 /* A chat: the coach's photo, name and last line, then when and how many are unread. */
@@ -699,7 +699,6 @@ button.web-head-back { background: none; border: 0; }
 .web-box-buttons > form { flex: 1 1 140px; }
 /* Accept and Decline side by side; several times to accept stack, each a full row. */
 .web-box-buttons:has(> form:nth-child(3)) > form { flex-basis: 100%; }
-.web-detail .web-button { padding-top: var(--space-2); padding-bottom: var(--space-2); line-height: 20px; text-align: center; }
 .web-ask .web-button-secondary, .web-box .web-button-secondary { background: var(--paper); }
 .web-box .web-files a { color: var(--emerald-700); }
 
@@ -1257,7 +1256,7 @@ button.web-keep:hover { text-decoration: underline; }
 .web-ask .web-form { gap: var(--space-3); }
 .web-ask .web-field input, .web-ask .web-field select { color: var(--ink); }
 /* "Renew automatically" is a row of the buy box, not a box of its own inside it. */
-.web-box .web-toggle { min-height: 48px; padding: 0; border: 0; }
+.web-box .web-toggle { min-height: 48px; padding: var(--space-2) 0; border: 0; }
 /* So is "Promo code", the booking page's row that opens: the code and its "Apply" side by side. */
 .web-box .web-pick summary { min-height: 48px; padding: 0; }
 .web-box .web-pick-body { padding: var(--space-2) 0 0; }
@@ -1333,6 +1332,8 @@ a.web-explore-banner:focus-visible { outline: 2px solid var(--emerald-700); outl
 .web-explore-group legend { padding: 0; margin-bottom: var(--space-2); }
 /* The rules above give these a display, so the hidden attribute needs its own. */
 .web-explore-group[hidden], .web-explore-filters .web-slot[hidden], .web-explore-search[hidden] { display: none; }
+/* The sport box keeps its room until its script shows it, so the page doesn't jump. */
+@media (scripting: enabled) { .web-explore-search[hidden] { display: block; visibility: hidden; } }
 .web-explore-search {
   min-height: 48px; padding: 0 var(--space-4); border: 1px solid var(--grey); border-radius: var(--radius-md);
   background: var(--paper); font: 400 16px var(--font-body); color: var(--ink);
@@ -1510,7 +1511,6 @@ a.web-explore-banner:focus-visible { outline: 2px solid var(--emerald-700); outl
   .web-agenda, .web-pair { flex-direction: column; }
   .web-agenda-time { width: auto; }
   .web-actions { grid-template-columns: 1fr; }
-  .web-button { padding-block: var(--space-2); text-align: center; }
   /* The photo and the heart, or the photo and the name, on one line; the rest gets the full width under them. */
   .web-chat-row, .web-explore-card, .web-book-coach { flex-wrap: wrap; }
   .web-chat-row-side { flex: 1 0 100%; flex-direction: row; justify-content: flex-end; }

@@ -48,7 +48,7 @@
         </nav>
         <%# On a phone, signing out is on Account. %>
         <%= form_with url: "/auth", method: :delete, class: "web-signout" do %>
-          <%= hidden_field_tag :return_to, request.path %>
+          <%= hidden_field_tag :return_to, request.path, id: nil %>
           <span class="web-signed-in">Signed in as <%= current_user.name %></span>
           <button type="submit" class="web-link-button">Sign out</button>
         <% end %>
