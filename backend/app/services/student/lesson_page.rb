@@ -249,10 +249,7 @@ module Student
       record = @lesson.lost_hold
       return if other_payer || !record&.unresolved?(@now)
 
-      next_step = if record.waiting? then "Fix it now: until it's held, #{coach_first_name} can call the lesson off."
-      else "#{coach_first_name} is still teaching it. Fix it now, or your card is tried again when the lesson ends."
-      end
-      "We can't hold the payment for this lesson any more. #{next_step}"
+      "We can't hold the payment for this lesson any more. #{record.next_step(coach_first_name)}"
     end
 
     # A lesson link still waiting for the student is confirmed on its own page, and a booking that became

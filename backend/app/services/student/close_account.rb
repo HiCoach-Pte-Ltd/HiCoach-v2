@@ -164,7 +164,7 @@ module Student
                         .select { _1.credit_batch.expires_on >= Credits.today(@now) }
         next if uses.empty?
 
-        gone, back = uses.partition { _1.credit_batch.package_purchase&.card_disputes&.any?(&:money_taken?) }
+        gone, back = uses.partition { Credits.taken_by_bank?(_1) }
         coach = lesson.coach_profile.user.name
         kept = "is kept for the lesson you asked #{coach} for on #{Copy.day_time(lesson.starts_at)}."
         Item.new("my_kept_credit",

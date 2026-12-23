@@ -152,44 +152,62 @@ final noticesProvider =
 
 class NoticesController extends AsyncNotifier<NoticeList> {
   /// Counts the loads from page 1, so a page asked for before the list was
-  /// loaded again (pulled down, a push, the app back at the front) is dropped
-  /// rather than put under the newer list.
+  /// loaded again (pulled down, a push, the app back at the front) isn't put
+  /// under the newer list, where it may leave a gap.
   int _loads = 0;
 
+  /// Read again, the list keeps as many notices as were shown, so someone
+  /// further down stays where they were.
   @override
   Future<NoticeList> build() async {
     _loads++;
-    final list = NoticeList.fromJson(
-      await ref.watch(apiClientProvider).get(_notices),
-    );
+    final api = ref.watch(apiClientProvider);
+    final shown = state.value?.notices.length ?? 0;
+    var list = NoticeList.fromJson(await api.get(_notices));
+    while (list.notices.length < shown) {
+      final next = list.nextPage;
+      if (next == null) break;
+      list = _adding(list, await _page(next));
+    }
     if (ref.mounted) ref.read(unreadNoticesProvider.notifier).set(list.unread);
     return list;
   }
 
-  /// Adds the next page under the notices shown, leaving out any already
-  /// there (a notice recorded since moves the pages along by one).
+  /// Adds the next page under the notices shown. If the list is read again
+  /// meanwhile, the next page of the newer list is asked for instead.
   Future<void> loadMore() async {
+    if (state.isLoading) {
+      await future;
+      if (!ref.mounted) return;
+    }
     final page = state.value?.nextPage;
     if (page == null) return;
     final loads = _loads;
-    final more = NoticeList.fromJson(
-      await ref.read(apiClientProvider).get(_notices, query: {'page': '$page'}),
-    );
-    if (!ref.mounted || loads != _loads) return;
+    final more = await _page(page);
+    if (!ref.mounted) return;
+    if (loads != _loads) return loadMore();
     // Read again after the wait: a row may have been opened meanwhile.
     final shown = state.value;
     if (shown == null) return;
     ref.read(unreadNoticesProvider.notifier).set(more.unread);
-    final ids = {for (final n in shown.notices) n.id};
-    state = AsyncData(
-      NoticeList(
-        notices: [
-          ...shown.notices,
-          ...more.notices.where((n) => !ids.contains(n.id)),
-        ],
-        nextPage: more.nextPage,
-        unread: more.unread,
-      ),
+    state = AsyncData(_adding(shown, more));
+  }
+
+  Future<NoticeList> _page(int page) async => NoticeList.fromJson(
+    await ref.read(apiClientProvider).get(_notices, query: {'page': '$page'}),
+  );
+
+  /// Leaves out a notice already there: one recorded since moves the pages
+  /// along by one.
+  static NoticeList _adding(NoticeList list, NoticeList more) {
+    final shown = {for (final n in list.notices) n.id};
+    return NoticeList(
+      notices: [
+        ...list.notices,
+        ...more.notices.where((n) => !shown.contains(n.id)),
+      ],
+      nextPage: more.nextPage,
+      unread: more.unread,
     );
   }
 
