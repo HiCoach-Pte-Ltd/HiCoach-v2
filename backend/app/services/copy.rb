@@ -365,6 +365,9 @@ module Copy
     "You're no longer #{name}'s parent on HiCoach. To book for #{name} or change anything of #{name}'s, ask another of #{name}'s parents for a link."
   end
 
+  # The same, for the coach who picks that parent for the child (LessonLinks::Form).
+  def self.payer_not_parent(payer, name) = "#{first_name(payer)} can't book for #{name} any more. Choose another of #{name}'s parents."
+
   # A child's age for the coach: "9 this year" for a learner with a birth year, else nil (an adult,
   # or a child added before the birth year was asked).
   def self.learner_age(learner, now = Time.current)
@@ -571,6 +574,12 @@ module Copy
   # records for (Joshua, 21 Dec 2026). nil for a lesson v2 made, and where the import had nothing to say.
   def self.old_app_paid(lesson)
     { true => "Paid in the old app", false => "Not paid in the old app" }[lesson.paid_in_old_app]
+  end
+
+  # What a cancelled lesson costs when the coach didn't show up. One the old app took the money for isn't free yet:
+  # HiCoach gives that money back (Lesson.old_app_to_give_back).
+  def self.no_show_money(lesson)
+    lesson.paid_in_old_app ? "It was paid for in the old app, so HiCoach gives the money back." : "Nothing is charged."
   end
 
   # Credit is always shown in hours and minutes, and takes a singular verb ("is used", "goes back"):

@@ -586,7 +586,7 @@ void main() {
       expect(find.text('Marcus Tan'), findsNothing);
       expect(
         app.requestsTo('GET', '/api/v1/coach/students').single.queryParameters,
-        {'payer_id': _lisaPerson},
+        {'payer_id': _lisaPerson, 'for_lesson': 'true'},
       );
       // Lisa books for Chloe only, so Chloe is picked already.
       expect(find.text('Chloe'), findsOneWidget);

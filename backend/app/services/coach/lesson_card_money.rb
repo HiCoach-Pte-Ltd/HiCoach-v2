@@ -23,7 +23,7 @@ module Coach
     def call
       return unless Payments.on? && @payment.card_cents.positive?
 
-      charged = records.find { _1.status == "charged" }
+      charged = CardPayment.taken(@lesson)
       return charged_money(charged) if charged
 
       case @lesson.status
@@ -54,6 +54,13 @@ module Coach
         returned = dispute.coach_earnings.select { _1.source == "chargeback_returned" }.max_by(&:earned_at)
         cents = note == :dispute_returned ? returned.amount_cents : dispute.taken_cents
         return Money.new(state: :charged, cents: charged.charged_cents, note: note, note_cents: cents)
+      end
+      # Taken before the lesson, where it was only to be held (Payments::TakenEarly).
+      if charged.taken_early_at && charged.card_refunds.none?
+        note = if charged.held? then :taken_early
+        elsif Credits::Settle.gone_back?(@lesson) then :taken_early_back
+        end
+        return Money.new(state: :charged, cents: charged.charged_cents, note: note)
       end
 
       # A lesson has one refund. One that failed hasn't gone back, though it is off the coach's wallet.

@@ -10,6 +10,8 @@ module Packages
   #   (package_credit_expired), the day after its last day. The cents left over by the rounding go
   #   with the last of the credit, so the coach always receives the whole amount.
   #
+  # Credit for money taken early (Payments::TakenEarly) is paid for in the same way, as "Paid per lesson".
+  #
   # Nothing is owed for a purchase on a site where payments are off: no money was taken.
   #
   # Credit paid back to the student because the coach was removed (PayBack) never pays the coach: it

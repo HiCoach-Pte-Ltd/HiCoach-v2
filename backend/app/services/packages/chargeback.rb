@@ -216,7 +216,8 @@ module Packages
     end
 
     def self.package_data(purchase)
-      { purchase_id: purchase.id, hours: purchase.hours, sport_name: purchase.sport.name, price_cents: purchase.charged_cents }
+      { purchase_id: purchase.id, hours: purchase.hours, credit_title: (purchase.title unless purchase.package?), sport_name: purchase.sport.name,
+        price_cents: (purchase.card_payment || purchase).charged_cents }.compact
     end
     private_class_method :owed_notes, :refunded_note, :take, :give_back, :move_wallet, :owe, :tell_coach, :tell_payer, :package_data
   end

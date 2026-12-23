@@ -105,7 +105,10 @@ module Payments
                 "for the #{Copy.money(paid.charged_cents)} they paid"
       end
       hand = by_hand_note(by_hand)
-      return [ month_note(dispute), ("#{twice}: look at it by hand" if twice), hand ].compact.join("; ") if dispute.class_month
+      settle = if dispute.class_month then month_note(dispute)
+      elsif unearned?(dispute) then taken_early_note(dispute)
+      end
+      return [ settle, ("#{twice}: look at it by hand" if twice), hand ].compact.join("; ") if settle
 
       [ wallet_note(dispute), twice, *shared_note(dispute, failed, by_hand.sum(&:amount_cents)), hand ].compact.join("; ")
     end
@@ -125,6 +128,18 @@ module Payments
         by_hand_note(paid.card_refunds.select(&:settled_by_hand?)) ].compact.join("; ")
     end
     private_class_method :nothing_bought_note
+
+    # Money taken before a lesson (TakenEarly) that the coach has been paid nothing for: nothing comes off their wallet.
+    def self.unearned?(dispute)
+      payment = dispute.card_payment
+      payment&.taken_early_at.present? && dispute.coach_earnings.none? &&
+        (payment.status == "credited" || CoachEarning.where(lesson_id: payment.lesson_id, source: %w[lesson_charge cancellation_charge]).none?)
+    end
+
+    def self.taken_early_note(dispute)
+      now = dispute.card_payment.held? ? "the lesson hasn't been charged yet, and the coach earns for it as usual" : "the lesson didn't go ahead"
+      "#{settle_words(dispute)}. It was taken before the lesson: #{now}. Nothing is off the coach's wallet"
+    end
 
     def self.wallet_note(dispute)
       case dispute.taken_cents
@@ -154,11 +169,14 @@ module Payments
     end
     private_class_method :owed_note
 
+    # Not while the bank could still give the money back: the student would have it twice.
+    def self.settle_words(dispute) = dispute.over? ? "settle it by hand" : "wait until the dispute is over, then settle it by hand"
+
     # What staff need to settle a month by hand: how much of it is over, and what the coach was paid for that. A class
     # whose money is the student's again (cancelled by the coach) isn't one of them.
     def self.month_note(dispute)
       month = dispute.class_month
-      settle = dispute.over? ? "settle it by hand" : "wait until the dispute is over, then settle it by hand"
+      settle = settle_words(dispute)
       classes = month.shares.reject { _1.status == "back" }
       return "#{settle}. The coach cancelled every class of it" if classes.empty?
 
@@ -167,7 +185,7 @@ module Payments
       paid = ", and #{Copy.money(over.sum(&:coach_cents))} for #{over.one? ? "it" : "them"} went to the coach's wallet" if over.any?
       "#{settle}. #{done}#{paid}"
     end
-    private_class_method :month_note
+    private_class_method :settle_words, :month_note, :taken_early_note
 
     def self.use_up(withdrawal)
       return withdrawal.destroy! if withdrawal.payouts.none?
@@ -182,9 +200,10 @@ module Payments
       found = Payments.gateway.dispute(@airwallex_id)
       return if found.intent_id.blank?
 
-      payment = CardPayment.find_by(intent_id: found.intent_id, status: "charged")
-      # One that failed too: Airwallex can have taken its money, which then goes back to the card (nothing_bought?).
-      purchase = PackagePurchase.where(status: %w[paid failed]).find_by(intent_id: found.intent_id) unless payment
+      # Money taken early that became credit has both: the dispute is of the credit (TakenEarly). One that failed too:
+      # Airwallex can have taken its money, which then goes back to the card (nothing_bought?).
+      purchase = PackagePurchase.where(status: %w[paid failed]).find_by(intent_id: found.intent_id)
+      payment = CardPayment.where(status: "charged").or(CardPayment.where.not(taken_early_at: nil)).find_by(intent_id: found.intent_id) unless purchase
       month = ClassMonth.where(status: %w[paid failed]).find_by(intent_id: found.intent_id) unless payment || purchase
       return unless payment || purchase || month
 
@@ -223,7 +242,8 @@ module Payments
     # What is disputed, never more than was charged; the whole charge when Airwallex gives no
     # amount in Singapore dollars.
     def amount(found, payment)
-      charged = payment.is_a?(CardPayment) ? payment.charged_cents : payment.taken_cents
+      paid = payment.try(:card_payment) || payment
+      charged = paid.is_a?(CardPayment) ? paid.charged_cents : paid.taken_cents
       found.currency == CURRENCY && found.amount_cents.positive? ? [ found.amount_cents, charged ].min : charged
     end
 
@@ -248,7 +268,10 @@ module Payments
     end
 
     # Makes the wallet's entries for this dispute add up to what it takes now.
+    # Not for money taken early that has earned the coach nothing: a later message about the dispute finds it if it has.
     def settle(dispute, payment, coach)
+      return if self.class.unearned?(dispute)
+
       change = (dispute.money_taken? ? -[ dispute.amount_cents, left_to_take(dispute, payment) ].min : 0) - dispute.coach_earnings.sum(:amount_cents)
       return if change.zero?
 
@@ -262,10 +285,11 @@ module Payments
     end
 
     # What of the charge the coach hasn't given back yet, for a refund or another dispute. A refund came off the wallet
-    # when it was decided (Disagreements::GiveBack), so one that failed counts too.
+    # when it was decided (Disagreements::GiveBack), so one that failed counts too. What nobody earned of money taken early
+    # (LeftOverPayment) is never the coach's to give back.
     def left_to_take(dispute, payment)
       others = CoachEarning.where(card_dispute: payment.card_disputes.where.not(id: dispute.id)).sum(:amount_cents)
-      [ payment.charged_cents - payment.card_refunds.sum(:amount_cents) + others, 0 ].max
+      [ payment.earned_from_cents - payment.card_refunds.sum(:amount_cents) + others, 0 ].max
     end
   end
 end

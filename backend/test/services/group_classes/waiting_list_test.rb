@@ -566,6 +566,36 @@ class GroupClasses::WaitingListTest < ActiveSupport::TestCase
     assert_equal 1, told(:lisa, "class_wait_ended").count
   end
 
+  test "a parent another parent removes gives up the places in line they took for the child: a place that opens isn't theirs, and nothing is held" do
+    tom = User.create!(email: "tom@example.sg", name: "Tom Lee", roles: [])
+    give_card(tom)
+    ParentLinks.accept(ParentLinks.create(users(:lisa), learners(:chloe), now: now), tom, now: now)
+    group_class, other_week = full_class, make_class(starts_at: "2026-12-17T08:00:00+08:00", capacity: 2, rates: [ { students: 2, hourly_rate_cents: 6000 } ])
+    %i[marcus priya].each { join(other_week, _1) }
+    wait = lambda do |user, a_class, **who|
+      travel_to(now) { GroupClasses::JoinWaitingList.new(a_class, user, way: "automatic", now: now, **who).call }
+    end
+    wait.(tom, group_class, child_names: [ "Chloe" ])
+    wait.(tom, group_class, myself: true)
+    wait.(users(:lisa), other_week, child_names: [ "Chloe" ])
+
+    page = Student::ChildrenPage.new(users(:lisa), now: now)
+    child = page.children.find { _1.name == "Chloe" }
+    assert_includes page.remove_parent_lines(child.parents.sole, child), "Tom's places in line for Chloe are given up. Nothing is charged."
+    ParentLinks.remove(users(:lisa), learners(:chloe), tom.id, now: now)
+
+    assert_equal [ [ "Chloe", "Lisa Moh", "waiting" ], [ "Chloe", "Tom Lee", "left" ], [ "Tom Lee", "Tom Lee", "waiting" ] ],
+                 GroupClassWait.all.map { [ _1.learner.name, _1.payer.name, _1.status ] }.sort
+    GroupClassWait.where(learner: Learner.find_by!(user: tom)).delete_all
+    with_payments do |fake|
+      leave(group_class, :marcus, at: now + 1.hour)
+      give(group_class, at: now + 1.hour)
+      assert_empty fake.held
+    end
+    assert_not group_class.places.exists?(learner: learners(:chloe))
+    assert_not Notification.exists?(user: tom, kind: %w[class_place_given class_place_missed])
+  end
+
   test "nobody is in line twice, or when they are in the class already" do
     group_class = full_class
     queue_up(group_class, :lisa, at: now + 1.minute)
