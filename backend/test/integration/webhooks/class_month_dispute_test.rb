@@ -162,6 +162,7 @@ class ClassMonthDisputeTest < ActionDispatch::IntegrationTest
       assert_equal 1, @airwallex.refunds.size
 
       bank_says("CHARGEBACK", "REQUIRES_RESPONSE")
+      travel 1.minute # so that the second notice is the last one
       cancel.call(third)
       assert_includes told.call, "S$36 of the month you paid can't go back to your card while your bank looks at your dispute."
       ClassPaymentsJob.perform_now
