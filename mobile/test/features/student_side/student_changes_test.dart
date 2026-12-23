@@ -364,6 +364,7 @@ void main() {
                     'You took your request back. Nothing is charged.',
                     _lesson({
                       'status': 'Cancelled',
+                      'tone': 'cancelled',
                       'booked': false,
                       'buttons': _noButtons,
                     }),
@@ -415,6 +416,7 @@ void main() {
                     'The lesson is cancelled. Daniel has been told.',
                     _lesson({
                       'status': 'Cancelled',
+                      'tone': 'cancelled',
                       'booked': false,
                       'buttons': _noButtons,
                     }),
@@ -531,6 +533,7 @@ void main() {
                     'The lesson is cancelled. Daniel has been told.',
                     _lesson({
                       'status': 'Cancelled',
+                      'tone': 'cancelled',
                       'booked': false,
                       'buttons': _noButtons,
                     }),
@@ -650,6 +653,7 @@ void main() {
                     200,
                     _lesson({
                       'status': 'Cancelled',
+                      'tone': 'cancelled',
                       'booked': false,
                       'buttons': _noButtons,
                     }),
@@ -688,6 +692,7 @@ void main() {
                     200,
                     _lesson({
                       'status': 'Cancelled',
+                      'tone': 'cancelled',
                       'booked': false,
                       'buttons': _noButtons,
                     }),
