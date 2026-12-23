@@ -56,7 +56,7 @@ class ReminderMailerTest < ActionMailer::TestCase
 
   # Ink on a mail app's own dark background can't be read, so every email brings its own.
   test "every email sets its background with its text's colours, for a mail app in dark mode" do
-    [ email_for("lesson_unpaid", amount_cents: 8000), CodeMailer.code("a@example.sg", "Marcus", "482913", EmailCodes::PURPOSES["password_reset"]) ].each do |mail|
+    [ email_for("lesson_unpaid", amount_cents: 8000), CodeMailer.code("a@example.sg", "Marcus", "482913", EmailCodes::PURPOSES["password_reset"], t("2026-12-12 09:00")) ].each do |mail|
       page = Nokogiri::HTML5(mail.html_part.body.to_s)
       assert_select page, "meta[name=color-scheme][content=light]"
       assert_select page, "body > div[style*='overflow-wrap: anywhere']"
