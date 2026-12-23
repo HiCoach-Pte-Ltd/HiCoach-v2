@@ -307,8 +307,7 @@ void main() {
     await openReview(t);
     for (final s in [
       'Review your holiday',
-      'Thu 24 – Sun 27 Dec',
-      '· 4 days',
+      'Thu 24 – Sun 27 Dec · 4 days',
       'Thu 24 Dec',
       'Sarah Chen',
       'Sat 26 Dec',
@@ -346,9 +345,8 @@ void main() {
         last: 'Wed 16 Dec',
       );
       for (final s in [
-        'Mon 14 – Wed 16 Dec',
-        '· 3 days',
-        'If you set it now, Sun 13 Dec, 8:00 pm',
+        'Mon 14 – Wed 16 Dec · 3 days\n'
+            'If you set it now, Sun 13 Dec, 8:00 pm',
         'Within 24 hours',
         'Ravi Nair',
         'Ravi gets the lesson back as 1 h of credit.',
@@ -618,7 +616,10 @@ void main() {
       app.requestsTo('GET', '/api/v1/coach/holidays/preview'),
       hasLength(2),
     );
-    expect(find.text('If you set it now, Sun 13 Dec, 8:00 pm'), findsOneWidget);
+    expect(
+      find.textContaining('If you set it now, Sun 13 Dec, 8:00 pm'),
+      findsOneWidget,
+    );
     expect(find.text('You get 1 penalty point.'), findsOneWidget);
     expect(
       find.text('No penalty: every lesson is more than 24 hours away.'),

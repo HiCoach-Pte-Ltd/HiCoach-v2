@@ -166,7 +166,6 @@ class HomeScreen extends ConsumerWidget {
           ),
         ],
       ),
-      floatingActionButton: const NewLessonButton(tabIndex: 0),
       bottomNavigationBar: HcTabBar(
         currentIndex: 0,
         requestsWaiting: ref.watch(requestsWaitingProvider),
@@ -239,14 +238,10 @@ class _Header extends StatelessWidget {
         ),
       ],
     );
-    const actions = [
-      SizedBox(width: HiCoachShape.space4),
-      NoticeBell(route: Routes.notices),
-      SizedBox(width: HiCoachShape.space4),
-      _InvitePill(),
-    ];
+    const bell = NoticeBell(route: Routes.notices);
     // With large text the greeting would be squeezed to a word a line
-    // between the photo and the buttons, so it goes under them.
+    // between the photo and the bell, so it goes under them, and Invite goes
+    // under New lesson.
     final large = HcLayout.largeTextOf(context);
     return Container(
       width: double.infinity,
@@ -264,83 +259,58 @@ class _Header extends StatelessWidget {
                 bottom: Radius.circular(HiCoachShape.radiusLg),
               ),
       ),
-      child: large
-          ? Column(
-              // Stretched, so the row's buttons keep to the right edge.
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: HiCoachShape.space8,
-              children: [
-                // On a narrow phone the bell and Invite go to their own
-                // line rather than past the edge.
-                Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    profile,
-                    const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: actions,
-                    ),
-                  ],
-                ),
-                words,
-              ],
-            )
-          : Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: HiCoachShape.space12,
+        children: [
+          if (large) ...[
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [profile, bell],
+            ),
+            words,
+            const NewLessonButton(tabIndex: 0),
+            const _InviteButton(),
+          ] else ...[
+            Row(
               children: [
                 profile,
                 const SizedBox(width: HiCoachShape.space8),
                 Expanded(child: words),
-                ...actions,
+                const SizedBox(width: HiCoachShape.space4),
+                bell,
               ],
             ),
+            const Row(
+              spacing: HiCoachShape.space8,
+              children: [
+                Expanded(child: NewLessonButton(tabIndex: 0)),
+                _InviteButton(),
+              ],
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
 
-/// "Invite" in the header (the compact pill). Opens a coming-later page: inviting
-/// students is built in a later slice.
-class _InvitePill extends StatelessWidget {
-  const _InvitePill();
+/// "Invite" beside New lesson, quiet so that New lesson is the main button.
+class _InviteButton extends StatelessWidget {
+  const _InviteButton();
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return HcPressable(
-      onDark: true,
-      radius: BorderRadius.circular(HiCoachShape.radiusPill),
-      onTap: () => context.go(Routes.inviteFrom(0)),
-      builder: (context, pressed) => Semantics(
-        button: true,
-        label: 'Invite',
-        excludeSemantics: true,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-          child: Center(
-            child: Container(
-              padding: const EdgeInsets.fromLTRB(12, 7, 14, 7),
-              decoration: BoxDecoration(
-                color: pressed ? c.emerald600 : c.emerald500,
-                borderRadius: BorderRadius.circular(HiCoachShape.radiusPill),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Symbols.person_add_rounded, size: 18, color: c.ink),
-                  const SizedBox(width: 6),
-                  Text(
-                    'Invite',
-                    style: HiCoachText.label.copyWith(
-                      color: c.ink,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
+    return OutlinedButton.icon(
+      onPressed: () => context.go(Routes.inviteFrom(0)),
+      style: ButtonStyle(
+        backgroundColor: WidgetStatePropertyAll(c.ink2),
+        foregroundColor: WidgetStatePropertyAll(c.paper),
+        side: hcButtonSide(c, rest: BorderSide(color: c.grey2), onDark: true),
       ),
+      icon: const Icon(Symbols.person_add_rounded, size: 20),
+      label: const Text('Invite'),
     );
   }
 }
@@ -402,7 +372,7 @@ class _HomeBody extends StatelessWidget {
             HiCoachShape.space20,
             HiCoachShape.space20,
             HiCoachShape.space20,
-            HiCoachShape.space20 + NewLessonButton.clearance,
+            HiCoachShape.space20,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

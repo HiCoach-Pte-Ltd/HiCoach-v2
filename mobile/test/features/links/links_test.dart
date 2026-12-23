@@ -9,6 +9,7 @@ import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/core/widgets/avatar.dart';
 import 'package:hi_coach/core/widgets/hc_text_field.dart';
 import 'package:material_symbols_icons/symbols.dart';
+import 'package:hi_coach/core/widgets/segmented_control.dart';
 import 'package:hi_coach/features/links/link_models.dart';
 import 'package:hi_coach/features/links/link_times.dart';
 
@@ -278,26 +279,49 @@ Map<String, dynamic> sentBody(TestApp app, String method, String path) =>
 
 void main() {
   group('the New lesson button', () {
-    testPhone('floats on Home and opens New lesson', (t) async {
+    testPhone('is at the top of Home and opens New lesson', (t) async {
       final app = linksApp();
       await app.pump(t);
       expect(find.text('Morning, Daniel'), findsOneWidget);
-      await t.tap(find.widgetWithText(FloatingActionButton, 'New lesson'));
+      await t.tap(find.widgetWithText(FilledButton, 'New lesson'));
       await t.pumpAndSettle();
       expect(find.text('Send a lesson link'), findsOneWidget);
     });
 
-    testPhone('floats on Schedule too; Back goes back to Schedule', (t) async {
+    testPhone('is at the top of Schedule too; Back goes back to Schedule', (
+      t,
+    ) async {
       final app = linksApp();
       await app.pump(t);
       await t.tap(find.text('Schedule'));
       await t.pumpAndSettle();
-      await t.tap(find.widgetWithText(FloatingActionButton, 'New lesson'));
+      await t.tap(find.widgetWithText(FilledButton, 'New lesson'));
       await t.pumpAndSettle();
       expect(find.text('Send a lesson link'), findsOneWidget);
       await t.tap(find.byTooltip('Back'));
       await t.pumpAndSettle();
       expect(find.text('Schedule'), findsNWidgets(2)); // title and tab
+    });
+
+    testWidgets('covers nothing on a small phone, and the whole of Schedule\'s '
+        'top shows', (t) async {
+      t.view.physicalSize = const Size(320, 568);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      final app = linksApp();
+      await app.pump(t);
+      expect(find.byType(FloatingActionButton), findsNothing);
+      await t.tap(find.text('Schedule'));
+      await t.pumpAndSettle();
+      expect(find.byType(FloatingActionButton), findsNothing);
+      final button = t.getRect(find.widgetWithText(FilledButton, 'New lesson'));
+      final filters = t.getRect(find.byType(HcSegmentedControl).last);
+      expect(filters.top, greaterThan(button.bottom));
+      // Nothing of the dark top is cut off: there is nothing to scroll.
+      final top = Scrollable.of(
+        t.element(find.byType(HcSegmentedControl).last),
+      );
+      expect(top.position.maxScrollExtent, 0);
     });
   });
 

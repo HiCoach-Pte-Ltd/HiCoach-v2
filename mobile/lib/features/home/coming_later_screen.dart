@@ -28,6 +28,7 @@ class ComingLaterScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
+      backgroundColor: context.colors.paper2,
       body: SafeArea(
         child: Center(
           child: Padding(

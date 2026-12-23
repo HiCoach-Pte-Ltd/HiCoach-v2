@@ -15,7 +15,7 @@ import '../../core/widgets/day_strip.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
-import '../../core/widgets/page_list.dart';
+import '../../core/widgets/page_band.dart';
 import '../../core/widgets/slot_chip.dart';
 import '../home/home_controller.dart';
 import '../schedule/schedule_controller.dart';
@@ -233,63 +233,62 @@ class _RescheduleScreenState extends ConsumerState<RescheduleScreen> {
     if (fresh != null) _last = fresh;
     final options = _last;
     final signedOut = page.hasError && _isSignOut(page.error);
-    return Scaffold(
-      backgroundColor: c.paper,
-      body: SafeArea(
-        child: Column(
-          children: [
-            _Header(onClose: _leave),
-            Expanded(
-              child: options == null
-                  ? page.hasError && !signedOut
-                        ? _Failed(
-                            error: page.error!,
-                            onRetry: () => ref.invalidate(
-                              rescheduleOptionsProvider(_query),
-                            ),
-                          )
-                        : Center(
-                            child: CircularProgressIndicator(
-                              color: c.emerald700,
-                            ),
-                          )
-                  : _Picker(
-                      options: options,
-                      loading: page.isLoading,
-                      error: page.hasError && !signedOut ? page.error : null,
-                      scope: widget.scope,
-                      day: _day,
-                      chosen: _several ? _picked.lastOrNull : _chosen,
-                      chosenStarts: {for (final s in _toSend) s.startsAt},
-                      weeks: _weeks,
-                      sending: _sending,
-                      onDay: (d) => setState(() => _day = d),
-                      onChoose: _choose,
-                      onWeek: _changeWeek,
-                      onPage: _openPage,
-                      onRetry: () =>
-                          ref.invalidate(rescheduleOptionsProvider(_query)),
-                    ),
-            ),
-            if (options != null)
-              _Footer(
-                pendingLine: options.pendingLine,
-                pickedLine: _picked.length > 1
-                    ? _pickedLine(
-                        options.lesson.payerName ?? options.lesson.learnerName,
-                      )
-                    : null,
-                button: switch (_toSend) {
-                  [] => 'Pick a time',
-                  [final one] => one.button ?? 'Pick a time',
-                  final many => 'Send ${many.length} times',
-                },
-                // Send is off until a time is chosen and while one is sent.
-                onSend: _toSend.isEmpty || _sending ? null : _send,
-              ),
-          ],
-        ),
+    final lesson = options?.lesson;
+    return HcInnerPage(
+      band: HcPageBand(
+        onBack: _leave,
+        close: true,
+        title: options == null ? null : 'Pick a new time',
+        about: lesson == null || widget.scope != SeriesScope.thisLesson
+            ? null
+            : 'Pick one time, or several for '
+                  '${_firstName(lesson.payerName ?? lesson.learnerName)} to '
+                  'choose from.',
       ),
+      fill: options != null
+          ? null
+          : page.hasError && !signedOut
+          ? _Failed(
+              error: page.error!,
+              onRetry: () => ref.invalidate(rescheduleOptionsProvider(_query)),
+            )
+          : CircularProgressIndicator(color: c.emerald700),
+      footer: options == null
+          ? null
+          : _Footer(
+              pendingLine: options.pendingLine,
+              pickedLine: _picked.length > 1
+                  ? _pickedLine(
+                      options.lesson.payerName ?? options.lesson.learnerName,
+                    )
+                  : null,
+              button: switch (_toSend) {
+                [] => 'Pick a time',
+                [final one] => one.button ?? 'Pick a time',
+                final many => 'Send ${many.length} times',
+              },
+              // Send is off until a time is chosen and while one is sent.
+              onSend: _toSend.isEmpty || _sending ? null : _send,
+            ),
+      children: [
+        if (options != null)
+          _Picker(
+            options: options,
+            loading: page.isLoading,
+            error: page.hasError && !signedOut ? page.error : null,
+            scope: widget.scope,
+            day: _day,
+            chosen: _several ? _picked.lastOrNull : _chosen,
+            chosenStarts: {for (final s in _toSend) s.startsAt},
+            weeks: _weeks,
+            sending: _sending,
+            onDay: (d) => setState(() => _day = d),
+            onChoose: _choose,
+            onWeek: _changeWeek,
+            onPage: _openPage,
+            onRetry: () => ref.invalidate(rescheduleOptionsProvider(_query)),
+          ),
+      ],
     );
   }
 
@@ -309,45 +308,6 @@ class _RescheduleScreenState extends ConsumerState<RescheduleScreen> {
 }
 
 bool _isSignOut(Object? error) => error is ApiError && error.status == 401;
-
-class _Header extends StatelessWidget {
-  const _Header({required this.onClose});
-
-  final VoidCallback onClose;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        HiCoachShape.space8,
-        HiCoachShape.space4,
-        HiCoachShape.space8,
-        0,
-      ),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 48,
-            child: IconButton(
-              tooltip: 'Close',
-              onPressed: onClose,
-              icon: Icon(Symbols.close_rounded, color: c.ink),
-            ),
-          ),
-          Expanded(
-            child: Text(
-              'Reschedule',
-              textAlign: TextAlign.center,
-              style: HiCoachText.label.copyWith(color: c.grey),
-            ),
-          ),
-          const SizedBox(width: 48),
-        ],
-      ),
-    );
-  }
-}
 
 /// The picker could not be read: the API's own words when it said something.
 class _Failed extends StatelessWidget {
@@ -443,104 +403,78 @@ class _Picker extends ConsumerWidget {
       final t = SgFormat.toSingapore(ref.watch(clockProvider)());
       return DateTime.utc(t.year, t.month, t.day);
     }();
-    return HcPageList(
-      padding: const EdgeInsets.fromLTRB(
-        HiCoachShape.space20,
-        HiCoachShape.space8,
-        HiCoachShape.space20,
-        HiCoachShape.space16,
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: HiCoachShape.space16,
       children: [
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: HiCoachShape.space16,
+          spacing: HiCoachShape.space12,
           children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: HiCoachShape.space12,
+            HcList(
               children: [
-                Semantics(
-                  header: true,
-                  child: Text(
-                    'Pick a new time',
-                    style: HiCoachText.title1.copyWith(color: c.ink),
-                  ),
+                HcListRow(
+                  lead: HcAvatar(name: lesson.learnerName, photoUrl: null),
+                  title: lesson.whoLabel,
+                  sub:
+                      'Booked ${SgFormat.day(booked)}, '
+                      '${SgFormat.time(booked)}'
+                      '${place == null ? '' : ' · $place'}',
                 ),
-                if (scope == SeriesScope.thisLesson)
-                  Text(
-                    'Pick one time, or several for '
-                    '${_firstName(lesson.payerName ?? lesson.learnerName)} '
-                    'to choose from.',
-                    style: HiCoachText.label.copyWith(color: c.grey),
-                  ),
-                HcList(
-                  children: [
-                    HcListRow(
-                      lead: HcAvatar(name: lesson.learnerName, photoUrl: null),
-                      title: lesson.whoLabel,
-                      sub:
-                          'Booked ${SgFormat.day(booked)}, '
-                          '${SgFormat.time(booked)}'
-                          '${place == null ? '' : ' · $place'}',
-                    ),
-                  ],
-                ),
-                if ((chosen?.scopeLine ?? options.scopeLine) != null)
-                  _ScopeLine(
-                    // "This lesson only." is the sheet's answer, as drawn; the
-                    // other scopes' lines say it all themselves.
-                    lead: scope == SeriesScope.thisLesson
-                        ? 'This lesson only.'
-                        : null,
-                    // An all-later change says what it comes to once a time
-                    // is chosen.
-                    line: (chosen?.scopeLine ?? options.scopeLine)!,
-                  ),
               ],
             ),
-            if (days.isNotEmpty && shown != null) ...[
-              _Week(
-                days: days,
-                shown: shown,
-                today: today,
-                onDay: onDay,
-                onPage: onPage,
+            if ((chosen?.scopeLine ?? options.scopeLine) != null)
+              _ScopeLine(
+                // "This lesson only." is the sheet's answer, as drawn; the
+                // other scopes' lines say it all themselves.
+                lead: scope == SeriesScope.thisLesson
+                    ? 'This lesson only.'
+                    : null,
+                // An all-later change says what it comes to once a time
+                // is chosen.
+                line: (chosen?.scopeLine ?? options.scopeLine)!,
               ),
-              if (loading)
-                Padding(
-                  padding: const EdgeInsets.all(HiCoachShape.space24),
-                  child: Center(
-                    child: CircularProgressIndicator(color: c.emerald700),
-                  ),
-                )
-              else if (error != null)
-                _Failed(error: error!, onRetry: onRetry)
-              else
-                _Times(
-                  options: options,
-                  day: shown,
-                  chosenStarts: chosenStarts,
-                  onChoose: onChoose,
-                  onNextFree: (n) => onPage(n.date, day: n.date),
-                ),
-              if (!loading &&
-                  error == null &&
-                  chosen != null &&
-                  chosen!.takenWeeks.isNotEmpty)
-                IgnorePointer(
-                  ignoring: sending,
-                  child: TakenWeeksSection(
-                    weeks: chosen!.takenWeeks,
-                    choices: weeks,
-                    payerName: _firstName(
-                      lesson.payerName ?? lesson.learnerName,
-                    ),
-                    onChanged: onWeek,
-                  ),
-                ),
-            ],
           ],
         ),
+        if (days.isNotEmpty && shown != null) ...[
+          _Week(
+            days: days,
+            shown: shown,
+            today: today,
+            onDay: onDay,
+            onPage: onPage,
+          ),
+          if (loading)
+            Padding(
+              padding: const EdgeInsets.all(HiCoachShape.space24),
+              child: Center(
+                child: CircularProgressIndicator(color: c.emerald700),
+              ),
+            )
+          else if (error != null)
+            _Failed(error: error!, onRetry: onRetry)
+          else
+            _Times(
+              options: options,
+              day: shown,
+              chosenStarts: chosenStarts,
+              onChoose: onChoose,
+              onNextFree: (n) => onPage(n.date, day: n.date),
+            ),
+          if (!loading &&
+              error == null &&
+              chosen != null &&
+              chosen!.takenWeeks.isNotEmpty)
+            IgnorePointer(
+              ignoring: sending,
+              child: TakenWeeksSection(
+                weeks: chosen!.takenWeeks,
+                choices: weeks,
+                payerName: _firstName(lesson.payerName ?? lesson.learnerName),
+                onChanged: onWeek,
+              ),
+            ),
+        ],
       ],
     );
   }
@@ -802,44 +736,36 @@ class _Footer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        HiCoachShape.space20,
-        HiCoachShape.space8,
-        HiCoachShape.space20,
-        HiCoachShape.space16,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: HiCoachShape.space12,
-        children: [
-          Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: HiCoachShape.space16,
-              vertical: HiCoachShape.space12,
-            ),
-            decoration: BoxDecoration(
-              color: c.paper2,
-              border: Border.all(color: c.line),
-              borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
-            ),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: HiCoachShape.space12,
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: HiCoachShape.space16,
+            vertical: HiCoachShape.space12,
+          ),
+          decoration: BoxDecoration(
+            color: c.paper,
+            border: Border.all(color: c.line),
+            borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
+          ),
+          child: Text(
+            pendingLine,
+            style: HiCoachText.label.copyWith(color: c.ink),
+          ),
+        ),
+        if (pickedLine != null)
+          Semantics(
+            liveRegion: true,
             child: Text(
-              pendingLine,
+              pickedLine!,
               style: HiCoachText.label.copyWith(color: c.ink),
             ),
           ),
-          if (pickedLine != null)
-            Semantics(
-              liveRegion: true,
-              child: Text(
-                pickedLine!,
-                style: HiCoachText.label.copyWith(color: c.ink),
-              ),
-            ),
-          FilledButton(onPressed: onSend, child: Text(button)),
-        ],
-      ),
+        FilledButton(onPressed: onSend, child: Text(button)),
+      ],
     );
   }
 }
