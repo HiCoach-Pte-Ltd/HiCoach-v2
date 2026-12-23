@@ -31,17 +31,23 @@ module Push
       # The review's line for a told student: "Back on Thu 24 Dec.", "Cancelled Thu 31 Dec.", or both.
       def coach_holiday_removed
         coach = holiday_coach or return
-        [ "#{coach}'s holiday is off", [ "#{coach} removed the holiday from #{Copy.day(on('starts_on'))}.", holiday_dates_line ].compact_blank.join(" "),
+        [ "#{coach}'s holiday is off", [ "#{coach} removed the holiday from #{Copy.day(on('starts_on'))}.", holiday_dates_line, back_paid_line ].compact_blank.join(" "),
           "/my/lessons" ]
       end
 
       def coach_holiday_changed
         coach = holiday_coach or return
         [ "#{coach}'s holiday dates changed",
-          [ "#{coach} is now away #{Coach::HolidayLines.range(on('starts_on'), on('ends_on'))}.", holiday_dates_line ].compact_blank.join(" ")
+          [ "#{coach} is now away #{Coach::HolidayLines.range(on('starts_on'), on('ends_on'))}.", holiday_dates_line, back_paid_line ].compact_blank.join(" ")
             .then { holiday_money(_1, days: dates("cancelled_dates")) }
             .then { [ _1, *holiday_classes ].join(" ") },
           "/my/lessons" ]
+      end
+
+      # How the lessons that are back on are paid, for the one who pays.
+      def back_paid_line
+        lessons = Lesson.where(id: Array(@data["back_lessons"]), payer: user).order(:starts_at).to_a unless coach?
+        ::Lessons::Payment.paid_with_line(lessons, now: Time.current) if lessons.present?
       end
 
       # The group classes it took too, in their own notice's words, which needn't say again that the coach is away.
@@ -104,13 +110,13 @@ module Push
       def student_holiday_changed
         [ "Holiday dates changed", [ "#{holiday_changer} changed #{holiday_whose} holiday to " \
                                      "#{Coach::HolidayLines.range(on('starts_on'), on('ends_on'))}.",
-                                     holiday_changes_line(back: back_dates), late_line ].compact_blank.join(" "), holiday_screen("starts_on") ]
+                                     holiday_changes_line(back: back_dates), late_line, back_paid_line ].compact_blank.join(" "), holiday_screen("starts_on") ]
       end
 
       def student_holiday_removed
         [ "Holiday removed", [ "#{holiday_changer} removed #{holiday_whose} holiday, " \
                                "#{Coach::HolidayLines.range(on('was_starts_on'), on('was_ends_on'))}.",
-                               holiday_changes_line(back: back_dates) ].compact_blank.join(" "), holiday_screen("was_starts_on") ]
+                               holiday_changes_line(back: back_dates), back_paid_line ].compact_blank.join(" "), holiday_screen("was_starts_on") ]
       end
 
       def holiday_screen(first_day) = coach? ? "/holiday/students-away?period=#{on(first_day).strftime('%Y-%m')}" : "/my/account/holidays"

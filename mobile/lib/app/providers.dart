@@ -8,6 +8,7 @@ import '../core/auth/session_controller.dart';
 import '../core/auth/social_sign_in.dart';
 import '../core/auth/token_store.dart';
 import '../core/push/push_devices.dart' show appVersion;
+import 'push_opening.dart';
 import 'install_referrer.dart' show isAndroidProvider;
 import 'update_required.dart' show appVersionNameProvider;
 import 'app_line.dart';
@@ -106,6 +107,9 @@ final apiClientProvider = Provider<ApiClient>((ref) {
     onUnauthorized: (sent, error) => ref
         .read(sessionControllerProvider.notifier)
         .onUnauthorized(sent, error),
+    // The container's: these read through this client, and its own ref may
+    // not invalidate them.
+    onAnswerLost: () => readAfterLostAnswer(ref.container),
   );
 });
 

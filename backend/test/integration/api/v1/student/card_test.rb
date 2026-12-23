@@ -8,6 +8,7 @@ class StudentCardApiTest < ActionDispatch::IntegrationTest
   CARD = "/api/v1/student/card".freeze
   SAFE = "Your card details go straight to Airwallex, the payment company HiCoach uses. HiCoach never sees your card number. " \
          "Only cards issued in Singapore are taken.".freeze
+  TAKE_OFF = "To take this card off, add another in its place or close your account.".freeze
 
   LAST_FAILED = { "title" => "Your last payment didn't go through",
                   "line" => "S$80 for Chloe's lesson on Wed 16 Dec, 10:00 am was declined by your bank on Thu 10 Dec. Nothing was taken.",
@@ -146,7 +147,7 @@ class StudentCardApiTest < ActionDispatch::IntegrationTest
       assert_response :ok
       assert_equal({ "label" => "Visa ending 4242", "brand" => "visa", "last4" => "4242", "expiry" => "12/30",
                      "expiry_line" => "Expires 12/30", "expired" => false, "expired_line" => nil }, body["card"])
-      assert_equal [ nil, "Use a different card", "Nothing is taken when you add a card. #{SAFE}" ], body.values_at("none_line", "add_button", "facts_line")
+      assert_equal [ nil, "Use a different card", "Nothing is taken when you add a card. #{SAFE} #{TAKE_OFF}" ], body.values_at("none_line", "add_button", "facts_line")
       assert_equal [ [ "active", "4242", "SG" ] ], lisa.payment_cards.pluck(:status, :last4, :issuer_country)
       assert_empty fake.held
       assert_empty fake.captured
@@ -330,12 +331,12 @@ class StudentCardApiTest < ActionDispatch::IntegrationTest
                      "hint" => "You can't book another lesson until this is paid. Pay now with your card, or use a different card: " \
                                "it is taken from the card you add.",
                      "pay_button" => "Pay S$80 now", "help" => nil }, body["owed"])
-      assert_equal SAFE, body["facts_line"], "with something owed, it no longer says nothing is taken"
+      assert_equal "#{SAFE} #{TAKE_OFF}", body["facts_line"], "with something owed, it no longer says nothing is taken"
 
       post "#{CARD}/pay", headers: headers
       assert_response :ok
       assert_equal [ "S$80 paid. Thank you.", nil, nil ], [ body["notice"], body["approve"], body.dig("screen", "owed") ]
-      assert_equal "Nothing is taken when you add a card. #{SAFE}", body.dig("screen", "facts_line")
+      assert_equal "Nothing is taken when you add a card. #{SAFE} #{TAKE_OFF}", body.dig("screen", "facts_line")
       assert_equal t("2026-12-12 08:45"), owed.reload.paid_at
       assert_equal [ 8000 ], fake.captured.map(&:last)
       assert_equal 7612, daniel.coach_earnings.find_by!(lesson: owed.lesson).amount_cents
