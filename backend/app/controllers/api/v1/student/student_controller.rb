@@ -20,7 +20,7 @@ module Api
         # An action an open screen repeats on each live signal, which its controller counts on its own limit.
         def live_request? = false
 
-        def not_found(sentence = "not_found") = render_error(:not_found, "not_found", Copy.refusal(sentence))
+        def not_found(sentence = "lesson_not_yours") = render_error(:not_found, "not_found", Copy.refusal(sentence))
       end
     end
   end

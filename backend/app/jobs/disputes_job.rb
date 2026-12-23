@@ -29,8 +29,8 @@ class DisputesJob < ApplicationJob
 
   # A dispute's row changes only when what Airwallex says does, so the last change of one that is over is its end.
   def to_ask_about
-    return CardDispute.not_over unless Time.current.hour == OVER_AT_HOUR
+    return CardDispute.still_open unless Time.current.hour == OVER_AT_HOUR
 
-    CardDispute.not_over.or(CardDispute.where(updated_at: OVER_FOR.ago..))
+    CardDispute.still_open.or(CardDispute.where(updated_at: OVER_FOR.ago..))
   end
 end

@@ -148,7 +148,8 @@ module GoogleCalendar
     def event_from(item)
       Event.new(id: item.fetch("id"), status: item["status"], summary: item["summary"], location: item["location"],
                 description: item["description"], starts_at: time(item["start"]), ends_at: time(item["end"]),
-                key: item.dig("extendedProperties", "private", "hicoach"))
+                key: item.dig("extendedProperties", "private", "hicoach"),
+                repeats: item["recurrence"].present?, repeat_of: item["recurringEventId"])
     end
 
     def time(field)
@@ -199,7 +200,9 @@ module GoogleCalendar
       left = GoogleCalendar.seconds_left || LONGEST
       raise Unavailable, "Google took too long" unless left.positive?
 
-      Net::HTTP.start(uri.host, uri.port, use_ssl: true, open_timeout: [ 5, left ].min, read_timeout: [ LONGEST, left ].min) { _1.request(request) }
+      # Net::HTTP would ask a second time by itself after a timeout, and take twice as long.
+      Net::HTTP.start(uri.host, uri.port, use_ssl: true, open_timeout: [ 5, left ].min, read_timeout: [ LONGEST, left ].min,
+                                          max_retries: 0) { _1.request(request) }
     rescue Timeout::Error, SocketError, SystemCallError, OpenSSL::SSL::SSLError, EOFError => e
       raise Unavailable, "Google couldn't be reached (#{e.class})"
     end

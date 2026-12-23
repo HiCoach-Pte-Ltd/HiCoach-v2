@@ -57,7 +57,7 @@ class DisputesJobTest < ActiveSupport::TestCase
                         opened_at: 1.day.ago)
     at_the_bank("dst_0", "", "")
     at_the_bank("dst_1", "CHARGEBACK", "REQUIRES_RESPONSE")
-    CardDispute.stub(:not_over, CardDispute.order(:airwallex_id)) do
+    CardDispute.stub(:still_open, CardDispute.order(:airwallex_id)) do
       assert_error_reported(ActiveRecord::RecordInvalid) { DisputesJob.perform_now }
     end
     assert_equal(-8000, off_the_wallet)

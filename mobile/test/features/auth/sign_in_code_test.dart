@@ -156,27 +156,31 @@ void main() {
     });
   }
 
-  _onIos('a lost connection says so, and other errors say to try again', (
-    t,
-  ) async {
-    final answers = [offline, (RequestOptions _) => errorReply(500, 'boom')];
-    final app = TestApp(reply: _api(finish: (o) => answers.removeAt(0)(o)));
-    await _open(t, app);
-    await _type(t, '12345678');
-    await t.tap(find.text('Sign in'));
-    await t.pumpAndSettle();
-    expect(
-      find.text(
-        'Could not reach HiCoach. Check your connection and try again.',
-      ),
-      findsOneWidget,
-    );
+  _onIos(
+    'a lost connection says so, and a refusal the app doesn\'t know is said in the server\'s words',
+    (t) async {
+      final answers = [
+        offline,
+        (RequestOptions _) => errorReply(429, 'new_code'),
+      ];
+      final app = TestApp(reply: _api(finish: (o) => answers.removeAt(0)(o)));
+      await _open(t, app);
+      await _type(t, '12345678');
+      await t.tap(find.text('Sign in'));
+      await t.pumpAndSettle();
+      expect(
+        find.text(
+          'Could not reach HiCoach. Check your connection and try again.',
+        ),
+        findsOneWidget,
+      );
 
-    await t.tap(find.text('Sign in'));
-    await t.pumpAndSettle();
-    expect(find.text('Something went wrong. Try again.'), findsOneWidget);
-    expect(find.text('Enter your code'), findsOneWidget);
-  });
+      await t.tap(find.text('Sign in'));
+      await t.pumpAndSettle();
+      expect(find.text('test message for new_code'), findsOneWidget);
+      expect(find.text('Enter your code'), findsOneWidget);
+    },
+  );
 
   _onIos('Sign in waits while the code is sent, and a second tap sends '
       'nothing', (t) async {

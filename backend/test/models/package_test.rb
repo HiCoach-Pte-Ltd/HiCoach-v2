@@ -37,6 +37,6 @@ class PackageTest < ActiveSupport::TestCase
     kept = package(status: "paused").tap(&:save!)
     package(status: "deleted").save!
     assert_equal [ kept ], Package.kept.to_a
-    assert kept.paused?
+    assert_equal "paused", kept.reload.status
   end
 end
