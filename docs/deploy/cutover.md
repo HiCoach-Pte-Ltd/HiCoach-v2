@@ -100,6 +100,25 @@ and `v1:check` fails while v1 still owes a refund.
 
 A dry run of the import on a fresh copy (`docs/deploy/rehearsal.md`) prints all of these counts.
 
+**Then find each student whose credit won't move, and write to them.** A student keeps credit in v1 with a coach who closed
+their account, or with no expiry date. It isn't in v2 after the move, and nothing tells the student. Within a week of the
+night, on the rehearsal site with a fresh copy, after its import (`docs/deploy/rehearsal.md`, "Running the import", step 6):
+
+```bash
+bash rehearsal.sh import credit
+```
+
+Each line is one balance, the most hours first, for example "6 h, coach_not_moved: v2 login 5ffff91d-..., v1 student ...,
+v1 coach ...". It gives ids and no names, because Google keeps what it prints in its log.
+
+1. Open the student in the rehearsal site's admin panel: Students, any student, then put the v2 login id in the address in
+   place of the one that is there. Their name is the real one. Their email and phone number aren't: look those up by name in v1.
+   "not in v2" means the student's own account doesn't move: look them up in v1.
+2. `expired_in_v1` needs nothing: v1 had ended that credit too.
+3. For the others Joshua decides what the student gets, and somebody writes to them before the night. **What they get
+   isn't decided yet** (asked on 23 Dec 2026, M139). Until it is, nothing moves by itself.
+4. Keep the names out of this repository, pull requests and the chat with Claude. The ids and hours are fine.
+
 Apple Pay on hicoach.app needs `docs/deploy/staging.md`, step 13, done again in the real Airwallex account once
 v2 answers on that address. Leave `AIRWALLEX_APPLE_PAY` off until then: cards work without it.
 Google Pay is the same with step 14 and `AIRWALLEX_GOOGLE_PAY`.
@@ -206,9 +225,9 @@ the person's list at Apple.
    `docs/requirements.md` ("Go or no-go check"): an email login and a Google login both work, a
    sample of credit balances, a test card, a test payout.
    **Look at the notes "credit in v1 that didn't move" and the line "left out" under the bookings.** They count what a
-   person had in v1 and won't see in v2. Nothing in v2 tells that person. `expired_in_v1` needs nothing: v1 had ended that
-   credit too. For any other reason, send Joshua the line before "Go": he decides with the student and the coach, and staff
-   put it right by hand.
+   person had in v1 and won't see in v2. Nothing in v2 tells that person. Each of these people should have been written to
+   already ("Before the night"). More than you wrote to? `bash rehearsal.sh live import credit` lists them. `expired_in_v1`
+   needs nothing: v1 had ended that credit too.
    **Look at the note "lessons with no card that are cancelled with nobody asked" before "Go".** It gives how
    many would be cancelled at the first run of the jobs, how many more in the day after the import, and the
    time the jobs must be running by. A student whose saved card didn't move has none yet, and a lesson must have its card held 24 hours
