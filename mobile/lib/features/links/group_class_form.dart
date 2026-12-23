@@ -1,7 +1,6 @@
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -10,11 +9,13 @@ import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/widgets/focus_ring.dart';
 import '../../core/api/api_error.dart';
 import '../../core/api/send_once.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/left_early.dart';
+import '../../core/widgets/page_band.dart';
 import '../../core/widgets/refusal.dart';
 import '../home/home_controller.dart';
 import '../places/place_field.dart';
@@ -247,6 +248,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
     final today = sgDay(ref.read(clockProvider)());
     final picked = await showDatePicker(
       context: context,
+      dayBuilder: hcCalendarDay,
       initialDate: _date,
       firstDate: today,
       lastDate: today.add(const Duration(days: 365)),
@@ -265,6 +267,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
   Future<void> _pickEndDate() async {
     final picked = await showDatePicker(
       context: context,
+      dayBuilder: hcCalendarDay,
       initialDate: _endsOn ?? _date.add(const Duration(days: 7 * 12)),
       firstDate: _date,
       lastDate: _date.add(const Duration(days: 730)),
@@ -340,7 +343,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
         ..invalidate(requestsProvider)
         ..invalidate(homeControllerProvider);
       if (mounted && stillOpen(this)) {
-        context.go(Routes.groupClassShare(id! as String));
+        openSaved(context, Routes.groupClassShare(id! as String));
       } else {
         messenger
           ..hideCurrentSnackBar()

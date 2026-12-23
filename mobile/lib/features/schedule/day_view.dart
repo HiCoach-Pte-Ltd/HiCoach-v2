@@ -268,7 +268,7 @@ class _Strip extends StatelessWidget {
                 final isSelected = d == selected;
                 final isToday = d == today;
                 final name = SgFormat.day(d).split(' ').first;
-                return Semantics(
+                return HcTapSemantics(
                   button: true,
                   selected: isSelected,
                   label: isToday

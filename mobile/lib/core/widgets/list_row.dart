@@ -40,7 +40,8 @@ class HcListRow extends StatelessWidget {
     return HcPressable(
       onTap: onTap,
       tapInBuilder: true,
-      builder: (context, pressed) => Semantics(
+      builder: (context, pressed) => HcTapSemantics(
+        inBuilder: true,
         container: true,
         button: onTap != null,
         onTap: onTap,

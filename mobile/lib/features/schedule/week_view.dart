@@ -440,7 +440,7 @@ class _Cell extends StatelessWidget {
       if (holiday) 'holiday',
       ?lessonsAndClasses(lessons, classes),
     ].join(', ');
-    return Semantics(
+    return HcTapSemantics(
       button: true,
       label: label,
       excludeSemantics: true,

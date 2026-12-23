@@ -490,7 +490,7 @@ class _TermsLink extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Semantics(
+    return HcTapSemantics(
       link: true,
       label: label,
       excludeSemantics: true,

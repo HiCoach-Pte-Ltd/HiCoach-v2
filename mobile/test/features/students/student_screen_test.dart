@@ -9,6 +9,8 @@ import 'package:hi_coach/core/widgets/class_card.dart';
 import 'package:hi_coach/core/widgets/lesson_card.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:hi_coach/core/widgets/typed_text.dart';
+
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart' show readExample;
 import '../home/home_screen_test.dart' show deepCopy, saturdayMorning;
@@ -357,6 +359,8 @@ void main() {
 
     testPhone('Back asks first; Keep writing keeps the text', (t) async {
       final app = await typed(t);
+      // So does a browser before a refresh.
+      expect(TypedText.asksBeforeRefresh, isTrue);
       await t.tap(find.byTooltip('Back'));
       await t.pumpAndSettle();
       expect(find.text(question), findsOneWidget);
@@ -375,6 +379,7 @@ void main() {
       expect(path(app), '/students');
       expect(app.requestsTo('PUT', '$_page/note'), isEmpty);
       expect(find.text(question), findsNothing);
+      expect(TypedText.asksBeforeRefresh, isFalse);
     });
 
     testPhone("the phone's own Back asks too", (t) async {

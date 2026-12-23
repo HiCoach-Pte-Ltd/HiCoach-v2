@@ -563,7 +563,27 @@ void main() {
       optionsReply: (_) => errorReply(409, 'reschedule_waiting'),
     );
     expect(find.text('test message for reschedule_waiting'), findsOneWidget);
-    expect(find.text('Try again'), findsOneWidget);
+    // Asking again gets the same answer, so it isn't offered.
+    expect(find.text('Try again'), findsNothing);
+    await t.tap(find.text('Back to the lesson'));
+    await t.pumpAndSettle();
+    expect(find.text("Chloe's backhand"), findsOneWidget);
+  });
+
+  testPhone('a failure that may pass offers Try again', (t) async {
+    var fail = true;
+    await openPicker(
+      t,
+      optionsReply: (_) => fail
+          ? errorReply(503, 'server_error')
+          : jsonReply(200, example('coach_reschedule_options')),
+    );
+    expect(find.text('Back to the lesson'), findsNothing);
+    fail = false;
+    await t.tap(find.text('Try again'));
+    await t.pumpAndSettle();
+    expect(find.text('Try again'), findsNothing);
+    expect(find.text('9:00 am'), findsWidgets);
   });
 
   testPhone('close returns to the lesson without sending', (t) async {

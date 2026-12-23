@@ -1,3 +1,4 @@
+import 'package:flutter/semantics.dart' show SemanticsRole;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -20,7 +21,7 @@ class HcPressable extends StatefulWidget {
     this.tapInBuilder = false,
   });
 
-  /// The [builder]'s own `Semantics(container: true, onTap: ...)` carries the
+  /// The [builder]'s own `HcTapSemantics(inBuilder: true, ...)` carries the
   /// tap, so a screen reader finds the card's words and its tap on one node.
   /// Without it the tap sits on a node of its own, with no words, above the
   /// builder's.
@@ -66,9 +67,9 @@ class _HcPressableState extends State<HcPressable> {
     if (onTap == null) return child;
     final c = context.colors;
     return FocusableActionDetector(
-      // Each caller already gives screen readers a labelled button; keyboard
-      // focus does not need a second semantics node around it.
-      includeFocusSemantics: false,
+      // With the tap, which is on the same node. An [HcTapSemantics] says it
+      // in place of this one.
+      includeFocusSemantics: !widget.tapInBuilder,
       shortcuts: _keys,
       actions: {
         ActivateIntent: CallbackAction<ActivateIntent>(
@@ -105,6 +106,111 @@ class _HcPressableState extends State<HcPressable> {
           child: child,
         ),
       ),
+    );
+  }
+}
+
+/// The [Semantics] of a control drawn with [HcPressable], which also says that
+/// the keyboard can reach it and when it is there. Without that a browser's
+/// focus stays where it was, and a screen reader isn't told of the move.
+///
+/// It goes around the [HcPressable], or in its builder with [inBuilder].
+class HcTapSemantics extends StatefulWidget {
+  const HcTapSemantics({
+    super.key,
+    this.inBuilder = false,
+    this.container = false,
+    this.explicitChildNodes = false,
+    this.excludeSemantics = false,
+    this.button,
+    this.link,
+    this.image,
+    this.enabled,
+    this.selected,
+    this.checked,
+    this.expanded,
+    this.inMutuallyExclusiveGroup,
+    this.role,
+    this.label,
+    this.hint,
+    required this.onTap,
+    required this.child,
+  });
+
+  final bool inBuilder;
+  final bool container;
+  final bool explicitChildNodes;
+  final bool excludeSemantics;
+  final bool? button;
+  final bool? link;
+  final bool? image;
+  final bool? enabled;
+  final bool? selected;
+  final bool? checked;
+  final bool? expanded;
+  final bool? inMutuallyExclusiveGroup;
+  final SemanticsRole? role;
+  final String? label;
+  final String? hint;
+
+  /// The [HcPressable]'s own; null when it takes no tap, and so no focus.
+  final VoidCallback? onTap;
+  final Widget child;
+
+  @override
+  State<HcTapSemantics> createState() => _HcTapSemanticsState();
+}
+
+class _HcTapSemanticsState extends State<HcTapSemantics> {
+  /// Sees the focus come to the [HcPressable] below, and takes none itself.
+  final _around = FocusNode(
+    canRequestFocus: false,
+    skipTraversal: true,
+    debugLabel: 'HcTapSemantics',
+  );
+  bool _focusBelow = false;
+
+  @override
+  void dispose() {
+    _around.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final w = widget;
+    final tappable = w.onTap != null;
+    final own = w.inBuilder && tappable ? Focus.maybeOf(context) : null;
+    final semantics = Semantics(
+      container: w.container,
+      explicitChildNodes: w.explicitChildNodes,
+      excludeSemantics: w.excludeSemantics,
+      button: w.button,
+      link: w.link,
+      image: w.image,
+      enabled: w.enabled,
+      selected: w.selected,
+      checked: w.checked,
+      expanded: w.expanded,
+      inMutuallyExclusiveGroup: w.inMutuallyExclusiveGroup,
+      role: w.role,
+      label: w.label,
+      hint: w.hint,
+      onTap: w.onTap,
+      focusable: tappable ? true : null,
+      focused: tappable ? own?.hasPrimaryFocus ?? _focusBelow : null,
+      onFocus: tappable
+          ? () => (own ?? _around.traversalDescendants.firstOrNull)
+                ?.requestFocus()
+          : null,
+      child: w.child,
+    );
+    if (w.inBuilder) return semantics;
+    return Focus(
+      focusNode: _around,
+      includeSemantics: false,
+      onFocusChange: (v) => setState(() => _focusBelow = v),
+      child: semantics,
     );
   }
 }

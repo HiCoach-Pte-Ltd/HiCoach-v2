@@ -92,13 +92,12 @@ class _RescheduleScreenState extends ConsumerState<RescheduleScreen> {
     from: _from,
   );
 
-  void _leave() {
+  void _leave({bool sent = false}) {
     // Already sliding away: Close was tapped just as the answer landed, and
     // leaving again would close the lesson under it too.
     if (ModalRoute.of(context)?.isActive == false) return;
-    context.canPop()
-        ? context.pop()
-        : context.go(Routes.lesson(widget.lessonId));
+    final lesson = Routes.lesson(widget.lessonId);
+    sent ? leaveSaved(context, lesson) : leavePage(context, lesson);
   }
 
   // Another page shows other days, so the time chosen on this one goes.
@@ -190,7 +189,7 @@ class _RescheduleScreenState extends ConsumerState<RescheduleScreen> {
         ..invalidate(scheduleProvider)
         ..invalidate(requestsProvider)
         ..invalidate(homeControllerProvider);
-      if (mounted) _leave();
+      if (mounted) _leave(sent: true);
     } on ApiError catch (e) {
       if (e.status == 401) return;
       _failed(messenger, container, e.message);
@@ -252,6 +251,7 @@ class _RescheduleScreenState extends ConsumerState<RescheduleScreen> {
           ? _Failed(
               error: page.error!,
               onRetry: () => ref.invalidate(rescheduleOptionsProvider(_query)),
+              onLeave: _leave,
             )
           : CircularProgressIndicator(color: c.emerald700),
       footer: options == null
@@ -288,6 +288,7 @@ class _RescheduleScreenState extends ConsumerState<RescheduleScreen> {
             onWeek: _changeWeek,
             onPage: _openPage,
             onRetry: () => ref.invalidate(rescheduleOptionsProvider(_query)),
+            onLeave: _leave,
           ),
       ],
     );
@@ -312,10 +313,22 @@ bool _isSignOut(Object? error) => error is ApiError && error.status == 401;
 
 /// The picker could not be read: the API's own words when it said something.
 class _Failed extends StatelessWidget {
-  const _Failed({required this.error, required this.onRetry});
+  const _Failed({
+    required this.error,
+    required this.onRetry,
+    required this.onLeave,
+  });
 
   final Object error;
   final VoidCallback onRetry;
+  final VoidCallback onLeave;
+
+  /// HiCoach answered that this lesson can't be moved (it has started, or a
+  /// new time is already waiting): it would say so again.
+  bool get _refused => switch (error) {
+    ApiError(:final status) => const {403, 404, 409, 422}.contains(status),
+    _ => false,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -339,7 +352,10 @@ class _Failed extends StatelessWidget {
               ),
             ),
             const SizedBox(height: HiCoachShape.space16),
-            OutlinedButton(onPressed: onRetry, child: const Text('Try again')),
+            OutlinedButton(
+              onPressed: _refused ? onLeave : onRetry,
+              child: Text(_refused ? 'Back to the lesson' : 'Try again'),
+            ),
           ],
         ),
       ),
@@ -363,6 +379,7 @@ class _Picker extends ConsumerWidget {
     required this.onWeek,
     required this.onPage,
     required this.onRetry,
+    required this.onLeave,
   });
 
   final RescheduleOptions options;
@@ -383,6 +400,7 @@ class _Picker extends ConsumerWidget {
   final void Function(TakenWeek week, {required bool pickAnother}) onWeek;
   final void Function(DateTime first, {DateTime? day}) onPage;
   final VoidCallback onRetry;
+  final VoidCallback onLeave;
 
   // The day picked, or the lesson's own when this week has it, or the first with
   // hours.
@@ -456,7 +474,7 @@ class _Picker extends ConsumerWidget {
               ),
             )
           else if (error != null)
-            _Failed(error: error!, onRetry: onRetry)
+            _Failed(error: error!, onRetry: onRetry, onLeave: onLeave)
           else if (options.noHours)
             _NoHours(onSet: onRetry)
           else

@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
@@ -14,6 +13,7 @@ import '../../core/format/sg_format.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/left_early.dart';
+import '../../core/widgets/page_band.dart';
 import '../../core/widgets/price_advice.dart';
 import '../../core/widgets/radio_row.dart';
 import '../../core/widgets/refusal.dart';
@@ -271,7 +271,7 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
     try {
       await call();
       if (!mounted || !stillOpen(this)) return;
-      context.canPop() ? context.pop() : context.go(Routes.settingsPackages);
+      leaveSaved(context, Routes.settingsPackages);
     } on Object catch (e) {
       if (saidOnceClosed(this, messenger, e)) return;
       setState(() => _error = refusalMessage(e));
