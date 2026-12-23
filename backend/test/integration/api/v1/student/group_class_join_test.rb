@@ -504,7 +504,7 @@ class StudentGroupClassJoinTest < ActionDispatch::IntegrationTest
       GroupClasses::Leave.new(week, lisa, learner_id: chloe.id, scope: "every_week", now: Time.current).call
       send_join(group_class, { child_names: [ "Chloe" ], one_week: [ chloe.id ], one_week_class: group_class.id }, headers: headers)
       assert_response :not_found
-      assert_equal "That class isn't in your schedule.", error["message"]
+      assert_equal "That class isn't one of yours.", error["message"]
       assert_equal [ 0, [] ], [ GroupClassPlace.confirmed.count, fake.held.reject { |id, _| CardPayment.find_by(intent_id: id).payer == lisa } ]
 
       GroupClasses::Join.new(group_class, tom, now: Time.current, child_names: [ "Max" ], child_birth_years: [ 2018 ]).call

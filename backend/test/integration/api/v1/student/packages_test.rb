@@ -224,7 +224,7 @@ class StudentPackagesApiTest < ActionDispatch::IntegrationTest
       [ off_path, on_path, "#{PACKAGES}/#{SecureRandom.uuid}/auto_renew_off" ].each do |path|
         post path, headers: headers, as: :json
         assert_response :not_found
-        assert_equal "not_found", body.dig("error", "code")
+        assert_equal [ "not_found", "That package isn't one of yours." ], body["error"].values_at("code", "message")
       end
     end
     assert @purchase.reload.auto_renew

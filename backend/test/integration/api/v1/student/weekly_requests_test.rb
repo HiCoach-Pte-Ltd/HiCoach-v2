@@ -96,7 +96,7 @@ class StudentWeeklyRequestsApiTest < ActionDispatch::IntegrationTest
     [ :sarah_koh, :daniel ].each do |name|
       get path, headers: auth(name)
       assert_response :not_found
-      assert_equal "not_found", response.parsed_body.dig("error", "code")
+      assert_equal [ "not_found", "That request isn't one of yours." ], response.parsed_body["error"].values_at("code", "message")
       post path(asked, "take_back"), headers: auth(name), as: :json
       assert_response :not_found
     end

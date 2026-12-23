@@ -103,7 +103,7 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
       [ auth(:alex), auth(:daniel), tom_headers ].each do |headers|
         get path(lesson), headers: headers
         assert_response :not_found
-        assert_equal "not_found", error.first
+        assert_equal [ "not_found", "That payment isn't one of yours." ], error.first(2)
         post "#{path(lesson)}/setup", headers: headers
         assert_response :not_found
         finish(path(lesson), headers, "int_1")

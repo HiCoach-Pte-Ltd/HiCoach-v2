@@ -285,7 +285,7 @@ class StudentLessonsApiTest < ActionDispatch::IntegrationTest
       [ today.id, SecureRandom.uuid, "nonsense" ].each do |id|
         get "/api/v1/student/lessons/#{id}", headers: headers
         assert_response :not_found
-        assert_equal "not_found", response.parsed_body.dig("error", "code")
+        assert_equal [ "not_found", "That lesson isn't one of yours." ], response.parsed_body["error"].values_at("code", "message")
       end
       get "/api/v1/student/lessons", headers: headers
       assert_not_includes response.body, today.id
