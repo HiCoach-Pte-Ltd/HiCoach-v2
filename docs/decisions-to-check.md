@@ -585,7 +585,7 @@ on for the test site only, so nothing under M108 touches real money yet.
   time. Above "Ask Daniel" she now reads "S$80 is held on your card, not taken." If Daniel's price has become S$90, nothing is asked
   or held, and the screen shows S$90 first. Several times offered are still one lesson, at what the earliest of them costs.
   - If Tom asks and Lisa pays, Tom sees the lesson's price only, never what credit Lisa has.
-- **M163. Times on both sides of a price rise** (#1256). Daniel's price goes from S$80 to S$90 on Fri 1 January. Chloe's weekly lesson
+- **M180. Times on both sides of a price rise** (#1256). Daniel's price goes from S$80 to S$90 on Fri 1 January. Chloe's weekly lesson
   is skipped, and Lisa offers Wed 16 December and Mon 4 January in its place. Daniel accepts 4 January, and the lesson is S$80: what
   the earliest time costs, which is what Lisa was shown. It already worked this way; the page now says so. The other choice is S$90 for
   a time from 1 January, which Lisa would have to be shown first. Recommended: as built.
@@ -1954,7 +1954,7 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   own, and the Google button always says "Continue with Google". Google's own version showed the name and email of the
   account signed in to the browser; people now see that only after they press it.
 
-The next ones (S200 to S321) come from 23 Dec 2026, when many agents worked at once.
+The next ones (S200 to S411) come from 23 and 24 Dec 2026, when many agents worked at once. S335 to S399 aren't used here.
 
 - **S200. Crash reports** (#683, #688). Built and switched off: nothing is sent until you fill in Sentry's address
   (`docs/deploy/joshua-steps.md`, section N). A report says where in the code it broke. It never holds the error's own
@@ -2155,22 +2155,27 @@ The next ones (S200 to S321) come from 23 Dec 2026, when many agents worked at o
 - **S302. "New message" in the coach app** (#1113) looks for a name once typing pauses, not at every letter.
 - **S303. A refusal on the coach's distance surcharges** (#1113) goes once a distance, a charge or the place is changed.
 - **S304. "Day off" on a phone** (#1114) is drawn slightly smaller when it has to be, so it keeps clear of the edge of its day.
-- **S313. When Daniel can't do the other time Lisa asked for** (#1196), for a skipped week, the notice leads back to that week, where she can
+- **S400. When Daniel can't do the other time Lisa asked for** (#1196), for a skipped week, the notice leads back to that week, where she can
   pick again. Before, it led to a new booking. Once no time can be picked for that week any more, it leads to the booking page.
-- **S314. "Until when?"** (#1196), when a weekly lesson is moved for some weeks, leaves out weeks that are skipped anyway. The same
+- **S401. "Until when?"** (#1196), when a weekly lesson is moved for some weeks, leaves out weeks that are skipped anyway. The same
   lessons move.
-- **S315. The coach reads which parent asked** (#1196): "Lisa Moh asked for a lesson for Chloe on Thu 14 Jan, 4:30 pm."
-- **S316. Links sent** (#1196), in the coach's Packages, says "Lisa Moh, for Chloe" where it said only "Chloe".
-- **S317. Said once** (#1196, #1252). A cancelled class, a package that stopped or started renewing, the lessons that come back when a holiday
+- **S402. The coach reads which parent asked** (#1196): "Lisa Moh asked for a lesson for Chloe on Thu 14 Jan, 4:30 pm."
+- **S403. Links sent** (#1196), in the coach's Packages, says "Lisa Moh, for Chloe" where it said only "Chloe".
+- **S404. Said once** (#1196, #1252). A cancelled class, a package that stopped or started renewing, the lessons that come back when a holiday
   is removed, and a lesson link just accepted each say it in one place on the screen. "WhatsApp number" is now the name of that row on
   a student's Account, and a class nobody joined says "None to join yet."
-- **S318. Credit left, once** (#1252). A cancelled lesson told the coach "1 credit refunded, 1.5 left" with "Lisa has 30 min of tennis credit
+- **S405. Credit left, once** (#1252). A cancelled lesson told the coach "1 credit refunded, 1.5 left" with "Lisa has 30 min of tennis credit
   left" under it. The second line is today's balance, so the two could disagree. It goes when the first one says what was left.
-- **S319. Two students who want one time** (#1252): the coach reads "Paid with credit; Priya pays by card", no longer "from package credit",
+- **S406. Two students who want one time** (#1252): the coach reads "Paid with credit; Priya pays by card", no longer "from package credit",
   because credit doesn't only come from packages.
-- **S320. "Ask Daniel" pressed twice on hicoach.app** (#1256) opens the request the first press made. Nothing is asked or held twice.
-- **S321. A day of last year says its year** (#1244): "Sat 13 Dec 2025" on a past lesson's page, in the coach's Completed and Cancelled lists, on
+- **S407. "Ask Daniel" pressed twice on hicoach.app** (#1256) opens the request the first press made. Nothing is asked or held twice.
+- **S408. A day of last year says its year** (#1244): "Sat 13 Dec 2025" on a past lesson's page, in the coach's Completed and Cancelled lists, on
   links sent for packages and under a review. A day of this year, or one still to come, stays short: "Sat 2 Jan".
+- **S409. A lesson paid partly with credit** (#1339). The coach's card says both parts: "Paid with 30 min of credit, then by card", or "Paid with
+  1 h of credit, and the distance charge by card". How much the card pays stays on the lesson's own page, because you decided on 9 Dec that
+  the card shows only what the coach earns. Beside another request for the same time, no comparison is shown for such a lesson.
+- **S410. Credit left, on the app's booking page** (#1339), under the coach's name, as hicoach.app has it: "10 h of credit until 22 Dec 2027".
+- **S411. "See the lesson"** (#1339) opens the lesson after a lesson link is accepted in the app; for a weekly lesson, the next one.
 
 ## Design findings
 
