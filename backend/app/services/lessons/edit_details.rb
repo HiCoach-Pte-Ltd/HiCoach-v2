@@ -67,7 +67,9 @@ module Lessons
 
     # The weekly lesson that changes too, or nil for this lesson only.
     def series_changed
-      refuse("not_editable") unless EDITABLE_STATUSES.include?(@lesson.status) && @lesson.ends_at > @now
+      unless EDITABLE_STATUSES.include?(@lesson.status) && @lesson.ends_at > @now
+        raise ::Requests::Refused.new("not_editable", Copy.lesson_refusal("not_editable", @lesson))
+      end
       scope = @params[:scope].presence || "this_lesson"
       series = @lesson.recurring_series if @lesson.recurring_series&.status == "active"
       refuse("invalid_scope", "edit_scope") unless SCOPES.include?(scope) && (scope == "this_lesson" || series)
