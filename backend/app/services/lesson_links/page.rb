@@ -211,22 +211,10 @@ module LessonLinks
     def signed_out_line
       return payment_line unless card_needed?
 
-      [ "Lessons are paid by card#{", after any credit you have with #{coach_first_name}" if @lesson.payer_id}.", card_sentence ].join(" ")
+      [ "Lessons are paid by card#{", after any credit you have with #{coach_first_name}" if @lesson.payer_id}.", payment_line ].join(" ")
     end
 
     def card_missing_line = "#{CARD_LINE} #{payment_line}"
-
-    # Until when cancelling is free, before accepting: "Free to cancel until Fri 8 Jan, 9:00 am. After that you pay
-    # for the lesson in full."
-    def cancel_line
-      late = @now > @lesson.free_to_cancel_until
-      if @link.recurring_series
-        first = "The first lesson is #{late_words}: once you accept, you pay for it even if you cancel. " if late
-        "#{first}#{late ? 'Each later' : 'Each'} lesson is free to cancel until #{window_words}. After that you pay for it in full."
-      elsif late then "This lesson is #{late_words}: once you accept, you pay for it even if you cancel."
-      else "Free to cancel until #{Copy.day_time(@lesson.free_to_cancel_until)}. After that you pay for the lesson in full."
-      end
-    end
 
     # What payment_line says the card pays, in cents: sent back on accepting (Confirm).
     def shown_cents = payment.card_cents
@@ -342,20 +330,6 @@ module LessonLinks
     def payment = @payment ||= Lessons::Payment.new(@lesson, now: @now, confirming: @user)
 
     def noun = @link.recurring_series ? "weekly lesson" : "lesson"
-
-    # The window the lesson was made with: "24 hours before", "8 pm the night before".
-    def window_words
-      minute = @lesson.cancellation_night_before_minute
-      return "#{CancellationWindow.clock(minute)} the night before" if minute
-
-      "#{@lesson.cancellation_window_hours} #{'hour'.pluralize(@lesson.cancellation_window_hours)} before"
-    end
-
-    def late_words
-      return "past free cancelling, #{window_words}" if @lesson.cancellation_night_before_minute
-
-      "less than #{window_words.delete_suffix(' before')} away"
-    end
 
     # The one who declined it, the coach who sent it, or anyone else (who learns no more than that it closed).
     def declined_title

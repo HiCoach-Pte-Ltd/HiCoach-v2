@@ -47,7 +47,6 @@
     <section class="web-ask" aria-labelledby="link-ask">
       <h2 class="web-box-title" id="link-ask"><%= @page.accept_question %></h2>
       <p><%= @page.hold_line %></p>
-      <p><%= @page.cancel_line %></p>
 
       <% if current_user.nil? %>
         <p class="web-money"><%= @page.signed_out_line %></p>

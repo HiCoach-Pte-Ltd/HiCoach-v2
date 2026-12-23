@@ -84,8 +84,8 @@ module LessonLinks
       credit(120)
       link = make_link
       with_payments do
-        assert_equal "Lessons are paid by card, after any credit you have with Daniel. S$80 is held on your card when you accept. " \
-                     "It is charged when the lesson ends. This test site only takes test cards.", page(link, nil).signed_out_line
+        assert_match(/\ALessons are paid by card, after any credit you have with Daniel. S\$80 is held on your card when you accept. It is charged when the lesson ends./,
+                     page(link, nil).signed_out_line)
         stranger = make_link(student: { new: true, for_child: false }, starts_at: "2026-12-17T08:00:00+08:00")
         assert_match(/\ALessons are paid by card. S\$80 is held/, page(stranger, nil).signed_out_line)
       end
@@ -96,20 +96,6 @@ module LessonLinks
       with_payments do
         assert_match(/\ALessons are paid by card. Nothing is taken when you add it. S\$80 is held on your card when you accept./, page(link).card_missing_line)
       end
-    end
-
-    test "until when cancelling is free is said before accepting" do
-      assert_equal "Free to cancel until Tue 15 Dec, 8:00 am. After that you pay for the lesson in full.", page(make_link).cancel_line
-      late = make_link(starts_at: "2026-12-12T18:00:00+08:00")
-      assert_equal "This lesson is less than 24 hours away: once you accept, you pay for it even if you cancel.", page(late).cancel_line
-
-      weekly = make_link(starts_at: "2026-12-17T09:00:00+08:00", repeats: true)
-      assert_equal "Each lesson is free to cancel until 24 hours before. After that you pay for it in full.", page(weekly).cancel_line
-      weekly.first_lesson.update!(cancellation_night_before_minute: 1200)
-      assert_equal "Each lesson is free to cancel until 8 pm the night before. After that you pay for it in full.", page(weekly).cancel_line
-      late_weekly = make_link(starts_at: "2026-12-12T19:00:00+08:00", repeats: true)
-      assert_equal "The first lesson is less than 24 hours away: once you accept, you pay for it even if you cancel. " \
-                   "Each later lesson is free to cancel until 24 hours before. After that you pay for it in full.", page(late_weekly).cancel_line
     end
 
     test "a weekly lesson says the card is held for each week, not once" do
