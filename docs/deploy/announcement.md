@@ -23,7 +23,7 @@ Check these on the day you send. The drafts are wrong if one of them has changed
   lines marked BROWSER in the coaches' drafts. Keep "with Google and Apple" only if all three of these are true, because a coach reads it
   a week early but uses the page after the move, when it runs on the live server:
   1. Open `https://coach.hicoach.app` on a computer, signed out. **Continue with Google** and **Continue with Apple** both show, and each
-     one signs you in when you press it (`joshua-steps.md`, "Google and Apple in the browser version of the coach app", step 10).
+     one signs you in when you press it (`joshua-steps.md`, X, step 10).
      Until the night this page is the test site.
   2. `https://coach.hicoach.app` is in the live server's Google client, and `https://coach.hicoach.app/` in Apple's Services ID
      (`live.md`, step 3).
