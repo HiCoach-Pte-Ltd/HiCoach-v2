@@ -1095,6 +1095,15 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     2.times { hear(intent) }
     assert_left_over place.card_payments.sole.amount_cents, "nothing was owed for it: the money was only to be held"
     assert_empty batches
+
+    # She gives the place up. Airwallex can't let go what it has taken, so it isn't asked every 5 minutes, now or once settled.
+    GroupClasses::Leave.new(group_class.reload, sarah, learner_id: place.learner_id, scope: "this_class", now: Time.current).call
+    asked = 0
+    @bank.define_singleton_method(:release) { |id| (asked += 1) && super(id) }
+    ClassPaymentsJob.perform_now
+    LeftOverPayment.sole.update!(settled_at: Time.current)
+    ClassPaymentsJob.perform_now
+    assert_equal [ 0, "needs_action" ], [ asked, place.card_payments.sole.status ]
   end
 end
 

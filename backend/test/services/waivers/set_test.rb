@@ -35,6 +35,16 @@ module Waivers
       assert_equal before, Coach::HomeSummary.new(coach, now: now).call.dig(:month, :earned_cents)
     end
 
+    test "staff's history of the lesson says what was waived, by whom, and that it isn't when nothing was" do
+      lessons(:james_wong_cancelled).update!(created_at: t("2026-12-01 09:00"))
+      history = -> { Admin::LessonTimeline.new(lessons(:james_wong_cancelled).reload).rows.map { [ _1.what, _1.who, _1.at ] } }
+      assert_empty history.call.select { |what,| what.include?("waived") }
+      waive(:james_wong_cancelled, 35)
+      assert_equal [ "Coach waived the late cancellation: 35 min of the 1 h given back as credit", "Daniel Reyes", now ], history.call.last
+      waive(:james_wong_cancelled, 60)
+      assert_equal "Coach waived the late cancellation: all 1 h given back as credit", history.call.last.first
+    end
+
     test "an amount that is not a step is refused" do
       [ 0, 6, 65, nil, -5 ].each { |m| assert_equal "invalid_amount", waive_error(:james_wong_cancelled, m) }
       assert_nil cancellations(:james_wong_late).reload.waived_minutes

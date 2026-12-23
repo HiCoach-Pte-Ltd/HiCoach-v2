@@ -62,7 +62,7 @@ class PackageCreditStoryTest < ActionDispatch::IntegrationTest
         post "#{PAGE}/book", params: { length: "60", times: [ "2026-12-14T07:00:00+08:00" ], learner_id: learners(:chloe).id,
                                        location_name: "Condo court, East Coast", court_booker: "student" }
         follow_redirect!
-        sees "Booking sent", "Daniel has to accept before the lesson is confirmed. You'll be told when Daniel answers.", "Price 1 h of credit"
+        sees "Booking sent", "Daniel has to accept before the lesson is confirmed. Daniel's answer shows here and on Home. To be told at once, get the HiCoach app.", "Price 1 h of credit"
         @lesson_page = path
         assert_empty airwallex.held
 

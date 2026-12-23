@@ -124,6 +124,8 @@ body.admin { margin: 0; min-height: 100vh; background: var(--paper-2); color: va
 .admin-table-scroll .admin-text, .admin-table-scroll .admin-words { min-width: 14rem; }
 /* A day and time in a list with many columns: two lines, not five. */
 .admin-table-scroll .admin-when { min-width: 9.5rem; }
+/* A list whose last column is an id of Airwallex's: it goes onto a second line before it goes out of sight. */
+.admin-table-scroll .admin-table-id-last td:last-child { min-width: 7rem; overflow-wrap: anywhere; }
 /* On a phone a row of a list is a block of its own, one line for each column with the column's name beside it, so what to do
    and by when is seen without scrolling sideways. The layout's script names the cells (is-stacked); without it, and on
    paper, the table scrolls as before. */

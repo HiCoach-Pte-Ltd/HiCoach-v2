@@ -135,7 +135,8 @@ module Lessons
     def notify(lessons, decisions, cost_line)
       data = { starts_at: iso(@lesson.starts_at), ends_at: iso(@lesson.ends_at), scope: @scope,
                lessons: lessons.zip(decisions).map { |lesson, decision|
-                 { starts_at: iso(lesson.starts_at), ends_at: iso(lesson.ends_at), charged: decision.charged }
+                 { starts_at: iso(lesson.starts_at), ends_at: iso(lesson.ends_at), charged: decision.charged,
+                   free_code: (Payment.new(lesson, now: @now).late_free_code if decision.charged) }.compact
                } }
       data[:note] = @note if @note
       series = @lesson.recurring_series

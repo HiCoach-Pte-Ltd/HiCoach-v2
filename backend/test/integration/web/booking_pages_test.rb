@@ -20,6 +20,36 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
   # The booking steps on the page: those done, and the one to do.
   def steps = [ ".web-step-done", ".web-step[aria-current=step]" ].map { |kind| css_select("#{kind} .web-step-name").map { _1.children.find(&:text?)&.text.to_s } }
 
+  # A coach's link after the move from the old app: another email makes a new, empty account, which would pay beside its old credit.
+  test "for 8 weeks after the move, a login with no coach is told where its credit from the old app may be, with a way to sign out" do
+    line = "Used HiCoach before? If your credit with Daniel isn't here, sign out and sign in with the email you used then, or write to hello@hicoach.app."
+    newcomer = User.create!(email: "new.login@example.sg", name: "Hui Min", password: "correct-horse", whatsapp_number: "+6591110004", roles: [])
+    sign_in = -> { post "/auth/password", params: { email: newcomer.email, password: "correct-horse", return_to: PAGE } }
+    at_sample_time do
+      get PAGE
+      assert_select "#sign-in", text: /Had the old HiCoach app/, count: 0
+      sign_in.call
+      get PAGE
+      assert_not_includes response.body, "Used HiCoach before?"
+
+      V1Import.create!(v1_table: "users", v1_id: SecureRandom.uuid, skip_reason: "deleted", created_at: 1.day.ago)
+      get PAGE
+      assert_select ".web-box p", line
+      assert_select ".web-box form[action='/auth'] input[name=return_to][value='#{PAGE}']"
+
+      # Someone with a coach, Daniel or another, is in the right account.
+      sign_in_as_lisa
+      get PAGE
+      assert_not_includes response.body, "Used HiCoach before?"
+    end
+
+    travel_to(t("2026-12-11 08:45") + 8.weeks) do
+      sign_in.call
+      get PAGE
+      assert_not_includes response.body, "Used HiCoach before?"
+    end
+  end
+
   test "anyone sees the price, the cancellation rule and the free times; booking asks to sign in" do
     at_sample_time { get PAGE }
     assert_response :ok
@@ -308,6 +338,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, %(name="learner_id" value="#{learners(:chloe).id}")
     assert_equal "A new child", css_select("input[name=learner_id][value=new]:not([checked]) + span").sole.text
     assert_includes response.body, %(name="child_name")
+    assert_select "[data-book-child] noscript", 'Only if you chose "A new child".', "the page's script hides these fields until then"
     assert_includes response.body, %(<select id="book-child-year" name="child_birth_year">)
     assert_includes response.body, %(<option value="2009">2009</option>)
     assert_includes response.body, "Daniel books the court"
@@ -412,7 +443,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       assert_response :ok
       assert_select ".web-sent" do
         assert_select "h2", "Booking sent"
-        assert_select "p", "Daniel has to accept before the lesson is confirmed. You'll be told when Daniel answers."
+        assert_select "p", "Daniel has to accept before the lesson is confirmed. Daniel's answer shows here and on Home. To be told at once, get the HiCoach app."
       end
       assert_equal [ [ "Pick a time", "Book" ], [] ], steps
       assert_includes response.body, "Match play with Daniel"
@@ -487,8 +518,9 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       assert_equal [ "Lisa Moh" ], lessons.map { _1.learner.name }.uniq
       follow_redirect!
       assert_select ".web-sent h2", "2 bookings sent"
+      assert_select ".web-app-offer a", 2
       assert_select ".web-sent + .web-home-columns", 1, "right after it, which is what keeps them apart"
-      assert_select ".web-sent p", "Daniel has to accept before each lesson is confirmed. You'll be told when Daniel answers."
+      assert_select ".web-sent p", "Daniel has to accept before each lesson is confirmed. Daniel's answer shows here. To be told at once, get the HiCoach app."
     end
   end
 
@@ -1011,6 +1043,29 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # An answer is only pushed: "You'll be told" is true of a phone that takes notices, and of nobody else.
+  test "Lisa's phone takes notices: told when Daniel answers, and no app is offered; with notices off, where to look" do
+    at_sample_time do
+      phone = give_phone(lisa)
+      sign_in_as_lisa
+      book = lambda do |time|
+        post "#{PAGE}/book", params: { times: [ time ], learner_id: learners(:chloe).id }
+        follow_redirect!
+      end
+
+      book.("2026-12-16T07:00:00+08:00")
+      assert_select ".web-sent p", "Daniel has to accept before the lesson is confirmed. You'll be told when Daniel answers."
+      assert_includes response.body, "If someone else is confirmed for this time first, you&#39;ll be told and can pick another time."
+      assert_select ".web-app-offer", false
+
+      phone.update!(allows_notifications: false)
+      book.("2026-12-16T09:00:00+08:00")
+      assert_select ".web-sent p", "Daniel has to accept before the lesson is confirmed. Daniel's answer shows here and on Home. " \
+                                   "To be told at once, get the HiCoach app."
+      assert_select ".web-app-offer a", 2
+    end
+  end
+
   test "a weekly request has its own page, where it can be taken back" do
     at_sample_time do
       sign_in_as_lisa
@@ -1023,6 +1078,8 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
 
       get page
       assert_response :ok
+      assert_includes response.body, "If someone else is confirmed for this time first, this page says so and you can pick another time."
+      assert_select ".web-app-offer a", 2
       assert_select ".web-actions a.web-action[href='/daniel-reyes']", text: "Daniel's page"
       assert_includes response.body, "Waiting for Daniel"
       assert_select "button[data-busy='Taking it back…']", "Take back request"
