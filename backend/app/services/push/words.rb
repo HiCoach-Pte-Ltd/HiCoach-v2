@@ -93,7 +93,8 @@ module Push
       @data = notification.data
     end
 
-    def message
+    # as_sent: false gives them as they would be written now, for a page that says how things stand (Student::Home).
+    def message(as_sent: true)
       words = URGENT.include?(@kind) && !coach? ? email : send(@kind)
       return unless words
 
@@ -103,7 +104,7 @@ module Push
       # The words as they were sent (Notify.record keeps them): a lesson or class moved since, or a price
       # or report changed, doesn't change what an earlier notice said. Older rows have none and read as
       # what they are about is now. The address still opens what the notice is about as it is now.
-      title, body = @notification.title, @notification.body if @notification.title
+      title, body = @notification.title, @notification.body if as_sent && @notification.title
       request = coach? && COACH_ALARMS.include?(@kind)
       # A request that doesn't ring (at night, snoozed) still waits on the coach: it keeps its channel.
       Message.new(kind: @kind, title: title, body: body, address: address, alarm: request && ring?, channel: channel(request),
@@ -240,7 +241,7 @@ module Push
     # The urgent email's subject, its lines and the page its button opens, for the person paying.
     def email
       message = Emails::Urgent.message(@notification)
-      address = if Emails::Urgent::PACKAGE_KINDS.include?(@kind) then package_link_screen(message.url)
+      address = if Emails::Urgent::PACKAGE_KINDS.include?(@kind) && message.url == @data["link_url"] then package_link_screen(message.url)
       # The week it names, by the class's id: the link in the email opens the next class once that place is gone.
       elsif @kind == "class_place_given" then "/my/classes/#{@data.fetch('group_class_id')}"
       else message.url

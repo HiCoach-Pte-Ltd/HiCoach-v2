@@ -59,7 +59,21 @@ settling by hand what it still has open (Q31), publishing Apple's privacy answer
 
 **Why you, and not Claude.** Every step needs your own sign-in, your own email or your word. Claude can't sign in to Google Cloud, Firebase, Apple, Google Play,
 Airwallex, Stripe, Amazon or GoDaddy, and can't change GitHub's settings. There are two exceptions. A Claude session that runs in the Default
-environment can start a build at Codemagic and read what went wrong. And with a key that you switch on, Claude can copy the old app's data (H).
+environment can start a build at Codemagic and read what went wrong. And with a key that you switch on, Claude can copy the old app's data (H). Each lettered step says why it is yours. The rows that send you to
+another page:
+
+| Row | Why you |
+|---|---|
+| 6 | They are your decisions |
+| 15 and 17 | Your sign-ins at Google Cloud, GoDaddy, Apple, Airwallex and GitHub. The keys and the word list are secret |
+| 16 | Your sign-ins at Google Cloud and AWS |
+| 21 | Your sign-ins at Firebase and GitHub |
+| 22 | It comes from you, by email and WhatsApp |
+| 23 | It is your money and your word |
+| 24 | "Go" is your word, and the commands need your sign-ins |
+| 25 | Any staff member can do it. Claude has no staff sign-in |
+| 26 | Real money leaves. Only staff who approve payouts can do it |
+| 27 | Your sign-in at Google, and your voice in the video |
 
 **Never paste a password, a key or a card number into a chat, an email or GitHub.** Anyone can read the repository and what its runs print.
 A step that needs one asks for it in Cloud Shell or on the company's own page. Where a value isn't secret, the step says so.
@@ -633,7 +647,7 @@ app uses any full-screen intent permissions":
 
 ### S. What only a trial can answer (during the rehearsal, row 16, and the days after it)
 
-Claude tried the night with made-up data on its own machine. These need the real servers and people. Write down each time it took and
+Claude tried the night with made-up data on its own machine. These need the real servers and people, and your sign-ins. **That is why they are yours.** Write down each time it took and
 send it to Claude, who puts it in `cutover.md`.
 
 | | What to try | Who | When | The clicks |
@@ -750,7 +764,7 @@ first real dispute, so look at that box twice.
 ### K. Making old versions of the app update (2 minutes, only when an old version must stop working)
 
 Use this after launch, when a version of the app must no longer be used. Everyone on an older version then sees "Update HiCoach" with one
-button to the store, and can't use the app until they update. Any staff member can do it. Tried in a browser on Claude's machine, not on a
+button to the store, and can't use the app until they update. Any staff member can do it. **Why not Claude:** it has no staff sign-in. Tried in a browser on Claude's machine, not on a
 real phone.
 
 Before you start: the newer version must already be out in that store for everyone. If it is still in
@@ -803,7 +817,7 @@ report:". Google keeps this log for 30 days. A crash report (N) holds no words, 
 
 ### M. Changing HiCoach's fee (5 minutes, only when the fee must change)
 
-Only the staff who approve payouts can do it. A change starts at least 14 days ahead, and every coach gets a notice in the app and an email as
+**Why you:** only the staff who approve payouts can do it. A change starts at least 14 days ahead, and every coach gets a notice in the app and an email as
 soon as you save. Tried in a browser on Claude's machine; no email has reached a real inbox yet.
 
 Before you start, read "Changing the fee" in `docs/decisions-to-check.md`: what a change does and doesn't reach.
@@ -897,8 +911,7 @@ Codemagic variable and make a new build.
 ### Y. Do links open the app? Two things to compare (5 minutes, before the store release)
 
 hicoach.app lists which apps may open its links. If a value there is wrong, a link opens the browser instead of the app. Claude can read
-the website's list, but not your Google and Apple accounts. Neither value is secret.
-The step changes nothing.
+the website's list, but not your Google and Apple accounts: **that is why it is yours.** Neither value is secret, and the step changes nothing.
 
 Google's menu names come from search results that quote its pages, not from the pages. If one isn't there, send Claude a picture.
 
@@ -1041,7 +1054,7 @@ Cover the address and phone number on a screenshot before you send it.
 
 When someone who signs in with Apple closes their account, Apple wants HiCoach to end that sign-in on Apple's side
 too, so HiCoach leaves the list of apps on their Apple Account. The code for it is in place and switched off: it
-needs a key that only you can make. Until then an account closes as it does today.
+needs a key, and **only you can make it**, with your sign-in at Apple. Until then an account closes as it does today.
 
 The steps were read on Apple's help pages on 23 Dec 2026. The names marked * are from memory: Apple's own pages
 need your sign-in, so **no screen in this section was opened from here**. If a button isn't there, send Claude a
