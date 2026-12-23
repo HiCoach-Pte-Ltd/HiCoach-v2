@@ -97,6 +97,7 @@ works, for the ones that have a recommendation.
 | Q14 | How do coaches see what they earned in the old app? | One statement each, before the move |
 | P23 | May people change their own name? | Yes |
 | P28 | HiCoach's staff change a child's lesson: tell the other parent too? | Yes |
+| P30 | Hide a child's name and place on a lesson link from someone signed in to another account? | Yes |
 
 ## Already answered by Joshua: don't ask again
 
@@ -485,6 +486,16 @@ on for the test site only, so nothing under M108 touches real money yet.
   "Nothing is charged. Your 1 h of credit comes back, and still expires on 31 Dec." The other parent isn't told the
   credit's last day, because it isn't theirs.
 
+### The amount on the screen (23 Dec)
+
+- **M134. Nobody pays another amount than the one on their screen.** Lisa reads "S$80 is held on your card", and Daniel puts his
+  price up to S$90 just before she presses "Book now". Built (#940): nothing is booked or held, the screen shows S$90, what
+  she typed stays, and she presses again if she agrees. "Pay S$80 now" and "Approve with your bank" do the same. It refuses
+  when the amount went down too. The other choice is to go ahead when it went down.
+  - A card added while the amount owed has changed is saved, but pays nothing until "Pay now" is pressed.
+  - A weekly booking compares the price of each lesson. Every other booking compares the total for the card.
+  - A distance charge that went down is still simply taken as it is now.
+
 ### A coach's promo code on a package
 
 The full questions, with the S$955 example, are in `docs/roadmap.md` under "Questions for Joshua", and every
@@ -774,6 +785,10 @@ Nothing is waiting here now.
   group. Reply "P25: yes" (as recommended), "P25: both" or "P25: neither" (as today).
 - **P29. WhatsApp after blocking.** Lisa blocks her coach in the chat. The coach still sees her WhatsApp button and can write to her
   there. Recommended: take that button away while she blocks the coach. HiCoach can't stop someone who saved her number.
+- **P30. A child's name on a lesson link.** Daniel sends Ann a link for Chloe's lesson. Whoever opens that link reads Chloe's
+  full name, the time and the place, though only Ann can accept it. The court and the note are hidden already. Recommended:
+  someone signed in to another account reads neither the name nor the place. Someone who isn't signed in still would, because
+  Ann may open the link before she signs in. Reply "P30: yes" or "P30: no". Nothing is built.
 - **P28. Telling a child's other parent when staff change a lesson.** Lisa pays for Chloe's lesson, and Ben is Chloe's other
   parent. When HiCoach's staff move the lesson, the coach and Lisa are told, as you decided on 9 Dec. Ben isn't, and could
   bring Chloe at the old time. Recommended: tell both parents. Reply "P28: yes" or "P28: no".
@@ -1527,6 +1542,16 @@ The next ones (S200 to S299) come from 23 Dec 2026, when many agents worked at o
   back to your credits." Before, it said so only when the student cancelled. The credit itself was always right.
 - **S279. A request for a child's lesson names the parent** (#923) as the one who wrote the note and offered the times:
   "Lisa's note". Before, it said "Chloe's note".
+- **S280. Why money came off** (#928). A lesson cancelled late whose card then says no reads "declined after the lesson was
+  cancelled", not "when the lesson ended". A withdrawal made smaller by a promo code says "HiCoach's part of a promo code",
+  not "a payment that went back". No amount changed.
+- **S281. A parent who was removed** (#930) hears nothing more about the other parent's lessons: no answer to a request they had
+  sent, no no-show, rain or disagreement answer, and no holiday a coach sets. They still hear about lessons of their own. A
+  class's page no longer tells them that the child has a place.
+- **S282. A lesson link for a child the parent already has** (#933). Typing "Chloe Tan" books the Chloe Tan on their list.
+  Before, it made a second one.
+- **S283. The parent who asked for another time** (#935) for a skipped week hears the coach's answer, as well as the parent who
+  pays. Before, only the one who pays did.
 
 ## Design findings
 
