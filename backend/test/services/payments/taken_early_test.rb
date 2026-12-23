@@ -340,7 +340,7 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal "Lesson with Sarah Koh, from credit", Coach::Wallet.new(daniel, now: Time.current).title(earned.sole)
     assert_empty @bank.captured
     # It is nobody's package.
-    assert_empty Coach::PackageUse.batches(daniel)
+    assert_empty Coach::PackageUse.new(daniel).batches
     assert_equal 8000, Admin::Students::Page.new(sarah, now: Time.current).spent_cents
     assert_empty Student::Home.new(sarah, now: Time.current).send(:still_to_renew)
   end
