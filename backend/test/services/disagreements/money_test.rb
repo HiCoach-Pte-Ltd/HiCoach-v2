@@ -275,6 +275,32 @@ module Disagreements
       end
     end
 
+    test "a dispute Sarah won keeps the money at her bank, so nothing goes back twice; one Daniel won doesn't stop it" do
+      with_payments do
+        teach
+        disagree
+        dispute = CardDispute.create!(card_payment: lesson.card_payments.sole, airwallex_id: "dst_1", stage: "CHARGEBACK", status: "LOST",
+                                      amount_cents: 8000, opened_at: Time.current)
+        assert_equal [ "unchanged" ], choices.keys
+        assert_match(/disputed this payment/, refused { decide("refunded-60") })
+        dispute.update!(status: "WON")
+        assert_equal "Give back 1 h (all of it): S$80 to Sarah's card", choices["refunded-60"]
+      end
+    end
+
+    # Spec, "Money taken early": the lesson was called off, its money became credit, and it was booked and paid for again.
+    test "credit from money taken early for the lesson isn't credit given back for it" do
+      with_payments do
+        teach
+        CreditBatch.create!(payer: sarah, coach_profile: daniel, sport: sports(:tennis), source: "taken_early", minutes: 60, lesson: lesson,
+                            added_at: t("2026-12-14 10:00"), expires_on: Date.new(2027, 12, 13))
+        disagree
+        assert_nil GiveBack.new(lesson.reload, now: Time.current).credit_note
+        decide("refunded-60")
+        assert_equal [ 8000, 60 ], [ refund.amount_cents, credit_left ]
+      end
+    end
+
     # Sarah's card said no at the lesson's end: she owes S$80.
     def teach_unpaid(fake)
       book
@@ -326,6 +352,25 @@ module Disagreements
       CardHoldsJob.perform_now
       assert_equal "released", lesson.card_payments.sole.status if credit < 60
       disagree(side: "coach", at: "2026-12-16 08:00")
+    end
+
+    test "a lesson with a distance charge is charged after all with it, as the choice says" do
+      with_payments do |fake|
+        miss
+        lesson.update!(surcharge_cents: 1000, surcharge_km: 5)
+        assert_equal "Charge it after all: S$90, from Sarah's credit first, then the card", choices["charged"]
+        decide("charged", at: "2026-12-16 10:00")
+        CardChargesJob.perform_now
+        assert_equal [ 9000 ], fake.captured.map(&:last)
+      end
+    end
+
+    test "a free lesson can't be charged after all" do
+      with_payments do
+        miss
+        lesson.update!(rate_cents: 0)
+        assert_equal [ "unchanged" ], choices.keys
+      end
     end
 
     # The same, the lesson being paid with credit.
@@ -524,6 +569,29 @@ module Disagreements
       end
     end
 
+    { switched_off_at: "switched off, so credit you give back here can't be booked with until the account is on again.",
+      closed_at: "closed, so credit you give back here can't be booked with. The Payouts page lists it, to settle by hand." }.each do |by, note|
+      test "credit for Sarah when her own account is #{by == :closed_at ? 'closed' : 'off'}: staff read first that it can't be booked with, and Daniel reads of no new lesson" do
+        with_payments do
+          teach(credit: 60)
+          disagree(side: "coach")
+          shut_sarah(by)
+          assert_equal "Sarah's account is #{note}", GiveBack.new(Lesson.find(lesson.id), now: Time.current).no_booking_note
+          before = wallet_cents
+          decide("refunded-60")
+          assert_equal "HiCoach looked into it. 1 credit refunded to Sarah. You keep what you were paid for it.", line("coach")
+          assert_equal before, wallet_cents
+          assert_equal "HiCoach looked into it. 1 of Sarah's credits refunded.", Page.new(lesson.reload, side: "student", viewer: users(:lisa), now: Time.current).line
+          listed = Student::CloseAccount.for_staff(now: Time.current).select { _1.user == sarah && _1.line.start_with?("Unused: 1 h of credit with Daniel Reyes.") }
+          assert_equal by == :closed_at ? 1 : 0, listed.size
+          next if by == :closed_at
+
+          Admin::AccountSwitches.on(sarah, by: staff, now: Time.current)
+          assert_includes line("coach"), "1 credit refunded to Sarah for booked or new lessons with you."
+        end
+      end
+    end
+
     test "money for Sarah's card when Daniel's account is off: nothing is said about credit" do
       with_payments do
         teach
@@ -640,7 +708,7 @@ module Disagreements
       end
     end
 
-    test "a refund whose answer was lost, and that Airwallex's list then misses, isn't sent twice by sending it again" do
+    test "a refund whose answer was lost, and that Airwallex's list then misses, isn't called failed: staff would send the money another way too" do
       with_payments do |fake|
         teach
         disagree
@@ -649,16 +717,56 @@ module Disagreements
         CardRefundsJob.perform_now
         fake.lose_answer = false
         fake.stub(:find_refund, nil) do
-          CardRefundsJob.perform_now
-          assert_equal [ "failed", "Airwallex wouldn't make the refund (duplicate_request)" ], [ refund.status, refund.failure_reason ]
-          Payments::SendRefund.again!(refund, by: staff)
-          CardRefundsJob.perform_now
-          assert_equal [ "failed", [ 4000 ] ], [ refund.status, fake.refunds.values.map { _1[:amount_cents] } ]
+          2.times { CardRefundsJob.perform_now }
+          assert_equal [ "starting", nil, [ 4000 ] ], [ refund.status, refund.failure_reason, fake.refunds.values.map { _1[:amount_cents] } ]
+          assert_raises(Admin::Refused) { Payments::SendRefund.by_hand!(refund, note: "Sent by PayNow", by: staff, now: Time.current) }
         end
-        # Once the list has it, sending it again finds the one that was made.
-        Payments::SendRefund.again!(refund, by: staff)
         CardRefundsJob.perform_now
         assert_equal [ "sent", 1 ], [ refund.status, fake.refunds.size ]
+      end
+    end
+
+    # The refund is made, its answer is lost and Airwallex's list doesn't show it; then another no ends it.
+    { "Airwallex's other no" => ->(fake, _) { fake.refuse_refund = true },
+      "the student's bank asking about the payment" => ->(_, payment) { payment.card_disputes.create!(airwallex_id: "dsp_1", stage: "RFI", status: "CHALLENGED", amount_cents: 8000, opened_at: Time.current) } }.each do |what, ends|
+      test "a refund nobody heard of, then #{what}: it can't be settled by hand as well" do
+        with_payments do |fake|
+          teach
+          disagree
+          decide("refunded-30")
+          fake.lose_answer = true
+          CardRefundsJob.perform_now
+          fake.lose_answer = false
+          ends.call(fake, refund.card_payment)
+          fake.stub(:find_refund, nil) { CardRefundsJob.perform_now }
+          assert_equal [ "failed", nil ], [ refund.status, refund.airwallex_id ]
+
+          settle = -> { assert_raises(Admin::Refused) { Payments::SendRefund.by_hand!(refund, note: "Sent by PayNow", by: staff, now: Time.current) }.message }
+          assert_match(/\AAirwallex may still have made this refund\. It can be marked as settled from /, settle.call)
+          travel 31.minutes
+          fake.stub(:find_refund, ->(*) { raise Payments::Unavailable, "down" }) { assert_match(/\AAirwallex couldn't be reached.+Nothing was marked/, settle.call) }
+          assert_match(/\AAirwallex made this refund after all/, settle.call)
+          assert_equal [ "sent", nil, [ 4000 ] ], [ refund.status, refund.settled_at, fake.refunds.values.map { _1[:amount_cents] } ]
+        end
+      end
+    end
+
+    test "a refund whose number Airwallex calls used, with nothing to show for it after a day, is for staff, who can settle it by hand" do
+      with_payments do |fake|
+        teach
+        disagree
+        decide("refunded-30")
+        fake.define_singleton_method(:create_refund) { |*, **| raise Payments::Unavailable.new("used", code: "duplicate_request", status: 400) }
+        CardRefundsJob.perform_now
+        travel 23.hours
+        CardRefundsJob.perform_now
+        assert_equal "starting", refund.status
+        travel 2.hours
+        CardRefundsJob.perform_now
+        assert_equal [ "failed", Payments::NOTHING_SHOWN, 1 ], [ refund.status, refund.failure_reason, CardRefund.waiting_for_staff.count ]
+        travel 31.minutes
+        Payments::SendRefund.by_hand!(refund, note: "Not at Airwallex. Refunded there by hand.", by: staff, now: Time.current)
+        assert refund.settled_by_hand?
       end
     end
 
