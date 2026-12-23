@@ -9,6 +9,7 @@ import 'package:hi_coach/core/auth/session_controller.dart';
 import 'package:hi_coach/core/calendar/phone_calendar.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/core/widgets/day_strip.dart';
+import 'package:hi_coach/features/student_side/student_providers.dart';
 import 'package:hi_coach/features/student_side/booking_coach.dart';
 import 'package:hi_coach/features/student_side/booking_models.dart';
 import 'package:hi_coach/features/student_side/booking_steps.dart';
@@ -264,7 +265,12 @@ TestApp _app({
           }),
           ('POST', _booking) => jsonReply(200, _sent()),
           (_, final p) when p.startsWith('/api/v1/student/lessons/') =>
-            jsonReply(200, _example('lesson')),
+            // As the server answers right after a booking.
+            jsonReply(200, {
+              ..._example('lesson'),
+              'status': 'Waiting for Daniel',
+              'tone': 'waiting',
+            }),
           (_, final p) when p.startsWith('/api/v1/student/weekly_requests/') =>
             jsonReply(200, _example('weekly_request')),
           (_, '/api/v1/student/calendar') => jsonReply(
@@ -1314,6 +1320,31 @@ void main() {
       expect(_lastBody(app)['repeat'], false);
     });
 
+    testPhone('answered with "Just this lesson", a refused request is sent '
+        'again without asking twice', (t) async {
+      final app = await _book(
+        t,
+        _app(
+          details: _details(weekly: true),
+          reply: (o) => o.method == 'POST' && o.path == _booking
+              ? errorReply(409, 'card_hold_unavailable')
+              : null,
+        ),
+      );
+      await _toDetails(t);
+      await _ask(t);
+      await _tapToSend(t, 'Just this lesson');
+      expect(
+        find.text('test message for card_hold_unavailable'),
+        findsOneWidget,
+      );
+
+      await _ask(t);
+      expect(find.text('Make this a weekly lesson?'), findsNothing);
+      expect(_requests(app, 'POST', _booking), hasLength(2));
+      expect(_lastBody(app)['repeat'], false);
+    });
+
     testPhone('"Repeat every week" sends the weekly request', (t) async {
       final app = await _book(t, _app(details: _details(weekly: true)));
       await _toDetails(t);
@@ -1403,6 +1434,30 @@ void main() {
       unawaited(router.push(Routes.studentLesson(_lessonId)));
       await t.pumpAndSettle();
       expect(find.text('Booking sent'), findsNothing);
+    });
+
+    testPhone('the tick goes when the coach accepts while the page is open', (
+      t,
+    ) async {
+      var accepted = false;
+      final app = await _book(
+        t,
+        _app(
+          reply: (o) =>
+              accepted && o.path == '/api/v1/student/lessons/$_lessonId'
+              ? jsonReply(200, _example('lesson'))
+              : null,
+        ),
+      );
+      await _toDetails(t);
+      await _ask(t);
+      expect(find.text('Booking sent'), findsOneWidget);
+      accepted = true;
+      app.container.invalidate(studentLessonProvider(_lessonId));
+      await t.pumpAndSettle();
+      expect(find.text('Booked'), findsOneWidget);
+      expect(find.text('Booking sent'), findsNothing);
+      expect(find.textContaining('has to accept'), findsNothing);
     });
 
     testPhone('the tick is still at once with motion turned off', (t) async {
@@ -2520,6 +2575,27 @@ void main() {
       expect(find.text(coachVideoFailed), findsOneWidget);
       expect(t.takeException(), isNull);
     });
+  });
+
+  testWidgets("the credit left is under the coach's price", (t) async {
+    const credit = '10 h of credit until 22 Dec 2027';
+    await _book(
+      t,
+      _app(
+        screen: _screen(
+          changes: {
+            'credit_lines': [credit],
+          },
+        ),
+      ),
+    );
+    expect(
+      t.getTopLeft(find.text(credit)).dy,
+      greaterThan(t.getTopLeft(find.text('Tennis · S\$80 an hour')).dy),
+    );
+    // A server from before it sends none.
+    final older = _screen()..remove('credit_lines');
+    expect(BookingScreen.fromJson(older).creditLines, isEmpty);
   });
 
   for (final scale in [1.3, 2.0]) {

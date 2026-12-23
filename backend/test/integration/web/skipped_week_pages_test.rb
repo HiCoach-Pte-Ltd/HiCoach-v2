@@ -86,7 +86,7 @@ class WebSkippedWeekPagesTest < ActionDispatch::IntegrationTest
       lesson = Lesson.find_by!(created_via: "skipped_week")
       assert_redirected_to "/home/lessons/#{lesson.id}"
       follow_redirect!
-      assert_includes response.body, "Daniel has your request. You&#39;ll be told when Daniel answers."
+      assert_includes response.body, "Daniel has your request. Daniel&#39;s answer shows here. To be told at once, get the HiCoach app."
       assert_select ".web-fact dt", "Times"
       assert_includes response.body, "Instead of Chloe&#39;s weekly lesson on Sat 26 Dec, which was skipped."
       assert_includes response.body, "Daniel picks one of the times offered, or declines."
@@ -122,6 +122,8 @@ class WebSkippedWeekPagesTest < ActionDispatch::IntegrationTest
     amounts = -> { JSON.parse(css_select("form .web-move-ask [data-week-money]").sole["data-amounts"]) }
     with_payments do |fake|
       get page_path
+      # No test here runs the page's script: a bar taller than half the screen stays in the form (looked at in Chromium).
+      assert_includes response.body, "web-move-ask-tall"
       assert_equal [ "" ], css_select("form input[type=hidden][name=shown_cents]").map { _1["value"].to_s }, "nothing is picked yet"
       late, first = amounts.call.first(2)
       assert_equal "S$80 is held on your card, not taken. For a time less than 24 hours away: once Daniel accepts, you pay for the lesson " \
@@ -163,7 +165,7 @@ class WebSkippedWeekPagesTest < ActionDispatch::IntegrationTest
       [ sent, sent.merge(times: sent[:times].reverse, note: "") ].each do |again|
         post page_path, params: again
         assert_redirected_to "/home/lessons/#{lesson.id}"
-        assert_equal "Daniel has your request. You'll be told when Daniel answers.", flash[:notice]
+        assert_equal "Daniel has your request. Daniel's answer shows here. To be told at once, get the HiCoach app.", flash[:notice]
       end
 
       [ sent[:times].first(1), sent[:times] + [ "not a time" ], [] ].each do |other|

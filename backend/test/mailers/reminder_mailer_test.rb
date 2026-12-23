@@ -28,7 +28,7 @@ class ReminderMailerTest < ActionMailer::TestCase
     assert_equal "HiCoach <no-reply@hicoach.app>", mail[:from].value
     text = words(mail)
     assert_includes text, "Hi Marcus,"
-    assert_includes text, "Your bank wants to approve the payment for your lesson with Daniel on Sat 12 Dec, 9:00 am."
+    assert_includes text, "Your bank wants to approve S$80 for your lesson with Daniel on Sat 12 Dec, 9:00 am."
     assert_includes text, "Approve it by Fri 11 Dec, 9:00 am, or the lesson is cancelled."
     assert_includes text, "Approve the payment: https://hicoach.app/account/pay/#{lesson.id}"
     assert_includes mail.html_part.body.to_s, "https://hicoach.app/account/pay/#{lesson.id}"
@@ -56,9 +56,10 @@ class ReminderMailerTest < ActionMailer::TestCase
 
   # Ink on a mail app's own dark background can't be read, so every email brings its own.
   test "every email sets its background with its text's colours, for a mail app in dark mode" do
-    [ email_for("lesson_unpaid", amount_cents: 8000), CodeMailer.code("a@example.sg", "Marcus", "482913", EmailCodes::PURPOSES["password_reset"]) ].each do |mail|
+    [ email_for("lesson_unpaid", amount_cents: 8000), CodeMailer.code("a@example.sg", "Marcus", "482913", EmailCodes::PURPOSES["password_reset"], t("2026-12-12 09:00")) ].each do |mail|
       page = Nokogiri::HTML5(mail.html_part.body.to_s)
       assert_select page, "meta[name=color-scheme][content=light]"
+      assert_select page, "body > div[style*='overflow-wrap: anywhere']"
       page.css("p").each { |line| assert line.ancestors("div[style*='background: #FFFFFF']").any?, line.text }
     end
   end
@@ -94,6 +95,27 @@ class ReminderMailerTest < ActionMailer::TestCase
     assert_includes words(mail), "Add a new card: https://hicoach.app/account/card"
   end
 
+  test "Airwallex couldn't be reached: the email doesn't blame the card or send anyone to it" do
+    mail = email_for("lesson_hold_failed", series_ended: false, out_of_reach: true)
+    assert_includes words(mail), "HiCoach couldn't reach the bank to hold the payment for your lesson with Daniel on Sat 12 Dec, 9:00 am, so it's cancelled. " \
+                                 "Nothing was charged, and nothing is wrong with your card. You can book it again."
+    assert_includes words(mail), "Book again: https://hicoach.app/#{lesson.coach_profile.slug}"
+    assert_no_match "account/card", mail.html_part.body.to_s
+
+    mail, place = class_email("class_place_lost", weekly_ended: false, out_of_reach: true)
+    assert_includes words(mail), "so it's given up. Nothing was charged, and nothing is wrong with your card. You can join again if there is still space."
+    assert_includes words(mail), "See the class: https://hicoach.app/g/#{place.group_class.shared_code}"
+  end
+
+  test "a payment not approved in time: the email says so, and to book again" do
+    mail = email_for("lesson_hold_failed", series_ended: false, not_approved: true)
+    assert_includes words(mail), "Book again: https://hicoach.app/#{lesson.coach_profile.slug}"
+    assert_no_match "account/card", mail.html_part.body.to_s
+
+    mail, place = class_email("class_place_lost", weekly_ended: false, not_approved: true)
+    assert_includes words(mail), "See the class: https://hicoach.app/g/#{place.group_class.shared_code}"
+  end
+
   test "a hold lost close to the lesson: fix it, or the coach can call the lesson off" do
     mail = email_for("lesson_hold_lost", amount_cents: 8000)
     assert_equal "Fix the payment for your lesson on Sat 12 Dec", mail.subject
@@ -126,13 +148,15 @@ class ReminderMailerTest < ActionMailer::TestCase
     job.define_singleton_method(:perform) { |*, **| raise Net::OpenTimeout }
     assert_enqueued_with(job: SendEmailJob) { job.perform_now }
 
-    # Down for hours: tried again for about 4 hours, whatever way it can't be reached, and then it is an error.
+    # Down for hours: tried again for about 11 hours, at least every hour, whatever way it can't be reached, and then it is an error.
     [ Errno::ECONNREFUSED, SocketError, EOFError ].each do |down|
       clear_enqueued_jobs
       job = SendEmailJob.new("ReminderMailer", "urgent", "deliver_now", args: [])
       job.define_singleton_method(:perform) { |*, **| raise down }
-      9.times { job.perform_now }
-      assert_in_delta 4.hours, enqueued_jobs.sum { Time.zone.parse(_1["scheduled_at"]) - Time.current }, 1.hour
+      17.times { job.perform_now }
+      waits = enqueued_jobs.map { Time.zone.parse(_1["scheduled_at"]) - Time.current }
+      assert_in_delta 11.5.hours, waits.sum, 1.5.hours
+      assert_operator waits.max, :<, 70.minutes
       assert_raises(down) { job.perform_now }
     end
   end
@@ -168,7 +192,7 @@ class ReminderMailerTest < ActionMailer::TestCase
   test "a place in a class: approving its payment, losing it, and one that isn't paid for, to the payer only" do
     mail, place = class_email("class_needs_approval", approve_by: "2026-12-15T08:00:00+08:00", amount_cents: 6000)
     assert_equal [ users(:lisa).email ], mail.to
-    assert_includes words(mail), "Your bank wants to approve the payment for Chloe's place in Beginners' clinic with Daniel on Wed 16 Dec, 8:00 am. " \
+    assert_includes words(mail), "Your bank wants to approve S$60 for Chloe's place in Beginners' clinic with Daniel on Wed 16 Dec, 8:00 am. " \
                                  "Approve it by Tue 15 Dec, 8:00 am, or the place is given up."
     assert_includes words(mail), "https://hicoach.app/account/pay/class/#{place.id}"
 
@@ -272,6 +296,22 @@ class ReminderMailerTest < ActionMailer::TestCase
     assert_includes mail.text_part.body.to_s.squish, "This lesson needs one: Your lesson with Daniel on Mon 14 Dec, 9:00 am is cancelled if there is no card by"
     assert_not_includes mail.text_part.body.to_s, Copy.day_time(lesson.starts_at)
     assert_not sent_after?(notice) { paid_for("held", lesson: other) }
+  end
+
+  test "a card asked for by a time that has passed when the email is sent: it says now" do
+    ask = { add_by: "2026-12-10T10:00:00+08:00" }
+    lesson.update_columns(starts_at: t("2026-12-11 10:00"), ends_at: t("2026-12-11 11:00"))
+    one = record("lesson_card_missing", **ask)
+    several = record("lesson_card_missing", **ask, lessons: [ { id: lesson.id, **ask } ])
+    said = -> { [ one, several ].map { |notice| sent_after?(notice) { } && words(ActionMailer::Base.deliveries.last) } }
+    before = said.call
+    assert_includes before.first, "Add your card by Thu 10 Dec, 10:00 am, or the lesson is cancelled."
+    assert_includes before.last, "is cancelled if there is no card by Thu 10 Dec, 10:00 am."
+
+    travel_to t("2026-12-10 10:01")
+    late = said.call
+    assert_includes late.first, "Add your card now, or the lesson is cancelled."
+    assert_includes late.last, "Your lesson with Daniel on Fri 11 Dec, 10:00 am is cancelled unless you add a card now."
   end
 
   test "the same for a class: a place approved, paid for or given up, a free place that is taken, and a month that is paid" do

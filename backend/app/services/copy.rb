@@ -215,6 +215,10 @@ module Copy
     "child_name" => "Type your child's name, up to 80 characters.",
     "parent_remove" => "You can only remove a parent you added.",
     "book_card_declined" => "Your card was declined, so nothing is booked. Change your card, then book again.",
+    # To a second press that waited for the first, whose card is what stopped it (Requests::BookingHolds.wait_for).
+    "book_card_not_held" => "Your card was declined or couldn't be checked, so nothing is booked. Check your card, then try again.",
+    # To one whose wait was stopped first. The other parent can read it too, so not "your card".
+    "book_card_still_checked" => "The card is still being checked, so your request may or may not go through. Look at your lessons in a minute before you try again.",
     "account_stopped" => "Your account can't book right now. Message HiCoach on WhatsApp at #{WhatsappNumber.hicoach}.",
     # The coach's account is switched off (Identity::Access). The student is told no more than this.
     "coach_off" => "This coach isn't taking bookings on HiCoach right now.",
@@ -281,6 +285,7 @@ module Copy
     "package_owed" => "#{OWES} Pay it on Your card before you buy a package.",
     "package_renewing" => "This package is already renewing for you, so nothing is taken here. You usually have the new credit within an hour. If it takes longer than a day, we tell you.",
     "package_renewing_late" => "A payment for this package is still being checked with the bank. Until we know what became of it, nothing more is taken from your card. We tell you then.",
+    "package_bought_other_link" => "You bought this package through another link, and you have the credit. Nothing more is taken.",
     "package_renewed" => "This package renewed by itself while you were paying, so nothing more was taken. You already have the new credit.",
     "package_renewed_sent_back" => "This package renewed by itself while you were paying, so you already have the new credit. This payment is going back to you in full.",
     "package_stopped" => "This payment was stopped because the package was about to renew by itself. Nothing was taken for it.",
@@ -541,20 +546,22 @@ module Copy
 
   # The same for a lesson's payment (Lessons::Payment), nil when no code takes anything off. A card's part
   # that the code brings under the minimum charge says so (rule 9).
-  def self.promo_price_of(payment)
+  def self.promo_price_of(payment, whose: "your")
     return unless payment.promo_off_cents.positive?
 
-    promo_price(payment.card_lesson_cents, payment.promo_off_cents, payment.promo_code.code) + raised_words(payment)
+    promo_price(payment.card_lesson_cents, payment.promo_off_cents, payment.promo_code.code) + raised_words(payment, whose)
   end
 
-  # What the card pays for a lesson, for the one who pays: "S$40 (S$40 off with SUMMER10)", or "S$80"; and why,
-  # when it is raised to the lowest card payment.
-  def self.card_price_of(payment) = promo_price_of(payment) || money(payment.lesson_part_cents) + raised_words(payment)
+  # What the card pays for a lesson: "S$40 (S$40 off with SUMMER10)", or "S$80"; and why, when it is raised to the
+  # lowest card payment. whose: "Lisa's", for the other parent.
+  def self.card_price_of(payment, whose: "your")
+    promo_price_of(payment, whose: whose) || money(payment.lesson_part_cents) + raised_words(payment, whose)
+  end
 
-  def self.raised_words(payment)
+  def self.raised_words(payment, whose)
     return "" unless payment.raised?
 
-    ". #{least_payment(payment.fee)}, so your card pays #{money(payment.card_cents)}"
+    ". #{least_payment(payment.fee)}, so #{whose} card pays #{money(payment.card_cents)}"
   end
   private_class_method :raised_words
 
@@ -616,6 +623,10 @@ module Copy
     lesson.paid_in_old_app ? "It was paid for in the old app, so HiCoach gives the money back." : "Nothing is charged."
   end
 
+  # After "It was a late cancellation.", when a promo code left nothing to charge: "FREE2 took off the whole price, so
+  # nothing is charged." (Lessons::Payment#late_free_code).
+  def self.code_paid_all(*codes) = "#{codes.to_sentence} took off the whole price, so nothing is charged."
+
   # What a lesson that went ahead costs, as part of a sentence: "it is charged in full" (it: what the sentence calls the
   # lesson), "1 h of credit is used", or "30 min of credit is used and S$40 is charged".
   def self.full_charge(lesson, now:, it: "it")
@@ -661,10 +672,16 @@ module Copy
     date.year < now.in_time_zone.year ? "#{day(date)} #{date.year}" : day(date)
   end
 
+  # "Fri 12 Dec 2025, 11:00 am": past_day with its time.
+  def self.past_day_time(time, now) = "#{past_day(time, now)}, #{time(time)}"
+
   # "8 Dec 2027", from a date.
   def self.day_year(date)
     date.strftime("%-d %b %Y")
   end
+
+  # As the app says it. provider: "google" or "apple".
+  def self.provider_unavailable(provider) = "#{provider.capitalize} sign-in isn't available right now. Try again in a minute."
 
   # "Sat 12 Dec, 11:00 am".
   def self.day_time(time)
