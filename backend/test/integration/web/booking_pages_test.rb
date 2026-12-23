@@ -976,7 +976,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       assert_select ".web-actions a.web-action[href='/daniel-reyes']", text: "Daniel's page"
       assert_includes response.body, "Waiting for Daniel"
       assert_select "button[data-busy='Taking it back…']", "Take back request"
-      assert_includes response.body, "Tennis lesson with Daniel Reyes"
+      assert_select ".web-head-what", "Tennis with Daniel"
       assert_includes response.body, "Wednesdays at 7:00 am"
       assert_includes response.body, "Wed 16 Dec"
       assert_includes response.body, "S$80 a lesson"

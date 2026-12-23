@@ -84,7 +84,8 @@ module GoogleCalendar
     def hicoach_calendar
       return @connection.hicoach_calendar_id if @connection.hicoach_calendar_id.present?
 
-      id = @client.create_calendar(@token, name: NAME, description: ABOUT)
+      # One an earlier run made is used: Google can make it and then fail to answer, or to show it.
+      id = @client.calendars(@token).find(&:hicoach)&.id || @client.create_calendar(@token, name: NAME, description: ABOUT)
       @client.show_calendar(@token, id)
       @connection.update!(hicoach_calendar_id: id)
       id
