@@ -16,7 +16,7 @@
     <p class="web-notice" role="status">Asked again. Only the newest code works.</p>
   <% end %>
   <div class="web-lines">
-    <p<%= ' role="status"'.html_safe unless flash[:code_again] %>>If <strong><%= session[:reset_email] %></strong> has a HiCoach password, HiCoach emails a code
+    <p<%= ' role="status"'.html_safe unless flash[:code_again] %>>If <strong><%= break_addresses(session[:reset_email]) %></strong> has a HiCoach password, HiCoach emails a code
       to it. Each code lasts <%= EmailCodes::LASTS.in_minutes.to_i %> minutes.</p>
   </div>
   <%= form_with url: reset_password_page_path, method: :post, class: "web-form web-box" do %>
@@ -48,7 +48,7 @@
     <p>Signed up with Google or Apple? There is no password to set. Go back and continue with Google or Apple.</p>
     <%# The same for every email, so it tells nobody who has an account. %>
     <p>No email after a few minutes? Check the address above, or go back and try another one you use.
-      If you can't open that inbox, write to <%= Emails::HELP %>.</p>
+      If you can't open that inbox, write to <%= break_addresses(Emails::HELP) %>.</p>
     <p>Closed your account? No code is sent, because it can't be opened again.</p>
   </div>
 </div>

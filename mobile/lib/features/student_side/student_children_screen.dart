@@ -43,6 +43,9 @@ class _StudentChildrenScreenState extends ConsumerState<StudentChildrenScreen> {
   int _addForm = 0;
   bool _sending = false;
 
+  /// The child whose removal was sent and whose answer was lost.
+  String? _lostRemoval;
+
   /// The refusal and where it belongs: a child's id, or null for "Add a
   /// child".
   ({String? at, String message})? _refusal;
@@ -53,11 +56,13 @@ class _StudentChildrenScreenState extends ConsumerState<StudentChildrenScreen> {
     super.dispose();
   }
 
-  /// Sends one change; [done] runs once it has landed.
+  /// Sends one change; [done] runs once it has landed. [removed] is what to say
+  /// when it removes the child [at] and did so before, its answer lost.
   Future<void> _send(
     String? at,
     Future<String> Function(ChildrenController children) change, {
     VoidCallback? done,
+    String? removed,
   }) async {
     if (_sending) return;
     setState(() {
@@ -78,7 +83,11 @@ class _StudentChildrenScreenState extends ConsumerState<StudentChildrenScreen> {
       if (saidOnceClosed(this, messenger, e)) return;
       // A 401 is a sign-out the session is already acting on.
       if (e is ApiError && e.status == 401) return;
-      final message = refusalMessage(e);
+      final again = removed != null && _lostRemoval == at;
+      if (removed != null && answerLost(e)) _lostRemoval = at;
+      final message = again && e is ApiError && e.status == 404
+          ? removed
+          : refusalMessage(e);
       if (at != null && e is ApiError && e.status != 0) {
         final gone = await children.goneAfterReading(at);
         // The child's card has gone, and the refusal can't be said on it.
@@ -116,7 +125,11 @@ class _StudentChildrenScreenState extends ConsumerState<StudentChildrenScreen> {
         !mounted) {
       return;
     }
-    await _send(child.id, (children) => children.remove(child.id));
+    await _send(
+      child.id,
+      (children) => children.remove(child.id),
+      removed: '${child.name} is removed.',
+    );
   }
 
   Future<void> _removeParent(

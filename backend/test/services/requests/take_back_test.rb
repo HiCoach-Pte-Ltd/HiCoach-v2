@@ -53,8 +53,37 @@ module Requests
       take_back(series)
       assert_equal "cancelled", series.reload.status
       assert_not_includes Coach::Requests.waiting_series(coach), series
-      assert_equal "not_waiting", refused(series).code
+      assert_no_changes -> { [ series.reload.attributes, Notification.count ] } do
+        assert_equal series, take_back(series, at: now + 65.minutes), "a second tap answers as the first"
+      end
       assert_equal "not_waiting", assert_raises(Refused) { AcceptSeries.new(coach, series, now: now + 2.hours).call }.code
+    end
+
+    test "a weekly request that ended another way isn't said to be taken back" do
+      shut = book(t("2026-12-16 07:00"), repeat: true).series.sole
+      lapsed = recurring_series(:sarah_koh_wednesdays)
+      travel_to(lapsed.answer_by) { Lapse.new(now: Time.current).call }
+      assert_equal "cancelled", lapsed.reload.status
+      assert_equal "not_waiting", refused(lapsed, by: lapsed.payer, at: lapsed.answer_by + 1.minute).code
+
+      shut.update!(status: "waiting_for_coach")
+      travel_to(now) do
+        Identity::Access.shut!(users(:daniel), :switched_off_at, now: now)
+        SwitchedOff.close(users(:daniel), now: now)
+      end
+      assert_equal "cancelled", shut.reload.status
+      assert_equal "not_waiting", refused(shut, at: now + 1.minute).code
+    end
+
+    test "a weekly request another parent took back: they can press twice, and the one who pays reads that it no longer waits" do
+      lisa = users(:lisa)
+      tom = User.create!(email: "tom@example.sg", name: "Tom Lee", roles: %w[parent])
+      amy = User.create!(email: "amy@example.sg", name: "Amy Goh", roles: %w[parent])
+      [ lisa, tom, amy ].each { GuardianLink.create!(parent: _1, learner: learners(:chloe)) }
+      series = Book.new(lisa, coach, times: [ t("2026-12-16 07:00") ], now: now, repeat: true, learner_id: learners(:chloe).id).call.series.sole
+      2.times { take_back(series, by: tom, at: Time.current) }
+      assert_equal 1, Notification.where(user: lisa, kind: "lesson_changed_by_parent").count
+      [ lisa, amy ].each { assert_equal "not_waiting", refused(series, by: _1, at: Time.current).code }
     end
 
     test "the hold placed when it was asked for is let go" do

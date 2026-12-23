@@ -33,6 +33,13 @@ module GroupClasses
       end
     end
 
+    # Everyone named is on this class's list for this family already, or was given their place from it (a place that was
+    # open is given at once): after class_in_line, the same call sent twice.
+    def in_line_already?
+      line = GroupClassWait.where(group_class: @class, status: %w[waiting given], id: Family.waits(@user).select(:id)).includes(:learner).map(&:learner)
+      (!@myself || line.any? { _1.user_id == @user.id }) && @child_names.all? { |name| line.any? { _1.user_id.nil? && _1.name.casecmp?(name) } }
+    end
+
     private
 
     def check_card = (refuse("card_needed", "class_wait_card_needed") if @way == "automatic")

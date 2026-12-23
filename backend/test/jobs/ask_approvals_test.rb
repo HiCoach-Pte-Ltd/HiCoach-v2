@@ -358,6 +358,22 @@ class AskApprovalsTest < ActiveJob::TestCase
     end
   end
 
+  { "Airwallex can't be reached" => Payments::OutOfReach, "its answer can't be read" => KeyError }.each do |what, error|
+    test "the other parent's place doesn't wait for the first parent's payment when #{what}" do
+      lisa = users(:lisa)
+      give_card(lisa)
+      with_payments do |fake|
+        place, intent = place_form(fake)
+        place.update!(payer: lisa)
+        real = fake.method(:intent)
+        fake.define_singleton_method(:intent) { |id| id == intent ? raise(error, "odd") : real.call(id) }
+        jobs(t("2026-12-12 10:10"))
+        assert_equal [ [ lisa, 6000 ] ], CardPayment.where(status: "held").map { [ _1.payer, _1.amount_cents ] }
+        assert_equal "confirmed", place.reload.status
+      end
+    end
+  end
+
   test "money taken from the first parent for a place that is the other's now is there for staff, once" do
     lisa = users(:lisa)
     give_card(lisa)
