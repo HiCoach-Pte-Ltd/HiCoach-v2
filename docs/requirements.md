@@ -2240,7 +2240,8 @@ Joshua's answers to the slice 10 questions (plan `docs/superpowers/plans/2026-12
   - "Send a photo or video on WhatsApp" is a line under the box to write in, in place of the drawing's "+" button, so it says what it does.
   - Without a WhatsApp number, the API's line shows in place of the box, with "Add your WhatsApp number", which opens the app's own screen for it, then the chat again (22 Dec 2026; until then it opened hicoach.app).
   - The app tells the server a chat is read when it opens and when a message from the coach or HiCoach arrives while it is open. The tab's number is the one the server gives back.
-  - While the live connection can't be made, the open chat asks for the chat every 20 seconds, as hicoach.app's page does. The coach app's chat is unchanged.
+  - While the live connection can't be made, the open chat asks for the chat every 20 seconds, as hicoach.app's page does. The coach's chat does the same (Recommended: Claude's choice, 23 Dec 2026).
+  - A phone that changes from Wi-Fi to mobile data isn't always told that its live connection is gone. On every open chat, in the app and on hicoach.app, a connection that says nothing for 10 seconds is given up on and made again, and the chat is read again (Recommended: Claude's choice, 23 Dec 2026). Until then such a chat showed nothing new until it was closed.
   - A message refused because the chat changed meanwhile (blocked, no number, the coach switched off) shows the server's sentence, keeps what was typed, and reads the chat again.
   - A lesson card's "Confirm" and "See the lesson" open the app's screen for the lesson link while the card has its code, else the link on hicoach.app. "Open booking page" opens the app's booking screen.
   - A chat that can't be opened shows the server's sentence ("That chat isn't one of yours.") with "Try again".

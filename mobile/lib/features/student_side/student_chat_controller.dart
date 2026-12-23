@@ -29,7 +29,7 @@ final studentChatListProvider = FutureProvider.autoDispose<StudentChatList>(
 /// watches it. Reading the latest page reads the chat; the screen then asks
 /// for the new unread total. While there is a chat, the live connection is
 /// open and the chat is asked for again on each signal, or every 20 seconds
-/// while the connection can't be made (studentChatLiveProvider).
+/// while the connection can't be made (CableChatLive).
 final studentChatProvider = AsyncNotifierProvider.autoDispose
     .family<StudentChatController, StudentChat, String>(
       StudentChatController.new,
