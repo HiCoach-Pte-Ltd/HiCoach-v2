@@ -36,7 +36,7 @@ class LostTransactionTest < ActiveSupport::TestCase
     { "a question fails" => TOO_SLOW, "the connection is lost" => HUNG_UP }.each do |fault, sql|
       test "#{fault} as #{what}, while what Ann owes for her class is saved: the job says so, and its next run saves it" do
         group_class = class_over
-        assert_raises(ActiveRecord::StatementInvalid, ActiveRecord::ConnectionNotEstablished) { failing(*at, sql) { ClassPaymentsJob.perform_now } }
+        assert_error_reported(ActiveRecord::ActiveRecordError) { failing(*at, sql) { ClassPaymentsJob.perform_now } }
         assert_equal [ 0, nil ], [ UnpaidCharge.count, group_class.reload.settled_at ]
 
         ClassPaymentsJob.perform_now

@@ -60,7 +60,8 @@ module Requests
   # read, isn't in 15-minute steps of 30 minutes to 2 hours, or is sent with starts or weekly),
   # book_asked_already (a request of theirs already waits for that time; with again, unless it is
   # this same request; or the child's other parent asked for it for the same child),
-  # card_declined, card_hold_unavailable (Airwallex couldn't be reached; nothing is booked),
+  # card_declined, card_still_checked (a second press whose wait for the first's card was stopped: BookingHolds.wait_for),
+  # card_hold_unavailable (Airwallex couldn't be reached; nothing is booked),
   # place_pick, detail_needs_place, place_not_found, places_unavailable, link_distance_unmeasured, book_charge_changed,
   # book_price_changed.
   class Book
@@ -177,6 +178,11 @@ module Requests
       # So is reading the coach's Google Calendar again: a time they made busy a minute ago is refused.
       GoogleCalendar::BusyNow.read(@coach.user, now: @now)
 
+      BookingHolds.while_asking { |keep| ask(coach_sport, keep) }
+    end
+
+    # Makes what is asked for and holds its cards, or answers with what an earlier press made. keep: BookingHolds.while_asking.
+    private def ask(coach_sport, keep)
       waiting = nil
       made = CoachLock.with(@coach) do
         runs = runs!
@@ -200,6 +206,7 @@ module Requests
         refuse("book_price_changed") if Payments.on? && @shown && @shown != shown_cents.to_s
         records = runs.map { |starts_at, ends_at| @repeat ? make_series(coach_sport, learner, starts_at, ends_at) : make_lesson(coach_sport, learner, starts_at, ends_at) }
         use_code!(code, records) if code
+        keep.call(records) unless @repeat
         records
       end
       return made_already(waiting) if waiting
@@ -504,10 +511,11 @@ module Requests
     end
 
     # The same request sent again: what the first made, with the lesson whose hold the bank still
-    # wants to approve.
+    # wants to approve. Refuses when the first's card stopped it meanwhile (BookingHolds.wait_for).
     def made_already(records)
       return Result.new(lessons: [], series: records, approve: nil) if @repeat
 
+      BookingHolds.wait_for(records)
       Result.new(lessons: records, series: [], approve: records.find { _1.card_payments.exists?(status: "needs_action") })
     end
 

@@ -9,8 +9,7 @@ module Web
     include RequestConnection
     layout "web"
 
-    # Wrong codes and sign-in attempts are slowed down: this many requests a minute from one connection
-    # (RequestConnection: an IPv4 address, or an IPv6 /64).
+    # Wrong codes and sign-in attempts are slowed down: this many requests a minute from one visitor.
     REQUESTS_A_MINUTE = 30
 
     # The tab a signed-in page sits under, of the app's four: :home, :lessons, :messages or :account
@@ -67,6 +66,10 @@ module Web
       response.headers.delete("X-Robots-Tag")
       @open_to_search = WebAddress.url(path)
     end
+
+    # Who the limits count: a signed-in person by themselves, as the app's API does, and anyone else by their connection
+    # (RequestConnection). A phone network puts many people behind one address, and they shouldn't use up each other's.
+    def visitor = session[:user_id] || connection
 
     def current_tab = tab
 

@@ -437,7 +437,7 @@ module Student
         reports = capture_error_reports(Payments::Unavailable) { close }
 
         assert_equal now, sarah.reload.closed_at
-        assert_equal [ { closed_account: "User #{sarah.id}", card: card.id } ], reports.map { _1.context.slice(:closed_account, :card) }
+        assert_equal [ { closed_account: "User #{sarah.id}", card: card.id }, { closed_account: "User #{sarah.id}", card: "permissions HiCoach doesn't know" } ], reports.map { _1.context.slice(:closed_account, :card) }
         assert_equal "active", card.reload.status
         assert_equal [ [ sarah, "The saved card (Visa ending 4242) isn't removed at Airwallex yet. HiCoach tries again every hour, and never charges it." ] ],
                      CloseAccount.for_staff(now: Time.current).map { [ _1.user, _1.line ] }
@@ -445,7 +445,7 @@ module Student
 
         # An hour later Airwallex is still down: told again, nothing forgotten.
         travel_to now + 1.hour
-        assert_equal [ card.id ], capture_error_reports(Payments::Unavailable) { PackageCreditsJob.perform_now }.map { _1.context[:card] }
+        assert_equal [ card.id, "permissions HiCoach doesn't know" ], capture_error_reports(Payments::Unavailable) { PackageCreditsJob.perform_now }.map { _1.context[:card] }
         assert_equal "active", card.reload.status
 
         fake.down = false
@@ -454,6 +454,52 @@ module Student
         assert_equal [ card.consent_id ], fake.disabled
         assert_equal "disabled", card.reload.status
         assert_empty CloseAccount.for_staff(now: Time.current)
+      end
+    end
+
+    # Sarah's card passed its check in Airwallex's form, and HiCoach never got the answer. Returns the permission.
+    def lost_card(fake, **card) = fake.complete_setup(Payments::StartCard.new(sarah.reload).call[:intent_id], **card)
+
+    test "a permission HiCoach never heard of is ended too, and nobody else's is" do
+      with_payments do |fake|
+        lost = [ lost_card(fake), lost_card(fake, last4: "5454") ]
+        never_finished = lost_card(fake, status: "REQUIRES_CUSTOMER_ACTION")
+        others = fake.complete_setup(Payments::StartCard.new(users(:marcus)).call[:intent_id])
+        close
+        assert_equal lost.sort, fake.disabled.sort
+        assert_equal %w[REQUIRES_CUSTOMER_ACTION VERIFIED], [ never_finished, others ].map { fake.consent(_1).status }
+        assert_empty CloseAccount.for_staff(now: Time.current)
+      end
+    end
+
+    test "Airwallex can't be asked about them: staff read it, and the hourly run ends them" do
+      with_payments do |fake|
+        lost = lost_card(fake)
+        fake.down = true
+        capture_error_reports(Payments::Unavailable) { close }
+        assert_equal [ "Airwallex couldn't be asked yet whether it still has a card of theirs. HiCoach tries again every hour, and never charges it." ],
+                     CloseAccount.for_staff(now: Time.current).map(&:line)
+
+        fake.down = false
+        travel_to now + 1.hour
+        assert_no_error_reported { PackageCreditsJob.perform_now }
+        assert_equal [ lost ], fake.disabled
+        assert_empty CloseAccount.for_staff(now: Time.current)
+      end
+    end
+
+    test "a card form still open at the closing and finished after it: ended within 2 hours, then Airwallex isn't asked again" do
+      with_payments do |fake|
+        intent = Payments::StartCard.new(sarah).call[:intent_id]
+        close
+        late = fake.complete_setup(intent)
+        travel_to now + 2.hours
+        PackageCreditsJob.perform_now
+        assert_equal [ late ], fake.disabled
+
+        fake.define_singleton_method(:consents) { |_| raise "asked again" }
+        travel_to now + 3.hours
+        assert_no_error_reported { PackageCreditsJob.perform_now }
       end
     end
 
@@ -529,7 +575,8 @@ module Student
         reports = capture_error_reports(Payments::Unavailable) { close }
 
         assert_equal now, sarah.reload.closed_at
-        assert_equal [ { closed_account: "User #{sarah.id}", package: "unfinished payment" } ], reports.map { _1.context.slice(:closed_account, :package) }
+        assert_equal [ { closed_account: "User #{sarah.id}", package: "unfinished payment" }, { closed_account: "User #{sarah.id}" } ],
+                     reports.map { _1.context.slice(:closed_account, :package) }
         assert_empty fake.released
 
         fake.down = false

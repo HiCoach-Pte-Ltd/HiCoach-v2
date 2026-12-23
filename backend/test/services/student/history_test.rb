@@ -263,6 +263,10 @@ module Student
       cancellation.update!(reason: "failed_hold")
       assert_equal [ "Your payment couldn't be held", true ], [ item(lesson).cost, item(lesson).cost_under? ]
       assert_equal "Sarah's payment couldn't be held", cost(lesson.reload, users(:lisa))
+      cancellation.update!(detail: "not_approved")
+      assert_equal [ "You didn't approve the payment", "Sarah didn't approve the payment" ], [ cost(lesson.reload, sarah), cost(lesson, users(:lisa)) ]
+      cancellation.update!(detail: "out_of_reach")
+      assert_equal "HiCoach couldn't reach the bank", cost(lesson.reload, sarah)
     end
 
     test "a request taken back, declined, or inside a holiday was never a lesson" do

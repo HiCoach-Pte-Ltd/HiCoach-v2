@@ -160,7 +160,7 @@ module PackageLinks
     # What the credit is for, under the rows of a link that can still be bought through.
     def terms
       "It pays for your #{sport_name.downcase} lessons in person with #{coach_first_name}, of any length, until it is used up. It can't be used for group classes. " \
-        "Credit you haven't used by #{Copy.day_year(use_by)} is lost, and it can't be refunded."
+        "Credit you haven't used or booked by #{Copy.day_year(use_by)} is lost, and it can't be refunded."
     end
 
     # While payments are off (a test site with no Airwallex keys) the credit is given without paying.
@@ -181,15 +181,22 @@ module PackageLinks
 
     def renewing_line = Copy.refusal(Packages::Renew.under_way_code(@package, @user, now: @now))
 
-    # Said before they buy it by hand: the same package they have already, with an hour or less of its credit left, still
-    # renews once that is booked. In Home's words (Packages::Renew#last_hour_line). One with all of its credit booked or
+    # Said before they buy it by hand: the same package they have already, with some of its credit left, still renews
+    # once that is booked. In its last hour in Home's words (Packages::Renew#last_hour_line). One with all of its credit booked or
     # asked for doesn't: this purchase takes its place (Packages::Buy.stands_in_for_renewal).
     def renews_too_line
       return unless @user && charges?
 
       theirs = PackagePurchase.paid.where(package: @package, payer: @user, auto_renew: true, renewed_at: nil).order(:paid_at)
-      line = theirs.select { _1.credit_batch&.left_minutes&.positive? }.filter_map { Packages::Renew.new(_1, now: @now).last_hour_line }.first
+      line = theirs.select { _1.credit_batch&.left_minutes&.positive? }.filter_map { renews_line(Packages::Renew.new(_1, now: @now)) }.first
       "You already have this package, and it renews automatically. #{line}" if line
+    end
+
+    private def renews_line(renew)
+      return renew.last_hour_line if renew.last_hour_line
+
+      cents = renew.price_when_used_up_cents
+      "Once its last hour is booked, #{Copy.money(cents)} is taken from your card." if cents
     end
 
     def card = @user&.usable_card(Credits.today(@now))

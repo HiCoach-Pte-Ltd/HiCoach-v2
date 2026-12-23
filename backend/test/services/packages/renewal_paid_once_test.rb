@@ -392,12 +392,13 @@ module Packages
       end
     end
 
-    test "with an hour of the first still free, the app says before she buys another that it renews too, in Home's words" do
+    test "with some of the first still free, the app says before she buys another that it renews too, in its last hour in Home's words" do
       with_payments do |fake|
         first = first_package(fake)
         line = -> { Student::App::PackageLinkScreen.new(PackageLinks::Page.new(new_link, sarah, now: Time.current)).call.dig(:buy, :payment_line) }
         alone = "S$190 is taken from your card now."
-        assert_equal alone, line.call, "2 hours left"
+        assert_equal "You already have this package, and it renews automatically. Once its last hour is booked, S$190 is taken from your card. #{alone}",
+                     line.call, "2 hours left"
         create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-20 10:00"), ends_at: t("2026-12-20 11:00"))
         last_hour = "It is down to its last hour: once that is booked, S$190 is taken from your card."
         assert_equal "You already have this package, and it renews automatically. #{last_hour} #{alone}", line.call

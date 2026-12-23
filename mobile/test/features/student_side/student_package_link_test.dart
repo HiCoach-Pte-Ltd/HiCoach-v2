@@ -172,7 +172,7 @@ void main() {
       '11 Dec 2027',
       "It pays for your tennis lessons in person with Daniel, of any length, "
           "until it is used up. It can't be used for group classes. Credit you haven't used "
-          "by 11 Dec 2027 is lost, and it can't be refunded.",
+          "or booked by 11 Dec 2027 is lost, and it can't be refunded.",
       'Renew automatically',
       _hint,
       r'S$955 is taken from your card now.',

@@ -53,7 +53,7 @@ class StudentPackageLinkBuyTest < ActionDispatch::IntegrationTest
       assert_equal [ [ "Package", "10 hours of tennis" ], [ "Price", "S$955 · S$95.50 an hour" ], [ "Use it by", "11 Dec 2027" ] ],
                    body["rows"].map { _1.values_at("label", "value") }
       assert_equal "It pays for your tennis lessons in person with Daniel, of any length, until it is used up. It can't be used for group classes. " \
-                   "Credit you haven't used by 11 Dec 2027 is lost, and it can't be refunded.", body["terms"]
+                   "Credit you haven't used or booked by 11 Dec 2027 is lost, and it can't be refunded.", body["terms"]
       buy = body["buy"]
       assert_equal [ path("buy"), nil, "Pay S$955", "S$955 is taken from your card now.", "Paying with Visa ending 4242", card_page ],
                    buy.values_at("api_path", "blocked", "button", "payment_line", "paying_with", "card_url")

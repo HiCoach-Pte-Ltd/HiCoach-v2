@@ -90,7 +90,11 @@ module Coach
       when "student", "student_holiday" then "Cancelled by #{Copy.first_name(asked_by(cancellation, lesson)&.name)}"
       when "coach", "coach_holiday" then "Cancelled by you"
       when "coach_no_show" then "You didn't show up"
-      when "failed_hold", "series_cancelled" then "#{Copy.first_name(lesson.payer.name)}'s payment couldn't be held"
+      when "failed_hold", "series_cancelled"
+        if cancellation.not_approved? then "Payment not approved in time"
+        elsif cancellation.out_of_reach? then "HiCoach couldn't reach the bank"
+        else "#{Copy.first_name(lesson.payer.name)}'s payment couldn't be held"
+        end
       when "week_skipped" then cancellation.cancelled_by_id == @coach.user_id ? "You skipped this week" : "Cancelled"
       when *LessonDetailLines::NEVER_AGREED.keys then LessonDetailLines::NEVER_AGREED[cancellation.reason]
       when "link_declined" then "Declined"

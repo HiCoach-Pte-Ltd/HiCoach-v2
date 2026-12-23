@@ -59,8 +59,15 @@ module Student
     def cancelled_words
       case (@subject.cancellation&.reason if lesson?)
       when "coach_no_show" then "#{coach_name} didn't show up"
-      when "failed_hold", "series_cancelled" then "#{yours? ? 'your' : "#{payer_name}'s"} payment couldn't be held"
+      when "failed_hold", "series_cancelled" then not_the_card || "#{yours? ? 'your' : "#{payer_name}'s"} payment couldn't be held"
       else "cancelled"
+      end
+    end
+
+    # A payment that wasn't held through no fault of the card.
+    def not_the_card
+      if @subject.cancellation.not_approved? then "#{yours? ? 'you' : payer_name} didn't approve the payment"
+      elsif @subject.cancellation.out_of_reach? then "HiCoach couldn't reach the bank"
       end
     end
 

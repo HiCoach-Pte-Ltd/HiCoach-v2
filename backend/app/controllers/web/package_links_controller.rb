@@ -8,9 +8,9 @@ module Web
     # Each try opens a payment with Airwallex, so they are limited more tightly than pages.
     TRIES_A_MINUTE = 10
 
-    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { connection }, with: -> { slow_down }, only: %i[show promo card]
-    rate_limit to: TRIES_A_MINUTE, within: 1.minute, by: -> { connection }, name: "package", with: -> { slow_down }, only: :buy
-    rate_limit to: TRIES_A_MINUTE, within: 1.minute, by: -> { connection }, name: "package_form",
+    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { visitor }, with: -> { slow_down }, only: %i[show promo card]
+    rate_limit to: TRIES_A_MINUTE, within: 1.minute, by: -> { visitor }, name: "package", with: -> { slow_down }, only: :buy
+    rate_limit to: TRIES_A_MINUTE, within: 1.minute, by: -> { visitor }, name: "package_form",
                with: -> { render json: { error: Copy.refusal("slow_down") }, status: :too_many_requests },
                only: %i[setup paynow pay]
 
