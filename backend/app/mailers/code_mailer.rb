@@ -2,18 +2,21 @@
 # password was set with it. Neither has a link: the code is typed into the app or the page the
 # person asked from.
 class CodeMailer < ApplicationMailer
-  # purpose: one of EmailCodes::PURPOSES ({subject:, line:}). Deliver it now, never later: a queued
+  # purpose: one of EmailCodes::PURPOSES ({subject:, line:}). ends_at: said as a time of day, because an email can
+  # arrive late and "15 minutes" doesn't say from when. Deliver it now, never later: a queued
   # email would keep the code in the queue's table and its log.
-  def code(email, name, code, purpose)
+  def code(email, name, code, purpose, ends_at)
     @name = name
     @code = code
     @line = purpose.fetch(:line)
-    @minutes = EmailCodes::LASTS.in_minutes.to_i
+    @until = Copy.time(ends_at)
     mail(to: email, subject: purpose.fetch(:subject))
   end
 
-  # After a forgotten-password reset (Identity::PasswordReset), to the account's address.
-  def password_changed(user)
+  # After a forgotten-password reset (Identity::PasswordReset), or a change with the old password
+  # (Identity::ChangePassword), to the account's address.
+  def password_changed(user, with_code: true)
+    @with_code = with_code
     @name = Copy.first_name(user.name)
     # Someone who knew the old password could have connected their own, and it outlives every sign-in.
     @calendar = user.calendar_connections.readable.order(:created_at).last&.google_account

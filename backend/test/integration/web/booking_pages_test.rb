@@ -1042,6 +1042,26 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "Daniel accepts while Lisa is on her bank's page: her lesson says booked, not that he still has to accept" do
+    with_payments do |fake|
+      at_sample_time do
+        sign_in_as_lisa
+        give_card(lisa)
+        fake.needs_action = true
+        post "#{PAGE}/book", params: { times: [ "2026-12-13T09:00:00+08:00" ] }
+        follow_redirect!
+        lesson = Lesson.find_by!(payer: lisa, status: "waiting_for_coach")
+        lesson.update!(status: "confirmed")
+
+        get "/home/lessons/#{lesson.id}"
+        assert_includes response.body, "Booked"
+        assert_select ".web-sent", 0
+        assert_not_includes response.body, "has to accept"
+        assert_select "script", text: /setItem\("booking-sent"/ # the booking page still starts clean
+      end
+    end
+  end
+
   test "a booking Daniel hasn't answered can be taken back, once" do
     at_sample_time do
       sign_in_as_lisa
