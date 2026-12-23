@@ -407,7 +407,7 @@ module SwitchedOff
 
     lessons = Lesson.where(payer: user, status: "confirmed", ends_at: ..now).to_a +
               Payments::Charge.still_to_charge(payer: user, now: now)
-    places = GroupClassPlace.paid_for.where(payer: user, monthly: false).includes(:group_class, :no_show_report)
+    places = GroupClassPlace.paid_for.where(payer: user, monthly: false).includes(group_class: :accepted_no_shows)
                             .where(group_class_id: GroupClass.where(status: "open", settled_at: nil, ends_at: ..now).select(:id))
                             .reject { _1.card_payments.exists?(status: "charged") || _1.unpaid_charge }
     rows = lessons.map do |lesson|
@@ -458,7 +458,7 @@ module SwitchedOff
       end
 
       # The charging job waits for it too: if the coach didn't show up, nobody is paid for it.
-      if subject.no_show_report&.waiting?
+      if NoShows.waiting?(subject)
         raise Admin::Refused, "A report that the coach didn't show up is waiting for an answer on that #{what}. HiCoach can pay the coach once it is settled."
       end
 

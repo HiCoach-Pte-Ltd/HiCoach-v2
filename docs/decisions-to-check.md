@@ -36,7 +36,6 @@ works, for the ones that have a recommendation.
 
 | Number | The question | Recommended |
 |---|---|---|
-| M129 | One student reports that the coach didn't come to a class, and the coach agrees: does every student in it pay nothing? | Yes |
 | M130 | A student reports that rain stopped a class: does the coach's "yes" stop it for every student? | Yes |
 | M128 | A coach gave an hour of credit back, then the student disputes the same payment at the bank: take the unused hour back? | Yes |
 | M126 | Money taken too early included a S$10 distance charge that wasn't due: give the S$10 back? | Yes |
@@ -694,13 +693,6 @@ Nothing is waiting here now.
   2. The coach's "yes" stops the class for everyone, as when the coach reports the rain. Everyone pays S$25.
   3. Only coaches report rain in a class, as now.
   Recommended: 2, because the rain was the same for everyone. Not built until you choose.
-- **M129. The coach didn't come to a class.** Three students pay S$50 each. Lisa reports it and Daniel, the coach, agrees that he
-  missed it. As built (#907), Lisa pays nothing, the other two still pay S$50 each, and Daniel gets S$47.20 for
-  each of them. A student who had cancelled late still pays too. The choices:
-  1. Only the students who report it pay nothing, as built.
-  2. Once the coach agrees or doesn't answer, everyone pays nothing.
-  3. Your staff decide each time.
-  Recommended: 2.
 - **M123. A month of a weekly class that the student disputes at the bank.** Mei pays S$160 for 4 classes. After 2 of them she
   disputes the payment, and the bank takes the S$160 back. For a lesson, a single class or a package your rules say who
   pays. For a month they don't. Being built now: the dispute is recorded and staff are told, and no money moves. So

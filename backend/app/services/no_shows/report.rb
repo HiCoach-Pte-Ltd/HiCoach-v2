@@ -16,7 +16,7 @@ module NoShows
     def self.open?(subject, now:)
       occasion = ForLessonOrClass.occasion(subject)
       now >= occasion.starts_at + MINUTES_IN.minutes && now < occasion.ends_at && NoShowReport.about(subject).new.going? &&
-        !weather?(subject) && !NoShowReport.where.not(status: "withdrawn").about(subject).exists?
+        !weather?(subject) && !missed?(subject) && !NoShowReport.where.not(status: "withdrawn").about(subject).exists?
     end
 
     # The coach reported weather, so they were there; or the student's own weather report waits.
@@ -25,7 +25,10 @@ module NoShows
 
       subject.weather_report.present? || Weather.student_report_waiting?(subject)
     end
-    private_class_method :weather?
+
+    # Another student's report was accepted, so nobody pays for the class already.
+    def self.missed?(subject) = subject.is_a?(GroupClassPlace) && subject.missed_by_coach?
+    private_class_method :weather?, :missed?
 
     def initialize(user, subject, now:)
       @user = user

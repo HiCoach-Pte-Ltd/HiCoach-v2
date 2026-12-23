@@ -19,7 +19,7 @@
               <% pays = "Pay #{coach} #{Copy.money(row[:subject].fee.coach_receives_cents(row[:cents]))} from HiCoach for this #{row[:lesson] ? 'lesson' : 'class'}? " \
                         "#{user.name} still owes the full #{Copy.money(row[:cents])}." %>
               <td class="admin-actions">
-                <% if row[:subject].no_show_report&.waiting? %>
+                <% if NoShows.waiting?(row[:subject]) %>
                   Waiting on a report that the coach didn't show up
                 <% else %>
                   <%= button_to "HiCoach pays #{Copy.first_name(coach)}", cover_admin_account_switch_path(user),
