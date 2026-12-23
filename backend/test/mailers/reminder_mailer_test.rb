@@ -97,7 +97,7 @@ class ReminderMailerTest < ActionMailer::TestCase
     assert_no_enqueued_emails do
       coach = record("lesson_hold_failed", user: users(:daniel), series_ended: false)
       assert_nil coach.emailed_at
-      record("booking_accepted")
+      record("reschedule_withdrawn", starts_at: "2026-12-13T09:00:00+08:00")
       record("lesson_credit_given", minutes: 30)
     end
   end
