@@ -51,7 +51,7 @@ module Push
       def booking_declined
         return unless @lesson
 
-        [ "Lesson not booked", "#{coach_first} couldn't take #{whose} lesson on #{Copy.day_time(@lesson.starts_at)}. " \
+        [ "Lesson not booked", "#{coach_first} couldn't take #{whose} lesson on #{Copy.day_time(@lesson.starts_at)}. Nothing is charged. " \
                                "Pick another time on #{coach_first}'s booking page.", booking_page(@lesson.starts_at) ]
       end
 
@@ -65,7 +65,7 @@ module Push
         end
         return unless coach_profile
 
-        [ "This time has been taken", "Someone else booked #{wanted} with #{coach_first} before it was confirmed. " \
+        [ "This time has been taken", "Someone else booked #{wanted} with #{coach_first} before it was confirmed. Nothing is charged. " \
                                       "Pick a new time on #{coach_first}'s booking page.", booking_page(at("starts_at")) ]
       end
 
@@ -101,7 +101,7 @@ module Push
       def series_declined
         return unless series
 
-        [ "Weekly lessons not booked", "#{coach_first} couldn't take #{whose} weekly lessons, #{Prices::Lines.series_when(series)}. " \
+        [ "Weekly lessons not booked", "#{coach_first} couldn't take #{whose} weekly lessons, #{Prices::Lines.series_when(series)}. Nothing is charged. " \
                                        "Pick another time on #{coach_first}'s booking page.", booking_page(series.first_starts_at) ]
       end
 

@@ -303,7 +303,7 @@ class _RequestCard extends StatelessWidget {
 
   String get _ariaKind => switch (request.kind) {
     CoachRequestKind.booking => 'Booking request',
-    CoachRequestKind.series => 'Series request',
+    CoachRequestKind.series => 'Weekly lesson request',
     CoachRequestKind.reschedule => 'Reschedule request',
     CoachRequestKind.report => request.report!.kind.title,
     CoachRequestKind.disagreement => 'Disagreement',

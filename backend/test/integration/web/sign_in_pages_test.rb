@@ -27,6 +27,20 @@ class WebSignInPagesTest < ActionDispatch::IntegrationTest
     css_select(".web-page-sub").text == users(:lisa).name
   end
 
+  test "signing out has the browser drop the pages it kept, so Back on a shared computer shows none of them" do
+    post "/auth/password", params: { email: LISA, password: "correct-horse", return_to: "/account" }
+    assert_nil response.headers["Clear-Site-Data"]
+    delete "/auth", params: { return_to: "/account" }
+    assert_equal '"cache"', response.headers["Clear-Site-Data"]
+    assert_not signed_in?
+
+    # Signed out by HiCoach: the next page does it.
+    post "/auth/password", params: { email: LISA, password: "correct-horse", return_to: "/account" }
+    users(:lisa).update_columns(switched_off_at: Time.current)
+    get "/account"
+    assert_equal '"cache"', response.headers["Clear-Site-Data"]
+  end
+
   test "a sign-in page left open too long comes back fresh, says so and keeps the email" do
     with_forgery_check do
       post "/auth/password", params: { email: LISA, password: "correct-horse", return_to: "/account" }
