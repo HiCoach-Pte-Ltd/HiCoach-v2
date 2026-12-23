@@ -82,6 +82,34 @@ module LessonLinks
       end
     end
 
+    test "before signing in, the page says it is paid by card, when, and that credit goes first, never how much there is" do
+      credit(120)
+      link = make_link
+      with_payments do
+        assert_match(/\ALessons are paid by card, after any credit you have with Daniel. S\$80 is held on your card when you accept. It is charged when the lesson ends./,
+                     page(link, nil).signed_out_line)
+        stranger = make_link(student: { new: true, for_child: false }, starts_at: "2026-12-17T08:00:00+08:00")
+        assert_match(/\ALessons are paid by card. S\$80 is held/, page(stranger, nil).signed_out_line)
+      end
+    end
+
+    test "with no card yet, adding one says when it is charged" do
+      link = make_link
+      with_payments do
+        assert_match(/\ALessons are paid by card. Nothing is taken when you add it. S\$80 is held on your card when you accept./, page(link).card_missing_line)
+      end
+    end
+
+    test "a weekly lesson says the card is held for each week, not once" do
+      soon = make_link(starts_at: "2026-12-17T09:00:00+08:00", repeats: true)
+      later = make_link(starts_at: "2027-01-07T09:00:00+08:00", repeats: true)
+      with_payments do
+        assert_includes page(soon).payment_line, "S$80 for the first lesson is held on your card when you accept. " \
+                                                 "Each later lesson's price is held on your card 6 days before it. A lesson is charged when it ends."
+        assert_match(/\AEach lesson's price is held on your card 6 days before it. A lesson is charged when it ends./, page(later).payment_line)
+      end
+    end
+
     test "a weekly lesson needs a card whatever credit there is: the credit runs out and the lessons go on" do
       credit(120)
       link = make_link(starts_at: "2026-12-17T09:00:00+08:00", repeats: true)

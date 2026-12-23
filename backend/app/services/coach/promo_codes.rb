@@ -81,7 +81,7 @@ module Coach
       { id: code.id, code: code.code, discount_line: code.discount_words,
         covers_line: code.packages ? "Lessons and packages" : "Lessons only",
         lines: lines(code), used_line: used_line(code, used), receive_line: receive_line(code),
-        state: state, state_line: state_line(code, state), can_stop: state == "running" }
+        state: state, state_line: state_line(code, state, used), can_stop: state == "running" }
     end
 
     def lines(code)
@@ -94,18 +94,20 @@ module Coach
     end
 
     def used_line(code, used)
-      return "Used #{used} of #{code.max_uses} times" if code.max_uses
+      return "Used #{used} of #{code.max_uses} #{'time'.pluralize(code.max_uses)}" if code.max_uses
       return "Not used yet" if used.zero?
 
       "Used #{used == 1 ? 'once' : "#{used} times"}"
     end
 
-    def state_line(code, state)
-      case state
-      when "stopped" then "Stopped on #{day(code.stopped_at)}"
-      when "ended" then "Ended on #{day(code.ends_on)}"
-      else code.ends_on ? "Can be typed until #{day(code.ends_on)}" : "Running"
-      end
+    # A code with every use taken is refused (PromoCodes::Uses.refuse_if_spent!), but it isn't over: a booking
+    # cancelled free gives its use back.
+    def state_line(code, state, used)
+      return "Stopped on #{day(code.stopped_at)}" if state == "stopped"
+      return "Ended on #{day(code.ends_on)}" if state == "ended"
+      return "All its uses are taken" if code.max_uses && used >= code.max_uses
+
+      code.ends_on ? "Can be typed until #{day(code.ends_on)}" : "Running"
     end
 
     # "Sun 31 Jan", or "5 Jan 2028" for a day more than half a year away.

@@ -20,7 +20,8 @@ module Student
     # What the home says once a booking or weekly request is taken back.
     TAKEN_BACK_NOTICE = "You took your request back. Nothing is charged.".freeze
     # A booking or lesson link whose time went to another booking first.
-    TAKEN_LINE = "Someone else was confirmed for this time first. Nothing is charged.".freeze
+    # By another booking, or a class the coach made then.
+    TAKEN_LINE = "This time was taken first. Nothing is charged.".freeze
 
     attr_reader :lesson
 
@@ -125,7 +126,7 @@ module Student
       when "declined"
         Payments::TakenEarly.said(@lesson.cancellation&.reason == "another_booking_accepted" ? TAKEN_LINE : "#{coach_first_name} couldn't take this time.", @lesson, whose: whose_card)
       when "cancelled" then Payments::TakenEarly.said(cancelled_line, @lesson, whose: whose_card)
-      when "confirmed" then [ booked_by_coach_line, (Payments::TakenEarly.paid_line(@lesson, whose: whose_card) if booked?) ].compact.join(" ").presence
+      when "confirmed" then [ booked_by_coach_line || free_to_cancel_line, (Payments::TakenEarly.paid_line(@lesson, whose: whose_card) if booked?) ].compact.join(" ").presence
       end
     end
 
@@ -139,6 +140,12 @@ module Student
       whose = @user.id == @lesson.payer_id ? "your" : "#{Copy.first_name(@lesson.payer.name)}'s"
       paid = ", paid with #{whose} credit" if @lesson.reserved_credit_minutes >= @lesson.duration_minutes
       "#{coach_first_name} booked this #{'weekly ' if @lesson.recurring_series_id}lesson#{paid}. Free to cancel until #{Copy.day_time(free_until)}."
+    end
+
+    # "Free to cancel until Fri 8 Jan, 9:00 am.", on a booked lesson until then.
+    def free_to_cancel_line
+      free_until = @lesson.free_to_cancel_until
+      "Free to cancel until #{Copy.day_time(free_until)}." if booked? && @now <= free_until
     end
 
     # The coach's request to move the lesson, waiting for this login's answer; or nil.

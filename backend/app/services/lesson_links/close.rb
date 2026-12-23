@@ -25,7 +25,7 @@ module LessonLinks
       series&.update!(status: "cancelled")
       link = series ? series.lesson_link : lesson.lesson_link
       link&.update!(closed_reason: "taken") if kind == "another_booking_accepted"
-      Chat::Live.card(link) if link
+      Chat::Live.card(link) if link && series # One lesson's own card is told by its Cancellation.
       lessons
     end
 

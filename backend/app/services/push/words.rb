@@ -334,11 +334,16 @@ module Push
     end
 
     def class_place_lost
-      [ "Class place given up",
-        "#{Copy.first_name(@data.fetch('payer_name'))}'s payment couldn't be held, so #{Copy.first_name(@data.fetch('learner_name'))}'s " \
-        "place in #{@data.fetch('title')} on #{Copy.day_time(Time.zone.parse(@data.fetch('starts_at')))} is given up." \
-        "#{" #{Copy.first_name(@data.fetch('learner_name'))} started it, so the #{@data['weekly_ended'] ? 'entire series' : 'class'} is cancelled for everyone." if @data['for_everyone']}",
-        "/classes/#{@data.fetch('group_class_id')}" ]
+      name = Copy.first_name(@data.fetch("learner_name"))
+      line = "#{Copy.first_name(@data.fetch('payer_name'))}'s payment couldn't be held, so #{name}'s " \
+             "place in #{@data.fetch('title')} on #{Copy.day_time(Time.zone.parse(@data.fetch('starts_at')))} is given up."
+      if @data["for_everyone"]
+        line += " #{name} started it, so the #{@data['weekly_ended'] ? 'entire series' : 'class'} is cancelled for everyone."
+      elsif @data["weekly_ended"]
+        line += " It was the third time, so #{name} is out of the weekly class."
+      end
+      line += " #{name} keeps the other weeks." if @data["keeps_other_weeks"]
+      [ "Class place given up", line, "/classes/#{@data.fetch('group_class_id')}" ]
     end
 
     def class_month_lost
