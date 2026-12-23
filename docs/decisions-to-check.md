@@ -47,7 +47,6 @@ works, for the ones that have a recommendation.
 | P20 | Can a parent remove someone added by a parent they removed? | Yes |
 | P22 | Only people who approve payouts can switch off someone who approves payouts? | Yes |
 | P21 | Keep the names staff search for out of web addresses? | Yes |
-| P24 | Show the terms sentence on hicoach.app's sign-in box, as the app does? | Yes |
 | P27 | Only people who approve payouts can take one of them off the staff list? | Yes |
 | P26 | Add a sentence about the camera to the iPhone app, in case Apple asks? | Yes |
 | P25 | Put the court or meeting point in the message a coach shares? | For a lesson link yes, for a class no |
@@ -771,6 +770,7 @@ Nothing is waiting here now.
 - **P24. The terms on hicoach.app's sign-in box.** The app says "By continuing you agree to our terms and privacy
   policy." under its sign-in buttons. hicoach.app's sign-in box says nothing. Recommended: the same sentence there, with
   both words as links. It is legal text, so nothing is changed. Reply "P24: yes" or "P24: no".
+  Answered: yes, as recommended. Built.
 - **P27. Who can take someone off the staff list.** Any staff member can remove a person who approves payouts. P22 asks this
   about switching off an account only. Recommended: only people who approve payouts.
 - **P26. A sentence about the camera, for Apple.** HiCoach never opens the camera, but the part that picks photos could, and
