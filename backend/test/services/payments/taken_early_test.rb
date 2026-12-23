@@ -162,6 +162,7 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     lesson(surcharge_cents: 1000, surcharge_km: 12)
     payment = taken
     cancel(at: t("2026-12-17 08:00"))
+    jobs
     # The stand-in bank gives back only what it knows it took.
     @bank.captured << [ payment.intent_id, 9000 ]
     @bank.refund_in_web_app(payment.intent_id, 1000)
