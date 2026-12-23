@@ -60,13 +60,15 @@ module Student
       def button_line = now_cents ? "#{button} and pay #{Copy.money(now_cents)}" : button
     end
 
-    # A package that didn't renew: why, in the words of the notice the app has, and the page where it is bought again,
-    # with that page's button; no button when there is nothing to buy.
+    # A package that didn't renew, or whose payment by hand was let go (Packages::Buy.sweep): why, in the words of the
+    # notice the app has, and the page where it is bought again, with that page's button; no button when there is
+    # nothing to buy.
     NotRenewed = Data.define(:line, :button, :path)
     # The app and its notices aren't on the website, so Home says it for this long, or until the package is bought again.
     NOT_RENEWED_SHOWN = 4.weeks
     NOT_RENEWED_KINDS = { "package_renewal_stopped" => "See the package", "package_renewal_declined" => "Buy it again",
-                          "package_renewal_needs_approval" => "Approve the payment", Packages::Renew::WAITING_KIND => nil }.freeze
+                          "package_renewal_needs_approval" => "Approve the payment", Packages::Buy::LET_GO_KIND => "Buy it again",
+                          Packages::Renew::WAITING_KIND => nil }.freeze
 
     def initialize(user, now:)
       @user = user
@@ -130,10 +132,18 @@ module Student
                            @agenda.coach_moves.map { cards.coach_move(_1) }
     end
 
+    # Lessons sent to the child's other parent, under who they wait for: { "Waiting for Lisa" => cards }.
+    def waiting_for_parent
+      @waiting_for_parent ||= @agenda.other_parents_links.map { cards.other_parents_link(_1) }.group_by { _1[:status] }
+    end
+
     # The student's own requests the coach hasn't answered: bookings, weekly lessons, new times.
     def waiting_for_coach
       @waiting_for_coach ||= @agenda.requests.map { cards.request(_1) } + @agenda.own_moves.map { cards.own_move(_1) }
     end
+
+    # What they asked for that wasn't booked lately. The app says it in a notice, which the website doesn't have.
+    def not_booked = @not_booked ||= @agenda.not_booked.map { |notice, record| cards.not_booked(notice, record) }
 
     # The skipped weeks of the weekly lessons that another time can be picked for (SkippedWeeks),
     # earliest first.
@@ -141,7 +151,7 @@ module Student
 
     def coaches
       @coaches ||= begin
-        found = @agenda.coaches
+        found = (@agenda.coaches | coaches_not_bought_from).sort_by { _1.user.name }
         reviews = ReviewPage.links(@user, found, now: @now)
         found.map do |coach|
           name = coach.user.name
@@ -160,7 +170,8 @@ module Student
 
     # Nothing booked, nothing waiting and no coach yet.
     def empty?
-      waiting_lists.empty? && @agenda.upcoming.empty? && waiting_for_you.empty? && waiting_for_coach.empty? && skipped_weeks.empty? && coaches.empty?
+      waiting_lists.empty? && @agenda.upcoming.empty? && waiting_for_you.empty? && waiting_for_parent.empty? && waiting_for_coach.empty? &&
+        not_booked.empty? && skipped_weeks.empty? && coaches.empty?
     end
 
     # Their packages with this coach that can still renew (Packages::Renew), with the switch for it.
@@ -213,15 +224,31 @@ module Student
     def not_renewed_notices
       @not_renewed_notices ||= begin
         notices = Notification.where(user_id: @user.id, kind: NOT_RENEWED_KINDS.keys, created_at: (@now - NOT_RENEWED_SHOWN)..).order(:created_at).to_a
-        bought = PackagePurchase.paid.where(payer_id: @user.id, id: notices.map { _1.data["purchase_id"] }).includes(:package).index_by(&:id)
+        bought = PackagePurchase.where(status: %w[paid failed], payer_id: @user.id, id: notices.map { _1.data["purchase_id"] })
+                                .includes(:package, coach_profile: :user).index_by(&:id)
         found = notices.filter_map { |notice| (purchase = bought[notice.data["purchase_id"]]) && [ notice, purchase ] }
         last_paid = PackagePurchase.paid.where(payer_id: @user.id, package_id: found.map { _2.package_id }.uniq).group(:package_id).maximum(:paid_at)
         found.reject do |notice, purchase|
           next !Packages::Renew.waiting_long?(purchase.package, @user, now: @now) if notice.kind == Packages::Renew::WAITING_KIND
 
+          # The package can renew in the very run that let the payment go, whose paid_at is when that run began.
+          next credit_since?(purchase, notice) if notice.kind == Packages::Buy::LET_GO_KIND
+
           last_paid[purchase.package_id]&.>=(notice.created_at)
         end
       end
+    end
+
+    def credit_since?(purchase, notice)
+      PackagePurchase.paid.where(package_id: purchase.package_id, payer_id: @user.id).joins(:credit_batch)
+                     .exists?([ "credit_batches.created_at >= ?", notice.created_at ])
+    end
+
+    # The coach of a first package whose payment was let go has no other reason to be on Home, where someone without
+    # the app's notices reads of it.
+    def coaches_not_bought_from
+      not_renewed_notices.filter_map { |notice, purchase| purchase.coach_profile if notice.kind == Packages::Buy::LET_GO_KIND }
+                         .uniq.select { Identity::Access.bookable?(_1) }
     end
 
     # { its code => the link a notice was sent with }, for all of them.
