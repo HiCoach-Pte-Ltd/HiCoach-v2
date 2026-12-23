@@ -77,8 +77,8 @@
              value="<%= params[:reason] %>">
     </label>
     <p class="admin-hint">The price is <%= Copy.money(@lesson.rate_cents) %> an hour for the new length. A new place works out the distance charge again.
-      A time <%= coach.name %> isn't free for is refused. <%= coach.name %> and <%= payer&.name || "the student" %> are told.
-      <%= @longer_line %></p>
+      A time <%= coach.name %> isn't free for is refused. <%= coach.name %> and <%= payer&.name || "the student" %> are told.</p>
+    <% if @longer_line %><p class="admin-hint"><%= @longer_line %></p><% end %>
     <button type="submit" class="admin-button">Change the lesson</button>
   <% end %>
 </section>
