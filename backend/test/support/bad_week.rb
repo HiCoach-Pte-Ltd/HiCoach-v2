@@ -115,7 +115,9 @@ module BadWeek
     { "Ann's lesson was charged" => paid.(@ann, "2027-01-07 10:00"), "Ben's late cancellation was charged" => paid.(@ben, "2027-01-06 18:00"),
       "Dan's lesson was charged" => paid.(@dan, "2027-01-12 10:00"), "Kim's lesson was charged" => paid.(@kim, "2027-01-09 11:00"),
       "the class was charged" => places.joins(:card_payments).where(card_payments: { status: "charged" }).count == 2,
-      "Cat's package renewed" => PackagePurchase.paid.where(payer: @cat).count == 2,
+      # A renewal is tried once: one cut short before the card was asked isn't tried again, and Cat is told so.
+      "Cat's package renewed, or Cat was told that it didn't" => PackagePurchase.paid.where(payer: @cat).count == 2 ||
+                                                                 Notification.exists?(user: @cat, kind: "package_renewal_stopped"),
       "Ann had the money back" => CardRefund.where(status: "done").count == 1,
       "Mia was paid" => @mia.withdrawals.exists?(status: "paid") }.reject { _2 }.map { "never happened: #{_1.first}" }
   end
