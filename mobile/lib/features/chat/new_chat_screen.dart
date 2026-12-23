@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -32,23 +30,13 @@ class NewChatScreen extends ConsumerStatefulWidget {
 
 class _NewChatScreenState extends ConsumerState<NewChatScreen> {
   final _search = TextEditingController();
-  Timer? _searchTimer;
   String _query = '';
   bool _opening = false;
 
   @override
   void dispose() {
-    _searchTimer?.cancel();
     _search.dispose();
     super.dispose();
-  }
-
-  void _searchSoon(String text) {
-    _searchTimer?.cancel();
-    _searchTimer = Timer(
-      const Duration(milliseconds: 300),
-      () => setState(() => _query = text.trim()),
-    );
   }
 
   Future<void> _open(ChatPerson person) async {
@@ -126,7 +114,7 @@ class _NewChatScreenState extends ConsumerState<NewChatScreen> {
                     textInputAction: TextInputAction.search,
                     textCapitalization: TextCapitalization.words,
                     maxLength: 60,
-                    onChanged: _searchSoon,
+                    onChanged: (text) => setState(() => _query = text.trim()),
                   ),
                   const SizedBox(height: HiCoachShape.space16),
                   if (found == null && people.hasError)
