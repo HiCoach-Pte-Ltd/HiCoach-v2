@@ -10,9 +10,12 @@ module Api
         render json: NoticeList.new(current_user, page: params[:page], now: Time.current).call
       end
 
-      # GET /api/v1/notifications/unread: the bell's number.
+      # GET /api/v1/notifications/unread: the bell's number, and the mark that tells a student's app in a browser,
+      # which asks for this every minute, to read its open screens again.
       def unread
-        render json: unread_total
+        # First: a notice that comes before the count then changes the next answer's mark.
+        news_mark = NoticeList.mark(current_user)
+        render json: unread_total.merge(news_mark: news_mark)
       end
 
       # POST /api/v1/notifications/:id/read: a row was opened.

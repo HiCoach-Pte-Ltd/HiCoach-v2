@@ -97,10 +97,19 @@ module Payments
     def self.shared_note(dispute, failed)
       less = dispute.amount_cents - dispute.taken_cents
       borne = less - failed
-      [ ("the coach had given back #{Copy.money(failed)} for a refund that didn't go through: don't send it again" if less.positive? && failed.positive?),
+      [ ("the coach had given back #{Copy.money(failed)} for a refund that didn't go through: don't send it again#{owed_note(dispute, failed)}" if less.positive? && failed.positive?),
         ("HiCoach bears #{Copy.money(borne)}" if borne.positive?) ]
     end
     private_class_method :shared_note
+
+    # The part of a failed refund that the bank's disputes of the payment didn't take: off the coach, not with the student.
+    def self.owed_note(dispute, failed)
+      owed = failed - dispute.paid.card_disputes.select(&:money_taken?).sum { _1.amount_cents - _1.taken_cents }
+      return unless owed.positive?
+
+      ". #{Copy.money(owed)} of it is still the student's, so settle that by hand#{" once the dispute is over" unless dispute.over?}"
+    end
+    private_class_method :owed_note
 
     # What staff need to settle a month by hand: how much of it is over, and what the coach was paid for that. A class
     # whose money is the student's again (cancelled by the coach) isn't one of them.

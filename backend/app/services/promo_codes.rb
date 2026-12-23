@@ -10,6 +10,10 @@ module PromoCodes
   # The most characters a code's box takes, and that a page keeps of what was typed: room for spaces and a slip.
   MAX_TYPED = 40
   MOST_WEEKS = 52
+  # The most one of HiCoach's own codes takes off a lesson, so HiCoach never pays more for one use (Joshua, 23 Dec
+  # 2026). Each lesson of a weekly one is a use. Kept on what is booked (promo_most_cents), so changing it here
+  # changes nothing that was agreed.
+  HICOACH_MOST_CENTS = 80_00
 
   # Every kind of space goes, the ones a paste brings too (no-break and zero-width).
   def self.word(typed) = typed.to_s.gsub(/[[:space:]\u200B-\u200D\uFEFF]+/, "").upcase
@@ -78,6 +82,8 @@ module PromoCodes
       match = /\A(\d{1,5})(?:\.(\d{2}))?\z/.match(value.to_s.strip)
       cents = match && match[1].to_i * 100 + match[2].to_i
       raise Admin::Refused, "The amount is in dollars, like 10 or 10.50." unless cents&.positive?
+
+      raise Admin::Refused, "HiCoach pays at most #{Copy.money(HICOACH_MOST_CENTS)} for each lesson. Type #{HICOACH_MOST_CENTS / 100} or less." if cents > HICOACH_MOST_CENTS
 
       { amount_off_cents: cents }
     else raise Admin::Refused, "Pick a percentage or an amount."

@@ -50,6 +50,26 @@ class PushTest < ActiveSupport::TestCase
     end
   end
 
+  test "kept waiting past the moment it was about, a payment to approve is neither pushed nor emailed, and rain isn't pushed" do
+    travel_to t("2026-12-14 17:00")
+    lisa, chloes = users(:lisa), create_confirmed(learner: :chloe, payer: users(:lisa), starts_at: t("2026-12-15 18:00"), ends_at: t("2026-12-15 19:00"))
+    [ daniel, lisa ].each { give_phone(_1) }
+
+    { "the jobs run on time" => [ "2026-12-14 17:30", 2, 1 ], "the jobs were stopped for 3 hours" => [ "2026-12-14 20:00", 0, 0 ] }.each do |what, (at, pushes, emails)|
+      with_push do |fake|
+        travel_to t("2026-12-14 17:00")
+        notice = Notify.record(user: lisa, kind: "lesson_needs_approval", lesson: chloes, data: { approve_by: t("2026-12-14 18:00").iso8601 })
+        Notify.record(user: daniel, kind: "rain_before_lesson", lesson: chloes, data: { starts_at: t("2026-12-14 18:00").iso8601 })
+        travel_to t(at)
+        ActionMailer::Base.deliveries.clear
+        perform_enqueued_jobs(only: PushJob)
+        ReminderMailer.urgent(notice).deliver_now
+        assert_equal [ pushes, emails ], [ fake.sent.size, ActionMailer::Base.deliveries.size ], what
+        clear_enqueued_jobs
+      end
+    end
+  end
+
   test "a switched-off account's cancelled lesson is never pushed" do
     give_phone(users(:priya))
 

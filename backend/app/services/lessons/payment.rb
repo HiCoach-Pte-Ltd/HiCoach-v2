@@ -75,7 +75,7 @@ module Lessons
 
     # What the code takes off (spec, "Promo codes", rules 2 and 3): off the lesson's price only, never the
     # distance charge, and only off the part a card pays, so nothing when credit covers the lesson.
-    def promo_off_cents = PromoCodes::Price.off_cents(promo_code, lesson_part_cents)
+    def promo_off_cents = PromoCodes::Price.off_cents(promo_code, lesson_part_cents, most: lesson.promo_most_cents)
 
     # What the card pays for the lesson itself, after the code.
     def card_lesson_cents = lesson_part_cents - promo_off_cents

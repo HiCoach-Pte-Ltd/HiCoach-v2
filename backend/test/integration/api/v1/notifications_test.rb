@@ -43,6 +43,29 @@ class NotificationsApiTest < ActionDispatch::IntegrationTest
     assert_equal Identity::Access::CODE, response.parsed_body.dig("error", "code")
   end
 
+  # news_mark: a student's app in a browser reads its open screens again when it changes (docs/api/README.md).
+  test "the number comes with the mark of the login's news, which changes with each new notice and only then" do
+    mark = -> { ask(:get, "/api/v1/notifications/unread", as: :lisa).fetch("news_mark") }
+    before = mark.call
+    assert_match(/\A\h{32}\z/, before)
+    paid(daniel)
+    assert_equal before, mark.call, "someone else's"
+    notice = paid(lisa)
+    after = mark.call
+    assert_not_equal before, after
+    read(notice.id, as: :lisa)
+    assert_equal after, mark.call, "reading one is no news"
+    # A notice that comes while this is answered isn't missed: the next mark is another.
+    NoticeList.stub(:unread, ->(*) { paid(lisa); 1 }) { assert_equal after, mark.call }
+    assert_not_equal after, mark.call
+  end
+
+  test "a coach reads the same mark here as with the requests" do
+    paid
+    here = ask(:get, "/api/v1/notifications/unread").fetch("news_mark")
+    assert_equal ask(:get, "/api/v1/coach/requests").fetch("news_mark"), here
+  end
+
   test "each notice has its words, its address, its side and whether it is read, in the shape of the example" do
     notice = paid(at: now - 2.hours)
     body = list
