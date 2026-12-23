@@ -18,7 +18,7 @@ the old app.
 | 2 | See whether Airwallex has approved the real account. Once it has, ask Airwallex and Stripe to move the saved cards, at least 5 weeks before the night | Q, step 1, then steps 2 and 3 on one day | 10 minutes, and 30 for the cards | The live server and every real payment. The cards are the longest wait before the night |
 | 3 | Send Airwallex the four emails, number 2 first | J | 15 minutes | The first real payment and the first payout wait for its written yes |
 | 4 | The test build on your phones, then the tries. It takes the place of today's HiCoach on that phone | A, "Before you start", then from step 4. After the build, Apple can need 30 minutes more | 15 minutes, then 30 | You find what is wrong on a phone before Apple and Google do |
-| 5 | Google Calendar | E, items 1 and 2 | 20 minutes | Asking Google for its approval (E, item 3) |
+| 5 | Google Calendar | E, items 1 and 2 | 20 minutes | Trying it, and practising the video for Google's approval (E, item 3) |
 
 **Also today, 2 minutes:** put the website's repairs on hicoach.app, as you decided on 23 Dec (T).
 
@@ -31,7 +31,7 @@ the old app.
 | Airwallex | How HiCoach takes and pays out money, in writing | Now (J, email 2) | Not said |
 | Stripe | A copy of the saved cards | On the day you write to Airwallex about the cards | 10 days, once it has everything it asked for |
 | Airwallex | Reading that copy in | When Stripe's file is ready | Not said for the whole of it. Q has what is known |
-| Google | HiCoach reading and writing calendars | After E, item 2 | Up to 10 days. Its check of the name and logo comes first, 2 to 3 working days |
+| Google | HiCoach reading and writing calendars | Right after the night (E, item 3) | Up to 10 days. Its check of the name and logo comes first, 2 to 3 working days |
 | Airwallex | Apple Pay, Google Pay and PayNow on hicoach.app | After the live server is up | PayNow at once. The other two: not said |
 | Apple | The new app | Row 10 below | Half within 24 hours, 9 out of 10 within 48 hours |
 | Google Play | The new app | Row 10 below | Up to 7 days, longer in exceptional cases. Google says to allow at least a week |
@@ -432,25 +432,21 @@ Not done yet: on 23 Dec 2026 the test site ran without the key.
    Only after that, the GitHub variable `STAGING_GOOGLE_CALENDAR` = `1` and a Staging run. The other way round, the test site
    can't start. If that happens, delete the variable and run Staging again.
 2. Connect your own Google account once, in two places, after the Staging run is green. The password of both sample people is the
-   one you chose for Daniel (A, "Before you start", says where to read it).
+   one you chose for Daniel (A, "Before you start", says where to read it). Both start as connected to a made-up account that ends in
+   `@gmail.example`: press **Disconnect** first, and **Connect Google Calendar** appears.
    - In the coach app, `https://coach.hicoach.app`, signed in as daniel@example.sg: **Settings → Google Calendar →
      Connect Google Calendar**, choose your Google account, **Advanced → Go to HiCoach**, tick the boxes,
      **Continue**. You should land back on the app with "Connected".
-     No **Google Calendar** row in Settings means that item 1 isn't finished.
+     No **Connect Google Calendar** after disconnecting means that item 1 isn't finished.
    - On the student pages, signed in as lisa.moh@example.sg: open
      `https://hicoach-backend-staging-139369729295.asia-southeast1.run.app/account/calendar`, then the same.
 
    Send Claude what each page said at the end.
-3. Asking Google to approve HiCoach (once 2 works): Google Cloud console → **Google Auth Platform →
-   Verification centre → Prepare for verification**. Ask Claude for the text and the video script first; it
-   writes the reason for each of the three permissions and a 1-minute script. You record the video on your
-   computer (a coach connecting a calendar on the test site, in English, with the whole address of Google's page in the picture),
-   upload it to YouTube as **Unlisted**, paste its link and the text into the form, and press **Submit for verification**.
-   - Google answers by email, within up to 10 days, its page says. The review stops until you reply, so send Claude each email the
-     same day.
-   - Google also checks that you own every web address in HiCoach's settings. The test site's address ends in `run.app`, which is
-     Google's own, so it may ask for that one to come out. Then stop and tell Claude: the request may have to wait for the live
-     server.
+3. Asking Google to approve HiCoach: `google-calendar-approval.md` has the text to paste, the script for the video with every click,
+   and the steps to send it. **Recommended: send it right after the night, and practise the video on the test site before** (Claude's choice,
+   23 Dec 2026). Google's page says that a test version can't be approved, and the test site's address ends in `run.app`, which
+   isn't yours to prove. Until Google says yes, people see a warning when they connect, and at most 100 Google accounts can.
+   - Today, 5 minutes: Google's check of the name and logo. The same page says where.
 
 ### F. App Store Connect: the App Privacy answer
 
@@ -754,9 +750,10 @@ Q18, and the privacy policy doesn't say how long data is kept or how to be delet
    - The filter reads group classes too. Answer **Q18** in `docs/decisions-to-check.md` with yes, and Claude merges it (#1063) and puts it
      on the live server.
    - The privacy policy on `hicoach.app/privacy` says how long data is kept and how to be deleted.
-   - A real coach shows in Find a coach, or the reviewer finds it empty. It has to be somebody on the staff list, you for example: the
-     emptying on the night refuses while anybody else is there (`docs/deploy/live.md`, "The night"). Their coach page is deleted that
-     night with the rest, and they make it again. If nobody is listed, the notes already send the reviewer to "Your coach" on Home instead.
+   - A real coach shows in Find a coach, or the reviewer finds it empty. It can be you, or a coach who agreed to it. **Don't put a
+     coach on the staff list for this:** staff can read everybody's chats. The emptying on the night stops at a coach who isn't staff.
+     Tell Claude who it is, and Claude lets that one account go. Their coach page is deleted that night with the rest, and they make it
+     again. If nobody is listed, the notes already send the reviewer to "Your coach" on Home instead.
 
    Then:
    - App Store Connect → HiCoach → the 2.0.0 version. Under **Build**, choose the build from item 1. Under **App Store Version
