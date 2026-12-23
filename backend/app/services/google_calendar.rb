@@ -50,7 +50,9 @@ module GoogleCalendar
   # A student who started in a browser: a note that has run out names nobody, so this says where they
   # go back to when the browser isn't signed in either.
   STUDENT_STATE = "student.".freeze
-  RESULTS = %w[connected cancelled not_allowed expired other_login unavailable].freeze
+  # connected_soon and connected_left: connected, in place of another Google account that the coming lessons
+  # are still in (Disconnect#leave).
+  RESULTS = %w[connected connected_soon connected_left cancelled not_allowed expired other_login unavailable].freeze
 
   # Google couldn't be reached, or refused the request.
   class Unavailable < StandardError; end
