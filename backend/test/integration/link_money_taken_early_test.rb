@@ -40,8 +40,10 @@ class LinkMoneyTakenEarlyTest < ActionDispatch::IntegrationTest
 
   def page(made, user = sarah) = LessonLinks::Page.new(LessonLink.find(made.id), user, now: now)
   def confirm(made, user, name) = LessonLinks::Confirm.new(LessonLink.find(made.id), user, now: now, learner_name: name).call
-  # Every notice Sarah has had about the lesson, as her phone and her list say it.
-  def told(user = sarah) = Notification.where(user: user).order(:id).filter_map { Push::Words.for(_1) }.map { [ _1.title, _1.body, _1.address ] }
+  # Every notice Sarah has had about the lesson since the link was sent to her, as her phone and her list say it.
+  def told(user = sarah)
+    Notification.where(user: user).where.not(kind: "lesson_link_sent").order(:id).filter_map { Push::Words.for(_1) }.map { [ _1.title, _1.body, _1.address ] }
+  end
   # For a second link in one test: the credit from the first would pay for it.
   def start_again = [ Notification, CreditUse, CreditBatch ].each(&:delete_all)
   def credit = CreditBatch.where(payer: sarah, source: "taken_early").sum(:minutes)
