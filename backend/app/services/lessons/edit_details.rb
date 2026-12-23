@@ -9,7 +9,8 @@ module Lessons
   #
   # A new place is a new trip (spec, "Distance surcharges"): the distance charge is worked out again
   # from the tiers the lesson was booked with, and whoever pays is told when it changes
-  # (distance_charge_changed, once for all the lessons changed). Google must measure the new trip:
+  # (distance_charge_changed, once for all the lessons changed), or else of the new place itself
+  # (lesson_place_changed). Google must measure the new trip:
   # while it can't, the place isn't changed (distance_unmeasured). A place that is cleared, or only
   # typed while place search is down, has no charge. The card always pays the charge, so a lesson that credit pays for
   # can't move to a place that has one while whoever pays has no saved card (distance_needs_card): nobody would be
@@ -43,7 +44,7 @@ module Lessons
         series_charge = surcharge_changes(series, changes) if series
         repriced = repriced(lessons, charges)
         check_card!(repriced)
-        tell_payer(repriced) if repriced.any?
+        repriced.any? ? tell_payer(repriced) : tell_place(moved(lessons, changes), changes)
         lessons.zip(charges) { |lesson, charge| lesson.update!(changes.merge(charge)) }
         series&.update!(changes.slice(*SERIES_FIELDS).merge(series_charge))
         lessons
@@ -148,6 +149,24 @@ module Lessons
                     data: { starts_at: lesson.starts_at.in_time_zone.iso8601, lessons: repriced.size,
                             old_cents: lesson.surcharge_cents, new_cents: charge[:surcharge_cents],
                             coach_name: @coach.user.name })
+    end
+
+    # The booked lessons whose place, or court or meeting point, changes. One waiting for the student isn't: they
+    # read the place when they confirm.
+    def moved(lessons, changes)
+      place = changes.slice(:location_name, :location_detail)
+      lessons.select { |lesson| lesson.status == "confirmed" && place.any? { |column, value| lesson[column].presence != value.presence } }
+    end
+
+    # Whoever pays is told of a new place once for all the lessons changed. Called before they are saved.
+    def tell_place(moved, changes)
+      lesson = moved.first
+      return unless lesson&.payer
+
+      Notify.record(user: lesson.payer, kind: "lesson_place_changed", lesson: lesson,
+                    data: { starts_at: lesson.starts_at.in_time_zone.iso8601, lessons: moved.size, coach_name: @coach.user.name,
+                            location_name: changes.fetch(:location_name, lesson.location_name),
+                            location_detail: changes.fetch(:location_detail, lesson.location_detail) })
     end
 
     def later(series)

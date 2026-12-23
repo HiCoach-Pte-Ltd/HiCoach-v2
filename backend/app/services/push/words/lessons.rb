@@ -214,7 +214,21 @@ module Push
         [ "Lesson changed by HiCoach", line, lesson_screen ]
       end
 
-      # The place in the notice above, before (prefix "was_") or now, with its court or meeting point only for those
+      # The coach set, changed or cleared a lesson's place, or its court or meeting point, with no change to the
+      # distance charge (distance_charge_changed says that one).
+      def lesson_place_changed
+        return unless @lesson
+
+        count = @data["lessons"].to_i
+        later = " and #{count - 1} later #{'lesson'.pluralize(count - 1)}" if count > 1
+        which = "#{whose} lesson on #{Copy.day_time(at('starts_at'))}#{later}"
+        coach = Copy.first_name(@data.fetch("coach_name"))
+        [ "Lesson place changed",
+          changed_place ? "#{coach} changed the place of #{which}. It is now #{changed_place}." : "#{coach} took the place off #{which}. Agree on one with #{coach}.",
+          "/my/lessons/#{@lesson.id}" ]
+      end
+
+      # The place in the notices above, before (prefix "was_") or now, with its court or meeting point only for those
       # who read it on the lesson's page: the coach, and the parents and student it is for.
       def changed_place(prefix = nil)
         detail = @data["#{prefix}location_detail"] if coach? || Family.member?(user, @lesson)

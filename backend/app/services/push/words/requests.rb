@@ -51,8 +51,8 @@ module Push
       def booking_declined
         return unless @lesson
 
-        [ "Lesson not booked", "#{coach_first} couldn't take #{whose} lesson on #{Copy.day_time(@lesson.starts_at)}. Nothing is charged. " \
-                               "Pick another time on #{coach_first}'s booking page.", booking_page(@lesson.starts_at) ]
+        again, address = pick_again("another", @lesson.starts_at)
+        [ "Lesson not booked", "#{coach_first} couldn't take #{whose} lesson on #{Copy.day_time(@lesson.starts_at)}. Nothing is charged. #{again}", address ]
       end
 
       # The coach accepted someone else for the time a booking, a weekly request, a lesson link or a request
@@ -65,18 +65,18 @@ module Push
         end
         return unless coach_profile
 
-        [ "This time has been taken", "Someone else booked #{wanted} with #{coach_first} before it was confirmed. Nothing is charged. " \
-                                      "Pick a new time on #{coach_first}'s booking page.", booking_page(at("starts_at")) ]
+        again, address = pick_again("a new", at("starts_at"))
+        [ "This time has been taken", "Someone else booked #{wanted} with #{coach_first} before it was confirmed. Nothing is charged. #{again}", address ]
       end
 
       # The coach didn't answer by the deadline, so the booking or the weekly request is cancelled.
       def request_expired
         return unless coach_profile
 
+        again, address = pick_again("another", at("starts_at"))
         what = series && !@lesson ? "weekly lessons from #{Copy.day(at('starts_at'))} aren't" : "lesson on #{Copy.day_time(at('starts_at'))} isn't"
         [ series && !@lesson ? "Weekly lessons not booked" : "Lesson not booked",
-          "#{coach_first} didn't answer in time, so #{whose} #{what} booked. Nothing is charged. " \
-          "Pick another time on #{coach_first}'s booking page.", booking_page(at("starts_at")) ]
+          "#{coach_first} didn't answer in time, so #{whose} #{what} booked. Nothing is charged. #{again}", address ]
       end
 
       # "Your weekly lesson is booked" (the link page), with the weeks skipped because the time is taken

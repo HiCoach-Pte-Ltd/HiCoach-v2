@@ -47,6 +47,7 @@ module Student
     # until_on: the Date a change for a period ends on; nil until one of the choices is picked.
     def initialize(lesson, user, now:, scope: nil, until_on: nil)
       @lesson = lesson
+      @user = user
       @busy = BusyTimes.new(user, now: now)
       @coach = lesson.coach_profile
       @now = now
@@ -96,11 +97,13 @@ module Student
 
     # The sentences under the title.
     def intro_lines
-      return [ pick_line, "Until #{coach_first_name} accepts, the lesson stays at #{Copy.day_time(@lesson.starts_at)}. Moving a lesson is free." ] unless series_change?
+      return [ pick_line, "Until #{coach_first_name} accepts, the lesson stays at #{Copy.day_time(@lesson.starts_at)}. Moving a lesson is free.",
+               late_line ].compact unless series_change?
 
       [ (ChangeLines.period(@lesson, @until_on) if @scope == "until"),
         "Pick the new time for #{Copy.day(@lesson.starts_at)}'s lesson: the later ones move with it. #{coach_first_name} accepts it, or declines.",
-        "Until #{coach_first_name} accepts, the lessons stay on #{weekly_time}. Moving a lesson is free." ].compact
+        "Until #{coach_first_name} accepts, the lessons stay on #{weekly_time}. Moving a lesson is free.",
+        late_line ].compact
     end
 
     # One time only: the form shows round buttons instead of tick boxes.
@@ -158,6 +161,12 @@ module Student
     end
 
     private
+
+    # Read off the times shown.
+    def late_line
+      starts = days.flat_map(&:slots).map { Time.zone.iso8601(_1.value) }
+      LateNewTime.line(@lesson, @user, starts, accepts: "#{coach_first_name} accepts", now: @now)
+    end
 
     def limit = @coach.reschedule_times_limit
     def today = @now.in_time_zone.to_date
