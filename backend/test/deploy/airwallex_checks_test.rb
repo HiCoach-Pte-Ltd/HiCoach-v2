@@ -26,9 +26,9 @@ class AirwallexChecksScriptTest < ActiveSupport::TestCase
   end
 
   test "it runs the checks with the test server's code and keys, shows what they said and takes the job away" do
-    said, well, calls = run_it("Starting up\n1. A title\n   Should come out: this.\n   Came out: this.\n   right\n\n6. The last\n   right\n\nAll 6 are right. Nothing more to do.\n")
+    said, well, calls = run_it("Starting up\n1. A title\n   Should come out: this.\n   Came out: this.\n   right\n\n6. The last\n   right\n\n   For Claude: a row\n\nAll 6 are right. Nothing more to do.\n")
     assert well, said
-    assert_includes said, "1. A title\n   Should come out: this.\n   Came out: this.\n   right\n6. The last\n   right\nAll 6 are right."
+    assert_includes said, "1. A title\n   Should come out: this.\n   Came out: this.\n   right\n6. The last\n   right\n   For Claude: a row\nAll 6 are right."
     assert_not_includes said, "Starting up"
     assert_match(/run jobs deploy hicoach-staging-airwallex-checks .*--image the-image:abc --command .\/bin\/rails --args airwallex:checks/, calls)
     assert_match(/AIRWALLEX_API_KEY=staging-airwallex-api-key:latest/, calls)
