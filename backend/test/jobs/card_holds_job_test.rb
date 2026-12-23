@@ -214,7 +214,7 @@ class CardHoldsJobTest < ActiveJob::TestCase
       # The payment that never got its hold is closed, not left waiting.
       fake.down = false
       travel_to(day_before + 13.hours + 5.minutes) { CardHoldsJob.perform_now }
-      assert_equal "released", booked.card_payments.sole.status
+      assert_equal "released", booked.reload.card_payments.sole.status
       assert_empty fake.held
     end
   end
