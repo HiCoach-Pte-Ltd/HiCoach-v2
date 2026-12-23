@@ -439,7 +439,7 @@ module Copy
   # was S$10. When you save, Lisa is told and pays it by card." each: the change is for several lessons.
   def self.distance_charge_change(lesson, cents, each: false)
     a_lesson = " a lesson" if each
-    now = cents.zero? ? "This place has no distance charge." : "This place has a #{money(cents)} distance charge#{a_lesson}."
+    now = cents.zero? ? "There is no distance charge any more." : "This place has a #{money(cents)} distance charge#{a_lesson}."
     was = "It was #{money(lesson.surcharge_cents)}#{a_lesson}." if lesson.surcharge_cents.positive?
     after = if lesson.payer.nil? then "When you save, the lesson link shows the new price."
     else "When you save, #{first_name(lesson.payer.name)} is told#{' and pays it by card' if cents.positive?}."

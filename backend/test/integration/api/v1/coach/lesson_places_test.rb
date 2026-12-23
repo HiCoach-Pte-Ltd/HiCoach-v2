@@ -108,7 +108,7 @@ class CoachLessonPlacesApiTest < ActionDispatch::IntegrationTest
       ask.(lesson.id, location_name: "Kallang Tennis Centre", place_id: place.id)
       assert_response :ok
       assert_matches_example "coach_place_charge.json", response.parsed_body
-      assert_equal "This place has no distance charge. It was S$30. When you save, Lisa is told.", response.parsed_body["line"]
+      assert_equal "There is no distance charge any more. It was S$30. When you save, Lisa is told.", response.parsed_body["line"]
       assert_equal 3000, lesson.reload.surcharge_cents
       ask.(lesson.id, location_name: "Somewhere")
       assert_equal "place_pick", error_code
