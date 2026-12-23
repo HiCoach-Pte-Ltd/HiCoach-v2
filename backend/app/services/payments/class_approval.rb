@@ -45,6 +45,7 @@ module Payments
 
     private
 
+    def called_off? = occasion.reload.status == "cancelled" && !@lesson.to_pay?
     def paid_for = { group_class_place: @lesson }
 
     def find_reason

@@ -298,6 +298,16 @@ module Student
       assert_equal "Free", cost
     end
 
+    test "a lesson a promo code pays for in full is free, before and after it is finished" do
+      with_payments do
+        book(promo_code: PromoCode.create!(code: "FREEHIT", coach_profile: daniel, percent_off: 100))
+        travel_to t("2026-12-15 11:01")
+        assert_equal [ "Free", "Free" ], [ payment, cost ]
+        lesson.update!(status: "completed")
+        assert_equal [ "Free", "Free" ], [ payment, cost ]
+      end
+    end
+
     def make_class(**more)
       CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
       params = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang Tennis Centre", capacity: 4,
