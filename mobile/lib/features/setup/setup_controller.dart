@@ -69,8 +69,13 @@ class SportsController extends AsyncNotifier<CoachSports> {
   );
 
   /// Saves a sport's usual group class rates, in cents by class size from 2
-  /// students up with none missed; empty for none.
-  Future<void> setClassRates(String id, Map<int, int> rates) => _apply(
+  /// students up with none missed; empty for none. With [changed], only those
+  /// sizes are changed: the others may be newer on the server.
+  Future<void> setClassRates(
+    String id,
+    Map<int, int> rates, {
+    Iterable<int>? changed,
+  }) => _apply(
     ref
         .read(apiClientProvider)
         .put(
@@ -80,6 +85,7 @@ class SportsController extends AsyncNotifier<CoachSports> {
               for (final e in rates.entries)
                 {'students': e.key, 'hourly_rate_cents': e.value},
             ],
+            'changed': ?changed?.toList(),
           },
         ),
   );

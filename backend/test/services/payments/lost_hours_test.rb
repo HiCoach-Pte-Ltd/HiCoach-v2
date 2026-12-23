@@ -36,11 +36,11 @@ class LostHoursTest < ActiveSupport::TestCase
     assert_equal "GIVE BACK S$50.00: it was taken. Payment #{charge}, 5 Jan 10:00, for a lesson. Student: admin.hicoach.app/students/#{@ben.id}", said[1]
     assert_equal "CANCEL IT: S$160.00, nothing is held yet. Payment #{waits}, 5 Jan 10:00, for a package. The student isn't in HiCoach any more.", said[2]
     assert_equal "1 more that HiCoach didn't make. Leave them, and tell Claude.", said[3]
-    assert_match(/\ANOT YET: 3 to put right/, said[4])
+    assert_match(/\ANOT YET: 3 to put right.* 3 named\.\z/, said[4])
 
     [ hold, waits ].each { @bank.release(_1) }
     @bank.refund_in_web_app(charge, 5000)
-    assert_equal [ "1 more that HiCoach didn't make. Leave them, and tell Claude.", "Nothing is left to put right at Airwallex." ], list
+    assert_equal [ "1 more that HiCoach didn't make. Leave them, and tell Claude.", "Nothing is left to put right at Airwallex. 0 named." ], list
   end
 
   test "a refund that failed gave nothing back" do
@@ -49,9 +49,11 @@ class LostHoursTest < ActiveSupport::TestCase
     assert_match(/\AGIVE BACK S\$80.00/, list.first)
   end
 
-  test "a payment made a moment ago waits: HiCoach may be about to save it" do
-    held(@ann)
-    assert_equal [ "Nothing is left to put right at Airwallex." ], list
+  test "a payment made a moment ago isn't named yet, as HiCoach may be about to save it, and nor is all well" do
+    hold = held(@ann)
+    assert_match(/\ANOT YET: something was made in the last 10 minutes.* 0 named\.\z/, list.sole)
+    travel 11.minutes
+    assert_match hold, list.first
   end
 
   test "a payout sent in the lost hours is to be held back, also when the coach hasn't asked for it again" do
@@ -84,7 +86,9 @@ class LostHoursTest < ActiveSupport::TestCase
     hold = held(@ann)
     travel 11.minutes
     assert_match(/since 5 Jan 2027 10:00, Singapore time.*\n.*#{hold}/, run.("2027-01-05 10:00"))
-    assert_no_match(/#{hold}/, run.("2027-01-05 10:01"))
+    # One made in the minutes before can be forgotten too.
+    assert_match(/#{hold}/, run.("2027-01-05 10:09"))
+    assert_no_match(/#{hold}/, run.("2027-01-05 10:11"))
     assert_match(/BACK_TO must be a time.*stopped 1/m, run.("yesterday"))
     @bank.down = true
     assert_match(/The list isn't whole, so don't use it.*stopped 1/m, run.("2027-01-05 10:00"))

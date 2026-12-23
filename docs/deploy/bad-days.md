@@ -133,7 +133,7 @@ card in the lost hours isn't sent again: the page says how much already went bac
 > joined in that time, please join again. A payment you made in that time goes back to your card. That can take some days.
 > If you had cancelled a lesson and can't cancel it free now, write to us and we will put it right.
 
-To put such a lesson right before it is charged: ask the coach to cancel it with the reason **Other**. The student then pays nothing. ("The student asked to cancel" would
+To put such a lesson right before it is charged: ask the coach to cancel it with the reason **I'm not able to make it**. The student then pays nothing. ("The student asked to cancel" would
 charge a late one.) Less than 24 hours before the lesson the coach gets a penalty point for it: take it away on the coach's page in the admin panel.
 
 **Not decided yet:** Airwallex most likely keeps its fee on money that is given back (3.3% + S$0.50, so S$13.70 on S$400). Recommended: HiCoach pays it, neither the student nor

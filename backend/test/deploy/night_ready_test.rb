@@ -7,6 +7,7 @@ require "tmpdir"
 class NightReadyTest < ActiveSupport::TestCase
   ROOT = Rails.root.join("..")
   DOOR = "203.0.113.9"
+  DOOR6 = "2001:db8:0:9::"
   VERSION = "0123456789abcdef0123456789abcdef01234567"
   KEYS = %w[CLIENTID12345 APIKEY1234567890123456789 whsec_1234567890abcdef AKIA1234567890123456 SmtpPass1234567890123456/+=].freeze
   NIGHT_KEYS = %w[live-copy-private-key live-copy-public-key live-v1-reader-password live-v1-database-url].freeze
@@ -35,8 +36,8 @@ class NightReadyTest < ActiveSupport::TestCase
       said, well = run_it("make", typed: ([ "yes" ] + KEYS).join("\n"))
       assert well, said
       records = %w[hicoach.app www.hicoach.app api.hicoach.app admin.hicoach.app].map { "_acme-challenge.#{_1} CNAME #{_1}.authorize.certificatemanager.goog." }
-      write("dns", (records + %w[hicoach.app api.hicoach.app admin.hicoach.app].map { "#{_1} A #{DOOR}" }).join("\n") + "\n")
-      settings = { AIRWALLEX_LIVE: "1", WEB_BASE_URL: "https://hicoach.app", ADMIN_HOST: "admin.hicoach.app", LOAD_BALANCER_IPS: DOOR }
+      write("dns", (records + %w[hicoach.app www.hicoach.app api.hicoach.app admin.hicoach.app].flat_map { [ "#{_1} A #{DOOR}", "#{_1} AAAA #{DOOR6}" ] }).join("\n") + "\n")
+      settings = { AIRWALLEX_LIVE: "1", WEB_BASE_URL: "https://hicoach.app", ADMIN_HOST: "admin.hicoach.app", LOAD_BALANCER_IPS: "#{DOOR},#{DOOR6}/64" }
       write("web.json", { metadata: { annotations: { "run.googleapis.com/ingress": "internal-and-cloud-load-balancing" } },
                           spec: { template: { spec: { containers: [ { env: settings.map { |name, value| { name:, value: } } } ] } } },
                           status: { traffic: [ { revisionName: "web-1", percent: 0 }, { revisionName: "web-2", percent: 100 } ] } }.to_json)
@@ -89,7 +90,7 @@ class NightReadyTest < ActiveSupport::TestCase
       "the email login" => [ -> { remove("values/live-smtp-password") }, /No email login\. Run/ ],
       "the word list" => [ -> { remove("values/live-blocked-words") }, /No list of offensive words\. Run/ ],
       "the release" => [ -> { remove("web.json") }, %r{The web server isn't released\. It is in docs/deploy/live.md, step 4} ],
-      "hicoach.app" => [ -> { write("dns", File.read(File.join(@fake, "dns")).sub(/^hicoach.app A .*\n/, "")) }, %r{hicoach.app hasn't moved\. It is in docs/deploy/live.md, step 5} ],
+      "hicoach.app" => [ -> { write("dns", File.read(File.join(@fake, "dns")).gsub(/^hicoach.app A+ .*\n/, "")) }, %r{hicoach.app hasn't moved\. It is in docs/deploy/live.md, step 5} ],
       "the test app's own address" => [ -> { remove("test-site.json") }, /The test app is still at coach.hicoach.app.* Do it in the week before/ ],
       "the alerts" => [ -> { remove("things/monitoring_policies--HiCoach 5") }, /5 of the six alerts are there\. Run: bash live.sh watch/ ],
       "the place for the copy" => [ -> { remove("values/live-v1-database-url") }, /old app's last copy isn't made \( live-v1-database-url \)\. Run: bash rehearsal.sh live setup/ ],

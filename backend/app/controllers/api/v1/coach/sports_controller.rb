@@ -34,9 +34,9 @@ module Api
           render json: sports.call.merge(lines: lines)
         end
 
-        # PUT /api/v1/coach/sports/:id/class_rates {rates: [{students: 2, hourly_rate_cents: 6000}, ...]}
+        # PUT /api/v1/coach/sports/:id/class_rates {rates: [{students: 2, hourly_rate_cents: 6000}, ...], changed: [2]}
         def class_rates
-          ::GroupClasses::UsualRates.set!(coach_profile, params[:id], params[:rates])
+          ::GroupClasses::UsualRates.set!(coach_profile, params[:id], params[:rates], changed: params[:changed])
           render json: sports.call
         end
 

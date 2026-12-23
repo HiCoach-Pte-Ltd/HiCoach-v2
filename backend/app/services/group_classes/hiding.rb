@@ -69,13 +69,18 @@ module GroupClasses
       end.sort_by { [ _1[:learner_name].downcase, _1[:learner_id] ] }
     end
 
-    # Hides it from these students and nobody else. Refused: class_started, class_hide_student (not one
-    # of the coach's), class_hide_place (someone with a place in it).
-    def save(learner_ids)
+    # Hides it from these students and nobody else. changed: the students the coach ticked or unticked; the
+    # others stay as they are now, as another phone may have changed them since (nil: all). Refused:
+    # class_started, class_hide_student (not one of the coach's), class_hide_place (someone with a place in it).
+    def save(learner_ids, changed: nil)
       ids = learner_ids.map(&:to_s).uniq
       CoachLock.with(@coach) do
         refuse("class_started") unless @class.reload.to_come?(@now)
 
+        if changed.is_a?(Array)
+          changed = changed.map(&:to_s)
+          ids = (hidings.pluck(:learner_id) - changed) | (ids & changed)
+        end
         fresh = ids - hidings.pluck(:learner_id)
         refuse("class_hide_student") unless (fresh - @coach.coach_students.pluck(:learner_id)).empty?
         refuse("class_hide_place") if fresh.any? { why_not(_1) }

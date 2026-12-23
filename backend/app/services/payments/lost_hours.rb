@@ -6,7 +6,8 @@ module Payments
   class LostHours
     # HiCoach's own payments, by the order they were made for (PlaceHold, ClassHold, Packages::Buy, GroupClasses::PayMonth).
     OURS = /\A(lesson|class|package|class-month)-\h{8}-/
-    # A payment is made at Airwallex a moment before HiCoach saves its id.
+    # A payment is made at Airwallex a moment before HiCoach saves its id. So one made just before the time it went back
+    # to can be forgotten too, and one made just now is about to be known.
     JUST_MADE = 10.minutes
     # Transfers that sent nothing.
     NOT_SENT = %w[FAILED CANCELLED].freeze
@@ -17,7 +18,8 @@ module Payments
       @gateway = gateway
     end
 
-    # The sentences. The last one says whether anything is left to do. Raises Unavailable when Airwallex can't be read whole.
+    # The sentences. The last one says whether anything is left to do, and how many are named (live.sh counts them).
+    # Raises Unavailable when Airwallex can't be read whole.
     def call
       undo = payments.filter_map { |payment| to_undo(payment) }
       hold = payouts.map { |payout| to_hold(payout) }
@@ -25,18 +27,22 @@ module Payments
       lines = undo + hold
       lines << "#{others} more that HiCoach didn't make. Leave them, and tell Claude." if others.positive?
       lines << if undo.any? then "NOT YET: #{undo.size} to put right in Airwallex's web app. Then run this again. The jobs stay off."
+      elsif @new.any? then "NOT YET: something was made in the last 10 minutes. Run this again in 10 minutes. The jobs stay off."
       elsif hold.any? then "The payments are right. Hold back every payout named here before the jobs are on. They stay in this list."
       else "Nothing is left to put right at Airwallex."
       end
+      lines[-1] += " #{undo.size + hold.size} named."
+      lines
     end
 
     private
 
     def unknown_payments
       @unknown_payments ||= begin
-        made = @gateway.payments_made(from: @since).select { _1.at < @now - JUST_MADE && _1.amount_cents.positive? && _1.status != "CANCELLED" }
+        made = @gateway.payments_made(from: @since - JUST_MADE).select { _1.amount_cents.positive? && _1.status != "CANCELLED" }
         known = [ CardPayment, PackagePurchase, ClassMonth ].flat_map { |kind| kind.where(intent_id: made.map(&:id)).pluck(:intent_id) }
-        made.reject { known.include?(_1.id) }.sort_by(&:at)
+        @new, made = made.reject { known.include?(_1.id) }.partition { _1.at > @now - JUST_MADE }
+        made.sort_by(&:at)
       end
     end
 
@@ -62,7 +68,7 @@ module Payments
     end
 
     def payouts
-      made = @gateway.payouts_made(from: @since).reject { NOT_SENT.include?(_1.status) }
+      made = @gateway.payouts_made(from: @since - JUST_MADE).reject { NOT_SENT.include?(_1.status) }
       known = Payout.where(airwallex_id: made.map(&:id)).or(Payout.where(request_id: made.map(&:request_id))).pluck(:airwallex_id, :request_id).flatten
       made.reject { known.include?(_1.id) || known.include?(_1.request_id) }.sort_by(&:at)
     end

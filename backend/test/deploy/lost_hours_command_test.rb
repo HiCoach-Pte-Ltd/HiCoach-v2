@@ -5,7 +5,7 @@ require "tmpdir"
 # "bash live.sh lost-hours" against the stand-in for Google Cloud: it shows the whole list, or says that it isn't whole.
 # What is in the list: test/services/payments/lost_hours_test.rb.
 class LostHoursCommandTest < ActiveSupport::TestCase
-  WHOLE = "Made at Airwallex since 24 Dec 2026 14:05, Singapore time, and not in HiCoach:\n\nGIVE BACK S$80.00: it was taken.\nNOT YET: 1 to put right\n"
+  WHOLE = "Made at Airwallex since 24 Dec 2026 14:05, Singapore time, and not in HiCoach:\n\nGIVE BACK S$80.00: it was taken.\nNOT YET: 1 to put right. 1 named.\n"
 
   setup do
     @fake = Dir.mktmpdir
@@ -30,7 +30,7 @@ class LostHoursCommandTest < ActiveSupport::TestCase
   end
 
   test "no list, half a list or a task that failed never reads as nothing to do" do
-    [ [ "", {} ], [ WHOLE.lines[0..2].join, {} ], [ WHOLE, { FAIL_ALL: "jobs execute" } ], [ WHOLE, { FAIL_ALL: "logging read" } ], [ WHOLE, { FAIL_ALL: "executions list" } ] ].each do |list, env|
+    [ [ "", {} ], [ WHOLE.lines[0..2].join, {} ], [ WHOLE.sub(/^GIVE BACK.*\n/, ""), {} ], [ WHOLE, { FAIL_ALL: "jobs execute" } ], [ WHOLE, { FAIL_ALL: "logging read" } ], [ WHOLE, { FAIL_ALL: "executions list" } ] ].each do |list, env|
       said, well = run_it("2026-12-24 14:05", list, **env)
       assert_not well, said
       assert_match(/does NOT mean that nothing is left/, said)
