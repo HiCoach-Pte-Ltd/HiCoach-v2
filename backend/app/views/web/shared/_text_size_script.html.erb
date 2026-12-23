@@ -3,7 +3,7 @@
     words grow only as far as four fit, and what stands side by side is stacked (web_large_text.css). A bar at the
     foot of the screen that would cover over half of it (.web-ask-tall) stays at the end of its form instead, so its
     words, the page and its button can all be read. Without JavaScript the text size set in the browser still works. %>
-<script>
+<script nonce="<%= content_security_policy_nonce %>">
   (function () {
     var root = document.documentElement;
     var stacked = document.getElementById("web-large-text");

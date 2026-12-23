@@ -11,7 +11,7 @@
   <% if flash[:sent] && @page.status_tone == :waiting %>
     <%= render "web/shared/request_sent", sent: flash[:sent] %>
   <% elsif flash[:sent] %>
-    <script>sessionStorage.setItem("booking-sent", "1");</script>
+    <script nonce="<%= content_security_policy_nonce %>">sessionStorage.setItem("booking-sent", "1");</script>
   <% end %>
   <% if flash[:notice] %>
     <p class="web-notice" role="status"><%= flash[:notice] %></p>

@@ -3,7 +3,7 @@
     answer, so the focus goes to it: to the field that is wrong, whose error is read with it, else to the message, and
     Tab goes on from there. On load, since going to the page's own #part takes the focus away. A field the page opened
     on keeps it. %>
-<script>
+<script nonce="<%= content_security_policy_nonce %>">
   window.addEventListener("load", function () {
     var at = document.activeElement;
     var pop = at.closest("[popover]"); // the sign-in, open again over the page
