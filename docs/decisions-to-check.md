@@ -46,6 +46,7 @@ works, for the ones that have a recommendation.
 | P22 | Only people who approve payouts can switch off someone who approves payouts? | Yes |
 | P21 | Keep the names staff search for out of web addresses? | Yes |
 | P24 | Show the terms sentence on hicoach.app's sign-in box, as the app does? | Yes |
+| P25 | Put the court or meeting point in the message a coach shares? | For a lesson link yes, for a class no |
 
 **Before the move from the old app**
 
@@ -610,6 +611,11 @@ Nothing is waiting here now.
 - **P24. The terms on hicoach.app's sign-in box.** The app says "By continuing you agree to our terms and privacy
   policy." under its sign-in buttons. hicoach.app's sign-in box says nothing. Recommended: the same sentence there, with
   both words as links. It is legal text, so nothing is changed. Reply "P24: yes" or "P24: no".
+- **P25. The court or meeting point in a shared message.** Daniel types "Kallang Tennis Centre" and "Court 3". The message he
+  shares on WhatsApp names only the place. Lisa reads "Court 3" on the lesson's page once she has signed in; anyone else who
+  has the link never does, because the line can hold something private, such as a flat's unit number. Recommended: put it
+  in the message for a lesson link, which goes to one family, and leave it out for a class, which is often posted in a
+  group. Reply "P25: yes" (as recommended), "P25: both" or "P25: neither" (as today).
 - **P5. The terms and the privacy policy.**
 - **P6. The fee in the terms and on the website.** The coach terms (`website/public/terms.html`) say "less
   HiCoach's fee", give no figure and promise no notice period before a change. The app gives coaches 14 days;
@@ -1104,7 +1110,7 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   own, and the Google button always says "Continue with Google". Google's own version showed the name and email of the
   account signed in to the browser; people now see that only after they press it.
 
-The next ones (S200 to S249) come from 23 Dec 2026, when many agents worked at once.
+The next ones (S200 to S299) come from 23 Dec 2026, when many agents worked at once.
 
 - **S200. Crash reports** (#683, #688). Built and switched off: nothing is sent until you fill in Sentry's address
   (`docs/deploy/joshua-steps.md`, section N). A report says where in the code it broke. It never holds the error's own
@@ -1193,6 +1199,30 @@ The next ones (S200 to S249) come from 23 Dec 2026, when many agents worked at o
   parent's linked name are shown.
 - **S247. "Your packages" in the app, with none** (#821). It offers "Packages with Daniel Reyes" for each of the person's
   coaches with a package on offer, else "Book a lesson with Daniel" for each coach, else "Find a coach".
+- **S248. A coach who leaves a screen before the answer comes** (#832). What they confirmed is still sent, once. If it is refused,
+  the app says why on whatever page they are on. A new group class says "Your class is ready. Open it on Schedule to share
+  its link."
+- **S249. A student or parent who leaves before the answer comes** (#855). The same. A booking says "Booking sent", and
+  nothing opens over the page they went to. If the app would have asked them something first, nothing is sent.
+- **S250. The court or meeting point for students** (#865). They read "Kallang Tennis Centre · Court 3", as the coach does. On a
+  class or a lesson link only the coach and the people it is for read it, once signed in. Staff read it too.
+- **S251. A group class stopped by weather** (#859, #865). It says "Stopped by weather" at once, for coach and students, not only
+  after its end time, and is no longer anyone's next lesson.
+- **S252. A class that has started** (#865) says nothing about its waiting list.
+- **S253. A second parent's Home** (#865) keeps the child's coaches, also when no lesson is booked.
+- **S254. A skipped week's own page** (#865) has "Pick another time" for as long as one can be picked.
+- **S255. Who did it, on the coach's lesson page** (#859). It names the parent who asked, answered or cancelled: "Tom cancelled at
+  9:08 am today". Staff are never named to a coach.
+- **S256. A week the coach skipped** (#859) says "You skipped this week. Lisa isn't charged."
+- **S257. A lesson's history for staff** (#859) shows who said yes to a new time, the staff member who changed it, or the
+  coach who skipped the week.
+- **S258. Two sentences** (#859). "Ben accepted the new time for the lesson" no longer names Ben twice. Cancelling the last
+  lesson of a weekly one says "The lesson is cancelled, and the weekly lesson has stopped."
+- **S259. The coach's Requests list** (#859) is read again when Home or Schedule brings a different number, so "Requests, 1"
+  never stands over "All caught up".
+- **S260. Credit on staff's pages** (#870). A lesson says "Credit held" while booked, "Paid with credit" once taught or cancelled
+  late, and "Credit held, then given back" when cancelled for free or declined. Before, staff read "Paid with credit" for
+  all of them. The credit itself was always right.
 
 ## Design findings waiting for your pick
 
