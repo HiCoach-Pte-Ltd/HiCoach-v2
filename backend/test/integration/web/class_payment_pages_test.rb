@@ -207,7 +207,8 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
 
         post "#{path}/leave", params: { learner_id: learner.id, scope: "every_week" }
         follow_redirect!
-        assert_includes shown, "The entire series is cancelled. Daniel has been told."
+        assert_includes shown, "The entire series is cancelled."
+        assert_equal 1, shown.scan("Daniel has been told.").size
         assert_includes shown, "You have cancelled the entire series. Your place is kept until Thu 31 Dec, which is paid for."
         assert_equal [ 10_800 ], fake.captured.map(&:last)
       end
@@ -334,7 +335,7 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
       travel_to(now) do
         sign_in_lisa
         get "/account/card"
-        assert_includes shown, "S$60 for your class on Wed 16 Dec, 8:00 am isn't paid"
+        assert_includes shown, "S$60 for Chloe's class on Wed 16 Dec, 8:00 am isn't paid"
         assert_includes response.body, "/account/pay/class/#{place.id}"
         get path
         assert_includes shown, "You still have something to pay. Pay it before you join."

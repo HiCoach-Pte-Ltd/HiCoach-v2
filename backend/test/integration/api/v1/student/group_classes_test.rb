@@ -212,9 +212,11 @@ class StudentGroupClassesApiTest < ActionDispatch::IntegrationTest
     series = first.group_class_series
     join(first)
     leave(first)
-    assert_equal "The place is cancelled. Daniel has been told.", body["notice"]
+    # The screen under the notice says it.
+    assert_equal "The place is cancelled.", body["notice"]
     screen = body["group_class"]
     assert_equal "joined", screen["state"]
+    assert_includes screen["lines"].first, "Daniel has been told."
     assert_includes screen["lines"].first, "Chloe has cancelled Wed 16 Dec and keeps the weeks after it."
     assert_equal [ "Cancel the entire series?", [ { "scope" => "every_week", "label" => "Yes, cancel the entire series" } ] ],
                  screen["learners"].first.values_at("question", "choices")

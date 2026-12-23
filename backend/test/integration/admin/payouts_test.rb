@@ -61,6 +61,8 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
           "Daniel Reyes", "DBS / POSB account ending 4321", "Ready", "Approve and send S$1,399.56 in 1 payout" ].each do |text|
           assert_includes body, text
         end
+        assert_select "a[href='#send']", "Go to Approve"
+        assert_select "form#send button", /Approve and send/
 
         assert_enqueued_with(job: SendPayoutJob) do
           assert_includes approve(count: 1, total_cents: 139_956), "Approved. 1 payout is being sent: S$1,399.56 in all."
@@ -79,6 +81,9 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
           assert_includes body, text
         end
         assert_not_includes body, "Approve and send"
+        fake.payout_becomes(payout.airwallex_id, "IN_APPROVAL")
+        post check_admin_payouts_path
+        assert_includes back_on_the_page, "Waiting for approval in Airwallex"
         shown = wallet
         assert_equal "On its way to your bank", shown[:withdrawals].first[:line]
         assert_equal "S$1,399.56 is on its way to your bank.", shown.dig(:on_the_way, :line)
@@ -113,6 +118,28 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
         assert_includes approve(count: 1, total_cents: 139_956), "There is nothing to send."
         perform_enqueued_jobs
         assert_equal 1, fake.payouts.size
+      end
+    end
+  end
+
+  test "while Airwallex doesn't answer, the check says so, and a payout it hasn't confirmed is said to be tried again" do
+    with_payments do |fake|
+      asked
+      sign_in_approver
+      travel_to t(SUNDAY) do
+        approve(count: 1, total_cents: 139_956)
+        hint = -> { page && css_select("#sending .admin-hint").text.squish }
+        again = "HiCoach tries again by itself, and never sends it twice."
+        assert_includes hint.call, again
+
+        fake.down = true
+        post check_admin_payouts_path
+        assert_equal "Airwallex couldn't be reached, so nothing was checked. HiCoach asks again by itself every 5 minutes.", flash[:alert]
+        assert_nil flash[:notice]
+
+        fake.down = false
+        perform_enqueued_jobs
+        assert_not_includes hint.call, again
       end
     end
   end
@@ -214,6 +241,10 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
         post send_again_admin_payout_path(withdrawal), params: asked
         assert_includes back_on_the_page, "Daniel Reyes&#39;s S$1,399.56 is being sent again."
         perform_enqueued_jobs
+        # Another approver's page still has the button.
+        post send_again_admin_payout_path(withdrawal), params: asked
+        assert_includes back_on_the_page, "The list changed while you were looking at it."
+        assert_equal 2, withdrawal.payouts.count
 
         second = withdrawal.payouts.order(:created_at).last
         assert_equal [ "sent", "uob", "7890", 139_956 ], second.values_at(:status, :bank, :last4, :amount_cents)

@@ -48,6 +48,11 @@ class BookingForm {
   String who = '';
   final childName = TextEditingController();
   int? childYear;
+
+  /// A new child's name or birth year isn't there yet: refused the same way.
+  bool get needsChild =>
+      who == BookingScreen.newChildId &&
+      (childName.text.trim().isEmpty || childYear == null);
   bool repeat = false;
   final place = PlaceFieldController();
 

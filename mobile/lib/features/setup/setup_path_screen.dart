@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/router.dart';
 import '../../core/auth/session_controller.dart';
+import '../../core/models/short_name.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/page_band.dart';
 import 'setup_controller.dart';
@@ -20,7 +21,7 @@ class SetupPathScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final session = ref.watch(sessionControllerProvider);
     final name = session is SignedIn ? session.user.name : null;
-    final firstName = name?.split(' ').first;
+    final firstName = name == null ? null : shortName(name);
     final state = ref.watch(setupProvider);
     final progress = state.value;
     final sport = progress?.steps.where((s) => s.key == 'sport').firstOrNull;
@@ -42,7 +43,8 @@ class SetupPathScreen extends ConsumerWidget {
         title: firstName == null ? 'Welcome' : 'Welcome, $firstName',
         about: [
           if (sport != null && sport.done) '${sport.line} coach',
-          'Skip any step and come back to it later.',
+          if (!(progress?.complete ?? false))
+            'Skip any step and come back to it later.',
         ].join('\n'),
       ),
       onRefresh: () async {
