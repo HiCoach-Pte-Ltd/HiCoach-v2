@@ -184,7 +184,7 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal %w[cancelled cancelled], [ lesson, other ].map { _1.reload.status }
     assert_equal [ 60 ], batches.map(&:second)
     body = Notification.find_by!(user: sarah, kind: "coach_holiday").body
-    assert_includes body, "The S$80 already taken from your card came back as 1 h of credit to book with Daniel."
+    assert_includes body, "The S$80 already taken from your card came back as 1 h of credit for booked or new lessons with Daniel."
     assert_not_includes body, "Nothing is charged"
   end
 
