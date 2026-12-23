@@ -18,6 +18,7 @@ import '../../core/widgets/class_card.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/lesson_card.dart';
 import '../../core/widgets/new_lesson_button.dart';
+import '../../core/widgets/page_list.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/status_chip.dart';
@@ -113,7 +114,7 @@ class WeekView extends StatelessWidget {
             children: [
               SizedBox(
                 width: 420,
-                child: ListView(
+                child: HcPageList(
                   padding: const EdgeInsets.fromLTRB(
                     HiCoachShape.space32,
                     HiCoachShape.space20,
@@ -125,7 +126,7 @@ class WeekView extends StatelessWidget {
               ),
               const SizedBox(width: HiCoachShape.space24),
               Expanded(
-                child: ListView(
+                child: HcPageList(
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsets.fromLTRB(
                     0,
@@ -146,7 +147,7 @@ class WeekView extends StatelessWidget {
         ),
       );
     }
-    return ListView(
+    return HcPageList(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(
         HiCoachShape.space20,

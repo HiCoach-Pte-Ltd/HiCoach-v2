@@ -8,6 +8,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/layout/wide_layout.dart';
+import '../../core/widgets/page_list.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/whole_text.dart';
 import '../payments/wallet_frame.dart';
@@ -220,7 +221,7 @@ class _MonthState extends ConsumerState<_Month> {
     Widget band({required bool card}) =>
         _Band(page: widget.page, card: card, onWeek: _show);
     if (wide && MediaQuery.sizeOf(context).width >= 860) {
-      return ListView(
+      return HcPageList(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.only(bottom: HiCoachShape.space32),
         children: [

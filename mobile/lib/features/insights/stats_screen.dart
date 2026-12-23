@@ -10,6 +10,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/label_and_value.dart';
+import '../../core/widgets/page_list.dart';
 import '../chat/chat_controller.dart';
 import '../payments/wallet_frame.dart';
 import 'busy_hours_card.dart';
@@ -59,7 +60,7 @@ class _Stats extends StatelessWidget {
         ? null
         : WeatherHoursCard(weather: page.weather!);
     if (wide && MediaQuery.sizeOf(context).width >= 860) {
-      return ListView(
+      return HcPageList(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.only(bottom: HiCoachShape.space32),
         children: [
@@ -81,7 +82,7 @@ class _Stats extends StatelessWidget {
         ],
       );
     }
-    return ListView(
+    return HcPageList(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: EdgeInsets.zero,
       children: [

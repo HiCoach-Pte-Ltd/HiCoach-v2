@@ -14,6 +14,7 @@ import '../../core/widgets/whole_text.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
+import '../../core/widgets/page_list.dart';
 import '../../core/widgets/section_label.dart';
 import 'wallet_controller.dart';
 import 'wallet_frame.dart';
@@ -88,7 +89,7 @@ class _WalletBody extends StatelessWidget {
     final c = context.colors;
     final w = wallet;
     final balance = _Balance.shows(w);
-    return ListView(
+    return HcPageList(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: EdgeInsets.zero,
       children: [
