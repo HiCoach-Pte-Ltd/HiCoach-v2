@@ -123,7 +123,7 @@ class WebSkippedWeekPagesTest < ActionDispatch::IntegrationTest
     with_payments do |fake|
       get page_path
       # No test here runs the page's script: a bar taller than half the screen stays in the form (looked at in Chromium).
-      assert_includes response.body, "web-move-ask-tall"
+      assert_includes response.body, "web-ask-tall"
       assert_equal [ "" ], css_select("form input[type=hidden][name=shown_cents]").map { _1["value"].to_s }, "nothing is picked yet"
       late, first = amounts.call.first(2)
       assert_equal "S$80 is held on your card, not taken. For a time less than 24 hours away: once Daniel accepts, you pay for the lesson " \
