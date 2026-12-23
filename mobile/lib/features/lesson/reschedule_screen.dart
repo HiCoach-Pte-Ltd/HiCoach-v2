@@ -430,8 +430,8 @@ class _Picker extends ConsumerWidget {
     final t = SgFormat.toSingapore(options.lesson.startsAt);
     final own = DateTime.utc(t.year, t.month, t.day);
     return days.where((d) => d.date == day).firstOrNull ??
-        days.where((d) => d.date == own && !d.dayOff).firstOrNull ??
-        days.firstWhere((d) => !d.dayOff, orElse: () => days.first);
+        days.where((d) => d.date == own && d.offWord == null).firstOrNull ??
+        days.firstWhere((d) => d.offWord == null, orElse: () => days.first);
   }
 
   @override
@@ -660,7 +660,8 @@ class _Week extends StatelessWidget {
                 name: SgFormat.day(d.date).split(' ').first,
                 date: '${d.date.day}',
                 label: SgFormat.day(d.date),
-                off: d.dayOff,
+                off: d.offWord != null,
+                offWord: d.offWord ?? '',
                 today: d.date == today,
               ),
           ],
@@ -705,14 +706,15 @@ class _Times extends StatelessWidget {
                 '${SgFormat.day(day.date)} · ${options.lengthLine}',
               ),
             ),
-            Text(
-              'Crossed out: busy',
-              style: HiCoachText.caption.copyWith(color: c.grey),
-            ),
+            if (slots.isNotEmpty)
+              Text(
+                'Crossed out: busy',
+                style: HiCoachText.caption.copyWith(color: c.grey),
+              ),
           ],
         ),
         Text(
-          day.hoursLine ?? 'Day off',
+          day.offWord ?? day.hoursLine ?? '',
           style: HiCoachText.caption.copyWith(color: c.grey),
         ),
         if (day.noFreeLine != null)

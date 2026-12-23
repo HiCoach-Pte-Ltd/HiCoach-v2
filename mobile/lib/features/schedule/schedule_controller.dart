@@ -77,6 +77,27 @@ class CoachNews extends Notifier<({String? screens, String? latest})> {
   void screensRead() => state = (screens: state.latest, latest: state.latest);
 }
 
+/// Waits until the open screens have read [lessonId] again after an answer, so
+/// "Lesson moved." isn't said over the old time. 5 seconds at most: a read that
+/// is slow or fails must not keep what happened from the coach.
+Future<void> lessonReadAgain(
+  ProviderContainer container,
+  String lessonId,
+) async {
+  final page = lessonDetailsProvider(lessonId);
+  try {
+    await Future.wait<Object?>([
+      if (container.read(scheduleProvider.exists))
+        container.read(scheduleProvider.future),
+      if (container.read(homeControllerProvider.exists))
+        container.read(homeControllerProvider.future),
+      if (container.read(page.exists)) container.read(page.future),
+    ]).timeout(const Duration(seconds: 5));
+  } on Object {
+    // The screen says itself that it couldn't be read.
+  }
+}
+
 /// How an accept or decline ended: [message] is what to tell the coach. On a
 /// failure ([ok] false) it is the API's own message, and the list was read
 /// again.

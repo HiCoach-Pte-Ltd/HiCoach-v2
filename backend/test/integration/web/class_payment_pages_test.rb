@@ -207,7 +207,8 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
 
         post "#{path}/leave", params: { learner_id: learner.id, scope: "every_week" }
         follow_redirect!
-        assert_includes shown, "The entire series is cancelled. Daniel has been told."
+        assert_includes shown, "The entire series is cancelled."
+        assert_equal 1, shown.scan("Daniel has been told.").size
         assert_includes shown, "You have cancelled the entire series. Your place is kept until Thu 31 Dec, which is paid for."
         assert_equal [ 10_800 ], fake.captured.map(&:last)
       end

@@ -198,6 +198,14 @@ module LessonLinks
     def note_for_student = @lesson.coach_note_for_student.presence
     def note_label = "From #{coach_first_name}"
 
+    # Whether it had been booked and all of it is cancelled now, as its card in a chat says. A link taken back
+    # before anyone confirmed it was never booked.
+    def cancelled_once_booked?
+      return false unless state == :cancelled && still_booked.empty?
+
+      LessonEvent.exists?(lesson_id: @link.recurring_series ? @link.recurring_series.lessons.select(:id) : @lesson.id, kind: "accepted")
+    end
+
     # Shown under the confirm button: the credit the signed-in person has with the coach pays first
     # (spec, "Charging and credits", 2 and 3), then the card. While payments are on, the part paid by
     # card is held on the card 6 days before the lesson, or on confirming a nearer one, and the

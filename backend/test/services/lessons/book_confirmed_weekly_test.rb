@@ -617,7 +617,9 @@ module Lessons
                    offer)
 
       CreditBatch.update_all(minutes: 30)
-      assert_equal({ allowed: false, line: "Lisa has 30 min of tennis credit left, which doesn't cover the first lesson. Send it as a lesson link." }, offer)
+      assert_equal({ allowed: false, line: "Lisa has 30 min of tennis credit left, which doesn't cover the first lesson. Send it as a lesson link.",
+                     price_note: "Lisa sees the price before confirming. The lessons are paid with Lisa's tennis credit, 30 min now, " \
+                                 "then by Lisa's saved card." }, offer)
     end
   end
 end
