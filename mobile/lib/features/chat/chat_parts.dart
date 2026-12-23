@@ -297,6 +297,9 @@ class _ChatMessageListState extends State<ChatMessageList> {
           child: ListView(
             controller: _scroll,
             reverse: true,
+            // A message with words selected would be kept once scrolled out of
+            // sight, and the list then fails when a new message moves it along.
+            addAutomaticKeepAlives: false,
             padding: const EdgeInsets.symmetric(
               horizontal: HiCoachShape.space16,
               vertical: HiCoachShape.space12,

@@ -555,6 +555,9 @@ void main() {
     await t.pumpAndSettle();
     final end = top(41);
 
+    // With words selected at the end, which then scroll out of sight.
+    await t.longPress(find.text('Message 40'));
+    await t.pumpAndSettle();
     await t.drag(find.text('Message 38'), const Offset(0, 500));
     await t.pumpAndSettle();
     final before = top(30);
