@@ -94,6 +94,12 @@ module Lessons
       lesson.status == "confirmed" && card_cents.positive? && lesson.starts_at <= @now + HOLD_DAYS_BEFORE.days
     end
 
+    # The card's part can only be owed as things stand: nothing is held and whoever pays has no card saved. Only a
+    # lesson moved from the old app gets this far without a card (Payments::CardGrace.paid_at_once).
+    def no_card?
+      Payments.on? && lesson.payer.present? && !hold_placed? && Payments::PlaceHold.card_for(lesson.payer).nil?
+    end
+
     # What a hold that is placed holds: its own amount while payments are on, which is more than the
     # card's part when the payer got credit after it was placed (CardHoldsJob keeps that hold).
     def held_cents
