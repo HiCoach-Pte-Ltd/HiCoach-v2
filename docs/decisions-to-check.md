@@ -91,7 +91,6 @@ works, for the ones that have a recommendation.
 | Q22 | A class closes because too few people joined, or its starter left: email a student whom no notice reached? | Yes |
 | Q20 | A page for each month's figures, with a file for your bookkeeper? | Yes, once you say which figures |
 | Q18 | Should the offensive word filter also read class titles and booking notes? | Yes |
-| P29 | After a student blocks a coach, should the coach's WhatsApp button for that student go? | Yes |
 | Q13 | Hold messages about a missing card from 10 pm until 8 am? | Yes |
 | Q15 | Shall Claude draft the rules that staff need for disagreements, unpaid lessons and switching accounts off? | Yes |
 | Q14 | How do coaches see what they earned in the old app? | One statement each, before the move |
@@ -784,6 +783,7 @@ Nothing is waiting here now.
   group. Reply "P25: yes" (as recommended), "P25: both" or "P25: neither" (as today).
 - **P29. WhatsApp after blocking.** Lisa blocks her coach in the chat. The coach still sees her WhatsApp button and can write to her
   there. Recommended: take that button away while she blocks the coach. HiCoach can't stop someone who saved her number.
+  Answered: yes, as recommended. Built.
 - **P30. A child's name on a lesson link.** Daniel sends Ann a link for Chloe's lesson. Whoever opens that link reads Chloe's
   full name, the time and the place, though only Ann can accept it. The court and the note are hidden already. Recommended:
   someone signed in to another account reads neither the name nor the place. Someone who isn't signed in still would, because
