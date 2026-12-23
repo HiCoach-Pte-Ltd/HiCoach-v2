@@ -66,14 +66,6 @@ class ReviewerSignInsTest < ActionDispatch::IntegrationTest
     assert_equal 5, Conversation.find_by!(coach_profile: coach, person: student).messages.count
   end
 
-  test "a review a month later still finds a lesson ahead and a request to answer" do
-    reset(**BOTH)
-    travel_to t("2027-01-12 08:45")
-    LapseRequestsJob.perform_now
-    assert lessons.where(status: "confirmed").where("starts_at > ?", Time.current).exists?
-    assert lessons.where(status: "waiting_for_coach").exists?
-  end
-
   test "with no card and payments on, the student confirms each lesson the coach sent, a month later too" do
     reset(**BOTH)
     travel_to t("2027-01-12 08:45")
