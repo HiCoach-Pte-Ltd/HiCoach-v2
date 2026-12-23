@@ -7,7 +7,7 @@ module LessonChangesHelper
     parts = []
     parts << starts.map { sg_time(_1) }.join(" to ") if starts.uniq.many?
     parts << lengths.map { Copy.duration(_1) }.join(" to ") if lengths.uniq.many?
-    places = [ was, became ].map { _1["location_name"].presence || "no place" }
+    places = [ was, became ].map { Places.words(_1["location_name"], _1["location_detail"]) || "no place" }
     parts << places.join(" to ") if places.uniq.many?
     charges = [ was, became ].map { _1["surcharge_cents"].to_i }
     parts << "distance charge #{charges.map { Copy.money(_1) }.join(' to ')}" if charges.uniq.many?

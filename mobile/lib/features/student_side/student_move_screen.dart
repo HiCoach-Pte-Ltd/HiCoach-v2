@@ -378,9 +378,10 @@ String? chosenTimes(
   return said.isEmpty ? null : said.join('; ');
 }
 
-/// The coach's days with their free times. A long list shows its first days
-/// and one button that opens the rest in place, as on hicoach.app, so the note
-/// under them stays near. Also a skipped week's.
+/// The coach's days with their free times. A long list shows the days around
+/// the lesson, with a button above that opens the earlier ones in place and one
+/// below for the later ones, as on hicoach.app, so the note under them stays
+/// near. Also a skipped week's, which starts at its first day.
 class MoveDays extends StatefulWidget {
   const MoveDays({
     super.key,
@@ -402,11 +403,15 @@ class MoveDays extends StatefulWidget {
 }
 
 class _MoveDaysState extends State<MoveDays> {
-  bool _open = false;
+  bool _earlierOpen = false;
+  bool _laterOpen = false;
 
   @override
   Widget build(BuildContext context) {
     final fold = widget.fold;
+    final days = widget.days;
+    final first = fold?.firstShown ?? 0;
+    final last = first + (fold?.firstDays ?? days.length);
     Widget day(MoveDay day) => MoveTimesDay(
       day: day,
       picked: widget.picked,
@@ -417,29 +422,54 @@ class _MoveDaysState extends State<MoveDays> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: HiCoachShape.space20,
       children: [
-        for (final d in widget.days.take(fold?.firstDays ?? widget.days.length))
-          day(d),
-        if (fold != null) ...[
-          OutlinedButton.icon(
-            onPressed: () => setState(() => _open = !_open),
-            icon: Icon(
-              _open
-                  ? Symbols.keyboard_arrow_up_rounded
-                  : Symbols.keyboard_arrow_down_rounded,
-            ),
-            iconAlignment: IconAlignment.end,
-            // Inside the button, so it is read out with the button's words.
-            label: Semantics(
-              expanded: _open,
-              child: Text(_open ? fold.fewer : fold.more),
-            ),
+        if (fold?.earlier case final label?) ...[
+          _DaysButton(
+            label: _earlierOpen ? fold!.fewer : label,
+            open: _earlierOpen,
+            onPressed: () => setState(() => _earlierOpen = !_earlierOpen),
           ),
-          if (_open)
-            for (final d in widget.days.skip(fold.firstDays)) day(d),
+          if (_earlierOpen)
+            for (final d in days.take(first)) day(d),
+        ],
+        for (final d in days.take(last).skip(first)) day(d),
+        if (fold?.more case final label?) ...[
+          _DaysButton(
+            label: _laterOpen ? fold!.fewer : label,
+            open: _laterOpen,
+            onPressed: () => setState(() => _laterOpen = !_laterOpen),
+          ),
+          if (_laterOpen)
+            for (final d in days.skip(last)) day(d),
         ],
       ],
     );
   }
+}
+
+/// Opens and closes the days before or after the ones that show.
+class _DaysButton extends StatelessWidget {
+  const _DaysButton({
+    required this.label,
+    required this.open,
+    required this.onPressed,
+  });
+
+  final String label;
+  final bool open;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => OutlinedButton.icon(
+    onPressed: onPressed,
+    icon: Icon(
+      open
+          ? Symbols.keyboard_arrow_up_rounded
+          : Symbols.keyboard_arrow_down_rounded,
+    ),
+    iconAlignment: IconAlignment.end,
+    // Inside the button, so it is read out with the button's words.
+    label: Semantics(expanded: open, child: Text(label)),
+  );
 }
 
 /// "Sun 13 Dec" and its free times, three to a row (fewer with larger text).

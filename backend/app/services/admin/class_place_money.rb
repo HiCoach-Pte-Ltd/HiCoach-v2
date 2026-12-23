@@ -1,0 +1,43 @@
+module Admin
+  # The money for one student's place in a group class, in the lesson page's words (LessonMoney). What differs: a
+  # month already paid can cover the class, a place given up late is paid for all the same, and there is no credit.
+  class ClassPlaceMoney < LessonMoney
+    # What the lines read, to load with a class's places.
+    RECORDS = [ :unpaid_charge, :coach_earnings, { card_payments: :card_refunds, month_share: :class_month } ].freeze
+
+    def initialize(place)
+      super
+      @place = place
+    end
+
+    def lines
+      [ *month, *owed, *waiting, *held, *charged, *late, *refunds, *earnings ]
+    end
+
+    private
+
+    def month
+      return unless @place.monthly
+
+      share = @place.month_share
+      return Line.new("Paid monthly", "a month paid before covers it") unless share
+
+      went = if share.status != "back" then nil
+      elsif share.taken_off_id then "came off a later month"
+      elsif share.refunded_at then "went back to the card"
+      else "comes off a later month"
+      end
+      Line.new("Paid monthly", [ "#{Copy.money(share.cents)} of #{share.class_month.name}'s payment", went ].compact.join(", "))
+    end
+
+    # Only until the class is settled: from then the card's charge, or what is owed, says it.
+    def late
+      return unless @place.late? && @place.group_class.settled_at.nil? && !charged && !@place.unpaid_charge
+
+      cents = GroupClasses::Price.place_cents(@place)
+      Line.new("Late cancellation charge", "#{Copy.money(cents)}, taken when the class ends") if cents.positive?
+    end
+
+    def earned = @place.coach_earnings.to_a
+  end
+end

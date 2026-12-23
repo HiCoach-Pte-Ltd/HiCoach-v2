@@ -37,6 +37,18 @@ module Coach
       assert_equal [ "current", "Chloe" ], day[:slots].find { _1[:starts_at] == "2026-12-12T11:00:00+08:00" }.values_at(:state, :learner_name)
     end
 
+    test "the picker opens on the lesson's own week, counting weeks from today" do
+      opens = ->(starts_at, at: now) do
+        lesson = create_confirmed(learner: :marcus, starts_at: t(starts_at), ends_at: t(starts_at) + 1.hour)
+        options_for(lesson, at: at)[:days].map { _1[:date] }.values_at(0, -1)
+      end
+      assert_equal %w[2026-12-12 2026-12-18], opens.("2026-12-14 07:00")
+      assert_equal %w[2026-12-19 2026-12-25], opens.("2026-12-21 07:00")
+      assert_equal %w[2027-01-02 2027-01-08], opens.("2027-01-08 14:00")
+      # Later than the picker goes: its last week.
+      assert_equal %w[2027-01-08 2027-01-14], opens.("2027-02-20 14:00")
+    end
+
     test "a one-off lesson has no scope line" do
       assert_nil options_for(:priya_next_sunday)[:scope_line]
     end

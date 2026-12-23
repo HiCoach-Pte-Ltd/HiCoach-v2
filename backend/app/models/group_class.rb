@@ -46,6 +46,10 @@ class GroupClass < ApplicationRecord
   # The place picked from Google's suggestions; nil for a place that was only typed.
   belongs_to :place, optional: true
   has_many :places, class_name: "GroupClassPlace", dependent: :destroy
+  # Who is in it or cancelled late, in the order they cancelled, for a list that only shows classes: it loads these
+  # for all of them at once (GroupClasses::DetailReads, LateCancel.waiting_in), and joined and counted then count
+  # them. Nothing that changes a place loads it, so there the database is always asked.
+  has_many :shown_places, -> { paid_for.order(:cancelled_at, :id) }, class_name: "GroupClassPlace", inverse_of: :group_class
   has_many :month_shares, class_name: "ClassMonthShare", dependent: :destroy
   has_one :penalty_point, dependent: :destroy
 
@@ -135,10 +139,10 @@ class GroupClass < ApplicationRecord
   end
 
   # How many students have joined.
-  def joined = places.confirmed.count
+  def joined = shown_places.loaded? ? shown_places.count { _1.status == "confirmed" } : places.confirmed.count
 
   # How many set what each student pays: those in it, and those who cancelled late and still count.
-  def counted = places.counted.count
+  def counted = shown_places.loaded? ? shown_places.count(&:counts?) : places.counted.count
 
   # "2 of 4 joined".
   def joined_line(count = joined) = "#{count} of #{capacity} joined"

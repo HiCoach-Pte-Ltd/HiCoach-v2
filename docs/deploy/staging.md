@@ -699,8 +699,9 @@ different one. Airwallex's page also says the address must be in the business in
 
 ### 14. Google Pay (on the student pages in a browser)
 
-On for the test site since 23 Dec 2026, when Joshua activated it; not tried yet. Airwallex shows Google Pay only once it is switched on in the account the site uses
-and the site's address is added there
+On for the test site since 23 Dec 2026, when Joshua activated it. Joshua tried it that day: saving the card was S$0.00,
+and the S$35.00 of a lesson 2 days away was held and not taken. Airwallex shows Google Pay only once it is switched on in
+the account the site uses and the site's address is added there
 ([Airwallex's page](https://www.airwallex.com/docs/payments/payment-methods/global/google-paytm/web-checkout)). There is
 no file to put up, unlike Apple Pay. The Android app is not part of this.
 
