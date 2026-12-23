@@ -26,9 +26,9 @@ module GroupClasses
     def settled_line
       case @report.status
       when "accepted"
-        said = @report.answered_by_id ? "You agreed that you didn't show up for #{student}" : "You didn't answer #{reporter}'s report about #{student} in time"
+        said = @report.answered_by_id ? "You agreed that you didn't show up for #{student}" : "You didn't answer #{reporter}'s report#{" about #{student}" unless own_report?} in time"
         "#{said}, so #{free? ? "nothing is charged" : back_or_not_charged}."
-      when "declined" then "#{reporter} reported that you didn't show up for #{student}. You said the class went ahead."
+      when "declined" then "#{reporter} reported that you didn't show up#{" for #{student}" unless own_report?}. You said the class went ahead."
       end
     end
 
@@ -55,11 +55,14 @@ module GroupClasses
       "#{coach} says the class went ahead#{", so #{after}" if after}."
     end
 
-    # What that means for the place, or nil when the class is free.
+    # What that means for the place, or nil when the class is free. Weather may have stopped it too: then only the time
+    # played is paid for (Price.due_cents).
     def if_went_ahead(user)
       return if free?
 
-      @place.monthly ? "nothing comes back for #{whose(user)} place" : "#{whose(user)} place is charged in full"
+      return "nothing comes back for #{whose(user)} place" if @place.monthly
+
+      "#{whose(user)} place is charged #{(@class.weather_played_minutes || @class.duration_minutes) < @class.duration_minutes ? 'for the time played' : 'in full'}"
     end
 
     # "nothing is charged for your place", or for one a paid month covers "the money for this class goes back to your
@@ -82,6 +85,7 @@ module GroupClasses
 
     # As for a lesson (Cancellations::Rules.free?): a class that costs nothing.
     def free? = !@place.monthly && Price.final_cents(@class).zero?
+    def own_report? = own?(@report.reported_by)
     def own?(user) = @place.learner.user_id == user.id
     def student = Copy.first_name(@place.learner.name)
     def reporter = Copy.first_name(@report.reported_by.name)
