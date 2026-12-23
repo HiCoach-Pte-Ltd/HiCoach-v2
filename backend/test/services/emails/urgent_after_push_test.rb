@@ -245,6 +245,25 @@ class EmailsUrgentAfterPushTest < ActiveSupport::TestCase
     assert_no_enqueued_emails { missed_run }
   end
 
+  test "an email that fails is reported to staff, and the next one goes all the same" do
+    first, second = ReminderMailer.stub(:urgent, ->(*) { raise ActiveJob::EnqueueError }) { [ unpaid, unpaid ] }.sort_by(&:id)
+    travel Emails::Missed::AFTER
+    send_it = Emails::Urgent.method(:after_push)
+    failing = ->(notice) { notice == first ? raise(KeyError) : send_it.call(notice) }
+
+    reports = Emails::Urgent.stub(:after_push, failing) { capture_error_reports(KeyError) { missed_run } }
+    assert_equal [ "Notification #{first.id}" ], reports.map { _1.context[:email_not_sent] }
+    assert_equal [ nil, Time.current ], [ first, second ].map { _1.reload.emailed_at }
+  end
+
+  test "an email that failed 3 times is reported to staff" do
+    notice = unpaid
+    Emails::Urgent.stub(:after_push, ->(*) { raise KeyError }) do
+      reports = capture_error_reports(KeyError) { perform_enqueued_jobs { UrgentEmailJob.perform_later(notice.id) } }
+      assert_equal [ "Notification #{notice.id}" ], reports.map { _1.context[:email_not_sent] }
+    end
+  end
+
   test "the runs leave old news, a notice whose push reached the phone, and one of a kind that isn't emailed" do
     old = ReminderMailer.stub(:urgent, ->(*) { raise ActiveJob::EnqueueError }) { unpaid }
     travel Emails::Missed::UNTIL + 1.minute

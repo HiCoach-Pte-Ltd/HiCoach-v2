@@ -26,6 +26,8 @@ tell Joshua, so this can be corrected.
 14. [A promo code](#14-a-promo-code)
 15. [The fee changes](#15-the-fee-changes)
 16. [A student says money was taken twice](#16-a-student-says-money-was-taken-twice)
+17. [Someone asks for a copy of their data](#17-someone-asks-for-a-copy-of-their-data)
+18. [The other pages](#18-the-other-pages)
 
 ## Before you start
 
@@ -63,6 +65,9 @@ what they hear. When it says "nobody is told", write to them in WhatsApp yoursel
 
 **Chats are private.** Open one only when a job needs it. Each opening is kept in the **Chat log** with your name
 and the time.
+
+**Two of you on one case.** Nothing happens twice: whoever presses second reads that it is done already, and so do you if
+you press a button twice. A page doesn't refresh by itself, so open it again before you act on what it says.
 
 **The word "final".** A button that sends money, or can't be undone, asks first. Read the amount and the name in
 that question before you press OK.
@@ -143,8 +148,8 @@ HiCoach has no button for "refund this person". What works depends on when they 
 settled**. Write down who, which lesson or package, the amount and why, and ask him.
 
 **Making credit last longer.** On the student's page, press "Extend" beside the credit, pick the day and type why.
-It can't be made shorter again, and credit that has
-expired can't be extended. The student is told.
+The latest day is one year from
+today. It can't be made shorter again, and credit that has expired can't be extended. The student is told.
 
 ## 5. The two disagree about a lesson
 
@@ -164,6 +169,9 @@ they never get to.
 3. Press the button and read the question.
 
 **What they hear.** Both get "Disagreement decided", with your choice and your reason.
+
+**The wrong amount went back?** The panel can't take back money that was sent, and a decision can't be changed. Don't
+try to even it out with another button. Write down the lesson, what was sent and what was meant, and tell Joshua the same day.
 
 **The coach pays for what goes back.** The whole amount comes off their wallet, the card fee included.
 
@@ -194,6 +202,10 @@ first. The rest is for an approver, one button for each thing that really happen
 
 **Not settled:** when HiCoach pays for a student who doesn't. Ask Joshua each time.
 
+**To give back by hand.** Sometimes this list is first on the page. The old app took the money for these lessons, and
+the coach didn't come. The student is told that HiCoach gives it back. Refund the payment in Stripe, and check the amount
+there. The lesson stays on the list after that, because HiCoach can't see Stripe.
+
 **Money taken that paid for nothing.** Sometimes this list is on the same page. Airwallex took money from a card and
 nobody has earned it or got credit for it: a distance charge when no trip was made, the part that a lesson made shorter
 no longer costs, or a place in a class that was only to be held. "Why" says which. Ask Joshua what to do with it, settle it with the student, and only then press
@@ -214,13 +226,14 @@ takes the money while it decides.
 4. Write to the student. Some people press "dispute" because they didn't recognise the name on their statement, and
    can ask their bank to drop it.
 
-**What happens by itself.** For a lesson, the money comes off the coach's wallet, and goes back if we win. For a
+**What happens by itself.** For a lesson, the money comes off the coach's wallet, and goes back if we win. The
+coach never gives back more than the student was charged: if part was refunded before, HiCoach pays the rest. For a
 package, the unused hours are taken from the student, and they owe HiCoach for the hours used, on **Unpaid**. The page
 follows Airwallex by itself.
 
 **Who may do it:** any staff in the panel. Answering needs a sign-in for Airwallex.
 
-**Not settled, ask Joshua:** who pays the bank's dispute fee, a dispute about part of a payment, and one we win after
+**Not settled, ask Joshua:** who pays the bank's dispute fee, a dispute about part of a package's payment, and one we win after
 the student has already paid.
 
 ## 8. Someone reports a chat, a profile or a review
@@ -336,8 +349,9 @@ to keep a student from booking, use "Stop booking". If you want to keep a payout
 Ask them to do it in the app first: the other side then has to agree. Do it yourself only when both have
 agreed, for example in WhatsApp.
 
-**Any staff:** open the lesson, press "Change the day, length or place", pick "This lesson only" or "This and later
-lessons", change it, and type why. The page says what it does to the price. A time the coach isn't free for is refused.
+**Any staff:** open the lesson, press "Change the day, length or place", change it, and type why. For a weekly
+lesson, first pick "This lesson only" or "This and later lessons". The page says what it does to the price. A time the coach isn't free for is refused.
+So is a new length when the card's money was already taken early: the page says what to do instead.
 
 **What they hear.** Both are told the new time. Your reason is kept for staff. To undo it, change it back,
 and both are told again.
@@ -395,3 +409,28 @@ digits of the card on their statement, and find those lines.
 sport, or the card paid only the distance charge. "Credit and cards" on the same page shows what is left.
 
 **Don't promise money.** You can't send a payment back from this page.
+
+## 17. Someone asks for a copy of their data
+
+The panel has no button that makes a copy. The privacy policy sends such questions to hello@hicoach.app.
+
+1. Be sure it is really them: the question comes from the email address on their page. If it doesn't, ask them to
+   write again from that address.
+2. Write down who asked, the day, and what they want: a copy, a correction, or to have something deleted.
+3. Tell Joshua the same day. Don't send screenshots of the panel or anybody's chat: other people are in them.
+
+**What they can do themselves.** They change their WhatsApp number under Account, or Settings for a coach. A name or an
+email address can't be changed by them or by you, so tell Joshua. To have their account deleted, they close it: see [section 10](#10-someone-asks-us-to-delete-their-account).
+
+**Not settled, ask Joshua:** what a copy holds, who makes it, and by when.
+
+## 18. The other pages
+
+| Page | What it is for | Take care |
+|---|---|---|
+| **Chats**, "Not answering" | Coaches who left a student without a reply for 24 hours or more. Open the chat and write in it as HiCoach. | Both sides read what you write. The chat stays on the list until the coach replies. |
+| **Response times** | How fast coaches answer. Read only. | The night isn't counted. |
+| **Sports** | Coaches type their own sports. "Rename" corrects a misspelling, and "Merge" puts a double one into the right one. | A merge can't be undone. If a coach has both, the page asks which of the two to keep. |
+| **Banners** | The picture at the top of Find a coach, with its first and last day. | Everybody sees it from the first day. Agree it with Joshua first. |
+| **App versions** | The oldest version of the app that still works. | Older phones can't use HiCoach until they update. Only when Joshua asks for it. |
+| **Staff** | Who can sign in. Add a new colleague by their @hicoach.app address. | Press "Remove" the day somebody leaves: it signs them out at their next click. |
