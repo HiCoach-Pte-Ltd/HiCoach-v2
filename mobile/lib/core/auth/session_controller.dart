@@ -125,11 +125,16 @@ class RestoreFailed extends SessionState {
 }
 
 class SignedOut extends SessionState {
-  const SignedOut({this.notice});
+  const SignedOut({this.notice, this.ranOut});
 
   /// Why the session ended, in the API's words, when the person should be
-  /// told: their account has been switched off. Shown on the sign-in screen.
+  /// told: their account has been switched off, or their sign-in ran out.
+  /// Shown on the sign-in screen.
   final String? notice;
+
+  /// The login whose sign-in ran out while they were using the app: signing in
+  /// as them again goes back to the screen they were on.
+  final String? ranOut;
 }
 
 class SignedIn extends SessionState {
@@ -499,12 +504,18 @@ class SessionController extends Notifier<SessionState> {
     }
   }
 
-  /// The API answered 401 to a request sent with [sentToken]. An account that
-  /// has been switched off is told so on the sign-in screen.
+  /// The API answered 401 to a request sent with [sentToken]. Someone whose
+  /// account has been switched off, or whose sign-in ran out, is told so on the
+  /// sign-in screen.
   void onUnauthorized(String? sentToken, ApiError error) => _expiry = expire(
     sentToken,
-    notice: error.code == 'account_switched_off' ? error.message : null,
+    notice: const {'account_switched_off', _ranOut}.contains(error.code)
+        ? error.message
+        : null,
+    ranOut: error.code == _ranOut,
   );
+
+  static const _ranOut = 'sign_in_ran_out';
 
   /// The coach closed their account (`POST /api/v1/coach/account_closure`):
   /// the API has ended every sign-in, so this phone forgets its token and the
@@ -522,7 +533,11 @@ class SessionController extends Notifier<SessionState> {
   /// Forgets the saved token and goes to Sign in, with no error screen, but
   /// only if it is still the token that was refused: a late 401 for an old
   /// token must not sign out a newer sign-in.
-  Future<void> expire(String? sentToken, {String? notice}) async {
+  Future<void> expire(
+    String? sentToken, {
+    String? notice,
+    bool ranOut = false,
+  }) async {
     final tokens = ref.read(tokenStoreProvider);
     try {
       if (await tokens.read() != sentToken) return;
@@ -531,6 +546,10 @@ class SessionController extends Notifier<SessionState> {
       // Storage trouble: still leave the session; the token is refused anyway.
     }
     await _forgetKeptScreens();
-    state = SignedOut(notice: notice);
+    final was = state;
+    state = SignedOut(
+      notice: notice,
+      ranOut: ranOut && was is SignedIn ? was.user.id : null,
+    );
   }
 }
