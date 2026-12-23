@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
+import '../../core/api/api_error.dart';
 import '../home/home_controller.dart';
 import 'setup_models.dart';
 
@@ -43,8 +44,18 @@ class SportsController extends AsyncNotifier<CoachSports> {
   );
 
   /// Stops teaching it (`409 sport_in_use` while lessons are still to come).
-  Future<void> remove(String id) =>
-      _apply(ref.read(apiClientProvider).delete('/api/v1/coach/sports/$id'));
+  /// One removed by a press whose answer was lost is gone: the list is read.
+  Future<void> remove(String id) {
+    final api = ref.read(apiClientProvider);
+    return _apply(
+      api
+          .delete('/api/v1/coach/sports/$id')
+          .onError<ApiError>(
+            (_, _) => api.get('/api/v1/coach/sports'),
+            test: (e) => e.code == 'not_found',
+          ),
+    );
+  }
 
   /// Sets a sport's first rate, for new bookings only (the Rate step; once a
   /// sport has a rate, changing it is the price sheet's job).

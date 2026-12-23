@@ -179,10 +179,17 @@ class CoachPriceChangesApiTest < ActionDispatch::IntegrationTest
     assert_equal 3, Notification.where(kind: "price_rise_cancelled").count
     assert_equal 9000, @tennis.reload.hourly_rate_cents
 
-    at_sample_time { delete "/api/v1/coach/price_changes/#{planned['id']}", headers: auth(:daniel) }
-    assert_equal [ 409, "not_planned" ], [ response.status, error_code ]
+    at_sample_time { assert_same_when_sent_again }
     delete "/api/v1/coach/price_changes/#{planned['id']}", headers: auth(:new_coach)
     assert_response :not_found
+  end
+
+  test "a rise that has started can't be called off" do
+    at_sample_time { change_rate(9000, applies_to: "all_series") }
+    rise = PriceChange.sole
+    travel_to(t("2026-12-27 00:05")) { delete "/api/v1/coach/price_changes/#{rise.id}", headers: auth(:daniel) }
+    assert_equal [ 409, "not_planned" ], [ response.status, error_code ]
+    assert_nil rise.reload.cancelled_at
   end
 
   test "a new change for a class replaces its planned rise" do

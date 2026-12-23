@@ -36,6 +36,7 @@ class CoachDisagreementsApiTest < ActionDispatch::IntegrationTest
                                     "line" => "Screenshots work too. You can add 5 more, 10 MB each. Lisa can open them. Once sent, you can't take " \
                                               "them back." } }, body["disagreement"])
 
+    assert_same_when_sent_again(at: t("2026-12-12 12:41"))
     send_text("Again.")
     assert_response :conflict
     assert_equal "cant_disagree", response.parsed_body.dig("error", "code")
@@ -47,6 +48,7 @@ class CoachDisagreementsApiTest < ActionDispatch::IntegrationTest
     send_text("We finished at 12.")
     assert_response :ok
     assert_equal [ "Lisa wrote", "You wrote" ], response.parsed_body.dig("disagreement", "messages").pluck("label")
+    assert_same_when_sent_again(at: t("2026-12-12 12:41"))
   end
 
   test "he sends a PDF with his words, adds a photo later, and opens them" do
@@ -57,6 +59,7 @@ class CoachDisagreementsApiTest < ActionDispatch::IntegrationTest
     end
     assert_response :ok
     assert_equal [ { "id" => pdf, "label" => "court-booking.pdf" } ], response.parsed_body.dig("disagreement", "messages", 0, "files")
+    assert_same_when_sent_again(at: t("2026-12-12 12:41"))
 
     photo = upload(store, "IMG_1.jpg", "image/jpeg")
     travel_to(t("2026-12-12 18:00")) do
@@ -65,6 +68,7 @@ class CoachDisagreementsApiTest < ActionDispatch::IntegrationTest
     assert_response :ok
     assert_equal [ "court-booking.pdf", "Photo 1" ], response.parsed_body.dig("disagreement", "messages", 0, "files").pluck("label")
     assert_equal 3, response.parsed_body.dig("disagreement", "add_files", "left")
+    assert_same_when_sent_again(at: t("2026-12-12 18:01"))
 
     get "#{path}/disagreement/files/#{pdf}", headers: auth(:daniel)
     assert_response :ok

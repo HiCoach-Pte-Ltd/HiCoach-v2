@@ -28,6 +28,9 @@ module Coach
     # Cancelling: the link closes for good. One already bought through can't be cancelled.
     def cancel!(id)
       CoachLock.with(@coach) do
+        # Cancelled already (a second press after a lost answer): nothing more to do.
+        next if @coach.package_links.where.not(cancelled_at: nil).exists?(id: id.to_s)
+
         link = @coach.package_links.find_by(id: id.to_s, cancelled_at: nil) ||
                raise(::Requests::Refused.new("not_found", "That isn't one of your package links."))
         raise ::Requests::Refused.new("package_link_bought", Copy.refusal("package_link_bought")) if link.bought?
