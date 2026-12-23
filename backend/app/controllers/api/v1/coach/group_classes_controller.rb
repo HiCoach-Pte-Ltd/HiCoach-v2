@@ -67,13 +67,13 @@ module Api
           render json: { students: ::GroupClasses::Hiding.new(group_class, now: Time.current).students }
         end
 
-        # PUT /api/v1/coach/group_classes/:id/hiding {learner_ids: []}: hides the class from these students
-        # and nobody else. Answers the class as it is now.
+        # PUT /api/v1/coach/group_classes/:id/hiding {learner_ids: [], changed: []}: hides the class from these
+        # students and nobody else, or only changes the students in changed. Answers the class as it is now.
         def hide
           ids = params[:learner_ids]
           raise ActionController::ParameterMissing.new(:learner_ids) unless ids.is_a?(Array)
 
-          ::GroupClasses::Hiding.new(group_class, now: Time.current).save(ids)
+          ::GroupClasses::Hiding.new(group_class, now: Time.current).save(ids, changed: params[:changed])
           render json: { group_class: ::GroupClasses::Details.call(group_class.reload) }
         end
 

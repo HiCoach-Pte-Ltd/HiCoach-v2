@@ -156,6 +156,23 @@ class CoachGroupClassesApiTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  test "a student hidden on another phone stays hidden when an older screen changes someone else" do
+    [ :chloe, :alex ].each do |who|
+      CoachStudent.create!(coach_profile: coach, payer: users(:lisa), learner: learners(who), joined_on: Date.new(2026, 9, 1))
+    end
+    create_class
+    path = "/api/v1/coach/group_classes/#{response.parsed_body.dig('group_class', 'id')}/hiding"
+    chloe, alex = learners(:chloe).id, learners(:alex).id
+    names = -> { response.parsed_body.dig("group_class", "hidden_from") }
+    at_sample_time do
+      put path, params: { learner_ids: [ chloe ] }, headers: auth(:daniel), as: :json
+      put path, params: { learner_ids: [ alex ], changed: [ alex ] }, headers: auth(:daniel), as: :json
+      assert_equal [ learners(:alex).name, "Chloe" ].sort, names.call
+      put path, params: { learner_ids: [], changed: [ chloe ] }, headers: auth(:daniel), as: :json
+      assert_equal [ learners(:alex).name ], names.call
+    end
+  end
+
   test "Add to calendar: the class's calendar file opens without signing in, until the class is cancelled" do
     create_class
     body = response.parsed_body["group_class"]
@@ -417,6 +434,26 @@ class CoachGroupClassesApiTest < ActionDispatch::IntegrationTest
     assert_response :ok
     assert_empty response.parsed_body["sports"].sole["class_rates"]
     assert_equal [ 4, [ 2, 6000 ] ], [ defaults["capacity"], defaults["rates"].second ]
+  end
+
+  test "an older screen saves only the usual rates changed on it" do
+    row = ->(size, cents) { { students: size, hourly_rate_cents: cents } }
+    # what is saved now (cents from 2 students up), what the older screen shows once changed, the sizes changed on it, and what is saved then
+    [
+      [ [ 7000, 5000 ], [ 6000, 4500 ], [ 3 ], [ 7000, 4500 ] ],                   # the other size was changed elsewhere
+      [ [ 6000, 5000, 4000 ], [ 6500, 5000 ], [ 2 ], [ 6500, 5000, 4000 ] ],       # a larger class was added elsewhere
+      [ [ 7000, 5000, 4000 ], [ 6000 ], [ 3, 4 ], [ 7000 ] ],                      # larger classes are taken away here
+      [ [ 7000 ], [ 6000, 5000, 4500 ], [ 4 ], [ 7000, 5000, 4500 ] ],             # they were taken away elsewhere: no size is missed
+      [ [], [ 6000, 4500 ], [ 3 ], [ 6000, 4500 ] ],                               # all were removed elsewhere
+      [ [ 7000, 5000 ], [ 6000, 5000 ], [], [ 7000, 5000 ] ]                       # nothing was changed
+    ].each do |saved, shown, changed, after|
+      put_usual_rates(saved.each_with_index.map { |cents, i| row.(i + 2, cents) })
+      put "/api/v1/coach/sports/#{daniel_tennis.id}/class_rates",
+          params: { rates: shown.each_with_index.map { |cents, i| row.(i + 2, cents) }, changed: changed }, headers: auth(:daniel), as: :json
+      assert_response :ok
+      assert_equal after.each_with_index.map { |cents, i| [ i + 2, cents ] },
+                   response.parsed_body["sports"].sole["class_rates"].map { _1.values_at("students", "hourly_rate_cents") }, changed.inspect
+    end
   end
 
   test "usual rates run from 2 students up with no size missed, each within the limits" do
