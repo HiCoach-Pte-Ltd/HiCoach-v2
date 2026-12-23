@@ -35,6 +35,8 @@ class PaymentsCreditGivenBackTest < ActiveSupport::TestCase
   def told = Notification.where(user: sarah, kind: %w[package_payment_taken_back package_payment_given_back]).order(:created_at, :id).map { Push::Words.for(_1).then { |said| [ said.title, said.body ] } }
   def off_the_wallet = CoachEarning.where(lesson: @lesson, source: %w[chargeback chargeback_returned]).sum(:amount_cents)
 
+  def details = Coach::LessonDetails.new(daniel, @lesson.reload, now: Time.current).call
+
   def book(at) = create_confirmed(learner: :sarah_koh, starts_at: t(at), ends_at: t(at) + 1.hour).tap { Credits::Settle.new(_1, now: Time.current).call }
 
   test "the unused hour is taken once while the bank has the money, and is hers again when the dispute is won" do
@@ -108,7 +110,46 @@ class PaymentsCreditGivenBackTest < ActiveSupport::TestCase
     assert_equal 30, left
   end
 
-  test "credit given after the bank was asked stays hers" do
+  test "credit given while the bank only asked, which Daniel isn't told of, is taken with the money" do
+    charge
+    bank("RFI", "REQUIRES_RESPONSE", at: "2026-12-10 09:00")
+    travel_to t("2026-12-11 09:00")
+    give(60)
+    2.times { takes_it }
+    assert_equal [ 0, -8000 ], [ left, off_the_wallet ]
+    gives_it_back
+    assert_equal [ 60, 0 ], [ left, off_the_wallet ]
+  end
+
+  test "while the bank has the money Daniel can't change what he gave, and the lesson doesn't offer it" do
+    charge
+    give(30)
+    assert_includes details[:actions], "waive"
+    takes_it
+    [ 60, 15 ].each do |minutes|
+      refused = assert_raises(Requests::Refused) { give(minutes) }
+      assert_equal [ "not_waivable", "Sarah's bank took back the payment for this lesson. While the bank has it, you can't change the credit you gave back." ],
+                   [ refused.code, refused.message ]
+    end
+    assert_nothing_raised { give(30) }
+    assert_not_includes details[:actions], "waive"
+    assert_nil details.dig(:refund, :waiver)
+    takes_it(at: "2026-12-13 09:00")
+    assert_equal [ 0, 30 ], [ left, CreditBatch.find_by!(lesson: @lesson).minutes ]
+
+    gives_it_back
+    assert_includes details[:actions], "waive"
+    give(60)
+    assert_equal 60, left
+  end
+
+  test "the notice of an hour given back still says so" do
+    charge
+    give(60)
+    assert_equal "Credit given back", Push::Words.for(Notification.find_by!(user: sarah, kind: "lesson_credit_given")).title
+  end
+
+  test "credit given after the bank took the money stays hers" do
     charge
     takes_it
     travel_to t("2026-12-12 10:00")

@@ -13,7 +13,8 @@ module Payments
   #   if it comes free again it is taken (follow, from Credits::Settle).
   # - A lesson paid partly with credit: what was given back counts first as that credit, and only the rest is taken.
   # - A dispute of part of the payment takes no credit, as for a package.
-  # - Credit given after the dispute was opened stays: whoever gave it knew.
+  # - Credit given after the bank took the money stays: whoever gave it could know. While the bank only asks, the coach
+  #   isn't told. Until the money is back, the coach can't change what they had given (Waivers::Set).
   module CreditGivenBack
     # Not credit that is money taken early (TakenEarly), or a package's: those have rules of their own.
     SOURCES = %w[weather waiver refund decision].freeze
@@ -25,7 +26,7 @@ module Payments
       CreditBatch.transaction do
         batches = CreditBatch.lock.where(lesson: lesson, source: SOURCES).order(expires_on: :desc, id: :asc).to_a
         disputes = payment.card_disputes.reload.sort_by { [ _1.opened_at, _1.id ] }
-        taking = disputes.find { _1.money_taken? && _1.amount_cents >= payment.charged_cents }
+        taking = disputes.find { takes_all?(_1, payment) }
         before = batches.sum(&:paid_back_minutes)
         taking ? take(batches, lesson, taking, now) : batches.each { _1.update!(paid_back_minutes: 0) if _1.paid_back_minutes.positive? }
         held = batches.sum(&:paid_back_minutes)
@@ -43,9 +44,16 @@ module Payments
                  .find_each { settle(_1, now: now) }
     end
 
+    # Whether the payer's bank has all the card paid for the lesson.
+    def self.bank_has?(lesson) = lesson.card_payments.includes(:card_disputes).any? { |payment| payment.card_disputes.any? { takes_all?(_1, payment) } }
+
+    def self.takes_all?(dispute, payment) = dispute.money_taken? && dispute.amount_cents >= payment.charged_cents
+
     # Up to what was given back for the card's part of the lesson, of what can still be booked with.
     def self.take(batches, lesson, dispute, now)
-      batches = batches.select { _1.added_at <= dispute.opened_at }
+      # Nothing came off the coach when a refund had already taken it all.
+      taken_at = dispute.coach_earnings.where(source: "chargeback").maximum(:earned_at) || dispute.opened_at
+      batches = batches.select { _1.added_at <= taken_at }
       room = [ batches.sum(&:minutes) - lesson.reserved_credit_minutes, 0 ].max - batches.sum(&:paid_back_minutes)
       batches.reject { _1.expires_on < Credits.today(now) }.each do |batch|
         minutes = [ batch.left_minutes, room ].min
@@ -64,6 +72,6 @@ module Payments
                     data: { credit_title: "the lesson on #{Copy.day_time(lesson.starts_at)}", price_cents: payment.charged_cents,
                             coach_name: lesson.coach_profile.user.name, minutes: minutes.abs, owed_cents: 0 })
     end
-    private_class_method :take, :tell
+    private_class_method :takes_all?, :take, :tell
   end
 end

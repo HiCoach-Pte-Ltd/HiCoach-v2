@@ -460,7 +460,7 @@ module Coach
     # The amounts the coach can give back, in 5-minute steps, while the cancellation, the weather
     # report or the taught lesson (anything Waivable) is waivable.
     def waiver(waivable)
-      return unless waivable.waivable?(now: @now)
+      return unless can_waive?(waivable)
 
       max = waivable.waivable_max_minutes
       payer = @payment.payer_first_name
@@ -477,6 +477,8 @@ module Coach
                                           whole_weather: (weather || waivable.is_a?(CreditRefund)) && minutes == max)
         end }
     end
+
+    def can_waive?(waivable) = waivable&.waivable?(now: @now) && !waivable.waiver_with_the_bank?
 
     # A lesson link still waiting for the student (designs Link-waiting and Link-share): who it waits
     # for, what that means, and how to share it again. nil otherwise.
@@ -521,8 +523,7 @@ module Coach
         ("student_no_show" if StudentNoShows.open?(@lesson, now: @now)),
         ("undo_student_no_show" if student_no_show? && StudentNoShows.in_time?(@lesson, now: @now)),
         ("cancel" if cancellable?),
-        ("waive" if @cancellation&.waivable?(now: @now) || @lesson.weather_report&.waivable?(now: @now) ||
-                    credit_refund&.waivable?(now: @now)),
+        ("waive" if can_waive?(@cancellation) || can_waive?(@lesson.weather_report) || can_waive?(credit_refund)),
         ("skip_week" if series&.dig(:skip_choices)&.any?),
         # A holiday for this student, for lessons with this coach (spec, "A coach's holiday for one
         # student", Joshua, 9 Dec 2026).

@@ -29,6 +29,10 @@ module Waivable
     waivable_max_minutes.positive? && now <= lesson.ends_at + WAIVABLE_FOR && !lesson.refunded_by_hicoach?
   end
 
+  # What was given back stays as it is while the payer's bank has the lesson's payment: unused, it is taken from them until
+  # the money is back (Payments::CreditGivenBack).
+  def waiver_with_the_bank? = waived_minutes.present? && Payments::CreditGivenBack.bank_has?(lesson)
+
   def waiver_steps
     Waivers.steps(waivable_max_minutes)
   end

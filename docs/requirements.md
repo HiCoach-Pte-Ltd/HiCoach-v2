@@ -1432,7 +1432,7 @@ Chargebacks:
   6. The yearly statement follows the wallet: "Students paid" goes down by S$80 in all, never S$120.
 - Credit given back for a lesson, and then a dispute (Decided, Joshua, M128). Lisa paid S$80 for a lesson and Mei gave her 1 hour of credit back. Then her bank takes the S$80 back. The hour is taken from Lisa if she hasn't used it, and comes back if the dispute is won or dropped. The S$80 comes off Mei as for any lesson. What the answer leaves to the build (Recommended: Claude's choice, 23 Dec 2026):
   1. It is taken when the money is: while the bank has the payment, not while the bank only asks. A message that arrives twice changes nothing.
-  2. All credit given back for the lesson counts: by the coach, for weather, or by HiCoach. Credit given after the dispute was opened stays with the student.
+  2. All credit given back for the lesson counts: by the coach, for weather, or by HiCoach. Credit given after the bank took the money stays with the student. Credit given while the bank only asked is taken, because the coach isn't told of a question. While the bank has the money the coach can't change what they had given back: "Sarah's bank took back the payment for this lesson. While the bank has it, you can't change the credit you gave back."
   3. Used credit stays used, and the student owes nothing for it. Credit a booked lesson already holds stays with that lesson; if that lesson is cancelled free, the credit is taken then.
   4. For a lesson paid partly with credit, what was given back counts first as that credit. Example: 30 minutes of credit and S$40 paid for an hour, and Mei gave 1 hour back. The bank takes the S$40: 30 minutes are taken and 30 stay.
   5. A dispute of only part of the payment takes no credit, as for a package.
