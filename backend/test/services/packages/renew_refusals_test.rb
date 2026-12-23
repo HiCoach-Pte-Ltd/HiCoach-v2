@@ -44,6 +44,34 @@ module Packages
       end
     end
 
+    test "credit that would last shorter than what she bought asks her first, before and after the last hour" do
+      with_payments do |fake|
+        @package.update!(expiry_weeks: 52)
+        purchase = buy(fake)
+        renews = -> { Student::Home.new(sarah, now: Time.current).coaches.flat_map(&:renewals).sole.line }
+        @package.update!(expiry_weeks: 26)
+        create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-20 10:00"), ends_at: t("2026-12-20 11:00"))
+        Renew.sweep(now: Time.current)
+        assert_equal [ "shorter_credit" ], told("package_renews_soon").map { _1.data["reason"] }
+        assert_equal "Your 2 hours of tennis renews automatically. Its credit lasts shorter now than when you bought it, so you are asked before anything is bought.", renews.call
+
+        create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-20 11:00"), ends_at: t("2026-12-20 12:00"))
+        assert_not_renewed(fake, purchase, "shorter_credit")
+        assert_equal "Your 2 hours of tennis with Daniel didn't renew. Its credit now lasts 26 weeks, not 52. You can buy it again.",
+                     Push::Words.for(told("package_renewal_stopped").sole).body
+      end
+    end
+
+    test "credit that lasts as long, or longer, renews by itself" do
+      with_payments do |fake|
+        purchase = buy(fake)
+        @package.update!(expiry_weeks: 5)
+        use_up
+        Renew.sweep(now: Time.current)
+        assert_equal [ [ 19_000 ], 5 ], [ fake.captured.map(&:last), purchase.reload.renewal.expiry_weeks ]
+      end
+    end
+
     test "a student stopped from booking isn't charged, and is told it didn't renew" do
       with_payments do |fake|
         purchase = buy(fake)

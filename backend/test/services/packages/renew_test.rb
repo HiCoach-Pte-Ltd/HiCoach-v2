@@ -83,7 +83,7 @@ module Packages
     # What the page says under "Renew automatically" before she buys, against what her card then pays.
     test "the page says she is asked first once the price is raised, and booking the last hour then takes nothing" do
       link = PackageLink.create!(coach_profile: daniel, package: @package)
-      assert_match(/at Daniel's price then\. If Daniel has raised it, we ask you first\./, PackageLinks::Page.new(link, sarah, now: now).auto_renew_hint)
+      assert_match(/at Daniel's price then\. If Daniel has raised it, or its credit then lasts shorter, we ask you first\./, PackageLinks::Page.new(link, sarah, now: now).auto_renew_hint)
       with_payments do |fake|
         buy(fake)
         @package.update!(price_cents: 99_000)
@@ -119,14 +119,15 @@ module Packages
       end
     end
 
-    # A renewal lasts as long as the package does now, which can be shorter than the credit she bought before.
+    # A renewal lasts as long as the package does now, which can be longer than the credit she bought before.
     test "the notice says until when the new credit lasts, and next year Home says which year it renewed in" do
       with_payments do |fake|
+        @package.update!(expiry_weeks: 20)
         buy(fake)
         @package.update!(expiry_weeks: 26)
         book(3, 3, 3, 1)
         batch = PackagePurchase.where.not(renewed_from_id: nil).sole.credit_batch
-        assert_operator batch.expires_on, :<, 27.weeks.from_now.to_date
+        assert_equal 26.weeks.from_now.to_date, batch.expires_on
         assert_equal "The new credit lasts until #{Copy.day_year(batch.expires_on)}.", Push::Words.for(told("package_renewed").sole).body[/The new credit.*/]
         travel_to t("2027-01-04 09:00")
         assert_match(/ It last renewed on \w+ \d+ Dec 2026 for S\$955\./, on_home.renewals.sole.line)

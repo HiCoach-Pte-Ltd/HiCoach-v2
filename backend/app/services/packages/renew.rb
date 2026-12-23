@@ -10,8 +10,8 @@ module Packages
   #   accepts it: one they decline gives its credit back and nothing is bought (Joshua, 11 Dec 2026). Buy.grant gives the credit, tells the coach (package_bought) and
   #   tells the student (package_renewed). The new purchase renews in turn.
   # - It is tried once. It doesn't go ahead, and the student is told why (package_renewal_stopped),
-  #   when the coach has paused or deleted the package, changed its hours or raised its price (the
-  #   student is asked first: a fresh link to buy it at the new price), or the student has no saved
+  #   when the coach has paused or deleted the package, changed its hours, raised its price or made its
+  #   credit last shorter (the student is asked first: a fresh link to buy it as it is now), or the student has no saved
   #   card or is stopped from booking.
   # - A student who owes for a lesson is still renewed, and the new credit pays off their unpaid
   #   lessons with that coach in that sport (PayOwed, from Buy.grant).
@@ -46,7 +46,7 @@ module Packages
     NOT_RENEWED = %w[package_renewal_stopped package_renewal_declined package_renewal_needs_approval].freeze
 
     # What the student hears with an hour left: that it renews (nil), or one of these that stops it.
-    SAID_BEFORE = [ nil, "price_changed", "no_card" ].freeze
+    SAID_BEFORE = [ nil, "price_changed", "shorter_credit", "no_card" ].freeze
 
     # Whether auto-renew can be switched on or off for it: not renewed yet, still on offer, its credit
     # still bookable, and its payment not back with the payer's bank (nothing renews then).
@@ -205,6 +205,7 @@ module Packages
       # HiCoach's fee changed and now passes the package's price: nobody can buy it until the coach sets one.
       return "package_under_fee" if package.under_its_fee?
       return "price_changed" if package.hours != @purchase.hours || package.price_cents > @purchase.price_cents
+      return "shorter_credit" if package.expiry_weeks < @purchase.expiry_weeks
       return "account_stopped" if BookingStop.stopped?(payer)
       return unless Payments.on?
 
@@ -321,7 +322,8 @@ module Packages
 
     def stop(reason)
       link = fresh_link if package.on_sale?
-      tell("package_renewal_stopped", reason: reason, price_cents: package.price_cents, link_url: link&.url)
+      tell("package_renewal_stopped", reason: reason, price_cents: package.price_cents, link_url: link&.url,
+                                      weeks: package.expiry_weeks, weeks_before: @purchase.expiry_weeks)
     end
 
     def charge(purchase)

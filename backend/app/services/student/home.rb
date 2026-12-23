@@ -297,6 +297,7 @@ module Student
         renew.last_hour_line,
         case renew.why_not
         when "price_changed" then "#{coach} has changed it since, so you are asked before anything is bought."
+        when "shorter_credit" then "Its credit lasts shorter now than when you bought it, so you are asked before anything is bought."
         when "no_card" then "It needs a saved card to renew."
         end ].compact.join(" ")
     end
