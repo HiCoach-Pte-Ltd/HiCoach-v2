@@ -48,6 +48,17 @@ class AdminAppVersionsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "the Staff page keeps who changed the oldest version, and from what, also once every version is allowed again" do
+    phone(users(:lisa), "ios", "2.1.0 (50)")
+    [ "2.0.0", "2.0.0", "2.1.0", "9.0.0", "", "" ].each { set("ios", _1) }
+
+    get "/admin/staff"
+    kept = css_select("[aria-label='Also done by staff'] tbody tr").map { |row| row.css("td")[1, 2].map { _1.text.strip } }
+    assert_equal [ [ "Sam Staff", "iPhones: oldest version allowed changed from 2.1.0 to none" ],
+                   [ "Sam Staff", "iPhones: oldest version allowed changed from 2.0.0 to 2.1.0" ],
+                   [ "Sam Staff", "iPhones: oldest version allowed changed from none to 2.0.0" ] ], kept
+  end
+
   test "a version newer than every phone signed in is refused, because nobody could get past the screen" do
     phone(users(:lisa), "ios", "2.0.0 (41)")
     phone(users(:priya), "ios", "2.1.0 (50)")
@@ -89,5 +100,40 @@ class AdminAppVersionsTest < ActionDispatch::IntegrationTest
     patch "/admin/app_versions/ios", params: { version: "2.1.0" }
     assert_redirected_to "/admin/sign_in"
     assert_equal 0, OldestAppVersion.count
+  end
+
+  test "staff put a line in the app, see who wrote it, and take it down" do
+    words = "Chat isn't working on iPhones. <b>Use</b> hicoach.app."
+    put "/admin/app_versions/ios/notice", params: { words: " #{words} ", to_version: "2.0.0" }
+    assert_redirected_to "/admin/app_versions"
+    get "/admin/app_versions"
+    assert_select "section", text: /iPhones/ do
+      assert_select ".admin-app-line", text: words
+      assert_select "p", text: /Up for version 2\.0\.0 and older\.\s+Written by Sam Staff on/
+      assert_select "button", text: "Take it down"
+    end
+    assert_select "button", text: "Take it down", count: 1
+
+    # A new line takes the place of the old one.
+    put "/admin/app_versions/ios/notice", params: { words: "Chat works again.", to_version: "" }
+    assert_equal [ [ "ios", "Chat works again.", nil ] ], AppNotice.pluck(:platform, :words, :to_version)
+
+    delete "/admin/app_versions/ios/notice"
+    assert_equal 0, AppNotice.count
+    delete "/admin/app_versions/ios/notice"
+    assert_equal [ "Put a line in the app on iPhones up to 2.0.0: #{words}", "Put a line in the app on iPhones: Chat works again.",
+                   "Took down the line in the app on iPhones: Chat works again." ], StaffAction.order(:created_at).pluck(:words)
+  end
+
+  test "a line that is empty or too long, or a version that isn't one, is refused and changes nothing" do
+    { { words: "  " } => "Write the line first.",
+      { words: "a" * 141 } => "Keep the line to 140 characters. It has 141.",
+      { words: "Hello", to_version: "2.x" } => "Type the version as numbers and dots, for example 2.1.0." }.each do |sent, why|
+      put "/admin/app_versions/ios/notice", params: sent
+      assert_equal why, flash[:alert]
+    end
+    put "/admin/app_versions/web/notice", params: { words: "Hello" }
+    assert_equal "Pick iPhone or Android.", flash[:alert]
+    assert_equal 0, AppNotice.count + StaffAction.count
   end
 end
