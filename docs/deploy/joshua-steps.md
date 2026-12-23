@@ -22,7 +22,7 @@ leaves out the waiting. Rows 1 to 5 can all start today, in any order.
 | **Weeks before the night** | | | | |
 | 6 | Make the live server, with its jobs off | `live.md`, steps 1 to 6 | About 2 hours | Row 1, and Airwallex's approval of the real account |
 | 7 | Crash reports, and Apple's key for closed accounts | N, P | 35 minutes | Row 6, and your sentence in the privacy policy for N |
-| 8 | Rehearse the night on the live server while it is empty, then empty it. The old app keeps running, and v2's jobs stay off the whole time | H, then `cutover.md`, "The night on one page" | An evening | Row 6, and Claude beside you |
+| 8 | Rehearse the night on the live server while it is empty, then empty it. The old app keeps running, and v2's jobs stay off the whole time | H, then `cutover.md`, "The night on one page", and S for what only a trial can answer | An evening | Row 6, and Claude beside you |
 | 9 | hicoach.app moves, jobs on, the reviewers' sign-ins, watching | `live.md`, steps 7 to 10 | About 1 hour 15 minutes | Row 8 |
 | 10 | Send the app to both stores, and hold the release | O (F is part of it) | About 1 hour | Rows 4, 7 and 9, then the stores |
 | 11 | Put Airwallex's list of cards in, and look each card up | Q, step 5 | 15 minutes | Rows 2 and 6 |
@@ -461,6 +461,23 @@ Claude asks before the import's checks need fresh counts. Then:
    it asks, and press Enter. Wait for "Loaded" (10 to 60 minutes) and send Claude the counts it prints
    (`docs/deploy/rehearsal.md`, "Loading a copy of v1", says what you should see).
 4. AWS console, the same page as step 1: **Actions → Deactivate**.
+
+### S. What only a trial can answer (during the rehearsal, row 8, and the days after it)
+
+Claude tried the night with made-up data on its own machine. These need the real servers and people. Write down each time it took and
+send it to Claude, who puts it in `cutover.md`.
+
+| | What to try | Who | When | The clicks |
+|---|---|---|---|---|
+| 1 | **Stop the old app and open it again**, with a clock running. A no-go at 4 am rests on this | Whoever runs v1 | Once before the night, late in the evening: people can't use HiCoach meanwhile | `docs/migration/v1-findings.md`, section 5, to stop it. `cutover.md`, "If it is a no-go", steps 4 and 5, to open it |
+| 2 | **How long the last charges, the last payout and the last copy take** | The same person | The payout and a copy: any day before | The same section 5, steps 1 to 7 |
+| 3 | **Every `live` command**, with its time | Joshua | The rehearsal | `cutover.md`, "The night on one page", from the top. Each command is in its row |
+| 4 | **The jobs on, then off, then on again** | Joshua | Row 9, after the rehearsal is emptied, never while moved people are in it: they would get emails | GitHub → **Actions → Live → Run workflow**, on `main`. **The jobs**: `on`. **Run workflow**, then **Review deployments → live → Approve and deploy**. Open `https://api.hicoach.app/up/jobs`: "Jobs are running." Then the same with `off` |
+| 5 | **Going back a version, and forward again** | Joshua | Row 9 | `live.md`, "Going back to the version before" |
+| 6 | **One real card, held and then cancelled.** What does the dashboard call a payment that is held? | Joshua, and a coach who helps | Row 9, once the real Airwallex account is approved | In v2: save your own card and ask the coach for a lesson in 2 to 5 days. Airwallex's dashboard: find the payment, send Claude what it says beside it. In v2: take the request back. The jobs are on, so within 10 minutes the dashboard should show it cancelled |
+| 7 | **How long the stores take to show a release** | Joshua | Can't be tried before the release itself | None. Write down when you pressed Release, and when a phone first offered the update |
+
+Number 1 matters most. If nobody can try it, say so to Claude before the night is chosen: then the hour of the no-go is a guess.
 
 ### I. After the move to v2 is checked (15 minutes, once)
 

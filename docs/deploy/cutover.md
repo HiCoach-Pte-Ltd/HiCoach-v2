@@ -330,7 +330,7 @@ given that number. The import, the cards and the check then ran again from the s
 ## Going back
 
 **Joshua decides, nobody else.** Recommended, and his to confirm: **by 4 am**. If the check hasn't passed by then, it is a no-go. The old
-app was promised back at 5 am, and how long it takes to open again has never been measured.
+draft announcement says that HiCoach is off until 5 am, and how long it takes to open the old one again has never been measured.
 
 | You are at | Can you go back? | What can't be taken back | How |
 |---|---|---|---|
