@@ -45,7 +45,6 @@ works, for the ones that have a recommendation.
 | M123 | A student disputes a month of a weekly class at the bank: the same rule as for a package? | Yes |
 | M122 | A card that came across from the old app fails the first time: give the student until 24 hours before the lesson? | Yes |
 | P20 | Can a parent remove someone added by a parent they removed? | Yes |
-| P22 | Only people who approve payouts can switch off someone who approves payouts? | Yes |
 | P21 | Keep the names staff search for out of web addresses? | Yes |
 | P24 | Show the terms sentence on hicoach.app's sign-in box, as the app does? | Yes |
 | P27 | Only people who approve payouts can take one of them off the staff list? | Yes |
@@ -765,6 +764,7 @@ Nothing is waiting here now.
   "P21: keep them out" or "P21: leave it".
 - **P22. Who can switch off someone who approves payouts.** Today any staff member can. Recommended: only another
   person who approves payouts. Reply "P22: only approvers" or "P22: any staff".
+  Answered: only approvers, as recommended. Built.
 - **P23. Changing your own name.** The spec doesn't say. No screen offers it: a person gives their name once, at sign-up.
   The server would already accept a new one from anyone signed in. Recommended: yes, a "Your name" row in the student's
   Account and the coach's Settings, up to 80 characters. A coach's booking link and names on past records stay as they
