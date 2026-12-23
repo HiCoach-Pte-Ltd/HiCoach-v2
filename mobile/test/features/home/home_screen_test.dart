@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:hi_coach/app/providers.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/app/app.dart';
 import 'package:hi_coach/app/theme/hicoach_colors.dart';
@@ -82,7 +81,7 @@ TestApp appWith(
 }) => TestApp(
   token: 'tok',
   now: clock == null ? now ?? saturdayMorning : null,
-  overrides: [if (clock != null) clockProvider.overrideWithValue(clock)],
+  clock: clock,
   reply: (o) => switch ((o.method, o.path)) {
     (_, '/api/v1/me') => jsonReply(200, {'user': userJson()}),
     (_, '/api/v1/coach/home') =>
