@@ -456,6 +456,50 @@ module Disagreements
       end
     end
 
+    # The refund is made, its answer is lost and Airwallex's list doesn't show it; then another no ends it.
+    { "Airwallex's other no" => ->(fake, _) { fake.refuse_refund = true },
+      "the student's bank asking about the payment" => ->(_, payment) { payment.card_disputes.create!(airwallex_id: "dsp_1", stage: "RFI", status: "CHALLENGED", amount_cents: 8000, opened_at: Time.current) } }.each do |what, ends|
+      test "a refund nobody heard of, then #{what}: it can't be settled by hand as well" do
+        with_payments do |fake|
+          teach
+          disagree
+          decide("refunded-30")
+          fake.lose_answer = true
+          CardRefundsJob.perform_now
+          fake.lose_answer = false
+          ends.call(fake, refund.card_payment)
+          fake.stub(:find_refund, nil) { CardRefundsJob.perform_now }
+          assert_equal [ "failed", nil ], [ refund.status, refund.airwallex_id ]
+
+          settle = -> { assert_raises(Admin::Refused) { Payments::SendRefund.by_hand!(refund, note: "Sent by PayNow", by: staff, now: Time.current) }.message }
+          assert_match(/\AAirwallex may still have made this refund\. It can be marked as settled from /, settle.call)
+          travel 31.minutes
+          fake.stub(:find_refund, ->(*) { raise Payments::Unavailable, "down" }) { assert_match(/\AAirwallex couldn't be reached.+Nothing was marked/, settle.call) }
+          assert_match(/\AAirwallex made this refund after all/, settle.call)
+          assert_equal [ "sent", nil, [ 4000 ] ], [ refund.status, refund.settled_at, fake.refunds.values.map { _1[:amount_cents] } ]
+        end
+      end
+    end
+
+    test "a refund whose number Airwallex calls used, with nothing to show for it after a day, is for staff, who can settle it by hand" do
+      with_payments do |fake|
+        teach
+        disagree
+        decide("refunded-30")
+        fake.define_singleton_method(:create_refund) { |*, **| raise Payments::Unavailable.new("used", code: "duplicate_request", status: 400) }
+        CardRefundsJob.perform_now
+        travel 23.hours
+        CardRefundsJob.perform_now
+        assert_equal "starting", refund.status
+        travel 2.hours
+        CardRefundsJob.perform_now
+        assert_equal [ "failed", Payments::NOTHING_SHOWN, 1 ], [ refund.status, refund.failure_reason, CardRefund.waiting_for_staff.count ]
+        travel 31.minutes
+        Payments::SendRefund.by_hand!(refund, note: "Not at Airwallex. Refunded there by hand.", by: staff, now: Time.current)
+        assert refund.settled_by_hand?
+      end
+    end
+
     # Runs `other` in the middle of the decision: after staff's choice is checked, before what is owed is let go.
     def meanwhile(other)
       real = Credits::Settle.method(:new)

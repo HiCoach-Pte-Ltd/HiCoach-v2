@@ -141,6 +141,7 @@ class ClassMonthDisputeTest < ActionDispatch::IntegrationTest
 
       bank_says("CHARGEBACK", "LOST", "lost")
       assert_includes page.call, "S$36 of the month you paid isn't sent to your card, because your bank gave you S$108 of that payment back."
+      travel 31.minutes
       post by_hand, params: { note: "The bank gave back all of it." }
       assert_equal staff, refund.reload.settled_by
       assert_includes page.call, "S$36 of the month you paid was settled another way."
