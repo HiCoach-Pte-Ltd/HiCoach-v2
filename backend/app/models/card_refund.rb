@@ -29,9 +29,14 @@ class CardRefund < ApplicationRecord
   scope :failed, -> { where(status: "failed") }
 
   def failed? = status == "failed"
+  def done? = status == "done"
+  def under_way? = !failed? && !done?
 
   # The payment at Airwallex the money goes back from.
   def intent_id = (card_payment || class_month || package_purchase).intent_id
+
+  # Staff read "given back" only once it is: "standing" says how far it has come.
+  def label = done? ? "Given back to the card" : "To go back to the card"
 
   # Where it stands, in the words staff read.
   def standing

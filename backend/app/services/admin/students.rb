@@ -172,7 +172,10 @@ module Admin
         held = lesson.card_payments.find(&:held?) unless charged
         parts << "#{Copy.money(held.amount_cents)} held" if held
         parts << "#{Copy.money(charged.charged_cents)} charged" if charged
-        parts << "#{Copy.money(charged.refunded_cents)} given back" if charged&.refunded_cents&.positive?
+        refunds = charged ? charged.card_refunds.to_a : []
+        done, under_way = refunds.select(&:done?).sum(&:amount_cents), refunds.select(&:under_way?).sum(&:amount_cents)
+        parts << "#{Copy.money(done)} given back" if done.positive?
+        parts << "#{Copy.money(under_way)} being sent back" if under_way.positive?
         unpaid = lesson.unpaid_charge
         parts << "#{Copy.money(unpaid.amount_cents)} owed" if unpaid && !unpaid.paid?
         # "S$60 charged, 1 h of credit given back".
