@@ -81,13 +81,17 @@ class FamilyMoneyStoryTest < ActionDispatch::IntegrationTest
       perform_enqueued_jobs { Disagreements::Decide.new(report, choice: "refunded-30", decision: "Half.", by: staff, now: Time.current).call }
       told "S$40 goes back to your card."
       jobs
-      @costs[:chloe_1] = [ "S$80, S$40 back", "S$80 charged to your card, S$40 is going back", "S$80 charged, S$40 given back" ]
+      @costs[:chloe_1] = [ "S$80, S$40 back", "S$80 charged to your card, S$40 is going back", "S$80 charged, S$40 being sent back" ]
       everyone_reads spent: 4000
       @bank.refund_becomes(@bank.refunds.keys.sole, "ACCEPTED")
       travel_to t("2026-12-16 09:00")
       jobs
-      @costs[:chloe_1][1] = "S$80 charged to your card, S$40 went back"
+      @costs[:chloe_1] = [ "S$80, S$40 back", "S$80 charged to your card, S$40 went back", "S$80 charged, S$40 given back" ]
       everyone_reads spent: 4000
+      web_sign_in(:lisa, to: "/home/lessons/#{@lessons[:chloe_1]}")
+      get "/home/lessons/#{@lessons[:chloe_1]}"
+      sees "S$40 went back to your card. The bank can take some days to show it."
+      doesnt_see "goes back"
 
       # The hold is lost during the lesson and the card is declined at its end; then she pays.
       book :adam_1, mei, @adam, "2026-12-17 16:00", 90, at: "2026-12-16 15:00", held: "S$90"
@@ -267,6 +271,8 @@ class FamilyMoneyStoryTest < ActionDispatch::IntegrationTest
     reset!
     perform_enqueued_jobs { post "/api/v1/coach/bookings/#{@lessons[name]}/accept", headers: auth(coach == daniel ? :daniel : :other_coach) }
     assert_response :ok
+    booked = app_reads("lessons/#{@lessons[name]}")["lines"].join(" ")
+    held ? assert_includes(booked, "#{held} is held on your card, not taken. It is charged when the lesson ends.") : assert_not_includes(booked, "held")
   end
 
   def cancel(name, cost)
@@ -381,8 +387,8 @@ class FamilyMoneyStoryTest < ActionDispatch::IntegrationTest
     sees "Spent: #{Copy.money(spent)}."
     rows = css_select("#payments tbody tr").map { |row| row.css("td").map { _1.text.squish } }
     of_year = rows.select { _1.first.include?(Time.current.in_time_zone.year.to_s) }
-    taken = of_year.select { |row| TAKEN.include?(row[3][/\A(.*?)(?: Giving back|\z)/, 1]) }
-    back = of_year.sum { |row| row[3].scan(/Giving back S\$([\d.]+)/).sum { |(amount)| (amount.to_r * 100).to_i } }
+    taken = of_year.select { |row| TAKEN.include?(row[3][/\A(.*?)(?: Giv(?:ing|en) back|\z)/, 1]) }
+    back = of_year.sum { |row| row[3].scan(/Giv(?:ing|en) back S\$([\d.]+)/).sum { |(amount)| (amount.to_r * 100).to_i } }
     assert_equal spent, taken.sum { cents_in(_1[2]) } - back, "staff's list of payments"
     assert_equal held, rows.select { _1[3] == "Held, not taken" }.sum { cents_in(_1[2]) }, "what staff read as held"
     past = css_select("#past tbody tr").to_h { |row| row.css("td").map { _1.text.squish }.values_at(0, -1) }
