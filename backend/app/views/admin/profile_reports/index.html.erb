@@ -3,10 +3,10 @@
 
 <nav class="admin-tabs" aria-label="Coach reports">
   <%= link_to "All coaches", admin_coaches_path %>
-  <%= link_to admin_profile_reports_path, class: ("is-current" if @view == "reported") do %>
+  <%= link_to admin_profile_reports_path, open_tab(@view == "reported") do %>
     Reported <span class="admin-count"><%= @reported_count %></span>
   <% end %>
-  <%= link_to "Dealt with", admin_profile_reports_path(view: "dealt_with"), class: ("is-current" if @view == "dealt_with") %>
+  <%= link_to "Dealt with", admin_profile_reports_path(view: "dealt_with"), open_tab(@view == "dealt_with") %>
 </nav>
 
 <% if @view == "reported" %>
@@ -29,7 +29,7 @@
       <% @reports.each do |report| %>
         <tr>
           <td><%= link_to report.coach_profile.user.name, admin_coach_path(report.coach_profile), class: "admin-review-author" %></td>
-          <td><%= render "admin/shared/person", user: report.reporter %></td>
+          <td><%= person_link report.reporter, class: "admin-review-author" %></td>
           <td class="admin-text"><%= report.reason %></td>
           <td><%= sg_time(report.created_at) %></td>
           <td class="admin-actions"><%= render "admin/chat_reports/state", report: report %></td>
@@ -38,4 +38,5 @@
     </tbody>
   </table>
   </div>
+  <%= cut_short @reports, "last", link_to("Show all", admin_profile_reports_path(view: @view, all: 1)) if @view == "dealt_with" %>
 <% end %>

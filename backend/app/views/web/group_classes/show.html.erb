@@ -57,10 +57,10 @@
     </div>
   <% end %>
 
-  <% @page.waiting_for_bank.each do |waiting| %>
+  <% @page.payments_waiting.each do |waiting| %>
     <div class="web-ask">
       <p class="web-box-lead"><%= waiting.line %></p>
-      <a class="web-button" href="<%= "#{waiting.path}?#{{ return_to: request.path }.to_query}" %>"><%= waiting.button %></a>
+      <a class="web-button" href="<%= "#{waiting.path}?#{{ return_to: request.fullpath }.to_query}" %>"><%= waiting.button %></a>
     </div>
   <% end %>
 
@@ -131,7 +131,10 @@
     </script>
   <% end %>
 
-  <% if @page.can_join? %>
+  <% own_class = current_user && current_user.id == @page.coach.user_id %>
+  <% if own_class && (@page.can_join? || @page.can_wait?) %>
+    <div class="web-lines"><p><%= Copy.refusal("class_own") %></p></div>
+  <% elsif @page.can_join? %>
     <% if current_user.nil? %>
       <div class="web-sign-in-box">
         <%= render "web/shared/sign_in", heading: "Sign in to join", return_to: request.path %>
@@ -147,7 +150,7 @@
         <a class="web-button" href="<%= @page.card_page %>">Add a card to join</a>
       </div>
     <% else %>
-      <%= form_with url: "/g/#{@group_class.shared_code}/join", method: :post, class: "web-box web-form" do %>
+      <%= form_with url: "/g/#{@group_class.shared_code}/join", method: :post, class: "web-box web-form", data: { keep: current_user.id } do %>
         <%= render "who", label: "Who is joining?", myself: @page.myself_ticked?, service: GroupClasses::Join %>
         <% if @page.weekly_line %>
           <p class="web-money"><%= @page.weekly_line %></p>
@@ -185,7 +188,7 @@
   <%# Message, the coach's page and, with a place, cancelling it, as the app's action tiles (the coach's own
       page has none of them). Each Cancel opens a pop-up that asks first (HTML popover, no script). %>
   <% leavers = state == :joined ? @page.my_learners : [] %>
-  <% chat_path, coach_page_path = @page.chat_path, @page.coach_page_path unless current_user && current_user.id == @page.coach.user_id %>
+  <% chat_path, coach_page_path = @page.chat_path, @page.coach_page_path unless own_class %>
   <% if chat_path || coach_page_path || leavers.any? || @page.no_show_buttons.any? %>
     <div class="web-actions" role="group" aria-label="About this class">
       <% if chat_path %>
@@ -203,14 +206,16 @@
     </div>
   <% end %>
   <% leavers.each do |learner| %>
-    <div id="leave-<%= learner.id %>" popover role="dialog" tabindex="-1" autofocus class="web-popover" aria-labelledby="leave-<%= learner.id %>-title">
+    <div id="leave-<%= learner.id %>" popover role="dialog" tabindex="-1" autofocus class="web-popover" aria-labelledby="leave-<%= learner.id %>-title" aria-describedby="leave-<%= learner.id %>-lines leave-<%= learner.id %>-after">
       <h2 class="web-popover-title" id="leave-<%= learner.id %>-title"><%= learner.question %></h2>
-      <% if learner.note %>
-        <p class="web-intro"><%= learner.note %></p>
-      <% end %>
-      <% if learner.cost %>
-        <p class="web-error"><%= learner.cost %></p>
-      <% end %>
+      <div id="leave-<%= learner.id %>-lines">
+        <% if learner.note %>
+          <p class="web-intro"><%= learner.note %></p>
+        <% end %>
+        <% if learner.cost %>
+          <p class="web-error"><%= learner.cost %></p>
+        <% end %>
+      </div>
       <%= form_with url: "/g/#{@group_class.shared_code}/leave", method: :post, class: "web-form" do %>
         <%= hidden_field_tag :learner_id, learner.id, id: nil %>
         <% if @week %><%= hidden_field_tag :week, params[:week], id: nil %><% end %>
@@ -219,7 +224,8 @@
         <% end %>
       <% end %>
       <button type="button" class="web-link-button web-popover-close" popovertarget="leave-<%= learner.id %>" popovertargetaction="hide"><%= @page.keep_button(learner) %></button>
-      <p class="web-hint web-center"><%= @page.leave_line(learner) %></p>
+      <p class="web-hint web-center" id="leave-<%= learner.id %>-after"><%= @page.leave_line(learner) %></p>
     </div>
   <% end %>
 </div>
+<%= render "web/shared/keep_script" %>

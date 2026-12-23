@@ -168,6 +168,17 @@ class SwitchedOffTest < ActiveJob::TestCase
     assert_equal off, state(lessons(:alex_next_sunday))
   end
 
+  test "a move asked for a week of a weekly lesson that has started goes with the weekly lesson, and isn't one the coach missed" do
+    chen = users(:sarah_chen)
+    started = lessons(:sarah_chen_dec_17)
+    starts_at = t("2026-12-18 19:00")
+    move = RescheduleRequest.create!(lesson: started, requested_by: chen, scope: "this_lesson", status: "waiting",
+                                     new_starts_at: starts_at, new_ends_at: starts_at + 1.hour)
+    travel_to started.starts_at + 10.minutes
+    switch_off(chen)
+    assert_equal [ "confirmed", "withdrawn" ], [ started.reload.status, move.reload.status ]
+  end
+
   test "a place in a group class is given up free: its hold is let go and the others are charged as usual" do
     # Neither has a lesson booked that would be held for as well.
     [ sarah, users(:james_wu) ].each { give_card(_1) }
@@ -207,6 +218,7 @@ class SwitchedOffTest < ActiveJob::TestCase
       assert_equal "cancelled", member.reload.status
       assert_empty GroupClassPlace.where(learner: learners(:marcus), status: "confirmed")
       assert_equal "active", series.reload.status, "the class goes on for the others"
+      assert_equal 1, told(daniel, "class_left").size, "once for the weekly class, not for each of its weeks"
 
       travel_to t("2026-12-31 03:23")
       GroupClasses::ExtendWeekly.new(series, now: Time.current).call
@@ -880,6 +892,15 @@ class SwitchedOffTest < ActiveJob::TestCase
 
     switch_off(sarah)
     assert_equal "left", wait.reload.status
+  end
+
+  test "a place just being given to them from the waiting list is taken back" do
+    group_class = make_class(by: coach_profiles(:mei), starts_at: "2026-12-21T08:00:00+08:00")
+    place = group_class.place_for(learners(:sarah_koh), sarah)
+    place.update!(payer: sarah, status: "giving")
+
+    switch_off(sarah)
+    assert_equal "cancelled", place.reload.status
   end
 
   # Chloe has a login of her own, and her mother Lisa pays. Chloe's login is switched off; Lisa's isn't.

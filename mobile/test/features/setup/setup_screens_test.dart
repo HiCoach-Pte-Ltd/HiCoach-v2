@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart'
         DecorationPosition,
         FilledButton,
         Size,
+        SnackBar,
         TextButton,
         TextField,
         ValueKey;
@@ -134,6 +135,46 @@ void main() {
       expect(find.text('2 of 6 done'), findsOneWidget);
     });
 
+    testPhone('after Skip the main button offers the step after it; Back does '
+        'not skip', (t) async {
+      await open(t, setupApp());
+      await t.tap(find.text('Add your photo and video'));
+      await t.pumpAndSettle();
+      await t.tap(find.byTooltip('Back'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Add your photo and video'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Skip'));
+      await t.pumpAndSettle();
+      expect(find.text('Add your photo and video'), findsNothing);
+      expect(find.text('Set your rate'), findsOneWidget);
+      expect(find.bySemanticsLabel('Rate and packages, next'), findsOneWidget);
+    });
+
+    testPhone('with only skipped steps left, the main button goes Home', (
+      t,
+    ) async {
+      final setup = readExample('coach_setup')! as Map<String, dynamic>;
+      for (final s in setup['steps'] as List) {
+        (s as Map)['done'] = s['key'] != 'photo_video';
+      }
+      final photo = (setup['steps'] as List)[2] as Map;
+      photo['line'] = 'Add your showcase video';
+      final app = setupApp(
+        replies: {('GET', '/api/v1/coach/setup'): (_) => jsonReply(200, setup)},
+      );
+      await open(t, app);
+      // The photo is there already: the button asks for the video alone.
+      expect(find.text('Add your photo and video'), findsNothing);
+      await t.tap(find.widgetWithText(FilledButton, 'Add your showcase video'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Skip'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Go to Home'));
+      await t.pumpAndSettle();
+      expect(find.text('Morning, Daniel'), findsOneWidget);
+    });
+
     testPhone('a step row opens that step', (t) async {
       final app = setupApp();
       await open(t, app);
@@ -177,7 +218,7 @@ void main() {
         },
       );
       await open(t, app);
-      expect(find.text("Couldn't load this step."), findsOneWidget);
+      expect(find.text("Couldn't load this page."), findsOneWidget);
       fail = false;
       await t.tap(find.text('Try again'));
       await t.pumpAndSettle();
@@ -203,6 +244,19 @@ void main() {
       expect(app.requestsTo('POST', '/api/v1/coach/sports').single.data, {
         'sport_id': _badminton,
       });
+    });
+
+    testPhone('only a sport with a rate says to tap it to change the rate', (
+      t,
+    ) async {
+      final app = setupApp(
+        replies: {
+          ('GET', '/api/v1/coach/sports'): (_) => jsonReply(200, _oneUnrated()),
+        },
+      );
+      await open(t, app, Routes.setupSport);
+      expect(find.textContaining('to change its rate'), findsNothing);
+      expect(find.textContaining('You set your rate later.'), findsOneWidget);
     });
 
     testPhone('a sport typed in is sent by name; a refusal shows its '
@@ -322,7 +376,8 @@ void main() {
       await open(t, app, Routes.setupSport);
       await t.tap(find.text('Save and continue'));
       await t.pumpAndSettle();
-      expect(find.text('Sports saved'), findsOneWidget);
+      // The path says the step is done; a bar would cover its button.
+      expect(find.byType(SnackBar), findsNothing);
       expect(find.text('2 of 6 done'), findsOneWidget);
     });
   });
@@ -352,7 +407,6 @@ void main() {
         {'hourly_rate_cents': 7000, 'applies_to': 'new_bookings'},
       );
       expect(app.requestsTo('PATCH', '/api/v1/coach/sports/$_tennis'), isEmpty);
-      expect(find.text('Rate saved'), findsOneWidget);
       expect(find.text('2 of 6 done'), findsOneWidget);
     });
 
@@ -496,7 +550,71 @@ void main() {
           {'starts': '17:00', 'ends': '21:00'},
         ],
       });
-      expect(find.text('Weekly hours saved'), findsOneWidget);
+      expect(find.text('Get set up'), findsOneWidget);
+    });
+
+    testPhone('To is always an hour or more after From', (t) async {
+      final app = setupApp();
+      await open(t, app, Routes.setupHours);
+      await t.tap(find.text('Fri'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Add hours'));
+      await t.pumpAndSettle();
+      Future<void> pick(String was, String now) async {
+        await t.tap(find.text(was).last);
+        await t.pumpAndSettle();
+        await t.ensureVisible(find.text(now).last);
+        await t.pumpAndSettle();
+        await t.tap(find.text(now).last);
+        await t.pumpAndSettle();
+      }
+
+      // 9:00 am to 12:00 pm: a later From takes To along.
+      await pick('9:00 am', '12:30 pm');
+      expect(find.text('1:30 pm'), findsOneWidget);
+      await t.tap(find.text('1:30 pm'));
+      await t.pumpAndSettle();
+      expect(find.text('1:00 pm'), findsNothing);
+      await t.tap(find.text('2:00 pm').last);
+      await t.pumpAndSettle();
+      await t.tap(find.text('Done'));
+      await t.pumpAndSettle();
+      expect(find.text('12:30 pm – 2:00 pm'), findsOneWidget);
+    });
+
+    testPhone('hours changed and not saved are asked about before leaving', (
+      t,
+    ) async {
+      final app = setupApp();
+      await open(t, app, Routes.setupHours);
+      // A day opened and left as it was is no change.
+      await t.tap(find.text('Mon'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Done'));
+      await t.pumpAndSettle();
+      await t.tap(find.byTooltip('Back'));
+      await t.pumpAndSettle();
+      expect(find.text('Get set up'), findsOneWidget);
+
+      await t.tap(find.text('Weekly hours'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Mon'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Day off').last);
+      await t.pumpAndSettle();
+      await t.tap(find.text('Done'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Skip'));
+      await t.pumpAndSettle();
+      expect(find.text('Leave without saving?'), findsOneWidget);
+      await t.tap(find.text('Keep editing'));
+      await t.pumpAndSettle();
+      expect(find.text('Save and continue'), findsOneWidget);
+      await t.tap(find.byTooltip('Back'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Leave'));
+      await t.pumpAndSettle();
+      expect(find.text('Get set up'), findsOneWidget);
     });
 
     testPhone('a day works from the keyboard and with a screen reader', (

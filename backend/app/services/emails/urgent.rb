@@ -115,9 +115,10 @@ module Emails
       end
     end
 
-    # Booked, not over, and with no money held or taken for it.
+    # Booked, not over, with no money held or taken for it, and not paid for with credit got since.
     def self.needs_money?(lesson, now)
-      lesson&.status == "confirmed" && lesson.ends_at > now && !lesson.card_payments.exists?(status: %w[held charged])
+      lesson&.status == "confirmed" && lesson.ends_at > now && !lesson.card_payments.exists?(status: %w[held charged]) &&
+        Lessons::Payment.new(lesson, now: now).card_cents.positive?
     end
 
     # The same package was bought after the notice, as Home asks before it offers it again (Student::Home).
@@ -126,7 +127,7 @@ module Emails
       PackagePurchase.paid.where.not(id: ended).exists?(payer_id: notification.user_id, package_id: ended.select(:package_id),
                                                         paid_at: notification.created_at..)
     end
-    private_class_method :needs_money?, :bought_since?
+    private_class_method :bought_since?
 
     def self.message(notification)
       if PACKAGE_KINDS.include?(notification.kind)
@@ -231,14 +232,17 @@ module Emails
                   button: "Add your card", url: WebAddress.url("account/card"))
     end
 
-    # The same for several lessons at once: each with the time it needs the card by, or what is taken for it.
+    # The same for several lessons at once: each with the time it needs the card by, or what is taken for it. One that
+    # has its money or was cancelled since is left out.
     def cards_missing
       lessons = Lesson.where(id: @data["lessons"].pluck("id")).includes(:learner, coach_profile: :user).index_by(&:id)
+      asks = @data["lessons"].select { self.class.needs_money?(lessons[_1["id"]], Time.current) }.presence || @data["lessons"]
+      one = asks.one?
       why, card, button = @data["declined"] ? [ "Your card was declined", "another card", "Add a new card" ] :
                                               [ "Your card didn't move over from the old HiCoach app", "your card", "Add your card" ]
-      Message.new(subject: "Add #{card} for #{@data['lessons'].size} lessons",
-                  lines: [ "#{why}. These lessons need #{@data['declined'] ? 'another one' : 'one'}:",
-                           *@data["lessons"].filter_map { |ask| (lesson = lessons[ask["id"]]) && lesson_needs_card(lesson, ask) } ],
+      Message.new(subject: "Add #{card} for #{asks.size} #{one ? 'lesson' : 'lessons'}",
+                  lines: [ "#{why}. #{one ? 'This lesson needs' : 'These lessons need'} #{@data['declined'] ? 'another one' : 'one'}:",
+                           *asks.filter_map { |ask| (lesson = lessons[ask["id"]]) && lesson_needs_card(lesson, ask) } ],
                   button: button, url: WebAddress.url("account/card"))
     end
 

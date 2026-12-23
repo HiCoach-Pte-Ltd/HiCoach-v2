@@ -5,15 +5,17 @@
   You can leave a lesson as it is, give all or part of it back to the student, or charge a lesson that was cancelled
   because the coach didn't show up. Money that goes back to a card comes off the coach's wallet in full, card fee included.
   Only the student or the coach can open one: "Report" on the lesson, in the app or on hicoach.app, until 48 hours after it ends.
-  <% unless @approver %>Only staff named to approve payouts can decide.<% end %></p>
+  <% unless @approver %>Only staff named to approve payouts can decide.<%= ask_an_approver %><% end %></p>
 
 <% if @failed.any? %>
   <h2 class="admin-subtitle">Refunds that didn't go through</h2>
+  <% unless @approver %><p class="admin-hint">Only staff named to approve payouts can send one again.<%= ask_an_approver %></p><% end %>
   <% @failed.each do |refund| %>
     <section class="admin-card">
       <% if (month = refund.class_month) %>
-        <p><strong><%= Copy.money(refund.amount_cents) %> to <%= month.payer.name %>'s card</strong>, for a class
-          <%= month.coach_profile.user.name %> cancelled in <%= month.name %>, which was paid monthly. The coach isn't paid for it.</p>
+        <p><strong><%= Copy.money(refund.amount_cents) %> to <%= month.payer.name %>'s card</strong>,
+          <% if month.paid? %>for a class <%= month.coach_profile.user.name %> cancelled in <%= month.name %>, which was paid monthly. The coach isn't paid for it.
+          <% else %>for a month of a weekly class with <%= month.coach_profile.user.name %> that was given up. No place was given for it.<% end %></p>
       <% elsif (purchase = refund.package_purchase) %>
         <% to = purchase.paynow? ? "bank account" : "card" %>
         <% if purchase.paid? %>
@@ -28,13 +30,28 @@
           <%= refund.lesson.coach_profile.user.name %> on <%= sg_time(refund.lesson.starts_at) %>. It is already off the coach's wallet.</p>
       <% end %>
       <p class="admin-text"><%= refund.failure_reason %></p>
-      <% if @approver %>
+      <% if (why = Payments::Chargeback.why_no_refund(refund)) %>
+        <p class="admin-note"><%= why %></p>
+      <% elsif @approver %>
         <% payer = (month || refund.package_purchase || refund.lesson).payer %>
         <% ask = "Send #{Copy.money(refund.amount_cents)} back to #{payer.name}'s #{refund.package_purchase&.paynow? ? 'bank account' : 'card'} again? It can't be taken back." %>
         <%= button_to "Send it again", if month then month_refund_again_admin_disagreements_path(refund.id)
                                        elsif purchase then refund_again_admin_coach_removal_path(purchase.coach_profile_id, refund.id)
                                        else refund_again_admin_disagreement_path(refund.lesson.disagreement)
                                        end, class: "admin-button", form: { onsubmit: "return confirm('#{j ask}')" } %>
+      <% end %>
+      <% if @approver && Payments::Chargeback.can_settle?(refund) %>
+        <details>
+          <summary>Settled another way?</summary>
+          <%= form_with url: refund_by_hand_admin_disagreements_path(refund.id), method: :post, class: "admin-stack-form",
+                        html: { onsubmit: "return confirm('#{j "Mark #{Copy.money(refund.amount_cents)} as settled by hand? HiCoach sends no money for it, now or later."}')" } do %>
+            <label class="admin-field">
+              <span class="admin-label">What did you check at Airwallex, and how was it settled? Only staff read this.</span>
+              <textarea name="note" rows="2" required maxlength="<%= Payments::SendRefund::NOTE_LENGTH %>"></textarea>
+            </label>
+            <button type="submit" class="admin-button admin-button-secondary">Mark as settled by hand</button>
+          <% end %>
+        </details>
       <% end %>
     </section>
   <% end %>
@@ -76,11 +93,11 @@
     <% if @approver %>
       <%= form_with url: decide_admin_disagreement_path(disagreement), method: :post, class: "admin-stack-form",
                     html: { onsubmit: "return confirm(this.choice.selectedOptions[0].text + '? This is final, and both sides are told.')" } do %>
-        <% back = Disagreements::GiveBack.new(lesson, now: @now) %>
+        <% back = Disagreements::GiveBack.new(lesson, now: @now, still_to_charge: @still_to_charge.include?(lesson.id)) %>
         <% typed = params[:id] == disagreement.id ? params : {} %>
         <label class="admin-field">
           <span class="admin-label">Decision</span>
-          <%= select_tag :choice, options_for_select(Disagreements::Decide.choices(disagreement, now: @now), typed[:choice]),
+          <%= select_tag :choice, options_for_select(Disagreements::Decide.choices(disagreement, now: @now, back: back), typed[:choice]),
                          prompt: "Pick one", required: true, id: "choice-#{disagreement.id}" %>
         </label>
         <% if (note = back.problem || back.credit_note) %><p class="admin-muted"><%= note %></p><% end %>
@@ -117,4 +134,23 @@
   <% if @decided_count > @decided.size %>
     <p class="admin-hint">The last <%= @decided.size %> are shown. <%= link_to "All #{@decided_count} decided", admin_disagreements_path(decided: "all", anchor: "decided") %></p>
   <% end %>
+<% end %>
+
+<% if @by_hand.any? %>
+  <h2 class="admin-subtitle" id="by-hand">Refunds settled by hand</h2>
+  <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Refunds settled by hand">
+  <table class="admin-table admin-table-quiet">
+    <thead><tr><th>Amount</th><th>Student</th><th>What was checked</th><th>Marked</th></tr></thead>
+    <tbody>
+      <% @by_hand.each do |refund| %>
+        <tr>
+          <td><%= Copy.money(refund.amount_cents) %></td>
+          <td><%= person_link refund.paid.payer %></td>
+          <td class="admin-text"><%= refund.settled_note %></td>
+          <td><%= sg_time(refund.settled_at) %>, <%= refund.settled_by.name %></td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+  </div>
 <% end %>

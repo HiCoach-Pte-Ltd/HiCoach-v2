@@ -4,6 +4,7 @@
 #   transfer first, so nothing is sent twice).
 # - A payout with Airwallex is asked after, in case Airwallex's message about it never came; so is
 #   one paid in the last few days, because a coach's bank can still turn a paid transfer away.
+# - One that fails for a reason nobody expected is reported, and the rest are still sent and asked after.
 class PayoutsJob < ApplicationJob
   queue_as :default
 
@@ -29,5 +30,7 @@ class PayoutsJob < ApplicationJob
     yield
   rescue Payments::Unavailable => e
     Rails.logger.warn("PayoutsJob: payout #{payout.id} left for the next run: #{e.message}")
+  rescue StandardError => e
+    Rails.error.report(e, handled: true, context: { payout_not_brought_up_to_date: "Payout #{payout.id}" })
   end
 end

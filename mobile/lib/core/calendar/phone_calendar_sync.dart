@@ -213,9 +213,10 @@ class PhoneCalendarSync {
   /// /api/v1/calendar/phone`), [replace] taking it over from Google Calendar
   /// or another iPhone, then brings the phone up to date at once. Throws
   /// ApiError (`409 calendar_other_on` without [replace]). Asks nothing of
-  /// iOS: the screen has asked first.
-  Future<void> turnOn({required bool replace}) async {
-    await _ref
+  /// iOS: the screen has asked first. Gives the server's notice when lessons
+  /// may still be in the Google Calendar it replaced.
+  Future<String?> turnOn({required bool replace}) async {
+    final json = await _ref
         .read(apiClientProvider)
         .put(
           '/api/v1/calendar/phone',
@@ -223,6 +224,33 @@ class PhoneCalendarSync {
         );
     await _memo.write(appleCalendarOn);
     unawaited(run());
+    return json['notice'] as String?;
+  }
+
+  /// How long the phone may take to say what the HiCoach calendar holds.
+  static const lookWait = Duration(seconds: 2);
+
+  /// Whether events the person added go with this phone's HiCoach calendar;
+  /// true also when the phone can't tell.
+  Future<bool> ownEventsGo() async {
+    try {
+      if (await _phone.access() != CalendarAccess.full) return true;
+      return await _phone.holdsOwnEvents().timeout(lookWait) ?? true;
+    } on Object {
+      return true;
+    }
+  }
+
+  /// Whether signing out takes a HiCoach calendar off this phone with events
+  /// the person added.
+  Future<bool> signingOutTakesOwnEvents() async {
+    try {
+      return _phone.available &&
+          await _memo.read() == appleCalendarOn &&
+          await ownEventsGo();
+    } on Object {
+      return false; // Nothing is taken then either (signedOut).
+    }
   }
 
   /// Turns Apple Calendar off (`DELETE /api/v1/calendar/phone`; already off

@@ -62,7 +62,7 @@ void main() {
     (
       "what isn't paid, then its button",
       Routes.studentCard,
-      ['S\$80 to pay', 'S\$80 for your lesson', 'Approve', "You can't book"],
+      ['S\$80 to pay', "S\$80 for Chloe's lesson", 'Approve', "You can't book"],
     ),
   ]) {
     testAt('reads $name', _tall, 1, (t) async {

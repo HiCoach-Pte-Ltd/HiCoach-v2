@@ -54,6 +54,15 @@ class ReminderMailerTest < ActionMailer::TestCase
     end
   end
 
+  # Ink on a mail app's own dark background can't be read, so every email brings its own.
+  test "every email sets its background with its text's colours, for a mail app in dark mode" do
+    [ email_for("lesson_unpaid", amount_cents: 8000), CodeMailer.code("a@example.sg", "Marcus", "482913", EmailCodes::PURPOSES["password_reset"]) ].each do |mail|
+      page = Nokogiri::HTML5(mail.html_part.body.to_s)
+      assert_select page, "meta[name=color-scheme][content=light]"
+      page.css("p").each { |line| assert line.ancestors("div[style*='background: #FFFFFF']").any?, line.text }
+    end
+  end
+
   test "a lesson that isn't paid for: how much, and that booking waits for it" do
     mail = email_for("lesson_unpaid", amount_cents: 8000)
     assert_equal "Your lesson on Sat 12 Dec isn't paid for yet", mail.subject
@@ -240,11 +249,28 @@ class ReminderMailerTest < ActionMailer::TestCase
     assert_not sent_after?(unpaid) { charge.update!(paid_at: Time.current) }
   end
 
+  test "an email whose turn comes late isn't sent once credit pays for the whole lesson" do
+    asks = [ record("lesson_needs_approval", approve_by: "2026-12-11T09:00:00+08:00", amount_cents: 8000), record("lesson_hold_lost", amount_cents: 8000),
+             record("lesson_card_missing", add_by: "2026-12-11T09:00:00+08:00") ]
+    credit = ->(minutes) do
+      Credits::TopUp.call(CreditBatch.create!(payer: marcus, coach_profile: lesson.coach_profile, sport: lesson.sport, source: "waiver", minutes: minutes,
+                                              added_at: Time.current, expires_on: Date.new(2027, 12, 1)))
+    end
+    credit.(30)
+    asks.each { assert sent_after?(_1) { }, "#{_1.kind}: the card still pays part" }
+    credit.(lesson.duration_minutes)
+    asks.each { assert_not sent_after?(_1) { }, "#{_1.kind}: credit pays for it all" }
+  end
+
   test "several lessons that need a card: the email goes while one of them still does" do
     other = create_confirmed(learner: :marcus, starts_at: t("2026-12-14 09:00"), ends_at: t("2026-12-14 10:00"))
     ask = { add_by: "2026-12-11T09:00:00+08:00" }
     notice = record("lesson_card_missing", **ask, lessons: [ { id: lesson.id, **ask }, { id: other.id, **ask } ])
     assert sent_after?(notice) { lesson.update_columns(status: "cancelled") }
+    mail = ActionMailer::Base.deliveries.last
+    assert_equal "Add your card for 1 lesson", mail.subject
+    assert_includes mail.text_part.body.to_s.squish, "This lesson needs one: Your lesson with Daniel on Mon 14 Dec, 9:00 am is cancelled if there is no card by"
+    assert_not_includes mail.text_part.body.to_s, Copy.day_time(lesson.starts_at)
     assert_not sent_after?(notice) { paid_for("held", lesson: other) }
   end
 

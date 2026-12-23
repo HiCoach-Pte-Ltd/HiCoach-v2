@@ -37,6 +37,16 @@ class User < ApplicationRecord
     BlockedWords.check!(name, code: "invalid_name")
     name
   end
+
+  # Takes the name the person typed (given_name), for the login and for their own learner, the name their coaches
+  # see on lessons and in the student list. Their children keep theirs.
+  def take_name!(text)
+    name = self.class.given_name(text)
+    transaction do
+      update!(name: name, name_needed: false)
+      learners.each { _1.update!(name: name) }
+    end
+  end
   # "+6591234567" (WhatsappNumber.normalize); nil until the person has been asked.
   validates :whatsapp_number, format: { with: WhatsappNumber::FORMAT }, allow_nil: true
   validate :roles_are_known
@@ -56,8 +66,6 @@ class User < ApplicationRecord
   end
 
   # Brought over from the old app by the v1 import (Import::V1::People records each one).
-  # shortcut: v1_imports has no index on v2_id; this reads the whole table, which holds one row per
-  # moved record. Add an index on (v2_table, v2_id) if a check that calls this becomes slow.
   def moved_from_v1?
     V1Import.exists?(v2_table: "users", v2_id: id)
   end

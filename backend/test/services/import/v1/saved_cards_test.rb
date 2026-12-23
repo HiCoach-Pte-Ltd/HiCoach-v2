@@ -32,7 +32,8 @@ class Import::V1::SavedCardsTest < ActiveSupport::TestCase
     assert_includes words, "of those 5, in v2: 4 logins moved, 1 with a card, 3 still without one"
     ids = %i[chloe tom ben].map { moved(_1).id }.sort
     assert_includes words, "v2 login ids without one: #{ids.join(', ')}"
-    assert_no_match(/oldapp|Lisa|Chloe|pm_|cus_|4242/i, words)
+    # Without the ids: they are random, and one can hold "4242" by chance.
+    assert_no_match(/oldapp|Lisa|Chloe|pm_|cus_|4242/i, words.remove(*ids))
   end
 
   test "it writes nothing" do

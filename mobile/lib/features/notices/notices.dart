@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/providers.dart';
 import '../../core/auth/session_controller.dart';
 import '../../core/models/json_fields.dart';
+import '../../core/offline/last_loaded.dart';
 
 const _notices = '/api/v1/notifications';
 
@@ -80,8 +81,17 @@ class UnreadNotices extends Notifier<int> {
     return 0;
   }
 
+  /// The last [refresh] got no answer at all.
+  bool noConnection = false;
+
   void set(int count) {
     if (ref.mounted && count >= 0) state = count;
+  }
+
+  /// Tells the server a notice was opened, and takes the number it leaves.
+  Future<void> markRead(String id) async {
+    final answer = await ref.read(apiClientProvider).post('$_notices/$id/read');
+    set(jsonInt(answer, 'unread'));
   }
 
   /// Asks the API again, and tells [newsProvider] the mark that comes along
@@ -92,6 +102,7 @@ class UnreadNotices extends Notifier<int> {
   Future<bool> refresh() async {
     try {
       final answer = await ref.read(apiClientProvider).get('$_notices/unread');
+      noConnection = false;
       set(jsonInt(answer, 'unread'));
       // Newer than the number: a backend from before it sends none.
       if (ref.mounted && answer.containsKey('news_mark')) {
@@ -106,7 +117,8 @@ class UnreadNotices extends Notifier<int> {
         }
       }
       return true;
-    } on Object {
+    } on Object catch (e) {
+      noConnection = isNoConnection(e);
       return false;
     }
   }
@@ -232,10 +244,8 @@ class NoticesController extends AsyncNotifier<NoticeList> {
       );
     }
     final unread = ref.read(unreadNoticesProvider.notifier);
-    final api = ref.read(apiClientProvider);
     try {
-      final answer = await api.post('$_notices/${notice.id}/read');
-      unread.set(jsonInt(answer, 'unread'));
+      await unread.markRead(notice.id);
     } on Object {
       if (ref.mounted) ref.invalidateSelf();
       await unread.refresh();

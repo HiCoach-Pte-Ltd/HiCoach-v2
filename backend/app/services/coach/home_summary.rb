@@ -11,7 +11,7 @@ module Coach
 
     def call
       {
-        coach: { first_name: @coach.user.name.split.first, photo_url: @coach.photo_link },
+        coach: { first_name: Copy.first_name(@coach.user.name), photo_url: @coach.photo_link },
         today: { date: today.iso8601, lessons: LessonCard.for_list(todays_lessons.to_a, now: @now),
                  group_classes: GroupClasses::Card.between(@coach, day_start, day_start + 1.day, now: @now),
                  next_lesson: next_lesson_card, next_class: next_class_card },

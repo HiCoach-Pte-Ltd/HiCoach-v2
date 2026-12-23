@@ -155,7 +155,7 @@ class _StudentChildrenScreenState extends ConsumerState<StudentChildrenScreen> {
         return ref.refresh(childrenProvider.future);
       },
       band: StudentPageBand(
-        when: screen?.title,
+        when: screen?.title ?? 'Your children',
         about: screen?.intro,
         back: Routes.studentAccount,
       ),
@@ -331,6 +331,7 @@ class _ChildCardState extends State<_ChildCard> {
           HcTextField(
             label: words.name,
             controller: _name,
+            saved: child.name,
             enabled: on,
             maxLength: widget.nameMax,
             textCapitalization: TextCapitalization.words,

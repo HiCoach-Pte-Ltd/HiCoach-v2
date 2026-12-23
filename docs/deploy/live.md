@@ -162,7 +162,7 @@ Compared with every setting the code reads (`backend/app`, `config`, `lib`, `db/
 | `live-devise-jwt-secret-key` | `DEVISE_JWT_SECRET_KEY` | Made |
 | `live-ar-primary-key`, `live-ar-deterministic-key`, `live-ar-key-derivation-salt` | `ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY`, `…_DETERMINISTIC_KEY`, `…_KEY_DERIVATION_SALT` | Made. **Never change or delete these three**: bank details and calendar connections can't be read without them |
 | `live-google-maps-api-key` | `GOOGLE_MAPS_API_KEY` | Made: a new key, only for place search and travel distance |
-| `live-airwallex-client-id`, `live-airwallex-api-key` | `AIRWALLEX_CLIENT_ID`, `AIRWALLEX_API_KEY` | You: the real Airwallex account, **Account → Developer → API keys** |
+| `live-airwallex-client-id`, `live-airwallex-api-key` | `AIRWALLEX_CLIENT_ID`, `AIRWALLEX_API_KEY` | You: the real Airwallex account. `joshua-steps.md`, U, has the six boxes to tick |
 | `live-airwallex-webhook-secret` | `AIRWALLEX_WEBHOOK_SECRET` | You: the real account's webhook (step 2) |
 | `live-smtp-address`, `live-smtp-username`, `live-smtp-password` | `SMTP_ADDRESS`, `SMTP_USERNAME`, `SMTP_PASSWORD` | You: Amazon SES, a second login of its own (`staging.md`, step 10, C) |
 | `live-review-coach-password`, `live-review-student-password` | `REVIEW_COACH_PASSWORD`, `REVIEW_STUDENT_PASSWORD` | You: two new passwords (`joshua-steps.md`, O, item 3). Only the one-off job reads them |
@@ -180,6 +180,7 @@ Compared with every setting the code reads (`backend/app`, `config`, `lib`, `db/
 | `DATABASE_HOST` | `/cloudsql/hicoach-live:asia-southeast1:hicoach-live` |
 | `WEB_BASE_URL` | `https://hicoach.app` |
 | `ADMIN_HOST` | `admin.hicoach.app` |
+| `REPORTS_EMAIL` | Left out, unless the reports should go somewhere else than hello@hicoach.app. When a chat, a coach's profile or a review is reported, HiCoach emails it, at most every 15 minutes, with no names. The test site sends none |
 | `CORS_ORIGINS` | `https://coach.hicoach.app,https://hicoach-coach.web.app` |
 | `LOAD_BALANCER_IPS` | The fixed address from step 5 |
 | `AIRWALLEX_LIVE` | `1` |
@@ -266,7 +267,8 @@ whether anyone uses it or not.
 
 First, in the **real** Airwallex account (not the sandbox), have ready:
 
-- the **Client ID** and **API key** (**Account → Developer → API keys**);
+- the **Client ID** and **API key**, made as in `joshua-steps.md`, U. It says which six boxes to tick: Airwallex no longer makes a key that
+  may do everything, and a forgotten box stops cards or payouts;
 - a webhook, made as in `staging.md`, step 9, with the address `https://api.hicoach.app/webhooks/airwallex` and the same
   events. Copy its **secret key**. The address doesn't answer yet; if Airwallex refuses it for that, do this after step 5 **(not checked)**.
 
@@ -369,17 +371,18 @@ Airwallex and the login in Amazon by hand. Forgotten, it costs about US$1 a mont
 In `https://console.cloud.google.com`, project **`hicoach-app`** (not the new one): **APIs & Services → Credentials → Create
 credentials → OAuth client ID**, type **Web application**, twice.
 
-1. Name `HiCoach live pages`. **Authorized JavaScript origins**: `https://hicoach.app` and `https://admin.hicoach.app`. No
-   redirect address. Copy the client ID.
+1. Name `HiCoach live pages`. **Authorized JavaScript origins**: `https://hicoach.app`, `https://admin.hicoach.app` and
+   `https://coach.hicoach.app`. No redirect address. Copy the client ID.
 2. Name `HiCoach live calendar`. **Authorized redirect URIs**: `https://hicoach.app/calendar/google/return`. Copy the client ID
    and secret. The rest is `staging.md`, step 11, including Google's approval, which takes days. It can come later.
 
 Apple, at `https://developer.apple.com/account` → **Certificates, Identifiers & Profiles → Identifiers**: open HiCoach's
 Services ID → **Sign in with Apple → Configure**, and add:
 
-- domains `hicoach.app` and `api.hicoach.app`;
-- return addresses `https://hicoach.app/auth/apple` (the student pages) and
-  `https://api.hicoach.app/api/v1/sessions/apple/callback` (Android).
+- domains `hicoach.app`, `api.hicoach.app` and `coach.hicoach.app`;
+- return addresses `https://hicoach.app/auth/apple` (the student pages),
+  `https://api.hicoach.app/api/v1/sessions/apple/callback` (Android) and `https://coach.hicoach.app/` (the coach app in the
+  browser, with its last `/`).
 
 **Add, don't replace**: the test site's addresses and v1's stay. In the same place, under **Services → Sign in with Apple for
 Email Communication**, check that `hicoach.app` is registered as a sender. Without it, codes to Apple's private addresses don't arrive.
@@ -402,6 +405,7 @@ Email Communication**, check that `hicoach.app` is registered as a sender. Witho
    | `LIVE_APPLE_CLIENT_IDS`, `LIVE_APPLE_WEB_CLIENT_ID` | The same as the `STAGING_` ones |
    | `LIVE_FCM_PROJECT` | The same as `STAGING_FCM_PROJECT` |
    | `LIVE_LOAD_BALANCER_IPS` | From step 5 |
+   | `LIVE_REPORTS_EMAIL` | Only if the emails about reported people should go somewhere else than hello@hicoach.app. **Somebody must read that mailbox every day**: it is how HiCoach hears of a report. For two people, put a comma between them |
 
 4. Tell Claude. The workflow file (the draft at the end of this page) is added by a pull request then, not before.
 
@@ -631,6 +635,11 @@ In `https://console.cloud.google.com`, project `hicoach-live`. The button names 
 | The site is down | The `/up` check | 2 to 5 minutes |
 | The jobs stop: no charges, no notices | The `/up/jobs` check | 10 minutes |
 | Something fails while the site carries on | The error alert. Copy the line to Claude (`joshua-steps.md`, L, with the project `hicoach-live`) | A minute, then hourly |
+| Money stops moving: a payout for 3 days, a refund for 7, or a lesson or class not settled a day after it ended | The error alert, once for each ("Money that has stopped moving") | The next morning, 9:13 am |
+| A lesson is still on with no money held after its deadline | The error alert, once for each lesson | Under 2 hours |
+| Airwallex's messages are refused, for example because its webhook's secret changed | The error alert ("Airwallex's messages are refused") | An hour |
+| Somebody reports a chat, a coach or a review | An email to hello@hicoach.app, with a link (`docs/staff-handbook.md`, section 8) | 15 minutes |
+| Airwallex moved other money than HiCoach has, also one cent | The error alert ("Airwallex and HiCoach differ"), at most one a day | Two mornings later, 9:43 am |
 | The app or a page crashes | Sentry, once it is on (`joshua-steps.md`, N) | A minute |
 
 What to do then, and what never to do: `bad-days.md`.
@@ -695,9 +704,17 @@ bash rehearsal.sh live import empty
 It asks you to type `EMPTY LIVE`, makes a backup, and then checks before it deletes. It refuses, with nothing deleted, when:
 
 - the jobs are on. If they were cut off rather than stopped, it can say so for up to 5 minutes more: wait and run it again;
-- anybody is there besides the reviewers, the staff list and people an earlier try brought from v1. That is a stranger who joined: tell Claude;
-- there is any payment, saved card, bank account or payout. After a night that ended in a no-go there are the cards that moved and your own test payment: once
-  Claude has said that every row is one of those, run it again with the number it named, for example `bash rehearsal.sh live import empty 42`.
+- anybody is there besides the reviewers, the staff list and people an earlier try brought from v1. It gives the admin page of each;
+- there is any payment, saved card, bank account or payout. It names each payment that is still held, taken or sent at Airwallex.
+
+What to do with each is in `cutover.md`, "If it is a no-go", step 3. Once that is done, and Claude has read it, run it again with what it
+named, for example:
+
+```sh
+bash rehearsal.sh live import empty rows=42 people=1 settled=int_a,int_b
+```
+
+A payment goes through by its own id only, never by a number.
 
 **What you should see:** "v2 is empty." Then put yourself on the staff list again, with your own address:
 
@@ -772,12 +789,12 @@ It prints the one line that deletes the copies of v1's photos and videos, if the
 | `import write`, `import fill` | Before the go only: `import empty` | Nothing extra |
 | `cards-list` | Run it again with the right file; `live remove` deletes it | Cents a month. Whoever has it and HiCoach's keys could charge those cards, so don't leave it |
 | `cards-lookup` | Nothing to undo: it only asks | Nothing |
-| `import cards-write` | Before the go only: `import empty` with the number it names | Nothing extra |
+| `import cards-write` | Before the go only: `import empty` with what it names | Nothing extra |
 | `import files-write` | Nothing takes them out in one go. A coach changes their own photo or video in the app | Cents a month in storage |
 
 After the go nothing here can be undone without losing what people did since.
 
-**Step 9, go.** First the old app's holds and timed jobs (`cutover.md`, step 9). Then run the workflow with the jobs `on`. The first emails go out within 5 minutes. `https://api.hicoach.app/up/jobs` must say "Jobs are running." Then the reviewers' two sign-ins, if a
+**Step 9, go.** First the old app's holds (`cutover.md`, step 9). Its timed jobs stay until the morning after the release. Then run the workflow with the jobs `on`. The first emails go out within 5 minutes. `https://api.hicoach.app/up/jobs` must say "Jobs are running." Then the reviewers' two sign-ins, if a
 store may still look at the app:
 
 ```sh
@@ -803,7 +820,8 @@ from: `releases.md`, "Going back to an older server".
 
 **When not to go back.** A version can also start to keep something the one before can't read. From the release that keeps money Airwallex took
 early as credit (pull request #899), the older version breaks once one student has such credit: their Home doesn't open, and once some of it is
-used, **the job that charges lessons stops at that lesson and the ones after it aren't charged**. So don't go back past that release. Leave the new version
+used, **the job that charges lessons stops at that lesson and the ones after it aren't charged**. So don't go back past that release (`bad-days.md`, "A release goes wrong",
+names the oldest version that is safe). Leave the new version
 running, tell Claude what is wrong, and release a fix. If you did go back, release the newer version again: the lessons that waited are then charged.
 
 **Data was damaged, not the site.** Tell Claude first. Going back to a point in time makes a new database beside the old one (step 10's
@@ -941,6 +959,7 @@ jobs:
           APPLE_CLIENT_IDS: ${{ vars.LIVE_APPLE_CLIENT_IDS }}
           APPLE_WEB_CLIENT_ID: ${{ vars.LIVE_APPLE_WEB_CLIENT_ID }}
           FCM_PROJECT: ${{ vars.LIVE_FCM_PROJECT }}
+          REPORTS_EMAIL: ${{ vars.LIVE_REPORTS_EMAIL }}
           LOAD_BALANCER_IPS: ${{ vars.LIVE_LOAD_BALANCER_IPS }}
           APPLE_PAY: ${{ vars.LIVE_APPLE_PAY || '0' }}
           GOOGLE_PAY: ${{ vars.LIVE_GOOGLE_PAY || '0' }}
@@ -961,6 +980,7 @@ jobs:
           settings="$settings|MEDIA_BUCKET=hicoach-live-media|MEDIA_SIGNER=$RUN_ACCOUNT|FCM_PROJECT=$FCM_PROJECT"
           settings="$settings|AIRWALLEX_LIVE=1|AIRWALLEX_APPLE_PAY=$APPLE_PAY|AIRWALLEX_GOOGLE_PAY=$GOOGLE_PAY|AIRWALLEX_PAYNOW=$PAYNOW"
           [ -z "$SENTRY_DSN" ] || settings="$settings|SENTRY_DSN=$SENTRY_DSN"
+          [ -z "$REPORTS_EMAIL" ] || settings="$settings|REPORTS_EMAIL=$REPORTS_EMAIL"
           secrets="HICOACH_DATABASE_PASSWORD=live-database-password:latest,SECRET_KEY_BASE=live-secret-key-base:latest"
           secrets="$secrets,DEVISE_JWT_SECRET_KEY=live-devise-jwt-secret-key:latest"
           secrets="$secrets,ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY=live-ar-primary-key:latest"
@@ -1072,7 +1092,9 @@ jobs:
       - name: Build the coach app for the browser
         run: |
           flutter pub get
-          flutter build web --release --dart-define=API_BASE_URL=https://api.hicoach.app --dart-define=STUDENTS_ON_WEBSITE=true
+          flutter build web --release --dart-define=API_BASE_URL=https://api.hicoach.app --dart-define=STUDENTS_ON_WEBSITE=true \
+            --dart-define=GOOGLE_CLIENT_ID=${{ vars.LIVE_GOOGLE_WEB_CLIENT_ID }} \
+            --dart-define=APPLE_SERVICE_ID=${{ vars.LIVE_APPLE_WEB_CLIENT_ID }}
 
       - name: Set up Node.js for the Firebase CLI
         uses: actions/setup-node@v7

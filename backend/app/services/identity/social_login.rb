@@ -43,7 +43,12 @@ module Identity
     def self.google(claims, password: nil)
       resolve("google", claims[:uid], claims[:email], claims[:name]) do |user|
         next if google_vouches?(claims[:email], claims[:hd])
-        raise SignInAnotherWay if user.encrypted_password.blank?
+        # A closed account has no password left to ask for, and no other way in to name.
+        Access.check!(user) if Access.closed?(user)
+        if user.encrypted_password.blank?
+          raise SignInAnotherWay, "This email already has a HiCoach account. Sign in with Apple, as you did before." if user.apple_uid
+          raise SignInAnotherWay
+        end
         raise PasswordNeeded, user.email if password.blank?
         # The same check, and the same answer, as an email-and-password sign-in.
         raise WrongPassword unless PasswordLogin.call(email: user.email, password: password) == user
@@ -88,7 +93,8 @@ module Identity
 
         # The app and the page send Apple's name themselves, so it is tidied like any name typed.
         name = name.is_a?(String) ? name.squish.first(User::NAME_MAX) : ""
-        return User.create!(uid_column => uid, email: email, name: name.presence || email.split("@").first, roles: [])
+        # Without one, the start of the email stands in until they answer "Your name" (name_needed), asked before anything else.
+        return User.create!(uid_column => uid, email: email, name: name.presence || email.split("@").first, name_needed: name.blank?, roles: [])
       end
 
       # v1 kept the uid for an account with another email. No new account is made. With one such

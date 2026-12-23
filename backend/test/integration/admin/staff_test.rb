@@ -78,6 +78,10 @@ class AdminStaffTest < ActionDispatch::IntegrationTest
     assert lee.reload.approves_payouts
     assert_not StaffMember.approves_payouts?(lee.user)
 
+    # Taking it away asks first, as giving it does.
+    get "/admin/staff"
+    assert_select "form[action='/admin/staff/#{lee.id}/approver'][onsubmit*='Take away the approval from lee@hicoach.app?']", count: 1
+
     delete "/admin/staff/#{mine.id}/approver"
     assert_equal "You can't take this from yourself.", flash[:alert]
     assert mine.reload.approves_payouts

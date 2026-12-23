@@ -266,7 +266,7 @@ class StudentCardApiTest < ActionDispatch::IntegrationTest
       get CARD, headers: headers
       assert_response :ok
       assert_equal({ "title" => "S$80 to pay",
-                     "lines" => [ { "line" => "S$80 for your lesson on Thu 10 Dec, 10:00 am isn't paid: your card was declined.", "approve" => nil } ],
+                     "lines" => [ { "line" => "S$80 for Chloe's lesson on Thu 10 Dec, 10:00 am isn't paid: your card was declined.", "approve" => nil } ],
                      "hint" => "You can't book another lesson until this is paid. Pay now with your card, or use a different card: " \
                                "it is taken from the card you add.",
                      "pay_button" => "Pay S$80 now", "help" => nil }, body["owed"])
@@ -338,7 +338,7 @@ class StudentCardApiTest < ActionDispatch::IntegrationTest
                   "api_path" => "/api/v1/student/payments/lessons/#{owed.lesson.id}" }
       get CARD, headers: headers
       assert_matches_example "student_card.json", body
-      assert_equal [ { "line" => "S$80 for your lesson on Thu 10 Dec, 10:00 am isn't paid: your bank wanted to approve the payment.",
+      assert_equal [ { "line" => "S$80 for Chloe's lesson on Thu 10 Dec, 10:00 am isn't paid: your bank wanted to approve the payment.",
                        "approve" => approve } ], body.dig("owed", "lines")
 
       fake.needs_action = true
@@ -365,7 +365,7 @@ class StudentCardApiTest < ActionDispatch::IntegrationTest
     UnpaidCharge.create!(group_class_place: place, payer: lisa, amount_cents: 6000, reason: "needs_approval")
     with_payments do
       get CARD, headers: auth(:lisa)
-      assert_equal [ { "line" => "S$60 for your class on Thu 10 Dec, 8:00 am isn't paid: your bank wanted to approve the payment.",
+      assert_equal [ { "line" => "S$60 for Chloe's class on Thu 10 Dec, 8:00 am isn't paid: your bank wanted to approve the payment.",
                        "approve" => { "kind" => "class_place", "id" => place.id, "label" => "Approve it with your bank",
                                       "api_path" => "/api/v1/student/payments/class_places/#{place.id}" } } ], body.dig("owed", "lines")
     end

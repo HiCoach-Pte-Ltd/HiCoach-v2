@@ -11,7 +11,11 @@ import '../../core/widgets/page_band.dart';
 
 /// The longest side the photo is worked on at, and the largest square sent.
 const _workingSide = 1440;
-const _sentSide = 1080;
+
+/// Twice the largest a photo is shown anywhere: 200 points, 400 pixels, on
+/// staff's page. Coaches moved from the old app get the same: SIDE in
+/// backend/app/services/import/v1/files.rb.
+const _sentSide = 800;
 
 /// Opens the crop screen for [bytes]; answers the square JPEG to send, or
 /// null when the coach went back.
@@ -25,7 +29,7 @@ Future<Uint8List?> cropPhotoSquare(BuildContext context, Uint8List bytes) =>
 
 /// Crops the coach's photo square (spec: "cropped square in the app"): the
 /// photo fills a square the coach moves and zooms it in, and "Use photo"
-/// answers that square as a JPEG of at most 1080 px.
+/// answers that square as a JPEG of at most 800 px.
 class PhotoCropScreen extends StatefulWidget {
   const PhotoCropScreen({super.key, required this.bytes});
 

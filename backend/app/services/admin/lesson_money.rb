@@ -32,7 +32,7 @@ module Admin
     end
 
     # Lines in the order staff read them; empty when no money is recorded for the lesson.
-    def lines = [ *payer_lines, *earnings ]
+    def lines = [ *payer_lines, *disputes, *earnings ]
 
     # Only what the payer paid, owes and got back: for a page the bank reads, where the coach's wallet has no place.
     def payer_lines
@@ -99,18 +99,33 @@ module Admin
       elsif Credits::Settle.gone_back?(@lesson) then "Credit held, then given back"
       else "Paid with credit"
       end
-      Line.new(label, Copy.duration(minutes))
+      Line.new(label, [ Copy.duration(minutes), from_old_app ].compact.join(", "))
+    end
+
+    # Why a coach has no earning for it: moved credit adds nothing to the wallet.
+    def from_old_app
+      moved = @lesson.credit_uses.map { _1.credit_batch.source == "moved" }
+      return if moved.none?
+
+      moved.all? ? "from the old app" : "partly from the old app"
     end
 
     def refunds
       @lesson.card_payments.flat_map(&:card_refunds).sort_by(&:created_at).map do |refund|
-        Line.new(label: "Given back to the card", value: "#{Copy.money(refund.amount_cents)}, #{refund.standing}", at: refund.created_at, word: "decided")
+        Line.new(label: refund.label, value: "#{Copy.money(refund.amount_cents)}, #{refund.standing}", at: refund.created_at, word: "decided")
       end
     end
 
     def credit_back
       minutes = CreditBatch.where(lesson_id: @lesson.id).sum(:minutes)
       Line.new("Given back as credit", Copy.duration(minutes)) if minutes.positive?
+    end
+
+    # Not among the payer's lines: a dispute's evidence page says it itself, above the lesson's money.
+    def disputes
+      @lesson.card_payments.flat_map(&:card_disputes).sort_by(&:opened_at).map do |dispute|
+        Line.new(label: "Disputed with their bank", value: "#{Copy.money(dispute.amount_cents)}. #{dispute.standing}", at: dispute.opened_at, word: "since")
+      end
     end
 
     def earned = CoachEarning.where(lesson: @lesson).to_a

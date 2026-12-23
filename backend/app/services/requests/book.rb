@@ -116,9 +116,6 @@ module Requests
     # What the form sends as learner_id for a child named on the form (child_name, child_birth_year).
     NEW_CHILD = "new".freeze
 
-    # The login's children, by name (Children.of).
-    def self.children_of(user) = Children.of(user)
-
     # times: the starts picked, as Times (nil for any that couldn't be read). length: the minutes,
     # one of LENGTHS as a number or a string; blank for 1 h. learner_id: one of the login's children, blank for the person themself, or NEW_CHILD with the child's name and
     # birth year (Children.find_or_add: child_name, child_birth_year). place_ticket: the suggestion
@@ -193,6 +190,7 @@ module Requests
         coach_sport = coach_sport!
         @class_rates = class_rates!(coach_sport)
         code = promo_code!(coach_sport, runs)
+        lesson_for_code(code, planned) if code && !@repeat
         # Last, so whoever is sent to add a card has a request that can go out once it is saved.
         refuse("card_needed", "book_card_needed") if Payments.on? && @user.usable_card(@now.in_time_zone("Asia/Singapore").to_date).nil?
         refuse("book_price_changed") if Payments.on? && @shown && @shown != shown_cents.to_s
@@ -239,12 +237,12 @@ module Requests
     # Credit pays for every lesson asked for, and the card for none of it, for the money line. Not said of a
     # weekly request, whose later lessons the card may pay for, or beside a promo code: promo_line says it.
     def credit_pays?
-      return false if @repeat || @promo
-
-      planned.all? { _1.reserved_credit_minutes.positive? && Lessons::Payment.new(_1, now: @now).card_cents.zero? }
-    rescue Refused
-      false
+      !@repeat && credit_covers?
     end
+
+    # The same for the lessons a weekly request starts with; the card pays for a later one once the credit runs out.
+    # Never while payments are off, when no card pays.
+    def credit_pays_first? = Payments.on? && !class? && credit_covers?
 
     # credit_minutes: the credit the lessons asked for would use; card_cents: what the card pays for the rest of them.
     Split = Data.define(:credit_minutes, :card_cents)
@@ -287,12 +285,16 @@ module Requests
     # all at once when the coach accepts just before the first, so a small package can renew more than once for them:
     # [ how many lessons, what the card pays (Packages::Renewals) ]. Only the weeks accepting would really make a lesson
     # for: not one in a holiday or already taken, nor any after a weekly class ends it, and none of a weekly time the
-    # coach can't accept (AcceptSeries#first_weeks).
+    # coach can't accept (AcceptSeries#first_weeks). They take it at once, whichever day the coach accepts, when even
+    # the last of them would be made today; several weekly times are accepted one by one.
     def first_weeks_renewals
-      weeks = apart_each_week(first_weeks(planned))
+      lessons = planned
+      weeks = apart_each_week(first_weeks(lessons))
       minutes = weeks.sum { |lesson, made| Credits::Settle.wanted_minutes(lesson) * made.size }
       last_first = weeks.map { |lesson, _| lesson.starts_at.in_time_zone.to_date }.max
-      [ weeks.sum { |_, made| made.size }, renewals_for(minutes, taken_until: last_first) ]
+      made_today = (@now.in_time_zone.to_date + Series::Extend::AHEAD_DAYS).in_time_zone
+      at_once = lessons.one? && weeks.flat_map(&:last).all? { _1.starts_at < made_today }
+      [ weeks.sum { |_, made| made.size }, renewals_for(minutes, taken_until: last_first, at_once: at_once) ]
     rescue Refused
       [ 0, renewals_for(0) ]
     end
@@ -381,6 +383,14 @@ module Requests
 
     private
 
+    def credit_covers?
+      return false if @promo
+
+      planned.all? { _1.reserved_credit_minutes.positive? && Lessons::Payment.new(_1, now: @now).card_cents.zero? }
+    rescue Refused
+      false
+    end
+
     # Each lesson asked for, with the weeks a weekly request from it makes first once the coach accepts it; without
     # those the coach can't accept, because something else weekly has the time.
     def first_weeks(lessons)
@@ -402,7 +412,7 @@ module Requests
       end
     end
 
-    def renewals_for(minutes, taken_until: nil) = Packages::Renewals.new(credit_batches, minutes, now: @now, taken_until: taken_until)
+    def renewals_for(minutes, **taken) = Packages::Renewals.new(credit_batches, minutes, now: @now, **taken)
 
     # The credit the request would take, in the order it is taken.
     def credit_batches
@@ -452,9 +462,17 @@ module Requests
 
     # Counts the use and puts the code on the record that takes it.
     def use_code!(code, records)
-      on = @repeat ? records.first : takes_code(records) || refuse("promo_no_card")
-      PromoCodes::Find.check_time!(code, on.starts_at) unless @repeat
+      on = @repeat ? records.first : lesson_for_code(code, records)
       PromoCodes::Uses.count!(code, payer: @user, on: on)
+    rescue PromoCodes::Refused => e
+      raise Refused.new("promo_code", e.message)
+    end
+
+    # The one of these lessons the code comes off; refuses when credit pays for them all, or the code isn't for its time.
+    def lesson_for_code(code, lessons)
+      on = takes_code(lessons) || refuse("promo_no_card")
+      PromoCodes::Find.check_time!(code, on.starts_at)
+      on
     rescue PromoCodes::Refused => e
       raise Refused.new("promo_code", e.message)
     end

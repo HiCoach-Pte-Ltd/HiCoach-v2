@@ -7,6 +7,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/models/json_fields.dart';
+import '../../core/models/short_name.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/segmented_control.dart';
@@ -136,7 +137,7 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
   String get _student {
     final card = widget.details.card;
     final name = (card.payerName ?? card.learnerName).trim();
-    return name == 'New student' ? 'the student' : name.split(' ').first;
+    return name == 'New student' ? 'the student' : shortName(name);
   }
 
   /// [_student] at the start of a label: "The student".
@@ -202,7 +203,7 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
       if (e.status == 401) return;
       failed(e.message);
     } on FormatException {
-      failed('The server sent something the app does not understand.');
+      failed(unreadableAnswer);
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -244,6 +245,7 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
               HcTextField(
                 label: 'Title',
                 controller: _title,
+                enabled: !_saving,
                 maxLength: 60,
                 textCapitalization: TextCapitalization.sentences,
               ),
@@ -251,7 +253,7 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
                 'Leave it empty for "${widget.details.sportName} lesson".',
                 style: HiCoachText.caption.copyWith(color: c.grey),
               ),
-              HcPlaceField(controller: _place),
+              HcPlaceField(controller: _place, enabled: !_saving),
               if (_asking || _chargeLine != null)
                 Semantics(
                   liveRegion: true,
@@ -289,6 +291,7 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
                     ? 'Note for $_student'
                     : 'Previous note for $_student',
                 controller: _forStudent,
+                enabled: !_saving,
                 maxLength: 300,
                 textCapitalization: TextCapitalization.sentences,
               ),
@@ -297,6 +300,7 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
                     ? 'Your private note'
                     : 'Your previous note',
                 controller: _private,
+                enabled: !_saving,
                 maxLength: 300,
                 textCapitalization: TextCapitalization.sentences,
               ),
@@ -306,7 +310,9 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
                 child: Text(_saving ? 'Saving…' : 'Save'),
               ),
               TextButton(
-                onPressed: _saving ? null : () => Navigator.of(context).pop(),
+                onPressed: _saving
+                    ? null
+                    : () => Navigator.of(context).maybePop(),
                 child: Text(
                   'Go back',
                   style: HiCoachText.bodyStrong.copyWith(color: c.ink),

@@ -13,7 +13,7 @@ module Coach
       pairs = read(@coach.coach_students)
       rows = pairs.map { |learner_id, learner_pairs| row(learner_id, learner_pairs) }
       { count_line: rows.one? ? "1 student" : "#{rows.size} students",
-        packages_on_offer: @coach.packages.where(status: "active").exists?,
+        invited_line: invited_line, packages_on_offer: @coach.packages.where(status: "active").exists?,
         students: rows.sort_by { order(_1) }.map { _1.except(:joined_on) } }
     end
 
@@ -27,6 +27,19 @@ module Coach
     end
 
     private
+
+    NAMES_SHOWN = 3
+    private_constant :NAMES_SHOWN
+
+    # "Mr Ong, Aaron Lee, Mrs Goh and 2 more", under "Invited, not joined yet" in the app: those the coach sent their booking page
+    # (InviteList). An invitation goes when that person joins. nil for none.
+    def invited_line
+      names = @coach.invited_students.current(@now).where.not(sent_at: nil).order(:created_at, :id).pluck(:name)
+      return if names.empty?
+
+      names = [ *names.first(NAMES_SHOWN), "#{names.size - NAMES_SHOWN} more" ] if names.size > NAMES_SHOWN
+      names.to_sentence(last_word_connector: " and ")
+    end
 
     # The coach's students in scope, by learner, with everything their rows need read once.
     def read(coach_students)
@@ -54,7 +67,7 @@ module Coach
       count = taught&.first.to_i
       earned = @earned.fetch(learner_id, 0)
       { learner_id: learner_id, payer_id: payer.id, name: learner.name, learner_age: Copy.learner_age(learner, @now),
-        payer_line: payer_line(learner, payers), payer_first_name: Copy.first_name(payer.name),
+        payer_line: payer_line(learner, still_here ? payers & still_here.map(&:payer) : payers), payer_first_name: Copy.first_name(payer.name),
         lessons_taught: count, earned_cents: earned, earned: (Copy.money(earned) if earned.positive?),
         last_lesson_on: taught&.last&.in_time_zone&.to_date&.iso8601, last_lesson: (day(taught.last) if count.positive?),
         next_lesson: @next[learner_id]&.then { Copy.day_time(_1.in_time_zone) },

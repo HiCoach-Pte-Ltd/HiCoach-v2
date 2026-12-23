@@ -148,6 +148,12 @@ class FakePhoneCalendar implements PhoneCalendar {
     answer.remove.forEach(hicoach!.remove);
   });
 
+  /// The HiCoach calendar holds an event the person added; null: it can't tell.
+  bool? ownEvents = false;
+
+  @override
+  Future<bool?> holdsOwnEvents() => _call('holdsOwnEvents', () => ownEvents);
+
   /// The HiCoach calendar here was made by another iPhone and came through
   /// iCloud: this one knows it only by its title.
   bool fromOtherIphone = false;

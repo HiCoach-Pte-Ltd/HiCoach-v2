@@ -128,6 +128,16 @@ class CoachWalletApiTest < ActionDispatch::IntegrationTest
     assert_nil coach_earnings(:james_wong_late_earning).reload.withdrawal_id
   end
 
+  # Staff approve each payout, so its Sunday can pass with the money still here.
+  test "a payout whose Sunday passed without approval says it waits for it, never a day that is over" do
+    travel_to(t("2026-12-12 08:45")) { post "/api/v1/coach/withdrawals", headers: auth(:daniel) }
+    lines = ->(at) { travel_to(t(at)) { get "/api/v1/coach/wallet", headers: auth(:daniel) }; [ response.parsed_body["withdrawals"].first["line"], response.parsed_body.dig("on_the_way", "line") ] }
+    assert_equal [ "To be paid on Sun 13 Dec", "S$1,399.56 is to be paid on Sun 13 Dec." ], lines.("2026-12-13 22:00")
+    assert_equal [ "Waiting for HiCoach's approval", "S$1,399.56 is waiting for HiCoach's approval." ], lines.("2026-12-14 08:00")
+    daniel.withdrawals.order(:requested_at).last.update!(status: "sending")
+    assert_equal [ "On its way to your bank", "S$1,399.56 is on its way to your bank." ], lines.("2026-12-14 09:00")
+  end
+
   test "there is nothing to withdraw twice, and Home's wallet goes down" do
     travel_to t("2026-12-12 08:45") do
       headers = auth(:daniel)
@@ -197,6 +207,22 @@ class CoachWalletApiTest < ActionDispatch::IntegrationTest
 
     post "/api/v1/coach/withdrawals", headers: auth(:other_coach)
     assert_response :conflict
+  end
+
+  test "a coach who taught on credit from the old app reads why it isn't in the wallet, for 30 days" do
+    line = ->(at) { wallet_at(at)["moved_credit_line"] }
+    batch = give_credit(users(:sarah_koh), 60, source: "moved")
+    lesson = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-15 10:00"), ends_at: t("2026-12-15 11:00"))
+    Credits::TopUp.call(batch)
+    assert_nil line.("2026-12-12 08:45"), "booked, not taught yet"
+
+    lesson.reload.update!(status: "completed")
+    assert_equal "used", lesson.credit_uses.sole.status
+    assert_equal "Credit from the old app adds nothing to your wallet.", line.("2026-12-15 12:00")
+    assert_nil line.("2027-01-15 12:00")
+
+    batch.update!(source: "refund")
+    assert_nil line.("2026-12-15 12:00")
   end
 
   test "where payments are off no bank account is asked for" do

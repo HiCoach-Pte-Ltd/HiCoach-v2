@@ -57,7 +57,8 @@ module Payments
     # So a charge that was cut short is always taken up again. One recorded as unpaid is left out: its
     # card is never tried again by itself (Payments::Unpaid).
     # One that credit pays for in full is left out: a card pays nothing for it (PAID_BY_CREDIT). It is worked
-    # out from the lesson each time, so one whose credit goes back is in the list again. Whoever asks whether
+    # out from the lesson each time, so one whose credit goes back is in the list again. Not left out while money taken
+    # early waits for it: that was for the distance charge, which staff are then asked to settle (keep). Whoever asks whether
     # money is still to be taken asks still_to_charge.
     def self.cancellations_owed
       payments = CardPayment.for_lessons
@@ -71,11 +72,12 @@ module Payments
                    .or(Lesson.where(id: let_go.select(:lesson_id))).or(Lesson.where(id: LostHold.select(:lesson_id)))
                    .or(Lesson.where(id: CardGrace.paid_at_once.select(:id)))
                    .or(Lesson.where(id: never_held.select(:lesson_id)))
+      taken_early = payments.where(status: "held").where.not(taken_early_at: nil)
       Lesson.where(status: "cancelled").where.missing(:unpaid_charge)
             .where(id: Cancellations::Rules.chargeable.select(:lesson_id))
             .where(id: owed.select(:id))
             .where.not(id: payments.where(status: "charged").select(:lesson_id))
-            .where.not(PAID_BY_CREDIT)
+            .and(Lesson.where.not(PAID_BY_CREDIT).or(Lesson.where(id: taken_early.select(:lesson_id))))
     end
 
     # Those of cancellations_owed, narrowed by a where, that a card really still pays something for.
@@ -160,7 +162,7 @@ module Payments
         due = [ amount, payment.charged_cents ].min
         left = payment.charged_cents - due
         LeftOverPayment.record(payment, left, LeftOverPayment.why(@lesson, left))
-        earn(due)
+        earn(due) if due.positive?
       end
       payment
     end

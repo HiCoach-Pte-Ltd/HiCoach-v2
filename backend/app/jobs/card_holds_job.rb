@@ -38,7 +38,8 @@
 #
 # Places in group classes have their own job (ClassPaymentsJob).
 #
-# When Airwallex can't be reached, a release is left for the next run. A run that finishes is
+# When Airwallex can't be reached, a release is left for the next run. A lesson or a hold that fails for another
+# reason is reported and left for the next run, and the rest go on. A run that finishes is
 # recorded (JobRun), so the admin panel can warn staff when the check has stopped.
 class CardHoldsJob < ApplicationJob
   queue_as :default
@@ -71,6 +72,8 @@ class CardHoldsJob < ApplicationJob
       Payments::ReleaseHold.new(payment, now: now).call
     rescue Payments::Unavailable => e
       Rails.logger.warn("CardHoldsJob: outdated hold #{payment.id} not released: #{e.message}")
+    rescue StandardError => e
+      Rails.error.report(e, handled: true, context: { outdated_hold_not_released: "Payment #{payment.id}" })
     end
   end
 
@@ -117,6 +120,8 @@ class CardHoldsJob < ApplicationJob
       elsif payment.nil?
         needs_card[lesson] = Payments::CardGrace.add_by(lesson)
       end
+    rescue StandardError => e
+      Rails.error.report(e, handled: true, context: { lesson_not_held: "Lesson #{lesson.id}" })
     end
     needs_card.compact.group_by { |lesson, _| lesson.payer }.each { |payer, asks| Payments::CardGrace.remind(payer, asks.to_h, now) }
   end
@@ -179,6 +184,8 @@ class CardHoldsJob < ApplicationJob
       Payments::ReleaseHold.new(payment, now: now).call
     rescue Payments::Unavailable => e
       Rails.logger.warn("CardHoldsJob: hold #{payment.id} not released: #{e.message}")
+    rescue StandardError => e
+      Rails.error.report(e, handled: true, context: { hold_not_released: "Payment #{payment.id}" })
     end
   end
 
