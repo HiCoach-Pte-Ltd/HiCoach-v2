@@ -414,3 +414,31 @@ CREATE TABLE categorizations (
   created_at timestamp NOT NULL,
   updated_at timestamp NOT NULL
 );
+
+-- The findings give payment_methods and stripe_credentials in words and in count queries, which v1 answered
+-- on 18 Dec 2026. The names of the brand and last 4 digits on payment_methods are not among them.
+CREATE TABLE payment_methods (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid,
+  provider varchar,
+  payment_method_id varchar,
+  brand varchar,
+  last_4 varchar,
+  expiry_month integer,
+  expiry_year integer,
+  is_default boolean DEFAULT false,
+  active boolean DEFAULT true,
+  created_at timestamp(6) NOT NULL,
+  updated_at timestamp(6) NOT NULL
+);
+CREATE UNIQUE INDEX index_payment_methods_on_payment_method_id ON payment_methods (payment_method_id);
+
+CREATE TABLE stripe_credentials (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid,
+  customer_id varchar,
+  account_id varchar,
+  last_4 varchar,
+  created_at timestamp(6) NOT NULL,
+  updated_at timestamp(6) NOT NULL
+);

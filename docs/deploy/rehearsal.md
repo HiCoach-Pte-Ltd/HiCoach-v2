@@ -350,7 +350,16 @@ Do them in this order. After each one, copy what is printed between the two blan
    What you should see: lines starting `ok` or `NO`, then "Every number passes." or "NO-GO". A `NO`
    line is a finding, not a mistake of yours. What each line means: `docs/deploy/cutover.md`.
 
-6. When you are done for the day:
+6. Who should have a saved card. It writes nothing, and it can be run at any time once a copy of v1 is loaded.
+
+   ```bash
+   bash rehearsal.sh import cards
+   ```
+
+   What you should see: "v1 saved cards. Nothing was written." and a few counts, then the v2 ids of the people who
+   have no card in v2. On the rehearsal site that is everyone, because no card has moved. Added 23 Dec 2026, not run.
+
+7. When you are done for the day:
 
    ```bash
    bash rehearsal.sh stop
