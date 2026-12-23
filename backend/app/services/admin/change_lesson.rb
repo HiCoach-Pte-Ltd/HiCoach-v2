@@ -215,7 +215,8 @@ module Admin
 
     def snapshot(lesson)
       { starts_at: lesson.starts_at.in_time_zone.iso8601, ends_at: lesson.ends_at.in_time_zone.iso8601,
-        location_name: lesson.location_name, location_detail: lesson.location_detail, surcharge_cents: lesson.surcharge_cents }
+        location_name: lesson.location_name, location_detail: lesson.location_detail, surcharge_cents: lesson.surcharge_cents,
+        card_cents: Lessons::Payment.new(lesson, now: @now).card_cents }
     end
 
     def tell(record)

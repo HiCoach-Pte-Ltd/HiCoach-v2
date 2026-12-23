@@ -88,7 +88,7 @@ module Coach
       return Money.new(state: :open) unless @lesson.starts_at > @now
       return Money.new(state: :open, note: at_once_note) if @lesson.lost_hold.nil? && Payments::CardGrace.paid_at_once?(@lesson)
       # Booked before payments were on, by someone who has never saved a card: left as it is.
-      return Money.new(state: :open, note: :no_card) unless @lesson.payer&.airwallex_customer_id
+      return Money.new(state: :open, note: :no_card) if Payments::PlaceHold.left_alone?(@lesson)
 
       deadline = Payments::PlaceHold.deadline(@lesson)
       if @lesson.lost_hold
