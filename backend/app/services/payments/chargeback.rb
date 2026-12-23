@@ -78,6 +78,8 @@ module Payments
       if taken.first.card_payment then covered = beyond_coach(paid)
       # All of it was the student's, so what the bank gave back is part of the refund.
       elsif taken.first.nothing_bought? then covered = taken.sum(&:amount_cents)
+      # The distance charge of a payment that became credit (TakenEarly): it went back with the rest.
+      elsif paid.is_a?(CardPayment) && taken.sum(&:amount_cents) >= paid.charged_cents then covered = refund.amount_cents
       else return "#{bank}, so #{sum} can't be sent from here. Settle by hand what is still #{name}'s."
       end
       return if covered.zero?

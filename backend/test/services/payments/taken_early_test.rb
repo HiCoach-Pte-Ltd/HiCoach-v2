@@ -205,7 +205,7 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_match(/disputed this payment with the bank, so S\$10 can't be sent now/, Payments::Chargeback.why_no_refund(refund))
     dispute.("LOST")
     refund = CardRefund.sole
-    assert_match(/The bank gave Sarah S\$90 of this payment back, so S\$10 can't be sent from here/, Payments::Chargeback.why_no_refund(refund))
+    assert_equal "The bank gave Sarah S$90 of this payment back, so the S$10 isn't sent any more.", Payments::Chargeback.why_no_refund(refund)
     assert Payments::Chargeback.can_settle?(refund)
     dispute.("WON")
     assert_nil Payments::Chargeback.why_no_refund(CardRefund.sole)
