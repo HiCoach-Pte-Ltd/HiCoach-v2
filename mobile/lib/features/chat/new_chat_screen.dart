@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
@@ -16,6 +15,7 @@ import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/page_band.dart';
 import '../../core/widgets/tab_bar.dart';
+import '../links/link_models.dart' show noStudentFound;
 import '../students/students_screen.dart' show FirstStudentButtons;
 import 'chat_controller.dart';
 import 'chat_models.dart';
@@ -59,7 +59,7 @@ class _NewChatScreenState extends ConsumerState<NewChatScreen> {
       final id =
           person.chatId ??
           await openChat(ref.read(apiClientProvider), personId: person.id);
-      if (mounted) context.pushReplacement(Routes.chat(id));
+      if (mounted) replacePage(context, Routes.chat(id));
     } on ApiError catch (e) {
       _say(e.message);
     } on FormatException {
@@ -121,7 +121,7 @@ class _NewChatScreenState extends ConsumerState<NewChatScreen> {
             _query.isEmpty
                 ? 'You can write to a student once they have a lesson, a '
                       'lesson link or a package with you.'
-                : 'Nobody with that name has a lesson or a package with you.',
+                : noStudentFound,
             style: HiCoachText.bodyText.copyWith(color: c.grey),
           ),
           if (_query.isEmpty)
@@ -177,7 +177,7 @@ class _ChatFromLessonScreenState extends ConsumerState<ChatFromLessonScreen> {
         lessonId: widget.lessonId,
       );
       if (mounted) {
-        context.pushReplacement(Routes.chat(id), extra: widget.draft);
+        replacePage(context, Routes.chat(id), extra: widget.draft);
       }
     } on ApiError catch (e) {
       if (mounted) setState(() => _error = e.message);

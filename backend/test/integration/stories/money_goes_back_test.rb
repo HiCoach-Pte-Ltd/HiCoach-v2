@@ -366,6 +366,8 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
             "get it twice. Check in Airwallex's web app that Sarah got it, or refund it there. Then mark it settled by hand."
       assert_equal [ why, false ], staff_read_of_refund
       assert_equal why, assert_raises(Admin::Refused) { Payments::SendRefund.again!(CardRefund.sole, by: @staff) }.message
+      # Airwallex never gave us this refund, so it is asked once more, half an hour after it failed.
+      travel 30.minutes
       Payments::SendRefund.by_hand!(CardRefund.sole, note: "Refunded S$40 in Airwallex's web app, 17 Dec.", by: @staff, now: Time.current)
       assert_empty @airwallex.refunds
       books_agree(t("2026-12-17 14:00"))
@@ -675,6 +677,7 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
       assert_not refund.reload.settled_by_hand?
 
       dispute(%w[RFI CHALLENGED])
+      travel 31.minutes
       money = -> { [ CoachEarning.sum(:amount_cents), CreditBatch.count, @airwallex.refunds.size ] }
       before = money.call
       by_hand.call(" ")
@@ -684,7 +687,7 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
       by_hand.call("Airwallex says it is closed. Refunded in its web app, 17 Dec.")
       assert_equal [ @staff, "failed" ], [ refund.reload.settled_by, refund.status ]
       assert_no_match "Disagreements (", response.body
-      assert_select "[aria-label='Refunds settled by hand'] tr", /S\$40.*Sarah Koh.*Refunded in its web app, 17 Dec\..*Thu 17 Dec 2026, 12:45 pm, #{@staff.name}/m
+      assert_select "[aria-label='Refunds settled by hand'] tr", /S\$40.*Sarah Koh.*Refunded in its web app, 17 Dec\..*Thu 17 Dec 2026, 1:16 pm, #{@staff.name}/m
       assert_equal before, money.call
       assert_equal "S$80 charged to your card, S$40 was settled another way", student_payment
       assert_equal "HiCoach looked into it. S$40 was settled another way.", student_lesson.dig("disagreement", "line")
@@ -705,7 +708,7 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
     story do
       taught
       decide(disagree, "refunded-30")
-      CardRefund.sole.update!(status: "failed", failure_reason: "Card closed")
+      CardRefund.sole.update!(status: "failed", failure_reason: "Card closed", airwallex_id: "rfd_1")
       StaffMember.update_all(approves_payouts: false)
       get "/admin/disagreements"
       assert_select "form[action$='by_hand']", count: 0

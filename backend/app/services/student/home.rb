@@ -147,7 +147,9 @@ module Student
       @waiting_for_coach ||= @agenda.requests.map { cards.request(_1) } + @agenda.own_moves.map { cards.own_move(_1) }
     end
 
-    # What they asked for that wasn't booked lately. The app says it in a notice, which the website doesn't have.
+    # What they asked for that wasn't booked lately, and how long it stays (Agenda#not_booked). The app says it in a
+    # notice, which the website doesn't have.
+    NOT_BOOKED_LINE = "Shown here for #{Agenda::NOT_BOOKED_SHOWN.inspect}, or until you next book with the same coach.".freeze
     def not_booked = @not_booked ||= @agenda.not_booked.map { |notice, record| cards.not_booked(notice, record) }
 
     # The skipped weeks of the weekly lessons that another time can be picked for (SkippedWeeks),

@@ -20,7 +20,8 @@
 #   create_refund(intent_id, amount_cents:, request_id:)
 #                              -> Refund: money sent back to the card a payment was taken from.
 #                                 request_id is HiCoach's own id for it. Raises RefundRefused when
-#                                 Airwallex won't make it.
+#                                 Airwallex won't make it, and Unavailable when that request_id was used
+#                                 before (REQUEST_USED).
 #   refund(id)                 -> Refund, as it stands now
 #   find_refund(intent_id, request_id) -> Refund or nil: the one made for a request whose answer was lost
 #   refunds_of(intent_id)      -> RefundMade for each refund of a payment that Airwallex lists
@@ -63,6 +64,11 @@ module Payments
       @status = status
     end
   end
+
+  # Airwallex gave no answer about the card at all: no connection, its own fault (5xx), too many requests, an
+  # unreadable answer, or HiCoach's key refused. So nothing is wrong with the card, which a plain Unavailable (a
+  # saved card's permission that no longer works, say) can't promise.
+  class OutOfReach < Unavailable; end
 
   # Airwallex's words for "that request_id was used before", for a transfer and for a refund (its Transfers and Refunds
   # pages, 23 Dec 2026; not heard from it yet). It means that an earlier try got there, never that nothing was made.

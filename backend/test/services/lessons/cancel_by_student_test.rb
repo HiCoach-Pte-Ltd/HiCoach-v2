@@ -112,6 +112,18 @@ module Lessons
       assert_equal "cancelled", priya.reload.status
     end
 
+    test "a lesson the coach made longer since the page was opened costs more, on the card or in credit: nothing is cancelled" do
+      { priya_next_sunday: 0, chloe_today: 90 }.each do |fixture, credit|
+        lesson = lessons(fixture)
+        shown = Student::CancelPage.new(lesson, scope: "this_lesson", now: now).shown_cost
+        lesson.update_columns(ends_at: lesson.starts_at + 90.minutes, reserved_credit_minutes: credit)
+        code = assert_raises(::Requests::Refused) do
+          CancelByStudent.new(lesson.payer, Lesson.find(lesson.id), scope: "this_lesson", now: now, shown_cost: shown).call
+        end.code
+        assert_equal [ "cancel_cost_changed", "confirmed" ], [ code, lesson.reload.status ], fixture
+      end
+    end
+
     test "refused: a started lesson, a lesson that isn't booked, all later without a series" do
       assert_no_difference([ "Cancellation.count", "Notification.count" ]) do
         assert_equal "not_cancellable", refusal(:priya_next_sunday, by: :priya, now: t("2026-12-13 08:00"))

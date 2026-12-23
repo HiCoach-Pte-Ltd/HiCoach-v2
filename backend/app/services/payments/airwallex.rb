@@ -131,7 +131,7 @@ module Payments
     def create_refund(intent_id, amount_cents:, request_id:)
       refund_from(post("/api/v1/pa/refunds/create", request_id: request_id, payment_intent_id: intent_id, amount: amount_cents / 100.0))
     rescue Unavailable => e
-      raise unless e.status == 400
+      raise if e.status != 400 || REQUEST_USED.include?(e.code)
 
       raise RefundRefused, e.message
     end
@@ -326,19 +326,21 @@ module Payments
         said = [ "Airwallex answered #{response.code}", code, field && "(#{field})" ].compact.join(" ")
         why = explain && body.is_a?(Hash) ? body["message"].to_s.squish.first(200).presence : nil
         said = "#{said}: #{why}" if why
-        raise Unavailable.new(said, code: code, status: response.code.to_i)
+        status = response.code.to_i
+        ours = status >= 500 || [ 401, 429 ].include?(status)
+        raise (ours ? OutOfReach : Unavailable).new(said, code: code, status: status)
       end
 
       body
     rescue JSON::ParserError
-      raise Unavailable, "Airwallex answered #{response.code} with something unreadable"
+      raise OutOfReach, "Airwallex answered #{response.code} with something unreadable"
     end
 
     def send_request(request)
       uri = request.uri
       Net::HTTP.start(uri.host, uri.port, use_ssl: true, open_timeout: 5, read_timeout: 20) { _1.request(request) }
     rescue Timeout::Error, SocketError, SystemCallError, OpenSSL::SSL::SSLError, EOFError => e
-      raise Unavailable, "Airwallex couldn't be reached (#{e.class})"
+      raise OutOfReach, "Airwallex couldn't be reached (#{e.class})"
     end
   end
 end

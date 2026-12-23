@@ -158,7 +158,7 @@ module Payments
     def create_refund(intent_id, amount_cents:, request_id:)
       check!
       raise RefundRefused, "refused" if refuse_refund
-      raise RefundRefused, "duplicate_request" if @refunds.values.any? { _1[:request_id] == request_id }
+      raise Unavailable.new("that request_id was used", code: "duplicate_request") if @refunds.values.any? { _1[:request_id] == request_id }
 
       taken = @captured.select { _1.first == intent_id }.sum(&:last)
       back = @refunds.values.select { _1[:intent_id] == intent_id && _1[:state] != "FAILED" }.sum { _1[:amount_cents] }
@@ -271,7 +271,7 @@ module Payments
     private
 
     def check!
-      raise Unavailable, "down" if @down
+      raise OutOfReach, "down" if @down
     end
   end
 end
