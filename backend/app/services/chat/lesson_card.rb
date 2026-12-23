@@ -20,7 +20,7 @@ module Chat
       Conversation.transaction do
         Blocks.check!(@conversation.reload, "coach")
         Identity::Access.check_chat!(@conversation, "coach")
-        link = LessonLinks::Create.new(coach, @params, now: @now).call
+        link = LessonLinks::Create.new(coach, @params, now: @now, tell: false).call   # the message tells them
         lesson = link.first_lesson
         if lesson.payer_id.nil?
           link.update!(claimed_by: person, claimed_at: @now)

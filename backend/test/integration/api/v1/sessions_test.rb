@@ -103,6 +103,29 @@ class Api::V1::SessionsTest < ActionDispatch::IntegrationTest
     assert_equal "unauthorized", response.parsed_body.dig("error", "code")
   end
 
+  # Signs Daniel in, with `meanwhile` done once his password has been found right.
+  def sign_in_while(&meanwhile)
+    check = Identity::PasswordLogin.method(:call)
+    Identity::PasswordLogin.stub(:call, ->(**given) { check.call(**given).tap { meanwhile.call(User.find(_1.id)) } }) do
+      post "/api/v1/sessions", params: { email: users(:daniel).email, password: "correct-horse" }, as: :json
+    end
+  end
+
+  test "a sign-in under way while the password changes makes no token" do
+    users(:daniel).update!(password: "correct-horse")
+    sign_in_while { |daniel| daniel.update!(password: "new-horse-battery") }
+    assert_response :conflict
+    assert_equal({ "code" => "password_just_changed", "message" => "Your password has just changed. Sign in again." }, response.parsed_body["error"])
+    assert_empty users(:daniel).allowlisted_jwts
+  end
+
+  test "a sign-in under way while staff switch the account off makes no token" do
+    users(:daniel).update!(password: "correct-horse")
+    sign_in_while { |daniel| Identity::Access.shut!(daniel, :switched_off_at, now: Time.current) }
+    assert_equal "account_switched_off", response.parsed_body.dig("error", "code")
+    assert_empty users(:daniel).allowlisted_jwts
+  end
+
   test "a token somebody made up from a real one is refused: another key, no signature, another person or a later end" do
     token = sign_in(:daniel)
     header, body, signature = token.split(".")
