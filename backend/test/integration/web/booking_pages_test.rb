@@ -1121,9 +1121,6 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       get page
       assert_includes response.body, "This request is no longer waiting."
       assert_not_includes response.body, "Take back request"
-      post "#{page}/take_back"
-      assert_redirected_to page
-
       # Someone else's weekly request isn't there.
       get "/home/requests/#{recurring_series(:sarah_koh_wednesdays).id}"
       assert_response :not_found

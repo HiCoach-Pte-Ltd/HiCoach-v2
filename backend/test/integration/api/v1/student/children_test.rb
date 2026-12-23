@@ -91,6 +91,15 @@ class StudentChildrenApiTest < ActionDispatch::IntegrationTest
     assert_equal "Ethan is added.", body["notice"]
     assert_equal %w[Chloe Ethan], body.dig("screen", "children").pluck("name")
     assert_equal [ "7 this year", true, "Remove Ethan", nil ], screen_child("Ethan", body["screen"]).values_at("age_line", "removable", "remove_label", "kept_line")
+    assert_same_when_sent_again
+
+    # Another birth year is another child of that name, and one added long ago wasn't added just now.
+    [ [ 2018, 0.days ], [ 2019, 2.days ] ].each do |year, later|
+      travel_to(Time.current + later) do
+        post CHILDREN, params: { name: "Ethan", birth_year: year }, headers: auth(:lisa), as: :json
+        assert_equal [ "child_twice", "You already have a child called Ethan." ], error
+      end
+    end
 
     patch "#{CHILDREN}/#{ethan.id}", params: { name: "Ethan Moh", birth_year: "2018" }, headers: auth(:lisa), as: :json
     assert_response :ok
@@ -214,6 +223,10 @@ class StudentChildrenApiTest < ActionDispatch::IntegrationTest
     assert_response :ok
     assert_equal [ "Tom Lee is no longer a parent of Chloe.", [] ], [ body["notice"], screen_child("Chloe", body["screen"])["parents"] ]
     assert Notification.exists?(user: tom, kind: "parent_removed")
+    assert_same_when_sent_again
+    # Someone who never was a parent of Chloe's, or whom another parent added, isn't named.
+    delete "#{CHILDREN}/#{chloe.id}/parents/#{users(:marcus).id}", headers: auth(:lisa)
+    assert_equal [ "parent_remove", "You can only remove a parent you added." ], error
 
     patch "#{CHILDREN}/#{chloe.id}", params: { name: "Chloe Lee", birth_year: 2017 }, headers: tom_headers, as: :json
     assert_response :not_found
