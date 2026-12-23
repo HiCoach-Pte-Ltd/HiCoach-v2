@@ -52,7 +52,7 @@ module Credits
 
       free = Credits.open_batches(payer_id: lesson.payer_id, coach_profile_id: lesson.coach_profile_id, sport_id: lesson.sport_id, now: now)
                     .reject { _1.lesson_id == lesson.id }.sum(&:left_minutes)
-      [ wanted_minutes(lesson), uses.reject(&:returned?).sum(&:minutes) + free ].min
+      [ wanted_minutes(lesson), (uses.reject(&:returned?) + back_with(uses, kept(lesson), now: now)).sum(&:minutes) + free ].min
     end
 
     # Whether the credit the lesson held went back to its batches: cancelled free, or declined. The lesson keeps its
@@ -69,6 +69,15 @@ module Credits
         batch = use.credit_batch
         use.returned? && batch.expires_on < Credits.today(now) && batch.left_minutes >= use.minutes
       end
+    end
+
+    # The credit the lesson gave when it was cancelled (keep_expired).
+    def self.kept(lesson) = CreditBatch.where(lesson_id: lesson.id, source: Credits::KEPT_SOURCE).to_a
+
+    # Of still_booked, what the lesson has again: not what another lesson has taken from the credit it gave.
+    def self.back_with(uses, kept, now:)
+      taken = kept.select { _1.booked_minutes.positive? }.map(&:kept_from_id)
+      still_booked(uses, now: now).reject { taken.include?(Packages::Kept.purchase_id(_1.credit_batch)) }
     end
 
     # What the payer can still book with right after the lesson's credit was used or given back, kept with the lesson
@@ -163,15 +172,14 @@ module Credits
       end
     end
 
-    def kept = CreditBatch.where(lesson_id: @lesson.id, source: Credits::KEPT_SOURCE).to_a
+    def kept = self.class.kept(@lesson)
 
     # The lesson is on again: the credit it gave ends, and the lesson has what it was booked with. Not what another lesson
     # has taken: this one doesn't get that a second time.
     def take_again
-      taken, free = kept.partition { _1.booked_minutes.positive? }
-      free.each(&:destroy!)
-      self.class.still_booked(uses, now: @now).reject { |use| taken.any? { _1.kept_from_id == Packages::Kept.purchase_id(use.credit_batch) } }
-          .each { _1.update!(status: "reserved") }
+      gave = kept
+      self.class.back_with(uses, gave, now: @now).each { _1.update!(status: "reserved") }
+      gave.reject { _1.booked_minutes.positive? }.each(&:destroy!)
     end
 
     def reserve

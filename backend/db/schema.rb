@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_24_023000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_24_030000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -1041,6 +1041,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_023000) do
     t.uuid "fee_id", null: false
     t.boolean "paynow", default: false, null: false
     t.uuid "card_payment_id"
+    t.datetime "told_at"
     t.index ["card_payment_id"], name: "index_package_purchases_on_card_payment_id", unique: true
     t.index ["coach_profile_id"], name: "index_package_purchases_on_coach_profile_id"
     t.index ["intent_id"], name: "index_package_purchases_on_intent_id", unique: true
