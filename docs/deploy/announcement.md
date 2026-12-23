@@ -46,6 +46,8 @@ the list is in `joshua-steps.md`, Q.
 
 ## Who sends it, to whom and how
 
+- **Try it on yourself first:** send one email and one WhatsApp message to yourself. What you should see: no word in square brackets, and no
+  line that still starts with CARDS, PHOTOS or BROWSER. A message that is sent can't be called back.
 - **When:** a week before `[NIGHT]`, in the daytime. If the night has to be tried again, send a short note with the new
   date.
 - **Who:** Joshua, from hello@hicoach.app and from HiCoach's WhatsApp, +65 9737 5966.

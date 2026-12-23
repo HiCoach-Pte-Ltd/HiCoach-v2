@@ -31,9 +31,11 @@ module Api
 
           now = Time.current
           set = ::StudentHolidays::Set.new(current_user, learners: [ learner ], **dates, now: now, coach: coach_profile, waive: waive?)
-          holiday = set.call.first
-          render json: { holiday: entry(holiday, now), notice: ::Coach::StudentHolidayChangeReview.set_notice(set.plan) },
-                 status: :created
+          there = nil
+          holiday, plan = once(done: -> { there = sent_again.student_holiday(learner, **dates, waive: waive?, now: now) }) do
+            [ set.call.first, set.plan ]
+          end || there
+          render json: { holiday: entry(holiday, now), notice: ::Coach::StudentHolidayChangeReview.set_notice(plan) }, status: :created
         rescue ::Requests::Refused => e
           render_error e.http_status, e.code, e.message
         end

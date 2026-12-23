@@ -555,22 +555,13 @@ module GroupClasses
     # For someone who isn't in it yet, who joins a weekly class every week.
     def spaces_for_new = @series ? [ spaces_here, @series.capacity - @reads.every_week(@series) ].min : spaces_here
 
-    # Ticked to start with, unless the family has a place already, or only its children wait for one: a parent
-    # there for a child would join the class themselves with one press. Ticked too for someone who comes every week
-    # and has no place this time, so that one press gives it back.
+    # Ticked to start with, unless the login has children or a place already: a parent there for a child would join
+    # the class themselves with one press. With children it is ticked only while the login itself waits for a place.
+    # Ticked too for someone without children who comes every week and has no place this time: one press gives it back.
     def myself_ticked?
-      return true if (away? && my_members.any? { own?(_1) }) || my_waits.any? { own?(_1) } && (my_places + my_members).empty?
+      return Children.acting_for(@user).empty? if away? && my_members.any? { own?(_1) }
 
-      (my_places + my_members + my_waits).empty? && !books_for_a_child?
-    end
-
-    # The lesson or class place this account paid for last was somebody else's: "Who is it for?" on the booking page
-    # goes by that too. No child is ticked instead, as a place costs money (child_left).
-    def books_for_a_child?
-      return false unless @user
-
-      last = [ Lesson, GroupClassPlace ].filter_map { _1.where(payer: @user).includes(:learner).order(:created_at).last }.max_by(&:created_at)
-      last.present? && !own?(last)
+      (my_places + my_members).empty? && (my_waits.any? ? my_waits.any? { own?(_1) } : Children.acting_for(@user).empty?)
     end
 
     # The one child ticked to start with: when another of the family's children has a place or is in line, and only
@@ -592,8 +583,8 @@ module GroupClasses
       Children.acting_for(@user).map { { name: _1.name, in: placed.include?(_1.id) } }
     end
 
-    # The same on the waiting list's form: not when anyone in the family is in the class or in line already.
-    def myself_waits? = ((@series ? my_members : my_places) + my_waits).empty?
+    # The same on the waiting list's form: not with children, or anyone in the family in the class or in line already.
+    def myself_waits? = ((@series ? my_members : my_places) + my_waits).empty? && Children.acting_for(@user).empty?
 
     def child_fields = can_join? ? [ spaces_left, CHILD_FIELDS ].min : CHILD_FIELDS
     # Beside each child's name: a new child is added with a birth year (Children).

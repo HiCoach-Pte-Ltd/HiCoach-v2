@@ -1,6 +1,6 @@
 require "test_helper"
 
-# A few people sending requests made to be expensive must not stop the server for everybody (JsonRequests, config/puma.rb).
+# What a request's JSON may be (JsonRequests, config/puma.rb).
 class JsonRequestsTest < ActionDispatch::IntegrationTest
   test "a request of very many tiny lists or values is refused before anything is made of it" do
     [ "[]", "{}", "1", '"ab"' ].each do |tiny|

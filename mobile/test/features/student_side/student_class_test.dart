@@ -744,11 +744,11 @@ void main() {
         expect(inSheet(find.text(text)), findsOneWidget, reason: text);
       }
       expect(send, findsOneWidget);
-      // Me starts ticked, as the API says; Chloe doesn't.
+      // With a child on the login nobody starts ticked, as the API says.
       final ticks = t.widgetList<CheckboxListTile>(
         inSheet(find.byType(CheckboxListTile)),
       );
-      expect([for (final c in ticks) c.value], [true, false]);
+      expect([for (final c in ticks) c.value], [false, false]);
       expect(inSheet(find.text("A child's name")), findsNothing);
       expect(t.takeException(), isNull);
     });
@@ -785,6 +785,25 @@ void main() {
       ], contains('Your places are booked'));
     });
 
+    testPhone('someone with no children starts ticked', (t) async {
+      final page = _page(
+        _class({
+          'join': step({
+            'who': who({
+              'myself': {'label': 'Me, Lisa Moh', 'ticked': true, 'in': false},
+              'children': <Object>[],
+            }),
+          }),
+        }),
+      );
+      await _open(t, _app(reply: page));
+      await openSheet(t);
+      final tick = t.widget<CheckboxListTile>(
+        inSheet(find.byType(CheckboxListTile)),
+      );
+      expect(tick.value, isTrue);
+    });
+
     testPhone('sends who was ticked and each new child with a year, then '
         'shows the class as it now reads', (t) async {
       final app = await _open(
@@ -809,7 +828,6 @@ void main() {
         ),
       );
       await openSheet(t);
-      await _tap(t, inSheet(find.text('Me, Lisa Moh')));
       await _tap(t, inSheet(find.text('Chloe')));
       await _tap(t, inSheet(find.text('Add a child')));
       expect(
@@ -885,10 +903,10 @@ void main() {
       final ticks = t.widgetList<CheckboxListTile>(
         inSheet(find.byType(CheckboxListTile)),
       );
-      expect([for (final c in ticks) c.value], [true, true, true]);
+      expect([for (final c in ticks) c.value], [false, true, true]);
       await _tap(t, send);
       expect(_sent(app, 'join'), {
-        'myself': true,
+        'myself': false,
         'child_names': ['Ethan'],
         'child_birth_years': [null],
       });
@@ -919,7 +937,6 @@ void main() {
       final app = await _open(t, _app(reply: (o) => sent(o) ?? page(o)));
       await openSheet(t);
       expect(inSheet(find.text(line)), findsOneWidget);
-      await _tap(t, inSheet(find.text('Me, Lisa Moh')));
       await _tap(t, inSheet(find.text('Chloe')));
       await _tap(t, send);
       expect(_sent(app, 'join'), {
@@ -1462,6 +1479,7 @@ void main() {
     ]) {
       testPhone('"$label" is sent as the way, once on a double tap', (t) async {
         final app = await openWaitSheet(t);
+        await _tap(t, inSheet(find.text('Me, Lisa Moh')));
         await _tap(t, inSheet(find.text(label)));
         await t.ensureVisible(waitSend);
         await t.pumpAndSettle();
@@ -1594,7 +1612,7 @@ void main() {
       );
       SemanticsNode tick(String label) =>
           t.getSemantics(inSheet(find.text(label)));
-      expect(tick('Me, Lisa Moh'), ticked('Me, Lisa Moh', true));
+      expect(tick('Me, Lisa Moh'), ticked('Me, Lisa Moh', false));
       expect(tick('Chloe'), ticked('Chloe', false));
       await _tap(t, inSheet(find.text('Chloe')));
       expect(tick('Chloe'), ticked('Chloe', true));

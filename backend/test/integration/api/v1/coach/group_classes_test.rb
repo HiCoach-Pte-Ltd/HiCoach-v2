@@ -332,6 +332,7 @@ class CoachGroupClassesApiTest < ActionDispatch::IntegrationTest
     assert_equal [ "cancelled", false, [],
                    "You cancelled this class. Its student was told, and nobody was charged. Your reason: Sick." ],
                  response.parsed_body["group_class"].values_at("status", "can_cancel", "cancel_choices", "cancelled_line")
+    at_sample_time { assert_same_when_sent_again }
     at_sample_time { get "/api/v1/coach/group_classes", headers: auth(:daniel) }
     assert_equal [], response.parsed_body["group_classes"]
 
@@ -351,6 +352,7 @@ class CoachGroupClassesApiTest < ActionDispatch::IntegrationTest
     assert_equal "This class and all future ones are cancelled.", response.parsed_body["said"]
     assert_equal "cancelled", GroupClassSeries.sole.status
     assert_equal [ "cancelled" ], GroupClass.distinct.pluck(:status)
+    at_sample_time { assert_same_when_sent_again }
   end
 
   test "another coach's class, or an id that is no class, is not found" do
@@ -556,6 +558,7 @@ class CoachGroupClassesApiTest < ActionDispatch::IntegrationTest
         assert_response :ok
         assert_equal "Priya cancelled late and pays S$50. You chose that Priya doesn't count towards the class size.",
                      response.parsed_body.dig("group_class", "late_cancels").sole["line"]
+        assert_same_when_sent_again
         post answer, params: { counts: true }, headers: auth(:daniel), as: :json
         assert_response :conflict
         assert_equal "not_waiting", error_code
@@ -584,6 +587,7 @@ class CoachGroupClassesApiTest < ActionDispatch::IntegrationTest
         assert_response :created
         assert_equal [ "Weather stopped the class at 8:20 am. 30 min counts as played, so each student pays S$25.", false ],
                      response.parsed_body["group_class"].values_at("weather_line", "can_report_weather")
+        assert_same_when_sent_again
       end
     end
   end

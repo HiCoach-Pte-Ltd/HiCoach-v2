@@ -192,7 +192,7 @@ module Coach
     # Withdrawals asked for and not paid yet: one amount, and a sentence for each way they stand, so each names the
     # same day or reason as its own row; nil when there are none. What the bank turned away is said first, while the
     # coach has something to put right.
-    def on_the_way
+    public def on_the_way
       waiting = @coach.withdrawals.unpaid.includes(:payouts).to_a
       return nil if waiting.empty?
 

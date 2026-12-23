@@ -483,6 +483,9 @@ class GroupClasses::PayingTest < ActiveSupport::TestCase
       assert_equal %w[confirmed cancelled confirmed confirmed], weeks.map { place_of(_1, :marcus).status }
       lost = GroupClasses::Page.new(weeks.second.reload, users(:marcus), now: t("2026-12-18 09:00"))
       assert_equal [ "No place on Wed 23 Dec", "Join the class", true ], [ lost.title, lost.join_button, lost.myself_ticked? ], "one press gives it back"
+      Children.add(users(:marcus), name: "Max", birth_year: 2018, now: t("2026-12-18 09:00"))
+      parent = GroupClasses::Page.new(weeks.second, User.find(users(:marcus).id), now: t("2026-12-18 09:00"))
+      assert_not parent.myself_ticked?, "with children nobody starts ticked"
       run_job(t("2026-12-25 09:00"))
       assert series.members.confirmed.exists?(learner: learners(:marcus))
       run_job(t("2027-01-01 09:00"))

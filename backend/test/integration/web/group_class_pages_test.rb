@@ -605,9 +605,24 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
       get path
     end
     assert_select ".web-head-back[href='/lessons']", text: "Lessons"
-    assert_select "form.web-box label.web-toggle input[type=checkbox][name=myself]"
+    assert_select "form.web-box label.web-toggle input[type=checkbox][name=myself]:not([checked])"
     assert_select "form.web-box details.web-who-children:not([open]) summary", text: "Add a child"
     assert_select "form.web-box button[type=submit]", text: "Join the class", count: 1
+  end
+
+  # Seen in a browser, 24 Dec 2026: a mother ticked her two children and booked three places.
+  test "Me starts ticked for someone with no children on their login, and nobody does for a parent" do
+    ticked = -> { css_select("form.web-box input[type=checkbox][checked]").map { _1["name"] } }
+    users(:marcus).update!(password: "correct-horse")
+    at_sample_time do
+      sign_in_on_the_page(:marcus)
+      get path
+      assert_equal %w[myself], ticked.call
+
+      Children.add(users(:marcus), name: "Mei", birth_year: 2018, now: now)
+      get path
+      assert_empty ticked.call
+    end
   end
 
   test "a refused join says why first on the page, with the children's fields open" do
@@ -648,26 +663,6 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
-  # As "Who is it for?" on the booking page starts at whoever had the latest lesson.
-  test "a parent whose latest booking was a child's doesn't start ticked, so ticking the child books one place" do
-    other = make_class(starts_at: "2026-12-17T08:00:00+08:00")
-    Lesson.update_all(created_at: now - 1.day)
-    ticked = lambda do
-      get path
-      css_select("input[name=myself][checked]").size
-    end
-    at_sample_time do
-      sign_in_on_the_page(:lisa)
-      assert_equal 0, ticked.call, "her lessons are Chloe's"
-
-      GroupClasses::Join.new(other, users(:lisa), now: Time.current, myself: true).call
-      assert_equal 1, ticked.call, "the last place was her own"
-      other.places.update_all(created_at: 1.minute.ago)
-      GroupClasses::Join.new(other, users(:lisa), now: Time.current, child_names: [ "Chloe" ]).call
-      assert_equal 0, ticked.call
-    end
-  end
-
   test "the form says who in the family has something at the same time, and they can still join" do
     other = make_class(starts_at: "2026-12-17T08:00:00+08:00", title: "Serve clinic")
     said = lambda do
@@ -699,7 +694,7 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
       sign_in_on_the_page(:lisa)
       Children.add(users(:lisa), name: "Ethan", birth_year: 2019, now: now)
       get path
-      assert_empty ticked.call, "nobody has a place yet, and her lessons are Chloe's"
+      assert_empty ticked.call, "nobody has a place yet"
 
       post "#{path}/join", params: { children: [ "Chloe" ] }
       get path
@@ -738,6 +733,9 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
     %i[marcus priya].each { |who| travel_to(now) { GroupClasses::Join.new(small, users(who), now: now, myself: true).call } }
     at_sample_time do
       sign_in_on_the_page(:lisa)
+      get "/g/#{small.display_code}"
+      assert_select "form[action$='/wait'] input[name=myself]"
+      assert_select "form[action$='/wait'] input[type=checkbox][checked]", 0
       post "/g/#{small.display_code}/wait", params: { way: "tell", children: [ "Chloe" ] }
       assert_equal [ learners(:chloe) ], GroupClassWait.where(group_class: small).map(&:learner)
     end
