@@ -27,7 +27,7 @@ people's details, and small things. The rest of this file can wait.
 **One message, "all as recommended", settles 139 of the 151.** The other twelve need something of your own.
 
 **53 of the 151 are built already and wait only for your yes.** Each is a finished pull request, "Waits for Joshua": M116 (#1199),
-M122 (#1197), M123 (#1170, only its words), M124 (#1258), M126 (#1135), M127 (#1158), M128 (#1257), M129 (#979), M130 (#1118),
+M122 (#1197), M123 (#1170, only its words), M126 (#1135), M127 (#1158), M128 (#1257), M129 (#979), M130 (#1118),
 M133 (#1198), M135 with M4 (#1126), M141 (#1134), M145 (#1115), M147 (#1159), M155 (#1442), M157 part 1 (#1129), M158 parts 1 and
 2 (#1217, #1237), M159 (#1292), M163 with M164 (#1303), M166 (#1356), M168 (#1488), M170 (#1429), M171 (#1430), M172 (#1319), M179
 (#1318), P1 with M211 (#1337), P40 (#1336), P48 (#1392), P51 (#1391), P20 (#993), P21 (#1036), P22 (#1027), P23 (#1151), P24
