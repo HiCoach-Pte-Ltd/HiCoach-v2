@@ -11,6 +11,12 @@ class PaymentsPlaceHoldTest < ActiveSupport::TestCase
 
   def place(lesson, **options) = Payments::PlaceHold.new(lesson, now: now, **options).call
 
+  # Every hold asked for in the block is answered that way.
+  def refusing(fake, booked, status:, code: "any")
+    no = ->(*, **) { raise Payments::Unavailable.new("refused", status: status, code: code) }
+    fake.stub(:confirm_hold, no) { assert_raises(Payments::Unavailable) { place(booked) } }
+  end
+
   # Runs the block with what it logs also kept in @log.
   def logged
     @log = StringIO.new
@@ -90,6 +96,40 @@ class PaymentsPlaceHoldTest < ActiveSupport::TestCase
       assert_equal waiting, payment
       assert_equal "held", payment.status
       assert_equal 1, fake.held.size
+    end
+  end
+
+  test "a card Airwallex refuses, not one it declines, is told to staff once, and a new card puts it right" do
+    give_card(sarah)
+    booked = lesson
+    with_payments do |fake|
+      report = assert_error_reported(Payments::Unavailable) { refusing(fake, booked, status: 404, code: "resource_not_found") }
+      assert_match(/refuses the saved card for lesson #{booked.id}.*admin.hicoach.app.students.#{sarah.id}/, report.context[:what_it_means])
+      assert_no_error_reported { refusing(fake, booked, status: 404, code: "resource_not_found") }
+      assert_equal [ "starting", "resource_not_found" ], [ CardPayment.sole.status, CardPayment.sole.failure_code ]
+
+      replace_card
+      assert place(booked).held?
+    end
+  end
+
+  test "the same card held after all keeps no reason" do
+    give_card(sarah)
+    booked = lesson
+    with_payments do |fake|
+      refusing(fake, booked, status: 400, code: nil)
+      assert_equal "refused", CardPayment.sole.failure_code
+      payment = place(booked)
+      assert_equal [ "held", nil ], [ payment.status, payment.failure_code ]
+    end
+  end
+
+  test "Airwallex out of reach, too busy or refusing HiCoach's key says nothing about the card, so staff aren't told of one" do
+    give_card(sarah)
+    with_payments do |fake|
+      [ nil, 401, 408, 429, 500 ].each do |status|
+        assert_no_error_reported { refusing(fake, lesson, status: status) }
+      end
     end
   end
 

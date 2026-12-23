@@ -57,10 +57,27 @@ module Payments
     rescue Unavailable => e
       # Callers tell the student or coach only that it didn't work, so why is recorded here.
       Rails.logger.warn("PlaceHold: hold for #{name} #{@lesson.id} not placed: #{e.message}")
+      tell_staff(e, payment) if payment && answered_no?(e)
       raise
     end
 
     private
+
+    # Airwallex answered, and won't take this card: a number that came over wrong from the old app, say, or a permission
+    # that ended there. Not when it can't be reached, is too busy or refuses HiCoach's key (MoneyWatchJob tells of that).
+    def answered_no?(error) = error.status.to_i.between?(400, 499) && [ 401, 408, 429 ].exclude?(error.status)
+
+    # It is asked again every few minutes and says the same, and nobody else would hear of it before the lesson is
+    # cancelled. Told once for each payment: the reason is kept with it.
+    def tell_staff(error, payment)
+      return if payment.failure_code
+
+      payment.update_columns(failure_code: error.code || "refused")
+      Rails.error.report(error, handled: true, context: {
+        what_it_means: "Airwallex refuses the saved card for #{name} #{@lesson.id}, so no money is held and it may be cancelled. Ask the payer " \
+                       "(admin.hicoach.app/students/#{@payer.id}) to add their card again, and send this line to Claude"
+      })
+    end
 
     def gateway = Payments.gateway
 
@@ -138,8 +155,8 @@ module Payments
 
     def finish(payment, hold)
       case hold.status
-      when "held" then payment.update!(status: "held", held_at: @now)
-      when "needs_action" then payment.update!(status: "needs_action")
+      when "held" then payment.update!(status: "held", held_at: @now, failure_code: nil)
+      when "needs_action" then payment.update!(status: "needs_action", failure_code: nil)
       else payment.update!(status: "failed", failure_code: hold.failure_code, settled_at: @now)
       end
       payment
