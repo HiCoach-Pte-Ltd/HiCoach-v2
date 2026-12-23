@@ -365,13 +365,11 @@ module Coach
     # A week of a weekly lesson the coach skipped: "You skipped this week. Lisa isn't charged."
     # For a holiday, whose and when: "For Lisa's holiday, Wed 23 – Tue 29 Dec. Counts as Lisa's late
     # cancellation."; "For your holiday, Sat 26 – Thu 31 Dec. Lisa isn't charged."
-    # For the weather, whoever reported it: "For the weather."
     # One HiCoach cancelled because an account was switched off (SwitchedOff): "HiCoach cancelled this
     # lesson. Nothing is charged.", never whose account.
     def reason_line(cancellation)
       payer = @payment.payer_first_name
       return SwitchedOff::LINE if cancellation.reason == SwitchedOff::REASON
-      return "For the weather." if cancellation.reason == "weather"
 
       why = [ Copy.cancel_detail(cancellation.reason, cancellation.detail), cancellation.note&.delete_suffix(".") ].compact.join(". ")
       by = cancelled_by(cancellation)
