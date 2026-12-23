@@ -40,6 +40,9 @@ module Identity
     # Closed by the person themself, not switched off by staff.
     def self.closed?(user) = user.closed_at.present?
 
+    # How it was shut, for a sentence: "Ann's account is switched off".
+    def self.shut_how(user) = closed?(user) ? "closed" : "switched off"
+
     # What a shut account's own person is told.
     def self.sentence(user) = closed?(user) ? CLOSED : SWITCHED_OFF
 

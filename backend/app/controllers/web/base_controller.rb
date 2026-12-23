@@ -9,8 +9,7 @@ module Web
     include RequestConnection
     layout "web"
 
-    # Wrong codes and sign-in attempts are slowed down: this many requests a minute from one connection
-    # (RequestConnection: an IPv4 address, or an IPv6 /64).
+    # Wrong codes and sign-in attempts are slowed down: this many requests a minute from one visitor.
     REQUESTS_A_MINUTE = 30
 
     # The tab a signed-in page sits under, of the app's four: :home, :lessons, :messages or :account
@@ -19,7 +18,7 @@ module Web
 
     before_action :keep_private
     helper_method :current_user, :return_path_or_home, :google_client_id, :apple_client_id, :apple_return_url, :approval_path, :current_tab,
-                  :unread_messages
+                  :unread_messages, :told_on_phone?
 
     # A sign-in to a switched-off account, by any way in, once the person has shown it is theirs:
     # back to the page they came from, which says so beside its sign-in buttons.
@@ -68,10 +67,17 @@ module Web
       @open_to_search = WebAddress.url(path)
     end
 
+    # Who the limits count: a signed-in person by themselves, as the app's API does, and anyone else by their connection
+    # (RequestConnection). A phone network puts many people behind one address, and they shouldn't use up each other's.
+    def visitor = session[:user_id] || connection
+
     def current_tab = tab
 
     # The chat messages the signed-in person hasn't read, for the number on Messages, as the app shows it.
     def unread_messages = @unread_messages ||= ::Chat::Unread.total_for_person(current_user)
+
+    # Whether a notice to the signed-in person reaches a phone. With none, what is only pushed never reaches them.
+    def told_on_phone? = ::Push.phones(current_user).exists?
 
     def current_user
       return @current_user if defined?(@current_user)

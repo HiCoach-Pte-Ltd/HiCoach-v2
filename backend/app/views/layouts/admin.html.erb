@@ -8,6 +8,7 @@
     <%= csrf_meta_tags %>
     <link rel="icon" href="/icon.svg" type="image/svg+xml">
     <%= stylesheet_link_tag "brand", "admin" %>
+    <%= render "admin/shared/ask" if current_staff %>
     <%= render "admin/shared/keep_typed" if current_staff %>
   </head>
 

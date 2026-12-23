@@ -699,6 +699,24 @@ void main() {
       );
     });
 
+    testPhone('sends only the birth year when only that was changed', (
+      t,
+    ) async {
+      final app = await _onChildren(
+        t,
+        _app(
+          reply: (o) => o.method == 'PATCH'
+              ? jsonReply(200, {'notice': 'Saved.', 'screen': _screen})
+              : null,
+        ),
+      );
+      await _pickYear(t, _years(_ethan), '2018');
+      await _tap(t, _inCard(_ethan, _button('Save')));
+      expect(app.requestsTo('PATCH', '$_childrenPath/$_ethan').single.data, {
+        'birth_year': 2018,
+      });
+    });
+
     testPhone('changes a child\'s name and birth year', (t) async {
       final app = await _onChildren(
         t,

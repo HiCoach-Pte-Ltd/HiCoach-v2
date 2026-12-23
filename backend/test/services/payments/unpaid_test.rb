@@ -83,6 +83,36 @@ class PaymentsUnpaidTest < ActiveSupport::TestCase
     end
   end
 
+  test "a bank that wants an approval at the next try too: nothing is taken, and it stays owed" do
+    give_card(sarah)
+    ended = lesson
+    with_payments do |fake|
+      fake.decline_with = "issuer_declined"
+      end_unpaid(fake, ended)
+      fake.needs_action = true
+
+      assert_equal [ false, "needs_approval" ], pay.sole.then { [ _1.paid?, _1.reason ] }
+      assert_empty fake.captured
+      assert UnpaidCharge.owing_by?(sarah)
+    end
+  end
+
+  test "a declined try heard of after another has taken the money: nothing is owed, and she isn't told to pay" do
+    give_card(sarah)
+    ended = lesson
+    with_payments do |fake|
+      fake.decline_with = "issuer_declined"
+      declined = Payments::Charge.new(ended, now: ended_at).call
+      fake.decline_with = nil
+      Payments::Charge.new(ended, now: ended_at).call
+      assert_equal [ 8000 ], fake.captured.map(&:last)
+
+      assert_nil Payments::Unpaid.record(ended, declined, now: ended_at)
+      assert_not UnpaidCharge.owing_by?(sarah)
+      assert_empty Notification.where(user: sarah, kind: "lesson_unpaid")
+    end
+  end
+
   test "a bank that wanted an approval: that payment is let go and the next try starts afresh" do
     give_card(sarah)
     ended = lesson
@@ -385,6 +415,52 @@ class PaymentsUnpaidTest < ActiveSupport::TestCase
       assert pay.sole.paid?
       assert_equal [ 8000 ], fake.captured.map(&:last)
       assert_equal 1, earnings(ended).size
+    end
+  end
+
+  # The bank's screen asks for S$80. The lesson is made 30 minutes longer, S$120, and ends before the bank's answer comes.
+  # The jobs stood still, or it would have been let go and asked for again. Whether the S$40 is owed is M166.
+  def made_longer_at_the_bank(fake)
+    give_card(sarah)
+    fake.needs_action = true
+    booked = lesson
+    payment = Payments::PlaceHold.new(booked, now: t("2026-12-14 09:30")).call
+    booked.update!(ends_at: t("2026-12-15 11:30"))
+    fake.intent_becomes(payment.intent_id, "SUCCEEDED")
+    [ booked, payment ]
+  end
+
+  def run_charges(at) = travel_to(t(at)) { CardChargesJob.perform_now }
+  def hear(payment) = Payments::Sync.new(payment, now: t("2026-12-15 11:40")).call
+
+  { "all of it was owed by then" => true, "nothing was owed yet" => false }.each do |order, owed_first|
+    test "S$80 is taken for a lesson that now costs S$120, and #{order}: it counts as paid, and staff are told once" do
+      with_payments do |fake|
+        booked, payment = made_longer_at_the_bank(fake)
+        if owed_first
+          fake.stub(:intent, fake.intent(payment.intent_id).with(status: "REQUIRES_CUSTOMER_ACTION")) { run_charges("2026-12-15 11:35") }
+          assert_equal 12_000, booked.reload.unpaid_charge.amount_cents
+        end
+        reports = capture_error_reports(Payments::Charge::LessTaken) do
+          2.times { hear(payment.reload) }
+          2.times { |n| run_charges("2026-12-15 11:4#{5 + n}") }
+        end
+
+        assert_equal [ "Lesson #{booked.id}: S$80 was taken and S$120 was to be paid" ], reports.map { _1.error.message }
+        assert_match(/isn't asked for the other S\$40/, reports.sole.context[:what_it_means])
+        assert_equal [ [ "charged", 8000 ] ], booked.card_payments.pluck(:status, :charged_cents)
+        assert_equal [ [ 7612, "lesson_charge" ] ], earnings(booked)
+        assert_not UnpaidCharge.owing_by?(sarah)
+        assert_empty fake.captured
+      end
+    end
+  end
+
+  test "all of the money was taken: staff are told nothing" do
+    with_payments do |fake|
+      payment = taken_by_the_screen(fake, owed(fake))
+      assert_no_error_reported { Payments::Sync.new(payment, now: later).call }
+      assert_equal "charged", payment.reload.status
     end
   end
 end

@@ -82,6 +82,11 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
       post "#{path}/confirm"
       assert_redirected_to path
       get path
+      # Nothing is emailed and no phone takes her notices: the page says how to find it without the link.
+      assert_select ".web-lines-lead p", "To see this lesson again, sign in at hicoach.app."
+      give_phone(users(:lisa))
+      get path
+      assert_not_includes response.body, "sign in at hicoach.app"
     end
     assert_includes response.body, "Your lesson is booked"
     assert_equal "confirmed", @link.lesson.reload.status
@@ -415,6 +420,25 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
       post "#{path}/confirm"
     end
     assert_equal "waiting_for_student", @link.lesson.reload.status
+  end
+
+  # A home's block and unit number: whoever the link was passed on to can open the page.
+  test "the unit or court number shows only to who the link is for, once signed in" do
+    @link.lesson.update!(location_name: "Riverside Condo", location_detail: "Blk 12 #04-05")
+    at_sample_time do
+      get path
+      assert_includes response.body, "Riverside Condo"
+      assert_not_includes response.body, "#04-05"
+
+      post "/auth/password", params: { email: users(:daniel_two).email, password: "correct-horse", return_to: path }
+      get path
+      assert_includes response.body, "This link is for another account"
+      assert_not_includes response.body, "#04-05"
+
+      sign_in_lisa
+      get path
+      assert_includes response.body, "Blk 12 #04-05"
+    end
   end
 
   test "a return address on another site is ignored" do

@@ -650,6 +650,7 @@ class _RequestsState extends ConsumerState<_Requests> {
     final count = requests.length;
     final title = count == 1 ? 'Request waiting' : 'Requests waiting';
     final names = _names(requests);
+    final large = HcLayout.largeTextOf(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: HiCoachShape.space24),
       child: Column(
@@ -717,8 +718,8 @@ class _RequestsState extends ConsumerState<_Requests> {
                             const SizedBox(height: 2),
                             Text(
                               names,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                              maxLines: large ? null : 1,
+                              overflow: large ? null : TextOverflow.ellipsis,
                               style: HiCoachText.label.copyWith(
                                 color: c.emerald800,
                               ),
@@ -1395,6 +1396,15 @@ class _MoneyBand extends StatelessWidget {
                           alignEnd: !large,
                         ),
                       ),
+                      if (summary.oldAppLine case final line?) ...[
+                        const SizedBox(height: HiCoachShape.space8),
+                        Text(
+                          line,
+                          style: HiCoachText.caption.copyWith(
+                            color: c.greyOnDark,
+                          ),
+                        ),
+                      ],
                       if (showMonth) ...[
                         const SizedBox(height: HiCoachShape.space16),
                         _MonthBar(

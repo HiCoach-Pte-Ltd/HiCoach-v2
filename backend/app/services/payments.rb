@@ -9,6 +9,7 @@
 #   card_setup(customer_id)    -> CardSetup: a zero-amount payment the card form completes to save a card
 #   intent(id)                 -> Intent
 #   consent(id)                -> Consent: a saved card and the permission to charge it later
+#   consents(customer_id)      -> every Consent of a customer
 #   disable_consent(id)
 #   create_payment(customer_id:, amount_cents:, order_id:) -> Airwallex's id for a payment not yet held
 #   start_payment(customer_id:, amount_cents:, order_id:) -> CardSetup: a payment for the student to
@@ -20,9 +21,11 @@
 #   create_refund(intent_id, amount_cents:, request_id:)
 #                              -> Refund: money sent back to the card a payment was taken from.
 #                                 request_id is HiCoach's own id for it. Raises RefundRefused when
-#                                 Airwallex won't make it.
+#                                 Airwallex won't make it, and Unavailable when that request_id was used
+#                                 before (REQUEST_USED).
 #   refund(id)                 -> Refund, as it stands now
 #   find_refund(intent_id, request_id) -> Refund or nil: the one made for a request whose answer was lost
+#   refunds_of(intent_id)      -> RefundMade for each refund of a payment that Airwallex lists
 #   dispute(id)                -> Dispute: a student's dispute of a charge with their bank
 #   create_recipient(swift_code:, account_number:, account_name:)
 #                              -> Airwallex's id for a coach's bank account, saved there to pay out to.
@@ -62,6 +65,11 @@ module Payments
       @status = status
     end
   end
+
+  # Airwallex gave no answer about the card at all: no connection, its own fault (5xx), too many requests, an
+  # unreadable answer, or HiCoach's key refused. So nothing is wrong with the card, which a plain Unavailable (a
+  # saved card's permission that no longer works, say) can't promise.
+  class OutOfReach < Unavailable; end
 
   # Airwallex's words for "that request_id was used before", for a transfer and for a refund (its Transfers and Refunds
   # pages, 23 Dec 2026; not heard from it yet). It means that an earlier try got there, never that nothing was made.
@@ -117,6 +125,8 @@ module Payments
       new(id: id, status: status, state: state.to_s, failure_reason: failure_reason)
     end
   end
+  # One of a payment's refunds: how much, when, and the request_id of whoever asked for it.
+  RefundMade = Data.define(:refund, :request_id, :amount_cents, :made_at)
 
   # A line of Airwallex's list of what moved. type is its word for what happened ("PAYMENT", "REFUND", "PAYOUT_FAILURE");
   # source_id is the id of what it is about. fee_cents is what Airwallex kept, when it says.
@@ -129,8 +139,11 @@ module Payments
   # issuer_country: where the card the payment was last tried on was issued ("SG"), when Airwallex says.
   Intent = Data.define(:id, :status, :customer_id, :consent_id, :amount_cents, :issuer_country)
   # wallet: "apple_pay" or "google_pay" for a card saved through one of them, nil for one typed in.
+  # first_intent_id: the payment it was first approved with.
   Consent = Data.define(:id, :status, :customer_id, :next_triggered_by, :payment_method_id, :brand, :last4,
-                        :expiry_month, :expiry_year, :issuer_country, :wallet)
+                        :expiry_month, :expiry_year, :issuer_country, :wallet, :first_intent_id, :created_at) do
+    def initialize(first_intent_id: nil, created_at: nil, **) = super
+  end
   # stage and status are Airwallex's words (CardDispute); reason is its type of reason, such as
   # "FRAUDULENT"; respond_by is when it needs HiCoach's answer.
   Dispute = Data.define(:id, :intent_id, :stage, :status, :amount_cents, :currency, :reason, :respond_by)

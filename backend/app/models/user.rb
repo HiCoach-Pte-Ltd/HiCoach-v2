@@ -84,6 +84,9 @@ class User < ApplicationRecord
     roles.include?(role.to_s)
   end
 
+  # Whether they can sign in with a password: not with Google or Apple only.
+  def password_set? = encrypted_password.present?
+
   # Passwords are optional (social login), so skip Devise's password presence check.
   def password_required?
     false

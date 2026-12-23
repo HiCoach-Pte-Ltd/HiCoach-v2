@@ -11,7 +11,7 @@ module Api
         render_error :unauthorized, "invalid_token", "That sign-in could not be verified."
       end
       rescue_from Identity::ProviderUnavailable do
-        render_error :service_unavailable, "provider_unavailable", "Sign-in with that provider is unavailable right now. Try again shortly."
+        render_error :service_unavailable, "provider_unavailable", Copy.provider_unavailable(action_name)
       end
       rescue_from Identity::SocialLogin::PasswordNeeded do |e|
         render json: { error: { code: "password_needed",

@@ -103,7 +103,8 @@ module StudentHolidays
         class_back.each { take_place_again(_1) }
         added_plans.each { Set.apply(_1, { @learner.id => @holiday }, by: @by, now: @now, waive: @waive) }
         @back.map(&:series).uniq.each { Series::Extend.new(_1, now: @now).call }
-        tell(told)
+        # The same dates again (a second press after a lost answer) change nothing: everyone has been told.
+        tell(told) unless after == was
         self
       end
     end
@@ -410,7 +411,7 @@ module StudentHolidays
                             back_classes: classes.map { class_data(_1.group_class) },
                             lessons: added.flat_map { _1[:lessons] }, skipped_dates: added.flat_map { _1[:skipped_dates] }.uniq.sort,
                             classes: added.flat_map { _1[:classes] } }.merge(@coach ? { waived: @waive } : {})
-                                                                      .merge(coach&.user_id == user.id ? { to_coach: true } : {}))
+                                                                      .merge(coach&.user_id == user.id ? { to_coach: true } : { back_lessons: Lesson.back_on(back).map(&:id) }))
     end
 
     def class_data(group_class)

@@ -67,6 +67,21 @@ module Student
       Saved.new(card: card, paid: Paid.new(approve: nil, notice: nil, refusal: "card_hold_unavailable"))
     end
 
+    # Before "Your card" is shown with none saved, and before a form opens: a card Airwallex approved whose answer
+    # HiCoach never got is taken over, so nobody adds it twice (Payments::LostPermissions). It pays nothing by
+    # itself: what is owed shows with Pay now. Returns the card found, or nil, also when Airwallex can't be asked.
+    def self.find_lost(user, now:)
+      Payments::LostPermissions.new(user, now: now).find_card
+    rescue Payments::Unavailable => e
+      Rails.logger.warn("Card page: #{e.message}")
+      nil
+    end
+
+    # The same as the page opens: only for someone with no card.
+    def self.find_lost_on_opening(user, now:)
+      find_lost(user, now: now) if Payments.on? && !user.payment_cards.active.exists?
+    end
+
     # Pay now: tries what the login still owes on its saved card (Payments::Unpaid.pay). Sent again, nothing is
     # owed any more and nothing is tried. Nor is it when what is owed isn't shown_cents any more (refusal
     # amount_changed). Raises Payments::Unavailable; what was paid before that stays paid.
@@ -89,6 +104,15 @@ module Student
       return unless Payments.on? && UnpaidCharge.owing_by?(user)
 
       { title: new(user, now: now).owed_title, line: BLOCKED, button: OWED_BUTTON }
+    end
+
+    # Said in place of "You can buy it again" while something is owed, as nobody can buy a package then (Packages::Buy):
+    # "You have S$366.04 to pay before you can buy a package: see Your card." Else nil. Your card says what each part
+    # is for and how it is paid (line). Recommended: Claude's choice, 24 Dec 2026.
+    def self.owed_before_buying(user)
+      return unless Payments.on? && UnpaidCharge.owing_by?(user)
+
+      "You have #{Copy.money(UnpaidCharge.owing.where(payer: user).sum(:amount_cents))} to pay before you can buy a package: see Your card."
     end
 
     # What Home says about a card that has expired while something booked is still to be held on it:
@@ -207,8 +231,12 @@ module Student
     end
 
     # The three facts under the button (spec, "Student screens in the phone app"): nothing is taken, unless
-    # something is owed; HiCoach never sees the number; only Singapore cards.
-    def facts_line = "#{'Nothing is taken when you add a card. ' if @by_card.empty?}#{Payments::PageBand::SAFE}"
+    # something is owed; HiCoach never sees the number; only Singapore cards. With a card, how it is taken off
+    # (Recommended: Claude's choice, 23 Dec 2026): it can't be alone, so a booked lesson always has a card behind it.
+    def facts_line
+      [ ("Nothing is taken when you add a card." if @by_card.empty?), Payments::PageBand::SAFE,
+        ("To take this card off, add another in its place or close your account." if @card) ].compact.join(" ")
+    end
 
     private
 

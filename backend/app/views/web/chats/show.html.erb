@@ -49,11 +49,14 @@
       <% elsif @chat.blocked %>
         <div class="web-chat-blocked"><p><%= @chat.blocked_line %></p></div>
       <% else %>
+        <% unless told_on_phone? %>
+          <p class="web-hint">HiCoach doesn't email you about new messages. <%= first %>'s replies show here. To be told at once, <a href="<%= WebAddress.site("get") %>" target="_blank" rel="noopener"><%= Student::AnswerLine::GET_APP %></a>.</p>
+        <% end %>
         <%# A refused message comes back with what was typed still in the box. %>
         <%= form_with url: "#{page_path}/messages", method: :post, class: "web-chat-write", id: "chat-write" do %>
           <label class="web-chat-label" for="chat-text"><%= @chat.write_label %></label>
           <div class="web-chat-compose">
-            <textarea class="web-chat-text" id="chat-text" name="text" rows="1" maxlength="<%= Message::MAX_LENGTH %>" required<%= ' aria-describedby="chat-error"'.html_safe if error %>><%= @typed %></textarea>
+            <textarea class="web-chat-text" id="chat-text" name="text" rows="1" maxlength="<%= Message::MAX_LENGTH %>" required<%= ' aria-invalid="true"'.html_safe if @error %><%= ' aria-describedby="chat-error"'.html_safe if error %>><%= @typed %></textarea>
             <button type="submit" class="web-chat-send"><%= icon(:send) %><span class="web-sr">Send</span></button>
           </div>
         <% end %>

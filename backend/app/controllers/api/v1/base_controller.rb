@@ -104,16 +104,26 @@ module Api
       # that can't be used, whichever way in led here.
       # way: how, for the security log (SecurityEvent::WAYS).
       def render_signed_in(user, way:)
-        ::Identity::Access.check!(user)
-        SecurityEvent.signed_in(user, way: way, place: "app")
-        token, payload = Warden::JWTAuth::UserEncoder.new.call(user, :user, nil)
-        user.on_jwt_dispatch(token, payload)
+        token = User.transaction do
+          # Read again and held: a new password, or switching off, ends every sign-in there is. One made meanwhile
+          # either sees that here or is there to be ended.
+          current = User.lock("FOR SHARE").find(user.id)
+          ::Identity::Access.check!(current)
+          next if current.authenticatable_salt != user.authenticatable_salt
+
+          SecurityEvent.signed_in(user, way: way, place: "app")
+          token, payload = Warden::JWTAuth::UserEncoder.new.call(user, :user, nil)
+          user.on_jwt_dispatch(token, payload)
+          token
+        end
+        return render_error(:conflict, "password_just_changed", "Your password has just changed. Sign in again.") unless token
+
         render json: { token: token, user: user_json(user) }, status: :created
       end
 
       def user_json(user)
         { id: user.id, name: user.name, roles: user.roles, sides: ::Identity::Sides.of(user), whatsapp_number: user.whatsapp_number,
-          name_needed: user.name_needed }
+          name_needed: user.name_needed, has_password: user.password_set? }
       end
     end
   end
