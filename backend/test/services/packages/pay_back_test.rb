@@ -323,6 +323,17 @@ module Packages
       assert_equal 2, told(sarah).count
     end
 
+    test "her bank gives her part and later more: she is told the new sum, once" do
+      purchase = removed_while_disputed(stage: "CHARGEBACK", status: "LOST", cents: 50_000)
+      assert_includes heard.sole, "Your bank gave you S$500 of this payment back"
+      later
+      @fake.dispute_becomes("dst_2", intent_id: purchase.intent_id, stage: "CHARGEBACK", status: "LOST", amount_cents: 45_500)
+      2.times { Payments::Chargeback.new("dst_2", now: Time.current).call }
+      assert_equal [ "#{MONEY} is due to you. Your bank gave you S$955 of this payment back, so HiCoach first checks what is still due to you. We tell you then." ],
+                   heard.drop(1)
+      assert_empty sent
+    end
+
     test "a dispute that comes before Airwallex has the refund: what she read is put right" do
       purchase = buy(payout: "upfront")
       remove

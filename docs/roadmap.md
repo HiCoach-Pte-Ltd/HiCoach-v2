@@ -426,6 +426,11 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
   95. Q68: six kinds of money news that nobody is told today: a notice in the app for each? Recommended: yes.
   96. M227 (money): the coach never came to a class and the student didn't press the button before it ended: may they
      report it for 48 hours, as for a lesson? Recommended: yes, for their own place, and staff decide.
+  97. Q70 (money): a lesson booked and given in hours that are lost when the data is set back: who pays the coach?
+      Recommended: HiCoach.
+  98. Q69: take out what is left of monthly payments for classes? Recommended: yes, after the opening.
+  99. M231 (money): the whole hour went back as credit: may staff still give back the S$10 distance charge?
+      Recommended: yes, staff decide.
 - The booking and payment sweep (22 Dec 2026). Each is built on the cautious side or left as it was.
   1. Answered: owed. A late cancellation whose card says no. Lisa cancels a S$80 lesson 3 hours before it, nothing was
      held, and her
