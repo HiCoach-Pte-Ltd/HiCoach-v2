@@ -193,8 +193,9 @@ module Holidays
     # A week that comes back, as the lesson it will be.
     def back_card(item)
       series = item.series
+      place = item.lesson || series
       Coach::LessonCard.card(id: item.lesson&.id, starts_at: item.starts_at, ends_at: item.ends_at, learner: series.learner, payer: series.payer,
-                             location_name: item.lesson ? item.lesson.location_name : series.location_name,
+                             location_name: place.location_name, location_detail: place.location_detail,
                              private_note: item.lesson&.coach_private_note.presence, status: "confirmed", late_cancellation: false,
                              series: { weekday: Series::Occurrences.new(series).pattern_start(item.week.usual_starts_at).to_date.cwday }, reschedule: nil)
     end
@@ -226,9 +227,10 @@ module Holidays
       change_record!
       @back.each { bring_back(_1) }
       @away.each { _1.update!(reason: "student_holiday", coach_holiday: nil) }
-      added_previews.each { Holidays::Set.apply(_1, @holiday, now: @now) }
+      payers = told_rows.map { _1[:payer] }.uniq
+      classes = added_previews.map { Holidays::Set.apply(_1, @holiday, now: @now, payers: payers) }
       @back.map(&:series).uniq.each { Series::Extend.new(_1, now: @now).call }
-      tell
+      tell(classes)
     end
 
     def change_record!
@@ -258,16 +260,20 @@ module Holidays
       end
     end
 
-    # One notification per payer: the dates back on and the dates newly cancelled, and whose they are.
-    def tell
+    # One notification per payer: the dates back on and the dates newly cancelled, whose they are, and the group
+    # classes newly cancelled (classes: Holidays::Set.apply's, for each stretch of days added).
+    def tell(classes)
       told_rows.group_by { _1[:payer] }.each do |payer, rows|
+        theirs = classes.filter_map { _1[payer.id] }
         Notify.record(user: payer, kind: removing? ? "coach_holiday_removed" : "coach_holiday_changed",
                       holiday: (@holiday unless @holiday.destroyed?),
                       data: { coach_name: @holiday.coach_profile.user.name,
                               starts_on: @holiday.starts_on.iso8601, ends_on: (after && after[1].iso8601),
                               back_dates: rows.flat_map { _1[:back] }.map { _1.in_time_zone.to_date.iso8601 }.uniq.sort,
                               cancelled_dates: rows.flat_map { _1[:cancelled] }.map { _1.in_time_zone.to_date.iso8601 }.uniq.sort,
-                              learners: rows.map { { name: _1[:learner].name, back: Holidays::Set.days(_1[:back]), cancelled: Holidays::Set.days(_1[:cancelled]) } } })
+                              back_lessons: Lesson.back_on(@back.select { _1.series.payer == payer }).map(&:id),
+                              learners: rows.map { { name: _1[:learner].name, back: Holidays::Set.days(_1[:back]), cancelled: Holidays::Set.days(_1[:cancelled]) } },
+                              **({ classes: theirs } if theirs.any?) })
       end
     end
 

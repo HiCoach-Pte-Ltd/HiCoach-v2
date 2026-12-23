@@ -189,6 +189,11 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
         get "/home"
         assert_includes response.body, "Your 10 hours of tennis bought Sat 12 Dec, 8:45 am doesn&#39;t renew automatically."
         assert_includes response.body, "Your 10 hours of tennis bought Sat 12 Dec, 9:45 am renews automatically."
+        # Each "Turn off", "Book" and "Message" says which package or coach it is about to a screen reader.
+        assert_select "button[aria-describedby='renewal-#{renewing.id}']", "Turn off"
+        assert_select "#renewal-#{renewing.id}", 1
+        assert_select "a[aria-describedby='home-coach-0']", 2
+        assert_select "#home-coach-0", "Daniel Reyes"
         post "/account/packages/#{renewing.id}/auto_renew_off"
         assert_redirected_to "/home"
         assert_not renewing.reload.auto_renew
@@ -391,6 +396,10 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
         assert_includes response.body, %(data-busy="Opening the payment form")
         assert_select "noscript", text: "To approve this payment, turn on JavaScript in your browser."
         assert_select "#pay-start[hidden]", 1
+        # What the page says, out loud too, from the bank's yes until HiCoach has checked it.
+        assert_select "#pay-lead[role=status]" do |lead|
+          assert_equal "Your bank has approved it. Finishing your payment.", lead.first["data-finishing"]
+        end
         assert_select "script", text: /The form is finished, but HiCoach couldn\\'t be reached to check it/
         assert_empty credit
 
@@ -421,6 +430,26 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
 
       assert_equal %w[failed paid], purchases.pluck(:status).sort
       assert_equal 600, credit.sole.minutes
+    end
+  end
+
+  test "a coach switched off while the bank's form is open: nothing is taken, and the page opens again without it" do
+    give_card(lisa)
+    with_payments do |fake|
+      at_sample_time do
+        sign_in
+        post "#{path}/setup", as: :json
+        intent_id = response.parsed_body.fetch("intent_id")
+        coach.user.update_columns(switched_off_at: Time.current)
+        fake.approve(intent_id)
+        post "#{path}/pay", params: { intent_id: intent_id }, as: :json
+        assert_response :unprocessable_entity
+        assert_equal true, response.parsed_body["reload"]
+        get path
+        assert_select "p.web-error", Copy.refusal("package_link_closed")
+        assert_select "#pay-start", 0
+        assert_equal [ [], [ intent_id ] ], [ fake.captured, fake.released ]
+      end
     end
   end
 
@@ -466,6 +495,8 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
       assert_includes response.body, "This link is for another account"
       assert_includes response.body, "Sign out"
       assert_not_includes response.body, "Get this package"
+      # Nothing of the package (spec, "Buying a package link in the app", 16 Dec 2026); signed out, who it's for may read it.
+      assert_no_match(/S\$|hours of|Use it by/, css_select("main").text)
 
       post "#{path}/buy"
       assert_equal Copy.refusal("link_other_account"), flash[:buy_error]
@@ -615,7 +646,8 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
         first.credit_batch.update!(minutes: 60)
         sign_in
         get path
-        line = "You already have this package, and it renews automatically. It is down to its last hour: once that is booked, S$955 is taken from your card."
+        line = "You already have this package, and it renews automatically. It is down to its last hour: once that is booked, S$955 is taken from your card. " \
+               "Your weekly lesson can book it by itself, as soon as Sun 13 Dec."
         assert_select "#buy p.web-money", text: line, count: 1
         assert_operator response.body.index("You already have this package"), :<, response.body.index('id="paynow-start"')
         assert_operator response.body.index("You already have this package"), :<, response.body.index('id="buy-pay"')
@@ -737,6 +769,20 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
       assert_select "h1", "Your package is bought"
       assert_select "main a[href='/daniel-reyes']", 0
       assert_select "main a[href='/home']", "Your lessons"
+    end
+  end
+  test "Daniel, opening a package link of his that is bought or closed, isn't sent to sign in or to ask himself" do
+    users(:daniel).update!(password: "correct-horse", whatsapp_number: "+6591234567")
+    at_sample_time do
+      Packages::Buy.new(@link, lisa, now: Time.current, auto_renew: false).call
+      sign_in(users(:daniel))
+      get path
+      assert_includes css_select("main").text, "Your student bought it. Their credit is in your coach app."
+      assert_select ".web-detail .web-button", count: 0
+
+      get "/p/#{PackageLink.create!(coach_profile: coach, package: @link.package, cancelled_at: Time.current).display_code}"
+      assert_select "h1", "This link has closed"
+      assert_includes css_select("main").text, "Nobody can buy through it. You can send a new one from your coach app."
     end
   end
 end

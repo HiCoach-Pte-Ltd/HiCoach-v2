@@ -31,6 +31,9 @@ class FamilyTest < ActiveSupport::TestCase
     assert Family.member?(tom, dec_19)
     assert_not Family.member?(tom, lessons(:alex_next_sunday))
     assert_not Family.member?(users(:alex), dec_19)
+    # Alex has a login of his own, so his lessons are his alone.
+    GuardianLink.create!(parent: tom, learner: learners(:alex))
+    assert_not Family.member?(tom, lessons(:alex_next_sunday))
     assert_equal [ lisa, nil ], [ Family.payer_for(tom, dec_19), Family.payer_for(lisa, dec_19) ]
 
     # A lesson Tom pays for is Lisa's to see as well.
@@ -52,6 +55,15 @@ class FamilyTest < ActiveSupport::TestCase
     assert_match(/\ATom cancelled Chloe's lesson on Sat 12 Dec, 11:00 am. It was less than 24 hours before the lesson, so you pay S\$80 and get no credit.\z/,
                  Push::Words.for(told.order(:created_at).last).body)
     assert_not Notification.find_by!(user: daniel, kind: "lesson_cancelled_by_student", lesson: today).data.key?("cost_line")
+  end
+
+  test "two late lessons cancelled at once are named one by one: what is charged, and what a promo code paid for in full" do
+    code = PromoCode.create!(code: "FREE2", coach_profile: coach, percent_off: 100)
+    today.update!(rate_cents: 8000, reserved_credit_minutes: 0)
+    dec_19.update!(starts_at: t("2026-12-13 08:00"), ends_at: t("2026-12-13 09:00"), rate_cents: 8000, reserved_credit_minutes: 0, promo_code: code)
+    Lessons::CancelByStudent.new(tom, today, scope: "all_later", now: now).call
+    assert_equal "Tom cancelled Chloe's weekly lessons from Sat 12 Dec on. The lesson on Sat 12 Dec is a late cancellation, so it is charged. " \
+                 "The lesson on Sun 13 Dec is a late cancellation. FREE2 took off the whole price, so nothing is charged.", Push::Words.for(told.sole).body
   end
 
   test "a parent who is removed sees Chloe's lessons no more" do

@@ -151,11 +151,27 @@ void main() {
     expect(find.text('Add a video'), findsOneWidget);
     expect(
       find.text(
-        'Show yourself coaching: up to 60 seconds and 100 MB, MP4 or MOV.',
+        'Show yourself coaching: up to 60 seconds and 100 MB, MP4 or MOV. '
+        'You can add it later.',
       ),
       findsOneWidget,
     );
     expect(find.text('Save and continue'), findsNothing);
+    expect(find.text('Continue'), findsNothing);
+  });
+
+  testPhone('with only the photo added, Continue goes on to the next step', (
+    t,
+  ) async {
+    final m = MediaApp(picker: FakeMediaPicker(), photo: true);
+    await m.app.pump(t);
+    m.app.container.read(routerProvider).go(Routes.setup);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Add your photo and video'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Continue'));
+    await t.pumpAndSettle();
+    expect(find.text('Set your rate'), findsOneWidget);
   });
 
   testPhone('a photo is cropped square, sent to storage, then attached', (
@@ -284,6 +300,34 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text("The upload didn't finish. Try again."), findsOneWidget);
     expect(m.requestsTo('PUT', '/api/v1/coach/media/video'), isEmpty);
+    expect(find.text('Add a video'), findsOneWidget);
+  });
+
+  testPhone('with no signal in a browser it says to try again, as nothing was '
+      'added', (t) async {
+    // As a browser says it: never whether the request arrived.
+    final m = MediaApp(
+      picker: FakeMediaPicker(photo: landscapePhoto(), video: video()),
+      uploadsReply: (o) => throw DioException.connectionError(
+        requestOptions: o,
+        reason: 'The XMLHttpRequest onError callback was called.',
+      ),
+    );
+    await m.open(t);
+    final tryAgain = find.text(
+      'Could not reach HiCoach. Check your connection and try again.',
+    );
+    await t.tap(find.text('Add a photo'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Use photo'));
+    await t.pumpAndSettle();
+    expect(tryAgain, findsOneWidget);
+    expect(find.text('Add a photo'), findsOneWidget);
+    await t.tap(find.text('Add a video'));
+    // Cleared by the new try, then said again under the video.
+    await t.pumpAndSettle();
+    expect(tryAgain, findsOneWidget);
+    expect(m.requestsTo('POST', '/api/v1/coach/media/uploads'), hasLength(2));
     expect(find.text('Add a video'), findsOneWidget);
   });
 

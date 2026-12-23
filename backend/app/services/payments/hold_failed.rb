@@ -10,21 +10,29 @@ module Payments
   #
   # by: the coach's login, when the coach called off a lesson whose hold was lost close to it
   # (AnswerLostHold); the coach isn't told of that. Nil when HiCoach cancels it.
+  # out_of_reach: Airwallex couldn't be reached to hold the money (OutOfReach). It is kept with each cancellation
+  # (Cancellation::OUT_OF_REACH), so nobody is told it was the card.
   class HoldFailed
     SERIES_LIMIT = 3
 
-    def initialize(lesson, now:, by: nil)
+    # Whether a lesson this cancelled had no card to try. A hold that was tried left a CardPayment, whatever became of it.
+    def self.no_card?(lesson) = lesson.card_payments.none?
+
+    def initialize(lesson, now:, by: nil, out_of_reach: false)
       @lesson = lesson
       @by = by
+      @out_of_reach = out_of_reach
       @now = now
       @coach = lesson.coach_profile
     end
 
-    # The lessons cancelled: none when the lesson was no longer confirmed.
+    # The lessons cancelled: none when the lesson was no longer confirmed, or its bank approved the payment in the same
+    # moment, so that its money is held after all.
     def call
       CoachLock.with(@coach) do
         @lesson.reload
         next [] unless @lesson.status == "confirmed"
+        next [] if @by.nil? && @lesson.card_payments.exists?(status: "held")
 
         cancel(@lesson, "failed_hold")
         ended = series_over?
@@ -38,7 +46,7 @@ module Payments
 
     def cancel(lesson, reason)
       Cancellation.create!(lesson: lesson, reason: reason, inside_window: @now > lesson.cancellation_window_closes_at,
-                           cancelled_at: @now, cancelled_by: @by)
+                           cancelled_at: @now, cancelled_by: @by, detail: (Cancellation::OUT_OF_REACH if @out_of_reach))
       lesson.update!(status: "cancelled")
       Reschedules::LapseWaiting.for_lesson(lesson, now: @now)
     end
@@ -64,7 +72,7 @@ module Payments
       data = { starts_at: @lesson.starts_at.in_time_zone.iso8601, ends_at: @lesson.ends_at.in_time_zone.iso8601,
                learner_name: @lesson.learner.name, payer_name: @lesson.payer&.name, series_ended: series_ended,
                card_failed: @lesson.card_payments.order(:created_at).last&.status == "failed",
-               no_card: @lesson.payer.present? && @lesson.payer.payment_cards.active.none? }
+               no_card: @lesson.payer.present? && @lesson.payer.payment_cards.active.none?, out_of_reach: @out_of_reach }
       [ @lesson.payer, (@coach.user unless @by) ].compact.each do |user|
         Notify.record(user: user, kind: "lesson_hold_failed", lesson: @lesson, series: series, data: data)
       end

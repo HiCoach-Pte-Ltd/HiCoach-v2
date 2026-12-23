@@ -197,6 +197,8 @@ button[aria-busy]:not(.web-button) { opacity: 0.5; }
 }
 .web-google:hover .web-google-face { background: var(--paper-2); }
 .web-google:focus-within, .web-google-focus { outline: 2px solid var(--emerald-700); outline-offset: 2px; }
+/* Zoomed to 200% on a small phone "Continue" is as wide as the button: the room goes to the word. */
+@media (max-width: 239px) { .web-google-face { gap: var(--space-2); padding-inline: 0; } }
 .web-google-real { position: absolute; top: 50%; left: 50%; width: 400px; height: 44px; opacity: 0; transform: translate(-50%, -50%) scaleY(1.5); }
 .web-or { display: flex; align-items: center; gap: var(--space-3); margin: var(--space-2) 0 0; color: var(--grey); font-size: 14px; line-height: 20px; }
 .web-or::before, .web-or::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
@@ -231,15 +233,17 @@ button[aria-busy]:not(.web-button) { opacity: 0.5; }
 .web-leave { margin-top: var(--space-5); padding-top: var(--space-3); border-top: 1px solid var(--line); display: flex; flex-direction: column; align-items: flex-start; }
 .web-leave .web-link-button { padding-left: 0; color: var(--danger); }
 .web-popover {
-  width: min(440px, calc(100vw - 2 * var(--gutter))); margin: auto; padding: var(--space-6) var(--space-5);
+  width: min(440px, calc(100vw - 2 * var(--gutter))); padding: var(--space-6) var(--space-5);
   border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--paper); color: var(--ink);
   box-shadow: var(--shadow-card);
 }
+/* The middle of the screen, also straight inside a column that takes its parts' margins away (.web-booking > *). */
+.web-popover[popover] { margin: auto; }
 /* It takes the focus when it opens, so a screen reader reads its name; the ring stays for its controls. */
 .web-popover:focus-visible { outline: none; }
 .web-popover::backdrop { background: rgb(0 0 0 / 0.4); }
 /* The sign-in pop-up ("Sign in to accept", "Sign in to book"): the sign-in box is the pop-up's own box. */
-.web-sign-in-pop { max-height: calc(100dvh - 2 * var(--space-4)); overflow-y: auto; }
+.web-sign-in-pop { max-height: calc(100vh - 2 * var(--space-4)); max-height: calc(100dvh - 2 * var(--space-4)); overflow-y: auto; }
 .web-sign-in-pop .web-sign-in { padding: 0; border: 0; }
 .web-popover-title { margin: 0 0 var(--space-3); font: 700 20px/26px var(--font-display); letter-spacing: -0.01em; }
 .web-popover .web-form { margin-top: var(--space-4); }
@@ -713,7 +717,7 @@ ol.web-lines { margin: 0; padding-left: var(--space-5); }
 .web-actions:not(:has(> *)) { display: none; }
 .web-action {
   display: flex; flex-direction: column-reverse; align-items: center; justify-content: center; gap: var(--space-1);
-  min-width: 0; min-height: 64px; padding: 10px var(--space-1); background: var(--paper); border: 1px solid var(--line);
+  min-width: 0; min-height: 64px; padding: 10px var(--space-2); background: var(--paper); border: 1px solid var(--line);
   border-radius: var(--radius-md); color: var(--ink); font: 600 12px/16px var(--font-body); letter-spacing: 0.01em;
   text-align: center; text-decoration: none; overflow-wrap: anywhere;
 }
@@ -773,7 +777,8 @@ ol.web-lines { margin: 0; padding-left: var(--space-5); }
    The box itself is hidden but still takes the keyboard, and the focus ring goes round the time. */
 .web-days { display: flex; flex-direction: column; gap: var(--space-5); }
 .web-day .web-section-label { margin-bottom: var(--space-2); padding: 0; }
-.web-times { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: var(--space-2); }
+/* The rem: at 200% text a picked time and its tick don't fit three across, and "8:00" broke in the middle. */
+.web-times { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(96px, 3.75rem), 1fr)); gap: var(--space-2); }
 .web-times-wide { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
 .web-times-noted { grid-template-columns: 1fr; }
 .web-time {
@@ -800,7 +805,7 @@ ol.web-lines { margin: 0; padding-left: var(--space-5); }
 @media (min-height: 520px) {
   .web-sheet:has(.web-time input:checked) > .web-move-ask { position: sticky; z-index: 5; bottom: var(--tabs-height); }
   html:has(.web-move-ask):has(.web-time input:checked) { scroll-padding-bottom: calc(var(--tabs-height) + 96px); }
-  html:has(.web-move-ask > .web-book-money):has(.web-time input:checked) { scroll-padding-bottom: calc(var(--tabs-height) + 144px); }
+  html:has(.web-move-ask > .web-book-money):has(.web-time input:checked) { scroll-padding-bottom: calc(var(--tabs-height) + 204px); }
 }
 @media (min-width: 720px) and (min-height: 520px) {
   .web-sheet:has(.web-time input:checked) > .web-move-ask { bottom: 0; }
@@ -848,7 +853,7 @@ ol.web-lines { margin: 0; padding-left: var(--space-5); }
 .web-main-chat { max-width: 760px; padding-top: 0; padding-bottom: 0; }
 /* At least the screen's height under the logo bar and above the tabs, so the box to write in starts at the
    foot even when there are few messages, and the messages sit just above it, as in the drawing. */
-.web-chat { display: flex; flex-direction: column; min-height: calc(100dvh - 57px - var(--tabs-height)); }
+.web-chat { display: flex; flex-direction: column; min-height: calc(100vh - 57px - var(--tabs-height)); min-height: calc(100dvh - 57px - var(--tabs-height)); }
 .web-chat-head {
   display: flex; align-items: center; gap: var(--space-2); margin: 0 calc(-1 * var(--gutter));
   padding: var(--space-2) var(--space-3) var(--space-2) var(--space-2); background: var(--paper); border-bottom: 1px solid var(--line);
@@ -860,6 +865,13 @@ ol.web-lines { margin: 0; padding-left: var(--space-5); }
 .web-chat-back:hover, .web-chat-menu:hover { background: var(--paper-2); }
 .web-chat-back:active, .web-chat-menu:active { background: var(--emerald-50); }
 .web-chat-back:focus-visible, .web-chat-menu:focus-visible { outline-offset: 0; }
+.web-chat-book {
+  display: grid; place-items: center; flex: none; min-height: 48px; padding: 0 var(--space-3); border-radius: var(--radius-pill);
+  color: var(--emerald-700); font: 600 16px/24px var(--font-body); text-decoration: none;
+}
+.web-chat-book:hover { background: var(--paper-2); }
+.web-chat-book:active { background: var(--emerald-50); }
+.web-chat-book:focus-visible { outline-offset: 0; }
 .web-chat-head .web-avatar { width: 44px; height: 44px; }
 .web-chat-who { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .web-chat-name { margin: 0; font: 600 16px/24px var(--font-body); overflow-wrap: anywhere; }
@@ -944,7 +956,7 @@ ol.web-lines { margin: 0; padding-left: var(--space-5); }
 
 @media (min-width: 720px) {
   .web-main-chat { padding-bottom: var(--space-6); }
-  .web-chat { min-height: calc(100dvh - 65px - 2 * var(--space-6)); }
+  .web-chat { min-height: calc(100vh - 65px - 2 * var(--space-6)); min-height: calc(100dvh - 65px - 2 * var(--space-6)); }
   .web-chat-head { margin: var(--space-6) 0 0; padding: var(--space-3) var(--space-4) var(--space-3) var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
   .web-chat-messages { padding: var(--space-4) var(--space-5); border: solid var(--line); border-width: 0 1px; }
   .web-chat-foot { margin: 0; padding: var(--space-3) var(--space-4) var(--space-4); border: 1px solid var(--line); border-radius: 0 0 var(--radius-lg) var(--radius-lg); }
@@ -1097,7 +1109,7 @@ a.web-time { text-decoration: none; }
 }
 .web-toggle:hover { border-color: var(--grey); }
 .web-toggle input {
-  appearance: none; position: relative; flex: none; width: 52px; height: 32px; margin: 0; border: 1px solid var(--grey);
+  -webkit-appearance: none; appearance: none; position: relative; flex: none; width: 52px; height: 32px; margin: 0; border: 1px solid var(--grey);
   border-radius: var(--radius-pill); background: var(--paper-2); cursor: pointer;
 }
 .web-toggle input::before {
@@ -1295,10 +1307,8 @@ button.web-keep:hover { text-decoration: underline; }
 }
 .web-class-more > summary:hover { border-color: var(--grey); }
 .web-class-more-body { display: flex; flex-direction: column; gap: var(--space-4); margin-top: var(--space-4); }
-/* Cancelling a place is a tile that opens a pop-up, so it is a button drawn as the tiles are. The pop-ups sit
-   in the page's column but open in the middle of the screen. */
+/* Cancelling a place is a tile that opens a pop-up, so it is a button drawn as the tiles are. */
 button.web-action { cursor: pointer; }
-.web-detail > [popover] { margin: auto; }
 /* The approve link in the amber box reads in Amber Deep, underlined so it shows as a link. */
 .web-ask a:not(.web-button) { color: var(--amber-deep); font-weight: 600; text-decoration: underline; }
 /* The card as the drawing's one fact row: its name in Ink beside the card icon, when it expires at the right. */
@@ -1523,4 +1533,39 @@ a.web-explore-banner:focus-visible { outline: 2px solid var(--emerald-700); outl
 }
 @media (min-width: 720px) and (max-width: 40em) {
   .web-bar, .web-tabs { flex-wrap: wrap; }
+}
+
+/* =============================================================================
+   Older phones. Without :has() (Safari before 15.4, Chrome before 105) a picked time and "Who is it for?" show it on
+   the hidden box itself, an Emerald edge round the choice, and the stars fill up to the one picked.
+   ============================================================================= */
+@supports not selector(:has(a)) {
+  .web-time input:checked, .web-who-choices input:checked {
+    -webkit-appearance: none; appearance: none; opacity: 1; border: 2px solid var(--emerald-700); border-radius: var(--radius-md);
+  }
+  .web-time input:checked ~ .web-icon { display: block; }
+  .web-time input:focus-visible, .web-who-choices input:focus-visible {
+    -webkit-appearance: none; appearance: none; opacity: 1; border-radius: var(--radius-md); outline: 2px solid var(--emerald-700); outline-offset: 2px;
+  }
+  /* The stars are required, so they are valid once one is picked: all fill, then those after it empty again. */
+  .web-star-input:valid + .web-star { color: var(--emerald-700); }
+  .web-star-input:valid + .web-star .web-icon { display: none; }
+  .web-star-input:valid + .web-star .web-icon + .web-icon { display: block; }
+  .web-star-input:checked ~ .web-star-input + .web-star { color: var(--grey); }
+  .web-star-input:checked ~ .web-star-input + .web-star .web-icon { display: block; }
+  .web-star-input:checked ~ .web-star-input + .web-star .web-icon + .web-icon { display: none; }
+}
+/* Without the popover attribute (iOS 16 and older) web/shared/_popover_script opens the pop-ups. */
+.web-no-popover [popover] { display: none; }
+.web-no-popover [popover].web-popover-shown {
+  display: block; position: fixed; z-index: 20; inset: 0; margin: auto; height: fit-content; max-height: calc(100vh - 2 * var(--space-4)); overflow-y: auto;
+  box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.4);
+}
+.web-no-popover .web-chat-sheet.web-popover-shown { display: flex; flex-direction: column; gap: var(--space-5); }
+
+/* Printed or saved as a PDF: the page without its tabs and foot, and the Ink band's words in Ink, as paper has no band. */
+@media print {
+  .web-tabs, .web-signout, .web-foot, .web-head-back { display: none; }
+  .web-tabbed { padding-bottom: 0; }
+  .web-band, .web-band *, .web-head, .web-head * { color: var(--ink); }
 }

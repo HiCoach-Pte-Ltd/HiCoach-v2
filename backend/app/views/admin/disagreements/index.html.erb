@@ -5,10 +5,11 @@
   You can leave a lesson as it is, give all or part of it back to the student, or charge a lesson that was cancelled
   because the coach didn't show up. Money that goes back to a card comes off the coach's wallet in full, card fee included.
   Only the student or the coach can open one: "Report" on the lesson, in the app or on hicoach.app, until 48 hours after it ends.
-  <% unless @approver %>Only staff named to approve payouts can decide.<% end %></p>
+  <% unless @approver %>Only staff named to approve payouts can decide.<%= ask_an_approver %><% end %></p>
 
 <% if @failed.any? %>
   <h2 class="admin-subtitle">Refunds that didn't go through</h2>
+  <% unless @approver %><p class="admin-hint">Only staff named to approve payouts can send one again.<%= ask_an_approver %></p><% end %>
   <% @failed.each do |refund| %>
     <section class="admin-card">
       <% if (month = refund.class_month) %>
@@ -135,7 +136,9 @@
     </tbody>
   </table>
   </div>
-  <% if @decided_count > @decided.size %>
+  <% if params[:decided] == "all" %>
+    <%= page_links(@decided) { |page| admin_disagreements_path(decided: "all", page: page, anchor: "decided") } %>
+  <% elsif @decided_count > @decided.size %>
     <p class="admin-hint">The last <%= @decided.size %> are shown. <%= link_to "All #{@decided_count} decided", admin_disagreements_path(decided: "all", anchor: "decided") %></p>
   <% end %>
 <% end %>
