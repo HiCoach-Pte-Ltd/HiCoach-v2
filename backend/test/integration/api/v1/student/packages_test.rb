@@ -49,6 +49,12 @@ class StudentPackagesApiTest < ActionDispatch::IntegrationTest
     assert_equal({ "label" => "Your packages", "api_path" => PACKAGES }, card["packages"])
   end
 
+  test "the credit that booked lessons hold is said beside what is left to book with" do
+    create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-16 10:00"), ends_at: t("2026-12-16 11:30"))
+    get PACKAGES, headers: lisa_headers
+    assert_equal [ "8 h 30 min of credit until 11 Dec 2027", "Another 1 h 30 min is kept for your coming lessons." ], body["coaches"].sole["credit_lines"]
+  end
+
   test "Lisa turns it off and on again; each sent twice answers the same and changes nothing more" do
     give_card(lisa)
     2.times do

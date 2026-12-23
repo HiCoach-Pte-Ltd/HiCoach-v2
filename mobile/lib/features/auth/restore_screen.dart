@@ -6,6 +6,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/auth/session_controller.dart';
 import '../../core/widgets/hicoach_logo.dart';
+import '../../core/widgets/waiting.dart';
 
 /// Shown while a saved sign-in is checked on launch. If HiCoach cannot be
 /// reached, the person stays signed in and can try again.
@@ -39,7 +40,7 @@ class RestoreScreen extends ConsumerWidget {
                     child: const Text('Try again'),
                   ),
                 ] else
-                  CircularProgressIndicator(color: c.emerald700),
+                  const HcWaiting(),
               ],
             ),
           ),
