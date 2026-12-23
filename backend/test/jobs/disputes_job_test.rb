@@ -57,9 +57,7 @@ class DisputesJobTest < ActiveSupport::TestCase
                         opened_at: 1.day.ago)
     at_the_bank("dst_0", "", "")
     at_the_bank("dst_1", "CHARGEBACK", "REQUIRES_RESPONSE")
-    CardDispute.stub(:still_open, CardDispute.order(:airwallex_id)) do
-      assert_error_reported(ActiveRecord::RecordInvalid) { DisputesJob.perform_now }
-    end
+    assert_error_reported(ActiveRecord::RecordInvalid) { DisputesJob.perform_now }
     assert_equal(-8000, off_the_wallet)
   end
 
@@ -73,6 +71,24 @@ class DisputesJobTest < ActiveSupport::TestCase
     Payments.gateway = nil
     DisputesJob.perform_now
     assert_equal "PRE_CHARGEBACK", @dispute.reload.stage
+  end
+
+  # Runs the job times times and returns the disputes it asked about. Airwallex says nothing about those in silent.
+  def asked(silent, times: 1)
+    ids = []
+    answer = ->(id) { ids << id; silent.include?(id) ? raise(Payments::OutOfReach, "Net::ReadTimeout") : raise(Payments::Unavailable, "404") }
+    @bank.stub(:dispute, answer) { times.times { DisputesJob.perform_now } }
+    ids
+  end
+
+  test "while Airwallex is down a run asks about one dispute, and one it never answers about doesn't keep the others waiting" do
+    all = [ "dst_1", *%w[dst_2 dst_3 dst_4].each do |id|
+      CardDispute.create!(airwallex_id: id, card_payment: @payment, stage: "RFI", status: "REQUIRES_RESPONSE", amount_cents: 100, opened_at: 1.day.ago)
+    end ]
+    assert_equal 1, asked(all).size
+    assert_equal all, asked([ "dst_1" ], times: 60).uniq.sort
+    # One it can't be asked about alone (it answers, with a refusal) doesn't stop the run.
+    assert_equal all, asked([]).sort
   end
 
   test "it runs every hour, on the live server and in development" do
