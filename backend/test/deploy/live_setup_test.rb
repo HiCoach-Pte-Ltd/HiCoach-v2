@@ -392,6 +392,38 @@ class LiveSetupTest < ActiveSupport::TestCase
     assert_no_match(/STILL BE ON/, summary)
   end
 
+  # An old jobs worker on the new database can lose or miscount money (docs/deploy/releases.md).
+  test "a release stops the old jobs before the database changes, and starts the new ones after the web server" do
+    steps = YAML.load(WORKFLOW.read)["jobs"]["backend"]["steps"]
+    order = [ "The old jobs stop", "Prepare the database", "The web server", "The jobs worker" ]
+    assert_equal order, steps.pluck("name") & order
+    assert_equal "inputs.jobs != 'off'", steps.find { _1["name"] == "The old jobs stop" }["if"]
+
+    write("pages", "https://api.hicoach.app/up/jobs 200")
+    settings = { VERSION: "a" * 40, SETTINGS: "x", SECRETS: "x", JOBS: "as they are" }
+    write("jobs-on", "")
+    said, well, = workflow("The old jobs stop")
+    assert well, said
+    assert_not File.exist?(File.join(@fake, "jobs-on"))
+    assert_equal "JOBS_WERE_ON=1\n", kept("GITHUB_ENV")
+    said, well, summary = workflow("The jobs worker", **settings, JOBS_WERE_ON: "1")
+    assert well, said
+    assert_match(/Jobs: on, and running/, summary)
+
+    # Jobs that were off stay off, unless "on" is asked for.
+    workflow("The old jobs stop")
+    assert_empty kept("GITHUB_ENV")
+    assert_match(/still OFF/, workflow("The jobs worker", **settings)[2])
+    assert_match(/Jobs: on, and running/, workflow("The jobs worker", **settings, JOBS: "on")[2])
+  end
+
+  test "a red release that stopped the jobs says so, and how to start them" do
+    step = YAML.load(WORKFLOW.read)["jobs"]["backend"]["steps"].find { _1["name"] == "Say that the jobs are off, when the run is red" }
+    assert_equal "(failure() || cancelled()) && inputs.jobs != 'off' && env.JOBS_WERE_ON == '1'", step["if"]
+    _, _, summary = workflow(step["name"])
+    assert_match(/THE JOBS ARE OFF.*with the jobs `on`.*within 20 hours/, summary)
+  end
+
   # A merge at 2 am must not change the code between the check and the go.
   test "without a version a release keeps the one that is live, and newest takes the test site's" do
     live, newest, broken = %w[a b c].map { _1 * 40 }
