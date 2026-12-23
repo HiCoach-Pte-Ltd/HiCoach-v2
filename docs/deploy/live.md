@@ -107,12 +107,12 @@ again): four **CNAME** and two **A**. TTL: the shortest it offers.
 
 **Google.** `https://console.cloud.google.com`, project **`hicoach-app`** (not the new one) → **APIs & Services → Credentials**. Open the web client the test
 site uses: its ID is the value of `STAGING_GOOGLE_WEB_CLIENT_ID` in GitHub. Under **Authorized JavaScript origins** add `https://hicoach.app`,
-`https://admin.hicoach.app` and `https://coach.hicoach.app` (it may be there already), then **Save**. Don't make a new client: the phone apps are built with this one.
+`https://admin.hicoach.app` and `https://coach.hicoach.app` (it is there already if you did `joshua-steps.md`, X), then **Save**. Don't make a new client: the phone apps are built with this one.
 
 **Apple.** `https://developer.apple.com/account` → **Certificates, Identifiers & Profiles → Identifiers** → HiCoach's Services ID → **Sign in with
 Apple → Configure**. Add:
 
-- the domains `hicoach.app`, `api.hicoach.app` and `coach.hicoach.app`;
+- the domains `hicoach.app`, `api.hicoach.app` and `coach.hicoach.app` (X added the last one, and its return address);
 - the return addresses `https://hicoach.app/auth/apple` (the student pages), `https://api.hicoach.app/api/v1/sessions/apple/callback` (Android) and
   `https://coach.hicoach.app/` (the coach app in the browser, with its last `/`).
 
@@ -141,10 +141,10 @@ Over the limit, each minute costs US$0.006 **if the organization has a way to pa
 release of the live server is one of them. So before you press it:
 
 1. Look at the plan and at the way to pay: the organization's **Settings → Billing** **(not checked: Claude can't see either)**.
-2. Tell Claude what you found. Then it is yours to choose: add a way to pay, with a limit a month that you are happy with, or wait until the building has quietened down.
+2. Tell Claude what you found. When to switch is Q39 in `docs/decisions-to-check.md`. No answer yet? Go on with item 3, and come back to this one.
 
 The limits and the price were read on 23 Dec 2026 in the text GitHub publishes its help pages from. The use is an estimate: Claude added up the minutes of about 240 of the month's 5,372
-runs, picked at random. Pull request #1160 makes the checks shorter, and that isn't counted here.
+runs, picked at random. The checks have been shorter since 23 Dec (#1160), and that isn't counted here.
 
 **To undo it:** delete the variable, and take out the origins, domains and return addresses you added. All of it but the minutes above costs nothing.
 
