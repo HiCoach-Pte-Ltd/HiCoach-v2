@@ -40,7 +40,7 @@
   <% end %>
 
   <% if @home.empty? %>
-    <%= render "web/home/none", title: Student::Home::NEW_TITLE, line: Student::Home::NEW_LINE %>
+    <%= render "web/home/none", title: nil, line: Student::Home::NEW_LINE %>
   <% end %>
 
   <div class="web-home-columns">
