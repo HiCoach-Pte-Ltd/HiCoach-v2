@@ -220,7 +220,11 @@ module GroupClasses
       this_week, new_here = new_here.partition { one_week?(_1) }
       TakePlaces.call(this_week, payer: @user, classes: [ @class ], now: @now) if this_week.any?
       TakePlaces.call(new_here, payer: @user, classes: classes_joined, now: @now, every_week: @series.present?) if new_here.any?
-      tell_coach(learners, @class.joined, every_week: @series.present? && new_here == learners) if learners.any?
+      if learners.any?
+        every_week = @series.present? && new_here == learners
+        tell_coach(learners, @class.joined, every_week: every_week)
+        OtherParents.tell_of_class("booked", @class, learners.map { OtherParents.place(@class, learner: _1, payer: @user) }, by: @user, weekly: every_week || nil)
+      end
       Result.new(status: :joined, learners: learners)
     end
 

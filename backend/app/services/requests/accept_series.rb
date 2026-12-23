@@ -106,6 +106,7 @@ module Requests
       skipped = made.skipped_on.map(&:iso8601)
       Notify.record(user: @series.payer, kind: "series_accepted", series: @series,
                     data: { starts_at: made.made.starts_at.in_time_zone.iso8601, skipped_dates: skipped, group_class_id: made.made.id })
+      OtherParents.tell_of_class("booked", made.made, [ OtherParents.place(made.made, learner: @series.learner, payer: @series.payer) ], weekly: true)
       Result.new(series: @series, lessons: [], skipped_dates: skipped, declined_names: made.declined_names, ending: nil)
     end
 

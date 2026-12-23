@@ -382,6 +382,7 @@ module StudentHolidays
       payers = payers.compact.uniq.reject { _1.id == @by.id }
       payers.each { |payer| record(payer, payer: payer) }
       back = @back.map { OtherParents::Child.new(learner: @learner, payer: _1.series.payer, coach: _1.series.coach_profile, times: [ _1.starts_at ]) }
+      back += class_back.map { OtherParents.place(_1.group_class, learner: @learner, payer: _1.payer) }
       OtherParents.tell("back", back, by: @by, told: payers)
       OtherParents.tell("cancelled", added_plans.flat_map { Set.children(_1) }, by: @by, told: payers)
     end

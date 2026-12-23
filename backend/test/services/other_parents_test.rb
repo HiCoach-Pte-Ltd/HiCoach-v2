@@ -112,6 +112,33 @@ class OtherParentsTest < ActiveSupport::TestCase
     assert_empty(told { Lessons::CancelByCoach.new(coach, lesson, reason: "other", scope: "this_lesson", note: "Sick", now: now).call })
   end
 
+  def clinic
+    @clinic ||= GroupClass.create!(coach_profile: coach, sport: sports(:tennis), starts_at: t("2026-12-17 08:00"), ends_at: t("2026-12-17 09:00"),
+                                   location_name: "Kallang Tennis Centre", capacity: 4, min_students: 1, rates: [ 4500, 4000, 3500, 3000 ],
+                                   title: "Beginners' clinic", cancellation_window_hours: 24, weather_step_minutes: 30)
+  end
+
+  test "a place in a group class: joined, given up, and the class cancelled" do
+    join = -> { GroupClasses::Join.new(clinic, lisa, child_names: [ "Chloe" ], child_birth_years: [ "2017" ], now: now).call }
+    assert_equal([ [ "Chloe's class is booked", "Chloe has a place in Beginners' clinic with Daniel on Thu 17 Dec, 8:00 am." ] ], told(&join))
+    assert_equal([ [ "Chloe's class is cancelled", "Chloe no longer has a place in Beginners' clinic with Daniel on Thu 17 Dec, 8:00 am." ] ],
+                 told { GroupClasses::Leave.new(clinic, lisa, learner_id: chloe.id, scope: "this_class", now: now).call })
+    join.call
+    assert_equal([ "Chloe's class is cancelled" ], told { GroupClasses::Close.call([ clinic ], reason: "coach", now: now) }.map(&:first))
+    assert_equal "/my/classes/#{clinic.id}", Push::Words.for(Notification.where(user: tom).order(:created_at).last).address
+  end
+
+  test "a weekly class is one notice; a holiday with a lesson and a class is one too" do
+    place = OtherParents.place(clinic, learner: chloe, payer: lisa)
+    assert_equal([ [ "Chloe's classes are cancelled", "Chloe no longer has a place in Beginners' clinic with Daniel every week from Thu 17 Dec, 8:00 am." ] ],
+                 told { OtherParents.tell_of_class("cancelled", clinic, [ place ], weekly: true) })
+    GroupClasses::TakePlaces.call([ chloe ], payer: lisa, classes: [ clinic ], now: now)
+    toms = told { StudentHolidays::Set.new(lisa, learners: [ chloe ], starts_on: Date.new(2026, 12, 17), ends_on: Date.new(2026, 12, 20), now: now).call }
+    assert_equal [ [ "Chloe's lessons and classes are cancelled",
+                     "Chloe's lesson with Daniel on Sat 19 Dec, 11:00 am is cancelled. " \
+                     "Chloe no longer has a place in Beginners' clinic with Daniel on Thu 17 Dec, 8:00 am." ] ], toms
+  end
+
   test "nothing is emailed" do
     assert_no_enqueued_emails do
       OtherParents.tell_of("cancelled", dec_19)

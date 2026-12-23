@@ -53,6 +53,7 @@ module GroupClasses
       data = GroupClasses.place_data(@place).merge(payer_name: @place.payer.name, coach_name: @coach.user.name, weekly_ended: weekly_ended,
                                                    joined: @class.joined, capacity: @class.capacity)
       [ @place.payer, @coach.user ].each { Notify.record(user: _1, kind: "class_place_lost", data: data) }
+      OtherParents.tell_of_class("cancelled", @class, [ OtherParents.place(@class, learner: @place.learner, payer: @place.payer) ], weekly: weekly_ended || nil)
     end
   end
 end

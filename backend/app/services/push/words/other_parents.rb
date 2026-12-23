@@ -9,7 +9,8 @@ module Push
         children = @data.fetch("children")
         change = @data.fetch("change")
         many = children.sum { _1["times"].size } > 1 || @data["weekly"]
-        whose_lessons = "#{children.map { "#{Copy.first_name(_1['name'])}'s" }.uniq.to_sentence} #{many ? 'lessons' : 'lesson'}"
+        nouns = children.map { _1["title"] ? "class" : "lesson" }.uniq.map { many ? _1.pluralize : _1 }
+        whose_lessons = "#{children.map { "#{Copy.first_name(_1['name'])}'s" }.uniq.to_sentence} #{nouns.to_sentence}"
         title = case change
         when "booked" then "#{whose_lessons} #{many ? 'are' : 'is'} booked"
         when "moved" then "#{whose_lessons} moved"
@@ -19,13 +20,18 @@ module Push
         end
         skipped = Array(@data["skipped_dates"]).map { Copy.day(Date.iso8601(_1)) }
         body = [ *children.map { child_line(change, _1) }, ("Skipped: #{skipped.join(', ')}." if skipped.any?) ].compact.join(" ")
-        [ title, body, @lesson ? "/my/lessons/#{@lesson.id}" : "/my/lessons" ]
+        address = if group_class then class_screen
+        else @lesson ? "/my/lessons/#{@lesson.id}" : "/my/lessons"
+        end
+        [ title, body, address ]
       end
 
       def child_line(change, child)
         name, coach = Copy.first_name(child["name"]), Copy.first_name(child["coach"])
         times = child["times"].map { Time.zone.parse(_1) }
         first = times.first
+        return class_line(change, child, name, coach, times) if child["title"]
+
         lesson = "#{name}'s lesson with #{coach} on #{Copy.day_time(first)}"
         case change
         when "booked"
@@ -42,6 +48,17 @@ module Push
 
           "#{name}'s lessons with #{coach} on #{times.map { Copy.day(_1) }.uniq.to_sentence} are #{what}."
         end
+      end
+
+      # "Chloe has a place in Beginners' clinic with Daniel on Sat 19 Dec, 9:00 am.", whether the class is off or only
+      # the place was given up.
+      def class_line(change, child, name, coach, times)
+        has = change == "cancelled" ? "no longer has" : "has"
+        on = if @data["weekly"] then "every week from #{Copy.day_time(times.first)}"
+        elsif times.one? then "on #{Copy.day_time(times.first)}"
+        else "on #{times.map { Copy.day(_1) }.uniq.to_sentence}"
+        end
+        "#{name} #{has} a place in #{child['title']} with #{coach} #{on}."
       end
     end
   end

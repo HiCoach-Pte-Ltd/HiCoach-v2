@@ -101,9 +101,10 @@ module StudentHolidays
       (family(plan) + plan.items.map(&:payer) + plan.places.map(&:payer)).compact.uniq
     end
 
-    # The lessons and weeks a plan cancels, for the children's other parents.
+    # The lessons, weeks and class places a plan cancels, for the children's other parents.
     def self.children(plan)
-      plan.items.map { OtherParents::Child.new(learner: _1.learner, payer: _1.payer, coach: _1.coach, times: [ _1.starts_at ]) }
+      plan.items.map { OtherParents::Child.new(learner: _1.learner, payer: _1.payer, coach: _1.coach, times: [ _1.starts_at ]) } +
+        plan.places.map { OtherParents.place(_1.group_class, learner: _1.learner, payer: _1.payer) }
     end
 
     def self.family(plan) = plan.learners.flat_map { StudentHolidays.told(_1) }
