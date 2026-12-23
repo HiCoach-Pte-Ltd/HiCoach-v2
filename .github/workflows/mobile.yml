@@ -69,8 +69,13 @@ jobs:
       - name: Check code (dart analyze)
         run: dart analyze --fatal-infos
 
+      # Every test file, in a few processes instead of one each: about half the
+      # time (mobile/tool/bundle_tests.dart). Without --concurrency half of the
+      # runner's processors stay idle.
       - name: Run tests (flutter test)
-        run: flutter test
+        run: |
+          files=$(dart tool/bundle_tests.dart)
+          flutter test --concurrency=4 $files
 
       # A placeholder address: this only proves the browser build compiles.
       - name: Build for the browser (flutter build web)
