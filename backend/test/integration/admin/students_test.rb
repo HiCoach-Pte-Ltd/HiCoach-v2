@@ -44,6 +44,22 @@ class AdminStudentsPagesTest < ActionDispatch::IntegrationTest
     assert_not_includes page, admin_student_path(staff)
   end
 
+  test "a lesson cancelled for free isn't shown as paid with credit, and one cancelled late is" do
+    lisa_with_everything
+    travel_to(t("2026-12-12 12:00")) do
+      %w[2026-12-16 2026-12-13].each do |day|
+        lesson = create_confirmed(learner: :chloe, payer: lisa, starts_at: t("#{day} 09:00"), ends_at: t("#{day} 10:00"))
+        assert_equal 60, lesson.reload.reserved_credit_minutes
+        Lessons::CancelByStudent.new(lisa, lesson, scope: "this_lesson", now: Time.current).call
+      end
+    end
+    sign_in_staff
+    travel_to(t("2026-12-20 12:00")) { get admin_student_path(lisa) }
+    paid = css_select("table.admin-table tr").to_h { |row| [ row.css("td").first&.text, row.css("td")[5]&.text ] }
+    assert_equal "", paid.find { |day, _| day.to_s.include?("16 Dec") }.last
+    assert_equal "1 h of credit", paid.find { |day, _| day.to_s.include?("13 Dec") }.last
+  end
+
   test "the views and the search narrow the list" do
     lisa_with_everything
     sign_in_staff
