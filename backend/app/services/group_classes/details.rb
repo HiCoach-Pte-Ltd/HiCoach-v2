@@ -77,28 +77,36 @@ module GroupClasses
     # What someone in line picked, under their name.
     WAY_LINES = { "automatic" => "Joins automatically", "tell" => "Asked to be told" }.freeze
 
-    def self.call(group_class, now: Time.current)
-      places = group_class.places.confirmed.includes(:learner, :payer).order(:created_at, :id).to_a
+    def self.call(group_class, now: Time.current) = list([ group_class ], now: now).first
+
+    # The same for each of a coach's classes, with what they need read for all of them at once.
+    def self.list(classes, now: Time.current)
+      reads = DetailReads.new(classes, now: now)
+      classes.map { one(_1, reads, now) }
+    end
+
+    def self.one(group_class, reads, now)
+      places = group_class.shown_places.select { _1.status == "confirmed" }.sort_by { [ _1.created_at, _1.id ] }
       joined = places.size
       late = LateCancel.list(group_class, now: now)
-      waiting = group_class.to_come?(now) ? WaitingList.waits(group_class).includes(:learner, :payer).in_line.to_a : []
+      waiting = group_class.to_come?(now) ? reads.waits(group_class) : []
       { id: group_class.id, title: group_class.shown_title, sport_name: group_class.sport.name,
         starts_at: group_class.starts_at.in_time_zone.iso8601, ends_at: group_class.ends_at.in_time_zone.iso8601,
         location_name: group_class.location_name, place: Places.shown(group_class),
-        rain: Rain::Cards.for([ group_class ], now: now)[group_class.id], description: group_class.description,
+        rain: reads.rain(group_class), description: group_class.description,
         prerequisite: group_class.prerequisite, status: group_class.status,
         repeats_line: group_class.group_class_series&.repeats_line,
         capacity: group_class.capacity, min_students: group_class.min_students, joined: joined,
         joined_line: group_class.joined_line(joined), lines: shown_lines(group_class, joined, places, now),
         rates: Price.rows(group_class),
         students: places.map { student(_1, now) }, waiting_list: waiting.map { student(_1, now).merge(way_line: WAY_LINES.fetch(_1.way)) },
-        waiting_line: waiting_line(waiting.size), listed: group_class.anyone?, hidden_from: Hiding.names(group_class),
-        can_cancel: group_class.to_come?(now), cancel_choices: cancel_choices(group_class, now),
+        waiting_line: waiting_line(waiting.size), listed: group_class.anyone?, hidden_from: reads.hidden_from(group_class),
+        can_cancel: group_class.to_come?(now), cancel_choices: cancel_choices(group_class, reads, now),
         edit_choices: EditWords.scopes(group_class, now: now).map { { scope: _1, label: scope_label(group_class, _1) } },
         cancel_line: cancel_line(joined + late.size, waiting.size, monthly: places.any?(&:monthly)), cancelled_line: cancelled_line(group_class),
         late_cancels: late, can_report_weather: WeatherStop.open?(group_class, joined: joined, now: now),
         weather_line: WeatherStop.line(group_class),
-        calendar_file_url: (LessonCalendarFile.url(group_class) if LessonCalendarFile.offered?(group_class, now: now)),
+        calendar_file_url: (LessonCalendarFile.url(group_class) if reads.calendar_file?(group_class)),
         can_share: group_class.to_come?(now) || group_class.weekly?, link: Share.call(group_class) }
     end
 
@@ -117,11 +125,11 @@ module GroupClasses
         "The others are told, and the first to join gets it."
     end
 
-    def self.cancel_choices(group_class, now)
+    def self.cancel_choices(group_class, reads, now)
       return [] unless group_class.to_come?(now)
-      return [ cancel_choice(group_class, "this_class", "Cancel this class", now) ] unless group_class.weekly?
+      return [ cancel_choice(group_class, "this_class", "Cancel this class", reads, now) ] unless group_class.weekly?
 
-      %w[this_class all_later].map { cancel_choice(group_class, _1, scope_label(group_class, _1), now) }
+      %w[this_class all_later].map { cancel_choice(group_class, _1, scope_label(group_class, _1), reads, now) }
     end
 
     # Which classes a change is for.
@@ -131,10 +139,10 @@ module GroupClasses
       group_class.weekly? ? "Just this class (#{Copy.day(group_class.starts_at)})" : "This class"
     end
 
-    def self.cancel_choice(group_class, scope, label, now)
-      classes = Cancel.classes_for(group_class, scope)
-      joined = Card.joined_counts(classes)
-      reasons = Cancel.reasons_for(group_class, scope: scope, joined: joined.values.sum, now: now)
+    def self.cancel_choice(group_class, scope, label, reads, now)
+      classes = scope == "all_later" ? reads.later_weeks(group_class) : [ group_class ]
+      joined = reads.joined_counts
+      reasons = Cancel.reasons_for(group_class, scope: scope, joined: classes.sum { joined[_1.id] }, now: now)
       { scope: scope, label: label,
         reasons: reasons.map do |reason|
           { reason: reason, label: Cancel::LABELS.fetch(reason), penalty_line: Cancel.penalty_line(classes, joined, reason: reason, now: now),
@@ -263,6 +271,6 @@ module GroupClasses
         ("Needs at least #{minimum} students each week. A week with fewer by #{MINIMUM_CHECK} the night before is " \
          "cancelled, and nobody is charged for it.#{again}" if minimum > 1) ]
     end
-    private_class_method :student, :waiting_line, :shown_lines, :ended_line, :lines, :weekly_lines, :cancel_choices, :cancel_choice, :cancel_line, :cancelled_line, :monthly_back_line, :too_few_line, :started_lines, :starter_note, :starter_line
+    private_class_method :one, :student, :waiting_line, :shown_lines, :ended_line, :lines, :weekly_lines, :cancel_choices, :cancel_choice, :cancel_line, :cancelled_line, :monthly_back_line, :too_few_line, :started_lines, :starter_note, :starter_line
   end
 end

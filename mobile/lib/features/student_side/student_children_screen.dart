@@ -263,10 +263,13 @@ class _ChildCardState extends State<_ChildCard> {
   @override
   void didUpdateWidget(_ChildCard old) {
     super.didUpdateWidget(old);
-    final child = widget.child;
-    if (child.name != old.child.name ||
-        child.birthYear != old.child.birthYear) {
+    final (child, was) = (widget.child, old.child);
+    // What is being typed stays when the other parent changed it meanwhile.
+    if (child.name != was.name &&
+        {was.name, child.name}.contains(_name.text.trim())) {
       _name.text = child.name;
+    }
+    if (child.birthYear != was.birthYear && _year == was.birthYear) {
       _year = child.birthYear;
       _form++;
     }

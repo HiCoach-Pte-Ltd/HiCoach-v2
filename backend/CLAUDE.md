@@ -108,6 +108,8 @@ Read the root `CLAUDE.md` first; its rules apply here too.
 - `config/initializers/crash_reports.rb` – errors go to Sentry when `SENTRY_DSN` is set, and nothing is loaded when it
   isn't. A report says the kind of error and the place in the code, never its words or what it was about
   (`test/lib/crash_reports_test.rb` lists every field that may leave). Those are in the log's "Error report:" lines.
+  One process sends at most 3 an hour of the same error and 20 in all (`Limit`); the next one sent says how many were
+  left out (`left_out`), and the log has them all.
   Report a caught error with `Rails.error.report`, never through Sentry's library, and give the context plain names as
   keys (`credit_not_paid_back:`), because the names do leave.
 

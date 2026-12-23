@@ -12,6 +12,8 @@ import '../../features/chat/chat_controller.dart';
 import '../../features/notices/notices.dart';
 import '../../features/rain/rain_notice.dart';
 import '../../features/schedule/requests_alarm.dart';
+import '../../features/student_side/student_chat_controller.dart';
+import '../../features/student_side/student_providers.dart';
 import '../auth/session_controller.dart';
 import '../calendar/phone_calendar_sync.dart';
 import '../layout/wide_layout.dart';
@@ -73,9 +75,9 @@ class _AppFrameState extends ConsumerState<AppFrame>
   /// Messages tab's, docs/requirements.md, "Chat, 8 Dec 2026", and the
   /// bell's, with the list of notices) are asked for again, the server
   /// hears about this phone again, and Apple Calendar is brought up to date.
-  /// After the background, so are the lessons on screen, and a coach's chats;
-  /// not after the phone's own notices or a click in another window, which
-  /// only cover it.
+  /// After the background, so are the lessons and chats on screen; not after
+  /// the phone's own notices or a click in another window, which only cover
+  /// it.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.hidden) _wasHidden = true;
@@ -93,9 +95,15 @@ class _AppFrameState extends ConsumerState<AppFrame>
       if (wasHidden) {
         final student = session.side == Side.student;
         readLessonsAgain(ref.invalidate, student: student);
-        if (!student) {
-          // The Messages list, and an open chat with its live connection: the
-          // phone may have cut it in the background without the app hearing.
+        // The Messages list, and an open chat with its live connection: the
+        // phone may have cut it in the background without the app hearing.
+        if (student) {
+          ref
+            ..invalidate(studentChatListProvider)
+            ..invalidate(studentChatProvider)
+            // Find a coach: a coach may have paused or changed their price.
+            ..invalidate(findCoachProvider);
+        } else {
           ref
             ..invalidate(chatListProvider)
             ..invalidate(chatThreadProvider);
