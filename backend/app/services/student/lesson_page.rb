@@ -476,7 +476,10 @@ module Student
       when "another_booking_accepted" then TAKEN_LINE
       when "no_answer_from_student" then "Nobody accepted this lesson before it ended. Nothing is charged."
       when "failed_hold"
-        cancellation.out_of_reach? ? out_of_reach_line(cancellation) : "This lesson was cancelled because the payment for it couldn't be held. #{not_charged(cancellation)}"
+        return out_of_reach_line(cancellation) if cancellation.out_of_reach?
+
+        why = Payments::HoldFailed.no_card?(@lesson) ? "no card was saved" : "the payment for it couldn't be held"
+        "This lesson was cancelled because #{why}. #{not_charged(cancellation)}"
       when "series_cancelled"
         "This lesson was cancelled because the weekly lessons stopped: the payment couldn't be held " \
         "#{Payments::HoldFailed::SERIES_LIMIT} times. #{"The last time, HiCoach couldn't reach the bank. " if cancellation.out_of_reach?}" \

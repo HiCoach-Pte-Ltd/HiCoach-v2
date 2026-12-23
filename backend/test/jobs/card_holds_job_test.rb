@@ -141,6 +141,12 @@ class CardHoldsJobTest < ActiveJob::TestCase
       assert_equal "HiCoach couldn't reach the bank to hold the payment for this lesson, so it's cancelled. #{ours} your card.",
                    Student::LessonPage.new(booked, sarah, now: day_before).intro
 
+      # Airwallex never answered, but there is a card: neither page says that none was saved.
+      said = [ Student::LessonPage.new(booked, sarah, now: day_before).intro,
+               Coach::LessonDetails.new(booked.coach_profile, booked, now: day_before).call.dig(:payment, :note) ]
+      assert_equal [ "This lesson was cancelled because the payment for it couldn't be held. Nothing is charged.",
+                     "The lesson was cancelled because Sarah's card couldn't be held." ], said
+
       # The payment that never got its hold is closed, not left waiting.
       fake.down = false
       travel_to(day_before + 5.minutes) { CardHoldsJob.perform_now }
