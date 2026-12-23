@@ -211,7 +211,11 @@ final chatPeopleProvider = FutureProvider.autoDispose
       // A name typed goes in the body, out of the address, which servers log.
       final answer = query.isEmpty
           ? await api.get('$_chats/people')
-          : await api.post('$_chats/people', body: {'query': query});
+          : await api.post(
+              '$_chats/people',
+              body: {'query': query},
+              asks: true,
+            );
       return jsonList(answer, 'people', ChatPerson.fromJson);
     });
 

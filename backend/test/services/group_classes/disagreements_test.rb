@@ -499,6 +499,28 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
     end
   end
 
+  test "Lisa closed the account before Daniel is found right: nobody waits for it, and staff can have HiCoach pay Daniel" do
+    Lesson.where(status: "confirmed").update_all(status: "declined")
+    with_payments do
+      held(agree: true)
+      write("coach")
+      lisa.update!(closed_at: at("12:00"))
+      decide("charged")
+      2.times { |n| run_job(at("15:05") + n * 5.minutes) }
+      assert_equal({ "Marcus" => 5000, "Priya" => 5000 }, charged)
+      assert @class.reload.settled_at
+      travel_to(at("15:15")) do
+        assert_not_includes Coach::CloseAccount.new(coach, now: Time.current).outstanding.map(&:code), "settling"
+        %i[marcus priya].each { assert_not_includes Student::CloseAccount.new(users(_1), now: Time.current).outstanding.map(&:code), "my_settling" }
+        assert_equal [ [ place, 5000 ] ], SwitchedOff.not_charged(lisa, now: Time.current).map { _1.values_at(:subject, :cents) }
+        before = wallet_cents
+        SwitchedOff.cover(place, by: staff, now: Time.current)
+        assert_equal before + 4720, wallet_cents
+        assert_empty SwitchedOff.not_charged(lisa, now: Time.current)
+      end
+    end
+  end
+
   test "two siblings: each child's place is decided on its own" do
     with_payments do
       everyone_joins

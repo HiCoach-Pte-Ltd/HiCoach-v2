@@ -243,10 +243,17 @@ module Coach
       return unless Lesson.where(coach_profile: @coach, status: "confirmed", ends_at: ..@now).exists? ||
                     Payments::Charge.still_to_charge(coach_profile: @coach, now: @now).any? ||
                     GroupClass.where(coach_profile: @coach, status: "open", settled_at: nil, ends_at: ..@now).exists? ||
-                    GroupClassPlace.to_charge_after_all.exists?(group_class_id: GroupClass.where(coach_profile: @coach).select(:id))
+                    charged_after_all.exists?
 
       Item.new("settling", "A lesson or class that ended, or was cancelled late, is still being charged.",
                "Nothing to do. This takes a few minutes, or longer while a report about it waits. Then try again.")
+    end
+
+    # Places HiCoach decided are charged after all. Not one whose payer closed their account since: no card of theirs is
+    # charged again, so the coach would wait for ever. Staff have it on the Payouts page (Payouts::NeedsYou).
+    def charged_after_all
+      GroupClassPlace.to_charge_after_all.where(group_class_id: GroupClass.where(coach_profile: @coach).select(:id))
+                     .where.not(payer_id: Identity::Access.closed.select(:id))
     end
 
     # Everything the Requests screen counts: bookings, weekly requests, lessons to move, weather and

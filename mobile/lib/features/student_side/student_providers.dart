@@ -845,6 +845,7 @@ class StudentCalendarController extends AsyncNotifier<StudentCalendar> {
             if (!ref.read(isWebProvider)) 'from': 'phone',
             'finishes': true,
           },
+          asks: true,
         );
     return Uri.parse(jsonString(json, 'url'));
   }
@@ -1017,7 +1018,7 @@ class CardScreenController extends AsyncNotifier<CardScreen> with ReadsQuietly {
   /// until [save].
   Future<CardSession> setup() async => CardSession.fromJson(
     jsonMap(
-      await ref.read(apiClientProvider).post('$cardPath/setup'),
+      await ref.read(apiClientProvider).post('$cardPath/setup', asks: true),
       'session',
     ),
   );
@@ -1103,7 +1104,7 @@ class PaymentScreenController extends AsyncNotifier<PaymentScreen>
     jsonMap(
       await ref
           .read(apiClientProvider)
-          .post('$path/setup', body: {'shown_cents': ?shownCents}),
+          .post('$path/setup', body: {'shown_cents': ?shownCents}, asks: true),
       'session',
     ),
   );

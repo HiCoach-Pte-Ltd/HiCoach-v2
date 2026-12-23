@@ -119,10 +119,6 @@ module Student
         { place_id: place.id, label: label, api_path: DisagreementScreen.api_path(place) }
       end
 
-      # The lines hicoach.app's class page writes in its own view (web/group_classes), in the same words.
-      OWES_LINE = "A lesson you've had isn't paid for yet. Pay for it before you join.".freeze
-      CARD_LINE = "Classes are paid by card. Nothing is taken when you add it.".freeze
-
       # The join form: who, the lines under it (what is held on the card, and when), and its button. one_week: the
       # learners the lines say this week only for, and one_week_class that week's class: the app sends both back.
       def join_step
@@ -174,8 +170,8 @@ module Student
       # What stops this login joining for now, with the hicoach.app page that fixes it; nil when nothing does.
       def blocked(card_button)
         card_url = WebAddress.url(@page.card_page.delete_prefix("/"))
-        if @page.owes? then { line: OWES_LINE, button: "Pay for it", web_url: card_url }
-        elsif @page.card_missing? then { line: CARD_LINE, button: card_button, web_url: card_url }
+        if @page.owes? then { line: GroupClasses::Page::OWES_LINE, button: CardPage::OWED_BUTTON, web_url: card_url }
+        elsif @page.card_missing? then { line: GroupClasses::Page::CARD_LINE, button: card_button, web_url: card_url }
         end
       end
 

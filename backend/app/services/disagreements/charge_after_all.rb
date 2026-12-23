@@ -30,7 +30,7 @@ module Disagreements
     end
 
     # Call it inside CoachLock, with the disagreement locked. Raises Admin::Refused.
-    def call(_disagreement)
+    def call(_disagreement = nil)
       raise Admin::Refused, "Only a lesson cancelled because the coach didn't show up can be charged after all." unless open?
 
       @lesson.cancellation.destroy!
