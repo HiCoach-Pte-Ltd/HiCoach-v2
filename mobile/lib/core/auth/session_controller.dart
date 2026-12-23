@@ -490,7 +490,7 @@ class SessionController extends Notifier<SessionState> {
   }
 
   /// "Sign out on all phones": the API ends every sign-in of this login, here
-  /// too. Throws [ApiError] when it couldn't, with nothing ended.
+  /// too. Throws [ApiError] when it couldn't.
   Future<void> signOutEverywhere() async {
     final answer = await ref.read(apiClientProvider).delete('/api/v1/sessions');
     await closed(jsonString(answer, 'notice'));
