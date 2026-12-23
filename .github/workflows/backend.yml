@@ -9,7 +9,9 @@
 #   security – known security mistakes in our code and known flaws in the
 #              libraries we use (Ruby gems and JavaScript packages)
 #   lint     – consistent code style (RuboCop)
-#   test     – the Rails test suite against a real PostgreSQL database
+#   test     – the Rails test suite against a real PostgreSQL database; on a pull
+#              request that leaves backend/ and the API examples alone, only the
+#              tests that read the app's or the website's files
 #
 # The same checks can be run locally with `bin/ci` in backend/.
 # =============================================================================
@@ -132,6 +134,25 @@ jobs:
 
       - name: Check out the code
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 2 # the change and what it is compared with
+
+      # A pull request that changes only the app or the website can't break a
+      # test that never reads them. This finds the ones that do by how they
+      # name those folders, so a new one is picked up by itself.
+      - name: See which tests this change needs
+        id: needed
+        if: github.event_name == 'pull_request'
+        run: |
+          changed=$(git diff --name-only --no-renames HEAD^1 HEAD)
+          if [ -z "$changed" ] || grep -qvE '^(mobile|website|docs|design)/' <<< "$changed" \
+            || grep -q '^docs/api/examples/' <<< "$changed"; then
+            echo "The whole suite."
+          else
+            tests=$(grep -rlE '"(mobile|website)", |(mobile|website)/(lib|public)' test --include='*_test.rb' | xargs)
+            echo "The backend is as it was. Only the tests that read the app or the website: $tests"
+            echo "tests=$tests" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Set up Ruby (version from backend/.ruby-version) and install gems
         uses: ruby/setup-ruby@v1
@@ -143,7 +164,8 @@ jobs:
         env:
           RAILS_ENV: test
           DATABASE_URL: postgres://postgres:postgres@localhost:5432
-        run: bin/rails db:test:prepare test
+          TESTS: ${{ steps.needed.outputs.tests }}
+        run: bin/rails db:test:prepare test $TESTS
 
       # Browser-based system tests (bin/rails test:system) are added once the
       # web app has pages to test.
