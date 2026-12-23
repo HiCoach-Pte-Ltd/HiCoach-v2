@@ -99,7 +99,7 @@ class WebWeatherReportPagesTest < ActionDispatch::IntegrationTest
     Weather::StudentReport.new(users(:lisa), lesson, stopped_at: t("2026-12-12 11:20"), now: t("2026-12-12 11:25")).call
     Weather::AnswerStudentReport.new(lesson, agree: false, now: t("2026-12-12 11:30"), by: users(:daniel)).call
     as_lisa("2026-12-12 11:40") { get lesson_path }
-    assert_includes response.body, "Daniel said no to the weather report, so the lesson is charged in full."
+    assert_includes response.body, "Daniel said no to the weather report, so 1 h of credit is used."
   end
 
   test "Daniel saying no before the lesson starts says it goes ahead as booked" do
@@ -107,7 +107,7 @@ class WebWeatherReportPagesTest < ActionDispatch::IntegrationTest
     Weather::AnswerStudentReport.new(lesson, agree: false, now: t("2026-12-12 10:10"), by: users(:daniel)).call
     as_lisa("2026-12-12 10:20") { get lesson_path }
     assert_includes response.body, "Daniel said no to the weather report, so the lesson goes ahead as booked."
-    assert_not_includes response.body, "charged in full"
+    assert_not_includes response.body, "credit is used"
   end
 
   test "a weather cancellation says what it costs and gives back" do
