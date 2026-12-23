@@ -103,7 +103,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       sign_in_as_lisa
       post "#{PAGE}/book", params: { length: "60", times: [ "2026-12-13T10:00:00+08:00", "2026-12-16T17:00:00+08:00" ] }
       follow_redirect!
-      assert_select ".web-error", Copy.refusal("slot_not_offered")
+      assert_select "#book-times [role=alert]", Copy.refusal("slot_not_offered")
       assert suggested.first.start_with?("Sun 13 Dec, "), "near the one that is gone, not the one still free: #{suggested.inspect}"
       assert_empty suggested.grep(/Wed 16 Dec, 5:00/)
 
@@ -235,7 +235,8 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       assert_select "[data-book-picked-list][data-weekly='Every week from ']"
     end
     assert_select "[data-book-form][data-sending='Sending your booking']"
-    assert_equal [ "me", "Chloe", "a new child" ], css_select("input[name=learner_id]").map { _1["data-for"] }
+    assert_equal [ "Chloe", "me", "a new child" ], css_select("input[name=learner_id]").map { _1["data-for"] }
+    assert_equal [ learners(:chloe).id ], css_select("input[name=learner_id][checked]").map { _1["value"] }, "whose lesson was the last"
   end
 
   test "the classes anyone can join are above the free times, three of them and the rest behind a line" do
@@ -512,19 +513,20 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "a time that has gone goes back to the page with the reason, and nothing is asked" do
+  test "a time that has gone, or none picked, goes back to the times with the reason, and nothing is asked" do
     at_sample_time do
       sign_in_as_lisa
       post "#{PAGE}/book", params: { times: [ "2026-12-13T08:00:00+08:00" ] }
-      assert_redirected_to "#{PAGE}?#{{ wanted: [ "2026-12-13T08:00:00+08:00" ] }.to_query}"
+      assert_redirected_to "#{PAGE}?#{{ wanted: [ "2026-12-13T08:00:00+08:00" ] }.to_query}#book-times"
       follow_redirect!
       assert_includes response.body, %(role="alert")
       post "#{PAGE}/book", params: { times: [ "not a time" ] }
-      assert_redirected_to PAGE
+      assert_redirected_to "#{PAGE}#book-times"
       follow_redirect!
-      assert_includes response.body, "Pick at least one time, and no more than 12."
+      assert_select "form #book-times [role=alert]", "Pick at least one time, and no more than 12."
+      assert_select "[role=alert]", 1
       post "#{PAGE}/book"
-      assert_redirected_to PAGE
+      assert_redirected_to "#{PAGE}#book-times"
     end
     assert_empty Lesson.where(payer: lisa, status: "waiting_for_coach")
   end
@@ -762,7 +764,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
         sign_in_as_lisa
         post "#{PAGE}/book", params: { times: [ "2026-12-13T08:00:00+08:00" ] }
         follow_redirect!
-        assert_select ".web-error", Copy.refusal("slot_not_offered")
+        assert_select "#book-times [role=alert]", Copy.refusal("slot_not_offered")
         get "#{PAGE}/book"
         assert_redirected_to PAGE
       end

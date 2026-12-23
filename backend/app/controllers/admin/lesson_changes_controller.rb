@@ -25,6 +25,7 @@ module Admin
       @changes = LessonChange.where(lesson: @lesson).includes(:staff).order(created_at: :desc)
       weekly = @lesson.recurring_series&.status == "active"
       @closing = ChangeLesson.closing(@lesson, scope: weekly ? "all_later" : "this_lesson").includes(:requested_by, :lesson, :reschedule_request_times).to_a
+      @longer_line = ChangeLesson.longer_line(@lesson, now: Time.current)
       starts_at = @lesson.starts_at.in_time_zone
       @date = text_param(:date).presence || starts_at.to_date.iso8601
       @time = text_param(:time).presence || starts_at.strftime("%H:%M")

@@ -332,6 +332,46 @@ class GroupClasses::PayingTest < ActiveSupport::TestCase
     end
   end
 
+  def replace_card(user, at:)
+    travel_to(at) do
+      user.payment_cards.active.update_all(status: "replaced", replaced_at: at)
+      give_card(user)
+    end
+  end
+
+  test "a new card whose bank wants an approval too: the student is told again, once, for the class" do
+    group_class = make_class(starts_at: "2026-12-23T08:00:00+08:00")
+    give_card(marcus = users(:marcus))
+    with_payments do |fake|
+      join(group_class, :marcus)
+      fake.needs_action = true
+      2.times { run_job(t("2026-12-17 08:00")) }
+      assert_equal 1, told(:marcus, "class_needs_approval").count
+
+      replace_card(marcus, at: t("2026-12-17 08:30"))
+      2.times { run_job(t("2026-12-17 08:35")) }
+      assert_equal [ 2, 2 ], [ told(:marcus, "class_needs_approval").count, place_of(group_class, :marcus).card_payments.count ]
+    end
+  end
+
+  test "a card replaced during the class while the bank wants approval on the old one: the place ends owed, whatever Airwallex says" do
+    group_class = make_class
+    marcus = users(:marcus)
+    %i[marcus priya].each { give_card(users(_1)) }
+    with_payments do |fake|
+      %i[marcus priya].each { join(group_class, _1) }
+      place = place_of(group_class, :marcus)
+      payment = place.card_payments.sole
+      payment.update!(status: "needs_action", held_at: nil)
+      fake.intent_becomes(payment.intent_id, "SUCCEEDED")
+      replace_card(marcus, at: t("2026-12-16 08:30"))
+
+      2.times { run_job(t("2026-12-16 09:00")) }
+      assert_equal [ [ payment ], "needs_approval" ], [ place.card_payments.reload.to_a, place.reload.unpaid_charge&.reason ]
+      assert_equal t("2026-12-16 09:00"), group_class.reload.settled_at
+    end
+  end
+
   test "in a weekly class a declined card gives up that week, and the third time every later one" do
     series = make_class(repeats: true).group_class_series
     weeks = series.group_classes.order(:starts_at).to_a
