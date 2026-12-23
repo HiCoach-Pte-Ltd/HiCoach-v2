@@ -72,7 +72,7 @@ module Push
         return { token: device.token, data: data.merge(title: message.title, body: message.body), android: { priority: "high", ttl: ttl } }
       end
 
-      # The app's own name for it (androidChannelId in push_phone.dart), which no channel of the old app has.
+      # The app's own name for it (androidChannelId in push_phone.dart), so a plain "requests" of the old app's can't silence it.
       android = { channel_id: "hicoach_#{message.channel}" }
       apns = { headers: { "apns-expiration" => kept_until.to_i.to_s }, payload: { aps: aps } }
       # Shown once on the phone: Android replaces the notice with the same tag, the iPhone the one with the
