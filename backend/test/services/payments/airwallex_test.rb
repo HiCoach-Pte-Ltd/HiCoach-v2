@@ -51,6 +51,25 @@ class PaymentsAirwallexTest < ActiveSupport::TestCase
     assert sent(1)["request_id"].present?
   end
 
+  test "a customer's permissions are read page by page, with the payment each was approved with" do
+    one = { id: "cst_1", status: "VERIFIED", customer_id: "cus_1", next_triggered_by: "merchant",
+            initial_payment_intent_id: "int_1", created_at: "2026-12-12T01:00:00+0000" }
+    @replies.push(signed_in, reply(200, has_more: true, items: [ one ]), reply(200, has_more: false, items: [ one.merge(id: "cst_2", status: "DISABLED") ]))
+    first, second = @gateway.consents("cus_1")
+    assert_equal [ "/api/v1/pa/payment_consents?customer_id=cus_1&page_num=0&page_size=100",
+                   "/api/v1/pa/payment_consents?customer_id=cus_1&page_num=1&page_size=100" ], @requests.last(2).map(&:path)
+    assert_equal [ "cst_1", "VERIFIED", "int_1", t("2026-12-12 09:00") ], [ first.id, first.status, first.first_intent_id, first.created_at ]
+    assert_equal [ "cst_2", "DISABLED" ], [ second.id, second.status ]
+  end
+
+  test "a list of permissions that can't be read, or never ends, is no answer" do
+    @replies.push(signed_in, reply(200, {}))
+    assert_raises(Payments::Unavailable) { @gateway.consents("cus_1") }
+    @replies.push(*Array.new(20) { reply(200, has_more: true, items: []) })
+    assert_raises(Payments::Unavailable) { @gateway.consents("cus_1") }
+    assert_raises(Payments::Unavailable) { @gateway.consents("") }
+  end
+
   test "the token is kept until shortly before it runs out" do
     @replies.push(signed_in, reply(201, id: "cus_1"), reply(201, id: "cus_2"))
     @gateway.create_customer(users(:lisa))

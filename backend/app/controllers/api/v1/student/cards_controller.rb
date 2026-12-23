@@ -17,11 +17,15 @@ module Api
 
         # GET /api/v1/student/card
         def show
+          ::Student::CardPage.find_lost_on_opening(current_user, now: Time.current)
           render json: screen
         end
 
-        # POST /api/v1/student/card/setup: what Airwallex's card screen needs to start. Nothing is saved or taken.
+        # POST /api/v1/student/card/setup: what Airwallex's card screen needs to start. Nothing is taken. When a card
+        # added before was found there is no session: screen is the screen with it.
         def setup
+          return render(json: { session: nil, screen: screen }) if ::Student::CardPage.find_lost(current_user, now: Time.current)
+
           render json: { session: ::Payments::AppSession.save_card(current_user) }
         rescue ::Payments::Unavailable => e
           unavailable(e, "card_unavailable")

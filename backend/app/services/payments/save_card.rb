@@ -8,10 +8,12 @@ module Payments
   # or one whose country Airwallex doesn't give, is refused: its permission is ended at once and the
   # card saved before stays.
   class SaveCard
-    def initialize(user, intent_id:, now:)
+    # only_first: the card is kept only while the login has none (LostPermissions).
+    def initialize(user, intent_id:, now:, only_first: false)
       @user = user
       @intent_id = intent_id.to_s
       @now = now
+      @only_first = only_first
     end
 
     # Returns the PaymentCard. Raises Requests::Refused (card_not_saved, card_not_singapore) or
@@ -25,6 +27,8 @@ module Payments
         next existing if existing
 
         old = @user.payment_cards.active.to_a
+        refuse if @only_first && old.any?
+
         old.each { _1.update!(status: "replaced", replaced_at: @now) }
         @user.payment_cards.create!(consent_id: consent.id, payment_method_id: consent.payment_method_id, brand: consent.brand,
                                     last4: consent.last4, expiry_month: consent.expiry_month, expiry_year: consent.expiry_year,
