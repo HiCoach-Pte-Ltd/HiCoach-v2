@@ -69,13 +69,43 @@ class ClassWeatherTest < ActionDispatch::IntegrationTest
     get api, params: { learner_id: chloe.id }, headers: auth(:lisa)
     assert_equal [ true, [], "Ask to cancel", "If Daniel agrees before the class starts, it is cancelled for everyone and nobody is charged for it." ],
                  [ *body.values_at("before_start", "choices", "button"), body["intro_lines"].first ]
+    assert_includes body["intro_lines"], "Daniel can agree or say no until 10:00 am. If Daniel doesn't answer by then, HiCoach asks, and nobody is charged until Daniel answers."
     post api, params: { learner_id: chloe.id }, headers: auth(:lisa), as: :json
     assert_response :ok
     get "/api/v1/coach/requests", headers: auth(:daniel)
-    assert_equal "Lisa asks you to cancel the class for the weather. If you agree before it starts, it is cancelled and nobody is charged for it.",
-                 body["class_weather_reports"].sole["line"]
+    assert_equal [ "Lisa asks you to cancel the class for the weather. If you agree before it starts, it is cancelled and nobody is charged for it.",
+                   "Answer by 10:00 am. If you don't, HiCoach asks you, and nobody is charged until you answer." ],
+                 body["class_weather_reports"].sole.values_at("line", "answer_by_line")
     post answer_path("agree"), headers: auth(:daniel), as: :json
     assert_equal "cancelled", body.dig("group_class", "status")
+  end
+
+  test "Daniel never answers a report made before the class: everyone reads that HiCoach asks, and staff mark what he says" do
+    travel_to t("2026-12-16 07:00")
+    Weather::StudentReport.new(lisa, place, stopped_at: nil, now: Time.current).call
+    travel_to t("2026-12-16 10:01")
+    LapseRequestsJob.perform_now
+    get "/api/v1/student/group_classes/#{@class.id}", headers: auth(:marcus)
+    assert_includes body["lines"], "Another student asked Daniel to cancel the class for the weather. Daniel hasn't answered, so HiCoach is asking. Nobody is charged until then."
+    get "/api/v1/coach/requests", headers: auth(:daniel)
+    assert_equal "HiCoach is asking you about it. Nobody is charged until you answer.", body["class_weather_reports"].sole["answer_by_line"]
+
+    sign_in_staff
+    get admin_disagreements_path
+    assert_select "nav a", text: "Disagreements (1)"
+    assert_select "#ask", text: "Ask the coach: did the weather stop this class?"
+    assert_select "form[action=?]", admin_class_weather_answers_path, count: 0
+    post admin_class_weather_answers_path, params: { place_id: place.id, rained: "no" }
+    assert_equal "waiting", place.student_weather_report.reload.status
+
+    sign_in_approver
+    get admin_disagreements_path
+    assert_select "form[action=?]", admin_class_weather_answers_path, count: 2
+    post admin_class_weather_answers_path, params: { place_id: place.id, rained: "no" }
+    follow_redirect!
+    assert_select ".admin-flash", text: /is marked as played\. Its students are charged within 5 minutes\./
+    assert_select "#ask", count: 0
+    assert_equal "declined", place.student_weather_report.reload.status
   end
 
   test "in the app Lisa reports it, and Daniel's yes from his requests stops the class for everybody" do

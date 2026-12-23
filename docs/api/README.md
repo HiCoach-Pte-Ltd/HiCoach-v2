@@ -1061,7 +1061,7 @@ Everything waiting for the coach's answer, oldest first (by when it was asked). 
 
 `class_no_show_reports` (23 Dec 2026) are students' reports that the coach didn't show up for a group class, the soonest to run out first: a list of its own, each `{"id", "group_class", "learner_name", "learner_photo_url", "line", "answer_by", "answer_by_line"}`. `id` is the place's, `group_class` is as in `late_class_cancels`, and the sentences are as in the class's `no_show_reports` (below). Each report is about that student's place only. They count in `requests_waiting`. Each is answered on its class: `POST /api/v1/coach/group_classes/:id/no_show_reports/:place_id/agree` or `/decline`.
 
-`class_weather_reports` (23 Dec 2026) are students' weather reports in a group class, with the same fields, the sentences as in the class's `student_weather` (below). At most one waits for each class, and its answer is for everybody in it: `POST /api/v1/coach/group_classes/:id/student_weather/:place_id/agree` or `/decline`. They count in `requests_waiting`.
+`class_weather_reports` (23 Dec 2026) are students' weather reports in a group class, with the same fields, the sentences as in the class's `student_weather` (below). One made before the class that the coach hasn't answered an hour after it stays here, and `answer_by_line` then reads "HiCoach is asking you about it. Nobody is charged until you answer." At most one waits for each class, and its answer is for everybody in it: `POST /api/v1/coach/group_classes/:id/student_weather/:place_id/agree` or `/decline`. They count in `requests_waiting`.
 
 ### GET /api/v1/coach/briefing
 

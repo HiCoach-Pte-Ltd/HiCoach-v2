@@ -92,7 +92,9 @@ module Student
     def answer_line
       answer_by = @lesson.ends_at + StudentWeatherReport::ANSWER_HOURS.hours
       "#{coach_first_name} can agree or say no until #{self.class.at(answer_by, now: @now)}. " \
-        "If #{coach_first_name} doesn't answer by then, your report is accepted."
+        "If #{coach_first_name} doesn't answer by then, #{silence}."
     end
+
+    def silence = "your report is accepted"
   end
 end

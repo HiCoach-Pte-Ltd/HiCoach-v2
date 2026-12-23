@@ -11,6 +11,10 @@ module Admin
     # How a student's report (NoShowReport, StudentWeatherReport) was answered. One nobody answered in time is
     # accepted with no answered_by.
     def self.answer(report)
+      # Staff marked what the coach told them (Weather::AskTheCoach): only for a report made before a class.
+      if report.try(:asks_staff?) && report.answered_by_id && report.answered_by_id != report.occasion.coach_profile.user_id
+        return "the coach told HiCoach that #{report.status == 'accepted' ? "it was stopped" : "it was played"}, marked by #{report.answered_by.name}"
+      end
       return ANSWERS.fetch(report.status) unless report.status == "accepted"
       return "nobody answered in time, so it stood" unless report.answered_by_id
 

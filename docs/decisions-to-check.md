@@ -107,7 +107,6 @@ charged in full."
 | Number | The question | Recommended |
 |---|---|---|
 | M129 | One student reports that the coach didn't come to a class, and the coach agrees: does every student in it pay nothing? | Yes |
-| M130 | A student reports rain before a class and the coach doesn't answer: does it go to your staff, in place of free for everybody? | Yes |
 | M147 | The student who started a class loses the place because of a declined card: cancel the class, so that a friend never pays alone? | Yes |
 | M164 | The check for too few students never ran, so a class of 1 may have gone ahead or not: do staff ask the coach before anybody is charged? | Yes |
 
@@ -278,7 +277,7 @@ anything, look here and in `docs/requirements.md` first. A newer answer replaces
 | M42, money taken when it was only meant to be held | 23 Dec, and 16 Dec | "just keep the money first. and when the lesson goes through alls good. If the lesson is cancelled, the student will get back credits of equivalent amounts to use with the coach" | Keep it as the lesson's payment. Credit if the lesson is cancelled, never money back to the card. Built (#899) |
 | Q6, a receipt by email. Also an email that a package renewed | 9 Dec, 11 Dec | "email is only used for password changes, we don't send any reminders via email as it will spam the inbox". On 11 Dec, "yes" to emailing only a declined renewal | No receipts and no "renewed" email. The urgent emails he agreed to later stay |
 | M21, M49, "Renew automatically" ticked | 11 Dec | "I want the student to have the packages to auto renew upon completion unless they uncheck it" | Ticked from the start, with a code too. As built |
-| A class whose coach doesn't turn up, and rain in a class | 9 Dec | "everything else should just follow the same rules as a normal lesson" | Students can report both, as for a lesson. The coach not coming: built (#907). Rain: built, and the coach's yes stops the class for everyone (M130) |
+| A class whose coach doesn't turn up, and rain in a class | 9 Dec | "everything else should just follow the same rules as a normal lesson" | Students can report both, as for a lesson. The coach not coming: built (#907). Rain: built, and the coach's yes stops the class for everyone, and his silence about a report made before it goes to staff (M130) |
 | M37, M38, what stops a coach closing | 6 Dec, 21 Dec | "a coach is not able to delete their account or leave the platform when they still have obligation"; "if they have outstanding, they cannot close their account" | As built. The list under M37 is Claude's reading of "outstanding" |
 | M36, the wallet when a coach closes | 21 Dec | "yes" to paying it on the next Sunday | As built |
 | Q1, block a list of offensive words | 23 Dec | "yes this is good" | A list of words is blocked in chats, reviews and profiles. Built and switched off (#893): the draft list was sent to Joshua on 23 Dec for his approval |
@@ -921,10 +920,6 @@ M149, M150 and M156 are not merged yet. The others are.
   It is built and waits for your yes (#1258). Two things a yes means. When staff decide "the lesson stays as it is" within the 48 hours, that can't be
   changed there later. And credit that the coach gave back for the lesson before is taken back whole, also when only half an hour's money
   goes back.
-- **M130. A student reports rain before a class, and the coach doesn't answer.** You decided that the coach's yes stops the class for
-  everyone. Lisa reports rain before the class, and Daniel says nothing until an hour after it. The class was played in full. As built (#1118),
-  his silence counts as a yes, as for a lesson, so 3 students pay S$0 in place of S$150, and he gets S$0 in place of S$141.60.
-  Recommended: his silence goes to your staff, who ask him, in place of free for everybody. That part isn't built.
 - **M129. The coach didn't come to a class.** Three students pay S$50 each. Lisa reports it and Daniel, the coach, agrees that he
   missed it. As built (#907), Lisa pays nothing, the other two still pay S$50 each, and Daniel gets S$47.20 for
   each of them. A student who had cancelled late still pays too. The choices:

@@ -21,6 +21,9 @@ module Student
 
     private
 
+    # Asked before the class, the coach's silence is no yes (Weather::AskTheCoach).
+    def silence = before_start? ? "HiCoach asks, and nobody is charged until #{coach_first_name} answers" : super
+
     # A class gives no credit: what is played is what is paid for.
     def note_for(stop)
       played = stop[:played_minutes]

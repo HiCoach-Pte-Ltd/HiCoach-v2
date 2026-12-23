@@ -495,6 +495,7 @@ Rails.application.routes.draw do
         get :evidence, on: :member
       end
       # The dispute log: lessons a student or coach disagrees about.
+      resources :class_weather_answers, only: :create
       resources :disagreements, only: :index do
         member do
           post :decide

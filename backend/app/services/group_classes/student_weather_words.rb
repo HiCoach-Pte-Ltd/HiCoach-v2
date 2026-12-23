@@ -20,8 +20,13 @@ module GroupClasses
       [ what, "If you agree, it counts for the whole class.", *stop.lines(stop.played_minutes(@report)) ].join(" ")
     end
 
-    # "Answer by 10:00 am. If you don't, it is accepted."
-    def answer_by_line = Coach::LessonDetailLines.student_weather_answer_by(@report)
+    # "Answer by 10:00 am. If you don't, it is accepted." Or that HiCoach asks, for a report made before the class.
+    def answer_by_line
+      return Coach::LessonDetailLines.student_weather_answer_by(@report) unless @report.asks_staff?
+      return "HiCoach is asking you about it. Nobody is charged until you answer." if @now >= @report.answer_by
+
+      "Answer by #{Copy.time(@report.answer_by)}. If you don't, HiCoach asks you, and nobody is charged until you answer."
+    end
 
     # The notice to the coach: "Lisa reported that weather stopped play at 8:30 am in Beginners' clinic on Wed 16 Dec."
     def notice_line
@@ -37,8 +42,10 @@ module GroupClasses
       else "Another student"
       end
       what = @report.before_start? ? "asked #{coach} to cancel the class for the weather" : "reported that weather stopped play at #{Copy.time(@report.stopped_at)}"
+      return "#{who} #{what}. #{coach} hasn't answered, so HiCoach is asking. Nobody is charged until then." if @report.asks_staff? && @now >= @report.answer_by
+
       "#{who} #{what}. #{coach} can agree or say no until #{Student::WeatherPage.at(@report.answer_by, now: @now)}. " \
-        "If #{coach} doesn't answer by then, the report is accepted."
+        "If #{coach} doesn't answer by then, #{@report.asks_staff? ? "HiCoach asks, and nobody is charged until #{coach} answers" : 'the report is accepted'}."
     end
 
     # The coach said no, for the family that reported it.

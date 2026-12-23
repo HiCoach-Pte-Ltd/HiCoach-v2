@@ -7,7 +7,8 @@
 #
 # In a group class a student reports it for their own place, by the same rules, and the coach's yes stops it for
 # everybody, as when the coach reports the weather (GroupClasses::WeatherStop; Decided, Joshua, M130). One report on
-# a class waits at a time (GroupClass#waiting_weather_report).
+# a class waits at a time (GroupClass#waiting_weather_report). One made before the class that the coach never answers isn't
+# accepted: HiCoach's staff ask the coach, and nobody is charged until they mark the answer (Weather::AskTheCoach).
 #
 # Statuses: waiting; accepted (answered_by empty when no answer came); declined (the coach said no);
 # closed (the lesson was cancelled another way first, so the report changes nothing).
@@ -47,6 +48,9 @@ class StudentWeatherReport < ApplicationRecord
 
   # Made before the lesson started: it asks for a weather cancellation.
   def before_start? = stopped_at.nil?
+
+  # Whether the coach's silence goes to HiCoach's staff, in place of counting as a yes: the class may have been played in full.
+  def asks_staff? = group_class_place_id.present? && before_start?
 
   # Until when the coach can answer.
   def answer_by = occasion.ends_at + ANSWER_HOURS.hours

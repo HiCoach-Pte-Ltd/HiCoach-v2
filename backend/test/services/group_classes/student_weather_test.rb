@@ -98,6 +98,53 @@ class GroupClasses::StudentWeatherTest < ActiveSupport::TestCase
     end
   end
 
+  # Lisa asked before the class to cancel it, Daniel said nothing, and the class is over for an hour. sam: staff who approve payouts.
+  def silent_coach
+    everyone_joins
+    report(nil, clock: "07:00")
+    run_job(at("09:30"))
+    travel_to(at("10:00")) { LapseRequestsJob.perform_now }
+    run_job(at("10:05"))
+    assert_equal [ "waiting", {}, nil ], [ place.student_weather_report.status, charged, @class.reload.settled_at ]
+    sam = User.create!(email: "sam@hicoach.app", name: "Sam Staff", roles: [ "admin" ], password: "correct-horse")
+    StaffMember.create!(email: sam.email, user: sam, approves_payouts: true)
+    sam
+  end
+  def mark(sam, rained:) = travel_to(at("10:30")) { Weather::AskTheCoach.answer(place, rained: rained, by: sam, now: at("10:30")) }
+
+  test "asked before the class and never answered: nobody pays or is let off by silence, and staff mark that it was played" do
+    with_payments do
+      sam = silent_coach
+      assert_equal [ [], [ place ] ], %w[09:59 10:00].map { |clock| Weather::AskTheCoach.to_ask(at(clock)).map(&:group_class_place) }
+      assert_match(/Only staff named to approve payouts/, assert_raises(Admin::Refused) { mark(users(:nina), rained: false) }.message)
+      mark(sam, rained: false)
+      2.times { run_job(at("10:35")) }
+      assert_equal({ "Marcus" => 5000, "Priya" => 5000, "Chloe" => 5000 }, charged)
+      assert_equal 3, CoachEarning.where(group_class_place: @class.places).count
+      assert_equal "The coach told HiCoach that it was played, marked by Sam Staff", Admin::LessonReports.student_weather(place.student_weather_report).text
+      assert_match(/answered in the meantime/, assert_raises(Admin::Refused) { mark(sam, rained: true) }.message)
+    end
+  end
+
+  test "asked before the class and never answered: staff mark that the weather stopped it, and nobody pays" do
+    with_payments do |fake|
+      mark(silent_coach, rained: true)
+      2.times { run_job(at("10:35")) }
+      assert_equal [ {}, 3, at("10:35") ], [ charged, fake.released.size, @class.reload.settled_at ]
+      assert_empty CoachEarning.where(group_class_place: @class.places)
+    end
+  end
+
+  test "the coach can still answer in the app while staff are asking" do
+    with_payments do
+      silent_coach
+      answer(false, clock: "10:20")
+      assert_empty Weather::AskTheCoach.to_ask(at("10:30"))
+      run_job(at("10:35"))
+      assert_equal({ "Marcus" => 5000, "Priya" => 5000, "Chloe" => 5000 }, charged)
+    end
+  end
+
   test "said no: everybody pays in full, only Lisa is told, and another student can still report it" do
     with_payments do
       everyone_joins

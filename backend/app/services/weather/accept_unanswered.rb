@@ -1,7 +1,7 @@
 module Weather
   # A student's weather report the coach hasn't answered an hour after the lesson's or class's end is accepted
   # (spec, "Reports and contests", Joshua, 10 Dec 2026). Run every minute (LapseRequestsJob). One that fails is
-  # reported and doesn't stop the others.
+  # reported and doesn't stop the others. One made before a class waits for HiCoach's staff instead (AskTheCoach).
   class AcceptUnanswered
     def initialize(now:)
       @now = now
@@ -10,7 +10,7 @@ module Weather
     # The reports accepted.
     def call
       due = StudentWeatherReport.waiting.includes(:lesson, group_class_place: :group_class).select { _1.answer_by <= @now }
-      due.filter_map do |report|
+      due.reject { _1.asks_staff? && _1.going? }.filter_map do |report|
         AnswerStudentReport.new(report.subject, agree: true, now: @now).call
       rescue Requests::Refused
         # Answered in the meantime.
