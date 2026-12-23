@@ -1374,6 +1374,9 @@ The next ones (S200 to S299) come from 23 Dec 2026, when many agents worked at o
   lesson had changed and not what. Only the coach and the family it is for read the court in it.
 - **S273. A group class in the admin panel** (#898) lists who has a place, who pays and what happened to the money, then who is
   in line. Staff can only read it: no new button, no new money rule.
+- **S274. How many crash reports the server sends** (#901). At most 3 an hour of the same error and 20 in all, for each running
+  copy of the server, so that one error that repeats doesn't use up the month's allowance at Sentry. The server's log keeps
+  every one.
 
 ## Design findings
 
