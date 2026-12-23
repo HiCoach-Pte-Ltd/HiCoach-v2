@@ -309,14 +309,24 @@ class Push::WordsTest < ActiveSupport::TestCase
 
     assert_equal [ "No-show report taken back", "Marcus took back the report that you didn't show up for the lesson on Sat 12 Dec, 9:00 am. " \
                                                 "The lesson stays as booked.", "/lessons/#{today.id}", false ], said(words(daniel, "no_show_withdrawn", lesson: today))
-    assert_equal [ "No-show report accepted", "Daniel didn't answer in time. Your lesson on Sat 12 Dec, 9:00 am was cancelled because Daniel didn't show up. " \
-                                              "Nothing is charged.", on_today, false ], said(words(marcus, "no_show_accepted", lesson: today, data: { answered: false }))
     assert_equal [ "No-show report accepted", "You didn't answer Marcus's report in time, so the lesson on Sat 12 Dec, 9:00 am is cancelled and you aren't paid. " \
                                               "If you disagree, you can report it for 48 hours after the lesson.",
                    "/lessons/#{today.id}", false ], said(words(daniel, "no_show_accepted", lesson: today, data: { answered: false }))
     assert_equal [ "No-show report declined", "Daniel says your lesson on Sat 12 Dec, 9:00 am went ahead, so it is charged in full. " \
                                               "If you disagree, you can report it for 48 hours after the lesson.", on_today, false ],
                  said(words(marcus, "no_show_declined", lesson: today, data: { answered: true }))
+
+    # The one he didn't come to was paid with an hour of credit, which comes back.
+    missed = create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-12 07:00"), ends_at: t("2026-12-12 08:00"))
+    give_credit(lisa, 60)
+    missed.update!(reserved_credit_minutes: 60)
+    travel_to t("2026-12-12 07:10")
+    NoShows::Report.new(lisa, missed, now: Time.current).call
+    travel_to t("2026-12-13 00:05")
+    NoShows::Answer.new(missed, agree: true, now: Time.current).call
+    assert_equal [ "No-show report accepted", "Daniel didn't answer in time. Chloe's lesson on Sat 12 Dec, 7:00 am was cancelled because Daniel didn't show up. " \
+                                              "Nothing is charged. 1 credit refunded.", "/my/lessons/#{missed.id}", false ],
+                 said(Words.for(Notification.find_by!(kind: "no_show_accepted", lesson: missed, user: lisa)))
   end
 
   test "a disagreement going on and decided, HiCoach changing a lesson and Google Calendar: each side hears it on its own screen" do
