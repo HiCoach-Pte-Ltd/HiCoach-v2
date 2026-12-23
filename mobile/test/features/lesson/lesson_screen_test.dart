@@ -181,10 +181,10 @@ void main() {
   testPhone("a previous note the student's page leaves out says so", (t) async {
     await pumpLesson(
       t,
-      change: (j) => (j['notes'] as Map).addAll({
-        'for_student_from': 'Sat 5 Dec',
-        'for_student_hidden': true,
-      }),
+      change: (j) {
+        (j['notes'] as Map)['for_student_from'] = 'Sat 5 Dec';
+        (j['notes'] as Map)['for_student_hidden'] = true;
+      },
     );
     expect(find.text("Sat 5 Dec · Lisa doesn't see this"), findsOneWidget);
     expect(find.text('Sat 5 Dec · Lisa sees this'), findsNothing);
