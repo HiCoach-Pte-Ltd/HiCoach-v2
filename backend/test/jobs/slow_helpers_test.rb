@@ -10,6 +10,14 @@ class SlowHelpersTest < ActiveSupport::TestCase
     assert_operator waiting.map { _1.new.priority }.min, :>, others.map { _1.new.priority.to_i }.max
   end
 
+  test "pushes and emails together leave job places free, whatever they wait for" do
+    threads = ActiveSupport::ConfigurationFile.parse(Rails.root.join("config/queue.yml"))["production"]["workers"].sum { _1["threads"] }
+    pushes = [ PushJob.new("n1", "p1"), PushJob.new("n2", "p2"), ChatPushJob.new("m", "r", "p"), ReminderPushJob.new("u", "p", []), ScheduledPushJob.new("u", "p", "k", "r") ]
+    emails = [ CodeMailer.password_changed(users(:marcus)), CodeMailer.password_changed(users(:lisa)) ].map(&:deliver_later)
+    assert_equal [ 1, 1 ], [ pushes, emails ].map { |jobs| jobs.map(&:concurrency_key).uniq.size }, "one limit for all pushes, one for all emails"
+    assert_operator threads - PushJob.concurrency_limit - SendEmailJob.concurrency_limit, :>=, 3
+  end
+
   test "calendars are read by one run at a time, and one person's own reading isn't held up by it" do
     all, one = CalendarBusyJob.new, CalendarBusyJob.new(user_id: "u1")
     assert_equal [ 1, :discard ], [ CalendarBusyJob.concurrency_limit, CalendarBusyJob.concurrency_on_conflict ]
@@ -26,7 +34,7 @@ class SlowHelpersTest < ActiveSupport::TestCase
     told = capture_error_reports(Errno::ECONNREFUSED) do
       Mail::TestMailer.class_eval { alias_method :really_deliver!, :deliver! }
       Mail::TestMailer.define_method(:deliver!) { |mail| server.call; really_deliver!(mail) }
-      until Time.current >= t("2026-12-14 14:05")
+      until Time.current >= t("2026-12-14 14:15")
         down = Time.current < t("2026-12-14 13:00")
         perform_enqueued_jobs(at: Time.current)
         travel 1.minute
