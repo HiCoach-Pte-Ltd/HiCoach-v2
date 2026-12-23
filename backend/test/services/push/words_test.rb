@@ -34,6 +34,22 @@ class Push::WordsTest < ActiveSupport::TestCase
     group_class
   end
 
+  test "another time for a skipped week that came to nothing is picked for that week again, not booked as a new lesson" do
+    travel_to now
+    week = Series::SkipWeek.call(recurring_series(:chloe_saturdays), usual_starts_at: t("2026-12-19 11:00"), reason: "coach", by: daniel, now: now)
+    asked = lessons(:chloe_jan_2)
+    asked.update!(status: "declined", recurring_series: nil, series_usual_starts_at: nil,
+                  make_up_series: week.recurring_series, make_up_usual_starts_at: week.usual_starts_at)
+    data = { starts_at: "2027-01-02T11:00:00+08:00" }
+    %w[booking_declined time_taken request_expired].each do |kind|
+      message = words(lisa, kind, lesson: asked, data: data)
+      assert_equal "/my/weeks/#{week.id}", message.address, kind
+      assert_match(/Pick (another|a new) time for the skipped week\.\z/, message.body)
+    end
+    travel_to t("2027-01-17 11:00")   # 4 weeks after it, it can't be made up any more
+    assert_match(/booking page\.\z/, words(lisa, "booking_declined", lesson: asked, data: data).body)
+  end
+
   test "every kind has words, on each side it is recorded for, and every kind but lesson_cancelled_account_off is pushed" do
     travel_to now
     assert_equal Notification::KINDS - Words::NEVER, Words::KINDS
@@ -102,6 +118,32 @@ class Push::WordsTest < ActiveSupport::TestCase
     end
   end
 
+  test "a push is useful until its request runs out or the payment to approve or the rain is over, and any other for a day" do
+    travel_to now
+    asked = create_request(learner: :marcus, starts_at: t("2026-12-19 09:00"), ends_at: t("2026-12-19 10:00"))
+    lesson = chloe_lesson
+    until_of = ->(*args, **with) { words(*args, **with).expires_at }
+    a_day = now + 24.hours
+
+    assert_equal asked.answer_by, until_of.(daniel, "booking_requested", lesson: asked)
+    assert_equal wednesdays.answer_by, until_of.(daniel, "series_requested", series: wednesdays, data: { starts_at: "2026-12-16T19:00:00+08:00" })
+
+    assert_equal a_day, until_of.(daniel, "reschedule_requested", lesson: lesson, data: { starts_at: "2026-12-20T10:00:00+08:00" }), "no request waits"
+    move = RescheduleRequest.create!(lesson: lesson, requested_by: lisa, scope: "this_lesson", new_starts_at: t("2026-12-20 10:00"), new_ends_at: t("2026-12-20 11:00"))
+    assert_equal move.answer_by, until_of.(daniel, "reschedule_requested", lesson: lesson, data: { starts_at: "2026-12-20T10:00:00+08:00" })
+
+    weather = StudentWeatherReport.create!(lesson: lesson, reported_by: lisa, reported_at: now, status: "waiting")
+    assert_equal weather.answer_by, until_of.(daniel, "student_weather_reported", lesson: lesson)
+    absent = NoShowReport.create!(lesson: lesson, reported_by: lisa, reported_at: now, status: "waiting")
+    assert_equal absent.answer_by, until_of.(daniel, "no_show_reported", lesson: lesson)
+    assert_equal lesson.starts_at, until_of.(daniel, "lesson_hold_lost", lesson: lesson)
+
+    assert_equal t("2026-12-14 18:00"), until_of.(lisa, "lesson_needs_approval", lesson: lesson, data: { approve_by: "2026-12-14T18:00:00+08:00", amount_cents: 8000 })
+    assert_equal t("2026-12-12 09:00"), until_of.(marcus, "rain_before_lesson", lesson: today, data: { starts_at: "2026-12-12T09:00:00+08:00" })
+
+    assert_equal a_day, until_of.(marcus, "booking_accepted", lesson: today)
+  end
+
   test "bookings, weekly lessons and lesson links: the family hears the coach's answer, the coach what a student did with a link" do
     travel_to now
     lesson = chloe_lesson
@@ -146,6 +188,11 @@ class Push::WordsTest < ActiveSupport::TestCase
                  said(words(daniel, "link_declined", lesson: lesson, data: link.merge(line: "Lisa declined Chloe's lesson on Sat 19 Dec, 9:00 am.")))
     assert_equal [ "Lesson link closed", "Your lesson link for Chloe on Sat 19 Dec, 9:00 am has closed: someone else booked that time.", "/lessons/#{lesson.id}", false ],
                  said(words(daniel, "link_taken", lesson: lesson, data: link.merge(learner_name: "Chloe Moh")))
+    assert_equal [ "Lesson link not accepted in time", "Lisa didn't accept the lesson on Sat 19 Dec, 9:00 am in time, so it wasn't booked.", "/lessons/#{lesson.id}", false ],
+                 said(words(daniel, "link_expired", lesson: lesson, data: { starts_at: link[:starts_at], weekly: false, student_name: "Lisa Moh" }))
+    assert_equal [ "Weekly lesson not accepted in time", "Nobody accepted your weekly lesson, Saturdays at 9:00 am, in time, so none of its lessons are booked. " \
+                                                         "Send a new link if you still want it.", "/schedule", false ],
+                 said(words(daniel, "link_expired", series: saturdays, data: { starts_at: link[:starts_at], weekly: true }))
   end
 
   test "moving a lesson: the side that asked hears the answer, the family hears the coach give it up, the paying parent what the other parent did" do
@@ -187,6 +234,9 @@ class Push::WordsTest < ActiveSupport::TestCase
     assert_equal [ "Tom changed Chloe's lesson", "Tom cancelled Chloe's lesson on Sat 19 Dec, 9:00 am.", family, false ], said(changed.("cancelled"))
     assert_equal "Tom cancelled Chloe's lesson on Sat 19 Dec, 9:00 am. It was a late cancellation, so the lesson is charged.",
                  changed.("cancelled", lessons: [ { charged: true } ]).body
+    assert_equal "Tom cancelled Chloe's lesson on Sat 19 Dec, 9:00 am. It was less than 24 hours before the lesson, so you pay S$80 and get no credit.",
+                 changed.("cancelled", lessons: [ { charged: true } ],
+                                       cost_line: "It was less than 24 hours before the lesson, so you pay S$80 and get no credit.").body
     assert_equal "Tom asked Daniel to move Chloe's lesson on Sat 19 Dec, 9:00 am to Sun 20 Dec, 10:00 am.",
                  changed.("asked_to_move", new_starts_at: "2026-12-20T10:00:00+08:00").body
     assert_equal "Tom asked Daniel to move Chloe's lesson on Sat 19 Dec, 9:00 am to one of 2 new times.",
@@ -494,6 +544,12 @@ class Push::WordsTest < ActiveSupport::TestCase
                    "/my/package-links/K7QM4-XP2RD" ], [ stopped.("not_finished").body, stopped.("not_finished").address ]
     assert_equal [ "Your 10 hours of tennis with Daniel didn't renew. The payment didn't go through, and nothing was charged.", "/my/home" ],
                  [ stopped.("not_finished", nil).body, stopped.("not_finished", nil).address ]
+    waiting = package.merge(reason: "waiting")
+    assert_equal [ "Your package with Daniel hasn't renewed yet", "A payment for your 10 hours of tennis with Daniel is still being checked with the bank. " \
+                                                                  "Until we know what became of it, nothing more is taken from your card. We tell you then.", "/my/packages", false ],
+                 said(words(lisa, "package_renewal_waiting", data: waiting))
+    assert_equal [ "Your package with Daniel is paid", "Your payment of S$760 for 10 hours of tennis with Daniel went through, and you have the credit.", "/my/packages", false ],
+                 said(words(lisa, "package_renewal_waiting", data: package.merge(reason: "paid", price_cents: 76_000)))
     assert_equal [ "Credit extended", "Your 2 h of tennis credit with Daniel now expires on 31 Mar 2027. It was 31 Jan 2027.", "/my/packages", false ],
                  said(words(lisa, "credit_extended", data: { coach_name: "Daniel Reyes", sport_name: "Tennis", minutes_left: 120, expires_on: "2027-03-31",
                                                              previous_expires_on: "2027-01-31" }))

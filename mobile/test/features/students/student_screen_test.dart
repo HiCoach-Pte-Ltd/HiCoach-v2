@@ -333,6 +333,18 @@ void main() {
     expect(find.text('Not saved yet'), findsOneWidget);
   });
 
+  testPhone('a saved note with spaces at its ends counts as saved', (t) async {
+    final app = await openChloe(
+      t,
+      json: pageJson()
+        ..['note'] = {'text': 'Serve is better ', 'saved_on': 'Sat 12 Dec'},
+    );
+    await t.tap(find.byTooltip('Back'));
+    await t.pumpAndSettle();
+    expect(find.text('Leave without saving?'), findsNothing);
+    expect(path(app), '/students');
+  });
+
   group('a note typed and not saved', () {
     const question = 'Leave without saving?';
 

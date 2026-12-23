@@ -51,8 +51,8 @@ module Push
       def booking_declined
         return unless @lesson
 
-        [ "#{asked_for.upcase_first} not booked", "#{coach_first} couldn't take #{whose} #{asked_for} on #{Copy.day_time(@lesson.starts_at)}. Nothing is charged. " \
-                               "Pick another time on #{coach_first}'s booking page.", booking_page(@lesson.starts_at) ]
+        again, address = pick_again("another", @lesson.starts_at)
+        [ "#{asked_for.upcase_first} not booked", "#{coach_first} couldn't take #{whose} #{asked_for} on #{Copy.day_time(@lesson.starts_at)}. Nothing is charged. #{again}", address ]
       end
 
       # The coach accepted someone else, or made a class, for the time a booking, a weekly request, a lesson link or a request
@@ -65,20 +65,20 @@ module Push
         end
         return unless coach_profile
 
-        [ "This time has been taken", "#{wanted} with #{coach_first} was taken before it was confirmed. Nothing is charged. " \
-                                      "Pick a new time on #{coach_first}'s booking page.", booking_page(at("starts_at")) ]
+        again, address = pick_again("a new", at("starts_at"))
+        [ "This time has been taken", "#{wanted} with #{coach_first} was taken before it was confirmed. Nothing is charged. #{again}", address ]
       end
 
       # The coach didn't answer by the deadline, so the booking or the weekly request is cancelled.
       def request_expired
         return unless coach_profile
 
+        again, address = pick_again("another", at("starts_at"))
         weekly = series && !@lesson
         what = weekly ? asked_for_weekly : asked_for
         time = weekly ? "from #{Copy.day(at('starts_at'))}" : "on #{Copy.day_time(at('starts_at'))}"
         [ "#{what.upcase_first} not booked",
-          "#{coach_first} didn't answer in time, so #{whose} #{what} #{time} #{what.end_with?('lessons') ? "aren't" : "isn't"} booked. Nothing is charged. " \
-          "Pick another time on #{coach_first}'s booking page.", booking_page(at("starts_at")) ]
+          "#{coach_first} didn't answer in time, so #{whose} #{what} #{time} #{what.end_with?('lessons') ? "aren't" : "isn't"} booked. Nothing is charged. #{again}", address ]
       end
 
       # "Your weekly lesson is booked" (the link page), with the weeks skipped because the time is taken
@@ -208,6 +208,21 @@ module Push
                                 "someone else booked that time.", "/lessons/#{@lesson.id}" ]
       end
 
+      # Nobody accepted the link by the lesson's end (LessonLinks::Expire). The link never held the time, so the words
+      # say it isn't booked, not that the time is free again.
+      def link_expired
+        first = at("starts_at")
+        who = @data["student_name"] ? "#{Copy.first_name(@data['student_name'])} didn't accept" : "Nobody accepted"
+        unless @data["weekly"]
+          return unless @lesson
+
+          return [ "Lesson link not accepted in time", "#{who} the lesson on #{Copy.day_time(first)} in time, so it wasn't booked.", "/lessons/#{@lesson.id}" ]
+        end
+
+        [ "Weekly lesson not accepted in time", "#{who} your weekly lesson, #{Copy.weekday_plural(first.to_date.cwday)} at #{Copy.time(first)}, in time, " \
+                                                "so none of its lessons are booked. Send a new link if you still want it.", "/schedule" ]
+      end
+
       # The other parent changed a lesson or weekly request the parent told pays for (Family::CHANGES).
       def lesson_changed_by_parent
         parent = Copy.first_name(@data.fetch("parent_name"))
@@ -230,7 +245,7 @@ module Push
 
       def parent_cancelled(parent, child, lesson)
         what = @data["scope"] == "all_later" ? "#{child}'s weekly lessons from #{Copy.day(at('starts_at'))} on" : lesson
-        charged = " It was a late cancellation, so the lesson is charged." if Array(@data["lessons"]).any? { _1["charged"] }
+        charged = " #{@data["cost_line"] || "It was a late cancellation, so the lesson is charged."}" if Array(@data["lessons"]).any? { _1["charged"] }
         "#{parent} cancelled #{what}.#{charged}"
       end
     end
