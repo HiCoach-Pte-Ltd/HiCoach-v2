@@ -111,7 +111,7 @@ module Coach
     # How much of the package behind the soonest-expiring credit (batch) is booked or used; nil when
     # that credit didn't come from a package.
     def package_used(batch)
-      return nil unless batch.package_purchase_id && batch.minutes.positive?
+      return nil unless batch.from_package? && batch.minutes.positive?
       (batch.taken_minutes.to_f / batch.minutes).round(2)
     end
 

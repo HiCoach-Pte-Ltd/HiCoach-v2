@@ -34,7 +34,7 @@ module Coach
     # back (the student's bank took its payment back: Packages::Chargeback): lessons didn't finish it.
     def finishing_packages
       @finishing_packages ||= batches.select do |batch|
-        batch.package_purchase_id && batch.paid_back_minutes.zero? && batch.left_minutes <= FINISHING_MINUTES &&
+        batch.from_package? && batch.paid_back_minutes.zero? && batch.left_minutes <= FINISHING_MINUTES &&
           used_minutes(batch) < batch.minutes
       end
     end

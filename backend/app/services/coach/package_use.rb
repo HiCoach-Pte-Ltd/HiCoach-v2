@@ -4,7 +4,7 @@ module Coach
     # The credit of every paid package bought from the coach.
     def self.batches(coach_profile)
       CreditBatch.where(coach_profile: coach_profile).where.not(package_purchase_id: nil)
-                 .includes(credit_uses: :lesson, package_purchase: :package_link).select { _1.package_purchase.paid? }
+                 .includes(credit_uses: :lesson, package_purchase: :package_link).select { _1.from_package? && _1.package_purchase.paid? }
     end
 
     def self.finished?(batch) = used_minutes(batch) >= batch.minutes

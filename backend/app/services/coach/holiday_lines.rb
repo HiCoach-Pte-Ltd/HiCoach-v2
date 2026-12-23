@@ -21,7 +21,10 @@ module Coach
       return credit_only(payment, within_24_hours) if payment.back_minutes.positive? && payment.expired_minutes.zero? && !card
 
       lines = [ "#{payer} isn't charged." ]
-      lines << (payment.hold_placed? ? "The #{Copy.money(payment.held_cents)} hold on the card is released." : "Nothing is taken from the card.") if card
+      if (taken = Payments::TakenEarly.back_clause(payment.lesson, now: Time.current)) then lines = [ "#{taken.upcase_first} for #{payer}." ]
+      elsif card
+        lines << (payment.hold_placed? ? "The #{Copy.money(payment.held_cents)} hold on the card is released." : "Nothing is taken from the card.")
+      end
       lines += Credits.back_clauses(payment.back_minutes, payment.expired_minutes, payer, to: "package").map { "#{_1.upcase_first}." }
       Copy.sentences(lines.join(" "))
     end
