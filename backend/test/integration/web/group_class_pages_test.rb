@@ -676,10 +676,10 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
   test "someone in line who is away that day reads that they are passed over, not that they are next" do
     small = make_class(capacity: 2)
     at_sample_time do
-      %i[marcus priya].each { GroupClasses::Join.new(small, users(_1), now: now, myself: true).call }
-      GroupClasses::JoinWaitingList.new(small, users(:nina), way: "automatic", now: now, myself: true).call
-      StudentHoliday.create!(learner: learners(:nina), set_by: users(:nina), starts_on: Date.new(2026, 12, 15), ends_on: Date.new(2026, 12, 17))
-      sign_in_on_the_page(:nina)
+      %i[nina marcus].each { GroupClasses::Join.new(small, users(_1), now: now, myself: true).call }
+      GroupClasses::JoinWaitingList.new(small, users(:priya), way: "automatic", now: now, myself: true).call
+      StudentHoliday.create!(learner: learners(:priya), set_by: users(:priya), starts_on: Date.new(2026, 12, 15), ends_on: Date.new(2026, 12, 17))
+      sign_in_on_the_page(:priya)
       get "/g/#{small.display_code}"
       assert_select ".web-box-lead", text: "You're away on Wed 16 Dec, so a place that opens goes to someone else. You keep your place in line in case the holiday changes."
       assert_select "p", text: /next in line|as soon as a place opens and it's your turn/, count: 0
