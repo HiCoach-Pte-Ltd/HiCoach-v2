@@ -296,6 +296,21 @@ class SurchargesTest < ActiveSupport::TestCase
                    note: "It isn't charged if the lesson is cancelled." }, details.()[:surcharge])
     assert_includes Student::LessonPage.new(priya, users(:priya), now: now).rows, [ "Distance charge", "S$30" ]
 
+    # Over: the student still reads what is in the card's amount, and nobody reads what cancelling would do.
+    row = -> { Student::LessonPage.new(priya.reload, users(:priya), now: priya.ends_at + 1.hour).rows.to_h["Distance charge"] }
+    priya.update!(status: "completed")
+    assert_equal [ "S$30", nil, 3000 ], [ row.(), details.()[:surcharge][:note], details.()[:surcharge][:cents] ]
+    # Cancelled: it is said only where it is still charged.
+    Cancellation.create!(lesson: priya, reason: "weather", inside_window: true, cancelled_at: now)
+    priya.update!(status: "cancelled")
+    assert_equal [ nil, nil ], [ row.(), details.()[:surcharge] ]
+    priya.update!(surcharge_when_no_trip: true)
+    assert_equal [ "S$30", nil, 3000 ], [ row.(), details.()[:surcharge][:note], details.()[:surcharge][:cents] ]
+    priya.cancellation.update!(reason: "coach")
+    assert_equal [ nil, nil ], [ row.(), details.()[:surcharge] ]
+    priya.cancellation.destroy!
+    priya.update!(status: "confirmed", surcharge_when_no_trip: false)
+
     lines = -> { Coach::Settings.new(coach.reload).call[:lines][:surcharges] }
     assert_equal "You have set none, so no distance charge is added.", lines.()
     coach.update!(surcharge_tiers: TIERS)

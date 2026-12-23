@@ -208,7 +208,7 @@ class Push::WordsTest < ActiveSupport::TestCase
     asked = chloe_lesson
     Lessons::CancelByCoach.new(coach, asked, reason: "student_asked", scope: "this_lesson", now: now).call
     body = Words.for(Notification.find_by!(kind: "lesson_cancelled_by_coach", lesson: asked)).body
-    assert_match(/\ADaniel, because you asked, cancelled Chloe's lesson on Sat 19 Dec, 9:00 am\. /, body)
+    assert_match(/\ADaniel cancelled Chloe's lesson on Sat 19 Dec, 9:00 am because you asked\. /, body)
     [ weather.body, body ].each { assert_no_match(/this lesson/, _1) }
   end
 

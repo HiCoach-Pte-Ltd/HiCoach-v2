@@ -255,6 +255,14 @@ module Student
       "We can't hold the payment for this lesson any more. #{next_step}"
     end
 
+    # A lesson still owed for (Payments::Unpaid): the line above "See what's owed", or nil. "Your card" is where it is paid.
+    def owed_line
+      charge = @lesson.unpaid_charge
+      return if other_payer || charge.nil? || charge.paid? || !Payments.on?
+
+      "This lesson isn't paid yet: #{charge.why}. Pay it on Your card."
+    end
+
     # A lesson link still waiting for the student is confirmed on its own page, and a booking that became
     # a group class has the class's.
     def link_path
@@ -358,18 +366,22 @@ module Student
     end
 
     # The price while it is still to be paid. A booking that asks for a group class has the price for each number of
-    # students instead. A lesson that is over has what was paid (payment_line), and with a promo code also the full
-    # price and what the code took off (spec, "Promo codes", what the student reads).
+    # students instead. A lesson that is over has what was paid (payment_line), with the distance charge that is part
+    # of it, and with a promo code also the full price and what the code took off (spec, "Promo codes", what the
+    # student reads).
     def price_rows
       return GroupClasses::AskedFor.student_rows(@lesson, coach_first_name) if @lesson.for_class? && @lesson.status == "waiting_for_coach"
 
       price = price_line
-      distance = ([ "Distance charge", Copy.money(@lesson.surcharge_cents) ] if @lesson.surcharge_cents.positive?)
-      return [ distance, [ "Price", price ] ].compact if price
+      return [ distance_row(@lesson.surcharge_cents), [ "Price", price ] ].compact if price
+      return [] if Credits::Settle.gone_back?(@lesson)
 
       promo = promo_row
-      promo ? [ distance, [ "Price", Copy.money(@lesson.price_cents) ], [ "Promo code", promo ] ].compact : []
+      [ distance_row(Lessons::Payment.new(@lesson, now: @now).surcharge_cents),
+        *([ [ "Price", Copy.money(@lesson.price_cents) ], [ "Promo code", promo ] ] if promo) ].compact
     end
+
+    def distance_row(cents) = ([ "Distance charge", Copy.money(cents) ] if cents.positive?)
 
     # How a lesson still to be paid is paid: "1 h of credit", "S$80", or "30 min of credit, S$40". It
     # follows the credit reserved for the lesson, also credit the payer got after booking it
@@ -387,10 +399,8 @@ module Student
     end
 
     # A lesson that is over, or was cancelled and charged, says what its code took off beside the price:
-    # "SUMMER10: S$40 off". Nil with no code, when the code took nothing off, or for a lesson nobody pays for.
+    # "SUMMER10: S$40 off". Nil with no code, or when the code took nothing off.
     def promo_row
-      return if @lesson.status == "declined" || (@lesson.status == "cancelled" && !@lesson.cancellation&.charged?)
-
       payment = Lessons::Payment.new(@lesson, now: @now)
       "#{payment.promo_code.code}: #{Copy.money(payment.promo_off_cents)} off" if payment.promo_off_cents.positive?
     end
@@ -436,12 +446,12 @@ module Student
       on = Copy.day(cancellation.cancelled_at)
       case cancellation.reason
       when "student"
-        who = if cancellation.cancelled_by_id == coach.user_id then "#{coach_first_name}, because you asked,"
-        else who_did(cancellation.cancelled_by)
+        cancelled = if cancellation.cancelled_by_id == coach.user_id then "#{coach_first_name} cancelled #{this_lesson(on)} because you asked."
+        else "#{who_did(cancellation.cancelled_by)} cancelled #{this_lesson(on)}."
         end
         charge = late_charge(cancellation)
         why = Copy.cancel_detail("student", cancellation.detail)
-        [ "#{who} cancelled #{this_lesson(on)}.", ("Reason: #{why}." if why), charge ].compact.join(" ")
+        [ cancelled, ("Reason: #{why}." if why), charge ].compact.join(" ")
       when "no_answer_from_coach" then "#{coach_first_name} didn't answer in time. Nothing is charged."
       when "request_withdrawn" then "#{who_did(cancellation.cancelled_by)} took this request back on #{on}. Nothing is charged."
       when "link_declined" then "#{who_did(cancellation.cancelled_by)} declined #{this_lesson(on)}. Nothing is charged."

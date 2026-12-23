@@ -168,6 +168,10 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
     assert_nil details(:james_wong_cancelled).dig(:cancellation, :reason_line)
   end
 
+  test "a lesson cancelled for the weather says so" do
+    assert_equal "For the weather.", cancelled_by_coach("weather", inside_window: true)
+  end
+
   test "what a student gave as the reason reads as theirs, not the coach's" do
     lesson = lessons(:priya_next_sunday)
     lesson.update!(status: "cancelled")
