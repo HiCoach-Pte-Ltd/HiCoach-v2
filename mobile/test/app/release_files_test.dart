@@ -44,6 +44,25 @@ void main() {
     },
   );
 
+  test("an iPhone drops the old app's number and reminders at the start", () {
+    final start = read('ios/Runner/AppDelegate.swift');
+    expect(start, contains('.removeAllPendingNotificationRequests()'));
+    expect(start, contains('applicationIconBadgeNumber = 0'));
+    // Both hold only while HiCoach makes neither itself.
+    for (final f in Directory('lib').listSync(recursive: true)) {
+      if (f is! File || !f.path.endsWith('.dart')) continue;
+      expect(
+        f.readAsStringSync(),
+        isNot(matches('zonedSchedule|periodicallyShow|badgeNumber')),
+        reason: f.path,
+      );
+    }
+    expect(
+      read('../backend/app/services/push/fcm.rb'),
+      isNot(contains('badge')),
+    );
+  });
+
   test("an Android backup or a new phone never gets the app's sign-in", () {
     final manifest = read('android/app/src/main/AndroidManifest.xml');
     expect(manifest, contains('android:allowBackup="false"'));

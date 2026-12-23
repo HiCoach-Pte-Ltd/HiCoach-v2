@@ -12,9 +12,10 @@ module Web
     before_action :find_sign_in, except: :destroy
     limit_email_codes "sign_in_code"
 
-    # POST /auth/code {return_to}
+    # POST /auth/code {return_to, again}: again from "Send a new code", so the page says so.
     def create
       ::Identity::SignInCode.ask(@sign_in)
+      flash[:code_again] = true if params[:again]
       redirect_to sign_in_code_page_path(return_to: return_path), status: :see_other
     end
 

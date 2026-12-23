@@ -38,7 +38,7 @@ module Web
       back = return_path_or_home
       return redirect_to(back) unless current_user
 
-      current_user.update!(name: User.given_name(params[:name]), name_needed: false)
+      current_user.take_name!(params[:name])
       redirect_to back
     rescue Requests::Refused => e
       flash[:name_error] = e.message

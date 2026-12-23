@@ -98,6 +98,8 @@ module GoogleCalendar
       day ? calendar(calendar_id)[id] = day.with(status: "cancelled") : calendar(calendar_id).delete(id)
       @writes << [ :delete, id ]
       nil
+    rescue CalendarGone
+      nil
     end
 
     # What the coach does in Google Calendar.
