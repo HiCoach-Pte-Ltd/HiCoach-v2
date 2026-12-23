@@ -1,6 +1,7 @@
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/core/widgets/whole_text.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../features/home/large_text_test.dart' show testAt;
@@ -35,10 +36,26 @@ const _lastMessages = {
   "You: Hi Priya, bring the new racket on Monday and we'll try it.",
 };
 
+/// Words drawn at less than one and a half times their size when twice is asked
+/// for: beside a button they shrank to fit, where the button should go under
+/// them.
+List<String> _small(WidgetTester t) => [
+  for (final e
+      in find
+          .descendant(
+            of: find.byType(HcWholeWords),
+            matching: find.byType(Text),
+          )
+          .evaluate())
+    if (e.widget case Text(:final data?, :final textScaler?)
+        when textScaler.scale(10) < 15)
+      data,
+];
+
 /// Under 44 by 44 on a 320px phone, and why that stands: seven days, or
 /// Stats' seven weekdays, share the width, and Home's "See all rankings" is
 /// words in a card that is one button.
-final _small = RegExp(
+final _tight = RegExp(
   r'^(\d+, )?(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun|Tue|Wed|Thu|Sat)(day)?\b'
   r'|^See all rankings$',
 );
@@ -52,7 +69,7 @@ void _controlsAreFine(WidgetTester t) {
     all.where(
       (c) =>
           (c.size.width < 44 || c.size.height < 44) &&
-          !_small.hasMatch(c.words),
+          !_tight.hasMatch(c.words),
     ),
     isEmpty,
   );
@@ -66,6 +83,7 @@ void main() {
       await openCoach(t, coachApp(), route);
       expect(brokenWords(t), isEmpty);
       expect(_cut(t), isEmpty);
+      expect(_small(t), isEmpty);
       _controlsAreFine(t);
       await expectLater(t, meetsGuideline(textContrastGuideline));
       // Nothing overflows on a real screen's height either.
@@ -80,6 +98,7 @@ void main() {
       final h = t.ensureSemantics();
       await t.runAsync(loadAppFonts);
       await openStudent(t, studentApp(), route);
+      expect(_small(t), isEmpty);
       _controlsAreFine(t);
       await expectLater(t, meetsGuideline(textContrastGuideline));
       t.view.physicalSize = _phone;
@@ -112,6 +131,7 @@ void main() {
       expect(router.state.uri.toString(), route);
       expect(brokenWords(t), isEmpty);
       expect(_cut(t), isEmpty);
+      expect(_small(t), isEmpty);
       _controlsAreFine(t);
       await expectLater(t, meetsGuideline(textContrastGuideline));
       t.view.physicalSize = _phone;

@@ -24,6 +24,7 @@ final coachScreens = <(String, String)>[
   ('Earnings', Routes.earnings),
   ('Stats', Routes.stats),
   ('A lesson', Routes.lesson('l1')),
+  ('A lesson cancelled late', Routes.lesson('late')),
   ('Moving a lesson', Routes.reschedule('l1')),
   ('A group class', Routes.groupClass('c1')),
   ('New lesson', Routes.lessonLink),
@@ -70,6 +71,25 @@ final _holiday =
 final _package =
     ((readExample('coach_packages')! as Map)['packages'] as List).first['id']
         as String;
+
+/// The wallet once a bank account is in, whose row has "Change".
+Map<String, Object?> _wallet() => {
+  ...readExample('coach_wallet')! as Map<String, Object?>,
+  'bank_account': {
+    'needed': false,
+    'line': 'Paid to your DBS / POSB account ending 4321.',
+  },
+};
+
+/// Credit was given back after it was cancelled late, which has "Change" too.
+Object? _cancelledLate() {
+  final answer =
+      readExample('coach_lesson_cancelled_late')! as Map<String, Object?>;
+  final cancellation = answer['cancellation']! as Map<String, Object?>;
+  cancellation['waived_line'] = '30 min given back';
+  (cancellation['waiver']! as Map<String, Object?>)['current_minutes'] = 30;
+  return answer;
+}
 
 const _chloe = {
   'learner_id': 'l1',
@@ -135,6 +155,8 @@ Object? _answerTo(String path) {
   if (_small[path] case final answer?) return answer;
   if (path == '/api/v1/notifications') return readExample('notifications');
   const prefix = '/api/v1/coach/';
+  if (path == '${prefix}wallet') return _wallet();
+  if (path == '${prefix}lessons/late') return _cancelledLate();
   if (!path.startsWith(prefix)) return null;
   final name = switch (path.substring(prefix.length).split('/')) {
     ['students'] => null,

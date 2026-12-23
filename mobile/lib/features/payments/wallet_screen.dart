@@ -121,6 +121,12 @@ class _WalletBody extends StatelessWidget {
                       'withdrawals are paid on Sundays.',
                 ),
                 const SizedBox(height: HiCoachShape.space16),
+                // The first lesson can be the unpaid one: it is why there are
+                // no earnings yet.
+                if (w.unpaidLine case final line?) ...[
+                  Text(line, style: HiCoachText.label.copyWith(color: c.ink)),
+                  const SizedBox(height: HiCoachShape.space12),
+                ],
               ],
               if (w.owedLine != null) ...[
                 Row(
@@ -525,7 +531,7 @@ class _BankAccountRow extends StatelessWidget {
         icon: Symbols.account_balance_rounded,
         title: 'Bank account',
         sub: bank.line,
-        trailing: TextButton(
+        action: TextButton(
           onPressed: () => context.push(Routes.settingsBankAccount),
           child: Text(bank.needed ? 'Add' : 'Change'),
         ),

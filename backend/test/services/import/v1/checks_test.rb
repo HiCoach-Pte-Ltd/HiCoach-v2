@@ -111,6 +111,15 @@ class Import::V1::ChecksTest < ActiveSupport::TestCase
     assert_match(/\ANO  moved credit.* 1 with more taken than they hold/, line(check, "moved credit"))
   end
 
+  test "moved credit of somebody who never was in v1, such as the store reviewers' student, isn't counted" do
+    before = line(check, "moved credit")
+    reviewer = User.create!(name: "Sam", email: "student@app-review.example", password: "old-password-1", roles: %w[student])
+    CreditBatch.create!(payer: reviewer, coach_profile: coach_profiles(:daniel), sport: sports(:tennis),
+                        source: "moved", minutes: 480, expires_on: 1.year.from_now.to_date, added_at: Time.current)
+
+    assert_equal before, line(check, "moved credit")
+  end
+
   test "with nothing imported there is nothing to check" do
     V1Import.delete_all
 

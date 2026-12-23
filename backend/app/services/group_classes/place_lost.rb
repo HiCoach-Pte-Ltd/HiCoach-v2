@@ -51,6 +51,7 @@ module GroupClasses
 
     def tell(weekly_ended)
       data = GroupClasses.place_data(@place).merge(payer_name: @place.payer.name, coach_name: @coach.user.name, weekly_ended: weekly_ended,
+                                                   keeps_other_weeks: member.present? && !weekly_ended,
                                                    joined: @class.joined, capacity: @class.capacity)
       [ @place.payer, @coach.user ].each { Notify.record(user: _1, kind: "class_place_lost", data: data) }
     end

@@ -9,6 +9,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
+import '../../core/models/short_name.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/list_row.dart';
@@ -37,8 +38,6 @@ final _studentsProvider = FutureProvider.autoDispose
           if (seen.add(s.learnerId)) s,
       ];
     });
-
-String _first(String name) => name.split(' ').first;
 
 const _pagePadding = EdgeInsets.fromLTRB(
   HiCoachShape.space20,
@@ -248,7 +247,7 @@ Future<void> _showHolidayActions(
           spacing: HiCoachShape.space8,
           children: [
             Text(
-              "${_first(h.learnerName)}'s holiday, ${h.dates}",
+              "${shortName(h.learnerName)}'s holiday, ${h.dates}",
               style: HiCoachText.title2.copyWith(color: c.ink),
             ),
             const SizedBox(height: HiCoachShape.space8),
@@ -330,7 +329,7 @@ class _StudentHolidayDatesScreenState
     final today = sgDay(ref.watch(clockProvider)());
     final start = draft.from ?? today;
     final month = _month ?? DateTime.utc(start.year, start.month);
-    final name = _first(draft.learnerName);
+    final name = shortName(draft.learnerName);
     return HcInnerPage(
       band: holidayBand(
         context,
