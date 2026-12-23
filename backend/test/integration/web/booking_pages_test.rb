@@ -971,6 +971,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
 
       get page
       assert_response :ok
+      assert_select ".web-actions a.web-action[href='/daniel-reyes']", text: "Daniel's page"
       assert_includes response.body, "Waiting for Daniel"
       assert_select "button[data-busy='Taking it back…']", "Take back request"
       assert_includes response.body, "Tennis lesson with Daniel Reyes"

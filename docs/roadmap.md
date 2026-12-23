@@ -25,7 +25,7 @@ answers.
 | --- | --- | --- |
 | Signing in, Home, Schedule (slices 1 and 2) | Built | A real email through Amazon SES |
 | Lesson links and the student's page (slice 3) | Built | Nothing |
-| Payments (slice 4) | Built | Apple Pay in the iPhone app. A try of Google Pay, and of most of Airwallex's steps ("Not tried for real yet") |
+| Payments (slice 4) | Built | Apple Pay in the iPhone app. A try of most of Airwallex's steps ("Not tried for real yet") |
 | Packages and credit (slice 5) | Built, with PayNow on hicoach.app | Making a closed account's kept name and email anonymous after 7 years |
 | Coach set-up (slice 6) | Built | Nothing |
 | The student and parent app (slice 7) | Built. Hand-over: `docs/handover/2026-12-17-slice-7-handover.md` | A try on a real phone, the card above all |
@@ -59,7 +59,6 @@ The steps, with every click, are in `docs/deploy/joshua-steps.md`. The letter is
 | A test build on his phones, then the tries | A | Everything under "On a real phone" below |
 | Let the test bucket refuse to replace a file | B | Closing a gap in files sent with a disagreement |
 | Airwallex's messages to the test site | D | Trying refunds, disputes and payouts |
-| Try Google Pay on the test site (`docs/deploy/staging.md`, step 14, item 4) | D3 | Google Pay for students |
 | The Google Calendar key, then Google's approval | E | Google Calendar. Until it is approved, at most 100 people can connect |
 | App Store Connect's privacy answers, Google Play's full-screen notice form | F, G | The store releases |
 | Four emails to Airwallex: what a card check, a payout, a dispute and a refund cost; the answer of 11 Dec in writing; HICOACH on card statements; hicoach.app registered for Apple Pay and Google Pay | J | Before any real payment |
@@ -86,10 +85,10 @@ Tests cover each of these. Nobody has seen them work outside a test, a stand-in 
 
 The steps are under "The tries on a test build" below.
 
-**With Airwallex's test system:** saving a card, holding it for a lesson, Apple Pay on the web and PayNow have worked. Not
-tried: the charge when a lesson ends, a package bought by card, a refund and its fee, a payout, a dispute, a new fee,
-Google Pay, a hold the bank has dropped, and Airwallex's messages to HiCoach. Whether Airwallex and a bank accept the
-"Evidence" page as it prints isn't known.
+**With Airwallex's test system:** saving a card, holding it for a lesson, Apple Pay and Google Pay on the web, and
+PayNow, have worked. Not tried: the charge when a lesson ends, a package bought by card, a refund and its fee, a payout,
+a dispute, a new fee, a hold the bank has dropped, and Airwallex's messages to HiCoach. Whether Airwallex and a bank
+accept the "Evidence" page as it prints isn't known.
 
 **With other companies:** a real Google Calendar; Google and Apple sign-in for people who moved from v1; an email through
 Amazon SES, also to one of Apple's private addresses; staff's Google sign-in to the admin panel.
