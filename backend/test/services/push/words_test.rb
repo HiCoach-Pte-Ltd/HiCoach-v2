@@ -543,6 +543,12 @@ class Push::WordsTest < ActiveSupport::TestCase
                    "/my/package-links/K7QM4-XP2RD" ], [ stopped.("not_finished").body, stopped.("not_finished").address ]
     assert_equal [ "Your 10 hours of tennis with Daniel didn't renew. The payment didn't go through, and nothing was charged.", "/my/home" ],
                  [ stopped.("not_finished", nil).body, stopped.("not_finished", nil).address ]
+    not_bought = ->(link) { words(lisa, "package_not_bought", data: package.merge(link_url: link)) }
+    assert_equal [ "Your package with Daniel wasn't bought", "The payment for your 10 hours of tennis with Daniel didn't go through, and nothing was charged. " \
+                                                             "You can buy it again.", "/my/package-links/K7QM4-XP2RD", false ],
+                 said(not_bought.("https://hicoach.app/p/K7QM4-XP2RD"))
+    assert_equal [ "The payment for your 10 hours of tennis with Daniel didn't go through, and nothing was charged.", "/my/home" ],
+                 [ not_bought.(nil).body, not_bought.(nil).address ]
     waiting = package.merge(reason: "waiting")
     assert_equal [ "Your package with Daniel hasn't renewed yet", "A payment for your 10 hours of tennis with Daniel is still being checked with the bank. " \
                                                                   "Until we know what became of it, nothing more is taken from your card. We tell you then.", "/my/packages", false ],
