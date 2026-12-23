@@ -11,6 +11,8 @@ module Admin
       elsif credit_left then "No money goes back."
       else "No student had unused package credit to pay back."
       end
+      waits = paid.select(&:waits).sum(&:cents)
+      back += " #{Copy.money(waits)} of it isn't sent yet, because of a dispute with the bank: see below." if waits.positive?
       back = "#{back} #{credit_left} They are named below, under \"Credit that is not paid back\"." if credit_left
       left = SwitchedOff::Booked.new(coach.user, now: Time.current).left_line
       redirect_to page, **(left ? { alert: "#{name} is removed. #{back} #{AccountSwitchesController::LEFT}" } : { notice: "#{name} is removed. #{back}" })

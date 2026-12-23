@@ -779,7 +779,7 @@ void main() {
       expect(find.text('Keep Tom Lee'), findsOneWidget);
       expect(
         find.textContaining(
-          "Tom Lee can no longer book for Chloe or see the lessons others book for Chloe.",
+          "Tom Lee can no longer book for Chloe or see the lessons and classes others book for Chloe.",
         ),
         findsOneWidget,
       );

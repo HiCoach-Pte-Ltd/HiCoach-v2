@@ -209,8 +209,8 @@ module PackageLinks
     # Under "Renew automatically" (Packages::Renew, which buys nothing once the price has gone up). A promo code comes off this purchase only, so the hint
     # says what a renewal costs before the student pays.
     def auto_renew_hint(told: TOLD_ON_HOME)
-      [ "When your last hour is booked, we buy this package again at #{coach_first_name}'s price then. " \
-        "If #{coach_first_name} has raised it, we ask you first.",
+      [ "When your last hour is booked, we buy this package again, if #{coach_first_name}'s price is the same or lower. " \
+        "If it has gone up, we ask you first.",
         ("#{quote.code.code} comes off this purchase only, so a renewal costs the full price, #{Copy.money(quote.price_cents)} today." if quote.code),
         told ].compact.join(" ")
     end
@@ -300,11 +300,10 @@ module PackageLinks
 
       tries = PackagePurchase.where(package_link: @link, payer: @user, paynow: true, status: "failed")
       failed, others = CardRefund.where(package_purchase: tries).partition(&:failed?)
-      settled, stuck = failed.partition(&:settled_by_hand?)
-      going, stuck, settled = [ others, stuck, settled ].map { |refunds| refunds.sum(&:amount_cents) }
+      going = others.sum(&:amount_cents)
       [ ("The #{Copy.money(going)} you paid by PayNow is going back to the bank account you paid from. It can take a few days to show." if going.positive?),
-        ("The #{Copy.money(stuck)} you paid by PayNow couldn't be sent back to the bank account you paid from." if stuck.positive?),
-        ("The #{Copy.money(settled)} you paid by PayNow was settled another way." if settled.positive?) ].compact.join(" ").presence
+        *failed.group_by { CardRefund.not_sent([ _1 ], to: "the bank account you paid from") }
+               .map { |why, those| "The #{Copy.money(those.sum(&:amount_cents))} you paid by PayNow #{why}." } ].compact.join(" ").presence
     end
 
     # Above Airwallex's form, and in the app's step, when the bank wants to approve the payment with the student.
@@ -342,14 +341,19 @@ module PackageLinks
       purchase&.credit_batch&.expires_on || (Credits.today(@now) + @package.expiry_weeks.weeks)
     end
 
-    # "You now have 7 h of tennis credit, expires 8 Dec 2027. Another 3 h is kept for your coming lessons." What
+    # "You now have 7 h of tennis credit. It expires on 8 Dec 2027. Another 3 h is kept for your coming lessons.", or
+    # "1 h of it expires on 1 Oct." when only part of it expires first. What
     # the buyer has with the coach. A package just bought pays for the lessons already booked first
     # (Credits::TopUp), which can take all of it: "5 h of tennis credit is kept for your coming lessons."
     def credit_line
       balance = Credits.balance(payer_id: @user.id, coach_profile_id: @coach.id, sport_id: purchase.sport_id, now: @now)
-      line = Credits.line(balance, sport_name: sport_name, now: @now)
       kept = Copy.duration(kept_minutes) if kept_minutes.positive?
-      return [ "You now have #{line}.", ("Another #{kept} is kept for your coming lessons." if kept) ].compact.join(" ") if line
+      unless balance.none?
+        part = "#{Copy.duration(balance.expiring_minutes)} of it" if balance.expiring_minutes < balance.minutes
+        return [ "You now have #{Copy.duration(balance.minutes)} of #{sport_name.downcase} credit.",
+                 "#{part || 'It'} expires on #{Credits.expiry_day(balance.expires_on, @now)}.",
+                 ("Another #{kept} is kept for your coming lessons." if kept) ].compact.join(" ")
+      end
 
       kept ? "#{kept} of #{sport_name.downcase} credit is kept for your coming lessons." : "All of its credit has been used."
     end
