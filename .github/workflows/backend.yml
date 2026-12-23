@@ -5,11 +5,16 @@
 # A pull request shows a red cross if any job fails, so broken code is caught
 # before it is merged.
 #
-# Jobs (they run in parallel):
+# One job, "Tests", because each job waits for a machine of its own and then
+# spends most of a short check on installing Ruby:
+#   style    – consistent code style (RuboCop)
 #   security – known security mistakes in our code and known flaws in the
 #              libraries we use (Ruby gems and JavaScript packages)
-#   lint     – consistent code style (RuboCop)
-#   test     – the Rails test suite against a real PostgreSQL database
+#   tests    – the Rails test suite against a real PostgreSQL database
+# Every step runs even when one before it failed, so one run shows everything.
+#
+# A pull request that leaves backend/ and the API examples alone runs only the
+# tests that read the app's or the website's files.
 #
 # The same checks can be run locally with `bin/ci` in backend/.
 # =============================================================================
@@ -44,9 +49,11 @@ permissions:
   contents: read
 
 # A new push to the same pull request cancels the older, now outdated run.
+# On main the running one finishes, so that what was merged gets tested; of those
+# waiting, GitHub keeps only the newest.
 concurrency:
   group: backend-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # Every `run:` step runs inside backend/.
 defaults:
@@ -54,62 +61,12 @@ defaults:
     working-directory: backend
 
 jobs:
-  security:
-    name: Security scans
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: Check out the code
-        uses: actions/checkout@v7
-
-      - name: Set up Ruby (version from backend/.ruby-version) and install gems
-        uses: ruby/setup-ruby@v1
-        with:
-          working-directory: backend
-          bundler-cache: true
-
-      - name: Scan our code for security mistakes (Brakeman)
-        run: bin/brakeman --quiet --no-pager --exit-on-warn --exit-on-error
-
-      - name: Check Ruby gems for known security flaws (bundler-audit)
-        run: bin/bundler-audit
-
-      - name: Check JavaScript packages for known security flaws (importmap audit)
-        run: bin/importmap audit
-
-  lint:
-    name: Code style
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    env:
-      RUBOCOP_CACHE_ROOT: tmp/rubocop
-    steps:
-      - name: Check out the code
-        uses: actions/checkout@v7
-
-      - name: Set up Ruby (version from backend/.ruby-version) and install gems
-        uses: ruby/setup-ruby@v1
-        with:
-          working-directory: backend
-          bundler-cache: true
-
-      - name: Reuse RuboCop's cache from earlier runs (faster)
-        uses: actions/cache@v6
-        env:
-          DEPENDENCIES_HASH: ${{ hashFiles('backend/.ruby-version', 'backend/**/.rubocop.yml', 'backend/Gemfile.lock') }}
-        with:
-          path: backend/${{ env.RUBOCOP_CACHE_ROOT }}
-          key: rubocop-${{ runner.os }}-${{ env.DEPENDENCIES_HASH }}-${{ github.ref_name == github.event.repository.default_branch && github.run_id || 'default' }}
-          restore-keys: |
-            rubocop-${{ runner.os }}-${{ env.DEPENDENCIES_HASH }}-
-
-      - name: Check code style (RuboCop)
-        run: bin/rubocop -f github
-
   test:
     name: Tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      RUBOCOP_CACHE_ROOT: tmp/rubocop
 
     # A throwaway PostgreSQL database for the tests.
     # Keep the major version the same as the production Cloud SQL database.
@@ -126,24 +83,86 @@ jobs:
         options: --health-cmd="pg_isready" --health-interval=10s --health-timeout=5s --health-retries=3
 
     steps:
+      - name: Check out the code
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 2 # the change and what it is compared with
+
+      # Git merges two migrations with one number without a word, and Rails then
+      # refuses to start. Said here in plain words, before anything is installed.
+      - name: Look for two migrations with the same number
+        run: |
+          twice=$(ls db/migrate | cut -d_ -f1 | sort | uniq -d)
+          for number in $twice; do
+            echo "::error::Two migrations have the number $number, so Rails can't start: $(ls db/migrate | grep "^$number" | xargs). Give the newer one a number of its own."
+          done
+          [ -z "$twice" ]
+
+      # A pull request that changes only the app or the website can't break a
+      # test that never reads them. This finds the ones that do by how they
+      # name those folders, so a new one is picked up by itself.
+      - name: See which tests this change needs
+        id: needed
+        if: github.event_name == 'pull_request'
+        run: |
+          changed=$(git diff --name-only --no-renames HEAD^1 HEAD)
+          if [ -z "$changed" ] || grep -qvE '^(mobile|website|docs|design)/' <<< "$changed" \
+            || grep -q '^docs/api/examples/' <<< "$changed"; then
+            echo "The whole suite."
+          else
+            tests=$(grep -rlE '"(mobile|website)", |(mobile|website)/(lib|public)' test --include='*_test.rb' | xargs)
+            echo "The backend is as it was. Only the tests that read the app or the website: $tests"
+            echo "tests=$tests" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Install system libraries (PostgreSQL client, image processing)
         run: sudo apt-get update && sudo apt-get install --no-install-recommends -y libpq-dev libvips
         working-directory: .
 
-      - name: Check out the code
-        uses: actions/checkout@v7
-
       - name: Set up Ruby (version from backend/.ruby-version) and install gems
+        id: gems
         uses: ruby/setup-ruby@v1
         with:
           working-directory: backend
           bundler-cache: true
 
+      - name: Reuse RuboCop's cache from earlier runs (faster)
+        if: steps.needed.outputs.tests == ''
+        uses: actions/cache@v6
+        env:
+          DEPENDENCIES_HASH: ${{ hashFiles('backend/.ruby-version', 'backend/**/.rubocop.yml', 'backend/Gemfile.lock') }}
+        with:
+          path: backend/${{ env.RUBOCOP_CACHE_ROOT }}
+          key: rubocop-${{ runner.os }}-${{ env.DEPENDENCIES_HASH }}-${{ github.ref_name == github.event.repository.default_branch && github.run_id || 'default' }}
+          restore-keys: |
+            rubocop-${{ runner.os }}-${{ env.DEPENDENCIES_HASH }}-
+
+      - name: Check code style (RuboCop)
+        if: ${{ !cancelled() && steps.gems.outcome == 'success' && steps.needed.outputs.tests == '' }}
+        run: bin/rubocop -f github
+
+      - name: Scan our code for security mistakes (Brakeman)
+        if: ${{ !cancelled() && steps.gems.outcome == 'success' && steps.needed.outputs.tests == '' }}
+        run: bin/brakeman --quiet --no-pager --exit-on-warn --exit-on-error
+
+      - name: Check Ruby gems for known security flaws (bundler-audit)
+        if: ${{ !cancelled() && steps.gems.outcome == 'success' && steps.needed.outputs.tests == '' }}
+        run: bin/bundler-audit
+
+      - name: Check JavaScript packages for known security flaws (importmap audit)
+        if: ${{ !cancelled() && steps.gems.outcome == 'success' && steps.needed.outputs.tests == '' }}
+        run: bin/importmap audit
+
       - name: Run the test suite
+        if: ${{ !cancelled() && steps.gems.outcome == 'success' }}
         env:
           RAILS_ENV: test
+          RUBY_YJIT_ENABLE: "1" # Ruby's compiler, which Rails turns on in production but not in tests
           DATABASE_URL: postgres://postgres:postgres@localhost:5432
-        run: bin/rails db:test:prepare test
+          TESTS: ${{ steps.needed.outputs.tests }}
+        run: |
+          bin/rails db:test:prepare
+          bin/rails test $TESTS # none named: the whole suite
 
       # Browser-based system tests (bin/rails test:system) are added once the
       # web app has pages to test.

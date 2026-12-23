@@ -45,6 +45,9 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   /// "Apple Calendar turned off." once it is.
   String? _done;
 
+  /// Lessons may still be in Google Calendar, in the server's words.
+  String? _left;
+
   /// Something other than a refusal went wrong (the phone's storage, or the
   /// screen read again after a change): the failed line with Try again.
   bool _failed = false;
@@ -84,6 +87,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
       _busy = true;
       _problem = null;
       _done = null;
+      _left = null;
       _failed = false;
     });
     final container = ProviderScope.containerOf(context);
@@ -110,7 +114,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     final apple = page.apple;
     if (apple != null &&
         apple.on &&
-        !await askFirst(context, apple.replaceApple)) {
+        !await askBeforeAppleGoes(context, apple, apple.replaceApple)) {
       return;
     }
     if (!mounted) return;
@@ -131,14 +135,18 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     return _run((c) => c.read(calendarProvider.notifier).setBlocking(next));
   }
 
-  Future<void> _disconnect() async {
+  Future<void> _disconnect({required bool accessLost}) async {
     final sure = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Disconnect Google Calendar?'),
-        content: const Text(
-          'Times you\'re busy in it stop blocking lesson times. You can '
-          'connect again any time.',
+        content: Text(
+          accessLost
+              ? 'Google stopped HiCoach\'s access, so lessons already in this '
+                    'Google Calendar stay there. You can connect again any time.'
+              : 'Your coming lessons leave Google Calendar, and times you\'re '
+                    'busy in it stop blocking lesson times. You can connect '
+                    'again any time.',
         ),
         actions: [
           TextButton(
@@ -154,46 +162,71 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
       ),
     );
     if (sure != true || !mounted) return;
-    await _run((c) => c.read(calendarProvider.notifier).disconnect());
+    await _run((c) async {
+      final messenger = ScaffoldMessenger.of(context);
+      final said = await c.read(calendarProvider.notifier).disconnect();
+      _say(messenger, said.notice, left: said.left);
+    });
+  }
+
+  /// [notice] on the screen, or over the page a coach who left it is on. [left]:
+  /// lessons may still be in Google Calendar.
+  void _say(
+    ScaffoldMessengerState messenger,
+    String? notice, {
+    required bool left,
+  }) {
+    if (notice == null) return;
+    if (!stillOpen(this)) {
+      messenger.showSnackBar(SnackBar(content: Text(notice)));
+    } else {
+      setState(() => left ? _left = notice : _done = notice);
+    }
   }
 
   /// "Use Apple Calendar" (or "Use this iPhone", [replace]), as
   /// [useAppleCalendar] does it.
-  Future<void> _useApple(CalendarPage page, {bool replace = false}) => _run(
-    (container) => useAppleCalendar(
-      context,
-      apple: page.apple!,
-      googleConnected: page.connected,
-      replace: replace,
-      asking: (asking) {
-        if (mounted) setState(() => _asking = asking);
-      },
-      turnOn: ({required replace}) async {
-        try {
-          await container
-              .read(calendarProvider.notifier)
-              .useApple(replace: replace);
-        } finally {
-          container.invalidate(appleTicksProvider);
-        }
-      },
-    ),
-  );
+  Future<void> _useApple(CalendarPage page, {bool replace = false}) =>
+      _run((container) async {
+        final messenger = ScaffoldMessenger.of(context);
+        final notice = await useAppleCalendar(
+          context,
+          apple: page.apple!,
+          googleConnected: page.connected,
+          replace: replace,
+          asking: (asking) {
+            if (mounted) setState(() => _asking = asking);
+          },
+          turnOn: ({required replace}) async {
+            try {
+              return await container
+                  .read(calendarProvider.notifier)
+                  .useApple(replace: replace);
+            } finally {
+              container.invalidate(appleTicksProvider);
+            }
+          },
+        );
+        _say(messenger, notice, left: true);
+      });
 
   Future<void> _turnOffApple(AppleCalendarPart apple) =>
       _run((container) async {
         final messenger = ScaffoldMessenger.of(context);
-        if (!await askFirst(context, apple.turnOff, danger: true)) return;
+        if (!await askBeforeAppleGoes(
+          context,
+          apple,
+          apple.turnOff,
+          danger: true,
+        )) {
+          return;
+        }
         try {
           await container.read(calendarProvider.notifier).turnOffApple();
         } finally {
           container.invalidate(appleTicksProvider);
         }
-        if (stillOpen(this)) {
-          setState(() => _done = apple.doneLine);
-        } else {
-          messenger.showSnackBar(SnackBar(content: Text(apple.doneLine)));
-        }
+        _say(messenger, apple.doneLine, left: false);
       });
 
   Future<void> _tick(Set<String> ticked, String id) => _run((container) async {
@@ -217,7 +250,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     final iphone = ref.watch(phoneCalendarProvider).available;
     final apple = iphone ? page?.apple : null;
     // "Connected" goes once the coach disconnects.
-    final result = widget.result == 'connected' && page?.connected == false
+    final result = calendarConnected(widget.result) && page?.connected == false
         ? null
         : calendarResultLine(widget.result);
     final problem = _problem;
@@ -242,6 +275,10 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
         ],
         if (done != null) ...[
           _Notice(key: const ValueKey('apple-done'), text: done, good: true),
+          const SizedBox(height: HiCoachShape.space16),
+        ],
+        if (_left case final left?) ...[
+          _Notice(key: const ValueKey('lessons-left'), text: left, good: false),
           const SizedBox(height: HiCoachShape.space16),
         ],
         if (_failed || state.hasError)
@@ -405,7 +442,9 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
       ],
       OutlinedButton(
         key: const ValueKey('calendar-disconnect'),
-        onPressed: _busy ? null : _disconnect,
+        onPressed: _busy
+            ? null
+            : () => _disconnect(accessLost: page.accessLost),
         child: const Text('Disconnect'),
       ),
     ];
