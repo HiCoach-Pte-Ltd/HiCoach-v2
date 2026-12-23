@@ -35,6 +35,7 @@ module Payments
       to_settle(refund, by) { nil }
       ask_once_more!(refund, now) if refund.airwallex_id.nil?
       to_settle(refund, by) { refund.update!(settled_by: by, settled_at: now, settled_note: note) }
+      ::Packages::PayBack.follow_up(refund)
       RefundedByHand.count_settled(refund)
       refund
     end
@@ -88,19 +89,25 @@ module Payments
         end
         tell_payer if @refund.failed? && !@back_by_hand
       end
+      ::Packages::PayBack.follow_up(@refund)
       @refund
     end
 
     # Records the refund Airwallex has for a failed one, if it has one.
-    def look_for_it = @refund.with_lock { record(find) if @refund.failed? && !@refund.settled_by_hand? }
+    def look_for_it
+      @refund.with_lock { record(find) if @refund.failed? && !@refund.settled_by_hand? }
+      ::Packages::PayBack.follow_up(@refund)
+    end
 
     private
 
     # Who paid is told when the money doesn't go back, whatever it was for: once, also when staff send it again and that
-    # fails too. A lesson's opens its disagreement, so without a decided one there is nothing to say.
+    # fails too. A lesson's opens its disagreement, so without a decided one there is nothing to say. A removed coach's
+    # package that their bank stops has its own notice (Packages::PayBack.follow_up).
     def tell_payer
       lesson = @refund.lesson
       return if @refund.card_payment && !lesson&.disagreement&.decided?
+      return if ::Packages::PayBack.says_why?(@refund)
 
       payer = (lesson || @refund.paid).payer
       return if Notification.where(user: payer, kind: "refund_failed").exists?([ "data->>'refund_id' = ?", @refund.id ])
