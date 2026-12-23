@@ -16,7 +16,7 @@ module Credits
   # - A weather cancellation gives the lesson's length as new credit, weather that stops a lesson
   #   gives the time not played, and a waiver gives what the coach chose: each is its own batch,
   #   lasting 52 weeks from the day it was added. Changing a waiver changes its batch, never below
-  #   what lessons have already taken from it.
+  #   what lessons have already taken from it. The weather's waits until the lesson is paid (AfterPayment).
   # - A lesson that was taught gives what the coach chose to give back (CreditRefund), as a batch
   #   of its own that follows the amount in the same way.
   # - A lesson whose money Airwallex took early (Payments::TakenEarly) reserves no more than the credit it had beside
@@ -181,9 +181,19 @@ module Credits
       decided = Disagreement.find_by(lesson_id: @lesson.id, outcome: "refunded")
       grant("decision", decided.refunded_credit_minutes, decided.decided_at) if decided
       given = decided ? [] : [ cancellation, weather_report ].compact
-      grant("weather", given.sum(&:rules_credit_back_minutes), given.filter_map { _1.try(:cancelled_at) || _1.try(:reported_at) }.min)
+      grant("weather", weather_minutes(given), weather_added_at(given))
       grant("waiver", given.sum { _1.waived_minutes.to_i }, given.filter_map(&:waived_at).min)
       grant("refund", decided ? 0 : credit_refund&.waived_minutes.to_i, credit_refund&.waived_at)
+    end
+
+    def weather_minutes(given)
+      minutes = given.sum(&:rules_credit_back_minutes)
+      minutes.positive? && AfterPayment.unpaid?(@lesson, now: @now) ? 0 : minutes
+    end
+
+    # When the weather was reported, or when a lesson that was owed for was paid.
+    def weather_added_at(given)
+      [ given.filter_map { _1.try(:cancelled_at) || _1.try(:reported_at) }.min, UnpaidCharge.find_by(lesson_id: @lesson.id)&.paid_at ].compact.max
     end
 
     def grant(source, minutes, added_at)

@@ -471,7 +471,7 @@ module Student
     def weather_cancelled_line(cancellation)
       back = cancellation.rules_credit_back_minutes
       money = if !cancellation.charged? then "Nothing is charged."
-      elsif back.positive? then "It is charged. #{refunded(back)} to book with #{coach_first_name}."
+      elsif back.positive? then "It is charged. #{weather_credit(back)}"
       else "It is charged."
       end
       what = @named ? "#{@named} for the weather" : "this lesson for the weather on #{Copy.day(cancellation.cancelled_at)}"
@@ -522,7 +522,22 @@ module Student
       played = report.played_minutes.zero? ? "nothing played" : "#{Copy.duration(report.played_minutes)} played"
       back = report.rules_credit_back_minutes
       [ "Weather stopped play at #{Copy.time(report.stopped_at)}: #{played}.",
-        ("#{refunded(back)} to book with #{coach_first_name}." if back.positive?) ].compact.join(" ")
+        (weather_credit(back) if back.positive?) ].compact.join(" ")
+    end
+
+    # "1 credit refunded, 10 left to book with Daniel.", or for a lesson that isn't paid (Credits::AfterPayment)
+    # "S$80 isn't paid yet. Once it is, you get 1 credit to book with Daniel."
+    def weather_credit(minutes)
+      waiting = Credits::AfterPayment.waiting_minutes(@lesson, now: @now)
+      given = minutes - waiting
+      lines = []
+      lines << "#{refunded(given)} to book with #{coach_first_name}." if given.positive?
+      if waiting.positive?
+        who = other_payer ? "#{Copy.first_name(other_payer.name)} gets" : "you get"
+        lines << "#{Copy.money(Credits::AfterPayment.owed_cents(@lesson, now: @now))} isn't paid yet. Once it is, " \
+                 "#{who} #{Credits::Said.to_come(waiting)}#{' more' if given.positive?} to book with #{coach_first_name}."
+      end
+      lines.join(" ")
     end
 
     # "This lesson was cancelled for Chloe's holiday, Sat 19 Dec – Sat 2 Jan. Nothing is charged."

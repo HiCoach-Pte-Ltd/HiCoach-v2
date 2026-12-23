@@ -83,11 +83,13 @@ module Push
       def weather_reported
         report = @lesson&.weather_report or return
         played = report.played_minutes.zero? ? "nothing played" : "#{Copy.duration(report.played_minutes)} played"
-        back = report.rules_credit_back_minutes
+        waiting = Credits::AfterPayment.waiting_minutes(@lesson, now: Time.current)
+        back = report.rules_credit_back_minutes - waiting
         [ "Weather stopped play",
           [ "#{coach_first} reported that weather stopped play at #{Copy.time(report.stopped_at)} in #{whose} lesson on " \
             "#{Copy.day(@lesson.starts_at)}: #{played}.",
-            ("#{Copy.credits(back).upcase_first} comes back to book with #{coach_first} again." if back.positive?) ].compact.join(" "),
+            ("#{Copy.credits(back).upcase_first} comes back to book with #{coach_first} again." if back.positive?),
+            ("#{Copy.credits(waiting).upcase_first} comes#{' too' if back.positive?} once the lesson is paid." if waiting.positive?) ].compact.join(" "),
           "/my/lessons/#{@lesson.id}" ]
       end
 
