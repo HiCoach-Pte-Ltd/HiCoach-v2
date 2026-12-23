@@ -123,11 +123,13 @@ module Import
 
       def credit?(row) = row["payment_type"].to_s != "card"
 
+      def free?(row) = !credit?(row) && BigDecimal(row["sub_total"].to_s).zero?
+
       # The hourly rate v1's price works out to: S$0 for a card lesson v1 priced at nothing. A credit lesson has no price in
-      # v1, and gets the coach's rate now.
+      # v1, and gets the coach's rate now. So does a price below zero, which can't be right.
       def rate(row, coach)
         cents = (BigDecimal(row["sub_total"].to_s) * 100 * 60 / row["minutes"].to_i).round
-        cents.positive? || !credit?(row) ? cents : @rates[coach.id]
+        cents.positive? || free?(row) ? cents : @rates[coach.id]
       end
 
       # The pair's moved batch, or one made for a wallet piece 5 left out as empty; nil where v1's wallet has
@@ -150,7 +152,7 @@ module Import
         coach = coach_for(row)
         learner = @learners[row["student_id"]]
         @notes["paid_in_old_app"] += 1 if truthy?(row["charged"])
-        @notes[credit?(row) ? "rate_from_coach" : "free_in_old_app"] += 1 unless BigDecimal(row["sub_total"].to_s).positive?
+        @notes[free?(row) ? "free_in_old_app" : "rate_from_coach"] += 1 unless BigDecimal(row["sub_total"].to_s).positive?
         { id: SecureRandom.uuid, coach_profile_id: coach.id, sport_id: @tennis, learner_id: learner, payer_id: @payers[learner],
           starts_at: row["start_at"], ends_at: ends_at(row), status: STATUSES.fetch(row["status"]), created_via: "student_booking",
           rate_cents: rate(row, coach), **coach.booked_settings, cancellation_window_hours: @window, cancellation_night_before_minute: nil,

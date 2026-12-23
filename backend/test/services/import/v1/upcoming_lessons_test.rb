@@ -66,6 +66,17 @@ class Import::V1::UpcomingLessonsTest < ActiveSupport::TestCase
     assert_empty CoachEarning.where(lesson: single)
   end
 
+  test "a card lesson with a price below zero in v1 gets the coach's rate, never a minus" do
+    v1 = Import::V1::Source.method(:rows)
+    minus = lambda do |sql|
+      v1.call(sql).each { |row| row["sub_total"] = "-80.00" if sql == Import::V1::UpcomingLessons::BOOKINGS && row["id"] == V1Database.id("booking-lisa_single") }
+    end
+    report = Import::V1::Source.stub(:rows, minus) { import }
+
+    assert_equal 8_000, lesson(:lisa_single).rate_cents
+    assert_no_match "free_in_old_app", report.to_s
+  end
+
   test "a week of a weekly lesson joins its series at the usual start v2 works out, so v2 never books that week again" do
     import
 
