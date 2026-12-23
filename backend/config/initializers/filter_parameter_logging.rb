@@ -40,7 +40,6 @@ Rails.application.config.filter_redirect << %r{\Aintent://callback}
 # Its code is left out wherever a request's lines have it: the address, what a page says to come back to
 # (return_to), and where the browser is sent. A package's (/p/) and a class's (/g/) code stays: neither says
 # anything about a person.
-# Google's own list of requests is not Rails' to change: docs/deploy/live.md, "Keep link codes out of Google's list".
 module LinkCodesOutOfLogs
   LINK = %r{((?:/|%2F)(?:l|lesson_links|parent|emails(?:/|%2F)stop)(?:/|%2F))[^/?&%#"\s]+}i
 
