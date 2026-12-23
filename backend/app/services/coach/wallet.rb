@@ -238,14 +238,21 @@ module Coach
       limit = @now - CONTEST_HOURS.hours
       @coach.coach_earnings.includes(lesson: %i[learner disagreement cancellation promo_code], package_purchase: :payer,
                                      group_class_place: [ :learner, { group_class: :sport } ])
-            .order(earned_at: :desc, id: :desc).limit(EARNINGS_SHOWN).map do |earning|
+            .order(earned_at: :desc, id: :desc).limit(EARNINGS_SHOWN * 2).group_by { one_row(_1) }.values.first(EARNINGS_SHOWN).map do |parts|
+        earning = parts.first
         waits = disagreed?(earning)
         pending = !waits && earning.occasion && earning.card_dispute_id.nil? && earning.occasion.ends_at > limit
-        { id: earning.id, amount_cents: earning.amount_cents, title: title(earning),
+        { id: earning.id, amount_cents: parts.sum(&:amount_cents), title: title(earning),
           earned_at: earning.earned_at.in_time_zone.iso8601, dated_on: dated_on(earning).iso8601,
           available_on: (available_on(earning).iso8601 if pending),
           waiting_line: ("waits for HiCoach's decision" if waits) }
       end
+    end
+
+    # A lesson paid with the credit of two packages is two entries, but one row. Twice the rows are read, so the last
+    # row shown has all of its parts.
+    def one_row(earning)
+      earning.source == "package_credit_used" && earning.lesson_id ? [ earning.lesson_id, title(earning) ] : earning.id
     end
 
     # The day a row shows. Money taken when a lesson or class ends shows that lesson's day (Singapore), not the
