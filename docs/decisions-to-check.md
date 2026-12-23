@@ -1223,6 +1223,11 @@ The next ones (S200 to S299) come from 23 Dec 2026, when many agents worked at o
 - **S260. Credit on staff's pages** (#870). A lesson says "Credit held" while booked, "Paid with credit" once taught or cancelled
   late, and "Credit held, then given back" when cancelled for free or declined. Before, staff read "Paid with credit" for
   all of them. The credit itself was always right.
+- **S261. A coach's open screens follow their students** (#872). When a notice arrives, or the coach comes back to the app,
+  Students, Balance, Packages and an open lesson are read again too, and coming back also refreshes Messages and an open
+  chat. Before, some showed old news until the coach left and returned.
+- **S262. A request the student takes back** (#872). The coach still gets no notice, as you decided, but an open lesson stops
+  offering Accept and Decline within about a minute.
 
 ## Design findings waiting for your pick
 
