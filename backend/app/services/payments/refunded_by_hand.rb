@@ -29,7 +29,9 @@ module Payments
 
     def self.made(paid)
       made = Payments.gateway.refunds_of(paid.intent_id).reject { _1.refund.status == "failed" }
-      ours = CardRefund.where(airwallex_id: made.map { _1.refund.id }).or(CardRefund.where(request_id: made.filter_map(&:request_id))).pluck(:airwallex_id, :request_id).flatten
+      # compact: one of ours whose answer was lost has no airwallex_id, and one made in the web app has no request_id.
+      ours = CardRefund.where(airwallex_id: made.map { _1.refund.id }).or(CardRefund.where(request_id: made.filter_map(&:request_id)))
+                       .pluck(:airwallex_id, :request_id).flatten.compact
       made.reject { ours.include?(_1.refund.id) || ours.include?(_1.request_id) }
     end
     private_class_method :made

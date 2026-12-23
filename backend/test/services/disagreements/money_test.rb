@@ -729,6 +729,7 @@ module Disagreements
         2.times { CardRefundsJob.perform_now }
         assert_equal [ 6500, "failed", 3500 ], [ refund.amount_cents, refund.status, card_got(fake) ]
         assert_match(/\AS\$20 of this payment was given back at Airwallex by hand/, refund.failure_reason)
+        assert_empty Notification.where(kind: "refund_failed"), "staff look at it, and Sarah isn't told that it couldn't be sent"
       end
     end
 
