@@ -464,6 +464,10 @@ void main() {
         ),
         findsOneWidget,
       );
+      await t.ensureVisible(
+        find.byKey(const ValueKey('setting-confirm_same_time_accept')),
+      );
+      await t.pumpAndSettle();
       await t.tap(
         find.byKey(const ValueKey('setting-confirm_same_time_accept')),
       );
@@ -919,6 +923,8 @@ void main() {
     expect(app.container.read(routerProvider).state.uri.path, Routes.settings);
 
     // The menu still says where the coach is on a row's own screen.
+    await t.ensureVisible(find.text('Reviews'));
+    await t.pumpAndSettle();
     await t.tap(find.text('Reviews'));
     await t.pumpAndSettle();
     expect(

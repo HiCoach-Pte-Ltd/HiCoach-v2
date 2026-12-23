@@ -71,7 +71,7 @@ class SettingsScreen extends ConsumerWidget {
             ),
             HcListRow(
               key: const ValueKey('settings-name'),
-              icon: Symbols.person_rounded,
+              icon: Symbols.badge_rounded,
               title: 'Your name',
               sub: name,
               onTap: () => context.push(Routes.settingsName),
