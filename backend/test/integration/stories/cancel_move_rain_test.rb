@@ -342,7 +342,7 @@ class CancelMoveRainStoryTest < ActionDispatch::IntegrationTest
 
           # 6. What Daniel sees: the lesson cancelled for weather, and his wallet's line, pending 48 hours.
           get "/api/v1/coach/lessons/#{lesson.id}", headers: daniel_headers
-          assert_equal [ "weather", "#{Copy.money(charge_cents)} charged to Lisa's card" ],
+          assert_equal [ "weather", "#{Copy.money(charge_cents)} charged to Lisa's card, 1 credit refunded, 1 left" ],
                        [ response.parsed_body.dig("cancellation", "reason"), response.parsed_body.dig("payment", "line") ]
           row = wallet(daniel_headers)["earnings"].find { _1["title"] == "Weather cancellation, Chloe" }
           assert row, "Daniel's wallet has no weather cancellation line for Chloe"

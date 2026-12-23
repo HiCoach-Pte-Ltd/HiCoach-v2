@@ -529,7 +529,7 @@ void main() {
       final cost = t.getRect(find.text(back));
       expect(cost.left, when.left);
       expect(t.getRect(find.text('1 credit used, 9 left')).left, when.left);
-      expect(cost.top, greaterThan(t.getRect(find.text('Chloe').last).top));
+      expect(cost.top, greaterThan(t.getRect(find.text('Chloe').at(1)).top));
       expect(
         t.getRect(find.text('S\$80')).left,
         greaterThan(t.getRect(find.text('Chloe').first).right),
