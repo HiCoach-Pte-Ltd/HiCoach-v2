@@ -621,6 +621,10 @@ in the store and at least one phone has it.
 
 To undo it: clear the box and press **Save**. The page then says "Every version is allowed."
 
+**Telling people without locking anyone out (1 minute).** On the same page, under "The line on top of the app": write what isn't working and
+what to do instead, press **Put it up**, then **OK**. It shows on top of every screen the next time the app is opened. Do it for iPhones and
+for Android phones separately. Press **Take it down** when it is over.
+
 ### L. Reading what went wrong on the server (3 minutes, only when something looks wrong)
 
 When the server catches a problem and carries on, or a page or a job fails altogether, it writes one line to its log that starts with "Error
@@ -826,6 +830,9 @@ Q18, and the privacy policy doesn't say how long data is kept or how to be delet
 10. **Cutover night**, only after "Go" (`docs/deploy/cutover.md`, step 9): App Store Connect → the version, which says "Pending
     Developer Release" → **Release This Version** → **Confirm**; Play Console → **Publishing overview →
     Publish changes**. A release can take some hours to reach every phone.
+    **Release to everyone at once, and never halt this first release.** The old app stops that night, so anyone kept waiting has no app that
+    works, and by Google's help a halted release gives new phones the version before, which is the old app. If something is wrong,
+    release a repair (`releases.md`, "A fault in the app"). Google's page itself couldn't be opened from here on 23 Dec, only an extract of it.
 11. Then section 7 below: the advertising ID and location answers.
 
 ### P. Ending Sign in with Apple when an account closes: Apple's key (15 minutes, before the store release)
