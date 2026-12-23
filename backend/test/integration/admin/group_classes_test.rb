@@ -131,6 +131,7 @@ class AdminGroupClassPagesTest < ActionDispatch::IntegrationTest
       open_page(group_class, at: late)
       assert_equal %w[Priya\ Lim Sarah\ Koh Alex\ Tan], rows("places").map(&:first)
       assert_equal [ "Gave the place up late", "Held on the card: S$60; Late cancellation charge: S$50, taken when the class ends" ], rows("places").first.last(2)
+      assert_includes response.body, "Priya Lim left (late: S$50 to pay, if nobody takes the place)"
 
       travel_to(t("2026-12-16 09:01")) { ClassPaymentsJob.perform_now }
       open_page(group_class, at: t("2026-12-16 10:00"))
