@@ -93,10 +93,10 @@ class _HoursStepScreenState extends ConsumerState<HoursStepScreen> {
         // another way: nothing is left to ask about.
         setState(_changed.clear);
         ref.read(weeklyHoursProvider.notifier).unsaved = false;
-        setupStepSaved(context, ref, 'Weekly hours saved');
+        setupStepSaved(context, ref, 'Weekly hours saved.');
       } else {
         messenger.showSnackBar(
-          const SnackBar(content: Text('Weekly hours saved')),
+          const SnackBar(content: Text('Weekly hours saved.')),
         );
       }
     } on Object catch (e) {
@@ -121,7 +121,7 @@ class _HoursStepScreenState extends ConsumerState<HoursStepScreen> {
         () => notifier.useUsual(other),
       );
       messenger.showSnackBar(
-        SnackBar(content: Text('${other.name} has your usual hours again')),
+        SnackBar(content: Text('${other.name} has your usual hours again.')),
       );
     } on Object catch (e) {
       if (saidOnceClosed(this, messenger, e)) return;

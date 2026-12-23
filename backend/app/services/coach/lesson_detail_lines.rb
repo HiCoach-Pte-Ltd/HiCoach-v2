@@ -161,7 +161,7 @@ module Coach
       when :unpaid_rest
         "#{payer} paid for part of the lesson before it was made longer. #{payer} can't book again until the rest is paid, and you're paid for it once the money arrives."
       when :unpaid_covered then "#{payer} hasn't paid for this lesson yet. HiCoach has paid you for it."
-      when :hold_failed then "The lesson was cancelled because #{payer}'s card couldn't be held."
+      when :hold_failed then "The lesson was cancelled because #{payer}'s payment couldn't be held."
       when :out_of_reach
         "The lesson was cancelled because HiCoach couldn't reach the bank to hold the payment. Nothing is wrong with #{payer}'s card."
       when :not_approved then "The lesson was cancelled because the payment wasn't approved in time."
@@ -172,6 +172,7 @@ module Coach
       when :going_back then "#{Copy.money(cents)} is going back to #{payer}'s card."
       when :went_back then "#{Copy.money(cents)} went back to #{payer}'s card."
       when :not_back then "#{Copy.money(cents)} couldn't be sent back to #{payer}'s card. It stays off your wallet, for #{payer}."
+      when :not_back_by_hand then "#{Copy.money(cents)} isn't sent to #{payer}'s card #{CardRefund::FOR_NOW}. It stays off your wallet, for #{payer}."
       when :settled_by_hand then "HiCoach settled #{Copy.money(cents)} for #{payer} another way. It stays off your wallet."
       when :dispute_asked then "#{payer}'s bank is asking about this payment. HiCoach is answering, and nothing has come off your wallet."
       when :dispute_taken
@@ -312,9 +313,9 @@ module Coach
       end
     end
 
-    # "Answer by 12:00 pm. If you don't, it is accepted."
+    # "Answer by 12:00 pm. If you don't, it is accepted.", or "Answer by Fri 25 Dec, 12:30 am. ..."
     def self.student_weather_answer_by(report)
-      "Answer by #{Copy.time(report.answer_by)}. If you don't, it is accepted."
+      "Answer by #{Copy.until_time(report.answer_by, asked_at: report.reported_at)}. If you don't, it is accepted."
     end
 
     # "Lisa reported at 11:12 am that you didn't show up. If you agree, the lesson is cancelled and

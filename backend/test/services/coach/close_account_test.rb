@@ -63,7 +63,7 @@ module Coach
                   lines: [ "Your profile and booking page are hidden at once. Nobody can find you or book you.",
                            "Your students can still read their chats with you. Nobody can send new messages.",
                            "Your wallet is empty, so nothing is paid out.",
-                           "Your photo, showcase video, password and calendar connection are deleted at once.",
+                           "Your photo, showcase video and password are deleted at once.",
                            "You are signed out on every phone and browser, and can't sign in again." ] },
           own_events: nil,
           kept: { title: "What HiCoach keeps",

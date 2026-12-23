@@ -105,7 +105,18 @@ class _CancelClassSheetState extends State<_CancelClassSheet> {
     final choice = _choice;
     final List<Widget> body;
     if (choice == null) {
-      body = _whichClasses(context);
+      // Large text can make it taller than the phone.
+      body = [
+        Flexible(
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: HiCoachShape.space16,
+              children: _whichClasses(context),
+            ),
+          ),
+        ),
+      ];
     } else {
       body = _why(context, choice);
     }
@@ -163,16 +174,13 @@ class _CancelClassSheetState extends State<_CancelClassSheet> {
             if (_weekly && i == 0)
               FilledButton(
                 onPressed: () => _pick(choice),
-                child: Text(choice.label),
+                child: Text(choice.label, textAlign: TextAlign.center),
               )
             else
               OutlinedButton(
                 onPressed: () => _pick(choice),
-                style: OutlinedButton.styleFrom(foregroundColor: c.danger)
-                    .copyWith(
-                      side: hcButtonSide(c, rest: BorderSide(color: c.danger)),
-                    ),
-                child: Text(choice.label),
+                style: dangerButtonStyle(c),
+                child: Text(choice.label, textAlign: TextAlign.center),
               ),
           const _KeepButton(),
         ],
@@ -277,10 +285,7 @@ class _KeepButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => TextButton(
     onPressed: () => Navigator.of(context).pop(),
-    child: Text(
-      'Keep the class',
-      style: HiCoachText.bodyStrong.copyWith(color: context.colors.ink),
-    ),
+    child: const Text('Keep the class'),
   );
 }
 

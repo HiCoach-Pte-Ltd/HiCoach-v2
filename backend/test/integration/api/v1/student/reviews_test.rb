@@ -119,6 +119,10 @@ class StudentReviewsApiTest < ActionDispatch::IntegrationTest
       assert_no_match(/Lisa|Moh|#{users(:lisa).id}/, review.to_json)
     end
 
+    # An older phone changes the stars, still showing the name: it stays hidden, and so do the words.
+    older = put_review({ stars: 5, words: "Good.", anonymous: false, changed: %w[stars] })
+    assert_equal [ 5, true ], older.dig("screen", "review").values_at("stars", "anonymous")
+    assert_not_equal "Good.", older.dig("screen", "review", "words")
     assert_equal false, put_review({ stars: 3, anonymous: false }).dig("screen", "review", "anonymous")
     assert_equal "Lisa M.", ask(REVIEWS)["reviews"].sole["author"]
   end
