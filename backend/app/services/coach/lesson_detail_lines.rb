@@ -133,6 +133,7 @@ module Coach
       when :held_more then "#{Copy.money(cents)} of it is charged when the lesson ends. The rest goes back to #{payer}'s card."
       when :not_held_yet
         "The card isn't held yet. HiCoach keeps trying, and if it still isn't held by #{Copy.day_time(at)}, the lesson is cancelled."
+      when :no_card_yet then "#{payer} has no card saved yet. Without one by #{Copy.day_time(at)}, the lesson is cancelled."
       when :needs_approval
         "#{payer}'s bank wants #{payer} to approve the payment. If it isn't approved by #{Copy.day_time(at)}, the lesson is cancelled."
       when :goes_ahead_no_card then "#{payer} has no card saved yet. #{GOES_AHEAD}"
@@ -143,6 +144,7 @@ module Coach
       when :teaching_unheld
         "#{payer}'s card isn't held. It's tried again when the lesson ends, and you're paid once the money arrives."
       when :charging then "It's charged within a few minutes."
+      when :charging_part then "#{Copy.money(cents)} of it is charged within a few minutes. The rest goes back to #{payer}'s card."
       when :unpaid_declined
         "#{payer}'s card was declined when the lesson ended. #{payer} can't book again until it's paid, and you're paid once the money arrives."
       when :unpaid_declined_cancelled
@@ -270,8 +272,7 @@ module Coach
     # "Weather stopped play at 9:20 am: 30 min played. 0.5 credits refunded to Marcus." A free lesson
     # gives no credit back, so its line stops after what was played.
     def self.weather(report, payer:)
-      played = report.played_minutes.zero? ? "nothing played" : "#{Copy.duration(report.played_minutes)} played"
-      line = "Weather stopped play at #{Copy.time(report.stopped_at)}: #{played}."
+      line = "Weather stopped play at #{Copy.time(report.stopped_at)}#{Weather.played_words(report.played_minutes, report.unplayed_minutes)}"
       back = report.rules_credit_back_minutes
       back.positive? ? "#{line} #{Credits::Said.refunded(back)} to #{payer}." : line
     end
@@ -295,8 +296,8 @@ module Coach
       else
         played = Weather.played_minutes(lesson, stopped_at: report.stopped_at, step_minutes: Weather.step_minutes_for(lesson))
         back = free ? 0 : lesson.duration_minutes - played
-        line = "#{who} reported that weather stopped play at #{Copy.time(report.stopped_at)}: " \
-               "#{played.zero? ? 'nothing played' : "#{Copy.duration(played)} played"}."
+        line = "#{who} reported that weather stopped play at #{Copy.time(report.stopped_at)}" \
+               "#{Weather.played_words(played, lesson.duration_minutes - played)}"
         back.positive? ? "#{line} If you agree, #{payer} gets #{Copy.credits(back)} back." : line
       end
     end

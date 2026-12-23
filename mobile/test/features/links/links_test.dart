@@ -1438,6 +1438,17 @@ void main() {
       expect(find.text('Set your hours'), findsNothing);
     });
 
+    testPhone('Done asks before a half-typed student is lost', (t) async {
+      await open(t, linksApp(), Routes.invite);
+      await typeIn(t, 'Name', 'Ann Lee');
+      await tapText(t, 'Done');
+      await tapText(t, 'Keep writing');
+      expect(find.text('Ann Lee'), findsOneWidget);
+      await tapText(t, 'Done');
+      await tapText(t, 'Leave');
+      expect(find.text('Ann Lee'), findsNothing);
+    });
+
     testPhone('Send on WhatsApp opens the chat and marks it sent', (t) async {
       final sharing = FakeSharing();
       final app = await open(

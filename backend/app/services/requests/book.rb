@@ -8,7 +8,7 @@ module Requests
   # Each lesson asked for waits for the coach (waiting_for_coach, created_via student_booking), who
   # accepts or declines each on its own (AcceptBooking, DeclineBooking). With "Repeat every week"
   # each becomes a weekly series request instead (AcceptSeries), which has no lesson until the
-  # coach accepts. A request doesn't hold its time: others can ask for it until the coach accepts
+  # coach accepts; starts at the same time of the week are one request (once_a_week). A request doesn't hold its time: others can ask for it until the coach accepts
   # one. The coach is told once for each (booking_requested, series_requested).
   #
   # The rate is the coach's hourly rate for the sport, and the coach's settings are kept as they
@@ -83,6 +83,10 @@ module Requests
 
     # The earliest start that can be asked for: the coach's minimum notice from now.
     def self.earliest(coach_profile, now) = now + coach_profile.minimum_notice_hours.hours
+
+    # Of starts picked at the same time of the week (two Wednesdays, 7:00 am), the earliest: a weekly lesson from it
+    # is on the later dates too, and the coach could accept only one of two. runs: [[starts_at, anything]], earliest first.
+    def self.once_a_week(runs) = runs.uniq { |starts_at, _| starts_at.in_time_zone.strftime("%u %H:%M") }
 
     # What a list of coaches loads first, so that open? and coach_sports read nothing more for each coach.
     PRELOAD = [ :weekly_availabilities, { coach_sports: :sport } ].freeze
@@ -190,6 +194,7 @@ module Requests
         coach_sport = coach_sport!
         @class_rates = class_rates!(coach_sport)
         code = promo_code!(coach_sport, runs)
+        lesson_for_code(code, planned) if code && !@repeat
         # Last, so whoever is sent to add a card has a request that can go out once it is saved.
         refuse("card_needed", "book_card_needed") if Payments.on? && @user.usable_card(@now.in_time_zone("Asia/Singapore").to_date).nil?
         refuse("book_price_changed") if Payments.on? && @shown && @shown != shown_cents.to_s
@@ -287,7 +292,7 @@ module Requests
     # coach can't accept (AcceptSeries#first_weeks). They take it at once, whichever day the coach accepts, when even
     # the last of them would be made today; several weekly times are accepted one by one.
     def first_weeks_renewals
-      lessons = planned
+      lessons = self.class.once_a_week(planned.map { [ _1.starts_at, _1 ] }).map(&:last)
       weeks = apart_each_week(first_weeks(lessons))
       minutes = weeks.sum { |lesson, made| Credits::Settle.wanted_minutes(lesson) * made.size }
       last_first = weeks.map { |lesson, _| lesson.starts_at.in_time_zone.to_date }.max
@@ -461,9 +466,17 @@ module Requests
 
     # Counts the use and puts the code on the record that takes it.
     def use_code!(code, records)
-      on = @repeat ? records.first : takes_code(records) || refuse("promo_no_card")
-      PromoCodes::Find.check_time!(code, on.starts_at) unless @repeat
+      on = @repeat ? records.first : lesson_for_code(code, records)
       PromoCodes::Uses.count!(code, payer: @user, on: on)
+    rescue PromoCodes::Refused => e
+      raise Refused.new("promo_code", e.message)
+    end
+
+    # The one of these lessons the code comes off; refuses when credit pays for them all, or the code isn't for its time.
+    def lesson_for_code(code, lessons)
+      on = takes_code(lessons) || refuse("promo_no_card")
+      PromoCodes::Find.check_time!(code, on.starts_at)
+      on
     rescue PromoCodes::Refused => e
       raise Refused.new("promo_code", e.message)
     end
@@ -553,7 +566,7 @@ module Requests
       runs = @times.map(&:in_time_zone).uniq.sort.map { [ _1, _1 + length.minutes ] }
       refuse("book_overlap") if runs.each_cons(2).any? { |(_, ends_at), (next_at, _)| next_at < ends_at }
       refuse("slot_not_offered") unless runs.all? { |starts_at, _| offered?(starts_at, length) }
-      runs
+      @repeat ? self.class.once_a_week(runs) : runs
     end
 
     # [[starts_at, ends_at]] of the one lesson a custom time asks for, while the coach takes custom
