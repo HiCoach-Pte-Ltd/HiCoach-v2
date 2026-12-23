@@ -8,7 +8,7 @@ module Admin
 
     # GET /admin/disputes, and ?over=all&page=2 for every one that is over, a page at a time
     def index
-      disputes = CardDispute.includes(:coach_earnings, :refund_recorded_by, card_payment: [ :payer, :card_refunds, { lesson: [ :learner, { coach_profile: :user } ],
+      disputes = CardDispute.includes(:coach_earnings, :refund_recorded_by, :no_refund_by, card_payment: [ :payer, :card_refunds, { lesson: [ :learner, { coach_profile: :user } ],
                                                           group_class_place: [ :learner, { group_class: { coach_profile: :user } } ] } ],
                                       package_purchase: [ :payer, :sport, :unpaid_charges, :card_refunds, { coach_profile: :user } ],
                                       class_month: [ :payer, :learner, :shares, :card_refunds, { group_class_series: { coach_profile: :user } } ])
@@ -38,6 +38,14 @@ module Admin
       redirect_to refunds_admin_dispute_path(dispute), alert: e.message
     rescue Payments::Unavailable
       redirect_to admin_disputes_path, alert: NOT_REACHED
+    end
+
+    # POST /admin/disputes/:id/no_refund: nothing was refunded for the enquiry, so a removed coach is paid what is left.
+    def no_refund
+      chargeback(CardDispute.find(params[:id])).no_refund(by: current_staff)
+      redirect_to admin_disputes_path(anchor: "over"), notice: "Noted. The coach's last payout doesn't wait for this any more."
+    rescue Refused => e
+      redirect_to admin_disputes_path, alert: e.message
     end
 
     # GET /admin/disputes/:id/evidence: a lesson's or class place's booking, answers, calendar events, chat and

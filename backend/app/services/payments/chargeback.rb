@@ -247,6 +247,30 @@ module Payments
       end
     end
 
+    # Why the refund of this enquiry can't be recorded yet, for staff; nil when it can. Money taken early (TakenEarly) is the
+    # coach's only once the lesson is charged: until then nothing can come off for it.
+    def self.not_yet(dispute)
+      return unless unearned?(dispute)
+
+      lesson = dispute.card_payment.occasion
+      "#{Copy.money(dispute.card_payment.charged_cents)} was taken before the lesson, and #{Copy.first_name(dispute.coach_profile.user.name)} hasn't earned it yet. " \
+        "Record the refund once the lesson on #{Copy.day_time(lesson.starts_at)} is over and charged. If it is cancelled, " \
+        "#{Copy.first_name(dispute.payer.name)} can get credit as well as the refund: settle that by hand."
+    end
+
+    # What a refund of the payment made at Airwallex can stand in for: HiCoach's own refund that failed, and so is off the
+    # wallet though the card never got it. One settled by hand counts only as far as it was given back at Airwallex
+    # (RefundedByHand.count_settled). What an earlier recorded refund stood in for is used up.
+    def self.to_stand_in_for(payment)
+      failed = payment.card_refunds.select(&:failed?).sum do |refund|
+        refund.settled_by_hand? ? [ refund.amount_cents, refund.by_hand_cents - counted_before(payment) ].min : refund.amount_cents
+      end
+      [ failed - payment.card_disputes.sum(&:stood_in_cents), 0 ].max
+    end
+
+    # What had gone back at Airwallex when staff decided the refund: it was no part of that one.
+    def self.counted_before(payment) = payment.lesson&.disagreement&.by_hand_cents.to_i
+
     # The refunds of an accepted enquiry's payment (RefundMade) for staff to choose from: those that went through since the
     # enquiry came, that HiCoach didn't send itself and that aren't recorded yet. HiCoach can't tell what one was for, and who
     # pays for one that wasn't for the enquiry isn't decided (M177). Raises Admin::Refused when there is none, or Unavailable
@@ -261,6 +285,7 @@ module Payments
     def record_refund(refund_ids, by:)
       dispute = enquiry_to_record(by)
       made = Payments.gateway.refunds_of(dispute.card_payment.intent_id)
+      by_hand = RefundedByHand.cents(dispute.card_payment)
       CoachLock.with(dispute.coach_profile) do
         dispute.reload
         raise Admin::Refused, NO_REFUND_TO_RECORD unless dispute.refund_to_record?
@@ -268,11 +293,26 @@ module Payments
         chosen = from_web_app(made, dispute).select { refund_ids.include?(_1.refund.id) }
         raise Admin::Refused, "Tick each refund that was made for the bank's enquiry." if chosen.empty?
 
-        dispute.update!(refunded_cents: dispute.refunded_cents + chosen.sum(&:amount_cents), recorded_refund_ids: dispute.recorded_refund_ids + chosen.map { _1.refund.id },
+        cents = chosen.sum(&:amount_cents)
+        dispute.update!(refunded_cents: dispute.refunded_cents + cents, recorded_refund_ids: dispute.recorded_refund_ids + chosen.map { _1.refund.id },
+                        stood_in_cents: dispute.stood_in_cents + stands_in(dispute.card_payment, cents, by_hand),
                         refund_recorded_by: by, refund_recorded_at: @now)
         settle_all(dispute, dispute.card_payment, dispute.coach_profile)
       end
       dispute
+    end
+
+    # Staff looked at Airwallex and no refund, or no other one, is made for the enquiry: a removed coach's last payout needn't
+    # wait for it. One that is made after all can still be recorded.
+    def no_refund(by:)
+      raise Admin::Refused, "Only staff named to approve payouts can say that." unless StaffMember.approves_payouts?(by)
+
+      dispute = CardDispute.find_by!(airwallex_id: @airwallex_id)
+      dispute.with_lock do
+        raise Admin::Refused, NO_REFUND_TO_RECORD unless dispute.refund_awaited?
+
+        dispute.update!(no_refund_by: by, no_refund_at: @now)
+      end
     end
 
     private
@@ -280,7 +320,32 @@ module Payments
     def enquiry_to_record(by)
       raise Admin::Refused, "Only staff named to approve payouts can record a refund." unless StaffMember.approves_payouts?(by)
 
-      call.tap { |dispute| raise Admin::Refused, NO_REFUND_TO_RECORD unless dispute&.refund_to_record? }
+      dispute = call
+      raise Admin::Refused, NO_REFUND_TO_RECORD unless dispute&.refund_to_record?
+      if (why = self.class.not_yet(dispute)) then raise Admin::Refused, why end
+
+      look_for_own(dispute.card_payment)
+      dispute.reload
+    end
+
+    # HiCoach's own refund that reads failed can have been made, and its answer lost. The student then has both, so the one
+    # recorded stands in for nothing. Airwallex's list can be half an hour late with it (SendRefund.by_hand!).
+    def look_for_own(payment)
+      payment.card_refunds.waiting_for_staff.each do |refund|
+        from = refund.updated_at + SHOWS_WITHIN
+        if refund.airwallex_id.nil? && from > @now
+          raise Admin::Refused, "Airwallex may still have made HiCoach's own refund of #{Copy.money(refund.amount_cents)}. Try again from #{Copy.time(from)}: HiCoach asks Airwallex again then."
+        end
+
+        SendRefund.new(refund).look_for_it
+      end
+    end
+
+    # by_hand: all that went back at Airwallex without HiCoach. What of it staff knew of when they decided the refund that
+    # failed can't stand in for that one.
+    def stands_in(payment, cents, by_hand)
+      since = by_hand - self.class.counted_before(payment) - payment.card_disputes.sum(&:stood_in_cents)
+      [ self.class.to_stand_in_for(payment), since, cents ].min.clamp(0..)
     end
 
     # shortcut: opened_at is when HiCoach first heard of the enquiry, so a refund made before that isn't found; ask Airwallex for
@@ -313,7 +378,8 @@ module Payments
     # paid: the CardPayment, the PackagePurchase or the ClassMonth the dispute is of.
     def record(found, paid)
       dispute = CardDispute.find_or_initialize_by(airwallex_id: found.id)
-      dispute.update!(card_payment: (paid if paid.is_a?(CardPayment)), package_purchase: (paid if paid.is_a?(PackagePurchase)),
+      accepted = dispute.enquiry_accepted? || (found.stage == "RFI" && found.status == "ACCEPTED")
+      dispute.update!(enquiry_accepted: accepted, card_payment: (paid if paid.is_a?(CardPayment)), package_purchase: (paid if paid.is_a?(PackagePurchase)),
                       class_month: (paid if paid.is_a?(ClassMonth)),
                       stage: found.stage, status: found.status, reason: found.reason,
                       amount_cents: amount(found, paid), respond_by: found.respond_by, opened_at: dispute.opened_at || @now)

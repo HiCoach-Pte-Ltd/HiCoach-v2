@@ -176,7 +176,7 @@ module Disagreements
 
       return "was settled another way." if refund.settled_by_hand?
 
-      left = refund.amount_cents - refund.card_payment.card_disputes.sum(&:refunded_cents)
+      left = refund.amount_cents - refund.card_payment.card_disputes.sum(&:stands_in_cents)
       if left == refund.amount_cents then "couldn't be sent back to #{whose} card."
       elsif left.positive? then "didn't all go back to #{whose} card: #{Copy.money(left)} couldn't be sent back."
       end

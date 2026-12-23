@@ -10,6 +10,7 @@
 # - respond_by: when Airwallex needs HiCoach's answer.
 # - refunded_cents: what HiCoach refunded in Airwallex's web app for an enquiry (RFI) it accepted, once staff recorded it
 #   (refund_recorded_by, refund_recorded_at, and Airwallex's ids of them, recorded_refund_ids; Payments::Chargeback#record_refund). The student keeps it whatever the bank does next.
+# - no_refund_at, no_refund_by: staff said that no refund is made for it, so a removed coach's payout needn't wait.
 #
 # It is of a lesson's or class place's card payment, or of a package purchase (spec, "Chargebacks",
 # Joshua, 21 Dec 2026; Packages::Chargeback). While the bank has a package's money the dispute holds
@@ -27,6 +28,7 @@ class CardDispute < ApplicationRecord
   belongs_to :package_purchase, optional: true
   belongs_to :class_month, optional: true
   belongs_to :refund_recorded_by, class_name: "User", optional: true
+  belongs_to :no_refund_by, class_name: "User", optional: true
   has_one :lesson, through: :card_payment
   has_many :coach_earnings, dependent: :nullify
 
@@ -52,21 +54,23 @@ class CardDispute < ApplicationRecord
   end
 
   # An enquiry HiCoach accepted, whose refund is made in Airwallex's web app.
-  def accepted_enquiry? = stage == "RFI" && status == "ACCEPTED"
+  # It stays one when the bank goes on and takes the money after all (enquiry_accepted).
+  def accepted_enquiry? = enquiry_accepted? || (stage == "RFI" && status == "ACCEPTED")
 
-  # Whether staff can record that refund: of a lesson or class place, until all of the disputed amount is back.
+  # Whether staff can record that refund: of a lesson or class place, until all of the disputed amount is back. Not of money
+  # taken early for a lesson that didn't go ahead ("credited"): the coach earned nothing from it.
   # shortcut: a package or a month of a weekly class is settled by hand; do a package when an enquiry about one is accepted.
-  def refund_to_record? = card_payment_id.present? && accepted_enquiry? && refunded_cents < amount_cents
+  def refund_to_record? = card_payment_id.present? && accepted_enquiry? && refunded_cents < amount_cents && card_payment.status != "credited"
 
-  # What of refunded_cents wasn't off the coach already for a refund that didn't go through, which it stands in for. What
-  # was refunded for the payment's earlier enquiries stands in first, so that a failed refund is counted once.
-  def newly_refunded_cents
-    return 0 if refunded_cents.zero?
+  # Whether a removed coach's last payout waits for it (Coach::RemovedPayout): not once the bank has the money for good,
+  # which is off the wallet, or staff said that there is no refund.
+  def refund_awaited? = refund_to_record? && no_refund_at.nil? && !(over? && money_taken?)
 
-    earlier = paid.card_disputes.where("(card_disputes.opened_at, card_disputes.id) < (?, ?)", opened_at, id).sum(:refunded_cents)
-    failed = paid.card_refunds.select(&:failed?).sum(&:amount_cents)
-    [ refunded_cents - [ failed - earlier, 0 ].max, 0 ].max
-  end
+  # What of refunded_cents was off the coach already, for a refund of HiCoach's own that failed and that it stands in for
+  # (stood_in_cents, set as staff record it). Nothing any more once that one turns out to have gone through.
+  def stands_in_cents = stood_in_cents.zero? ? 0 : [ stood_in_cents, paid.card_refunds.select(&:failed?).sum(&:amount_cents) ].min
+
+  def newly_refunded_cents = refunded_cents - stands_in_cents
 
   # Whether HiCoach refunded the student and the bank hasn't got the money.
   def refunded_by_hicoach? = refunded_cents.positive? && !money_taken?

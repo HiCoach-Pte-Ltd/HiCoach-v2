@@ -188,7 +188,7 @@ module Student
       settled, failed = failed.partition(&:settled_by_hand?)
       back, stuck, by_hand = [ refunds, failed, settled ].map { _1.sum(&:amount_cents) }
       # What HiCoach refunded at Airwallex instead of one that failed went back too.
-      instead = [ stuck, charged.card_disputes.sum(&:refunded_cents) ].min
+      instead = [ stuck, charged.card_disputes.sum(&:stands_in_cents) ].min
       back += instead + charged.card_disputes.sum(&:newly_refunded_cents)
       stuck -= instead
       disputed = charged.card_disputes.select(&:money_taken?).sum(&:amount_cents)

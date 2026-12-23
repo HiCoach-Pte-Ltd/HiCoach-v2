@@ -12,10 +12,15 @@
     <% end %>
   </fieldset>
   <p class="admin-hint">What you tick comes off <%= coach %>'s wallet once. This can't be undone. Leave out a refund made for anything
-    else, such as a report about the lesson. If you aren't sure, ask Joshua first.</p>
-  <% if (failed = @dispute.card_payment.card_refunds.select(&:failed?)).any? %>
-    <p class="admin-hint">HiCoach's own refund of <%= Copy.money(failed.sum(&:amount_cents)) %> didn't go through, but it is off the wallet already. That much isn't
-      taken a second time.</p>
+    else, such as a report about the lesson. If one is for more than the bank asked about, all of it comes off. If you aren't sure,
+    ask Joshua first.</p>
+  <% if (stands_in = Payments::Chargeback.to_stand_in_for(@dispute.card_payment)).positive? %>
+    <p class="admin-hint">HiCoach's own refund didn't go through, but <%= Copy.money(stands_in) %> of it is off the wallet already. That much isn't
+      taken a second time for a refund made after it was decided.</p>
+  <% end %>
+  <% @dispute.card_payment.card_refunds.select(&:settled_by_hand?).each do |refund| %>
+    <p class="admin-hint"><%= Copy.money(refund.amount_cents) %> of HiCoach's own was settled by hand: "<%= refund.settled_note %>" It is off the wallet
+      already. Don't tick the refund that settled it, if it is here.</p>
   <% end %>
   <button type="submit" class="admin-button">Record the refund</button>
 <% end %>
