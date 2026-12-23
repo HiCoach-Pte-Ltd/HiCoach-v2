@@ -62,7 +62,7 @@ Map<String, dynamic> shortNotice() {
   };
   final chloe = (b['lessons'] as List)[1] as Map<String, dynamic>;
   chloe['outcome'] = [
-    '1 h of credit goes back to Lisa\'s package.',
+    '1 h of credit goes back to Lisa\'s credits.',
     'No penalty: more than 24 hours away.',
   ];
   return b
@@ -314,7 +314,7 @@ void main() {
       'Sat 26 Dec',
       'Chloe (Lisa Moh)',
       "Sarah isn't charged. Nothing is taken from the card.",
-      "1 h of credit goes back to Lisa's package.",
+      "1 h of credit goes back to Lisa's credits.",
       'Students who will be told',
       'Lessons to cancel · 2',
       'Lessons resume Thu 31 Dec.',
@@ -524,7 +524,7 @@ void main() {
       'Thu 24 – Sun 27 Dec',
       '2 lessons cancelled',
       "Sarah Chen on Thu 24 Dec and Chloe on Sat 26 Dec. Sarah isn't charged; "
-          "Lisa's credit is back in the package.",
+          "Lisa has the credit back.",
       'Sarah Chen and Lisa Moh have been told',
       'Series resume after your holiday',
       'Sarah Chen on Thu 31 Dec. Chloe on Sat 2 Jan.',

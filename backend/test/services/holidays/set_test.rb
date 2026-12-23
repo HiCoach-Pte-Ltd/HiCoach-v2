@@ -163,7 +163,7 @@ module Holidays
       RecurringSeries.where(status: "active").find_each { Series::Extend.new(_1, now: now).call }
       result = set("2026-12-24", "2026-12-27")
       assert_equal({ title: "2 lessons cancelled",
-                     lines: [ "Sarah Chen on Thu 24 Dec and Chloe on Sat 26 Dec. Sarah isn't charged; Lisa's credit is back in the package." ],
+                     lines: [ "Sarah Chen on Thu 24 Dec and Chloe on Sat 26 Dec. Sarah isn't charged; Lisa has the credit back." ],
                      told: "Sarah Chen and Lisa Moh have been told",
                      resume: "Sarah Chen on Thu 31 Dec. Chloe on Sat 2 Jan." }, result[:done])
       assert_equal [ "cancelled", "cancelled" ], Lesson.where(starts_at: [ t("2026-12-24 18:00"), t("2026-12-26 11:00") ]).pluck(:status)

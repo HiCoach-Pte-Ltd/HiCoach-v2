@@ -103,7 +103,7 @@ void main() {
       'Chloe (Lisa Moh)',
       '9 this year',
       'Lisa books the court',
-      "1 h of credit reserved from Lisa's package",
+      "1 h of Lisa's credit reserved",
       'Only you see this',
       'Reschedule',
       'Message',
@@ -743,10 +743,7 @@ void main() {
         ..remove('note')
         ..remove('credit_left'),
     );
-    expect(
-      find.text("1 h of credit reserved from Lisa's package"),
-      findsOneWidget,
-    );
+    expect(find.text("1 h of Lisa's credit reserved"), findsOneWidget);
   });
 
   testPhone('a lesson with a distance charge shows it in its own row', (
