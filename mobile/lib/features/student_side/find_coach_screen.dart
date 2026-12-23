@@ -508,7 +508,7 @@ class _PickChip extends StatelessWidget {
       button: !checkbox,
       checked: checkbox ? picked : null,
       inMutuallyExclusiveGroup: !checkbox,
-      selected: !checkbox && picked,
+      selected: checkbox ? null : picked,
       label: label,
       excludeSemantics: true,
       onTap: onTap,
