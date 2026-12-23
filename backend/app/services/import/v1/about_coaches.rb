@@ -1,7 +1,7 @@
 module Import
   module V1
-    # What people said and kept about a coach in v1, and the tags coaches gave themselves: reviews, favourites
-    # and coach tags (docs/superpowers/plans/2026-12-12-v1-import.md, piece 14; docs/migration/v1-findings.md,
+    # What people said and kept about a coach in v1, and what coaches said of themselves: reviews, favourites,
+    # coach tags and experience texts (docs/superpowers/plans/2026-12-12-v1-import.md, piece 14; docs/migration/v1-findings.md,
     # 9.1, decided by Joshua on 12 Dec 2026). Runs after People and Coaches. Nobody is told: the rows are
     # inserted as they are, so no coach gets a notice of a new review.
     #
@@ -11,11 +11,17 @@ module Import
     # Favourites: one for each person and coach.
     # Tags: v1's tag of the same name as one of v2's (CoachProfile::TAGS).
     #
+    # Experience texts: added after the coach's bio, whole, under "Playing experience:" and "Coaching experience:"
+    # (a kind v1 calls something else goes under "Experience:"). No screen in v2 shows the bio yet.
+    # Packages' bullet points: v2's packages hold no text, so each is recorded as left out.
+    #
     # Left out, with the reason code the report counts:
     #   coach_not_moved, person_not_moved   piece 3 or 1 left one side out, or it is no longer in v1
     #   about_themselves                    a coach's review of themselves, or themselves as a favourite
     #   no_stars                            the rating isn't 1 to 5
     #   not_a_v2_tag                        "Trial Class", which Joshua dropped on 21 Dec 2026, or a tag v2 doesn't know
+    #   no_text                             an experience with nothing written in it
+    #   v2_packages_have_no_text            a package's bullet point
     #   v1_columns_not_as_expected          the table isn't as the findings describe it: none of its rows is read
     #
     # The findings describe these tables in words, not column for column, so each column is looked for by the
@@ -28,8 +34,13 @@ module Import
                        made: %w[created_at], changed: %w[updated_at] },
         "favorites" => { coach: %w[favoritable_id], person: %w[user_id], made: %w[created_at] },
         "categorizations" => { coach: %w[categorizable_id], tag: %w[category_id] },
-        "categories" => { tag: %w[name title] }
+        "categories" => { tag: %w[name title] },
+        "experiences" => { coach: %w[coach_id], kind: %w[experience_type kind category type], words: %w[description content text body], made: %w[created_at] },
+        "achievements" => {}
       }.freeze
+
+      HEADINGS = { "playing" => "Playing experience:", "coaching" => "Coaching experience:" }.freeze
+      OTHER_HEADING = "Experience:".freeze
 
       # columns: what a test puts in place of the real names.
       def initialize(columns: COLUMNS)
@@ -45,7 +56,12 @@ module Import
         reviews
         favourites
         tags
+        experiences
+        bullet_points
       end
+
+      # Every experience text in v1, by its id: what the go or no-go check looks for in v2 (Checks).
+      def experience_words = columns("experiences") ? select("experiences").to_h { [ _1["id"], _1["words"].to_s.strip ] } : {}
 
       private
 
@@ -90,6 +106,31 @@ module Import
         end
       end
 
+      def experiences
+        read("experiences", "coach_profiles") do |rows|
+          skipped = rows.to_h { [ _1["id"], ("coach_not_moved" unless @profiles.key?(_1["coach"])) || ("no_text" if _1["words"].blank?) ] }.compact
+          kept = rows.reject { skipped.key?(_1["id"]) }
+          kept.group_by { @profiles[_1["coach"]] }.each do |profile_id, list|
+            profile = CoachProfile.where(id: profile_id)
+            profile.update_all(bio: [ profile.pick(:bio), *experience_parts(list) ].compact.join("\n\n"))
+          end
+          other = kept.count { heading(_1) == OTHER_HEADING }
+          [ kept.to_h { [ _1["id"], { id: @profiles[_1["coach"]] } ] }, {}, skipped, { "kind_not_playing_or_coaching" => other } ]
+        end
+      end
+
+      # One part for each heading: the heading, then each text on a line of its own, oldest first.
+      def experience_parts(list)
+        by_heading = list.sort_by { [ _1["made"], _1["id"] ] }.group_by { heading(_1) }
+        [ *HEADINGS.values, OTHER_HEADING ].filter_map { |heading| [ heading, *by_heading[heading].map { _1["words"].strip } ].join("\n") if by_heading[heading] }
+      end
+
+      def heading(row) = HEADINGS.fetch(row["kind"].to_s.downcase, OTHER_HEADING)
+
+      def bullet_points
+        read("achievements", nil) { |rows| [ {}, {}, rows.to_h { [ _1["id"], "v2_packages_have_no_text" ] }, {} ] }
+      end
+
       # Reads one v1 table, records where each of its rows went and counts them. The block writes them and gives
       # back v1 id => the row written, v1 id => the row it was joined to, v1 id => why it was left out, and notes.
       # needs: another v1 table the block reads.
@@ -116,7 +157,7 @@ module Import
       end
 
       def select(v1_table)
-        Source.rows("SELECT id, #{columns(v1_table).map { |as, column| "#{column} AS #{as}" }.join(', ')} FROM #{v1_table} ORDER BY id")
+        Source.rows("SELECT #{[ 'id', *columns(v1_table).map { |as, column| "#{column} AS #{as}" } ].join(', ')} FROM #{v1_table} ORDER BY id")
       end
 
       # Why a review or a favourite isn't between a moved person and another moved coach; nil when it is.

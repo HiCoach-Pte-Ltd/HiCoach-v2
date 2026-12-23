@@ -34,4 +34,20 @@ module V1Database
     tag.call(:daniel_kids, :daniel, "Kid-Friendly"), tag.call(:daniel_balls, :daniel, "Balls Provided"), tag.call(:daniel_balls_twice, :daniel, "Balls Provided"),
     tag.call(:daniel_trial, :daniel, "Trial Class"), tag.call(:maya_no_such_tag, :maya, "Gone"), tag.call(:tom_deleted, :tom_deleted, "Kid-Friendly")
   ]
+
+  experience = ->(name, coach_name, kind, words, at) { { id: id("experience-#{name}"), coach_id: id("coach-#{coach_name}"), experience_type: kind, description: words }.merge(stamps.(at)) }
+  add "experiences", [
+    # Daniel has a bio, two playing texts and a long coaching text.
+    experience.call(:daniel_squad, :daniel, "playing", " School squad captain, 2012. ", Time.utc(2025, 7, 2)),
+    experience.call(:daniel_juniors, :daniel, "playing", "National juniors, 2009.", Time.utc(2025, 7, 1)),
+    experience.call(:daniel_long, :daniel, "coaching", "Coached at a club. " * 300, Time.utc(2025, 7, 1)),
+    # Maya has no bio, and a kind v2 doesn't know.
+    experience.call(:maya_coaching, :maya, "Coaching", "Ten years with beginners.", Time.utc(2025, 7, 1)),
+    experience.call(:maya_other, :maya, "2", "Umpire at club level.", Time.utc(2025, 7, 1)),
+    experience.call(:priya, :priya, "coaching", "Juniors, since 2018.", Time.utc(2025, 7, 1)),
+    # Left out.
+    experience.call(:maya_empty, :maya, "playing", "  ", Time.utc(2025, 7, 1)),
+    experience.call(:tom_deleted, :tom_deleted, "playing", "Gone.", Time.utc(2025, 7, 1))
+  ]
+  add "achievements", [ :daniel_ten, :daniel_deleted ].map { { id: id("bullet-#{_1}"), lesson_package_id: id("package-#{_1}"), description: "Video of your serve" }.merge(stamps.(at)) }
 end
