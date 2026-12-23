@@ -8,13 +8,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
-import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
+import '../../core/widgets/not_loaded.dart';
 import '../lesson/series_scope_sheet.dart' show showLessonSheet;
 import 'chat_controller.dart';
 import 'chat_models.dart';
@@ -212,19 +212,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       );
     } else if (state.hasError && !signedOut) {
       body = Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              "Couldn't load this chat.",
-              style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-            ),
-            const SizedBox(height: HiCoachShape.space16),
-            OutlinedButton(
-              onPressed: () => ref.invalidate(chatThreadProvider(widget.id)),
-              child: const Text('Try again'),
-            ),
-          ],
+        child: Padding(
+          padding: const EdgeInsets.all(HiCoachShape.margin),
+          child: HcNotLoaded(
+            error: state.error,
+            failed: "Couldn't load this chat.",
+            onRetry: () => ref.invalidate(chatThreadProvider(widget.id)),
+            wayOnLabel: 'Go to your messages',
+            wayOn: Routes.messages,
+          ),
         ),
       );
     } else {

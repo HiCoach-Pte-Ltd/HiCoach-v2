@@ -36,10 +36,10 @@ module Web
       unavailable(e)
     end
 
-    # POST /account/card {intent_id, return_to}: the card form finished; check with Airwallex and keep the card.
+    # POST /account/card {intent_id, return_to, shown_cents}: the card form finished; check with Airwallex and keep the card.
     # next: where the page goes. When something was owed that is this page again, which says what became of it.
     def create
-      saved = Student::CardPage.save(current_user, intent_id: params[:intent_id], now: Time.current)
+      saved = Student::CardPage.save(current_user, intent_id: params[:intent_id], now: Time.current, shown_cents: params[:shown_cents])
       if saved.paid == Student::CardPage::NOTHING_OWED
         flash[:card_paid] = Student::CardPage::SAVED
         back = safe_return_path(params[:return_to]) || card_page_path
@@ -53,9 +53,10 @@ module Web
       unavailable(e)
     end
 
-    # POST /account/card/pay {return_to}: tries the lessons that aren't paid yet on the saved card.
+    # POST /account/card/pay {return_to, shown_cents}: tries the lessons that aren't paid yet on the saved card.
+    # shown_cents, here and in create, is what the page said is owed: when it changed, nothing is taken.
     def pay
-      redirect_to after_paying(Student::CardPage.pay(current_user, now: Time.current))
+      redirect_to after_paying(Student::CardPage.pay(current_user, now: Time.current, shown_cents: params[:shown_cents]))
     rescue Payments::Unavailable => e
       Rails.logger.warn("Card page: #{e.message}")
       flash[:card_error] = Copy.refusal("card_hold_unavailable")

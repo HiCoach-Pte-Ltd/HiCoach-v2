@@ -62,7 +62,7 @@ module Packages
 
     # Returns the PackagePurchase, paid: the one this login already bought through the link when the
     # click is sent again. Raises Requests::Refused (package_link_closed, link_other_account,
-    # package_owed, package_card_needed, package_card_declined, package_needs_approval,
+    # package_owed, package_renewing, package_card_needed, package_card_declined, package_needs_approval,
     # card_hold_unavailable, package_price_changed, or promo_code with why the code can't be used).
     def call
       one_at_a_time do
@@ -367,6 +367,7 @@ module Packages
       refuse("coach_off") unless Identity::Access.bookable?(@link.coach_profile)
       refuse("account_stopped") if BookingStop.stopped?(@user)
       refuse("package_owed") if Payments.on? && UnpaidCharge.owing_by?(@user)
+      refuse("package_renewing") if Renew.under_way?(@link.package, @user, now: @now)
     end
 
     # The purchase this login has already paid for through the link, as the link stands when asked.

@@ -19,6 +19,8 @@ module Credits
   #   what lessons have already taken from it.
   # - A lesson that was taught gives what the coach chose to give back (CreditRefund), as a batch
   #   of its own that follows the amount in the same way.
+  # - A lesson whose money Airwallex took early (Payments::TakenEarly) reserves no more than the credit it had beside
+  #   that money. Cancelled free, or declined, it gives the minutes the money paid for as new credit.
   # - When HiCoach decides a disagreement for the student, the credit that goes back is a batch of its
   #   own, and all of the above is taken back, down to what lessons have taken (Disagreements::GiveBack).
   #
@@ -35,8 +37,12 @@ module Credits
 
     # What a booked lesson reserves from the payer's credit: its length, or nothing for a free lesson,
     # a booking that asks for a group class (classes are paid by card), or a lesson the old app took the money for.
+    # One whose money has been taken already: what that money doesn't pay for.
     def self.wanted_minutes(lesson)
-      Cancellations::Rules.free?(lesson) || lesson.for_class? || lesson.paid_in_old_app ? 0 : lesson.duration_minutes
+      return 0 if Cancellations::Rules.free?(lesson) || lesson.for_class? || lesson.paid_in_old_app
+
+      taken = Payments::TakenEarly.waiting(lesson) if lesson.persisted?
+      taken ? Payments::TakenEarly.credit_beside(lesson, taken.charged_cents, now: Time.current) : lesson.duration_minutes
     end
 
     # Whether the credit the lesson held went back to its batches: cancelled free, or declined. The lesson keeps its
@@ -59,6 +65,10 @@ module Credits
     end
 
     def call
+      # First, and for a lesson link nobody confirmed, or another login did: the money is its own payer's.
+      taken = Payments::TakenEarly.unspent(@lesson) if state
+      Payments::TakenEarly.to_credit(taken, now: @now) if taken && (state == :back || Payments::TakenEarly.anothers?(taken, @lesson))
+      Payments::TakenEarly.take_back(@lesson, now: @now) if state == :booked
       return if @lesson.payer_id.nil?
 
       CreditBatch.transaction do
@@ -145,7 +155,7 @@ module Credits
 
     # A package nearly used up is told about, or renewed, once this is saved (Packages::Renew).
     def renew_soon(batch)
-      return if batch.package_purchase_id.nil?
+      return unless batch.from_package?
 
       ActiveRecord.after_all_transactions_commit { RenewPackageJob.perform_later(batch.package_purchase_id) }
     end

@@ -105,13 +105,21 @@ module Push
           "/classes/#{group_class.id}" ]
       end
 
-      # The class page's words for a cancelled class: the coach's reason, or why, and that nobody is charged.
+      # The class page's words for a cancelled class: the coach's reason, or why, and that nobody is charged. A parent
+      # reads whose class it is: "Chloe's class, Saturday beginners, is cancelled on Sat 19 Dec, 9:00 am."
       def class_cancelled
         return unless group_class
 
         page = GroupClasses::Page.new(group_class, user, now: Time.current)
-        [ "Class cancelled", [ "#{class_title} is cancelled #{class_dates}.", (page.intro if page.state == :cancelled) ].compact.join(" "),
+        [ "Class cancelled", [ "#{class_of_child} is cancelled #{class_dates}.", (page.intro if page.state == :cancelled) ].compact.join(" "),
           "/my/classes/#{group_class.id}" ]
+      end
+
+      def class_of_child
+        names = Array(@data["learner_names"])
+        return class_title if names.all? { _1 == user.name }
+
+        "#{names.map { named(_1) }.to_sentence.upcase_first} class, #{class_title},"
       end
 
       # The class page's late line: "... after free cancellation ended, so you pay S$50 for your place. If
@@ -155,7 +163,9 @@ module Push
 
       def class_wait_ended
         dates = " on #{Copy.day_time(class_starts)}" unless @data["every_week"]
-        [ "Waiting list closed", "#{class_title}#{dates} is cancelled, so its waiting list has ended.", "/my/home" ]
+        names = Array(@data["learner_names"])
+        whose = " for #{names.map { _1 == user.name ? 'you' : Copy.first_name(_1) }.to_sentence}" unless names.all? { _1 == user.name }
+        [ "Waiting list closed", "#{class_title}#{dates} is cancelled, so its waiting list has ended#{whose}.", "/my/home" ]
       end
     end
   end

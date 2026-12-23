@@ -17,6 +17,8 @@ module Disagreements
     # "Charge it after all: S$80, from Lisa's credit first, then the card". A promo code comes off what the card
     # pays, never off what credit pays (spec, "Promo codes", rule 3).
     def label
+      return "It went ahead after all: nothing more to pay, it was paid for in the old app" if @lesson.paid_in_old_app
+
       payment = as_charged
       cents = Lesson.price_cents_for(@lesson.rate_cents, payment.credit_minutes) + payment.card_lesson_cents + @lesson.surcharge_cents
       return "Charge it after all: nothing to pay, #{@lesson.promo_code.code} takes off the whole price" if cents.zero?

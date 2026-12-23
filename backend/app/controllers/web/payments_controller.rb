@@ -29,11 +29,14 @@ module Web
       @return_to = safe_return_path(params[:return_to]) || default_return if current_user
     end
 
-    # POST /account/pay/:lesson_id/setup: what Airwallex's form needs to start.
+    # POST /account/pay/:lesson_id/setup {shown_cents}: what Airwallex's form needs to start. When the amount is no
+    # longer the one the page said, reload says to open the page again: it comes back with the new one and why.
     def setup
-      render json: @approval.start
+      render json: @approval.start(shown_cents: params[:shown_cents])
     rescue Requests::Refused => e
-      render json: { error: e.message }, status: :unprocessable_entity
+      changed = e.code == "amount_changed"
+      flash[:pay_error] = e.message if changed
+      render json: { error: e.message, reload: changed }, status: :unprocessable_entity
     rescue Payments::Unavailable => e
       unavailable(e)
     end

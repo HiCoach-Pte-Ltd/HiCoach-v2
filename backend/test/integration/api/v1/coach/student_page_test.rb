@@ -94,6 +94,7 @@ class CoachStudentPageApiTest < ActionDispatch::IntegrationTest
   test "someone who is not the coach's student, or no learner at all, is not found" do
     page(learners(:nina))
     assert_response :not_found
+    assert_equal "That student hasn't booked with you.", response.parsed_body.dig("error", "message")
     call(:get, "/api/v1/coach/students/no-such-learner")
     assert_response :not_found
   end

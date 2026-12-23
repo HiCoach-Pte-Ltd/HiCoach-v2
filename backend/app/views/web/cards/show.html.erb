@@ -38,6 +38,7 @@
         <% if @page.pay_button %>
           <%= form_with url: "/account/card/pay", method: :post do %>
             <% if @return_to %><input type="hidden" name="return_to" value="<%= @return_to %>"><% end %>
+            <%= hidden_field_tag :shown_cents, @page.shown_cents, id: nil %>
             <button type="submit" class="web-button"><%= @page.pay_button %></button>
           <% end %>
         <% end %>
@@ -84,7 +85,7 @@
     <noscript><p class="web-hint"><%= Student::CardPage::NO_SCRIPT %></p></noscript>
     <button type="button" class="web-button<%= " web-button-secondary" if @page.usable? %>" id="card-start" hidden
             data-busy="<%= Student::CardPage::OPENING %>" data-done="<%= Student::CardPage::SAVING %>"
-            data-path="/account/card" data-return="<%= @return_to %>"><%= @page.add_button %></button>
+            data-path="/account/card" data-return="<%= @return_to %>" data-shown-cents="<%= @page.shown_cents %>"><%= @page.add_button %></button>
     <p class="web-hint"><%= @page.facts_line %></p>
 
     <% options = capture do %>

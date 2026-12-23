@@ -4,14 +4,15 @@ module Payments
   # lost), so money never goes back twice. Raises Unavailable when Airwallex can't be reached: the
   # refund stays as it is and CardRefundsJob tries again.
   class SendRefund
-    # Sends a refund that failed once more. Raises Admin::Refused.
+    # Sends a refund that failed once more. Raises Admin::Refused. One Airwallex never gave us keeps its request_id: it can
+    # have been made and its answer lost, and Airwallex refuses the same number twice, so it can't be paid a second time.
     def self.again!(refund, by:)
       raise Admin::Refused, "Only staff named to approve payouts can send money back." unless StaffMember.approves_payouts?(by)
 
       refund.with_lock do
         raise Admin::Refused, "That refund isn't waiting to be sent again." unless refund.failed?
 
-        refund.update!(status: "starting", request_id: SecureRandom.uuid, airwallex_id: nil, airwallex_status: nil, failure_reason: nil)
+        refund.update!(status: "starting", request_id: refund.airwallex_id ? SecureRandom.uuid : refund.request_id, airwallex_id: nil, airwallex_status: nil, failure_reason: nil)
       end
       CardRefundsJob.perform_later
       refund
