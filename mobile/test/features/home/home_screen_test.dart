@@ -763,6 +763,16 @@ void main() {
       );
     });
 
+    testPhone('in the month of the move, what the month leaves out is said', (
+      t,
+    ) async {
+      const line = "What you earned in the old app isn't counted here.";
+      await appWith(home()).pump(t);
+      expect(find.text(line), findsNothing);
+      await appWith(home({'month.old_app_line': line})).pump(t);
+      expect(find.text(line), findsOneWidget);
+    });
+
     testPhone('no best month: no milestone', (t) async {
       await appWith(home({'month.best_month_cents': null})).pump(t);
       expect(find.text('December to date'), findsNothing);
