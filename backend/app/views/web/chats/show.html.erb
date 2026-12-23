@@ -176,12 +176,15 @@
         .join(" ");
     }
 
+    // A request on a connection that is gone would wait for minutes, and the page with it.
+    function within() { return window.AbortSignal && AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined; }
+
     // Asks for the messages again and swaps them in; what is being typed stays.
     function refresh() {
       if (leaving) return;
       if (document.hidden || busy) { again = true; return; }
       busy = true; again = false;
-      fetch(path + "/messages", { credentials: "same-origin", headers: { "Accept": "text/html" } })
+      fetch(path + "/messages", { credentials: "same-origin", headers: { "Accept": "text/html" }, signal: within() })
         .then(function (r) {
           // Sent back to the page: signed out since. The page then shows the sign-in.
           if (r.redirected) window.location.reload();
@@ -210,7 +213,7 @@
     // The live connection says when something changed, never what: the page then asks again.
     function connect() {
       if (!window.WebSocket || !token || !started) return;
-      fetch(path + "/live_ticket", { method: "POST", credentials: "same-origin",
+      fetch(path + "/live_ticket", { method: "POST", credentials: "same-origin", signal: within(),
                                      headers: { "X-CSRF-Token": token.content, "Accept": "application/json" } })
         .then(function (r) { if (!r.ok) throw new Error(); return r.json(); })
         .then(function (j) {
@@ -218,7 +221,14 @@
           var socket = new WebSocket(scheme + window.location.host + "/cable?ticket=" + encodeURIComponent(j.ticket),
                                      ["actioncable-v1-json"]);
           var chat = JSON.stringify({ channel: "ChatChannel", id: j.id });
+          // The server says something every 3 seconds. A phone that changes network isn't told that its connection
+          // is gone: one silent for 10 seconds is, and another is made.
+          var quiet;
+          function lost() { clearTimeout(quiet); socket.onmessage = socket.onclose = null; socket.close(); live = false; later(); }
+          function heard() { clearTimeout(quiet); quiet = setTimeout(lost, 10000); }
+          heard();
           socket.onmessage = function (e) {
+            heard();
             var m;
             try { m = JSON.parse(e.data); } catch (x) { return; }
             if (m.type === "welcome") {
@@ -229,7 +239,7 @@
               refresh();
             }
           };
-          socket.onclose = function () { live = false; later(); };
+          socket.onclose = lost;
         })
         .catch(later);
     }

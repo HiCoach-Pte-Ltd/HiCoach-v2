@@ -95,7 +95,7 @@ void main() {
     for (final text in [
       'Waiting for Daniel',
       'Wednesdays at 7:00 am',
-      'Tennis lesson with Daniel Reyes\nChloe, 1 h',
+      'Tennis with Daniel\nChloe, 1 h',
       "If someone else is confirmed for this "
           "time first, you'll be told and can pick another time.",
       'First lesson',

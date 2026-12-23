@@ -35,19 +35,22 @@ module Api
           render json: { session: ::Payments::AppSession.payment(@approval.start(shown_cents: params[:shown_cents]), amount_cents: @approval.amount_cents) }
         end
 
-        # POST ... {intent_id}: Airwallex's screen finished; check with Airwallex and record it. next: the approval
-        # screen of another place this login is joining the class with, which hicoach.app's page goes on to as well.
+        # POST ... {intent_id}: Airwallex's screen finished; check with Airwallex and record it. notice: what was held
+        # or paid. next: the approval screen of another of their lessons the bank wants to approve, or of another place
+        # this login is joining the class with, which hicoach.app's page goes on to as well.
         def create
-          @approval.finish(params[:intent_id])
-          place = @approval.next_place if params[:kind] == "class_places"
-          render json: { done: true, next: place && { api_path: ::Student::App::PaymentScreen.path(place) } }.compact
+          payment = @approval.finish(params[:intent_id])
+          paid = @approval.paid_cents(payment)
+          following = params[:kind] == "class_places" ? @approval.next_place : @approval.next_lesson
+          render json: { done: true, notice: paid ? ::Student::CardPage.paid_line(paid) : @approval.approved_line(payment),
+                         next: following && { api_path: ::Student::App::PaymentScreen.path(following) } }.compact
         end
 
         private
 
         def find_approval
           @approval = ::Student::App::PaymentScreen.find(params[:kind], params[:id], current_user, now: Time.current) if ::Payments.on?
-          not_found unless @approval
+          not_found("payment_not_yours") unless @approval
         end
       end
     end
