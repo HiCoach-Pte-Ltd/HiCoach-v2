@@ -12,6 +12,7 @@ import '../../core/layout/wide_layout.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/models/lesson_card.dart' show LessonStatus;
+import '../../core/models/short_name.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/section_label.dart';
@@ -45,16 +46,6 @@ import 'student_report.dart';
 import 'until_picker_sheet.dart';
 import 'weather_sheet.dart';
 import 'waive_section.dart';
-
-/// What a lesson action says while its journey is built later. Keyed by the
-/// action's code; the routes `Routes.lessonLater` use it.
-String lessonLaterMessage(String action) {
-  final what = switch (action) {
-    'message' => 'Messaging',
-    _ => 'This',
-  };
-  return '$what is coming in a later update.';
-}
 
 /// One lesson of the coach (design/canvas/project/Lesson-details,
 /// Reschedule-sent, Reschedule-accepted and Late-cancel-waive). Shows what the
@@ -129,9 +120,8 @@ bool _isSignOut(Object? error) => error is ApiError && error.status == 401;
 /// "Lisa" from "Lisa Moh". A lesson link's "New student" is a placeholder,
 /// not a name: it reads "the student" (issue #258), so a line that starts
 /// with it goes through [_sentence].
-String _firstName(String name) => name == 'New student'
-    ? 'the student'
-    : name.trim().split(RegExp(r'\s+')).first;
+String _firstName(String name) =>
+    name == 'New student' ? 'the student' : shortName(name);
 
 /// [text] with a capital first letter: "the student books the court" reads
 /// "The student books the court".
@@ -233,6 +223,16 @@ class _Body extends ConsumerWidget {
       ],
     );
 
+    // Nothing to show takes no room: an empty child would double the gap.
+    final hasActions = actions.actions.isNotEmpty;
+    final notes = _Notes(
+      notes: details.notes,
+      student: student,
+      onRequest:
+          card.status == LessonStatus.waitingForCoach &&
+          _bookingRequests(ref.watch(requestsProvider), card.id).isNotEmpty,
+    );
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: HiCoachShape.space16,
@@ -255,7 +255,7 @@ class _Body extends ConsumerWidget {
             disagreement: disagreement,
             form: details.disagree,
           ),
-        if (!waiting) actions,
+        if (!waiting && hasActions) actions,
         if (card.status == LessonStatus.waitingForCoach)
           _AnswerBooking(lessonId: card.id),
         if (waiting)
@@ -299,14 +299,8 @@ class _Body extends ConsumerWidget {
             reschedule.status == RescheduleStatus.accepted &&
             reschedule.lines.isNotEmpty)
           _WhatChanged(lines: reschedule.lines),
-        if (waiting) actions,
-        _Notes(
-          notes: details.notes,
-          student: student,
-          onRequest:
-              card.status == LessonStatus.waitingForCoach &&
-              _bookingRequests(ref.watch(requestsProvider), card.id).isNotEmpty,
-        ),
+        if (waiting && hasActions) actions,
+        if (notes.isNotEmpty) notes,
         if (details.edit != null)
           Align(
             alignment: Alignment.centerLeft,
@@ -623,18 +617,44 @@ List<CoachRequest> _bookingRequests(
 
 /// Accept or Decline for a booking still waiting, as on the Requests tab. A
 /// request that isn't on that list (a weekly one, or just answered) shows
-/// nothing.
-class _AnswerBooking extends ConsumerWidget {
+/// nothing. The requests pop-up keeps the list all day, so it can be older than
+/// this booking: it is read again as the lesson opens.
+class _AnswerBooking extends ConsumerStatefulWidget {
   const _AnswerBooking({required this.lessonId});
 
   final String lessonId;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_AnswerBooking> createState() => _AnswerBookingState();
+}
+
+class _AnswerBookingState extends ConsumerState<_AnswerBooking> {
+  bool _askedAgain = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      // One already on its way is new enough.
+      if (!ref.read(requestsProvider).isLoading) {
+        ref.invalidate(requestsProvider);
+      }
+      setState(() => _askedAgain = true);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final requests = ref.watch(requestsProvider);
-    final found = _bookingRequests(requests, lessonId);
+    final found = _bookingRequests(requests, widget.lessonId);
     if (found.isNotEmpty) {
       return RequestCardList(requests: found, onLesson: true);
+    }
+    if (!_askedAgain || requests.isLoading) {
+      return Center(
+        child: CircularProgressIndicator(color: context.colors.emerald700),
+      );
     }
     if (!requests.hasError || _isSignOut(requests.error)) {
       return const SizedBox.shrink();
@@ -1063,6 +1083,11 @@ class _Notes extends StatelessWidget {
   /// student's note on it.
   final bool onRequest;
 
+  bool get isNotEmpty =>
+      notes.private != null ||
+      notes.forStudent != null ||
+      (notes.fromStudent != null && !onRequest);
+
   @override
   Widget build(BuildContext context) {
     final rows = <Widget>[
@@ -1096,7 +1121,6 @@ class _Notes extends StatelessWidget {
           text: notes.fromStudent!,
         ),
     ];
-    if (rows.isEmpty) return const SizedBox.shrink();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: HiCoachShape.space8,

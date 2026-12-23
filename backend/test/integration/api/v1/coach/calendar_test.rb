@@ -301,6 +301,7 @@ class CoachCalendarApiTest < ActionDispatch::IntegrationTest
       delete "/api/v1/coach/calendar", headers: auth(:daniel)
       assert_response :ok
       assert_equal [ true, false ], [ page["available"], page["connected"] ]
+      assert_equal [ "Google Calendar disconnected.", false ], page.values_at("notice", "lessons_left")
       assert_equal [ refresh ], google.revoked
       assert_empty daniel.calendar_busy_blocks
     end

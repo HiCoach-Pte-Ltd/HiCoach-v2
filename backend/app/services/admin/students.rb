@@ -150,7 +150,7 @@ module Admin
         packages = PackagePurchase.packages.where(payer: user, status: "paid", paid_at: range).sum(:charged_cents)
         taken = CardDispute.left_joins(:card_payment, :package_purchase, :class_month).where(opened_at: range)
                            .where("card_payments.payer_id = :id OR package_purchases.payer_id = :id OR class_months.payer_id = :id", id: user.id)
-                           .select(&:money_taken?).sum(&:amount_cents)
+                           .select { _1.money_taken? && !_1.nothing_bought? }.sum(&:amount_cents)
         months = ClassMonth.paid.where(payer: user, paid_at: range).sum(:amount_cents)
         back = CardRefund.where.not(status: "failed").left_joins(:card_payment, :class_month, :package_purchase).where(updated_at: range)
                          .where("card_payments.payer_id = :id OR class_months.payer_id = :id OR " \
@@ -159,11 +159,13 @@ module Admin
         charges + packages + months - taken - back
       end
 
-      # How a lesson was or will be paid: "S$80 charged", "1 h of credit", "S$80 owed", or nil.
+      # How a lesson was or will be paid: "S$80 charged", "1 h of credit, S$80 held", "S$80 owed", or nil.
       def paid_line(lesson)
         parts = []
         parts << "#{Copy.duration(lesson.reserved_credit_minutes)} of credit" if lesson.reserved_credit_minutes.positive? && !Credits::Settle.gone_back?(lesson)
         charged = CardPayment.taken(lesson)
+        held = lesson.card_payments.find(&:held?) unless charged
+        parts << "#{Copy.money(held.amount_cents)} held" if held
         parts << "#{Copy.money(charged.charged_cents)} charged" if charged
         parts << "#{Copy.money(charged.refunded_cents)} given back" if charged&.refunded_cents&.positive?
         unpaid = lesson.unpaid_charge
