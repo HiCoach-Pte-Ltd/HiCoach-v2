@@ -25,6 +25,9 @@
 # - An unpaid lesson whose late payment got as far as the hold (Airwallex stopped answering before
 #   the money was taken) has it taken.
 #
+# Before any of it, Airwallex is asked about each of their payments that waits for the student's bank
+# (Payments::AskApprovals), so a lesson the student approved isn't called unpaid because the message about it was lost.
+#
 # When Airwallex can't be reached, that lesson is left as it is for the next run. So is one that fails for another
 # reason, which is reported; the rest are still charged.
 class CardChargesJob < ApplicationJob
@@ -34,6 +37,8 @@ class CardChargesJob < ApplicationJob
     return unless Payments.on?
 
     now = Time.current
+    over = Lesson.where(ends_at: ..now).or(Lesson.where(status: "cancelled"))
+    @asked = Payments::AskApprovals.new(CardPayment.where(lesson_id: over.select(:id)), now: now)
     finish_lessons(now)
     charge_cancellations(now)
     finish_late_payments(now)
@@ -44,6 +49,8 @@ class CardChargesJob < ApplicationJob
   def finish_lessons(now)
     ended = Lesson.where(status: "confirmed", ends_at: ..now)
     ended.where.not(id: NoShowReport.waiting.for_lessons.select(:lesson_id)).find_each do |lesson|
+      next if @asked.wait?(lesson, since: lesson.ends_at)
+
       charge = Payments::Charge.new(lesson, now: now)
       # Under the coach's lock, as credit that arrives is given to booked lessons under it
       # (Credits::TopUp): the lesson's credit is settled by one or the other, never both at once.
@@ -71,6 +78,7 @@ class CardChargesJob < ApplicationJob
     Payments::Charge.cancellations_owed.includes(:cancellation).find_each do |lesson|
       # A free lesson's cancellation isn't charged.
       next unless lesson.cancellation.charged?
+      next if @asked.wait?(lesson, since: lesson.cancellation.cancelled_at)
 
       # Not charged only when the card couldn't be held, or said no: then it is owed, as a lesson's is.
       owe(lesson, Payments::Charge.new(lesson, now: now).call, now)

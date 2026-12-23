@@ -107,16 +107,16 @@ class CardChargesJobTest < ActiveJob::TestCase
     end
   end
 
-  test "a card replaced during the lesson, the money already taken on the old one: it ends owed, and that money pays it" do
+  test "a card replaced during the lesson, the money already taken on the old one: that money pays it, and it is never owed" do
     booked = lesson
     with_payments do |fake|
       payment = card_replaced_during(booked, fake)
       fake.intent_becomes(payment.intent_id, "SUCCEEDED")
-      assert_ends_owed(booked, payment, fake)
+      run_at("2026-12-15 11:05")
+      assert_equal [ "completed", "charged", nil ], [ booked.reload.status, payment.reload.status, booked.unpaid_charge ]
 
-      # Airwallex's message about it arrives.
+      # Airwallex's message about it arrives after all.
       Payments::Sync.new(payment, now: t("2026-12-15 11:10")).call
-      assert_equal [ "charged", true ], [ payment.reload.status, booked.unpaid_charge.reload.paid? ]
       assert_equal [ [ 7612 ], [] ], [ CoachEarning.where(lesson: booked).pluck(:amount_cents), fake.held ]
     end
   end

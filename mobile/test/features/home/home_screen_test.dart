@@ -990,6 +990,28 @@ void main() {
       );
     });
 
+    testPhone('what is over sits under Earlier today, below what is on', (
+      t,
+    ) async {
+      final json = home({
+        'today.group_classes': [classCard()],
+      });
+      double y(String text) => t.getTopLeft(find.text(text)).dy;
+
+      // 10:30 am: the 9 am lesson is over, the 11 am one and the class aren't.
+      final app = appWith(json, now: DateTime.utc(2026, 12, 12, 2, 30));
+      await app.pump(t);
+      expect(y('11:00 am'), lessThan(y("Beginners' clinic")));
+      expect(y("Beginners' clinic"), lessThan(y('Earlier today')));
+      expect(y('Earlier today'), lessThan(y('9:00 am')));
+    });
+
+    testPhone('with everything over, the day has no Earlier today', (t) async {
+      await appWith(home(), now: DateTime.utc(2026, 12, 12, 12)).pump(t);
+      expect(find.text('9:00 am'), findsOneWidget);
+      expect(find.text('Earlier today'), findsNothing);
+    });
+
     testPhone('once the lessons are over, the 3 pm class is Next', (t) async {
       await appWith(
         home({
