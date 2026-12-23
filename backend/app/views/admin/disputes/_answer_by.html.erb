@@ -1,0 +1,8 @@
+<%# The day to answer by, and how near it is while HiCoach still has to answer. %>
+<% if dispute.respond_by %>
+  <% if dispute.needs_answer? %>
+    <% days = (dispute.respond_by.to_date - Date.current).to_i %>
+    <% near = if dispute.respond_by.past? then "Too late" elsif days.zero? then "Today" elsif days == 1 then "Tomorrow" end %>
+  <% end %>
+  <% if near %><strong class="admin-danger"><%= near %></strong><br><% end %><%= sg_time(dispute.respond_by) %>
+<% end %>

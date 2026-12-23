@@ -246,6 +246,24 @@ void main() {
     expect(find.text('Cancel'), findsOneWidget);
   });
 
+  testPhone('skipping a lesson that costs a penalty point says so first', (
+    t,
+  ) async {
+    await pumpLesson(t);
+    await t.tap(find.text('Skip a week'));
+    await t.pumpAndSettle();
+    const line =
+        'You get 1 penalty point for Sat 12 Dec, because the lesson is less '
+        'than 24 hours away.';
+    expect(find.text(line), findsNothing);
+    await t.tap(find.text('Sat 19 Dec'));
+    await t.pump();
+    expect(find.text(line), findsNothing);
+    await t.tap(find.text('Sat 12 Dec'));
+    await t.pump();
+    expect(find.text(line), findsOneWidget);
+  });
+
   testPhone('a lesson in place of a skipped one says which', (t) async {
     const line = "Instead of Chloe's Sat 26 Dec lesson, which was skipped.";
     await pumpLesson(t, change: (j) => j['make_up_line'] = line);

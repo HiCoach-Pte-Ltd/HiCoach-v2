@@ -18,6 +18,8 @@ namespace :v1 do
     scrub = Import::V1::ContactScrub.from(ENV)
 
     Import::V1::Source.connect!(url: url)
+    newest = Import::V1::Source.newest
+    puts "The last booking or message in this copy of v1: #{newest ? "#{Copy.day_time(newest)} #{newest.year}" : 'none'}. Older than the moment v1 stopped? Then it's the wrong copy."
     puts Import::V1::Run.call(write: ENV["WRITE"] == "1", test_accounts: Import::V1::People::TEST_ACCOUNTS + extra, scrub: scrub)
   rescue Import::V1::Source::NotReadOnly, Import::V1::Run::AlreadyImported, Import::V1::Run::Stopped, Import::V1::Quiet::Reached,
          Import::V1::ContactScrub::Refused => error
@@ -131,6 +133,18 @@ namespace :v1 do
     result = Import::V1::Checks.call
     puts result
     exit 1 unless result.go?
+  rescue Import::V1::Source::NotReadOnly, Import::V1::Checks::NothingImported => error
+    abort error.message
+  end
+
+  # After a rehearsal's import: whose credit in v1 the import left behind, how much and why (Import::V1::CreditLeft).
+  # Ids only, as what a job prints is kept in the server's log. Writes nothing.
+  #   V1_DATABASE_URL=postgres://... bin/rails v1:credit_left
+  desc "List the credit in v1 that didn't move, by v1 and v2 ids"
+  task credit_left: :environment do
+    url = ENV["V1_DATABASE_URL"].presence || abort("Give the restored copy of v1's database: V1_DATABASE_URL=postgres://...")
+    Import::V1::Source.connect!(url: url)
+    puts Import::V1::CreditLeft.list
   rescue Import::V1::Source::NotReadOnly, Import::V1::Checks::NothingImported => error
     abort error.message
   end

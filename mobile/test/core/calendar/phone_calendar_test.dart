@@ -307,5 +307,19 @@ void main() {
         });
       },
     );
+
+    test('taking the HiCoach calendar away says whether only one this iPhone '
+        'knows by its id may go', () async {
+      answer = (_) => null;
+      await phone.removeHiCoachCalendar();
+      await phone.removeHiCoachCalendar(keptOnly: true);
+      expect(
+        [for (final c in calls) c.arguments],
+        [
+          {'kept_only': false},
+          {'kept_only': true},
+        ],
+      );
+    });
   });
 }
