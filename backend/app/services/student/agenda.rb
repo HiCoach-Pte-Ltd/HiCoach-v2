@@ -40,16 +40,21 @@ module Student
     # Lesson links still open that this login may confirm: sent to them, or claimed by them.
     def open_links
       @open_links ||= begin
-        # Only links that can still be open (LessonLinks::Page.open?): the answered ones stay for good.
-        mine = LessonLink.left_joins(:lesson, :recurring_series)
-                         .where("lessons.status = 'waiting_for_student' OR recurring_series.status = ?", LessonLinks::Page::OPEN_SERIES)
-                         .where("lesson_links.claimed_by_id = :id OR lessons.payer_id = :id OR recurring_series.payer_id = :id",
-                                id: @user.id)
-                         .includes(:coach_profile, :recurring_series, :lesson)
+        mine = waiting_links.where("lesson_links.claimed_by_id = :id OR lessons.payer_id = :id OR recurring_series.payer_id = :id", id: @user.id)
         mine.select do |link|
           lesson = link.first_lesson
           LessonLinks::Page.open?(link, lesson, @now) && LessonLinks::Page.for_user?(link, lesson, @user)
         end.sort_by { _1.first_lesson.starts_at }
+      end
+    end
+
+    # Lesson links for a child of theirs that wait for the other parent, who pays: this login sees them and can't answer.
+    def other_parents_links
+      @other_parents_links ||= begin
+        children = Family.child_ids(@user)
+        theirs = waiting_links.where(lessons: { learner_id: children }).or(waiting_links.where(recurring_series: { learner_id: children }))
+        theirs.select { LessonLinks::Page.open?(_1, _1.first_lesson, @now) && LessonLinks::Page.other_parent(_1, _1.first_lesson, @user) }
+              .sort_by { _1.first_lesson.starts_at }
       end
     end
 
@@ -111,6 +116,12 @@ module Student
     end
 
     private
+
+    # Only links that can still be open (LessonLinks::Page.open?): the answered ones stay for good.
+    def waiting_links
+      LessonLink.left_joins(:lesson, :recurring_series).includes(:coach_profile, :recurring_series, :lesson)
+                .where("lessons.status = 'waiting_for_student' OR recurring_series.status = ?", LessonLinks::Page::OPEN_SERIES)
+    end
 
     # { coach id => their credit }, read once for every coach: Home has a card for each.
     def credits

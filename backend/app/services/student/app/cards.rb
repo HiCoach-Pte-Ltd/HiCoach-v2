@@ -33,6 +33,11 @@ module Student
           .merge(kind: "lesson_link", id: link.display_code, **web_path("/l/#{link.display_code}"))
       end
 
+      # The same, sent to the child's other parent: "Waiting for Lisa".
+      def other_parents_link(link)
+        link(link).merge(state: "waiting_for_coach", line: nil, status: "Waiting for #{Copy.first_name(link.first_lesson.payer.name)}")
+      end
+
       # The coach asks to move it: "Move to Mon 14 Dec, 5:00 pm?"
       def coach_move(request)
         lesson(request.lesson, state: "waiting_for_you", line: "Move to #{new_time(request)}?")

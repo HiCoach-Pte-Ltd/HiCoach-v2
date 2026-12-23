@@ -92,6 +92,11 @@ module Student
                            @agenda.coach_moves.map { cards.coach_move(_1) }
     end
 
+    # Lessons sent to the child's other parent, under who they wait for: { "Waiting for Lisa" => cards }.
+    def waiting_for_parent
+      @waiting_for_parent ||= @agenda.other_parents_links.map { cards.other_parents_link(_1) }.group_by { _1[:status] }
+    end
+
     # The student's own requests the coach hasn't answered: bookings, weekly lessons, new times.
     def waiting_for_coach
       @waiting_for_coach ||= @agenda.requests.map { cards.request(_1) } + @agenda.own_moves.map { cards.own_move(_1) }
@@ -122,7 +127,7 @@ module Student
 
     # Nothing booked, nothing waiting and no coach yet.
     def empty?
-      waiting_lists.empty? && @agenda.upcoming.empty? && waiting_for_you.empty? && waiting_for_coach.empty? && skipped_weeks.empty? && coaches.empty?
+      waiting_lists.empty? && @agenda.upcoming.empty? && waiting_for_you.empty? && waiting_for_parent.empty? && waiting_for_coach.empty? && skipped_weeks.empty? && coaches.empty?
     end
 
     # Their packages with this coach that can still renew (Packages::Renew), with the switch for it.

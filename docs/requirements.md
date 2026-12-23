@@ -3136,6 +3136,11 @@ Accepting in the app, built 16 Dec 2026 (Recommended: Claude's choice, 16 Dec 20
 - A lesson that can no longer be answered shows how it stands in the link page's words, with no Accept or Decline.
 - A decline sent twice by the same person answers as the first did, and the coach is told once.
 
+A lesson sent to one of a child's two parents (Recommended: Claude's choice, 23 Dec 2026):
+
+- The other parent sees it too, as they see all of the child's lessons: under "Waiting for Lisa" on hicoach.app's Home, and in Lessons with "Waiting for Lisa". Until then it wasn't there, and a week of a weekly lesson that credit didn't cover went from their Home while it waited for the parent who pays.
+- It opens the lesson with "Daniel sent this lesson to Lisa. Only Lisa can accept or decline it, because Lisa pays for it.", in place of asking them to sign in with another account.
+
 Where the rules above are silent (Recommended: Claude's choice, 12 Dec 2026):
 
 - Who may decline: whoever may accept the link. For a new student's link nobody has claimed yet, that is anyone signed in who opens it, as for accepting.

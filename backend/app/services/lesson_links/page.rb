@@ -37,6 +37,13 @@ module LessonLinks
       true
     end
 
+    # The one who pays, when the link is for a child of this login's and waits for the child's other parent; else nil.
+    def self.other_parent(link, lesson, user)
+      return if user.nil? || user.id == link.coach_profile.user_id || for_user?(link, lesson, user)
+
+      lesson.payer if lesson.payer_id && Family.child_ids(user).include?(lesson.learner_id)
+    end
+
     attr_reader :link, :lesson, :coach
 
     def initialize(link, user, now:)
@@ -71,7 +78,7 @@ module LessonLinks
       {
         waiting: heading,
         yours: "Your lesson link",
-        other_account: "This link is for another account",
+        other_account: other_parent ? "Waiting for #{other_parent}" : "This link is for another account",
         confirmed: @link.recurring_series ? "Your weekly lesson is booked" : "Your lesson is booked",
         booked: "This lesson is booked",
         taken: "This time has been taken",
@@ -96,8 +103,7 @@ module LessonLinks
     def intro
       {
         yours: "This is what your student sees. They sign in and accept or decline it here.",
-        other_account: "#{coach_first_name} sent this lesson to another HiCoach account. Sign out, then sign in with " \
-                       "the account it was sent to.",
+        other_account: other_account_line,
         booked: "Sign in with the account that booked it to see the details.",
         taken: "Someone else booked this time before it was confirmed. Pick a new time on #{coach_first_name}'s " \
                "booking page.",
@@ -105,6 +111,13 @@ module LessonLinks
         declined: declined_intro,
         cancelled: cancelled_intro
       }[state]
+    end
+
+    # "Lisa", when it waits for the child's other parent; else nil.
+    def other_parent
+      return @other_parent if defined?(@other_parent)
+
+      @other_parent = self.class.other_parent(@link, @lesson, @user)&.then { Copy.first_name(_1.name) }
     end
 
     # Label and value pairs for the lesson.
@@ -423,6 +436,14 @@ module LessonLinks
 
       series = @link.recurring_series
       @ending = series && Series::Ending.summary(series, from: series.first_starts_at)
+    end
+
+    def other_account_line
+      if other_parent
+        "#{coach_first_name} sent this #{noun} to #{other_parent}. Only #{other_parent} can accept or decline it, because #{other_parent} pays for it."
+      else
+        "#{coach_first_name} sent this lesson to another HiCoach account. Sign out, then sign in with the account it was sent to."
+      end
     end
 
     def find_state
