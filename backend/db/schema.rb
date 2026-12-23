@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_24_033000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_24_080000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -188,6 +188,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_033000) do
     t.integer "credit_minutes", default: 0, null: false
     t.integer "credit_cents", default: 0, null: false
     t.uuid "class_month_id"
+    t.datetime "taken_at"
+    t.datetime "returned_at"
     t.index ["airwallex_id"], name: "index_card_disputes_on_airwallex_id", unique: true
     t.index ["card_payment_id"], name: "index_card_disputes_on_card_payment_id"
     t.index ["class_month_id"], name: "index_card_disputes_on_class_month_id"
@@ -237,6 +239,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_033000) do
     t.integer "by_hand_cents", default: 0, null: false
     t.string "earlier_ids", default: [], null: false, array: true
     t.datetime "failed_at"
+    t.datetime "sent_at"
     t.index ["airwallex_id"], name: "index_card_refunds_on_airwallex_id", unique: true
     t.index ["card_payment_id"], name: "index_card_refunds_on_card_payment_id"
     t.index ["class_month_id"], name: "index_card_refunds_on_class_month_id"

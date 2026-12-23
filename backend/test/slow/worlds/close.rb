@@ -44,8 +44,27 @@ module Close
     taken_back = @bank.book.values.sum(&:disputed)
     cash = sums["taken"][0] - sums["given back"][0] - sums["paid out"][0] - taken_back
     wrong!("CLOSE Airwallex's balance #{@bank.balance} isn't taken - given back - paid out - disputed = #{cash}") if cash != @bank.balance
+    check_months
     check_all(full: true)
     puts "CLOSE seed #{SEED}: " + sums.map { |k, (a, b)| "#{k} #{a}/#{b}" }.join(", ") + ", disputed #{taken_back}, balance #{@bank.balance}"
+  end
+
+  # The panel's Month page (Admin::MonthFigures) for each month: its three parts agree, and what moved is what Airwallex's
+  # own list has for that month, to the cent.
+  def check_months
+    lines = @bank.quietly { @bank.transactions(from: Time.at(0)) }
+    first, last = Admin::MonthFigures.first_month, now.to_date.beginning_of_month
+    (first..last).select { _1.day == 1 }.each do |month|
+      figures = Admin::MonthFigures.new(month, now: now)
+      theirs = lines.select { _1.at.in_time_zone.to_date.beginning_of_month == month }
+      sum = ->(*types) { theirs.select { types.include?(_1.type) }.sum(&:amount_cents) }
+      ours = figures.moved.to_h { [ _1.key, _1.cents ] }
+      pairs = { "paid_in" => sum.("PAYMENT"), "refunded" => sum.("REFUND", "REFUND_FAILURE"), "disputed" => sum.("DISPUTE", "DISPUTE_REVERSAL"),
+                "paid_out" => sum.("PAYOUT", "PAYOUT_FAILURE"), "moved_cost" => -theirs.sum(&:fee_cents) }
+      pairs.each { |key, cents| wrong!("MONTH #{month} #{key}: #{ours[key]} on the page, #{cents} at Airwallex") if ours[key] != cents }
+      wrong!("MONTH #{month} the page's parts differ by #{figures.unexplained_cents}") unless figures.unexplained_cents.zero?
+      puts "MONTH #{month} #{(figures.own + figures.moved + figures.held).map { "#{_1.key} #{_1.cents}" }.join(', ')}"
+    end
   end
 end
 Sim.include(Close)
