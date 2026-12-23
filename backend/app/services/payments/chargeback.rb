@@ -301,7 +301,7 @@ module Payments
       elsif dispute.refunded_cents.positive? then "#{Copy.money(dispute.refunded_cents)} is recorded already, and HiCoach finds no other refund of this payment at Airwallex."
       # Whether Airwallex lists the refunds made in its web app isn't known yet, so this never says that there is none.
       else "HiCoach finds no refund of this payment at Airwallex since the enquiry came, so nothing is recorded. Look in Airwallex's web app. " \
-           "If the refund is there, don't make it again: tell Joshua. If it isn't, make it there and press this again."
+           "If the refund is there, don't make it again: tell Joshua. If it isn't, make it there and press \"Record the refund\" again."
       end
     end
 

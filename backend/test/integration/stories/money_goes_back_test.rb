@@ -420,7 +420,7 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
       taught
       dispute(%w[RFI ACCEPTED])
       assert_equal "HiCoach finds no refund of this payment at Airwallex since the enquiry came, so nothing is recorded. Look in Airwallex's web app. " \
-                   "If the refund is there, don't make it again: tell Joshua. If it isn't, make it there and press this again.", record_refund
+                   "If the refund is there, don't make it again: tell Joshua. If it isn't, make it there and press \"Record the refund\" again.", record_refund
       refund = refund_in_web_app(PRICE, state: "RECEIVED")
       assert_equal "Airwallex is still sending this refund. Try again once Airwallex shows it as accepted.", record_refund
       @airwallex.refund_becomes(refund, "FAILED")
@@ -461,6 +461,8 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
       assert_equal fee_taken - 4000, in_wallet(t("2026-12-17 14:00"))
       assert_equal [ "S$80 charged to your card, S$40 went back", "S$80 (S$40 of it off the coach's wallet)" ], [ student_payment, staff_read_of_dispute ]
       refund_in_web_app(4000)
+      get "/admin/disputes/#{CardDispute.sole.id}/refunds"
+      assert_select ".admin-hint", /S\$40 is recorded already\./
       record_refund
       assert_equal fee_taken - PRICE, in_wallet(t("2026-12-17 15:00"))
       assert_equal fee, hicoach_keeps(@airwallex)

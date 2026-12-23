@@ -53,7 +53,7 @@
           <td><%= dispute.standing %>
             <% if dispute.refund_recorded_at %><br><span class="admin-muted">Recorded by <%= dispute.refund_recorded_by.name %>, <%= sg_time(dispute.refund_recorded_at) %></span><% end %>
             <% if @approver && dispute.refund_to_record? %>
-              <br><%= link_to "Record the refund", refunds_admin_dispute_path(dispute), class: "admin-button admin-button-secondary" %>
+              <br><%= link_to "Record the refund", refunds_admin_dispute_path(dispute) %>
             <% end %></td>
           <td><%= dispute.airwallex_id %></td>
         </tr>
