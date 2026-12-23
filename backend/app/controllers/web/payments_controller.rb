@@ -11,8 +11,8 @@ module Web
     # Each start opens a payment with Airwallex, so they are limited more tightly than pages.
     STARTS_A_MINUTE = 10
 
-    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { connection }, with: -> { slow_down }, only: :show
-    rate_limit to: STARTS_A_MINUTE, within: 1.minute, by: -> { connection }, name: "pay",
+    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { visitor }, with: -> { slow_down }, only: :show
+    rate_limit to: STARTS_A_MINUTE, within: 1.minute, by: -> { visitor }, name: "pay",
                with: -> { render json: { error: Copy.refusal("slow_down") }, status: :too_many_requests },
                only: %i[setup create]
 

@@ -4,6 +4,7 @@
 class AppleLinkJob < ApplicationJob
   self.log_arguments = false # the code from Apple
 
+  limits_concurrency(**ONE_AT_A_TIME)
   retry_on(Identity::AppleLinks::Unavailable, wait: 30.seconds, attempts: 3) { |_job, error| Rails.error.report(error, handled: true) }
 
   def perform(user_id, client_id, code, redirect_uri) = Identity::AppleLinks.keep(user_id, client_id, code, redirect_uri)

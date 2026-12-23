@@ -302,6 +302,23 @@ class WebExplorePagesTest < ActionDispatch::IntegrationTest
     assert_select "h1", "Try again in a minute"
   end
 
+  # A phone network puts many people behind one address.
+  test "someone signed in isn't held up by the others at their address, and has a limit of their own" do
+    store = ActiveSupport::Cache::MemoryStore.new
+    users(:lisa).update!(password: "correct-horse", whatsapp_number: "+6591234567")
+    post "/auth/password", params: { email: users(:lisa).email, password: "correct-horse", return_to: "/home" }
+    assert_redirected_to "/home"
+    stranger = open_session
+    ActionController::Base.cache_store.stub(:increment, ->(*args, **options) { store.increment(*args, **options) }) do
+      (Web::BaseController::REQUESTS_A_MINUTE + 1).times { stranger.get "/explore" }
+      assert_equal 429, stranger.response.status
+      Web::BaseController::REQUESTS_A_MINUTE.times { get "/explore" }
+      assert_response :ok
+      get "/explore"
+      assert_response :too_many_requests
+    end
+  end
+
   test "one home's IPv6 addresses count as one, and the home next door isn't held up" do
     store = ActiveSupport::Cache::MemoryStore.new
     from = ->(address) { get "/explore", env: { "REMOTE_ADDR" => address } }
