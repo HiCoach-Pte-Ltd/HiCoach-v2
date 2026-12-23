@@ -25,8 +25,10 @@
       <li>
         <a class="web-row-link" href="<%= path %>">
           <%= icon(icon_name) %>
-          <span class="web-row-name"><%= row[:label] %></span>
-          <% if row[:line] %><span class="web-row-value"><%= row[:line] %></span><% end %>
+          <span class="web-row-words">
+            <span class="web-row-name"><%= row[:label] %></span>
+            <% if row[:line] %><span class="web-row-value"><%= row[:line] %></span><% end %>
+          </span>
           <span class="web-row-chevron"><%= icon(:chevron) %></span>
         </a>
       </li>
