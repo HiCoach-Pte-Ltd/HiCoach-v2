@@ -16,6 +16,7 @@ import '../../core/widgets/avatar.dart';
 import '../../core/widgets/class_card.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/focus_ring.dart';
+import '../../core/widgets/ink_band.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/lesson_card.dart';
 import '../../core/widgets/new_lesson_button.dart';
@@ -255,22 +256,12 @@ class _Header extends StatelessWidget {
     // between the photo and the bell, so it goes under them, and Invite goes
     // under New lesson.
     final large = HcLayout.largeTextOf(context);
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.fromLTRB(
-        HiCoachShape.space20,
-        MediaQuery.paddingOf(context).top + HiCoachShape.space16,
-        HiCoachShape.space20,
-        HiCoachShape.space16,
+    return HcInkBand(
+      padding: const EdgeInsets.symmetric(
+        horizontal: HiCoachShape.space20,
+        vertical: HiCoachShape.space16,
       ),
-      decoration: BoxDecoration(
-        color: c.ink,
-        borderRadius: joined
-            ? null
-            : const BorderRadius.vertical(
-                bottom: Radius.circular(HiCoachShape.radiusLg),
-              ),
-      ),
+      joined: joined,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: HiCoachShape.space12,
