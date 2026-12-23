@@ -26,6 +26,16 @@
 #                               on v1_copy (switches the machine on if it is off)
 #   bash rehearsal.sh destroy   delete everything, after cutover (asks for a typed word)
 #
+# For cutover night, the same steps on the LIVE server (docs/deploy/live.md, "The night"). Added 23 Dec 2026, NOT run
+# for real; tried on Claude's machine against a stand-in for Google Cloud, with a made-up v1:
+#   bash rehearsal.sh live setup      the bucket, the key pair and the read-only login, in the live project
+#   bash rehearsal.sh live key        show the public half of its encryption key
+#   bash rehearsal.sh live load       load v1's last copy beside the live database, as a second one named v1_copy
+#   bash rehearsal.sh live import X   X is empty | dry | write | fill-dry | fill | check, on the live database
+#   bash rehearsal.sh live status     what exists
+#   bash rehearsal.sh live remove     delete the copy, its login, its keys and the bucket (asks for a typed word)
+# Without "live" as the first word this script never touches the live project.
+#
 # What it makes, all in Singapore (asia-southeast1), all named "rehearsal":
 #   - a private bucket for the encrypted backup file. Google deletes anything left in it after
 #     about 3 days (it can be a day late)
@@ -81,13 +91,49 @@ IMPORT_SA=$IMPORT_SA_NAME@$PROJECT.iam.gserviceaccount.com
 UPLOAD_SA=$UPLOAD_SA_NAME@$PROJECT.iam.gserviceaccount.com
 KEY_NAME="HiCoach rehearsal copy"
 
-SECRETS=(rehearsal-copy-private-key rehearsal-copy-public-key rehearsal-v1-reader-password
-  rehearsal-v1-database-url rehearsal-v2-database-password rehearsal-secret-key-base
+PRIVATE_KEY=rehearsal-copy-private-key
+PUBLIC_KEY=rehearsal-copy-public-key
+READER_PASSWORD=rehearsal-v1-reader-password
+V1_URL=rehearsal-v1-database-url
+SECRETS=("$PRIVATE_KEY" "$PUBLIC_KEY" "$READER_PASSWORD"
+  "$V1_URL" rehearsal-v2-database-password rehearsal-secret-key-base
   rehearsal-devise-jwt-secret-key rehearsal-ar-primary-key rehearsal-ar-deterministic-key
   rehearsal-ar-key-derivation-salt)
 # The ones the rehearsal site reads. It gets no other.
 SITE_SECRETS=(rehearsal-v2-database-password rehearsal-secret-key-base rehearsal-devise-jwt-secret-key
   rehearsal-ar-primary-key rehearsal-ar-deterministic-key rehearsal-ar-key-derivation-salt)
+
+# How the messages below name the command, and the place it works on.
+ME="bash rehearsal.sh"
+SITE_NAME="Rehearsal site"
+BUCKET_NAME=hicoach-rehearsal
+LIVE=0
+
+# The same names on the live server (docs/deploy/live.md). Its database machine has backups and other data on it, so
+# only the commands listed under "live" at the end of this file may run there.
+use_live() {
+  LIVE=1
+  ME="bash rehearsal.sh live"
+  SITE_NAME="Live server"
+  PROJECT=hicoach-live
+  BUCKET_NAME=hicoach-live-v1
+  INSTANCE=hicoach-live
+  SERVICE=hicoach-live-web
+  WORKER=hicoach-live-jobs
+  IMPORT_SA_NAME=hicoach-live-import
+  IMPORT_JOB=hicoach-live-import
+  IMPORT_SA=$IMPORT_SA_NAME@$PROJECT.iam.gserviceaccount.com
+  KEY_NAME="HiCoach live copy"
+  PRIVATE_KEY=live-copy-private-key
+  PUBLIC_KEY=live-copy-public-key
+  READER_PASSWORD=live-v1-reader-password
+  V1_URL=live-v1-database-url
+  # What this makes here. The live server's own secrets are only read, never made or deleted.
+  SECRETS=("$PRIVATE_KEY" "$PUBLIC_KEY" "$READER_PASSWORD" "$V1_URL")
+  SITE_SECRETS=(live-database-password live-secret-key-base live-devise-jwt-secret-key live-ar-primary-key
+    live-ar-deterministic-key live-ar-key-derivation-salt)
+  CLOUD_SQL=$PROJECT:$REGION:$INSTANCE
+}
 
 BUCKET=""
 WORK=""
@@ -124,13 +170,13 @@ start_up() {
   number=$(gcloud projects describe "$PROJECT" --format='value(projectNumber)')
   [ -n "$number" ] || halt "Couldn't read the project's number."
   # The project's number makes the bucket's name one nobody else has. It is not a secret.
-  BUCKET=hicoach-rehearsal-$number
+  BUCKET=$BUCKET_NAME-$number
 }
 
 need_tools() {
   local tool
   for tool in "$@"; do
-    have command -v "$tool" || halt "This Cloud Shell has no '$tool'. Tell Claude, with the output of: bash rehearsal.sh status"
+    have command -v "$tool" || halt "This Cloud Shell has no '$tool'. Tell Claude, with the output of: $ME status"
   done
 }
 
@@ -221,6 +267,9 @@ make_bucket() {
   printf '%s\n' '{"rule": [{"action": {"type": "Delete"}, "condition": {"age": 3}}]}' > "$WORK/lifecycle.json"
   gcloud storage buckets update "gs://$BUCKET" --lifecycle-file="$WORK/lifecycle.json" > /dev/null
 
+  # The live way has no upload link by hand.
+  [ "$LIVE" = 0 ] || return 0
+
   # by hand only: the account whose name signs the one-time upload link. It may add a file to the
   # bucket and nothing else: it can't read, list or delete.
   have gcloud iam service-accounts describe "$UPLOAD_SA" --project "$PROJECT" ||
@@ -242,11 +291,11 @@ make_bucket() {
 # gpg 2.4.4 only.
 make_key_pair() {
   step "The encryption key pair"
-  if secret_exists rehearsal-copy-private-key && secret_exists rehearsal-copy-public-key; then
+  if secret_exists "$PRIVATE_KEY" && secret_exists "$PUBLIC_KEY"; then
     say "The key pair is there already. It is not changed."
     return 0
   fi
-  secret_exists rehearsal-copy-private-key &&
+  secret_exists "$PRIVATE_KEY" &&
     halt "The private half exists without its public half. Tell Claude; don't delete anything."
   work_folder
   mkdir -m 700 "$WORK/gpg"
@@ -258,14 +307,14 @@ make_key_pair() {
     --quick-generate-key "$KEY_NAME" ed25519 cert,sign never 2> /dev/null
   print=$(gpg --homedir "$WORK/gpg" --batch --with-colons --list-keys 2> /dev/null |
     awk -F: '$1 == "fpr" { print $10; exit }')
-  [ -n "$print" ] || halt "Couldn't make the encryption key. Tell Claude, with the output of: bash rehearsal.sh status"
+  [ -n "$print" ] || halt "Couldn't make the encryption key. Tell Claude, with the output of: $ME status"
   gpg --homedir "$WORK/gpg" --batch --quiet --pinentry-mode loopback --passphrase '' \
     --quick-add-key "$print" cv25519 encr never 2> /dev/null
   gpg --homedir "$WORK/gpg" --batch --with-colons --list-keys 2> /dev/null | grep -q '^sub:' ||
-    halt "Couldn't make the encrypting half of the key. Tell Claude, with the output of: bash rehearsal.sh status"
+    halt "Couldn't make the encrypting half of the key. Tell Claude, with the output of: $ME status"
   gpg --homedir "$WORK/gpg" --batch --armor --pinentry-mode loopback --passphrase '' \
-    --export-secret-keys | keep_new_secret rehearsal-copy-private-key
-  gpg --homedir "$WORK/gpg" --batch --armor --export | keep_new_secret rehearsal-copy-public-key
+    --export-secret-keys | keep_new_secret "$PRIVATE_KEY"
+  gpg --homedir "$WORK/gpg" --batch --armor --export | keep_new_secret "$PUBLIC_KEY"
   gpgconf --homedir "$WORK/gpg" --kill gpg-agent > /dev/null 2>&1 || true
   rm -rf "$WORK/gpg"
 }
@@ -274,7 +323,7 @@ key_check() {
   work_folder
   mkdir -p "$WORK/look"
   chmod 700 "$WORK/look"
-  read_secret rehearsal-copy-public-key |
+  read_secret "$PUBLIC_KEY" |
     gpg --homedir "$WORK/look" --batch --with-colons --show-keys --fingerprint 2> /dev/null |
     awk -F: '$1 == "fpr" { print $10; exit }'
 }
@@ -284,7 +333,7 @@ show_public_key() {
   say "The public half of the encryption key. It is not a secret: it can only lock a file."
   say "Copy everything from the BEGIN line to the END line and paste it to Claude."
   say ""
-  read_secret rehearsal-copy-public-key
+  read_secret "$PUBLIC_KEY"
   say ""
   say "Key check: $(key_check)"
 }
@@ -330,9 +379,9 @@ print(addresses[0]["ipAddress"])' 2> /dev/null) ||
 }
 
 need_running() {
-  instance_exists || halt "The database machine isn't there. Run: bash rehearsal.sh setup"
+  instance_exists || halt "The database machine isn't there. $([ "$LIVE" = 1 ] && echo "It is made in docs/deploy/live.md, step 1." || echo "Run: $ME setup")"
   if [ "$(instance_field state)" != "RUNNABLE" ] || [ "$(instance_field settings.activationPolicy)" != "ALWAYS" ]; then
-    halt "The database machine is switched off. Run: bash rehearsal.sh start"
+    halt "The database machine is switched off. $([ "$LIVE" = 1 ] && echo "Tell Claude: the live one is never switched off." || echo "Run: bash rehearsal.sh start")"
   fi
 }
 
@@ -353,8 +402,11 @@ make_database_machine() {
       --deletion-protection --database-flags=max_connections=100
   fi
   private_address > /dev/null
+  let_machine_read_bucket
+}
 
-  # Cloud SQL's own account may read the bucket, so it can load a file from it.
+# Cloud SQL's own account may read the bucket, so it can load a file from it.
+let_machine_read_bucket() {
   local sql_account
   sql_account=$(instance_field serviceAccountEmailAddress)
   gcloud storage buckets add-iam-policy-binding "gs://$BUCKET" \
@@ -372,7 +424,7 @@ run_sql() {
 }
 
 make_databases_and_logins() {
-  step "The database $V1_DATABASE and the two logins"
+  if [ "$LIVE" = 1 ]; then step "The database $V1_DATABASE and its read-only login"; else step "The database $V1_DATABASE and the two logins"; fi
   need_running
   have gcloud sql databases describe "$V1_DATABASE" --instance="$INSTANCE" --project "$PROJECT" ||
     gcloud sql databases create "$V1_DATABASE" --instance="$INSTANCE" --project "$PROJECT"
@@ -390,25 +442,33 @@ END
 \$\$;
 ALTER ROLE $V1_ROLE SET default_transaction_read_only = on;
 SQL
-  random_secret rehearsal-v1-reader-password 24
-  random_secret rehearsal-v2-database-password 24
+  random_secret "$READER_PASSWORD" 24
+  [ "$LIVE" = 1 ] || random_secret rehearsal-v2-database-password 24
 
   # Each login gets the password kept above, so running this again never changes it.
   local password address
-  password=$(read_secret rehearsal-v1-reader-password) || password=""
+  password=$(read_secret "$READER_PASSWORD") || password=""
   [ -n "$password" ] || halt "Couldn't read the import's password from Secret Manager."
   gcloud sql users set-password "$V1_ROLE" --instance="$INSTANCE" --project "$PROJECT" \
     --password="$password" > /dev/null 2>&1 ||
     halt "Couldn't give $V1_ROLE its password. It can't sign in until that works. Tell Claude."
   # Where the import will find the copy. Stored whole because the import reads one setting,
   # V1_DATABASE_URL. Stored again only when the machine's address has changed.
+  if [ "$LIVE" = 1 ]; then
+    # The live server reaches its machine through Cloud Run's own link, a file and not an address, so it never changes.
+    # Rails refuses an address with a login and no machine name, so the login goes at the end.
+    printf 'postgres:///%s?host=/cloudsql/%s&username=%s&password=%s' "$V1_DATABASE" "$CLOUD_SQL" "$V1_ROLE" "$password" |
+      keep_new_secret "$V1_URL"
+    unset password
+    return 0
+  fi
   address=$(private_address)
-  if ! secret_exists rehearsal-v1-database-url; then
+  if ! secret_exists "$V1_URL"; then
     printf 'postgres://%s:%s@%s/%s' "$V1_ROLE" "$password" "$address" "$V1_DATABASE" |
-      keep_new_secret rehearsal-v1-database-url
-  elif ! read_secret rehearsal-v1-database-url | grep -q "@$address/"; then
+      keep_new_secret "$V1_URL"
+  elif ! read_secret "$V1_URL" | grep -q "@$address/"; then
     printf 'postgres://%s:%s@%s/%s' "$V1_ROLE" "$password" "$address" "$V1_DATABASE" |
-      gcloud secrets versions add rehearsal-v1-database-url --project "$PROJECT" --data-file=- > /dev/null
+      gcloud secrets versions add "$V1_URL" --project "$PROJECT" --data-file=- > /dev/null
   fi
 
   # The rehearsal site's login, made as the test site's is. The site makes its own databases
@@ -452,9 +512,9 @@ make_site_account() {
 make_import_account() {
   have gcloud iam service-accounts describe "$IMPORT_SA" --project "$PROJECT" ||
     gcloud iam service-accounts create "$IMPORT_SA_NAME" --project "$PROJECT" \
-      --display-name="Rehearsal import"
+      --display-name="$([ "$LIVE" = 1 ] && echo "Live import" || echo "Rehearsal import")"
   local secret
-  for secret in "${SITE_SECRETS[@]}" rehearsal-v1-database-url; do
+  for secret in "${SITE_SECRETS[@]}" "$V1_URL"; do
     gcloud secrets add-iam-policy-binding "$secret" --project "$PROJECT" \
       --member="serviceAccount:$IMPORT_SA" --role=roles/secretmanager.secretAccessor > /dev/null
   done
@@ -514,7 +574,7 @@ run_import() {
   [ "$what" = empty ] && settings="$settings|DISABLE_DATABASE_ENVIRONMENT_CHECK=1"
   secrets="HICOACH_DATABASE_PASSWORD=rehearsal-v2-database-password:latest,SECRET_KEY_BASE=rehearsal-secret-key-base:latest,DEVISE_JWT_SECRET_KEY=rehearsal-devise-jwt-secret-key:latest,ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY=rehearsal-ar-primary-key:latest,ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY=rehearsal-ar-deterministic-key:latest,ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT=rehearsal-ar-key-derivation-salt:latest"
   if [ "$what" != empty ]; then
-    secrets="$secrets,V1_DATABASE_URL=rehearsal-v1-database-url:latest"
+    secrets="$secrets,V1_DATABASE_URL=$V1_URL:latest"
     secret_exists "$KEEP_SECRET" && secrets="$secrets,V1_KEEP_EMAILS=$KEEP_SECRET:latest"
   fi
 
@@ -523,8 +583,12 @@ run_import() {
     --network "$NETWORK" --subnet "$SUBNET" --vpc-egress all-traffic \
     --max-retries 0 --task-timeout 30m --memory 2Gi \
     --set-env-vars "^|^$settings" --set-secrets "$secrets" --quiet > /dev/null
+  run_import_job "$what"
+}
 
-  local started ended result=0 execution
+# Runs the job once and shows what it printed.
+run_import_job() {
+  local what=$1 started ended result=0 execution
   started=$(date +%s)
   gcloud run jobs execute "$IMPORT_JOB" --project "$PROJECT" --region "$REGION" --wait --quiet > /dev/null 2>&1 || result=$?
   ended=$(date +%s)
@@ -544,6 +608,104 @@ run_import() {
     say "If nothing is printed above, wait a minute and tell Claude: the lines may not have reached the log yet."
     return 1
   fi
+}
+
+# One step of the import on the live server (docs/deploy/live.md, "The night"): the code the live web server runs, on the
+# live database, as an account of its own. It is given no key for email, payments, push, maps or calendars. No contact is
+# replaced: these are the real people.
+#   empty [n]   bin/rails v1:empty           empties v2, only when nothing unexpected is there (Import::V1::Emptying).
+#                                            n: the rows of money it named, once each is known to be a test. A backup is
+#                                            made first.
+# The rest are the rehearsal's steps.
+run_live_import() {
+  local what=${1:-} money=${2:-0} tasks write=0 word=yes warning="" typed workers
+  case "$what" in
+    empty) tasks="v1:empty"; word="EMPTY LIVE"; warning="This DELETES everything in the live v2. It is only for cutover night, before the import." ;;
+    dry) tasks="v1:import" ;;
+    write) tasks="v1:import"; write=1; word="WRITE LIVE"; warning="This writes v1's people, lessons and credit into the live v2." ;;
+    fill-dry) tasks="v1:fill_forward" ;;
+    fill) tasks="v1:fill_forward"; write=1; word="WRITE LIVE"; warning="This books the moved weekly lessons in the live v2." ;;
+    check) tasks="v1:check" ;;
+    *) halt "Use: $ME import empty | dry | write | fill-dry | fill | check" ;;
+  esac
+  [[ $money =~ ^[0-9]+$ ]] || halt "After 'empty' comes a number, or nothing. Nothing was changed."
+  step "The v1 import on the LIVE server: $what"
+  need_running
+  # With the jobs on, imported lessons would be charged and people told before the check has passed.
+  workers=$(gcloud run worker-pools list --project "$PROJECT" --region "$REGION" --format=json 2> /dev/null) ||
+    halt "Couldn't see whether the jobs are off. Nothing was changed. Tell Claude."
+  if grep -q "$WORKER" <<< "$workers"; then
+    halt "The jobs are on. Switch them off first (docs/deploy/live.md, 'The night'). Nothing was changed."
+  fi
+  secret_exists "$V1_URL" || halt "There is no place for v1's copy yet. Run: $ME setup. Nothing was changed."
+  if [ -n "$warning" ]; then
+    say "$warning"
+    read -r -p "Type $word to go on, or anything else to stop: " typed
+    [ "$typed" = "$word" ] || halt "Nothing was changed."
+  fi
+
+  local image settings secrets
+  image=$(gcloud run services describe "$SERVICE" --project "$PROJECT" --region "$REGION" \
+    --format='value(spec.template.spec.containers[0].image)' 2> /dev/null || true)
+  [ -n "$image" ] || halt "The live server isn't there, so there is no code to run. Tell Claude."
+  make_import_account
+  gcloud projects add-iam-policy-binding "$PROJECT" --member="serviceAccount:$IMPORT_SA" \
+    --role=roles/cloudsql.client --condition=None > /dev/null
+  if [ "$what" = empty ]; then
+    say "Making a backup first (a few minutes)."
+    gcloud sql backups create --instance="$INSTANCE" --project "$PROJECT" --description="before emptying" --quiet > /dev/null 2>&1 ||
+      halt "The backup didn't work, so nothing was emptied. Tell Claude."
+  fi
+  settings="DATABASE_HOST=/cloudsql/$CLOUD_SQL|MONEY_ROWS=$money"
+  [ "$write" = 1 ] && settings="$settings|WRITE=1"
+  secrets="HICOACH_DATABASE_PASSWORD=live-database-password:latest,SECRET_KEY_BASE=live-secret-key-base:latest,DEVISE_JWT_SECRET_KEY=live-devise-jwt-secret-key:latest,ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY=live-ar-primary-key:latest,ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY=live-ar-deterministic-key:latest,ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT=live-ar-key-derivation-salt:latest"
+  secrets="$secrets,V1_DATABASE_URL=$V1_URL:latest"
+  gcloud run jobs deploy "$IMPORT_JOB" --project "$PROJECT" --region "$REGION" \
+    --image "$image" --command ./bin/rails --args "$tasks" --service-account "$IMPORT_SA" \
+    --set-cloudsql-instances "$CLOUD_SQL" --max-retries 0 --task-timeout 30m --memory 2Gi \
+    --set-env-vars "^|^$settings" --set-secrets "$secrets" --quiet > /dev/null
+  run_import_job "$what"
+}
+
+set_up_live() {
+  need_tools gpg openssl python3 base64
+  step "This makes a place for v1's last copy beside the LIVE database, in project $PROJECT"
+  say "It copies no data and costs almost nothing. It takes about 5 minutes."
+  local typed
+  read -r -p "Type yes to go on: " typed
+  [ "$typed" = "yes" ] || halt "Nothing was made."
+  need_running
+  make_bucket
+  make_key_pair
+  let_machine_read_bucket
+  make_databases_and_logins
+  show_public_key
+  say ""
+  say "Done. To take it away again: $ME remove"
+}
+
+# After the check has passed, and when a night is given up. The live database itself isn't touched.
+remove_live_copy() {
+  step "Delete v1's copy from the LIVE database machine"
+  say "This deletes the database $V1_DATABASE, its login $V1_ROLE, its four secrets, the import's job and the bucket."
+  say "It does not touch HiCoach's live database, its backups, or anything on AWS."
+  local typed secret
+  read -r -p "Type $V1_DATABASE to delete it, or anything else to stop: " typed
+  [ "$typed" = "$V1_DATABASE" ] || halt "Nothing was deleted."
+  gcloud run jobs delete "$IMPORT_JOB" --project "$PROJECT" --region "$REGION" --quiet || true
+  gcloud sql databases delete "$V1_DATABASE" --instance="$INSTANCE" --project "$PROJECT" --quiet || true
+  gcloud sql users delete "$V1_ROLE" --instance="$INSTANCE" --project "$PROJECT" --quiet || true
+  gcloud storage rm -r "gs://$BUCKET" --quiet || true
+  for secret in "${SECRETS[@]}"; do
+    gcloud secrets delete "$secret" --project "$PROJECT" --quiet || true
+  done
+  gcloud iam service-accounts delete "$IMPORT_SA" --project "$PROJECT" --quiet || true
+  if have gcloud sql databases describe "$V1_DATABASE" --instance="$INSTANCE" --project "$PROJECT"; then
+    halt "The copy is still there. Tell Claude."
+  fi
+  say ""
+  say "The copy is gone. Lines above that say 'not found' are things that were already gone."
+  say "The live database's backups hold it for up to 14 more days, then Google deletes them."
 }
 
 # The rehearsal site: the same image the test site runs, with almost every setting left out.
@@ -775,7 +937,7 @@ load_copy() {
   need_tools gpg curl gzip awk sha256sum python3
   need_restore
   need_running
-  secret_exists rehearsal-copy-private-key || halt "There is no key pair yet. Run: bash rehearsal.sh setup"
+  secret_exists "$PRIVATE_KEY" || halt "There is no key pair yet. Run: $ME setup"
   local plain="gs://$BUCKET/decrypted/v1.sql.gz" by_hand="gs://$BUCKET/incoming/v1.dump.gpg"
   local line part size=0 started=$SECONDS operation ended problem pasted="" lines=0
   local -a addresses=()
@@ -814,7 +976,7 @@ load_copy() {
 
   step "Opening it with the private key and turning it into SQL"
   mkdir -m 700 "$WORK/gpg"
-  read_secret rehearsal-copy-private-key | gpg --homedir "$WORK/gpg" --batch --quiet --import 2> /dev/null
+  read_secret "$PRIVATE_KEY" | gpg --homedir "$WORK/gpg" --batch --quiet --import 2> /dev/null
   write_counter
   # If anything from here on fails, the decrypted copy is deleted before the script ends.
   trap load_exit EXIT
@@ -832,7 +994,7 @@ load_copy() {
   gpgconf --homedir "$WORK/gpg" --kill gpg-agent > /dev/null 2>&1 || true
   rm -rf "$WORK/gpg"
 
-  step "Loading it into $V1_DATABASE (the copy from the last rehearsal is replaced)"
+  step "Loading it into $V1_DATABASE (the copy from the last $([ "$LIVE" = 1 ] && echo try || echo rehearsal) is replaced)"
   if have gcloud sql databases describe "$V1_DATABASE" --instance="$INSTANCE" --project "$PROJECT"; then
     gcloud sql databases delete "$V1_DATABASE" --instance="$INSTANCE" --project "$PROJECT" --quiet
   fi
@@ -893,7 +1055,7 @@ SQL
 upload_link() {
   need_tools gpg base64
   need_restore
-  secret_exists rehearsal-copy-public-key || halt "There is no key pair yet. Run: bash rehearsal.sh setup"
+  secret_exists "$PUBLIC_KEY" || halt "There is no key pair yet. Run: $ME setup"
   local encrypted="gs://$BUCKET/incoming/v1.dump.gpg" url restore_major
   # The AWS side must not use a pg_dump newer than the pg_restore here, so it is told the version.
   restore_major=$(pg_restore_major)
@@ -903,7 +1065,7 @@ upload_link() {
   there=$(object_size "$encrypted" || true)
   if [ -n "$there" ]; then
     say "An encrypted file from an earlier upload is already in the bucket ($there bytes)."
-    say "To load it, stop here and run: bash rehearsal.sh load"
+    say "To load it, stop here and run: $ME load"
     read -r -p "Type replace to delete it and make a new link, or anything else to keep it: " typed
     [ "$typed" = "replace" ] || halt "The file was kept and no link was made."
     gcloud storage rm "$encrypted" --quiet > /dev/null 2>&1 || true
@@ -918,7 +1080,7 @@ upload_link() {
   say "Copy the whole line below, from HICOACH1. to its end. It works once, for 3 hours."
   say "Paste it only into AWS CloudShell when the AWS steps ask for it. Not into a chat."
   say ""
-  printf 'HICOACH1.%s\n' "$(printf '%s\n%s\n%s\n' "$restore_major" "$url" "$(read_secret rehearsal-copy-public-key)" | base64 -w0)"
+  printf 'HICOACH1.%s\n' "$(printf '%s\n%s\n%s\n' "$restore_major" "$url" "$(read_secret "$PUBLIC_KEY")" | base64 -w0)"
   say ""
   say "Key check: $(key_check)"
 }
@@ -933,9 +1095,9 @@ show_status() {
     say "Database machine $INSTANCE: not made"
   fi
   if have gcloud run services describe "$SERVICE" --project "$PROJECT" --region "$REGION"; then
-    say "Rehearsal site $SERVICE: made"
+    say "$SITE_NAME $SERVICE: made"
   else
-    say "Rehearsal site $SERVICE: not made"
+    say "$SITE_NAME $SERVICE: not made"
   fi
   if have gcloud storage buckets describe "gs://$BUCKET"; then
     say "Bucket: made, holding $(gcloud storage ls "gs://$BUCKET/**" 2> /dev/null | wc -l) file(s)"
@@ -1677,6 +1839,22 @@ WHERE r.status = 'processing' AND r.deleted_at IS NULL AND f.payment_type = 'car
   AND w.available_credits > 0 AND w.expired_at > now();
 V1_COUNTS_SQL
 }
+
+if [ "${1:-}" = live ]; then
+  use_live
+  case "${2:-}" in
+    setup) start_up; set_up_live ;;
+    key) start_up; need_tools gpg; show_public_key ;;
+    load) start_up; load_copy ;;
+    import) start_up; run_live_import "${3:-}" "${4:-}" ;;
+    status) start_up; show_status ;;
+    remove) start_up; remove_live_copy ;;
+    *) halt "Use: $ME setup | key | load | import | status | remove. The steps are in docs/deploy/live.md. Nothing was done." ;;
+  esac
+  exit
+fi
+
+[ "$PROJECT" != hicoach-live ] || halt "The rehearsal never runs in the live project. For cutover night: bash rehearsal.sh live. Nothing was done."
 
 case "${1:-}" in
   setup) start_up; set_up ;;
