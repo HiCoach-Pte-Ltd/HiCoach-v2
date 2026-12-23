@@ -12,7 +12,8 @@
     <% refunds = CardRefund.where(package_purchase_id: coach.package_purchases.paid.select(:id)).includes(package_purchase: %i[payer sport]).order(:created_at) %>
     <% owes = -Coach::Wallet.available_cents(coach, now) %>
     <p>Removed on <%= Copy.day_year(coach.removed_at.in_time_zone("Asia/Singapore").to_date) %>.
-      <% if refunds.any? %>Students got back what their unused package credit was worth, without HiCoach's fee, to the card or bank account they paid with.<% end %></p>
+      <% if refunds.any? %><%= refunds.all? { _1.status == "done" } ? "Students got back" : "Students get back" %> what their unused package credit was worth, without HiCoach's fee, to the card or bank account they paid with.
+        <% if refunds.any?(&:failed?) %>Some of it didn't go through.<% elsif refunds.any? { _1.status != "done" } %>It is still being sent.<% end %><% end %></p>
     <% if owes.positive? %>
       <p class="admin-note" id="removal-owes"><%= user.name %> owes HiCoach <%= Copy.money(owes) %>. It comes off any later earnings.</p>
     <% end %>
@@ -24,7 +25,7 @@
           <% if payout.waits_for %><%= payout.waits_for %>.<% end %><% end %></p>
     <% end %>
     <% if refunds.any? %>
-      <h3 class="admin-table-title" id="paid-back-title">Paid back</h3>
+      <h3 class="admin-table-title" id="paid-back-title">Money back to students</h3>
       <div class="admin-table-scroll">
         <table class="admin-table" id="paid-back" aria-labelledby="paid-back-title">
           <thead><tr><th scope="col">Student</th><th scope="col">Package</th><th scope="col">Amount</th><th scope="col">Where it stands</th></tr></thead>
