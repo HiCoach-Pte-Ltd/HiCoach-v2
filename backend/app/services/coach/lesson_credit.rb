@@ -10,9 +10,8 @@ module Coach
   #   "3 hours left after this lesson"
   #   "Last lesson of Marcus's 10-hour package"
   #
-  # With 2 hours or less left after the lesson, no other package credit waiting and a package that doesn't renew by
-  # itself, the card adds
-  # "A good time to offer Marcus the next package" and who to send it to. A "Paid per lesson"
+  # With 2 hours or less left after the lesson, no other package credit waiting and no package that renews by itself,
+  # the card adds "A good time to offer Marcus the next package" and who to send it to. A "Paid per lesson"
   # package also says what the lesson puts in the wallet, "S$95.85 to your wallet"; a "Paid upfront"
   # one says "Paid upfront". The lesson that finishes a package says "Finishing this package unlocks
   # Paid upfront" to a coach who can't offer that yet. Credit that came from no package (given back
@@ -66,7 +65,7 @@ module Coach
       done = [ ahead + use.minutes, batch.minutes ].min
       left = batch.minutes - done
       name = payer_first_name(lesson)
-      offer = left <= OFFER_WITHIN_MINUTES && !more_waiting?(lesson, batch) && !renews?(batch)
+      offer = left <= OFFER_WITHIN_MINUTES && !more_waiting?(lesson, batch) && !renews?(lesson)
       cents = wallet_cents(lesson)
       { line: line(name, batch.minutes, ahead, done),
         done_minutes: done, total_minutes: batch.minutes,
@@ -162,10 +161,15 @@ module Coach
       end
     end
 
-    # Whether the next package is bought by itself once this one is used up: sent a link too, they would pay twice.
-    def renews?(batch)
+    # Whether a package of the payer's in that sport buys the next one by itself once its credit is used up. The coach
+    # isn't told that it does: the offer is only left out.
+    def renews?(lesson)
       @renews ||= {}
-      @renews.fetch(batch.id) { @renews[batch.id] = ::Packages::Renew.new(batch.package_purchase, now: @now).price_when_used_up_cents.present? }
+      whose = { payer_id: lesson.payer_id, coach_profile_id: lesson.coach_profile_id, sport_id: lesson.sport_id }
+      @renews.fetch(whose) do
+        packages = CreditBatch.where(whose).where.not(package_purchase_id: nil).includes(:package_purchase)
+        @renews[whose] = !::Packages::Renew.next_cents(packages, now: @now).nil?
+      end
     end
 
     def payer_first_name(lesson)
@@ -197,7 +201,8 @@ module Coach
     # The package credit the lessons' payers can still book with.
     def open_batches
       @open_batches ||= CreditBatch.where(payer_id: @lessons.map(&:payer_id).uniq, coach_profile_id: @lessons.map(&:coach_profile_id).uniq)
-                                   .where.not(package_purchase_id: nil).bookable(Credits.today(@now)).includes(:credit_uses).select(&:from_package?)
+                                   .where.not(package_purchase_id: nil).bookable(Credits.today(@now)).not_used_up
+                                   .includes(:credit_uses).select(&:from_package?)
     end
   end
 end

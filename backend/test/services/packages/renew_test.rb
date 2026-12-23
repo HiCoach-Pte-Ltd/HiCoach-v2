@@ -115,8 +115,8 @@ module Packages
       end
     end
 
-    # The coach sent none of these, and has to know who it is for and why it is there.
-    test "a link made because the package didn't renew has her name on the coach's list, and says so" do
+    # The coach never sent it, so the list says who did and who it is for.
+    test "a link made because the package didn't renew has her name on the coach's list, as sent by HiCoach" do
       with_payments do |fake|
         buy(fake)
         fake.decline_with = "issuer_declined"
@@ -124,9 +124,9 @@ module Packages
         listed = -> { Coach::PackageLinks.new(daniel, now: Time.current).call }
         day = Copy.day(Time.current)
         link = listed.call.find { _1[:status] == "waiting" }
-        assert_equal [ sarah.name, "Didn't renew by itself. HiCoach sent this #{day} · not bought yet" ], link.values_at(:student, :line)
+        assert_equal [ sarah.name, "Sent by HiCoach #{day} · not bought yet" ], link.values_at(:student, :line)
         travel_to t("2027-01-04 09:00")
-        assert_equal "Didn't renew by itself. HiCoach sent this #{day} 2026 · not bought yet", listed.call.find { _1[:status] == "waiting" }[:line]
+        assert_equal "Sent by HiCoach #{day} 2026 · not bought yet", listed.call.find { _1[:status] == "waiting" }[:line]
         assert_match(/\ABought \w+ \d+ Dec 2026 for S\$955\z/, listed.call.find { _1[:status] == "bought" }[:line])
       end
     end
@@ -529,6 +529,47 @@ module Packages
         CardChargesJob.perform_now
         assert_equal [ [ "lesson_charge", 7612 ] ], CoachEarning.where(lesson: held).pluck(:source, :amount_cents)
         assert_equal [ true, nil ], held.reload.unpaid_charge.then { [ _1.paid?, _1.paid_to ] }
+      end
+    end
+
+    test "new credit pays only what its buyer owes, never another student's lesson with the same coach" do
+      with_payments do |fake|
+        first = buy(fake)
+        sarahs = owed_for("2026-12-08")
+        marcus = create_confirmed(learner: :marcus, starts_at: t("2026-12-09 09:00"), ends_at: t("2026-12-09 10:00"), status: "completed")
+        Payments::Unpaid.record(marcus, nil, now: marcus.ends_at)
+
+        assert_equal [ sarahs.starts_at.iso8601 ], PayOwed.call(first, now: now).pluck("starts_at")
+        assert_equal [ false, 0 ], [ marcus.reload.unpaid_charge.paid?, marcus.reserved_credit_minutes ]
+        assert_equal 540, first.credit_batch.reload.left_minutes
+      end
+    end
+
+    test "a lesson partly paid with older credit takes only the rest of its hour from the new credit" do
+      with_payments do |fake|
+        first = buy(fake)
+        lesson = owed_for("2026-12-08", reserved_credit_minutes: 30)
+        assert_equal 4000, lesson.unpaid_charge.amount_cents, "half of S$80"
+
+        assert_equal [ 30 ], PayOwed.call(first, now: now).pluck("minutes")
+        assert_equal [ true, 60, 570 ], [ lesson.reload.unpaid_charge.paid?, lesson.reserved_credit_minutes, first.credit_batch.reload.left_minutes ]
+      end
+    end
+
+    test "a payment her bank still waits to approve is let go once credit has paid the lesson, so approving it takes nothing" do
+      with_payments do |fake|
+        first = buy(fake)
+        lesson = owed_for("2026-12-08")
+        fake.needs_action = true
+        Payments::PlaceHold.new(lesson, now: now).call
+        payment = lesson.card_payments.sole
+        assert_equal "needs_action", payment.status
+
+        assert_equal [ 60 ], PayOwed.call(first, now: now).pluck("minutes")
+        assert_equal "released", payment.reload.status
+        CardChargesJob.perform_now
+        assert_empty fake.captured
+        assert_equal [ "package_credit_used" ], CoachEarning.where(lesson: lesson).pluck(:source)
       end
     end
 

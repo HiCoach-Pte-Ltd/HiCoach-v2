@@ -25,6 +25,9 @@ class AdminClosedAccountsTest < ActionDispatch::IntegrationTest
     assert_select "section#account form", count: 0
     assert_select "section#account button", count: 0
     assert_select "section#removal", count: 0
+    # Nothing leads to a page that is shut, or waits for a withdrawal that can't be asked for.
+    assert_select "a", text: "Booking page", count: 0
+    assert_includes page, "No withdrawals."
   end
 
   # A student or parent who closed their own account (Student::CloseAccount), on their page.

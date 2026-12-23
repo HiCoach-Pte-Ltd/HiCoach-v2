@@ -62,10 +62,11 @@ module Coach
       end
     end
 
-    # A link for a payer and no student is the one HiCoach made when their package didn't renew (Packages::Renew).
+    # A link for a payer and no student is the one HiCoach made when their package didn't renew (Packages::Renew). The
+    # coach isn't told why, as they aren't told that it renews (LessonCredit).
     def sent(link)
       day = Copy.day_with_year(link.created_at, @now)
-      link.payer_id && link.learner_id.nil? ? "Didn't renew by itself. HiCoach sent this #{day}" : "Sent #{day}"
+      link.payer_id && link.learner_id.nil? ? "Sent by HiCoach #{day}" : "Sent #{day}"
     end
   end
 end

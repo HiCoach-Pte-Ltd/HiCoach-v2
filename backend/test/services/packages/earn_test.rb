@@ -53,6 +53,18 @@ module Packages
                    purchase.reload.attributes.values_at("paid_out_cents", "earned_minutes", "expired_minutes", "settled_at")
     end
 
+    test "a lesson that two packages pay for is one row in the wallet, with the sum" do
+      first = buy(hours: 2, price_cents: 18_000, expiry_weeks: 40)
+      second = buy(hours: 3, price_cents: 27_000)
+      play("2026-12-14 10:00", minutes: 90)
+      play("2026-12-15 10:00")
+
+      parts = [ first, second ].map { |purchase| earnings(purchase).last.amount_cents }
+      assert_equal 3, daniel.coach_earnings.where(source: "package_credit_used").count
+      rows = Coach::Wallet.new(daniel, now: Time.current).call[:earnings].select { _1[:title] == "Lesson with Sarah Koh, from a package" }
+      assert_equal [ [ parts.sum, "2026-12-15" ], [ earnings(first).first.amount_cents, "2026-12-14" ] ], rows.map { _1.values_at(:amount_cents, :dated_on) }
+    end
+
     test "part of an hour pays that part, and the use that finishes the package pays whatever is left" do
       purchase = buy
       (14..19).each { play("2026-12-#{_1} 10:00", minutes: 90) }

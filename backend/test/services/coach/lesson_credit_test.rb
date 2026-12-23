@@ -87,23 +87,23 @@ class CoachLessonCreditTest < ActiveSupport::TestCase
     assert_equal "Last lesson of Sarah's 10-hour package", said.last[:line]
   end
 
-  test "a student whose package renews by itself isn't offered another, until the renewal is off or can't go ahead" do
+  # Seen in a browser, 23 Dec 2026: "A good time to offer Mei the next package", which Mei's was about to buy by itself.
+  test "a student whose package renews by itself isn't offered the next one, and is once that is off" do
+    buy
+    lessons = (14..23).map { book("2026-12-#{_1} 10:00") }
+    purchase = PackagePurchase.find_by!(payer: sarah)
+    give_card(sarah)
     with_payments do
-      card = give_card(sarah)
-      purchase = buy
       purchase.update!(auto_renew: true)
-      last = [ book("2026-12-14 10:00", minutes: 540), book("2026-12-15 10:00", minutes: 30) ].last
+      assert_equal [ [ nil, nil ] ], cards(lessons).map { _1.values_at(:offer_line, :offer) }.uniq
+      assert_equal "Last lesson of Sarah's 10-hour package", card(lessons.last)[:line]
 
-      assert_equal [ nil, nil ], card(last).values_at(:offer_line, :offer)
-      purchase.package.update!(price_cents: 99_000)
-      assert_equal NEXT, card(last)[:offer_line], "at a higher price Sarah is asked first"
-      purchase.package.update!(price_cents: 95_500)
-      card.destroy!
-      assert_equal NEXT, card(last)[:offer_line], "nothing renews without a card"
-      give_card(sarah)
-      assert_nil card(last)[:offer_line]
       purchase.update!(auto_renew: false)
-      assert_equal NEXT, card(last)[:offer_line]
+      assert_equal NEXT, card(lessons.last)[:offer_line]
+
+      purchase.update!(auto_renew: true)
+      purchase.package.update!(status: "paused")
+      assert_equal NEXT, card(lessons.last)[:offer_line], "a paused package doesn't renew"
     end
   end
 

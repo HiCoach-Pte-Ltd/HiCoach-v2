@@ -100,7 +100,7 @@
       <% if current_user.nil? %>
         <p>Ask <%= first %> a question, or message about a lesson.</p>
       <% else %>
-        <p>This is where students message you. You read and answer in the HiCoach coach app, under Messages.</p>
+        <p>This is where students message you. You read and answer in the HiCoach app, under Messages.</p>
       <% end %>
     </div>
     <% if current_user.nil? %>
@@ -128,6 +128,12 @@
       target.style.scrollMarginBottom = below + "px";
       target.scrollIntoView({ block: "end" });
     }
+
+    // Anyone can have sent a link: another site opens once the person has read its address in full and says so.
+    document.addEventListener("click", function (e) {
+      var link = e.target.closest && e.target.closest("a[data-asks]");
+      if (link && !window.confirm("Open this link?\n\n" + link.textContent)) e.preventDefault();
+    });
 
     // Whether the end of the messages is in view, or nearly. Further up, someone is reading what was said before.
     function atEnd() {
