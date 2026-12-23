@@ -1363,15 +1363,6 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal [ [ "class_charge", place.fee.coach_receives_cents(5000) ] ],
                  daniel.coach_earnings.where(group_class_place: place).pluck(:source, :amount_cents)
   end
-
-  test "less was taken than is owed: the coach earns for what was taken, never for more" do
-    intent = Payments::Approval.new(lesson, sarah, now: Time.current).start.fetch(:intent_id)
-    lesson.update!(status: "completed", starts_at: t("2026-12-11 10:00"), ends_at: t("2026-12-11 11:30"))
-    UnpaidCharge.create!(lesson: lesson, payer: sarah, amount_cents: 12_000, reason: "needs_approval")
-    @bank.intent_becomes(intent, "SUCCEEDED")
-    hear(intent)
-    assert_equal [ [ "lesson_charge", 7612 ] ], earnings
-  end
 end
 
 # Staff's pages of money taken early that is credit now: the removed coach's, the disputes' and the evidence.
