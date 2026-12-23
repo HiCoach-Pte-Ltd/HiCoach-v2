@@ -208,6 +208,13 @@ class CoachCalendarApiTest < ActionDispatch::IntegrationTest
       assert_equal now + 2.hours, connection.access_lost_at
       assert_nil connection.refresh_token
       assert_empty busy
+      told = -> { Notification.where(user: daniel, kind: "calendar_access_lost") }
+      assert_equal [ "coach", "Google Calendar is disconnected",
+                     "Google stopped HiCoach's access. Busy times there no longer block bookings, and new lessons don't go into it. Connect it again to fix this." ],
+                   told.call.sole.then { [ _1.side, _1.title, _1.body ] }
+      assert_equal "/settings/calendar", Push::Words.for(told.call.sole).address
+      CalendarBusyJob.perform_now(now: now + 135.minutes)
+      assert_equal 1, told.call.count
 
       get "/api/v1/coach/calendar", headers: auth(:daniel)
       assert_equal [ true, true ], [ page["connected"], page["access_lost"] ]
@@ -217,6 +224,22 @@ class CoachCalendarApiTest < ActionDispatch::IntegrationTest
       travel_to(now + 3.hours) { connect }
       assert_equal "connected", @result
       assert_not daniel.calendar_connections.sole.access_lost?
+
+      # Lost again after connecting again: told again.
+      google.lost = true
+      CalendarBusyJob.perform_now(now: now + 6.hours)
+      assert_equal 2, told.call.count
+    end
+  end
+
+  test "disconnecting a calendar Google has already ended access to tells nobody" do
+    with_google_calendar do |google|
+      travel_to(now) { connect }
+      CalendarEventsJob.perform_now(daniel.calendar_connections.sole.id, now: now)
+      google.lost = true
+      GoogleCalendar::Disconnect.new(daniel).call(now: now + 2.hours)
+      assert_empty daniel.calendar_connections
+      assert_empty Notification.where(kind: "calendar_access_lost")
     end
   end
 

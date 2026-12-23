@@ -107,4 +107,32 @@ class GoogleCalendarStudentCalendarTest < ActiveSupport::TestCase
       assert_enqueued_with(job: CalendarEventsJob, args: [ connection.id ]) { lessons(:chloe_today).update!(title: "Volleys") }
     end
   end
+
+  test "Google ending HiCoach's access is told once, also when two readings find out together" do
+    google do |fake|
+      connection.update!(token_expires_at: now)
+      fake.lost = true
+      copies = Array.new(2) { CalendarConnection.find(connection.id) }
+      copies.each { |copy| assert_raises(GoogleCalendar::AccessLost) { GoogleCalendar::Access.new(copy, now: now).token } }
+
+      notice = Notification.where(user: lisa, kind: "calendar_access_lost").sole
+      assert_equal [ "student", "Google Calendar is disconnected",
+                     "Google stopped HiCoach's access. \"Busy for you\" no longer shows when you book, and new lessons don't go into it. " \
+                     "Connect it again to fix this.", "/my/account/calendar" ],
+                   [ notice.side, notice.title, notice.body, Push::Words.for(notice).address ]
+      assert_empty ActionMailer::Base.deliveries
+    end
+  end
+
+  test "a reading that began before the person connected again doesn't take the new access away" do
+    google do |fake|
+      connection.update!(token_expires_at: now)
+      old = CalendarConnection.find(connection.id)
+      connection.update!(refresh_token: "new", token_expires_at: now + 1.hour)
+      fake.lost = true
+      assert_raises(GoogleCalendar::AccessLost) { GoogleCalendar::Access.new(old, now: now).token }
+      assert_not connection.reload.access_lost?
+      assert_empty Notification.where(kind: "calendar_access_lost")
+    end
+  end
 end
