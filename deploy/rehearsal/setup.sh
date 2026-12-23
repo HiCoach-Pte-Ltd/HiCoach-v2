@@ -31,7 +31,10 @@
 #   bash rehearsal.sh live setup      the bucket, the key pair and the read-only login, in the live project
 #   bash rehearsal.sh live key        show the public half of its encryption key
 #   bash rehearsal.sh live load       load v1's last copy beside the live database, as a second one named v1_copy
-#   bash rehearsal.sh live import X   X is empty | dry | write | fill-dry | fill | check, on the live database
+#   bash rehearsal.sh live import X   X is empty | dry | write | fill-dry | fill | check | cards | cards-dry | cards-write |
+#                                     files | files-dry | files-write, on the live database
+#   bash rehearsal.sh live cards-list FILE   keep Airwallex's list of moved cards, uploaded to Cloud Shell as FILE
+#   bash rehearsal.sh live cards-lookup      ask Airwallex about each card in that list; writes nothing
 #   bash rehearsal.sh live status     what exists
 #   bash rehearsal.sh live remove     delete the copy, its login, its keys and the bucket (asks for a typed word)
 # Without "live" as the first word this script never touches the live project.
@@ -122,14 +125,21 @@ use_live() {
   WORKER=hicoach-live-jobs
   IMPORT_SA_NAME=hicoach-live-import
   IMPORT_JOB=hicoach-live-import
+  FILES_JOB=hicoach-live-files
+  LOOKUP_JOB=hicoach-live-cards-lookup
   IMPORT_SA=$IMPORT_SA_NAME@$PROJECT.iam.gserviceaccount.com
   KEY_NAME="HiCoach live copy"
   PRIVATE_KEY=live-copy-private-key
   PUBLIC_KEY=live-copy-public-key
   READER_PASSWORD=live-v1-reader-password
   V1_URL=live-v1-database-url
+  CARDS_LIST=live-v1-cards-list
+  # The copies of v1's photos and videos (docs/deploy/joshua-steps.md, R), and where v2 keeps its own.
+  FILES_BUCKET=hicoach-live-v1-files
+  MEDIA_BUCKET=hicoach-live-media
+  RUN_SA=hicoach-live-run@$PROJECT.iam.gserviceaccount.com
   # What this makes here. The live server's own secrets are only read, never made or deleted.
-  SECRETS=("$PRIVATE_KEY" "$PUBLIC_KEY" "$READER_PASSWORD" "$V1_URL")
+  SECRETS=("$PRIVATE_KEY" "$PUBLIC_KEY" "$READER_PASSWORD" "$V1_URL" "$CARDS_LIST")
   SITE_SECRETS=(live-database-password live-secret-key-base live-devise-jwt-secret-key live-ar-primary-key
     live-ar-deterministic-key live-ar-key-derivation-salt)
   CLOUD_SQL=$PROJECT:$REGION:$INSTANCE
@@ -620,9 +630,13 @@ run_import_job() {
 #   empty [n]   bin/rails v1:empty           empties v2, only when nothing unexpected is there (Import::V1::Emptying).
 #                                            n: the rows of money it named, once each is known to be a test. A backup is
 #                                            made first.
-# The rest are the rehearsal's steps.
+#   cards-dry, cards-write   bin/rails v1:cards    the moved cards, from the list kept by cards-list
+#   files-dry, files-write   bin/rails v1:files    coaches' photos and videos, from the bucket of copies
+# The rest are the rehearsal's steps, by the same names. The cards and the files can also be moved on a later day, so
+# those steps run with the jobs on too.
 run_live_import() {
   local what=${1:-} money=${2:-0} tasks write=0 word=yes warning="" typed workers
+  local -a folder=()
   case "$what" in
     empty) tasks="v1:empty"; word="EMPTY LIVE"; warning="This DELETES everything in the live v2. It is only for cutover night, before the import." ;;
     dry) tasks="v1:import" ;;
@@ -630,18 +644,30 @@ run_live_import() {
     fill-dry) tasks="v1:fill_forward" ;;
     fill) tasks="v1:fill_forward"; write=1; word="WRITE LIVE"; warning="This books the moved weekly lessons in the live v2." ;;
     check) tasks="v1:check" ;;
-    *) halt "Use: $ME import empty | dry | write | fill-dry | fill | check" ;;
+    cards) tasks="v1:cards_expected" ;;
+    cards-dry) tasks="v1:cards" ;;
+    cards-write) tasks="v1:cards"; write=1; word="WRITE LIVE"; warning="This gives people in the live v2 the cards in Airwallex's list. The jobs then charge those cards." ;;
+    files | files-dry) tasks="v1:files" ;;
+    files-write) tasks="v1:files"; write=1; word="WRITE LIVE"; warning="This puts coaches' photos and videos in the live v2, for everyone to see." ;;
+    *) halt "Use: $ME import empty | dry | write | fill-dry | fill | check | cards | cards-dry | cards-write | files | files-dry | files-write" ;;
   esac
   [[ $money =~ ^[0-9]+$ ]] || halt "After 'empty' comes a number, or nothing. Nothing was changed."
   step "The v1 import on the LIVE server: $what"
   need_running
   # With the jobs on, imported lessons would be charged and people told before the check has passed.
-  workers=$(gcloud run worker-pools list --project "$PROJECT" --region "$REGION" --format=json 2> /dev/null) ||
-    halt "Couldn't see whether the jobs are off. Nothing was changed. Tell Claude."
-  if grep -q "$WORKER" <<< "$workers"; then
-    halt "The jobs are on. Switch them off first (docs/deploy/live.md, 'The night'). Nothing was changed."
+  if [[ $what != cards* && $what != files* ]]; then
+    workers=$(gcloud run worker-pools list --project "$PROJECT" --region "$REGION" --format=json 2> /dev/null) ||
+      halt "Couldn't see whether the jobs are off. Nothing was changed. Tell Claude."
+    if grep -q "$WORKER" <<< "$workers"; then
+      halt "The jobs are on. Switch them off first (docs/deploy/live.md, 'The night'). Nothing was changed."
+    fi
   fi
   secret_exists "$V1_URL" || halt "There is no place for v1's copy yet. Run: $ME setup. Nothing was changed."
+  if [[ $what == cards-* ]]; then need_cards_list; fi
+  if [[ $what == files-* ]]; then
+    have gcloud storage buckets describe "gs://$FILES_BUCKET" ||
+      halt "The copies of v1's photos and videos aren't there (gs://$FILES_BUCKET). The steps are in docs/deploy/joshua-steps.md, R. Nothing was changed."
+  fi
   if [ -n "$warning" ]; then
     say "$warning"
     read -r -p "Type $word to go on, or anything else to stop: " typed
@@ -664,11 +690,73 @@ run_live_import() {
   [ "$write" = 1 ] && settings="$settings|WRITE=1"
   secrets="HICOACH_DATABASE_PASSWORD=live-database-password:latest,SECRET_KEY_BASE=live-secret-key-base:latest,DEVISE_JWT_SECRET_KEY=live-devise-jwt-secret-key:latest,ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY=live-ar-primary-key:latest,ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY=live-ar-deterministic-key:latest,ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT=live-ar-key-derivation-salt:latest"
   secrets="$secrets,V1_DATABASE_URL=$V1_URL:latest"
+  if [[ $what == cards-* ]]; then
+    may_read_cards_list "$IMPORT_SA"
+    settings="$settings|V1_CARDS_LIST=/v1-cards/list.csv"
+    secrets="$secrets,/v1-cards/list.csv=$CARDS_LIST:latest"
+  fi
+  if [[ $what == files-* ]]; then
+    # The copies are a folder of the job's, which it can only read. A job of its own, so no other step has that folder.
+    IMPORT_JOB=$FILES_JOB
+    folder=(--add-volume "name=v1-files,type=cloud-storage,bucket=$FILES_BUCKET,readonly=true"
+      --add-volume-mount "volume=v1-files,mount-path=/v1-files")
+    settings="$settings|V1_FILES_DIR=/v1-files|MEDIA_BUCKET=$MEDIA_BUCKET|MEDIA_SIGNER=$RUN_SA"
+    gcloud storage buckets add-iam-policy-binding "gs://$FILES_BUCKET" \
+      --member="serviceAccount:$IMPORT_SA" --role=roles/storage.objectViewer > /dev/null
+    gcloud storage buckets add-iam-policy-binding "gs://$MEDIA_BUCKET" \
+      --member="serviceAccount:$IMPORT_SA" --role=roles/storage.objectUser > /dev/null
+  fi
   gcloud run jobs deploy "$IMPORT_JOB" --project "$PROJECT" --region "$REGION" \
     --image "$image" --command ./bin/rails --args "$tasks" --service-account "$IMPORT_SA" \
     --set-cloudsql-instances "$CLOUD_SQL" --max-retries 0 --task-timeout 30m --memory 2Gi \
-    --set-env-vars "^|^$settings" --set-secrets "$secrets" --quiet > /dev/null
+    ${folder[@]+"${folder[@]}"} --set-env-vars "^|^$settings" --set-secrets "$secrets" --quiet > /dev/null
   run_import_job "$what"
+}
+
+# Airwallex's list of moved cards (docs/deploy/joshua-steps.md, Q) is kept as a secret: it holds no card number, but
+# whoever has it and HiCoach's keys could charge the cards. A newer list takes the place of the one before.
+keep_cards_list() {
+  local file=${1:-} size
+  [ -n "$file" ] || halt "Say which file, for example: $ME cards-list ~/list.csv. Nothing was kept."
+  [ -s "$file" ] || halt "There is no file called $file, or it is empty. Nothing was kept."
+  size=$(wc -c < "$file")
+  [ "$size" -le 65536 ] || halt "The file is bigger than Secret Manager takes (64 KB). Nothing was kept. Tell Claude."
+  if secret_exists "$CARDS_LIST"; then
+    gcloud secrets versions add "$CARDS_LIST" --project "$PROJECT" --data-file=- < "$file" > /dev/null
+  else
+    keep_new_secret "$CARDS_LIST" < "$file"
+  fi
+  say "The list is kept, with $(grep -c . "$file" || true) line(s), the headings among them. Now delete it here: rm $file"
+}
+
+need_cards_list() {
+  secret_exists "$CARDS_LIST" || halt "Airwallex's list isn't here yet. Upload it to Cloud Shell and run: $ME cards-list FILE. Nothing was changed."
+}
+
+may_read_cards_list() {
+  gcloud secrets add-iam-policy-binding "$CARDS_LIST" --project "$PROJECT" \
+    --member="serviceAccount:$1" --role=roles/secretmanager.secretAccessor > /dev/null
+}
+
+# Asks Airwallex about each card in the list (bin/rails v1:cards_lookup). It runs as the live server's own account,
+# which has Airwallex's keys already, and is given no way to any database. It can run on any day, with the jobs on.
+look_up_cards() {
+  local image secrets
+  step "Asking Airwallex about each card in its list. Nothing is written"
+  need_cards_list
+  image=$(gcloud run services describe "$SERVICE" --project "$PROJECT" --region "$REGION" \
+    --format='value(spec.template.spec.containers[0].image)' 2> /dev/null || true)
+  [ -n "$image" ] || halt "The live server isn't there, so there is no code to run. Tell Claude."
+  may_read_cards_list "$RUN_SA"
+  secrets="SECRET_KEY_BASE=live-secret-key-base:latest,DEVISE_JWT_SECRET_KEY=live-devise-jwt-secret-key:latest"
+  secrets="$secrets,AIRWALLEX_CLIENT_ID=live-airwallex-client-id:latest,AIRWALLEX_API_KEY=live-airwallex-api-key:latest"
+  secrets="$secrets,/v1-cards/list.csv=$CARDS_LIST:latest"
+  IMPORT_JOB=$LOOKUP_JOB
+  gcloud run jobs deploy "$IMPORT_JOB" --project "$PROJECT" --region "$REGION" \
+    --image "$image" --command ./bin/rails --args v1:cards_lookup --service-account "$RUN_SA" \
+    --max-retries 0 --task-timeout 30m --memory 2Gi \
+    --set-env-vars "^|^AIRWALLEX_LIVE=1|V1_CARDS_LIST=/v1-cards/list.csv" --set-secrets "$secrets" --quiet > /dev/null
+  run_import_job cards-lookup
 }
 
 set_up_live() {
@@ -691,12 +779,15 @@ set_up_live() {
 # After the check has passed, and when a night is given up. The live database itself isn't touched.
 remove_live_copy() {
   step "Delete v1's copy from the LIVE database machine"
-  say "This deletes the database $V1_DATABASE, its login $V1_ROLE, its four secrets, the import's job and the bucket."
+  say "This deletes the database $V1_DATABASE, its login $V1_ROLE, its secrets, Airwallex's list, the import's jobs and the bucket."
   say "It does not touch HiCoach's live database, its backups, or anything on AWS."
-  local typed secret
+  say "After it, no more cards, photos or videos can be moved from v1. If any are still to come, wait."
+  local typed secret job
   read -r -p "Type $V1_DATABASE to delete it, or anything else to stop: " typed
   [ "$typed" = "$V1_DATABASE" ] || halt "Nothing was deleted."
-  gcloud run jobs delete "$IMPORT_JOB" --project "$PROJECT" --region "$REGION" --quiet || true
+  for job in "$IMPORT_JOB" "$FILES_JOB" "$LOOKUP_JOB"; do
+    gcloud run jobs delete "$job" --project "$PROJECT" --region "$REGION" --quiet || true
+  done
   gcloud sql databases delete "$V1_DATABASE" --instance="$INSTANCE" --project "$PROJECT" --quiet || true
   gcloud sql users delete "$V1_ROLE" --instance="$INSTANCE" --project "$PROJECT" --quiet || true
   gcloud storage rm -r "gs://$BUCKET" --quiet || true
@@ -710,6 +801,9 @@ remove_live_copy() {
   say ""
   say "The copy is gone. Lines above that say 'not found' are things that were already gone."
   say "The live database's backups hold it for up to 14 more days, then Google deletes them."
+  if have gcloud storage buckets describe "gs://$FILES_BUCKET"; then
+    say "The copies of v1's photos and videos are still there. To delete them: gcloud storage rm -r gs://$FILES_BUCKET"
+  fi
 }
 
 # The rehearsal site: the same image the test site runs, with almost every setting left out.
@@ -1851,9 +1945,11 @@ if [ "${1:-}" = live ]; then
     key) start_up; need_tools gpg; show_public_key ;;
     load) start_up; load_copy ;;
     import) start_up; run_live_import "${3:-}" "${4:-}" ;;
+    cards-list) start_up; keep_cards_list "${3:-}" ;;
+    cards-lookup) start_up; look_up_cards ;;
     status) start_up; show_status ;;
     remove) start_up; remove_live_copy ;;
-    *) halt "Use: $ME setup | key | load | import | status | remove. The steps are in docs/deploy/live.md. Nothing was done." ;;
+    *) halt "Use: $ME setup | key | load | import | cards-list | cards-lookup | status | remove. The steps are in docs/deploy/live.md. Nothing was done." ;;
   esac
   exit
 fi
