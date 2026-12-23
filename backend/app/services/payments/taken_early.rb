@@ -21,7 +21,8 @@ module Payments
   #   was open.
   # - It is less than the lesson costs, because the lesson was made longer while the bank's screen was open: it goes as a
   #   hold that no longer covers the lesson does. It is let go, which makes it credit, that credit pays its part of the
-  #   lesson, and the card is held for the rest (split).
+  #   lesson, and the card is held for the rest (split). Once the lesson is over, or its cancellation is charged, the rest
+  #   is owed instead (pay_part).
   # - It only ever pays for a lesson of the login it came from. A lesson link can be opened by one and confirmed by
   #   another: the first then has credit.
   #
@@ -107,8 +108,23 @@ module Payments
     end
     private_class_method :split
 
+    # The money is less than the lesson, now over, costs: as credit it pays its part, the coach is paid for that part, and
+    # what wasn't taken is owed (UnpaidCharge). The card isn't asked for it by itself: the student approved less.
+    def self.pay_part(payment, now:)
+      lesson = payment.lesson
+      CoachLock.with(lesson.coach_profile) do
+        purchase = to_credit(payment, now: now, goes_ahead: true)
+        if purchase
+          Packages::PayOwed.use(lesson.reload, purchase.credit_batch, purchase.credit_batch.minutes, now: now)
+          Unpaid.rest(lesson, payment, now: now)
+        end
+      end
+      payment
+    end
+
     # The credit is the payer's own, who can be another login than the lesson's (a lesson link anyone can open).
-    # goes_ahead: the lesson does, and this credit pays its part of it (split).
+    # goes_ahead: the lesson does, and this credit pays its part of it (split, pay_part). Returns the credit's purchase, or
+    # nil when there is none.
     def self.to_credit(payment, now:, goes_ahead: false)
       purchase = nil
       payment.with_lock do
@@ -125,6 +141,7 @@ module Payments
         Credits::TopUp.soon(lesson) if lesson.payer_id == payment.payer_id && !goes_ahead
       end
       move_disputes(payment, purchase, now) if purchase
+      purchase
     end
 
     def self.hold_for_coach(payment, lesson, minutes, cents, now, from:)

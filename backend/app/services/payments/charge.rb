@@ -110,7 +110,8 @@ module Payments
     #
     # A hold for less than there is to take is let go the same way, and the saved card is asked for all of it.
     #
-    # Money Airwallex took early (TakenEarly) is what pays, and nothing more is asked of the card (keep).
+    # Money Airwallex took early (TakenEarly) is what pays, and nothing more is asked of the card (keep). When it is less
+    # than there is to pay, it pays its part and the rest is owed (TakenEarly.pay_part).
     #
     # Two calls for the same lesson at once (Pay now tapped twice, or tapped as CardChargesJob runs) take
     # the money once: the one that finds the other's charge lets its own hold go and answers with that
@@ -123,7 +124,9 @@ module Payments
     # for a lesson they settled (still_owed?). So the lesson is paid for one way, never two.
     def call
       early = TakenEarly.unspent(@lesson)
-      return keep(early) if early && !TakenEarly.anothers?(early, @lesson)
+      if early && !TakenEarly.anothers?(early, @lesson)
+        return TakenEarly.too_little?(early, @lesson, now: @now) ? TakenEarly.pay_part(early, now: @now) : keep(early)
+      end
 
       TakenEarly.let_go(early, now: @now) if early
       return nil unless amount.positive? && !@lesson.card_payments.exists?(status: "charged")
