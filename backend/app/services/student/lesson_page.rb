@@ -115,15 +115,15 @@ module Student
     # from then on, as on the coach's lesson (spec, "Weather", how a stopped lesson shows).
     def stopped? = %w[confirmed completed].include?(@lesson.status) && !@lesson.weather_report.nil?
 
-    # The sentence under the title, or nil.
-    def intro
+    # The sentence under the title, or nil. phone: AnswerLine.
+    def intro(phone: true)
       case @lesson.status
       when "waiting_for_coach"
         if @lesson.several_times?
           [ answer_line, "#{coach_first_name} picks one of the times offered, or declines. A time someone else is confirmed for " \
             "first can't be picked.", held_line ].compact.join(" ")
         else
-          [ answer_line, "If someone else is confirmed for this time first, you'll be told and can pick another time.", held_line ].compact.join(" ")
+            [ answer_line, AnswerLine.time_taken(phone: phone), held_line ].compact.join(" ")
         end
       when "declined"
         Payments::TakenEarly.said(@lesson.cancellation&.reason == "another_booking_accepted" ? TAKEN_LINE : "#{coach_first_name} couldn't take this time.", @lesson, whose: whose_card)
@@ -367,14 +367,15 @@ module Student
     end
 
     # Label and value pairs, for the app's lesson screen too. The day, the length and whose lesson it is are at the
-    # top (heading, who_line) and not said again here. A booking offering several times lists them.
+    # top (heading, who_line) and not said again here. A booking offering several times lists them. Nobody paid for a
+    # lesson that was cancelled or declined with nothing charged.
     def rows
       [
         ([ "Times", @lesson.times.map { Copy.day_time(_1.starts_at) }.join("; ") ] if offers_several?),
         ([ "Repeats", repeats_line ] if weekly?),
         ([ "Place", Places.line(@lesson) || "Agree with #{coach_first_name}" ] if @lesson.location_name || !past?),
         ([ "Court", court_line ] if court_line),
-        ([ "Paid by", other_payer.name ] if other_payer),
+        ([ "Paid by", other_payer.name ] if other_payer && (payment_line || %w[cancelled declined].exclude?(@lesson.status))),
         *price_rows,
         ([ "Payment", payment_line ] if payment_line)
       ].compact

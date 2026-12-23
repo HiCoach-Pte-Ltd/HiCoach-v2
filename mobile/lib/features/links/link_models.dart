@@ -1,5 +1,7 @@
 import '../../core/api/api_client.dart';
+import '../../core/api/send_once.dart';
 import '../../core/models/json_fields.dart';
+import '../schedule/schedule_models.dart' show ScheduleData;
 import '../setup/setup_models.dart' show ToBook;
 
 /// One of the coach's students, for New lesson's picker
@@ -88,6 +90,25 @@ String? studentListLine({required int found, required String name}) {
       ? 'Showing the first $studentsShown. Type more of the name to find the '
             'rest.'
       : 'Showing the first $studentsShown. Search by name to find the rest.';
+}
+
+/// The ids of what the coach's schedule has at [startsAt] (as the form sends
+/// it), of the kind [pick] takes: whether a lesson link or a class whose
+/// answer was lost was made ([SendOnce]).
+Future<Set<String>> scheduledAt(
+  ApiClient api,
+  String startsAt,
+  Iterable<(String id, DateTime startsAt)> Function(ScheduleData schedule) pick,
+) async {
+  final day = startsAt.substring(0, 10);
+  final schedule = ScheduleData.fromJson(
+    await api.get('/api/v1/coach/schedule', query: {'from': day, 'to': day}),
+  );
+  final at = DateTime.parse(startsAt);
+  return {
+    for (final (id, starts) in pick(schedule))
+      if (starts.isAtSameMomentAs(at)) id,
+  };
 }
 
 /// What `GET /api/v1/coach/lesson_links/check` says about a time.

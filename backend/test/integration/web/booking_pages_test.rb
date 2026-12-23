@@ -443,7 +443,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       assert_response :ok
       assert_select ".web-sent" do
         assert_select "h2", "Booking sent"
-        assert_select "p", "Daniel has to accept before the lesson is confirmed. You'll be told when Daniel answers."
+        assert_select "p", "Daniel has to accept before the lesson is confirmed. Daniel's answer shows here and on Home. To be told at once, get the HiCoach app."
       end
       assert_equal [ [ "Pick a time", "Book" ], [] ], steps
       assert_includes response.body, "Match play with Daniel"
@@ -518,8 +518,9 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       assert_equal [ "Lisa Moh" ], lessons.map { _1.learner.name }.uniq
       follow_redirect!
       assert_select ".web-sent h2", "2 bookings sent"
+      assert_select ".web-app-offer a", 2
       assert_select ".web-sent + .web-home-columns", 1, "right after it, which is what keeps them apart"
-      assert_select ".web-sent p", "Daniel has to accept before each lesson is confirmed. You'll be told when Daniel answers."
+      assert_select ".web-sent p", "Daniel has to accept before each lesson is confirmed. Daniel's answer shows here. To be told at once, get the HiCoach app."
     end
   end
 
@@ -1042,6 +1043,29 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # An answer is only pushed: "You'll be told" is true of a phone that takes notices, and of nobody else.
+  test "Lisa's phone takes notices: told when Daniel answers, and no app is offered; with notices off, where to look" do
+    at_sample_time do
+      phone = give_phone(lisa)
+      sign_in_as_lisa
+      book = lambda do |time|
+        post "#{PAGE}/book", params: { times: [ time ], learner_id: learners(:chloe).id }
+        follow_redirect!
+      end
+
+      book.("2026-12-16T07:00:00+08:00")
+      assert_select ".web-sent p", "Daniel has to accept before the lesson is confirmed. You'll be told when Daniel answers."
+      assert_includes response.body, "If someone else is confirmed for this time first, you&#39;ll be told and can pick another time."
+      assert_select ".web-app-offer", false
+
+      phone.update!(allows_notifications: false)
+      book.("2026-12-16T09:00:00+08:00")
+      assert_select ".web-sent p", "Daniel has to accept before the lesson is confirmed. Daniel's answer shows here and on Home. " \
+                                   "To be told at once, get the HiCoach app."
+      assert_select ".web-app-offer a", 2
+    end
+  end
+
   test "a weekly request has its own page, where it can be taken back" do
     at_sample_time do
       sign_in_as_lisa
@@ -1054,6 +1078,8 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
 
       get page
       assert_response :ok
+      assert_includes response.body, "If someone else is confirmed for this time first, this page says so and you can pick another time."
+      assert_select ".web-app-offer a", 2
       assert_select ".web-actions a.web-action[href='/daniel-reyes']", text: "Daniel's page"
       assert_includes response.body, "Waiting for Daniel"
       assert_select "button[data-busy='Taking it back…']", "Take back request"
