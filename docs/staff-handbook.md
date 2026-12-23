@@ -302,6 +302,8 @@ until 14 days after the last one. Staff can add or remove a point on the coach's
 | What you see | What to tell them |
 |---|---|
 | Nobody with that email | They signed up with another one. Search their name or WhatsApp number. |
+| "No WhatsApp number yet" | They stopped halfway through signing up, or haven't opened the new app yet. Signing in again goes on from there. |
+| Two people with the same name or number | They signed up twice, often once with "Hide My Email" from Apple. Look which one has the lessons, and tell them how that one signs in. |
 | "Closed" beside their name | The account was closed and can't be opened again. |
 | "Switched off" beside their name | Read why on the page. See [section 12](#12-an-account-must-be-switched-off). |
 | "Signs in with Google" | Press "Continue with Google" and pick that same address. There is no password. |
