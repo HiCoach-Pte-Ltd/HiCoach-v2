@@ -7,7 +7,8 @@
 # - held: the money is set aside on the card and not taken.
 # - needs_action: the bank wants the student to approve it (3-D Secure) before it holds.
 # - failed: the card was declined; failure_code is Airwallex's word for why.
-# - released: the hold was let go and nothing was taken.
+# - released: the hold was let go and nothing was taken. Or it was taken, for a place that is another payer's now, and
+#   staff settle it: it then has a LeftOverPayment (Payments::ClassHold).
 # - charged: the money was taken, charged_cents of it. On one still held, charged_cents is what a charge asked for
 #   without hearing back (Payments::Charge#taken_before?).
 # - credited: the money was taken early, for a lesson that didn't go ahead, and became the payer's credit,
