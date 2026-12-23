@@ -68,8 +68,9 @@ module GroupClasses
 
     # A class with fewer students than it needs and no check left to cancel it, such as one made for the same day:
     # "This class runs with however many join. With fewer than 2 students, each pays S$60." nil for any other class,
-    # and once it is over.
+    # once it is over, and when it needs only one student.
     def self.any_number_line(group_class, now:)
+      return if group_class.min_students == 1
       return unless group_class.runs_with_any? && group_class.ends_at > now && group_class.counted < group_class.min_students
 
       which = group_class.weekly? ? "The class on #{Copy.day(group_class.starts_at)}" : "This class"
