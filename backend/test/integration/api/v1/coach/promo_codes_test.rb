@@ -165,6 +165,21 @@ class Api::V1::Coach::PromoCodesTest < ActionDispatch::IntegrationTest
     assert_nil hicoach.reload.stopped_at
   end
 
+  test "a code whose uses are all taken says so until one is given back" do
+    code = daniel.promo_codes.create!(code: "FIRSTONE", percent_off: 10, max_uses: 1, ends_on: Date.new(2027, 1, 31))
+    said = lambda do
+      get "/api/v1/coach/promo_codes", headers: auth(:daniel)
+      body["codes"].sole.values_at("used_line", "state", "state_line", "can_stop")
+    end
+    assert_equal [ "Used 0 of 1 time", "running", "Can be typed until Sun 31 Jan", true ], said.call
+
+    use = code.uses.create!(user: users(:lisa))
+    assert_equal [ "Used 1 of 1 time", "running", "All its uses are taken", true ], said.call
+
+    use.update!(given_back_at: Time.current)
+    assert_equal "Can be typed until Sun 31 Jan", said.call[2]
+  end
+
   test "a code past its last day reads as ended, and 20 running codes is the most" do
     daniel.promo_codes.create!(code: "OLDCODE", percent_off: 10, ends_on: Date.new(2026, 12, 21))
     get "/api/v1/coach/promo_codes", headers: auth(:daniel)

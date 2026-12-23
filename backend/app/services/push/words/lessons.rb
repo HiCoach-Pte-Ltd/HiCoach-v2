@@ -147,7 +147,7 @@ module Push
       def no_show_declined
         return class_no_show_declined unless @lesson
 
-        charge = ", so it is charged in full" unless Cancellations::Rules.free?(@lesson)
+        charge = ", so #{Copy.full_charge(@lesson, now: Time.current)}" unless Cancellations::Rules.free?(@lesson)
         [ "No-show report declined", "#{coach_first} says #{whose} lesson on #{Copy.day_time(@lesson.starts_at)} went ahead#{charge}. " \
                                      "#{Disagreements::Page.later_line}",
           "/my/lessons/#{@lesson.id}" ]
@@ -217,7 +217,24 @@ module Push
         [ "Lesson changed by HiCoach", line, lesson_screen ]
       end
 
-      # The place in the notice above, before (prefix "was_") or now, with its court or meeting point only for those
+      # The coach set, changed or took away the place of a booked lesson, or its court or meeting point.
+      def lesson_place_changed
+        return unless @lesson
+
+        coach = Copy.first_name(@data.fetch("coach_name"))
+        count = @data["lessons"].to_i
+        which = "#{whose} lesson on #{Copy.day_time(at('starts_at'))}#{later_lessons(count)}"
+        line = if changed_place.nil? then "#{coach} removed the place from #{which}. Message #{coach} to agree where to meet."
+        else
+          "#{coach} #{@data['was_location_name'] ? 'changed' : 'set'} the place of #{which}: #{count > 1 ? 'they are' : 'it is'} now at #{changed_place}."
+        end
+        [ "Lesson place changed", line, "/my/lessons/#{@lesson.id}" ]
+      end
+
+      # " and 2 later lessons", for a notice about more than one; else nil.
+      def later_lessons(count) = (" and #{count - 1} later #{count == 2 ? 'lesson' : 'lessons'}" if count > 1)
+
+      # The place in the notices above, before (prefix "was_") or now, with its court or meeting point only for those
       # who read it on the lesson's page: the coach, and the parents and student it is for.
       def changed_place(prefix = nil)
         detail = @data["#{prefix}location_detail"] if coach? || Family.member?(user, @lesson)

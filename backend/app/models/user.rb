@@ -37,6 +37,16 @@ class User < ApplicationRecord
     BlockedWords.check!(name, code: "invalid_name")
     name
   end
+
+  # Takes the name the person typed (given_name), for the login and for their own learner, the name their coaches
+  # see on lessons and in the student list. Their children keep theirs.
+  def take_name!(text)
+    name = self.class.given_name(text)
+    transaction do
+      update!(name: name, name_needed: false)
+      learners.each { _1.update!(name: name) }
+    end
+  end
   # "+6591234567" (WhatsappNumber.normalize); nil until the person has been asked.
   validates :whatsapp_number, format: { with: WhatsappNumber::FORMAT }, allow_nil: true
   validate :roles_are_known

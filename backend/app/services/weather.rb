@@ -3,7 +3,6 @@
 # gets credit for the rest. A coach can report weather from the start until the lesson's end. The same
 # sums serve a group class (GroupClasses::WeatherStop), which has a start, an end and a length too.
 module Weather
-  DEFAULT_STEP_MINUTES = 15
   # The times a coach can pick are every 5 minutes.
   STOP_INTERVAL_MINUTES = 5
 

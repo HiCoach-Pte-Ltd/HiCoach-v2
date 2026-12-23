@@ -106,9 +106,12 @@ on **Unpaid**: see [A lesson wasn't paid for](#6-a-lesson-wasnt-paid-for).
 3. Compare the total with "Airwallex has S$… available". If Airwallex has less, the list can't be sent. Tell
    Joshua, who adds money to Airwallex.
 4. Press "Approve and send S$… in … payouts", read the question and press OK.
-5. Come back later the same day. Each row moves from "Being sent" to "Paid" or "Failed".
+5. Come back later the same day. Each row moves from "Being sent" to "Paid" or "Failed". "Not with Airwallex yet"
+   means that Airwallex hasn't confirmed it: HiCoach tries again by itself, and never sends it twice.
 
-**If it says "The list changed while you were looking at it."** nothing was sent. Read the new list and press again.
+**If it says "The list changed while you were looking at it."** your press sent
+nothing. Somebody held one back, or sent the list just before you: what they sent is under "With Airwallex". Read the
+page, and press again only for what is still under "To send now".
 
 **Can't be undone:** money that Airwallex has sent. Holding back works only before you press "Approve and send".
 
@@ -178,7 +181,13 @@ try to even it out with another button. Write down the lesson, what was sent and
 **Can't be undone:** the decision is final for that lesson.
 
 **A refund that didn't go through** is at the top of the same page with the reason. An approver presses "Send it
-again".
+again". There is no button while the student's bank has the payment, because the student could get the money twice.
+The page says why, and what to do once the dispute is over. **While a dispute is open, wait. Don't pay it by hand.**
+
+If you did give the money back another way (in Airwallex's web app, or by PayNow), an approver presses "Settled another
+way?" under the refund, writes what they checked at Airwallex, and presses "Mark as settled by hand". It leaves the list,
+and HiCoach never sends it. **Can't be undone.** An answered or unanswered enquiry may never get an end from Airwallex:
+the page then says to ask them first.
 
 **Not settled:** how to judge a case, for example how many minutes late is worth how much. That is Joshua's.
 Until he writes a rule, look at how the last ones were decided, further down the page.
