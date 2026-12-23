@@ -694,6 +694,43 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_no_match(/already taken/, page.intro)
   end
 
+  # The credit pays for its hour and the card for the other, as before the lesson was called off. The money taken early
+  # never turns back into the payment for both hours.
+  def assert_paid_in_two
+    assert_equal [ 8000 ], @bank.captured.map(&:last)
+    assert_equal [ [ "lesson_charge", expected(8000) ], [ "package_credit_used", expected(8000) ] ], earnings.sort
+    assert_equal [ [ "taken_early", 60 ] ], batches.map { _1.first(2) }
+    assert_equal [ [ "charged", 8000 ], [ "credited", 8000 ] ], lesson.card_payments.where.not(status: "released").pluck(:status, :charged_cents).sort
+  end
+
+  test "made longer, cancelled free and booked again, as when a holiday is removed: paid in two parts still" do
+    taken_after(minutes: 120)
+    jobs
+    cancel
+    jobs
+    book_again
+    assert_equal 60, lesson.reload.reserved_credit_minutes
+    jobs
+    assert_equal [ 8000 ], @bank.held.map(&:last)
+    finish
+    assert_paid_in_two
+  end
+
+  test "made longer, cancelled as the coach didn't show up, and charged after all by HiCoach: paid in two parts still" do
+    taken_after(minutes: 120)
+    jobs
+    travel_to lesson.starts_at + 30.minutes
+    NoShows::Report.new(sarah, lesson, now: Time.current).call
+    NoShows::Answer.new(lesson.reload, agree: true, now: Time.current).call
+    assert_equal [ "cancelled", "coach_no_show" ], [ lesson.reload.status, lesson.cancellation.reason ]
+    jobs
+    travel_to lesson.ends_at + 1.day
+    CoachLock.with(daniel) { Disagreements::ChargeAfterAll.new(lesson.reload, now: Time.current).call }
+    jobs
+    lesson.reload
+    assert_paid_in_two
+  end
+
   test "a distance charge that came while her bank's screen was open: the money pays for the lesson, and the card for the distance" do
     taken_after(surcharge: 1000)
     assert_equal 60, lesson.reserved_credit_minutes

@@ -137,9 +137,11 @@ module Payments
 
     # The lesson is booked again (Credits::Settle). A payment that opened for it meanwhile is left to pay for it. Only for
     # the payer's own money: when another login confirms a lesson link, the first keeps the credit.
-    # Nor for a lesson that costs more: there it pays its part as credit (split).
+    # Nor for a lesson that costs more: there it pays its part as credit (split), and did if it was split before.
     def self.take_back(lesson, now:)
       payment = CardPayment.find_by(lesson_id: lesson.id, status: "credited", payer_id: lesson.payer_id) or return
+      return if split?(payment)
+
       payment.with_lock do
         purchase = PackagePurchase.lock.find_by(card_payment_id: payment.id) or next
         batch = purchase.credit_batch.lock!
