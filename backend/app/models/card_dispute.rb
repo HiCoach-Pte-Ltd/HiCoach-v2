@@ -31,6 +31,7 @@ class CardDispute < ApplicationRecord
   validates :amount_cents, numericality: { only_integer: true, greater_than: 0 }
   validate { errors.add(:base, "is of one payment") unless [ card_payment_id, package_purchase_id, class_month_id ].one?(&:present?) }
 
+  scope :not_over, -> { where.not(status: OVER_STATUSES) }
   scope :needing_answer, -> { where(status: "REQUIRES_RESPONSE") }
 
   # Whether the student's bank has the money now, so it is off the coach's wallet.
