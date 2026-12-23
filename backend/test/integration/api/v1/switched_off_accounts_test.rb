@@ -166,7 +166,7 @@ class Api::V1::SwitchedOffAccountsTest < ActionDispatch::IntegrationTest
     assert_equal [ 401, "unauthorized" ], [ response.status, error_code ]
     travel 31.days
     get "/api/v1/me", headers: bearer(token)
-    assert_equal [ 401, "unauthorized" ], [ response.status, error_code ], "a token that has run out says nothing"
+    assert_equal [ 401, "sign_in_ran_out" ], [ response.status, error_code ], "a token that has run out doesn't say it is switched off"
   end
 
   test "a switched-off coach is not found by the student booking endpoints, and is not offered on the student's home" do

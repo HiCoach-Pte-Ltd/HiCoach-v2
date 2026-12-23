@@ -573,8 +573,11 @@ GoRouter buildRouter({
   // A screen to open once the person is signed in, instead of Home: a
   // hicoach.app link's, the coach's page after an install from it, or a
   // calendar screen Google sends the person back to while the app is still
-  // signing back in (a fresh page load, or the phone had closed the app).
+  // signing back in (a fresh page load, or the phone had closed the app), or
+  // the screen that was open when the sign-in ran out.
   String? afterSignIn;
+  // The login that screen is for: anyone else who signs in opens Home.
+  String? onlyFor;
   // A hicoach.app link arrived since the app started.
   var linkOpened = false;
   late final GoRouter router;
@@ -617,15 +620,27 @@ GoRouter buildRouter({
               : _stay;
         }
         afterSignIn = screen;
+        onlyFor = null;
       } else if ((s is Restoring || s is RestoreFailed) &&
           _calendarScreens.contains(uri.path)) {
         afterSignIn = uri.toString();
+        onlyFor = null;
+      } else if (s case SignedOut(:final ranOut?)
+          when sideFor(s, uri.path) != null) {
+        // A screen opened over another one is the last match's own address.
+        final open = router.routerDelegate.currentConfiguration.matches.last;
+        afterSignIn =
+            '${open is ImperativeRouteMatch ? open.matches.uri : uri}';
+        onlyFor = ranOut;
+      }
+      if (s is SignedIn && onlyFor != null && onlyFor != s.user.id) {
+        afterSignIn = null;
       }
       final waiting = afterSignIn;
       if (s is SignedIn && waiting != null) {
         final to = sideFor(s, Uri.parse(waiting).path);
         if (to != Routes.yourNumber && to != Routes.welcome) {
-          afterSignIn = null;
+          afterSignIn = onlyFor = null;
           // A screen of the other side opens the login's own Home.
           return to ?? waiting;
         }
