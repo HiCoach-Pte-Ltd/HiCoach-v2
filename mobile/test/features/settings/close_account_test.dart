@@ -293,6 +293,24 @@ void main() {
     expect(find.text('Type CLOSE to close your account.'), findsNothing);
   });
 
+  testPhone('pressed with no word typed, the box and what is wrong come into '
+      'view', (t) async {
+    t.view.physicalSize = const Size(390, 640);
+    final app = _app(
+      screen: () => jsonReply(200, _ready()),
+      post: (_) =>
+          _refused(422, 'close_word', 'Type CLOSE to close your account.'),
+    );
+    await _open(t, app);
+    await t.tap(find.byKey(_button));
+    await t.pumpAndSettle();
+    final said = find.text('Type CLOSE to close your account.');
+    expect(
+      t.getBottomLeft(said).dy,
+      lessThan(t.getTopLeft(find.byKey(_button)).dy),
+    );
+  });
+
   testPhone('a booking that arrived meanwhile: the API refuses, the screen '
       'says so and now lists what is outstanding', (t) async {
     var booked = false;

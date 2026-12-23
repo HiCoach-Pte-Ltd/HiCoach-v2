@@ -284,6 +284,32 @@ void main() {
       expect(_at(app), Routes.studentLink('K7QM4-XP2RD'));
     });
 
+    testPhone("a link to a coach's page opens it in the app", (t) async {
+      const link = 'https://hicoach.app/daniel-reyes';
+      final app = _app(
+        replies: {
+          ('GET', _daniel): (_) => jsonReply(
+            200,
+            _chat({
+              'messages': [
+                {
+                  ...(_example('chat')['messages'] as List).first as Map,
+                  'text': link,
+                  'parts': [
+                    {'text': link, 'link': true},
+                  ],
+                },
+              ],
+            }),
+          ),
+        },
+      );
+      await _openDaniel(t, app);
+      await t.tap(find.text(link));
+      await t.pumpAndSettle();
+      expect(_at(app), Routes.studentBook('daniel-reyes'));
+    });
+
     testPhone('back from the lesson a card opened, the card no longer asks '
         'for an answer already given', (t) async {
       final answered = [

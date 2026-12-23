@@ -886,6 +886,8 @@ button.web-head-back { background: none; border: 0; }
 .web-msg-from { display: block; margin-bottom: 2px; color: var(--emerald-800); font: 700 12px/16px var(--font-body); }
 /* Typed lines stay as typed, and a long unbroken word breaks rather than widening the page. */
 .web-msg-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+/* The address reads left to right, whatever is written around it. */
+.web-msg-link { color: var(--emerald-800); text-decoration: underline; direction: ltr; unicode-bidi: isolate; }
 .web-msg-time { margin: 0; color: var(--grey); font: 500 12px/16px var(--font-body); letter-spacing: 0.01em; }
 /* A card: a lesson (calendar) or the coach's booking page (link), its lines, its state and what it offers. */
 .web-msg-card {
@@ -1115,12 +1117,12 @@ a.web-time { text-decoration: none; }
   .web-toggle input::before { transition: left 0.15s ease; }
 }
 
-.web-book-picked ul { max-height: 4.5rem; margin: 0; padding: 0; overflow-y: auto; list-style: none; font: 600 16px/24px var(--font-display); }
+.web-book-picked ul { max-height: 5.25rem; margin: 0; padding: 0; overflow-y: auto; list-style: none; font: 600 16px/24px var(--font-display); }
 .web-book-ask { display: flex; flex-direction: column; gap: var(--space-3); }
 .web-book-ask .web-button { margin-top: 0; }
 /* With a start picked, a bar at the foot of the screen, above the tabs on a phone; on a short screen (a phone
    turned sideways, or zoomed in) it stays in its place at the end of the form, as the chat's box does. More
-   than three starts scroll inside it. What the keyboard moves to is scrolled clear of it. */
+   than three starts scroll inside it, with half of the fourth in view to show there are more. What the keyboard moves to is scrolled clear of it. */
 .web-book-ask:has(> .web-book-picked:not([hidden])) {
   gap: var(--space-2); margin: 0 calc(-1 * var(--gutter)); padding: var(--space-3) var(--gutter); background: var(--paper); border-block: 1px solid var(--line);
 }
