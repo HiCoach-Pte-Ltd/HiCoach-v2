@@ -376,6 +376,32 @@ void main() {
     expect(account(), greaterThan(reads));
   });
 
+  testPhone('disconnected with lessons still in Google Calendar: it stays '
+      'on the screen, not in passing', (t) async {
+    const said = 'Your lessons may still be in it. Delete the calendar.';
+    var screen = _connected;
+    await _onCalendar(
+      t,
+      _app(
+        screen: () => screen,
+        reply: (o) {
+          if (o.method != 'DELETE') return null;
+          screen = _notConnected;
+          return jsonReply(200, {
+            'notice': said,
+            'lessons_left': true,
+            'screen': _notConnected,
+          });
+        },
+      ),
+    );
+    await _tap(t, _disconnect);
+    await _tap(t, _sure);
+    expect(find.byType(SnackBar), findsNothing);
+    expect(find.byKey(const ValueKey('lessons-left')), findsOneWidget);
+    expect(find.text(said), findsOneWidget);
+  });
+
   testPhone('a refused disconnect says why under the button', (t) async {
     const said = 'Something went wrong.';
     await _onCalendar(

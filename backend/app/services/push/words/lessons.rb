@@ -147,7 +147,7 @@ module Push
       def no_show_declined
         return class_no_show_declined unless @lesson
 
-        charge = ", so it is charged in full" unless Cancellations::Rules.free?(@lesson)
+        charge = ", so #{Copy.full_charge(@lesson, now: Time.current)}" unless Cancellations::Rules.free?(@lesson)
         [ "No-show report declined", "#{coach_first} says #{whose} lesson on #{Copy.day_time(@lesson.starts_at)} went ahead#{charge}. " \
                                      "#{Disagreements::Page.later_line}",
           "/my/lessons/#{@lesson.id}" ]
@@ -208,13 +208,33 @@ module Push
                 ("#{Copy.duration(((ends - starts) / 60).round)} long" if ends - starts != at("was_ends_at") - was),
                 ("at #{changed_place}" if changed_place != changed_place("was_")) ].compact
         skipped = Array(@data["skipped_dates"]).map { Copy.day(Date.iso8601(_1)) }
+        them = @data["scope"] == "all_later" ? "them" : "it"
+        closed = @data["closed_requests"].to_i
         line = [ "HiCoach changed #{lesson_ref} on #{Copy.day_time(was)}#{": it is now #{now.to_sentence}" if now.any?}.",
                  ("The later lessons change with it." if @data["scope"] == "all_later"),
-                 ("Skipped: #{skipped.join(', ')}." if skipped.any?) ].compact.join(" ")
+                 ("Skipped: #{skipped.join(', ')}." if skipped.any?),
+                 ("The request#{'s' if closed > 1} to move #{them} #{closed > 1 ? 'are' : 'is'} closed." if closed.positive?) ].compact.join(" ")
         [ "Lesson changed by HiCoach", line, lesson_screen ]
       end
 
-      # The place in the notice above, before (prefix "was_") or now, with its court or meeting point only for those
+      # The coach set, changed or took away the place of a booked lesson, or its court or meeting point.
+      def lesson_place_changed
+        return unless @lesson
+
+        coach = Copy.first_name(@data.fetch("coach_name"))
+        count = @data["lessons"].to_i
+        which = "#{whose} lesson on #{Copy.day_time(at('starts_at'))}#{later_lessons(count)}"
+        line = if changed_place.nil? then "#{coach} removed the place from #{which}. Message #{coach} to agree where to meet."
+        else
+          "#{coach} #{@data['was_location_name'] ? 'changed' : 'set'} the place of #{which}: #{count > 1 ? 'they are' : 'it is'} now at #{changed_place}."
+        end
+        [ "Lesson place changed", line, "/my/lessons/#{@lesson.id}" ]
+      end
+
+      # " and 2 later lessons", for a notice about more than one; else nil.
+      def later_lessons(count) = (" and #{count - 1} later #{count == 2 ? 'lesson' : 'lessons'}" if count > 1)
+
+      # The place in the notices above, before (prefix "was_") or now, with its court or meeting point only for those
       # who read it on the lesson's page: the coach, and the parents and student it is for.
       def changed_place(prefix = nil)
         detail = @data["#{prefix}location_detail"] if coach? || Family.member?(user, @lesson)

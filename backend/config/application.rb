@@ -44,6 +44,10 @@ module Hicoach
     # no Origin to check.
     config.action_cable.disable_request_forgery_protection = true
 
+    # Photos, videos and files go to the private bucket by addresses HiCoach signs itself (MediaStore), so Rails'
+    # own upload and file addresses, open to anyone, aren't there.
+    config.active_storage.draw_routes = false
+
     # UUID primary keys for every table.
     config.generators { |g| g.orm :active_record, primary_key_type: :uuid }
     # config.eager_load_paths << Rails.root.join("extras")

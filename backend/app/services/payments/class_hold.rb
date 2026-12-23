@@ -28,6 +28,7 @@ module Payments
 
     private
 
+    def occasion = @lesson.group_class
     def what_for = { group_class_place: @lesson, amount_cents: @amount_cents }
     def name = "class"
 

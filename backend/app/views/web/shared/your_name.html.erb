@@ -1,11 +1,11 @@
-<%# Asked once of a login moved from the old app without a name (v1 findings, 9.14), before the page the
+<%# Asked once of a login without a name, moved from the old app (v1 findings, 9.14) or new with Google or Apple, before the page the
     person came for and before the WhatsApp number. Every page asks it, so the band has no way back;
     signing out under the form is the way out. %>
 <% content_for :title, "Your name · HiCoach" %>
 <% content_for :main_class, "web-main-detail" %>
 
 <%= render "web/shared/head", title: "Your name", sheet: false,
-      line: "HiCoach moved your account from the old app without a name. Your coach sees it on your lessons and in chat." %>
+      line: "HiCoach doesn't have your name yet. Your coach sees it on your lessons and in chat." %>
 
 <div class="web-detail">
   <%= form_with url: "/account/name", method: :post, class: "web-box" do %>
@@ -22,7 +22,7 @@
     <button type="submit" class="web-button">Continue</button>
   <% end %>
   <%= form_with url: "/auth", method: :delete, class: "web-keep-form" do %>
-    <%= hidden_field_tag :return_to, "/home" %>
+    <%= hidden_field_tag :return_to, "/home", id: nil %>
     <button type="submit" class="web-keep">Sign out</button>
   <% end %>
 </div>

@@ -8,7 +8,8 @@ any money, so it can stop anywhere and carry on without doing it twice. The dang
 
 ## Never, on any of these days
 
-- **Never charge, refund or pay anyone in Airwallex's own pages.** HiCoach may not know you did it, and can do it again.
+- **Never charge, refund or pay anyone in Airwallex's own pages.** HiCoach may not know you did it, and can do it again. The exception is
+  money that a page of the admin panel tells you to settle there (Disagreements, Unpaid): mark it as settled on that page straight after.
 - **Never ask a student to pay again** because a payment looks stuck. Wait until the service is back and an hour has passed.
 - **Never mark a lesson paid or a payment settled** on Unpaid unless you know the money arrived.
 - **Never delete or edit anything in the database**, and never go back to an older copy of it alone (`live.md`).
@@ -31,7 +32,7 @@ any money, so it can stop anywhere and carry on without doing it twice. The dang
 - **What you see.** The `/up/jobs` alert, within about 10 minutes. On every admin page, after half an hour: "Card holds last checked 40 min ago: lessons may go
   unheld." The site itself works, so nobody else notices.
 - **What HiCoach does.** Nothing until they run again: no charge, no hold, no reminder, no payout. Then it catches up in some minutes. A
-  job cut off in the middle runs again within about 15 minutes. "Your lesson is tomorrow" isn't sent once it is wrong, nor is "approve by 8:00 am" after 8:00.
+  job cut off in the middle runs again within about 20 minutes. "Your lesson is tomorrow" isn't sent once it is wrong, nor is "approve by 8:00 am" after 8:00.
 - **What you do.** Run the live workflow again with the jobs `on` (`live.md`, step 8). If they stop again, go back a version.
 - **What to expect.** Other notices that waited go out all at once when the jobs start, at whatever hour. If you start them at 3 am, phones ring at 3 am.
   Start them all the same: a lesson not charged is worse.

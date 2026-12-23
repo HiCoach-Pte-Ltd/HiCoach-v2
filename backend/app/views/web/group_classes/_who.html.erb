@@ -1,11 +1,12 @@
 <%# Who is joining, or going on the waiting list: the login itself and each child it has as the app's switches (a
     tick box underneath, so they work without JavaScript), or "Has a place" with nothing to switch once they are in
-    the class, and a new child by name in a part that opens. That part is open already when joining was
-    refused, or when there are no children yet and the login isn't ticked (this adds someone else). A refused form
-    comes back as it was sent. %>
+    the class, and a new child by name in a part that opens. That part is open already when a
+    refused form had a name typed in it or named nobody, or when there are no children yet and the login isn't
+    ticked (this adds someone else). A refused form comes back as it was sent. %>
 <% sent = flash[:who_sent] || {} %>
 <% myself = sent.fetch("myself", myself) %>
 <% children = @page.children(service) %>
+<% picked = sent.fetch("children") { [ @page.child_left(service) ] } %>
 <fieldset class="web-who">
   <legend class="web-label"><%= label %></legend>
   <% if @page.myself_in?(service) %>
@@ -28,11 +29,12 @@
     <% else %>
       <label class="web-toggle">
         <span><%= child[:name] %></span>
-        <input type="checkbox" name="children[]" value="<%= child[:name] %>" <%= "checked" if sent.fetch("children", []).include?(child[:name]) %>>
+        <input type="checkbox" name="children[]" value="<%= child[:name] %>" <%= "checked" if picked.include?(child[:name]) %>>
       </label>
     <% end %>
   <% end %>
-  <details class="web-who-children" <%= "open" if flash[:join_error] || (children.empty? && !myself) %>>
+  <% ticked, typed = sent["children"].present?, Array(sent["names"]).any?(&:present?) %>
+  <details class="web-who-children" <%= "open" if typed || (!myself && !ticked && (sent.any? || children.empty?)) %>>
     <summary><span><%= GroupClasses::Page::CHILD_BUTTON %></span><%= icon(:expand) %></summary>
     <div class="web-who-fields">
       <% @page.child_fields.times do |i| %>

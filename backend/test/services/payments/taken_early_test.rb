@@ -68,7 +68,7 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
   test "the money pays for the lesson: no hold is placed, nothing more is taken, and the coach earns what a hold would have brought" do
     payment = taken
     assert_equal [ "held", 8000, Time.current ], [ payment.status, payment.charged_cents, payment.taken_early_at ]
-    assert_equal "S$80 was already taken from your card. It pays for this lesson, and nothing more is taken.", page.intro
+    assert_equal "Free to cancel until Wed 16 Dec, 10:00 am. S$80 was already taken from your card. It pays for this lesson, and nothing more is taken.", page.intro
     3.times { jobs }
     assert_equal "held", payment.reload.status
     assert_empty earnings
@@ -177,6 +177,17 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_match(/The S\$10 already taken from your card doesn't come back as credit\. HiCoach is asked to settle the S\$10 distance charge in it\./, page.intro)
   end
 
+  test "the coach's holiday gives the credit too, and its one notice says so in place of nothing charged" do
+    taken
+    other = create_confirmed(learner: :sarah_koh, starts_at: lesson.starts_at + 1.day, ends_at: lesson.ends_at + 1.day)
+    Holidays::Set.new(daniel, starts_on: Date.new(2026, 12, 17), ends_on: Date.new(2026, 12, 18), now: Time.current).call
+    assert_equal %w[cancelled cancelled], [ lesson, other ].map { _1.reload.status }
+    assert_equal [ 60 ], batches.map(&:second)
+    body = Notification.find_by!(user: sarah, kind: "coach_holiday").body
+    assert_includes body, "The S$80 already taken from your card came back as 1 h of credit to book with Daniel."
+    assert_not_includes body, "Nothing is charged"
+  end
+
   test "the coach cancelling gives the credit too, and both read the truth" do
     taken
     Lessons::CancelByCoach.new(daniel, lesson, reason: "other", scope: "this_lesson", now: Time.current, note: "Court closed").call
@@ -187,7 +198,7 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
 
     # The coach's own page of it, and staff's.
     sees = Coach::LessonDetails.new(daniel, Lesson.find(lesson.id), now: Time.current).call[:payment].to_s
-    assert_includes sees, "S$80 charged to Sarah's card"
+    assert_includes sees, "S$80 charged to Sarah's card, 1 credit refunded, 1 left"
     assert_includes sees, "It was taken before the lesson, so it came back to Sarah as credit with you."
     lines = Admin::LessonMoney.new(Lesson.find(lesson.id)).lines.map { [ _1.label, _1.value ] }
     assert_equal [ [ "Taken from the card before the lesson", "S$80" ], [ "Given back as credit", "1 h" ] ], lines
@@ -276,6 +287,10 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     jobs
     assert_equal [ [ "taken_early", 30 ], [ "waiver", 30 ] ], batches.map { _1.first(2) }.sort
     assert_equal 30, batch.reload.left_minutes
+    # The coach and the student read the same: none of it was used.
+    sees = Coach::LessonDetails.new(daniel, Lesson.find(lesson.id), now: Time.current).call[:payment][:line]
+    assert_equal "S$40 charged to Sarah's card, 1 credit refunded, 1 left", sees
+    assert_includes Student::PaymentLine.new(Lesson.find(lesson.id), sarah).call, "1 credit refunded, 1 left"
   end
 
   test "the lesson moved to another day keeps its money, however far ahead" do
@@ -525,7 +540,7 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     @bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 8000)
     dispute = Payments::Chargeback.new("dst_1", now: Time.current).call
     assert_equal [ payment, 8000 ], [ dispute.card_payment, dispute.amount_cents ]
-    assert_equal "settle it by hand. It was taken before the lesson: the lesson hasn't been charged yet, and the coach earns for it as usual. " \
+    assert_equal "wait until the dispute is over, then settle it by hand. It was taken before the lesson: the lesson hasn't been charged yet, and the coach earns for it as usual. " \
                  "Nothing is off the coach's wallet", Payments::Chargeback.note(dispute)
     assert_empty earnings
     finish
@@ -600,7 +615,7 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal users(:marcus), lesson.reload.payer
     assert_equal [ [ "taken_early", 60 ] ], batches.map { _1.first(2) }
     assert_equal [ [ "credited", 8000, sarah.id ], [ "held", nil, users(:marcus).id ] ],
-                 lesson.card_payments.order(:created_at).pluck(:status, :charged_cents, :payer_id)
+                 lesson.card_payments.order(:status).pluck(:status, :charged_cents, :payer_id)
 
     CreditBatch.delete_all
     @lesson = link("2026-12-17 15:00").lesson
@@ -692,6 +707,8 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal [ "credited", 60 ], [ payment.reload.status, lesson.reserved_credit_minutes ]
     assert_equal "Payment for Thu 17 Dec, 10:00 am approved. S$80 was taken from your card. It is 1 h of credit with Daniel now, and pays for part of this lesson.",
                  Payments::Approval.new(lesson, sarah, now: Time.current).approved_line(payment)
+    # Staff read the same, though the lesson goes ahead.
+    assert_equal "Taken before the lesson, and became credit", Admin::StudentPayments.new(sarah).rows.find { _1.record == payment }.what
     2.times { jobs }
     assert_equal [ 8000 ], @bank.held.map(&:last)
     finish
@@ -746,6 +763,200 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     jobs
     lesson.reload
     assert_paid_in_two
+  end
+
+  # Joshua, 23 Dec 2026: a lesson's money is its month's, and a late cancellation's is the day's it was cancelled.
+  { "given in January, made longer" => [ "2027-01-01 10:00", 120, nil, [ 0, 16_000 ] ],
+    "given from 11:00 pm on 31 December, made longer, and charged in January" => [ "2026-12-31 23:00", 120, nil, [ 16_000, 0 ] ],
+    "given from 11:00 pm on 31 December, and charged in January" => [ "2026-12-31 23:00", 60, nil, [ 8000, 0 ] ],
+    "for January, cancelled late in December" => [ "2027-01-01 10:00", 60, "2026-12-31 22:00", [ 8000, 0 ] ],
+    "for January, made longer, and cancelled late in December" => [ "2027-01-01 10:00", 120, "2026-12-31 22:00", [ 16_000, 0 ] ] }.each do |how, (start, minutes, cancelled, paid)|
+    test "taken in December for a lesson #{how}: it counts in one year, the same everywhere" do
+      travel_to t("2026-12-30 09:00")
+      lesson(starts_at: t(start))
+      minutes == 60 ? taken : taken_after(minutes: minutes)
+      jobs
+      cancelled ? cancel(at: t(cancelled)) : finish
+      jobs
+      assert_equal cancelled ? "cancelled" : "completed", lesson.reload.status
+      assert_equal minutes == 60 ? 1 : 2, earnings.size, "the credit's part and the card's"
+      travel_to t("2027-01-02 09:00")
+      daniel.coach_earnings.where("lesson_id IS DISTINCT FROM ?", lesson.id).delete_all
+
+      received = paid.map { _1 / 8000 * expected(8000) }
+      # A year before the first money isn't offered.
+      statements = [ 2026, 2027 ].map { |year| Coach::IncomeStatement.new(daniel, year: year).then { _1 if _1.year == year } }
+      assert_equal paid.zip(received), statements.map { [ _1&.paid.to_i, _1&.received.to_i ] }, "the yearly statements"
+      months = [ "2026-12-01", "2027-01-01" ].map { t("#{_1} 00:00").all_month }
+      by_student = months.map { Coach::StudentEarnings.new(daniel).by_learner(range: _1) }
+      assert_equal received, by_student.map { _1.fetch(lesson.learner_id, 0) }, "what each student brought"
+      money = %w[2026-12 2027-01].map { Coach::MoneyPage.new(daniel, period: _1, now: Time.current).call[:headline][:line] }
+      assert_equal received.map { Copy.money(_1) }, money, "Earnings"
+    end
+  end
+
+  # What she paid by card for the lesson, early and at its end, and all the coach got for it.
+  def paid_and_earned = [ lesson.card_payments.where(status: %w[charged credited]).sum(:charged_cents), earnings.sum(&:last) ]
+
+  test "made longer with a promo code of the coach's: the code comes off the lesson once" do
+    lesson(promo_code: PromoCode.create!(code: "SUMMER10", coach_profile: daniel, amount_off_cents: 1000))
+    assert_equal 7000, taken_after(minutes: 120).charged_cents
+    jobs
+    assert_equal [ 8000 ], @bank.held.map(&:last)
+    finish
+    assert_equal [ 15_000, expected(7000) + expected(8000) ], paid_and_earned
+  end
+
+  test "made longer with a percentage of the coach's: it comes off both hours, as if the card had paid them together" do
+    lesson(promo_code: PromoCode.create!(code: "HALF", coach_profile: daniel, percent_off: 50))
+    taken_after(minutes: 120)
+    finish
+    assert_equal [ 8000, 2 * expected(4000) ], paid_and_earned
+  end
+
+  test "made longer with one of HiCoach's codes: she pays the price less the code, and the coach gets what both payments bring without it" do
+    lesson(promo_code: PromoCode.create!(code: "HALF50", percent_off: 50))
+    taken_after(minutes: 120)
+    assert_equal 2 * (expected(8000) - expected(4000)), Lessons::Payment.new(lesson, now: Time.current).hicoach_pays_cents
+    finish
+    assert_equal [ 8000, 2 * expected(8000) ], paid_and_earned
+    assert_equal 2 * (expected(8000) - expected(4000)), PromoCodes::HicoachPays.paid_cents(lesson)
+  end
+
+  test "made longer with one of HiCoach's codes that has taken off its most already: nothing more comes off, and the coach gets the same" do
+    lesson(promo_code: PromoCode.create!(code: "ALLBUT", percent_off: 50), promo_most_cents: 4000)
+    taken_after(minutes: 120)
+    finish
+    assert_equal [ 12_000, 2 * expected(8000) ], paid_and_earned
+  end
+
+  test "made longer with a code, cancelled free and booked again, or cancelled late: the code still comes off once" do
+    lesson(promo_code: PromoCode.create!(code: "SUMMER10", coach_profile: daniel, amount_off_cents: 1000))
+    taken_after(minutes: 120)
+    jobs
+    cancel
+    jobs
+    book_again
+    jobs
+    assert_equal [ 8000 ], @bank.held.map(&:last)
+    cancel(at: lesson.starts_at - 1.hour)
+    jobs
+    lesson.reload
+    assert_equal [ 15_000, expected(7000) + expected(8000) ], paid_and_earned
+  end
+
+  # Next to it, Marcus's lesson was that long from the start, with the same code, credit and distance charge. The same is
+  # paid for both. The coach gets HiCoach's S$1 less for the one paid for in two, as without a code.
+  def assert_as_long_from_the_start(paid, early:, rest:, code:, minutes: 60, credit: 0, **attributes)
+    give_card(users(:marcus))
+    twin, @lesson = [ [ :marcus, users(:marcus), "2026-12-17 14:00", 120 ], [ :sarah_koh, sarah, START, minutes ] ].map do |learner, payer, at, length|
+      if credit.positive?
+        CreditBatch.create!(payer: payer, coach_profile: daniel, sport: sports(:tennis), source: "waiver", minutes: credit, added_at: Time.current, expires_on: "2027-06-30")
+      end
+      create_confirmed(learner: learner, starts_at: t(at), ends_at: t(at) + length.minutes,
+                       promo_code: PromoCode.create!(coach_profile: daniel, **code, code: "CODE#{length}"), **attributes)
+    end
+    assert_equal early, taken_after(minutes: 120).charged_cents
+    jobs
+    assert_equal [ [ rest ], [ paid ] ], [ lesson, twin ].map { _1.card_payments.where(status: "held").pluck(:amount_cents) }
+    finish(at: twin.ends_at + 5.minutes)
+    from_the_start = [ twin.card_payments.where(status: "charged").sum(:charged_cents), daniel.coach_earnings.where(lesson: twin).sum(:amount_cents) ]
+    assert_equal [ paid, paid ], [ from_the_start.first, paid_and_earned.first ]
+    assert_in_delta from_the_start.last - lesson.fee.flat_cents, paid_and_earned.last, 1, "two payments round a cent on their own"
+  end
+
+  test "made longer with a code: she pays what she would for a lesson that long from the start" do
+    assert_as_long_from_the_start 15_000, early: 7000, rest: 8000, code: { amount_off_cents: 1000 }
+  end
+
+  test "the same, for a percentage of the coach's that leaves part of a cent" do
+    assert_as_long_from_the_start 11_457, early: 5729, rest: 5728, code: { percent_off: 33 }, rate_cents: 8550
+  end
+
+  test "the same, for one of HiCoach's codes" do
+    assert_as_long_from_the_start 8000, early: 4000, rest: 4000, code: { percent_off: 50, coach_profile: nil }
+  end
+
+  test "the same, for one of HiCoach's codes that reaches its most of S$80 with the longer lesson" do
+    assert_as_long_from_the_start 16_000, early: 6000, rest: 10_000, code: { percent_off: 50, coach_profile: nil }, rate_cents: 12_000
+  end
+
+  test "the same, for 100% off by HiCoach at S$200 an hour, at its most of S$80 before and after" do
+    assert_as_long_from_the_start 32_000, early: 12_000, rest: 20_000, code: { percent_off: 100, coach_profile: nil }, rate_cents: 20_000
+  end
+
+  test "the same, for 100% off by HiCoach and a distance charge, which was all her card paid" do
+    assert_as_long_from_the_start 9000, early: 1000, rest: 8000, code: { percent_off: 100, coach_profile: nil }, surcharge_cents: 1000
+  end
+
+  test "the same, for package credit that pays part" do
+    assert_as_long_from_the_start 11_000, early: 7000, rest: 4000, code: { amount_off_cents: 1000 }, credit: 30, minutes: 90
+  end
+
+  test "100% off by the coach, with a distance charge: the money taken still pays for all of the longer lesson" do
+    lesson(promo_code: PromoCode.create!(code: "FREE", coach_profile: daniel, percent_off: 100), surcharge_cents: 1000)
+    assert_equal "held", taken_after(minutes: 120).status
+    finish
+    assert_equal [ 1000, expected(1000) ], paid_and_earned
+  end
+
+  test "a weekly lesson made longer, this and later weeks: the code comes off each lesson once" do
+    code = PromoCode.create!(code: "SUMMER10", coach_profile: daniel, amount_off_cents: 1000)
+    series = RecurringSeries.create!(coach_profile: daniel, sport: sports(:tennis), learner: learners(:sarah_koh), payer: sarah, weekday: 4, start_minute: 600,
+                                     duration_minutes: 60, starts_on: Date.new(2026, 12, 17), status: "active", rate_cents: 8000, promo_code: code,
+                                     **daniel.booked_settings)
+    Series::Extend.new(series, now: Time.current).call
+    weeks = series.lessons.order(:starts_at).first(2)
+    @lesson = weeks.first
+    intent = Payments::Approval.new(lesson, sarah, now: Time.current).start.fetch(:intent_id)
+    Admin::ChangeLesson.call(lesson, by: users(:nina), now: Time.current, reason: "She asked", minutes: 120, scope: "all_later")
+    @bank.intent_becomes(intent, "SUCCEEDED")
+    hear(intent)
+    weeks.each do |week|
+      @lesson = week.reload
+      assert_equal 120, week.duration_minutes
+      travel_to week.starts_at - 1.day
+      jobs
+      finish
+      assert_equal 15_000, paid_and_earned.first
+    end
+  end
+
+  test "made longer with a code, and Airwallex takes the rest early too: both pay for the lesson, or both are its two hours of credit" do
+    [ :finish, :cancel ].each_with_index do |ends, i|
+      travel_to t("2026-12-12 08:45") + i.hours
+      @lesson = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-16 10:00") + i.days, ends_at: t("2026-12-16 11:00") + i.days,
+                                 promo_code: PromoCode.create!(code: "SUMMER1#{i}", coach_profile: daniel, amount_off_cents: 1000))
+      taken_after(minutes: 120)
+      rest = taken
+      assert_equal [ "held", 8000, 60 ], [ rest.status, rest.charged_cents, lesson.reload.reserved_credit_minutes ]
+      send(ends)
+      jobs
+      if ends == :finish then assert_equal [ 15_000, expected(7000) + expected(8000) ], paid_and_earned
+      else assert_equal [ 60, 60 ], CreditBatch.where(payer: sarah).filter_map { _1.left_minutes.nonzero? }
+      end
+      assert_equal 0, LeftOverPayment.count
+    end
+  end
+
+  test "what a split lesson's code took off is said whole, to her, to the coach and on HiCoach's button to charge it after all" do
+    lesson(promo_code: PromoCode.create!(code: "SUMMER10", coach_profile: daniel, amount_off_cents: 1000))
+    taken_after(minutes: 120)
+    jobs
+    payment = -> { Lessons::Payment.new(lesson, now: Time.current) }
+    assert_equal "Sarah used your code SUMMER10: S$10 off.", Coach::LessonDetailLines.promo_note(payment.call)
+    travel_to lesson.starts_at + 30.minutes
+    NoShows::Report.new(sarah, lesson, now: Time.current).call
+    NoShows::Answer.new(lesson.reload, agree: true, now: Time.current).call
+    jobs
+    assert_equal "Charge it after all: S$150, from Sarah's credit first, then the card",
+                 Disagreements::ChargeAfterAll.new(lesson.reload, now: Time.current).label
+    travel_to lesson.ends_at + 1.day
+    CoachLock.with(daniel) { Disagreements::ChargeAfterAll.new(lesson.reload, now: Time.current).call }
+    jobs
+    lesson.reload
+    assert_equal 15_000, paid_and_earned.first
+    assert_includes page.send(:price_rows), [ "Promo code", "SUMMER10: S$10 off" ]
   end
 
   test "a distance charge that came while her bank's screen was open: the money pays for the lesson, and the card for the distance" do

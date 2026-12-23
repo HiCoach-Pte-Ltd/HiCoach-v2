@@ -154,6 +154,14 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
     assert_equal "For your holiday, Sat 12 – Mon 14 Dec. Lisa isn't charged.", line.call
   end
 
+  test "a code that takes the whole price says there is nothing to pay, and whose code it was" do
+    lesson = lessons(:priya_next_sunday)
+    lesson.update!(promo_code: PromoCode.create!(code: "FREEHIT", percent_off: 100, coach_profile: coach))
+    assert_equal [ "Nothing to pay", "Priya used your code FREEHIT: S$80 off." ], details(lesson)[:payment].values_at(:line, :note)
+    lesson.update!(promo_code: nil, rate_cents: 0)
+    assert_nil details(lesson).dig(:payment, :line)
+  end
+
   def cancelled_by_coach(reason, inside_window:, detail: nil, note: nil)
     lesson = lessons(:priya_next_sunday)
     lesson.update!(status: "cancelled")
@@ -174,7 +182,7 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
   test "a coach's cancellation says whose it counts as: the coach's own reason" do
     assert_equal "Your reason: Sick. Away all week. Priya isn't charged.",
                  cancelled_by_coach("coach", inside_window: true, detail: "unwell", note: "Away all week.")
-    assert_nil details(:james_wong_cancelled).dig(:cancellation, :reason_line)
+    assert_equal "Inside your 24-hour cancellation window", details(:james_wong_cancelled).dig(:cancellation, :reason_line)
   end
 
   test "what a student gave as the reason reads as theirs, not the coach's" do
@@ -183,7 +191,31 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
     cancellation = Cancellation.create!(lesson: lesson, cancelled_by: lesson.payer, reason: "student", inside_window: true, note: "Fever, sorry.")
     assert_equal "Priya's reason: Fever, sorry", details(lesson).dig(:cancellation, :reason_line)
     cancellation.update!(note: nil)
+    assert_equal "Inside your 24-hour cancellation window", details(lesson.reload).dig(:cancellation, :reason_line)
+    lesson.update_columns(cancellation_night_before_minute: 20 * 60)
+    assert_equal "Inside your cancellation window (from 8 pm the night before)", details(lesson.reload).dig(:cancellation, :reason_line)
+    cancellation.update!(inside_window: false)
     assert_nil details(lesson.reload).dig(:cancellation, :reason_line)
+  end
+
+  test "a cancellation nobody gave a reason for says what happened" do
+    lesson = lessons(:priya_next_sunday)
+    lesson.update!(status: "cancelled")
+    cancellation = Cancellation.create!(lesson: lesson, reason: "no_answer_from_coach", inside_window: false)
+    line = lambda do |reason, by: nil|
+      cancellation.update!(reason: reason, cancelled_by: by)
+      details(Lesson.find(lesson.id)).dig(:cancellation, :reason_line)
+    end
+    assert_equal "You didn't answer in time", line.call("no_answer_from_coach")
+    assert_equal "Nobody accepted this lesson before it ended", line.call("no_answer_from_student")
+    assert_equal "Another booking took this time", line.call("another_booking_accepted")
+    assert_equal "The weekly lessons stopped: the payment couldn't be held 3 times", line.call("series_cancelled")
+    assert_equal "The request was taken back", line.call("request_withdrawn", by: lesson.payer)
+    assert_equal "The lesson was declined", line.call("link_declined", by: lesson.payer)
+    assert_equal "For the weather", line.call("weather", by: users(:daniel))
+    # The coach didn't come: never the student's late cancellation. The app says there is no penalty point.
+    cancellation.update!(inside_window: true)
+    assert_nil line.call("coach_no_show", by: lesson.payer)
   end
 
   test "what the cancel sheet offers: weather from 2 hours before the start, and for one lesson only" do
@@ -413,10 +445,12 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
   test "skip choices: up to 12 weeks that can be skipped, this lesson's own week first" do
     choices = details(:chloe_today).dig(:series, :skip_choices)
     assert_equal 12, choices.size
-    assert_equal({ date: "2026-12-12", label: "Sat 12 Dec" }, choices.first)
+    assert_equal({ date: "2026-12-12", label: "Sat 12 Dec",
+                   penalty_line: "You get 1 penalty point for Sat 12 Dec, because the lesson is less than 24 hours away." }, choices.first)
     # Sat 26 Dec is already skipped (a holiday week), so it is not offered.
     assert_not_includes choices.map { _1[:date] }, "2026-12-26"
-    assert_equal({ date: "2027-03-06", label: "Sat 6 Mar" }, choices.last)
+    assert_equal({ date: "2027-03-06", label: "Sat 6 Mar", penalty_line: nil }, choices.last)
+    assert_equal 1, choices.count { _1[:penalty_line] }
   end
 
   test "a lesson that has started leaves its own week out; a skipped or cancelled week is not offered" do
