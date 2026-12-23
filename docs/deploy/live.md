@@ -159,7 +159,8 @@ gcloud run services delete hicoach-live-web --project hicoach-live --region asia
 Do this before the app goes to the stores: their forms need `https://hicoach.app/account/close` to open, and links inside the app lead to
 hicoach.app. v1's app talks to its own server, not to this address **(not checked: ask Claude to look for `hicoach.app` in v1 first)**.
 
-1. `bash live.sh check` must say "hicoach.app's website and student pages both work through the front door". **If that line is red, stop.** Nothing has moved, so nothing is broken.
+1. `bash live.sh check` must say "hicoach.app's website and student pages both work through the front door". It opens eight addresses of both, and looks that the two files that let
+   links open the app name the app. **If that line is red, stop.** Nothing has moved, so nothing is broken.
 2. In GoDaddy, take a picture of the whole record list. That picture is the way back.
 3. Change the **A** record named `@` to the fixed address (the value of your `api` record). If there are two, change one and delete the other. If there is an **AAAA**
    record named `@`, delete it. Change `www` to an **A** record with the same address.
@@ -507,6 +508,8 @@ student pages on. Reading the code, that would break them:
 
 The load balancer passes everything through unchanged. The website stays on Firebase and is published as today.
 
+**Don't follow `website/README.md`'s part about rewrites** ("When the backend is on Cloud Run"); it is older than this page. Followed, it would sign everybody out of the student pages.
+
 | Address | Goes to | Changes when |
 |---|---|---|
 | `api.hicoach.app` | The server: the phone apps, coach.hicoach.app, Airwallex's messages | Step 2, new address |
@@ -518,6 +521,9 @@ The load balancer passes everything through unchanged. The website stays on Fire
 
 A new page or folder on the website has to be added to the load balancer's list as well (`WEBSITE_PATHS` in the script), or the server answers "not found". A test
 fails until it is. The website's own pictures and the server's styles both live under `/assets/`. They don't clash today.
+
+The list also has the website's pages with a slash at the end (`/about/`): Firebase sends people on from there today, and the server would answer "not found". And it has
+`/apple-app-site-association` and `/__/*`, which Firebase answers today. Nothing known uses those two, and they weren't tried through the front door.
 
 ## What must differ from the test site
 

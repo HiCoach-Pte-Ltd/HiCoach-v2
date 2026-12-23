@@ -183,6 +183,7 @@ class LiveSetupTest < ActiveSupport::TestCase
     assert_match(/OK +The server sees each visitor's own address/, said)
 
     { { SEEN: DOOR } => /RED +The server takes every visitor for the front door/,
+      { LINK_FILE: "{}" } => /RED +Through the front door: .*assetlinks.json doesn't name the app/,
       { DATABASE_IS: "RUNNABLE False True True ZONAL" } => /RED +The database runs, but its backups/ }.each do |env, line|
       said, well = run_it("check", **env)
       assert_not well
@@ -247,7 +248,8 @@ class LiveSetupTest < ActiveSupport::TestCase
     list = SCRIPT.read[/^WEBSITE_PATHS=\((.*?)\)/m, 1].scan(/"([^"]+)"/).flatten
     site = ROOT.join("website/public")
     pages = Dir[site.join("*")].select { File.file?(_1) }.map { "/#{File.basename(_1)}" } - [ "/404.html" ]
-    pages += pages.grep(/\.html\z/).map { _1.delete_suffix(".html").sub(/\A\/index\z/, "/") }
+    plain = pages.grep(/\.html\z/).map { _1.delete_suffix(".html") } - [ "/index" ]
+    pages += [ "/", *plain, *plain.map { "#{_1}/" } ]
     folders = Dir[site.join("assets/*")].map { "/assets/#{File.basename(_1)}/*" }
 
     assert_operator pages.size, :>=, 15

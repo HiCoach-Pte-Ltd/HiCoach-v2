@@ -173,7 +173,7 @@ Smaller, found while building:
 - "Find a coach", at the top and the foot of hicoach.app and on its "page isn't here" page, leads to
   `/explore`, which says the page isn't there. Found 12 Dec. The page is built (slice 11, piece 2) and runs on
   the test site, but hicoach.app reaches it only once the backend is live and `firebase.json` gets its rewrites
-  (`website/README.md`). Until then the link stays as it is: pointing it at the test site would show real
+  (`website/README.md`; replaced on 23 Dec 2026 by a load balancer and no rewrites: `docs/deploy/live.md`). Until then the link stays as it is: pointing it at the test site would show real
   visitors made-up coaches (Recommended: Claude's choice, 14 Dec 2026).
 - Fixed 12 Dec: a switched-off student's lesson that was already booked could still be held and charged, and
   their package could still renew. Switching off now cancels what the account has booked, free, and no card

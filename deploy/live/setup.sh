@@ -70,7 +70,11 @@ DOMAINS=(hicoach.app www.hicoach.app api.hicoach.app admin.hicoach.app)
 WEBSITE_PATHS=("/" "/index.html" "/about" "/about.html" "/roadmap" "/roadmap.html" "/investors" "/investors.html"
   "/support" "/support.html" "/privacy" "/privacy.html" "/terms" "/terms.html" "/get" "/get.html" "/sign-in"
   "/sign-in.html" "/share.jpg" "/assets/css/*" "/assets/fonts/*" "/assets/img/*" "/assets/js/*" "/assets/kit/*"
-  "/assets/screens/*" "/.well-known/apple-app-site-association" "/.well-known/assetlinks.json")
+  "/assets/screens/*" "/.well-known/apple-app-site-association" "/.well-known/assetlinks.json"
+  # With a slash at the end Firebase sends people on to the page; the server would say "not found".
+  "/about/" "/roadmap/" "/investors/" "/support/" "/privacy/" "/terms/" "/get/" "/sign-in/"
+  # Firebase answers these two today. Nothing known uses them, and they weren't tried through the door.
+  "/apple-app-site-association" "/__/*")
 
 # Made here with random numbers, and how many bytes long. Nobody ever sees them. The three "ar" keys lock people's
 # calendar connections and Apple links: with another key those can't be read, so this never replaces one.
@@ -902,6 +906,8 @@ check_released() {
     [ "$path" != /account/close ] || wanted=302   # signed out, it sends people to the Account page
     got=$(through_door hicoach.app "$path")
     [ "$got" = "$wanted" ] || bad="$bad $path answers $got;"
+    # Firebase makes these two files itself, and they must name the app, or links stop opening it.
+    if [[ $got = 200 && $path = /.well-known/* ]] && ! grep -q com.app.hiCoach "$WORK/page"; then bad="$bad $path doesn't name the app;"; fi
   done
   if [ -z "$bad" ]; then ok "hicoach.app's website and student pages both work through the front door"; else red "Through the front door:$bad" "Don't move hicoach.app yet."; fi
 

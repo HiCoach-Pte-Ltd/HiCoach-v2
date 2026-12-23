@@ -27,6 +27,7 @@ case "$url" in
     code=""
     [ ! -e "$FAKE/pages" ] || while read -r u c; do [ "$u" != "$url" ] || code=$c; done < "$FAKE/pages"
     : > "$out"
+    case "$url" in */.well-known/*) echo "${LINK_FILE:-com.app.hiCoach}" > "$out" ;; esac
     case "$url" in
       */account/close) printf '%s' "${code:-302}" ;;
       */up/jobs) if [ -n "$code" ]; then printf '%s' "$code"; elif [ -e "$FAKE/jobs-on" ]; then printf 200; else printf 503; fi ;;
