@@ -54,8 +54,9 @@ module LessonCalendarFile
 
   def self.stamp(time) = time.utc.strftime("%Y%m%dT%H%M%SZ")
 
-  # Backslashes, semicolons and commas are escaped; a new line is written as \n.
-  def self.escape(text) = text.to_s.gsub(/[\\;,]/) { "\\#{_1}" }.gsub(/\r?\n/) { "\\n" }
+  # Backslashes, semicolons and commas are escaped; a new line, of any kind, is written as \n,
+  # so nothing typed can end the line it is on.
+  def self.escape(text) = text.to_s.gsub(/[\\;,]/) { "\\#{_1}" }.gsub(/\r\n?|\n/) { "\\n" }
 
   # A line longer than 75 octets goes on in lines that start with a space, never splitting a character.
   def self.fold(line)
