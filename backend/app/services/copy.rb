@@ -357,6 +357,11 @@ module Copy
 
   # Children (spec, "Parents and children", 9 Dec 2026).
   def self.child_birth_year(name) = "Choose #{name}'s birth year."
+  # The other parent already asked for that time for the same child (book_asked_already).
+  def self.other_parent_asked(parent, child)
+    "#{first_name(parent)} already asked for that time for #{child}. It is on Home, under \"Waiting for your coach\"."
+  end
+
   def self.child_twice(name) = "You already have a child called #{name}."
   def self.child_in_use(name) = "#{name} has had a lesson or class booked, so #{name} can't be removed."
 

@@ -98,7 +98,7 @@ module Coach
 
     def call(now: Time.current)
       @now = now
-      entries = (bookings + series_requests + reschedules).sort_by { [ _1.made_at, _1.card[:id] ] }
+      entries = (bookings + series_requests + reschedules).sort_by { [ _1.made_at, _1.starts_at, _1.card[:id] ] }
       @groups = same_time_groups(entries)
       @taught = taught(@groups.values.flatten.map(&:learner))
       { requests: entries.map { present(_1, entries) }, weather_reports: weather_reports, no_show_reports: no_show_reports,
