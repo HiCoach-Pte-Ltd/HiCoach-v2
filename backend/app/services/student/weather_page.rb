@@ -78,13 +78,13 @@ module Student
     def what_happens
       if before_start?
         back = free? ? "Nothing is charged." : "#{nothing_to_pay? ? 'Nothing is' : 'It is still'} charged, and the whole #{Copy.duration(@lesson.duration_minutes)} " \
-                                               "comes back as credit to book with #{coach_first_name} again."
+                                               "comes back as credit for booked or new lessons with #{coach_first_name}."
         "If #{coach_first_name} agrees, the lesson is cancelled for the weather. #{back}"
       elsif free? then "This lesson is free, so no credit comes back."
       elsif whole_lesson?
         "#{coach_first_name} counts the whole lesson as played when weather stops it, so no credit comes back."
       else
-        "#{nothing_to_pay? ? 'Nothing is' : 'The lesson is still'} charged, and the time not played comes back as credit to book with #{coach_first_name} again."
+        "#{nothing_to_pay? ? 'Nothing is' : 'The lesson is still'} charged, and the time not played comes back as credit for booked or new lessons with #{coach_first_name}."
       end
     end
 

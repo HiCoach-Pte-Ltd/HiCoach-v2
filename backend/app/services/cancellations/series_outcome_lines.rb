@@ -44,7 +44,7 @@ module Cancellations
       return not_charged_sentence(@all) if charged.empty?
 
       case @reason
-      when "weather" then with_credit_back(@all, "#{Copy.credits(credit_back(@all))} to book with you again")
+      when "weather" then with_credit_back(@all, "#{Copy.credits(credit_back(@all))} for booked or new lessons with you")
       when "student" then student_asked_sentence(charged, @all - charged)
       else "#{charge_clause(@all)}."
       end

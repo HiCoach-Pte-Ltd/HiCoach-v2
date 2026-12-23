@@ -231,7 +231,7 @@ module Payments
       minutes = CreditBatch.find_by(lesson_id: lesson.id, source: SOURCE)&.minutes.to_i
       left_over = LeftOverPayment.open.find_by(card_payment_id: taken.id)&.amount_cents.to_i
       back = back_words("The #{Copy.money(taken.charged_cents)} already taken from #{whose} card",
-                        "came back as #{Copy.credits(minutes)} to book with #{Copy.first_name(lesson.coach_profile.user.name)}", minutes, left_over, lesson) + "."
+                        "came back as #{Copy.credits(minutes)} for booked or new lessons with #{Copy.first_name(lesson.coach_profile.user.name)}", minutes, left_over, lesson) + "."
       words.sub(NOTHING_CHARGED, back).then { _1 == words ? "#{words} #{back}" : _1 }
     end
   end

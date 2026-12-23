@@ -183,12 +183,15 @@ module Student
     end
 
     # The end of the coach's booking page address that suggests times near this one (BookingPage.suggested), for a
-    # request the coach declined or didn't answer; else nil. A skipped week has its own page for that.
+    # request the coach declined or didn't answer, or a lesson the coach cancelled (for themself, the weather or their
+    # holiday); else nil. A skipped week has its own page for that, and nothing is booked while this lesson is owed for.
     def other_times_query
-      return unless @lesson.status == "declined" || @lesson.cancellation&.reason == "no_answer_from_coach"
+      return unless @lesson.status == "declined" || OTHER_TIMES_REASONS.include?(@lesson.cancellation&.reason)
+      return if @lesson.make_up? || skipped_record || owed_line
 
-      BookingPage.other_times_query(coach, @lesson.starts_at, @lesson.duration_minutes) unless @lesson.make_up?
+      BookingPage.other_times_query(coach, @lesson.starts_at, @lesson.duration_minutes)
     end
+    OTHER_TIMES_REASONS = %w[no_answer_from_coach coach weather coach_holiday].freeze
 
     # A week of a weekly lesson that was skipped, while another time can still be picked for it (SkippedWeeks::Week,
     # whose page picks one); else nil.
@@ -477,11 +480,12 @@ module Student
     end
 
     # "Daniel cancelled this lesson for the weather on Sat 12 Dec. It is charged. 1 credit refunded, 10 left
-    # to book with Daniel."
+    # for booked or new lessons with Daniel." Booked too: credit that comes back goes first to the lessons already booked
+    # that no credit pays for yet (Credits::TopUp).
     def weather_cancelled_line(cancellation)
       back = cancellation.rules_credit_back_minutes
       money = if !cancellation.charged? then "Nothing is charged."
-      elsif back.positive? then "It is charged. #{refunded(back)} to book with #{coach_first_name}."
+      elsif back.positive? then "It is charged. #{refunded(back)} for booked or new lessons with #{coach_first_name}."
       else "It is charged."
       end
       what = @named ? "#{@named} for the weather" : "this lesson for the weather on #{Copy.day(cancellation.cancelled_at)}"
@@ -526,13 +530,13 @@ module Student
         "If #{coach_first_name} doesn't answer by then, the report is accepted."
     end
 
-    # "Weather stopped play at 10:20 am: 30 min played. 0.5 credits refunded, 3.5 left to book
-    # with Daniel."
+    # "Weather stopped play at 10:20 am: 30 min played. 0.5 credits refunded, 3.5 left for booked
+    # or new lessons with Daniel."
     def stopped_line(report)
       played = report.played_minutes.zero? ? "nothing played" : "#{Copy.duration(report.played_minutes)} played"
       back = report.rules_credit_back_minutes
       [ "Weather stopped play at #{Copy.time(report.stopped_at)}: #{played}.",
-        ("#{refunded(back)} to book with #{coach_first_name}." if back.positive?) ].compact.join(" ")
+        ("#{refunded(back)} for booked or new lessons with #{coach_first_name}." if back.positive?) ].compact.join(" ")
     end
 
     # "This lesson was cancelled for Chloe's holiday, Sat 19 Dec – Sat 2 Jan. Nothing is charged."
@@ -566,7 +570,7 @@ module Student
       if payment.taken_early_at
         back = Payments::TakenEarly.minutes_paid(@lesson, payment.charged_cents, now: @now)
         return "#{Payments::TakenEarly.paid_line(@lesson, whose: whose)} If the lesson isn't booked, it comes back as " \
-               "#{Copy.credits(back)} to book with #{coach_first_name}."
+               "#{Copy.credits(back)} for booked or new lessons with #{coach_first_name}."
       end
 
       line = "#{Copy.money(payment.amount_cents)} is held on #{whose} card, not taken. It is let go if the lesson isn't booked."
