@@ -437,8 +437,7 @@ void main() {
         findsOneWidget,
       );
       await t.tap(find.text('Find a coach'));
-      await t.pump();
-      await t.pump();
+      await t.pumpAndSettle();
       expect(_path(app), Routes.studentFind);
     });
 

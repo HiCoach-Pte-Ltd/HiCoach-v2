@@ -187,8 +187,7 @@ void main() {
       );
       await _openMessages(t, app);
       await t.tap(find.text('Find a coach'));
-      await t.pump();
-      await t.pump();
+      await t.pumpAndSettle();
       expect(_at(app), Routes.studentFind);
     });
 
