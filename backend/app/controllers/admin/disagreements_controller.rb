@@ -18,7 +18,7 @@ module Admin
       @decided_count = Disagreement.where.not(decided_at: nil).count
       decided = all.where.not(decided_at: nil).order(decided_at: :desc, id: :desc)
       @decided = params[:decided] == "all" ? in_pages(decided) : decided.limit(DECIDED_SHOWN)
-      @failed = CardRefund.waiting_for_staff.includes(card_payment: { card_disputes: :coach_earnings,
+      @failed = CardRefund.waiting_for_staff.includes(card_payment: { left_over_payment: {}, card_disputes: :coach_earnings,
                                                            group_class_place: [ :payer, { group_class: { coach_profile: :user } } ] },
                                            class_month: [ :payer, :card_disputes, { group_class_series: { coach_profile: :user } } ],
                                            package_purchase: [ :payer, :card_disputes, { coach_profile: :user } ],

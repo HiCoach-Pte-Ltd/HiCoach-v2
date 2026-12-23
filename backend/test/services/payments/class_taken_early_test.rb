@@ -175,6 +175,21 @@ class PaymentsClassTakenEarlyTest < ActiveSupport::TestCase
     end
   end
 
+  test "the bank only asked, staff gave the S$30 back by hand, and then the bank took S$30: the coach pays" do
+    taken_for_two
+    bank = ->(stage, status) do
+      @bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: stage, status: status, amount_cents: 3000)
+      Payments::Chargeback.new("dst_1", now: Time.current).call
+    end
+    bank.("RFI", "CHALLENGED")
+    finish
+    travel 1.day
+    payment.card_refunds.sole.update!(settled_at: Time.current, settled_by: users(:nina), settled_note: "PayNow")
+    travel 1.day
+    bank.("CHARGEBACK", "REQUIRES_RESPONSE")
+    assert_equal 1720, earnings.sum(&:last)
+  end
+
   test "the S$30 went back to the card before the bank takes S$30: HiCoach holds nothing, so it is the coach's as before" do
     taken_for_two
     finish

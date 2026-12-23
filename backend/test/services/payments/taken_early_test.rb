@@ -768,6 +768,59 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal(-5000, off.call)
   end
 
+  # S$160 taken, the lesson costs S$80, and HiCoach decided that S$40 of that goes back, which failed: she is due S$120.
+  # Only what the bank took beyond the S$80 HiCoach held and what came off the coach stands in for the S$40.
+  { [ 4000 ] => nil, [ 5000 ] => nil, [ 8000 ] => nil, [ 12_000 ] => nil, [ 16_000 ] => 16_000, [ 12_000, 4000 ] => 16_000 }.each do |takes, all|
+    test "S$40 that failed to go back is still hers when the bank takes #{takes.join(' and ')} cents, unless that is all of it" do
+      lesson(minutes: 120)
+      payment = taken_after(minutes: 60)
+      finish
+      refund = payment.card_refunds.create!(amount_cents: 4000, status: "failed", failure_reason: "no")
+      CoachEarning.create!(coach_profile: daniel, lesson: lesson, source: "refund", amount_cents: -4000, earned_at: Time.current)
+      takes.each_with_index do |cents, i|
+        travel 1.minute
+        @bank.dispute_becomes("dst_#{i}", intent_id: payment.intent_id, stage: "CHARGEBACK", status: "LOST", amount_cents: cents)
+        Payments::Chargeback.new("dst_#{i}", now: Time.current).call
+      end
+      why = Payments::Chargeback.why_no_refund(CardRefund.find(refund.id))
+      all ? assert_equal("The bank gave Sarah S$160 of this payment back, so the S$40 isn't sent any more.", why) : assert_nil(why)
+      assert_equal expected(8000) - 4000 - [ takes.sum - 8000, 0 ].max.clamp(0, 4000), earnings.sum(&:last)
+    end
+  end
+
+  test "the bank only asked, staff gave the S$80 back by hand, and then the bank took S$80: HiCoach holds nothing, so the coach pays" do
+    lesson(minutes: 120)
+    payment = taken_after(minutes: 60)
+    finish
+    left_over = payment.reload.left_over_payment
+    bank = ->(stage, status) do
+      travel 1.day
+      @bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: stage, status: status, amount_cents: 8000)
+      Payments::Chargeback.new("dst_1", now: Time.current).call
+    end
+    bank.("RFI", "CHALLENGED")
+    left_over.update!(settled_at: Time.current, settled_by: users(:nina))
+    bank.("CHARGEBACK", "REQUIRES_RESPONSE")
+    assert_equal [ expected(8000) - 8000, 0 ], [ earnings.sum(&:last), LeftOverPayment.find(left_over.id).bank_took_cents ]
+  end
+
+  test "the bank gave the S$80 back, staff gave it to her, and the bank takes it again: the coach pays" do
+    lesson(minutes: 120)
+    payment = taken_after(minutes: 60)
+    finish
+    bank = ->(stage, status) do
+      travel 1.day
+      @bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: stage, status: status, amount_cents: 8000)
+      Payments::Chargeback.new("dst_1", now: Time.current).call
+    end
+    bank.("CHARGEBACK", "REQUIRES_RESPONSE")
+    assert_equal expected(8000), earnings.sum(&:last)
+    bank.("CHARGEBACK", "WON")
+    payment.reload.left_over_payment.update!(settled_at: Time.current, settled_by: users(:nina))
+    bank.("PRE_ARBITRATION", "REQUIRES_RESPONSE")
+    assert_equal expected(8000) - 8000, earnings.sum(&:last)
+  end
+
   test "made shorter and then cancelled: credit for the lesson, and staff are asked to settle the other part" do
     lesson(minutes: 120)
     taken_after(minutes: 60)
