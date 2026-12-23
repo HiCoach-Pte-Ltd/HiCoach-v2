@@ -265,13 +265,13 @@ class Api::V1::PasswordResetsTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "one connection can ask 20 times an hour and try 30 times an hour" do
+  test "one connection can ask 200 times an hour and try 400 times an hour" do
     with_counting do
-      20.times { |i| assert_equal 202, ask("person#{i}@example.sg").first }
-      assert_equal 429, ask("person20@example.sg").first
+      200.times { |i| assert_equal 202, ask("person#{i}@example.sg").first }
+      assert_equal 429, ask("person200@example.sg").first
       assert_equal "Too many tries from this connection. Try again in an hour.", response.parsed_body.dig("error", "message")
 
-      30.times { finish("00000000", email: "nobody@example.sg") }
+      400.times { finish("00000000", email: "nobody@example.sg") }
       assert_refused "invalid_code"
       finish("00000000", email: "nobody@example.sg")
       assert_response :too_many_requests
@@ -280,8 +280,8 @@ class Api::V1::PasswordResetsTest < ActionDispatch::IntegrationTest
 
   test "the app and hicoach.app share one count for a connection" do
     with_counting do
-      10.times { |i| post "/api/v1/password_resets", params: { email: "app#{i}@example.sg" }, as: :json }
-      10.times { |i| post "/auth/forgot", params: { email: "page#{i}@example.sg" } }
+      100.times { |i| post "/api/v1/password_resets", params: { email: "app#{i}@example.sg" }, as: :json }
+      100.times { |i| post "/auth/forgot", params: { email: "page#{i}@example.sg" } }
       assert_redirected_to "/auth/reset?return_to=%2Fhome"
 
       post "/api/v1/password_resets", params: { email: "one-more@example.sg" }, as: :json
@@ -306,7 +306,7 @@ class Api::V1::PasswordResetsTest < ActionDispatch::IntegrationTest
 
   test "every address in one IPv6 /64 is one connection, and another /64 is another" do
     with_counting do
-      30.times { |i| finish("00000000", email: "nobody@example.sg", from: "2001:db8:1:2::#{i + 1}") }
+      400.times { |i| finish("00000000", email: "nobody@example.sg", from: "2001:db8:1:2::#{(i + 1).to_s(16)}") }
       assert_refused "invalid_code"
       finish("00000000", email: "nobody@example.sg", from: "2001:db8:1:2:ffff::9")
       assert_response :too_many_requests
