@@ -1,7 +1,8 @@
 require "test_helper"
 
 # Staff change the sign-in email of an account (question P54, waits for Joshua): only an approver, a
-# typed note, a record, and an email to the old address. Nothing else is touched.
+# typed note, a record, and an email to the old address. The account is handed over in full, so the
+# owner gets in at the new address and a lost or stolen sign-in opens nothing more.
 class Admin::EmailChangesTest < ActiveSupport::TestCase
   include ActionMailer::TestHelper
 
@@ -23,6 +24,12 @@ class Admin::EmailChangesTest < ActiveSupport::TestCase
     Admin::EmailChanges.change(student, to: to, reason: reason, by: by, now: Time.current)
   end
 
+  # Lisa signs in only with Google, has no password, and has an open app sign-in.
+  def google_only
+    student.update!(google_uid: "lost-google-uid", encrypted_password: nil)
+    student.allowlisted_jwts.create!(jti: "open-app-session", exp: 30.days.from_now)
+  end
+
   test "an approver moves the account to the new email, records it, and emails the old address" do
     old = student.email
     assert_enqueued_email_with AccountMailer, :email_changed, args: [ old, student.name ] do
@@ -34,6 +41,59 @@ class Admin::EmailChangesTest < ActiveSupport::TestCase
     assert_equal "new@example.sg", record.to_email
     assert_equal "Called back on the WhatsApp number on file.", record.note
     assert_equal approver, record.staff
+  end
+
+  test "a Google-only owner is handed the account at the new address" do
+    google_only
+    change
+    student.reload
+    # The social links are gone, so the lost Google account no longer finds this account.
+    assert_nil student.google_uid
+    assert_nil student.apple_uid
+    assert_nil student.v1_google_uid
+    assert_nil student.v1_apple_uid
+    # A password now exists, so "Forgot password?" at the new address lets the owner in.
+    assert student.encrypted_password.present?
+    # The owner resets it at the new address; the account can't be found by the old email.
+    assert_nil User.find_by(email: "lisa.moh@example.sg")
+    assert_equal student, User.find_by(email: "new@example.sg")
+  end
+
+  test "the lost sign-in opens nothing more" do
+    google_only
+    change
+    student.reload
+    # Every open app sign-in is gone, and a browser's sign-in is ended by the stamp.
+    assert_empty student.allowlisted_jwts
+    assert student.sign_ins_ended_at.present?
+    # Signing in with the lost Google account no longer reaches this account.
+    result = Identity::SocialLogin.google({ uid: "lost-google-uid", email: "lisa.moh@example.sg", name: "Lisa Moh", hd: nil })
+    assert_not_equal student, result
+  end
+
+  test "an old password no longer opens the account" do
+    change
+    assert_not student.reload.valid_password?("correct-horse")
+  end
+
+  test "an approver can't change their own sign-in email here" do
+    e = assert_raises(Admin::Refused) do
+      Admin::EmailChanges.change(approver, to: "new@example.sg", reason: "x", by: approver, now: Time.current)
+    end
+    assert_match "your own", e.message
+  end
+
+  test "a member who is on the staff list isn't changed here" do
+    StaffMember.create!(email: "colleague@hicoach.app", user: student)
+    e = assert_raises(Admin::Refused) { change }
+    assert_match "Staff page", e.message
+    assert_not_equal "new@example.sg", student.reload.email
+  end
+
+  test "the new email can't be a staff-domain address" do
+    e = assert_raises(Admin::Refused) { change(to: "someone@hicoach.app") }
+    assert_equal :email, e.field
+    assert_not_equal "someone@hicoach.app", student.reload.email
   end
 
   test "only an approver may do it" do

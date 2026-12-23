@@ -17,7 +17,7 @@ class AdminEmailChangesTest < ActionDispatch::IntegrationTest
     assert_enqueued_email_with AccountMailer, :email_changed, args: [ old, lisa.name ] do
       post admin_account_email_path(lisa), params: { email: "moved@example.sg", reason: "Checked the WhatsApp number on file." }
     end
-    assert_redirected_to admin_student_path(lisa, anchor: "account")
+    assert_redirected_to admin_student_path(lisa, anchor: "email")
     assert_equal "moved@example.sg", lisa.reload.email
     assert_equal "moved@example.sg", lisa.email_changes.sole.to_email
 
@@ -34,7 +34,7 @@ class AdminEmailChangesTest < ActionDispatch::IntegrationTest
     assert_no_enqueued_emails do
       post admin_account_email_path(lisa), params: { email: "moved@example.sg", reason: "x" }
     end
-    assert_redirected_to admin_student_path(lisa, anchor: "account")
+    assert_redirected_to admin_student_path(lisa, anchor: "email")
     assert_not_equal "moved@example.sg", lisa.reload.email
   end
 

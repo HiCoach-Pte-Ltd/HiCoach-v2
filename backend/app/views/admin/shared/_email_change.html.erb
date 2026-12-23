@@ -7,12 +7,15 @@
   <h2 class="admin-subtitle">Sign-in email</h2>
   <p class="admin-hint">The account signs in with <strong><%= user.email %></strong>. Someone who signs in only with
     Google or Apple and loses that account can't reach their lessons or paid credit. After you have checked who
-    they are, you can move the account to an email they can use. The old address is told; the new one isn't named.</p>
+    they are, you can move the account to an email they can use. This ends their Google and Apple sign-ins and every
+    open sign-in, and the person then gets in with "Forgot password?" at the new address. The old address is told;
+    the new one isn't named. Check the new address: a typing mistake would hand the account to a stranger.</p>
   <% if Identity::Access.closed?(user) %>
     <p class="admin-hint">A closed account's email can't be changed.</p>
   <% elsif approver %>
     <%= form_with url: admin_account_email_path(user), method: :post, class: "admin-inline-form",
-                  data: { ask: "Change #{user.name}'s sign-in email? They sign in with the new address, and the old one is told." } do %>
+                  data: { ask: "Change #{user.name}'s sign-in email to {email}? This ends their Google, Apple and open sign-ins; they get back in with \"Forgot password?\" at that address, and the old one is told.",
+                          ask_empty: "Type the new email first." } do %>
       <label class="admin-field">
         <span class="admin-label">New email</span>
         <input type="email" name="email" required>

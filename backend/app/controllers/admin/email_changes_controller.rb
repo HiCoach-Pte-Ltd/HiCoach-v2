@@ -17,7 +17,7 @@ module Admin
 
     def coach = @coach ||= CoachProfile.includes(:user).find_by(user_id: params[:account_id])
 
-    def page = coach ? admin_coach_path(coach, anchor: "account") : admin_student_path(user, anchor: "account")
+    def page = coach ? admin_coach_path(coach, anchor: "email") : admin_student_path(user, anchor: "email")
 
     def act
       redirect_to page, **yield

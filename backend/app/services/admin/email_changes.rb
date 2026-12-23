@@ -7,7 +7,20 @@ module Admin
   #
   # What proof staff ask for is Joshua's to say (P54), so this records a typed note and leaves the
   # proof policy open. Cautiously, only staff who approve payouts may do it, because it reaches an
-  # account's lessons and paid credit; Joshua can widen that.
+  # account's lessons and paid credit; Joshua can widen that. It won't touch a staff account, or a
+  # staff-domain address: a staff sign-in is changed on the Staff page, not here.
+  #
+  # Changing the email alone would not do what P54 is for. Someone who signs in only with Google and
+  # loses that account is matched to it by google_uid, not by the email, so the lost account would go
+  # on signing in and the real owner still couldn't get in at the new address. So, in the one lock,
+  # the account is handed over in full:
+  #   - google_uid, apple_uid and the v1 ones are cleared, so the lost Google or Apple account no
+  #     longer finds this account, and a fresh one can link to the new address (Identity::SocialLogin);
+  #   - the password is set to a long random one, so there is a password for "Forgot password?" to
+  #     reset (nothing is sent to an account with none) and no old password still opens it;
+  #   - every sign-in it had ends for good, as AccountSwitches.off ends them: the app's tokens, a
+  #     browser's sign-in (sign_ins_ended_at) and a live chat. A thief on the old account is signed out.
+  # The owner then gets in with "Forgot password?" at the new address.
   module EmailChanges
     def self.change(user, to:, reason:, by:, now:)
       to = to.to_s.strip
@@ -18,6 +31,9 @@ module Admin
       raise Refused.new("Keep the note under #{EmailChange::NOTE_MAX} characters.", field: :reason) if reason.length > EmailChange::NOTE_MAX
       raise Refused.new("Type the new email.", field: :email) if to.empty?
       raise Refused.new("That doesn't look like an email.", field: :email) unless to.match?(URI::MailTo::EMAIL_REGEXP)
+      raise Refused, "You can't change your own sign-in email here." if user.id == by.id
+      raise Refused, "#{user.name} is on the staff list, so change their sign-in on the Staff page, not here." if StaffMember.active_user?(user)
+      raise Refused.new("A member's sign-in email can't be a @#{StaffMember.domain} address.", field: :email) if to.downcase.end_with?("@#{StaffMember.domain}")
 
       user.with_lock do
         raise Refused, "#{user.name}'s account is closed, so its email can't be changed." if Identity::Access.closed?(user)
@@ -25,7 +41,14 @@ module Admin
         raise Refused.new("That is already the account's email.", field: :email) if to.casecmp?(from)
         raise Refused.new("Another account already uses that email.", field: :email) if User.where.not(id: user.id).exists?([ "lower(email) = lower(?)", to ])
 
-        user.update!(email: to)
+        user.email = to
+        user.google_uid = user.apple_uid = user.v1_google_uid = user.v1_apple_uid = nil
+        user.password = Devise.friendly_token(32)
+        user.sign_ins_ended_at = now
+        user.save!
+        user.allowlisted_jwts.delete_all
+        Chat::Live.cut(user)
+
         EmailChange.create!(user: user, staff: by, from_email: from, to_email: user.email, note: reason, created_at: now)
         AccountMailer.email_changed(from, user.name).deliver_later
       end
