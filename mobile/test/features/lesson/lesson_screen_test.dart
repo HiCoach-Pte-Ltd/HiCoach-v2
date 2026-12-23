@@ -247,6 +247,20 @@ void main() {
     expect(find.text('Cancel'), findsOneWidget);
   });
 
+  testPhone('a lesson in place of a skipped one says which', (t) async {
+    const line = "Instead of Chloe's Sat 26 Dec lesson, which was skipped.";
+    await pumpLesson(t, change: (j) => j['make_up_line'] = line);
+    expect(find.text(line), findsOneWidget);
+  });
+
+  testPhone('a server from before the line was sent still opens the lesson', (
+    t,
+  ) async {
+    await pumpLesson(t, change: (j) => j.remove('make_up_line'));
+    expect(find.text('When'), findsOneWidget);
+    expect(find.textContaining('Instead of'), findsNothing);
+  });
+
   testPhone('accepted: Lisa accepted, and the lesson moved from its old time', (
     t,
   ) async {
