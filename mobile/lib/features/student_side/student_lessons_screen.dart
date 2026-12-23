@@ -7,6 +7,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
+import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/pressable.dart';
@@ -206,7 +207,8 @@ class _History extends ConsumerWidget {
   }
 }
 
-/// A lesson that is over: when, what, whose, and what it cost at the right.
+/// A lesson that is over: when, what, whose, and what it cost at the right, or
+/// under them with large text.
 class _Past extends StatelessWidget {
   const _Past(this.lesson);
 
@@ -222,6 +224,20 @@ class _Past extends StatelessWidget {
     };
     final label = HiCoachText.label.copyWith(color: c.ink);
     final VoidCallback? open = page == null ? null : () => context.push(page);
+    final words = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 2,
+      children: [
+        Text(lesson.when, style: HiCoachText.bodyStrong.copyWith(color: c.ink)),
+        Text(lesson.title, style: label),
+        if (lesson.who case final who?)
+          Text(who, style: label.copyWith(color: c.grey)),
+      ],
+    );
+    final cost = switch (lesson.cost) {
+      null => null,
+      final cost => Text(cost, textAlign: TextAlign.end, style: label),
+    };
     return HcPressable(
       onTap: open,
       tapInBuilder: true,
@@ -235,31 +251,25 @@ class _Past extends StatelessWidget {
             vertical: HiCoachShape.space12,
           ),
           color: pressed ? c.emerald50 : c.paper,
-          child: Row(
-            spacing: HiCoachShape.space12,
-            children: [
-              Expanded(
-                child: Column(
+          // Large text puts the cost under the lesson: beside it, a word
+          // would split ("Cancell / ed").
+          child: HcLayout.largeTextOf(context)
+              ? Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   spacing: 2,
+                  children: [words, ?cost],
+                )
+              : Row(
+                  spacing: HiCoachShape.space12,
                   children: [
-                    Text(
-                      lesson.when,
-                      style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-                    ),
-                    Text(lesson.title, style: label),
-                    if (lesson.who case final who?)
-                      Text(who, style: label.copyWith(color: c.grey)),
+                    Expanded(child: words),
+                    if (cost != null)
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 128),
+                        child: cost,
+                      ),
                   ],
                 ),
-              ),
-              if (lesson.cost case final cost?)
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 128),
-                  child: Text(cost, textAlign: TextAlign.end, style: label),
-                ),
-            ],
-          ),
         ),
       ),
     );

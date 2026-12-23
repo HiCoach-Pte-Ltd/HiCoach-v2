@@ -205,6 +205,19 @@ class _NoticeRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final unread = !notice.read;
+    final title = Text(
+      notice.title,
+      style: HiCoachText.bodyStrong.copyWith(
+        color: c.ink,
+        fontWeight: unread ? FontWeight.w700 : FontWeight.w500,
+      ),
+    );
+    final when = Text(
+      notice.when,
+      style: HiCoachText.caption.copyWith(
+        color: unread ? c.emerald800 : c.grey,
+      ),
+    );
     return HcPressable(
       onTap: onTap,
       tapInBuilder: true,
@@ -252,29 +265,20 @@ class _NoticeRow extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   spacing: 2,
                   children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Text(
-                            notice.title,
-                            style: HiCoachText.bodyStrong.copyWith(
-                              color: c.ink,
-                              fontWeight: unread
-                                  ? FontWeight.w700
-                                  : FontWeight.w500,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: HiCoachShape.space8),
-                        Text(
-                          notice.when,
-                          style: HiCoachText.caption.copyWith(
-                            color: unread ? c.emerald800 : c.grey,
-                          ),
-                        ),
-                      ],
-                    ),
+                    // Large text puts the time under the title, which keeps
+                    // its whole words.
+                    if (HcLayout.largeTextOf(context)) ...[
+                      title,
+                      when,
+                    ] else
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(child: title),
+                          const SizedBox(width: HiCoachShape.space8),
+                          when,
+                        ],
+                      ),
                     Text(
                       notice.body,
                       style: HiCoachText.label.copyWith(

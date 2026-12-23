@@ -12,6 +12,7 @@ import '../../core/api/api_error.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
+import '../../core/widgets/whole_text.dart';
 import 'booking_details.dart' show BookingRowHead, PromoCodeField;
 import 'booking_models.dart' show PromoRow;
 import 'card_form.dart';
@@ -460,7 +461,7 @@ class _StudentPackageLinkScreenState
                           controlAffinity: ListTileControlAffinity.leading,
                           contentPadding: EdgeInsets.zero,
                           activeColor: c.emerald700,
-                          title: Text(
+                          title: HcWholeWords(
                             buy.autoRenewLabel,
                             style: HiCoachText.bodyStrong.copyWith(
                               color: c.ink,
