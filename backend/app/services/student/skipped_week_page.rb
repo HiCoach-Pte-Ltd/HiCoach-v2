@@ -45,9 +45,9 @@ module Student
     end
 
     # What the lesson's page says once the request is sent.
-    def self.sent_notice(lesson)
+    def self.sent_notice(lesson, phone: true)
       coach = Copy.first_name(lesson.coach_profile.user.name)
-      "#{coach} has your request. You'll be told when #{coach} answers."
+      "#{coach} has your request. #{AnswerLine.words(coach, phone: phone)}"
     end
 
     attr_reader :week

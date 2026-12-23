@@ -44,6 +44,26 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
     back_on_the_page
   end
 
+  test "a withdrawal with two payouts that are both out is on the page for every staff member, until one comes back" do
+    withdrawal = asked
+    sign_in_staff
+    sent = { recipient_id: "ben_daniel", bank: "dbs", last4: "4321", staff: User.find_by!(email: "sam@hicoach.app") }
+    first = withdrawal.payouts.create!(**sent, amount_cents: 139_956, request_id: "one", status: "failed", created_at: t(SUNDAY))
+    second = withdrawal.payouts.create!(**sent, amount_cents: 131_956, request_id: "two", status: "sent", created_at: t("2026-12-13 11:30"))
+    assert_no_match "Sent more than once", page
+
+    first.update!(status: "paid")
+    page
+    assert_select "#sent-twice", text: /Nothing is taken\s+back by itself/ do
+      assert_select "li", 1
+      assert_select "li", text: /Daniel Reyes:\s+S\$1,399\.56 approved Sun 13 Dec 2026, 10:00 am \(paid\) and S\$1,319\.56 approved Sun 13 Dec 2026, 11:30 am \(being sent\)/
+      assert_select "button", 0
+    end
+
+    second.update!(status: "failed")
+    assert_no_match "Sent more than once", page
+  end
+
   test "signed out, the page asks to sign in and nothing can be approved" do
     get admin_payouts_path
     assert_redirected_to admin_sign_in_path

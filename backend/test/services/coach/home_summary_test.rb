@@ -143,7 +143,7 @@ class Coach::HomeSummaryTest < ActiveSupport::TestCase
     assert_not summary[:money].key?(:this_week_cents)
     assert_not summary[:month].key?(:so_far_cents)
     assert_equal %i[wallet_cents pending_cents can_withdraw withdraw_by paid_on], summary[:money].keys
-    assert_equal %i[name earned_cents booked_cents best_month_cents best_since_moving], summary[:month].keys
+    assert_equal %i[name earned_cents booked_cents best_month_cents best_since_moving old_app_line], summary[:month].keys
   end
 
   test "today lists the day's lessons in time order, Singapore day" do
@@ -191,13 +191,21 @@ class Coach::HomeSummaryTest < ActiveSupport::TestCase
   end
 
   test "the month block for the sample Saturday" do
-    assert_equal({ name: "December", earned_cents: 159_852, booked_cents: 38_060, best_month_cents: 468_336, best_since_moving: false },
+    assert_equal({ name: "December", earned_cents: 159_852, booked_cents: 38_060, best_month_cents: 468_336, best_since_moving: false, old_app_line: nil },
                  summary[:month])
   end
 
   test "for a coach moved from the old app the best month is the best since moving, and it says so" do
     V1Import.create!(v1_table: "coaches", v1_id: SecureRandom.uuid, v2_table: "coach_profiles", v2_id: coach.id, created_at: t("2026-10-01 10:00"))
-    assert_equal [ 468_336, true ], summary[:month].values_at(:best_month_cents, :best_since_moving)
+    assert_equal [ 468_336, true, nil ], summary[:month].values_at(:best_month_cents, :best_since_moving, :old_app_line)
+  end
+
+  test "in the month of the move, the month to date says the old app's earnings aren't in it" do
+    import = V1Import.create!(v1_table: "coaches", v1_id: SecureRandom.uuid, v2_table: "coach_profiles", v2_id: coach.id, created_at: t("2026-12-05 10:00"))
+    assert_equal "What you earned in the old app isn't counted here.", summary[:month][:old_app_line]
+    assert_nil summary(at: t("2027-01-04 10:00"))[:month][:old_app_line]
+    import.update_columns(created_at: t("2026-12-01 00:30"))
+    assert_nil summary[:month][:old_app_line], "moved on the 1st, the whole month is in v2"
   end
 
   test "students is the \"Your students\" card, and null for a coach with nothing to show" do

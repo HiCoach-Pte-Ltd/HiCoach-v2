@@ -129,6 +129,26 @@ class GroupClasses::NoShowTest < ActiveSupport::TestCase
     end
   end
 
+  test "an adult's own place isn't named after them again, to the coach" do
+    with_payments do
+      everyone_joins
+      priya = users(:priya)
+      line = ->(clock) { GroupClasses::Details.call(@class.reload, now: at(clock))[:no_show_reports].sole[:line] }
+      report(place(:priya), by: priya)
+      assert_includes words("no_show_reported").sole.last, "Priya reported that you didn't show up for Beginners' clinic on Wed 16 Dec, 8:00 am. "
+      travel_to(at("08:14")) { NoShows::TakeBack.new(place(:priya), now: at("08:14")).call }
+      assert_equal "Priya took back the report that you didn't show up for Beginners' clinic on Wed 16 Dec, 8:00 am. The place stays as booked.",
+                   words("no_show_withdrawn").sole.last
+      report(place(:priya), by: priya, clock: "08:15")
+      answer(false, place(:priya))
+      assert_equal "Priya reported that you didn't show up. You said the class went ahead.", line.("08:21")
+      place(:priya).no_show_report.update!(status: "accepted")
+      assert_equal "You agreed that you didn't show up, so Priya isn't charged.", line.("08:21")
+      place(:priya).no_show_report.update!(answered_by: nil)
+      assert_equal "You didn't answer Priya's report in time, so Priya isn't charged.", line.("08:21")
+    end
+  end
+
   test "siblings: each child's place is reported by itself" do
     with_payments do
       everyone_joins

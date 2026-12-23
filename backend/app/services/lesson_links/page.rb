@@ -178,6 +178,14 @@ module LessonLinks
       @still_booked ||= @link.recurring_series.lessons.where(status: "confirmed").where("ends_at > ?", @now).order(:starts_at).to_a
     end
 
+    # The lesson this login can open from here in the app: the one it accepted, also once cancelled, or the next of a weekly lesson.
+    def lesson_to_see_id
+      return (@lesson.id if lesson_path) unless state == :confirmed
+      return @lesson.id unless @link.recurring_series
+
+      @link.recurring_series.lessons.where(status: "confirmed").where("ends_at > ?", @now).order(:starts_at).pick(:id) || @lesson.id
+    end
+
     # The page of a lesson this login accepted here and that is over, or was cancelled since: it has the reason and
     # what became of the money. A weekly lesson's page says what is still booked instead.
     def lesson_path
@@ -343,6 +351,9 @@ module LessonLinks
     # Above Accept and Decline in the app (spec: the page is "Accept this lesson?").
     def accept_question = "Accept this #{noun}?"
 
+    # After "Your card is saved.": the button is further down, and a card alone books nothing.
+    def accept_below_line = "Accept the #{noun} below to book it."
+
     DECLINE_BUTTON = "Decline".freeze
     KEEP_BUTTON = "Keep it".freeze
 
@@ -365,6 +376,9 @@ module LessonLinks
     def chat_path = Chat::StudentChat.path(@coach, @user)
 
     def declined_by_viewer? = state == :declined && !@user.nil? && @lesson.cancellation&.cancelled_by_id == @user.id
+
+    # On hicoach.app, for someone without the app: nothing is emailed, and the link is somewhere in a chat.
+    def find_again_line = "To see #{@link.recurring_series ? "these lessons" : "this lesson"} again, sign in at hicoach.app."
 
     # The line under the confirmed page's title.
     def confirmed_line

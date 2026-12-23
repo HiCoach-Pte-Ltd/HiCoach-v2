@@ -12,6 +12,20 @@ module Lessons
     # confirmed, so until then the credit that login has with the coach counts as what it would use.
     # The coach's screens pass the lesson's payer, so they say what the student's own page says.
     # credit: the minutes of credit to count, in place of what the lesson has (Payments::TakenEarly).
+    # For the student, how lessons still to come are paid: "Your 1 h of credit pays for it.", "S$80 is charged to your card
+    # when it ends.", or both for a part each. Nil when nothing is to pay, or the old app took the money.
+    def self.paid_with_line(lessons, now:)
+      early, open = lessons.partition { Payments::TakenEarly.paid_line(_1) }
+      payments = open.map { new(_1, now: now) }
+      credit = payments.sum(&:credit_minutes)
+      card = Payments.on? ? payments.sum(&:card_cents) : 0
+      them, ends = lessons.one? ? [ "it", "when it ends" ] : [ "them", "as they end" ]
+      used = "Your #{Copy.credits(credit)} pays for #{'part of ' if credit < lessons.sum(&:duration_minutes)}#{them}" if credit.positive?
+      charged = "#{Copy.money(card)} is charged to your card #{ends}" if card.positive?
+      line = [ used, charged ].compact.join(", and ").presence
+      [ *early.map { Payments::TakenEarly.paid_line(_1) }, ("#{line}." if line) ].join(" ").presence
+    end
+
     def initialize(lesson, now:, confirming: nil, credit: nil)
       @lesson = lesson
       @now = now
@@ -68,6 +82,9 @@ module Lessons
 
       fee.charge_cents(card_lesson_cents + no_trip_surcharge_cents)
     end
+
+    # The code that leaves a late cancellation nothing to take, or nil: then nobody is told it is charged.
+    def late_free_code = (promo_code&.code if credit_minutes.zero? && no_trip_card_cents.zero?)
 
     # The price of the minutes credits don't cover, before any promo code.
     def lesson_part_cents = Lesson.price_cents_for(lesson.rate_cents, lesson.duration_minutes - credit_minutes)

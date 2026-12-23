@@ -45,8 +45,9 @@ module Api
         # of a weekly request, the whole request).
         def take_back
           series = @lesson.recurring_series
-          ::Requests::TakeBack.new(current_user, series&.status == "waiting_for_coach" ? series : @lesson, now: Time.current).call
-          done ::Student::LessonPage::TAKEN_BACK_NOTICE
+          weekly = series&.status == "waiting_for_coach"
+          ::Requests::TakeBack.new(current_user, weekly ? series : @lesson, now: Time.current).call
+          done weekly ? ::Student::LessonPage::TAKEN_BACK_NOTICE : ::Student::LessonPage::TAKEN_BACK_HERE
         end
 
         # POST /api/v1/student/lessons/:id/requests/:request_id/accept {starts_at}: the coach's request.

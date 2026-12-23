@@ -257,6 +257,12 @@ class _StudentLinkScreenState extends ConsumerState<StudentLinkScreen>
                       StudentNote(label: note.label, text: note.text),
                   ],
                 ),
+              if (link.lesson case final lesson?)
+                FilledButton(
+                  onPressed: () =>
+                      context.push(Routes.studentLesson(lesson.id)),
+                  child: Text(lesson.label),
+                ),
               HcLessonActionBar(
                 actions: [
                   if (link.messageLabel case final label?)

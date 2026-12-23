@@ -131,7 +131,9 @@
     </tbody>
   </table>
   </div>
-  <% if @decided_count > @decided.size %>
+  <% if params[:decided] == "all" %>
+    <%= page_links(@decided) { |page| admin_disagreements_path(decided: "all", page: page, anchor: "decided") } %>
+  <% elsif @decided_count > @decided.size %>
     <p class="admin-hint">The last <%= @decided.size %> are shown. <%= link_to "All #{@decided_count} decided", admin_disagreements_path(decided: "all", anchor: "decided") %></p>
   <% end %>
 <% end %>

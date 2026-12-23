@@ -1,6 +1,5 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hi_coach/app/providers.dart';
 import 'package:hi_coach/core/push/lock_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -40,10 +39,8 @@ class FakeLockScreen implements LockScreen {
 TestApp _app(FakeLockScreen phone, {required int Function() left}) => TestApp(
   token: 'tok',
   alarm: true,
-  overrides: [
-    clockProvider.overrideWithValue(() => saturdayMorning),
-    lockScreenProvider.overrideWithValue(phone),
-  ],
+  now: saturdayMorning,
+  overrides: [lockScreenProvider.overrideWithValue(phone)],
   reply: (o) => switch ((o.method, o.path)) {
     (_, '/api/v1/me') => jsonReply(200, {'user': userJson()}),
     (_, '/api/v1/coach/home') => jsonReply(200, example('coach_home')),
