@@ -19,7 +19,9 @@ module Payments
   # the student owes for the credit they used (Packages::Chargeback; Joshua, 21 Dec 2026).
   #
   # A dispute of the one payment that took a month of a weekly class (ClassMonth) is only recorded, for staff to settle
-  # by hand (spec, "Monthly subscriptions"): how a month that is partly over is shared isn't decided, so no money moves.
+  # by hand (spec, "Monthly subscriptions"): how a month that is partly over is shared isn't decided (M123), so the dispute
+  # moves no money. Until it is, the month runs on as if there were none: the coach is paid for each class to come, and
+  # one they cancel is refunded (GroupClasses::Subscriptions).
   class Chargeback
     def initialize(airwallex_id, now:)
       @airwallex_id = airwallex_id
@@ -59,12 +61,16 @@ module Payments
       [ dispute.class_month ? month_note(paid) : "off the coach's wallet", (twice if refunded.positive? && back > paid.charged_cents) ].compact.join("; ")
     end
 
-    # What staff need to settle a month by hand: how much of it is over, and what the coach was paid for that.
+    # What staff need to settle a month by hand: how much of it is over, and what the coach was paid for that. A class
+    # whose money is the student's again (cancelled by the coach) isn't one of them.
     def self.month_note(month)
-      over = month.shares.select { _1.status == "earned" }
-      done = "#{over.size} of its #{month.shares.size} #{"class".pluralize(month.shares.size)} #{over.one? ? "is" : "are"} over"
+      classes = month.shares.reject { _1.status == "back" }
+      return "settle it by hand. The coach cancelled every class of it" if classes.empty?
+
+      over = classes.select { _1.status == "earned" }
+      done = "#{over.size} of its #{classes.size} #{"class".pluralize(classes.size)} #{over.one? ? "is" : "are"} over"
       paid = ", and #{Copy.money(over.sum(&:coach_cents))} for #{over.one? ? "it" : "them"} went to the coach's wallet" if over.any?
-      "nothing has moved by itself: settle it by hand. #{done}#{paid}"
+      "settle it by hand. #{done}#{paid}"
     end
     private_class_method :month_note
 

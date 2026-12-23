@@ -67,7 +67,7 @@ class ClassMonthDisputeTest < ActionDispatch::IntegrationTest
       row = disputes_page.sole
       assert_includes response.body, "Disputes (1)"
       [ "Month of a weekly class: Beginners' clinic, December 2026", "Marcus", "Daniel Reyes", "Needs HiCoach's answer", "Thu 24 Dec 2026, 10:00 am",
-        "S$108 (nothing has moved by itself: settle it by hand. 1 of its 3 classes is over, and S$34.03 for it went to the coach's wallet)" ].each { assert_includes row, _1 }
+        "S$108 (settle it by hand. 1 of its 3 classes is over, and S$34.03 for it went to the coach's wallet)" ].each { assert_includes row, _1 }
       assert_select "a", text: "Evidence", count: 0
 
       bank_says("CHARGEBACK", "LOST", "lost")
@@ -83,6 +83,40 @@ class ClassMonthDisputeTest < ActionDispatch::IntegrationTest
       bank_says("CHARGEBACK", "WON", "won")
       assert_includes disputes_page.sole, "Won: the money is back"
       assert_no_match "by hand", response.body[/<tbody>.*/m]
+    end
+  end
+
+  test "today, until Joshua decides (M123): the coach is still paid for the classes to come, and one they cancel is still refunded" do
+    month_partly_used do
+      bank_says("CHARGEBACK", "REQUIRES_RESPONSE")
+      assert_includes disputes_page.sole, "1 of its 3 classes is over"
+      assert_select ".admin-hint", text: /The coach is still paid for each class to come, and a class they cancel is still refunded, except for weather\./
+
+      cancelled = @month.shares.map(&:group_class).find { _1.starts_at.to_date == Date.new(2026, 12, 23) }
+      GroupClasses::Cancel.new(coach, cancelled, scope: "this_class", reason: "other", detail: nil, note: nil, now: Time.current).call
+      ClassPaymentsJob.perform_now
+      CardRefundsJob.perform_now
+      assert_equal [ [ 3600, "sent" ] ], @month.card_refunds.pluck(:amount_cents, :status)
+      assert_equal [ 3600 ], @airwallex.refunds.values.map { _1[:amount_cents] }
+      row = disputes_page.sole
+      assert_includes row, "1 of its 2 classes is over, and S$34.03 for it went to the coach's wallet"
+      assert_includes row, "S$36 of this payment was already refunded to the card, so the student gets S$144 back for the S$108 they paid: look at it by hand"
+
+      travel_to(t("2026-12-30 09:05"))
+      ClassPaymentsJob.perform_now
+      assert_equal [ 3403, 3403 ], coach.coach_earnings.where(source: "class_month").pluck(:amount_cents)
+      assert_empty coach.coach_earnings.where(source: "chargeback"), "the dispute takes nothing off the wallet"
+      assert_includes disputes_page.sole, "2 of its 2 classes are over, and S$68.06 for them went to the coach's wallet"
+    end
+  end
+
+  test "every class of it cancelled by the coach: said instead of a count" do
+    with_payments do |airwallex|
+      @airwallex = airwallex
+      @month = give_month(@series, learner: learners(:marcus), payer: marcus, now: Time.current)
+      GroupClasses::Cancel.new(coach, @month.first_class, scope: "all_later", reason: "other", detail: nil, note: nil, now: Time.current).call
+      bank_says("CHARGEBACK", "REQUIRES_RESPONSE")
+      assert_includes disputes_page.sole, "S$108 (settle it by hand. The coach cancelled every class of it)"
     end
   end
 
