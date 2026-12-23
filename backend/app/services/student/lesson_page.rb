@@ -270,7 +270,7 @@ module Student
       return unless @lesson.make_up?
 
       whose = @lesson.learner.user_id == @user.id ? "your" : "#{Copy.first_name(@lesson.learner.name)}'s"
-      "Instead of #{whose} weekly lesson on #{Copy.day(@lesson.make_up_usual_starts_at)}, which was skipped."
+      "Instead of #{whose} weekly lesson on #{Copy.day(SkippedWeeks.made_up_starts_at(@lesson))}, which was skipped."
     end
 
     # The address of the page that reports weather; nil when it can't be reported now (from 1.5

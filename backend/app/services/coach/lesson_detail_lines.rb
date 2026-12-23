@@ -14,7 +14,7 @@ module Coach
     def self.make_up(lesson)
       return unless lesson.make_up?
 
-      "Instead of #{Copy.first_name(lesson.learner.name)}'s #{Copy.day(lesson.make_up_usual_starts_at)} lesson, which was skipped."
+      "Instead of #{Copy.first_name(lesson.learner.name)}'s #{Copy.day(SkippedWeeks.made_up_starts_at(lesson))} lesson, which was skipped."
     end
 
     # How the lesson is paid, by its state (nil when nothing is paid):
@@ -173,7 +173,7 @@ module Coach
 
     # What a reschedule request covers: one series lesson ("This lesson only.", "The series stays on
     # Saturdays.", the day the week's pattern has, during a period the period's), a period ("These
-    # weeks: Sat 12 Dec – Sat 2 Jan.", from this lesson's usual date, which a move doesn't change) or
+    # weeks: Sat 12 Dec – Sat 2 Jan.", the days of the pattern, which moving one lesson doesn't change) or
     # this and all future lessons, then the weeks it skips (usual dates). Nothing for a one-off lesson.
     # While the coach's request waits for the student, the rest of the Reschedule-sent wording: what
     # stands until the student answers, and what happens either way (waiting_for_student).
@@ -181,7 +181,7 @@ module Coach
       pattern = RescheduleLines.pattern_start(lesson)
       lines =
         case request.scope
-        when "until" then [ "These weeks: #{Copy.day(lesson.series_usual_starts_at)} – #{Copy.day(request.until_on)}." ]
+        when "until" then [ "These weeks: #{Copy.day(pattern)} – #{Copy.day(RescheduleLines.week_start(lesson, request.until_on))}." ]
         when "all_later" then [ RescheduleLines::ALL_LATER ]
         else pattern ? [ "This lesson only.", "The series stays on #{Copy.weekday_plural(pattern.to_date.cwday)}." ] : []
         end

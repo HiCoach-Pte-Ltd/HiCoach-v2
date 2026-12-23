@@ -218,13 +218,9 @@ module Coach
     # or "From Sun 20 Dec, every Sun at 9:00 am.").
     def change(request)
       lesson = request.lesson
-      from_on = lesson.series_usual_starts_at.in_time_zone.to_date
       line =
         if request.scope == "all_later" then RescheduleLines.all_later(request.new_starts_at)
-        else
-          series = lesson.recurring_series
-          back = Series::Occurrences.new(series).pattern_start((request.until_on + 7).in_time_zone + series.start_minute.minutes)
-          RescheduleLines.period(from_on, request.until_on, back)
+        else RescheduleLines.period(lesson, request.until_on)
         end
       { scope: request.scope, until_on: request.until_on&.iso8601, line: line }
     end

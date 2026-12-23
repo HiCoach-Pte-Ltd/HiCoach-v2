@@ -11,22 +11,17 @@ module Student
 
       last_on = starts_at.in_time_zone.to_date + (request.until_on - usual_on(request.lesson))
       "From #{Copy.day(starts_at)} until #{Copy.day(last_on)}, #{Coach::RescheduleLines.every(starts_at)}. " \
-        "#{Coach::RescheduleLines.back(back_at(request.lesson, request.until_on))}"
+        "#{Coach::RescheduleLines.back(Coach::RescheduleLines.week_start(request.lesson, request.until_on + 7))}"
     end
 
     # Before a new time is picked: "From Sat 12 Dec until Sat 2 Jan. After that, back to Saturdays at 11:00 am."
     def self.period(lesson, until_on)
-      Coach::RescheduleLines.period(usual_on(lesson), until_on, back_at(lesson, until_on))
+      Coach::RescheduleLines.period(lesson, until_on)
     end
 
     def self.usual_on(lesson) = lesson.series_usual_starts_at.in_time_zone.to_date
 
-    # The first week after the change, in the weekly pattern.
-    def self.back_at(lesson, until_on)
-      series = lesson.recurring_series
-      Series::Occurrences.new(series).pattern_start((until_on + 7).in_time_zone + series.start_minute.minutes)
-    end
-    private_class_method :usual_on, :back_at
+    private_class_method :usual_on
 
     # One line for each week the coach isn't free at the new time: left out, or given another time.
     def self.weeks(request)
