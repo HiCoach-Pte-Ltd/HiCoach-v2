@@ -111,6 +111,20 @@ class Coach::LessonCardMoneyTest < ActiveSupport::TestCase
     end
   end
 
+  test "unpaid for a late cancellation: the card was declined after the cancelling, not when a lesson ended" do
+    give_card(sarah)
+    with_payments do |fake|
+      fake.decline_with = "issuer_declined"
+      late = lesson
+      Cancellation.create!(lesson: late, reason: "student", inside_window: true, cancelled_by: sarah, cancelled_at: t("2026-12-15 08:00"))
+      late.update!(status: "cancelled")
+      Payments::Unpaid.record(late, Payments::Charge.new(late, now: t("2026-12-15 08:05")).call, now: t("2026-12-15 08:05"))
+      assert_equal [ "S$80 not paid yet",
+                     "Sarah's card was declined after the lesson was cancelled. Sarah can't book again until it's paid, " \
+                     "and you're paid once the money arrives." ], money(late, at: t("2026-12-15 08:06"))
+    end
+  end
+
   test "unpaid, then HiCoach pays the coach, then the payer pays HiCoach or the coach outside the app" do
     give_card(sarah)
     staff = users(:lisa)
@@ -143,7 +157,7 @@ class Coach::LessonCardMoneyTest < ActiveSupport::TestCase
       payment = Payments::Charge.new(waiting, now: ended_at).call
       waiting.update!(status: "completed")
       Payments::Unpaid.record(waiting, payment, now: ended_at)
-      assert_equal [ "30 min of credit used, S$40 not paid yet",
+      assert_equal [ "0.5 credits used, S$40 not paid yet",
                      "Sarah's bank wanted Sarah to approve the payment. Sarah can't book again until it's paid, " \
                      "and you're paid once the money arrives." ], money(waiting, at: ended_at)
     end

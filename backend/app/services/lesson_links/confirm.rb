@@ -148,6 +148,7 @@ module LessonLinks
         refuse("link_name") if @learner_name.nil?
         refuse("text_too_long") if @learner_name.length > NAME_MAX
         raise Requests::Refused.new("child_birth_year", Copy.child_birth_year(@learner_name)) if @link.for_child && @birth_year.nil?
+        Children.parent!(@user, same_child) if same_child
       end
       return unless @link.place_chosen_by == "student"
 
@@ -194,9 +195,14 @@ module LessonLinks
       @link.update!(claimed_by: @user, claimed_at: @now) unless @link.claimed_by_id
     end
 
+    # The child of that name the account already has, when the link is for a child.
+    def same_child = (Children.named(@user, @learner_name) if @link.for_child)
+
     # The "New student" learner becomes the child (with the account as parent) or the student; a
-    # student who already learns under their own account keeps that learner.
+    # student who already learns under their own account, or a child the parent already has, keeps that learner.
     def claimed_learner(placeholder)
+      return Children.find_or_add(@user, name: @learner_name, birth_year: @birth_year, now: @now) if same_child
+
       if @link.for_child
         placeholder.update!({ name: @learner_name, birth_year: @birth_year }.compact)
         GuardianLink.find_or_create_by!(parent: @user, learner: placeholder)

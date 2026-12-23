@@ -164,6 +164,33 @@ module SkippedWeeks
       assert_equal [ "asked_for_another_time", "Tom Lee", "2026-12-26" ], note.data.values_at("change", "parent_name", "skipped_date")
     end
 
+    test "the other parent asks: both are told Daniel's answer, and only Lisa once she removes him" do
+      tom = User.create!(email: "tom@example.sg", name: "Tom Lee", roles: [])
+      ParentLinks.accept(ParentLinks.create(lisa, chloe, now: now), tom, now: now)
+      time = free_times(1).first
+      told = lambda do |kind, people: [ lisa, tom ], &answer|
+        lesson = ask([ time ], user: tom, week: boxing_day(tom))
+        answer.call(lesson)
+        assert_equal people.to_set, Notification.where(kind: kind, lesson: lesson).map(&:user).to_set, kind
+      end
+      told.call("booking_declined") { ::Requests::DeclineBooking.new(coach, _1, now: now).call }
+      told.call("request_expired") { ::Requests::Lapse.new(now: time - 1.hour).call }
+      told.call("time_taken") do
+        marcus = create_request(learner: :marcus, starts_at: time, ends_at: time + 1.hour, created_at: now)
+        ::Requests::AcceptBooking.new(coach, marcus, now: now).call
+        marcus.update!(status: "declined")
+      end
+      told.call("booking_accepted") do |lesson|
+        ::Requests::AcceptBooking.new(coach, lesson, now: now).call
+        assert_equal tom, lesson.events.first.user, "its history says who asked"
+        Lessons::CancelByStudent.new(lisa, lesson.reload, scope: "this_lesson", now: now).call
+      end
+      told.call("booking_declined", people: [ lisa ]) do |lesson|
+        ParentLinks.remove(lisa, chloe, tom.id)
+        ::Requests::DeclineBooking.new(coach, lesson, now: now).call
+      end
+    end
+
     test "Daniel accepts one of the times: the lesson is booked there" do
       times = free_times(2)
       lesson = ask(times)

@@ -321,17 +321,17 @@ class CancelMoveRainStoryTest < ActionDispatch::IntegrationTest
         # 4. Lisa is told, in her phone and her list, what it means for her card and credit.
         travel_to(t("2026-12-16 07:37")) do
           told = [ "Chloe's lesson on Wed 16 Dec is cancelled",
-                   "Daniel cancelled Chloe's lesson on Wed 16 Dec, 9:00 am for the weather. It is charged, and 1 h of credit comes back to book with Daniel again." ]
+                   "Daniel cancelled Chloe's lesson on Wed 16 Dec, 9:00 am for the weather. It is charged. 1 credit refunded, 1 left to book with Daniel." ]
           assert_equal [ told + [ "/my/lessons/#{lesson.id}" ] ], pushed(push, lisa)
           assert_equal [ told + [ "student" ] ], notices(lisa_headers).select { _1.first == told.first }
         end
 
         # 5. What Lisa sees: the lesson cancelled for weather, charged, with the hour back as credit.
         travel_to(t("2026-12-16 07:40")) do
-          sentence = "Daniel cancelled this lesson for the weather on Wed 16 Dec. It is charged, and 1 h of credit comes back to book with Daniel again."
+          sentence = "Daniel cancelled this lesson for the weather on Wed 16 Dec. It is charged. 1 credit refunded, 1 left to book with Daniel."
           get "/home/lessons/#{lesson.id}"
           assert_includes sentences, sentence
-          assert_includes css_select("dd").map(&:text), "#{Copy.money(charge_cents)} charged to your card, 1 h of credit came back"
+          assert_includes css_select("dd").map(&:text), "#{Copy.money(charge_cents)} charged to your card, 1 credit refunded, 1 left"
           get "/api/v1/student/lessons/#{lesson.id}", headers: lisa_headers
           assert_equal [ "Cancelled", [ sentence ] ], response.parsed_body.values_at("status", "lines")
           get "/api/v1/student/home", headers: lisa_headers
@@ -342,7 +342,7 @@ class CancelMoveRainStoryTest < ActionDispatch::IntegrationTest
 
           # 6. What Daniel sees: the lesson cancelled for weather, and his wallet's line, pending 48 hours.
           get "/api/v1/coach/lessons/#{lesson.id}", headers: daniel_headers
-          assert_equal [ "weather", "#{Copy.money(charge_cents)} charged to Lisa's card" ],
+          assert_equal [ "weather", "#{Copy.money(charge_cents)} charged to Lisa's card, 1 credit refunded, 1 left" ],
                        [ response.parsed_body.dig("cancellation", "reason"), response.parsed_body.dig("payment", "line") ]
           row = wallet(daniel_headers)["earnings"].find { _1["title"] == "Weather cancellation, Chloe" }
           assert row, "Daniel's wallet has no weather cancellation line for Chloe"

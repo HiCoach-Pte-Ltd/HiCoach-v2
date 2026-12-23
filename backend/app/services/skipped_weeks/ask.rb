@@ -107,7 +107,7 @@ module SkippedWeeks
         weather_step_minutes: @series.weather_step_minutes,
         surcharge_cents: @series.surcharge_cents, surcharge_km: @series.surcharge_km,
         surcharge_tiers: @series.surcharge_tiers, surcharge_when_no_trip: @series.surcharge_when_no_trip,
-        created_at: @now
+        created_at: @now, asked_by: @user
       )
       times.each { lesson.booking_times.create!(starts_at: _1, ends_at: _1 + length) } if times.size > 1
       lesson

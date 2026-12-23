@@ -102,6 +102,21 @@ class PayoutsSendingTest < ActiveSupport::TestCase
     end
   end
 
+  # HiCoach's part of a promo code comes off the wallet when a renewed package pays the lesson (Packages::PayOwed).
+  { "some" => [ 9_956, ": check your bank account, and HiCoach will send it again, less S$99.56 for HiCoach's part of a promo code." ],
+    "all" => [ 139_956, ". It isn't sent again, because it covers HiCoach's part of a promo code." ] }.each do |much, (cents, said)|
+    test "a promo code takes #{much} of a payout that then fails: the coach doesn't read that a payment went back" do
+      with_payments do |fake|
+        payout = approved
+        CoachEarning.create!(coach_profile: daniel, source: "promo_code_returned", amount_cents: -cents, earned_at: sunday)
+        fake.refuse_payout = true
+        send_job(payout, at: sunday + 1.minute)
+        notice = Notification.where(user: daniel.user, kind: "payout_failed").sole
+        assert_equal "S$1,399.56 to your #{payout.bank_line} couldn't be paid#{said}", Push::Words.for(notice).body
+      end
+    end
+  end
+
   test "a paid transfer the coach's bank turns away becomes failed, and waits to be sent again" do
     with_payments do |fake|
       payout = approved

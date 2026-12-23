@@ -51,6 +51,14 @@ module Credits
       lesson.status == "declined" || (lesson.status == "cancelled" && !lesson.cancellation&.charged?)
     end
 
+    # What the payer can still book with right after the lesson's credit was used or given back, kept with the lesson
+    # because it says so from then on ("1 credit used, 9 left"; Credits::Said) and later changes must not move it. It is
+    # before the credit that came free goes to the payer's other lessons (TopUp).
+    def self.keep_what_is_left(lesson, now:)
+      left = Credits.balance(payer_id: lesson.payer_id, coach_profile_id: lesson.coach_profile_id, sport_id: lesson.sport_id, now: now)
+      lesson.update_columns(credit_left_minutes: left.minutes)
+    end
+
     def initialize(lesson, now:)
       @lesson = lesson
       @now = now
@@ -74,6 +82,7 @@ module Credits
         # Credit of a package whose payment the payer's bank has taken back is taken as it comes free,
         # and owed for once it is used.
         Packages::Chargeback.follow(bought, now: @now)
+        self.class.keep_what_is_left(@lesson, now: @now) if @changed
         TopUp.soon(@lesson) if @freed
       end
     end
@@ -97,12 +106,13 @@ module Credits
 
     def use!(credit_use)
       credit_use.update!(status: "used")
+      @changed = true
       Packages::Earn.used(credit_use, @lesson, now: @now)
     end
 
     def give_up(credit_use)
       credit_use.update!(status: "returned")
-      @freed = true
+      @freed = @changed = true
     end
 
     def reserve
@@ -181,6 +191,7 @@ module Credits
       if batch
         minutes = [ minutes, batch.taken_minutes ].max
         @freed ||= minutes > batch.minutes
+        @changed ||= minutes != batch.minutes
         if minutes.zero? then batch.destroy!
         elsif batch.minutes != minutes then batch.update!(minutes: minutes)
         end
@@ -189,7 +200,7 @@ module Credits
         CreditBatch.create!(payer_id: @lesson.payer_id, coach_profile_id: @lesson.coach_profile_id, sport_id: @lesson.sport_id,
                             lesson: @lesson, source: source, minutes: minutes, added_at: added_at,
                             expires_on: Credits.given_back_expires_on(added_at))
-        @freed = true
+        @freed = @changed = true
       end
     end
   end
