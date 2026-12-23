@@ -86,22 +86,27 @@ module Student
         travel_to now do
           give_card(users(:lisa))
           booked = create_confirmed(learner: :chloe, payer: users(:lisa), starts_at: t("2026-12-22 15:00"), ends_at: t("2026-12-22 16:00"))
-          intro = ->(user = users(:lisa)) { LessonPage.new(booked.reload, user, now: Time.current).intro.to_s }
+          intro = ->(user = users(:lisa)) { LessonPage.new(booked.reload, user, now: Time.current).intro }
+          free = "Free to cancel until Mon 21 Dec, 3:00 pm."
           CardHoldsJob.perform_now
           assert_empty fake.held
-          assert_equal "", intro.call, "10 days before, nothing is held"
+          assert_equal free, intro.call, "10 days before, nothing is held"
 
           travel_to t("2026-12-16 15:05")
           CardHoldsJob.perform_now
-          assert_equal "S$80 is held on your card, not taken. It is charged when the lesson ends.", intro.call
+          assert_equal "#{free} S$80 is held on your card, not taken. It is charged when the lesson ends.", intro.call
           tom = User.create!(name: "Tom Moh", email: "tom.moh@example.sg")
           GuardianLink.create!(parent: tom, learner: learners(:chloe))
-          assert_equal "S$80 is held on Lisa's card, not taken. It is charged when the lesson ends.", intro.call(tom)
+          assert_equal "#{free} S$80 is held on Lisa's card, not taken. It is charged when the lesson ends.", intro.call(tom)
+
+          travel_to t("2026-12-21 15:05")
+          assert_equal "S$80 is held on your card, not taken. It is charged when the lesson ends.", intro.call, "too late to cancel free"
+          travel_to t("2026-12-16 15:05")
 
           booked.update!(reserved_credit_minutes: 30)
-          assert_equal "S$80 is held on your card, not taken. S$40 is charged when the lesson ends and the rest goes back to your card.", intro.call
+          assert_equal "#{free} S$80 is held on your card, not taken. S$40 is charged when the lesson ends and the rest goes back to your card.", intro.call
           booked.update!(reserved_credit_minutes: 0, ends_at: t("2026-12-22 16:30"))
-          assert_equal "", intro.call, "longer now: the hold for it is still to come"
+          assert_equal free, intro.call, "longer now: the hold for it is still to come"
         end
       end
     end
