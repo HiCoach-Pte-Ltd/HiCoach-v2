@@ -17,6 +17,10 @@ module Coach
         (lesson.nil? || Lesson::OPEN_STATUSES.include?(lesson.status))
     end
 
+    # Why skipping this lesson gives the coach a penalty point, or nil: one point per lesson less than 24 hours
+    # away, as for a coach who cancels.
+    def self.penalty_reason(lesson, now) = Cancellations::Rules.decide(lesson: lesson, kind: "coach_other", now: now).penalty_reason
+
     # dates (or date): the weeks' usual dates, "YYYY-MM-DD", Singapore time.
     def initialize(coach_profile, series, now:, date: nil, dates: nil)
       @coach = coach_profile
@@ -36,7 +40,7 @@ module Coach
         weeks = @dates.map { week(occurrences, _1) }.sort_by { _1[:date] }
         refuse("not_skippable") unless weeks.all? { skippable?(_1[:occurrence], _1[:lesson]) }
 
-        weeks.each do |w|
+        points = weeks.count do |w|
           Series::SkipWeek.call(@series, usual_starts_at: w[:occurrence].usual_starts_at, reason: "coach", by: @coach.user, now: @now)
           give_point(w[:lesson]) if w[:lesson]
         end
@@ -44,7 +48,8 @@ module Coach
         dates = weeks.map { _1[:date].iso8601 }
         { date: dates.first, dates: dates,
           line: SeriesWeekSkipLines.skipped(learner_name: @series.learner.name, payer_name: @series.payer.name,
-                                            starts_at: weeks.map { _1[:lesson]&.starts_at || _1[:occurrence].starts_at }) }
+                                            starts_at: weeks.map { _1[:lesson]&.starts_at || _1[:occurrence].starts_at },
+                                            points: points) }
       end
     end
 
@@ -67,9 +72,9 @@ module Coach
 
     def skippable?(occurrence, lesson) = self.class.skippable?(@series, occurrence, lesson, @now)
 
-    # The usual 24-hour rule for a coach cancelling: one point per lesson.
+    # The point given, or nil.
     def give_point(lesson)
-      reason = Cancellations::Rules.decide(lesson: lesson, kind: "coach_other", now: @now).penalty_reason
+      reason = self.class.penalty_reason(lesson, @now)
       PenaltyPoint.create!(coach_profile: @coach, lesson: lesson, reason: reason, given_at: @now) if reason
     end
 

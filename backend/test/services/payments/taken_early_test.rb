@@ -68,7 +68,7 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
   test "the money pays for the lesson: no hold is placed, nothing more is taken, and the coach earns what a hold would have brought" do
     payment = taken
     assert_equal [ "held", 8000, Time.current ], [ payment.status, payment.charged_cents, payment.taken_early_at ]
-    assert_equal "S$80 was already taken from your card. It pays for this lesson, and nothing more is taken.", page.intro
+    assert_equal "Free to cancel until Wed 16 Dec, 10:00 am. S$80 was already taken from your card. It pays for this lesson, and nothing more is taken.", page.intro
     3.times { jobs }
     assert_equal "held", payment.reload.status
     assert_empty earnings
@@ -175,6 +175,17 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal 0, PackagePurchase.count
     assert_left_over 1000, LeftOverPayment::DISTANCE
     assert_match(/The S\$10 already taken from your card doesn't come back as credit\. HiCoach is asked to settle the S\$10 distance charge in it\./, page.intro)
+  end
+
+  test "the coach's holiday gives the credit too, and its one notice says so in place of nothing charged" do
+    taken
+    other = create_confirmed(learner: :sarah_koh, starts_at: lesson.starts_at + 1.day, ends_at: lesson.ends_at + 1.day)
+    Holidays::Set.new(daniel, starts_on: Date.new(2026, 12, 17), ends_on: Date.new(2026, 12, 18), now: Time.current).call
+    assert_equal %w[cancelled cancelled], [ lesson, other ].map { _1.reload.status }
+    assert_equal [ 60 ], batches.map(&:second)
+    body = Notification.find_by!(user: sarah, kind: "coach_holiday").body
+    assert_includes body, "The S$80 already taken from your card came back as 1 h of credit to book with Daniel."
+    assert_not_includes body, "Nothing is charged"
   end
 
   test "the coach cancelling gives the credit too, and both read the truth" do
@@ -529,7 +540,7 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     @bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 8000)
     dispute = Payments::Chargeback.new("dst_1", now: Time.current).call
     assert_equal [ payment, 8000 ], [ dispute.card_payment, dispute.amount_cents ]
-    assert_equal "settle it by hand. It was taken before the lesson: the lesson hasn't been charged yet, and the coach earns for it as usual. " \
+    assert_equal "wait until the dispute is over, then settle it by hand. It was taken before the lesson: the lesson hasn't been charged yet, and the coach earns for it as usual. " \
                  "Nothing is off the coach's wallet", Payments::Chargeback.note(dispute)
     assert_empty earnings
     finish
@@ -604,7 +615,7 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal users(:marcus), lesson.reload.payer
     assert_equal [ [ "taken_early", 60 ] ], batches.map { _1.first(2) }
     assert_equal [ [ "credited", 8000, sarah.id ], [ "held", nil, users(:marcus).id ] ],
-                 lesson.card_payments.order(:created_at).pluck(:status, :charged_cents, :payer_id)
+                 lesson.card_payments.order(:status).pluck(:status, :charged_cents, :payer_id)
 
     CreditBatch.delete_all
     @lesson = link("2026-12-17 15:00").lesson
@@ -696,6 +707,8 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal [ "credited", 60 ], [ payment.reload.status, lesson.reserved_credit_minutes ]
     assert_equal "Payment for Thu 17 Dec, 10:00 am approved. S$80 was taken from your card. It is 1 h of credit with Daniel now, and pays for part of this lesson.",
                  Payments::Approval.new(lesson, sarah, now: Time.current).approved_line(payment)
+    # Staff read the same, though the lesson goes ahead.
+    assert_equal "Taken before the lesson, and became credit", Admin::StudentPayments.new(sarah).rows.find { _1.record == payment }.what
     2.times { jobs }
     assert_equal [ 8000 ], @bank.held.map(&:last)
     finish
@@ -750,6 +763,36 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     jobs
     lesson.reload
     assert_paid_in_two
+  end
+
+  # Joshua, 23 Dec 2026: a lesson's money is its month's, and a late cancellation's is the day's it was cancelled.
+  { "given in January, made longer" => [ "2027-01-01 10:00", 120, nil, [ 0, 16_000 ] ],
+    "given from 11:00 pm on 31 December, made longer, and charged in January" => [ "2026-12-31 23:00", 120, nil, [ 16_000, 0 ] ],
+    "given from 11:00 pm on 31 December, and charged in January" => [ "2026-12-31 23:00", 60, nil, [ 8000, 0 ] ],
+    "for January, cancelled late in December" => [ "2027-01-01 10:00", 60, "2026-12-31 22:00", [ 8000, 0 ] ],
+    "for January, made longer, and cancelled late in December" => [ "2027-01-01 10:00", 120, "2026-12-31 22:00", [ 16_000, 0 ] ] }.each do |how, (start, minutes, cancelled, paid)|
+    test "taken in December for a lesson #{how}: it counts in one year, the same everywhere" do
+      travel_to t("2026-12-30 09:00")
+      lesson(starts_at: t(start))
+      minutes == 60 ? taken : taken_after(minutes: minutes)
+      jobs
+      cancelled ? cancel(at: t(cancelled)) : finish
+      jobs
+      assert_equal cancelled ? "cancelled" : "completed", lesson.reload.status
+      assert_equal minutes == 60 ? 1 : 2, earnings.size, "the credit's part and the card's"
+      travel_to t("2027-01-02 09:00")
+      daniel.coach_earnings.where("lesson_id IS DISTINCT FROM ?", lesson.id).delete_all
+
+      received = paid.map { _1 / 8000 * expected(8000) }
+      # A year before the first money isn't offered.
+      statements = [ 2026, 2027 ].map { |year| Coach::IncomeStatement.new(daniel, year: year).then { _1 if _1.year == year } }
+      assert_equal paid.zip(received), statements.map { [ _1&.paid.to_i, _1&.received.to_i ] }, "the yearly statements"
+      months = [ "2026-12-01", "2027-01-01" ].map { t("#{_1} 00:00").all_month }
+      by_student = months.map { Coach::StudentEarnings.new(daniel).by_learner(range: _1) }
+      assert_equal received, by_student.map { _1.fetch(lesson.learner_id, 0) }, "what each student brought"
+      money = %w[2026-12 2027-01].map { Coach::MoneyPage.new(daniel, period: _1, now: Time.current).call[:headline][:line] }
+      assert_equal received.map { Copy.money(_1) }, money, "Earnings"
+    end
   end
 
   # What she paid by card for the lesson, early and at its end, and all the coach got for it.

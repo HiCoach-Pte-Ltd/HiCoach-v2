@@ -470,6 +470,38 @@ class ChatCardView extends StatelessWidget {
   }
 }
 
+/// A message on its way from the box ([box]) to a chat that shows [shown].
+class ChatSending {
+  ChatSending(this.box, List<ChatMessage> shown)
+    : _typed = box.text,
+      _last = shown.lastOrNull?.id;
+
+  final TextEditingController box;
+  final String _typed;
+
+  /// The last message before it.
+  final String? _last;
+
+  String get text => _typed.trim();
+
+  /// Whether it is in the chat as it now stands ([shown]). A send whose
+  /// answer was lost on the way may have been taken all the same.
+  bool landedIn(List<ChatMessage> shown) => shown.reversed
+      .takeWhile((m) => m.id != _last)
+      .any((m) => m.mine && m.card == null && m.text == text);
+
+  /// Takes it out of the box. What was typed after it while it was on its way
+  /// stays.
+  void clear() {
+    if (!box.text.startsWith(_typed)) return;
+    final rest = box.text.substring(_typed.length).trimLeft();
+    box.value = TextEditingValue(
+      text: rest,
+      selection: TextSelection.collapsed(offset: rest.length),
+    );
+  }
+}
+
 /// The box to write in, with Send. The coach's has the "+" beside it
 /// ([onAdd]); the student's Send is the brand's primary look, Ink on Emerald
 /// 500, as drawn (design/student, Chat). [below] sits under the box.

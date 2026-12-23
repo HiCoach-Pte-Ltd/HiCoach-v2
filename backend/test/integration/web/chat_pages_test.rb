@@ -254,6 +254,14 @@ class WebChatPagesTest < ActionDispatch::IntegrationTest
     assert_redirected_to PATH
   end
 
+  # Tried in a browser; the words here only keep it from being taken out.
+  test "a new message doesn't pull someone who reads further up down to the end" do
+    chat_with([ "coach", "Hi Lisa.", "2026-12-11 18:00" ])
+    sign_in_as(:lisa)
+    get PATH
+    assert_select "script", text: /follow = grew && atEnd\(\);.*if \(follow\) toEnd\(\);/m, count: 1
+  end
+
   test "earlier messages come a page at a time" do
     conversation = Conversation.create!(coach_profile: coach, person: lisa)
     start = t("2026-12-10 09:00")

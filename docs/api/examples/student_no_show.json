@@ -13,7 +13,7 @@
   "title": "Daniel didn't show up?",
   "intro_lines": [
     "Daniel is asked whether this is right, and can answer until midnight. If Daniel agrees or doesn't answer, the lesson is cancelled and nothing is charged.",
-    "If Daniel says the lesson went ahead, it is charged in full.",
+    "If Daniel says the lesson went ahead, 1 h of credit is used.",
     "If Daniel turns out to be late, you can take this back."
   ],
   "button": "Yes, report it",

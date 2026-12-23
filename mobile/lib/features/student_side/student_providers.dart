@@ -831,22 +831,26 @@ class StudentCalendarController extends AsyncNotifier<StudentCalendar> {
     return Uri.parse(jsonString(json, 'url'));
   }
 
-  /// Disconnects and gives the API's notice; the screen shows as answered
+  /// Disconnects and gives the API's notice, and whether lessons may still be
+  /// in the calendar; the screen shows as answered
   /// and the Account line is read again. Sent twice, the API answers the
   /// same.
-  Future<String> disconnect() async {
+  Future<({String notice, bool left})> disconnect() async {
     final json = await ref.read(apiClientProvider).delete(calendarPath);
     final screen = StudentCalendar.fromJson(jsonMap(json, 'screen'));
-    final notice = jsonString(json, 'notice');
-    if (!ref.mounted) return notice;
+    final said = (
+      notice: jsonString(json, 'notice'),
+      left: json['lessons_left'] == true,
+    );
+    if (!ref.mounted) return said;
     state = AsyncData(screen);
     ref.invalidate(studentAccountProvider);
-    return notice;
+    return said;
   }
 
   /// Turns Apple Calendar on, on this iPhone ([PhoneCalendarSync.turnOn]),
   /// [replace] taking it over from Google Calendar or another iPhone.
-  Future<void> useApple({required bool replace}) => _thenReload(
+  Future<String?> useApple({required bool replace}) => _thenReload(
     () => ref.read(phoneCalendarSyncProvider).turnOn(replace: replace),
   );
 
@@ -857,9 +861,9 @@ class StudentCalendarController extends AsyncNotifier<StudentCalendar> {
   /// Runs [step], then reads the screen again whatever happened, so it shows
   /// what the server now says, and the Account line with it. A failed read
   /// shows as the screen's failed state and is thrown on.
-  Future<void> _thenReload(Future<void> Function() step) async {
+  Future<T> _thenReload<T>(Future<T> Function() step) async {
     try {
-      await step();
+      return await step();
     } finally {
       try {
         final json = await ref
