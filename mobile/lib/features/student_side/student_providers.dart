@@ -1093,9 +1093,10 @@ class PaymentScreenController extends AsyncNotifier<PaymentScreen>
   /// Airwallex's screen finished: the server asks Airwallex whether the
   /// amount is held (`{done: true}`). Sent twice, it answers the same. What
   /// showed the payment is read again, an open lesson's page among them.
-  /// Returns the approval screen of the next place joined with this one
-  /// (`next`), or null when this was the last. Throws the API's refusal.
-  Future<String?> finish(String intentId) async {
+  /// Returns what it says was held or paid (`notice`), and the approval screen
+  /// of the next lesson or place that waits for the bank (`next`), null when
+  /// this was the last. Throws the API's refusal.
+  Future<({String? notice, String? next})> finish(String intentId) async {
     final json = await _api.post(path, body: {'intent_id': intentId});
     // `next` is sent only when there is one.
     final next = switch (json.containsKey('next')
@@ -1104,14 +1105,18 @@ class PaymentScreenController extends AsyncNotifier<PaymentScreen>
       final n? => paymentRouteFor(jsonString(n, 'api_path')),
       null => null,
     };
-    if (!ref.mounted) return next;
+    final answer = (
+      notice: json.containsKey('notice') ? jsonOptString(json, 'notice') : null,
+      next: next,
+    );
+    if (!ref.mounted) return answer;
     ref
       ..invalidate(studentLessonProvider)
       ..invalidate(cardScreenProvider)
       ..invalidate(studentAccountProvider)
       ..invalidate(studentHomeProvider)
       ..invalidate(comingUpProvider);
-    return next;
+    return answer;
   }
 }
 
