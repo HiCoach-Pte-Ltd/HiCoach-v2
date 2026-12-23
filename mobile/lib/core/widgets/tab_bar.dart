@@ -314,10 +314,14 @@ class _Tab extends StatelessWidget {
                       child: Center(
                         widthFactor: 1,
                         heightFactor: 1,
-                        child: Text(
-                          '$badge',
-                          textAlign: TextAlign.center,
-                          style: HiCoachText.badge.copyWith(color: c.ink),
+                        // As the label: bigger, it would cover the icon.
+                        child: MediaQuery.withClampedTextScaling(
+                          maxScaleFactor: 1.2,
+                          child: Text(
+                            '$badge',
+                            textAlign: TextAlign.center,
+                            style: HiCoachText.badge.copyWith(color: c.ink),
+                          ),
                         ),
                       ),
                     ),

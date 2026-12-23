@@ -346,6 +346,13 @@ class PaymentsAirwallexTest < ActiveSupport::TestCase
     assert_raises(Payments::PayoutRefused) do
       @gateway.send_payout(recipient_id: "ben-1", amount_cents: 100, request_id: "req-2", reference: "HiCoach payout")
     end
+    # A number used before means an earlier try got there: never that the payout is refused.
+    %w[request_id_duplicate duplicate_request].each do |code|
+      @replies.push(reply(400, code: code))
+      assert_raises(Payments::Unavailable, code) do
+        @gateway.send_payout(recipient_id: "ben-1", amount_cents: 100, request_id: "req-1", reference: "HiCoach payout")
+      end
+    end
     @replies.push(reply(409, code: "conflict"))
     assert_raises(Payments::Unavailable) do
       @gateway.send_payout(recipient_id: "ben-1", amount_cents: 100, request_id: "req-2", reference: "HiCoach payout")

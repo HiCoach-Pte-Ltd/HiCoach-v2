@@ -499,15 +499,7 @@ module Student
     end
 
     def renewal_line(book)
-      return weekly_renewal_line(book) if book.weekly?
-
-      renewals = book.renewals or return
-      each = renewals.each_cents
-      return if each.empty?
-
-      renews = renewals.several? ? "packages' credit, so they renew" : "package's credit, so it renews#{" #{times(each)}" if each.many?}"
-      "This uses the last of your #{renews} once #{coach_first_name} accepts: " \
-        "#{renewals.known? ? sum(each) : "at most #{Copy.money(renewals.most_cents)} in all"} is then taken from your card."
+      book.weekly? ? weekly_renewal_line(book) : RenewalLine.words(book.renewals, coach_first_name)
     end
 
     def weekly_renewal_line(book)
@@ -522,12 +514,9 @@ module Student
       each = renewals.each_cents
       return "Your package renews each time its credit is used up: #{Copy.money(cents)} is then taken from your card." if each.size < 2
 
-      "Your package renews each time its credit is used up. Booking the first #{lessons} weekly lessons renews it #{times(each)}: " \
-        "#{sum(each)} is then taken from your card."
+      "Your package renews each time its credit is used up. Booking the first #{lessons} weekly lessons renews it #{RenewalLine.times(each)}: " \
+        "#{RenewalLine.sum(each)} is then taken from your card."
     end
-
-    private def times(each) = each.size == 2 ? "twice" : "#{each.size} times"
-    private def sum(each) = each.uniq.one? && each.many? ? "#{each.size} x #{Copy.money(each.first)}" : "#{Copy.money(each.sum)}#{' in all' if each.many?}"
 
     # "S$80 a lesson." in front of hicoach.app's money line while the request is weekly, as nothing is held yet to
     # name the price, with the distance charge shown counted in, as the held amount has it; nil for a group class, or
