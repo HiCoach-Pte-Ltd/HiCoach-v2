@@ -162,7 +162,7 @@ Compared with every setting the code reads (`backend/app`, `config`, `lib`, `db/
 | `live-devise-jwt-secret-key` | `DEVISE_JWT_SECRET_KEY` | Made |
 | `live-ar-primary-key`, `live-ar-deterministic-key`, `live-ar-key-derivation-salt` | `ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY`, `…_DETERMINISTIC_KEY`, `…_KEY_DERIVATION_SALT` | Made. **Never change or delete these three**: bank details and calendar connections can't be read without them |
 | `live-google-maps-api-key` | `GOOGLE_MAPS_API_KEY` | Made: a new key, only for place search and travel distance |
-| `live-airwallex-client-id`, `live-airwallex-api-key` | `AIRWALLEX_CLIENT_ID`, `AIRWALLEX_API_KEY` | You: the real Airwallex account, **Account → Developer → API keys** |
+| `live-airwallex-client-id`, `live-airwallex-api-key` | `AIRWALLEX_CLIENT_ID`, `AIRWALLEX_API_KEY` | You: the real Airwallex account. `joshua-steps.md`, U, has the six boxes to tick |
 | `live-airwallex-webhook-secret` | `AIRWALLEX_WEBHOOK_SECRET` | You: the real account's webhook (step 2) |
 | `live-smtp-address`, `live-smtp-username`, `live-smtp-password` | `SMTP_ADDRESS`, `SMTP_USERNAME`, `SMTP_PASSWORD` | You: Amazon SES, a second login of its own (`staging.md`, step 10, C) |
 | `live-review-coach-password`, `live-review-student-password` | `REVIEW_COACH_PASSWORD`, `REVIEW_STUDENT_PASSWORD` | You: two new passwords (`joshua-steps.md`, O, item 3). Only the one-off job reads them |
@@ -266,7 +266,8 @@ whether anyone uses it or not.
 
 First, in the **real** Airwallex account (not the sandbox), have ready:
 
-- the **Client ID** and **API key** (**Account → Developer → API keys**);
+- the **Client ID** and **API key**, made as in `joshua-steps.md`, U. It says which six boxes to tick: Airwallex no longer makes a key that
+  may do everything, and a forgotten box stops cards or payouts;
 - a webhook, made as in `staging.md`, step 9, with the address `https://api.hicoach.app/webhooks/airwallex` and the same
   events. Copy its **secret key**. The address doesn't answer yet; if Airwallex refuses it for that, do this after step 5 **(not checked)**.
 
@@ -812,7 +813,8 @@ from: `releases.md`, "Going back to an older server".
 
 **When not to go back.** A version can also start to keep something the one before can't read. From the release that keeps money Airwallex took
 early as credit (pull request #899), the older version breaks once one student has such credit: their Home doesn't open, and once some of it is
-used, **the job that charges lessons stops at that lesson and the ones after it aren't charged**. So don't go back past that release. Leave the new version
+used, **the job that charges lessons stops at that lesson and the ones after it aren't charged**. So don't go back past that release (`bad-days.md`, "A release goes wrong",
+names the oldest version that is safe). Leave the new version
 running, tell Claude what is wrong, and release a fix. If you did go back, release the newer version again: the lessons that waited are then charged.
 
 **Data was damaged, not the site.** Tell Claude first. Going back to a point in time makes a new database beside the old one (step 10's
