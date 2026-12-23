@@ -4,6 +4,10 @@
 # `too_many_tries(message)`, and whose password it is in `password_email` when that is not the form's
 # `email`.
 #
+# The count for each email is what guards an account. The one for a connection only slows somebody who tries many
+# emails. It is wide because a phone network puts many people behind one address: everyone who moved from the old app
+# (under 1,000) can sign in behind the same one in the same hour.
+#
 # shortcut: tries for one email are counted for each connection apart, so many connections together
 # can still try more; counting them together would let anyone lock a person out of their own account.
 # Add a check for that (a code by email, say) when the logs show it happening.
@@ -13,7 +17,7 @@ module PasswordTryLimits
 
   TRIES_AN_EMAIL = 10
   EMAIL_WAIT = 15.minutes
-  TRIES_A_CONNECTION_AN_HOUR = 100
+  TRIES_A_CONNECTION_AN_HOUR = 1_000
   FOR_EMAIL = "Too many tries with this email. Try again in 15 minutes.".freeze
   FROM_HERE = EmailCodeLimits::FROM_HERE
 

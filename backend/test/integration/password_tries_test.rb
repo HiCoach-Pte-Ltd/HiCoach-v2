@@ -3,7 +3,7 @@ require "minitest/mock"
 
 # How often a password can be tried (PasswordTryLimits; spec, "Limits on passwords, messages and
 # uploads"), in the app and on hicoach.app: 10 tries in 15 minutes for one email from one connection,
-# and 100 an hour from one connection, right or wrong. The app and the pages share one count.
+# and 1,000 an hour from one connection, right or wrong. The app and the pages share one count.
 class PasswordTriesTest < ActionDispatch::IntegrationTest
   DANIEL = "daniel@example.sg".freeze
   HOME = "203.0.113.7".freeze
@@ -101,17 +101,22 @@ class PasswordTriesTest < ActionDispatch::IntegrationTest
     assert_equal [ 422, "That sign-in didn't work. Try again." ], [ response.status, response.parsed_body["error"] ]
   end
 
-  test "one connection gets 100 tries an hour, whichever emails it tries; an IPv6 home is one connection" do
+  test "one connection gets 1,000 tries an hour, whichever emails it tries; an IPv6 home is one connection" do
     with_counting do
-      100.times do |i|
-        travel 3.seconds
-        assert_equal 401, app_try(email: "person#{i}@example.sg", from: "2001:db8:1:2::#{i + 1}")
+      1_000.times do |i|
+        assert_equal 401, app_try(email: "person#{i}@example.sg", from: "2001:db8:1:2::#{(i + 1).to_s(16)}")
       end
       travel 1.minute
       assert_equal 429, app_try(email: DANIEL, from: "2001:db8:1:2:ffff::9")
       assert_equal [ "too_many_tries", FROM_HERE ], said
       assert_equal FROM_HERE, web_try(from: "2001:db8:1:2::5")
       assert_equal 401, app_try(from: "2001:db8:1:3::1")
+    end
+  end
+
+  test "a hundred people behind one address can sign in on hicoach.app in the same minute" do
+    with_counting do
+      100.times { |i| assert_equal "Email or password is not right.", web_try(email: "person#{i}@example.sg") }
     end
   end
 end

@@ -196,7 +196,7 @@ Body: `{"email": "...", "password": "..."}` (email is matched ignoring case and 
 
 `201` `{"token": "...", "user": {...}}`. `401 invalid_login` otherwise. `403 account_switched_off` when the password is right and HiCoach has switched the account off.
 
-`429 too_many_tries`, with a sentence to show: more than 10 tries with one email from one connection in 15 minutes, or more than 100 tries from one connection in an hour, right or wrong. An email with no account gets the same. The app and hicoach.app share the count, and `POST /api/v1/sessions/google` with a `password` counts too.
+`429 too_many_tries`, with a sentence to show: more than 10 tries with one email from one connection in 15 minutes, or more than 1,000 tries from one connection in an hour, right or wrong. An email with no account gets the same. The app and hicoach.app share the count, and `POST /api/v1/sessions/google` with a `password` counts too.
 
 ### POST /api/v1/sessions/google
 
@@ -261,7 +261,7 @@ Body: `{"email": "..."}` (matched ignoring case and spaces)
 
 `202` `{"code_digits": 8, "code_lasts_minutes": 15, "password_min_length": 8}`, the same for every email: one with an account, one without, and an account that only signs in with Google or Apple. Only an account that has a password is emailed a code (8 digits, good for 15 minutes, once; a new code replaces the one before). An account HiCoach has switched off gets the same answer and no email. The email is sent a moment later, by a job, so the answer takes the same time either way. Where email is off (no `SMTP_ADDRESS`), nothing is sent and no code is made.
 
-`429 too_many_tries`, with a sentence to show: more than 5 asks for one email in a day (counted for every email alike), or more than 20 asks from one connection in an hour. The app and hicoach.app share the count. A connection is an IPv4 address or an IPv6 /64.
+`429 too_many_tries`, with a sentence to show: more than 5 asks for one email in a day (counted for every email alike), or more than 200 asks from one connection in an hour. The app and hicoach.app share the count. A connection is an IPv4 address or an IPv6 /64.
 
 `400 bad_request` when `email` is a list or an object, not text.
 
@@ -290,7 +290,7 @@ Body: `{"confirmation": "<error.confirmation from the sign-in>"}`
 `202` `{"sent_to": "t•••@o•••.example", "code_digits": 8, "code_lasts_minutes": 15}`. The code goes to the HiCoach account's email, a moment later, by a job (8 digits, good for 15 minutes, once; a new code replaces the one before). `sent_to` is all the person may see of that address: its first letter, the first letter after the "@" and the ending. For an account whose email is one of Apple's private addresses it is the words `your Apple private email address`. Show it in a sentence ("HiCoach emails a code to ..."). The full address is never in an answer. Calling again sends a new code. Where email is off (no `SMTP_ADDRESS`), nothing is sent and no code is made; the answer is the same.
 
 - `422 sign_in_again`: the sign-in has ended. `confirmation` is missing, is not one HiCoach gave or is more than 30 minutes old; the Google or Apple account is linked by now (to this account, so it signs in on its own, or to another); the HiCoach account has a different one linked; the account no longer holds that id; or HiCoach has switched the account off. One message for all of them ("That sign-in has ended. Sign in with Google or Apple again."). Leave the code screen and show `error.message` on the sign-in screen. No code is sent.
-- `429 too_many_tries`, with a sentence to show: more than 5 asks for one account in a day, or more than 20 asks from one connection in an hour. The app and hicoach.app share the count. It is counted apart from forgotten password.
+- `429 too_many_tries`, with a sentence to show: more than 5 asks for one account in a day, or more than 200 asks from one connection in an hour. The app and hicoach.app share the count. It is counted apart from forgotten password.
 - `400 bad_request` when `confirmation` is a list or an object, not text.
 
 ### POST /api/v1/sign_in_codes/finish
