@@ -63,6 +63,7 @@ class CardScreen {
         final o? => Owed.fromJson(o),
         null => null,
       },
+      shownCents = jsonShownCents(j),
       addButton = jsonOptString(j, 'add_button'),
       openingLabel = jsonOptString(j, 'opening_label'),
       formFailedLine = jsonOptString(j, 'form_failed_line'),
@@ -87,6 +88,10 @@ class CardScreen {
 
   /// What is still owed; null with nothing.
   final Owed? owed;
+
+  /// What "Pay now", or a card added here, takes; sent back with either. 0
+  /// with nothing owed.
+  final int? shownCents;
 
   /// "Add a card" or "Use a different card".
   final String? addButton;
@@ -119,13 +124,17 @@ class AskingCard {
     : steps = j.containsKey('steps') ? jsonStrings(j, 'steps') : const [],
       line = jsonString(j, 'line'),
       times = jsonStrings(j, 'times'),
-      moneyLine = jsonString(j, 'money_line');
+      moneyLine = jsonString(j, 'money_line'),
+      shownCents = jsonShownCents(j);
 
   /// The booking's steps; the card is the second.
   final List<String> steps;
   final String line;
   final List<String> times;
   final String moneyLine;
+
+  /// What [moneyLine] says the card pays, sent with the booking that waits.
+  final int? shownCents;
 }
 
 /// `help`, a button to HiCoach's own WhatsApp chat. Read only when sent, so an
@@ -186,6 +195,7 @@ class PaymentScreen {
       nothingLine = jsonOptString(j, 'nothing_line'),
       moneyLine = jsonOptString(j, 'money_line'),
       button = jsonOptString(j, 'button'),
+      shownCents = jsonShownCents(j),
       openingLabel = jsonString(j, 'opening_label'),
       failedLine = jsonString(j, 'failed_line'),
       factsLine = jsonString(j, 'facts_line'),
@@ -212,6 +222,9 @@ class PaymentScreen {
   /// "Approve with your bank" or "Enter card details"; null with nothing to
   /// approve.
   final String? button;
+
+  /// The amount to approve, sent back with the button.
+  final int? shownCents;
   final String openingLabel;
 
   /// Said when Airwallex's screen fails without a sentence of its own.

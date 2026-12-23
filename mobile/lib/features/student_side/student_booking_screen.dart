@@ -528,8 +528,14 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
       if (yes == null) return;
       if (yes) setState(() => form.repeat = true);
     }
-    await _send(screen);
+    await _send(screen, shown: _shownCents);
   }
+
+  /// What the screen says the card pays for the request as it is now: after a
+  /// yes to the weekly question, the price in the question.
+  int? get _shownCents => form.repeat && _details?.weekly != null
+      ? _details?.weeklyShownCents
+      : _details?.shownCents;
 
   Future<bool?> _askWeekly(
     ({String question, List<String> lines, String yesLabel, String noLabel})
@@ -593,8 +599,9 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
 
   /// Sends the request. The body is made from the form alone, so a retry
   /// after a dropped connection sends the very same request, which the
-  /// server answers as the first.
-  Future<void> _send(BookingScreen screen) async {
+  /// server answers as the first. [shown] is what the screen said the card
+  /// pays: when it is no longer that, nothing is booked or held.
+  Future<void> _send(BookingScreen screen, {required int? shown}) async {
     setState(() {
       _sending = true;
       _refusal = null;
@@ -608,6 +615,7 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
         'length': _length(screen),
       },
       ...form.body(weekly: custom == null),
+      'shown_cents': ?shown,
     };
     final messenger = ScaffoldMessenger.of(context);
     final container = ProviderScope.containerOf(context);
@@ -677,22 +685,23 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
         // The code stays in its row, opened to fix it or take it out.
         if (_promoRefusals.contains(code)) form.open = BookingRow.promo;
       });
+      // The new price shows, with everything else as it was typed.
+      if (code == 'book_price_changed') return _readDetails(screen);
       if (e is! ApiError || !_cardRefusals.contains(code)) return;
       // "Your card", to add a card or pay what is owed. A card saved there
       // sends this same booking (Joshua, 22 Dec 2026: "Pick time first");
       // back without one, or after paying, the person sends it again.
       _asking = true;
-      final saved = await context.push<bool>(
-        Routes.studentCard,
-        extra: e.details['asking'] == null
-            ? null
-            : AskingCard.fromJson(jsonMap(e.details, 'asking')),
-      );
+      final asking = e.details['asking'] == null
+          ? null
+          : AskingCard.fromJson(jsonMap(e.details, 'asking'));
+      final saved = await context.push<bool>(Routes.studentCard, extra: asking);
       if (!mounted) return;
       setState(() => _asking = false);
       if (saved != true) return;
       _cardAdded = true;
-      await _send(screen);
+      // "Your card" said what is held once it is sent.
+      await _send(screen, shown: asking?.shownCents ?? shown);
     }
   }
 

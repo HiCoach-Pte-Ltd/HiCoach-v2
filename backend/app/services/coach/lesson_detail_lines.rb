@@ -137,6 +137,8 @@ module Coach
       when :charging then "It's charged within a few minutes."
       when :unpaid_declined
         "#{payer}'s card was declined when the lesson ended. #{payer} can't book again until it's paid, and you're paid once the money arrives."
+      when :unpaid_declined_cancelled
+        "#{payer}'s card was declined after the lesson was cancelled. #{payer} can't book again until it's paid, and you're paid once the money arrives."
       when :unpaid_approval
         "#{payer}'s bank wanted #{payer} to approve the payment. #{payer} can't book again until it's paid, and you're paid once the money arrives."
       when :unpaid_no_card
