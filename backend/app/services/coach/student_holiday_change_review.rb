@@ -19,11 +19,7 @@ module Coach
       end
     end
 
-    def waive
-      return unless @change.charges?
-
-      StudentHolidayReview.waive(added_reviews.flat_map(&:charged_payers).uniq)
-    end
+    def waive = StudentHolidayReview.waive(added_reviews)
 
     def told_line = StudentHolidayReview.told_line(@change.told_by_coach)
 

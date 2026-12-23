@@ -140,9 +140,6 @@ module StudentHolidays
         added_plans.flat_map { Set.told_by_coach(_1) }).compact.uniq
     end
 
-    # Whether a lesson cancelled in the days added would be charged (the review's waive switch).
-    def charges? = added_plans.any? { |plan| plan.items.any? { _1.lesson && _1.decision.charged } }
-
     private
 
     def today = @now.in_time_zone.to_date

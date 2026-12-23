@@ -1,8 +1,8 @@
 module Coach
   # The coach's review before setting a holiday for one student (spec, "A coach's holiday for one
   # student", Joshua, 9 Dec 2026): what it cancels with this coach (StudentHolidays::Plan with
-  # coach:), in the coach's words, the "Waive the late charges" switch when a lesson would be
-  # charged, and who is told. Every sentence is written here; the app shows it as given.
+  # coach:), in the coach's words, the "Waive the late charges" switch when a lesson or a class
+  # place would be charged, and who is told. Every sentence is written here; the app shows it as given.
   class StudentHolidayReview < ::Student::HolidayReview
     WAIVE_LABEL = "Waive the late charges".freeze
 
@@ -24,8 +24,8 @@ module Coach
       "Nothing is booked with you in those dates. No weekly lessons will be made in them." if @plan.empty?
     end
 
-    # The switch, when a lesson would be charged; nil otherwise.
-    def waive = StudentHolidayReview.waive(charged_payers)
+    # The switch, when a lesson or a class place would be charged; nil otherwise.
+    def waive = StudentHolidayReview.waive([ self ])
 
     # "Lisa and Tom are told."
     def told_line = StudentHolidayReview.told_line(StudentHolidays::Set.told_by_coach(@plan))
@@ -36,15 +36,31 @@ module Coach
         told_line: told_line, button: button }
     end
 
-    def charged_payers = @plan.items.select { _1.lesson && _1.decision.charged }.map(&:payer).uniq
+    def charged_payers = @plan.items.select { _1.lesson && _1.decision.charged }.map(&:payer)
+    def charged_places = @plan.places.select { GroupClasses::LateCancel.late?(_1, now: @now) }
 
-    def self.waive(payers)
-      return if payers.empty?
+    # For one or more reviews (a change can add days on both sides): what turning it on does. A lesson
+    # comes back as credit; a class gives no credit, so its place is free.
+    def self.waive(reviews)
+      payers = reviews.flat_map(&:charged_payers).uniq
+      places = reviews.flat_map(&:charged_places)
+      return if payers.empty? && places.empty?
 
-      names = payers.map { Copy.first_name(_1.name) }.to_sentence
-      { label: WAIVE_LABEL, detail: "#{names} #{payers.one? ? 'is' : 'are'} still charged and #{payers.one? ? 'gets' : 'get'} " \
-                                    "each lesson back as credit with you." }
+      { label: WAIVE_LABEL, detail: [ (lessons_waived(payers) if payers.any?), (places_waived(places) if places.any?) ].compact.join(" ") }
     end
+
+    def self.lessons_waived(payers)
+      "#{payers.map { Copy.first_name(_1.name) }.to_sentence} #{payers.one? ? 'is' : 'are'} still charged and " \
+        "#{payers.one? ? 'gets' : 'get'} each lesson back as credit with you."
+    end
+
+    # "Lisa pays nothing for the class place."
+    def self.places_waived(places)
+      payers = places.map(&:payer).uniq
+      "#{payers.map { Copy.first_name(_1.name) }.to_sentence} #{payers.one? ? 'pays' : 'pay'} nothing for the class " \
+        "#{'place'.pluralize(places.size)}, so you aren't paid for #{places.one? ? 'it' : 'them'}."
+    end
+    private_class_method :lessons_waived, :places_waived
 
     def self.told_line(people)
       names = told_names(people)
