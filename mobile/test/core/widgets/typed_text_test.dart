@@ -2,12 +2,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/widgets/hc_text_field.dart';
 import 'package:hi_coach/core/widgets/page_band.dart';
+import 'package:hi_coach/core/widgets/side_menu.dart';
 import 'package:hi_coach/features/lesson/series_scope_sheet.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/sides_test.dart' show sidesApp;
 
-/// Nothing typed is lost without a question (the lead's ask, 23 Dec 2026).
+/// Nothing typed is lost without a question (docs/requirements.md, "Leaving a
+/// page or sheet of the app with something typed").
 void main() {
   final question = find.text('Leave without saving?');
 
@@ -212,5 +214,38 @@ void main() {
     await phoneBack(t);
     await answer(t, 'Leave');
     expect(router.state.uri.path, Routes.home);
+  });
+
+  testWidgets('the menu beside a page on a computer asks too', (t) async {
+    t.view.physicalSize = const Size(1280, 2400);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final app = sidesApp(['coach']);
+    await app.pump(t);
+    final router = app.container.read(routerProvider);
+    router.go(Routes.lessonLinkFrom(0));
+    await t.pumpAndSettle();
+    final box = find.byType(HcTextField).last;
+    await t.enterText(
+      find.descendant(of: box, matching: find.byType(TextField)),
+      '85',
+    );
+    await t.pump();
+    final settings = find.descendant(
+      of: find.byType(HcSideMenu),
+      matching: find.text('Profile and settings'),
+    );
+    await t.tap(settings);
+    await t.pumpAndSettle();
+    // Tapped again beside the question: still one question.
+    await t.tap(settings);
+    await t.pumpAndSettle();
+    await answer(t, 'Keep writing');
+    expect(router.state.uri.path, Routes.lessonLink);
+    expect(find.text('85'), findsOneWidget);
+    await t.tap(settings);
+    await t.pumpAndSettle();
+    await answer(t, 'Leave');
+    expect(router.state.uri.path, Routes.settings);
   });
 }

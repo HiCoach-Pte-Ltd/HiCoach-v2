@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -16,6 +18,23 @@ class TypedText extends ChangeNotifier {
         null => null,
       };
 
+  /// Every page and sheet that holds something typed.
+  static final _all = <TypedText>{};
+
+  /// Whether the app may go elsewhere from outside the page, by the side menu
+  /// or a tapped notice: asked over [context]'s screens with something typed
+  /// on any of them. Answers at once with nothing typed.
+  static FutureOr<bool> mayGo(BuildContext? context) {
+    if (_all.isEmpty || context == null) return true;
+    // The menu can be tapped beside the question: the last place is asked about.
+    const question = 'leave-typed';
+    Navigator.of(context).popUntil((route) => route.settings.name != question);
+    return askLeaveUnsaved(
+      context,
+      routeSettings: const RouteSettings(name: question),
+    );
+  }
+
   int _boxes = 0;
   bool _asking = false;
 
@@ -23,6 +42,7 @@ class TypedText extends ChangeNotifier {
 
   void _count(int by) {
     _boxes += by;
+    any ? _all.add(this) : _all.remove(this);
     // A box can come or go in the middle of a build.
     if (SchedulerBinding.instance.schedulerPhase ==
         SchedulerPhase.persistentCallbacks) {
