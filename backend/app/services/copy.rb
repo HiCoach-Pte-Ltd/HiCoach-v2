@@ -310,6 +310,13 @@ module Copy
   }.freeze
 
   # The lowest rate a coach can set is the lowest card payment of the fee in force now (CoachSport.rate_range).
+  # A press on a page or screen that is older than somebody's change: nothing is overwritten unseen, and what is there
+  # now is shown with it. The same words in the app, on hicoach.app and in the admin panel.
+  # who: "Ana Ong". where: "on Wed 23 Dec 2026, 3:06 pm", "on another phone or computer".
+  def self.changed_since(who, where = nil)
+    "Nothing was done: #{[ who, 'changed this', where ].compact.join(' ')}, after you opened it."
+  end
+
   def self.refusal(code)
     REFUSALS.fetch(code).sub(LOWEST_RATE) { money(CoachSport.rate_range.min) }
   end
