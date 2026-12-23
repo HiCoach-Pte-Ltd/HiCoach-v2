@@ -67,6 +67,20 @@ class Import::V1::EmptyingTest < ActiveSupport::TestCase
     assert_match "Rows of real money or cards: 0. Expected: 1.", refusal(money_rows: 1)
   end
 
+  test "the refusal names each payment that is held or taken at Airwallex, and none that was let go" do
+    student = User.find_by!(email: ReviewerSignIns::STUDENT)
+    coach = CoachProfile.first!
+    lesson = Lesson.create!(coach_profile: coach, sport: Sport.first!, payer: student, learner: Learner.create!(user: student, name: "Sample"),
+                            status: "confirmed", starts_at: NOW + 2.days, ends_at: NOW + 2.days + 1.hour, rate_cents: 8000,
+                            cancellation_window_hours: 24, created_via: "student_booking")
+    saved = card(student)
+    { "int_held" => "held", "int_gone" => "released", "int_taken" => "charged" }.each do |intent, status|
+      CardPayment.new(lesson: lesson, payer: student, payment_card: saved, amount_cents: 8000, intent_id: intent, status: status).save!(validate: false)
+    end
+
+    assert_match "Held or taken at Airwallex, to cancel or pay back there first: int_held, int_taken. Tell Claude. Nothing was deleted.", refusal
+  end
+
   test "running jobs stop it, until 5 minutes after they were last heard from" do
     worker = SolidQueue::Process.create!(kind: "Worker", name: "worker-1", pid: 1, last_heartbeat_at: 4.minutes.ago)
     assert_match "The jobs are on", refusal
