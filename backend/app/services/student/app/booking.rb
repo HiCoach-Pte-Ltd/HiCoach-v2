@@ -205,11 +205,11 @@ module Student
       # promo: what the promo code typed takes off a weekly lesson. late: how many of the first lessons can't be
       # cancelled free any more.
       def self.weekly(page, runs, noun, price, money_lines, late)
-        one = runs.one?
-        { question: one ? "Make this a weekly #{noun}?" : "Make these weekly #{noun.pluralize}?",
-          lines: [ *runs.map { |from, to| "Every #{from.strftime('%A')}, #{Copy.times(from, to)}, with #{page.coach_first_name}#{", at #{price} a lesson" if price}." }, *money_lines,
+        weeks = Requests::Book.once_a_week(runs)
+        { question: weeks.one? ? "Make this a weekly #{noun}?" : "Make these weekly #{noun.pluralize}?",
+          lines: [ *weeks.map { |from, to| "Every #{from.strftime('%A')}, #{Copy.times(from, to)}, with #{page.coach_first_name}#{", at #{price} a lesson" if price}." }, *money_lines,
                    late.zero? ? "Each #{noun} is free to cancel until #{page.window_line}." : page.cancel_line(late, noun: noun) ].compact,
-          yes_label: REPEAT_LABEL, no_label: one ? "Just this #{noun}" : "Just these #{noun.pluralize}" }
+          yes_label: REPEAT_LABEL, no_label: runs.one? ? "Just this #{noun}" : "Just these #{noun.pluralize}" }
       end
       private_class_method :coach, :classes, :state, :promo, :day, :start, :weekly
     end
