@@ -117,11 +117,15 @@ class FakeSocialSignIn implements SocialSignIn {
 class FakeChatLive implements ChatLive {
   final _open = <String, StreamController<void>>{};
 
+  /// How many connections have been opened.
+  int opened = 0;
+
   /// The chats listened to now.
   Set<String> get listening => _open.keys.toSet();
 
   @override
   Stream<void> changes(String conversationId) {
+    opened++;
     final out = StreamController<void>(
       onCancel: () => _open.remove(conversationId),
     );

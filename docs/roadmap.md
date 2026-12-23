@@ -615,7 +615,9 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
   5. P22: should only someone who approves payouts be able to switch off another? Recommended: yes.
   6. P23: may people change their own name? Recommended: yes.
   7. P24 (legal): the app's terms sentence on hicoach.app's sign-in box too? Recommended: yes.
-  8. D1 to D6: six design changes that are a matter of taste. Recommended: all six.
+  8. P25 (privacy): the court or meeting point in the message a coach shares? Recommended: yes for a lesson link, no for a
+     class.
+  9. D1 to D6: six design changes that are a matter of taste. Recommended: all six.
 - The booking and payment sweep (22 Dec 2026). Each is built on the cautious side or left as it was.
   1. A late cancellation whose card says no. Lisa cancels a S$80 lesson 3 hours before it, nothing was held, and her
      card is declined. Reply "owed" (built: she pays before booking again) or "drop it" at the end of the day, your 7

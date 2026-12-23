@@ -17,6 +17,7 @@ import '../../core/widgets/avatar.dart';
 import '../../core/widgets/focus_ring.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/left_early.dart';
+import '../../core/widgets/page_list.dart';
 import '../../core/widgets/price_advice.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/segmented_control.dart';
@@ -621,7 +622,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
                     ),
             ),
             Expanded(
-              child: ListView(
+              child: HcPageList(
                 padding: const EdgeInsets.fromLTRB(
                   HiCoachShape.space20,
                   HiCoachShape.space8,

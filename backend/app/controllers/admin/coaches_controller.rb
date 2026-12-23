@@ -7,7 +7,7 @@ module Admin
     VIEWS = %w[all hidden verified].freeze
     # The coach's page lists the newest reviews, shown and hidden, then a link to every one (?reviews=all).
     REVIEWS_SHOWN = 20
-    # The coach's page shows this many of the latest earnings.
+    # The coach's page shows this many of the latest earnings, and of the latest withdrawals.
     EARNINGS_SHOWN = 5
 
     before_action :keep_list, only: :index
