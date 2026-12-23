@@ -269,9 +269,11 @@ class SessionController extends Notifier<SessionState> {
   /// [GooglePasswordNeeded] when the existing login's password is needed
   /// first (see [linkGoogleWithPassword]), and [EmailCodeNeeded] when a code
   /// from the account's email is (see [signInWithCode]); other failures throw
-  /// [ApiError].
-  Future<bool> signInWithGoogle() async {
-    final idToken = await ref.read(socialSignInProvider).googleIdToken();
+  /// [ApiError]. In the browser Google's own button has already given
+  /// [answer], its ID token.
+  Future<bool> signInWithGoogle({String? answer}) async {
+    final idToken =
+        answer ?? await ref.read(socialSignInProvider).googleIdToken();
     if (idToken == null) return false;
     try {
       await _signIn('/api/v1/sessions/google', {'id_token': idToken});
