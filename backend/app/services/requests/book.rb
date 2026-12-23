@@ -116,9 +116,6 @@ module Requests
     # What the form sends as learner_id for a child named on the form (child_name, child_birth_year).
     NEW_CHILD = "new".freeze
 
-    # The login's children, by name (Children.of).
-    def self.children_of(user) = Children.of(user)
-
     # times: the starts picked, as Times (nil for any that couldn't be read). length: the minutes,
     # one of LENGTHS as a number or a string; blank for 1 h. learner_id: one of the login's children, blank for the person themself, or NEW_CHILD with the child's name and
     # birth year (Children.find_or_add: child_name, child_birth_year). place_ticket: the suggestion
