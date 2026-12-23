@@ -17,7 +17,7 @@ build. The build takes about 45 minutes, and rows 1 to 3 fit into that time. Not
 | 1 | Answer the open questions. "All as recommended" is an answer. Four have no recommendation: Live 4, Q3, M146, and Q33, which row 2 answers | `docs/decisions-to-check.md`, "Start here". If you only have a few minutes: Live 1 to 8, Q1, Q9 and Q23 | 15 minutes | Live 1 to 8: making the live server. Q1 and Q23: the stores' reviews. Q23 also crash reports (N). Q9: Apple's key (P) |
 | 2 | See whether Airwallex has approved the real account. Once it has, ask Airwallex and Stripe to move the saved cards, at least 5 weeks before the night | Q, step 1, then steps 2 and 3 on one day | 10 minutes, and 30 for the cards | The live server and every real payment. The cards are the longest wait before the night |
 | 3 | Send Airwallex the four emails, number 2 first | J | 15 minutes | The first real payment and the first payout wait for its written yes |
-| 4 | The test build on your phones, then the tries. It takes the place of today's HiCoach on that phone | A, "Before you start", then from step 4. After the build, Apple can need 30 minutes more | 15 minutes, then 30 | You find what is wrong on a phone before Apple and Google do |
+| 4 | The test build on your phones. **First the try over the old app,** on a phone that still has the old HiCoach: once the test app is on it, you would have to install the old one again. Then the other tries. The test app takes the place of today's HiCoach on that phone | A: "Before you start", then "The try over the old app", which sends you to steps 4 and 5, then step 6. After the build, Apple can need 30 minutes more | 15 minutes for steps 4 and 5, 15 for the try over the old app, then 30 | You find what is wrong on a phone before Apple and Google do |
 | 5 | Google Calendar | E, items 1 and 2 | 20 minutes | Trying it, and practising the video for Google's approval (E, item 3) |
 
 **Also today, 2 minutes:** put the website's repairs on hicoach.app, as you decided on 23 Dec (T).
@@ -87,9 +87,10 @@ leaves out the waiting. Rows 1 to 5 are "Today's order", above.
 | 15 | The night | `cutover.md`, "The night on one page" | 1 am to 5 am is the plan | Rows 6 to 14. Without the cards or the photos it can still go ahead |
 | 16 | The first two days: look at what the jobs did | `cutover.md`, "The first two days" | A few minutes, morning and evening | |
 | 17 | The first Sunday: approve the payouts | `docs/staff-handbook.md`, 2 | 10 minutes | |
-| 18 | A week after: take the rehearsal copy down, and correct two answers on Google Play | I, and section 7 near the end of this page | 30 minutes | Claude, saying that the check is finished |
+| 18 | Ask Google to approve the calendar connection, with a video of 5 minutes | `google-calendar-approval.md` | 45 minutes | Row 15, the live key for Google Calendar, and its check of the name and logo |
+| 19 | A week after: take the rehearsal copy down, and correct two answers on Google Play | I, and section 7 near the end of this page | 30 minutes | Claude, saying that the check is finished |
 
-The times in rows 1, 3, 8, 13, 16 and 17 are guesses. The others are the ones the pages themselves give.
+The times in rows 1, 3, 8, 13, 16, 17 and 18 are guesses. The others are the ones the pages themselves give.
 
 **Only if it is needed:** G (Google Play asks about full-screen notices), K (make old versions of the app update), L (something
 looks wrong on the server), M (the fee changes). What is done is listed at the end of the page.
@@ -320,7 +321,7 @@ gives the names of the files. Only coaches' photos and intro videos are copied: 
 4. Tell Claude the two numbers. Putting the files into v2 is `docs/deploy/cutover.md`, step 9b. After it has worked, delete
    the copies: `gcloud storage rm -r gs://hicoach-live-v1-files`.
 
-### A. A test build on your phones (15 minutes of yours, about 45 minutes of waiting, then 30 minutes of tries)
+### A. A test build on your phones (about 45 minutes of waiting, then an hour of yours)
 
 You tell Claude to start it, or press one button on Codemagic. It builds the app for both phones and sends the iPhone app to
 TestFlight and the Android app to Google Play's internal testing. Nothing goes to the public. Claude has no phone, so the tries are yours.
@@ -352,6 +353,7 @@ Codemagic's and Google's were compared with extracts of their help pages. If one
 **The steps**
 
 Claude can do steps 1 to 3: tell it "start the test build", in a session that runs in the Default environment. Then go on with step 4.
+**If the phone still has the old HiCoach, read "The try over the old app" below first.** It has to be done before steps 4.4 and 5.4.
 
 1. On a computer, open `https://codemagic.io/apps` and sign in.
 2. Open **HiCoach-v2** and press **Start new build**. Choose the branch **main** and the workflow **Release candidate →

@@ -134,6 +134,37 @@ Ending Sign in with Apple when an account closes: put `APPLE_TEAM_ID`, `APPLE_SI
 on the live backend (`docs/deploy/joshua-steps.md`, P). Without them accounts close as before, and HiCoach stays on
 the person's list at Apple.
 
+## What nobody has tried yet
+
+As of 23 Dec 2026. v2's side of the night was walked on made-up data, and the import also ran on a real copy. This is what is
+left, the biggest unknown first. The clicks are in `joshua-steps.md` under the letter given.
+
+| | What | Who can try it | When at the latest | If it goes wrong |
+|---|---|---|---|---|
+| 1 | **The moved cards**: whether Airwallex may charge them without the student there | Joshua asks Stripe and Airwallex (Q), then Claude reads what `live cards-lookup` counts | Ask 5 weeks before the night. Look the cards up as soon as the list is back | The night goes on without cards: leave them out of step 7. Everybody who pays by card adds it again, and gets "The card didn't move" |
+| 2 | **Every `live` command on Google Cloud**, with a new copy and today's code | Joshua, with Claude. The clicks are under the table | A week before the night, so that a fault can be repaired and tried again | Nobody's data is touched: the old app is only copied. Claude repairs it, and the rehearsal runs again |
+| 3 | **The live server itself**, which isn't made yet | Joshua: `live.md`, steps 1 to 6 | Before number 2, and before 4 to 8 | It can be taken away and made again (`live.md`, "Taking it away again") as long as nobody has used it |
+| 4 | **The jobs on, off and on again; going back a version; putting back a backup** | Joshua (S, rows 4 and 5; `live.md`, step 10) | Before the night, with no moved people in it | Don't set the date of the night. A no-go and a serious fault both need these |
+| 5 | **Opening the old app again** after it was stopped | Joshua decides whether it may be tried (S, row 1), whoever runs v1 does it | A week before the night | Without a try, call a no-go early: how long it takes is a guess. If it doesn't open on the night, nobody has an app until it is repaired: write to everybody ("If it is a no-go", step 6) |
+| 6 | **Stopping the old app**: the last charges, the last payout, its timed jobs | Whoever runs v1 | Can't be tried without doing it. It is timed on the night | Stop at step 1 and open the old app again. Nothing has moved yet |
+| 7 | **One real card, held, cancelled, then charged** | Joshua, and a coach who helps (S, row 6) | Before the night, once the real Airwallex account is approved and it has said yes in writing (J) | No go. Without cards nobody can pay for a lesson |
+| 8 | **One real payout** | The same two (S, row 7), once Airwallex has said yes in writing (J) | Before the first Sunday after the night | Coaches' money stays in HiCoach's account at Airwallex, and shows in their wallet. Approve no payout, tell the coaches, and ask Airwallex |
+| 9 | **Emails, and pushes to real phones**, from the live server | Joshua, with the test build (A) | Before the night: people who sign in with a moved account need the code from an email | No go without emails. Without pushes the night can go on: the notices are in the app, and the urgent ones go by email |
+| 10 | **A moved Google or Apple account signing in** | One real person who has one, on the rehearsal site or on the night (step 8) | Step 8 of the night | "Forgot password?" doesn't help them: such an account has no password. If it is one person, Claude looks at that account. If nobody can sign in that way, it is a no-go |
+| 11 | **The new app put over the old one on a phone**: whether it opens, and asks to sign in again | Joshua, on a phone that still has the old app (A, "The try over the old app") | With the first test build, and before the store release (O) | Don't release. People can use hicoach.app in a browser meanwhile |
+| 12 | **The coaches' real photos and videos** | Joshua, with the read-only key (R) | Any day, also after the night | Nothing stops. The coach adds them again |
+| 13 | **How long the stores take** to show the new version | Nobody: only the release shows it | | People can use hicoach.app in a browser from the "Go" on. Say so in the message that goes out |
+
+**Number 2 in clicks. Nobody runs it before Joshua asks for it.**
+
+1. The new copy: `joshua-steps.md`, H. About 10 minutes, then up to an hour of waiting.
+2. The commands, in the order of "The night on one page", steps 4 to 8, from the table's third column. On the rehearsal server they
+   are the same without the word `live`: `rehearsal.md` has each one. On the live server they are `live.md`, "The night: the
+   pastes for the live server".
+3. After each one, paste to Claude what it printed, with the time it took, and wait for the answer.
+4. Keep the jobs `off` the whole time: with moved people in it, they would get real emails.
+5. Afterwards empty it: `live import empty`, or `joshua-steps.md`, I, for the rehearsal server.
+
 ## The night, in order
 
 1. **v1: stop new work, stop its scheduled jobs, let the last charges finish, run the coach payout once, then switch
@@ -391,7 +422,26 @@ people used a card: 8 bought a package (S$5,870) and 12 booked a lesson (S$896.5
 | Jobs off from 6 pm to 6 am, then on | The same: the same lessons, charges, earnings, credit and number of emails |
 | An older copy put back, from 10 am | The 8 packages and the 12 lessons are gone. Airwallex has taken S$5,870 and holds S$896.54 that HiCoach knows nothing about. **Nothing in HiCoach says so: no error, no alert** |
 
-Not tried: the jobs off for longer than 12 hours, and all of it on Google Cloud.
+**The jobs off for longer**, tried the same day in the same way: from 6 am on a Saturday, with lessons and classes to charge, requests, a renewal,
+a payout and a card that began to say no.
+
+| Off for | A week later |
+|---|---|
+| 13 hours, 24 hours | The same charges, earnings and money owed as with no stop. All of it came late, a few minutes after the jobs were on |
+| 72 hours | Different, for the four reasons below. Still nothing taken twice, and Airwallex had taken exactly what HiCoach recorded |
+
+1. **A hold runs out.** The stand-in let each go after 7 days, as most cards do. So for six lessons and two classes nothing was held any more, and
+   the card was asked afresh. Two said no: S$140 is owed, and those two coaches wait for it.
+2. **A lesson with no card isn't cancelled a day before.** It is taught, and HiCoach then says nothing is owed. This needs only about 25 hours off. Not
+   repaired yet.
+3. **A class with too few students isn't cancelled** when the jobs were off from 8 pm the evening before until it started. The one student in it
+   was charged. Ask the coach whether the class was held.
+4. **Whoever needs a code by email gets it when the jobs are back**: three days late, and useless.
+
+So **don't leave the jobs off for more than a day.** If you must, write to everybody with a lesson in that time, and afterwards send Claude the dates: it
+lists the lessons under 2 and 3.
+
+Not tried: any of this on Google Cloud.
 
 ## The first two days
 
@@ -483,6 +533,12 @@ The line "left out" under v1's bookings gives the reason for each one left out. 
 the credit v1 still shows somebody and v2 doesn't, for each reason (step 8). One gives how many people have a lesson to come that needs a card and have none, and
 how many of those HiCoach never asks, because their first such lesson is more than 20 days after the import. The others
 list what the import left for a person to settle ("Before the night", above).
+
+**"dates to come on which a coach had other hours in v1":** v2 offers the coach's usual hours on these dates. A week before the
+night, from the rehearsal's check, open each coach by the id in the rehearsal site's admin panel (`rehearsal.md`, "Running the
+import", step 5, says how) and write to them. After the move they block hours with a busy event in the calendar they connected, or the
+whole day with "Set a holiday" in Schedule, which cancels that day's lessons. Extra hours on one date can't be opened: a student
+can ask for a custom time, or the coach sends a lesson link.
 
 ## How long each step took
 

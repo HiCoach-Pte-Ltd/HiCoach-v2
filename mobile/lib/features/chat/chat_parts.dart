@@ -438,6 +438,7 @@ class ChatCardView extends StatelessWidget {
     if (tap == null) return box(false);
     return HcPressable(
       onTap: tap,
+      radius: BorderRadius.circular(HiCoachShape.radiusMd),
       tapInBuilder: true,
       builder: (context, pressed) => Semantics(
         button: true,

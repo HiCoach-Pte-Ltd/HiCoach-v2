@@ -3,9 +3,6 @@ module Emails
   # be down while the other works): the notice says neither sent nor left out. LapseRequestsJob asks every
   # minute, so the person gets the email late rather than never (Joshua, 21 Dec 2026). One that fails is reported
   # and doesn't stop the others.
-  #
-  # shortcut: reads the last hours' notices without an index of its own, add one on created_at once
-  # notifications number in the millions.
   class Missed
     # Not before UrgentEmailJob has had its wait and its tries, and not once the news is old.
     AFTER = 15.minutes
