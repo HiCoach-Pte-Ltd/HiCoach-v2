@@ -30,6 +30,14 @@ module Packages
   class Renew
     NOTICE_MINUTES = 60
     NOT_FINISHED = "not_finished".freeze
+    # How long a renewal is tried while Airwallex holds the price and won't take it, or won't open its payment. The
+    # student can't buy the package by hand meanwhile (under_way?), so it ends: the hold is let go, and the student and
+    # staff are told.
+    LIMIT = 1.day
+    # Airwallex won't end a payment the student began by hand, so what becomes of that one is waited for.
+    PAYING_BY_HAND = "paying_by_hand".freeze
+    # A renewal that ended with nothing to tell the student: it is tried again, or they bought the package by hand.
+    NOTHING_TO_TELL = [ "unavailable", PAYING_BY_HAND, Buy::BOUGHT_BY_HAND ].freeze
     # What says a renewal didn't go ahead: one of these for each package, never two.
     NOT_RENEWED = %w[package_renewal_stopped package_renewal_declined package_renewal_needs_approval].freeze
 
@@ -65,13 +73,16 @@ module Packages
     # the student hears it didn't renew, with a link to buy it: only once Airwallex has cancelled the payment, so what
     # they then buy is never paid twice. Until it has, nothing is said and it is asked again an hour later. One that
     # Airwallex's own message ended first is among those that failed in the last day.
+    # After LIMIT a hold Airwallex wouldn't take is let go in place of tried again. One Airwallex can't be asked about by
+    # then is reported to staff every hour, and stays: whether its money was taken isn't known, so nobody pays again.
     def self.cut_short(now:)
       renewals = PackagePurchase.where.not(renewed_from_id: nil).where(created_at: ..(now - 10.minutes))
-      ended = renewals.where(status: "failed", updated_at: (now - 1.day)..).where.not(failure_code: "unavailable") # that one is tried again
+      ended = renewals.where(status: "failed", updated_at: (now - 1.day)..).where.not(failure_code: NOTHING_TO_TELL)
       renewals.where(status: "starting").or(ended).includes(:renewed_from).find_each do |renewal|
         new(renewal.renewed_from, now: now).cut_short(renewal)
       rescue Payments::Unavailable => e
         Rails.logger.warn("Package renewal #{renewal.id}: #{e.message}")
+        Rails.error.report(e, handled: true, context: { package_purchase: renewal.id }) if renewal.created_at < now - LIMIT
       rescue StandardError => e
         Rails.error.report(e, handled: true, context: { package_purchase: renewal.id })
       end
@@ -98,8 +109,13 @@ module Packages
     end
 
     def cut_short(renewal)
-      Buy.give_up(renewal, renewal.failure_code || NOT_FINISHED, now: @now) if renewal.status == "starting"
-      return if renewal.paid?
+      if renewal.status == "starting"
+        late = renewal.created_at < @now - LIMIT
+        # "none": a hold is for no price anybody pressed, so it is let go (Buy.settle).
+        Buy.give_up(renewal, renewal.failure_code || NOT_FINISHED, now: @now, pressed_cents: ("none" if late))
+        tell_staff(renewal) if late && !renewal.paid?
+      end
+      return if renewal.paid? || NOTHING_TO_TELL.include?(renewal.failure_code)
       return if Identity::Access.refused_now?(payer) || !Identity::Access.bookable?(@purchase.coach_profile)
 
       # Under the lock, so two jobs at once tell the student once.
@@ -206,13 +222,18 @@ module Packages
 
     def charge(purchase)
       return Buy.grant(purchase, charged_cents: 0, now: @now) unless Payments.on?
+      return if paid_by_hand?(purchase)
 
       begin
         purchase.update!(intent_id: gateway.create_payment(customer_id: payer.airwallex_customer_id, amount_cents: purchase.due_cents,
                                                            order_id: "package-#{purchase.id}"))
       rescue Payments::Unavailable
-        # Nothing was asked of the card: try again later.
+        # Nothing was asked of the card: try again later, for as long as LIMIT.
         purchase.update!(status: "failed", failure_code: "unavailable")
+        if PackagePurchase.where(renewed_from: @purchase, failure_code: "unavailable").exists?(created_at: ..(@now - LIMIT))
+          tell_staff(purchase)
+          return stop(NOT_FINISHED)
+        end
         @purchase.update!(renewed_at: nil)
         raise
       end
@@ -227,6 +248,29 @@ module Packages
       return needs_approval(purchase) if hold.status == "needs_action"
 
       declined(purchase, hold.failure_code.presence || hold.status)
+    end
+
+    # Before the card is asked: a payment for the package the student began by hand and hasn't finished is given up, so
+    # it can't be paid as well (Buy.give_up: Airwallex is asked first, and one that went through is finished). No new one
+    # can begin now (under_way?). When one was paid, the student has the credit and this renewal ends. When Airwallex
+    # can't say, or won't cancel it, no card is asked and it is tried again an hour later.
+    def paid_by_hand?(purchase)
+      open = PackagePurchase.where(package: package, payer: payer, renewed_from_id: nil, status: "starting").to_a
+      open.each { Buy.give_up(_1, Buy::RENEWED, now: @now) }
+      return false unless open.any?(&:paid?) || Buy.paid_the_other_way?(purchase)
+
+      purchase.update!(status: "failed", failure_code: Buy::BOUGHT_BY_HAND)
+      true
+    rescue Payments::Unavailable
+      purchase.update!(status: "failed", failure_code: PAYING_BY_HAND)
+      @purchase.update!(renewed_at: nil)
+      raise
+    end
+
+    # An "Error report:" line, which emails staff (docs/deploy/live.md, "Watching it").
+    def tell_staff(renewal)
+      Rails.error.report(Payments::Unavailable.new("a package renewal wasn't finished in a day and was given up: nothing was taken, and the student is told"),
+                         handled: true, context: { package_purchase: renewal.id })
     end
 
     def needs_approval(purchase)
