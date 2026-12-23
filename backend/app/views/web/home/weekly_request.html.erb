@@ -13,11 +13,14 @@
     <a class="web-button" href="/<%= @page.coach.slug %>?<%= @page.other_times_query %>"><%= Student::BookingPage::OTHER_TIMES_LABEL %></a>
   <% end %>
 
-  <% if @page.chat_path %>
-    <div class="web-actions" role="group" aria-label="<%= Student::LessonPage::ACTIONS_LABEL %>">
+  <div class="web-actions" role="group" aria-label="<%= Student::LessonPage::ACTIONS_LABEL %>">
+    <% if @page.chat_path %>
       <a class="web-action" href="<%= @page.chat_path %>"><span><%= Student::LessonPage::MESSAGE_LABEL %><span class="web-sr"> <%= @page.coach_first_name %></span></span><%= icon(:messages) %></a>
-    </div>
-  <% end %>
+    <% end %>
+    <% if @page.coach_page_path %>
+      <a class="web-action" href="<%= @page.coach_page_path %>"><%= @page.coach_page_label %><%= icon(:person) %></a>
+    <% end %>
+  </div>
   <% if @page.take_back_path %>
     <%= form_with url: @page.take_back_path, method: :post do %>
       <button type="submit" class="web-button web-button-secondary" data-busy="Taking it back…"><%= Student::LessonPage::TAKE_BACK_LABEL %></button>

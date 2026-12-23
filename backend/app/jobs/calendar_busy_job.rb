@@ -2,13 +2,24 @@
 # (GoogleCalendar::BusyTimes), and the "HiCoach" calendar is brought up to date, which puts back an
 # event the coach deleted or changed there (CalendarEventsJob, which alone writes, one run at a time for a
 # connection). One calendar Google won't answer for doesn't stop the others.
+#
+# While staff have the account switched off its calendar isn't read (Joshua, 23 Dec 2026). HiCoach still
+# goes to its own calendar there until the lessons that were cancelled are out of it. user_id: one person's
+# calendar alone, read at once when their account is switched on again (Admin::AccountSwitches).
 class CalendarBusyJob < ApplicationJob
   queue_as :default
 
-  def perform(now: Time.current)
+  def perform(now: Time.current, user_id: nil)
     return unless GoogleCalendar.on?
 
-    CalendarConnection.readable.find_each do |connection|
+    connections = CalendarConnection.readable
+    connections = connections.where(user_id: user_id) if user_id
+    connections.includes(:user).find_each do |connection|
+      if Identity::Access.refused_now?(connection.user)
+        CalendarEventsJob.perform_later(connection.id) if connection.calendar_events.exists?
+        next
+      end
+
       GoogleCalendar::BusyTimes.new(connection, now: now).call
       CalendarEventsJob.perform_later(connection.id)
     rescue GoogleCalendar::Unavailable, GoogleCalendar::AccessLost => e

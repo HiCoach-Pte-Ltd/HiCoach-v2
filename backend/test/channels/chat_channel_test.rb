@@ -34,4 +34,15 @@ class ChatChannelTest < ActionCable::Channel::TestCase
     subscribe id: "not-a-chat"
     assert subscription.rejected?
   end
+
+  test "an open chat asks once a minute whether its sign-in still stands" do
+    asked = 0
+    stub_connection current_user: users(:daniel)
+    connection.define_singleton_method(:close_if_signed_out) { asked += 1 }
+    subscribe id: @chat.id
+    (check, options), * = ChatChannel.periodic_timers
+    assert_equal({ every: 1.minute }, options)
+    subscription.instance_exec(&check)
+    assert_equal 1, asked
+  end
 end

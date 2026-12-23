@@ -87,6 +87,44 @@ class CrashReportsTest < ActiveSupport::TestCase
     end
   end
 
+  test "an error that repeats is sent three times an hour, and the next one says how many were left out" do
+    start_and_wait_for_each
+    log = logged { 10.times { fail_with(KeyError) } }
+
+    assert_equal 3, @sent.size
+    assert_equal 10, log.scan("Error report: KeyError").size
+    assert_equal 1, log.scan("Crash reports: enough sent this hour, so KeyError at").size
+    assert_equal [ nil ], everything_received.map { _1.dig("tags", "left_out") }.uniq
+
+    fail_with(ArgumentError)
+    assert_equal %w[ArgumentError], everything_received.map { _1["exception"]["values"].last["type"] }
+
+    travel 61.minutes
+    2.times { fail_with(KeyError) }
+    assert_equal [ 7, nil ], everything_received.map { _1.dig("tags", "left_out") }
+  end
+
+  test "the same kind of error in two places counts as two" do
+    start_and_wait_for_each
+    4.times { fail_with(KeyError) }
+    4.times { Rails.error.report(KeyError.new("Mei Tan"), handled: true) }
+
+    assert_equal 6, everything_received.size
+  end
+
+  test "all errors together are sent twenty times an hour" do
+    start_and_wait_for_each
+    kinds = [ KeyError, ArgumentError, TypeError, NameError, IndexError, RangeError, IOError, EncodingError ]
+    log = logged { 3.times { kinds.each { |kind| fail_with(kind) } } }
+
+    assert_equal 20, everything_received.size
+    assert_equal 24, log.scan("Error report:").size
+
+    travel 61.minutes
+    fail_with(EncodingError)
+    assert_equal [ 1 ], everything_received.map { _1.dig("tags", "left_out") }
+  end
+
   test "nothing is started without an address, or with one that isn't Sentry's" do
     [ nil, "", "  " ].each { assert_nil CrashReports.start(_1) }
     CrashReports.start("not an address")
@@ -106,6 +144,27 @@ class CrashReportsTest < ActiveSupport::TestCase
   private
 
   def dsn = "http://public@127.0.0.1:#{@server.addr[1]}/1"
+
+  # Starts the reports and sends each one before going on, so that they can be counted.
+  def start_and_wait_for_each
+    CrashReports.start(dsn)
+    Sentry.configuration.background_worker_threads = 0
+  end
+
+  # Always from the same line.
+  def fail_with(kind) = Rails.error.report(kind.new("Mei Tan"), handled: true)
+
+  def everything_received = Array.new(@sent.size) { received }
+
+  def logged
+    lines = StringIO.new
+    logger = ActiveSupport::Logger.new(lines)
+    Rails.logger.broadcast_to(logger)
+    yield
+    lines.string
+  ensure
+    Rails.logger.stop_broadcasting_to(logger)
+  end
 
   def report
     yield

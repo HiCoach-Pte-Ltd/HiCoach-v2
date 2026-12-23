@@ -386,12 +386,13 @@ p.web-said { margin: 0; font-size: 14px; white-space: pre-wrap; overflow-wrap: a
 .web-book-money { margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--grey); }
 .web-book-money + .web-button { margin-top: 0; }
 
-/* A custom time (spec, "A custom time, 11 Dec 2026"): "Custom time" sits under the starts as the
-   secondary button, so the starts stay the first choice. Its page stacks Day, Starts and Ends, then
+/* A custom time (spec, "A custom time, 11 Dec 2026"): "Set a custom time" sits under the starts as
+   a text link, and is the secondary button only when no start is free. Its page stacks Day, Starts and Ends, then
    the answer in the drawing's colours: Emerald on Emerald 50 when the coach is free, Danger on Paper
    when not. The words say which, so colour is never the only sign. */
-.web-book-custom { color: var(--ink); }
-.web-book-custom:hover { background: var(--line); }
+.web-book-custom.web-button { color: var(--ink); }
+.web-book-custom.web-button:hover { background: var(--line); }
+.web-book-custom.web-change-link { align-self: flex-start; }
 .web-book-custom-change { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; font-weight: 600; }
 .web-custom-picks { display: flex; flex-direction: column; gap: var(--space-3); }
 .web-custom-picks select { width: 100%; color: var(--ink); cursor: pointer; }
@@ -702,6 +703,8 @@ button.web-head-back { background: none; border: 0; }
 
 /* The lesson's buttons as the app's action bar: an icon over a caption, the destructive one last in Danger. */
 .web-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
+/* Four are two rows of two, so "Cancel lesson" is never alone on a row (":where", so one column still wins below). */
+.web-actions:where(:has(> :nth-child(4):last-child)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 /* A past lesson can have nothing to press: no empty row, and no empty group for a screen reader. */
 .web-actions:not(:has(> *)) { display: none; }
 .web-action {
@@ -1062,8 +1065,9 @@ button.web-head-back { background: none; border: 0; }
 a.web-time { text-decoration: none; }
 .web-book-said { margin-top: var(--space-2); }
 .web-book-said:empty { margin: 0; }
-.web-book-form .web-book-custom { margin-top: calc(-1 * var(--space-1)); background: var(--paper); border-color: var(--grey); }
-.web-book-form .web-book-custom:hover { background: var(--paper-2); }
+.web-book-form .web-book-custom { margin-top: calc(-1 * var(--space-1)); }
+.web-book-form .web-book-custom.web-button { background: var(--paper); border-color: var(--grey); }
+.web-book-form .web-book-custom.web-button:hover { background: var(--paper-2); }
 
 /* Who it is for: the switch's parts, each a hidden radio that still takes the keyboard; the picked one has
    the edge, and the ring goes round it on focus. Names wrap to a second row rather than squeeze. */
