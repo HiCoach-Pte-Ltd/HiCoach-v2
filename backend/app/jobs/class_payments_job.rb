@@ -74,7 +74,7 @@ class ClassPaymentsJob < ApplicationJob
       next if payment&.held?
 
       if payment&.status == "failed" || now >= Payments::ClassHold.deadline(place.group_class)
-        GroupClasses::PlaceLost.new(place, now: now).call
+        GroupClasses::PlaceLost.new(place, now: now, out_of_reach: @out_of_reach).call
       elsif payment&.status == "needs_action"
         ask_to_approve(place, payment)
       end
@@ -125,11 +125,14 @@ class ClassPaymentsJob < ApplicationJob
     end
   end
 
-  # nil, with a line in the log, when Airwallex can't be reached.
+  # nil, with a line in the log, when Airwallex can't be reached. @out_of_reach: whether this try failed for that, not
+  # because Airwallex refused it.
   def trying(what)
+    @out_of_reach = false
     yield
   rescue Payments::Unavailable => e
     Rails.logger.warn("ClassPaymentsJob: #{what}: #{e.message}")
+    @out_of_reach = e.is_a?(Payments::OutOfReach)
     nil
   end
 end
