@@ -7,7 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
-import '../../core/api/api_error.dart';
+import '../../core/widgets/left_early.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/refusal.dart';
@@ -61,26 +61,30 @@ class _HoursStepScreenState extends ConsumerState<HoursStepScreen> {
       _sending = true;
       _error = null;
     });
+    final messenger = ScaffoldMessenger.of(context);
+    final notifier = ref.read(weeklyHoursProvider.notifier);
     try {
-      await ref
-          .read(weeklyHoursProvider.notifier)
-          .save(
-            WeeklyHours(
-              days: days,
-              line: week.line,
-              calendarConnected: week.calendarConnected,
-            ),
-          );
-      if (mounted) setupStepSaved(context, ref, 'Weekly hours saved');
-    } on ApiError catch (e) {
-      if (mounted) setState(() => _error = e.message);
-    } on FormatException {
+      await keepUntilDone(
+        context,
+        weeklyHoursProvider,
+        () => notifier.save(
+          WeeklyHours(
+            days: days,
+            line: week.line,
+            calendarConnected: week.calendarConnected,
+          ),
+        ),
+      );
       if (mounted) {
-        setState(
-          () =>
-              _error = 'The server sent something the app does not understand.',
+        setupStepSaved(context, ref, 'Weekly hours saved');
+      } else {
+        messenger.showSnackBar(
+          const SnackBar(content: Text('Weekly hours saved')),
         );
       }
+    } on Object catch (e) {
+      if (saidOnceClosed(this, messenger, e)) return;
+      setState(() => _error = refusalMessage(e));
     } finally {
       if (mounted) setState(() => _sending = false);
     }

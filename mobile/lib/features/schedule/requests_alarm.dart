@@ -173,14 +173,13 @@ class _AlarmPanelState extends ConsumerState<_AlarmPanel> {
     if (_snoozing) return;
     setState(() => _snoozing = true);
     final messenger = ScaffoldMessenger.of(context);
+    // Closed by hand meanwhile, the snooze still counts.
+    final snooze = ref.read(requestsSnoozeProvider.notifier);
     try {
       final json = await ref
           .read(apiClientProvider)
           .post('/api/v1/coach/requests/snooze');
-      if (!mounted) return;
-      ref
-          .read(requestsSnoozeProvider.notifier)
-          .set(jsonOptInstant(json, 'snoozed_until'));
+      snooze.set(jsonOptInstant(json, 'snoozed_until'));
     } on ApiError catch (e) {
       if (e.status != 401) _failed(messenger, e.message);
     } on FormatException {

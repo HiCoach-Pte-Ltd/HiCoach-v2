@@ -12,6 +12,7 @@ import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/hc_text_field.dart';
+import '../../core/widgets/left_early.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/price_advice.dart';
@@ -151,9 +152,10 @@ class _PriceChangeScreenState extends ConsumerState<PriceChangeScreen> {
       _error = null;
     });
     final appliesTo = p.series.isEmpty ? 'new_bookings' : _appliesTo!;
+    final messenger = ScaffoldMessenger.of(context);
     try {
       final lines = await changeRate(
-        ref,
+        ProviderScope.containerOf(context),
         sportId: widget.sportId,
         cents: p.hourlyRateCents,
         appliesTo: appliesTo,
@@ -163,12 +165,16 @@ class _PriceChangeScreenState extends ConsumerState<PriceChangeScreen> {
         ],
         startsOn: _riseReached(p) ? p.risesFromOn : null,
       );
-      if (!mounted) return;
+      if (!mounted || !stillOpen(this)) {
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(lines.join(' '))));
+        return;
+      }
       context.canPop() ? context.pop(lines) : context.go(Routes.settingsRates);
-    } on ApiError catch (e) {
-      if (mounted) setState(() => _error = e.message);
-    } on FormatException {
-      if (mounted) setState(() => _error = _notUnderstood);
+    } on Object catch (e) {
+      if (saidOnceClosed(this, messenger, e)) return;
+      setState(() => _error = refusalMessage(e));
     } finally {
       if (mounted) setState(() => _sending = false);
     }
