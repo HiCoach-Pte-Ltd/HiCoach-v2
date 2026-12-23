@@ -4,6 +4,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'dialogs.dart';
 import 'leave_page_stub.dart'
     if (dart.library.js_interop) 'leave_page_web.dart';
 
@@ -24,6 +25,9 @@ class TypedText extends ChangeNotifier {
 
   /// Every page and sheet that holds something typed.
   static final _all = <TypedText>{};
+
+  /// Whether any of them does.
+  static bool get anywhere => _all.isNotEmpty;
 
   /// Whether the app may go elsewhere from outside the page, by the side menu
   /// or a tapped notice: asked over [context]'s screens with something typed
@@ -103,7 +107,8 @@ Future<bool> askLeaveUnsaved(
       context: context,
       routeSettings: routeSettings,
       builder: (context) => AlertDialog(
-        title: const Text('Leave without saving?'),
+        scrollable: true,
+        title: const HcDialogTitle('Leave without saving?'),
         content: Text(what),
         actions: [
           TextButton(
