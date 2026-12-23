@@ -571,9 +571,10 @@ GoRouter buildRouter({
       _redirect(s, path, studentsOnWebsite: studentsOnWebsite);
 
   // A screen to open once the person is signed in, instead of Home: a
-  // hicoach.app link's, the coach's page after an install from it, or a
-  // calendar screen Google sends the person back to while the app is still
-  // signing back in (a fresh page load, or the phone had closed the app).
+  // hicoach.app link's, the coach's page after an install from it, or the one
+  // the browser was on when its page was read again (Google also sends the
+  // person back to a calendar screen that way, or when the phone had closed
+  // the app).
   String? afterSignIn;
   // A hicoach.app link arrived since the app started.
   var linkOpened = false;
@@ -618,7 +619,9 @@ GoRouter buildRouter({
         }
         afterSignIn = screen;
       } else if ((s is Restoring || s is RestoreFailed) &&
-          _calendarScreens.contains(uri.path)) {
+          !_beforeHome.contains(uri.path) &&
+          uri.path != Routes.holding &&
+          uri.path != Routes.home) {
         afterSignIn = uri.toString();
       }
       final waiting = afterSignIn;

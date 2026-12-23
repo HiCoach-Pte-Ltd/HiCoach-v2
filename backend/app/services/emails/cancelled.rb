@@ -36,7 +36,7 @@ module Emails
       when "lesson_cancelled_by_coach" then !data["link_withdrawn"]
       when "week_skipped" then data["reason"] == "coach"
       when "coach_holiday" then data["skipped_dates"].present?
-      when "coach_holiday_changed" then data["cancelled_dates"].present?
+      when "coach_holiday_changed" then data["cancelled_dates"].present? || data["classes"].present?
       when "class_cancelled" then CLASS_REASONS.include?(data["reason"])
       end
     end
@@ -82,8 +82,7 @@ module Emails
                   .order(:created_at, :id).select { wanted?(_1) && act(_1) == act(notification) }
     end
 
-    # What was cancelled at once: a coach's holiday (its lessons and its classes are told of apart), or weeks of
-    # one weekly lesson. Any other notice is a cancellation of its own.
+    # What was cancelled at once: a coach's holiday, or weeks of one weekly lesson. Any other notice is a cancellation of its own.
     def self.act(notification)
       if notification.kind == "week_skipped" then [ :weeks, notification.recurring_series_id ]
       elsif notification.coach_holiday then [ :holiday, notification.coach_holiday.coach_profile_id ]

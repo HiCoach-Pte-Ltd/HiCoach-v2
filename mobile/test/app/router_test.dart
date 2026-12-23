@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
-import 'package:flutter/widgets.dart' show RouteInformation;
+import 'package:flutter/widgets.dart' show RouteInformation, SizedBox;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/auth/session_controller.dart';
@@ -23,6 +23,25 @@ void main() {
     // The screen's title and its tab.
     expect(find.text('Schedule'), findsNWidgets(2));
     expect(find.text('Home'), findsOneWidget); // the tab
+  });
+
+  // What the browser does when the page is read again: the app starts at the
+  // address it was on, before it knows who is signed in.
+  testWidgets('a page read again stays on its screen, and one that only a tap '
+      'opens goes Home', (t) async {
+    for (final (from, to) in [
+      ('/lessons/lesson-1', '/lessons/lesson-1'),
+      ('/schedule?show=requests', '/schedule?show=requests'),
+      (Routes.signIn, Routes.home),
+      (Routes.holding, Routes.home),
+    ]) {
+      t.platformDispatcher.defaultRouteNameTestValue = from;
+      addTearDown(t.platformDispatcher.clearDefaultRouteNameTestValue);
+      final app = TestApp(token: 'tok', reply: (o) => _meAs(o, ['coach']));
+      await app.pump(t);
+      expect('${app.container.read(routerProvider).state.uri}', to);
+      await t.pumpWidget(const SizedBox());
+    }
   });
 
   testWidgets('signed out, /home sends the person to Sign in', (t) async {

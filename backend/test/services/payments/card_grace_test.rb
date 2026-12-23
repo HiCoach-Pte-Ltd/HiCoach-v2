@@ -38,6 +38,13 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
                  "Add a card, then book again.", told[sarah].body
     assert_equal "Sarah has no card saved, so the lesson with Sarah Koh on Tue 15 Dec, 10:00 am is cancelled. Nothing was charged.",
                  told[users(:daniel)].body
+    with_payments do
+      note = -> { Coach::LessonDetails.new(booked.coach_profile, booked.reload, now: t("2026-12-14 11:00")).call.dig(:payment, :note) }
+      assert_equal "The lesson was cancelled because Sarah had no saved card.", note.call
+      give_card(sarah)
+      CardPayment.create!(payer: sarah, lesson: booked, payment_card: sarah.payment_cards.sole, amount_cents: 8000, status: "failed")
+      assert_equal "The lesson was cancelled because Sarah's card couldn't be held.", note.call
+    end
   end
 
   test "someone whose first hold falls due after the 2 weeks is counted as never asked, and isn't" do
