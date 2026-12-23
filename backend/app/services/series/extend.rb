@@ -103,7 +103,7 @@ module Series
         # Each week is its own trip, at the distance charge the series was booked with.
         surcharge_cents: @series.surcharge_cents, surcharge_km: @series.surcharge_km,
         surcharge_tiers: @series.surcharge_tiers, surcharge_when_no_trip: @series.surcharge_when_no_trip,
-        promo_code: @series.promo_code_for(occurrence.usual_starts_at)
+        promo_code: @series.promo_code_for(occurrence.usual_starts_at), promo_most_cents: @series.promo_most_cents
       )
       if occurrence.status == "moved"
         SeriesWeek.find_by!(recurring_series: @series, usual_starts_at: occurrence.usual_starts_at).update!(lesson: lesson)

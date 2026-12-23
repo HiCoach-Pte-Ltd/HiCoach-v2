@@ -101,7 +101,7 @@ module Student
       price = Lesson.price_cents_for(@series.rate_cents, @series.duration_minutes)
       [ ([ "Distance charge", "#{Copy.money(@series.surcharge_cents)} a lesson" ] if @series.surcharge_cents.positive?),
         [ "Price", "#{Copy.money(price)} a lesson" ],
-        ([ "Promo code", Copy.promo_weekly(@series.promo_code, price) ] if @series.promo_code) ].compact
+        ([ "Promo code", Copy.promo_weekly(@series.promo_code, price, most: @series.promo_most_cents) ] if @series.promo_code) ].compact
     end
 
     def court_line
