@@ -66,7 +66,7 @@
 
   <% if @page.details? %>
     <% if @page.description %>
-      <p><%= @page.description %></p>
+      <p class="web-notes-text"><%= @page.description %></p>
     <% end %>
     <%= render "web/home/facts", rows: @page.rows, notes: [], maps_url: Places.maps_url(@group_class) %>
     <% unless @page.started? %>
@@ -80,7 +80,7 @@
         <% if @page.prerequisite %>
           <div class="web-notes-item web-class-note">
             <p class="web-notes-label">Before you join</p>
-            <p><%= @page.prerequisite %></p>
+            <p class="web-notes-text"><%= @page.prerequisite %></p>
           </div>
         <% end %>
       </div>
