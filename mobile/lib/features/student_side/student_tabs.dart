@@ -15,6 +15,7 @@ import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/sign_out_button.dart';
 import '../../core/widgets/tab_bar.dart';
+import '../auth/change_password_screen.dart';
 import '../chat/chat_parts.dart' show ChatRow;
 import '../settings/close_account_screen.dart' show CloseAccountScreen;
 import 'student_chat_controller.dart';
@@ -249,6 +250,14 @@ class StudentAccountScreen extends ConsumerWidget {
                         value: account.whatsapp.line ?? 'Add your number',
                         onTap: () => context.push(Routes.studentNumber),
                       ),
+                      if (ref.watch(sessionControllerProvider)
+                          case SignedIn(:final user) when user.hasPassword)
+                        _Row(
+                          key: const ValueKey('account-password'),
+                          icon: Symbols.lock_rounded,
+                          name: ChangePasswordScreen.title,
+                          onTap: () => context.push(Routes.studentPassword),
+                        ),
                     ],
                   ),
                 const SizedBox(height: HiCoachShape.space16),

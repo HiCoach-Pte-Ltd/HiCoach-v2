@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/app.dart';
+import 'package:hi_coach/app/app_line.dart';
 import 'package:hi_coach/app/install_referrer.dart';
 import 'package:hi_coach/app/providers.dart';
 import 'package:hi_coach/app/update_required.dart';
@@ -81,6 +82,7 @@ Map<String, dynamic> userJson({
   List<String> sides = const ['coach'],
   String? whatsappNumber = '+6591234567',
   bool nameNeeded = false,
+  bool hasPassword = false,
 }) => {
   'id': 'u1',
   'name': 'Mei Tan',
@@ -88,6 +90,7 @@ Map<String, dynamic> userJson({
   'sides': sides,
   'whatsapp_number': whatsappNumber,
   'name_needed': nameNeeded,
+  'has_password': hasPassword,
 };
 
 Map<String, dynamic> sessionJson({List<String> sides = const ['coach']}) => {
@@ -225,6 +228,7 @@ class TestApp {
   final TokenStore lastLogin = InMemoryTokenStore();
   final TokenStore lastHome = InMemoryTokenStore();
   final TokenStore lastSchedule = InMemoryTokenStore();
+  final TokenStore lastStudentHome = InMemoryTokenStore();
   final FakeAdapter adapter;
   final SocialSignIn social;
 
@@ -261,6 +265,8 @@ class TestApp {
   }
 
   late final ProviderContainer container = ProviderContainer(
+    observers: const [UnreadableAnswers()],
+    retry: retryLoading,
     overrides: [
       tokenStoreProvider.overrideWithValue(tokens),
       lastSideStoreProvider.overrideWithValue(lastSide),
@@ -268,6 +274,7 @@ class TestApp {
       lastLoginStoreProvider.overrideWithValue(lastLogin),
       lastHomeStoreProvider.overrideWithValue(lastHome),
       lastScheduleStoreProvider.overrideWithValue(lastSchedule),
+      lastStudentHomeStoreProvider.overrideWithValue(lastStudentHome),
       socialSignInProvider.overrideWithValue(social),
       dioProvider.overrideWithValue(Dio()..httpClientAdapter = adapter),
       clockProvider.overrideWithValue(

@@ -77,10 +77,28 @@ class CoachWalletApiTest < ActionDispatch::IntegrationTest
     before = wallet_at("2026-12-14 16:59")
     assert_equal [ 139_956, 7612 ], [ before["available_cents"], before["pending_cents"] ]
 
+    # On the day itself the time is said, as the money is still pending until then.
+    assert_equal [ { "amount_cents" => 7612, "available_on" => "2026-12-14", "line" => "S$76.12 available from 5:00 pm today" } ], before["pending"]
+    assert_equal [ "2026-12-14", "available from 5:00 pm today" ], before["earnings"].first.values_at("available_on", "waiting_line")
+    assert_nil wallet_at("2026-12-13 23:59")["earnings"].first["waiting_line"]
+
     after = wallet_at("2026-12-14 17:00")
     assert_equal [ 147_568, 0 ], [ after["available_cents"], after["pending_cents"] ]
     assert_empty after["pending"]
     assert_nil after["earnings"].first["available_on"]
+  end
+
+  test "money of two lessons that becomes available today at different times is said for each time" do
+    lesson = lessons(:priya_done)
+    lesson.update_columns(starts_at: t("2026-12-12 09:00"), ends_at: t("2026-12-12 10:00"))
+    CoachEarning.where(lesson: lesson).delete_all
+    earn = ->(cents, source) { CoachEarning.create!(coach_profile: daniel, lesson: lesson, amount_cents: cents, source: source, earned_at: t("2026-12-12 10:05")) }
+    earn.(5_000, "lesson_charge")
+    lines = -> { wallet_at("2026-12-14 09:00")["pending"].pluck("line") }
+    assert_equal [ "S$50 available from 10:00 am today", "S$76.12 available from 5:00 pm today" ], lines.call
+    earn.(-5_180, "refund")
+    assert_equal "S$1.80 comes off at 10:00 am today", lines.call.first
+    assert_equal [ "S$74.32 available from Mon 14 Dec" ], wallet_at("2026-12-13 09:00")["pending"].pluck("line")
   end
 
   test "what students still owe is said apart from the figures, until it is paid or HiCoach pays the coach" do
@@ -144,7 +162,8 @@ class CoachWalletApiTest < ActionDispatch::IntegrationTest
       post "/api/v1/coach/withdrawals", headers: headers
       post "/api/v1/coach/withdrawals", headers: headers
       assert_response :conflict
-      assert_equal "nothing_to_withdraw", response.parsed_body.dig("error", "code")
+      # The wallet's own line for the one already made.
+      assert_equal [ "nothing_to_withdraw", "S$1,399.56 is to be paid on Sun 13 Dec." ], response.parsed_body["error"].values_at("code", "message")
       assert_equal 1, daniel.withdrawals.where(status: "requested").count
 
       # Home's wallet is what can be withdrawn now, as the Wallet tab (issue #248): nothing, with

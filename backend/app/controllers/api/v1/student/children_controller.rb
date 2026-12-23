@@ -20,9 +20,10 @@ module Api
           answer(::Student::ChildrenPage.added_notice(child), :created)
         end
 
-        # PATCH /api/v1/student/children/:id {name, birth_year}
+        # PATCH /api/v1/student/children/:id {name, birth_year}: what isn't sent stays as it is now.
         def update
-          ::Children.change(current_user, @child, name: text_param(:name), birth_year: params[:birth_year], now: Time.current)
+          ::Children.change(current_user, @child, name: params.key?(:name) ? text_param(:name) : @child.name,
+                                                  birth_year: params.fetch(:birth_year, @child.birth_year), now: Time.current)
           answer(::Student::ChildrenPage.changed_notice(@child))
         end
 

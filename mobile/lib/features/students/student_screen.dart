@@ -223,28 +223,38 @@ class _NoteBoxState extends ConsumerState<_NoteBox>
       // Anything typed since Save stays, to be saved next.
       if (mounted && _text.text.trim() == text) _text.text = text;
     } on ApiError catch (e) {
-      if (e.status != 401) _notSaved(messenger, e.message);
+      if (e.status != 401) {
+        _notSaved(
+          messenger,
+          e.message,
+          perhaps: const {'no_answer', 'unexpected_response'}.contains(e.code),
+        );
+      }
     } on FormatException {
-      _notSaved(
-        messenger,
-        'The server sent something the app does not understand.',
-      );
+      _notSaved(messenger, unreadableAnswer, perhaps: true);
     } finally {
       if (mounted) setState(() => _saving = null);
     }
   }
 
   /// Says why the note wasn't saved, and which note once the coach has left
-  /// the page.
-  void _notSaved(ScaffoldMessengerState messenger, String why) => messenger
-    ..hideCurrentSnackBar()
-    ..showSnackBar(
-      SnackBar(
-        content: Text(
-          mounted ? why : "Your note about ${widget.name} wasn't saved. $why",
+  /// the page. [perhaps]: the answer was lost, so it may have been saved.
+  void _notSaved(
+    ScaffoldMessengerState messenger,
+    String why, {
+    required bool perhaps,
+  }) {
+    final what = perhaps ? 'may not be saved' : "wasn't saved";
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            mounted ? why : 'Your note about ${widget.name} $what. $why',
+          ),
         ),
-      ),
-    );
+      );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -267,16 +277,21 @@ class _NoteBoxState extends ConsumerState<_NoteBox>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          TextField(
-            controller: _text,
-            onChanged: (_) => setState(() {}),
-            minLines: 4,
-            maxLines: 10,
-            maxLength: 2000,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: InputDecoration(
-              hintText: 'Add a note about ${widget.name}. Only you see it.',
-              counterText: '',
+          // The box's name for a screen reader once there are words in it: the
+          // example text, read until then, is gone.
+          Semantics(
+            label: _text.text.isEmpty ? null : 'Your note about ${widget.name}',
+            child: TextField(
+              controller: _text,
+              onChanged: (_) => setState(() {}),
+              minLines: 4,
+              maxLines: 10,
+              maxLength: 2000,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: InputDecoration(
+                hintText: 'Add a note about ${widget.name}. Only you see it.',
+                counterText: '',
+              ),
             ),
           ),
           const SizedBox(height: HiCoachShape.space8),
@@ -427,7 +442,7 @@ class _ShowMoreState extends ConsumerState<_ShowMore> {
       if (mounted) _say(context, e.message);
     } on FormatException {
       if (mounted) {
-        _say(context, 'The server sent something the app does not understand.');
+        _say(context, unreadableAnswer);
       }
     } finally {
       if (mounted) setState(() => _loading = false);
