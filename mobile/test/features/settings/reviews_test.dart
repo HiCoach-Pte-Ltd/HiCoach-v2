@@ -183,7 +183,7 @@ void main() {
           }),
         ),
       );
-      expect(find.text('No reviews yet'), findsNothing);
+      expect(find.text('No reviews yet'), findsOneWidget);
       expect(find.text(_example()['empty_line'] as String), findsOneWidget);
     });
 

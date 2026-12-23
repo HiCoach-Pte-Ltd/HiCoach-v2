@@ -6,7 +6,7 @@ module Student
     class ComingUp
       # What hicoach.app's Lessons tab says when nothing is to come (the app says the same).
       NONE_TITLE = "Nothing coming up".freeze
-      NONE_LINE = "To book a lesson, open your coach's link.".freeze
+      NONE_LINE = "To book a lesson, choose Book on your coach's card on Home, or open your coach's link.".freeze
 
       # web: each card carries the hicoach.app page it opens (Cards).
       def initialize(user, now:, web: false)

@@ -303,7 +303,7 @@ void main() {
     expect(_connect, findsNothing);
     expect(find.text(said), findsNothing);
     expect(
-      find.text("Connecting Google Calendar isn't available yet."),
+      find.text("Connecting Google Calendar isn't available yet"),
       findsOneWidget,
     );
     expect(find.text('See your lessons'), findsOneWidget);

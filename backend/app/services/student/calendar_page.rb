@@ -91,7 +91,7 @@ module Student
         .fetch(state, "Not connected")
     end
 
-    def off_line = "Connecting Google Calendar isn't available yet."
+    def off_line = "Connecting Google Calendar isn't available yet"
     # Switched off, the page still leads somewhere: the lessons, where each one's day and time are.
     def off_next_line = "Until then, your lessons and their times are under Lessons."
     def off_next_label = "See your lessons"

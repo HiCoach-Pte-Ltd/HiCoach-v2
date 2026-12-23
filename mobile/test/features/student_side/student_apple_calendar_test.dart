@@ -395,7 +395,7 @@ void main() {
       expect(_text(useLabel), findsOneWidget);
       expect(_text(googleTitle), findsNothing);
       expect(
-        _text("Connecting Google Calendar isn't available yet."),
+        _text("Connecting Google Calendar isn't available yet"),
         findsNothing,
       );
       expect(_key('calendar-connect'), findsNothing);
