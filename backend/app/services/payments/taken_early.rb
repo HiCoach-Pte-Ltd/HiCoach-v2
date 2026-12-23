@@ -100,8 +100,17 @@ module Payments
       payment.held? && lesson.status == "confirmed" && lesson.starts_at > now && !anothers?(payment, lesson) && too_little?(payment, lesson, now: now)
     end
 
-    # Whether the lesson costs the card more than was taken, beside the credit it reserves.
-    def self.too_little?(payment, lesson, now:) = Lessons::Payment.new(lesson, now: now).card_cents > payment.charged_cents
+    # Whether the lesson costs the card more than was taken, beside the credit it uses.
+    def self.too_little?(payment, lesson, now:) = beside_credit(payment, lesson, now: now).card_cents > payment.charged_cents
+
+    # How the lesson is paid beside the payer's own credit: what it reserves, or, for a lesson link they are accepting, what
+    # they have for it. No more of that than when the money was taken: what they got since is left for other lessons.
+    def self.beside_credit(payment, lesson, now:)
+      pays = Lessons::Payment.new(lesson, now: now, confirming: payment.payer)
+      return pays unless lesson.status == "waiting_for_student"
+
+      Lessons::Payment.new(lesson, now: now, credit: [ pays.credit_minutes, credit_beside(payment, lesson, now: now) ].min)
+    end
 
     # The same money for a lesson link the one who paid is accepting, which costs more since: they picked a place further
     # away. What accepting does with it (accept), said before (LessonLinks::Page).
@@ -205,7 +214,7 @@ module Payments
     # costs less than was taken.
     def self.paid_part(payment, lesson, now:)
       cents = payment.charged_cents
-      whole = Lessons::Payment.new(lesson, now: now)
+      whole = beside_credit(payment, lesson, now: now)
       minutes = lesson.duration_minutes - [ credit_beside(payment, lesson, now: now, trip: false), whole.credit_minutes ].max
       part = Lessons::Payment::Early.new(minutes: minutes, cents: cents, paid_minutes: minutes) if minutes.positive?
       rest = Lessons::Payment.new(lesson, now: now, credit: whole.credit_minutes + minutes, early: [ *whole.early, *part ])
@@ -239,10 +248,9 @@ module Payments
       [ "#{taken_line(taken, whose: whose)} It pays for this lesson, and nothing more is taken.", over_line(taken, lesson, now: Time.current) ].compact.join(" ")
     end
 
-    # What such money is more than the lesson costs, while the lesson is ahead: staff are asked at its end (Charge). The
-    # credit it uses beside the money is what it had then.
+    # What such money is more than the lesson costs, while the lesson is ahead: staff are asked at its end (Charge).
     def self.over_line(payment, lesson, now:)
-      left = payment.charged_cents - Lessons::Payment.new(lesson, now: now, credit: credit_beside(payment, lesson, now: now)).card_cents
+      left = payment.charged_cents - beside_credit(payment, lesson, now: now).card_cents
       "HiCoach is asked to settle #{left_words(left, LeftOverPayment.why(payment, lesson, left))}." if left.positive?
     end
 

@@ -110,8 +110,13 @@ class LinkMoneyTakenEarlyTest < ActionDispatch::IntegrationTest
     give.(15)
     LessonLinks::Confirm.new(made, sarah, now: now, learner_name: "Sarah Koh").call
     booked = made.first_lesson.reload
-    assert_equal [ "confirmed", 60, [ [ "credited", 4000 ] ] ], [ booked.status, booked.reserved_credit_minutes, booked.card_payments.pluck(:status, :charged_cents) ]
-    # 45 min given and 30 min for the S$40, less the lesson.
+    # The 30 min she had then and the S$40 pay for the lesson; the 15 min she got since stays hers.
+    assert_equal [ "confirmed", 30, [ [ "held", 4000 ] ] ], [ booked.status, booked.reserved_credit_minutes, booked.card_payments.pluck(:status, :charged_cents) ]
+    travel_to booked.ends_at + 5.minutes
+    [ CardHoldsJob, CardChargesJob ].each(&:perform_now)
+    assert_equal [ [ "charged", 4000 ] ], booked.card_payments.reload.pluck(:status, :charged_cents)
+    assert_equal booked.fee.coach_receives_cents(4000), daniel.coach_earnings.where(lesson: booked).sum(:amount_cents)
+    assert_equal 0, LeftOverPayment.count
     assert_equal 15, Credits.balance(payer_id: sarah.id, coach_profile_id: daniel.id, sport_id: sports(:tennis).id, now: now).minutes
   end
 

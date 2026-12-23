@@ -486,7 +486,7 @@ module LessonLinks
 
     # "This lesson uses 1 h of your credit with Daniel."; nil with no credit to use.
     def credit_sentence
-      minutes = pays_early? ? Payments::TakenEarly.credit_beside(paid_early, @lesson, now: @now) : payment.credit_minutes
+      minutes = (pays_early? ? Payments::TakenEarly.beside_credit(paid_early, @lesson, now: @now) : payment).credit_minutes
       return if minutes.zero?
       return "Your credit with #{coach_first_name} is used first." if @link.recurring_series
 
