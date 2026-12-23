@@ -130,7 +130,7 @@ module Student
     end
     def closed_line = "#{coach_first_name} isn't taking bookings here yet. Message #{coach_first_name} to set up a lesson."
     def stopped_line = Copy.refusal("account_stopped")
-    def owes_line = "A lesson you've had isn't paid for yet. Pay for it on Your card, then book."
+    def owes_line = Copy.refusal("book_payment_owed")
     def card_line = ("You add a card next. Nothing is taken when you add it." if card_needed?)
 
     # Before a time asked for weekly: "Every week from Wed 16 Dec, 7:30 to 8:30 pm".
@@ -177,7 +177,7 @@ module Student
     # What this visitor can report here: a review, or the coach's profile.
     def reports = @reports ||= Reports.new(@coach, @user)
 
-    # The coach's tags in CoachProfile::TAGS order ("Balls Provided", "Kid-Friendly"); [] without any.
+    # The coach's tags in CoachProfile::TAGS order ("Balls provided", "Kid-friendly"); [] without any.
     def tag_labels = CoachProfile::TAGS.filter_map { |key, label| label if @coach.tags.include?(key) }
 
     # The showcase video (spec, "Photo and showcase video"): a signed link that runs out after

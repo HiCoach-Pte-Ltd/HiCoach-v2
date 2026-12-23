@@ -109,7 +109,7 @@ anything, look here and in `docs/requirements.md` first. A newer answer replaces
 
 | Question | Answered | His words | What it means |
 |---|---|---|---|
-| M42, money taken when it was only meant to be held | 23 Dec, and 16 Dec | "just keep the money first. and when the lesson goes through alls good. If the lesson is cancelled, the student will get back credits of equivalent amounts to use with the coach" | Keep it as the lesson's payment. Credit if the lesson is cancelled, never money back to the card. Not built yet |
+| M42, money taken when it was only meant to be held | 23 Dec, and 16 Dec | "just keep the money first. and when the lesson goes through alls good. If the lesson is cancelled, the student will get back credits of equivalent amounts to use with the coach" | Keep it as the lesson's payment. Credit if the lesson is cancelled, never money back to the card. Built (#899) |
 | Q6, a receipt by email. Also an email that a package renewed | 9 Dec, 11 Dec | "email is only used for password changes, we don't send any reminders via email as it will spam the inbox". On 11 Dec, "yes" to emailing only a declined renewal | No receipts and no "renewed" email. The urgent emails he agreed to later stay |
 | M21, M49, "Renew automatically" ticked | 11 Dec | "I want the student to have the packages to auto renew upon completion unless they uncheck it" | Ticked from the start, with a code too. As built |
 | A class whose coach doesn't turn up, and rain in a class | 9 Dec | "everything else should just follow the same rules as a normal lesson" | Students can report both, as for a lesson. The coach not coming: built (#907). Rain: see M130 |
@@ -118,7 +118,7 @@ anything, look here and in `docs/requirements.md` first. A newer answer replaces
 | Q1, block a list of offensive words | 23 Dec | "yes this is good" | A list of words is blocked in chats, reviews and profiles. Built and switched off (#893): the draft list was sent to Joshua on 23 Dec for his approval |
 | Q2, the youngest age for having your own sign-in | 23 Dec | "Yes, make it 18" | 18. A child takes lessons through a parent's account. Not built yet, and the old app's students under 18 need a way to come under a parent |
 | M110, "No Credits" on a late cancellation in the old app | 23 Dec | "yes she would have 9 after the late cancel", for a student who had 10 hours | The student lost that hour. As built |
-| What a lesson says when credit was used or given back | 23 Dec | "it shouldnt say no credits. It should say 1 credit used and the balance left after this transaction. And if a credit was refunded then it should say 1 credit refunded and the balance after" | "1 credit used, 9 left" and "1 credit refunded, 10 left". It replaces his 6 Dec choice of hours and minutes for these lines. Not built yet |
+| What a lesson says when credit was used or given back | 23 Dec | "it shouldnt say no credits. It should say 1 credit used and the balance left after this transaction. And if a credit was refunded then it should say 1 credit refunded and the balance after" | "1 credit used, 9 left" and "1 credit refunded, 10 left". It replaces his 6 Dec choice of hours and minutes for these lines. Built |
 | Q5, a small class in a coach's expected earnings | 8 Dec | "Approved I want it", to "say if you want it counted" | Count it once the class can't be cancelled any more. Built (#900) |
 
 **Claude's suggestions that he took**
@@ -134,7 +134,7 @@ was a yes to writing these down. The steps marked "Joshua's own step" are his to
 | M113, a week charged because of a late holiday | Another time for it costs the full price again, unless the coach waives one of the two charges | As built |
 | M120, a lesson partly refunded and then disputed | HiCoach bears the part that the student got twice, S$40 on an S$80 lesson | Built (#894) |
 | Q4, a coach cancels and no notice reached the student's phone | Email the student. This is an exception to his rule on emails | Built (#911) |
-| D1 to D8 and D11, nine design changes | Make all nine. D9, D10 and D12 stay as they are | Not built yet |
+| D1 to D8 and D11, nine design changes | Make all nine. D9, D10 and D12 stay as they are | Built, except D1 and D3, which are in #953 |
 
 **Claude's reading of an answer to something close by (23 Dec 2026)**
 
@@ -653,13 +653,12 @@ use 10 hours of tennis at S$955.
 
 Nothing is waiting here now.
 
-## Money questions with nothing built
+## Money questions that were left open
 
 - **M42. Money Airwallex's card screen took that HiCoach only meant to hold.** Decided, Joshua, 23 Dec 2026: HiCoach keeps
   it as the lesson's payment, and a cancelled lesson gives the student credit with that coach. The rule is in
-  `docs/requirements.md`, "Money taken early". Not built yet: today nothing is recorded as paid, and only the server's
-  log says so. One more case, found 22 Dec 2026: a lesson is unpaid, and the screen takes the money on a card from
-  abroad. That money is kept too (Recommended: Claude's choice, 23 Dec 2026).
+  `docs/requirements.md`, "Money taken early". Built (#899). One more case, found 22 Dec 2026: a lesson is unpaid, and the
+  screen takes the money on a card from abroad. That money is kept too (Recommended: Claude's choice, 23 Dec 2026).
 - **M128. An hour given back, and then a bank dispute.** Lisa paid S$80 for a lesson. Afterwards her coach gave her 1 h of credit
   back. Then she disputes the S$80, and the bank takes it from the coach. Today the coach loses the S$80 and still owes
   her the hour. For money refunded twice you decided that HiCoach bears the double part (M120). Credit isn't covered by
@@ -669,7 +668,7 @@ Nothing is waiting here now.
   that Lisa gets credit for the S$80. Your words don't say whether Mei is paid when Lisa uses it. Being built: yes, Mei earns what
   the cancelled lesson would have earned. Otherwise she would teach an hour for nothing and HiCoach would keep the S$80.
   Weather credit pays nothing later because the coach was already paid for that lesson.
-- **M132. A lesson made longer after its money was taken too early** (#899, not merged yet). Sarah pays S$80 for one hour, and the
+- **M132. A lesson made longer after its money was taken too early** (#899). Sarah pays S$80 for one hour, and the
   lesson becomes two hours while her bank's screen is open. Her S$80 becomes 1 h of credit, which pays the first hour, and
   her card is held for the other S$80. That is two payments, so the coach gets S$152.24 and not S$153.24: S$1 less. It
   follows your 9 Dec rule that a hold is made again when a lesson costs more. One very rare case is left: if the money
@@ -1277,7 +1276,7 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   they paid. That warning stays off the page that is sent to the bank.
 - **S144. A weekly booking that renews a package more than once** (#852). Before it is sent, the page says how many times and the
   sum: "renews it twice: 2 x S$160 is then taken from your card". Your answer to M121 may change this.
-- **S145. Saved cards that move from the old app** (#858, not merged yet). Only a person's default card moves, and only if it was still
+- **S145. Saved cards that move from the old app** (#858). Only a person's default card moves, and only if it was still
   switched on, hasn't expired, was issued in Singapore and passed Airwallex's check. With two default cards, the one
   changed last moves. A card that somebody has already added in the new app stays. Anyone without a moved card is asked to
   add one.
@@ -1322,8 +1321,12 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 - **S163. When the cancellation email goes out** (#911). A notice reached the student if Google took it, the phone allows notices and is
   signed in, and HiCoach was opened there within 7 days. With no such phone the email goes at once, otherwise after 5 minutes.
   A weekly lesson or a holiday is one email.
-- **S164. A lesson paid in the old app whose coach doesn't come** (#939, not merged yet). The student reads that HiCoach gives the
+- **S164. A lesson paid in the old app whose coach doesn't come** (#939). The student reads that HiCoach gives the
   money back. Staff see it on the Unpaid page under "To give back by hand", because the old app holds the payment.
+- **S165. A disagreement about a class** (#937, not merged yet). It works as for a lesson, for one place only. For a month paid ahead, the
+  class's share goes back to the parent who paid the month, or is charged to them. Part of a place is rounded to the
+  nearest cent. The distance charge goes back only with the whole place. "Charge it after all" with no saved card becomes
+  money owed, as for a lesson.
 - **S60. Where to write to HiCoach.** Five messages said "write to HiCoach" and gave no address: an account that is
   switched off, one that is closed, unused credit that stops a student or a coach closing their account, and a wallet
   below zero. They now say "write to hello@hicoach.app", the address you gave for the emails on 21 Dec. The messages that
@@ -1555,7 +1558,7 @@ The next ones (S200 to S299) come from 23 Dec 2026, when many agents worked at o
 
 ## Design findings
 
-Decided, Joshua, 23 Dec 2026: make D1 to D8 and D11, and leave D9, D10 and D12. None is built yet.
+Decided, Joshua, 23 Dec 2026: make D1 to D8 and D11, and leave D9, D10 and D12. Built, except D1 and D3 (#953).
 
 Six are left from the student pages (9 Dec) and the coach screens (16 Dec); the rest are fixed or gone. Claude recommends
 all six.

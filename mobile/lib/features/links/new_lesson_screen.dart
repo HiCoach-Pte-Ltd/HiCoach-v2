@@ -17,7 +17,7 @@ import '../../core/widgets/avatar.dart';
 import '../../core/widgets/focus_ring.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/left_early.dart';
-import '../../core/widgets/page_list.dart';
+import '../../core/widgets/page_band.dart';
 import '../../core/widgets/price_advice.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/segmented_control.dart';
@@ -293,7 +293,11 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
     // An answer to words since typed over is dropped, a failed one too.
     bool stale() => !mounted || _query.text.trim() != query;
     try {
-      final json = await findStudents(ref.read(apiClientProvider), query);
+      final json = await findStudents(
+        ref.read(apiClientProvider),
+        query,
+        forLesson: true,
+      );
       if (stale()) return;
       setState(() => _students = AsyncData(StudentOption.listFromJson(json)));
     } on ApiError catch (e, s) {
@@ -310,7 +314,10 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
     try {
       final json = await ref
           .read(apiClientProvider)
-          .get('/api/v1/coach/students', query: {'payer_id': payerId});
+          .get(
+            '/api/v1/coach/students',
+            query: {'payer_id': payerId, 'for_lesson': 'true'},
+          );
       if (!mounted) return;
       final all = StudentOption.listFromJson(json);
       final match = all
@@ -336,7 +343,10 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
     try {
       final json = await ref
           .read(apiClientProvider)
-          .get('/api/v1/coach/students', query: {'payer_id': person});
+          .get(
+            '/api/v1/coach/students',
+            query: {'payer_id': person, 'for_lesson': 'true'},
+          );
       if (!mounted) return;
       final all = StudentOption.listFromJson(json);
       final theirs = [
@@ -606,87 +616,75 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    return Scaffold(
-      backgroundColor: c.paper,
-      body: SafeArea(
-        child: Column(
-          children: [
-            _Header(
-              onBack: () => context.canPop()
-                  ? context.pop()
-                  : context.go(
-                      widget.chatId == null
-                          ? Routes.forTab(widget.tabIndex)
-                          : Routes.chat(widget.chatId!),
-                    ),
-            ),
-            Expanded(
-              child: HcPageList(
-                padding: const EdgeInsets.fromLTRB(
-                  HiCoachShape.space20,
-                  HiCoachShape.space8,
-                  HiCoachShape.space20,
-                  HiCoachShape.space24,
-                ),
-                children: [
-                  // A group class or a package isn't sent into a chat.
-                  if (widget.chatId == null) ...[
-                    HcSegmentedControl(
-                      segments: const [
-                        HcSegment('Lesson'),
-                        HcSegment('Group class'),
-                        HcSegment('Package'),
-                      ],
-                      selectedIndex: _package
-                          ? 2
-                          : _groupClass
-                          ? 1
-                          : 0,
-                      onChanged: (i) => setState(() {
-                        _groupClass = i == 1;
-                        _package = i == 2;
-                        _classOpened = _classOpened || _groupClass;
-                      }),
-                    ),
-                    const SizedBox(height: HiCoachShape.space20),
-                  ],
-                  // One child holding both forms, each with a key, so the
-                  // class form keeps its place (and what was typed) when the
-                  // lesson form comes and goes above it.
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (!_groupClass && !_package)
-                        KeyedSubtree(
-                          key: const ValueKey('lesson-form'),
-                          child: _lessonForm(context),
-                        ),
-                      if (_package)
-                        const SendPackageForm(
-                          key: ValueKey('package-form'),
-                          header: true,
-                        ),
-                      if (_classOpened)
-                        Visibility(
-                          key: const ValueKey('class-form'),
-                          visible: _groupClass,
-                          maintainState: true,
-                          child: GroupClassForm(
-                            sportId: _sportId,
-                            sportChoice: _sportChoice,
-                          ),
-                        ),
-                    ],
-                  ),
+    final chatId = widget.chatId;
+    return HcInnerPage(
+      band: HcPageBand(
+        onBack: () => leavePage(
+          context,
+          chatId == null ? Routes.forTab(widget.tabIndex) : Routes.chat(chatId),
+        ),
+        title: _groupClass
+            ? 'Create a group class'
+            : _package
+            ? 'Send a package link'
+            : _offer?.heading ??
+                  (chatId == null
+                      ? 'Send a lesson link'
+                      : 'Send a lesson in the chat'),
+        // A group class or a package isn't sent into a chat.
+        below: chatId != null
+            ? null
+            : HcSegmentedControl(
+                segments: const [
+                  HcSegment('Lesson'),
+                  HcSegment('Group class'),
+                  HcSegment('Package'),
                 ],
+                selectedIndex: _package
+                    ? 2
+                    : _groupClass
+                    ? 1
+                    : 0,
+                onChanged: (i) => setState(() {
+                  _groupClass = i == 1;
+                  _package = i == 2;
+                  _classOpened = _classOpened || _groupClass;
+                }),
+                onDark: HcPageBand.darkOf(context),
               ),
-            ),
+      ),
+      children: [
+        // One child holding both forms, each with a key, so the class form
+        // keeps its place (and what was typed) when the lesson form comes and
+        // goes above it.
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (!_groupClass && !_package)
+              KeyedSubtree(
+                key: const ValueKey('lesson-form'),
+                child: _lessonForm(context),
+              ),
+            if (_package) const SendPackageForm(key: ValueKey('package-form')),
+            if (_classOpened)
+              Visibility(
+                key: const ValueKey('class-form'),
+                visible: _groupClass,
+                maintainState: true,
+                child: GroupClassForm(
+                  sportId: _sportId,
+                  sportChoice: _sportChoice,
+                ),
+              ),
           ],
         ),
-      ),
+      ],
     );
   }
+
+  /// The offer to book it as confirmed, only for the student the check was
+  /// asked about.
+  ConfirmOffer? get _offer => _chosen == null ? null : _check?.value?.confirm;
 
   /// Which sport it is for, on both forms. Nothing for a coach of one.
   Widget? get _sportChoice => _sportId == null
@@ -702,22 +700,11 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
     final c = context.colors;
     final check = _check?.value;
     final refusal = check?.refusal;
-    // Only for the student the check was asked about.
-    final offer = _chosen == null ? null : check?.confirm;
+    final offer = _offer;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: HiCoachShape.space20,
       children: [
-        Semantics(
-          header: true,
-          child: Text(
-            offer?.heading ??
-                (widget.chatId == null
-                    ? 'Send a lesson link'
-                    : 'Send a lesson in the chat'),
-            style: HiCoachText.title1.copyWith(color: c.ink),
-          ),
-        ),
         ?_sportChoice,
         LinkSection(title: 'Student', children: [_studentPicker(context)]),
         LinkSection(title: 'When', children: _when(context)),
@@ -1122,45 +1109,6 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
           LinkNotice(text: check.refusal!, danger: true),
         for (final w in check.warnings) LinkNotice(text: w),
       ],
-    );
-  }
-}
-
-class _Header extends StatelessWidget {
-  const _Header({required this.onBack});
-
-  final VoidCallback onBack;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        HiCoachShape.space8,
-        HiCoachShape.space4,
-        HiCoachShape.space8,
-        0,
-      ),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 48,
-            child: IconButton(
-              tooltip: 'Back',
-              onPressed: onBack,
-              icon: Icon(Symbols.chevron_left_rounded, color: c.ink),
-            ),
-          ),
-          Expanded(
-            child: Text(
-              'New lesson',
-              textAlign: TextAlign.center,
-              style: HiCoachText.label.copyWith(color: c.grey),
-            ),
-          ),
-          const SizedBox(width: 48),
-        ],
-      ),
     );
   }
 }

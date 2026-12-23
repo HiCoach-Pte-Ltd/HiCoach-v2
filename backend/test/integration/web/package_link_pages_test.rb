@@ -595,7 +595,7 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
       at_sample_time do
         sign_in
         get path
-        assert_includes response.body, "A lesson you&#39;ve had isn&#39;t paid for yet. Pay for it before you buy a package."
+        assert_includes response.body, "You still have something to pay. Pay it before you buy a package."
         assert_includes response.body, "/account/card?return_to=#{path}"
         assert_not_includes response.body, "Pay S$955"
 

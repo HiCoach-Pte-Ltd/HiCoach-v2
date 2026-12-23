@@ -87,11 +87,12 @@ void main() {
           ['Back', 'Chloe', '14\nlessons', 'Message Lisa', 'Your note'],
         ),
         (
-          'a lesson: the title before how it stands',
+          'a lesson: how it stands, then the title, as they are on the page',
           (t) => _go(t, Routes.lesson('lsn_1')),
           [
-            "Chloe's backhand",
+            'Back',
             'Confirmed',
+            "Chloe's backhand",
             'Lesson actions',
             'When\n',
             'Notes',
@@ -130,7 +131,7 @@ void main() {
             'Cancellation window',
             'Tags',
             'Students can narrow',
-            'Balls Provided',
+            'Balls provided',
             'Chat replies',
             'Students see how fast',
           ],

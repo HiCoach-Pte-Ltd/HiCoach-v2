@@ -54,10 +54,21 @@ class StudentOption {
 
 /// The coach's students as the API sends them, matching [name] when it isn't
 /// empty. The name goes in the body, out of the address, which servers log.
-Future<Map<String, dynamic>> findStudents(ApiClient api, String name) =>
-    name.isEmpty
-    ? api.get('/api/v1/coach/students')
-    : api.post('/api/v1/coach/students/search', body: {'query': name});
+/// [forLesson] leaves out who a lesson can't be sent to.
+Future<Map<String, dynamic>> findStudents(
+  ApiClient api,
+  String name, {
+  bool forLesson = false,
+}) => name.isEmpty
+    ? api.get(
+        '/api/v1/coach/students',
+        query: forLesson ? {'for_lesson': 'true'} : null,
+      )
+    : api.post(
+        '/api/v1/coach/students/search',
+        body: {'query': name, if (forLesson) 'for_lesson': true},
+        asks: true,
+      );
 
 /// How many of the coach's students a form lists before they search.
 const studentsShown = 8;

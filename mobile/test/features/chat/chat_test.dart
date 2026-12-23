@@ -586,7 +586,7 @@ void main() {
       expect(find.text('Marcus Tan'), findsNothing);
       expect(
         app.requestsTo('GET', '/api/v1/coach/students').single.queryParameters,
-        {'payer_id': _lisaPerson},
+        {'payer_id': _lisaPerson, 'for_lesson': 'true'},
       );
       // Lisa books for Chloe only, so Chloe is picked already.
       expect(find.text('Chloe'), findsOneWidget);
@@ -1219,6 +1219,20 @@ void main() {
     expect(find.text('Great, see you at 11.'), findsOneWidget);
     expect(find.text("Couldn't load this chat."), findsNothing);
     expect(find.text('test message for server_error'), findsNothing);
+  });
+
+  testPhone("a chat that isn't this coach's leads to Messages", (t) async {
+    final app = chatApp(
+      replies: {
+        ('GET', '$_chats/$_lisa'): (_) => errorReply(404, 'chat_not_found'),
+      },
+    );
+    await openLisa(t, app);
+    expect(find.text('test message for chat_not_found'), findsOneWidget);
+    expect(find.text('Try again'), findsNothing);
+    await t.tap(find.text('Go to your messages'));
+    await t.pumpAndSettle();
+    expect(app.container.read(routerProvider).state.uri.path, Routes.messages);
   });
 
   testWidgets('on a computer the chats open beside the side menu', (t) async {

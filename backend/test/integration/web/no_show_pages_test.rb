@@ -74,6 +74,26 @@ class WebNoShowPagesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "This lesson was cancelled because Daniel didn&#39;t show up. Nothing is charged."
   end
 
+  test "a lesson paid for in the old app never says nothing is charged: HiCoach gives the money back" do
+    lesson.update!(paid_in_old_app: true)
+    as_lisa("2026-12-12 11:12") { get "#{lesson_path}/no-show" }
+    assert_includes response.body, "the lesson is cancelled and HiCoach gives back what was paid for it in the old app."
+
+    NoShows::Report.new(users(:lisa), lesson, now: t("2026-12-12 11:12")).call
+    as_lisa("2026-12-12 11:15") { get lesson_path }
+    assert_includes response.body, "If Daniel doesn&#39;t, the lesson is cancelled and HiCoach gives back what was paid for it in the old app."
+    report = lesson.reload.no_show_report
+    assert_includes Coach::LessonDetailLines.no_show(report, payer: "Lisa"), "and HiCoach gives Lisa back what was paid for it in the old app."
+    assert_not_includes Coach::LessonDetailLines.no_show_answer_by(report), "you aren't paid"
+
+    NoShows::Answer.new(lesson, agree: true, now: t("2026-12-12 11:20"), by: users(:daniel)).call
+    money_back = "It was paid for in the old app, so HiCoach gives the money back."
+    as_lisa("2026-12-12 11:30") { get lesson_path }
+    assert_includes response.body, "didn&#39;t show up. #{money_back}"
+    assert_not_includes response.body, "Nothing is charged"
+    assert_includes Notification.where(lesson: lesson, user: users(:lisa), kind: "no_show_accepted").sole.body, money_back
+  end
+
   test "someone else's lesson is not found" do
     marcus = lessons(:marcus_today)
     as_lisa("2026-12-12 09:15") do

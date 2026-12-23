@@ -11,7 +11,7 @@ module Lessons
     def lisa = users(:lisa)
     def chloe = learners(:chloe)
     def tennis = sports(:tennis)
-    def tom = @tom ||= User.create!(email: "tom@example.sg", name: "Tom Lee", roles: []).tap { GuardianLink.create!(parent: _1, learner: chloe) }
+    def tom = @tom ||= User.create!(email: "tom@example.sg", name: "Tom Lee", roles: []).tap { |tom| [ lisa, tom ].each { GuardianLink.create!(parent: _1, learner: chloe) } }
 
     setup do
       CoachSport.create!(coach_profile: coach, sport: tennis, hourly_rate_cents: 8000)

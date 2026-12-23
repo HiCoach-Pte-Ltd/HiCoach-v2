@@ -38,7 +38,11 @@ module Admin
     def learner = (@lesson || @place).learner
     def payer = (@purchase || @lesson || @place).payer
     def coach = (@purchase || @record).coach_profile.user
-    def what = @purchase ? "package" : @lesson ? "lesson" : "group class"
+    def what
+      return @lesson ? "lesson" : "group class" unless @purchase
+
+      @purchase.package? ? "package" : "payment"
+    end
 
     # What became of the package's credit, from its batch and the lessons' uses of it.
     def credit
@@ -72,11 +76,12 @@ module Admin
       [ CLASS_STATUSES.fetch(group_class.status), PLACE_STATUSES.fetch(@place.status, @place.status).downcase_first ].join(", ")
     end
 
+    # The coach's earnings are left out, as on a package's evidence: HiCoach's own bookkeeping, not the bank's.
     # A class has no LessonMoney: what the card paid for the place, and a late cancellation's charge.
     def money
-      return LessonMoney.new(@lesson).lines if @lesson
+      return LessonMoney.new(@lesson).payer_lines if @lesson
 
-      [ LessonMoney::Line.new(label: "Charged to the card", value: Copy.money(@payment.charged_cents.to_i)),
+      [ LessonMoney::Line.new(label: "Charged to the card", value: Copy.money(@payment.charged_cents.to_i), at: @payment.taken_early_at || @payment.settled_at),
         (LessonMoney::Line.new(label: "Late cancellation charge", value: Copy.money(@place.late_charge_cents)) if @place.late_charge_cents) ].compact
     end
 

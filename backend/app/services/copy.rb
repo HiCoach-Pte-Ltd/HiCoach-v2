@@ -5,6 +5,10 @@ module Copy
   # Stands in a refusal's sentence for the lowest hourly rate, which follows HiCoach's fee (refusal).
   LOWEST_RATE = "{lowest rate}".freeze
 
+  # Begins every line that stops someone who owes (UnpaidCharge) from booking, joining or buying. It names no lesson:
+  # what is owed can be a lesson cancelled late, a class place or credit used from a package.
+  OWES = "You still have something to pay.".freeze
+
   # The sentence shown with each refusal code (Requests::Refused), shared by the journey services.
   REFUSALS = {
     "invalid_date" => "That date isn't one of the series' weeks.",
@@ -49,8 +53,8 @@ module Copy
     # not_waiting, for the coach's answer to a student's weather report
     "weather_answered" => "That weather report has already been answered.",
     # not_reportable and not_waiting, for a report that the coach didn't show up (NoShows)
-    "no_show_not_reportable" => "You can report that your coach didn't show up once, from 10 minutes into the lesson until it ends.",
-    "class_no_show_not_reportable" => "You can report that your coach didn't show up once for each place, from 10 minutes into the class until it ends.",
+    "no_show_not_reportable" => "You can report once that your coach didn't show up, from 10 minutes into the lesson until it ends.",
+    "class_no_show_not_reportable" => "You can report once for each place that your coach didn't show up, from 10 minutes into the class until it ends.",
     # not_waiting, for the coach's choice about a lesson whose hold was lost (Payments::AnswerLostHold)
     "lost_hold_answered" => "There's nothing to choose for this lesson any more: you've answered, the payment is held again, or it has started.",
     # not_waiting, for the coach's choice about a student who cancelled a class late (GroupClasses::AnswerLateCancel)
@@ -131,7 +135,7 @@ module Copy
     "class_wait_card_needed" => "Add a card to join automatically, or pick \"Tell me when there's a place\".",
     "class_card_declined" => "Your card was declined, so nobody has joined. Change your card, then join again.",
     "class_not_monthly" => "This class is paid for each time, not monthly.",
-    "class_payment_owed" => "A lesson you've had isn't paid for yet. Pay for it on Your card, then join.",
+    "class_payment_owed" => "#{OWES} Pay it on Your card, then join.",
     # Warnings on New lesson: they don't stop the link
     "outside_hours" => "Outside your weekly hours.",
     "text_too_long" => "Keep the title to 60 characters, the place to 120 and each note to 300.",
@@ -202,8 +206,8 @@ module Copy
     "account_stopped" => "Your account can't book right now. Message HiCoach on WhatsApp at #{WhatsappNumber.hicoach}.",
     # The coach's account is switched off (Identity::Access). The student is told no more than this.
     "coach_off" => "This coach isn't taking bookings on HiCoach right now.",
-    "book_payment_owed" => "A lesson you've had isn't paid for yet. Pay for it on Your card, then book.",
-    "payment_owed" => "A lesson you've had isn't paid for yet. Pay for it on Your card, then confirm again.",
+    "book_payment_owed" => "#{OWES} Pay it on Your card, then book.",
+    "payment_owed" => "#{OWES} Pay it on Your card, then confirm again.",
     "payment_not_taken" => "That payment didn't go through. Try a different card.",
     "card_not_saved" => "That card wasn't saved. Try adding it again.",
     "card_not_singapore" => "HiCoach only takes cards issued in Singapore. Use a card from a Singapore bank.",
@@ -262,7 +266,7 @@ module Copy
     "package_link_bought" => "A student has already bought through this link.",
     "package_link_closed" => "This package can't be bought through this link any more.",
     "package_not_offered" => "That package isn't on offer any more.",
-    "package_owed" => "A lesson you've had isn't paid for yet. Pay for it on Your card before you buy a package.",
+    "package_owed" => "#{OWES} Pay it on Your card before you buy a package.",
     "package_renewing" => "This package is already renewing for you, so nothing is taken here. You usually have the new credit within an hour. If it can't renew, we tell you within a day, and you can buy it here.",
     "package_renewed" => "This package renewed by itself while you were paying, so nothing more was taken. You already have the new credit.",
     "package_renewed_sent_back" => "This package renewed by itself while you were paying, so you already have the new credit. This payment is going back to you in full.",
@@ -366,6 +370,9 @@ module Copy
   def self.not_parent(name)
     "You're no longer #{name}'s parent on HiCoach. To book for #{name} or change anything of #{name}'s, ask another of #{name}'s parents for a link."
   end
+
+  # The same, for the coach who picks that parent for the child (LessonLinks::Form).
+  def self.payer_not_parent(payer, name) = "#{first_name(payer)} can't book for #{name} any more. Choose another of #{name}'s parents."
 
   # A child's age for the coach: "9 this year" for a learner with a birth year, else nil (an adult,
   # or a child added before the birth year was asked).
@@ -573,6 +580,12 @@ module Copy
   # records for (Joshua, 21 Dec 2026). nil for a lesson v2 made, and where the import had nothing to say.
   def self.old_app_paid(lesson)
     { true => "Paid in the old app", false => "Not paid in the old app" }[lesson.paid_in_old_app]
+  end
+
+  # What a cancelled lesson costs when the coach didn't show up. One the old app took the money for isn't free yet:
+  # HiCoach gives that money back (Lesson.old_app_to_give_back).
+  def self.no_show_money(lesson)
+    lesson.paid_in_old_app ? "It was paid for in the old app, so HiCoach gives the money back." : "Nothing is charged."
   end
 
   # Credit is always shown in hours and minutes, and takes a singular verb ("is used", "goes back"):

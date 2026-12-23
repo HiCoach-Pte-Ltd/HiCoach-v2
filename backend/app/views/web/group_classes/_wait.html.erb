@@ -3,8 +3,8 @@
 <%= render "wait_lines" %>
 <% if @page.owes? %>
   <div class="web-box">
-    <p class="web-error" role="alert">A lesson you've had isn't paid for yet. Pay for it before you join.</p>
-    <a class="web-button" href="<%= @page.card_page %>">Pay for it</a>
+    <p class="web-error" role="alert"><%= GroupClasses::Page::OWES_LINE %></p>
+    <a class="web-button" href="<%= @page.card_page %>"><%= Student::CardPage::OWED_BUTTON %></a>
   </div>
 <% else %>
   <%= form_with url: "/g/#{@group_class.shared_code}/wait", method: :post, class: "web-box web-form" do %>

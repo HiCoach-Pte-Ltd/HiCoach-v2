@@ -170,7 +170,7 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
       fake.approve(session["intent_id"])
       finish(path(lesson), headers, session["intent_id"])
       assert_response :ok
-      assert_equal({ "done" => true }, body)
+      assert_equal({ "done" => true, "notice" => "Payment for Tue 15 Dec, 10:00 am approved. S$80 is held on your card, not taken." }, body)
       held = lesson.card_payments.find_by!(intent_id: session["intent_id"])
       assert_equal [ "held", 8000, lisa ], [ held.status, held.amount_cents, held.payer ]
       assert_equal [ [ session["intent_id"], 8000 ] ], fake.held
@@ -235,6 +235,27 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "two lessons whose payments wait for the bank: approving the first goes on to the second, as hicoach.app's page does" do
+    give_card(lisa)
+    first = chloes_lesson
+    second = create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-16 10:00"), ends_at: t("2026-12-16 11:00"))
+    with_payments do |fake|
+      fake.needs_action = true
+      CardHoldsJob.perform_now
+      headers = auth(:lisa)
+      approve = lambda do |lesson|
+        intent = start(path(lesson), headers)["intent_id"]
+        fake.approve(intent)
+        finish(path(lesson), headers, intent)
+        assert_response :ok
+        body["next"]
+      end
+      assert_equal({ "api_path" => path(second) }, approve.call(first))
+      assert_nil approve.call(second)
+      assert_equal [ 8000, 8000 ], fake.held.map(&:last)
+    end
+  end
+
   test "starting twice asks for the price once, and finishing twice holds it once" do
     give_card(lisa)
     lesson = chloes_lesson
@@ -254,7 +275,7 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
 
       finish(path(lesson), headers, second)
       assert_response :ok
-      assert_equal({ "done" => true }, body)
+      assert_equal [ true, nil ], body.values_at("done", "next")
       assert_equal before, money
       assert_equal [ [ second, 8000 ] ], fake.held
     end
@@ -332,6 +353,7 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
       fake.approve(intent)
       finish(path(lesson), headers, intent)
       assert_response :ok
+      assert_equal "S$80 paid. Thank you.", body["notice"]
       assert_equal t("2026-12-12 08:45"), owed.reload.paid_at
       assert_equal [ 8000 ], fake.captured.map(&:last)
       assert_equal [ 7612 ], daniel.coach_earnings.where(lesson: lesson).pluck(:amount_cents)
@@ -402,7 +424,7 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "money Airwallex's screen took for a lesson that only needed a hold is not recorded as paid, and staff are told" do
+  test "money Airwallex's screen took for a lesson that only needed a hold pays for the lesson, and the app says so" do
     give_card(lisa)
     lesson = chloes_lesson
     with_payments do |fake|
@@ -410,14 +432,13 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
       intent = start(path(lesson), headers)["intent_id"]
       fake.approve(intent)
       fake.intent_becomes(intent, "SUCCEEDED")
-      logged = []
 
-      Rails.logger.stub(:error, ->(line) { logged << line }) { finish(path(lesson), headers, intent) }
-      assert_response :conflict
-      assert_equal "payment_not_approved", error.first
-      assert_equal %w[needs_action], lesson.card_payments.pluck(:status)
+      finish(path(lesson), headers, intent)
+      assert_response :ok
+      assert_equal [ [ "held", 8000 ] ], lesson.card_payments.pluck(:status, :charged_cents)
       assert_equal 0, CoachEarning.where(lesson: lesson).count
-      assert_equal 1, logged.grep(/#{lesson.id}.*took 8000 cents.*only to be held/).size
+      get "/api/v1/student/lessons/#{lesson.id}", headers: headers
+      assert_includes response.body, "S$80 was already taken from your card. It pays for this lesson, and nothing more is taken."
     end
   end
 
