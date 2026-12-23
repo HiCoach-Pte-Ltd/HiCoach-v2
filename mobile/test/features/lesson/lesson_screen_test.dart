@@ -4,7 +4,9 @@ import 'package:dio/dio.dart';
 import 'package:flutter/widgets.dart'
     show BoxDecoration, DecoratedBox, Size, Text, TextDecoration, ValueKey;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/app/theme/hicoach_colors.dart';
+import 'package:hi_coach/core/widgets/lesson_action_bar.dart';
 
 import '../../support/fake_api.dart';
 import '../../support/word_split.dart';
@@ -95,6 +97,11 @@ void main() {
     expect(find.text('The student sees this'), findsOneWidget);
     expect(find.text('Note for the student'), findsOneWidget);
     expect(find.textContaining('New books'), findsNothing);
+  });
+
+  testPhone("last year's lesson says its year", (t) async {
+    await pumpLesson(t, now: DateTime.utc(2027, 1, 1, 1));
+    expect(find.text('Sat 12 Dec 2026, 11:00 am to 12:00 pm'), findsOneWidget);
   });
 
   testPhone('with no place agreed yet, the page says so and who books the '
@@ -513,6 +520,33 @@ void main() {
       );
     });
 
+    // Seen in a browser, 23 Dec 2026: the pop-up's list was read before the
+    // booking came, so its lesson opened with nothing to answer it with.
+    testPhone('a booking newer than the list the app holds can be answered '
+        'as soon as its lesson opens', (t) async {
+      var come = false;
+      final app = await pumpLesson(
+        t,
+        lessonReply: (_) {
+          final body = example('coach_lesson');
+          if (come) asked(body);
+          return jsonReply(200, body);
+        },
+        requestsReply: (_) => jsonReply(200, list([if (come) booking()])),
+      );
+      await holdRequests(t, app);
+      expect(find.text('Accept'), findsNothing);
+
+      come = true;
+      app.container.read(routerProvider).go(Routes.home);
+      await t.pumpAndSettle();
+      app.container.read(routerProvider).push(Routes.lesson(_chloeLesson));
+      await t.pumpAndSettle();
+      expect(find.text('Requested'), findsOneWidget);
+      expect(find.text('Accept'), findsOneWidget);
+      expect(find.text('Decline'), findsOneWidget);
+    });
+
     testPhone("a list that can't be read has Try again", (t) async {
       var fail = true;
       await pumpLesson(
@@ -714,6 +748,8 @@ void main() {
     // The API allows only waive: the picker is on the screen, not a button.
     expect(find.text('Give credit back'), findsNothing);
     expect(find.text('Make an exception for James'), findsOneWidget);
+    // No buttons at all then, and no empty room where they would be.
+    expect(find.byType(HcLessonActionBar), findsNothing);
   });
 
   testPhone('weather and a waiver show the lines the API sends', (t) async {

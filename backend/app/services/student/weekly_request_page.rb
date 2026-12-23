@@ -59,9 +59,11 @@ module Student
     def intro(lessons: "Your lessons")
       case @series.status
       when "waiting_for_coach"
-        "If someone else is confirmed for this time first, you'll be told and can pick another time."
+        "#{coach_first_name} has until #{Copy.day_time(@series.answer_by)} to answer. " \
+          "If someone else is confirmed for this time first, you'll be told and can pick another time."
       when "active", "ended" then "#{coach_first_name} accepted. The lessons are on #{lessons}."
-      when "declined" then "#{coach_first_name} couldn't take this time."
+      when "declined" then told == "time_taken" ? LessonPage::TAKEN_LINE : "#{coach_first_name} couldn't take this time."
+      when "cancelled" then told == "request_expired" ? "#{coach_first_name} didn't answer in time. Nothing is charged." : "This request is no longer waiting."
       else "This request is no longer waiting."
       end
     end
@@ -69,10 +71,17 @@ module Student
     # The class a request for a weekly group class became.
     def class_path = ("/g/#{@series.group_class_series.display_code}" if @series.status == "class_made")
 
-    # As LessonPage#other_times_query, for a weekly request the coach declined.
+    # As LessonPage#other_times_query, for a weekly request that came to nothing.
     def other_times_query
-      BookingPage.other_times_query(coach, @series.first_starts_at, @series.duration_minutes) if @series.status == "declined"
+      return unless @series.status == "declined" || (@series.status == "cancelled" && told == "request_expired")
+
+      BookingPage.other_times_query(coach, @series.first_starts_at, @series.duration_minutes)
     end
+
+    # What the person was told when it wasn't booked, for why: a series keeps no reason of its own. nil once the
+    # notice is gone (90 days).
+    def told = @told ||= Notification.where(recurring_series: @series, kind: Agenda::NOT_BOOKED_KINDS).pick(:kind)
+    private :told
 
     def take_back_path = ("#{path}/take_back" if waiting?)
 

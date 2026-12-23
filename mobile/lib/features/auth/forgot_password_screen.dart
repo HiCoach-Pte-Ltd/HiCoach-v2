@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/providers.dart' show isWebProvider;
 import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
@@ -10,6 +11,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/auth/session_controller.dart';
 import '../../core/widgets/hc_text_field.dart';
+import '../../core/widgets/page_band.dart';
 
 /// Forgotten password, for people who sign in with an email: first the email,
 /// then the emailed code with a new password, which signs them in
@@ -70,7 +72,18 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     });
   }
 
+  /// Has something on both sides of an @. The API answers the same for every
+  /// email, so only the phone can say that a code will never come.
+  static final _emailShape = RegExp(r'^[^@\s]+@[^@\s]+$');
+
   Future<void> _ask({bool again = false}) => _run(() async {
+    if (!_emailShape.hasMatch(_email.text.trim())) {
+      throw const ApiError(
+        'not_an_email',
+        'Enter a full email, like name@example.com.',
+        0,
+      );
+    }
     final rules = await _session.askForPasswordCode(_email.text);
     if (!mounted) return;
     setState(() {
@@ -99,34 +112,29 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   @override
   Widget build(BuildContext context) {
     final asked = _asked;
-    return Scaffold(
-      appBar: AppBar(
-        leading: BackButton(onPressed: _back),
-        title: Text(asked == null ? 'Forgot password' : 'Set a new password'),
+    return HcInnerPage(
+      band: HcPageBand(
+        onBack: _back,
+        title: asked == null ? 'Forgot password' : 'Set a new password',
+        about: asked == null
+            ? 'Enter the email you sign in with. HiCoach emails you a code to '
+                  'set a new password.'
+            : null,
       ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(HiCoachShape.margin),
-          child: AutofillGroup(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: asked == null ? _emailStep() : _codeStep(asked),
-            ),
+      children: [
+        AutofillGroup(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: asked == null ? _emailStep() : _codeStep(asked),
           ),
         ),
-      ),
+      ],
     );
   }
 
   List<Widget> _emailStep() {
     final ready = !_busy && _email.text.trim().isNotEmpty;
     return [
-      Text(
-        'Enter the email you sign in with. HiCoach emails you a code to set '
-        'a new password.',
-        style: HiCoachText.bodyText.copyWith(color: context.colors.ink),
-      ),
-      const SizedBox(height: HiCoachShape.space24),
       HcTextField(
         label: 'Email',
         controller: _email,
@@ -161,8 +169,9 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       ),
       const SizedBox(height: HiCoachShape.space8),
       Text(
-        'Signed up with Google or Apple? There is no password to set. Go '
-        'back and continue with Google or Apple.',
+        'Signed up with Google or Apple? There is no password to set. '
+        // The browser build has neither (sign_in_screen.dart).
+        '${ref.watch(isWebProvider) ? 'Sign in on the HiCoach app on your phone.' : 'Go back and continue with Google or Apple.'}',
         style: HiCoachText.label.copyWith(color: c.grey),
       ),
       const SizedBox(height: HiCoachShape.space24),

@@ -50,7 +50,9 @@ module GoogleCalendar
   # A student who started in a browser: a note that has run out names nobody, so this says where they
   # go back to when the browser isn't signed in either.
   STUDENT_STATE = "student.".freeze
-  RESULTS = %w[connected cancelled not_allowed expired other_login unavailable].freeze
+  # connected_soon and connected_left: connected, in place of another Google account that the coming lessons
+  # are still in (Disconnect#leave).
+  RESULTS = %w[connected connected_soon connected_left cancelled not_allowed expired other_login unavailable].freeze
 
   # Google couldn't be reached, or refused the request.
   class Unavailable < StandardError; end
@@ -180,8 +182,7 @@ module GoogleCalendar
   def self.finish_code(state, code) = sealer.encrypt_and_sign([ state, code ], purpose: :finish)
 
   # Connects the calendar for the person signed in where Google's answer came back, when they are the one
-  # who asked. A result, as RESULTS. Sent again (the page reloaded), it answers the same: Google takes
-  # its code once.
+  # who asked. A result, as RESULTS. Sent again (the page reloaded), it answers the same (connect).
   def self.finish(user, finish_code, now:)
     return "unavailable" unless on?
 
@@ -190,12 +191,36 @@ module GoogleCalendar
     return "expired" unless starter
     return "other_login" unless starter == user
 
-    Rails.cache.fetch("google_calendar/finish/#{Digest::SHA256.hexdigest(finish_code)}", expires_in: 15.minutes) do
-      Connect.new(user, code: code, now: now).call
-    end
+    connect(user, code: code, now: now)
   rescue ActiveSupport::MessageEncryptor::InvalidMessage
     "expired"
   end
+
+  CONNECTING = "connecting".freeze
+  # How long a page loaded again waits for the first.
+  CONNECT_WAIT = 20.seconds
+
+  # Connects with Google's code, which Google takes once: the page loaded again answers as the first time, and
+  # waits for it while it is still going. A result, as RESULTS.
+  def self.connect(user, code:, now:)
+    key = "google_calendar/connect/#{Digest::SHA256.hexdigest("#{user.id}/#{code}")}"
+    return result_of_first(key) unless Rails.cache.write(key, CONNECTING, unless_exist: true, expires_in: 15.minutes)
+
+    begin
+      result = Connect.new(user, code: code, now: now).call
+    ensure
+      result ? Rails.cache.write(key, result, expires_in: 15.minutes) : Rails.cache.delete(key)
+    end
+    result
+  end
+
+  def self.result_of_first(key)
+    until_when = clock + CONNECT_WAIT
+    sleep 0.25 while Rails.cache.read(key) == CONNECTING && clock < until_when
+    result = Rails.cache.read(key)
+    RESULTS.include?(result) ? result : "unavailable"
+  end
+  private_class_method :result_of_first
 
   def self.from_phone?(state) = state.to_s.start_with?(PHONE_STATE)
   def self.student_state?(state) = state.to_s.start_with?(STUDENT_STATE)

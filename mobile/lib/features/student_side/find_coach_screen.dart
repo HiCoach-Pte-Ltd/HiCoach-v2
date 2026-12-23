@@ -147,7 +147,7 @@ class _FindCoachState extends ConsumerState<FindCoachScreen> {
         ref.invalidate(findCoachProvider(query));
         await ref.read(findCoachProvider(query).future);
       },
-      band: _Band(title: filters?.title, line: filters?.line),
+      band: _Band(title: filters?.title ?? 'Find a coach', line: filters?.line),
       children: [
         if (filters?.banner case final banner?) _Banner(banner),
         if (filters != null)
@@ -251,6 +251,10 @@ class _Banner extends ConsumerWidget {
               banner.imageUrl,
               width: double.infinity,
               fit: BoxFit.fitWidth,
+              cacheWidth: shownPixels(
+                context,
+                MediaQuery.sizeOf(context).width,
+              ),
               webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
               errorBuilder: (context, _, _) {
                 final c = context.colors;

@@ -92,7 +92,7 @@ module Student
       case @lesson.status
       when "confirmed" then @lesson.ends_at > @now ? "Booked" : "Ended"
       when "waiting_for_coach" then "Waiting for #{coach_first_name}"
-      when "waiting_for_student" then "Waiting for you"
+      when "waiting_for_student" then "Waiting for #{Family.payer_for(@user, @lesson)&.then { Copy.first_name(_1.name) } || 'you'}"
       when "completed" then "Completed"
       when "cancelled" then "Cancelled"
       when "declined" then "Not booked"
@@ -118,17 +118,20 @@ module Student
       case @lesson.status
       when "waiting_for_coach"
         if @lesson.several_times?
-          [ "#{coach_first_name} picks one of the times offered, or declines. A time someone else is confirmed for " \
+          [ answer_line, "#{coach_first_name} picks one of the times offered, or declines. A time someone else is confirmed for " \
             "first can't be picked.", held_line ].compact.join(" ")
         else
-          [ "If someone else is confirmed for this time first, you'll be told and can pick another time.", held_line ].compact.join(" ")
+          [ answer_line, "If someone else is confirmed for this time first, you'll be told and can pick another time.", held_line ].compact.join(" ")
         end
       when "declined"
         Payments::TakenEarly.said(@lesson.cancellation&.reason == "another_booking_accepted" ? TAKEN_LINE : "#{coach_first_name} couldn't take this time.", @lesson, whose: whose_card)
       when "cancelled" then Payments::TakenEarly.said(cancelled_line, @lesson, whose: whose_card)
-      when "confirmed" then [ booked_by_coach_line || free_to_cancel_line, (Payments::TakenEarly.paid_line(@lesson, whose: whose_card) if booked?) ].compact.join(" ").presence
+      when "confirmed" then [ booked_by_coach_line || free_to_cancel_line, (Payments::TakenEarly.paid_line(@lesson, whose: whose_card) || booked_held_line if booked?) ].compact.join(" ").presence
       end
     end
+
+    # Until when a request waits: at that time it lapses (Requests::Lapse).
+    def answer_line = "#{coach_first_name} has until #{Copy.day_time(@lesson.answer_by)} to answer."
 
     # A lesson the coach booked as confirmed (Lessons::BookConfirmed), or a week of a weekly lesson
     # booked that way, while it is still free to cancel: who booked it, how it is paid when credit pays
@@ -274,7 +277,7 @@ module Student
       return unless @lesson.make_up?
 
       whose = @lesson.learner.user_id == @user.id ? "your" : "#{Copy.first_name(@lesson.learner.name)}'s"
-      "Instead of #{whose} weekly lesson on #{Copy.day(@lesson.make_up_usual_starts_at)}, which was skipped."
+      "Instead of #{whose} weekly lesson on #{Copy.day(SkippedWeeks.made_up_starts_at(@lesson))}, which was skipped."
     end
 
     # The address of the page that reports weather; nil when it can't be reported now (from 1.5
@@ -299,8 +302,8 @@ module Student
     end
 
     # What a "no" to a weather report leaves: before the lesson starts it goes ahead as booked; once it
-    # has started or ended, it is charged in full (spec, "A student's weather report").
-    def declined_outcome = @now < @lesson.starts_at ? "the lesson goes ahead as booked" : "the lesson is charged in full"
+    # has started or ended, it is paid for in full (spec, "A student's weather report").
+    def declined_outcome = @now < @lesson.starts_at ? "the lesson goes ahead as booked" : Copy.full_charge(@lesson, now: @now, it: "the lesson")
 
     # The address of the page that says the coach didn't show up; nil when that can't be reported now
     # (from 10 minutes into the lesson until it ends).
@@ -317,7 +320,7 @@ module Student
         "#{who} reported that #{coach_first_name} didn't show up. #{coach_first_name} can answer until #{report.answer_by_words}. " \
           "If #{coach_first_name} doesn't, the lesson is cancelled and #{NoShowPage.money(@lesson)}."
       elsif report&.status == "declined" && !@lesson.refunded_by_hicoach?
-        charge = Cancellations::Rules.free?(@lesson) ? "" : ", so it is charged in full"
+        charge = Cancellations::Rules.free?(@lesson) ? "" : ", so #{Copy.full_charge(@lesson, now: @now)}"
         [ "#{coach_first_name} says the lesson went ahead#{charge}.", report_later_line ].compact.join(" ")
       end
     end
@@ -567,6 +570,19 @@ module Student
       return line unless payment.amount_cents > to_pay
 
       "#{line} If it is, #{Copy.money(to_pay)} is charged when the lesson ends and the rest goes back to #{whose} card."
+    end
+
+    # "S$80 is held on your card, not taken. It is charged when the lesson ends.", on a booked lesson: only once the
+    # hold is there, and for no less than the card pays (a lesson that came to cost more waits for its new hold).
+    def booked_held_line
+      held = @lesson.card_payments.find(&:held?)
+      to_pay = Lessons::Payment.new(@lesson, now: @now).card_cents
+      return unless held && to_pay.positive? && held.amount_cents >= to_pay
+
+      line = "#{Copy.money(held.amount_cents)} is held on #{whose_card} card, not taken."
+      return "#{line} It is charged when the lesson ends." if held.amount_cents == to_pay
+
+      "#{line} #{Copy.money(to_pay)} is charged when the lesson ends and the rest goes back to #{whose_card} card."
     end
 
     def whose_card = other_payer ? "#{Copy.first_name(other_payer.name)}'s" : "your"
