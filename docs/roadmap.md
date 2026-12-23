@@ -200,8 +200,6 @@ password. No real money moves. Never type a real card.
   unused credit. The second is a question below.
 - The student pages' design audit has 17 findings Joshua hasn't picked from
   (`docs/reviews/2026-12-09-student-pages-design-audit.md`). Later work may have fixed some.
-- In the app in a browser with a screen reader on, text typed in a box is lost when the box scrolls out of sight while
-  it has the focus. The fault is Flutter's (3.50.1), so it waits for them. Seen on 23 Dec 2026; the phones aren't tried.
 - Firebase Analytics isn't built.
 - New code can't be put on the rehearsal site from GitHub yet.
 - The issues still open on GitHub (#247, #249, #252, #255, #260, #263, #265 and the list #266) are fixed or couldn't be
