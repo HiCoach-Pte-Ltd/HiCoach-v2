@@ -23,6 +23,8 @@ module Student
       return old_app if old_app
 
       parts = [ credit_used, *card, *owed, to_charge ].compact
+      # Credit came back at once, and the charge comes a few minutes later: rain, say.
+      parts << "not charged yet" if parts.empty? && refunded && charge_to_come?
       parts << refunded if refunded
       parts.any? ? parts.join(", ").upcase_first : nothing_recorded
     end
@@ -110,6 +112,8 @@ module Student
       @subject.status == "confirmed" || @subject.card_payments.any?(&:held?) ||
         (@subject.status == "cancelled" && charged.nil? && Payments::Charge.still_to_charge(id: @subject.id, now: Time.current).any?)
     end
+
+    def charge_to_come? = to_pay? && !(lesson? && Cancellations::Rules.free?(@subject)) && still_to_charge?
 
     def credit_minutes
       return unless lesson? && to_pay? && @subject.reserved_credit_minutes.positive?
