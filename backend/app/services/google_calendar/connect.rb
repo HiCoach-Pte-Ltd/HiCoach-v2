@@ -6,7 +6,8 @@ module GoogleCalendar
   # Calendar is on (spec, "Slice 9's choices": one calendar at a time). The main calendar blocks
   # lesson times to begin with; connecting the same account again keeps the coach's choice.
   #
-  # Returns the result the coach app shows: "connected", "not_allowed" (the coach unticked a box on
+  # Returns the result the coach app shows: "connected" ("connected_soon" or "connected_left" when the
+  # coming lessons are still in the account it replaced), "not_allowed" (the coach unticked a box on
   # Google's page) or "unavailable".
   class Connect
     # What an account whose main calendar Google doesn't name is called.
@@ -23,7 +24,7 @@ module GoogleCalendar
       return refuse(tokens) unless (SCOPES - tokens.scopes).empty?
 
       calendars = GoogleCalendar.client.calendars(tokens.access_token)
-      leave_other_accounts(calendars.find(&:main)&.id)
+      lessons = leave_other_accounts(calendars.find(&:main)&.id)
       connection = save(tokens, calendars.reject(&:hicoach), calendars.find(&:hicoach)&.id)
       begin
         BusyTimes.new(connection, now: @now).call
@@ -32,7 +33,7 @@ module GoogleCalendar
       end
       # Lessons go into the "HiCoach" calendar in the background: there may be many.
       CalendarEventsJob.perform_later(connection.id)
-      "connected"
+      lessons == "gone" ? "connected" : "connected_#{lessons}"
     rescue Unavailable, AccessLost => e
       Rails.logger.warn("Google Calendar not connected: #{e.class}: #{e.message}")
       "unavailable"
@@ -55,10 +56,10 @@ module GoogleCalendar
     end
 
     # Another Google account connected before is left as Disconnect leaves one: its lessons still to come go,
-    # and so does HiCoach's access. Connecting the same account again keeps its connection.
+    # and so does HiCoach's access. Connecting the same account again keeps its connection. Answers as Disconnect.
     def leave_other_accounts(account)
       others = @user.calendar_connections.google.where.not(google_account: account || UNNAMED)
-      others.each { Disconnect.new(@user).leave(_1, @now) }
+      Disconnect.new(@user).call(others, now: @now)
     end
 
     # hicoach_id: a calendar HiCoach made in this account before, used again rather than made twice.
