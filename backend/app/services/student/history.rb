@@ -24,12 +24,13 @@ module Student
 
     # Cancelled while it still waited for an answer: a lesson link the coach took back, or a request
     # inside a holiday. A lesson from before 9 Dec 2026 has no events and counts as booked. Asked of each
-    # lesson found, so only its own events are read and not everybody's.
+    # lesson found, so only its own events are read and not everybody's: written with EXISTS, PostgreSQL
+    # reads every lesson's events for each page once a family has a few hundred lessons.
     NEVER_ACCEPTED = <<~SQL.squish.freeze
       lessons.status = 'cancelled'
-      AND EXISTS (SELECT 1 FROM lesson_events WHERE lesson_events.lesson_id = lessons.id AND lesson_events.kind = 'made'
-                  AND lesson_events.data ->> 'status' LIKE 'waiting%')
-      AND NOT EXISTS (SELECT 1 FROM lesson_events WHERE lesson_events.lesson_id = lessons.id AND lesson_events.kind = 'accepted')
+      AND (SELECT 1 FROM lesson_events WHERE lesson_events.lesson_id = lessons.id AND lesson_events.kind = 'made'
+           AND lesson_events.data ->> 'status' LIKE 'waiting%' LIMIT 1) IS NOT NULL
+      AND (SELECT 1 FROM lesson_events WHERE lesson_events.lesson_id = lessons.id AND lesson_events.kind = 'accepted' LIMIT 1) IS NULL
     SQL
 
     # Whether a lesson's own page leads back here: it has ended, or it was cancelled with a charge.

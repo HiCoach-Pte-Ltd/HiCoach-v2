@@ -268,6 +268,16 @@ module Student
       assert_equal "Cancelled", item(accepted).cost
     end
 
+    # With EXISTS, PostgreSQL reads everybody's lesson events into a hash for each page once there are many. Here there
+    # are few, so the ways it prefers for few are switched off.
+    test "a cancelled lesson's own events are asked for, never everybody's" do
+      database = ActiveRecord::Base.connection
+      %w[indexscan indexonlyscan bitmapscan].each { database.execute("SET LOCAL enable_#{_1} = off") }
+      plan = database.select_values("EXPLAIN #{History.past_lessons(Family.lessons(sarah), Time.current).to_sql}").join("\n")
+      assert_match "lesson_events", plan
+      assert_no_match "hashed", plan
+    end
+
     test "where payments are off, only what was recorded is said" do
       book
       travel_to t("2026-12-15 11:01")
