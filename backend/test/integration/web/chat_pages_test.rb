@@ -34,6 +34,19 @@ class WebChatPagesTest < ActionDispatch::IntegrationTest
     )
   end
 
+  test "a link in a message can be tapped: another site asks first and opens in a new tab, HiCoach's own page opens at once" do
+    chat_with([ "coach", "Book <b>here</b>: https://hicoach.app/daniel-reyes or see https://example.com/court?a=1&b=2.", "2026-12-12 08:00" ],
+              [ "student", "javascript:alert(1)", "2026-12-12 08:05" ])
+    sign_in_as(:lisa)
+    at_sample_time { get PATH }
+    assert_select ".web-msg-text a", count: 2
+    assert_select ".web-msg-text a[href='https://hicoach.app/daniel-reyes']:not([target]):not([data-asks])", text: "https://hicoach.app/daniel-reyes"
+    assert_select ".web-msg-text a[href='https://example.com/court?a=1&b=2'][target=_blank][rel='noopener noreferrer nofollow'][data-asks]",
+                  text: "https://example.com/court?a=1&b=2"
+    assert_select ".web-msg-text b", count: 0
+    assert_select ".web-msg-bubble", text: "Daniel: Book <b>here</b>: https://hicoach.app/daniel-reyes or see https://example.com/court?a=1&b=2."
+  end
+
   test "signed out, the page asks to sign in and shows no messages; it is kept private" do
     chat_with([ "coach", "See you Saturday.", "2026-12-11 18:00" ])
     at_sample_time { get PATH }

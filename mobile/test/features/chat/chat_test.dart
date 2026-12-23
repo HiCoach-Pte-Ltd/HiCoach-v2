@@ -1,7 +1,7 @@
 import 'dart:ui' show AppLifecycleState, Size;
 
 import 'package:dio/dio.dart';
-import 'package:flutter/services.dart' show SystemChannels;
+import 'package:flutter/services.dart' show LogicalKeyboardKey, SystemChannels;
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/providers.dart';
@@ -600,6 +600,79 @@ void main() {
     await t.pumpAndSettle();
     expect(copied, hasLength(1));
     expect('Great, see you at 11.', contains(copied.single));
+  });
+
+  group('a link in a message', () {
+    const site = 'https://example.com/Court?id=2';
+    const own = 'https://hicoach.app/daniel-reyes';
+    Map<String, dynamic> linked(String url) => {
+      ..._message('m-link', 'See $url, court 2.', mine: false),
+      'parts': [
+        {'text': 'See ', 'link': false},
+        {'text': url, 'link': true},
+        {'text': ', court 2.', 'link': false},
+      ],
+    };
+
+    Future<FakeSharing> openWith(WidgetTester t, String url) async {
+      final sharing = FakeSharing();
+      final app = chatApp(
+        overrides: [sharingProvider.overrideWithValue(sharing)],
+        replies: {
+          ('GET', '$_chats/$_lisa'): (_) =>
+              jsonReply(200, _thread(messages: [linked(url)])),
+        },
+      );
+      await openLisa(t, app);
+      return sharing;
+    }
+
+    testPhone('to another site opens only after its address was read', (
+      t,
+    ) async {
+      final sharing = await openWith(t, site);
+      await t.tap(find.text(site));
+      await t.pumpAndSettle();
+      expect(find.text('Open this link?'), findsOneWidget);
+      expect(find.text(site), findsNWidgets(2));
+      await t.tap(find.text('Not now'));
+      await t.pumpAndSettle();
+      expect(sharing.opened, isEmpty);
+
+      await t.tap(find.text(site));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Open link'));
+      await t.pumpAndSettle();
+      expect(sharing.opened, [Uri.parse(site)]);
+    });
+
+    testPhone('to hicoach.app opens at once', (t) async {
+      final sharing = await openWith(t, own);
+      await t.tap(find.text(own));
+      await t.pumpAndSettle();
+      expect(find.text('Open this link?'), findsNothing);
+      expect(sharing.opened, [Uri.parse(own)]);
+    });
+
+    testPhone('is a link to a screen reader, and Tab and Enter reach it', (
+      t,
+    ) async {
+      final semantics = t.ensureSemantics();
+      await openWith(t, site);
+      expect(
+        t.getSemantics(find.text(site)),
+        isSemantics(label: site, isLink: true, hasTapAction: true),
+      );
+      expect(find.bySemanticsLabel(RegExp('Lisa: See')), findsOneWidget);
+      for (var i = 0; i < 12; i++) {
+        await t.sendKeyEvent(LogicalKeyboardKey.tab);
+        await t.sendKeyEvent(LogicalKeyboardKey.enter);
+        await t.pumpAndSettle();
+        if (find.text('Open this link?').evaluate().isNotEmpty) break;
+      }
+      expect(find.text('Open this link?'), findsOneWidget);
+      semantics.dispose();
+    });
   });
 
   testPhone('photos and videos go to the other person on WhatsApp', (t) async {

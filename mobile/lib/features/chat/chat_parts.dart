@@ -17,6 +17,7 @@ import '../../core/widgets/page_band.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/refusal.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber;
+import 'chat_link.dart';
 import 'chat_models.dart';
 
 // The parts of a chat the coach's app and the student's side share
@@ -390,15 +391,21 @@ class _Bubble extends StatelessWidget {
                             ),
                           ),
                         ),
-                      Text(
-                        message.text,
-                        // Which side it is on says who wrote it; HiCoach's
-                        // has its name above.
-                        semanticsLabel: message.from == null
-                            ? '$saidBy: ${message.text}'
-                            : null,
-                        style: HiCoachText.bodyText.copyWith(color: c.ink),
-                      ),
+                      if (message.parts.isNotEmpty)
+                        ChatTextWithLinks(
+                          parts: message.parts,
+                          saidBy: message.from == null ? saidBy : null,
+                        )
+                      else
+                        Text(
+                          message.text,
+                          // Which side it is on says who wrote it; HiCoach's
+                          // has its name above.
+                          semanticsLabel: message.from == null
+                              ? '$saidBy: ${message.text}'
+                              : null,
+                          style: HiCoachText.bodyText.copyWith(color: c.ink),
+                        ),
                     ],
                   ),
                 ),

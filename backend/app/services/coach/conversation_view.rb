@@ -10,7 +10,7 @@ module Coach
     # on the server.
     # `card` is nil for a plain message (Chat::Cards).
     def self.message_json(message, conversation, now:, seen: false)
-      { id: message.id, text: message.body, sent_by: message.sent_by, mine: message.sent_by == "coach",
+      { id: message.id, text: message.body, parts: Chat::Links.json(message), sent_by: message.sent_by, mine: message.sent_by == "coach",
         from: (Message::STAFF_NAME if message.sent_by == "staff"), sent_at: message.created_at.in_time_zone.iso8601,
         time: Copy.time(message.created_at), day: Chat::Labels.day(message.created_at, now), seen: seen,
         card: Chat::Cards.json(message, conversation, viewer: "coach", now: now) }
