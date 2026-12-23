@@ -17,6 +17,8 @@ module PasswordTryLimits
   TRIES_AN_EMAIL = 10
   EMAIL_WAIT = 15.minutes
   TRIES_A_CONNECTION_AN_HOUR = 1_000
+  # Staff hear of it from here on, before anybody is turned away.
+  MANY_A_CONNECTION_AN_HOUR = 500
   FOR_EMAIL = "Too many tries with this email. Try again in 15 minutes.".freeze
   FROM_HERE = EmailCodeLimits::FROM_HERE
 
@@ -29,10 +31,20 @@ module PasswordTryLimits
                  with: -> { too_many_tries(FOR_EMAIL) }, **options
       rate_limit to: TRIES_A_CONNECTION_AN_HOUR, within: 1.hour, scope: "password", name: "connection",
                  by: -> { connection }, with: -> { too_many_tries(FROM_HERE) }, **options
+      # Renders nothing, so signing in goes on. The message names no address.
+      rate_limit to: MANY_A_CONNECTION_AN_HOUR, within: 1.hour, scope: "password", name: "many",
+                 by: -> { connection }, with: -> { tell_of_many_tries }, **options
     end
   end
 
   private
 
   def password_email = params[:email]
+
+  def tell_of_many_tries
+    Outage.failed("many_password_tries", StandardError.new("Many password tries from one connection"),
+                  what_it_means: "More than #{MANY_A_CONNECTION_AN_HOUR} passwords were tried from one connection in an hour, right and " \
+                                 "wrong ones together. Signing in goes on. A phone network that many people share can do this, most of all in the " \
+                                 "first week. Do nothing the first time; if it comes day after day, tell Claude")
+  end
 end

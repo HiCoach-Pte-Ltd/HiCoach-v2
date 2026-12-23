@@ -37,7 +37,7 @@ class AdminAppVersionsTest < ActionDispatch::IntegrationTest
     get "/admin/app_versions"
     assert_response :ok
     assert_select "input[name=version][value='2.1.0']", count: 1
-    assert_includes response.body, "Set by Sam Staff on"
+    assert_includes response.body, "2.1.0, set by Sam Staff on"
     assert_select "section", text: /iPhones/ do
       assert_select "tbody tr", count: 2
       assert_select "tbody tr", text: /2\.0\.0\s+1\s+Must update/
@@ -136,5 +136,44 @@ class AdminAppVersionsTest < ActionDispatch::IntegrationTest
     put "/admin/app_versions/web/notice", params: { words: "Hello" }
     assert_equal "Pick iPhone or Android.", flash[:alert]
     assert_equal 0, AppNotice.count + StaffAction.count
+  end
+
+  # The hidden "seen" of the forms on the page as it is now.
+  def forms
+    get "/admin/app_versions"
+    css_select("section:has(#versions-ios) form").to_h { |f| [ f.at("input[name=_method]")["value"], f.at("input[name=seen]")["value"] ] }
+  end
+
+  test "an older page never overwrites a colleague's line or version unseen, and says who changed it and when" do
+    travel_to Time.utc(2026, 12, 23, 7, 5)
+    phone(users(:lisa), "ios", "2.2.0 (50)")
+    empty = forms
+    put "/admin/app_versions/ios/notice", params: { words: "Chat is down.", seen: empty["put"] }
+    assert_equal "Chat is down.", AppNotice.sole.words
+    older = forms
+
+    sign_in_staff("ana@hicoach.app", name: "Ana Ong")
+    travel 1.minute
+    put "/admin/app_versions/ios/notice", params: { words: "Payments are down.", seen: older["put"] }
+    set("ios", "2.1.0")
+    travel 1.minute
+
+    sign_in_staff
+    who = "Nothing was done: Ana Ong changed this on Wed 23 Dec 2026, 3:06 pm, after you opened it. "
+    delete "/admin/app_versions/ios/notice", params: { seen: older["delete"] }
+    assert_equal "#{who}The line up now: Payments are down.", flash[:alert]
+    put "/admin/app_versions/ios/notice", params: { words: "All works.", seen: older["put"] }
+    assert_equal "#{who}The line up now: Payments are down.", flash[:alert]
+    patch "/admin/app_versions/ios", params: { version: "2.0.0", seen: older["patch"] }
+    assert_equal "#{who}The oldest version allowed is now 2.1.0.", flash[:alert]
+    assert_equal [ "Payments are down.", "2.1.0" ], [ AppNotice.sole.words, OldestAppVersion.sole.version ]
+
+    # With the page as it is now, each goes through. Taken down since, a line isn't put up in its place unseen either.
+    now = forms
+    patch "/admin/app_versions/ios", params: { version: "2.0.0", seen: now["patch"] }
+    delete "/admin/app_versions/ios/notice", params: { seen: now["delete"] }
+    assert_equal [ "2.0.0", 0 ], [ OldestAppVersion.sole.version, AppNotice.count ]
+    put "/admin/app_versions/ios/notice", params: { words: "All works.", seen: now["put"] }
+    assert_equal "Nothing was done: Sam Staff changed this on Wed 23 Dec 2026, 3:07 pm, after you opened it. No line is up now.", flash[:alert]
   end
 end

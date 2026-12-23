@@ -12,6 +12,7 @@
     <%= form_with url: admin_app_version_path(row[:platform]), method: :patch, class: "admin-inline-form",
                   data: { ask: "Change the oldest version allowed for #{row[:phones]} to {version}? Older phones must update before they can use HiCoach.",
                           ask_empty: "Let #{row[:phones]} on every version use HiCoach?" } do %>
+      <%= hidden_field_tag :seen, seen(row[:oldest]), id: nil %>
       <label class="admin-field">
         <span class="admin-label">Oldest version allowed (numbers and dots, for example 2.1.0)</span>
         <input type="text" name="version" value="<%= row[:oldest]&.version %>" maxlength="40" inputmode="decimal" autocomplete="off">
@@ -19,7 +20,7 @@
       <button type="submit" class="admin-button">Save</button>
     <% end %>
     <% if row[:oldest] %>
-      <p class="admin-hint">Set by <%= row[:oldest].changed_by.name %> on <%= sg_day(row[:oldest].updated_at) %>.</p>
+      <p class="admin-hint"><%= row[:oldest].version %>, set by <%= row[:oldest].changed_by.name %> on <%= sg_day(row[:oldest].updated_at) %>.</p>
     <% else %>
       <p class="admin-hint">Every version is allowed.</p>
     <% end %>
@@ -30,11 +31,13 @@
       <p class="admin-hint">Up for <%= row[:notice].to_version ? "version #{row[:notice].to_version} and older" : "every version" %>.
         Written by <%= row[:notice].written_by.name %> on <%= sg_time(row[:notice].updated_at) %>.</p>
       <%= button_to "Take it down", notice_admin_app_version_path(row[:platform]), method: :delete, class: "admin-button admin-button-secondary",
+                    params: { seen: seen(row[:notice]) },
                     form: { class: "admin-inline-form", data: { ask: "Take the line down on #{row[:phones]}?" } } %>
     <% end %>
     <%= form_with url: notice_admin_app_version_path(row[:platform]), method: :put, class: "admin-stack-form",
                   html: { "aria-labelledby": "versions-#{row[:platform]} line-#{row[:platform]}" },
                   data: { ask: "Show this on top of every screen on #{row[:phones]}?\n\n{words}" } do %>
+      <%= hidden_field_tag :seen, seen(row[:notice]), id: nil %>
       <label class="admin-field">
         <span class="admin-label"><%= row[:notice] ? "A new line in its place" : "What it says" %> (<%= AppVersion::NOTICE_MAX %> characters at most)</span>
         <textarea name="words" rows="2" maxlength="<%= AppVersion::NOTICE_MAX %>" required autocomplete="off"
