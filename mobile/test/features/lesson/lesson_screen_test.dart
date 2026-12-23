@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart'
     show BoxDecoration, DecoratedBox, Size, Text, TextDecoration, ValueKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/theme/hicoach_colors.dart';
+import 'package:hi_coach/core/widgets/lesson_action_bar.dart';
 
 import '../../support/fake_api.dart';
 import '../../support/word_split.dart';
@@ -656,6 +657,8 @@ void main() {
     // The API allows only waive: the picker is on the screen, not a button.
     expect(find.text('Give credit back'), findsNothing);
     expect(find.text('Make an exception for James'), findsOneWidget);
+    // No buttons at all then, and no empty room where they would be.
+    expect(find.byType(HcLessonActionBar), findsNothing);
   });
 
   testPhone('weather and a waiver show the lines the API sends', (t) async {
