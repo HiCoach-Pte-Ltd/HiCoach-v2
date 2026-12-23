@@ -28,8 +28,6 @@ import '../setup/setup_scaffold.dart' show SetupLoading;
 import 'promo_codes.dart';
 import 'rates_screen.dart' show SettingsPage;
 
-const _notUnderstood = 'The server sent something the app does not understand.';
-
 /// The whole number typed in [text], or the text itself when it isn't one:
 /// the API then refuses it in its own words.
 Object _typed(String text) => int.tryParse(text.trim(), radix: 10) ?? text;
@@ -133,7 +131,7 @@ class _PromoCodeFormScreenState extends ConsumerState<PromoCodeFormScreen> {
     } on ApiError catch (e) {
       refusal = e.message;
     } on FormatException {
-      refusal = _notUnderstood;
+      refusal = unreadableAnswer;
     }
     if (!mounted || ask != _previewAsk) return;
     setState(() {

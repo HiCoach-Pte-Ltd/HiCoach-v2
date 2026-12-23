@@ -499,6 +499,24 @@ void main() {
       },
     );
 
+    testPhone('a token on its way when signing out starts is not sent', (
+      t,
+    ) async {
+      final phone = FakePushPhone(asked: true);
+      final app = _app(phone, token: 'saved');
+      await app.pump(t);
+      expect(_sent(app), hasLength(1));
+
+      final answer = phone.permissionWaits = Completer<void>();
+      phone.changeToken('push-token-2');
+      await t.pump();
+      await _signOut(t, app);
+      answer.complete();
+      await t.pumpAndSettle();
+      expect(find.text('Continue with Google'), findsOneWidget);
+      expect(_sent(app), hasLength(1));
+    });
+
     testPhone('a signed-out phone coming to the front leaves Firebase '
         'alone', (t) async {
       final phone = FakePushPhone(asked: true);

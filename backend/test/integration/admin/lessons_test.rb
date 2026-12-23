@@ -37,7 +37,7 @@ class AdminLessonsPagesTest < ActionDispatch::IntegrationTest
     end
     get admin_lessons_path(q: "Marcus")
     assert_select "a[href=?]", admin_lesson_path(old), 0
-    assert_select ".admin-hint", "The first 50 are shown. Pick a day to find an older one."
+    assert_select ".admin-hint", /\AThe newest 50 of \d+ are shown. Pick a day to find an older one.\z/
 
     get admin_lessons_path(q: "Marcus", day: "2026-03-03")
     assert_select "a[href=?]", admin_lesson_path(old)
@@ -179,6 +179,7 @@ class AdminLessonsPagesTest < ActionDispatch::IntegrationTest
   end
 
   test "the response times page" do
+    travel_to t("2026-12-12 09:00")
     sign_in_staff
     get admin_response_times_path
     assert_response :ok
@@ -186,7 +187,7 @@ class AdminLessonsPagesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Other side sees a cancellation"
 
     # A coach's name opens their page.
-    create_request(learner: :marcus, starts_at: 5.days.from_now, ends_at: 5.days.from_now + 1.hour)
+    create_request(learner: :marcus, starts_at: 5.days.from_now, ends_at: 5.days.from_now + 1.hour, created_at: 2.hours.ago)
     get admin_response_times_path
     assert_select "tbody a[href=?]", admin_coach_path(coach_profiles(:daniel)), "Daniel Reyes"
   end

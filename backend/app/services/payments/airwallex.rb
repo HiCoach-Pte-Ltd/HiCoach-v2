@@ -188,7 +188,7 @@ module Payments
                                                 source_currency: CURRENCY, transfer_method: "LOCAL",
                                                 reason: "professional_business_services"))
     rescue Unavailable => e
-      raise unless e.status == 400
+      raise if e.status != 400 || REQUEST_USED.include?(e.code)
 
       raise PayoutRefused, e.message
     end
@@ -201,6 +201,22 @@ module Payments
       item && transfer(item)
     end
 
+    # shortcut: 50 pages of 1,000. Read shorter stretches of time when a month has more lines than that.
+    TRANSACTION_PAGES = 50
+
+    def transactions(from:)
+      (0...TRANSACTION_PAGES).each_with_object([]) do |page, lines|
+        found = get("/api/v1/financial_transactions?from_created_at=#{from.utc.iso8601}&page_num=#{page}&page_size=1000")
+        raise Unavailable, "a list that can't be read" unless found.is_a?(Hash) && found["items"].is_a?(Array)
+
+        lines.concat(found["items"].reject { _1["status"] == "CANCELLED" }.map { transaction(_1) })
+        return lines unless found["has_more"]
+      end
+      raise Unavailable, "more lines than are read at once"
+    end
+
+    def attempt_id(intent_id) = get("/api/v1/pa/payment_intents/#{path_part(intent_id)}").dig("latest_payment_attempt", "id")
+
     def balance_cents
       row = Array(get("/api/v1/balances/current")).find do |balance|
         balance["currency"] == CURRENCY && balance.fetch("account_type", "cash").to_s.casecmp?("cash")
@@ -209,6 +225,15 @@ module Payments
     end
 
     private
+
+    # Its times have been seen without a time zone (Airwallex's own example): those are read as UTC.
+    def transaction(item)
+      Transaction.new(source_id: item["source_id"], type: item["transaction_type"].to_s, currency: item["currency"],
+                      amount_cents: cents(item["amount"]), fee_cents: item["fee"] && cents(item["fee"]),
+                      at: ActiveSupport::TimeZone["UTC"].parse(item["created_at"].to_s))
+    end
+
+    def cents(amount) = (BigDecimal(amount.to_s.presence || "0") * 100).round
 
     # Airwallex gives its reason for a failure as "90101: Invalid account name/number".
     def transfer(answer)

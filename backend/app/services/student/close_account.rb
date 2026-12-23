@@ -256,7 +256,7 @@ module Student
     # they can come to owe for what they used, and if it doesn't, credit can come back to them: both
     # need an account that is open.
     def disputes
-      open = CardDispute.where.not(status: CardDispute::OVER_STATUSES)
+      open = CardDispute.still_open
       return unless open.where(card_payment_id: CardPayment.where(payer_id: @user.id).select(:id))
                         .or(open.where(package_purchase_id: PackagePurchase.where(payer_id: @user.id).select(:id)))
                         .or(open.where(class_month_id: ClassMonth.where(payer_id: @user.id).select(:id))).exists?

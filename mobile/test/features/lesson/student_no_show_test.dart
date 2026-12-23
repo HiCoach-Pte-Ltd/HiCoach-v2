@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:material_ui/material_ui.dart' show Size, ValueKey;
@@ -94,6 +96,31 @@ void main() {
     );
     expect(row, findsNothing);
     expect(record, findsOneWidget);
+  });
+
+  testPhone('a second tap while it is on its way sends nothing more', (
+    t,
+  ) async {
+    for (final (recorded, method, button) in [
+      (false, 'POST', record),
+      (true, 'DELETE', undo),
+    ]) {
+      final app = await open(t, recorded: recorded);
+      final answered = Completer<void>();
+      app.adapter.hold = answered.future;
+      await t.tap(button);
+      await t.pump();
+      await t.tap(button);
+      await t.pump();
+      answered.complete();
+      await t.pumpAndSettle();
+      expect(app.requestsTo(method, path), hasLength(1));
+      // Answered: the button works again.
+      app.adapter.hold = null;
+      await t.tap(recorded ? record : undo);
+      await t.pumpAndSettle();
+      expect(app.requestsTo(recorded ? 'POST' : 'DELETE', path), hasLength(1));
+    }
   });
 
   testPhone('a refusal shows what the API says and reads the lesson again', (

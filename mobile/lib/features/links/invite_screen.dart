@@ -15,6 +15,7 @@ import '../../core/sharing/sharing.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/page_band.dart';
+import '../../core/widgets/typed_text.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
 import '../setup/setup_controller.dart';
 import '../setup/setup_steps_card.dart' show setupStepAction, setupStepRoute;
@@ -35,6 +36,7 @@ class InviteController extends AsyncNotifier<InviteList> {
   /// Adds a student; the API answers the whole list. Throws an [ApiError]
   /// with the API's sentence when the name or number isn't right.
   Future<void> add(String name, String mobile) async {
+    final first = state.value?.students.isEmpty ?? true;
     final json = await ref
         .read(apiClientProvider)
         .post(
@@ -42,6 +44,8 @@ class InviteController extends AsyncNotifier<InviteList> {
           body: {'name': name, 'mobile': mobile},
         );
     state = AsyncData(InviteList.fromJson(json));
+    // The first student added finishes the set-up path's Invite step.
+    if (first) setupChanged(ref);
   }
 
   /// The coach sent the WhatsApp message.
@@ -211,7 +215,10 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
     return HcInnerPage(
       band: HcPageBand(
         onBack: _leave,
-        trailing: HcBandButton('Done', onPressed: _leave),
+        trailing: HcBandButton(
+          'Done',
+          onPressed: () => TypedText.of(context)?.leave(context, _leave),
+        ),
         title: 'Your booking page',
       ),
       fill: value != null
@@ -502,6 +509,7 @@ class _ChangeAddressSheetState extends ConsumerState<_ChangeAddressSheet> {
             HcTextField(
               label: 'Address: $_base…',
               controller: _slug,
+              enabled: !_saving,
               maxLength: 30,
               errorText: _error,
               onSubmitted: (_) => _save(),

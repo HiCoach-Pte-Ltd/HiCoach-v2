@@ -16,6 +16,7 @@ import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/whole_text.dart';
 import '../calendar/calendar_controller.dart' show openGoogleProvider;
+import '../calendar/calendar_models.dart' show calendarConnected;
 import '../lesson/series_scope_sheet.dart' show showLessonSheet;
 import 'account_models.dart';
 import 'student_lesson_screen.dart' show StudentPageBand;
@@ -65,6 +66,9 @@ class _StudentCalendarScreenState extends ConsumerState<StudentCalendarScreen> {
   /// "Apple Calendar turned off." once it is.
   String? _done;
 
+  /// Lessons may still be in Google Calendar, in the server's words.
+  String? _left;
+
   /// An Apple Calendar change failed other than by a refusal (the phone's
   /// storage, or the screen read again after it): the failed line with Try
   /// again.
@@ -99,6 +103,7 @@ class _StudentCalendarScreenState extends ConsumerState<StudentCalendarScreen> {
     _refusal = null;
     _appleRefusal = null;
     _done = null;
+    _left = null;
     _failed = false;
   }
 
@@ -178,7 +183,7 @@ class _StudentCalendarScreenState extends ConsumerState<StudentCalendarScreen> {
     final apple = screen.apple;
     if (apple != null &&
         apple.on &&
-        !await askFirst(context, apple.replaceApple)) {
+        !await askBeforeAppleGoes(context, apple, apple.replaceApple)) {
       return;
     }
     if (!mounted) return;
@@ -205,11 +210,22 @@ class _StudentCalendarScreenState extends ConsumerState<StudentCalendarScreen> {
             ) ??
             false;
         if (!sure) return;
-        final notice = await calendar.disconnect();
+        final said = await calendar.disconnect();
+        if (said.left) return _sayLeft(messenger, said.notice);
         messenger
           ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(notice)));
+          ..showSnackBar(SnackBar(content: Text(said.notice)));
       });
+
+  /// Lessons may still be in Google Calendar: said on the screen, where it can
+  /// be read in peace, or over the page a person who left it is on.
+  void _sayLeft(ScaffoldMessengerState messenger, String notice) {
+    if (stillOpen(this)) {
+      setState(() => _left = notice);
+    } else {
+      messenger.showSnackBar(SnackBar(content: Text(notice)));
+    }
+  }
 
   /// "Use Apple Calendar" (or "Use this iPhone", [replace]), as
   /// [useAppleCalendar] does it.
@@ -217,8 +233,9 @@ class _StudentCalendarScreenState extends ConsumerState<StudentCalendarScreen> {
     StudentCalendar screen,
     AppleCalendarPart apple, {
     bool replace = false,
-  }) => _runApple(
-    (calendar) => useAppleCalendar(
+  }) => _runApple((calendar) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final notice = await useAppleCalendar(
       context,
       apple: apple,
       googleConnected: screen.googleConnected,
@@ -227,12 +244,20 @@ class _StudentCalendarScreenState extends ConsumerState<StudentCalendarScreen> {
         if (mounted) setState(() => _asking = asking);
       },
       turnOn: calendar.useApple,
-    ),
-  );
+    );
+    if (notice != null) _sayLeft(messenger, notice);
+  });
 
   void _turnOffApple(AppleCalendarPart apple) => _runApple((calendar) async {
     final messenger = ScaffoldMessenger.of(context);
-    if (!await askFirst(context, apple.turnOff, danger: true)) return;
+    if (!await askBeforeAppleGoes(
+      context,
+      apple,
+      apple.turnOff,
+      danger: true,
+    )) {
+      return;
+    }
     await calendar.turnOffApple();
     if (stillOpen(this)) {
       setState(() => _done = apple.doneLine);
@@ -293,6 +318,12 @@ class _StudentCalendarScreenState extends ConsumerState<StudentCalendarScreen> {
                   text: done,
                   good: true,
                 ),
+              if (_left case final left?)
+                _Note(
+                  key: const ValueKey('lessons-left'),
+                  text: left,
+                  good: false,
+                ),
               if (apple == null)
                 ..._google(screen)
               else ...[
@@ -322,7 +353,7 @@ class _StudentCalendarScreenState extends ConsumerState<StudentCalendarScreen> {
   /// The server's result line. "Connected" goes once the person disconnects
   /// here, also when the screen is read again with the same address.
   String? _resultLine(StudentCalendar screen) =>
-      widget.result == 'connected' && screen.connected == null
+      calendarConnected(widget.result) && screen.connected == null
       ? null
       : screen.resultLine;
 

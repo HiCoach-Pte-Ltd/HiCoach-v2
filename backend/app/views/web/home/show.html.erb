@@ -70,7 +70,8 @@
         </section>
       <% end %>
       <%# What needs their answer is amber; what is booked later is Emerald 50; the rest waits, in Paper 2. %>
-      <% [ [ "Waiting for you", @home.waiting_for_you, :ask ], [ "Waiting for your coach", @home.waiting_for_coach, nil ],
+      <% [ [ "Waiting for you", @home.waiting_for_you, :ask ], [ "Not booked", @home.not_booked, nil ],
+           *@home.waiting_for_parent.map { |heading, cards| [ heading, cards, nil ] }, [ "Waiting for your coach", @home.waiting_for_coach, nil ],
            [ "Waiting lists", @home.waiting_lists, nil ], [ "Skipped weeks", @home.skipped_weeks, nil ],
            [ "Coming up", @home.later_lessons, :booked ] ].each_with_index do |(heading, cards, tone), index| %>
         <% next if cards.empty? %>
@@ -87,12 +88,12 @@
     <% unless @home.coaches.empty? %>
       <section class="web-section" aria-labelledby="home-coaches">
         <h2 class="web-section-label" id="home-coaches"><%= @home.coaches.one? ? "Your coach" : "Your coaches" %></h2>
-        <% @home.coaches.each do |coach| %>
+        <% @home.coaches.each_with_index do |coach, at| %>
           <div class="web-coach-card">
             <div class="web-person">
               <%= render "web/shared/avatar", photo: coach.photo_url, name: coach.name %>
               <div class="web-person-words">
-                <span class="web-coach-name"><%= coach.name %></span>
+                <span class="web-coach-name" id="home-coach-<%= at %>"><%= coach.name %></span>
                 <% coach.credit_lines.each do |line| %>
                   <span class="web-person-line"><%= line %></span>
                 <% end %>
@@ -100,11 +101,11 @@
             </div>
             <% coach.renewals.each do |renewal| %>
               <div class="web-renewal">
-                <p class="web-person-line"><%= [ renewal.line, renewal.now_line ].compact.join(" ") %></p>
+                <p class="web-person-line" id="renewal-<%= renewal.id %>"><%= [ renewal.line, renewal.now_line ].compact.join(" ") %></p>
                 <% if renewal.post %>
                   <%= form_with url: renewal.path, method: :post do %>
                     <%= hidden_field_tag :shown_cents, renewal.now_cents, id: nil if renewal.now_cents %>
-                    <button type="submit" class="web-link-button"><%= renewal.button_line %></button>
+                    <button type="submit" class="web-link-button" aria-describedby="renewal-<%= renewal.id %>"><%= renewal.button_line %></button>
                   <% end %>
                 <% else %>
                   <a class="web-change-link" href="<%= renewal.path %>"><%= renewal.button %></a>
@@ -123,8 +124,8 @@
               <p class="web-person-line"><%= coach.closed_line %></p>
             <% else %>
               <div class="web-pair">
-                <a class="web-button" href="<%= coach.booking_path %>">Book</a>
-                <a class="web-button web-button-secondary" href="<%= coach.chat_path %>">Message</a>
+                <a class="web-button" aria-describedby="home-coach-<%= at %>" href="<%= coach.booking_path %>">Book</a>
+                <a class="web-button web-button-secondary" aria-describedby="home-coach-<%= at %>" href="<%= coach.chat_path %>">Message</a>
               </div>
             <% end %>
             <% if coach.review %>

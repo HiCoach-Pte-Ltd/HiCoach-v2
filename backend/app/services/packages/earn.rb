@@ -47,6 +47,9 @@ module Packages
           minutes = batch.left_minutes - purchase.expired_minutes
           pay(purchase, minutes, source: "package_credit_expired", lesson: nil, now: now, expired: true) if minutes.positive?
         end
+      rescue StandardError => e
+        # Whatever is wrong with one package, the rest are still paid.
+        Rails.error.report(e, handled: true, context: { expired_credit_not_paid: "PackagePurchase #{batch.package_purchase_id}" })
       end
     end
 

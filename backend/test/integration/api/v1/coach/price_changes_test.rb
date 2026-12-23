@@ -41,6 +41,9 @@ class CoachPriceChangesApiTest < ActionDispatch::IntegrationTest
                  "Only a lesson already inside your cancellation window is still charged.",
                  body["lines"].first
     assert_equal "Lesson links already sent keep their price.", body["lines"].last
+    count = Lesson.where(coach_profile: coach_profiles(:daniel), recurring_series_id: nil, status: %w[waiting_for_coach confirmed])
+                  .where("starts_at > ?", t("2026-12-12 08:45")).count
+    assert_includes body["lines"], "#{count} one-off lessons booked or asked for keep their price. Their students are told the new rate is for new bookings."
 
     at_sample_time do
       get "/api/v1/coach/sports/#{@tennis.id}/price_change", params: { hourly_rate_cents: 7000, starts_on: "2027-01-04" }, headers: auth(:daniel)

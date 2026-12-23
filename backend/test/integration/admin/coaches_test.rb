@@ -84,11 +84,11 @@ class AdminCoachesTest < ActionDispatch::IntegrationTest
   end
 
   test "past the newest 100 coaches, the list says so" do
-    count = Admin::CoachesController::LIST_SIZE - CoachProfile.count
+    count = Admin::CoachesController::LIST_SIZE + 1 - CoachProfile.count
     count.times { |i| CoachProfile.create!(user: User.create!(name: "Coach #{i}", email: "coach#{i}@example.sg", google_uid: "g#{i}", roles: %w[coach])) }
     get "/admin/coaches"
     assert_select "tbody tr", Admin::CoachesController::LIST_SIZE
-    assert_select ".admin-hint", "The newest 100 are shown. Search to find someone else."
+    assert_select ".admin-hint", "The newest 100 of 101 are shown. Search to find someone else."
     get "/admin/coaches", params: { q: "daniel" }
     assert_select ".admin-hint", text: /are shown/, count: 0
   end
@@ -218,6 +218,8 @@ class AdminCoachesTest < ActionDispatch::IntegrationTest
     refused = assert_raises(Admin::Refused) { Admin::PenaltyPoints.new(coach, by: users(:lisa)).remove!(seen_before, "Mine") }
     assert_equal "That point was already removed.", refused.message
     assert_equal [ @sam.id, "Added by mistake" ], point.reload.values_at(:removed_by_id, :removed_note)
+
+    assert_equal point, Admin::PenaltyPoints.new(coach, by: @sam).remove!(seen_before, "Added by mistake"), "Sam's own second press"
   end
 
   test "removing a coach's photo or video takes it down and deletes the file" do
@@ -274,5 +276,15 @@ class AdminCoachesTest < ActionDispatch::IntegrationTest
     assert_match "already teaches Padel", flash[:alert]
     assert_redirected_to "/admin/sports/#{paddle.id}/compare?with=#{padel.id}#coach-#{coach.id}"
     assert_equal 2, coach.coach_sports.where(sport_id: [ paddle.id, padel.id ]).count
+  end
+
+  test "a coach who hasn't given a WhatsApp number: their page says to write by email" do
+    sign_in_staff
+    path = "/admin/coaches/#{coach_profiles(:daniel).id}"
+    get path
+    assert_not_includes response.body, "No WhatsApp number yet"
+    users(:daniel).update!(whatsapp_number: nil)
+    get path
+    assert_includes response.body, "No WhatsApp number yet: write to them by email."
   end
 end

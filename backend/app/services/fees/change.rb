@@ -22,9 +22,9 @@ module Fees
     # The change as staff typed it, checked and not saved: what the page asks them to confirm.
     def self.read(staff:, percent:, flat:, package_flat:, package_hour:, starts_on:, now: Time.current)
       approver!(staff)
-      fee = Fee.new(percent_hundredths: hundredths(percent), flat_cents: cents(flat, "amount for each payment"),
-                    package_flat_cents: cents(package_flat, "amount for a package"),
-                    package_hour_cents: cents(package_hour, "amount for each hour of a package"),
+      fee = Fee.new(percent_hundredths: hundredths(percent), flat_cents: cents(flat, "amount for each payment", :flat),
+                    package_flat_cents: cents(package_flat, "amount for a package", :package_flat),
+                    package_hour_cents: cents(package_hour, "amount for each hour of a package", :package_hour),
                     starts_at: start(starts_on, now), entered_by: staff)
       raise Admin::Refused, "A change is already coming. Cancel it before you enter another." if Fees.coming(now)
       raise Admin::Refused, "Those four numbers are the fee already." if numbers(fee) == numbers(Fees.now)
@@ -78,16 +78,16 @@ module Fees
       value = match && match[1].to_i * 100 + match[2].to_s.ljust(2, "0").to_i
       return value if value&.<=(MOST_PERCENT_HUNDREDTHS)
 
-      raise Admin::Refused, "The percentage is from 0 to #{MOST_PERCENT_HUNDREDTHS / 100}, with up to 2 decimal places, like 3.6."
+      raise Admin::Refused.new("The percentage is from 0 to #{MOST_PERCENT_HUNDREDTHS / 100}, with up to 2 decimal places, like 3.6.", field: :percent)
     end
 
     # "1" -> 100, "0.50" -> 50, "0.5" -> 50.
-    def self.cents(typed, name)
+    def self.cents(typed, name, field)
       match = /\A(\d{1,2})(?:\.(\d{1,2}))?\z/.match(typed.to_s.strip)
       value = match && match[1].to_i * 100 + match[2].to_s.ljust(2, "0").to_i
       return value if value&.<=(MOST_AMOUNT_CENTS)
 
-      raise Admin::Refused, "The #{name} is in dollars from 0 to #{MOST_AMOUNT_CENTS / 100}, like 1 or 0.50."
+      raise Admin::Refused.new("The #{name} is in dollars from 0 to #{MOST_AMOUNT_CENTS / 100}, like 1 or 0.50.", field: field)
     end
 
     # The start of the day staff picked, in Singapore.
@@ -96,11 +96,11 @@ module Fees
 
       day = Date.iso8601(typed.to_s)
       earliest = earliest_day(now)
-      raise Admin::Refused, "The start day is #{earliest.strftime('%a %-d %b %Y')} or later: #{NOTICE_DAYS} days from today." if day < earliest
+      raise Admin::Refused.new("The start day is #{earliest.strftime('%a %-d %b %Y')} or later: #{NOTICE_DAYS} days from today.", field: :starts_on) if day < earliest
 
       day.in_time_zone(ZONE)
     rescue Date::Error
-      raise Admin::Refused, "Pick the start day again."
+      raise Admin::Refused.new("Pick the start day again.", field: :starts_on)
     end
     private_class_method :approver!, :numbers, :hundredths, :cents, :start
   end

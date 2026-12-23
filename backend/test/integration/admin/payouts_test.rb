@@ -44,6 +44,26 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
     back_on_the_page
   end
 
+  test "a withdrawal with two payouts that are both out is on the page for every staff member, until one comes back" do
+    withdrawal = asked
+    sign_in_staff
+    sent = { recipient_id: "ben_daniel", bank: "dbs", last4: "4321", staff: User.find_by!(email: "sam@hicoach.app") }
+    first = withdrawal.payouts.create!(**sent, amount_cents: 139_956, request_id: "one", status: "failed", created_at: t(SUNDAY))
+    second = withdrawal.payouts.create!(**sent, amount_cents: 131_956, request_id: "two", status: "sent", created_at: t("2026-12-13 11:30"))
+    assert_no_match "Sent more than once", page
+
+    first.update!(status: "paid")
+    page
+    assert_select "#sent-twice", text: /Nothing is taken\s+back by itself/ do
+      assert_select "li", 1
+      assert_select "li", text: /Daniel Reyes:\s+S\$1,399\.56 approved Sun 13 Dec 2026, 10:00 am \(paid\) and S\$1,319\.56 approved Sun 13 Dec 2026, 11:30 am \(being sent\)/
+      assert_select "button", 0
+    end
+
+    second.update!(status: "failed")
+    assert_no_match "Sent more than once", page
+  end
+
   test "signed out, the page asks to sign in and nothing can be approved" do
     get admin_payouts_path
     assert_redirected_to admin_sign_in_path
@@ -61,6 +81,8 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
           "Daniel Reyes", "DBS / POSB account ending 4321", "Ready", "Approve and send S$1,399.56 in 1 payout" ].each do |text|
           assert_includes body, text
         end
+        assert_select "a[href='#send']", "Go to Approve"
+        assert_select "form#send button", /Approve and send/
 
         assert_enqueued_with(job: SendPayoutJob) do
           assert_includes approve(count: 1, total_cents: 139_956), "Approved. 1 payout is being sent: S$1,399.56 in all."
@@ -117,6 +139,36 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
         perform_enqueued_jobs
         assert_equal 1, fake.payouts.size
       end
+    end
+  end
+
+  test "while a long list is being approved the page says who is at it, and how many are with Airwallex" do
+    with_payments do
+      withdrawal = asked
+      sign_in_approver
+      travel_to t(SUNDAY) do
+        get "/admin/payouts"
+        assert_select "form#send [role=status][data-working^='Approving 1 payout.']", ""
+        assert_not_includes response.body, "may still be getting shorter"
+
+        other = coach_profiles(:mei).withdrawals.create!(amount_cents: 5000, status: "sending", requested_at: 1.day.ago, paid_on: Date.current)
+        payout = other.payouts.create!(staff: users(:lisa), amount_cents: 5000, recipient_id: "ben_1", bank: "dbs", last4: "4321", request_id: "r1")
+        page = -> { get("/admin/payouts") && CGI.unescapeHTML(css_select("main").text).squish }
+        assert_includes page.call, "Lisa Moh approved 1 payout in the last 10 seconds, so this list may still be getting shorter."
+        assert_includes page.call, "1 approved payout, S$50 in all: 0 with Airwallex, 1 not with Airwallex yet."
+        payout.update!(status: "sent", created_at: 11.seconds.ago)
+        assert_not_includes page.call, "may still be getting shorter"
+        assert_includes page.call, "1 with Airwallex, 0 not with Airwallex yet."
+
+        payout.update!(status: "starting", created_at: 29.minutes.ago)
+        assert_not_includes page.call, "Waiting too long"
+        payout.update!(created_at: 31.minutes.ago)
+        assert_includes page.call, "1 payout approved more than 30 minutes ago isn't confirmed by Airwallex."
+        assert_includes page.call, "Not with Airwallex yet Waiting too long"
+        payout.update!(status: "sent")
+        assert_not_includes page.call, "Waiting too long"
+      end
+      assert_equal "requested", withdrawal.reload.status
     end
   end
 

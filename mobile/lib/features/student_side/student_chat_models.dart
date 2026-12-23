@@ -64,6 +64,7 @@ class StudentChat {
     required this.blocked,
     required this.blockedLine,
     required this.canBlock,
+    required this.canBook,
     required this.canWrite,
     required this.writeLine,
     required this.whatsappUrl,
@@ -91,6 +92,10 @@ class StudentChat {
   /// Whether the menu offers "Block": not for a coach who closed their
   /// account.
   final bool canBlock;
+
+  /// Whether the top of the chat has "Book": not for a coach who closed
+  /// their account.
+  final bool canBook;
   final bool canWrite;
 
   /// Why this login can't write here ("Add your WhatsApp number to
@@ -125,6 +130,7 @@ class StudentChat {
     blocked: blocked,
     blockedLine: blockedLine,
     canBlock: canBlock,
+    canBook: canBook,
     canWrite: canWrite,
     writeLine: writeLine,
     whatsappUrl: whatsappUrl,
@@ -147,6 +153,7 @@ class StudentChat {
     },
     blockedLine: jsonOptString(j, 'blocked_line'),
     canBlock: jsonBool(j, 'can_block'),
+    canBook: j.containsKey('can_book') && jsonBool(j, 'can_book'),
     canWrite: jsonBool(j, 'can_write'),
     writeLine: jsonOptString(j, 'write_line'),
     whatsappUrl: jsonOptString(j, 'whatsapp_url'),

@@ -296,6 +296,25 @@ class GroupClasses::CancelLeaveTest < ActiveSupport::TestCase
     assert_equal "Daniel is away then. Nobody is charged. Ask Daniel if another class is coming up.", page(week, :marcus).intro
   end
 
+  test "a holiday that takes someone's lessons and class is one notice, also when its dates are changed" do
+    travel_to now   # the notice names the next class still to come
+    first = make_class(repeats: true)
+    join(first, :marcus)
+    lesson = ->(at) { create_confirmed(learner: :marcus, starts_at: t(at), ends_at: t(at) + 1.hour) }
+    lesson.("2026-12-23 14:00")
+    lesson.("2026-12-16 14:00")
+    about = -> { Notification.where(user: users(:marcus), kind: %w[coach_holiday coach_holiday_changed class_cancelled]).order(:created_at).map(&:body) }
+
+    Holidays::Set.new(coach, starts_on: Date.new(2026, 12, 23), ends_on: Date.new(2026, 12, 23), now: now).call
+    assert_equal [ "Daniel is away Wed 23 Dec. Cancelled Wed 23 Dec. Nothing is charged. " \
+                   "Beginners' clinic is cancelled on Wed 23 Dec, 8:00 am. Nobody is charged. The class is back on Wed 30 Dec, 8:00 am." ], about.call
+
+    travel 1.second   # so the second notice comes after the first
+    Holidays::Change.new(coach.coach_holidays.find_by!(starts_on: "2026-12-23"), now: now, starts_on: Date.new(2026, 12, 16), ends_on: Date.new(2026, 12, 23)).call
+    assert_equal 2, about.call.size
+    assert_includes about.call.last, "Cancelled Wed 16 Dec. Beginners' clinic is cancelled on Wed 16 Dec, 8:00 am. Nobody is charged."
+  end
+
   test "removing the holiday leaves its classes cancelled, and the review and the end say which" do
     series = make_class(repeats: true).group_class_series                      # Wed 16, 23 and 30 Dec and 6 Jan, 8:00 am
     make_class(starts_at: "2026-12-31T08:00:00+08:00", title: "Year-end clinic")
@@ -474,6 +493,13 @@ class GroupClasses::CancelLeaveTest < ActiveSupport::TestCase
     travel_to(t("2026-12-15 20:35")) { assert_empty GroupClasses::MinimumCheck.call(now: Time.current) }
     join(late, :priya, at: evening)
     assert_equal [ [], nil ], said.call
+  end
+
+  test "a class that needs only one student doesn't say fewer than 1" do
+    evening = t("2026-12-15 20:30")
+    late = travel_to(evening) { make_class(min_students: 1) }
+    assert_empty details(late, at: evening)[:lines].grep(/fewer than/i)
+    assert_nil GroupClasses::Page.new(late, nil, now: evening).minimum_line
   end
 
   test "a class made between its two checks names the second one, and says it runs once that has passed" do

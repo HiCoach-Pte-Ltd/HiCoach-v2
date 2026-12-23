@@ -8,7 +8,8 @@ any money, so it can stop anywhere and carry on without doing it twice. The dang
 
 ## Never, on any of these days
 
-- **Never charge, refund or pay anyone in Airwallex's own pages.** HiCoach may not know you did it, and can do it again.
+- **Never charge, refund or pay anyone in Airwallex's own pages.** HiCoach may not know you did it, and can do it again. The exception is
+  money that a page of the admin panel tells you to settle there (Disagreements, Unpaid): mark it as settled on that page straight after.
 - **Never ask a student to pay again** because a payment looks stuck. Wait until the service is back and an hour has passed.
 - **Never mark a lesson paid or a payment settled** on Unpaid unless you know the money arrived.
 - **Never delete or edit anything in the database**, and never go back to an older copy of it alone (`live.md`).
@@ -16,8 +17,8 @@ any money, so it can stop anywhere and carry on without doing it twice. The dang
 
 ## Airwallex is down
 
-- **What you see.** An "Error report:" email that says "Airwallex can't be reached", within about 70 minutes. Students who pay
-  read "Your card couldn't be checked right now. Try again in a minute." Staff decisions that move money say nothing is decided yet.
+- **What you see.** An "Error report:" email that says "Airwallex can't be reached", within about 70 minutes: one, and one more each
+  day it lasts. Students who pay read "Your card couldn't be checked right now. Try again in a minute." Staff decisions that move money say nothing is decided yet.
 - **What HiCoach does.** Holds, charges, refunds and Sunday's payouts wait, and are tried again every 5 to 10 minutes. When Airwallex is
   back they all happen, once. A package that was renewing is asked about again within the hour.
 - **What you do.** Look at Airwallex's status page. If it is up, its key may have been refused: send Claude the email's line. The day
@@ -33,25 +34,49 @@ any money, so it can stop anywhere and carry on without doing it twice. The dang
 - **What HiCoach does.** Nothing until they run again: no charge, no hold, no reminder, no payout. Then it catches up in some minutes. A
   job cut off in the middle runs again within about 20 minutes. "Your lesson is tomorrow" isn't sent once it is wrong, nor is "approve by 8:00 am" after 8:00.
 - **What you do.** Run the live workflow again with the jobs `on` (`live.md`, step 8). If they stop again, go back a version.
-- **What to expect.** Other notices that waited go out all at once when the jobs start, at whatever hour. If you start them at 3 am, phones ring at 3 am.
-  Start them all the same: a lesson not charged is worse.
+- **What to expect.** Other notices that waited go out all at once when the jobs start. Start them at 3 am and most wait until 8 am: only one about
+  something in the next 12 hours rings in the night. So start them at once, at any hour.
+- **Not longer than 20 hours,** and back on before the first class of the day. After that a lesson can be taught with nobody paying, or a class
+  charged that should have been cancelled, and HiCoach doesn't say so (`cutover.md`, "The jobs off for longer").
 
 ## The site or the database is down
 
 - **What you see.** The `/up` alert if the site is down. **If only the database is gone, `/up` stays green**: you get the "Error report:" email and
   the `/up/jobs` alert instead. People read "Something went wrong at HiCoach. Try again in a minute. If you were booking or paying, look at your lessons first: it may have gone through."
+  If the database is there but frozen, that page comes after 35 to 45 seconds, and the app says so itself after 15.
 - **What HiCoach does.** When the database is back, pages work at once and the jobs start again within seconds. A booking cut off in the middle
   lapses, and the student is told.
 - **What you do.** If it began with a release, go back a version. If not, look at Google Cloud's status page, then send Claude the lines.
 
 ## A release goes wrong
 
-For some minutes the older version runs on the newer database. Claude tried this with two older versions. The one from the evening
-before worked. The one from two days before refused every booking, because a change in between made something required.
+A release first changes the database, then starts the new version, then stops the old one. For some minutes the old one runs on the new database.
 
-- **What you do.** Read "What doesn't go back" in `live.md` before you release. If Claude's pull request says "in two parts", release the first part, wait
-  until it runs, then the second.
-- **Never** go back past a pull request that says it can't be gone back from.
+**The new version doesn't start**
+
+- **What you see.** The Live run on GitHub is red. If a setting is missing, its log says "HiCoach didn't start: Not set:" and the name.
+- **What HiCoach does.** The version before keeps running, web pages and jobs. The database has already been changed, and that does it no harm.
+- **What you do.** Don't go back. Send Claude the sentence, and release again once it is put right.
+
+**It starts, but gives errors**
+
+- **What you see.** An "Error report:" email within a minute, then at most one an hour. `/up` can stay green, so open Home, a coach's page and
+  the admin panel yourself after every release.
+- **What you do.** If one thing fails and the rest works, send Claude the line and wait for a fix. If people can't open pages, book or pay, go
+  back a version (`live.md`, "Going back to the version before"). The database stays as it is.
+- **The oldest version that may be started again** on a newer database is `ced67f007` (pull request #951, 24 Dec 2026), on the test site too. The
+  first live version is newer. So on the live site, never go back to before the first live release. An older one can't read what newer ones
+  write, and money can go wrong:
+  - before #929, a refund staff settled by hand (by PayNow, say) shows as failed, and **Send again** sends it to the card as well;
+  - before #907, one class no-show report that waits for its answer stops the charge for **every** lesson. Release the newer version again, and
+    the lessons that waited are charged;
+  - before #951, a student who just bought their package by hand can be told that it didn't renew, with a link to buy it again.
+
+  A later pull request that can't be gone back from says so and changes this line.
+- If Claude's pull request says "in two parts", release the first part, wait until it runs, then the second.
+
+**What people notice in a good release.** Nearly nothing. A booking or payment under way is finished if it takes under 10 seconds. One that is cut off
+shows an error, and pressing again doesn't pay twice. Open pages and chats go on. For a moment a page can come without its colours: reload it.
 
 ## One of the smaller services is down
 
@@ -72,5 +97,9 @@ Claude acted these days out on its own machine, with stand-ins for the services:
 down for 1 hour and for 26 hours, its answers lost, its messages doubled, out of order or never sent, and the server stopped at each of its 33 calls. The jobs
 worker was killed and the database taken away for real. In the end nobody was charged twice, and no money was lost.
 `backend/test/slow/bad_days.rb` is that week, and four of its worst days run with every pull request.
+
+A release was acted out as well (23 Dec 2026): ten steps with money, each killed before every question it asks the database, 549 places and two ways each. Nothing
+was paid twice or lost. A job cut off by the stop ran again on the new worker a second later. The version before each of the last twelve changes to the
+database (#723 to #1204) ran its own tests on the changed one: about 5,400 to 6,400 each. Four failed, and none of them means that the older version stops working.
 
 Not tried: the live server, Google's own alerts, a real phone, and Airwallex itself.
