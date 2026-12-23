@@ -54,7 +54,7 @@ class StudentCoachPackagesTest < ActionDispatch::IntegrationTest
 
     five, ten = body["packages"]
     assert_equal 2, body["packages"].size
-    assert_equal [ @deal.id, "5 hours of tennis", "Buy 5 hours of tennis", "#{LIST}/#{@deal.id}/pick" ], five.values_at("id", "title", "button", "api_path")
+    assert_equal [ @deal.id, "5 hours of tennis", "See package", "#{LIST}/#{@deal.id}/pick" ], five.values_at("id", "title", "button", "api_path")
     assert_equal({ "was" => "S$400", "now" => "S$340", "badge" => "15% off", "an_hour" => "S$68 an hour",
                    "line" => "You save S$60 on Daniel's S$80 hourly rate." }, five["deal"])
     assert_equal [ [ "Use it by", "11 Dec 2027" ] ], five["rows"].map { _1.values_at("label", "value") }

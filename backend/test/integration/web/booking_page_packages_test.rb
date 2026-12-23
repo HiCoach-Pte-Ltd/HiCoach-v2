@@ -50,6 +50,20 @@ class WebBookingPagePackagesTest < ActionDispatch::IntegrationTest
     assert_equal "Book now", css_select("form.web-book-form button[type=submit]").sole.text.strip
   end
 
+  test "two packages with the same hours are told apart by price, and only a lone package has the main button" do
+    at_sample_time do
+      sign_in(return_to: LIST)
+      get LIST
+      buttons = -> { css_select("form[action^='#{LIST}/'] button") }
+      assert_not_includes buttons.call.sole["class"], "web-button-secondary"
+
+      Package.create!(coach_profile: coach, sport: tennis, hours: 10, price_cents: 75_000)
+      get LIST
+      assert_equal [ "See package: 10 hours of tennis, S$750", "See package: 10 hours of tennis, S$955" ], buttons.call.map { _1.text.strip }
+      assert(buttons.call.all? { _1["class"].include?("web-button-secondary") })
+    end
+  end
+
   test "the button shows only while the coach has a package on offer that the visitor could buy" do
     @package.update!(status: "paused")
     at_sample_time { get PAGE }
@@ -149,7 +163,7 @@ class WebBookingPagePackagesTest < ActionDispatch::IntegrationTest
       assert_includes css_select("header.web-head").sole.text, PackageLinks::Offered::OPEN_LINE
       form = css_select("section.web-offer form").sole
       assert_equal [ "#{LIST}/#{@package.id}", "post" ], [ form["action"], form["method"] ]
-      assert_equal "Buy 10 hours of tennis", form.css("button.web-button").sole.text.strip
+      assert_equal "See package: 10 hours of tennis", form.css("button.web-button").sole.text.strip
 
       link = pick
       assert_equal [ lisa, nil, @package, true, nil ],

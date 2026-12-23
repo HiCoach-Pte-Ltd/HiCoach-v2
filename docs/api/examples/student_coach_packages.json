@@ -22,7 +22,7 @@
         "an_hour": "S$68 an hour",
         "line": "You save S$60 on Daniel's S$80 hourly rate."
       },
-      "button": "Buy 5 hours of tennis",
+      "button": "See package",
       "api_path": "/api/v1/student/coaches/daniel-reyes/packages/00000000-0000-4000-8000-000000000502/pick"
     },
     {
@@ -33,7 +33,7 @@
         { "label": "Use it by", "value": "11 Dec 2027" }
       ],
       "deal": null,
-      "button": "Buy 10 hours of tennis",
+      "button": "See package",
       "api_path": "/api/v1/student/coaches/daniel-reyes/packages/00000000-0000-4000-8000-000000000501/pick"
     }
   ],

@@ -12,13 +12,15 @@ module PackageLinks
   # Every sentence is written here; the page and the app show it as given.
   class Offered
     BUTTON = "Buy a package".freeze
+    # The same on each package, whose name is the heading over it (Recommended: Claude's choice, 23 Dec 2026).
+    SEE_BUTTON = "See package".freeze
     SIGN_IN_BUTTON = "Sign in to buy".freeze
     OPEN_LINE = "Choose a package to see it in full. Nothing is bought until you confirm on the next page.".freeze
     OWN_LINE = "This is what students see on your booking page. They sign in and buy a package here.".freeze
 
-    # title: "10 hours of tennis". rows: the link page's, less the title ([ "Price", "S$955 · S$95.50 an hour" ],
-    # [ "Use it by", "11 Dec 2027" ]); deal: the link page's, for a package priced as a discount. button: "Buy 10
-    # hours of tennis".
+    # title: "10 hours of tennis", with its price when another on the list has the same name. rows: the link page's,
+    # less the title ([ "Price", "S$955 · S$95.50 an hour" ], [ "Use it by", "11 Dec 2027" ]); deal: the link page's,
+    # for a package priced as a discount. button: "See package".
     Offer = Data.define(:id, :title, :rows, :deal, :button)
 
     attr_reader :coach
@@ -65,10 +67,14 @@ module PackageLinks
 
     # The packages as the link page words them, by sport, then the smallest first.
     def offers
-      @offers ||= packages.map do |package|
-        page = Page.new(PackageLink.new(coach_profile: @coach, package: package), @user, now: @now)
-        Offer.new(id: package.id, title: page.package_title, rows: page.rows.reject { |label, _| label == "Package" }, deal: page.deal,
-                  button: "Buy #{page.package_title}")
+      @offers ||= begin
+        pages = packages.map { [ _1, Page.new(PackageLink.new(coach_profile: @coach, package: _1), @user, now: @now) ] }
+        same_name = pages.map { |_, page| page.package_title }.tally
+        pages.map do |package, page|
+          title = page.package_title
+          title += ", #{Copy.money(package.price_cents)}" if same_name[title] > 1
+          Offer.new(id: package.id, title: title, rows: page.rows.reject { |label, _| label == "Package" }, deal: page.deal, button: SEE_BUTTON)
+        end
       end
     end
 
