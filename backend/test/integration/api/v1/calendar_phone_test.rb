@@ -276,6 +276,7 @@ class Api::V1::CalendarPhoneTest < ActionDispatch::IntegrationTest
                      "Your iPhone was signed out of HiCoach. \"Busy for you\" no longer shows when you book, and new lessons don't go into it. " \
                      "Turn it on again on your iPhone to fix this.", "/my/account/calendar" ], told_off(:lisa)
     end
+<<<<<<< HEAD
   end
 
   test "a coach whose iPhone has sent nothing for 3 days is told once, and again only after it sent and went quiet again" do
@@ -289,7 +290,7 @@ class Api::V1::CalendarPhoneTest < ActionDispatch::IntegrationTest
     mornings.call(15..20)
     assert_equal [ "coach", "Open HiCoach on your iPhone",
                    "Your iPhone last sent your busy times on Sat 12 Dec. Times you've added to its calendar since can still be booked. " \
-                   "Opening HiCoach there sends them.", "/settings/calendar" ],
+                   "Open HiCoach there, then look under Calendar that they were sent today.", "/settings/calendar" ],
                  told.call.sole.then { [ _1.side, _1.title, _1.body, Push::Words.for(_1).address ] }
 
     users(:daniel).calendar_connections.sole.update!(busy_read_at: t("2026-12-21 09:00"))
@@ -302,6 +303,8 @@ class Api::V1::CalendarPhoneTest < ActionDispatch::IntegrationTest
     users(:lisa).calendar_connections.sole.update!(busy_read_at: now - 4.days)
     PhoneCalendars.tell_quiet(now: now)
     assert_empty Notification.where(kind: "calendar_quiet")
+=======
+>>>>>>> origin/main
   end
 
   test "input the app should never send is refused, says what is wrong, and changes nothing" do

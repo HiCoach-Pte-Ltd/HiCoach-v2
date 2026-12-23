@@ -61,10 +61,7 @@ class PackagesScreen extends ConsumerWidget {
             onPressed: () => Navigator.of(context).pop(false),
             child: const Text('Keep it'),
           ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Cancel link'),
-          ),
+          const HcDangerAnswer('Cancel link'),
         ],
       ),
     );
