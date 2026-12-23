@@ -50,7 +50,13 @@ class CardChargesJob < ApplicationJob
       # Not when the card has paid already and only the answer was lost: credit that came since stays the payer's.
       CoachLock.with(lesson.coach_profile) { Credits::Settle.new(lesson, now: now).call } unless charge.taken_before?
       payment = charge.call
-      Lesson.transaction do
+      # Under the coach's lock before any row, as everything else that changes the lesson is: ending it uses its credit, and
+      # of a package in dispute that takes the coach's lock too. Taken only then, it and the bank's message waited for
+      # each other for ever (Payments::Chargeback).
+      CoachLock.with(lesson.coach_profile) do
+        # Staff covered it while the card was asked (SwitchedOff.cover): they ended it and recorded what is owed.
+        next unless lesson.reload.status == "confirmed"
+
         lesson.update!(status: "completed")
         owe(lesson, payment, now)
       end
@@ -84,7 +90,8 @@ class CardChargesJob < ApplicationJob
     return if payment.nil? && lesson.lost_hold.nil? && !lesson.disagreement&.charged? && !held_once?(lesson) &&
               !Payments::CardGrace.paid_at_once?(lesson) && !missed_by_holds_check?(lesson)
 
-    Payments::Unpaid.record(lesson, payment, now: now)
+    # As staff do who cover it in the same moment (SwitchedOff.cover): the coach's lock, then the rows.
+    CoachLock.with(lesson.coach_profile) { Payments::Unpaid.record(lesson, payment, now: now) }
   end
 
   # Taught with no card to charge, though CardHoldsJob cancels such a lesson 24 hours before: the jobs were off from then

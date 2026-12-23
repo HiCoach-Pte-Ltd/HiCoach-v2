@@ -98,7 +98,7 @@
               <% elsif row.ready? %>
                 Ready
               <% end %>
-              <% if row.waits_for %><%= row.waits_for %><% end %>
+              <% if row.waits_for %><% if withdrawal.status == "failed" && last %><br><% end %><%= row.waits_for %><% end %>
             </td>
             <td class="admin-actions">
               <% if withdrawal.held? %>

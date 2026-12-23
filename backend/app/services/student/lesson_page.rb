@@ -118,10 +118,10 @@ module Student
       case @lesson.status
       when "waiting_for_coach"
         if @lesson.several_times?
-          [ "#{coach_first_name} picks one of the times offered, or declines. A time someone else is confirmed for " \
+          [ answer_line, "#{coach_first_name} picks one of the times offered, or declines. A time someone else is confirmed for " \
             "first can't be picked.", held_line ].compact.join(" ")
         else
-          [ "If someone else is confirmed for this time first, you'll be told and can pick another time.", held_line ].compact.join(" ")
+          [ answer_line, "If someone else is confirmed for this time first, you'll be told and can pick another time.", held_line ].compact.join(" ")
         end
       when "declined"
         Payments::TakenEarly.said(@lesson.cancellation&.reason == "another_booking_accepted" ? TAKEN_LINE : "#{coach_first_name} couldn't take this time.", @lesson, whose: whose_card)
@@ -129,6 +129,9 @@ module Student
       when "confirmed" then [ booked_by_coach_line || free_to_cancel_line, (Payments::TakenEarly.paid_line(@lesson, whose: whose_card) || booked_held_line if booked?) ].compact.join(" ").presence
       end
     end
+
+    # Until when a request waits: at that time it lapses (Requests::Lapse).
+    def answer_line = "#{coach_first_name} has until #{Copy.day_time(@lesson.answer_by)} to answer."
 
     # A lesson the coach booked as confirmed (Lessons::BookConfirmed), or a week of a weekly lesson
     # booked that way, while it is still free to cancel: who booked it, how it is paid when credit pays
