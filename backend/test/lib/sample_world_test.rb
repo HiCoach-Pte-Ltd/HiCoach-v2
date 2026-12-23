@@ -46,10 +46,10 @@ class SampleWorldTest < ActiveSupport::TestCase
     SampleWorld.load!(anchor_saturday: DESIGN_SATURDAY)
     now = t("2026-12-12 08:45")
     assert_equal without_ids(example("coach_schedule.json")), without_ids(as_json_text(Coach::Schedule.new(daniel, now: now).call))
-    # The endpoint adds the rain notices, the snooze of the alarm, which nobody has pressed, and the news
-    # mark, which is made from the login's id.
+    # The endpoint adds the rain notices, the snooze of the alarm, which nobody has pressed, the Messages
+    # number and the news mark, which is made from the login's id.
     assert_equal without_ids(example("coach_requests.json").except("news_mark")),
-                 without_ids(as_json_text(Coach::Requests.new(daniel).call.merge(rain_notices: [], snoozed_until: nil)))
+                 without_ids(as_json_text(Coach::Requests.new(daniel).call.merge(rain_notices: [], snoozed_until: nil, unread_messages: 0)))
   end
 
   test "the lesson details drawn from the seed equal the two lesson examples, apart from ids" do

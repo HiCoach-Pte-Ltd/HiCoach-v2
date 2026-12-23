@@ -311,7 +311,7 @@ module Student
       if report&.answerable?
         who = report.reported_by_id == @user.id ? "You" : Copy.first_name(report.reported_by.name)
         "#{who} reported that #{coach_first_name} didn't show up. #{coach_first_name} can answer until #{report.answer_by_words}. " \
-          "If #{coach_first_name} doesn't, the lesson is cancelled and nothing is charged."
+          "If #{coach_first_name} doesn't, the lesson is cancelled and #{NoShowPage.money(@lesson)}."
       elsif report&.status == "declined" && !@lesson.refunded_by_hicoach?
         charge = Cancellations::Rules.free?(@lesson) ? "" : ", so it is charged in full"
         [ "#{coach_first_name} says the lesson went ahead#{charge}.", report_later_line ].compact.join(" ")
@@ -392,7 +392,8 @@ module Student
       return if @lesson.status == "declined" || (@lesson.status == "cancelled" && !@lesson.cancellation&.charged?)
 
       payment = Lessons::Payment.new(@lesson, now: @now)
-      "#{payment.promo_code.code}: #{Copy.money(payment.promo_off_cents)} off" if payment.promo_off_cents.positive?
+      off = payment.promo_off_in_all_cents
+      "#{payment.promo_code.code}: #{Copy.money(off)} off" if off.positive?
     end
 
     def note_for_student = @lesson.coach_note_for_student.presence
@@ -573,7 +574,7 @@ module Student
 
     def court_line
       case @lesson.court_booker
-      when "student" then "You book it"
+      when "student" then other_payer ? "#{Copy.first_name(other_payer.name)} books it" : "You book it"
       when "coach" then "#{coach_first_name} books it"
       end
     end

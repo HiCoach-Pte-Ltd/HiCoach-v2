@@ -228,7 +228,7 @@ class StudentLessonLinkAcceptTest < ActionDispatch::IntegrationTest
       intent = response.parsed_body.dig("session", "intent_id")
       fake.approve(intent)
       post pay, params: { intent_id: intent }, headers: headers, as: :json
-      assert_equal({ "done" => true }, response.parsed_body)
+      assert_equal [ true, nil ], response.parsed_body.values_at("done", "next")
       post path("accept"), headers: headers
       assert_response :ok
       assert_equal [ "confirmed", [ intent ] ], [ lesson.reload.status, fake.held.map(&:first) ]
@@ -243,7 +243,7 @@ class StudentLessonLinkAcceptTest < ActionDispatch::IntegrationTest
     intent = response.parsed_body.dig("session", "intent_id")
     fake.approve(intent)
     post pay, params: { intent_id: intent }, headers: auth(name), as: :json
-    assert_equal({ "done" => true }, response.parsed_body)
+    assert_equal [ true, nil ], response.parsed_body.values_at("done", "next")
     intent
   end
 
@@ -337,7 +337,7 @@ class StudentLessonLinkAcceptTest < ActionDispatch::IntegrationTest
     give_card(users(:lisa))
     with_payments do
       UnpaidCharge.stub(:owing_by?, true) do
-        assert_equal [ "A lesson you've had isn't paid for yet. Pay for it before you book another.", "Pay for it" ],
+        assert_equal [ "You still have something to pay. Pay it before you book another lesson.", "See what's owed" ],
                      accept_screen.dig("accept", "blocked").values_at("line", "button")
         post path("accept"), headers: auth(:lisa)
       end

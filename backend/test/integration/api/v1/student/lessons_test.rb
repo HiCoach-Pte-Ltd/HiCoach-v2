@@ -128,7 +128,13 @@ class StudentLessonsApiTest < ActionDispatch::IntegrationTest
     assert_equal [ group_class.id, "booked", "1 h 30 min", "Beginners' clinic with Daniel", "Priya", "Kallang Tennis Centre" ],
                  place.values_at("id", "state", "length", "title", "who", "place")
     wait = ask("lessons")["lessons"].find { _1["kind"] == "group_class" }
-    assert_equal [ "waiting_list", "Chloe", "Full. You're on the waiting list." ], wait.values_at("state", "who", "line")
+    assert_equal [ "waiting_list", "Chloe", "Full. Chloe is on the waiting list." ], wait.values_at("state", "who", "line")
+
+    # She asked to be told: once a place is open the card says so, as the class's page does.
+    GroupClassWait.sole.update!(way: "tell")
+    GroupClassPlace.sole.update!(status: "cancelled", cancelled_at: Time.current)
+    wait = ask("lessons")["lessons"].find { _1["kind"] == "group_class" }
+    assert_equal "There's a place now. Open the class to take it.", wait["line"]
   end
 
   test "someone new has an empty Home and Lessons" do
@@ -276,6 +282,7 @@ class StudentLessonsApiTest < ActionDispatch::IntegrationTest
     assert_equal today.id, response.parsed_body.dig("next_lesson", "id")
     get "/api/v1/student/lessons/#{today.id}", headers: headers
     assert_includes response.parsed_body["rows"].map { _1.values_at("label", "value") }, [ "Paid by", "Lisa Moh" ]
+    assert_includes response.parsed_body["rows"].map { _1.values_at("label", "value") }, [ "Court", "Lisa books it" ]
     assert_includes response.parsed_body["notes"].map { _1["label"] }, "From Lisa"
   end
 
@@ -285,7 +292,7 @@ class StudentLessonsApiTest < ActionDispatch::IntegrationTest
       [ today.id, SecureRandom.uuid, "nonsense" ].each do |id|
         get "/api/v1/student/lessons/#{id}", headers: headers
         assert_response :not_found
-        assert_equal "not_found", response.parsed_body.dig("error", "code")
+        assert_equal [ "not_found", "That lesson isn't one of yours." ], response.parsed_body["error"].values_at("code", "message")
       end
       get "/api/v1/student/lessons", headers: headers
       assert_not_includes response.body, today.id

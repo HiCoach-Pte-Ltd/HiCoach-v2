@@ -59,7 +59,7 @@ module Requests
   # book_custom_off (the coach has custom times off), book_custom_time (a custom time that can't be
   # read, isn't in 15-minute steps of 30 minutes to 2 hours, or is sent with starts or weekly),
   # book_asked_already (a request of theirs already waits for that time; with again, unless it is
-  # this same request),
+  # this same request; or the child's other parent asked for it for the same child),
   # card_declined, card_hold_unavailable (Airwallex couldn't be reached; nothing is booked),
   # place_pick, detail_needs_place, place_not_found, places_unavailable, link_distance_unmeasured, book_charge_changed,
   # book_price_changed.
@@ -184,6 +184,8 @@ module Requests
         if waiting.nil?
           asked = Waiting.new(@coach, @user)
           refuse("book_asked_already") if runs.any? { asked.overlaps?(_1, _2) }
+          other = Waiting.asked_by_other_parent(@coach, @user, learner, runs)
+          raise Refused.new("book_asked_already", Copy.other_parent_asked(other.name, learner.name)) if other
         end
         next waiting if waiting
 
@@ -248,13 +250,14 @@ module Requests
     Split = Data.define(:credit_minutes, :card_cents)
 
     # For the money line, when credit pays for a part and the card for the rest; nil otherwise, also for a weekly
-    # request (as credit_pays?) and with payments off, when no card pays.
+    # request (as credit_pays?) and with payments off, when no card pays. Beside a promo code also when the card pays
+    # nothing: promo_line then says "S$0", never the credit.
     def split
       return if @repeat || !Payments.on?
 
       lessons = planned
       split = Split.new(credit_minutes: lessons.sum(&:reserved_credit_minutes), card_cents: lessons.sum { Lessons::Payment.new(_1, now: @now).card_cents })
-      split if split.credit_minutes.positive? && split.card_cents.positive?
+      split if split.credit_minutes.positive? && (split.card_cents.positive? || @promo)
     rescue Refused
       nil
     end
