@@ -70,6 +70,8 @@ works, for the ones that have a recommendation.
 
 | Number | The question | Recommended |
 |---|---|---|
+| Q18 | Should the offensive word filter also read class titles and booking notes? | Yes |
+| P29 | After a student blocks a coach, should the coach's WhatsApp button for that student go? | Yes |
 | Q13 | Hold messages about a missing card from 10 pm until 8 am? | Yes |
 | Q15 | Shall Claude draft the rules that staff need for disagreements, unpaid lessons and switching accounts off? | Yes |
 | Q14 | How do coaches see what they earned in the old app? | One statement each, before the move |
@@ -92,11 +94,11 @@ anything, look here and in `docs/requirements.md` first. A newer answer replaces
 | A class whose coach doesn't turn up, and rain in a class | 9 Dec | "everything else should just follow the same rules as a normal lesson" | Students can report both, as for a lesson. Not built yet |
 | M37, M38, what stops a coach closing | 6 Dec, 21 Dec | "a coach is not able to delete their account or leave the platform when they still have obligation"; "if they have outstanding, they cannot close their account" | As built. The list under M37 is Claude's reading of "outstanding" |
 | M36, the wallet when a coach closes | 21 Dec | "yes" to paying it on the next Sunday | As built |
-| Q1, block a list of offensive words | 23 Dec | "yes this is good" | A list of words is blocked in chats, reviews and profiles. Joshua approves the list. Not built yet |
+| Q1, block a list of offensive words | 23 Dec | "yes this is good" | A list of words is blocked in chats, reviews and profiles. Built and switched off (#893): the draft list was sent to Joshua on 23 Dec for his approval |
 | Q2, the youngest age for having your own sign-in | 23 Dec | "Yes, make it 18" | 18. A child takes lessons through a parent's account. Not built yet, and the old app's students under 18 need a way to come under a parent |
 | M110, "No Credits" on a late cancellation in the old app | 23 Dec | "yes she would have 9 after the late cancel", for a student who had 10 hours | The student lost that hour. As built |
 | What a lesson says when credit was used or given back | 23 Dec | "it shouldnt say no credits. It should say 1 credit used and the balance left after this transaction. And if a credit was refunded then it should say 1 credit refunded and the balance after" | "1 credit used, 9 left" and "1 credit refunded, 10 left". It replaces his 6 Dec choice of hours and minutes for these lines. Not built yet |
-| Q5, a small class in a coach's expected earnings | 8 Dec | "Approved I want it", to "say if you want it counted" | Count it once the class can't be cancelled any more. Not built yet |
+| Q5, a small class in a coach's expected earnings | 8 Dec | "Approved I want it", to "say if you want it counted" | Count it once the class can't be cancelled any more. Built (#900) |
 
 **Claude's suggestions that he took**
 
@@ -109,7 +111,7 @@ was a yes to writing these down. The steps marked "Joshua's own step" are his to
 | #670, the website fixes | Publish them on hicoach.app | Joshua's own step: he merges it, and merging puts it live |
 | M8, a HiCoach promo code | HiCoach pays at most S$80 for each use | Not built yet |
 | M113, a week charged because of a late holiday | Another time for it costs the full price again, unless the coach waives one of the two charges | As built |
-| M120, a lesson partly refunded and then disputed | HiCoach bears the part that the student got twice, S$40 on an S$80 lesson | Not built yet |
+| M120, a lesson partly refunded and then disputed | HiCoach bears the part that the student got twice, S$40 on an S$80 lesson | Built (#894) |
 | Q4, a coach cancels and no notice reached the student's phone | Email the student. This is an exception to his rule on emails | Not built yet |
 | D1 to D8 and D11, nine design changes | Make all nine. D9, D10 and D12 stay as they are | Not built yet |
 
@@ -120,12 +122,12 @@ Joshua didn't answer these word for word. Each follows from what he did say, so 
 | Question | What he said | So |
 |---|---|---|
 | Q7, M104, a late cancellation whose card is declined | 9 Dec: an unpaid lesson stops the student booking until it is paid. This is newer than his 6 Dec rule of dropping the charge at the end of the day | It is owed. As built |
-| M119, moved credit for moved lessons booked on a card | 12 Dec: credit bought after booking pays for lessons already booked | Yes, moved credit pays too. Not built yet |
+| M119, moved credit for moved lessons booked on a card | 12 Dec: credit bought after booking pays for lessons already booked | Yes, moved credit pays too. Built (#904) |
 | M111, credit in the new app for a lesson paid for in the old one | 6 Dec: a coach can give credit back until 2 weeks after a lesson | Yes. As built |
 | M121, two renewals in one day, and a renewal while another package has hours left (the sweep's point 6) | 11 Dec: he picked that a package renews when its "Last credit is booked" | Each package renews on its own last credit. As built |
 | M200, the month a lesson that ends at midnight counts in | 11 Dec: he picked "Lesson's start date" for the date of a lesson in the wallet | The month of the lesson. Not built yet |
 | Q10, another time for a skipped week | 7 Dec: "the lessons booked at the higher price just stay at the higher price" | The price the student was shown stays. As built |
-| Q11, the calendar of a switched-off person | 12 Dec: he sees it as a disabled account where "Charges should no longer be possible" | Stop reading it until the account is on again. Not built yet |
+| Q11, the calendar of a switched-off person | 12 Dec: he sees it as a disabled account where "Charges should no longer be possible" | Stop reading it until the account is on again. Built (#891) |
 
 ## Money decisions, built and merged
 
@@ -592,7 +594,7 @@ use 10 hours of tennis at S$955.
   card. No: as it is now. Recommended: yes. Not built until you answer.
   Answered: see "Already answered by Joshua" near the top.
 - **M114. A lesson under way at the moment of the move.** Corrected 23 Dec 2026: if the old app has already charged it, nothing
-  more is taken. If it hasn't, the new app uses the student's credit or the card that moved (#904, not merged yet).
+  more is taken. If it hasn't, the new app uses the student's credit or the card that moved (#904).
   With neither, it ends with nothing charged and the coach unpaid.
   The move is planned for the night, so there may be none. The other choice is that staff settle it by hand.
 - **M115. A moved lesson whose payment can't be told,** for example one the old app refunded. As it stands, the coach
@@ -720,6 +722,8 @@ Nothing is waiting here now.
   has the link never does, because the line can hold something private, such as a flat's unit number. Recommended: put it
   in the message for a lesson link, which goes to one family, and leave it out for a class, which is often posted in a
   group. Reply "P25: yes" (as recommended), "P25: both" or "P25: neither" (as today).
+- **P29. WhatsApp after blocking.** Lisa blocks her coach in the chat. The coach still sees her WhatsApp button and can write to her
+  there. Recommended: take that button away while she blocks the coach. HiCoach can't stop someone who saved her number.
 - **P28. Telling a child's other parent when staff change a lesson.** Lisa pays for Chloe's lesson, and Ben is Chloe's other
   parent. When HiCoach's staff move the lesson, the coach and Lisa are told, as you decided on 9 Dec. Ben isn't, and could
   bring Chloe at the old time. Recommended: tell both parents. Reply "P28: yes" or "P28: no".
@@ -786,6 +790,8 @@ Nothing is waiting here now.
   so moved students would be woken by it. Shall a message that would go between 10 pm and 8 am wait until 8 am? It would
   not wait when the lesson has to be paid for before then. Recommended: yes. Until you answer, starting the timed jobs
   after 8 am on the day of the move avoids it.
+- **Q18. Where the word filter reads.** You decided chats, reviews and profiles. A class title is public and a booking note is
+  read by the other side, so an offensive word there gets through. Recommended: read those two as well.
 - **Q17. How HiCoach finds out that someone is 18.** You decided on 23 Dec that only people of 18 and over have their own sign-in.
   Today nobody is asked. The choices: a tick at sign-up, "I'm 18 or over", and someone who can't tick it reads that a
   parent makes the account and adds them; or a birth date, which HiCoach would then have to keep safe and name in the
@@ -1217,7 +1223,11 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 - **S153. The night of the move** (#906). It was walked once from start to end on made-up data. If you call it off, the old app
   goes on as before: its timed jobs and its card holds are now touched only after you say "Go". A student whose lesson is
   the next morning and who has no card is rung by a person first, because the message goes out at about 1:30 am.
-- **S154. Moved credit pays for the soonest lessons first** (#904, not merged yet), before new weeks are booked with it.
+- **S154. Moved credit pays for the soonest lessons first** (#904), before new weeks are booked with it.
+- **S155. A switched-off person's calendar** (#891). Busy times already read stay, and it is read again at once when the account is
+  switched on. A cancelled lesson still leaves their Google calendar.
+- **S156. Limits on hicoach.app** (#888). Everyone on one home connection counts together. A coach can report a chat as often as a
+  student can.
 - **S60. Where to write to HiCoach.** Five messages said "write to HiCoach" and gave no address: an account that is
   switched off, one that is closed, unused credit that stops a student or a coach closing their account, and a wallet
   below zero. They now say "write to hello@hicoach.app", the address you gave for the emails on 21 Dec. The messages that
