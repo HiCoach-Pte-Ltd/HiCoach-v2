@@ -10,8 +10,7 @@ module PackageLinks
   # Every sentence is written here; the view shows it as given.
   class Page
     AUTO_RENEW_LABEL = "Renew automatically".freeze
-    OWES_LINE = "A lesson you've had isn't paid for yet. Pay for it before you buy a package.".freeze
-    PAY_OWED_BUTTON = "Pay for it".freeze
+    OWES_LINE = "#{Copy::OWES} Pay it before you buy a package.".freeze
     CARD_LINE = "Packages are paid by card. Nothing is taken when you add it.".freeze
     ADD_CARD_BUTTON = "Add a card to buy".freeze
     APPROVE_BUTTON = "Approve with your bank".freeze

@@ -57,6 +57,10 @@ class StudentRow {
   /// "Lisa Moh pays", or null when the student pays.
   final String? payerLine;
 
+  /// "9 this year · Lisa Moh pays", or null when the student pays.
+  String? get whoLine =>
+      payerLine == null ? null : [?learnerAge, payerLine!].join(' · ');
+
   /// "Lisa", for "Message Lisa" and "Send Lisa a package".
   final String payerFirstName;
 

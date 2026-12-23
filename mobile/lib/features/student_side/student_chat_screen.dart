@@ -264,6 +264,8 @@ class _StudentChatScreenState extends ConsumerState<StudentChatScreen> {
     return Scaffold(
       backgroundColor: c.paper2,
       body: SafeArea(
+        // The header reaches under the clock itself.
+        top: false,
         child: Column(
           children: [
             ChatHeader(
@@ -274,7 +276,6 @@ class _StudentChatScreenState extends ConsumerState<StudentChatScreen> {
               // Nothing to report or block until there is a chat.
               onMenu: chat?.conversationId == null ? null : () => _menu(chat!),
             ),
-            Divider(color: c.line),
             Expanded(child: body),
             if (chat != null) _bottom(chat),
           ],
