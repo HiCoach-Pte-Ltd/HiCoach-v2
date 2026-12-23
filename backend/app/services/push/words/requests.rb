@@ -206,7 +206,7 @@ module Push
       # say it isn't booked, not that the time is free again.
       def link_expired
         first = at("starts_at")
-        who = @data["student_name"] ? "#{Copy.first_name(@data['student_name'])} didn't accept" : "Nobody accepted"
+        who = @data["student_name"] ? "#{Copy.first_name(@data['student_name']).upcase_first} didn't accept" : "Nobody accepted"
         unless @data["weekly"]
           return unless @lesson
 
