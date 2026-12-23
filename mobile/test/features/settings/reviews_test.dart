@@ -143,6 +143,7 @@ void main() {
       );
       await _open(t, app);
       expect(find.text("Couldn't load your reviews."), findsOneWidget);
+      expect(find.text('Reviews'), findsOneWidget);
       await t.tap(find.byKey(const ValueKey('reviews-retry')));
       await t.pumpAndSettle();
       expect(find.text('Lisa M.'), findsOneWidget);

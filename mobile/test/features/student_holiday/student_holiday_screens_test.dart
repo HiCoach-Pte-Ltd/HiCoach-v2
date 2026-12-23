@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/app/router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_api.dart';
@@ -82,10 +83,13 @@ Map<String, dynamic> removePreview() => {
 TestApp studentHolidayApp({
   List<Map<String, Object?>> holidays = const [],
   ResponseBody Function(RequestOptions)? previewReply,
+  bool Function(RequestOptions)? fails,
 }) => TestApp(
   token: 'tok',
   now: saturdayMorning,
   reply: (o) => switch ((o.method, o.path)) {
+    _ when fails?.call(o) ?? false => errorReply(500, 'server_error'),
+    ('GET', '/api/v1/coach/holidays') => jsonReply(200, {'holidays': []}),
     ('GET', '/api/v1/me') => jsonReply(200, {'user': userJson()}),
     ('GET', '/api/v1/coach/home') => jsonReply(200, example('coach_home')),
     ('GET', '/api/v1/coach/schedule') => jsonReply(200, scheduleWith()),
@@ -132,6 +136,32 @@ Future<TestApp> openWho(WidgetTester t, TestApp app) async {
 }
 
 void main() {
+  testPhone('lists that fail to load say so with Try again at once', (t) async {
+    var down = true;
+    final app = studentHolidayApp(
+      fails: (o) =>
+          down &&
+          const {
+            '/api/v1/coach/students',
+            '/api/v1/coach/holidays',
+            '/api/v1/coach/student_holidays',
+          }.contains(o.path),
+    );
+    await openWho(t, app);
+    // One for the students, one for the holidays already set.
+    expect(find.text('Try again'), findsNWidgets(2));
+    // Asked once: tried again on its own, it showed a spinner for 40 seconds.
+    expect(app.requestsTo('GET', '/api/v1/coach/students'), hasLength(1));
+    app.container.read(routerProvider).push(Routes.holidays);
+    await t.pumpAndSettle();
+    expect(find.text('Try again'), findsOneWidget);
+    expect(app.requestsTo('GET', '/api/v1/coach/holidays'), hasLength(1));
+    down = false;
+    await t.tap(find.text('Try again'));
+    await t.pumpAndSettle();
+    expect(find.text('Try again'), findsNothing);
+  });
+
   testPhone('Daniel sets Chloe a holiday and waives the late charge', (
     t,
   ) async {

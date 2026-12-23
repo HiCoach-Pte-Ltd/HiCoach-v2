@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
 import '../../core/api/api_error.dart';
+import '../../core/models/json_fields.dart';
 import '../home/home_controller.dart';
 import '../lesson/reschedule_options.dart' show isoDate;
 import '../schedule/schedule_controller.dart';
@@ -184,7 +185,7 @@ class HolidayChangeController extends Notifier<HolidayChangeDraft> {
         ? await api.delete(_path())
         : await api.patch(_path(), body: _dates());
     final done = _parse(json);
-    if (done.done == null) throw _unexpected;
+    if (done.done == null) throw unexpectedAnswer;
     if (ref.mounted) {
       state = state.copy(done: done);
       // Lessons come back to, or leave, Schedule and Home.
@@ -197,17 +198,6 @@ class HolidayChangeController extends Notifier<HolidayChangeDraft> {
     return done;
   }
 
-  static const _unexpected = ApiError(
-    'unexpected_response',
-    'The server sent something the app does not understand.',
-    200,
-  );
-
-  HolidayChange _parse(Map<String, dynamic> json) {
-    try {
-      return HolidayChange.fromJson(json);
-    } on FormatException {
-      throw _unexpected;
-    }
-  }
+  HolidayChange _parse(Map<String, dynamic> json) =>
+      readAnswer(() => HolidayChange.fromJson(json));
 }

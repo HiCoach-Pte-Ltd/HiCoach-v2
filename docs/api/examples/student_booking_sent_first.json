@@ -20,7 +20,7 @@
     },
     "alerts": [],
     "approve": null,
-    "lines": ["If someone else is confirmed for this time first, you'll be told and can pick another time."],
+    "lines": ["Daniel has until Sun 13 Dec, 8:00 am to answer. If someone else is confirmed for this time first, you'll be told and can pick another time."],
     "rows": [
       { "label": "Place", "value": "Agree with Daniel", "maps_url": null },
       { "label": "Price", "value": "S$80", "maps_url": null }

@@ -7,12 +7,14 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/widgets/page_band.dart';
+import '../../core/widgets/typed_text.dart';
 import 'setup_controller.dart';
 
 /// Leaves a set-up step: back to where the coach came from (the path or
-/// Home), or the path when the step was opened directly.
-void leaveSetupStep(BuildContext context) =>
-    context.canPop() ? context.pop() : context.go(Routes.setup);
+/// Home), or the path when the step was opened directly. [skipped] tells the
+/// path to offer the step after this one.
+void leaveSetupStep(BuildContext context, {bool skipped = false}) =>
+    context.canPop() ? context.pop(skipped) : context.go(Routes.setup);
 
 /// The step was opened from Settings (`Routes.fromSettings`): it has no
 /// step count or Skip, and saving goes back to Settings.
@@ -68,7 +70,10 @@ class SetupStepScaffold extends ConsumerWidget {
                     ),
                   HcBandButton(
                     'Skip',
-                    onPressed: () => leaveSetupStep(context),
+                    onPressed: () => TypedText.of(context)?.leave(
+                      context,
+                      () => leaveSetupStep(context, skipped: true),
+                    ),
                   ),
                 ],
               ),
@@ -104,7 +109,7 @@ class SetupLoading extends StatelessWidget {
         spacing: HiCoachShape.space16,
         children: [
           Text(
-            "Couldn't load this step.",
+            "Couldn't load this page.",
             style: HiCoachText.bodyStrong.copyWith(color: c.ink),
           ),
           OutlinedButton(onPressed: onRetry, child: const Text('Try again')),

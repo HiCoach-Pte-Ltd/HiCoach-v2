@@ -28,6 +28,7 @@ class RemindersRunTest < ActiveSupport::TestCase
       assert_equal [ [ "reminder", "3 requests are waiting for your answer",
                        "The soonest: booking request for James Wu's lesson on Tue 15 Dec, 6:00 pm.", "/schedule?show=requests", true, "requests" ] ],
                    fake.sent.map { words(_1.last) }.uniq
+      assert_equal [ lessons(:james_wu_request).answer_by ], fake.sent.map { _1.last.expires_at }.uniq, "until the soonest runs out"
       assert_equal [ [ "reminder", true, "sent" ] ] * 2, PushMessage.where(user: daniel).pluck(:kind, :alarm, :outcome)
 
       run_at("2026-12-14 08:01")

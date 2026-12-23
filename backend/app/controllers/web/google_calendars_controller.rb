@@ -7,7 +7,7 @@ module Web
   #   (GoogleCalendar.finish_code), and the app finishes with its own sign-in.
   # A coach goes to the coach app's calendar screen, a student (anyone without a coach profile) to their
   # Google Calendar page (/account/calendar) or the app's screen for it; each puts the result in words:
-  #   connected, cancelled (they said no on Google's page), not_allowed (they unticked a box),
+  #   connected (connected_soon or connected_left when the account it replaced still has lessons), cancelled (they said no on Google's page), not_allowed (they unticked a box),
   #   expired (the link was older than 15 minutes, or not ours), other_login (this browser isn't signed
   #   in as whoever asked) or unavailable.
   # Someone who started in the phone app goes to a small page that opens the app again (#phone): a

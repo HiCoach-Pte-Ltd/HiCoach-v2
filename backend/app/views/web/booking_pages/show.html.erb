@@ -36,6 +36,15 @@
     <p class="web-notice" role="status"><%= flash[:report_sent] %></p>
   <% end %>
   <%= render "refused" unless error_at %>
+  <% if (line = @page.old_app_line) %>
+    <div class="web-box">
+      <p><%= line %></p>
+      <%= form_with url: "/auth", method: :delete do %>
+        <%= hidden_field_tag :return_to, request.path, id: nil %>
+        <button type="submit" class="web-button web-button-secondary">Sign out</button>
+      <% end %>
+    </div>
+  <% end %>
 
   <% if @page.classes.any? %>
     <section class="web-section web-classes" aria-labelledby="book-classes">
@@ -77,7 +86,7 @@
       <%= render "length_script" %>
     <% else %>
       <%= form_with url: @page.book_path, method: :post, class: "web-sheet web-book-form", html: { hidden: !form_shown },
-                    data: { book_form: true, max: @page.max_times, money: @page.money_path, money_general: @page.money_line,
+                    data: { book_form: true, keep: current_user.id, max: @page.max_times, money: @page.money_path, money_general: @page.money_line,
                             sending: @page.asking_sending } do %>
         <% if @custom %>
           <%= render "custom_picked", custom: @custom %>
@@ -130,7 +139,7 @@
           <label class="web-field">
             <span class="web-label"><%= @page.child_name_label %></span>
             <input type="text" id="book-child-name" name="child_name" maxlength="<%= @page.child_name_max %>" autocomplete="off" value="<%= kept["child_name"] %>"<%= refused.("book-child-name") %>>
-            <span class="web-hint">Only if you chose "A new child".</span>
+            <noscript><span class="web-hint">Only if you chose "A new child".</span></noscript>
           </label>
           <%= render "field_error" if error_at == "book-child-name" %>
           <label class="web-field">
@@ -350,7 +359,9 @@
     <% end %>
     <% unless @custom %>
       <%= render "starts_script" %>
+      <%= render "web/shared/ticked_script" %>
     <% end %>
+    <%= render "web/shared/keep_script" %>
     </div>
   <% end %>
 

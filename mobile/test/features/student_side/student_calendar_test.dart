@@ -31,6 +31,10 @@ const _google = 'https://accounts.google.com/o/oauth2/v2/auth?state=s';
 const _results = {
   'connected':
       'Google Calendar connected. Your lessons appear in it within a minute.',
+  'connected_left':
+      'Google Calendar connected, but your coming lessons may still be in the '
+      'Google account you used before too. To remove them, delete the calendar '
+      "called HiCoach in that account's Google Calendar.",
   'cancelled': 'Nothing was connected. You can connect any time.',
 };
 
@@ -225,6 +229,14 @@ void main() {
     final app = await _onCalendar(t, _app(), '?calendar=connected');
     expect(_reads(app), ['connected']);
     expect(find.text(_results['connected']!), findsOneWidget);
+  });
+
+  testPhone('another Google account with lessons still in the first: opened '
+      'from Google\'s return, the screen says so', (t) async {
+    final app = await _onCalendar(t, _app());
+    await _openAppLink(t, app, 'my/account/calendar?calendar=connected_left');
+    expect(_reads(app).last, 'connected_left');
+    expect(find.text(_results['connected_left']!), findsOneWidget);
   });
 
   testPhone('nothing connected: the status as the heading and the connect '

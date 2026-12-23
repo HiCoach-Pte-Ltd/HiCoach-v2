@@ -170,8 +170,8 @@ void main() {
       r'S$955 · S$95.50 an hour',
       'Use it by',
       '11 Dec 2027',
-      "It pays for your tennis lessons with Daniel, of any length, until it is "
-          "used up. It can't be used for group classes. Credit you haven't used "
+      "It pays for your tennis lessons in person with Daniel, of any length, "
+          "until it is used up. It can't be used for group classes. Credit you haven't used "
           "by 11 Dec 2027 is lost, and it can't be refunded.",
       'Renew automatically',
       _hint,
@@ -519,6 +519,9 @@ void main() {
       expect(_at(app), Routes.studentCard);
       expect(sharing.opened, isEmpty);
       expect(app.requestsTo('POST', _buyPath), isEmpty);
+      app.container.read(routerProvider).pop(true);
+      await t.pumpAndSettle();
+      expect(find.text('Your card is saved.'), findsOneWidget);
     });
 
     testPhone("a login HiCoach stopped: the line, and HiCoach's WhatsApp chat", (

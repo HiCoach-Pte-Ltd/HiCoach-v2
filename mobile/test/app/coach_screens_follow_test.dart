@@ -1,6 +1,8 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/app/providers.dart';
 import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/core/api/api_error.dart';
 import 'package:hi_coach/core/auth/token_store.dart';
 import 'package:hi_coach/core/push/push_phone.dart';
 import 'package:hi_coach/features/schedule/schedule_controller.dart';
@@ -73,6 +75,9 @@ TestApp _app({
   ResponseBody? Function(RequestOptions)? reply,
 }) => TestApp(
   token: 'saved',
+  // Just after a quarter of an hour: the app reads its open screens again just
+  // after each one (AppFrame), whatever the time a test runs.
+  now: DateTime.utc(2026, 12, 12, 1),
   alarm: alarm,
   lastSide: InMemoryTokenStore()..write('coach'),
   reply: (o) =>
@@ -119,6 +124,8 @@ TestApp _app({
         ),
         '$_api/wallet' => jsonReply(200, _example('coach_wallet')),
         '$_api/packages' => jsonReply(200, _example('coach_packages')),
+        '$_api/promo_codes' => jsonReply(200, _example('coach_promo_codes')),
+        '$_api/holidays' => jsonReply(200, _example('coach_holidays')),
         '/api/v1/notifications' => jsonReply(200, _example('notifications')),
         '/api/v1/notifications/unread' ||
         '$_api/conversations/unread' => jsonReply(200, {'unread': 0}),
@@ -156,6 +163,28 @@ Future<void> _awayAndBack(WidgetTester t) async {
 }
 
 int _asked(TestApp app, String path) => app.requestsTo('GET', path).length;
+
+const _changed = '$_api/lessons/$_lesson/cancellation';
+
+/// The answer to [_changed] never comes.
+ResponseBody? _loses(RequestOptions o) => o.path != _changed
+    ? null
+    : throw DioException.receiveTimeout(
+        timeout: const Duration(seconds: 15),
+        requestOptions: o,
+      );
+
+/// Sends [_changed], which fails.
+Future<void> _change(WidgetTester t, TestApp app) async {
+  Object? error;
+  app.container.read(apiClientProvider).post(_changed).then((_) {}).catchError((
+    Object e,
+  ) {
+    error = e;
+  });
+  await t.pumpAndSettle();
+  expect(error, isA<ApiError>());
+}
 
 void main() {
   for (final (name, address, paths) in _screens) {
@@ -200,6 +229,18 @@ void main() {
       await readsAgain(t, app, () => _awayAndBack(t));
     });
 
+    // The server may have done it: a lesson cancelled so left the lesson's own
+    // page only, and stayed on Schedule and Home.
+    if (address != Routes.messages && address != Routes.notices) {
+      _testPhone('$name is read again when the answer to a change is lost', (
+        t,
+      ) async {
+        final app = _app(reply: _loses);
+        await _open(t, app, address);
+        await readsAgain(t, app, () => _change(t, app));
+      });
+    }
+
     _testPhone('$name is read again on coming back to it', (t) async {
       final app = _app();
       await _open(t, app, address);
@@ -210,6 +251,40 @@ void main() {
         router.go(address);
         await t.pumpAndSettle();
       });
+    });
+  }
+
+  // The lists a change is made on, which no push reads again.
+  for (final (name, address, path) in [
+    ('Promo codes', Routes.settingsPromoCodes, '$_api/promo_codes'),
+    ('Your holidays', Routes.holidays, '$_api/holidays'),
+  ]) {
+    _testPhone('$name is read again when the answer to a change is lost', (
+      t,
+    ) async {
+      final app = _app(reply: _loses);
+      await _open(t, app, address);
+      final before = _asked(app, path);
+      expect(before, greaterThan(0));
+      await _change(t, app);
+      expect(_asked(app, path), before + 1);
+    });
+  }
+
+  // Nothing changed, so a court with bad signal isn't asked for more.
+  for (final (why, reply) in <(String, ResponseBody? Function(RequestOptions))>[
+    ('never left the phone', (o) => o.path == _changed ? offline(o) : null),
+    (
+      'was refused',
+      (o) => o.path == _changed ? errorReply(409, 'not_cancellable') : null,
+    ),
+  ]) {
+    _testPhone('Schedule is left alone when a change $why', (t) async {
+      final app = _app(reply: reply);
+      await _open(t, app, Routes.schedule);
+      final before = _asked(app, '$_api/schedule');
+      await _change(t, app);
+      expect(_asked(app, '$_api/schedule'), before);
     });
   }
 
@@ -229,6 +304,34 @@ void main() {
     await t.pumpAndSettle();
     expect(_asked(app, '$_api/reviews'), before + 1);
   });
+
+  _testPhone(
+    'the cancelled lessons are read again when a student cancels one',
+    (t) async {
+      final phone = FakePushPhone(asked: true);
+      final app = _app(
+        phone: phone,
+        reply: (o) => o.path == '$_api/lessons'
+            ? jsonReply(200, _example('coach_lessons'))
+            : null,
+      );
+      await _open(t, app, Routes.schedule);
+      await t.tap(find.text('Cancelled'));
+      await t.pumpAndSettle();
+      final before = _asked(app, '$_api/lessons');
+      expect(before, greaterThan(0));
+      phone.arrive(
+        const PushNotice(
+          kind: 'lesson_cancelled_by_student',
+          address: '/lessons/$_lesson',
+          channel: 'other',
+          login: 'u1',
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(_asked(app, '$_api/lessons'), before + 1);
+    },
+  );
 
   // Taking a request back sends the coach nothing: the app's own check of the
   // requests, once a minute, is what finds out.

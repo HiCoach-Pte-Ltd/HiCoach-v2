@@ -1,7 +1,7 @@
-# Four emails to Airwallex, ready to send
+# Five emails to Airwallex, ready to send
 
 Drafts for Joshua (23 Dec 2026). Copy one, fill in what stands in `[SQUARE BRACKETS]`, and send it. Nothing in HiCoach sends them.
-The email about moving the saved cards is a fifth one, in `joshua-steps.md`, Q.
+The email about moving the saved cards is a sixth one, in `joshua-steps.md`, Q.
 
 ## Before you send
 
@@ -9,7 +9,7 @@ The email about moving the saved cards is a fifth one, in `joshua-steps.md`, Q.
    - `[NAME]`: your contact at Airwallex.
    - `[ACCOUNT ID]`: open `https://www.airwallex.com/app` and sign in. Go to **Settings → Account details**. It is under **Account
      Information**. Take the account ID and not the organisation ID. It isn't a key: it only says which account you mean.
-2. **Send each one as a new email,** from your HiCoach address to the address your contact at Airwallex writes to you from. All four
+2. **Send each one as a new email,** from your HiCoach address to the address your contact at Airwallex writes to you from. All five
    can go on the same day. They are separate so that each gets its own answer.
 3. **Never add** an API key, a webhook's secret, a password, a card number, or a coach's or student's name.
 4. **No answer after a few working days?** Sign in at `https://www.airwallex.com/app` and paste the same words into the chat there.
@@ -22,10 +22,11 @@ email you send: "Is our account approved for taking payments and for sending pay
 
 | | Asks for | What the answer unlocks | How urgent |
 |---|---|---|---|
-| 1 | The price of nine things | Knowing what HiCoach keeps of each payment. HiCoach's own fee doesn't change by it | Before the first real payment |
+| 1 | The price of nine things, and one question about refunds | Knowing what HiCoach keeps of each payment, and whether it sees a refund you make by hand. HiCoach's own fee doesn't change by it | Before the first real payment |
 | 2 | A written yes to how HiCoach takes and pays out money | The first real payment and the first real payout. Both wait for it | **Send this one first** |
 | 3 | HICOACH on card statements | Students recognise the payment, so fewer of them ask their bank about it. Nothing is left to build | Before the first real payment |
 | 4 | Whether the account is ready for Apple Pay, Google Pay and PayNow on hicoach.app | Switching the three on once the live server is up (`live.md`, "Jobs on"). Cards work without them | The least: any time before then |
+| 5 | What the card form in the Android app sends | The last ticks on Google's Data safety form. Airwallex has a page about this for the iPhone, and none was found for Android | Before the app is sent to Google Play |
 
 ## 1. What things cost
 
@@ -50,6 +51,8 @@ email you send: "Is our account approved for taking payments and for sending pay
 > 9. A payout in Singapore dollars to a bank account in Singapore.
 >
 > Is GST added to any of these?
+>
+> When somebody refunds a payment in Airwallex's web app, is that refund in the list of the payment's refunds that the API returns?
 >
 > Thank you,
 > `[YOUR NAME]`
@@ -114,6 +117,29 @@ from `docs/requirements.md` ("Payouts and earnings"). If a line isn't how you de
 > Is our account ready for all three, with hicoach.app as the website you hold for us? If something is missing, please tell me what.
 >
 > I'll add the website's address for Apple Pay myself, under Payments, when our new payment pages are online.
+>
+> Thank you,
+> `[YOUR NAME]`
+> HiCoach
+
+## 5. What the card form sends from an Android phone
+
+> **Subject:** Google Play's Data safety form: what your Android card form collects
+>
+> Hi `[NAME]`,
+>
+> HiCoach is a Singapore app where students book and pay sports coaches. Our account ID is `[ACCOUNT ID]`.
+>
+> Our Android app shows your card screen, from your Flutter package airwallex_payment_flutter 0.4.0, with your Android library 6.11.0.
+> Google Play asks us to say what data the app collects, also through your library. You have a page about this for iPhones. Is there one
+> for Android?
+>
+> If not, could you answer four questions?
+>
+> 1. Which of Google's data types does the library collect? From its code we expect "Device or other IDs" and "App interactions".
+> 2. When something goes wrong, it sends you an error. Does that count as "Crash logs", as "Diagnostics", or as neither?
+> 3. Is each of them used for "Analytics", for "Fraud prevention, security and compliance", or for both?
+> 4. Do you handle all of it only for us, as our service provider, or also for purposes of your own?
 >
 > Thank you,
 > `[YOUR NAME]`

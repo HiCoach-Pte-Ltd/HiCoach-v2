@@ -67,7 +67,8 @@ Future<bool> askBeforeAppleGoes(
 
 /// "Use Apple Calendar" (or "Use this iPhone", [replace]): asks first in the
 /// `replace_google` sheet when Google Calendar is connected
-/// ([googleConnected]), then iOS's question when iOS hasn't asked yet
+/// ([googleConnected]), or in the other iPhone's before it leaves that one,
+/// then iOS's question when iOS hasn't asked yet
 /// ([asking] is told while it shows), and calls [turnOn] with full access
 /// only, also when the person has left the screen meanwhile. Refused or "Add
 /// events only" stops there, for the screen to say so (it reads
@@ -85,6 +86,8 @@ Future<String?> useAppleCalendar(
   if (googleConnected && !replacing) {
     if (!await askFirst(context, apple.replaceGoogle)) return null;
     replacing = true;
+  } else if (apple.otherIphone?.replace case final words? when replacing) {
+    if (!await askBeforeAppleGoes(context, apple, words)) return null;
   }
   final phone = container.read(phoneCalendarProvider);
   var access = await phone.access();

@@ -16,6 +16,9 @@
         <h1 class="web-chat-name"><%= name %></h1>
         <% if reply_line %><p class="web-chat-reply"><%= reply_line %></p><% end %>
       </div>
+      <% if @chat.can_book? %>
+        <a class="web-chat-book" href="/<%= @coach.slug %>">Book<span class="web-sr"> a lesson with <%= first %></span></a>
+      <% end %>
       <%# Nothing to report or block until there is a chat. %>
       <% if @chat.conversation %>
         <button type="button" class="web-chat-menu" popovertarget="chat-menu"><%= icon(:more) %><span class="web-sr"><%= Chat::StudentView::MENU_LABEL %></span></button>
@@ -46,6 +49,9 @@
       <% elsif @chat.blocked %>
         <div class="web-chat-blocked"><p><%= @chat.blocked_line %></p></div>
       <% else %>
+        <% unless told_on_phone? %>
+          <p class="web-hint">HiCoach doesn't email you about new messages. <%= first %>'s replies show here. To be told at once, <a href="<%= WebAddress.site("get") %>" target="_blank" rel="noopener"><%= Student::AnswerLine::GET_APP %></a>.</p>
+        <% end %>
         <%# A refused message comes back with what was typed still in the box. %>
         <%= form_with url: "#{page_path}/messages", method: :post, class: "web-chat-write", id: "chat-write" do %>
           <label class="web-chat-label" for="chat-text"><%= @chat.write_label %></label>
@@ -128,6 +134,12 @@
       target.style.scrollMarginBottom = below + "px";
       target.scrollIntoView({ block: "end" });
     }
+
+    // Anyone can have sent a link: another site opens once the person has read its address in full and says so.
+    document.addEventListener("click", function (e) {
+      var link = e.target.closest && e.target.closest("a[data-asks]");
+      if (link && !window.confirm("Open this link?\n\n" + link.textContent)) e.preventDefault();
+    });
 
     // Whether the end of the messages is in view, or nearly. Further up, someone is reading what was said before.
     function atEnd() {

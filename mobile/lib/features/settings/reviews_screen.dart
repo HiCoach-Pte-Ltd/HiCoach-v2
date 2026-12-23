@@ -79,7 +79,7 @@ class _ReviewsScreenState extends ConsumerState<ReviewsScreen> {
     return HcInnerPage(
       band: HcPageBand(
         onBack: () => leavePage(context, Routes.settings),
-        title: page?.title,
+        title: page?.title ?? 'Reviews',
       ),
       onRefresh: () => ref.refresh(coachOwnReviewsProvider.future),
       fill: page == null && error == null

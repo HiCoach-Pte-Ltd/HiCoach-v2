@@ -227,6 +227,37 @@ void main() {
     expect(find.text('Connected as $_main'), findsOneWidget);
   });
 
+  for (final (result, line) in [
+    (
+      'connected_left',
+      'Google Calendar connected, but your coming lessons may still be in '
+          'the Google account you used before too. To remove them, delete the '
+          "calendar called HiCoach in that account's Google Calendar.",
+    ),
+    (
+      'connected_soon',
+      'Google Calendar connected. Your coming lessons are also still in the '
+          'Google account you used before. HiCoach takes them out once Google '
+          'answers.',
+    ),
+  ]) {
+    testPhone('another Google account with lessons still in the first '
+        '($result): the screen says so until the coach disconnects', (t) async {
+      final calendar = _calendar();
+      final app = _app(
+        calendar,
+        finish: () => jsonReply(200, {'result': result}),
+      );
+      await _open(t, app, '?finish_code=sealed');
+      expect(find.text(line), findsOneWidget);
+
+      calendar.addAll(_calendar(connected: false));
+      app.container.invalidate(calendarProvider);
+      await t.pumpAndSettle();
+      expect(find.text(line), findsNothing);
+    });
+  }
+
   testPhone('an answer someone else asked for connects nothing, and says so', (
     t,
   ) async {
@@ -343,7 +374,13 @@ void main() {
       final calendar = _calendar()..['calendars'] = <Object?>[];
       await _open(t, _app(calendar));
       expect(find.text('Connected as $_main'), findsOneWidget);
-      expect(find.byKey(const ValueKey('calendar-none')), findsOneWidget);
+      expect(
+        find.text(
+          'This Google account has no calendars of its own, so no busy times '
+          'block lesson times.',
+        ),
+        findsOneWidget,
+      );
       expect(find.text('Calendars that block lesson times'), findsNothing);
       expect(
         find.text('Busy times are checked every 15 minutes.'),
@@ -410,7 +447,21 @@ void main() {
     final app = _app(_calendar(), sharing: sharing);
     await _open(t, app);
 
-    expect(find.textContaining('a calendar called HiCoach'), findsOneWidget);
+    expect(
+      find.text(
+        'Your lessons and group classes go into a calendar called HiCoach in '
+        'your Google Calendar. Move or cancel them here in HiCoach: a lesson '
+        'deleted or moved there is put back.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.text(
+        "Using Apple's Calendar app on an iPhone? Switch the HiCoach calendar "
+        "on once, on Google's page.",
+      ),
+      findsOneWidget,
+    );
     await t.ensureVisible(find.byKey(const ValueKey('calendar-apple')));
     await t.tap(find.byKey(const ValueKey('calendar-apple')));
     await t.pumpAndSettle();

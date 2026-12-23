@@ -7,6 +7,7 @@ import 'package:hi_coach/core/auth/session_controller.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_api.dart';
+import '../../support/page_band.dart';
 
 const _ask = '/api/v1/password_resets';
 const _finish = '/api/v1/password_resets/finish';
@@ -35,7 +36,8 @@ Future<void> _open(WidgetTester t, {String email = ''}) async {
 
 Future<void> _askForCode(WidgetTester t) async {
   // With large text the button is further down the page.
-  await t.ensureVisible(find.text('Email me a code'));
+  await t.ensureVisible(find.text('Email me a code', skipOffstage: false));
+  await t.pumpAndSettle();
   await t.tap(find.text('Email me a code'));
   await t.pumpAndSettle();
 }
@@ -47,6 +49,25 @@ Future<void> _fill(WidgetTester t, String code, String password) async {
 }
 
 void main() {
+  testWidgets('who signed up with Google or Apple is sent on: back on a phone, '
+      'to the phone app from a browser', (t) async {
+    for (final (web, way) in [
+      (false, 'Go back and continue with Google or Apple.'),
+      (true, 'Sign in on the HiCoach app on your phone.'),
+    ]) {
+      await t.pumpWidget(const SizedBox());
+      await TestApp(reply: _ok, web: web).pump(t);
+      await _open(t, email: 'mei@example.com');
+      await _askForCode(t);
+      expect(
+        find.text(
+          'Signed up with Google or Apple? There is no password to set. $way',
+        ),
+        findsOneWidget,
+      );
+    }
+  });
+
   testWidgets('the email typed at sign-in is carried over and asked about', (
     t,
   ) async {
@@ -64,12 +85,18 @@ void main() {
     expect(find.text('Set a new password'), findsOneWidget);
     expect(
       find.text(
-        'If Mei@Example.com has a HiCoach password, a code is on its way to '
-        'it. The code lasts 15 minutes.',
+        'If Mei@Example.com has a HiCoach password, HiCoach emails a code to '
+        'it. Each code lasts 15 minutes.',
       ),
       findsOneWidget,
     );
-    expect(find.text('8 digits.'), findsOneWidget);
+    expect(
+      find.text(
+        '8 digits. The email can take a few minutes. Look in your spam folder '
+        'too.',
+      ),
+      findsOneWidget,
+    );
     expect(find.text('8 characters or more.'), findsOneWidget);
   });
 
@@ -80,12 +107,41 @@ void main() {
     final router = app.container.read(routerProvider);
     router.go(Routes.signInForgot);
     await t.pumpAndSettle();
-    await t.tap(find.byType(BackButton));
+    expectPageBand('Forgot password');
+    await t.tap(find.byTooltip('Back'));
     await t.pumpAndSettle();
     expect(router.state.uri.toString(), Routes.signInEmail);
-    await t.tap(find.byType(BackButton));
+    await t.tap(find.byTooltip('Back'));
     await t.pumpAndSettle();
     expect(router.state.uri.toString(), Routes.signIn);
+  });
+
+  testWidgets('what is not a full email is said at once, and no code is '
+      'waited for', (t) async {
+    final app = TestApp(reply: _ok);
+    await app.pump(t);
+    await _open(t);
+    for (final typed in [
+      'mei',
+      '@example.com',
+      'mei@',
+      'mei tan@example.com',
+    ]) {
+      await t.enterText(find.byType(TextField), typed);
+      await t.pump();
+      await _askForCode(t);
+      expect(
+        find.text('Enter a full email, like name@example.com.'),
+        findsOneWidget,
+        reason: typed,
+      );
+    }
+    expect(app.adapter.requests, isEmpty);
+
+    await t.enterText(find.byType(TextField), 'mei@example.com');
+    await t.pump();
+    await _askForCode(t);
+    expect(find.text('Set a new password'), findsOneWidget);
   });
 
   testWidgets('nothing is sent without an email, and the button waits while '
@@ -204,6 +260,8 @@ void main() {
     await _open(t, email: 'mei@example.com');
     await _askForCode(t);
     await _fill(t, '123', '');
+    await t.ensureVisible(find.text('Send a new code'));
+    await t.pumpAndSettle();
     await t.tap(find.text('Send a new code'));
     await t.pumpAndSettle();
 
@@ -223,14 +281,43 @@ void main() {
     await _open(t, email: 'mei@example.com');
     await _askForCode(t);
 
-    await t.tap(find.byType(BackButton));
+    await t.tap(find.byTooltip('Back'));
     await t.pumpAndSettle();
     expect(find.text('Email me a code'), findsOneWidget);
     expect(find.text('mei@example.com'), findsOneWidget);
 
-    await t.tap(find.byType(BackButton));
+    await t.tap(find.byTooltip('Back'));
     await t.pumpAndSettle();
     expect(find.text('Sign in with email'), findsOneWidget);
+  });
+
+  testWidgets('who left the screen comes back to the box for the code, with no '
+      'second code asked for', (t) async {
+    final app = TestApp(reply: _ok);
+    await app.pump(t);
+    final router = app.container.read(routerProvider);
+    await _open(t, email: 'mei@example.com');
+    expect(find.text('I have a code already'), findsNothing);
+    await _askForCode(t);
+    // The whole screen, as the phone's own back does.
+    router.go(Routes.signIn);
+    await t.pumpAndSettle();
+    await _open(t, email: 'mei@');
+
+    await t.tap(find.text('I have a code already'));
+    await t.pumpAndSettle();
+    expect(find.text('Set a new password'), findsOneWidget);
+    await _fill(t, '12345678', 'new-secret-pw');
+    await t.tap(find.text('Set password and sign in'));
+    await t.pumpAndSettle();
+
+    expect(app.requestsTo('POST', _ask), hasLength(1));
+    expect(
+      app.requestsTo('POST', _finish).single.data['email'],
+      'mei@example.com',
+    );
+    final session = app.container.read(sessionControllerProvider.notifier);
+    expect(session.passwordCodeAsked, isNull);
   });
 
   testWidgets('the fields ask for a number pad, the emailed code and a new '

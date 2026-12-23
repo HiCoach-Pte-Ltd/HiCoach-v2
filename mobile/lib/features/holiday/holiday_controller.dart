@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
 import '../../core/api/api_error.dart';
+import '../../core/models/json_fields.dart';
 import '../home/home_controller.dart';
 import '../lesson/reschedule_options.dart' show isoDate;
 import '../schedule/schedule_controller.dart';
@@ -124,13 +125,7 @@ class HolidayController extends Notifier<HolidayDraft> {
           body: {'starts_on': isoDate(from), 'ends_on': isoDate(to)},
         );
     final done = _parse(json);
-    if (done.done == null) {
-      throw const ApiError(
-        'unexpected_response',
-        'The server sent something the app does not understand.',
-        200,
-      );
-    }
+    if (done.done == null) throw unexpectedAnswer;
     if (ref.mounted) {
       state = HolidayDraft(
         from: from,
@@ -149,15 +144,6 @@ class HolidayController extends Notifier<HolidayDraft> {
     return done;
   }
 
-  HolidayPreview _parse(Map<String, dynamic> json) {
-    try {
-      return HolidayPreview.fromJson(json);
-    } on FormatException {
-      throw const ApiError(
-        'unexpected_response',
-        'The server sent something the app does not understand.',
-        200,
-      );
-    }
-  }
+  HolidayPreview _parse(Map<String, dynamic> json) =>
+      readAnswer(() => HolidayPreview.fromJson(json));
 }

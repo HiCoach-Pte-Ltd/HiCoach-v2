@@ -195,6 +195,10 @@ class RescheduleOptions {
   final String lengthLine;
   final List<PickerDay> days;
 
+  /// The coach has set no weekly hours: they repeat, so a whole week of days
+  /// off means none at all.
+  bool get noHours => days.length == 7 && days.every((d) => d.dayOff);
+
   /// When none of the days has a free time, the first later date that has one.
   final DateTime? nextFreeDate;
 

@@ -25,10 +25,12 @@ module Series
 
         week.update!(status: "skipped", reason: reason, starts_at: nil, ends_at: nil,
                      lesson: lesson || week.lesson, coach_holiday: holiday)
+        # A week skipped because its new time is taken had its lesson at the old one.
+        starts_at, ends_at = (lesson || occurrence).then { [ _1.starts_at.in_time_zone, _1.ends_at.in_time_zone ] }
         if tell
           Notify.record(user: series.payer, kind: "week_skipped", lesson: lesson, series: series,
-                        data: { date: occurrence.starts_at.to_date.iso8601, starts_at: occurrence.starts_at.iso8601,
-                                ends_at: occurrence.ends_at.iso8601, reason: reason,
+                        data: { date: starts_at.to_date.iso8601, starts_at: starts_at.iso8601,
+                                ends_at: ends_at.iso8601, reason: reason,
                                 usual_date: occurrence.usual_starts_at.to_date.iso8601 })
         end
         week

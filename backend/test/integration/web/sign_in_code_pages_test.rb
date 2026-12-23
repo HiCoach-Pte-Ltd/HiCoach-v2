@@ -44,6 +44,14 @@ class WebSignInCodePagesTest < ActionDispatch::IntegrationTest
     response.body.include?("Signed in as Tom Lee")
   end
 
+  test "with Google's or Apple's keys out of reach the page says which sign-in isn't available" do
+    down = ->(*, **) { raise Identity::ProviderUnavailable }
+    Identity::GoogleToken.stub(:verify, down) { post "/auth/google", params: { credential: "x" }, as: :json }
+    assert_equal "Google sign-in isn't available right now. Try again in a minute.", response.parsed_body["error"]
+    Identity::AppleToken.stub(:verify, down) { post "/auth/apple", params: { id_token: "x" }, as: :json }
+    assert_equal "Apple sign-in isn't available right now. Try again in a minute.", response.parsed_body["error"]
+  end
+
   test "the sign-in form carries the hidden form that asks for a code, back to the same page" do
     get "/home"
     assert_select "form#sign-in-code[action='/auth/code'][hidden] input[type=hidden][name=return_to][value='/home']", count: 1
@@ -65,8 +73,8 @@ class WebSignInCodePagesTest < ActionDispatch::IntegrationTest
     assert_equal "noindex, nofollow", response.headers["X-Robots-Tag"]
     assert_select "title", "Enter your code · HiCoach"
     assert_select "h1", "Enter the code from your email"
-    assert_select "p[role=status]", /Your Google account is linked to a HiCoach account under another email address.\s+A code is on its way to t•••@o•••.example.\s+The code lasts 15 minutes./
-    assert_select "p", /You do this once. After that, Google signs you in straight away.\s+Can't open that inbox\? Go back and sign in with your email and password./
+    assert_select "p[role=status]", /Your Google account is linked to a HiCoach account under another email address.\s+HiCoach emails a code to t•••@o•••.example.\s+Each code lasts 15 minutes./
+    assert_select "p", /You do this once. After that, Google signs you in straight away.\s+Can't open that inbox\? Go back and sign in with your email and password,\s+or write to hello@hicoach.app./
     # For someone new whose Google account v1 held for another person: the way on, in words.
     assert_select "p", /New to HiCoach, and that address isn't yours\?\s+Go back and start with a different Google or Apple account./
     # Back, in the band, is a button: it also drops the waiting sign-in from this browser.
@@ -74,7 +82,7 @@ class WebSignInCodePagesTest < ActionDispatch::IntegrationTest
     assert_select "header.web-head form[action='/auth/confirm'] input[name=return_to][value='/home']", count: 1
     assert_select "header.web-head form[action='/auth/confirm'] button[type=submit]", "Back"
     assert_select "form.web-form[action='/auth/confirm'] input[name=code][required][autocomplete=one-time-code][inputmode=numeric]:not([maxlength])[aria-describedby=code-rule]"
-    assert_select "#code-rule", "8 digits."
+    assert_select "#code-rule", "8 digits. The email can take a few minutes. Look in your spam folder too."
     assert_select "form.web-form[action='/auth/confirm'] button[type=submit]", "Sign in"
     assert_select "form.web-form[action='/auth/confirm'] input[name=return_to][value='/home']", count: 1
     refute_includes response.body, TOM
@@ -110,7 +118,7 @@ class WebSignInCodePagesTest < ActionDispatch::IntegrationTest
     finish(emailed_code == "11111111" ? "22222222" : "11111111")
     assert_redirected_to "/auth/confirm?return_to=%2Fhome"
     follow_redirect!
-    assert_select "p.web-error[role=alert]", "That code is not right or has run out. Ask for a new one."
+    assert_select "p.web-error[role=alert]", "That code is not right or has run out. Type the one from the newest email, or ask for a new one."
     refute signed_in_as_tom?
     assert_nil @tom.reload.google_uid
   end
@@ -299,7 +307,7 @@ class WebSignInCodePagesTest < ActionDispatch::IntegrationTest
       assert_redirected_to "/auth/confirm?return_to=%2Fhome"
       ask
       follow_redirect!
-      assert_select "p.web-error[role=alert]", "That is the most codes for one email in a day. Try again tomorrow."
+      assert_select "p.web-error[role=alert]", "That is the most codes for one email in a day. The newest one works for 15 minutes. After that, try again tomorrow."
       post "/api/v1/sign_in_codes", params: { confirmation: note }, as: :json
       assert_response :too_many_requests
     end

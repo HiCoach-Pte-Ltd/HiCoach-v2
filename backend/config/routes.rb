@@ -208,7 +208,9 @@ Rails.application.routes.draw do
           post :invite_done
         end
         resource :settings, only: %i[show update], format: false
-        resource :weekly_hours, only: %i[show update], format: false
+        resource :weekly_hours, only: %i[show update], format: false do
+          delete "other_dates/:date", action: :use_usual, on: :collection
+        end
         resource :media, only: :show, controller: "media", format: false do
           post :uploads
           put ":kind", action: :attach, as: :attach
@@ -449,7 +451,12 @@ Rails.application.routes.draw do
       # HiCoach's fee (Admin::FeesController); new is the page that asks staff to confirm, destroy cancels a change.
       resources :fees, only: %i[index new create destroy]
       # The oldest app version allowed, for iPhone and Android (Admin::AppVersionsController); :id is the platform.
-      resources :app_versions, only: %i[index update]
+      resources :app_versions, only: %i[index update] do
+        member do
+          put :notice, action: :write_notice
+          delete :notice, action: :remove_notice
+        end
+      end
       resources :students, only: %i[index show] do
         resource :booking_stop, only: %i[create destroy]
       end

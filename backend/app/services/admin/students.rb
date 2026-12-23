@@ -13,9 +13,10 @@ module Admin
 
     Row = Struct.new(:user, :children, :coaches, :credit, :owed_cents, :stopped, keyword_init: true)
 
-    # Logins that are students: not coaches, and not on the staff list.
+    # Logins that are students: not coaches, and not on the staff list now. Someone taken off it is one again, with
+    # their lessons, credit and what they owe.
     def self.all
-      staff = StaffMember.where.not(user_id: nil).select(:user_id)
+      staff = StaffMember.active.where.not(user_id: nil).select(:user_id)
       User.where.not("'coach' = ANY(roles)").where.not(id: staff)
     end
 
@@ -136,10 +137,10 @@ module Admin
         [ cancelled.count, booked.count ]
       end
 
-      # "3 of 20 lessons (15%)", or "No lessons yet".
+      # "3 of 20 lessons (15%)", or "No lessons booked this year".
       def cancellation_line
         cancelled, booked = year_lessons
-        return "No lessons booked yet" if booked.zero?
+        return "No lessons booked this year" if booked.zero?
 
         "#{cancelled} of #{booked} #{booked == 1 ? 'lesson' : 'lessons'} (#{(cancelled * 100.0 / booked).round}%)"
       end
@@ -172,7 +173,12 @@ module Admin
         held = lesson.card_payments.find(&:held?) unless charged
         parts << "#{Copy.money(held.amount_cents)} held" if held
         parts << "#{Copy.money(charged.charged_cents)} charged" if charged
-        parts << "#{Copy.money(charged.refunded_cents)} given back" if charged&.refunded_cents&.positive?
+        refunds = charged ? charged.card_refunds.to_a : []
+        done, under_way = refunds.select(&:done?).sum(&:amount_cents), refunds.select(&:under_way?).sum(&:amount_cents)
+        parts << "#{Copy.money(done)} given back" if done.positive?
+        parts << "#{Copy.money(under_way)} being sent back" if under_way.positive?
+        disputed = charged ? charged.card_disputes.select(&:money_taken?).sum(&:amount_cents) : 0
+        parts << "#{Copy.money(disputed)} taken back by the bank" if disputed.positive?
         unpaid = lesson.unpaid_charge
         parts << "#{Copy.money(unpaid.amount_cents)} owed" if unpaid && !unpaid.paid?
         # "S$60 charged, 1 h of credit given back".
@@ -184,10 +190,13 @@ module Admin
       private
 
       # Lessons they pay for, their children's included, and their own.
-      def theirs = Lesson.where(payer: user).or(Lesson.where(learner_id: user.learners.select(:id)))
+      # Their own learners are looked up first, as Family.lessons does: asked inside this query, PostgreSQL reads
+      # everybody's lessons.
+      def theirs = Lesson.where(payer: user).or(Lesson.where(learner_id: own_learners))
+      def own_learners = @own_learners ||= user.learners.ids
 
       def lessons
-        theirs.includes(:learner, :sport, :cancellation, :unpaid_charge, :credit_batches, card_payments: :card_refunds, coach_profile: :user)
+        theirs.includes(:learner, :sport, :cancellation, :unpaid_charge, :credit_batches, card_payments: %i[card_refunds card_disputes], coach_profile: :user)
       end
     end
   end
