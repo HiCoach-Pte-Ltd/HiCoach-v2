@@ -86,7 +86,7 @@ module Admin
         last = StaffAction.where("words LIKE ?", "#{action}%").order(:created_at).last
         by, at = last&.staff, last&.created_at
       end
-      raise Refused, "Nothing was changed: #{by ? "#{by.name} changed this on #{sg_time(at)}" : "this was changed"}, after your page was opened. #{says}"
+      raise Refused, "#{Copy.changed_since(by&.name || 'somebody', at && "on #{sg_time(at)}")} #{says}"
     end
   end
 end

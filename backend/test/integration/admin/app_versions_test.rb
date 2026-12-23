@@ -158,7 +158,7 @@ class AdminAppVersionsTest < ActionDispatch::IntegrationTest
     travel 1.minute
 
     sign_in_staff
-    who = "Nothing was changed: Ana Ong changed this on Wed 23 Dec 2026, 3:06 pm, after your page was opened. "
+    who = "Nothing was done: Ana Ong changed this on Wed 23 Dec 2026, 3:06 pm, after you opened it. "
     delete "/admin/app_versions/ios/notice", params: { seen: older["delete"] }
     assert_equal "#{who}The line up now: Payments are down.", flash[:alert]
     put "/admin/app_versions/ios/notice", params: { words: "All works.", seen: older["put"] }
@@ -173,6 +173,6 @@ class AdminAppVersionsTest < ActionDispatch::IntegrationTest
     delete "/admin/app_versions/ios/notice", params: { seen: now["delete"] }
     assert_equal [ "2.0.0", 0 ], [ OldestAppVersion.sole.version, AppNotice.count ]
     put "/admin/app_versions/ios/notice", params: { words: "All works.", seen: now["put"] }
-    assert_equal "Nothing was changed: Sam Staff changed this on Wed 23 Dec 2026, 3:07 pm, after your page was opened. No line is up now.", flash[:alert]
+    assert_equal "Nothing was done: Sam Staff changed this on Wed 23 Dec 2026, 3:07 pm, after you opened it. No line is up now.", flash[:alert]
   end
 end

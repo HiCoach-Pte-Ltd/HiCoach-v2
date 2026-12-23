@@ -228,7 +228,7 @@ class AdminCoachesTest < ActionDispatch::IntegrationTest
 
     # The coach changed it since the page was opened: the new one, which nobody looked at, stays.
     delete "/admin/coaches/#{coach.id}/media/video", params: { seen: "coaches/#{coach.id}/older.mp4" }
-    assert_equal "Nothing was removed: the coach changed this video after your page was opened. Look at the new one below first.", flash[:alert]
+    assert_equal "Nothing was done: the coach changed this, after you opened it. Look at the video below first.", flash[:alert]
     assert_equal "coaches/#{coach.id}/video.mp4", coach.reload.video_key
     get "/admin/coaches/#{coach.id}"
     assert_select "form[action$='/media/video'] input[name=seen][value='#{coach.video_key}']"

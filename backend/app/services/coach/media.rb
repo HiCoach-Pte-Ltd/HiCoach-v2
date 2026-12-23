@@ -91,7 +91,7 @@ module Coach
       CoachLock.with(@coach) do
         @coach.reload
         old = @coach[column]
-        refuse("media_changed", "Nothing was removed: the coach changed this #{kind} after your page was opened. Look at the new one below first.") if seen && old && old != seen
+        refuse("media_changed", "#{Copy.changed_since('the coach')} Look at the #{kind} below first.") if seen && old && old != seen
 
         @coach.update!(column => key)
       end
