@@ -84,7 +84,7 @@ class AdminPromoCodesTest < ActionDispatch::IntegrationTest
     own = PromoCode.create!(code: "DANIEL5", coach_profile: coach_profiles(:daniel), percent_off: 5)
     sign_in_approver
     get "/admin/promo_codes"
-    assert_select "p", "None yet."
+    assert_select ".admin-empty", "No codes yet."
     delete "/admin/promo_codes/#{own.id}"
     assert_response :not_found
     assert_nil own.reload.stopped_at

@@ -27,7 +27,7 @@ class AdminDisputesTest < ActionDispatch::IntegrationTest
     sign_in_staff
     get admin_disputes_path
     assert_response :ok
-    assert_includes response.body, "No open disputes."
+    assert_select ".admin-empty", "No open disputes."
     assert_includes response.body, ">Disputes</a>"
 
     dispute = disputed

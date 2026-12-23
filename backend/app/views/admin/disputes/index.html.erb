@@ -8,7 +8,7 @@
   (<%= link_to "Unpaid lessons", admin_unpaid_lessons_path %>). It all goes back if the dispute is won or dropped.</p>
 
 <% if @open.empty? %>
-  <p class="admin-hint">No open disputes.</p>
+  <p class="admin-empty">No open disputes.</p>
 <% else %>
   <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Open disputes">
   <table class="admin-table">
