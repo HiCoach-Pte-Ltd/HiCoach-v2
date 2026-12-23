@@ -193,7 +193,7 @@ class StudentGroupClassesApiTest < ActionDispatch::IntegrationTest
         assert_equal "The place is cancelled. Daniel has been told.", body["notice"]
         screen = body["group_class"]
         assert_equal [ "open", [] ], screen.values_at("state", "learners")
-        assert_includes screen["lines"], "Chloe cancelled after free cancellation ended, so you pay S$60 for the place. If someone else takes it, you pay nothing."
+        assert_includes screen["lines"], "Chloe cancelled after free cancellation ended, so you pay S$60 for the place. If the class still fills up, you pay nothing."
       end
       assert_equal 6000, group_class.places.find_by!(learner: chloe).late_charge_cents
       assert_equal 1, Notification.where(user: lisa, kind: "class_late_charge").count
