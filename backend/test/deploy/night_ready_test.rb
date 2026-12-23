@@ -128,7 +128,7 @@ class NightReadyTest < ActiveSupport::TestCase
     assert_not well
     assert_no_match(/^READY/, said)
 
-    [ "secrets describe", "backups list", "revisions describe", "policies list", "certificates describe" ].each do |asked|
+    [ "secrets describe", "backups list", "revisions describe", "policies list", "certificates describe", "logging read" ].each do |asked|
       said, well = run_it("ready", FAIL_ALL: asked)
       assert_not well, asked
       assert_predicate missing(said), :any?, asked
