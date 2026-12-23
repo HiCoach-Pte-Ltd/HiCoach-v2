@@ -1119,7 +1119,7 @@ is somebody from the old app who needs an emailed code to get in: it never arriv
 **Start with steps 11 to 13, at the end:** they take 2 minutes and say whether Amazon lets HiCoach write to everybody. If it doesn't yet, ask it the same
 day, because Amazon can take 4 days. Steps 7 to 10 wait for that yes.
 
-**Please check, because nobody wrote it down:** Amazon must show `hicoach.app` as **Verified** (**Identities**, on the same page). Email has been on for the test site
+**Please check, because nobody wrote it down:** Amazon must show `hicoach.app` as **Verified** (`https://console.aws.amazon.com/ses` → **Identities**). Email has been on for the test site
 since 23 Dec 2026, so it should. If it doesn't: `staging.md`, step 10, part A. Its three records prove to Apple that an email is really from HiCoach.
 
 Steps 1 to 6 were read on Apple's help page on 23 Dec 2026. The names marked * are from memory. **No screen in this section was opened from here.**
@@ -1152,7 +1152,7 @@ Steps 1 to 6 were read on Apple's help page on 23 Dec 2026. The names marked * a
 second, and refuses what is over the day's. After the move people get emails with sign-in codes and "Add your card". Looking changes nothing. The names are from
 extracts of Amazon's help, read on 23 Dec 2026.
 
-11. On the same page of Amazon, still with **Singapore** at the top right, because each region has limits of its own, press **Account dashboard** on the left.
+11. Open `https://console.aws.amazon.com/ses`, with **Singapore** at the top right, because each region has limits of its own. Press **Account dashboard** on the left.
 12. **Send Claude three numbers.** None of them is secret:
     - under **Sending limits**, the **Daily sending quota**: how many emails in 24 hours;
     - there too, the **Maximum send rate**: how many in a second;
