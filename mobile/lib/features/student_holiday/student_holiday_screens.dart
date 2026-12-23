@@ -272,7 +272,7 @@ Future<void> _showHolidayActions(
               context.push(Routes.studentHolidayReview);
             },
             style: dangerButtonStyle(c),
-            child: const Text('Remove holiday'),
+            child: const Text('Remove holiday', textAlign: TextAlign.center),
           ),
         ],
       ),
