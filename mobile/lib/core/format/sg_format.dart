@@ -94,4 +94,8 @@ abstract final class SgFormat {
         ? 'S\$$whole'
         : 'S\$$whole.${rest.toString().padLeft(2, '0')}';
   }
+
+  /// As [money], and "-S$80" below zero: what a payment that went back leaves.
+  static String signedMoney(int cents) =>
+      cents < 0 ? '-${money(-cents)}' : money(cents);
 }
