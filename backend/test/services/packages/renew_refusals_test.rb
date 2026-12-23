@@ -172,6 +172,68 @@ module Packages
       end
     end
 
+    # She opens a link to the package that is renewing for her, and presses Pay: refused, and the page and the app say why.
+    def assert_nothing_to_buy(link)
+      page = PackageLinks::Page.new(link, sarah, now: Time.current)
+      blocked = Student::App::PackageLinkScreen.new(page).call.dig(:buy, :blocked)
+      assert_equal({ line: Copy.refusal("package_renewing"), button: nil, web_url: nil }, blocked)
+      [ -> { Buy.new(link, sarah, now: Time.current).call }, -> { Buy.new(link, sarah, now: Time.current).start },
+        -> { PayNow.new(link, sarah, now: Time.current).start } ].each do |press|
+        assert_equal "package_renewing", assert_raises(Requests::Refused, &press).code
+      end
+    end
+
+    test "her renewal is held and not finished yet, and she wants to buy the package by hand: nothing more is taken, and the renewal gives her the credit" do
+      with_payments do |fake|
+        Payments.stub(:paynow?, true) do
+          renewal = cut_short(fake, :confirm_hold)
+          link = PackageLink.create!(coach_profile: daniel, package: @package)
+          assert_nothing_to_buy(link)
+          # Only for her, and only this package.
+          assert_not PackageLinks::Page.new(link, users(:marcus), now: Time.current).renewing?
+          other = Package.create!(coach_profile: daniel, sport: sports(:tennis), hours: 5, price_cents: 45_000)
+          assert_not PackageLinks::Page.new(PackageLink.create!(coach_profile: daniel, package: other), sarah, now: Time.current).renewing?
+
+          2.times { hourly(1.hour) }
+          assert_equal [ "paid", [ 19_000 ] ], [ renewal.reload.status, fake.captured.map(&:last) ]
+          assert_not PackageLinks::Page.new(link, sarah, now: Time.current).renewing?, "she can buy another once it has renewed"
+        end
+      end
+    end
+
+    test "her renewal is due and its job hasn't run, or Airwallex couldn't be reached: she can't buy the package by hand either, and is charged once" do
+      with_payments do |fake|
+        Payments.stub(:paynow?, true) do
+          purchase = buy(fake)
+          link = PackageLink.create!(coach_profile: daniel, package: @package)
+          assert_not PackageLinks::Page.new(link, sarah, now: Time.current).renewing?, "she still has credit"
+          use_up
+          assert_nothing_to_buy(link)
+          fake.down = true
+          Renew.sweep(now: Time.current)
+          fake.down = false
+          assert_nothing_to_buy(link)
+          hourly(1.hour)
+          assert_equal [ "paid", [ 19_000 ] ], [ purchase.reload.renewal.status, fake.captured.map(&:last) ]
+        end
+      end
+    end
+
+    test "a renewal that didn't go ahead, or was turned off, leaves her free to buy the package by hand" do
+      with_payments do |fake|
+        renewal = cut_short(fake, :create_payment)
+        2.times { hourly(1.hour) }
+        assert_equal "failed", renewal.reload.status
+        link = PackageLink.find_by!(payer: sarah, package: @package, claimed_at: nil)
+        bought = Buy.new(link, sarah, now: Time.current).call
+        assert bought.paid?
+
+        create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-21 10:00"), ends_at: t("2026-12-21 12:00"))
+        bought.reload.update!(auto_renew: false)
+        assert Buy.new(PackageLink.create!(coach_profile: daniel, package: @package), sarah, now: Time.current).call.paid?
+      end
+    end
+
     test "two hourly jobs that both read the renewal tell her once, with one link" do
       with_payments do |fake|
         renewal = cut_short(fake, :create_payment)

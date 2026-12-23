@@ -196,6 +196,15 @@ class CoachGroupClassesApiTest < ActionDispatch::IntegrationTest
     assert_equal [ link["code"] ], response.parsed_body["group_classes"].map { _1.dig("link", "code") }.uniq
   end
 
+  test "classes at the same moment keep one order, however they are stored" do
+    create_class
+    first = GroupClass.find(response.parsed_body.dig("group_class", "id"))
+    ids = [ "ffffffff-ffff-4fff-8fff-ffffffffffff", "00000000-0000-4000-8000-000000000000" ]
+    ids.each_with_index { |id, n| first.dup.tap { _1.assign_attributes(id: id, code: "same#{n}") }.save!(validate: false) }
+    at_sample_time { get "/api/v1/coach/group_classes", headers: auth(:daniel) }
+    assert_equal [ ids.last, first.id, ids.first ], response.parsed_body["group_classes"].pluck("id")
+  end
+
   test "a weekly class can end on a date on or after its first class; a one-off class has no end date" do
     create_class(repeats: true, ends_on: "2026-12-30")
     assert_response :created

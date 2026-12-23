@@ -41,6 +41,17 @@ module Packages
         batch.expires_on >= Credits.today(now) && purchase.card_disputes.none?(&:money_taken?)
     end
 
+    # Whether the package is renewing for this login by itself: its card has been asked for the price and what became of
+    # it isn't known yet, or the renewal is due and only waits for its job. Nobody buys the package by hand meanwhile
+    # (Buy), or they would pay for it twice. One being given up (failure_code) is never taken, so it stops nobody.
+    def self.under_way?(package, payer, now:)
+      return false unless payer && Payments.on?
+
+      theirs = PackagePurchase.where(package: package, payer: payer)
+      theirs.where(status: "starting", failure_code: nil).where.not(renewed_from_id: nil).exists? ||
+        theirs.paid.where(auto_renew: true, renewed_at: nil).any? { new(_1, now: now).price_now_cents }
+    end
+
     def self.sweep(now:)
       PackagePurchase.paid.where(auto_renew: true, renewed_at: nil).find_each do |purchase|
         new(purchase, now: now).call
@@ -114,37 +125,12 @@ module Packages
       package.price_cents if Payments.on? && renewable?(batch) && batch.left_minutes <= NOTICE_MINUTES && why_not.nil?
     end
 
-    # What the card pays once a request that takes `minutes` of the credit in `batches` (Credits.open_batches, taken in
-    # that order) is accepted, in cents: the price of each package it uses up that would renew. nil when none would.
-    def self.cents_after(batches, minutes, now:)
-      return unless Payments.on?
-
-      used_up = batches.take_while { |batch| (minutes -= batch.left_minutes) >= 0 }.filter_map(&:package_purchase)
-      used_up.filter_map { new(_1, now: now).price_when_used_up_cents }.sum.then { _1 if _1.positive? }
-    end
-
     # The price of the first of these packages that renews once its credit is used up, in cents, or nil.
     def self.next_cents(batches, now:)
       batches.filter_map(&:package_purchase).lazy.filter_map { new(_1, now: now).price_when_used_up_cents }.first if Payments.on?
     end
 
-    # What the card pays, in cents, each time one of these packages renews while lessons take `minutes` of credit, the
-    # renewed packages' own credit counted in: an entry for each renewal. Empty when nothing renews.
-    def self.each_cents(batches, minutes, now:)
-      return [] unless Payments.on?
-
-      queue = batches.map { |batch| [ batch.left_minutes, batch.package_purchase && new(batch.package_purchase, now: now) ] }
-      taken = []
-      while (left, renewal = queue.shift) && (minutes -= left) >= 0
-        cents = renewal&.price_when_used_up_cents or next
-        taken << cents
-        queue << [ renewal.minutes_each, renewal ]
-      end
-      taken
-    end
-
-    def minutes_each = @purchase.minutes
-
+    # What using up its credit takes from the card, in cents; nil when it wouldn't renew.
     def price_when_used_up_cents
       return unless @purchase.paid? && @purchase.auto_renew && @purchase.renewed_at.nil?
 
@@ -193,17 +179,20 @@ module Packages
       tell("package_renews_soon", price_cents: package.price_cents)
     end
 
+    # The new purchase is made in the same lock, so under_way? never misses it.
     def renew
-      claimed = CoachLock.with(@purchase.coach_profile) do
+      reason = renewal = nil
+      CoachLock.with(@purchase.coach_profile) do
         @purchase.reload
-        next false unless @purchase.auto_renew && @purchase.renewed_at.nil?
+        next unless @purchase.auto_renew && @purchase.renewed_at.nil?
 
         @purchase.update!(renewed_at: @now)
+        reason = why_not
+        renewal = PackagePurchase.create!(snapshot) unless reason
       end
-      return unless claimed
-
-      reason = why_not
-      reason ? stop(reason) : charge
+      if renewal then charge(renewal)
+      elsif reason then stop(reason)
+      end
     end
 
     def told_not_renewed?
@@ -215,8 +204,7 @@ module Packages
       tell("package_renewal_stopped", reason: reason, price_cents: package.price_cents, link_url: link&.url)
     end
 
-    def charge
-      purchase = PackagePurchase.create!(snapshot)
+    def charge(purchase)
       return Buy.grant(purchase, charged_cents: 0, now: @now) unless Payments.on?
 
       begin

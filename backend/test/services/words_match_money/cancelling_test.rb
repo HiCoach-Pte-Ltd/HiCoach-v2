@@ -53,16 +53,16 @@ class CancellingWordsMatchMoneyTest < ActiveSupport::TestCase
           travel_to(now) { Lessons::CancelByStudent.new(sarah, lesson, scope: "this_lesson", now: now).call }
           settle(@lesson.ends_at)
           line = Coach::LessonDetails.new(coach, lesson, now: now).call[:payment][:line]
-          assert_equal outcome([ @lesson ], now)[:minutes], minutes(line.to_s[/([\dhmin ]+)of credit back/].to_s), "#{paid}: #{line}"
+          assert_equal outcome([ @lesson ], now)[:minutes], refunded_minutes(line.to_s), "#{paid}: #{line}"
         end
         raise ActiveRecord::Rollback
       end
       @sarah = nil
       [ paid, line ]
     end
-    assert_equal [ "1 h of credit back in Sarah's package", "Sarah's 1 h of credit has expired",
-                   "30 min of credit back in Sarah's package, the other 30 min has expired",
-                   "30 min of credit back in Sarah's package, nothing charged to the card" ],
+    assert_equal [ "1 credit refunded, 1 left", "Sarah's 1 h of credit has expired",
+                   "0.5 credits refunded, 0.5 left, the other 30 min has expired",
+                   "0.5 credits refunded, 0.5 left, nothing charged to the card" ],
                  said.values_at("credit", "expired credit", "part expired credit", "part credit")
   end
 

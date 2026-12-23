@@ -37,12 +37,14 @@ module Api
                          charge_line: Copy.surcharge_booking_line(@coach, pick.quote, classes: ::Student::BookingPage.classes?(@coach)) }
         end
 
-        # POST /api/v1/student/coaches/:slug/booking: the website's form, as JSON.
+        # POST /api/v1/student/coaches/:slug/booking: the website's form, as JSON. shown_cents: the details step's, sent
+        # back as it came.
         def create
           @asked = book(learner_id: params[:learner_id], child_name: text_param(:child_name), child_birth_year: params[:child_birth_year],
                         location_name: text_param(:location_name), court_booker: text_param(:court_booker),
                         title: text_param(:title), note: text_param(:note),
-                        place_session: params[:place_session], location_detail: text_param(:location_detail), again: true)
+                        place_session: params[:place_session], location_detail: text_param(:location_detail), again: true,
+                        shown_cents: params[:shown_cents])
           render json: ::Student::App::Booking.sent(@asked.call, @coach, current_user, now: Time.current)
         end
 

@@ -40,6 +40,20 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
                  told[users(:daniel)].body
   end
 
+  test "someone whose first hold falls due after the 2 weeks is counted as never asked, and isn't" do
+    travel_to(now)
+    moved
+    inside = create_confirmed(learner: :sarah_koh, starts_at: t("2027-01-01 08:00"), ends_at: t("2027-01-01 09:00"))
+    assert_empty Payments::CardGrace.never_asked([ inside ])
+    later = create_confirmed(learner: :sarah_koh, starts_at: t("2027-01-01 09:00"), ends_at: t("2027-01-01 10:00"))
+    assert_equal [ sarah.id ], Payments::CardGrace.never_asked([ later ])
+    assert_empty Payments::CardGrace.never_asked([ inside, later ])
+
+    inside.destroy!
+    with_payments { run_at(t("2026-12-26 09:01")) }
+    assert_empty Notification.where(kind: "lesson_card_missing")
+  end
+
   test "the notice says what to do and by when, on the phone and by email, even with a phone the push reaches" do
     moved
     booked

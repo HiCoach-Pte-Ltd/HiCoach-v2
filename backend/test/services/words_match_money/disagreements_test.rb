@@ -21,7 +21,8 @@ class DisagreementsWordsMatchMoneyTest < ActiveSupport::TestCase
           assert_equal -went_back[:cents], CoachEarning.where(lesson_id: @lesson.id, source: "refund").sum(:amount_cents)
           label
         end
-        assert_equal PAID.keys - [ "a code for the whole price", "free" ], checked, "the decision is offered for each lesson that was paid for"
+        assert_equal PAID.keys - [ "a code for the whole price", "free", "paid in the old app" ], checked,
+                     "the decision is offered for each lesson that was paid for in HiCoach"
       end
     end
   end
@@ -85,6 +86,7 @@ class DisagreementsWordsMatchMoneyTest < ActiveSupport::TestCase
   # The sums a sentence names. Credit given back before and now taken back is not part of what goes back.
   def figures(line)
     said = line.sub(/The [^.]*is taken back\./, "").sub(/Give back [^:]*:/, "")
-    { cents: said[/S\$([\d.,]*\d)/, 1].to_r.*(100).to_i, minutes: minutes(said[/((?:\d+ h )?(?:\d+ min )?)of credit/, 1].to_s) }
+    { cents: said[/S\$([\d.,]*\d)/, 1].to_r.*(100).to_i,
+      minutes: [ minutes(said[/((?:\d+ h )?(?:\d+ min )?)of credit/, 1].to_s), refunded_minutes(said) ].max }
   end
 end
