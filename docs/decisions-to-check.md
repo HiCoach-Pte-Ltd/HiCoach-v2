@@ -40,6 +40,8 @@ works, for the ones that have a recommendation.
 | M42 | Send money back when Airwallex took it and HiCoach only meant to hold it? | Yes |
 | Q7 | A late cancellation whose card is declined: is it owed? | Yes, as built |
 | M113 | A week charged because of a late holiday: does another time for it cost the full price again? | None: your money rule |
+| M120 | A lesson partly refunded, then disputed: who bears the part that the student got twice? | HiCoach |
+| M121 | A weekly booking that needs two packages: buy both that day? | No, one at a time |
 | P20 | Can a parent remove someone added by a parent they removed? | Yes |
 | P22 | Only people who approve payouts can switch off someone who approves payouts? | Yes |
 | P21 | Keep the names staff search for out of web addresses? | Yes |
@@ -556,6 +558,15 @@ Nothing is waiting here now.
   money on a card from abroad, which HiCoach doesn't accept. Airwallex won't cancel a payment it has taken, so
   neither the student paying again nor staff marking the lesson paid works, and only the server's log says so.
   Nothing is charged twice. Recommended: send that money back too, and let the student pay with another card.
+- **M120. A lesson partly refunded, and then disputed at the bank.** A lesson cost S$80 and HiCoach refunded S$40. The
+  student then disputes the payment, and the bank takes the full S$80. The student has had S$120 back for S$80. Today
+  the coach's wallet goes down by both, S$120. Who should bear the extra S$40? The coach, as now; HiCoach; or HiCoach
+  first, taken from the coach only if the dispute is lost. Recommended: HiCoach bears the extra S$40, because the coach
+  can't have earned more than the lesson cost.
+- **M121. A weekly lesson that renews a package twice in one day.** A weekly lesson keeps credit for 4 weeks at once. With a
+  package of 2 hours at S$160 and 1 hour left, the card buys 2 packages on the day of booking: S$320. That follows
+  your rule for renewing, and the page is being changed to say it before the student books. The other choice is to renew
+  once, and buy the next when it is needed. Recommended: once at a time, so that nobody pays weeks ahead.
 - **M200. Which month a lesson that ends at midnight counts in.** Daniel teaches from 11:00 pm to midnight on 31 December.
   The card is charged just after midnight, so today the money counts in January. The spec says two things: the day it
   was earned, and the month the lesson was taught. Recommended: the month of the lesson, for money taken at a lesson's
@@ -997,6 +1008,10 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   removed. A calendar that Google can't read counts as "no answer", not as free. HiCoach waits at most 6 seconds for
   Google while someone books. Moving a lesson reads the coach's calendar first, as booking does.
 - **S132. Travel time over midnight** (#814). The gap after a lesson that ends late carries on into the next day.
+- **S133. Changing a lesson's place** (#823). Before saving, the coach reads what the new place does to the student's distance
+  charge and who is told.
+- **S134. Refunds, disputes and failed payouts** (#827). The figures were compared in 20 made-up cases and agreed. Three
+  sentences were corrected. "Renews automatically" is hidden while the bank holds that package's payment.
 - **S60. Where to write to HiCoach.** Five messages said "write to HiCoach" and gave no address: an account that is
   switched off, one that is closed, unused credit that stops a student or a coach closing their account, and a wallet
   below zero. They now say "write to hello@hicoach.app", the address you gave for the emails on 21 Dec. The messages that
