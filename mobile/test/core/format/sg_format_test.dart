@@ -52,6 +52,23 @@ void main() {
     }
   });
 
+  test("a past day of an earlier year says its year, by Singapore's clock", () {
+    final day = DateTime.utc(2026, 12, 31);
+    // 11:59 pm on 31 December and midnight on 1 January, in Singapore.
+    expect(
+      SgFormat.pastDay(day, DateTime.utc(2026, 12, 31, 15, 59)),
+      'Thu 31 Dec',
+    );
+    expect(
+      SgFormat.pastDay(day, DateTime.utc(2026, 12, 31, 16)),
+      'Thu 31 Dec 2026',
+    );
+    expect(
+      SgFormat.pastDay(DateTime.utc(2027), DateTime.utc(2026, 12, 31)),
+      'Fri 1 Jan',
+    );
+  });
+
   test('length of a lesson', () {
     expect(SgFormat.length(const Duration(minutes: 60)), '1 h');
     expect(SgFormat.length(const Duration(minutes: 120)), '2 h');

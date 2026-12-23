@@ -17,8 +17,8 @@ module Student
         learner.name unless learner.name == LessonLinks::Create::NEW_STUDENT
       end
 
-      # "Today", or "Sat 19 Dec".
-      def self.day(time, now) = time.in_time_zone.to_date == now.in_time_zone.to_date ? "Today" : Copy.day(time)
+      # "Today", or "Sat 19 Dec"; "Fri 12 Dec 2025" for a day of an earlier year.
+      def self.day(time, now) = time.in_time_zone.to_date == now.in_time_zone.to_date ? "Today" : Copy.past_day(time, now)
 
       def self.coach(record) = Copy.first_name(record.coach_profile.user.name)
 
