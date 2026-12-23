@@ -48,7 +48,6 @@ that nobody builds it twice. Take a row out when it merges.
 | Piece | Branch |
 | --- | --- |
 | Money taken early is kept as the lesson's payment (M42) | `claude/money-taken-early` |
-| "1 credit used, 9 left" on a lesson and in the credit history | `claude/credit-used-words` |
 | A list of offensive words (Q1) | Built and off. Waits for Joshua to approve the list |
 | After "I was there", a student in a class can open a disagreement | `claude/class-disagreements` |
 | A student reports rain in a class | Waits for M130 |
