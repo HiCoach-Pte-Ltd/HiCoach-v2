@@ -48,4 +48,12 @@ class BrandAssetsTest < ActiveSupport::TestCase
     without = rules.select { |_, body| body.match?(/outline:\s*(none|0)\b/) }.map { |selector, _| selector.lines.last.strip }
     assert_equal [ ".web-popover:focus-visible", ".web-explore-link:focus-visible" ], without
   end
+
+  # A name of 80 letters without a space would otherwise make the page wider than the phone.
+  test "text with no space to break at goes on to the next line, on the student pages and in the admin panel" do
+    { "web.css" => "body.web", "admin.css" => "body.admin" }.each do |file, body|
+      rule = Rails.root.join("app/assets/stylesheets", file).read[/^#{Regexp.escape(body)} \{[^}]*\}/]
+      assert_includes rule, "overflow-wrap: break-word", file
+    end
+  end
 end
