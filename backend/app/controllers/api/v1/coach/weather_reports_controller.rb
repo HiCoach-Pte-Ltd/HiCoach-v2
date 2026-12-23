@@ -11,7 +11,9 @@ module Api
           return render_error(:not_found, "not_found", Copy.refusal("not_found")) unless lesson
 
           now = Time.current
-          ::Weather::Report.new(coach_profile, lesson, stopped_at: stopped_at_param, now: now).call
+          once(done: -> { sent_again.weather_report?(lesson, stopped_at: stopped_at_param) }) do
+            ::Weather::Report.new(coach_profile, lesson, stopped_at: stopped_at_param, now: now).call
+          end
           render json: ::Coach::LessonDetails.new(coach_profile, lesson.reload, now: now).call, status: :created
         rescue ::Requests::Refused => e
           render_error e.http_status, e.code, e.message
@@ -30,7 +32,9 @@ module Api
           return render_error(:not_found, "not_found", Copy.refusal("not_found")) unless lesson
 
           now = Time.current
-          ::Weather::AnswerStudentReport.new(lesson, agree: agree, now: now, by: coach_profile.user).call
+          once(done: -> { sent_again.weather_answer?(lesson, agree: agree) }) do
+            ::Weather::AnswerStudentReport.new(lesson, agree: agree, now: now, by: coach_profile.user).call
+          end
           render json: ::Coach::LessonDetails.new(coach_profile, lesson.reload, now: now).call
         rescue ::Requests::Refused => e
           render_error e.http_status, e.code, e.message

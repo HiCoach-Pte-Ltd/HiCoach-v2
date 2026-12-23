@@ -1773,6 +1773,30 @@ void main() {
       expect(find.text('Marcus Tan'), findsNothing);
       expect(find.text('Ready to invite'), findsNothing);
     });
+
+    testPhone('one removed with the answer lost leaves the list on the next '
+        'press', (t) async {
+      var removed = false;
+      await open(
+        t,
+        linksApp(
+          reply: (o) {
+            if (o.method != 'DELETE') return null;
+            if (removed) return errorReply(404, 'invite_not_found');
+            removed = true;
+            return noAnswer(o);
+          },
+        ),
+        Routes.invite,
+      );
+      await t.tap(find.byTooltip('Remove Marcus Tan'));
+      await t.pumpAndSettle();
+      expect(find.text('Marcus Tan'), findsOneWidget);
+      await t.tap(find.byTooltip('Remove Marcus Tan'));
+      await t.pumpAndSettle();
+      expect(find.text('Marcus Tan'), findsNothing);
+      expect(find.text('test message for invite_not_found'), findsNothing);
+    });
   });
 
   test('start times cover the whole day, every half hour', () {

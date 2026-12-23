@@ -121,8 +121,7 @@ class CoachPackageLinksApiTest < ActionDispatch::IntegrationTest
     assert_equal [ mine.id ], body["links"].map { _1["id"] }
     assert_equal t("2026-12-12 08:45"), open.reload.cancelled_at
     assert_not PackageLinks::Page.open?(open)
-    delete "/api/v1/coach/package_links/#{open.id}", headers: auth(:daniel)
-    assert_equal [ 404, "not_found" ], refusal
+    assert_same_when_sent_again
 
     delete "/api/v1/coach/package_links/#{mine.id}", headers: auth(:other_coach)
     assert_equal [ 404, "not_found" ], refusal

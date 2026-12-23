@@ -84,44 +84,44 @@ TestApp studentHolidayApp({
   List<Map<String, Object?>> holidays = const [],
   ResponseBody Function(RequestOptions)? previewReply,
   bool Function(RequestOptions)? fails,
+  ResponseBody? Function(RequestOptions)? other,
 }) => TestApp(
   token: 'tok',
   now: saturdayMorning,
-  reply: (o) => switch ((o.method, o.path)) {
-    _ when fails?.call(o) ?? false => errorReply(500, 'server_error'),
-    ('GET', '/api/v1/coach/holidays') => jsonReply(200, {'holidays': []}),
-    ('GET', '/api/v1/me') => jsonReply(200, {'user': userJson()}),
-    ('GET', '/api/v1/coach/home') => jsonReply(200, example('coach_home')),
-    ('GET', '/api/v1/coach/schedule') => jsonReply(200, scheduleWith()),
-    ('GET', '/api/v1/coach/requests') => jsonReply(
-      200,
-      example('coach_requests'),
-    ),
-    ('GET', '/api/v1/coach/students') => jsonReply(200, {
-      'students': [chloe],
-    }),
-    ('GET', '/api/v1/coach/student_holidays') => jsonReply(200, {
-      'holidays': holidays,
-    }),
-    ('GET', '/api/v1/coach/student_holidays/preview') =>
-      previewReply != null ? previewReply(o) : jsonReply(200, preview()),
-    ('POST', '/api/v1/coach/student_holidays') => jsonReply(201, {
-      'holiday': setHoliday,
-      'notice':
-          "Chloe's holiday, Sat 19 – Sun 20 Dec, is set. Lisa has been told.",
-    }),
-    ('GET', '/api/v1/coach/student_holidays/H1/change_preview') => jsonReply(
-      200,
-      removePreview(),
-    ),
-    ('DELETE', '/api/v1/coach/student_holidays/H1') => jsonReply(200, {
-      'holiday': null,
-      'notice':
-          'The holiday is removed. 1 lesson is back on. Lisa has been '
-          'told.',
-    }),
-    _ => errorReply(404, 'not_found'),
-  },
+  reply: (o) =>
+      other?.call(o) ??
+      switch ((o.method, o.path)) {
+        _ when fails?.call(o) ?? false => errorReply(500, 'server_error'),
+        ('GET', '/api/v1/coach/holidays') => jsonReply(200, {'holidays': []}),
+        ('GET', '/api/v1/me') => jsonReply(200, {'user': userJson()}),
+        ('GET', '/api/v1/coach/home') => jsonReply(200, example('coach_home')),
+        ('GET', '/api/v1/coach/schedule') => jsonReply(200, scheduleWith()),
+        ('GET', '/api/v1/coach/requests') => jsonReply(
+          200,
+          example('coach_requests'),
+        ),
+        ('GET', '/api/v1/coach/students') => jsonReply(200, {
+          'students': [chloe],
+        }),
+        ('GET', '/api/v1/coach/student_holidays') => jsonReply(200, {
+          'holidays': holidays,
+        }),
+        ('GET', '/api/v1/coach/student_holidays/preview') =>
+          previewReply != null ? previewReply(o) : jsonReply(200, preview()),
+        ('POST', '/api/v1/coach/student_holidays') => jsonReply(201, {
+          'holiday': setHoliday,
+          'notice': "Chloe's holiday, Sat 19 – Sun 20 Dec, is set. Lisa has been told.",
+        }),
+        ('GET', '/api/v1/coach/student_holidays/H1/change_preview') =>
+          jsonReply(200, removePreview()),
+        ('DELETE', '/api/v1/coach/student_holidays/H1') => jsonReply(200, {
+          'holiday': null,
+          'notice':
+              'The holiday is removed. 1 lesson is back on. Lisa has been '
+              'told.',
+        }),
+        _ => errorReply(404, 'not_found'),
+      },
 );
 
 /// Schedule, Week view, "Set a holiday": who is away.
@@ -289,6 +289,80 @@ void main() {
       hasLength(1),
     );
     expect(find.text('Holiday removed'), findsOneWidget);
+  });
+
+  testPhone('set with the answer lost: the review stays, and pressing again '
+      'says it is set', (t) async {
+    var set = false;
+    final app = await openWho(
+      t,
+      studentHolidayApp(
+        previewReply: (_) => set
+            ? errorReply(409, 'holiday_overlaps')
+            : jsonReply(200, preview()),
+        other: (o) {
+          if (o.method != 'POST' || set) return null;
+          set = true;
+          return noAnswer(o);
+        },
+      ),
+    );
+    await t.tap(find.text('Chloe'));
+    await t.pumpAndSettle();
+    await pickDays(t, 'Sat 19 Dec', 'Sun 20 Dec');
+    await t.tap(find.text('Continue'));
+    await t.pumpAndSettle();
+    await t.tap(find.widgetWithText(OutlinedButton, 'Set holiday'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('This may have gone through'), findsOneWidget);
+    // The message covers the button for a few seconds.
+    await t.pump(const Duration(seconds: 5));
+    await t.pumpAndSettle();
+    await t.tap(find.widgetWithText(OutlinedButton, 'Set holiday'));
+    await t.pumpAndSettle();
+    expect(find.text('Holiday set'), findsOneWidget);
+    expect(
+      app.requestsTo('POST', '/api/v1/coach/student_holidays'),
+      hasLength(2),
+    );
+  });
+
+  testPhone('removed with the answer lost: pressing again says it is removed', (
+    t,
+  ) async {
+    var removed = false;
+    final app = await openWho(
+      t,
+      studentHolidayApp(
+        holidays: [setHoliday],
+        other: (o) {
+          if (removed && o.path.contains('/H1')) {
+            return errorReply(404, 'not_found');
+          }
+          if (o.method != 'DELETE') return null;
+          removed = true;
+          return noAnswer(o);
+        },
+      ),
+    );
+    await t.ensureVisible(find.text('Sat 19 Dec – Sat 9 Jan'));
+    await t.tap(find.text('Sat 19 Dec – Sat 9 Jan'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Remove holiday'));
+    await t.pumpAndSettle();
+    await t.tap(find.widgetWithText(FilledButton, 'Remove holiday'));
+    await t.pumpAndSettle();
+    // The message covers the button for a few seconds.
+    await t.pump(const Duration(seconds: 5));
+    await t.pumpAndSettle();
+    await t.tap(find.widgetWithText(FilledButton, 'Remove holiday'));
+    await t.pumpAndSettle();
+    expect(
+      app.requestsTo('DELETE', '/api/v1/coach/student_holidays/H1'),
+      hasLength(2),
+    );
+    expect(find.text('Holiday removed'), findsOneWidget);
+    expect(find.text('The holiday is removed.'), findsOneWidget);
   });
 
   testPhone("a lesson's Holiday button opens the dates for its student", (
