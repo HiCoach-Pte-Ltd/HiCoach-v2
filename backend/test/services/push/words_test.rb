@@ -652,6 +652,22 @@ class Push::WordsTest < ActiveSupport::TestCase
                  words(daniel, "booking_requested", lesson: one, data: { skipped_date: "2026-12-12" }).body
   end
 
+  test "a request for a child's lesson names the parent who asked, and whose lesson it is" do
+    travel_to now
+    asked = create_request(learner: :chloe, payer: lisa, starts_at: t("2026-12-19 09:00"), ends_at: t("2026-12-19 10:00"))
+    body = -> { words(daniel, "booking_requested", lesson: asked.reload, data: { skipped_date: "2026-12-12" }).body }
+    assert_equal "Lisa Moh asked for a lesson for Chloe on Sat 19 Dec, 9:00 am instead of the skipped Sat 12 Dec lesson.", body.()
+
+    # The other parent asked for another time for a skipped week; Lisa pays.
+    series = recurring_series(:chloe_saturdays)
+    asked.update!(make_up_series_id: series.id, make_up_usual_starts_at: t("2026-12-12 11:00"))
+    asked.events.find_by!(kind: "made").update!(user: User.create!(email: "tom@example.sg", name: "Tom Moh", roles: []))
+    assert_match "Tom Moh asked for a lesson for Chloe on Sat 19 Dec", body.()
+
+    assert_equal "Lisa Moh asked for weekly lessons for Chloe, Saturdays at 11:00 am, from Sat 19 Dec.",
+                 words(daniel, "series_requested", series: series, data: { starts_at: "2026-12-19T11:00:00+08:00", ends_at: "2026-12-19T12:00:00+08:00" }).body
+  end
+
   test "a request for a group class is named as one" do
     rates = { "1" => 8000, "2" => 6000, "3" => 5000 }
     one = create_request(learner: :marcus, starts_at: t("2026-12-19 09:00"), ends_at: t("2026-12-19 10:00"))

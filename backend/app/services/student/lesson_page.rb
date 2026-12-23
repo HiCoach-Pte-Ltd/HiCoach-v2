@@ -17,8 +17,10 @@ module Student
     # The button under a payment alert: approving with the bank, or fixing a hold lost close to the lesson.
     APPROVE_LABEL = "Approve the payment".freeze
     FIX_LABEL = "Fix the payment".freeze
-    # What the home says once a booking or weekly request is taken back.
+    # What the home says once a booking or weekly request is taken back; and the app, over the booking's own page,
+    # which says itself that nothing is charged.
     TAKEN_BACK_NOTICE = "You took your request back. Nothing is charged.".freeze
+    TAKEN_BACK_HERE = "Your request is taken back.".freeze
     # A booking or lesson link whose time went to another booking first.
     # By another booking, or a class the coach made then.
     TAKEN_LINE = "This time was taken first. Nothing is charged.".freeze
@@ -194,21 +196,24 @@ module Student
 
     # The end of the coach's booking page address that suggests times near this one (BookingPage.suggested), for a
     # request the coach declined or didn't answer, or a lesson the coach cancelled (for themself, the weather or their
-    # holiday); else nil. A skipped week has its own page for that, and nothing is booked while this lesson is owed for.
+    # holiday); else nil. Another time for a skipped week is picked on that week's own page (skipped_week) while it can
+    # be, and nothing is booked while this lesson is owed for.
     def other_times_query
-      return unless @lesson.status == "declined" || OTHER_TIMES_REASONS.include?(@lesson.cancellation&.reason)
-      return if @lesson.make_up? || skipped_record || owed_line
+      return unless came_to_nothing? || OTHER_TIMES_REASONS.include?(@lesson.cancellation&.reason)
+      return if skipped_week || skipped_record || owed_line || (@lesson.make_up? && !came_to_nothing?)
 
       BookingPage.other_times_query(coach, @lesson.starts_at, @lesson.duration_minutes)
     end
-    OTHER_TIMES_REASONS = %w[no_answer_from_coach coach weather coach_holiday].freeze
+    OTHER_TIMES_REASONS = %w[coach weather coach_holiday].freeze
 
     # A week of a weekly lesson that was skipped, while another time can still be picked for it (SkippedWeeks::Week,
-    # whose page picks one); else nil.
+    # whose page picks one): this lesson's own week, or the week a request that came to nothing was for; else nil.
     def skipped_week
       return @skipped_week if defined?(@skipped_week)
 
-      @skipped_week = (SkippedWeeks.find(@user, skipped_record.id, now: @now) if skipped_record)
+      @skipped_week = if skipped_record then SkippedWeeks.find(@user, skipped_record.id, now: @now)
+      elsif came_to_nothing? then SkippedWeeks.instead_of(@lesson, @user, now: @now)
+      end
     end
 
     # Where "Take back request" posts, for a booking the coach hasn't answered; else nil.
@@ -527,7 +532,15 @@ module Student
       return not_charged(cancellation) unless cancellation.charged?
 
       gave = " #{coach_first_name} gave credit back: #{refunded(cancellation.waived_minutes)}." if cancellation.waived_minutes.to_i.positive?
-      "It was a late cancellation, so the lesson is charged.#{gave}"
+      "It was a late cancellation#{code_paid_all? ? ". #{@lesson.promo_code.code} took off the whole price, so nothing is charged." : ', so the lesson is charged.'}#{gave}"
+    end
+
+    # A promo code left the late cancellation nothing to take, as its cancel page said (CancelPage#pay_clause).
+    def code_paid_all?
+      return false unless @lesson.promo_code
+
+      payment = Lessons::Payment.new(@lesson, now: @now)
+      payment.credit_minutes.zero? && payment.no_trip_card_cents.zero?
     end
 
     # "Nothing is charged." and, for a lesson paid with credit, "1 credit refunded, 10 left."
@@ -562,9 +575,8 @@ module Student
     # "Weather stopped play at 10:20 am: 30 min played. 0.5 credits refunded, 3.5 left for booked
     # or new lessons with Daniel."
     def stopped_line(report)
-      played = report.played_minutes.zero? ? "nothing played" : "#{Copy.duration(report.played_minutes)} played"
       back = report.rules_credit_back_minutes
-      [ "Weather stopped play at #{Copy.time(report.stopped_at)}: #{played}.",
+      [ "Weather stopped play at #{Copy.time(report.stopped_at)}#{Weather.played_words(report.played_minutes, report.unplayed_minutes)}",
         ("#{refunded(back)} for booked or new lessons with #{coach_first_name}." if back.positive?) ].compact.join(" ")
     end
 
@@ -584,6 +596,9 @@ module Student
       week = SkippedWeeks::Week.new(record: record, series: record.recurring_series, starts_at: nil, ends_at: nil, pick_by: nil)
       SkippedWeekPage.reason(week, @user).upcase_first
     end
+
+    # A request the coach declined or didn't answer.
+    def came_to_nothing? = @lesson.status == "declined" || @lesson.cancellation&.reason == "no_answer_from_coach"
 
     def skipped_record = @lesson.series_weeks.find { _1.status == "skipped" }
 

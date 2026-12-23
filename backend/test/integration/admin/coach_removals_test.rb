@@ -172,6 +172,27 @@ class AdminCoachRemovalsTest < ActionDispatch::IntegrationTest
     assert_select "ul#not-paid-back li", /Lisa Moh: 1 h 30 min of tennis credit,\s+from a package with no payment on record\./
   end
 
+  test "before and after the press staff read that a student has credit that isn't paid back" do
+    give_credit(users(:lisa), 90)
+    sign_in_approver
+    get admin_coach_path(coach)
+    assert_select "form[action='#{path}'][onsubmit*=?]", "goes back to students. 1 student has unused credit that isn\\'t paid back."
+    post path, params: { reason: "Left" }
+    follow_redirect!
+    assert_select ".admin-flash", /is going back to 1 student\. 1 student has unused credit that isn't paid back\. They are named below, under "Credit that is not paid back"\./
+  end
+
+  test "with only credit that isn't paid back, no page says that nobody had any" do
+    give_credit(users(:lisa), 90, coach_profile: coach_profiles(:mei))
+    sign_in_approver
+    get admin_coach_path(coach_profiles(:mei))
+    assert_select "#pay-back-total", "No money would go back."
+    post admin_coach_removal_path(coach_profiles(:mei)), params: { reason: "Left" }
+    follow_redirect!
+    assert_select ".admin-flash", /No money goes back\. 1 student has unused credit/
+    assert_not_includes page, "No student had unused"
+  end
+
   test "what is left in a removed coach's wallet is on their page, and an earlier payout says on the Payouts page what it waits for" do
     left = Coach::Wallet.available_cents(coach, Time.current) - 91_512
     asked = Coach::Withdraw.new(coach, now: Time.current).call
