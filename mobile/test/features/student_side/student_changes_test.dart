@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
+import '../../support/slow_sheet.dart';
 
 // Changing a lesson from its page (piece A4): cancel, move, answering the
 // coach's request and taking a request back, on the API's example answers
@@ -493,6 +494,62 @@ void main() {
         'shown_cost': '1-0-8000',
         'note': 'Unwell',
       });
+    });
+
+    testPhone('a refusal is said on the lesson once its sheet is closed', (
+      t,
+    ) async {
+      final app = await _openLesson(
+        t,
+        _app(
+          reply: (o) => o.method == 'POST' && o.path == '$_lessonPath/cancel'
+              ? errorReply(409, 'cancel_cost_changed')
+              : null,
+        ),
+      );
+      await _tap(t, find.text('Cancel lesson'));
+      await closeSheetBeforeAnswer(
+        t,
+        app,
+        _button<OutlinedButton>('Cancel lesson'),
+      );
+      expect(find.text('test message for cancel_cost_changed'), findsOneWidget);
+      // Still the lesson's page, still booked.
+      expect(find.text('Cancel lesson'), findsOneWidget);
+    });
+
+    testPhone('a slow yes leaves the lesson open once its sheet is closed', (
+      t,
+    ) async {
+      final app = await _openLesson(
+        t,
+        _app(
+          reply: (o) => o.method == 'POST' && o.path == '$_lessonPath/cancel'
+              ? jsonReply(
+                  200,
+                  _changed(
+                    'The lesson is cancelled. Daniel has been told.',
+                    _lesson({
+                      'status': 'Cancelled',
+                      'booked': false,
+                      'buttons': _noButtons,
+                    }),
+                  ),
+                )
+              : null,
+        ),
+      );
+      await _tap(t, find.text('Cancel lesson'));
+      await closeSheetBeforeAnswer(
+        t,
+        app,
+        _button<OutlinedButton>('Cancel lesson'),
+      );
+      expect(
+        find.text('The lesson is cancelled. Daniel has been told.'),
+        findsOneWidget,
+      );
+      expect(find.text('Cancel lesson'), findsNothing);
     });
 
     testPhone('a weekly lesson asks what to cancel first', (t) async {

@@ -75,6 +75,20 @@ class StudentLessonController extends AsyncNotifier<StudentLesson> {
     String path, {
     Map<String, dynamic>? body,
     bool put = false,
+  }) {
+    final sent = _send(path, body: body, put: put);
+    changing = sent.then((_) {}, onError: (_) {});
+    return sent;
+  }
+
+  /// Done when the last [change] is answered, whatever the answer. A read sent
+  /// before then can land after it and show the lesson as it was.
+  Future<void>? changing;
+
+  Future<void> _send(
+    String path, {
+    required Map<String, dynamic>? body,
+    required bool put,
   }) async {
     final api = ref.read(apiClientProvider);
     final json = put

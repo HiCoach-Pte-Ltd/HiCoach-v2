@@ -12,8 +12,8 @@ import '../../core/sharing/sharing.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/lesson_action_bar.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
-import '../lesson/series_scope_sheet.dart'
-    show SheetGrabber, closeLessonSheet, showLessonSheet;
+import '../../core/widgets/sheet_answers.dart';
+import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
 import '../links/link_form_widgets.dart' show LinkDropdown;
 import '../links/share_link_sheet.dart' show showShareLinkSheet;
 import 'student_lesson_screen.dart'
@@ -261,6 +261,7 @@ class _ApprovalBox extends StatelessWidget {
     final c = context.colors;
     return Semantics(
       container: true,
+      explicitChildNodes: true,
       child: Container(
         padding: const EdgeInsets.all(HiCoachShape.space16),
         decoration: BoxDecoration(
@@ -352,6 +353,7 @@ class _WaitBox extends StatelessWidget {
     final c = context.colors;
     return Semantics(
       container: true,
+      explicitChildNodes: true,
       child: Container(
         padding: const EdgeInsets.all(HiCoachShape.space16),
         decoration: BoxDecoration(
@@ -423,7 +425,7 @@ class _LeaveSheetState extends ConsumerState<_LeaveSheet> {
       _answered(answer, messenger, router);
     } on Object catch (e) {
       if (e is ApiError && e.status == 401) return;
-      if (saidOnceClosed(this, messenger, e)) {
+      if (saidOnceClosed(this, messenger, refusalMessage(e))) {
         return container.invalidate(provider);
       }
       if (!mounted) return;
@@ -607,7 +609,7 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
       _answered(answer, messenger, router);
     } on Object catch (e) {
       if (e is ApiError && e.status == 401) return;
-      if (saidOnceClosed(this, messenger, e)) {
+      if (saidOnceClosed(this, messenger, refusalMessage(e))) {
         return container.invalidate(provider);
       }
       if (!mounted) return;

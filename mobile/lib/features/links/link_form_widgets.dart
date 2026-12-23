@@ -85,17 +85,25 @@ class LinkDropdown<T> extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 6,
       children: [
-        Text(label, style: HiCoachText.label.copyWith(color: c.ink)),
-        DropdownButtonFormField<T>(
-          initialValue: value,
-          isExpanded: true,
-          items: [
-            for (final e in items.entries)
-              DropdownMenuItem(value: e.key, child: Text(e.value)),
-          ],
-          // A null value is a choice of its own ("Choose a year") when T
-          // allows it.
-          onChanged: (v) => onChanged(v as T),
+        // The list's name for a screen reader, as a text box's label is.
+        ExcludeSemantics(
+          child: Text(label, style: HiCoachText.label.copyWith(color: c.ink)),
+        ),
+        MergeSemantics(
+          child: Semantics(
+            label: label,
+            child: DropdownButtonFormField<T>(
+              initialValue: value,
+              isExpanded: true,
+              items: [
+                for (final e in items.entries)
+                  DropdownMenuItem(value: e.key, child: Text(e.value)),
+              ],
+              // A null value is a choice of its own ("Choose a year") when T
+              // allows it.
+              onChanged: (v) => onChanged(v as T),
+            ),
+          ),
         ),
       ],
     );

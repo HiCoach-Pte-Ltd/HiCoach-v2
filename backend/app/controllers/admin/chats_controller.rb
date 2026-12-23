@@ -6,7 +6,9 @@ module Admin
     LIST_SIZE = 100
     VIEWS = %w[not_answering reported dealt_with all].freeze
 
-    # GET /chats?view=not_answering|reported|dealt_with|all&q=
+    before_action :reopen_list, :keep_list, only: :index
+
+    # GET /chats?view=not_answering|reported|dealt_with|all&q=, and ?as_left=1 for the tab and search it was left on
     def index
       @view = VIEWS.include?(params[:view]) ? params[:view] : "not_answering"
       @query = params[:q].to_s.strip

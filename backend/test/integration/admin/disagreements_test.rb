@@ -42,6 +42,21 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "the people in a decided disagreement link to their pages, a child to the parent who pays" do
+    sign_in_staff
+    marcus = users(:marcus)
+    his = Disagreements::Write.new(lessons(:marcus_today), user: marcus, side: "student", text: "Daniel left early.", now: t("2026-12-12 12:30")).call
+    [ [ disagreement, "2026-12-12 14:00" ], [ his, "2026-12-12 13:00" ] ].each do |it, at|
+      it.update_columns(decided_at: t(at), decided_by_id: users(:priya).id, outcome: "unchanged", decision: "Both photos show 12:00.")
+    end
+    page
+    links = css_select("[aria-label=Decided] tbody tr").map { |row| row.css("a").drop(1).map { [ _1.text, _1["href"] ] } }
+    daniel = [ "Daniel Reyes", admin_coach_path(coach_profiles(:daniel)) ]
+    lisa = [ "Lisa Moh", admin_student_path(users(:lisa)) ]
+    assert_equal [ [ lisa, daniel, lisa ], [ [ marcus.name, admin_student_path(marcus) ], daniel, [ marcus.name, admin_student_path(marcus) ] ] ], links
+    assert_equal [ "ChloePaid by Lisa Moh", marcus.name ], css_select("[aria-label=Decided] tbody tr td:nth-child(2)").map { _1.text.squish }
+  end
+
   test "signed out, the page asks to sign in" do
     get admin_disagreements_path
     assert_redirected_to admin_sign_in_path
