@@ -14,11 +14,12 @@ done
 case "$url" in
   https://dns.google/*)
     name=${url#*name=} name=${name%%&*} type=${url##*type=}
-    number=1; [ "$type" = A ] || number=5
+    case "$type" in A) number=1 ;; AAAA) number=28 ;; *) number=5 ;; esac
     answers=""
     [ ! -e "$FAKE/dns" ] || while read -r n t v; do [ "$n $t" != "$name $type" ] || answers="$answers, {\"type\": $number, \"data\": \"$v\"}"; done < "$FAKE/dns"
     echo "{\"Answer\": [${answers#, }]}"
     ;;
+  https://raw.githubusercontent.com/*) cat "$FAKE/github/${url##*/main/deploy/}" > "$out" 2> /dev/null || exit 22 ;;
   https://api.airwallex.com/*)
     if [[ $typed == *sandbox* ]]; then printf 401; else printf '%s' "${AIRWALLEX_SAYS:-201}"; fi
     ;;

@@ -70,6 +70,15 @@ class PaymentsPlaceMoneyBackTest < ActiveSupport::TestCase
     assert_all_back(payment)
   end
 
+  test "somebody gave it back at Airwallex by hand first: HiCoach doesn't send it a second time, and staff look at it" do
+    payment = taken
+    @bank.refund_in_web_app(payment.intent_id, 6000)
+    leave
+    3.times { jobs }
+    assert_equal [ [ payment.intent_id, 6000 ] ], sent_back
+    assert_match(/S\$60 of this payment was given back at Airwallex by hand/, CardRefund.waiting_for_staff.sole.failure_reason)
+  end
+
   test "Airwallex's message never came: the job finds the money when the hold can't be let go" do
     intent = Payments::ClassApproval.new(@place, sarah, now: Time.current).start.fetch(:intent_id)
     @bank.intent_becomes(intent, "SUCCEEDED")
