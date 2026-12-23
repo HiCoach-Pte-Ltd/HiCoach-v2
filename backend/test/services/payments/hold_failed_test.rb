@@ -59,4 +59,15 @@ class PaymentsHoldFailedTest < ActiveSupport::TestCase
     assert_equal true, last_told.data["series_ended"]
     assert_equal series, last_told.recurring_series
   end
+
+  test "failed holds of the student's other lessons don't end the weekly lesson" do
+    2.times do |week|
+      Payments::HoldFailed.new(create_confirmed(learner: :ravi_nair, starts_at: t("2027-02-03 10:00") + week.weeks,
+                                                ends_at: t("2027-02-03 11:00") + week.weeks), now: now).call
+    end
+    first, second = %w[2027-02-01 2027-02-08].map { ravi_week(_1) }
+
+    assert_equal [ first ], Payments::HoldFailed.new(first, now: now).call
+    assert_equal [ "active", "confirmed" ], [ recurring_series(:ravi_mondays).reload.status, second.reload.status ]
+  end
 end
