@@ -42,12 +42,21 @@ class ReportAlertTest < ActiveSupport::TestCase
     assert_no_emails { run_at("09:12") }
   end
 
-  test "one dealt with already isn't told, and a server without the address sends none" do
+  test "one dealt with already isn't told" do
     chat_report("08:30").update!(dealt_with_at: at("08:35"), dealt_with_by: users(:nina))
     assert_no_emails { run_at("08:42") }
+  end
+
+  test "with no address set it goes to HiCoach's own, but the test site sends none" do
+    ENV.delete("REPORTS_EMAIL")
+    chat_report("08:30")
+    assert_emails(1) { run_at("08:42") }
+    assert_equal [ "hello@hicoach.app" ], ActionMailer::Base.deliveries.last.to
 
     chat_report("08:45")
-    ENV.delete("REPORTS_EMAIL")
+    ENV["HICOACH_STAGING"] = "1"
     assert_no_emails { run_at("08:57") }
+  ensure
+    ENV.delete("HICOACH_STAGING")
   end
 end

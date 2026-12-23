@@ -3333,7 +3333,7 @@ How a student who nobody invited finds a coach: hicoach.app/explore and "Find a 
   - One open report for each person and review or coach. Once staff have dealt with it, a new one can be sent. The coach and the review's author aren't told, and nobody but staff learns who reported.
   - Signed out on hicoach.app, both links are there and open the sign-in first, which comes back to the form.
   - A report is deleted 2 years after the account of either person closes (the reporter's, or the coach's or the review author's), the rule reports of chats have.
-  - Staff are emailed when a chat, a coach's profile or a review is reported, because both app stores ask for a timely answer (Recommended: Claude's choice, 24 Dec 2026). One email at most every 15 minutes, to the address that gets the error alerts (`REPORTS_EMAIL`): "2 chats were reported. Open the reports", with a link for each kind. It holds no name and nothing anybody wrote. A report staff have dealt with by then isn't in it. The test site has no address set and sends none.
+  - Staff are emailed when a chat, a coach's profile or a review is reported, because both app stores ask for a timely answer (Recommended: Claude's choice, 24 Dec 2026). One email at most every 15 minutes, to hello@hicoach.app, or to another address set as `REPORTS_EMAIL`: "2 chats were reported. Open the reports", with a link for each kind. It holds no name and nothing anybody wrote. A report staff have dealt with by then isn't in it. The test site sends none.
 
 ## Data migration
 

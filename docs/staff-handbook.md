@@ -249,7 +249,8 @@ the student has already paid.
 
 ## 8. Someone reports a chat, a profile or a review
 
-An email tells you, within about 15 minutes, how many were reported, with a link. It names nobody. The same number is in the menu,
+An email to hello@hicoach.app says, within about 15 minutes, how many were reported, with a link. It names nobody. Somebody must read
+that mailbox every day. The same number is in the menu,
 beside **Chats**, **Coaches** or **Reviews**.
 
 Any staff can do all of this. Nobody hears that they were reported, or what you decided. When you are done, write to
