@@ -43,13 +43,13 @@
                                        elsif purchase then refund_again_admin_coach_removal_path(purchase.coach_profile_id, refund.id)
                                        elsif left then refund_again_admin_left_over_payment_path(left)
                                        else refund_again_admin_disagreement_path(refund.lesson.disagreement)
-                                       end, class: "admin-button", form: { onsubmit: "return confirm('#{j ask}')" } %>
+                                       end, class: "admin-button", form: { data: { ask: ask } } %>
       <% end %>
       <% if @approver && Payments::Chargeback.can_settle?(refund) %>
         <details>
           <summary>Settled another way?</summary>
           <%= form_with url: refund_by_hand_admin_disagreements_path(refund.id), method: :post, class: "admin-stack-form",
-                        html: { onsubmit: "return confirm('#{j "Mark #{Copy.money(refund.amount_cents)} as settled by hand? HiCoach sends no money for it, now or later."}')" } do %>
+                        data: { ask: "Mark #{Copy.money(refund.amount_cents)} as settled by hand? HiCoach sends no money for it, now or later." } do %>
             <label class="admin-field">
               <span class="admin-label">What did you check at Airwallex, and how was it settled? Only staff read this.</span>
               <textarea name="note" rows="2" required maxlength="<%= Payments::SendRefund::NOTE_LENGTH %>"></textarea>
@@ -100,7 +100,7 @@
 
     <% if @approver %>
       <%= form_with url: decide_admin_disagreement_path(disagreement), method: :post, class: "admin-stack-form",
-                    html: { onsubmit: "return confirm(this.choice.selectedOptions[0].text + '? This is final. #{j told_words(lesson)}')" } do %>
+                    data: { ask: "{choice}? This is final. #{told_words(lesson)}" } do %>
         <% typed = params[:id] == disagreement.id ? params : {} %>
         <% by_hand_cents = typed.present? ? @by_hand_cents.to_i : 0 %>
         <% back = Disagreements::GiveBack.new(lesson, now: @now, still_to_charge: @still_to_charge.include?(lesson.id), by_hand_cents: by_hand_cents) %>
