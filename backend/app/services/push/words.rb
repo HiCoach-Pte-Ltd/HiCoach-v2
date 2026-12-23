@@ -139,7 +139,7 @@ module Push
       when "booking_requested" then @lesson.answer_by
       when "series_requested" then series.answer_by
       when "reschedule_requested", "reschedule_proposed" then waiting_move&.answer_by
-      when "student_weather_reported" then @lesson.student_weather_report.answer_by
+      when "student_weather_reported" then (@lesson || class_place).student_weather_report.answer_by
       when "no_show_reported" then (@lesson || class_place).no_show_report.answer_by
       when "lesson_hold_lost" then (@lesson.starts_at if coach?)
       end
