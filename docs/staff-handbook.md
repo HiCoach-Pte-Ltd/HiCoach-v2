@@ -109,6 +109,8 @@ on **Unpaid**: see [A lesson wasn't paid for](#6-a-lesson-wasnt-paid-for).
 4. Press "Approve and send S$… in … payouts", read the question and press OK.
 5. Come back later the same day. Each row moves from "Being sent" to "Paid" or "Failed". "Not with Airwallex yet"
    means that Airwallex hasn't confirmed it: HiCoach tries again by itself, and never sends it twice.
+6. If a row says "Waiting too long", 30 minutes have passed without a word from Airwallex. The money may have gone:
+   look in Airwallex under Transfers, and tell Joshua. Don't pay the coach another way until you know.
 
 **If it says "The list changed while you were looking at it."** your press sent
 nothing. Somebody held one back, or sent the list just before you: what they sent is under "With Airwallex". Read the
