@@ -8,7 +8,7 @@ module Requests
   # Each lesson asked for waits for the coach (waiting_for_coach, created_via student_booking), who
   # accepts or declines each on its own (AcceptBooking, DeclineBooking). With "Repeat every week"
   # each becomes a weekly series request instead (AcceptSeries), which has no lesson until the
-  # coach accepts. A request doesn't hold its time: others can ask for it until the coach accepts
+  # coach accepts; starts at the same time of the week are one request (once_a_week). A request doesn't hold its time: others can ask for it until the coach accepts
   # one. The coach is told once for each (booking_requested, series_requested).
   #
   # The rate is the coach's hourly rate for the sport, and the coach's settings are kept as they
@@ -83,6 +83,10 @@ module Requests
 
     # The earliest start that can be asked for: the coach's minimum notice from now.
     def self.earliest(coach_profile, now) = now + coach_profile.minimum_notice_hours.hours
+
+    # Of starts picked at the same time of the week (two Wednesdays, 7:00 am), the earliest: a weekly lesson from it
+    # is on the later dates too, and the coach could accept only one of two. runs: [[starts_at, anything]], earliest first.
+    def self.once_a_week(runs) = runs.uniq { |starts_at, _| starts_at.in_time_zone.strftime("%u %H:%M") }
 
     # What a list of coaches loads first, so that open? and coach_sports read nothing more for each coach.
     PRELOAD = [ :weekly_availabilities, { coach_sports: :sport } ].freeze
@@ -288,7 +292,7 @@ module Requests
     # coach can't accept (AcceptSeries#first_weeks). They take it at once, whichever day the coach accepts, when even
     # the last of them would be made today; several weekly times are accepted one by one.
     def first_weeks_renewals
-      lessons = planned
+      lessons = self.class.once_a_week(planned.map { [ _1.starts_at, _1 ] }).map(&:last)
       weeks = apart_each_week(first_weeks(lessons))
       minutes = weeks.sum { |lesson, made| Credits::Settle.wanted_minutes(lesson) * made.size }
       last_first = weeks.map { |lesson, _| lesson.starts_at.in_time_zone.to_date }.max
@@ -562,7 +566,7 @@ module Requests
       runs = @times.map(&:in_time_zone).uniq.sort.map { [ _1, _1 + length.minutes ] }
       refuse("book_overlap") if runs.each_cons(2).any? { |(_, ends_at), (next_at, _)| next_at < ends_at }
       refuse("slot_not_offered") unless runs.all? { |starts_at, _| offered?(starts_at, length) }
-      runs
+      @repeat ? self.class.once_a_week(runs) : runs
     end
 
     # [[starts_at, ends_at]] of the one lesson a custom time asks for, while the coach takes custom

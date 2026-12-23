@@ -175,6 +175,8 @@ class V1ImportTaskTest < ActiveSupport::TestCase
     assert_includes lines, "3 h, expired_in_v1: #{priya}"
     assert_includes lines, "2 h, no_expiry_date: #{priya}"
     assert_operator lines.index { _1.start_with?("3 h") }, :<, lines.index { _1.start_with?("2 h") }
+    assert_includes lines, "Taken in v1 for lessons it hasn't finished, which didn't move: 1."
+    assert_equal "1 h of credit, credit_lesson_with_no_usable_wallet: #{priya}, v1 booking #{V1Database.id("booking-priya_credit")}", lines.last
     assert_no_match(/no_credit_left/, output)
     User.pluck(:name, :email).flatten.compact.each { assert_not_includes output, _1 }
     assert_equal before, [ V1Import.count, CreditBatch.count ]
