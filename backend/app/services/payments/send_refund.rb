@@ -15,7 +15,7 @@ module Payments
         if (why = Chargeback.why_no_refund(refund)) then raise Admin::Refused, why end
 
         if refund.airwallex_id
-          refund.assign_attributes(earlier_ids: refund.earlier_ids + [ refund.airwallex_id, refund.request_id ], request_id: SecureRandom.uuid, airwallex_id: nil, sent_again_at: Time.current)
+          refund.assign_attributes(earlier_ids: refund.earlier_ids + [ refund.airwallex_id, refund.request_id ], request_id: SecureRandom.uuid, airwallex_id: nil)
         end
         refund.update!(status: "starting", airwallex_status: nil, failure_reason: nil)
       end

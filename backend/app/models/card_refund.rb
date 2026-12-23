@@ -27,6 +27,8 @@ class CardRefund < ApplicationRecord
   validates :request_id, presence: true, uniqueness: true
 
   before_validation { self.request_id ||= SecureRandom.uuid }
+  # Kept when it is sent again: the tries before still have to have come back.
+  before_save { self.failed_at = Time.current if will_save_change_to_status?(to: "failed") }
 
   # Those Airwallex is still to be asked about.
   scope :under_way, -> { where(status: %w[starting sent]) }
@@ -38,6 +40,9 @@ class CardRefund < ApplicationRecord
   def done? = status == "done"
   def under_way? = !failed? && !done?
   def settled_by_hand? = settled_at.present?
+
+  # What Airwallex's list can call the tries that failed: its own ids and the request_ids they were asked for with.
+  def failed_ids = earlier_ids + (failed? ? [ airwallex_id, request_id ].compact : [])
 
   # The payment at Airwallex the money goes back from.
   def intent_id = paid.intent_id

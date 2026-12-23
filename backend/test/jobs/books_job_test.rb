@@ -111,54 +111,76 @@ class BooksJobTest < ActiveSupport::TestCase
 
     JobRun.finished!(BooksJob::DAYS, at: t("2026-12-15 00:00"))
     airwallex_has line, line("rfd_1", type: "REFUND", cents: -3100, fee: 0), line("rfd_3", type: "REFUND", cents: -3000, fee: 0)
-    assert_equal "Airwallex has a refund of S$31.00 that HiCoach doesn't have like that (rfd_1)", told
+    assert_equal "A refund of S$30.00 failed in HiCoach, and it was sent again. Airwallex's list has S$31.00 that left for it and didn't come back (rfd_1)", told
   end
 
-  # S$30 leaves on Tue 15 Dec and HiCoach hears that it failed. Staff send it again on the day given.
-  def sent_twice(again)
-    staff = StaffMember.create!(email: "nina@hicoach.app", user: users(:nina), approves_payouts: true).user
-    refund = @payment.card_refunds.create!(amount_cents: 3000, status: "failed", airwallex_id: "rfd_1")
-    travel_to(t("2026-12-#{again} 09:00")) do
-      Payments::SendRefund.again!(refund, by: staff)
+  # S$30 leaves on Tue 15 Dec, and HiCoach hears on the day given that it failed.
+  def refund_fails(day)
+    travel_to(t("2026-12-#{day} 08:00")) { @payment.card_refunds.create!(amount_cents: 3000, status: "failed", airwallex_id: "rfd_1") }
+  end
+  def ops = StaffMember.find_or_create_by!(email: "nina@hicoach.app") { _1.user = users(:nina); _1.approves_payouts = true }.user
+  def sent_again(refund, day)
+    travel_to(t("2026-12-#{day} 09:00")) do
+      Payments::SendRefund.again!(refund, by: ops)
       refund.update!(status: "done", airwallex_id: "rfd_2")
     end
-    [ line, line("rfd_1", type: "REFUND", cents: -3000, fee: 0), line("rfd_2", type: "REFUND", cents: -3000, fee: 0, at: t("2026-12-#{again} 09:00")) ]
   end
-  def failed(at) = line("rfd_1", type: "REFUND_FAILURE", cents: 3000, fee: 0, at: t(at))
-  TWICE = "Airwallex has a refund of S$30.00 that HiCoach doesn't have like that (rfd_1)".freeze
+  def left(id = "rfd_1", at = "2026-12-15 11:30") = line(id, type: "REFUND", cents: -3000, fee: 0, at: t(at))
+  def came_back(at) = line("rfd_1", type: "REFUND_FAILURE", cents: 3000, fee: 0, at: t(at))
+  def kept(since) = "A refund of S$30.00 failed in HiCoach#{since}. Airwallex's list has S$30.00 that left for it and didn't come back (rfd_1)"
 
-  test "a refund sent again is told when Airwallex paid the first one after all" do
-    airwallex_has(*sent_twice(15))
+  test "a refund sent again is told, once, when Airwallex paid the first one after all" do
+    sent_again(refund_fails(15), 15)
+    airwallex_has line, left, left("rfd_2", "2026-12-15 12:00")
     on 17
-    assert_equal TWICE, told
+    assert_equal kept(", and it was sent again"), told
     on 18
     quiet
   end
 
-  test "a refund that left on one day, failed on the next and was sent again is known, also when the list says so late" do
-    lines = sent_twice(17)
-    airwallex_has(*lines)
+  test "a refund that failed and wasn't sent again is told, once, when Airwallex paid it after all, also when staff settled it by hand" do
+    refund = refund_fails(15)
+    airwallex_has line, left
+    on 17
+    assert_equal kept(""), told
+    Payments::SendRefund.by_hand!(refund, note: "Paid by PayNow", by: ops, now: Time.current)
+    [ 18, 19 ].each { |day| on(day) && quiet }
+
+    JobRun.finished!(BooksJob::DAYS, at: t("2026-12-15 00:00"))
+    on 17
+    assert_equal kept(", and it was settled by hand"), told
+  end
+
+  test "a refund that failed the next day and came back is known, sent again or not, also when the list says so late" do
+    refund = refund_fails(16)
+    airwallex_has line, left
     on 17
     quiet
-    airwallex_has(*lines, failed("2026-12-16 08:00"))
+    sent_again(refund, 17)
+    airwallex_has line, left, came_back("2026-12-16 08:00"), left("rfd_2", "2026-12-17 09:00")
     on 19
     quiet
   end
 
-  test "a refund sent again days later is told when the first never came back" do
-    airwallex_has(*sent_twice(17))
+  test "a refund that failed days after it left is told when it never came back" do
+    airwallex_has line, left
+    refund = @payment.card_refunds.create!(amount_cents: 3000, status: "sent", airwallex_id: "rfd_1")
     on 17
     quiet
+    refund.update!(status: "failed")
+    on 18
+    quiet
     on 19
-    assert_equal TWICE, told
+    assert_equal kept(""), told
   end
 
-  test "a first refund that failed and was then paid after all is told" do
-    airwallex_has(*sent_twice(15), failed("2026-12-15 12:00"), line("rfd_1", type: "REFUND", cents: -3000, fee: 0, at: t("2026-12-18 10:00")))
+  test "a refund that came back and was then paid after all is told" do
+    sent_again(refund_fails(15), 15)
+    airwallex_has line, left, came_back("2026-12-15 12:00"), left("rfd_2", "2026-12-15 12:30"), left("rfd_1", "2026-12-18 10:00")
     on 17
     quiet
     on 20
-    assert_equal TWICE, told
+    assert_equal kept(", and it was sent again"), told
   end
 
   test "a list that can't be read is told when three days wait for it, then once a week" do
