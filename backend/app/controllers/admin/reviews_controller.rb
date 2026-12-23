@@ -27,7 +27,12 @@ module Admin
     def hide
       review = Review.find(params[:id])
       ::Reviews::Hide.call(review: review, staff: current_staff, reason: params[:reason], now: Time.current)
-      redirect_to back_to(review), notice: "Review hidden."
+      # A colleague may have hidden it from another page since: theirs is the reason that is kept.
+      theirs = review.hidden_by != current_staff || review.hidden_reason != ::Reviews.reason(params[:reason])
+      return redirect_to(back_to(review), notice: "Review hidden.") unless theirs
+
+      redirect_to back_to(review), alert: "Already hidden by #{review.hidden_by&.name} on #{sg_time(review.hidden_at)}: " \
+                                          "#{review.hidden_reason.to_s.delete_suffix('.')}. The reason you typed wasn't kept."
     rescue ::Requests::Refused => e
       # What was typed comes back in that review's reason field.
       flash[:hide_review_id] = review.id
@@ -40,7 +45,9 @@ module Admin
     def show_again
       review = Review.find(params[:id])
       ::Reviews::Show.call(review: review, staff: current_staff, now: Time.current)
-      redirect_to back_to(review), notice: "Review shown again."
+      shown = review.moderations.where(action: "shown").order(:created_at).last
+      redirect_to back_to(review), notice: shown.nil? || shown.staff == current_staff ? "Review shown again."
+                                           : "Already shown again by #{shown.staff.name} on #{sg_time(shown.created_at)}."
     end
 
     # POST /review_reports/:id/leave {from}

@@ -84,6 +84,16 @@ class PaymentsClassTakenEarlyTest < ActiveSupport::TestCase
     assert_equal 1, LeftOverPayment.count
   end
 
+  test "the place becomes another payer's: the money doesn't pay for it, and staff have it" do
+    taken
+    @place.update!(payer: users(:lisa))
+    jobs
+    assert_equal [ "needs_action", nil, nil ], payment.values_at(:status, :charged_cents, :taken_early_at)
+    assert_equal [ [ 8000, LeftOverPayment::ONLY_HELD, nil ] ], LeftOverPayment.pluck(:amount_cents, :why, :settled_at)
+    finish
+    assert_empty earnings
+  end
+
   test "a class weather stopped before it began costs nothing: the money is on staff's list too" do
     taken
     @class.update!(weather_played_minutes: 0)

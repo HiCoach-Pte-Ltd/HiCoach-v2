@@ -8,7 +8,7 @@ module Web
     self.tab = :account
     PATH = ::Student::ChildrenPage::PATH
 
-    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { connection }, with: -> { slow_down }
+    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { visitor }, with: -> { slow_down }
 
     before_action -> { ask_for_number(PATH) }
     before_action -> { redirect_to(PATH) unless current_user }, except: :index
@@ -33,9 +33,9 @@ module Web
       redirect_to "#{PATH}#add-child"
     end
 
-    # POST /account/children/:id {name, birth_year}
+    # POST /account/children/:id {name, birth_year, shown_name, shown_birth_year}
     def update
-      ::Children.change(current_user, @child, name: text_param(:name), birth_year: params[:birth_year], now: Time.current)
+      ::Children.change(current_user, @child, name: typed(:name), birth_year: typed(:birth_year), now: Time.current)
       flash[:notice] = ::Student::ChildrenPage.changed_notice(@child)
       redirect_to PATH
     rescue Requests::Refused => e
@@ -73,6 +73,13 @@ module Web
     end
 
     private
+
+    # What was typed; a field left as the page showed it is what is saved now, as another phone, or the other
+    # parent, may have changed it since the page was opened.
+    def typed(field)
+      value = text_param(field)
+      value.present? && value == text_param(:"shown_#{field}") ? @child[field].to_s : value
+    end
 
     # Back to the page, with the child's row open on the reason, beside the field it is about, and
     # (typed) what was typed in its form.

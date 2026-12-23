@@ -330,7 +330,7 @@ module Credits
       end
     end
 
-    test "a request removed because its card couldn't be held hands its credit to the next booked lesson" do
+    test "a request removed because its payment couldn't be held hands its credit to the next booked lesson" do
       give_credit(lisa, 30)
       request = create_request(learner: :chloe, payer: lisa, starts_at: t("2026-12-14 16:00"), ends_at: t("2026-12-14 17:00"), created_at: Time.current)
       later = book("2026-12-20 16:00")

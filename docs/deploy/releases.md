@@ -34,6 +34,12 @@ side on the same database. These rules keep that safe. They come from trying it 
    off the sign-in screen (`mobile/lib/features/auth/sign_in_screen.dart`).
 5. Raise "Oldest version allowed" (`joshua-steps.md`, K) only once the new version is in that store for everyone.
 
+## Before a release that changes money
+
+Ask Claude to run the worlds, each with two new seed numbers: `backend/test/slow/worlds/README.md`. A made-up HiCoach lives
+for weeks, and every cent is compared with what the stand-in for Airwallex took, gave back and sent. It takes about 2 hours
+on Claude's machine and touches nothing outside it.
+
 ## Every press of "Live" is a release, also when you only switch the jobs
 
 **For a wrong charge, when each minute counts:** the first lines of `bad-days.md`.
