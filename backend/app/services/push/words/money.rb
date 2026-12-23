@@ -155,14 +155,14 @@ module Push
         what = if cents.positive? then "#{Copy.money(cents)} is off your wallet for the #{credit} not used#{', and goes back if the dispute is won' unless over}."
         else "The #{credit} not used can't be booked, and pays you nothing#{' unless the dispute is won' unless over}."
         end
-        [ "Package payment disputed", "#{package_disputed} and the bank took it back. #{what}", "/wallet" ]
+        [ "#{package_payment} disputed", "#{package_disputed} and the bank took it back. #{what}", "/wallet" ]
       end
 
       def package_dispute_returned
         credit = "the #{Copy.duration(@data.fetch('minutes'))} of credit can be booked again"
         cents = @data.fetch("amount_cents")
         what = cents.positive? ? "#{Copy.money(cents)} is back in your wallet, and #{credit}." : "#{credit.upcase_first}."
-        [ "Package payment back", "#{package_disputed} and the bank gave it back. #{what}", "/wallet" ]
+        [ "#{package_payment} back", "#{package_disputed} and the bank gave it back. #{what}", "/wallet" ]
       end
 
       def package_dispute_lost
@@ -171,7 +171,7 @@ module Push
         what = if cents.positive? then "the #{Copy.money(cents)} already off your wallet for the #{credit} not used stays off. It isn't taken again."
         else "the #{credit} not used can't be booked and pays you nothing. Nothing comes off your wallet."
         end
-        [ "Package payment isn't coming back", "#{not_won(@data.fetch('payer_name'), "payment for #{package_title}")} #{what}", "/wallet" ]
+        [ "#{package_payment} isn't coming back", "#{not_won(@data.fetch('payer_name'), "payment for #{package_title}")} #{what}", "/wallet" ]
       end
 
       # "Sarah disputed the payment for 10 hours of tennis"
@@ -180,7 +180,7 @@ module Push
       # The payer: the credit they hadn't used can't be booked, and they owe for what they used (Student::CardPage).
       def package_payment_taken_back
         minutes, owed = @data.values_at("minutes", "owed_cents").map(&:to_i)
-        [ "Package payment taken back",
+        [ "#{package_payment} taken back",
           [ "Your bank took back the #{Copy.money(@data.fetch('price_cents'))} you paid for #{package_title} with #{package_coach}.",
             ("Your #{Copy.duration(minutes)} of unused credit can't be booked." if minutes.positive?),
             ("You owe #{Copy.money(owed)} for the credit you used, and can't book until it is paid. " \
@@ -200,7 +200,9 @@ module Push
 
       def package_link = (package_link_screen(@data["link_url"]) if @data["link_url"])
 
-      def package_title = Copy.package_title(@data.fetch("hours"), @data.fetch("sport_name"))
+      # Credit for money taken early (Payments::TakenEarly) has no hours of its own: "1 h of tennis credit".
+      def package_title = @data["credit_title"] || Copy.package_title(@data.fetch("hours"), @data.fetch("sport_name"))
+      def package_payment = @data["credit_title"] ? "Payment" : "Package payment"
       def package_coach = Copy.first_name(@data.fetch("coach_name"))
     end
   end

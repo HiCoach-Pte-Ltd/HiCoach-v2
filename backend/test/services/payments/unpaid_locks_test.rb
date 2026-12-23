@@ -34,6 +34,7 @@ module Payments
       lessons = Lesson.where(payer_id: @user.id)
       purchases = PackagePurchase.where(payer_id: @user.id)
       CoachEarning.where(lesson_id: lessons.select(:id)).or(CoachEarning.where(package_purchase_id: purchases.select(:id))).delete_all
+      LeftOverPayment.where(card_payment_id: CardPayment.where(payer_id: @user.id).select(:id)).delete_all
       [ CreditUse, CardPayment, UnpaidCharge, Disagreement, LessonEvent, Notification ].each { _1.where(lesson_id: lessons.select(:id)).delete_all }
       Notification.where(user_id: @user.id).delete_all
       CreditBatch.where(payer_id: @user.id).delete_all

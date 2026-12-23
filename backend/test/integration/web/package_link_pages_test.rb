@@ -607,6 +607,29 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a package that is renewing for her can't be bought by hand meanwhile, and the page says so in place of the button" do
+    give_card(lisa)
+    with_payments do |fake|
+      at_sample_time do
+        link = PackageLink.find_by_code(path.delete_prefix("/p/"))
+        before = PackagePurchase.create!(package: link.package, coach_profile: link.coach_profile, sport: link.package.sport, payer: lisa, hours: 10,
+                                         price_cents: 95_500, expiry_weeks: 4, payout: "per_lesson", status: "paid", renewed_at: Time.current)
+        PackagePurchase.create!(before.slice(:package, :coach_profile, :sport, :payer, :hours, :price_cents, :expiry_weeks, :payout)
+                                      .merge(renewed_from: before, status: "starting"))
+        sign_in
+        [ path, "#{path}?approve=1" ].each do |address|
+          get address
+          assert_select ".web-box p", text: Copy.refusal("package_renewing"), count: 1
+          assert_select "#buy", false
+        end
+        post "#{path}/buy"
+        follow_redirect!
+        assert_select "p", text: Copy.refusal("package_renewing"), count: 1
+      end
+      assert_empty fake.captured
+    end
+  end
+
   test "a login HiCoach stopped from booking can't buy a package" do
     BookingStop.create!(user: lisa, stopped_by: lisa, reason: "Card disputes", stopped_at: t("2026-12-11 10:00"))
     at_sample_time do

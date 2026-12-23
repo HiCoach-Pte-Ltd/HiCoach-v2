@@ -123,9 +123,9 @@ module Student
           [ "If someone else is confirmed for this time first, you'll be told and can pick another time.", held_line ].compact.join(" ")
         end
       when "declined"
-        @lesson.cancellation&.reason == "another_booking_accepted" ? TAKEN_LINE : "#{coach_first_name} couldn't take this time."
-      when "cancelled" then cancelled_line
-      when "confirmed" then booked_by_coach_line
+        Payments::TakenEarly.said(@lesson.cancellation&.reason == "another_booking_accepted" ? TAKEN_LINE : "#{coach_first_name} couldn't take this time.", @lesson, whose: whose_card)
+      when "cancelled" then Payments::TakenEarly.said(cancelled_line, @lesson, whose: whose_card)
+      when "confirmed" then [ booked_by_coach_line, (Payments::TakenEarly.paid_line(@lesson, whose: whose_card) if booked?) ].compact.join(" ").presence
       end
     end
 
@@ -447,7 +447,8 @@ module Student
       when "link_declined" then "#{who_did(cancellation.cancelled_by)} declined #{this_lesson(on)}. Nothing is charged."
       when "student_holiday" then holiday_line(cancellation)
       when "weather" then weather_cancelled_line(cancellation)
-      when "coach_no_show" then "This lesson was cancelled because #{coach_first_name} didn't show up. #{not_charged(cancellation)}"
+      when "coach_no_show" then "This lesson was cancelled because #{coach_first_name} didn't show up. " \
+                                "#{@lesson.paid_in_old_app ? Copy.no_show_money(@lesson) : not_charged(cancellation)}"
       when "coach_holiday" then "This lesson was cancelled for #{coach_first_name}'s holiday#{dates_of(cancellation.coach_holiday)}. #{not_charged(cancellation)}"
       when "week_skipped" then "#{week_skipped_reason} #{not_charged(cancellation)}"
       when "another_booking_accepted" then TAKEN_LINE
@@ -550,12 +551,20 @@ module Student
       to_pay = Lessons::Payment.new(@lesson, now: @now).card_cents
       return unless payment && to_pay.positive?
 
-      whose = other_payer ? "#{Copy.first_name(other_payer.name)}'s" : "your"
+      whose = whose_card
+      if payment.taken_early_at
+        back = Payments::TakenEarly.minutes_paid(@lesson, payment.charged_cents, now: @now)
+        return "#{Payments::TakenEarly.paid_line(@lesson, whose: whose)} If the lesson isn't booked, it comes back as " \
+               "#{Copy.credits(back)} to book with #{coach_first_name}."
+      end
+
       line = "#{Copy.money(payment.amount_cents)} is held on #{whose} card, not taken. It is let go if the lesson isn't booked."
       return line unless payment.amount_cents > to_pay
 
       "#{line} If it is, #{Copy.money(to_pay)} is charged when the lesson ends and the rest goes back to #{whose} card."
     end
+
+    def whose_card = other_payer ? "#{Copy.first_name(other_payer.name)}'s" : "your"
 
     # "You", or the other parent's first name.
     def who_did(person)

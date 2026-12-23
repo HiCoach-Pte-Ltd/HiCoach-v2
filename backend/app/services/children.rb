@@ -30,6 +30,13 @@ module Children
     children.select { |child| linked[child.id].nil? || linked[child.id].any? { |_, parent_id| parent_id == user.id } }
   end
 
+  # Of these pairs of a learner and the one who pays (CoachStudent), those where the payer still acts for the
+  # learner, as acting_for has it.
+  def self.acting(pairs)
+    linked = GuardianLink.where(learner_id: pairs.map(&:learner_id)).pluck(:learner_id, :parent_id).group_by(&:first)
+    pairs.select { |pair| linked[pair.learner_id].nil? || linked[pair.learner_id].any? { |_, parent_id| parent_id == pair.payer_id } }
+  end
+
   # Refuses a login that no longer acts for the child (not_parent).
   def self.parent!(user, child)
     links = GuardianLink.where(learner_id: child.id)

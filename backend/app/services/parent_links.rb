@@ -100,17 +100,29 @@ module ParentLinks
   end
 
   # The login removes a parent who joined through their link. The lessons that parent booked stay
-  # theirs. They are told (parent_removed). Returns the parent removed.
-  def self.remove(user, child, parent_id)
+  # theirs. Their places in line for the child are given up, so none is given to them, and charged, later. They
+  # are told (parent_removed). Returns the parent removed.
+  def self.remove(user, child, parent_id, now: Time.current)
     Children.parent!(user, child)
     link = child.guardian_links.where(invited_by_id: user.id).where.not(parent_id: user.id).find_by(parent_id: parent_id.to_s)
     refuse("parent_remove", Copy.refusal("parent_remove")) unless link
 
     parent = link.parent
     link.destroy!
+    leave_lines(parent, child, now)
     Notify.record(user: parent, kind: "parent_removed", data: { learner_name: child.name, parent_name: user.name })
     parent
   end
+
+  # Inside each coach's lock, as leaving a line is (GroupClasses::WaitingList.leave): a place being given right
+  # now is given before this, or not at all.
+  def self.leave_lines(parent, child, now)
+    waits = GroupClassWait.waiting.where(payer: parent, learner: child)
+    CoachProfile.where(id: GroupClass.where(id: waits.select(:group_class_id)).select(:coach_profile_id)).order(:id).each do |coach|
+      CoachLock.with(coach) { waits.where(group_class: GroupClass.where(coach_profile: coach)).finish!("left", now: now) }
+    end
+  end
+  private_class_method :leave_lines
 
   def self.refuse(code, message)
     raise Requests::Refused.new(code, message)

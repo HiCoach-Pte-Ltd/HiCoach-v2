@@ -179,6 +179,17 @@ class Coach::StudentsOverviewTest < ActiveSupport::TestCase
     assert_equal [ users(:marcus).id, "Marcus", nil ], row(ethan).values_at(:payer_id, :payer_first_name, :shut_line)
   end
 
+  test "a child's card is for a parent who can still book for the child, not one who was removed" do
+    tom = User.create!(email: "tom@example.sg", name: "Tom Lee", roles: [])
+    [ users(:lisa), tom ].each { student(ethan, _1) }
+    lesson(ethan, "2026-12-08 10:00", payer: tom)
+    GuardianLink.create!(parent: users(:lisa), learner: ethan)
+    his = GuardianLink.create!(parent: tom, learner: ethan)
+    assert_equal tom.id, row(ethan)[:payer_id]
+    his.destroy!
+    assert_equal users(:lisa).id, row(ethan)[:payer_id]
+  end
+
   test "row_for is nil for someone who is not the coach's student" do
     CoachStudent.create!(coach_profile: coach_profiles(:mei), payer: users(:nina), learner: learners(:nina), joined_on: Date.new(2026, 9, 1))
     assert_nil Coach::StudentsOverview.new(coach, now: now).row_for(learners(:nina).id)

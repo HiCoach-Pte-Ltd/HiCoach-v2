@@ -123,6 +123,15 @@ module Admin
       assert_equal [ "Payment: Not paid in the old app" ], lines
     end
 
+    test "a lesson the old app was paid for, whose coach didn't show up, says what to give back by hand" do
+      book
+      lesson.update!(paid_in_old_app: true)
+      travel_to t("2026-12-15 10:30")
+      NoShows::Report.new(sarah, lesson, now: Time.current).call
+      NoShows::Answer.new(lesson, agree: true, now: Time.current, by: daniel.user).call
+      assert_equal [ "Payment: Paid in the old app", "To give back by hand, in Stripe: S$80: the coach didn't show up" ], lines
+    end
+
     test "a card that said no: what is owed, then HiCoach paying the coach meanwhile" do
       with_payments do |fake|
         fake.decline_with = "insufficient_funds"

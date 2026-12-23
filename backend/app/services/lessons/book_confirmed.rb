@@ -68,7 +68,8 @@ module Lessons
     def self.offer(coach, params, now:)
       given = params[:student] || {}
       pair = coach.coach_students.includes(:learner, :payer).find_by(learner_id: given[:learner_id].to_s, payer_id: given[:payer_id].to_s)
-      return if pair.nil? || [ pair.payer, pair.learner.user ].compact.any? { Identity::Access.refused?(_1) }
+      return if pair.nil? || [ pair.payer, pair.learner.user ].compact.any? { Identity::Access.refused?(_1) } ||
+                Children.acting([ pair ]).empty?
 
       form = LessonLinks::Form.new(coach, params, now: now, time_only: true)
       student_picks = params[:place_chosen_by] == "student"
