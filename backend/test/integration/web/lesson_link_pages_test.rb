@@ -86,6 +86,12 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Your lesson is booked"
     assert_equal "confirmed", @link.lesson.reload.status
     assert_includes users(:lisa).reload.roles, "parent"
+    assert_select "a.web-button[href='/home/lessons/#{@link.lesson.id}']", { text: "See the lesson", count: 1 }
+    at_sample_time { get "/home/lessons/#{@link.lesson.id}" }
+    assert_response :success
+    delete "/auth"
+    at_sample_time { get path }
+    assert_select "a[href^='/home/lessons/']", 0
   end
 
   test "the coach sees what their student sees, and can't confirm their own link" do
@@ -595,6 +601,12 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
     assert_not_includes response.body, "every Wednesdays"
     assert_includes response.body, "No lesson on Wed 30 Dec:"
     assert_select ".web-lines-lead a[href^=?]", "/home/weeks/", text: "Pick another time"
+
+    first, second = @link.recurring_series.lessons.order(:starts_at).first(2)
+    assert_select "a.web-button[href='/home/lessons/#{first.id}']", "See the lesson"
+    travel_to t("2026-12-16 09:30")
+    get path
+    assert_select "a.web-button[href='/home/lessons/#{second.id}']", "See the lesson"
   end
 
   test "a weekly link after the weekly lesson has ended says what is still booked" do

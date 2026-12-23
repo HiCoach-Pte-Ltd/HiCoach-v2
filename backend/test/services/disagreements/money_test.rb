@@ -369,6 +369,8 @@ module Disagreements
         assert_equal "Charge it after all: S$80, from Sarah's credit first, then the card", choices["charged"]
         decide("charged", at: "2026-12-16 10:00")
         assert_nil lesson.reload.cancellation
+        step = Admin::LessonTimeline.new(lesson).rows.last
+        assert_equal [ "Back on (HiCoach decided to charge it after all)", staff.name ], [ step.what, step.who ], "no holiday brought it back"
         assert_includes line("coach"), "You're paid once Sarah's payment goes through."
         CardChargesJob.perform_now
         assert_equal [ "completed", [ 8000 ], before + 7612 ], [ lesson.reload.status, fake.captured.map(&:last), wallet_cents ]

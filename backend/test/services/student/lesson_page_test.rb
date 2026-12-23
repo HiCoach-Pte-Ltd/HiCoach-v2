@@ -90,6 +90,19 @@ module Student
       assert_equal "Daniel's time was taken. Nothing is charged.", said
     end
 
+    test "a late cancellation says it is charged, unless a promo code took off the whole price" do
+      cancel("student", cancelled_by: users(:lisa))
+      lesson.cancellation.update_columns(inside_window: true)
+      assert_equal "You cancelled this lesson on Sat 12 Dec. It was a late cancellation, so the lesson is charged.", said
+      code = PromoCode.create!(code: "SUMMER10", coach_profile: daniel, percent_off: 50)
+      lesson.update_columns(promo_code_id: code.id)
+      assert_equal "You cancelled this lesson on Sat 12 Dec. It was a late cancellation, so the lesson is charged.", said
+      code.update_columns(percent_off: 100)
+      assert_equal "You cancelled this lesson on Sat 12 Dec. It was a late cancellation. SUMMER10 took off the whole price, so nothing is charged.", said
+      lesson.update_columns(reserved_credit_minutes: 60)
+      assert_equal "You cancelled this lesson on Sat 12 Dec. It was a late cancellation, so the lesson is charged.", said, "its credit is used"
+    end
+
     test "a payment that couldn't be held, and the third one that stops the weekly lessons" do
       travel_to(now) { Payments::HoldFailed.new(lesson, now: now).call }
       assert_equal "This lesson was cancelled because the payment for it couldn't be held. Nothing is charged.", said
