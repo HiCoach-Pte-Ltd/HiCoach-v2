@@ -92,6 +92,18 @@ You do nothing for these, unless it lasts a day. Where the table says that you h
 | Weather | No rain notice | Tries every 5 minutes. Coaches can still report rain |
 | Photos and files | "Uploads aren't working right now. Try again soon." A coach's photo can be missing | Everything else works. You hear after 10 minutes |
 
+**"No email goes out: Amazon refuses HiCoach's mail password."** This one doesn't pass by itself. You get it at the first refused email. The emails wait about 11
+hours for the right password, then go by themselves, within about an hour. Put it in within that time. In Cloud Shell, paste this and then the password, which
+doesn't show as you paste **(the paste is not tried yet)**:
+
+```bash
+read -r -s -p "The live SMTP password: " v; echo
+printf %s "$v" | tr -d '[:space:]' | gcloud secrets versions add live-smtp-password --project hicoach-live --data-file=-; unset v
+```
+
+Then run the **Live** workflow as for a release, because the servers read the password only when they start. A wrong user name is put right the same way, with
+`live-smtp-username`.
+
 **While Google sign-in is down, for staff.** The admin panel has no other way in.
 
 - **Who can still act:** anyone who is already signed in to it, in that browser. They stay signed in, and every page works. So nobody presses Sign out or closes

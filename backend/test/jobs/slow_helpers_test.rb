@@ -25,26 +25,36 @@ class SlowHelpersTest < ActiveSupport::TestCase
     assert_not_equal all.concurrency_key, one.concurrency_key
   end
 
-  test "a morning without the mail server: the email goes out once, within the hour, and staff are told once" do
+  # Sends an email and a code at 7 am, while every try to send meets error, until 1 pm. Returns when staff were told.
+  def morning_with(error)
     travel_to t("2026-12-14 07:00")
     down = true
-    server = ->(*) { raise Errno::ECONNREFUSED if down }
     CodeMailer.password_changed(users(:marcus)).deliver_later
     PasswordResetCodeJob.perform_later(users(:lisa).email)
-    told = capture_error_reports(Errno::ECONNREFUSED) do
-      Mail::TestMailer.class_eval { alias_method :really_deliver!, :deliver! }
-      Mail::TestMailer.define_method(:deliver!) { |mail| server.call; really_deliver!(mail) }
-      until Time.current >= t("2026-12-14 14:15")
-        down = Time.current < t("2026-12-14 13:00")
-        perform_enqueued_jobs(at: Time.current)
-        travel 1.minute
-      end
-    ensure
-      Mail::TestMailer.class_eval { alias_method :deliver!, :really_deliver!; remove_method :really_deliver! }
+    told = []
+    Mail::TestMailer.class_eval { alias_method :really_deliver!, :deliver! }
+    Mail::TestMailer.define_method(:deliver!) { |mail| down ? raise(error) : really_deliver!(mail) }
+    until Time.current >= t("2026-12-14 14:15")
+      down = Time.current < t("2026-12-14 13:00")
+      told.concat(capture_error_reports(error.class) { perform_enqueued_jobs(at: Time.current) }.map { Time.current })
+      travel 1.minute
     end
-    assert_equal 1, told.size
+    told
+  ensure
+    Mail::TestMailer.class_eval { alias_method :deliver!, :really_deliver!; remove_method :really_deliver! }
+  end
+
+  test "a morning without the mail server: the email goes out once, within about an hour, and staff are told once" do
+    assert_equal 1, morning_with(Errno::ECONNREFUSED.new).size
     assert_equal [ [ users(:marcus).email ] ], ActionMailer::Base.deliveries.map(&:to)
     assert_no_enqueued_jobs only: [ SendEmailJob, PasswordResetCodeJob ]
+  end
+
+  test "a wrong mail password: staff are told at the first refusal, once, and the email goes when it is put right" do
+    assert_equal [ t("2026-12-14 07:00") ], morning_with(Net::SMTPAuthenticationError.new("535 Authentication Credentials Invalid"))
+    assert_equal [ [ users(:marcus).email ] ], ActionMailer::Base.deliveries.map(&:to)
+    assert_no_enqueued_jobs only: [ SendEmailJob, PasswordResetCodeJob ]
+    assert_nil JobRun.finished_at("told_down_email_login")
   end
 
   test "with the storage down a page of photos waits for it once, and asks again a minute later" do
