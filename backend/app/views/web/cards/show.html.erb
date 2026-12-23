@@ -84,7 +84,7 @@
         <p class="web-error" role="alert"><%= @page.expired_line %></p>
       <% end %>
     <% else %>
-      <p><%= @page.none_line(package: Student::CardPage.package?(@return_to)) %></p>
+      <p><%= @page.none_line(package: Student::CardPage.package?(@return_to), credit_with: @asking&.dig(:credit_with)) %></p>
     <% end %>
 
     <p class="web-error" id="card-error" role="alert" hidden></p>

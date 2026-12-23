@@ -147,6 +147,9 @@ class AskingCard {
   AskingCard.fromJson(Map<String, dynamic> j)
     : steps = j.containsKey('steps') ? jsonStrings(j, 'steps') : const [],
       line = jsonString(j, 'line'),
+      noneLine = j.containsKey('none_line')
+          ? jsonOptString(j, 'none_line')
+          : null,
       times = jsonStrings(j, 'times'),
       moneyLine = jsonString(j, 'money_line'),
       shownCents = jsonShownCents(j);
@@ -154,6 +157,10 @@ class AskingCard {
   /// The booking's steps; the card is the second.
   final List<String> steps;
   final String line;
+
+  /// In place of the card screen's own `none_line`: it names the credit that
+  /// pays first. Null from a server that doesn't send it.
+  final String? noneLine;
   final List<String> times;
   final String moneyLine;
 
