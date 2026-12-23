@@ -20,8 +20,6 @@ module Student
     Start = Data.define(:label, :value, :free, :span, :taken_line, :from, :to, :busy, :asked)
     BUSY_WORDS = BusyTimes::WORDS
     ASKED_WORDS = "You asked for this".freeze
-    # By the hour a lesson starts, as in "Lost to weather, by time of day".
-    PARTS = [ [ "Morning", 0...12 ], [ "Afternoon", 12...17 ], [ "Evening", 17...24 ] ].freeze
 
     attr_reader :coach, :length
 
@@ -170,7 +168,16 @@ module Student
     def price_lines = sports.map { |_, label| label }
 
     # What the signed-in login has left to book with, under the rate: "10 h of credit until 22 Dec 2027", as Home says it.
-    def credit_lines = @user && state != :own ? Agenda.new(@user, now: @now).credit_lines(@coach) : []
+    def credit_lines = @credit_lines ||= @user && state != :own ? Agenda.new(@user, now: @now).credit_lines(@coach) : []
+
+    # A coach's link opens this page, not Home: someone who signed in with another email than in the old app has a new,
+    # empty account, and would pay by card beside the credit they have. In the words of Home::OLD_APP_LINE, to the same people.
+    def old_app_line
+      return unless state == :open && Home.just_moved?(@now) && !HasCoach.call(@user)
+
+      "Used HiCoach before? If your credit with #{coach_first_name} isn't here, sign out and sign in with the email you used then, " \
+        "or write to #{Emails::HELP}."
+    end
 
     def verified? = @coach.verified?
 
@@ -319,9 +326,9 @@ module Student
     def first_free_day = days.find(&:free)
 
     def day(date, starts)
-      parts = PARTS.filter_map do |name, hours|
-        here = starts.select { |starts_at, _, _| hours.cover?(starts_at.hour) }
-        Part.new(name: name, starts: here.map { start(*_1) }) if here.any?
+      parts = DayParts::ALL.filter_map do |part|
+        here = starts.select { |starts_at, _, _| part.hours.cover?(starts_at.hour) }
+        Part.new(name: part.name, starts: here.map { start(*_1) }) if here.any?
       end
       Day.new(id: "day-#{date.iso8601}", label: Copy.day(date), name: date.strftime("%a"), number: date.day.to_s,
               parts: parts, free: parts.flat_map(&:starts).any?(&:free))

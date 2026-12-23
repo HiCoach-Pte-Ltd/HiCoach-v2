@@ -173,7 +173,6 @@ module Coach
         @to = to
         range_start = from.in_time_zone
         range_end = (to + 1).in_time_zone
-        @hours = coach_profile.weekly_availabilities.to_a.group_by(&:weekday)
         near_start, near_end = around_range
         lessons = Lesson.where(coach_profile: coach_profile, status: LESSON_STATUSES)
                         .where("starts_at < ? AND ends_at > ?", near_end, near_start).where.not(id: except_lessons).includes(:learner)
@@ -186,10 +185,7 @@ module Coach
 
       def covers?(date) = (@from..@to).cover?(date)
 
-      # The weekly hours on that date's weekday, as [start_minute, end_minute] pairs, earliest first.
-      def hours_on(date)
-        @hours.fetch(date.cwday, []).map { [ _1.start_minute, _1.end_minute ] }.sort
-      end
+      def hours_on(date) = @coach.hours_on(date)
 
       def holiday_on?(date)
         @holidays.any? { _1.starts_on <= date && date <= _1.ends_on }

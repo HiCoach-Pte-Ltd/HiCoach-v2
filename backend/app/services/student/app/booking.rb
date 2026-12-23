@@ -12,7 +12,7 @@ module Student
       # The booking screen for one coach at one length.
       def self.screen(page)
         { coach: coach(page), **reviews(page), reviews_heading: BookingPage::REVIEWS_HEADING, all_reviews_label: BookingPage::ALL_REVIEWS_LABEL,
-          price_lines: page.price_lines, **state(page), **classes(page),
+          price_lines: page.price_lines, credit_lines: page.credit_lines, **state(page), **classes(page),
           packages: page.packages_label&.then { { label: _1, api_path: "/api/v1/student/coaches/#{page.coach.slug}/packages" } },
           length_label: page.length_label,
           lengths: Requests::Book::LENGTHS.map { { minutes: _1, label: Copy.duration(_1), current: _1 == page.length } },
@@ -208,11 +208,11 @@ module Student
       # promo: what the promo code typed takes off a weekly lesson. late: how many of the first lessons can't be
       # cancelled free any more.
       def self.weekly(page, runs, noun, price, money_lines, late)
-        one = runs.one?
-        { question: one ? "Make this a weekly #{noun}?" : "Make these weekly #{noun.pluralize}?",
-          lines: [ *runs.map { |from, to| "Every #{from.strftime('%A')}, #{Copy.times(from, to)}, with #{page.coach_first_name}#{", at #{price} a lesson" if price}." }, *money_lines,
+        weeks = Requests::Book.once_a_week(runs)
+        { question: weeks.one? ? "Make this a weekly #{noun}?" : "Make these weekly #{noun.pluralize}?",
+          lines: [ *weeks.map { |from, to| "Every #{from.strftime('%A')}, #{Copy.times(from, to)}, with #{page.coach_first_name}#{", at #{price} a lesson" if price}." }, *money_lines,
                    late.zero? ? "Each #{noun} is free to cancel until #{page.window_line}." : page.cancel_line(late, noun: noun) ].compact,
-          yes_label: REPEAT_LABEL, no_label: one ? "Just this #{noun}" : "Just these #{noun.pluralize}" }
+          yes_label: REPEAT_LABEL, no_label: runs.one? ? "Just this #{noun}" : "Just these #{noun.pluralize}" }
       end
       private_class_method :coach, :classes, :state, :promo, :day, :start, :weekly
     end

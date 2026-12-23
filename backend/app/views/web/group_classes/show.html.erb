@@ -21,7 +21,7 @@
   <% [ flash[:leave_error], flash[:join_error], flash[:error] ].compact.each do |refusal| %>
     <p class="web-error" role="alert"><%= refusal %></p>
   <% end %>
-  <% [ flash[:left_notice], flash[:wait_notice], flash[:notice], @other_week_line ].compact.each do |notice| %>
+  <% [ flash[:card_paid], flash[:left_notice], flash[:wait_notice], flash[:notice], @other_week_line ].compact.each do |notice| %>
     <p class="web-notice" role="status"><%= notice %></p>
   <% end %>
 
