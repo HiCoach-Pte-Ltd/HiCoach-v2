@@ -53,6 +53,18 @@ namespace :v1 do
     abort error.message
   end
 
+  # Who should have a saved card once Stripe's cards are at Airwallex (Import::V1::SavedCards). Before the import, to
+  # compare with Stripe's export; after it, to see who still has none in v2. Writes nothing, prints counts and v2 ids.
+  #   V1_DATABASE_URL=postgres://... bin/rails v1:cards_expected
+  desc "Count who should have a saved card in v2, from the copy of v1 at V1_DATABASE_URL"
+  task cards_expected: :environment do
+    url = ENV["V1_DATABASE_URL"].presence || abort("Give the restored copy of v1's database: V1_DATABASE_URL=postgres://...")
+    Import::V1::Source.connect!(url: url)
+    puts Import::V1::SavedCards.call
+  rescue Import::V1::Source::NotReadOnly => error
+    abort error.message
+  end
+
   # After the import and the fill forward, with v2's job workers still off: the numbers of the go or
   # no-go check (Import::V1::Checks). Reads the copy of v1 and v2 and writes nothing. It ends with an
   # error when a number fails.

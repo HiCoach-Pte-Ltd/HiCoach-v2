@@ -17,7 +17,7 @@
 #   bash rehearsal.sh link      by hand only: make the one-time upload link for the AWS steps
 #   bash rehearsal.sh site      put the test site's newest code on the rehearsal site
 #   bash rehearsal.sh import X  run one step of the v1 import on the rehearsal site's database, where X is
-#                               dry | write | fill-dry | fill | check | empty (docs/deploy/rehearsal.md,
+#                               dry | write | fill-dry | fill | check | cards | empty (docs/deploy/rehearsal.md,
 #                               "Running the import")
 #   bash rehearsal.sh stop      switch the database machine off between rehearsals
 #   bash rehearsal.sh start     switch it on again
@@ -471,6 +471,7 @@ make_import_account() {
 #   fill-dry  bin/rails v1:fill_forward                 counts only
 #   fill      the same with WRITE=1
 #   check     bin/rails v1:check                        the go or no-go numbers; writes nothing
+#   cards     bin/rails v1:cards_expected               who should have a saved card in v2; writes nothing
 #   empty     bin/rails db:schema:load                  empties the rehearsal v2, for another try
 # What the job prints is counts and v2 ids, never a name or an address (backend/lib/tasks/
 # v1_import.rake), and this shows it. HICOACH_REHEARSAL_DATABASE is what makes the import replace
@@ -483,8 +484,9 @@ run_import() {
     fill-dry) tasks="v1:fill_forward" ;;
     fill) tasks="v1:fill_forward"; write=1 ;;
     check) tasks="v1:check" ;;
+    cards) tasks="v1:cards_expected" ;;
     empty) tasks="db:schema:load" ;;
-    *) halt "Use: bash rehearsal.sh import dry | write | fill-dry | fill | check | empty" ;;
+    *) halt "Use: bash rehearsal.sh import dry | write | fill-dry | fill | check | cards | empty" ;;
   esac
   step "The v1 import on the rehearsal site: $what"
   need_running
