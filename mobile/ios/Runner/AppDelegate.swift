@@ -1,6 +1,7 @@
 import EventKit
 import Flutter
 import UIKit
+import UserNotifications
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
@@ -10,6 +11,11 @@ import UIKit
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
+    // The old app had this id too, so an update can leave its number on the icon and its reminders still to
+    // come. HiCoach makes neither now, so nothing else would ever take them away.
+    // Taking the number away also clears the notices already in the iPhone's list.
+    UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
+    if application.applicationIconBadgeNumber > 0 { application.applicationIconBadgeNumber = 0 }
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 

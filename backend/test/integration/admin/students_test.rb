@@ -109,6 +109,15 @@ class AdminStudentsPagesTest < ActionDispatch::IntegrationTest
     assert_select "td", text: "Google Pay (Visa ending 4242)"
   end
 
+  test "a child's other parent who is a coach is linked to their coach page" do
+    [ lisa, users(:daniel) ].each { GuardianLink.find_or_create_by!(parent: _1, learner: learners(:chloe)) }
+    sign_in_staff
+    get admin_student_path(lisa)
+    assert_select "li", /Also a parent: .*Daniel Reyes/m do
+      assert_select "a[href='#{admin_coach_path(coach_profiles(:daniel))}']", "Daniel Reyes"
+    end
+  end
+
   test "a coach has no student page" do
     sign_in_staff
     get admin_student_path(users(:daniel))
