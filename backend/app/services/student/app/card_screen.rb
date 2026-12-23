@@ -10,7 +10,7 @@ module Student
     class CardScreen
       PATH = "/api/v1/student/card".freeze
       # The screen while payments are off (no Airwallex keys): one sentence, and nothing to press.
-      OFF = { payments_on: false, title: CardPage::TITLE, off_line: Copy.refusal("cards_off"), card: nil, none_line: nil, owed: nil, shown_cents: nil,
+      OFF = { payments_on: false, title: CardPage::TITLE, off_line: Copy.refusal("cards_off"), card: nil, none_line: nil, owed: nil, last_failed: nil, shown_cents: nil,
               add_button: nil, opening_label: nil, form_failed_line: nil, facts_line: nil, browser_line: nil, web_url: nil }.freeze
 
       def self.web_url = WebAddress.url(CardPage::WEB_PATH)
@@ -43,7 +43,8 @@ module Student
         return OFF unless Payments.on?
 
         page = CardPage.new(@user, now: @now)
-        { payments_on: true, title: CardPage::TITLE, off_line: nil, card: card(page), none_line: page.none_line, owed: owed(page), shown_cents: page.shown_cents,
+        { payments_on: true, title: CardPage::TITLE, off_line: nil, card: card(page), none_line: page.none_line, owed: owed(page), last_failed: last_failed(page),
+          shown_cents: page.shown_cents,
           add_button: page.add_button, opening_label: CardPage::OPENING, form_failed_line: CardPage::FORM_FAILED,
           facts_line: page.facts_line, browser_line: CardPage::BROWSER, web_url: self.class.web_url }
       end
@@ -57,6 +58,16 @@ module Student
 
         { label: card.label, brand: card.brand, last4: card.last4, expiry: card.expiry_label, expiry_line: page.expiry_line,
           expired: page.expired?, expired_line: page.expired_line }
+      end
+
+      # The last payment, when it didn't go through, with the app's screen of what it was for; nil otherwise.
+      def last_failed(page)
+        failed = page.last_failed
+        return unless failed
+
+        lesson = failed.subject.is_a?(Lesson)
+        { title: failed.title, line: failed.line, button: failed.button,
+          address: lesson ? "/my/lessons/#{failed.subject.id}" : "/my/classes/#{failed.subject.group_class_id}" }
       end
 
       # What is owed, in the amber box: nil with nothing owed. pay_button is nil without a card to try.

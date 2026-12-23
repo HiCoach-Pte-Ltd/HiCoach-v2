@@ -47,6 +47,13 @@
         <% end %>
       </section>
     <% end %>
+    <% if (failed = @page.last_failed) %>
+      <section class="web-box" aria-labelledby="card-failed">
+        <h2 class="web-box-title" id="card-failed"><%= failed.title %></h2>
+        <p><%= failed.line %></p>
+        <p><a href="<%= failed.subject.is_a?(Lesson) ? "/home/lessons/#{failed.subject.id}" : "/g/#{failed.subject.group_class.shared_code}" %>"><%= failed.button %></a></p>
+      </section>
+    <% end %>
 
     <% if @asking %>
       <%= render "web/shared/booking_steps", steps: @asking[:steps], at: 1 %>

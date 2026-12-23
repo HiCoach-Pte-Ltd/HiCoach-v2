@@ -54,6 +54,15 @@ module Series
     # lessons is made, and no week is skipped.
     def weeks_to_make = weeks_ahead(Occurrences.new(@series)).reject { _1.status == "skipped" || skip_reason(_1) }
 
+    # The day the daily job makes the lesson of the next week it hasn't come to yet, as things stand; nil with none on
+    # or before `before`. Looks 4 weeks past those already made.
+    def next_made_on(before:)
+      from = ([ @series.lessons_created_until, @now.in_time_zone.to_date - 1 ].compact.max + 1).in_time_zone
+      weeks = Occurrences.new(@series).between(from, from + AHEAD_DAYS.days).sort_by(&:starts_at)
+      week = weeks.find { _1.status != "skipped" && _1.starts_at.to_date <= before && !skip_reason(_1) }
+      week && [ week.starts_at.to_date - (AHEAD_DAYS - 1), @now.in_time_zone.to_date ].max
+    end
+
     private
 
     def weeks_ahead(occurrences) = occurrences.between(@now, (@now.in_time_zone.to_date + AHEAD_DAYS).in_time_zone)

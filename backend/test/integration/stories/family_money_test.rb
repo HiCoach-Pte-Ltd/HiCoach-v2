@@ -147,7 +147,7 @@ class FamilyMoneyStoryTest < ActionDispatch::IntegrationTest
       reset!
       perform_enqueued_jobs { post "/api/v1/coach/lessons/#{@lessons[:adam_3]}/cancellation", params: { reason: "weather" }, headers: auth(:other_coach), as: :json }
       assert_response :ok
-      told "for the weather. It is charged. 1 credit refunded, 1 left", email: true
+      told "for the weather. S$60 is charged to your card. 1 credit refunded, 1 left", email: true
       @credit["Mei Tan"] = "1 h"
       @costs[:adam_3] = [ "Cancelled, not charged yet. 1 credit refunded, 1 left", "Not charged yet, 1 credit refunded, 1 left", "S$60 held, 1 h of credit given back" ]
       everyone_reads spent: 52_750, held: 6000

@@ -15,6 +15,18 @@ module Series
       assert_equal Date.new(2027, 1, 8), ravi.reload.lessons_created_until
     end
 
+    test "says the day the next week's lesson will be made, past a week that can't have one" do
+      Extend.new(ravi, now: now).call # up to Mon 4 Jan
+      far = Date.new(2027, 6, 1)
+      assert_equal Date.new(2026, 12, 15), Extend.new(ravi, now: now).next_made_on(before: far)
+      assert_nil Extend.new(ravi, now: now).next_made_on(before: Date.new(2027, 1, 10))
+      assert_empty Extend.new(ravi, now: t("2026-12-14 03:17")).call
+      assert_equal [ t("2027-01-11 19:00") ], Extend.new(ravi, now: t("2026-12-15 03:17")).call.map(&:starts_at)
+
+      CoachHoliday.create!(coach_profile: ravi.coach_profile, starts_on: Date.new(2027, 1, 18), ends_on: Date.new(2027, 1, 18))
+      assert_equal Date.new(2026, 12, 29), Extend.new(ravi, now: t("2026-12-15 04:00")).next_made_on(before: far), "Mon 18 Jan is a holiday"
+    end
+
     test "test_extend_skips_holiday_weeks" do
       SeriesWeek.delete_all   # the fixture's holiday skips, so Extend has to make them
       made = Extend.new(recurring_series(:sarah_chen_thursdays), now: t("2026-12-20 03:17")).call
