@@ -277,7 +277,7 @@ was a yes to writing these down. The steps marked "Joshua's own step" are his to
 
 | Question | Decided | State |
 |---|---|---|
-| Q12, the code on GitHub | Make it private before the live server opens | Joshua's own step (`docs/deploy/live.md`, step 4) |
+| Q12, the code on GitHub | Make it private before the live server opens | Joshua's own step (`docs/deploy/live.md`, step 3) |
 | #670, the website fixes | Publish them on hicoach.app | Joshua's own step: he merges it, and merging puts it live |
 | M8, a HiCoach promo code | HiCoach pays at most S$80 for each use | Built (#908) |
 | M113, a week charged because of a late holiday | Another time for it costs the full price again, unless the coach waives one of the two charges | As built |
@@ -2297,7 +2297,7 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   own, and the Google button always says "Continue with Google". Google's own version showed the name and email of the
   account signed in to the browser; people now see that only after they press it.
 
-The next ones (S200 to S419) come from 23 and 24 Dec 2026, when many agents worked at once. Some numbers in between are left out.
+The next ones (S200 to S428) come from 23 and 24 Dec 2026, when many agents worked at once. Some numbers in between are left out.
 
 - **S200. Crash reports** (#683, #688). Built and switched off: nothing is sent until you fill in Sentry's address
   (`docs/deploy/joshua-steps.md`, section N). A report says where in the code it broke. It never holds the error's own
@@ -2539,6 +2539,22 @@ The next ones (S200 to S419) come from 23 and 24 Dec 2026, when many agents work
   "S$80 held" before.
 - **S419. Whose card pays, for a child's other parent** (#1418). Tom reads "so Lisa's card pays S$1.04" on a lesson that Lisa pays for. It said
   "your card" before.
+- **S420. "Ask Daniel" sent again in the app** (#1426) opens the request the first press made, as on hicoach.app. When the first answer was lost on
+  the way, it said "Another time can't be picked for that week any more."
+- **S421. A second press while the bank is still asked about the card** (#1426) waits for the answer to the first, on the booking page and for a
+  skipped week. It never asks the card itself. Before, it said "Daniel has your request", also when the card was then declined.
+- **S422. What the second press says when the card stopped the first** (#1426): "Your card was declined or couldn't be checked, so nothing is
+  booked. Check your card, then try again." The first press says which of the two it was.
+- **S423. A bank that takes longer than 30 seconds** (#1426): the second press says "The card is still being checked, so your request may or may not
+  go through. Look at your lessons in a minute before you try again."
+- **S424. The wallet on the day money becomes available** (#1451) says the time: "S$76.12 available from 5:00 pm today", one line for each time.
+  When it becomes available hasn't changed.
+- **S425. Home names the child** (#1451) in its lines about a payment to approve or a card that can't be held: "Chloe's lesson".
+- **S426. A past class says its year** (#1451) on its own page, once it was in an earlier year.
+- **S427. Very large text on a skipped week's page** (#1451): the price and "Ask Daniel" stay at the end of the form when they would cover over half
+  of the screen.
+- **S428. A forgotten password in a browser** (#1451): the page sends people to Google or Apple only where that version has them, else to the app on
+  their phone.
 
 ## Design findings
 

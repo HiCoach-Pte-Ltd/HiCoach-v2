@@ -275,6 +275,32 @@ module Disagreements
       end
     end
 
+    test "a dispute Sarah won keeps the money at her bank, so nothing goes back twice; one Daniel won doesn't stop it" do
+      with_payments do
+        teach
+        disagree
+        dispute = CardDispute.create!(card_payment: lesson.card_payments.sole, airwallex_id: "dst_1", stage: "CHARGEBACK", status: "LOST",
+                                      amount_cents: 8000, opened_at: Time.current)
+        assert_equal [ "unchanged" ], choices.keys
+        assert_match(/disputed this payment/, refused { decide("refunded-60") })
+        dispute.update!(status: "WON")
+        assert_equal "Give back 1 h (all of it): S$80 to Sarah's card", choices["refunded-60"]
+      end
+    end
+
+    # Spec, "Money taken early": the lesson was called off, its money became credit, and it was booked and paid for again.
+    test "credit from money taken early for the lesson isn't credit given back for it" do
+      with_payments do
+        teach
+        CreditBatch.create!(payer: sarah, coach_profile: daniel, sport: sports(:tennis), source: "taken_early", minutes: 60, lesson: lesson,
+                            added_at: t("2026-12-14 10:00"), expires_on: Date.new(2027, 12, 13))
+        disagree
+        assert_nil GiveBack.new(lesson.reload, now: Time.current).credit_note
+        decide("refunded-60")
+        assert_equal [ 8000, 60 ], [ refund.amount_cents, credit_left ]
+      end
+    end
+
     # Sarah's card said no at the lesson's end: she owes S$80.
     def teach_unpaid(fake)
       book
@@ -326,6 +352,25 @@ module Disagreements
       CardHoldsJob.perform_now
       assert_equal "released", lesson.card_payments.sole.status if credit < 60
       disagree(side: "coach", at: "2026-12-16 08:00")
+    end
+
+    test "a lesson with a distance charge is charged after all with it, as the choice says" do
+      with_payments do |fake|
+        miss
+        lesson.update!(surcharge_cents: 1000, surcharge_km: 5)
+        assert_equal "Charge it after all: S$90, from Sarah's credit first, then the card", choices["charged"]
+        decide("charged", at: "2026-12-16 10:00")
+        CardChargesJob.perform_now
+        assert_equal [ 9000 ], fake.captured.map(&:last)
+      end
+    end
+
+    test "a free lesson can't be charged after all" do
+      with_payments do
+        miss
+        lesson.update!(rate_cents: 0)
+        assert_equal [ "unchanged" ], choices.keys
+      end
     end
 
     # The same, the lesson being paid with credit.

@@ -1,29 +1,11 @@
-# Be sure to restart your server when you modify this file.
-
-# Define an application-wide content security policy.
-# See the Securing Rails Applications Guide for more information:
-# https://guides.rubyonrails.org/security.html#content-security-policy-header
-
-# Rails.application.configure do
-#   config.content_security_policy do |policy|
-#     policy.default_src :self, :https
-#     policy.font_src    :self, :https, :data
-#     policy.img_src     :self, :https, :data
-#     policy.object_src  :none
-#     policy.script_src  :self, :https
-#     policy.style_src   :self, :https
-#     # Specify URI for violation reports
-#     # policy.report_uri "/csp-violation-report-endpoint"
-#   end
+# What a page may do, told to the browser on every page. Only the part that no page of HiCoach's needs an exception from:
+# no old plug-ins, no other address for the page's own links, and no other site may show the page inside its own.
 #
-#   # Generate session nonces for permitted importmap, inline scripts, and inline styles.
-#   config.content_security_policy_nonce_generator = ->(request) { request.session.id.to_s }
-#   config.content_security_policy_nonce_directives = %w(script-src style-src)
-#
-#   # Automatically add `nonce` to `javascript_tag`, `javascript_include_tag`, and `stylesheet_link_tag`
-#   # if the corresponding directives are specified in `content_security_policy_nonce_directives`.
-#   # config.content_security_policy_nonce_auto = true
-#
-#   # Report violations without enforcing the policy.
-#   # config.content_security_policy_report_only = true
-# end
+# shortcut: which scripts may run isn't limited. When to do it: once the pages' own scripts and the questions before a
+# press (onsubmit="return confirm(...)") are out of the pages, because a policy would switch those questions off without
+# a word, and once Airwallex's, Google's and Apple's scripts were tried under it on the test site.
+Rails.application.config.content_security_policy do |policy|
+  policy.object_src :none
+  policy.base_uri :self
+  policy.frame_ancestors :self
+end
