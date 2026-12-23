@@ -164,9 +164,7 @@ working days left on it when it gets it: send it on as soon as you have it.
      file. Get the script (`docs/deploy/live.md`, "Get the script") and run these, with the file's own name:
 
      ```bash
-     bash rehearsal.sh live cards-list ~/list.csv
-     rm ~/list.csv
-     bash rehearsal.sh live cards-lookup
+     bash rehearsal.sh live cards-list ~/list.csv && rm ~/list.csv && bash rehearsal.sh live cards-lookup
      ```
 
      What you should see: "The list is kept", then counts. Compare "rows in the list" with the number Airwallex says it
@@ -305,6 +303,7 @@ gives the names of the files. Only coaches' photos and intro videos are copied: 
 2. Paste this. It asks for the bucket's name and the two values of the key. The secret doesn't show while you paste it.
 
    ```bash
+   (
    read -r -p "v1's bucket name: " V1_BUCKET
    read -r -p "Access key ID: " AWS_ACCESS_KEY_ID
    read -r -s -p "Secret access key: " AWS_SECRET_ACCESS_KEY; echo
@@ -314,7 +313,7 @@ gives the names of the files. Only coaches' photos and intro videos are copied: 
    sed -n 's/^file: //p' ~/v1-files.txt | sed "s#^#s3://$V1_BUCKET/#" |
      gcloud storage cp --read-paths-from-stdin gs://hicoach-live-v1-files/
    gcloud storage ls gs://hicoach-live-v1-files | wc -l
-   unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY
+   )
    ```
 
    What you should see: the last number is the number from step 1. If a line says `AccessDenied` or names `KMS`, send

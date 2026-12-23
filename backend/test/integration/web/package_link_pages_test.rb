@@ -391,6 +391,10 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
         assert_includes response.body, %(data-busy="Opening the payment form")
         assert_select "noscript", text: "To approve this payment, turn on JavaScript in your browser."
         assert_select "#pay-start[hidden]", 1
+        # What the page says, out loud too, from the bank's yes until HiCoach has checked it.
+        assert_select "#pay-lead[role=status]" do |lead|
+          assert_equal "Your bank has approved it. Finishing your payment.", lead.first["data-finishing"]
+        end
         assert_select "script", text: /The form is finished, but HiCoach couldn\\'t be reached to check it/
         assert_empty credit
 
