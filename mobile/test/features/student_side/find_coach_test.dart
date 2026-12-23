@@ -259,7 +259,7 @@ void main() {
     await app.pump(t);
     await _open(t, app);
     await _tap(t, find.text('Group classes'));
-    expect(find.text('No group classes to join yet.'), findsOneWidget);
+    expect(find.text('None to join yet.'), findsOneWidget);
 
     old = true;
     await _tap(t, _sport('tennis'));
