@@ -54,6 +54,17 @@ class Coach::HomeSummaryTest < ActiveSupport::TestCase
     assert_equal 4 * LESSON + 10_504, summary.dig(:month, :booked_cents)
   end
 
+  test "a booked lesson with one of HiCoach's codes counts what the full price brings, and with the coach's own code less" do
+    lessons(:marcus_today).update!(promo_code: PromoCode.create!(code: "HALF50", percent_off: 50))
+    assert_equal 5 * LESSON, summary.dig(:month, :booked_cents)
+    lessons(:marcus_today).update!(promo_code: PromoCode.create!(code: "FREE100", percent_off: 100))
+    assert_equal 5 * LESSON, summary.dig(:month, :booked_cents)
+
+    lessons(:marcus_today).update!(promo_code: PromoCode.create!(code: "SUMMER10", coach_profile: coach, percent_off: 50))
+    # S$40, less 3.6% (S$1.44) and S$1.
+    assert_equal 4 * LESSON + 3_756, summary.dig(:month, :booked_cents)
+  end
+
   test "a confirmed S$0 lesson later this month adds nothing to booked" do
     lessons(:marcus_today).update!(rate_cents: 0)
     assert_equal 4 * LESSON, summary.dig(:month, :booked_cents)

@@ -56,6 +56,18 @@ class AdminDisputesTest < ActionDispatch::IntegrationTest
     assert_not_includes response.body, "(off the coach"
   end
 
+  test "a dispute to answer says how near its day is, and stands above one that is answered" do
+    dispute = disputed
+    CardDispute.create!(dispute.attributes.except("id").merge("airwallex_id" => "dst_0", "status" => "CHALLENGED", "respond_by" => t("2026-12-15 10:00")))
+    { "2026-12-18 23:00" => nil, "2026-12-19 08:00" => "Tomorrow", "2026-12-20 00:30" => "Today", "2026-12-20 10:01" => "Too late" }.each do |now, near|
+      travel_to t(now)
+      sign_in_staff
+      get admin_disputes_path
+      assert_equal [ near ].compact, css_select("td .admin-danger").map(&:text), now
+      assert_operator response.body.index("dst_1"), :<, response.body.index("dst_0")
+    end
+  end
+
   test "the page says how many are over when it doesn't show them all, and opens them all" do
     sign_in_staff
     first = disputed(status: "WON")
