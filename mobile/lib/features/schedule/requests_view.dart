@@ -141,7 +141,7 @@ class _RequestCardListState extends ConsumerState<RequestCardList> {
         _picked.remove(request.id);
       });
     }
-    if (accept && result.ok) {
+    if (accept && result.ok && request.groupClass == null) {
       await lessonReadAgain(container, request.lesson.id);
     }
     messenger

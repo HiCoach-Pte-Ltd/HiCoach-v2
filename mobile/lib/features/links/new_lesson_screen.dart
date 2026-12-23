@@ -15,6 +15,7 @@ import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/models/short_name.dart';
 import '../../core/widgets/avatar.dart';
+import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/focus_ring.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/left_early.dart';
@@ -30,6 +31,7 @@ import '../schedule/schedule_controller.dart';
 import '../schedule/week_view.dart' show sgDay;
 import '../setup/setup_controller.dart';
 import '../setup/setup_models.dart' show CoachSport, CoachSports;
+import '../setup/setup_steps_card.dart' show setupStepAction, setupStepRoute;
 import '../students/students_controller.dart';
 import 'book_confirmed_sheet.dart';
 import 'group_class_form.dart';
@@ -85,7 +87,8 @@ class NewLessonScreen extends ConsumerStatefulWidget {
 
   /// The sport, length, Singapore day and start (minutes into it) to begin
   /// with, from a lesson that stays cancelled after a holiday. Each is used
-  /// only when the form offers it, and the day only when it is not past.
+  /// only when the form offers it, and the day only when it is not past. A day
+  /// without a start is a free day tapped on Schedule.
   final String? sportId;
   final int? length;
   final DateTime? date;
@@ -109,6 +112,11 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
   /// The sport picked, for a coach of several. Null with one sport: the API
   /// then needs no telling.
   String? _sportId;
+
+  /// The set-up step a link or a class can't be made without: "sport" for a
+  /// coach who teaches none yet, "rate" when no sport has a rate. Null when
+  /// neither is missing, or the sports couldn't be read.
+  String? _stepFirst;
 
   Timer? _searchTimer;
   Timer? _rateTimer;
@@ -174,6 +182,9 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
       _date = date;
       _start = start;
       _timePicked = true;
+    } else if (date != null && start == null && date.isAfter(today)) {
+      _date = date;
+      _timePicked = true;
     }
     _startAtNextFree();
     final chatId = widget.chatId;
@@ -209,6 +220,13 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
     final had = _sportId;
     setState(() {
       _sports = sports;
+      _stepFirst = !read.hasValue
+          ? null
+          : sports.isEmpty
+          ? 'sport'
+          : sports.every((s) => s.hourlyRateCents == null)
+          ? 'rate'
+          : null;
       if (sports.length < 2) {
         _sportId = null;
       } else if (!sports.any((s) => s.sportId == had)) {
@@ -220,7 +238,8 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
             .sportId;
       }
     });
-    if (_check == null || _sportId != had) _runCheck();
+    if (_stepFirst != null) return;
+    if (_sportId != had || _check == null || _check!.hasError) _runCheck();
   }
 
   /// The next check brings the sport's own rate. A rate typed for this link
@@ -661,13 +680,24 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (!_groupClass && !_package)
+            if (_stepFirst case final step? when !_package)
+              HcEmptyStateCard(
+                icon: Symbols.sports_tennis_rounded,
+                title: step == 'sport'
+                    ? 'First, add your sport'
+                    : 'First, set your hourly rate',
+                text: 'Students see the sport and the price before they book.',
+                actionLabel: setupStepAction(step),
+                onAction: () =>
+                    context.push(Routes.fromSettings(setupStepRoute(step)!)),
+              )
+            else if (!_groupClass && !_package)
               KeyedSubtree(
                 key: const ValueKey('lesson-form'),
                 child: _lessonForm(context),
               ),
             if (_package) const SendPackageForm(key: ValueKey('package-form')),
-            if (_classOpened)
+            if (_classOpened && _stepFirst == null)
               Visibility(
                 key: const ValueKey('class-form'),
                 visible: _groupClass,
@@ -1076,19 +1106,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
       return const LinearProgressIndicator();
     }
     if (state.hasError || check == null) {
-      return Row(
-        children: [
-          Expanded(
-            child: Text(
-              state.error is ApiError
-                  ? (state.error! as ApiError).message
-                  : "Couldn't check this time.",
-              style: HiCoachText.label.copyWith(color: c.danger),
-            ),
-          ),
-          TextButton(onPressed: _runCheck, child: const Text('Try again')),
-        ],
-      );
+      return LinkCheckFailed(error: state.error, onRetry: _runCheck);
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
