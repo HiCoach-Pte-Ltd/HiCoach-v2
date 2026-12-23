@@ -532,15 +532,8 @@ module Student
       return not_charged(cancellation) unless cancellation.charged?
 
       gave = " #{coach_first_name} gave credit back: #{refunded(cancellation.waived_minutes)}." if cancellation.waived_minutes.to_i.positive?
-      "It was a late cancellation#{code_paid_all? ? ". #{@lesson.promo_code.code} took off the whole price, so nothing is charged." : ', so the lesson is charged.'}#{gave}"
-    end
-
-    # A promo code left the late cancellation nothing to take, as its cancel page said (CancelPage#pay_clause).
-    def code_paid_all?
-      return false unless @lesson.promo_code
-
-      payment = Lessons::Payment.new(@lesson, now: @now)
-      payment.credit_minutes.zero? && payment.no_trip_card_cents.zero?
+      code = Lessons::Payment.new(@lesson, now: @now).late_free_code
+      "It was a late cancellation#{code ? ". #{Copy.code_paid_all(code)}" : ', so the lesson is charged.'}#{gave}"
     end
 
     # "Nothing is charged." and, for a lesson paid with credit, "1 credit refunded, 10 left."

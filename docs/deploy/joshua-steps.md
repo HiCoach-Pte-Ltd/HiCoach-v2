@@ -79,7 +79,7 @@ leaves out the waiting. Rows 1 to 5 are "Today's order", above.
 |---|---|---|---|---|
 | **Weeks before the night** | | | | |
 | 6 | Make the live server, with its jobs off | `live.md`, steps 1 to 6 | About 2 hours | Row 1, and Airwallex's approval of the real account |
-| 7 | Crash reports, Apple's key for closed accounts, and HiCoach as a sender to Apple's private addresses | N, P, V | 50 minutes | Row 6, and your sentence in the privacy policy for N. V waits only for Amazon (`staging.md`, step 10), and must be done before the night |
+| 7 | Crash reports, Apple's key for closed accounts, HiCoach as a sender to Apple's private addresses, and Google and Apple in the coach app's browser version | N, P, V, X | 1 hour | Row 6, and your sentence in the privacy policy for N. X waits for nothing. V waits only for Amazon (`staging.md`, step 10), and must be done before the night |
 | 8 | Rehearse the night on the live server while it is empty, then empty it. The old app keeps running, and v2's jobs stay off the whole time | H, then `cutover.md`, "The night on one page", and S for what only a trial can answer | An evening | Row 6, and Claude beside you |
 | 9 | hicoach.app moves, jobs on, the reviewers' sign-ins, watching. Then PayNow, 10 minutes more | `live.md`, steps 7 to 10. PayNow is W | About 1 hour 15 minutes | Row 8 |
 | 10 | Send the app to both stores, and hold the release | O (F is part of it) | About 1 hour | Rows 4, 7 and 9, then the stores |
@@ -512,7 +512,7 @@ real money moves, and nothing changes in the app.
 You can run it as often as you like. Each run leaves two test charges of S$10, two test refunds (S$4 and S$10) and a test payout of S$10
 in the sandbox.
 
-### U. Google and Apple in the browser version of the coach app (10 minutes, before the night)
+### X. Google and Apple in the browser version of the coach app (10 minutes, before the night)
 
 A coach whose phone is too old for the new app has only the browser, `https://coach.hicoach.app`. Until this is done, a coach who
 joined with Google or Apple can't get in there. The buttons are built and hidden. Do both parts first: a button that shows before its

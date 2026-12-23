@@ -10,13 +10,14 @@ module Admin
 
     helper_method :decided_words
 
-    # GET /disagreements, and ?decided=all for every decided one
+    # GET /disagreements, and ?decided=all&page=2 for every decided one, a page at a time
     def index
       all = Disagreement.includes(:opened_by, :replied_by, :decided_by, :files,
                                   lesson: [ *Disagreements::GiveBack::READS, { learner: :user, coach_profile: :user } ])
       @open = all.undecided.order(:opened_at)
       @decided_count = Disagreement.where.not(decided_at: nil).count
-      @decided = all.where.not(decided_at: nil).order(decided_at: :desc).limit(params[:decided] == "all" ? nil : DECIDED_SHOWN)
+      decided = all.where.not(decided_at: nil).order(decided_at: :desc, id: :desc)
+      @decided = params[:decided] == "all" ? in_pages(decided) : decided.limit(DECIDED_SHOWN)
       @failed = CardRefund.waiting_for_staff.includes(card_payment: { card_disputes: :coach_earnings },
                                            class_month: [ :payer, :card_disputes, { group_class_series: { coach_profile: :user } } ],
                                            package_purchase: [ :payer, :card_disputes, { coach_profile: :user } ],
