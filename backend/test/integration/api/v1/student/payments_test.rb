@@ -605,7 +605,7 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
 
       LeftOverPayment.sole.update!(settled_at: Time.current)
       get place_path(place), headers: headers
-      assert_equal "There is nothing to approve for this class.", body["nothing_line"]
+      assert_equal "Chloe has no place in this class any more. There is nothing to approve for this class.", body["nothing_line"]
 
       # Settled before the place is given up: the email still can't say that nothing was charged.
       Notification.where(kind: "class_place_lost").delete_all
