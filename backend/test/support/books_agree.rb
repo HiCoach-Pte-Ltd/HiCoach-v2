@@ -40,7 +40,10 @@ module BooksAgree
     end
     assert_equal total, years, "the yearly statements"
     assert_equal total, Coach::StudentEarnings.new(coach).by_learner.values.sum, "the money from each student"
-    month = entries.where(earned_at: at.in_time_zone.beginning_of_month..).sum(:amount_cents)
+    by_month = entries.to_a.group_by { counts_in(_1) }.transform_values { |rows| rows.sum(&:amount_cents) }
+    assert_equal by_month.reject { _2.zero? }, months.reject { _2.zero? }, "each month of the graph"
+    month = by_month.fetch(at.in_time_zone.strftime("%Y-%m"), 0)
+    assert_equal month, coach_reads("home")["month"]["earned_cents"].to_i, "Home, this month"
     assert_equal Copy.signed_money(month), Coach::MoneyPage.new(coach, now: at).call[:headline][:line], "Earnings, this month"
 
     staff_read(at)
@@ -48,6 +51,16 @@ module BooksAgree
     assert_equal wallet.values_at("available_cents", "pending_cents"), css_select("#earnings dd").first(2).map { cents_of(_1.text) }, "staff's page of the coach"
     staff_totals_agree(at, @airwallex, wallet)
     wallet
+  end
+
+  # The month an earning counts in, "2026-12": of the lesson or class for money taken as it ended (within a day), else
+  # of the day it happened.
+  def counts_in(earning)
+    at_end = %w[lesson_charge class_month].include?(earning.source) ||
+             (%w[package_credit_used promo_code promo_code_returned].include?(earning.source) && earning.lesson.status == "completed") ||
+             (earning.source == "class_charge" && earning.occasion.status == "open")
+    at = at_end && earning.occasion && earning.earned_at < earning.occasion.ends_at + 1.day ? earning.occasion.starts_at : earning.earned_at
+    at.in_time_zone.strftime("%Y-%m")
   end
 
   def coach_reads(path)

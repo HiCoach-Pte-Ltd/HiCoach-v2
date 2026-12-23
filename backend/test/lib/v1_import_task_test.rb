@@ -10,7 +10,7 @@ class V1ImportTaskTest < ActiveSupport::TestCase
 
   setup do
     Rails.application.load_tasks unless Rake::Task.task_defined?("v1:import")
-    %w[v1:import v1:cards v1:cards_lookup v1:files].each { Rake::Task[_1].reenable }
+    %w[v1:import v1:cards v1:cards_lookup v1:files v1:credit_left].each { Rake::Task[_1].reenable }
     @saved = KEYS.to_h { [ _1, ENV[_1] ] }
   end
 
@@ -158,5 +158,25 @@ class V1ImportTaskTest < ActiveSupport::TestCase
     end
   ensure
     MediaStore.current = store if store
+  end
+
+  test "v1:credit_left lists each balance that stayed behind by ids, the most first, and names nobody" do
+    error = assert_raises(SystemExit) { run_task("v1:credit_left", V1_DATABASE_URL: V1Database.url) }
+    assert_match "nothing to list", error.message
+
+    run_task(V1_DATABASE_URL: V1Database.url, WRITE: "1")
+    Rake::Task["v1:credit_left"].reenable
+    before = [ V1Import.count, CreditBatch.count ]
+    output = run_task("v1:credit_left", V1_DATABASE_URL: V1Database.url)
+
+    login = Learner.find(V1Import.find_by!(v1_table: "students", v1_id: V1Database.id("student-priya")).v2_id).user_id
+    priya = "v2 login #{login}, v1 student #{V1Database.id("student-priya")}, v1 coach #{V1Database.id("coach-daniel")}"
+    lines = output.lines(chomp: true)
+    assert_includes lines, "3 h, expired_in_v1: #{priya}"
+    assert_includes lines, "2 h, no_expiry_date: #{priya}"
+    assert_operator lines.index { _1.start_with?("3 h") }, :<, lines.index { _1.start_with?("2 h") }
+    assert_no_match(/no_credit_left/, output)
+    User.pluck(:name, :email).flatten.compact.each { assert_not_includes output, _1 }
+    assert_equal before, [ V1Import.count, CreditBatch.count ]
   end
 end

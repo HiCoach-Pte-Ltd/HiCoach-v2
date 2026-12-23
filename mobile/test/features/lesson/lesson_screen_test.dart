@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/widgets.dart'
     show BoxDecoration, DecoratedBox, Size, Text, TextDecoration, ValueKey;
@@ -93,6 +95,20 @@ void main() {
     expect(find.text('The student sees this'), findsOneWidget);
     expect(find.text('Note for the student'), findsOneWidget);
     expect(find.textContaining('New books'), findsNothing);
+  });
+
+  testPhone('with no place agreed yet, the page says so and who books the '
+      'court', (t) async {
+    await pumpLesson(
+      t,
+      change: (j) {
+        (j['lesson'] as Map)['location_name'] = null;
+        j['court_booker'] = 'coach';
+      },
+    );
+    expect(find.text('Not agreed yet'), findsOneWidget);
+    expect(find.textContaining('You book the court'), findsOneWidget);
+    expect(find.text('Open in Google Maps'), findsNothing);
   });
 
   testPhone("Chloe's lesson, as the Lesson-details board", (t) async {
@@ -244,6 +260,24 @@ void main() {
     expect(find.text('Reschedule'), findsNothing);
     expect(find.text('Message'), findsOneWidget);
     expect(find.text('Cancel'), findsOneWidget);
+  });
+
+  testPhone('skipping a lesson that costs a penalty point says so first', (
+    t,
+  ) async {
+    await pumpLesson(t);
+    await t.tap(find.text('Skip a week'));
+    await t.pumpAndSettle();
+    const line =
+        'You get 1 penalty point for Sat 12 Dec, because the lesson is less '
+        'than 24 hours away.';
+    expect(find.text(line), findsNothing);
+    await t.tap(find.text('Sat 19 Dec'));
+    await t.pump();
+    expect(find.text(line), findsNothing);
+    await t.tap(find.text('Sat 12 Dec'));
+    await t.pump();
+    expect(find.text(line), findsOneWidget);
   });
 
   testPhone('a lesson in place of a skipped one says which', (t) async {
@@ -569,6 +603,30 @@ void main() {
         app.requestsTo('GET', '/api/v1/coach/lessons/$_chloeLesson').length,
         greaterThan(loads),
       );
+    });
+
+    testPhone('"Lesson moved." waits until the page has the new time', (
+      t,
+    ) async {
+      late final TestApp app;
+      final read = Completer<void>();
+      app = await pumpLesson(
+        t,
+        change: studentAsked,
+        answerReply: (o) {
+          app.adapter.hold = read.future;
+          return answered(o);
+        },
+      );
+      await t.ensureVisible(find.text('Accept new time'));
+      await t.tap(find.text('Accept new time'));
+      await t.pump(const Duration(milliseconds: 100));
+      await t.pump(const Duration(seconds: 1));
+      expect(find.text('Lesson moved.'), findsNothing);
+      read.complete();
+      app.adapter.hold = null;
+      await t.pumpAndSettle();
+      expect(find.text('Lesson moved.'), findsOneWidget);
     });
 
     testPhone('Decline tells the student the lesson stays', (t) async {

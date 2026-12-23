@@ -245,6 +245,14 @@ class WebChatPagesTest < ActionDispatch::IntegrationTest
     assert_redirected_to PATH
   end
 
+  # Tried in a browser; the words here only keep it from being taken out.
+  test "a new message doesn't pull someone who reads further up down to the end" do
+    chat_with([ "coach", "Hi Lisa.", "2026-12-11 18:00" ])
+    sign_in_as(:lisa)
+    get PATH
+    assert_select "script", text: /follow = grew && atEnd\(\);.*if \(follow\) toEnd\(\);/m, count: 1
+  end
+
   test "earlier messages come a page at a time" do
     conversation = Conversation.create!(coach_profile: coach, person: lisa)
     start = t("2026-12-10 09:00")
@@ -339,6 +347,15 @@ class WebChatPagesTest < ActionDispatch::IntegrationTest
     sign_in_as(:lisa)
     get PATH
     assert_select "script", text: /addEventListener\("submit", function \(\) \{ leaving = true.*if \(leaving\) return;/m, count: 1
+  end
+
+  # What this does in a browser was tried with a connection that goes silent without closing; the words here only
+  # keep it from being taken out.
+  test "the open page gives up on a live connection that has gone silent" do
+    chat_with([ "coach", "Hi Lisa.", "2026-12-11 18:00" ])
+    sign_in_as(:lisa)
+    get PATH
+    assert_select "script", text: /setTimeout\(lost, 10000\).*socket\.onclose = lost;/m, count: 1
   end
 
   test "Block stops both sides until the one who blocked unblocks" do
