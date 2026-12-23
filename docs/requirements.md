@@ -404,6 +404,7 @@ Notifications (Decided): only at critical times.
     - "I no longer want to receive reminders" doesn't stop it, and it has no such button. The page behind that button says it still comes.
   - A change to HiCoach's fee, sent to every coach, since 22 Dec 2026 (see "Changing the fee, built 22 Dec 2026").
   - Package credit paid back when a coach is removed, since 22 Dec 2026 (see "A coach who leaves").
+  - To staff only: somebody was reported, since 24 Dec 2026 (see "Reporting a review or a coach's profile").
   - An account nobody has used for 3 years, 30 days before it closes, since 22 Dec 2026 (see "Accounts nobody signs in to").
 - The web app and WhatsApp (part of the same decision): the web app sends no push of its own (no browser notifications); coaches are encouraged to download the phone app instead. No WhatsApp at launch, since its business messages cost money for each message.
 - Urgent reminders by email (Decided, Joshua, 9 Dec 2026): students use the website first, with no app installed, and the website sends no push, so the reminders a student loses a lesson without are emailed. Every such email comes with a button, "I no longer want to receive reminders". Details chosen while building it (Recommended), for Joshua to change:
@@ -3343,6 +3344,7 @@ How a student who nobody invited finds a coach: hicoach.app/explore and "Find a 
   - One open report for each person and review or coach. Once staff have dealt with it, a new one can be sent. The coach and the review's author aren't told, and nobody but staff learns who reported.
   - Signed out on hicoach.app, both links are there and open the sign-in first, which comes back to the form.
   - A report is deleted 2 years after the account of either person closes (the reporter's, or the coach's or the review author's), the rule reports of chats have.
+  - Staff are emailed when a chat, a coach's profile or a review is reported, because both app stores ask for a timely answer (Recommended: Claude's choice, 24 Dec 2026). One email at most every 15 minutes, to hello@hicoach.app, or to another address set as `REPORTS_EMAIL`: "2 chats were reported. Open the reports", with a link for each kind. It holds no name and nothing anybody wrote. A report staff have dealt with by then isn't in it. The test site sends none.
 
 ## Data migration
 
