@@ -447,15 +447,17 @@ module Student
     # free: what it says about cancelling (cancel_line).
     def money_line(held_cents = nil, credit: false, split: nil, free: cancel_line)
       return "Paid with your credit. #{free}" if credit
-      return "#{Copy.duration(split.credit_minutes)} of your credit is used. #{rest_line(split.card_cents, held_cents)} #{free}" if split
+      return [ "#{Copy.duration(split.credit_minutes)} of your credit is used.", rest_line(split.card_cents, held_cents), free ].compact.join(" ") if split
       return free if held_cents&.zero? || !Payments.on?
       return "#{Copy.money(held_cents)} is held on your card, not taken. #{free}" if held_cents
 
       "The price of a lesson in the next #{Lessons::Payment::HOLD_DAYS_BEFORE} days is held on your card, not taken. #{free}"
     end
 
-    # What the card pays beside the credit: held now, held later (more than 6 days ahead), or some of each.
+    # What the card pays beside the credit: held now, held later (more than 6 days ahead), or some of each; nil when a
+    # promo code left it nothing to pay.
     private def rest_line(card_cents, held_cents)
+      return if card_cents.zero?
       return "#{Copy.money(card_cents)} is held on your card, not taken." if held_cents == card_cents
       return "#{Copy.money(card_cents)} is paid by card." if held_cents.zero?
 
