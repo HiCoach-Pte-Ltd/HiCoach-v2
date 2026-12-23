@@ -8,7 +8,7 @@ import '../../support/fake_api.dart';
 
 /// The very first build of the app, which `runApp` does outside a frame. A
 /// `testWidgets` has built something already, so this is a plain test, alone
-/// in its file.
+/// in its file and in its process (tool/bundle_tests.dart).
 void main() {
   test('the first build of the app reports no error', () {
     final binding = TestWidgetsFlutterBinding.ensureInitialized();

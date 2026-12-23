@@ -15,9 +15,12 @@ import 'dart:io';
 /// and come last, so that no processor is idle for long at the end.
 const bundles = 4;
 
-/// Fonts can't be unloaded, and a real server needs a process where no screen
-/// test has turned real connections off.
-final _leavesSomethingBehind = RegExp(r'FontLoader|loadAppFonts|HttpServer');
+/// Fonts can't be unloaded, a real server needs a process where no screen test
+/// has turned real connections off, and the app's first build
+/// (attachRootWidget) needs one where nothing has been built yet.
+final _leavesSomethingBehind = RegExp(
+  r'FontLoader|loadAppFonts|HttpServer|attachRootWidget',
+);
 
 void main() {
   final code = {
