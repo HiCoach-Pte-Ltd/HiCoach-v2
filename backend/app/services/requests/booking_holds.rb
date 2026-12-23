@@ -4,7 +4,49 @@ module Requests
   # declined card books nothing: every lesson of the request is removed, and any hold already placed
   # for it is let go (card_declined). Book and SkippedWeeks::Ask use it, outside the coach's lock
   # (Airwallex can take seconds).
+  #
+  # The lessons are there while the card is asked, so the same request sent again (a second press) finds them before
+  # anyone knows whether they stay. It waits for that answer and says what became of them (wait_for). It never asks the
+  # card itself: before 24 Dec 2026 it said "Daniel has your request" about a lesson that a declined card then removed.
   module BookingHolds
+    LOCK = "SELECT 1 FROM pg_advisory_lock(#{CoachLock::KEY_SQL})".freeze
+    UNLOCK = "SELECT 1 FROM pg_advisory_unlock(#{CoachLock::KEY_SQL})".freeze
+    # Let go as the query ends.
+    WAIT = "SELECT 1 FROM pg_advisory_xact_lock(#{CoachLock::KEY_SQL})".freeze
+
+    # Runs a request from making its lessons to its holds. The block is given what to call with the lessons, in the
+    # transaction that makes them, so that nobody can find them without a lock on them. The locks belong to the
+    # database connection, as a package link's does (Packages::Buy), and are let go however the block ends.
+    def self.while_asking
+      locked = []
+      yield lambda { |lessons|
+        lessons.each do |lesson|
+          lock_query(LOCK, lesson.id)
+          locked << lesson.id
+        end
+      }
+    ensure
+      locked.each { lock_query(UNLOCK, _1) }
+    end
+
+    # For lessons an earlier press made: waits until their card is answered. Refuses when that press booked nothing
+    # after all; why went with its lessons, so the sentence names both reasons. Not to be called under the coach's lock,
+    # which removing them needs. A web server's database stops a wait after 30 seconds (config/database.yml), and the
+    # bank can take longer: then nobody knows yet what becomes of the request, and that is what it says.
+    def self.wait_for(lessons)
+      ids = lessons.map(&:id)
+      ids.each { lock_query(WAIT, _1) }
+      removed = Cancellation.where(lesson_id: ids, reason: "failed_hold").exists?
+      raise Refused.new("card_declined", Copy.refusal("book_card_not_held")) if removed || Lesson.where(id: ids).count < ids.size
+    rescue ActiveRecord::QueryCanceled
+      raise Refused.new("card_still_checked", Copy.refusal("book_card_still_checked"))
+    end
+
+    def self.lock_query(sql, id)
+      ActiveRecord::Base.connection.exec_query(sql, "BookingHoldsLock", [ "booking_hold:#{id}" ])
+    end
+    private_class_method :lock_query
+
     # Holds each lesson that is due (Payments::PlaceHold). Returns the first lesson whose hold the
     # bank wants to approve with the person, or nil. A declined card, no card to hold, or Airwallex
     # out of reach removes the whole request and refuses (card_needed, card_declined,

@@ -96,8 +96,8 @@ class _StudentSkippedWeekScreenState
   }
 
   /// Sends the times and the note, with the amount the screen showed for
-  /// them. A second tap or a retry of one that worked is refused by the server
-  /// as `week_not_open`.
+  /// them. A retry of one that worked, its answer lost on the way, is answered
+  /// by the server with the request that one made.
   Future<void> _send(SkippedWeekScreen screen) async {
     final times = _live(screen);
     if (_sending || times.isEmpty) return;

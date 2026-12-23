@@ -339,6 +339,29 @@ class PayoutsSendingTest < ActiveSupport::TestCase
     end
   end
 
+  # Airwallex's message is lost too, and a bank has taken back more than the payout: staff have nothing to send again.
+  test "a payout called failed that was made after all is found by the job alone, for 3 days" do
+    with_payments do |fake|
+      payout = approved
+      fake.lose_answer = true
+      send_job(payout)
+      fake.lose_answer = false
+      fake.refuse_payout = true
+      fake.stub(:find_payout, nil) { every_five_minutes(sunday + 5.minutes) }
+      CoachEarning.create!(coach_profile: daniel, amount_cents: -150_000, source: "chargeback", earned_at: sunday + 10.minutes)
+      Payments::Chargeback.recover(daniel, sunday + 10.minutes)
+      wallet = -> { Coach::Wallet.available_cents(daniel, sunday + 2.hours) }
+      assert_equal [ "failed", "used_up", 139_956 - 150_000 ], [ payout.reload.status, payout.withdrawal.reload.status, wallet.call ]
+
+      fake.payout_becomes(fake.payouts.keys.sole, "PAID")
+      every_five_minutes(sunday + 3.days + 6.minutes)
+      assert_equal "failed", payout.reload.status
+      every_five_minutes(sunday + 3.days)
+      assert_equal [ "paid", "paid", 139_956, -150_000 ], [ payout.reload.status, *payout.withdrawal.reload.values_at(:status, :amount_cents), wallet.call ]
+      assert_equal [ 139_956 ], paid_out(fake)
+    end
+  end
+
   # S$1,399.56 is called failed though it was made, a bank takes S$80 back, and staff send the other S$1,319.56.
   def two_payouts(fake)
     first = approved

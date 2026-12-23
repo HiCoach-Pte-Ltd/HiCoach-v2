@@ -167,6 +167,10 @@ final homeOfflineSinceProvider = NotifierProvider<OfflineSince, DateTime?>(
   OfflineSince.new,
 );
 
+/// The student's or parent's Home, as last loaded.
+final studentHomeOfflineSinceProvider =
+    NotifierProvider<OfflineSince, DateTime?>(OfflineSince.new);
+
 /// The coach's Schedule, as last loaded.
 final scheduleOfflineSinceProvider = NotifierProvider<OfflineSince, DateTime?>(
   OfflineSince.new,
