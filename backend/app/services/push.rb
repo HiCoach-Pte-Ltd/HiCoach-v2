@@ -17,9 +17,10 @@
 module Push
   # What a push says, the app address it opens, whether it is an alarm and the Android notice channel
   # it shows in (Push::Words). chat: the conversation of a chat message's push (Push::ChatWords), so
-  # the phone keeps one notice for each chat; nil on a notice's.
-  Message = Data.define(:kind, :title, :body, :address, :alarm, :channel, :chat) do
-    def initialize(chat: nil, **) = super
+  # the phone keeps one notice for each chat; nil on a notice's. notice: the id of a notice in the list of
+  # notices (Push::Words), so a tap marks it read; nil on every other push.
+  Message = Data.define(:kind, :title, :body, :address, :alarm, :channel, :chat, :notice) do
+    def initialize(chat: nil, notice: nil, **) = super
   end
 
   # How long a chat message's push waits before it goes: long enough for a chat open on the reader's
