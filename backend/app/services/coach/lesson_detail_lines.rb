@@ -170,6 +170,7 @@ module Coach
       when :going_back then "#{Copy.money(cents)} is going back to #{payer}'s card."
       when :went_back then "#{Copy.money(cents)} went back to #{payer}'s card."
       when :not_back then "#{Copy.money(cents)} couldn't be sent back to #{payer}'s card. It stays off your wallet, for #{payer}."
+      when :not_back_by_hand then "#{Copy.money(cents)} isn't sent to #{payer}'s card #{CardRefund::FOR_NOW}. It stays off your wallet, for #{payer}."
       when :settled_by_hand then "HiCoach settled #{Copy.money(cents)} for #{payer} another way. It stays off your wallet."
       when :dispute_asked then "#{payer}'s bank is asking about this payment. HiCoach is answering, and nothing has come off your wallet."
       when :dispute_taken

@@ -118,7 +118,7 @@ module Payments
       if (by_hand = RefundedByHand.cents(@refund.paid) - @refund.by_hand_cents).positive?
         # The student has money on their card already: "couldn't be sent back" would only worry them. Staff look at it.
         @back_by_hand = true
-        @refund.update!(status: "failed", failure_reason: "#{Copy.money(by_hand)} of this payment was given back at Airwallex by hand and wasn't counted here, so this wasn't sent: " \
+        @refund.update!(status: "failed", failure_reason: "#{Copy.money(by_hand)} #{CardRefund::BACK_BY_HAND} and wasn't counted here, so this wasn't sent: " \
                                                           "the student could get it twice. Give back there what is still missing, then mark it settled by hand.")
         return
       end
