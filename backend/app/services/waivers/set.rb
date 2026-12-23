@@ -7,7 +7,7 @@ module Waivers
   # and records nothing, so a double tap is safe.
   #
   # Refused (Requests::Refused): not_waivable (the lesson has no charged cancellation or weather report
-  # with something left to waive and isn't a paid lesson that was taught, or it is more than 2 weeks
+  # with something left to waive and isn't a paid lesson that was taught, it isn't paid yet, or it is more than 2 weeks
   # past the lesson's end), invalid_amount (not one of the waiver steps; the total given back never
   # passes the lesson's length, and is never less than what lessons have already taken of it).
   class Set

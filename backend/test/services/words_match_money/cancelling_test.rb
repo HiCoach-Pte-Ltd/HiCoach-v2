@@ -88,6 +88,7 @@ class CancellingWordsMatchMoneyTest < ActiveSupport::TestCase
           else Coach::WeatherOptions.new(coach, lesson, now: @lesson.starts_at + 30.minutes).call.to_s
           end
           assert_includes said, "Sarah owes #{Copy.money(owed)} (no card saved)"
+          assert_no_match(/waive some or all of it afterwards/, said)
           assert_no_match(/is charged/, said)
           settle(@lesson.ends_at) if scope
           travel_to(@lesson.ends_at + 6.minutes) { CardChargesJob.perform_now } unless scope

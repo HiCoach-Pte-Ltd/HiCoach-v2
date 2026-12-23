@@ -48,7 +48,7 @@ module Cancellations
       when "student"
         # Charged only inside the window; before it the cancellation is free (not_charged_line).
         if waivable?
-          "#{charge_clause}: the lesson is inside your #{@lesson.cancellation_window_name}. "             "You can waive some or all of it afterwards."
+          "#{charge_clause}: the lesson is inside your #{@lesson.cancellation_window_name}. "             "You can waive some or all of it #{@payment.no_card? && @payment.no_trip_card_cents.positive? ? 'once it is paid' : 'afterwards'}."
         else
           "#{charge_clause}."
         end

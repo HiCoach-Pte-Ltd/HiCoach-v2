@@ -190,6 +190,61 @@ module Credits
       end
     end
 
+    def give_back(minutes, at) = travel_to(t(at)) { Waivers::Set.new(daniel, Lesson.find(booked.id), minutes: minutes, now: Time.current).call }
+
+    def can_give_back?(at)
+      travel_to(t(at)) { Coach::LessonDetails.new(daniel, Lesson.find(booked.id), now: Time.current).call.to_json.include?('"waive"') }
+    end
+
+    test "Daniel can't give more back while the lesson isn't paid, and can once it is; what he gave before stays" do
+      with_payments do |fake|
+        held
+        stopped_at("2026-12-15 10:30")
+        give_back(10, "2026-12-15 10:31")
+        drop_hold(fake, "2026-12-15 10:40")
+        charges_at("2026-12-15 11:01")
+        assert_equal [ 8000, [ [ "waiver", 10 ] ] ], [ owed.amount_cents, batches ]
+
+        assert_not can_give_back?("2026-12-15 11:05")
+        assert_equal Copy.refusal("not_waivable"), assert_raises(Requests::Refused) { give_back(30, "2026-12-15 11:05") }.message
+        fake.decline_with = nil
+        pay_at("2026-12-16 09:00")
+        assert can_give_back?("2026-12-16 09:01")
+        give_back(30, "2026-12-16 09:01")
+        assert_equal [ [ "waiver", 30 ], [ "weather", 30 ] ], batches.sort
+      end
+    end
+
+    test "nor for a late cancellation that isn't paid" do
+      with_payments do |fake|
+        lose_hold(fake)
+        travel_to(t("2026-12-15 08:30")) { Lessons::CancelByStudent.new(sarah, Lesson.find(booked.id), scope: "this_lesson", now: Time.current).call }
+        assert_not can_give_back?("2026-12-15 08:31")
+        charges_at("2026-12-15 08:35")
+        assert_raises(Requests::Refused) { give_back(60, "2026-12-15 08:40") }
+        fake.decline_with = nil
+        pay_at("2026-12-16 09:00")
+        give_back(60, "2026-12-16 09:01")
+        assert_equal [ [ "waiver", 60 ] ], batches
+      end
+    end
+
+    test "a renewed package's credit that pays the lesson brings it too" do
+      with_payments do |fake|
+        owed_after_rain(fake)
+        fake.decline_with = nil
+        travel_to(t("2026-12-16 09:00")) do
+          package = Package.create!(coach_profile: daniel, sport: booked.sport, hours: 10, price_cents: 95_500)
+          owed.update_columns(paid_at: Time.current)   # a package can't be bought while something is owed; a renewal can
+          purchase = Packages::Buy.new(PackageLink.create!(coach_profile: daniel, package: package), sarah, now: Time.current).call
+          owed.update_columns(paid_at: nil)
+          Packages::PayOwed.call(purchase, now: Time.current)
+        end
+        assert_equal [ UnpaidCharge::CREDIT, [ [ "weather", 60 ] ] ], [ owed.paid_to, batches ]
+        assert_equal 600, credit("2026-12-16 09:01")
+      end
+    end
+
     test "the email about what is owed says the credit comes with it" do
       with_payments do |fake|
         owed_after_rain(fake)
