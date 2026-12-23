@@ -15,6 +15,7 @@ module Admin
       @paid = CoachEarning.where(source: ::PromoCodes::HicoachPays::SOURCES).joins(:lesson).where(lessons: { promo_code_id: @codes.map(&:id) })
                           .group("lessons.promo_code_id").sum(:amount_cents)
       @sports = Sport.order(:name)
+      @slugs = CoachProfile.where(id: @codes.flat_map(&:only_coach_ids)).order(:slug).pluck(:id, :slug)
     end
 
     # POST /promo_codes
@@ -48,8 +49,8 @@ module Admin
     # What the code is limited to, a line for each limit; none is "Every coach, sport, day and time".
     def limits(code)
       lines = []
-      lines << "Coaches: #{CoachProfile.where(id: code.only_coach_ids).order(:slug).pluck(:slug).to_sentence}" if code.only_coach_ids.any?
-      lines << "Sports: #{Sport.where(id: code.only_sport_ids).order(:name).pluck(:name).to_sentence}" if code.only_sport_ids.any?
+      lines << "Coaches: #{@slugs.filter_map { |id, slug| slug if code.only_coach_ids.include?(id) }.to_sentence}" if code.only_coach_ids.any?
+      lines << "Sports: #{@sports.filter_map { _1.name if code.only_sport_ids.include?(_1.id) }.to_sentence}" if code.only_sport_ids.any?
       if code.lessons_from || code.lessons_to
         lines << "Lessons #{[ ("from #{sg_day(code.lessons_from)}" if code.lessons_from), ("until #{sg_day(code.lessons_to)}" if code.lessons_to) ].compact.join(' ')}"
       end

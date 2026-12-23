@@ -41,7 +41,5 @@
     </tbody>
   </table>
   </div>
-  <% if @coaches.size == Admin::CoachesController::LIST_SIZE && @view != "hidden" %>
-    <p class="admin-hint">The newest <%= Admin::CoachesController::LIST_SIZE %> are shown. Search to find someone else.</p>
-  <% end %>
+  <%= cut_short @coaches, "newest", "Search to find someone else." unless @view == "hidden" %>
 <% end %>
