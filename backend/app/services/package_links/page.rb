@@ -2,7 +2,7 @@ module PackageLinks
   # What the student's package link page (hicoach.app/p/CODE) shows, and to whom (spec, "Payment
   # links" and "Lesson packages"). States:
   #   open           the package and its price as they are now; sign in, then buy
-  #   other_account  open, but sent to another account; sign out to switch
+  #   other_account  open, but sent to another account (nothing of the package); sign out to switch
   #   yours          open, seen by the coach who sent it
   #   bought         bought, seen by the account that bought it: the credit it has
   #   bought_other   bought, seen by anyone else (no details)
@@ -114,7 +114,7 @@ module PackageLinks
       end
     end
 
-    def rows? = %i[open other_account yours bought].include?(state)
+    def rows? = %i[open yours bought].include?(state)
 
     # Label and value pairs for the package: as it is now, or as it was bought. A deal shows the price itself.
     def rows

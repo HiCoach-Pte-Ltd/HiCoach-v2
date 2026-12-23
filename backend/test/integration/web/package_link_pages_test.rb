@@ -466,6 +466,8 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
       assert_includes response.body, "This link is for another account"
       assert_includes response.body, "Sign out"
       assert_not_includes response.body, "Get this package"
+      # Nothing of the package (spec, "Buying a package link in the app", 16 Dec 2026); signed out, who it's for may read it.
+      assert_no_match(/S\$|hours of|Use it by/, css_select("main").text)
 
       post "#{path}/buy"
       assert_equal Copy.refusal("link_other_account"), flash[:buy_error]

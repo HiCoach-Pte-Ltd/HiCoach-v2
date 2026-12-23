@@ -88,7 +88,7 @@ module ParentLinks
     case state
     when :used then "This link has already been used. #{again}"
     when :expired then "This link ended on #{Copy.day(invite.expires_at)}. #{again}"
-    when :closed then "This link has ended. #{again}"
+    when :closed then "This link has ended. Ask one of the child's parents for a new one." # who sent it can't make one
     when :own then "This is your own link. Send it to the other parent: it works once, until #{Copy.day(invite.expires_at)}."
     when :full then Copy.parent_limit(invite.learner.name)
     end
