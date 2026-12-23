@@ -10,9 +10,14 @@ module Payments
   # - The lesson ends, or its cancellation is charged: the payment becomes "charged" and the coach earns what a hold
   #   would have brought (Charge). Airwallex isn't asked for anything.
   # - The lesson doesn't go ahead and isn't charged: the payment becomes "credited" and the payer gets the minutes it
-  #   paid for as credit with that coach for that sport (to_credit). The coach earns nothing from it. If the lesson
+  #   paid for as credit with that coach for that sport (to_credit). One payment pays the coach once: HiCoach holds the
+  #   money, and the coach is paid from it as the credit is used, what the lesson would have brought them in all. It is
+  #   recorded as a "Paid per lesson" package is (PackagePurchase), so credit past its last day, a coach who is removed and
+  #   a dispute with the bank go as they do for one (Packages::Earn, PayBack and Chargeback). If the lesson
   #   is booked again (a holiday taken back, a disagreement decided for the coach) that credit is its money again,
-  #   unless some of it is used or booked with by then: the credit is then left, and the card pays as usual.
+  #   unless anything has become of it by then: the credit is then left, and the card pays as usual.
+  # - A distance charge that isn't due, because no trip was made, is neither the coach's nor credit: staff are asked to
+  #   settle it (LeftOverPayment).
   #
   # Only for lessons. A place in a group class, or a booking that asks for one, has no credit to give back, and what
   # happens to its money isn't decided: Sync tells staff.
@@ -53,30 +58,66 @@ module Payments
 
     # The credit is the payer's own, who can be another login than the lesson's (a lesson link anyone can open).
     def self.to_credit(payment, now:)
+      purchase = nil
       payment.with_lock do
         next unless payment.held?
 
         lesson = payment.lesson
-        payment.update!(status: "credited", settled_at: now)
         minutes = minutes_paid(lesson, payment.charged_cents, now: now)
-        CreditBatch.create!(payer_id: payment.payer_id, coach_profile_id: lesson.coach_profile_id, sport_id: lesson.sport_id, source: SOURCE,
-                            minutes: minutes, added_at: now, expires_on: Credits.given_back_expires_on(now),
-                            # Credit given back for a lesson can't pay for that same lesson, and a link can still be confirmed.
-                            lesson: (lesson unless lesson.status == "waiting_for_student"))
+        distance = distance_cents(lesson, payment.charged_cents, now: now)
+        payment.update!(status: "credited", settled_at: now)
+        LeftOverPayment.record(payment, distance, LeftOverPayment::DISTANCE)
+        purchase = hold_for_coach(payment, lesson, minutes, payment.charged_cents - distance, now) if minutes.positive?
         Credits::TopUp.soon(lesson) if lesson.payer_id == payment.payer_id
       end
+      move_disputes(payment, purchase, now) if purchase
     end
+
+    def self.hold_for_coach(payment, lesson, minutes, cents, now)
+      purchase = PackagePurchase.create!(card_payment: payment, coach_profile_id: lesson.coach_profile_id, sport_id: lesson.sport_id,
+                                         payer_id: payment.payer_id, fee_id: lesson.fee_id, price_cents: cents, charged_cents: cents,
+                                         expiry_weeks: Credits::GIVEN_BACK_LASTS.in_weeks.to_i, payout: "per_lesson", status: "paid", paid_at: payment.taken_early_at,
+                                         intent_id: payment.intent_id)
+      # Credit given back for a lesson can't pay for that same lesson, and a link can still be confirmed.
+      purchase.create_credit_batch!(payer_id: payment.payer_id, coach_profile_id: lesson.coach_profile_id, sport_id: lesson.sport_id, source: SOURCE,
+                                    minutes: minutes, added_at: now, expires_on: Credits.given_back_expires_on(now),
+                                    lesson: (lesson unless lesson.status == "waiting_for_student"))
+      Packages::Earn.bought(purchase, now: now)
+      purchase
+    end
+    private_class_method :hold_for_coach
+
+    # The bank was asked about it while it still waited for the lesson: from here the dispute is the credit's.
+    def self.move_disputes(payment, purchase, now)
+      moved = CardDispute.where(card_payment_id: payment.id).update_all(card_payment_id: nil, package_purchase_id: purchase.id, updated_at: now)
+      Packages::Chargeback.settle(purchase, now: now) if moved.positive?
+    end
+    private_class_method :move_disputes
 
     # The lesson is booked again (Credits::Settle). A payment that opened for it meanwhile is left to pay for it.
     def self.take_back(lesson)
-      batch = CreditBatch.find_by(lesson_id: lesson.id, source: SOURCE) or return
-      batch.with_lock do
-        payment = CardPayment.find_by(lesson_id: lesson.id, status: "credited")
-        next if batch.taken_minutes.positive? || lesson.card_payments.open.exists?
+      payment = CardPayment.find_by(lesson_id: lesson.id, status: "credited") or return
+      payment.with_lock do
+        purchase = PackagePurchase.lock.find_by(card_payment_id: payment.id) or next
+        batch = purchase.credit_batch.lock!
+        left_over = LeftOverPayment.find_by(card_payment_id: payment.id)
+        # Used, booked with, expired, paid back to the card, disputed, or its distance charge settled by staff.
+        next if batch.taken_minutes.positive? || purchase.settled? || purchase.card_disputes.any? || left_over&.settled? ||
+                lesson.card_payments.open.exists?
 
         batch.destroy!
+        purchase.reload.destroy!
+        left_over&.destroy!
         payment.update!(status: "held", settled_at: nil)
       end
+    end
+
+    # The part of the money that was for the distance charge, when the lesson doesn't go ahead and so has no trip.
+    def self.distance_cents(lesson, cents, now:)
+      return 0 unless lesson.surcharge_cents.positive?
+
+      payment = Lessons::Payment.new(lesson, now: now, credit: credit_beside(lesson, cents, now: now))
+      [ cents - lesson.fee.charge_cents(payment.card_lesson_cents), 0 ].max
     end
 
     # The minutes of the lesson the money pays for: all of it, or what the credit used beside it left for the card.
@@ -85,7 +126,8 @@ module Payments
     # The credit the lesson uses beside this money: what it reserves now when the card's part is then what was taken,
     # else the least that leaves no more than that for the card.
     def self.credit_beside(lesson, cents, now:)
-      card = ->(minutes) { Lessons::Payment.new(lesson, now: now, credit: minutes).card_cents }
+      # As it was booked: a lesson cancelled since has no trip to charge for, and the money was taken with it.
+      card = ->(minutes) { lesson.fee.charge_cents(Lessons::Payment.new(lesson, now: now, credit: minutes).card_lesson_cents + lesson.surcharge_cents) }
       reserved = [ lesson.reserved_credit_minutes, lesson.duration_minutes ].min
       return reserved if card[reserved] == cents
 
@@ -105,17 +147,30 @@ module Payments
     def self.back_clause(lesson, now:)
       taken = payment(lesson) or return
 
-      "the #{Copy.money(taken.charged_cents)} already taken from the card comes back as #{Copy.credits(minutes_paid(lesson, taken.charged_cents, now: now))}"
+      minutes = minutes_paid(lesson, taken.charged_cents, now: now)
+      back_words("the #{Copy.money(taken.charged_cents)} already taken from the card", "comes back as #{Copy.credits(minutes)}", minutes,
+                 distance_cents(lesson, taken.charged_cents, now: now))
     end
+
+    # The distance charge in it isn't credit: it is on staff's list (LeftOverPayment), and the student is told so.
+    def self.back_words(money, back, minutes, distance)
+      looked_at = "HiCoach is asked to settle the #{Copy.money(distance)} distance charge in it" if distance.positive?
+      return "#{money} doesn't come back as credit. #{looked_at}" if minutes.zero?
+
+      [ "#{money} #{back}", looked_at ].compact.join(", and ")
+    end
+    private_class_method :back_words
 
     # A student's sentences about a lesson called off: when its money had been taken, what became of that money is said
     # in place of "Nothing is charged.", or after them.
     def self.said(words, lesson, whose: "your")
-      batch = CreditBatch.find_by(lesson_id: lesson.id, source: SOURCE) if words && payment(lesson)
-      return words unless batch
+      taken = payment(lesson) if words
+      return words unless taken&.status == "credited"
 
-      back = "The #{Copy.money(payment(lesson).charged_cents)} already taken from #{whose} card came back as " \
-             "#{Copy.credits(batch.minutes)} to book with #{Copy.first_name(lesson.coach_profile.user.name)}."
+      minutes = CreditBatch.find_by(lesson_id: lesson.id, source: SOURCE)&.minutes.to_i
+      left_over = LeftOverPayment.open.find_by(card_payment_id: taken.id)&.amount_cents.to_i
+      back = back_words("The #{Copy.money(taken.charged_cents)} already taken from #{whose} card",
+                        "came back as #{Copy.credits(minutes)} to book with #{Copy.first_name(lesson.coach_profile.user.name)}", minutes, left_over) + "."
       words.sub(NOTHING_CHARGED, back).then { _1 == words ? "#{words} #{back}" : _1 }
     end
   end

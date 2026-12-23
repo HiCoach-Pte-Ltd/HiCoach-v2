@@ -23,7 +23,7 @@
         <% reviews = ReviewReport.open.count %>
         <% coaches = ProfileReport.not_dealt_with.count %>
         <% to_pay = Payouts::List.due_count(Time.current) %>
-        <% owed = UnpaidCharge.owing.count %>
+        <% owed = UnpaidCharge.owing.count + LeftOverPayment.open.count %>
         <% disputed = CardDispute.needing_answer.count %>
         <% disagreed = Disagreement.undecided.count + CardRefund.failed.count %>
         <%# A phone: the links and who is signed in open from here, with what waits on staff in all. The button

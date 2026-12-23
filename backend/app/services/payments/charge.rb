@@ -148,13 +148,15 @@ module Payments
     private
 
     # The money taken early pays for the lesson. The coach earns what a hold would have brought: for a late
-    # cancellation that is less than was taken when no trip means no distance charge.
+    # cancellation that is less than was taken when no trip means no distance charge: staff settle the rest.
     def keep(payment)
       payment.with_lock do
         next unless payment.held?
 
         payment.update!(status: "charged", settled_at: @now)
-        earn([ amount, payment.charged_cents ].min)
+        due = [ amount, payment.charged_cents ].min
+        LeftOverPayment.record(payment, payment.charged_cents - due, LeftOverPayment::DISTANCE)
+        earn(due)
       end
       payment
     end

@@ -73,7 +73,7 @@ module Payments
     end
 
     def self.taken_early_note(payment)
-      now = payment.held? ? "the lesson hasn't been charged yet, and the coach earns for it as usual" : "the student has credit with the coach for it"
+      now = payment.held? ? "the lesson hasn't been charged yet, and the coach earns for it as usual" : "the lesson didn't go ahead"
       "settle it by hand. It was taken before the lesson: #{now}. Nothing is off the coach's wallet"
     end
 
@@ -103,8 +103,9 @@ module Payments
       found = Payments.gateway.dispute(@airwallex_id)
       return if found.intent_id.blank?
 
-      payment = CardPayment.where(status: "charged").or(CardPayment.where.not(taken_early_at: nil)).find_by(intent_id: found.intent_id)
-      purchase = PackagePurchase.paid.find_by(intent_id: found.intent_id) unless payment
+      # Money taken early that became credit has both: the dispute is of the credit (TakenEarly).
+      purchase = PackagePurchase.paid.find_by(intent_id: found.intent_id)
+      payment = CardPayment.where(status: "charged").or(CardPayment.where.not(taken_early_at: nil)).find_by(intent_id: found.intent_id) unless purchase
       month = ClassMonth.paid.find_by(intent_id: found.intent_id) unless payment || purchase
       return unknown(found) unless payment || purchase || month
 
@@ -153,7 +154,7 @@ module Payments
     # What is disputed, never more than was charged; the whole charge when Airwallex gives no
     # amount in Singapore dollars.
     def amount(found, payment)
-      charged = payment.charged_cents
+      charged = (payment.try(:card_payment) || payment).charged_cents
       found.currency == CURRENCY && found.amount_cents.positive? ? [ found.amount_cents, charged ].min : charged
     end
 

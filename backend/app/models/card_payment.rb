@@ -10,7 +10,8 @@
 # - released: the hold was let go and nothing was taken.
 # - charged: the money was taken, charged_cents of it. On one still held, charged_cents is what a charge asked for
 #   without hearing back (Payments::Charge#taken_before?).
-# - credited: the money was taken early, for a lesson that didn't go ahead, and became the payer's credit.
+# - credited: the money was taken early, for a lesson that didn't go ahead, and became the payer's credit,
+#   which pays the coach as it is used (its PackagePurchase).
 #
 # taken_early_at: when Airwallex took the money, where it was only to hold it. Held then means that the money waits for
 # the lesson, not on the card, and charged_cents is what was taken (Payments::TakenEarly).

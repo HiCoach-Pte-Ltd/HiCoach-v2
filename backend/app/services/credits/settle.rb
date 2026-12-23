@@ -145,7 +145,7 @@ module Credits
 
     # A package nearly used up is told about, or renewed, once this is saved (Packages::Renew).
     def renew_soon(batch)
-      return if batch.package_purchase_id.nil?
+      return unless batch.from_package?
 
       ActiveRecord.after_all_transactions_commit { RenewPackageJob.perform_later(batch.package_purchase_id) }
     end

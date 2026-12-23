@@ -23,8 +23,8 @@ class CreditBatch < ApplicationRecord
   belongs_to :coach_profile
   belongs_to :sport
   belongs_to :lesson, optional: true
-  # The purchase it was bought in; nil for credit given back, and for credit from before purchases
-  # were recorded.
+  # The purchase it was bought in, whose money pays the coach as it is used; nil for credit given back, and for
+  # credit from before purchases were recorded. Credit for money taken early has one too (PackagePurchase#card_payment).
   belongs_to :package_purchase, optional: true
   has_many :credit_uses, dependent: :destroy
   # Each time staff extended its expiry (Admin::ExtendCredit).
@@ -39,6 +39,9 @@ class CreditBatch < ApplicationRecord
   # Credit that can still be booked with on that day, the batch that expires soonest first (spec,
   # "Charging and credits", 10).
   scope :bookable, ->(today) { where(expires_on: today..).order(:expires_on, :added_at, :id) }
+
+  # Bought in a package, with a purchase on record.
+  def from_package? = package_purchase_id.present? && source != Payments::TakenEarly::SOURCE
 
   # The minutes lessons have reserved or used, and those paid back as money.
   def taken_minutes

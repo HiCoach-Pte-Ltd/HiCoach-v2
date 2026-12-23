@@ -98,7 +98,8 @@ module Disagreements
     def steps = @steps ||= (owing ? [ length ] : Waivers.steps(length)).reject { amounts(_1).none? }
 
     # Credit given back for the lesson before the decision, and how much of it lessons have taken.
-    def given_batches = @given_batches ||= CreditBatch.where(lesson_id: @lesson.id).includes(:credit_uses).to_a
+    # Not the credit of an earlier payment for it (Payments::TakenEarly), which was no part of what is given back.
+    def given_batches = @given_batches ||= CreditBatch.where(lesson_id: @lesson.id).where.not(source: Payments::TakenEarly::SOURCE).includes(:credit_uses).to_a
     def already_used = given_batches.sum(&:taken_minutes)
 
     def amounts(minutes)

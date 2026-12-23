@@ -21,7 +21,7 @@ module Payments
   #   Charge records one, and is never asked for again, on a card from abroad too: sending it back can cost a
   #   fee (spec, "Money taken early", 23 Dec 2026). For a lesson that only needed a hold it is kept as that
   #   lesson's payment, or as credit (TakenEarly). For a place in a class that only needed a hold nothing is
-  #   recorded as paid and staff are told: what happens to that money isn't decided.
+  #   recorded as paid and staff are told (LeftOverPayment): what happens to that money isn't decided.
   #
   # HiCoach never takes money here, and no charge is undone.
   class Sync
@@ -74,8 +74,8 @@ module Payments
 
     # Paid only where the lesson or place is owed for, the amount taken is the amount HiCoach asked for,
     # and nothing else has paid it meanwhile. True when nothing is owed for the lesson and the money is kept
-    # for it. What is owed is marked paid here, under its own lock (Airwallex's message may be all that ever arrives: the app can be closed before it
-    # says the screen finished), so staff can't cover or mark paid a lesson whose money has come, and whether
+    # for it. What is owed is marked paid here, under its own lock (Airwallex's message may be all that ever
+    # arrives: the app can be closed before it says the screen finished), so staff can't cover or mark paid a lesson whose money has come, and whether
     # HiCoach covered the coach is read under that lock too.
     def record_taken(intent)
       subject = @payment.subject
@@ -96,6 +96,7 @@ module Payments
       end
       return false unless why_not
 
+      LeftOverPayment.record(@payment, intent.amount_cents, why_not)
       Rails.logger.error("Payment #{@payment.id} for #{subject.class.name.underscore.humanize.downcase} #{subject.id}: Airwallex took " \
                          "#{intent.amount_cents} cents. It isn't recorded as paid (#{why_not}): staff must look at it.")
       false

@@ -190,6 +190,11 @@ first. The rest is for an approver, one button for each thing that really happen
 
 **Not settled:** when HiCoach pays for a student who doesn't. Ask Joshua each time.
 
+**Money taken that paid for nothing.** Sometimes this list is on the same page. Airwallex took money from a card and
+nobody has earned it or got credit for it: a distance charge when no trip was made, or a place in a class that was
+only to be held. "Why" says which. Ask Joshua what to do with it, settle it with the student, and only then press
+"Settled". The button moves no money.
+
 ## 7. The bank took a payment back
 
 A student told their bank they don't recognise a charge, or don't agree with it. The bank calls this a dispute and
