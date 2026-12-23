@@ -2,7 +2,7 @@ module Coach
   # The students a coach may want to get in touch with now (docs/requirements.md, "Earnings
   # dashboard"), each with what to say it about:
   #   credit    their credit runs out in the next 30 days
-  #   package   a package about to finish: 2 hours or less not yet booked
+  #   package   a package about to finish: 2 hours or less not yet booked, and no next one bought or on its way
   #   quiet     no lesson or group class in the last 30 days and none booked
   # Home counts the last two with the same rules (HomeStudents). Someone whose account is closed or
   # switched off is in none of them: nothing can be sent to them.
@@ -32,10 +32,15 @@ module Coach
     # Packages a student bought and can still book with, with 2 hours or less not yet booked and
     # something still to be used: the next lessons finish them. Not one whose unused credit was taken
     # back (the student's bank took its payment back: Packages::Chargeback): lessons didn't finish it.
+    # As on the lesson card (LessonCredit), not one whose buyer has the next package already, or whose package buys it by itself.
     def finishing_packages
-      @finishing_packages ||= batches.select do |batch|
-        batch.from_package? && batch.paid_back_minutes.zero? && batch.left_minutes <= FINISHING_MINUTES &&
-          used_minutes(batch) < batch.minutes
+      @finishing_packages ||= batches.select(&:from_package?).group_by { [ _1.payer_id, _1.sport_id ] }.values.flat_map do |packages|
+        next [] if ::Packages::Renew.next_cents(packages, now: @now)
+
+        packages.select do |batch|
+          batch.paid_back_minutes.zero? && batch.left_minutes <= FINISHING_MINUTES && used_minutes(batch) < batch.minutes &&
+            (packages - [ batch ]).none? { _1.left_minutes.positive? }
+        end
       end
     end
 
@@ -63,7 +68,7 @@ module Coach
     # Credit that can still be booked with, the soonest to run out first. One that is all used up is in no list.
     def batches
       @batches ||= reachable(CreditBatch.where(coach_profile_id: @coach.id)).bookable(@today).not_used_up
-                   .includes(:credit_uses, :payer, :lesson, package_purchase: :package_link).to_a
+                   .includes(:credit_uses, :payer, :lesson, package_purchase: [ :package, :package_link ]).to_a
     end
 
     def used_minutes(batch) = batch.credit_uses.select { _1.status == "used" }.sum(&:minutes)
