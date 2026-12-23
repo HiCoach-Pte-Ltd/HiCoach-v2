@@ -20,7 +20,6 @@ import '../../core/sharing/sharing.dart';
 import '../../core/widgets/hicoach_logo.dart';
 import '../../core/widgets/ink_band.dart';
 import '../../core/widgets/pressable.dart';
-import '../../core/widgets/whole_text.dart';
 import 'court_rally.dart';
 
 /// Sign in or create an account: Google, Apple, or email for existing users.
@@ -555,28 +554,35 @@ class _Hero extends StatelessWidget {
                 const SizedBox(height: HiCoachShape.space40),
                 Semantics(
                   header: true,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      HcWholeText(
-                        'Your lessons.',
-                        style: HiCoachText.displayLarge.copyWith(
-                          color: c.paper,
+                  // Three whole lines of one size: with very large text on a
+                  // small phone they are drawn smaller, never broken inside
+                  // a word ("Your bu / siness.").
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Your lessons.',
+                          style: HiCoachText.displayLarge.copyWith(
+                            color: c.paper,
+                          ),
                         ),
-                      ),
-                      HcWholeText(
-                        'Your business.',
-                        style: HiCoachText.displayLarge.copyWith(
-                          color: c.paper,
+                        Text(
+                          'Your business.',
+                          style: HiCoachText.displayLarge.copyWith(
+                            color: c.paper,
+                          ),
                         ),
-                      ),
-                      HcWholeText(
-                        'Full control.',
-                        style: HiCoachText.displayLarge.copyWith(
-                          color: c.emerald400,
+                        Text(
+                          'Full control.',
+                          style: HiCoachText.displayLarge.copyWith(
+                            color: c.emerald400,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
                 const SizedBox(height: HiCoachShape.space12),
