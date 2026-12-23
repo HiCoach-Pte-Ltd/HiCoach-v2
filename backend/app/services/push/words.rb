@@ -58,7 +58,8 @@ module Push
                     rain_before_lesson link_confirmed link_taken link_declined link_expired class_joined class_taken class_left
                     class_too_few lesson_cancelled_by_student lesson_charge_disputed lesson_dispute_returned lesson_dispute_lost payout_paid
                     payout_failed package_bought no_show_withdrawn review_left week_sent_as_link package_charge_disputed
-                    package_dispute_returned package_dispute_lost fee_change fee_change_cancelled].freeze
+                    package_dispute_returned package_dispute_lost fee_change fee_change_cancelled
+                    lesson_not_paid_yet lesson_paid_later].freeze
     BOTH_SIDES = %w[lesson_hold_lost lesson_hold_failed lesson_disagreed class_place_lost class_month_lost reschedule_accepted
                     reschedule_declined reschedule_lapsed no_show_accepted lesson_disagreement_answered
                     lesson_disagreement_files_added lesson_disagreement_decided lesson_changed_by_hicoach calendar_event_restored

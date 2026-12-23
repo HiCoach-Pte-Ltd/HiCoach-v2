@@ -53,6 +53,30 @@ module Push
           @lesson ? "/lessons/#{@lesson.id}" : "/wallet" ]
       end
 
+      # The coach's side of lesson_unpaid and class_unpaid: their pay waits for the money (Payments::Unpaid).
+      def lesson_not_paid_yet
+        payer = Copy.first_name(@data.fetch("payer_name"))
+        [ "Not paid for yet", "#{payer}'s payment for #{owed_for} didn't go through. #{payer} can't book again until it's paid, and you're paid once the money arrives.",
+          owed_for_screen ]
+      end
+
+      # What lesson_not_paid_yet told of is paid, or HiCoach pays the coach without waiting for it ("covered").
+      def lesson_paid_later
+        payer = Copy.first_name(@data.fetch("payer_name"))
+        return [ "HiCoach has paid you", "#{payer} hasn't paid for #{owed_for} yet. HiCoach has paid you for it.", owed_for_screen ] if @data["covered"]
+
+        [ "Paid for now", "#{payer} has paid for #{owed_for}, so you're paid for it too.", owed_for_screen ]
+      end
+
+      # "Chloe's lesson on Sat 19 Dec, 9:00 am", "the lesson on ..." for the payer's own, "Chloe's place in Beginners' clinic on ...".
+      def owed_for
+        whose = @data["learner_name"] == @data["payer_name"] ? "the" : "#{Copy.first_name(@data.fetch('learner_name'))}'s"
+        what = @lesson ? "#{whose} lesson" : "#{whose} place in #{@data.fetch('title')}"
+        "#{what} on #{Copy.day_time(at('starts_at'))}"
+      end
+
+      def owed_for_screen = @lesson ? "/lessons/#{@lesson.id}" : "/wallet"
+
       # The wallet's words for a withdrawal: "Couldn't be paid: check your bank account, and HiCoach will send it again".
       def payout_paid
         [ "Withdrawal paid", "#{Copy.money(@data.fetch('amount_cents'))} was paid to your #{@data.fetch('bank_account')}.", "/wallet" ]

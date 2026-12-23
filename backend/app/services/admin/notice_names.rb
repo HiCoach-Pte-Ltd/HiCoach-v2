@@ -83,6 +83,8 @@ module Admin
       "lesson_hold_failed" => "Lesson cancelled",
       "lesson_hold_lost" => "Payment not held",
       "lesson_unpaid" => "Lesson not paid for yet",
+      "lesson_not_paid_yet" => "Student hasn't paid for a lesson",
+      "lesson_paid_later" => "Lesson paid later",
       "lesson_card_missing" => "Add a card for a lesson",
       "lesson_charge_disputed" => "Payment disputed",
       "lesson_dispute_returned" => "Payment back",

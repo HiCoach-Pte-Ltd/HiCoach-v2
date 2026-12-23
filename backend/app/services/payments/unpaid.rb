@@ -6,7 +6,8 @@ module Payments
   # that then said no. A late cancellation that is charged can be unpaid the same way.
   #
   # - HiCoach's staff see it in the admin panel (Unpaid lessons).
-  # - The payer is told (lesson_unpaid) and can't book again until it is paid.
+  # - The payer is told (lesson_unpaid) and can't book again until it is paid. The coach is told too (lesson_not_paid_yet),
+  #   and again once they are paid for it (lesson_paid_later).
   # - The coach's earning is recorded when the money arrives, not before (Payments::Charge).
   #
   # It is paid from "Your card": by Pay now, or by adding another card, which pays it at once. The
@@ -168,6 +169,7 @@ module Payments
 
     def self.tell(charge)
       Rails.logger.error("Unpaid #{charge.noun} #{charge.subject.id}: #{charge.amount_cents} cents owed (#{charge.reason})")
+      tell_coach(charge)
       # Nobody is told anything while their account is switched off: they see what they owe on "Your
       # card", and can't book, once it is on again.
       return if Identity::Access.refused_now?(charge.payer)
@@ -181,5 +183,34 @@ module Payments
       end
     end
     private_class_method :tell
+
+    # The coach's pay waits for the money. Not when HiCoach pays them at once (SwitchedOff.cover).
+    def self.tell_coach(charge)
+      record_for_coach(charge, "lesson_not_paid_yet") unless charge.reason == SwitchedOff::REASON
+    end
+    private_class_method :tell_coach
+
+    # A coach who read that it isn't paid reads once that they are paid for it after all: the payer paid, by card, with
+    # credit or to HiCoach, or HiCoach covered it. Not when they got it in cash, or HiCoach decided that it isn't owed.
+    # Called after each change to what is owed (UnpaidCharge), whoever made it; a fault here never undoes a payment.
+    def self.tell_coach_paid(charge)
+      return if charge.for_package? || !(charge.paid? || charge.covered?) || [ "coach", UnpaidCharge::NOBODY ].include?(charge.paid_to)
+
+      told = Notification.where(user: charge.coach_profile.user).where("data->>'charge_id' = ?", charge.id).pluck(:kind)
+      record_for_coach(charge, "lesson_paid_later", covered: !charge.paid?) if told == %w[lesson_not_paid_yet]
+    rescue StandardError => e
+      Rails.error.report(e, handled: true, context: { coach_not_told_paid: "UnpaidCharge #{charge.id}" })
+    end
+
+    def self.record_for_coach(charge, kind, **more)
+      coach = charge.coach_profile.user
+      return if Identity::Access.refused_now?(coach)
+
+      title = charge.group_class_place && charge.occasion.shown_title
+      Notify.record(user: coach, kind: kind, lesson: charge.lesson,
+                    data: { charge_id: charge.id, starts_at: charge.occasion.starts_at.in_time_zone.iso8601, amount_cents: charge.amount_cents,
+                            learner_name: charge.learner.name, payer_name: charge.payer.name, title: title, **more }.compact)
+    end
+    private_class_method :record_for_coach
   end
 end

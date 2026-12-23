@@ -962,6 +962,13 @@ class Push::WordsTest < ActiveSupport::TestCase
     assert_equal %w[requests reminders messages other], Words::CHANNELS
   end
 
+  test "a class place that isn't paid: the coach reads whose and of which class" do
+    data = { starts_at: "2026-12-16T08:00:00+08:00", learner_name: "Chloe", payer_name: "Lisa Moh", title: "Beginners' clinic" }
+    assert_equal [ "Not paid for yet", "Lisa's payment for Chloe's place in Beginners' clinic on Wed 16 Dec, 8:00 am didn't go through. " \
+                                       "Lisa can't book again until it's paid, and you're paid once the money arrives.", "/wallet", false ],
+                 said(words(daniel, "lesson_not_paid_yet", data: data))
+  end
+
   test "weekly lessons cancelled because an account was switched off: words for the list on each side, never pushed, never whose account" do
     travel_to now
     data = { starts_at: t("2026-12-19 11:00").iso8601, weekly: true, learner_name: "Chloe", coach_name: "Daniel Reyes", lessons: [] }

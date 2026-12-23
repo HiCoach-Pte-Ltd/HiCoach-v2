@@ -46,6 +46,8 @@ class UnpaidCharge < ApplicationRecord
   validate :for_one_thing
   validates :paid_to, inclusion: { in: [ *PAID_TO, NOBODY, CREDIT ] }, allow_nil: true
 
+  after_update_commit { Payments::Unpaid.tell_coach_paid(self) }
+
   scope :owing, -> { where(paid_at: nil) }
   # What a card can pay, from "Your card": a lesson or a place in a class.
   scope :for_card, -> { where(package_purchase_id: nil) }

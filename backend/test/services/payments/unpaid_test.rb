@@ -211,6 +211,48 @@ class PaymentsUnpaidTest < ActiveSupport::TestCase
     end
   end
 
+  # What Daniel was told of it, oldest first.
+  def coach_told = Notification.where(user: daniel.user, kind: %w[lesson_not_paid_yet lesson_paid_later]).order(:created_at).map { [ _1.title, _1.body ] }
+  def not_paid_yet = [ "Not paid for yet", "Sarah's payment for the lesson on Tue 15 Dec, 10:00 am didn't go through. Sarah can't book again until it's paid, and you're paid once the money arrives." ]
+  def paid_now = [ "Paid for now", "Sarah has paid for the lesson on Tue 15 Dec, 10:00 am, so you're paid for it too." ]
+
+  test "the coach reads that a lesson isn't paid, and once that it was paid later" do
+    with_payments do |fake|
+      owed(fake)
+      assert_equal [ not_paid_yet ], coach_told
+      fake.decline_with = "issuer_declined"
+      pay
+      assert_equal [ not_paid_yet ], coach_told, "declined again is no news"
+      fake.decline_with = nil
+      2.times { pay(at: later + 1.day) }
+      assert_equal [ not_paid_yet, paid_now ], coach_told
+    end
+  end
+
+  test "HiCoach covers the coach: they read that, and nothing more when the student pays" do
+    with_payments do |fake|
+      Payments::Unpaid.cover(owed(fake), by: approver, now: later)
+      pay(at: later + 1.day)
+      assert_equal [ not_paid_yet, [ "HiCoach has paid you", "Sarah hasn't paid for the lesson on Tue 15 Dec, 10:00 am yet. HiCoach has paid you for it." ] ], coach_told
+    end
+  end
+
+  { "hicoach" => 1, "coach" => 0 }.each do |to, times|
+    test "staff mark it paid to the #{to} outside the app: the coach hears that they are paid for it #{times} times" do
+      with_payments { |fake| Payments::Unpaid.mark_paid(owed(fake), to: to, by: approver, now: later) }
+      assert_equal [ not_paid_yet, *([ paid_now ] * times) ], coach_told
+    end
+  end
+
+  test "a notice for the coach that fails doesn't undo the payment" do
+    with_payments do |fake|
+      charge = owed(fake)
+      Notify.stub(:record, ->(**) { raise "no notices today" }) { pay }
+      assert charge.reload.paid?
+      assert_equal [ [ 7612, "lesson_charge" ] ], earnings(charge.lesson)
+    end
+  end
+
   test "for a place in a class the refusals say class, not lesson" do
     lisa = users(:lisa)
     CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
@@ -222,6 +264,7 @@ class PaymentsUnpaidTest < ActiveSupport::TestCase
     refused = ->(&act) { assert_raises(Admin::Refused, &act).message }
 
     Payments::Unpaid.cover(charge, by: approver, now: later)
+    assert_empty coach_told, "Daniel never read that it wasn't paid"
     assert_equal "HiCoach has covered that class already.", refused.call { Payments::Unpaid.cover(charge, by: approver, now: later) }
     assert_match "HiCoach has paid the coach for this class already",
                  refused.call { Payments::Unpaid.mark_paid(charge, to: "coach", by: approver, now: later) }
