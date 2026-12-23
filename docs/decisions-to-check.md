@@ -561,8 +561,8 @@ Nothing is waiting here now.
 - **M120. A lesson partly refunded, and then disputed at the bank.** A lesson cost S$80 and HiCoach refunded S$40. The
   student then disputes the payment, and the bank takes the full S$80. The student has had S$120 back for S$80. Today
   the coach's wallet goes down by both, S$120. Who should bear the extra S$40? The coach, as now; HiCoach; or HiCoach
-  first, taken from the coach only if the dispute is lost. Recommended: HiCoach bears the extra S$40, because the coach
-  can't have earned more than the lesson cost.
+  first, taken from the coach only if the dispute is lost. Recommended: HiCoach bears the extra S$40, because a coach
+  shouldn't lose more than the lesson brought in.
 - **M121. A weekly lesson that renews a package twice in one day.** A weekly lesson keeps credit for 4 weeks at once. With a
   package of 2 hours at S$160 and 1 hour left, the card buys 2 packages on the day of booking: S$320. That follows
   your rule for renewing, and the page is being changed to say it before the student books. The other choice is to renew
