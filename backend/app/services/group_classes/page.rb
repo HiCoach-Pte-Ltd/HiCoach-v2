@@ -64,10 +64,11 @@ module GroupClasses
     def title
       return "#{coach_first_name} didn't show up" if missed?
       return "This class has ended" if attended?
+      return "No place on #{Copy.day(@group_class.starts_at)}" if away?
 
       {
         open: "#{@group_class.every_week_title} with #{coach_name}",
-        joined: my_names.one? ? "Your place is booked" : "Your places are booked",
+        joined: (my_places.presence || my_members).one? ? "Your place is booked" : "Your places are booked",
         waiting: waiting_title,
         full: "This class is full",
         started: "This class has started",
@@ -111,6 +112,9 @@ module GroupClasses
 
     # This account had a place in it, and it is over: it has ended, or the coach never came (missed?).
     def attended? = state == :joined && (@group_class.ends_at <= @now || missed?)
+
+    # Theirs come every week, but none of them to this one, which is still to come: given up, away, or lost to a card.
+    def away? = state == :joined && my_places.empty? && !started?
 
     # Every place of this account was reported as one the coach didn't show up for, and that is accepted.
     def missed? = state == :joined && my_places.any? && my_places.all?(&:missed_by_coach?)
@@ -488,8 +492,9 @@ module GroupClasses
     def spaces_for_new = @series ? [ spaces_here, @series.capacity - @reads.every_week(@series) ].min : spaces_here
 
     # Ticked to start with, unless the family has a place already, or only its children wait for one: a parent
-    # there for a child would join the class themselves with one press.
-    def myself_ticked? = (my_places + my_members).empty? && (my_waits.empty? || my_waits.any? { own?(_1) })
+    # there for a child would join the class themselves with one press. Ticked too for someone who comes every week
+    # and has no place this time, so that one press gives it back.
+    def myself_ticked? = (away? && my_members.any? { own?(_1) }) || (my_places + my_members).empty? && (my_waits.empty? || my_waits.any? { own?(_1) })
 
     # The one child ticked to start with: when another of the family's children has a place or is in line, and only
     # this one hasn't. A place costs money, so with several left the page doesn't guess.
@@ -517,7 +522,7 @@ module GroupClasses
     # Beside each child's name: a new child is added with a birth year (Children).
     def birth_years = Children.years(@now)
 
-    def join_button = state == :joined ? "Add to the class" : "Join the class"
+    def join_button = state == :joined && !away? ? "Add to the class" : "Join the class"
 
     # The learners this account has a place for: in this class, or in a weekly class's other weeks.
     def my_names = (my_places.map(&:learner) + my_members.map(&:learner)).uniq.map(&:name)

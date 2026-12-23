@@ -444,6 +444,8 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
       post "#{weekly_path}/leave", params: { learner_id: chloe.id, scope: "this_class" }
       assert_redirected_to weekly_path
       get weekly_path
+      assert_select ".web-head h1", text: "No place on Wed 16 Dec"
+      assert_select ".web-head", text: /Booked/, count: 0
       [ "The place is cancelled.", "Chloe has cancelled Wed 16 Dec and keeps the weeks after it.",
         "Cancel the entire series?", "Yes, cancel the entire series" ].each { assert_includes response.body, _1 }
       assert_equal 1, response.body.scan("Daniel has been told.").size

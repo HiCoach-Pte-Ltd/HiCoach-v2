@@ -1838,6 +1838,7 @@ Leaving and cancelling a class (8 Dec 2026):
   - Leaving is free until the coach's cancellation window closes, and the hold is let go. A student who leaves after that pays for their place, as for a late lesson cancellation (decided and built 11 Dec 2026, under "Paying for a class" below).
   - A one-off class that nobody is in any more stops holding the coach's time, as before its first student joined (Recommended).
   - On the link page the pop-up is about the next class of a weekly class. A later week's own page gives up that week (since 23 Dec 2026, above).
+  - The page of a week of a weekly class that someone who comes every week isn't in (given up, or its card payment couldn't be held) has the title "No place on Wed 16 Dec", with no "Booked" chip. Their own name is ticked in the form and the button is "Join the class", so one press takes the place back (Recommended: Claude's choice, 23 Dec 2026).
 - The coach cancels a class (Recommended, 8 Dec 2026; Joshua has not answered this one yet). The class's screen in the app has "Cancel class". A week of a weekly class asks "Cancel which classes?", with "Just this class (Wed 16 Dec)" and "This and all future classes". The students in the classes cancelled are told once, nobody is charged, and the time is free again.
   - "This and all future classes" ends the weekly class the day before that week: no later week is made or held. Earlier weeks still to come go ahead.
   - A class can't be cancelled once it has started.
