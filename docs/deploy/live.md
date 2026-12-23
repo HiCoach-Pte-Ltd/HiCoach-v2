@@ -798,6 +798,9 @@ before → **Manage traffic → 100%** **(not checked)**. Do the full way after:
 **What doesn't go back:** the database. A change that adds something does no harm to the older version. One that removes or renames
 something can, so Claude says so in the pull request, and that one is released in two parts.
 
+**The apps don't go back either.** After cutover night, tick **Publish coach.hicoach.app** too, and never go back past the version the app in the stores was built
+from: `releases.md`, "Going back to an older server".
+
 **When not to go back.** A version can also start to keep something the one before can't read. From the release that keeps money Airwallex took
 early as credit (pull request #899), the older version breaks once one student has such credit: their Home doesn't open, and once some of it is
 used, **the job that charges lessons stops at that lesson and the ones after it aren't charged**. So don't go back past that release. Leave the new version

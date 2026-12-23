@@ -69,7 +69,10 @@ module Packages
       with_payments do |fake|
         buy(fake)
         @package.update!(price_cents: 99_000)
-        book(3, 3, 3, 1)
+        book(3, 3, 3)
+        assert_equal [ "price_changed" ], told("package_renews_soon").map { _1.data["reason"] }, "not that it renews for the new price"
+
+        book(1)
         assert_empty fake.captured
         assert_equal [ "price_changed", 99_000 ], told("package_renewal_stopped").sole.data.values_at("reason", "price_cents")
       end
@@ -207,6 +210,7 @@ module Packages
         sarah.payment_cards.each { _1.update!(expiry_year: 2025) }
         book(3, 3, 3, 1)
         assert_empty fake.captured
+        assert_equal [ "no_card" ], told("package_renews_soon").map { _1.data["reason"] }
         assert_equal [ "no_card" ], told("package_renewal_stopped").map { _1.data["reason"] }
       end
     end

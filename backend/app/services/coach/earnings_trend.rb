@@ -1,12 +1,11 @@
 module Coach
   # Home's earnings trend (docs/requirements.md, "An earnings trend graph on Home"): what reached the
   # coach's wallet, after HiCoach's fee, week by week or month by month over the period the coach
-  # picks. Counted as "Month to date" counts it, by when the money was earned (Singapore time).
+  # picks. Counted as "Month to date" counts it (CoachEarning::COUNTS_AT, in Singapore time).
   class EarningsTrend
     DEFAULT = "12m".freeze
     WEEKS = 13
     MONTHS = 12
-    LOCAL_EARNED_AT = "earned_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Singapore'".freeze
 
     # months: the first days of the months to show instead of a period (the "Earnings" screen).
     def initialize(coach_profile, period: nil, months: nil, now: Time.current)
@@ -59,7 +58,7 @@ module Coach
     # The day of the coach's first earning, in Singapore; nil for a coach who has never earned.
     def first_day
       return @first_day if defined?(@first_day)
-      @first_day = @coach.coach_earnings.minimum(:earned_at)&.in_time_zone&.to_date
+      @first_day = @coach.coach_earnings.first_counted_on
     end
 
     # The first day of each week or month shown, oldest first, none before the first earning.
@@ -116,8 +115,8 @@ module Coach
           {}
         else
           from = Time.zone.local(shown.first.year, shown.first.month, shown.first.day)
-          @coach.coach_earnings.where(earned_at: from..)
-                .group(Arel.sql("(date_trunc('#{unit}', #{LOCAL_EARNED_AT}))::date"))
+          @coach.coach_earnings.counted_in(from..)
+                .group(Arel.sql("(date_trunc('#{unit}', #{CoachEarning::COUNTS_AT_LOCAL}))::date"))
                 .sum(:amount_cents).transform_keys(&:to_date)
         end
       end

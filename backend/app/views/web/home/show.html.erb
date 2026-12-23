@@ -58,7 +58,7 @@
           <h2 class="web-box-title" id="home-approve"><%= @home.to_approve_title %></h2>
           <% @home.to_approve.each do |approval| %>
             <p><%= approval.home_line %></p>
-            <a href="<%= approval_path(approval.lesson, return_to: "/home") %>" class="web-button web-button-secondary"><span><%= Student::LessonPage::APPROVE_LABEL %><span class="web-sr"> for <%= approval.when_line %></span></span></a>
+            <a href="<%= approval_path(approval.lesson, return_to: "/home") %>" class="web-button web-button-secondary"><span><%= @home.approve_label(approval) %><span class="web-sr"> for <%= approval.when_line %></span></span></a>
           <% end %>
         </section>
       <% end %>

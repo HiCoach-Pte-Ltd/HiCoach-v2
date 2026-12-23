@@ -25,7 +25,7 @@ module Coach
     # StudentEarnings counts them: the highest first, the same amount by name.
     def top_students
       month_start = @now.beginning_of_month
-      totals = StudentEarnings.new(@coach).by_learner(earned_at: month_start...(month_start + 1.month))
+      totals = StudentEarnings.new(@coach).by_learner(range: month_start...(month_start + 1.month))
       names = Learner.where(id: totals.keys).pluck(:id, :name).to_h
       totals.select { |_id, cents| cents.positive? }
             .sort_by { |id, cents| [ -cents, names[id], id ] }.first(TOP)
