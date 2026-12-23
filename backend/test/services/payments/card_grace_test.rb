@@ -338,6 +338,46 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
     assert_equal "Add another card for 3 lessons", told.sole.title
   end
 
+  # Airwallex answers with an error in place of the bank's no: the card's number came over wrong, say.
+  def refusing(fake, status: 404, &run)
+    fake.stub(:confirm_hold, ->(*, **) { raise Payments::Unavailable.new("refused", status: status, code: "resource_not_found") }, &run)
+  end
+
+  test "a moved card that Airwallex itself won't take: another is asked for at once, staff hear of it once, and a new card holds the lesson" do
+    moved_card
+    booked
+    with_payments do |fake|
+      told_staff = capture_error_reports(Payments::Unavailable) do
+        refusing(fake) { [ now, now + 5.minutes, now + 1.day + 5.minutes ].each { |at| run_at(at) } }
+      end
+      assert_equal [ "confirmed", %w[failed failed] ], [ booked.reload.status, booked.card_payments.pluck(:status) ]
+      assert_equal "Add another card to keep your lesson on Tue 15 Dec", reminders.first.title
+      assert_equal now, reminders.first.created_at
+      assert_equal 1, told_staff.size
+
+      PaymentCard.where(user: sarah).update_all(status: "replaced")
+      give_card(sarah)
+      run_at(now + 1.day + 10.minutes)
+      assert booked.card_payments.order(:created_at).last.held?
+    end
+  end
+
+  test "it isn't the card, or the money may be held all the same: nobody is asked for another, and nothing is held twice" do
+    moved_card
+    booked
+    with_payments do |fake|
+      refusing(fake, status: 403) { run_at(now) }
+      assert_equal [ "starting" ], booked.card_payments.pluck(:status)
+
+      # Airwallex held it, and answered with an error.
+      held = ->(id, **) { fake.approve(id) && raise(Payments::Unavailable.new("refused", status: 400, code: "invalid_status_for_operation")) }
+      fake.stub(:confirm_hold, held) { run_at(now + 5.minutes) }
+      run_at(now + 10.minutes)
+      assert_equal [ [ "held" ], 1 ], [ booked.card_payments.pluck(:status), fake.held.size ]
+      assert_empty reminders
+    end
+  end
+
   test "the usual rule cancels at once: a card added in v2, and a moved one declined after the 2 weeks" do
     moved
     give_card(sarah)

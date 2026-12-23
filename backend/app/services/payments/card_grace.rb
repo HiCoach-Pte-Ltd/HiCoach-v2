@@ -20,8 +20,9 @@ module Payments
   #
   # A card that did move, and that its bank says no to in the 2 weeks, gets the same (Joshua, M122): the lesson stays until
   # its hold's deadline, whichever card is declined for it meanwhile, and its payer is asked for another at once and then
-  # daily (moved_card_failed?). CardHoldsJob tries the card again once a day, in case what was wrong was HiCoach's to put
-  # right or the money is there now. A place in a class keeps its own rule: no class came from the old app.
+  # daily (moved_card_failed?). So does one that Airwallex itself won't take (PlaceHold, counts_as_declined?). CardHoldsJob
+  # tries the card again once a day, in case what was wrong was HiCoach's to put right or the money is there now. A place
+  # in a class keeps its own rule: no class came from the old app.
   #
   # The 2 weeks count from the first row the import wrote (V1Import.minimum(:created_at)); with no
   # import there is no grace. A lesson already reminded in the 2 weeks keeps its daily reminders after
@@ -50,6 +51,9 @@ module Payments
 
       lesson.card_payments.exists?(status: "failed", settled_at: ...ends, payment_card_id: V1Import.where(v2_table: "payment_cards").select(:v2_id))
     end
+
+    # Whether a card came over from the old app, and it is still the 2 weeks.
+    def self.moved_card?(card, now) = on?(now) && V1Import.exists?(v2_table: "payment_cards", v2_id: card.id)
 
     # The lessons still to come that a card pays something for, and whose payer has none. CardHoldsJob asks a moved
     # person about each once its hold is due, if that is within the 2 weeks (never_asked is the rest). One that credit
