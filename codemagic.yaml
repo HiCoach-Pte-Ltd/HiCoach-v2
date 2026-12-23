@@ -34,7 +34,8 @@
 #      Team settings → Global variables and secrets → group hicoach_app_config,
 #      with these variables (see mobile/README.md for what each one is):
 #        API_BASE_URL          the backend address, e.g. https://api.hicoach.app
-#                              (the build stops if this is empty)
+#                              (the build stops if this is empty, or if
+#                              GOOGLE_CLIENT_ID is there without the two iOS ones)
 #        GOOGLE_CLIENT_ID      Google web (server) OAuth client id
 #        APPLE_SERVICE_ID      Apple Services ID (Android Apple sign-in)
 #        APPLE_REDIRECT_URI    https://<api host>/api/v1/sessions/apple/callback
@@ -67,6 +68,14 @@
 #      asks for it, so signing fails without it), and an APNs key in the
 #      Firebase console (Project settings → Cloud Messaging).
 #
+# If a step is red (what Joshua does himself is in docs/deploy/joshua-steps.md, section A)
+#   Build Android App Bundle: this step built on 23 Dec 2026 on a Linux machine,
+#     so look at what changed since. "Could not find" or "Could not resolve" is a
+#     failed download; "keystore" or "password" is step a above.
+#   Build iOS app (IPA): "AppDelegate.swift" is the Apple Calendar code, changed
+#     on 23 Dec 2026 and not built since. Otherwise look at the Xcode version
+#     first: `xcode: latest` moves by itself.
+#
 # Cost
 #   Runs on a macOS M2 machine, which uses the plan's 500 free minutes a month.
 #   Builds start only when someone presses "Start new build".
@@ -77,7 +86,7 @@ workflows:
     name: Release candidate → TestFlight + Play internal testing
     working_directory: mobile
     instance_type: mac_mini_m2
-    max_build_duration: 60          # minutes; stops a stuck build using up the plan
+    max_build_duration: 75          # minutes; stops a stuck build using up the plan (one takes about 45)
 
     # ---------------------------------------------------------------------------
     # Accounts this workflow signs in with (set up once, see the header)
@@ -121,27 +130,56 @@ workflows:
       - name: Install Flutter packages
         script: flutter pub get
 
+      # Before the tests, so a missing value costs a minute, not the whole wait.
+      # release_files_test.dart runs this script.
       - name: Check app settings are present
         script: |
           set -eu
-          if [ -z "${API_BASE_URL:-}" ]; then
-            echo "API_BASE_URL is empty. Add it to the Codemagic group hicoach_app_config (see the header of codemagic.yaml). Stopping so the app is not built without an API address." >&2
+          missing=""
+          need() {
+            for name in "$@"; do
+              if [ -z "$(printenv "$name" || true)" ]; then missing="$missing $name"; fi
+            done
+          }
+          need API_BASE_URL
+          # Without the iPhone's two, its Google button would show and not work.
+          if [ -n "${GOOGLE_CLIENT_ID:-}" ]; then need GOOGLE_IOS_CLIENT_ID GOOGLE_REVERSED_CLIENT_ID; fi
+          if [ -n "$missing" ]; then
+            echo "STOPPED. Empty in the Codemagic group hicoach_app_config:$missing (step e in the header of codemagic.yaml)." >&2
             exit 1
           fi
-          for name in FIREBASE_PROJECT_ID FIREBASE_SENDER_ID FIREBASE_ANDROID_API_KEY FIREBASE_ANDROID_APP_ID FIREBASE_IOS_API_KEY FIREBASE_IOS_APP_ID; do
-            if [ -z "$(printenv "$name" || true)" ]; then
-              echo "Warning: $name is empty, so this build has no push notifications (see step e in the header of codemagic.yaml)." >&2
-            fi
-          done
+          need CM_KEYSTORE_PATH CM_KEYSTORE_PASSWORD CM_KEY_ALIAS CM_KEY_PASSWORD
+          if [ -n "$missing" ]; then
+            echo "STOPPED. Codemagic gave no Android signing key:$missing (step a in the header: hicoach_upload_key)." >&2
+            exit 1
+          fi
+          need GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS
+          if [ -n "$missing" ]; then
+            echo "STOPPED. Empty in the Codemagic group google_play:$missing (step c in the header)." >&2
+            exit 1
+          fi
+          case "$API_BASE_URL" in
+            https://*) echo "This build talks to $API_BASE_URL" ;;
+            *) echo "STOPPED. API_BASE_URL must start with https:// and is: $API_BASE_URL" >&2; exit 1 ;;
+          esac
+          need GOOGLE_CLIENT_ID
+          if [ -n "$missing" ]; then echo "Warning: no Google sign-in in this build. Empty:$missing" >&2; fi
+          missing=""
+          need APPLE_SERVICE_ID APPLE_REDIRECT_URI
+          if [ -n "$missing" ]; then echo "Warning: Sign in with Apple is missing on one phone or both. Empty:$missing" >&2; fi
+          missing=""
+          need FIREBASE_PROJECT_ID FIREBASE_SENDER_ID FIREBASE_ANDROID_API_KEY FIREBASE_ANDROID_APP_ID FIREBASE_IOS_API_KEY FIREBASE_IOS_APP_ID
+          if [ -n "$missing" ]; then echo "Warning: no push notifications in this build. Empty:$missing" >&2; fi
 
       - name: Write iOS Google sign-in settings
         script: |
           set -eu
           # Info.plist reads these as Xcode build settings. Appended on the build machine only.
+          # Without Google's ids the app's own link name stands in, so the list of links has no empty one.
           {
             echo ""
             echo "GOOGLE_IOS_CLIENT_ID=${GOOGLE_IOS_CLIENT_ID:-}"
-            echo "GOOGLE_REVERSED_CLIENT_ID=${GOOGLE_REVERSED_CLIENT_ID:-}"
+            echo "GOOGLE_REVERSED_CLIENT_ID=${GOOGLE_REVERSED_CLIENT_ID:-com.app.hicoach}"
             echo "GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}"
           } >> ios/Flutter/Release.xcconfig
 
