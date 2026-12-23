@@ -6,6 +6,10 @@ doing, and why, is "Cutover night: what to stop, in what order" in `docs/migrati
 section 5. The import itself is `docs/superpowers/plans/2026-12-12-v1-import.md`.
 What Joshua does before and after the night is in one table at the top of `joshua-steps.md`.
 
+**The point of no return: until the old app's card holds are released (step 9), the old app can be opened again as if nothing had
+happened, and once v2 is released in the stores, a little later in step 9, there is no way back.** What lies between is in "Going back".
+Empty v2 before the old app opens ("If it is a no-go").
+
 **Walked once from start to end, on made-up data (23 Dec 2026).** Claude ran every v2 command of the night in this page's order on its
 own machine, then a no-go, then the first two days. Nothing touched v1, Google Cloud or Airwallex.
 
@@ -334,20 +338,49 @@ Airwallex returns, which step 7 reads.
 
 ## If a step stops halfway
 
-A closed Cloud Shell, a lost connection or a job that Google stops does no harm. **Run the same command again.** Each step
-writes all of its part or none of it, or goes on from where it was, so nothing is there twice.
+A closed Cloud Shell, a lost connection or a job that Google stops does no harm. **Wait 5 minutes and run the same command again.** Each
+step writes all of its part or none of it, or goes on from where it was, so nothing is there twice. One person types the commands.
 
 | The step that stopped | What is there | What to do |
 |---|---|---|
-| `live import empty` | Everything, nothing, or empty tables | Run it again. If it refuses, read what it names again: somebody may have joined or paid meanwhile. Cancel or pay back that payment first ("If it is a no-go", step 3). Only then give the new numbers, or none when it says 0. If it still refuses, tell Claude: the backup made just before is the way back |
+| `live load` | The old copy, none, or half of the new one. The import can't read a half one | Run it again. The download addresses work for one hour: ask Claude for new ones if they have run out |
+| `live import empty` | Everything, or empty tables | Run it again. If it refuses, read what it names again: somebody may have joined or paid meanwhile. Cancel or pay back that payment first ("If it is a no-go", step 3). Only then give the new numbers, or none when it says 0. If it still refuses, tell Claude: the backup made just before is the way back |
 | `live import write` | Nothing, or all of it | Run it again. "v2 already holds an import from v1": it had finished. Go on to step 7 |
 | `live import fill` | None of its lessons, or all | Run it again: it books nothing twice |
 | `live import cards-write` | None of the cards, or all | Run it again: a card that is there stays |
 | `live import files-write` | The files it got to | Run it again: it does the rest |
 | `dry`, `fill-dry`, `cards-dry`, `files-dry`, `check` | Nothing was written | Run it again |
 
-Tried on 23 Dec 2026 on Claude's machine: each writing step was killed at several moments and run again, and each was started
-twice at the same time. In the end v2 held the same rows as after a night with no stop. Google Cloud's own part wasn't tried.
+The steps that aren't a command:
+
+| The step that stopped | What is there | What to do |
+|---|---|---|
+| 1. The old app's last charges or its payout | Some may be done, some not | Don't start the payout a second time before Stripe shows what went out **(what a second start does isn't checked)**. Going back is still possible |
+| 2. The last copy | Nothing to use: the load refuses a copy that didn't end well | Take it again. The old app is stopped, so nothing is lost. Write down the new minute it began |
+| 3 and 9. The jobs `off` or `on` | `api.hicoach.app/up/jobs` says which | Press again (`releases.md`) |
+| 9. Releasing the old app's holds | Some released, some not | Tick each one on your list as it goes, and go on from the first without a tick. If you turn back, only the ticked lessons are charged by hand |
+| 9. The release in the stores | One store may have it and the other not | That is past the point of no return: go on. Whoever has no new app yet uses hicoach.app in a browser |
+
+**Why it stopped.** What the command prints tells you:
+
+| It says | What happened | What to do |
+|---|---|---|
+| "A step is still running at Google" | A window closed before its step ended, or somebody else started one | Wait 5 minutes and run it again |
+| `ConnectionNotEstablished`, `ConnectionFailed` or `NoDatabaseError` | The database couldn't be reached. Nothing of this step was written, unless it broke in its very last moment | Wait 5 minutes and run it again. The third time: tell Claude |
+| `DiskFull`, "No space left" or "could not write init file" | The database's disk is full. Google adds space by itself, so it shouldn't happen | Tell Claude, then run it again |
+| "Airwallex can't be asked about any card now" | Airwallex doesn't answer. It gives up after three cards in a row, about 2 minutes. No card was written | Go on with the night without the cards. Run `cards-write` later, also on another day |
+| "left out, airwallex_not_asked: 6" | Airwallex didn't answer about those 6. The others are written | Run `cards-write` again: it does the rest |
+| "relation ... does not exist" or "permission denied" about `bookings` | There is no whole copy of the old app: the last load didn't finish | `live load` again, then the same command |
+| A first line with a time hours too early, or far fewer "in v1" than at the last rehearsal | **The wrong copy, or one taken too early.** The check can't see this: it compares v2 with the copy, so every number passes | Before `write`: `live load` with the right copy, then `dry` again. After `write`: `live load`, `live import empty`, and everything from step 6 again |
+| "The backup didn't work, so nothing was emptied" | Google made no backup | Run `empty` again. The second time: tell Claude |
+| Nothing at all, and "The step ended with an error" | The job was stopped, or its lines aren't there yet | Wait 5 minutes and run it again |
+
+Tried on 23 Dec 2026 on Claude's machine, on made-up data of the real size: each writing step was killed at several moments and run again,
+and started twice at the same time; the database was switched off before and during a step; its disk was full; Airwallex (a stand-in)
+answered nothing, or not about every card; the copy was empty, half full, closed to the import, or replaced while it was read; and `empty` ran
+beside `write` and `fill`. Nothing was ever half there. In the end v2 held the same rows as after a night with no stop. **One fault was
+found and repaired:** an `empty` that stopped in the middle could leave v2 without one table, and running it again then failed each time.
+Not tried: Google Cloud's own part, and the steps that aren't a command.
 
 ## If something is wrong at a step
 

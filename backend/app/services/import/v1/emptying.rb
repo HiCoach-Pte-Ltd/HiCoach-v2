@@ -34,6 +34,17 @@ module Import
         refuse [ *found, "Tell Claude." ] if found.any?
       end
 
+      # Deletes every row of every database of v2's: people, money, cache, waiting jobs. Each database is emptied by one
+      # statement, so a run that stops leaves it full or empty, and the same command can be run again.
+      def self.empty!
+        ActiveRecord::Tasks::DatabaseTasks.with_temporary_pool_for_each(env: Rails.env) { |pool| pool.with_connection { truncate(_1) } }
+      end
+
+      def self.truncate(connection)
+        tables = connection.tables - [ connection.pool.schema_migration.table_name, connection.pool.internal_metadata.table_name ]
+        connection.execute("TRUNCATE #{tables.map { connection.quote_table_name(_1) }.join(', ')}") if tables.any?
+      end
+
       private
 
       def jobs_on? = SolidQueue::Process.exists?(last_heartbeat_at: (@now - JobsHealth::QUIET)..)

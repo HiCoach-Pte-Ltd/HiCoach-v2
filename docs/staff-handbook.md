@@ -4,7 +4,7 @@ How HiCoach's staff do each job in the admin panel. Find what happened in the li
 section. The people in the examples are made up. This page is public, so never write a real person's name,
 number or email in it, or a password.
 
-What to write back to people is in [the answers to paste](support/answers.md).
+Answering WhatsApp for the day? Start with [a day at the desk](staff-day.md). What to write back to people is in [the answers to paste](support/answers.md).
 
 Written 23 Dec 2026. Each job was pressed through on sample data, with a stand-in for Airwallex, so no real
 bank or card has been part of it yet. If a page says something else than this handbook, the page is right:
@@ -206,6 +206,11 @@ if you need it, "Their chat". Give the other side time to answer. You can decide
 they never get to.
 
 **Who may decide:** an approver.
+
+Before you give money back, look in Airwallex's web app whether somebody already did it there. HiCoach asks Airwallex too,
+but may not see it. If it does, it says how much and offers only the rest: choose again. If what went back is already right, pick the choice
+that says "nothing more to send": both sides then read how much went back. "Airwallex is still sending" means that it can
+still fail: wait until Airwallex shows it as accepted.
 
 1. Pick one: "Leave it as it is", "Give back 1 h (all of it): S$80 to Lisa's card", or part of it in steps of
    5 minutes. If the lesson was cancelled because the coach didn't come, "Charge it after all" is there too.
