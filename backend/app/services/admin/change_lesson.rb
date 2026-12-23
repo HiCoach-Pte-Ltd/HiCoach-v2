@@ -152,7 +152,7 @@ module Admin
 
     def place!(pick)
       params = { location_name: pick.name, place_id: pick.place.id, location_detail: @detail, scope: @scope }
-      Lessons::EditDetails.new(coach, @lesson, ActionController::Parameters.new(params), now: @now).call
+      Lessons::EditDetails.new(coach, @lesson, ActionController::Parameters.new(params), now: @now, tell_place: false).call
     rescue ::Requests::Refused => e
       raise Refused, e.message
     end
