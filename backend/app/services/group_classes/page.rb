@@ -274,7 +274,8 @@ module GroupClasses
       my_waits.map do |wait|
         other = (GroupClassWait::WAYS - [ wait.way ]).first
         stopped = !gives && wait.automatic?
-        words = if place_free_for?(wait) then place_now_line(wait, stopped: stopped)
+        words = if away_waiting?(wait) then away_waiting_line(wait)
+        elsif place_free_for?(wait) then place_now_line(wait, stopped: stopped)
         elsif !gives then told_line(wait, stopped: stopped)
         elsif wait.automatic? then stands(wait, automatic.index(wait.learner_id).to_i)
         else told_line(wait)
@@ -574,7 +575,10 @@ module GroupClasses
     # What a place that opens means for them: "Join automatically" books it and charges it, so the page says so.
     # Once automatic joining has stopped, everyone is only told.
     def waiting_line
-      booked = WaitingList.gives?(@group_class, @now) ? my_waits.select(&:automatic?) : []
+      here = my_waits.reject { away_waiting?(_1) }
+      return if here.empty?
+
+      booked = WaitingList.gives?(@group_class, @now) ? here.select(&:automatic?) : []
       return "You're told when a place opens." if booked.empty?
 
       mine = booked.one? && own?(booked.first)
@@ -588,6 +592,18 @@ module GroupClasses
     def other_payer(records)
       payers = records.map(&:payer).uniq
       Copy.first_name(payers.first.name) if payers.one? && payers.first != @user
+    end
+
+    # Whether they are away on the day (StudentHolidays), so they are passed over for a place (WaitingList.takers).
+    def away_waiting?(wait)
+      @away_waiting ||= StudentHolidays.away_ids(my_waits.map(&:learner_id), @coach, @group_class.starts_at.in_time_zone.to_date)
+      @away_waiting.include?(wait.learner_id)
+    end
+
+    def away_waiting_line(wait)
+      own = own?(wait)
+      "#{own ? "You're" : "#{wait.learner.name} is"} away on #{Copy.day(@group_class.starts_at)}, so a place that opens goes to someone else. " \
+        "#{own ? 'You' : 'They'} keep #{own ? 'your' : 'their'} place in line in case the holiday changes."
     end
 
     # "You're next in line.", or "2 people are ahead of Chloe Moh.": among those who join automatically.
