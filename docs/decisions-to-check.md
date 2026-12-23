@@ -95,7 +95,7 @@ anything, look here and in `docs/requirements.md` first. A newer answer replaces
 | M42, money taken when it was only meant to be held | 23 Dec, and 16 Dec | "just keep the money first. and when the lesson goes through alls good. If the lesson is cancelled, the student will get back credits of equivalent amounts to use with the coach" | Keep it as the lesson's payment. Credit if the lesson is cancelled, never money back to the card. Not built yet |
 | Q6, a receipt by email. Also an email that a package renewed | 9 Dec, 11 Dec | "email is only used for password changes, we don't send any reminders via email as it will spam the inbox". On 11 Dec, "yes" to emailing only a declined renewal | No receipts and no "renewed" email. The urgent emails he agreed to later stay |
 | M21, M49, "Renew automatically" ticked | 11 Dec | "I want the student to have the packages to auto renew upon completion unless they uncheck it" | Ticked from the start, with a code too. As built |
-| A class whose coach doesn't turn up, and rain in a class | 9 Dec | "everything else should just follow the same rules as a normal lesson" | Students can report both, as for a lesson. The coach not coming: built (#907, not merged yet). Rain: see M130 |
+| A class whose coach doesn't turn up, and rain in a class | 9 Dec | "everything else should just follow the same rules as a normal lesson" | Students can report both, as for a lesson. The coach not coming: built (#907). Rain: see M130 |
 | M37, M38, what stops a coach closing | 6 Dec, 21 Dec | "a coach is not able to delete their account or leave the platform when they still have obligation"; "if they have outstanding, they cannot close their account" | As built. The list under M37 is Claude's reading of "outstanding" |
 | M36, the wallet when a coach closes | 21 Dec | "yes" to paying it on the next Sunday | As built |
 | Q1, block a list of offensive words | 23 Dec | "yes this is good" | A list of words is blocked in chats, reviews and profiles. Built and switched off (#893): the draft list was sent to Joshua on 23 Dec for his approval |
@@ -659,7 +659,7 @@ Nothing is waiting here now.
   3. Only coaches report rain in a class, as now.
   Recommended: 2, because the rain was the same for everyone. Not built until you choose.
 - **M129. The coach didn't come to a class.** Three students pay S$50 each. Lisa reports it and Daniel, the coach, agrees that he
-  missed it. As built (#907, not merged yet), Lisa pays nothing, the other two still pay S$50 each, and Daniel gets S$47.20 for
+  missed it. As built (#907), Lisa pays nothing, the other two still pay S$50 each, and Daniel gets S$47.20 for
   each of them. A student who had cancelled late still pays too. The choices:
   1. Only the students who report it pay nothing, as built.
   2. Once the coach agrees or doesn't answer, everyone pays nothing.
@@ -1270,7 +1270,7 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   was made too late for a check.
 - **S160. No refund while a bank has the payment** (#929, not merged yet). A refund for a payment that a student disputes waits, whether
   staff press the button or a job sends it. After the dispute, staff follow what the Disputes page says.
-- **S161. Reports on a class** (#907, not merged yet). A share of a month that is already paid goes back to the card. Each brother or
+- **S161. Reports on a class** (#907). A share of a month that is already paid goes back to the card. Each brother or
   sister is reported separately. A place that was given up can't be reported. After "I was there", a student can open a
   disagreement, as for a lesson.
 - **S60. Where to write to HiCoach.** Five messages said "write to HiCoach" and gave no address: an account that is
