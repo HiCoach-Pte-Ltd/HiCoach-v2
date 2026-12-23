@@ -9,6 +9,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/auth/session_controller.dart';
 import '../../core/calendar/phone_calendar.dart' show phoneCalendarProvider;
+import '../../core/help_pages.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/pressable.dart';
@@ -276,6 +277,18 @@ class StudentAccountScreen extends ConsumerWidget {
                       name: CloseAccountScreen.title,
                       onTap: () => context.push(Routes.studentCloseAccount),
                     ),
+                  ],
+                ),
+                const SizedBox(height: HiCoachShape.space16),
+                HcList(
+                  children: [
+                    for (final page in HelpPage.values)
+                      _Row(
+                        key: ValueKey('account-${page.name}'),
+                        icon: page.icon,
+                        name: page.title,
+                        onTap: () => page.open(context, ref),
+                      ),
                   ],
                 ),
                 const SizedBox(height: HiCoachShape.space24),
