@@ -26,6 +26,7 @@ import '../../core/widgets/tab_bar.dart';
 import '../../core/models/class_card.dart';
 import '../../core/models/day_item.dart';
 import '../../core/models/lesson_card.dart';
+import '../../core/models/short_name.dart';
 import '../../core/offline/last_loaded.dart';
 import '../../core/widgets/last_updated_strip.dart';
 import '../notices/notice_bell.dart';
@@ -760,7 +761,7 @@ class _RequestsState extends ConsumerState<_Requests> {
 String? _leaderNote(List<TopStudent> top, List<int> places) {
   if (top.length < 2) return null;
   if (places[1] == 1) return 'Tied for the top spot';
-  final next = top[1].name.trim().split(' ').first;
+  final next = shortName(top[1].name);
   final gap = SgFormat.money(top[0].earnedCents - top[1].earnedCents);
   return '$gap ahead of $next';
 }

@@ -358,6 +358,9 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Add a package'), findsNothing);
+    await t.tap(find.text('Add your sport'));
+    await t.pumpAndSettle();
+    expect(find.text('What do you teach?'), findsOneWidget);
   });
 
   testPhone('adding a package: Continue shows what it says, then it is sent', (

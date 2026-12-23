@@ -94,6 +94,7 @@ void main() {
       'Book more lessons, get paid for every one, and grow what you earn.',
       'Sign in or create an account',
       'New to HiCoach? Start with Google or Apple.',
+      'Had the old HiCoach app? Sign in the same way as before.',
       'Continue with Google',
       'Continue with Apple',
       'Already use an email and password?',
@@ -801,6 +802,7 @@ void main() {
     await app.pump(t);
     expect(find.text('Continue with Google'), findsNothing);
     expect(find.text('Continue with Apple'), findsNothing);
+    expect(find.textContaining('Had the old HiCoach app?'), findsNothing);
     expect(
       find.text(
         'Use the email and password you use for HiCoach. Signing in with '

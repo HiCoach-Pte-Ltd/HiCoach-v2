@@ -12,7 +12,8 @@ module Student
     PER_PAGE = 20
     LAST_PAGE = 1000
 
-    # title and who: the app's words ("Tennis with Daniel", "Chloe"; App::Words), as on Home and Lessons.
+    # title and who: the app's words ("Tennis with Daniel", "Chloe"; App::Words), as on Home and Lessons. When the other
+    # parent paid, who says so too: "Chloe · Paid by Rachel" (PaymentLine#other_payer).
     # id and path: the lesson and its own page. class_id and path: a class and the page that says it has ended and
     # what was paid; nil for one with no page to show (class_page).
     # cost: "S$80", "1 credit used, 9 left" or "Cancelled" (PaymentLine#short), or nil. The lesson's page has the whole line.
@@ -24,12 +25,13 @@ module Student
 
     # Cancelled while it still waited for an answer: a lesson link the coach took back, or a request
     # inside a holiday. A lesson from before 9 Dec 2026 has no events and counts as booked. Asked of each
-    # lesson found, so only its own events are read and not everybody's.
+    # lesson found, so only its own events are read and not everybody's: written with EXISTS, PostgreSQL
+    # reads every lesson's events for each page once a family has a few hundred lessons.
     NEVER_ACCEPTED = <<~SQL.squish.freeze
       lessons.status = 'cancelled'
-      AND EXISTS (SELECT 1 FROM lesson_events WHERE lesson_events.lesson_id = lessons.id AND lesson_events.kind = 'made'
-                  AND lesson_events.data ->> 'status' LIKE 'waiting%')
-      AND NOT EXISTS (SELECT 1 FROM lesson_events WHERE lesson_events.lesson_id = lessons.id AND lesson_events.kind = 'accepted')
+      AND (SELECT 1 FROM lesson_events WHERE lesson_events.lesson_id = lessons.id AND lesson_events.kind = 'made'
+           AND lesson_events.data ->> 'status' LIKE 'waiting%' LIMIT 1) IS NOT NULL
+      AND (SELECT 1 FROM lesson_events WHERE lesson_events.lesson_id = lessons.id AND lesson_events.kind = 'accepted' LIMIT 1) IS NULL
     SQL
 
     # Whether a lesson's own page leads back here: it has ended, or it was cancelled with a charge.
@@ -124,11 +126,12 @@ module Student
     def item(record)
       lesson = record.is_a?(Lesson)
       event = lesson ? record : record.group_class
+      payment = PaymentLine.new(record, @user)
       path = lesson ? "/home/lessons/#{record.id}" : class_page(record)
       Item.new(id: (record.id if lesson), class_id: (event.id if path && !lesson), when_line: Copy.day_time(event.starts_at),
                title: lesson ? App::Words.lesson(record) : App::Words.group_class(event),
-               who: App::Words.who(record.learner, @user),
-               cost: PaymentLine.new(record, @user).short,
+               who: [ App::Words.who(record.learner, @user), payment.other_payer ].compact.join(" · ").presence,
+               cost: payment.short,
                path: path)
     end
 

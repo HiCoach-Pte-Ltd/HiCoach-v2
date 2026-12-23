@@ -143,7 +143,7 @@ class Coach::HomeSummaryTest < ActiveSupport::TestCase
     assert_not summary[:money].key?(:this_week_cents)
     assert_not summary[:month].key?(:so_far_cents)
     assert_equal %i[wallet_cents pending_cents can_withdraw withdraw_by paid_on], summary[:money].keys
-    assert_equal %i[name earned_cents booked_cents best_month_cents best_since_moving], summary[:month].keys
+    assert_equal %i[name earned_cents booked_cents best_month_cents best_since_moving old_app_line], summary[:month].keys
   end
 
   test "today lists the day's lessons in time order, Singapore day" do
