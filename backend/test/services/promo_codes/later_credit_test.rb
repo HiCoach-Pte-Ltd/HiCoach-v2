@@ -73,6 +73,8 @@ module PromoCodes
       assert_equal "paid", first.reload.renewal.status
       assert_equal [ [ 30, 0 ], 120, 1 ], [ paid_with(lesson), left, uses ], "the 2 new hours are all hers to book"
 
+      # The day before's lesson is charged on its own day, as the job does: the last cent goes with the lesson charged last.
+      finish(Lesson.find_by!(starts_at: t("2026-12-15 14:00")))
       finish(lesson)
       assert_equal [ [ first.renewal.intent_id, 16_000 ] ], @bank.captured, "nothing but the package was paid by card"
       # The last of that package: S$152.74 less the S$114.55 its first 1 h 30 min brought.
