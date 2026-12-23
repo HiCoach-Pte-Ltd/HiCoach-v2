@@ -454,8 +454,8 @@ To undo it: clear the box and press **Save**. The page then says "Every version 
 ### L. Reading what went wrong on the server (3 minutes, only when something looks wrong)
 
 Nothing to do now. When the server catches a problem and carries on (a photo that couldn't be deleted, a
-notice that couldn't be sent, a closed coach who couldn't be paid), it writes one line to its log that
-starts with "Error report:". Google keeps this log for 30 days. Until crash reports are set up (N below), it is
+notice that couldn't be sent, a closed coach who couldn't be paid), or a page or a job fails altogether, it writes one
+line to its log that starts with "Error report:". Google keeps this log for 30 days. Until crash reports are set up (N below), it is
 the only place those lines go; after that it is still where the words are, because a crash report holds none.
 Not tried on the test site yet.
 
@@ -466,7 +466,7 @@ Not tried on the test site yet.
 4. At the top right, press the time (it says "Last 1 hour") and choose **Last 7 days**.
 5. What you should see: one line for each problem, the newest first. Each says what kind of problem it was,
    a sentence about it, and what it was about (for example `"coach_profile_id":"..."`). No lines means
-   nothing was caught in that time.
+   nothing went wrong in that time.
 6. Copy the lines into a chat with Claude and ask what they mean. The "context" part of a line holds ids,
    not names, emails or phone numbers. Read the sentence before it once before you paste: it is whatever
    the outside service (Google, Airwallex) answered.

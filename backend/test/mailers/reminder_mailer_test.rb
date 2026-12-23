@@ -4,6 +4,9 @@ require "test_helper"
 class ReminderMailerTest < ActionMailer::TestCase
   include ActiveJob::TestHelper
 
+  # Before the times these emails ask for an answer by: later, they aren't sent.
+  setup { travel_to t("2026-12-10 09:00") }
+
   def marcus = users(:marcus)
   def lesson = lessons(:marcus_today)
 

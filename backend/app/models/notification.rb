@@ -34,4 +34,12 @@ class Notification < ApplicationRecord
   validates :kind, inclusion: { in: KINDS }
   validates :channel, inclusion: { in: CHANNELS }
   validates :side, inclusion: { in: SIDES }, allow_nil: true
+
+  # What it asks can't be done any more, or what it warns of has begun: a payment to approve by a time that has passed,
+  # rain before a lesson that has started. Sent late, after the jobs or Firebase were down, it would be wrong, so it
+  # isn't pushed or emailed then. It stays in the list.
+  def over?(now = Time.current)
+    till = data["approve_by"] || (data["starts_at"] if kind == Rain::Notices::KIND)
+    till.present? && Time.zone.parse(till) <= now
+  end
 end
