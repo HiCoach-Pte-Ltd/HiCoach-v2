@@ -53,7 +53,7 @@ class AdminCoachRemovalsTest < ActionDispatch::IntegrationTest
     sam = sign_in_approver
     get admin_coach_path(coach)
     assert_includes page, "S$915.12 goes back to 1 student. S$915.12 of it comes off Daniel Reyes's wallet."
-    assert_select "section#removal form[action='#{path}'][onsubmit*=confirm] input[name=reason][required]", count: 1
+    assert_select "section#removal form[action='#{path}'][data-ask] input[name=reason][required]", count: 1
     assert_select "section#removal button[type=submit]", "Remove coach and pay students back"
 
     post path, params: { reason: " " }
@@ -119,10 +119,10 @@ class AdminCoachRemovalsTest < ActionDispatch::IntegrationTest
     assert_select "form[action='#{again}']", count: 1
     get admin_coach_path(coach)
     assert_select "table#paid-back form[action='#{again}'] button", "Send it again"
-    assert_includes css_select("table#paid-back form[action='#{again}']").first["onsubmit"], "915.12 back to Sarah Koh\\'s card again?"
+    assert_includes css_select("table#paid-back form[action='#{again}']").first["data-ask"], "915.12 back to Sarah Koh's card again?"
     refund.package_purchase.update!(paynow: true)
     get admin_coach_path(coach)
-    assert_includes css_select("table#paid-back form[action='#{again}']").first["onsubmit"], "915.12 back to Sarah Koh\\'s bank account again?"
+    assert_includes css_select("table#paid-back form[action='#{again}']").first["data-ask"], "915.12 back to Sarah Koh's bank account again?"
     refund.package_purchase.update!(paynow: false)
 
     @fake.refuse_refund = false
@@ -184,7 +184,7 @@ class AdminCoachRemovalsTest < ActionDispatch::IntegrationTest
     give_credit(users(:lisa), 90)
     sign_in_approver
     get admin_coach_path(coach)
-    assert_select "form[action='#{path}'][onsubmit*=?]", "goes back to students. 1 student has unused credit that isn\\'t paid back."
+    assert_select "form[action='#{path}'][data-ask*=?]", "goes back to students. 1 student has unused credit that isn't paid back."
     post path, params: { reason: "Left" }
     follow_redirect!
     assert_select ".admin-flash", /is going back to 1 student\. 1 student has unused credit that isn't paid back\. They are named below, under "Credit that is not paid back"\./
