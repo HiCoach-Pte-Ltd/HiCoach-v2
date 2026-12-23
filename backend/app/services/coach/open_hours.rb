@@ -106,12 +106,12 @@ module Coach
       first ? ([ from, first ].max..[ to, @now.to_date ].min) : []
     end
 
-    # The weekly hours on that date as times, none on a holiday, cut to from and to.
+    # The coach's hours on that date as times, none on a holiday, cut to from and to.
     def blocks(date, from: nil, to: nil)
       return [] if holidays.any? { |starts_on, ends_on| (starts_on..ends_on).cover?(date) }
 
       midnight = date.in_time_zone
-      clip(hours.fetch(date.cwday, []).map { [ midnight + _1.start_minute.minutes, midnight + _1.end_minute.minutes ] },
+      clip(@coach.hours_on(date).map { |starts, ends| [ midnight + starts.minutes, midnight + ends.minutes ] },
            from || midnight, to || midnight + 1.day)
     end
 
@@ -138,7 +138,6 @@ module Coach
       end
     end
 
-    def hours = @hours ||= @coach.weekly_availabilities.to_a.group_by(&:weekday)
     def holidays = @holidays ||= CoachHoliday.where(coach_profile: @coach).pluck(:starts_on, :ends_on)
 
     def lessons_on(date)

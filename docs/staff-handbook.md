@@ -4,6 +4,8 @@ How HiCoach's staff do each job in the admin panel. Find what happened in the li
 section. The people in the examples are made up. This page is public, so never write a real person's name,
 number or email in it, or a password.
 
+What to write back to people is in [the answers to paste](support/answers.md).
+
 Written 23 Dec 2026. Each job was pressed through on sample data, with a stand-in for Airwallex, so no real
 bank or card has been part of it yet. If a page says something else than this handbook, the page is right:
 tell Joshua, so this can be corrected.
@@ -316,7 +318,7 @@ until 14 days after the last one. Staff can add or remove a point on the coach's
 | "Signs in with Google" | Press "Continue with Google" and pick that same address. There is no password. |
 | "Signs in with Apple" | The same with "Continue with Apple". |
 | "Signs in with password" | Press "Forgot password?". A code comes by email and works for 15 minutes. Look in spam too. |
-| They came from the old app and now press Google or Apple | HiCoach emails a code once, to be sure it is them. They type it in. |
+| They came from the old app and now press Google or Apple | If that Google or Apple account has another email than their HiCoach account, a code goes to the HiCoach account's email, once. They type it in. With the same email there is no code. |
 | "Too many tries with this email. Try again in 15 minutes." | The password was tried 10 times. Wait 15 minutes, or press "Forgot password?" now. |
 | "Too many tries from this connection. Try again in an hour." | Too many tries on one Wi-Fi, maybe by other people. Turn Wi-Fi off and try with the phone's own internet, or wait. |
 | "That is the most codes for one email in a day. The newest one works for 15 minutes. After that, try again tomorrow." | Five codes were asked for. You can't lift this. |

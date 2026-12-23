@@ -44,6 +44,14 @@ class WebSignInCodePagesTest < ActionDispatch::IntegrationTest
     response.body.include?("Signed in as Tom Lee")
   end
 
+  test "with Google's or Apple's keys out of reach the page says which sign-in isn't available" do
+    down = ->(*, **) { raise Identity::ProviderUnavailable }
+    Identity::GoogleToken.stub(:verify, down) { post "/auth/google", params: { credential: "x" }, as: :json }
+    assert_equal "Google sign-in isn't available right now. Try again in a minute.", response.parsed_body["error"]
+    Identity::AppleToken.stub(:verify, down) { post "/auth/apple", params: { id_token: "x" }, as: :json }
+    assert_equal "Apple sign-in isn't available right now. Try again in a minute.", response.parsed_body["error"]
+  end
+
   test "the sign-in form carries the hidden form that asks for a code, back to the same page" do
     get "/home"
     assert_select "form#sign-in-code[action='/auth/code'][hidden] input[type=hidden][name=return_to][value='/home']", count: 1
