@@ -102,6 +102,9 @@ module Packages
         new(purchase, now: now).call
       rescue Payments::Unavailable => e
         Rails.logger.warn("Package renewal #{purchase.id}: #{e.message}")
+      rescue StandardError => e
+        # Whatever is wrong with one package, the rest still renew.
+        Rails.error.report(e, handled: true, context: { package_not_renewed: purchase.id })
       end
     end
 

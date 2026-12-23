@@ -50,6 +50,24 @@ module Packages
       end
     end
 
+    test "a package that fails is reported and left for the next run; the next one renews, and nothing is bought twice" do
+      other = Package.create!(coach_profile: coach_profiles(:mei), sport: sports(:tennis), hours: 10, price_cents: 80_000)
+      with_payments do |fake|
+        purchases = [ buy(fake), Buy.new(PackageLink.create!(coach_profile: other.coach_profile, package: other), sarah, now: now, auto_renew: true).call ]
+        fake.captured.clear
+        CreditBatch.where(package_purchase: purchases).update_all(paid_back_minutes: 600)
+        bad, good = purchases.sort_by(&:id)
+        real = Renew.method(:new)
+        failing = ->(purchase, **with) { purchase == bad ? raise(KeyError) : real.call(purchase, **with) }
+        reports = Renew.stub(:new, failing) { capture_error_reports(KeyError) { Renew.sweep(now: now) } }
+        assert_equal [ bad.id ], reports.map { _1.context[:package_not_renewed] }
+        assert_equal [ nil, "paid" ], [ bad, good ].map { _1.reload.renewal&.status }
+
+        2.times { Renew.sweep(now: now) }
+        assert_equal [ "paid", 2 ], [ bad.reload.renewal.status, fake.captured.size ]
+      end
+    end
+
     test "with 1 hour left she is told once, and booking the last hour buys the package again with her card" do
       with_payments do |fake|
         first = buy(fake)
