@@ -857,6 +857,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_191000) do
     t.uuid "fee_id", null: false
     t.datetime "student_no_show_at"
     t.integer "promo_most_cents"
+    t.integer "credit_left_minutes"
     t.index ["coach_profile_id", "starts_at"], name: "index_lessons_on_coach_profile_id_and_starts_at"
     t.index ["coach_profile_id"], name: "index_lessons_on_coach_profile_id"
     t.index ["learner_id"], name: "index_lessons_on_learner_id"
@@ -901,7 +902,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_191000) do
   end
 
   create_table "no_show_reports", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.uuid "lesson_id", null: false
+    t.uuid "lesson_id"
     t.uuid "reported_by_id", null: false
     t.datetime "reported_at", null: false
     t.string "status", default: "waiting", null: false
@@ -909,10 +910,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_191000) do
     t.uuid "answered_by_id"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.uuid "group_class_place_id"
     t.index ["answered_by_id"], name: "index_no_show_reports_on_answered_by_id"
+    t.index ["group_class_place_id"], name: "index_no_show_reports_on_group_class_place_id", unique: true
     t.index ["lesson_id"], name: "index_no_show_reports_on_lesson_id", unique: true
     t.index ["reported_by_id"], name: "index_no_show_reports_on_reported_by_id"
     t.index ["status"], name: "index_no_show_reports_on_status"
+    t.check_constraint "num_nonnulls(lesson_id, group_class_place_id) = 1", name: "no_show_reports_one_subject"
   end
 
   create_table "notifications", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -1749,6 +1753,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_191000) do
   add_foreign_key "messages", "conversations"
   add_foreign_key "messages", "lesson_links", on_delete: :nullify
   add_foreign_key "messages", "users", column: "sender_id"
+  add_foreign_key "no_show_reports", "group_class_places"
   add_foreign_key "no_show_reports", "lessons"
   add_foreign_key "no_show_reports", "users", column: "answered_by_id"
   add_foreign_key "no_show_reports", "users", column: "reported_by_id"

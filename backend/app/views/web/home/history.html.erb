@@ -19,7 +19,7 @@
       <ul class="web-rows-list">
         <% month.items.each do |item| %>
           <li>
-            <%= content_tag(item.path ? :a : :div, class: "web-past web-past-row", href: item.path) do %>
+            <%= content_tag(item.path ? :a : :div, class: [ "web-past web-past-row", ("web-past-row-under" if item.cost_under?) ], href: item.path) do %>
               <span class="web-past-words">
                 <span class="web-past-when"><%= item.when_line %></span>
                 <span class="web-past-title"><%= item.title %></span>

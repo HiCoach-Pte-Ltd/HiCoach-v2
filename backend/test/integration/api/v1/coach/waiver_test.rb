@@ -12,7 +12,7 @@ class CoachWaiverApiTest < ActionDispatch::IntegrationTest
     post_waiver(:james_wong_cancelled, { minutes: 35 })
     assert_response :ok
     body = response.parsed_body
-    assert_equal "Waived Sat 12 Dec: James gets 35 min of credit back.", body.dig("cancellation", "waived_line")
+    assert_equal "Waived Sat 12 Dec: 35 min of credit refunded to James.", body.dig("cancellation", "waived_line")
     assert_equal [ "waive" ], body["actions"]
     options = body.dig("cancellation", "waiver", "options")
     assert_equal [ 35, nil, "Change to 50 min" ], [ body.dig("cancellation", "waiver", "current_minutes"), options[6]["button"], options[9]["button"] ]
@@ -24,7 +24,7 @@ class CoachWaiverApiTest < ActionDispatch::IntegrationTest
     end
     post_waiver(:marcus_today, { minutes: 30 }, at: "2026-12-12 09:30")
     assert_response :ok
-    assert_equal "Waived Sat 12 Dec: Marcus gets 30 min of credit back.", response.parsed_body.dig("weather", "waived_line")
+    assert_equal "Waived Sat 12 Dec: 0.5 credits refunded to Marcus.", response.parsed_body.dig("weather", "waived_line")
   end
 
   test "an amount that is not a step is 422 invalid_amount; no minutes is 400" do
@@ -60,7 +60,7 @@ class CoachWaiverApiTest < ActionDispatch::IntegrationTest
     post_waiver(:alex_sun, { minutes: 30 })
     assert_response :ok
     body = response.parsed_body
-    assert_equal "Given back Sat 12 Dec: Alex gets 30 min of credit.", body.dig("refund", "waived_line")
+    assert_equal "Given back Sat 12 Dec: 0.5 credits refunded to Alex.", body.dig("refund", "waived_line")
     assert_equal [ "waive" ], body["actions"]
     assert_equal 30, body.dig("refund", "waiver", "current_minutes")
     assert_equal 30, CreditBatch.find_by!(lesson: lessons(:alex_sun), source: "refund").minutes

@@ -222,7 +222,7 @@ module Student
                     GroupClass.exists?(status: "cancelled", cancelled_reason: "starter", settled_at: nil, id: late_in_classes)
 
       Item.new("my_settling", "A lesson or class you booked that ended, or was cancelled late, is still being charged.",
-               "Nothing to do. This takes a few minutes, or longer while a report about the lesson waits. Then try again.")
+               "Nothing to do. This takes a few minutes, or longer while a report about it waits. Then try again.")
     end
 
     # The classes that have ended in which they had a place they pay for.
@@ -233,9 +233,12 @@ module Student
     # A weather report or a report that the coach didn't show up, still waiting for the coach's answer.
     def reports
       lessons = theirs(Lesson).select(:id)
-      return unless StudentWeatherReport.answerable.exists?(lesson_id: lessons) || NoShowReport.answerable.exists?(lesson_id: lessons)
+      if StudentWeatherReport.answerable.exists?(lesson_id: lessons) || NoShowReport.answerable.exists?(lesson_id: lessons) then what = "lesson"
+      elsif NoShowReport.answerable.exists?(group_class_place_id: theirs(GroupClassPlace).select(:id)) then what = "class"
+      else return
+      end
 
-      Item.new("my_reports", "A report you sent about a lesson is waiting for the coach's answer.", "You can close once it has been answered.")
+      Item.new("my_reports", "A report you sent about a #{what} is waiting for the coach's answer.", "You can close once it has been answered.")
     end
 
     def deciding

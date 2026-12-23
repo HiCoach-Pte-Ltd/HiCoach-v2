@@ -13,12 +13,15 @@ module Student
     # What History says at the right.
     def cost(record = lesson.reload, user = sarah) = PaymentLine.new(record, user).short
 
+    # The line on the coach's own lesson screen.
+    def coach_line = Coach::LessonDetails.new(daniel, lesson.reload, now: Time.current).call.dig(:payment, :line)
+
     attr_reader :lesson
 
     setup { travel_to t("2026-12-12 08:45") }
 
-    def book(**attributes)
-      @lesson = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-15 10:00"), ends_at: t("2026-12-15 11:00"),
+    def book(ends_at: t("2026-12-15 11:00"), **attributes)
+      @lesson = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-15 10:00"), ends_at: ends_at,
                                  location_name: "Kallang Tennis Centre", **attributes)
     end
 
@@ -96,11 +99,58 @@ module Student
     test "credit used, credit and card, and credit that came back" do
       with_payments do
         teach(credit: 30)
-        assert_equal "30 min of credit used, S$40 charged to your card", payment
-        assert_equal "30 min of credit, S$40", cost
+        assert_equal "0.5 credits used, 0 left, S$40 charged to your card", payment
+        assert_equal "0.5 credits used, 0 left, S$40", cost
         Waivers::Set.new(daniel, lesson, minutes: 30, now: Time.current).call
-        assert_equal "30 min of credit used, S$40 charged to your card, 30 min of credit came back", payment
-        assert_equal "30 min of credit, S$40. 30 min of credit came back", cost
+        assert_equal "0.5 credits used, S$40 charged to your card, 0.5 credits refunded, 0.5 left", payment
+        assert_equal "0.5 credits used, S$40. 0.5 credits refunded, 0.5 left", cost
+      end
+    end
+
+    # Joshua, 23 Dec 2026: "It should say 1 credit used and the balance left after this transaction."
+    test "a late cancellation says the credit used and what was left right then, which later bookings don't move" do
+      with_payments do
+        give_credit(sarah, 600)
+        book
+        travel_to t("2026-12-15 08:00")
+        Lessons::CancelByStudent.new(sarah, lesson, scope: "this_lesson", now: Time.current).call
+        create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-22 10:00"), ends_at: t("2026-12-22 11:30"))
+        assert_equal [ "1 credit used, 9 left", "Cancelled. 1 credit used, 9 left" ], [ payment, cost ]
+        assert_equal "1 credit used, 9 left", coach_line
+
+        # Daniel gives all of it back: 7.5 left with the lesson booked since, and 1 more.
+        Waivers::Set.new(daniel, lesson, minutes: 60, now: Time.current).call
+        assert_equal [ "1 credit used, 1 credit refunded, 8.5 left", "Cancelled. 1 credit refunded, 8.5 left" ], [ payment, cost ]
+        assert_equal "1 credit used, 1 credit refunded, 8.5 left", coach_line
+      end
+    end
+
+    test "credit that comes back with a free cancellation says so, with what was left right then" do
+      with_payments do
+        give_credit(sarah, 600)
+        book
+        travel_to t("2026-12-13 08:00")
+        Lessons::CancelByStudent.new(sarah, lesson, scope: "this_lesson", now: Time.current).call
+        assert_equal [ "1 credit refunded, 10 left", "Cancelled. 1 credit refunded, 10 left" ], [ payment, cost ]
+        assert_equal "1 credit refunded, 10 left", coach_line
+      end
+    end
+
+    test "each length in the credit it takes, and one that isn't a quarter of an hour in hours and minutes" do
+      with_payments do
+        give_credit(sarah, 595)
+        teach(ends_at: t("2026-12-15 11:30"), at: "2026-12-15 11:31")
+        assert_equal "1.5 credits used, 8 h 25 min left", payment
+        Waivers::Set.new(daniel, lesson, minutes: 35, now: Time.current).call
+        assert_equal "1.5 credits used, 35 min of credit refunded, 9 left", payment
+      end
+    end
+
+    test "the other parent isn't told what is left of the credit that isn't theirs" do
+      tom = User.create!(email: "tom@example.sg", name: "Tom Moh", password: "correct-horse", roles: [ "student" ])
+      with_payments do
+        teach(credit: 120)
+        assert_equal [ "1 credit used, 1 left", "1 of Sarah's credits used" ], [ payment, payment(lesson, tom) ]
       end
     end
 
@@ -108,12 +158,12 @@ module Student
       tom = User.create!(email: "tom@example.sg", name: "Tom Moh", password: "correct-horse", roles: [ "student" ])
       with_payments do
         teach(credit: 60)
-        assert_equal "1 h of credit", cost
+        assert_equal "1 credit used, 0 left", cost
         Waivers::Set.new(daniel, lesson, minutes: 30, now: Time.current).call
-        assert_equal "1 h of credit. 30 min of credit came back", cost
+        assert_equal "1 credit used. 0.5 credits refunded, 0.5 left", cost
         Waivers::Set.new(daniel, lesson.reload, minutes: 60, now: Time.current).call
-        assert_equal "Your 1 h of credit came back", cost
-        assert_equal "Sarah's 1 h of credit came back", cost(lesson.reload, tom)
+        assert_equal "1 credit refunded, 1 left", cost
+        assert_equal "1 of Sarah's credits refunded", cost(lesson.reload, tom)
       end
     end
 
@@ -123,7 +173,7 @@ module Student
         book
         travel_to t("2026-12-15 09:00")
         Lessons::CancelByCoach.new(daniel, lesson, reason: "weather", scope: "this_lesson", now: Time.current).call
-        assert_equal "Cancelled. Your 1 h of credit came back", cost
+        assert_equal "Cancelled. 1 credit refunded, 1 left", cost
       end
     end
 
@@ -140,8 +190,8 @@ module Student
         assert_equal "30 min of credit, S$40 not charged yet", cost
 
         CardChargesJob.perform_now
-        assert_equal "30 min of credit used, S$40 charged to your card", payment
-        assert_equal "30 min of credit, S$40", cost(lesson.reload)
+        assert_equal "0.5 credits used, 0 left, S$40 charged to your card", payment
+        assert_equal "0.5 credits used, 0 left, S$40", cost(lesson.reload)
       end
     end
 
@@ -227,7 +277,7 @@ module Student
       assert_nil payment
       assert_nil cost
       lesson.update!(status: "completed", reserved_credit_minutes: 60)
-      assert_equal "1 h of credit used", payment
+      assert_equal "1 credit used", payment
     end
 
     test "a free lesson is free" do
