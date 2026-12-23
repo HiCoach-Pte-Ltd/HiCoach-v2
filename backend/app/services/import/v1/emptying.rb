@@ -6,7 +6,8 @@ module Import
     # - people: the stores' reviewers, staff, and people an earlier try of the import brought. Anyone else joined v2
     #   themselves.
     # - money: no payment, card, bank account or payout, or exactly the number of rows the person running it was shown
-    #   and gave back (money_rows: the test card of a night that ended in a no-go).
+    #   and gave back (money_rows: the test card of a night that ended in a no-go). The refusal names the payments that
+    #   are still at Airwallex, held or taken, because emptying doesn't let them go.
     # - the jobs are off. Once v2 is live they are always on, so this is also what stops it from running on another day.
     class Emptying
       class Refused < StandardError; end
@@ -26,7 +27,7 @@ module Import
         return if money.values.sum == @money_rows
 
         where = " (#{money.map { |table, count| "#{table}: #{count}" }.join(', ')})" if money.any?
-        refuse "Rows of real money or cards: #{money.values.sum}#{where}. Expected: #{@money_rows}. Tell Claude."
+        refuse "Rows of real money or cards: #{money.values.sum}#{where}. Expected: #{@money_rows}.#{at_airwallex} Tell Claude."
       end
 
       private
@@ -41,6 +42,13 @@ module Import
 
       def money
         @money ||= MONEY.index_with { |table| ApplicationRecord.connection.select_value("SELECT count(*) FROM #{table}") }.reject { |_, count| count.zero? }
+      end
+
+      # Emptying makes HiCoach forget these, and gives nobody their money back: a person lets each go at Airwallex first.
+      def at_airwallex
+        ids = [ CardPayment.where.not(status: %w[failed released]), PackagePurchase.where.not(status: "failed"), ClassMonth.where.not(status: "failed") ]
+              .flat_map { _1.where.not(intent_id: nil).pluck(:intent_id) }
+        " Held or taken at Airwallex, to cancel or pay back there first: #{ids.join(', ')}." if ids.any?
       end
 
       def refuse(why) = raise(Refused, "#{why} Nothing was deleted.")

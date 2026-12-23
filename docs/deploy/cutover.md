@@ -41,13 +41,14 @@ also has to start the job each time.
 | 8. The checks by hand | Joshua | Sign-ins, credit, a card, a payout | 20 minutes **(a guess)** | Each works | One doesn't |
 | 9b. Photos and videos | Joshua | `live import files-dry`, then `files-write` | 2 to 5 s each for 36 small files | How many were written | Never stops the night: another day is fine |
 | **9. Go or no-go** | **Joshua** | | | | |
-| 9. The old app's holds and jobs | Whoever runs v1 | The findings, section 5, steps 8 and 9 | 10 minutes: only a few lessons **(a guess)** | No hold left in Stripe for a lesson still to come | A hold can't be released |
+| 9. The old app's holds | Whoever runs v1 | The findings, section 5, step 8. Write each one down first | 10 minutes: only a few lessons **(a guess)** | No hold left in Stripe for a lesson still to come | A hold can't be released |
 | 9. v2's jobs on | Joshua | The release workflow, jobs `on` | Not measured on Google. The jobs answer within 6 s | "Jobs are running." The first emails go out within 5 minutes | They don't start before the time in the check's note |
 | 9. The reviewers | Joshua | `reviewers:reset` | 5 s | "The reviewers' sign-ins are ready" | |
-| 9. Release v2 | Joshua | App Store Connect and Google Play | Hours, for the stores to show it **(not checked)** | | No way back after this |
+| **9. Release v2: the last moment to go back** | Joshua | App Store Connect and Google Play | Hours, for the stores to show it **(not checked)** | | Anything looks wrong. There is no way back after this |
+| The next morning: the old app's timed jobs | Whoever runs v1 | The findings, section 5, step 9 | 10 minutes **(a guess)** | None left for a lesson v2 has | |
 | 10. coach.hicoach.app | Joshua | The release workflow, "Publish coach.hicoach.app" ticked | Not measured | A student who signs in there lands on hicoach.app/home | hicoach.app/home doesn't open |
 
-**No-go:** "If it is a no-go", below.
+**No-go:** "If it is a no-go", below. **How far back can you go, and until when:** "Going back", below.
 
 ## Before the night
 
@@ -217,8 +218,10 @@ the person's list at Apple.
    example: the import runs at 1 am, the jobs start at 5 am, and a lesson at 4 am the next day is cancelled.
    A lesson that starts within 24 hours of the import is safe: it goes ahead, and its student is asked to
    pay at once.
-9. **Go, as soon as the check passes.** First v1's Stripe holds for lessons still to come are released, and v1's timed jobs
-   for them deleted (the findings, section 5, steps 8 and 9), so nobody has the price held twice. Then start v2's jobs,
+9. **Go, as soon as the check passes.** First v1's Stripe holds for lessons still to come are written down and released
+   (the findings, section 5, step 8), so nobody has the price held twice. v1's timed jobs stay where they are, switched off,
+   until the morning after the release (step 9 there): without them the old app would open again
+   and take no money for any card lesson already booked. Then start v2's jobs,
    soon after the import and well before the time in that
    note, so students have time to add a card. The person running the cutover turns v2's job workers and scheduler on, then v2 is
    released in the stores. What the jobs do first is in "The first two days", below. If a store may still review the app, make the reviewers' two sign-ins again
@@ -281,18 +284,73 @@ real card you tried yourself. In this order:
 
 1. **v2's jobs stay off**, and v2 isn't released.
 2. **The one real card:** take the request back in v2, and cancel the held payment in Airwallex's dashboard (step 7).
-3. **The old app opens again.** Its Stripe webhook on, its database writable, Sidekiq on, its scheduled jobs on, its API
+3. **Empty v2 now, before the old app opens.** hicoach.app is v2 and is open to everybody, so from the import on, each moved
+   person can sign in there with their old password, book, and pay, also with the jobs off. Left full, v2 would take real
+   money beside the old app. Run `bash rehearsal.sh live import empty`. It refuses, and names how many rows of cards and payments
+   are there and each payment still held or taken at Airwallex. Cancel each held one, and pay back each taken one, in Airwallex's
+   dashboard. This night is the one time that is right: emptied, HiCoach can't do it any more. Write down who they
+   were first. A payment you paid back stays named; one you cancelled goes from the list once Airwallex has told v2.
+   Once Claude has said the rest are the moved cards, run it with the number, for example `bash rehearsal.sh live import empty 42`.
+4. **The old app opens again.** Its Stripe webhook on, its database writable, Sidekiq on, its scheduled jobs on, its API
    open (the findings, section 5). Because step 1 deleted nothing, every hold and charge it had planned is still there.
    **(Not tried: Claude can't see or run v1.)**
-4. **Look at one card lesson** within the next day in v1: it still has its hold in Stripe, or its hold job in Sidekiq.
-5. **Tell coaches, students and parents the new date** (`announcement.md`, "Who sends it").
-6. **Before the next try**, empty v2 again. It names how many rows of cards and payments are there and refuses. Once Claude
-   has said they are the moved cards and your own, run it with that number, for example `bash rehearsal.sh live import empty 42`
-   for 41 moved cards and your one payment. Take a new copy of v1 too: the old one is out of date once v1 opens.
+5. **Look at one card lesson** within the next day in v1: it still has its hold in Stripe, or its hold job in Sidekiq.
+6. **Tell coaches, students and parents the new date** (`announcement.md`, "Who sends it").
+7. **Before the next try**, run `live import empty` again, and take a new copy of v1: the old one is out of date once v1 opens.
 
 **Walked on 23 Dec 2026 on Claude's machine**, on made-up data: the night up to the check, then stopped. The copy of v1 still held
 every login, booking, credit balance and card it had before. `empty` refused, named the 41 cards, and emptied v2 when it was
 given that number. The import, the cards and the check then ran again from the start, and every number passed.
+
+## Going back
+
+**Joshua decides, nobody else.** Recommended, and his to confirm: **by 4 am**. If the check hasn't passed by then, it is a no-go. The old
+app was promised back at 5 am, and how long it takes to open again has never been measured.
+
+| You are at | Can you go back? | What can't be taken back | How |
+|---|---|---|---|
+| Steps 1 to 4: v1 stopped, copy taken and loaded | Yes | Nothing | v1 opens again. v2 has nobody in it |
+| Steps 5 to 8: v2 filled and checked, jobs off | Yes | Nothing HiCoach sent: no email, no charge. But somebody may have found hicoach.app and booked or paid | "If it is a no-go" |
+| Step 9, the old app's holds released, v2's jobs still off | Yes | A few lessons in the next 24 hours have no hold in v1 | "If it is a no-go". Then charge those lessons by hand in Stripe, from the list you wrote |
+| Step 9, v2's jobs on, not released | Yes, and sooner is better | The emails that went out, the prices held on moved cards, and later the lessons v2 cancelled | Jobs `off`, wait 5 minutes, then "If it is a no-go". Before emptying, open the people step 7 listed as having no card (Admin, Students) and write down their names: they are the ones who got an email. Write to them |
+| Step 9, released in the stores | **No** (decided 7 Dec 2026) | Bookings and payments exist only in v2 | "When v2 is open and something serious is wrong" |
+
+What had gone out on the made-up data, with the jobs on at 1:45 am:
+
+| After | Emails | Held on cards | Lessons v2 had cancelled |
+|---|---|---|---|
+| 5 minutes, and still the same at 5 am | 6, to 6 people | S$190, 2 people | 0 |
+| 9 am | 8, to 6 people | S$334.50, 3 people | 2 |
+
+So wait 10 minutes after "Jobs are running.", look at the admin panel and Airwallex's dashboard, and only then release.
+
+**Tried on 23 Dec 2026 on Claude's machine**, v2's side only: the jobs ran for an hour, were switched off, v2 was emptied with the number it
+named, and the night ran again from the import. Every number passed. Opening the old app again was never tried.
+
+## When v2 is open and something serious is wrong
+
+Twenty people have booked and paid, and then a fault shows. The old app is no way out: it knows none of those lessons or payments.
+
+1. **HiCoach charges a wrong amount, cancels lessons or sends wrong messages: switch the jobs `off`** (Actions, Live). It is
+   safe, and takes some minutes **(not measured)**. It stops charges when lessons end, holds for lessons already booked, payouts, cancellations by the clock,
+   emails and pushes. Tell Claude what you saw.
+2. **What it doesn't stop:** people can still sign in, ask for a lesson (the price is held on their card at once) and buy a package (the money is taken at
+   once). HiCoach has no switch for that today. If those are what is wrong, go back a version (`live.md`), or wait for the fix.
+3. **Approve no payout** until the fault is understood. Money that has reached a coach's bank is hard to get back.
+4. **When the fix is out, switch the jobs `on`.** They catch up by themselves.
+5. **Never put back an older copy of the database.** It loses the bookings and not the payments. A copy may be made beside the live one, to read from.
+6. The rest, and what never to do by hand in Airwallex: `bad-days.md`.
+
+**Tried on 23 Dec 2026 on Claude's machine**, with a stand-in for Airwallex. The jobs came on at 1:45 am, and between 10 am and 3 pm 20 moved
+people used a card: 8 bought a package (S$5,870) and 12 booked a lesson (S$896.54). At 6 pm the fault showed.
+
+| What was done | Four days later |
+|---|---|
+| Nothing | 12 lessons taught and charged, every package there |
+| Jobs off from 6 pm to 6 am, then on | The same: the same lessons, charges, earnings, credit and number of emails |
+| An older copy put back, from 10 am | The 8 packages and the 12 lessons are gone. Airwallex has taken S$5,870 and holds S$896.54 that HiCoach knows nothing about. **Nothing in HiCoach says so: no error, no alert** |
+
+Not tried: the jobs off for longer than 12 hours, and all of it on Google Cloud.
 
 ## The first two days
 
