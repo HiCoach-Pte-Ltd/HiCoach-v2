@@ -1,9 +1,12 @@
+require "net/smtp"
+
 # Email from HiCoach (spec, "Notifications", 9 Dec 2026). Email is used for password changes, for the
 # few reminders a student loses a lesson without (Emails::Urgent), for a coach's price rises
 # (Emails::PriceChange), for a change to HiCoach's fee, to every coach (Fees::Told; spec, "Changing the
 # fee"), to a student or parent whose unused credit is paid back because HiCoach removed the coach
 # (Packages::PayBack), and to a person whose account closes because they haven't signed in for 3 years
-# (Identity::Inactive); nothing else is emailed.
+# (Identity::Inactive), and for a lesson or class the coach cancelled when no phone was told
+# (Emails::Cancelled); nothing else is emailed.
 #
 # Mail leaves through Amazon SES once SMTP_ADDRESS, SMTP_USERNAME and SMTP_PASSWORD are set
 # (config/environments/production.rb; docs/deploy/staging.md, "Email"). Until then nothing is sent.
@@ -11,6 +14,8 @@ module Emails
   FROM = "HiCoach <no-reply@hicoach.app>".freeze
   # Where a person writes for help, at the foot of every email (Joshua, 21 Dec 2026): no-reply isn't read.
   HELP = "hello@hicoach.app".freeze
+  # The mail server is busy, or can't be reached at all: worth another try. A refusal isn't one of these.
+  UNREACHABLE = [ Net::SMTPServerBusy, Timeout::Error, SocketError, SystemCallError, OpenSSL::SSL::SSLError, EOFError ].freeze
   STOP_PURPOSE = :reminder_emails
   # ".example" is kept free by the internet's own rules, so nobody can own an address that ends so.
   REVIEWERS = "@app-review.example".freeze
@@ -19,8 +24,11 @@ module Emails
 
   # Whether reminder and price emails go to this person: not once they stopped them.
   def self.reminds?(user)
-    on? && user.email.present? && user.reminder_emails_stopped_at.nil? && !sample?(user)
+    can_reach?(user) && user.reminder_emails_stopped_at.nil?
   end
+
+  # Whether HiCoach can email this person at all.
+  def self.can_reach?(user) = on? && user.email.present? && !sample?(user)
 
   # The test server's sample people have made-up addresses (SampleWorld), and so do the app stores' reviewers on
   # any server (ReviewerSignIns). Mail to them would bounce, and Amazon pauses an account that bounces too much.

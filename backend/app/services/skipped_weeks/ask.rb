@@ -102,6 +102,7 @@ module SkippedWeeks
         location_name: @series.location_name, place_id: @series.place_id, location_detail: @series.location_detail,
         court_booker: @series.court_booker, title: @series.title, student_note_for_coach: @note,
         rate_cents: @series.rate_for(times.first), promo_code: @series.promo_code_for(@week.usual_starts_at),
+        promo_most_cents: @series.promo_most_cents,
         cancellation_window_hours: @series.cancellation_window_hours, cancellation_night_before_minute: @series.cancellation_night_before_minute,
         weather_step_minutes: @series.weather_step_minutes,
         surcharge_cents: @series.surcharge_cents, surcharge_km: @series.surcharge_km,

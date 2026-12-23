@@ -131,7 +131,7 @@ module Student
     def confirmed_lessons = lessons.where(status: "confirmed").where("ends_at > ? AND starts_at < ?", @now, horizon).includes(:weather_report)
 
     def class_places
-      Family.places(@user).confirmed.joins(:group_class)
+      Family.places(@user).confirmed.not_missed.joins(:group_class)
             .where(group_classes: { status: "open" })
             .where("group_classes.ends_at > ? AND group_classes.starts_at < ?", @now, horizon)
             .includes(:learner, group_class: [ :sport, :group_class_series, { coach_profile: :user } ])

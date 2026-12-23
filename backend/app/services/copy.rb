@@ -50,6 +50,7 @@ module Copy
     "weather_answered" => "That weather report has already been answered.",
     # not_reportable and not_waiting, for a report that the coach didn't show up (NoShows)
     "no_show_not_reportable" => "You can report that your coach didn't show up once, from 10 minutes into the lesson until it ends.",
+    "class_no_show_not_reportable" => "You can report that your coach didn't show up once for each place, from 10 minutes into the class until it ends.",
     # not_waiting, for the coach's choice about a lesson whose hold was lost (Payments::AnswerLostHold)
     "lost_hold_answered" => "There's nothing to choose for this lesson any more: you've answered, the payment is held again, or it has started.",
     # not_waiting, for the coach's choice about a student who cancelled a class late (GroupClasses::AnswerLateCancel)
@@ -529,18 +530,26 @@ module Copy
   # What a code would do to the lesson it comes off, on the booking page before asking.
   def self.promo_lesson(payment, first_of_several:)
     "#{first_of_several ? 'Your first lesson is' : 'This lesson is'} #{promo_price_of(payment)}." \
-      "#{' A code comes off one lesson.' if first_of_several}"
+      "#{' A code comes off one lesson.' if first_of_several}" \
+      "#{promo_most(payment.promo_code, payment.lesson_part_cents, payment.lesson.promo_most_cents)}"
   end
 
+  # Why one of HiCoach's codes takes off less than it says, for whoever pays.
+  def self.promo_most(code, price_cents, most)
+    " #{code.code} takes at most #{money(most)} off a lesson." if PromoCodes::Price.limited?(code, price_cents, most: most)
+  end
+  private_class_method :promo_most
+
   # The same for a weekly lesson of that price: which of its lessons get the discount (rule 4).
-  def self.promo_weekly(code, price_cents)
-    off = PromoCodes::Price.off_cents(code, price_cents)
+  def self.promo_weekly(code, price_cents, most: PromoCodes::HICOACH_MOST_CENTS)
+    off = PromoCodes::Price.off_cents(code, price_cents, most: most)
     which = case code.weekly_weeks
     when nil then "Every lesson is"
     when 1 then "The first lesson is"
     else "Lessons in the first #{code.weekly_weeks} weeks are"
     end
-    "#{which} #{promo_price(price_cents - off, off, code.code)}#{'. After that, ' + money(price_cents) + ' a lesson' if code.weekly_weeks}."
+    "#{which} #{promo_price(price_cents - off, off, code.code)}#{'. After that, ' + money(price_cents) + ' a lesson' if code.weekly_weeks}." \
+      "#{promo_most(code, price_cents, most)}"
   end
 
   # What the coach reads of a package bought with their own code: "Lisa used your code SUMMER10: S$40 off."

@@ -24,6 +24,7 @@ import '../features/student_side/student_link_screen.dart';
 import '../features/student_side/student_lessons_screen.dart';
 import '../features/student_side/student_disagreement_screen.dart';
 import '../features/student_side/student_move_screen.dart';
+import '../features/student_side/student_class_no_show_screen.dart';
 import '../features/student_side/student_no_show_screen.dart';
 import '../features/student_side/student_package_link_screen.dart';
 import '../features/student_side/student_packages_screen.dart';
@@ -158,6 +159,10 @@ abstract final class Routes {
 
   /// Reporting that the coach didn't show up, from the lesson's page.
   static String studentNoShow(String id) => '/my/lessons/$id/no_show';
+
+  /// The same for [learnerId]'s place in a group class, from the class's page.
+  static String studentClassNoShow(String id, String learnerId) =>
+      '/my/classes/$id/no_show/$learnerId';
 
   /// Reporting a problem with a lesson (a disagreement), or adding files to
   /// what was sent, from the lesson's page.
@@ -729,6 +734,13 @@ GoRouter buildRouter({
         builder: (_, state) => StudentClassScreen(
           id: state.pathParameters['id']!,
           week: state.uri.queryParameters['week'],
+        ),
+      ),
+      _ownScreen(
+        path: '/my/classes/:id/no_show/:learner_id',
+        builder: (_, state) => StudentClassNoShowScreen(
+          id: state.pathParameters['id']!,
+          learnerId: state.pathParameters['learner_id']!,
         ),
       ),
       _ownScreen(
