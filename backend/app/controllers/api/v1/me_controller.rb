@@ -23,7 +23,7 @@ module Api
       private
 
       def update_name
-        current_user.update!(name: User.given_name(params[:name]), name_needed: false)
+        current_user.take_name!(params[:name])
         render json: { user: user_json(current_user) }
       rescue ::Requests::Refused => e
         render_error :unprocessable_entity, e.code, e.message
