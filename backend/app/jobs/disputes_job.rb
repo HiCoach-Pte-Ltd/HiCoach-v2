@@ -5,32 +5,47 @@
 # One that is over can be reopened (Airwallex, "How disputes work": American Express does it after a won one, on word from
 # the cardholder), so those that ended in the last 90 days are asked about too, in the run after 4 am.
 #
-# shortcut: a dispute HiCoach never heard of isn't found. Read Airwallex's list of disputes when that happens.
+# Last, Airwallex's list of the disputes that changed lately is read, for one HiCoach never heard of because its first
+# message was lost: every hour those of the last 3 days, and in the run after 4 am those of the last 90.
 class DisputesJob < ApplicationJob
   OVER_AT_HOUR = 4
   OVER_FOR = 90.days
+  LATELY = 3.days
 
   queue_as :default
 
   def perform
     return unless Payments.on?
 
-    to_ask_about.pluck(:airwallex_id).each do |id|
-      Payments::Chargeback.new(id, now: Time.current).call
-    rescue Payments::Unavailable => e
-      Rails.logger.warn("DisputesJob: dispute #{id} left for the next run: #{e.message}")
-    rescue StandardError => e
-      # An answer that can't be read: the disputes after it are still asked about.
-      Rails.error.report(e, handled: true, context: { dispute_not_asked_after: id })
-    end
+    to_ask_about.pluck(:airwallex_id).each { ask(_1) }
+    never_heard_of.each { ask(_1) }
   end
 
   private
 
+  def ask(id)
+    Payments::Chargeback.new(id, now: Time.current).call
+  rescue Payments::Unavailable => e
+    Rails.logger.warn("DisputesJob: dispute #{id} left for the next run: #{e.message}")
+  rescue StandardError => e
+    # An answer that can't be read: the disputes after it are still asked about.
+    Rails.error.report(e, handled: true, context: { dispute_not_asked_after: id })
+  end
+
+  def nightly? = Time.current.hour == OVER_AT_HOUR
+
   # A dispute's row changes only when what Airwallex says does, so the last change of one that is over is its end.
   def to_ask_about
-    return CardDispute.still_open unless Time.current.hour == OVER_AT_HOUR
+    return CardDispute.still_open unless nightly?
 
     CardDispute.still_open.or(CardDispute.where(updated_at: OVER_FOR.ago..))
+  end
+
+  def never_heard_of
+    ids = Payments.gateway.disputes_changed_since((nightly? ? OVER_FOR : LATELY).ago)
+    ids - CardDispute.where(airwallex_id: ids).pluck(:airwallex_id)
+  rescue Payments::Unavailable => e
+    Rails.logger.warn("DisputesJob: Airwallex's list of disputes not read: #{e.message}")
+    []
   end
 end
