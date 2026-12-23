@@ -99,7 +99,15 @@ module Admin
       elsif Credits::Settle.gone_back?(@lesson) then "Credit held, then given back"
       else "Paid with credit"
       end
-      Line.new(label, Copy.duration(minutes))
+      Line.new(label, [ Copy.duration(minutes), from_old_app ].compact.join(", "))
+    end
+
+    # Why a coach has no earning for it: moved credit adds nothing to the wallet.
+    def from_old_app
+      moved = @lesson.credit_uses.map { _1.credit_batch.source == "moved" }
+      return if moved.none?
+
+      moved.all? ? "from the old app" : "partly from the old app"
     end
 
     def refunds

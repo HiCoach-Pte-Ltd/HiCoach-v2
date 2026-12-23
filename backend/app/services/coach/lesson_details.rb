@@ -101,7 +101,7 @@ module Coach
     def moved_credit_note
       return if back_minutes || @lesson.credit_uses.none? { _1.credit_batch.source == "moved" }
 
-      "Credit from the old app adds nothing to your wallet."
+      Wallet::MOVED_CREDIT
     end
 
     # Of the credit a lesson that didn't go ahead had, what can be booked with again; nil for a lesson that used it.
