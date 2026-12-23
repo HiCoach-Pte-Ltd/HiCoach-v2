@@ -50,16 +50,21 @@ class HcSegmentedControl extends StatelessWidget {
       ),
       child: LayoutBuilder(
         builder: (context, box) {
-          Widget segment(int i, double scale, {bool compact = false}) =>
-              _Segment(
-                key: ValueKey('hc-segment-$i'),
-                segment: segments[i],
-                selected: i == selectedIndex,
-                onDark: onDark,
-                scale: scale,
-                compact: compact,
-                onTap: segments[i].enabled ? () => onChanged(i) : null,
-              );
+          Widget segment(
+            int i,
+            double scale, {
+            bool compact = false,
+            bool wraps = false,
+          }) => _Segment(
+            key: ValueKey('hc-segment-$i'),
+            segment: segments[i],
+            selected: i == selectedIndex,
+            onDark: onDark,
+            scale: scale,
+            compact: compact,
+            wraps: wraps,
+            onTap: segments[i].enabled ? () => onChanged(i) : null,
+          );
           const gap = HiCoachShape.space4;
           final sizes = [
             for (final s in segments) _Segment.measure(context, s),
@@ -114,8 +119,12 @@ class HcSegmentedControl extends StatelessWidget {
             );
           }
           // A phone too narrow even for that: two rows, labels at full size,
-          // so every segment stays in sight.
-          final perRow = (segments.length / 2).ceil();
+          // so every segment stays in sight. A label too long for half the
+          // width even at 12px (a long name) gives every segment its own row,
+          // where it can wrap.
+          final half = (box.maxWidth - gap) / 2;
+          final stacked = sizes.any((s) => s.text * _minScale + s.rest > half);
+          final perRow = stacked ? 1 : (segments.length / 2).ceil();
           return Column(
             spacing: gap,
             children: [
@@ -126,7 +135,7 @@ class HcSegmentedControl extends StatelessWidget {
                     for (var i = from; i < from + perRow; i++)
                       Expanded(
                         child: i < segments.length
-                            ? segment(i, 1)
+                            ? segment(i, 1, wraps: stacked)
                             : const SizedBox.shrink(),
                       ),
                   ],
@@ -151,6 +160,7 @@ class _Segment extends StatelessWidget {
     this.onDark = false,
     this.scale = 1,
     this.compact = false,
+    this.wraps = false,
   });
 
   final HcSegment segment;
@@ -163,6 +173,9 @@ class _Segment extends StatelessWidget {
 
   /// Less padding at the sides, tried before the label shrinks.
   final bool compact;
+
+  /// On a row of its own, where a long label takes as many lines as it needs.
+  final bool wraps;
 
   static const _padX = 6.0;
   static const _padXCompact = 4.0;
@@ -220,6 +233,18 @@ class _Segment extends StatelessWidget {
     final c = context.colors;
     final radius = BorderRadius.circular(HiCoachShape.radiusSm);
     final track = onDark ? c.ink2 : c.paper2;
+    Widget words(bool pressed) => Text(
+      segment.label,
+      maxLines: wraps ? null : 1,
+      softWrap: wraps,
+      textAlign: TextAlign.center,
+      style: _labelStyle.copyWith(
+        fontSize: _labelStyle.fontSize! * scale,
+        color: !segment.enabled
+            ? c.grey2
+            : (selected || pressed ? c.ink : (onDark ? c.greyOnDark : c.grey)),
+      ),
+    );
     return Semantics(
       role: SemanticsRole.tab,
       selected: selected,
@@ -251,54 +276,45 @@ class _Segment extends StatelessWidget {
           ),
           // One line: the label never breaks, and the count stays beside it.
           // The control picks [scale] so this fits; scaleDown is only a guard.
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: HiCoachShape.space4,
-              children: [
-                Text(
-                  segment.label,
-                  maxLines: 1,
-                  softWrap: false,
-                  style: _labelStyle.copyWith(
-                    fontSize: _labelStyle.fontSize! * scale,
-                    color: !segment.enabled
-                        ? c.grey2
-                        : (selected || pressed
-                              ? c.ink
-                              : (onDark ? c.greyOnDark : c.grey)),
+          // A label alone on its row wraps instead; none with a count does.
+          child: wraps && segment.count == null
+              ? words(pressed)
+              : FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: HiCoachShape.space4,
+                    children: [
+                      words(pressed),
+                      if (segment.count != null)
+                        Container(
+                          constraints: const BoxConstraints(
+                            minWidth: 20,
+                            minHeight: 20,
+                          ),
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                          decoration: BoxDecoration(
+                            color: c.emerald500,
+                            borderRadius: BorderRadius.circular(
+                              HiCoachShape.radiusPill,
+                            ),
+                          ),
+                          // Sized to the number, as the tab bar's badge.
+                          child: Center(
+                            widthFactor: 1,
+                            heightFactor: 1,
+                            child: Text(
+                              '${segment.count}',
+                              style: HiCoachText.badge.copyWith(
+                                color: c.ink,
+                                height: 1,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
-                if (segment.count != null)
-                  Container(
-                    constraints: const BoxConstraints(
-                      minWidth: 20,
-                      minHeight: 20,
-                    ),
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    decoration: BoxDecoration(
-                      color: c.emerald500,
-                      borderRadius: BorderRadius.circular(
-                        HiCoachShape.radiusPill,
-                      ),
-                    ),
-                    // Sized to the number, as the tab bar's badge.
-                    child: Center(
-                      widthFactor: 1,
-                      heightFactor: 1,
-                      child: Text(
-                        '${segment.count}',
-                        style: HiCoachText.badge.copyWith(
-                          color: c.ink,
-                          height: 1,
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
         ),
       ),
     );
