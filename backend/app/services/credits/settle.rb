@@ -37,6 +37,12 @@ module Credits
     # or a booking that asks for a group class (classes are paid by card).
     def self.wanted_minutes(lesson) = Cancellations::Rules.free?(lesson) || lesson.for_class? ? 0 : lesson.duration_minutes
 
+    # Whether the credit the lesson held went back to its batches: cancelled free, or declined. The lesson keeps its
+    # number (reserved_credit_minutes), so a page that says what it was paid with asks this first.
+    def self.gone_back?(lesson)
+      lesson.status == "declined" || (lesson.status == "cancelled" && !lesson.cancellation&.charged?)
+    end
+
     def initialize(lesson, now:)
       @lesson = lesson
       @now = now

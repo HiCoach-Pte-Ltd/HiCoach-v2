@@ -75,7 +75,7 @@ module Admin
       end
     end
 
-    test "credit is held while the lesson is booked, paid once it has been taught, and gone once it is cancelled free" do
+    test "credit is held while the lesson is booked, paid once it has been taught, and given back once it is cancelled free" do
       with_payments do
         book(credit: 60)
         assert_equal [ "Credit held: 1 h" ], lines
@@ -87,7 +87,16 @@ module Admin
         @lesson = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-18 10:00"), ends_at: t("2026-12-18 11:00"))
         assert_equal [ "Credit held: 1 h" ], lines
         Lessons::CancelByStudent.new(sarah, lesson, scope: "this_lesson", now: Time.current).call
-        assert_empty lines
+        assert_equal [ "Credit held, then given back: 1 h" ], lines
+      end
+    end
+
+    test "credit is paid for a lesson cancelled late" do
+      with_payments do
+        book(credit: 60)
+        travel_to t("2026-12-15 08:00")
+        Lessons::CancelByStudent.new(sarah, lesson, scope: "this_lesson", now: Time.current).call
+        assert_equal [ "Paid with credit: 1 h" ], lines
       end
     end
 
