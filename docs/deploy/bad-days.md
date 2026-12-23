@@ -96,9 +96,12 @@ You do nothing for these, unless it lasts a day. Where the table says that you h
 hours for the right password, then go by themselves, within about an hour. Put it in within that time. In Cloud Shell, paste this and then the password, which
 doesn't show as you paste **(the paste is not tried yet)**:
 
-```bash
+```sh
+(
 read -r -s -p "The live SMTP password: " v; echo
-printf %s "$v" | tr -d '[:space:]' | gcloud secrets versions add live-smtp-password --project hicoach-live --data-file=-; unset v
+[ -n "$v" ] || { echo "Nothing pasted. Paste this block again."; exit 1; }
+printf %s "$v" | tr -d '[:space:]' | gcloud secrets versions add live-smtp-password --project hicoach-live --data-file=-
+)
 ```
 
 Then run the **Live** workflow as for a release, because the servers read the password only when they start. A wrong user name is put right the same way, with
