@@ -335,9 +335,9 @@ module Copy
     "Students still have #{sport_name.downcase} credit with you. You can stop teaching it once that credit is used or has expired."
   end
 
-  # A sport with lessons still to come can't be removed (sport_in_use).
-  def self.sport_in_use(sport_name)
-    "You have #{sport_name} lessons still to come. Cancel them, or let them finish, first."
+  # A sport with lessons or group classes still to come can't be removed (sport_in_use).
+  def self.sport_in_use(sport_name, what = "lessons")
+    "You have #{sport_name} #{what} still to come. Cancel them, or let them finish, first."
   end
 
   # A lesson link for a sport without its rate yet (rate_needed).
@@ -653,6 +653,12 @@ module Copy
   # day: Date#in_time_zone is its midnight in Singapore.
   def self.day(date_or_time)
     date_or_time.in_time_zone.to_date.strftime("%a %-d %b")
+  end
+
+  # The same for a day that can be long ago: one of an earlier year than now says its year, "Fri 12 Dec 2025".
+  def self.past_day(date_or_time, now)
+    date = date_or_time.in_time_zone.to_date
+    date.year < now.in_time_zone.year ? "#{day(date)} #{date.year}" : day(date)
   end
 
   # "8 Dec 2027", from a date.

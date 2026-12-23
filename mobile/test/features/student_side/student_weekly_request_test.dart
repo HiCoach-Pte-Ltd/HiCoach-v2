@@ -96,7 +96,7 @@ void main() {
       'Waiting for Daniel',
       'Wednesdays at 7:00 am',
       'Tennis with Daniel\nChloe, 1 h',
-      "If someone else is confirmed for this "
+      "Daniel has until Wed 16 Dec, 6:00 am to answer. If someone else is confirmed for this "
           "time first, you'll be told and can pick another time.",
       'First lesson',
       'Wed 16 Dec',

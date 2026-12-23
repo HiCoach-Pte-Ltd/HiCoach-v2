@@ -66,6 +66,37 @@ class CardHoldsJobTest < ActiveJob::TestCase
     end
   end
 
+  test "a lesson whose hold fails for no known reason is reported and left for the next run, and the next lesson is held" do
+    give_card(sarah)
+    bad, good = [ lesson, lesson(starts_at: t("2026-12-16 10:00")) ].sort_by(&:id)
+    with_payments do |fake|
+      place = Payments::PlaceHold.method(:new)
+      failing = ->(about, **with) { about == bad ? raise(KeyError) : place.call(about, **with) }
+      reports = Payments::PlaceHold.stub(:new, failing) { capture_error_reports(KeyError) { run_job } }
+      assert_equal [ "Lesson #{bad.id}" ], reports.map { _1.context[:lesson_not_held] }
+      assert_equal [ %w[confirmed confirmed], [ good ] ], [ [ bad, good ].map { _1.reload.status }, CardPayment.all.map(&:lesson) ]
+
+      run_job
+      assert_equal [ "held", 2 ], [ bad.card_payments.sole.status, fake.held.size ], "the next run holds it, and nothing twice"
+    end
+  end
+
+  test "a hold that can't be let go for no known reason is reported, and the next one is let go" do
+    give_card(sarah)
+    booked = [ lesson, lesson(starts_at: t("2026-12-16 10:00")) ]
+    with_payments do |fake|
+      run_job
+      booked.each { _1.update_columns(status: "declined") }
+      bad, good = CardPayment.all.sort_by(&:id)
+      release = Payments::ReleaseHold.method(:new)
+      failing = ->(payment, **with) { payment == bad ? raise(KeyError) : release.call(payment, **with) }
+      reports = Payments::ReleaseHold.stub(:new, failing) { capture_error_reports(KeyError) { run_job } }
+      assert_equal [ "Payment #{bad.id}" ], reports.map { _1.context[:hold_not_released] }
+      assert_equal %w[held released], [ bad, good ].map { _1.reload.status }
+      assert_equal 1, fake.held.size
+    end
+  end
+
   test "a declined card cancels the lesson" do
     give_card(sarah)
     booked = lesson
@@ -115,6 +146,12 @@ class CardHoldsJobTest < ActiveJob::TestCase
       assert_equal "failed_hold", booked.cancellation.reason
       assert_not booked.cancellation.charged?
       assert_equal %w[lesson_hold_failed lesson_hold_failed], Notification.where(lesson: booked).pluck(:kind)
+
+      # Airwallex never answered, but there is a card: neither page says that none was saved.
+      said = [ Student::LessonPage.new(booked, sarah, now: day_before).intro,
+               Coach::LessonDetails.new(booked.coach_profile, booked, now: day_before).call.dig(:payment, :note) ]
+      assert_equal [ "This lesson was cancelled because the payment for it couldn't be held. Nothing is charged.",
+                     "The lesson was cancelled because Sarah's card couldn't be held." ], said
 
       # The payment that never got its hold is closed, not left waiting.
       fake.down = false

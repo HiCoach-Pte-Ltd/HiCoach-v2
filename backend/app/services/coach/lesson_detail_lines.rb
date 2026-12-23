@@ -77,15 +77,17 @@ module Coach
     end
     private_class_method :back_parts
 
-    # The lesson's distance charge, for its own row on the lesson screen; nil when it has none.
+    # The lesson's distance charge, for its own row on the lesson screen; nil when it has none, or when the lesson
+    # was cancelled and the charge isn't taken.
     # line: "S$30 · 5 km or more from where your trips start"; note: what happens to it when no
-    # trip is made. The payment line's card amount includes it.
+    # trip is made, while that can still happen. The payment line's card amount includes it.
     def self.surcharge(lesson)
       return unless lesson.surcharge_cents.positive?
+      return if lesson.status == "cancelled" && !(lesson.cancellation&.charged? && lesson.surcharge_when_no_trip)
 
       { cents: lesson.surcharge_cents,
         line: "#{Copy.money(lesson.surcharge_cents)} · #{Copy.surcharge_band(lesson.surcharge_km, 'your')}",
-        note: Copy.surcharge_no_trip_line(lesson, late: "the student cancels late") }
+        note: (Copy.surcharge_no_trip_line(lesson, late: "the student cancels late") unless %w[completed cancelled].include?(lesson.status)) }
     end
 
     def self.paid_line(used, card_part, given) = [ used, card_part, given ].compact.join(", ")
@@ -131,6 +133,7 @@ module Coach
       when :held_more then "#{Copy.money(cents)} of it is charged when the lesson ends. The rest goes back to #{payer}'s card."
       when :not_held_yet
         "The card isn't held yet. HiCoach keeps trying, and if it still isn't held by #{Copy.day_time(at)}, the lesson is cancelled."
+      when :no_card_yet then "#{payer} has no card saved yet. Without one by #{Copy.day_time(at)}, the lesson is cancelled."
       when :needs_approval
         "#{payer}'s bank wants #{payer} to approve the payment. If it isn't approved by #{Copy.day_time(at)}, the lesson is cancelled."
       when :goes_ahead_no_card then "#{payer} has no card saved yet. #{GOES_AHEAD}"
@@ -151,6 +154,7 @@ module Coach
         "#{payer} had no card to charge. #{payer} can't book again until it's paid, and you're paid once the money arrives."
       when :unpaid_covered then "#{payer} hasn't paid for this lesson yet. HiCoach has paid you for it."
       when :hold_failed then "The lesson was cancelled because #{payer}'s card couldn't be held."
+      when :hold_no_card then "The lesson was cancelled because #{payer} had no saved card."
       when :no_card then "#{payer} hasn't saved a card with HiCoach, so HiCoach won't take this payment."
       when :taken_early then "It was taken before the lesson, and pays for it."
       when :taken_early_back then "It was taken before the lesson, so it came back to #{payer} as credit with you."
@@ -267,8 +271,7 @@ module Coach
     # "Weather stopped play at 9:20 am: 30 min played. 0.5 credits refunded to Marcus." A free lesson
     # gives no credit back, so its line stops after what was played.
     def self.weather(report, payer:)
-      played = report.played_minutes.zero? ? "nothing played" : "#{Copy.duration(report.played_minutes)} played"
-      line = "Weather stopped play at #{Copy.time(report.stopped_at)}: #{played}."
+      line = "Weather stopped play at #{Copy.time(report.stopped_at)}#{Weather.played_words(report.played_minutes, report.unplayed_minutes)}"
       back = report.rules_credit_back_minutes
       back.positive? ? "#{line} #{Credits::Said.refunded(back)} to #{payer}." : line
     end
@@ -292,8 +295,8 @@ module Coach
       else
         played = Weather.played_minutes(lesson, stopped_at: report.stopped_at, step_minutes: Weather.step_minutes_for(lesson))
         back = free ? 0 : lesson.duration_minutes - played
-        line = "#{who} reported that weather stopped play at #{Copy.time(report.stopped_at)}: " \
-               "#{played.zero? ? 'nothing played' : "#{Copy.duration(played)} played"}."
+        line = "#{who} reported that weather stopped play at #{Copy.time(report.stopped_at)}" \
+               "#{Weather.played_words(played, lesson.duration_minutes - played)}"
         back.positive? ? "#{line} If you agree, #{payer} gets #{Copy.credits(back)} back." : line
       end
     end
@@ -315,8 +318,13 @@ module Coach
 
     # "Answer by midnight. If you don't, the lesson is cancelled and you aren't paid."
     def self.no_show_answer_by(report)
-      paid = " and you aren't paid" unless Cancellations::Rules.free?(report.lesson) || report.lesson.paid_in_old_app
-      "Answer by #{report.answer_by_words}. If you don't, the lesson is cancelled#{paid}."
+      "Answer by #{report.answer_by_words}. If you don't, the lesson is cancelled#{no_show_unpaid(report.lesson, on: report.answer_by)}."
+    end
+
+    # Nothing for a lesson that costs nothing, one paid for in the old app, or one whose credit pays the coach anyway.
+    # on: when the lesson is cancelled.
+    def self.no_show_unpaid(lesson, on:)
+      " and you aren't paid" unless Cancellations::Rules.free?(lesson) || lesson.paid_in_old_app || Credits.expired_pays_coach?(lesson, on: on)
     end
 
     # "Chloe didn't show up. You recorded it on Sat 12 Dec, 11:20 am."

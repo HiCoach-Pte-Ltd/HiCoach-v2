@@ -199,6 +199,8 @@ class _WhatsappNumberScreenState extends ConsumerState<WhatsappNumberScreen> {
         ),
         const SizedBox(height: HiCoachShape.space24),
         ..._box(c),
+        // With the keyboard up the Spacer has nothing left.
+        const SizedBox(height: HiCoachShape.space24),
         const Spacer(),
         _button('Continue'),
         const SizedBox(height: HiCoachShape.space12),

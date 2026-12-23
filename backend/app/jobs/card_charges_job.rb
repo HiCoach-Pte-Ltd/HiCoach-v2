@@ -25,7 +25,11 @@
 # - An unpaid lesson whose late payment got as far as the hold (Airwallex stopped answering before
 #   the money was taken) has it taken.
 #
-# When Airwallex can't be reached, that lesson is left as it is for the next run.
+# Before any of it, Airwallex is asked about each of their payments that waits for the student's bank
+# (Payments::AskApprovals), so a lesson the student approved isn't called unpaid because the message about it was lost.
+#
+# When Airwallex can't be reached, that lesson is left as it is for the next run. So is one that fails for another
+# reason, which is reported; the rest are still charged.
 class CardChargesJob < ApplicationJob
   include PausesCards
 
@@ -35,6 +39,8 @@ class CardChargesJob < ApplicationJob
     return unless Payments.on?
 
     now = Time.current
+    over = Lesson.where(ends_at: ..now).or(Lesson.where(status: "cancelled"))
+    @asked = Payments::AskApprovals.new(CardPayment.where(lesson_id: over.select(:id)), now: now)
     finish_lessons(now)
     charge_cancellations(now)
     finish_late_payments(now)
@@ -45,18 +51,28 @@ class CardChargesJob < ApplicationJob
   def finish_lessons(now)
     ended = Lesson.where(status: "confirmed", ends_at: ..now)
     ended.where.not(id: NoShowReport.waiting.for_lessons.select(:lesson_id)).find_each do |lesson|
+      next if @asked.wait?(lesson, since: lesson.ends_at)
+
       charge = Payments::Charge.new(lesson, now: now)
       # Under the coach's lock, as credit that arrives is given to booked lessons under it
       # (Credits::TopUp): the lesson's credit is settled by one or the other, never both at once.
       # Not when the card has paid already and only the answer was lost: credit that came since stays the payer's.
       CoachLock.with(lesson.coach_profile) { Credits::Settle.new(lesson, now: now).call } unless charge.taken_before?
       payment = charge.call
-      Lesson.transaction do
+      # Under the coach's lock before any row, as everything else that changes the lesson is: ending it uses its credit, and
+      # of a package in dispute that takes the coach's lock too. Taken only then, it and the bank's message waited for
+      # each other for ever (Payments::Chargeback).
+      CoachLock.with(lesson.coach_profile) do
+        # Staff covered it while the card was asked (SwitchedOff.cover): they ended it and recorded what is owed.
+        next unless lesson.reload.status == "confirmed"
+
         lesson.update!(status: "completed")
         owe(lesson, payment, now)
       end
     rescue Payments::Unavailable => e
       Rails.logger.warn("CardChargesJob: lesson #{lesson.id} not charged yet: #{e.message}")
+    rescue StandardError => e
+      Rails.error.report(e, handled: true, context: { lesson_not_charged: "Lesson #{lesson.id}" })
     end
   end
 
@@ -64,11 +80,14 @@ class CardChargesJob < ApplicationJob
     Payments::Charge.cancellations_owed.includes(:cancellation).find_each do |lesson|
       # A free lesson's cancellation isn't charged.
       next unless lesson.cancellation.charged?
+      next if @asked.wait?(lesson, since: lesson.cancellation.cancelled_at)
 
       # Not charged only when the card couldn't be held, or said no: then it is owed, as a lesson's is.
       owe(lesson, Payments::Charge.new(lesson, now: now).call, now)
     rescue Payments::Unavailable => e
       Rails.logger.warn("CardChargesJob: cancellation of lesson #{lesson.id} not charged yet: #{e.message}")
+    rescue StandardError => e
+      Rails.error.report(e, handled: true, context: { cancellation_not_charged: "Lesson #{lesson.id}" })
     end
   end
 
@@ -81,7 +100,8 @@ class CardChargesJob < ApplicationJob
     return if payment.nil? && lesson.lost_hold.nil? && !lesson.disagreement&.charged? && !held_once?(lesson) &&
               !Payments::CardGrace.paid_at_once?(lesson)
 
-    Payments::Unpaid.record(lesson, payment, now: now)
+    # As staff do who cover it in the same moment (SwitchedOff.cover): the coach's lock, then the rows.
+    CoachLock.with(lesson.coach_profile) { Payments::Unpaid.record(lesson, payment, now: now) }
   end
 
   def held_once?(lesson) = lesson.card_payments.where(payer_id: lesson.payer_id).where.not(held_at: nil).exists?
@@ -92,6 +112,8 @@ class CardChargesJob < ApplicationJob
       Payments::Unpaid.settle(charge, now: now)
     rescue Payments::Unavailable => e
       Rails.logger.warn("CardChargesJob: unpaid lesson #{charge.lesson_id} not charged yet: #{e.message}")
+    rescue StandardError => e
+      Rails.error.report(e, handled: true, context: { late_payment_not_taken: "Lesson #{charge.lesson_id}" })
     end
   end
 end

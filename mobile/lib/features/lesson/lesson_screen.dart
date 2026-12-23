@@ -137,14 +137,16 @@ String? _recipient(LessonDetails details) {
   return learner == 'New student' ? null : _firstName(learner);
 }
 
-/// "Sat 12 Dec, 9:00 to 10:00 am"; past midnight it says the day it ends.
-String _range(DateTime start, DateTime end) {
+/// "Sat 12 Dec, 9:00 to 10:00 am"; past midnight it says the day it ends. With
+/// [now], a lesson of an earlier year says its year.
+String _range(DateTime start, DateTime end, {DateTime? now}) {
   final s = SgFormat.toSingapore(start);
   final e = SgFormat.toSingapore(end);
   final sameDay = s.year == e.year && s.month == e.month && s.day == e.day;
+  final day = now == null ? SgFormat.day(s) : SgFormat.pastDay(s, now);
   return sameDay
-      ? '${SgFormat.day(s)}, ${SgFormat.times(s, e)}'
-      : '${SgFormat.day(s)}, ${SgFormat.time(s)} to '
+      ? '$day, ${SgFormat.times(s, e)}'
+      : '$day, ${SgFormat.time(s)} to '
             '${SgFormat.day(e)}, ${SgFormat.time(e)}';
 }
 
@@ -928,7 +930,7 @@ class _Facts extends StatelessWidget {
         HcListRow(
           icon: Symbols.calendar_today_rounded,
           caption: waiting ? 'Booked time' : 'When',
-          title: _range(card.startsAt, card.endsAt),
+          title: _range(card.startsAt, card.endsAt, now: now),
           sub: whenLines.isEmpty ? null : whenLines.join('\n'),
         ),
         HcListRow(
@@ -1110,7 +1112,8 @@ class _Notes extends StatelessWidget {
               : 'Previous note for $student',
           who2: notes.forStudentFrom == null
               ? _sentence('$student sees this')
-              : '${notes.forStudentFrom} · $student sees this',
+              : '${notes.forStudentFrom} · $student '
+                    "${notes.forStudentHidden ? "doesn't see" : 'sees'} this",
           text: notes.forStudent!,
         ),
       if (notes.fromStudent != null && !onRequest)

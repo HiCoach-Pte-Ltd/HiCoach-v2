@@ -91,18 +91,25 @@ class _NewChatScreenState extends ConsumerState<NewChatScreen> {
         HcTextField(
           label: 'Find a student or parent',
           controller: _search,
+          search: true,
           textInputAction: TextInputAction.search,
           textCapitalization: TextCapitalization.words,
           maxLength: 60,
           onChanged: _searchSoon,
         ),
-        if (found == null && people.hasError)
+        if (found == null && people.hasError) ...[
           Text(
-            "Couldn't load your students. Check your connection and try "
-            'again.',
-            style: HiCoachText.bodyText.copyWith(color: c.grey),
-          )
-        else if (found == null)
+            "Couldn't load your students.",
+            textAlign: TextAlign.center,
+            style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+          ),
+          Center(
+            child: OutlinedButton(
+              onPressed: () => ref.invalidate(chatPeopleProvider(_query)),
+              child: const Text('Try again'),
+            ),
+          ),
+        ] else if (found == null)
           Padding(
             padding: const EdgeInsets.all(HiCoachShape.space24),
             child: Center(

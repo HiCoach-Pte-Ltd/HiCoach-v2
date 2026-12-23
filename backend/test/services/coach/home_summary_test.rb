@@ -233,9 +233,10 @@ class Coach::HomeSummaryTest < ActiveSupport::TestCase
   end
 
   test "lesson cards carry the fields later screens need" do
+    lessons(:marcus_today).update!(location_detail: "Court 2")
     marcus, chloe = summary.dig(:today, :lessons)
     assert_equal({ id: lessons(:marcus_today).id, starts_at: "2026-12-12T09:00:00+08:00", ends_at: "2026-12-12T10:00:00+08:00",
-                   learner_name: "Marcus Tan", learner_age: nil, payer_name: nil, location_name: "Farrer Park Tennis Centre",
+                   learner_name: "Marcus Tan", learner_age: nil, payer_name: nil, location_name: "Farrer Park Tennis Centre", place_line: "Farrer Park Tennis Centre · Court 2",
                    private_note: "Bring the ball machine", private_note_from: nil, status: "confirmed", late_cancellation: false, weather_stopped: false,
                    rain: nil, series: nil, reschedule: nil, credit: nil, card_missing: false,
                    money: { line: "You earn S$76.12", card_cents: 8000, coach_receives_cents: 7612 } }, marcus)

@@ -32,7 +32,7 @@ module Admin
       flash[:hide_review_id] = review.id
       typed = params[:reason].to_s.first(TYPED_MAX)
       flash[:hide_reason] = typed if typed.to_json.bytesize <= TYPED_BYTES
-      redirect_to back_to(review), alert: e.message
+      redirect_to back_to(review), **refusal(e, field: :reason)
     end
 
     # POST /reviews/:id/show_again {from}

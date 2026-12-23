@@ -174,7 +174,7 @@ module Student
     def usual_on = @lesson.series_usual_starts_at.in_time_zone.to_date
 
     def until_dates
-      @until_dates ||= series? ? Coach::SeriesChangeOptions.until_choices(@lesson) : []
+      @until_dates ||= series? ? Coach::SeriesChangeOptions.until_offered(@lesson) : []
     end
 
     def pick_line
