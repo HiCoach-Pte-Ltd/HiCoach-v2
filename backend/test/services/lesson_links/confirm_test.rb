@@ -71,6 +71,18 @@ module LessonLinks
       assert_equal "waiting_for_student", link.lesson.reload.status
     end
 
+    test "the court or meeting point is read by those the link is for, and nobody else" do
+      link = make_link
+      link.lesson.update!(location_detail: "Court 3")
+      place = ->(user) { page(link, user).rows.assoc("Place").last }
+      assert_equal [ "Condo court, East Coast · Court 3" ] * 3, [ nil, users(:lisa), users(:daniel) ].map(&place)
+      assert_equal "Condo court, East Coast", place.(users(:marcus))
+
+      confirm(link, users(:lisa))
+      assert_equal "Condo court, East Coast · Court 3", place.(users(:lisa))
+      assert_equal [ "Condo court, East Coast" ] * 2, [ nil, users(:marcus) ].map(&place)
+    end
+
     test "a new student claims the link with their name and joins Daniel's students" do
       link = make_link(student: { new: true })
       assert_equal "link_name", refusal_code { confirm(link, tom) }

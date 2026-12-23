@@ -160,8 +160,9 @@ module LessonLinks
       @still_booked ||= @link.recurring_series.lessons.where(status: "confirmed").where("ends_at > ?", @now).order(:starts_at).to_a
     end
 
+    # The court or meeting point is for the people the link is for, as the coach's note is.
     def place_line
-      Places.line(@lesson) || (needs_place? ? "You choose the place" : "Agree with #{coach_first_name}")
+      (%i[yours waiting confirmed].include?(state) ? Places.line(@lesson) : @lesson.location_name) || (needs_place? ? "You choose the place" : "Agree with #{coach_first_name}")
     end
 
     def court_line
