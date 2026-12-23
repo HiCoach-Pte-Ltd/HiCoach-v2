@@ -114,9 +114,13 @@ class PasswordTriesTest < ActionDispatch::IntegrationTest
 
   test "one connection gets 1,000 tries an hour, whichever emails it tries; an IPv6 home is one connection" do
     with_counting do
-      1_000.times do |i|
-        assert_equal 401, app_try(email: "person#{i}@example.sg", from: "2001:db8:1:2::#{(i + 1).to_s(16)}")
-      end
+      try = ->(i) { assert_equal 401, app_try(email: "person#{i}@example.sg", from: "2001:db8:1:2::#{(i + 1).to_s(16)}") }
+      # Staff hear of it once, past 500, and nobody trying to sign in notices.
+      assert_empty capture_error_reports { 500.times(&try) }
+      told = capture_error_reports { (500...1_000).each(&try) }
+      assert_equal [ "Many password tries from one connection" ], told.map { _1.error.message }
+      assert_match(/More than 500 passwords.*Do nothing the first time/, told.first.context[:what_it_means])
+      assert_no_match(/2001:|person|@/, told.first.context.to_s + told.first.error.message)
       travel 1.minute
       assert_equal 429, app_try(email: DANIEL, from: "2001:db8:1:2:ffff::9")
       assert_equal [ "too_many_tries", FROM_HERE ], said
