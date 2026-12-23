@@ -67,14 +67,11 @@ class Import::V1::AboutCoachesTest < ActiveSupport::TestCase
 
   test "a table that isn't as the findings describe it is left out and counted, and the rest is imported" do
     columns = Import::V1::AboutCoaches::COLUMNS
-    changed = columns.merge("reviews" => columns["reviews"].merge(person: %w[written_by]), "categories" => { tag: %w[label] },
-                            "experiences" => columns["experiences"].merge(words: %w[essay]))
+    changed = columns.merge("reviews" => columns["reviews"].merge(person: %w[written_by]), "categories" => { tag: %w[label] })
     report = import(steps: [ Import::V1::People.new, Import::V1::Coaches.new, Import::V1::AboutCoaches.new(columns: changed) ])
 
     assert_equal({ "v1_columns_not_as_expected" => 8 }, report.tables["reviews"].skipped)
     assert_equal({ "v1_columns_not_as_expected" => 6 }, report.tables["categorizations"].skipped)
-    assert_equal({ "v1_columns_not_as_expected" => 8 }, report.tables["experiences"].skipped)
-    assert_equal "Tennis coach in Bishan.", moved(:daniel).coach_profile.bio
     assert_equal 0, Review.where(coach_profile: moved(:daniel).coach_profile).count
     assert_equal 2, report.tables["favorites"].written
   end
@@ -99,6 +96,32 @@ class Import::V1::AboutCoachesTest < ActiveSupport::TestCase
 
     assert_equal "Written in v2.", kept.reload.bio
     assert_equal "coach_not_moved", why("experiences", "experience-priya")
+  end
+
+  test "when the experience texts' columns have other names the whole import stops, says which, and writes nothing" do
+    columns = Import::V1::AboutCoaches::COLUMNS
+    wrong = columns.merge("experiences" => columns["experiences"].merge(words: %w[essay story]))
+    coaches = CoachProfile.count
+
+    [ true, false ].each do |write|
+      error = assert_raises(Import::V1::AboutCoaches::ColumnsNotAsExpected) do
+        travel_to(NOW) { Import::V1::Run.call(write:, steps: [ Import::V1::People.new, Import::V1::Coaches.new, Import::V1::AboutCoaches.new(columns: wrong) ]) }
+      end
+      assert_equal "The v1 import stopped and nothing was written. v1's table experiences isn't as expected: not found: words (essay or story). " \
+                   "It has: coach_id, created_at, description, experience_type, id, updated_at. " \
+                   "Send Claude this message; the names go in Import::V1::AboutCoaches::COLUMNS.", error.message
+    end
+    assert_equal [ coaches, 0 ], [ CoachProfile.count, V1Import.count ]
+  end
+
+  test "a moved text over v2's limit shows whole on the coach's page and doesn't stop the coach changing another setting" do
+    import
+
+    daniel = moved(:daniel).coach_profile
+    assert_operator daniel.bio.length, :>, CoachProfile::BIO_LENGTH
+    Coach::Settings.new(daniel).update!({ "custom_times" => false, "about" => daniel.bio })
+    assert_not daniel.reload.custom_times
+    assert_equal daniel.bio, Student::BookingPage.new(daniel, nil, now: NOW).about
   end
 
   test "importing a second time adds no text twice" do

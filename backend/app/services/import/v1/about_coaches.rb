@@ -12,7 +12,8 @@ module Import
     # Tags: v1's tag of the same name as one of v2's (CoachProfile::TAGS).
     #
     # Experience texts: added after the coach's bio, whole, under "Playing experience:" and "Coaching experience:"
-    # (a kind v1 calls something else goes under "Experience:"). No screen in v2 shows the bio yet.
+    # (a kind v1 calls something else goes under "Experience:"). The coach's page shows it as "About Daniel".
+    # Their column names are a guess: when v1's are others, the whole import stops (ColumnsNotAsExpected).
     # Packages' bullet points: v2's packages hold no text, so each is recorded as left out.
     #
     # Left out, with the reason code the report counts:
@@ -28,6 +29,16 @@ module Import
     # names it may have (COLUMNS). One that isn't there leaves the table out and says so in the report; it
     # doesn't stop the import.
     class AboutCoaches
+      # Says what v1's table has in place of what was looked for: names of columns only, never a row.
+      class ColumnsNotAsExpected < StandardError
+        def initialize(table, looked_for, has)
+          missing = looked_for.reject { |_, names| names.intersect?(has) }.map { |what, names| "#{what} (#{names.join(' or ')})" }
+          super("The v1 import stopped and nothing was written. v1's table #{table} isn't as expected: not found: " \
+                "#{missing.join(', ').presence || 'an id that is a uuid'}. It has: #{has.sort.join(', ').presence || 'no such table'}. " \
+                "Send Claude this message; the names go in Import::V1::AboutCoaches::COLUMNS.")
+        end
+      end
+
       # v1 table => what is read from it => the names the column may have.
       COLUMNS = {
         "reviews" => { coach: %w[reviewable_id], person: %w[author_id user_id], stars: %w[rating], words: %w[comment content body],
@@ -107,6 +118,8 @@ module Import
       end
 
       def experiences
+        raise ColumnsNotAsExpected.new("experiences", @columns.fetch("experiences"), Source.columns("experiences").keys) unless columns("experiences")
+
         read("experiences", "coach_profiles") do |rows|
           skipped = rows.to_h { [ _1["id"], ("coach_not_moved" unless @profiles.key?(_1["coach"])) || ("no_text" if _1["words"].blank?) ] }.compact
           kept = rows.reject { skipped.key?(_1["id"]) }

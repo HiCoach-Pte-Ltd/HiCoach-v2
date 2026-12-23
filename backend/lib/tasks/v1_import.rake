@@ -22,7 +22,7 @@ namespace :v1 do
     puts "The last booking or message in this copy of v1: #{newest ? "#{Copy.day_time(newest)} #{newest.year}" : 'none'}. Older than the moment v1 stopped? Then it's the wrong copy."
     puts Import::V1::Run.call(write: ENV["WRITE"] == "1", test_accounts: Import::V1::People::TEST_ACCOUNTS + extra, scrub: scrub)
   rescue Import::V1::Source::NotReadOnly, Import::V1::Run::AlreadyImported, Import::V1::Run::Stopped, Import::V1::Quiet::Reached,
-         Import::V1::ContactScrub::Refused => error
+         Import::V1::ContactScrub::Refused, Import::V1::AboutCoaches::ColumnsNotAsExpected => error
     abort error.message
   end
 
