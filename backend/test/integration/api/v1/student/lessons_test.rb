@@ -276,6 +276,7 @@ class StudentLessonsApiTest < ActionDispatch::IntegrationTest
     assert_equal today.id, response.parsed_body.dig("next_lesson", "id")
     get "/api/v1/student/lessons/#{today.id}", headers: headers
     assert_includes response.parsed_body["rows"].map { _1.values_at("label", "value") }, [ "Paid by", "Lisa Moh" ]
+    assert_includes response.parsed_body["rows"].map { _1.values_at("label", "value") }, [ "Court", "Lisa books it" ]
     assert_includes response.parsed_body["notes"].map { _1["label"] }, "From Lisa"
   end
 

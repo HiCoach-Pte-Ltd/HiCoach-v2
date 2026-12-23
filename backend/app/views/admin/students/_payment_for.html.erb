@@ -1,0 +1,10 @@
+<%# What a payment was for: the lesson or class, opened from here, or the package or month of a weekly class. %>
+<% if record.is_a?(PackagePurchase) %>
+  Package: <%= record.title %> with <%= record.coach_profile.user.name %><%= ", renewed by itself" if record.renewed_from_id %>
+<% elsif record.is_a?(ClassMonth) %>
+  <%= record.name %> of a weekly class with <%= record.coach_profile.user.name %>, for <%= record.learner.name %>
+<% else %>
+  <% occasion = record.occasion %>
+  <%= link_to "#{record.noun.capitalize} on #{sg_time(occasion.starts_at)}", record.lesson ? admin_lesson_path(occasion) : admin_group_class_path(occasion) %>
+  with <%= occasion.coach_profile.user.name %>, for <%= record.learner.name %>
+<% end %>
