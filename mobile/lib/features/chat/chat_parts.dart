@@ -847,10 +847,7 @@ class ChatBlockSheet extends StatelessWidget {
         ),
         TextButton(
           onPressed: () => Navigator.of(context).pop(false),
-          child: Text(
-            'Go back',
-            style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-          ),
+          child: const Text('Go back'),
         ),
       ],
     );
@@ -928,10 +925,7 @@ class _ChatReportSheetState extends State<ChatReportSheet> {
         ),
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: Text(
-            'Go back',
-            style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-          ),
+          child: const Text('Go back'),
         ),
       ],
     );

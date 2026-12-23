@@ -265,13 +265,7 @@ Future<void> _showHolidayActions(
                 Navigator.of(sheet).pop();
                 context.push(Routes.studentHolidayReview);
               },
-              style: OutlinedButton.styleFrom(foregroundColor: c.danger)
-                  .copyWith(
-                    side: hcButtonSide(
-                      c,
-                      rest: BorderSide(color: c.danger, width: 1.5),
-                    ),
-                  ),
+              style: dangerButtonStyle(c),
               child: const Text('Remove holiday'),
             ),
           ],

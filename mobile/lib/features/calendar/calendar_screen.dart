@@ -153,9 +153,10 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
             onPressed: () => Navigator.of(context).pop(false),
             child: const Text('Keep it'),
           ),
-          TextButton(
+          OutlinedButton(
             key: const ValueKey('calendar-disconnect-sure'),
             onPressed: () => Navigator.of(context).pop(true),
+            style: dangerButtonStyle(context.colors),
             child: const Text('Disconnect'),
           ),
         ],

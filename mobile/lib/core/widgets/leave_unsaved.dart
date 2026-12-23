@@ -4,6 +4,8 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/theme/hicoach_colors.dart';
+import '../../app/theme/hicoach_theme.dart';
 import '../auth/session_controller.dart';
 
 /// Whether one of the coach's screens may close, for its route's `onExit`:
@@ -49,8 +51,9 @@ FutureOr<bool> mayLeaveUnsaved(
           onPressed: () => Navigator.of(context).pop(false),
           child: Text(stay),
         ),
-        TextButton(
+        OutlinedButton(
           onPressed: () => Navigator.of(context).pop(true),
+          style: dangerButtonStyle(context.colors),
           child: const Text('Leave'),
         ),
       ],

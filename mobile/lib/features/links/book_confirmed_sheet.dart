@@ -48,10 +48,7 @@ Future<bool?> showBookConfirmedSheet(BuildContext context, ConfirmOffer offer) {
                 ),
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  child: Text(
-                    'Not now',
-                    style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-                  ),
+                  child: const Text('Not now'),
                 ),
               ],
             ),

@@ -39,8 +39,9 @@ class _PromoCodesScreenState extends ConsumerState<PromoCodesScreen> {
             onPressed: () => Navigator.of(context).pop(false),
             child: Text(words.no),
           ),
-          TextButton(
+          OutlinedButton(
             onPressed: () => Navigator.of(context).pop(true),
+            style: dangerButtonStyle(context.colors),
             child: Text(words.yes),
           ),
         ],

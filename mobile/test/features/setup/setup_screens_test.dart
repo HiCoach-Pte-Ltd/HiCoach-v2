@@ -10,9 +10,9 @@ import 'package:material_ui/material_ui.dart'
         DecoratedBox,
         DecorationPosition,
         FilledButton,
+        OutlinedButton,
         Size,
         SnackBar,
-        TextButton,
         TextField,
         ValueKey;
 
@@ -244,7 +244,9 @@ void main() {
       );
       await t.tap(find.byTooltip('Stop teaching Pickleball'));
       await t.pumpAndSettle();
-      await t.tap(find.widgetWithText(TextButton, 'Stop teaching Pickleball'));
+      await t.tap(
+        find.widgetWithText(OutlinedButton, 'Stop teaching Pickleball'),
+      );
       await t.pumpAndSettle();
       expect(
         app.requestsTo('DELETE', '/api/v1/coach/sports/$_pickleball'),
@@ -279,7 +281,7 @@ void main() {
         find.textContaining("It's your only sport, so add the one you teach"),
         findsOneWidget,
       );
-      await t.tap(find.widgetWithText(TextButton, 'Stop teaching Tennis'));
+      await t.tap(find.widgetWithText(OutlinedButton, 'Stop teaching Tennis'));
       await t.pumpAndSettle();
       expect(
         app.requestsTo('DELETE', '/api/v1/coach/sports/$_tennis'),

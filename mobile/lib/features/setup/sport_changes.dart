@@ -47,8 +47,9 @@ Future<bool> confirmStopTeaching(
           onPressed: () => Navigator.of(context).pop(false),
           child: const Text('Keep it'),
         ),
-        TextButton(
+        OutlinedButton(
           onPressed: () => Navigator.of(context).pop(true),
+          style: dangerButtonStyle(context.colors),
           child: Text('Stop teaching ${sport.name}'),
         ),
       ],

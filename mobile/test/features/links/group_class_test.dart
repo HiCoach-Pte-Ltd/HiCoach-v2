@@ -8,6 +8,7 @@ import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/features/links/group_class_models.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/button_look.dart';
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart' show readExample;
 import '../lesson/lesson_support.dart';
@@ -877,6 +878,8 @@ void main() {
         findsOneWidget,
       );
 
+      expectWayOut(t, 'Keep the class');
+      expectDangerButton(t, 'Cancel this class');
       // Keeping the class sends nothing.
       await tapText(t, 'Keep the class');
       expect(app.requestsTo('POST', '$classesPath/$classId/cancel'), isEmpty);

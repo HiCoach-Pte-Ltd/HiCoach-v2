@@ -168,10 +168,7 @@ class _CancelClassSheetState extends State<_CancelClassSheet> {
             else
               OutlinedButton(
                 onPressed: () => _pick(choice),
-                style: OutlinedButton.styleFrom(foregroundColor: c.danger)
-                    .copyWith(
-                      side: hcButtonSide(c, rest: BorderSide(color: c.danger)),
-                    ),
+                style: dangerButtonStyle(c),
                 child: Text(choice.label),
               ),
           const _KeepButton(),
@@ -277,10 +274,7 @@ class _KeepButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => TextButton(
     onPressed: () => Navigator.of(context).pop(),
-    child: Text(
-      'Keep the class',
-      style: HiCoachText.bodyStrong.copyWith(color: context.colors.ink),
-    ),
+    child: const Text('Keep the class'),
   );
 }
 

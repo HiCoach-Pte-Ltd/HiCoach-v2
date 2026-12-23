@@ -101,7 +101,6 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final key = (id: widget.id, scope: _scope);
     ref.listen(cancelSheetProvider(key), (_, next) {
       if (next.error case ApiError(status: 404, :final message)) {
@@ -137,7 +136,6 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
             if (sheet != null && !state.isLoading)
               TextButton(
                 onPressed: _sending ? null : () => Navigator.of(context).pop(),
-                style: TextButton.styleFrom(foregroundColor: c.ink),
                 child: Text(sheet.keepLabel),
               ),
           ],

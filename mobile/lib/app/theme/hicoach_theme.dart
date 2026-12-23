@@ -57,6 +57,22 @@ WidgetStateProperty<BorderSide?> hcButtonSide(
       : rest,
 );
 
+/// The look of a button that can't be undone (Cancel, Delete, Decline): Danger
+/// words and edge on Paper, Grey while it is off, and the focus ring in
+/// Emerald 700 (docs/brand.md, "Core components").
+ButtonStyle dangerButtonStyle(HiCoachColors c, {bool ready = true}) =>
+    OutlinedButton.styleFrom(
+      backgroundColor: c.paper,
+      foregroundColor: c.danger,
+      disabledForegroundColor: c.grey,
+      disabledBackgroundColor: c.paper2,
+    ).copyWith(
+      side: hcButtonSide(
+        c,
+        rest: BorderSide(color: ready ? c.danger : c.line, width: 1.5),
+      ),
+    );
+
 /// The app's light theme, built only from brand tokens.
 /// Primary buttons: Ink text on Emerald 500 (decided 2 Dec 2026).
 ThemeData buildHiCoachTheme() {
