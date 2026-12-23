@@ -1347,6 +1347,21 @@ The next ones (S200 to S299) come from 23 Dec 2026, when many agents worked at o
   chat. Before, some showed old news until the coach left and returned.
 - **S262. A request the student takes back** (#872). The coach still gets no notice, as you decided, but an open lesson stops
   offering Accept and Decline within about a minute.
+- **S263. News in a coach's browser** (#889). A browser gets no notices from Google or Apple, so the coach app there asks once a
+  minute whether there is news. A connection kept open all day would tell it at once, but Google bills an open connection
+  for as long as it is open: roughly US$20 to US$60 a month more. That is an estimate, not measured.
+- **S264. A coach who is also a parent** (#889). News about their own child's lesson refreshes the coach screens once too,
+  because both sides share one bell.
+- **S265. Signing out ends the open chat** (#892). Signing out on one phone closes that person's open chats everywhere, and the
+  phones still signed in connect again within a few seconds.
+- **S266. A sign-in that runs out** (#892) ends its open chat within a minute, not at the exact second.
+- **S267. A student's open screens follow the coach** (#896). After a notice, or on coming back to the app, their card,
+  packages, holidays, children, a coach's times and what a coach sent are read again. While they are booking, paying or
+  answering a question, the screen waits until that is over. What they typed or picked stays.
+- **S268. A time that has gone** (#896). When someone else takes a time the student picked, the app takes it out and says "isn't
+  free any more. Pick another time."
+- **S269. A price that changed on an open screen** (#896) is said next to the button, for example "What you pay for this
+  changed. Check it before you book."
 
 ## Design findings
 
