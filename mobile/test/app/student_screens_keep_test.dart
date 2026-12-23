@@ -304,7 +304,7 @@ void main() {
     ) async {
       final server = _Server();
       await times(t, server);
-      await _tapText(t, 'Custom time');
+      await _tapText(t, 'Set a custom time');
       await _tapText(t, 'Next');
       await _tapText(t, 'Title and note');
       await typeIn(t, 'Note for Daniel', 'Backhand please');
@@ -327,7 +327,7 @@ void main() {
       final server = _Server();
       await times(t, server);
       await _tapText(t, '7:00 am');
-      await _tapText(t, 'Custom time');
+      await _tapText(t, 'Set a custom time');
       server.answers['GET $_booking'] = _times(free: {'17:00'});
       await awayAndBack(t);
       expect(find.text(gone), findsOneWidget);
