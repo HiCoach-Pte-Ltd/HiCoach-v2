@@ -168,7 +168,7 @@ class QueryGrowthTest < ActiveSupport::TestCase
       payment = held(lesson(parent, learner, now - n.days, status: "completed"), status: "charged", charged_cents: 8000, settled_at: now)
       CardRefund.create!(card_payment: payment, amount_cents: n * 1000, status: "sent")
     end
-    assert_equal (1..4).map { "S$80 charged, S$#{_1 * 10} given back" }, lines.call
+    assert_equal (1..4).map { "S$80 charged, S$#{_1 * 10} being sent back" }, lines.call
   end
 
   # What the minute's and the 5 minutes' jobs ask stays quick however many notices were sent and rows were moved: the

@@ -61,26 +61,7 @@ class HcPageBand extends StatelessWidget {
       children: [
         Row(
           children: [
-            lead ??
-                // The arrow's own space lines it up with the edge.
-                Transform.translate(
-                  offset: const Offset(-HiCoachShape.space12, 0),
-                  child: HcPhoneBack(
-                    onBack: onBack,
-                    child: IconButton(
-                      tooltip: close ? 'Close' : 'Back',
-                      onPressed: onBack,
-                      icon: Icon(
-                        close
-                            ? Symbols.close_rounded
-                            : Symbols.chevron_left_rounded,
-                      ),
-                      color: dark ? c.paper : c.ink,
-                      disabledColor: c.grey,
-                      style: ButtonStyle(side: hcButtonSide(c, onDark: dark)),
-                    ),
-                  ),
-                ),
+            lead ?? _BackButton(onPressed: onBack, close: close, dark: dark),
             if (trailing case final trailing?)
               Expanded(
                 child: Align(alignment: Alignment.centerRight, child: trailing),
@@ -121,6 +102,87 @@ class HcPageBand extends StatelessWidget {
     return dark
         ? HcInkBand(padding: padding, joined: joined, child: content)
         : Padding(padding: padding.copyWith(bottom: 0), child: content);
+  }
+}
+
+/// Back, or a cross that says Close.
+class _BackButton extends StatelessWidget {
+  const _BackButton({
+    required this.onPressed,
+    required this.dark,
+    this.close = false,
+  });
+
+  final VoidCallback? onPressed;
+  final bool dark;
+  final bool close;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    // The arrow's own space lines it up with the edge.
+    return Transform.translate(
+      offset: const Offset(-HiCoachShape.space12, 0),
+      child: HcPhoneBack(
+        onBack: onPressed,
+        child: IconButton(
+          tooltip: close ? 'Close' : 'Back',
+          onPressed: onPressed,
+          icon: Icon(
+            close ? Symbols.close_rounded : Symbols.chevron_left_rounded,
+          ),
+          color: dark ? c.paper : c.ink,
+          disabledColor: c.grey,
+          style: ButtonStyle(side: hcButtonSide(c, onDark: dark)),
+        ),
+      ),
+    );
+  }
+}
+
+/// A tab's screen, which has no Back of its own. Opened over another screen, as
+/// from the list of notices, it gets Back in a row above it; as a tab it is
+/// shown as it is. [dark] says its top is the dark area, which the row then
+/// joins on a phone.
+class HcTabPage extends StatelessWidget {
+  const HcTabPage({super.key, this.dark = true, required this.child});
+
+  final bool dark;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!(ModalRoute.canPopOf(context) ?? false)) return child;
+    final c = context.colors;
+    final dark = this.dark && HcPageBand.darkOf(context);
+    final side = HcLayout.wideOf(context)
+        ? HiCoachShape.space32
+        : HiCoachShape.space20;
+    final back = Padding(
+      padding: EdgeInsets.fromLTRB(side, HiCoachShape.space8, side, 0),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: _BackButton(onPressed: () => context.pop(), dark: dark),
+      ),
+    );
+    return Material(
+      color: c.paper2,
+      child: Column(
+        children: [
+          if (dark)
+            HcInkBand(padding: EdgeInsets.zero, joined: true, child: back)
+          else
+            SafeArea(bottom: false, child: back),
+          Expanded(
+            child: MediaQuery.removePadding(
+              context: context,
+              removeTop: true,
+              child: child,
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 
