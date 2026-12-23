@@ -114,6 +114,23 @@ class Fees::ChangeTest < ActiveSupport::TestCase
     assert enter(percent: "4", starts_on: "2027-03-01")
   end
 
+  test "two staff enter a change at the same moment: the second is refused, and only the first is coming" do
+    in_force = Fees.now
+    first = nil
+    # The first is saved once the second has been checked and before it is saved.
+    meanwhile = lambda do
+      unless first
+        first = :entering
+        first = enter
+      end
+      in_force
+    end
+    Fees.stub(:now, meanwhile) do
+      assert_equal "A change is already coming. Cancel it before you enter another.", refusal(percent: "6", starts_on: "2027-02-01")
+    end
+    assert_equal [ first ], Fee.where(starts_at: Time.current..).to_a
+  end
+
   test "a cancelled change stays in the log with who cancelled it, never starts, and can't be cancelled twice" do
     fee = enter
     travel_to t("2027-01-04 22:59")

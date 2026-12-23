@@ -87,7 +87,7 @@ module Coach
         { credit_minutes: @payment.credit_minutes, card_cents: @payment.card_cents,
           # A lesson paid with credit in the old app says the credit, like any other (Joshua, 23 Dec 2026).
           line: (Copy.old_app_paid(@lesson) if @payment.credit_minutes.zero?) ||
-                LessonDetailLines.payment(@payment, state: state, card_cents: money&.cents, back_minutes: back_minutes(state),
+                LessonDetailLines.payment(@payment, state: state, card_cents: money&.cents, back_minutes: back_minutes,
                                                     given_minutes: @lesson.credit_batches.sum(&:minutes), left: @lesson.credit_left_minutes),
           note: Copy.sentences([ LessonDetailLines.payment_note(money&.note, payer: @payment.payer_first_name, at: money&.at,
                                                                                cents: money&.note_cents),
@@ -96,9 +96,10 @@ module Coach
       end
     end
 
-    # Of the credit a cancelled lesson had, what can be booked with again.
-    def back_minutes(state)
-      return @payment.credit_minutes unless state == :not_charged && @cancellation
+    # Of the credit a lesson that didn't go ahead had, what can be booked with again; nil for a lesson that used it.
+    def back_minutes
+      return unless Credits::Settle.gone_back?(@lesson)
+      return @payment.credit_minutes unless @cancellation
 
       Credits.back_minutes(@lesson, on: Credits.today(@cancellation.cancelled_at))
     end
@@ -147,7 +148,11 @@ module Coach
       lessons = occurrences.lessons_for(weeks.map(&:last))
       weeks.select { |_, occurrence| SeriesWeekSkip.skippable?(series, occurrence, lessons[occurrence.usual_starts_at], @now) }
            .first(SKIP_CHOICES)
-           .map { |date, _| { date: date.iso8601, label: Copy.day(date) } }
+           .map do |date, occurrence|
+             lesson = lessons[occurrence.usual_starts_at]
+             { date: date.iso8601, label: Copy.day(date),
+               penalty_line: (SeriesWeekSkipLines.penalty(date) if lesson && SeriesWeekSkip.penalty_reason(lesson, @now)) }
+           end
     end
 
     # The dates a change for a period can end on, each with what follows it (the next week's pattern).
@@ -361,7 +366,8 @@ module Coach
     # For a lesson the coach cancelled because the student asked or for their own reason: whose
     # cancellation it counts as, which decides the charge. "Lisa asked to cancel: Feeling unwell.
     # Counts as Lisa's late cancellation."; "Your reason: Sick. Lisa isn't charged." For one the student
-    # cancelled, what they gave: "Lisa's reason: Fever". Nil otherwise.
+    # cancelled, what they gave: "Lisa's reason: Fever", or that it was late: "Inside your 24-hour
+    # cancellation window". What happened when it was nobody's own cancellation (happened_words). Nil otherwise.
     # A week of a weekly lesson the coach skipped: "You skipped this week. Lisa isn't charged."
     # For a holiday, whose and when: "For Lisa's holiday, Wed 23 – Tue 29 Dec. Counts as Lisa's late
     # cancellation."; "For your holiday, Sat 26 – Thu 31 Dec. Lisa isn't charged."
@@ -374,7 +380,13 @@ module Coach
       why = [ Copy.cancel_detail(cancellation.reason, cancellation.detail), cancellation.note&.delete_suffix(".") ].compact.join(". ")
       by = cancelled_by(cancellation)
       return Copy.sentences("#{holiday_words(cancellation)}. #{charge_words(cancellation)}") if %w[student_holiday coach_holiday].include?(cancellation.reason)
-      return ("#{Copy.first_name(cancellation.cancelled_by.name)}'s reason: #{why}" if why.present?) if by == "student"
+      happened = happened_words(cancellation)
+      return happened if happened
+      if by == "student"
+        return "#{Copy.first_name(cancellation.cancelled_by.name)}'s reason: #{why}" if why.present?
+
+        return ("Inside your #{@lesson.cancellation_window_name}" if cancellation.inside_window && cancellation.reason == "student")
+      end
       return Copy.sentences("You skipped this week. #{charge_words(cancellation)}") if by == "coach" && cancellation.reason == "week_skipped"
       return unless by == "coach" && %w[student coach].include?(cancellation.reason)
 
@@ -382,6 +394,20 @@ module Coach
       else why.present? ? "#{payer} asked to cancel: #{why}. " : "#{payer} asked to cancel. "
       end
       Copy.sentences("#{said}#{charge_words(cancellation)}")
+    end
+
+    # What cancelled it when it wasn't a person's own cancellation, which has a reason of its own. The card
+    # that couldn't be held is said beside the price (LessonCardMoney, hold_failed).
+    def happened_words(cancellation)
+      case cancellation.reason
+      when "weather" then "For the weather"
+      when "no_answer_from_coach" then "You didn't answer in time"
+      when "no_answer_from_student" then "Nobody accepted this lesson before it ended"
+      when "another_booking_accepted" then "Another booking took this time"
+      when "request_withdrawn" then "The request was taken back"
+      when "link_declined" then "The lesson was declined"
+      when "series_cancelled" then "The weekly lessons stopped: the payment couldn't be held #{Payments::HoldFailed::SERIES_LIMIT} times"
+      end
     end
 
     def charge_words(cancellation)

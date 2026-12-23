@@ -27,8 +27,9 @@ module Emails
     can_reach?(user) && user.reminder_emails_stopped_at.nil?
   end
 
-  # Whether HiCoach can email this person at all.
-  def self.can_reach?(user) = on? && user.email.present? && !sample?(user)
+  # Whether HiCoach can email this person at all. Not once their account is switched off or closed: they are told
+  # nothing then (spec, "Accounts that are switched off").
+  def self.can_reach?(user) = on? && user.email.present? && !sample?(user) && !Identity::Access.refused?(user)
 
   # The test server's sample people have made-up addresses (SampleWorld), and so do the app stores' reviewers on
   # any server (ReviewerSignIns). Mail to them would bounce, and Amazon pauses an account that bounces too much.

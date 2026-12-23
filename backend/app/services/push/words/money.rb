@@ -92,8 +92,14 @@ module Push
           "/wallet" ]
       end
 
-      # Home's "Your 10 hours of tennis renews automatically.", an hour before it does.
+      # Home's "Your 10 hours of tennis renews automatically.", an hour before it does; or what stops it, as Home says it.
       def package_renews_soon
+        stops = case @data["reason"]
+        when "price_changed" then "#{package_coach} has changed it since you bought it, so you are asked before anything is bought."
+        when "no_card" then "It needs a saved card to renew."
+        end
+        return [ "Your package is nearly used up", "Your #{package_title} with #{package_coach} is down to its last hour. #{stops}", "/my/packages" ] if stops
+
         [ "Your package renews soon", "Your #{package_title} with #{package_coach} renews automatically for " \
                                       "#{Copy.money(@data.fetch('price_cents'))} when its last hour is booked.", "/my/packages" ]
       end
