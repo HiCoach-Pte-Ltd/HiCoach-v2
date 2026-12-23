@@ -1235,7 +1235,6 @@ void main() {
         app.container.read(routerProvider).state.uri.path,
         Routes.students,
       );
-      expect(find.text('Students is coming in a later update.'), findsNothing);
       expect(find.text('Home'), findsOneWidget, reason: 'tab bar on Students');
     });
 

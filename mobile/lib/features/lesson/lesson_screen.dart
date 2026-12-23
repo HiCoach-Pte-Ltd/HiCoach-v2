@@ -46,16 +46,6 @@ import 'until_picker_sheet.dart';
 import 'weather_sheet.dart';
 import 'waive_section.dart';
 
-/// What a lesson action says while its journey is built later. Keyed by the
-/// action's code; the routes `Routes.lessonLater` use it.
-String lessonLaterMessage(String action) {
-  final what = switch (action) {
-    'message' => 'Messaging',
-    _ => 'This',
-  };
-  return '$what is coming in a later update.';
-}
-
 /// One lesson of the coach (design/canvas/project/Lesson-details,
 /// Reschedule-sent, Reschedule-accepted and Late-cancel-waive). Shows what the
 /// API returns; the sentences about money and credit come ready-made.

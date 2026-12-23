@@ -359,6 +359,8 @@ class Push::WordsTest < ActiveSupport::TestCase
                  said(words(daniel, "class_too_few", data: about.merge(joined: 1, min_students: 2, check: "night_before")))
     assert_equal "Beginners' clinic on Wed 16 Dec, 8:00 am is cancelled: fewer than 2 students were in it when your cancellation window closed. Nobody was charged.",
                  words(daniel, "class_too_few", data: about.merge(joined: 1, min_students: 2, check: "window")).body
+    assert_equal "Beginners' clinic on Wed 16 Dec, 8:00 am is cancelled: nobody had joined by 8 pm the night before. Nobody was charged.",
+                 words(daniel, "class_too_few", data: about.merge(joined: 0, min_students: 1, check: "night_before")).body
 
     assert_equal [ "Class cancelled", "Beginners' clinic is cancelled on Wed 16 Dec, 8:00 am.", family, false ],
                  said(words(marcus, "class_cancelled", data: about.merge(starts_at: [ "2026-12-16T08:00:00+08:00" ], every_week: false)))
