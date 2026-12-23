@@ -83,7 +83,7 @@ class PaymentsPlaceMoneyBackTest < ActiveSupport::TestCase
     @bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 6000)
     dispute = Payments::Chargeback.new("dst_1", now: Time.current).call
     assert_empty dispute.coach_earnings
-    assert_equal "settle it by hand. It paid for nothing, so nothing is off the coach's wallet", Payments::Chargeback.note(dispute)
+    assert_equal "wait until the dispute is over, then settle it by hand. It paid for nothing, so nothing is off the coach's wallet", Payments::Chargeback.note(dispute)
     leave
     jobs
     assert_empty sent_back
