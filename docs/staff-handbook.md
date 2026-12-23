@@ -274,6 +274,7 @@ until 14 days after the last one. Staff can add or remove a point on the coach's
 | "Switched off" beside their name | Read why on the page. See [section 12](#12-an-account-must-be-switched-off). |
 | "Signs in with Google" | Press "Continue with Google" and pick that same address. There is no password. |
 | "Signs in with Apple" | The same with "Continue with Apple". |
+| "Signs in with nothing yet" | They came from the old app and their password didn't. Press "Forgot password?" and set a new one with the code from the email. |
 | "Signs in with password" | Press "Forgot password?". A code comes by email and works for 15 minutes. Look in spam too. |
 | They came from the old app and now press Google or Apple | HiCoach emails a code once, to be sure it is them. They type it in. |
 | The app says "Update HiCoach" | Their app is too old. Update it in the App Store or Google Play. |
