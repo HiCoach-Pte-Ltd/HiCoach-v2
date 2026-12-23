@@ -35,7 +35,7 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "10 hours of tennis with Daniel Reyes"
     assert_includes response.body, "S$955 · S$95.50 an hour"
     assert_includes response.body, "11 Dec 2027"
-    assert_includes response.body, "It pays for your tennis lessons with Daniel, of any length, until it is used up. It can&#39;t be used for group classes."
+    assert_includes response.body, "It pays for your tennis lessons in person with Daniel, of any length, until it is used up. It can&#39;t be used for group classes."
     assert_includes response.body, "Sign in to buy"
     assert_not_includes response.body, "Lisa"
     assert_equal "noindex, nofollow", response.headers["X-Robots-Tag"]
