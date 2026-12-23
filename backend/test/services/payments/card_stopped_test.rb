@@ -57,6 +57,21 @@ class PaymentsCardStoppedTest < ActiveSupport::TestCase
     end
   end
 
+  test "someone moved from the old app reads this one at once, and the daily reminder starts the next morning" do
+    V1Import.create!(v1_table: "users", v1_id: SecureRandom.uuid, v2_table: "users", v2_id: lisa.id)
+    card = give_card(lisa)
+    lesson("2026-12-16")
+    stop(card)
+    asked = -> { Notification.where(user: lisa, kind: %w[card_stopped lesson_card_missing]).order(:created_at).pluck(:kind) }
+
+    { "2026-12-12 08:50" => %w[card_stopped], "2026-12-13 09:55" => %w[card_stopped],
+      "2026-12-13 10:00" => %w[card_stopped lesson_card_missing] }.each do |at, kinds|
+      travel_to t(at)
+      CardHoldsJob.perform_now
+      assert_equal kinds, asked.call, at
+    end
+  end
+
   test "several: the soonest three are named, a class place among them, and the rest are counted" do
     card = give_card(lisa)
     class_place
