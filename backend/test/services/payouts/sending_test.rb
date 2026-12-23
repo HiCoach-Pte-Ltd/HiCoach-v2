@@ -339,6 +339,62 @@ class PayoutsSendingTest < ActiveSupport::TestCase
     end
   end
 
+  # S$1,399.56 is called failed though it was made, a bank takes S$80 back, and staff send the other S$1,319.56.
+  def two_payouts(fake)
+    first = approved
+    fake.refuse_payout = true
+    send_job(first)
+    CoachEarning.create!(coach_profile: daniel, amount_cents: -8000, source: "chargeback", earned_at: sunday + 10.minutes)
+    Payments::Chargeback.recover(daniel, sunday + 10.minutes)
+    second = travel_to(sunday + 1.hour) { Payouts::Approve.new(staff: approver, now: Time.current).call.sole }
+    yield second
+    fake.refuse_payout = false
+    [ first, second ]
+  end
+
+  def late_transfer(fake, payout) = fake.send_payout(recipient_id: "r", amount_cents: payout.amount_cents, request_id: payout.request_id, reference: "x").id
+  def heard_of(payout, at) = 2.times { Payouts::Sync.new(Payout.find(payout.id), now: at).call }
+  def stands(payout) = [ *payout.withdrawal.reload.values_at(:status, :amount_cents, :reduced_cents), Coach::Wallet.available_cents(daniel, sunday + 9.days) ]
+
+  test "two payouts called failed were both made, and the bigger one is turned back: the withdrawal is what the other one paid" do
+    with_payments do |fake|
+      first, second = two_payouts(fake) { send_job(_1, at: sunday + 1.hour) }
+      assert_equal [ "failed", 131_956, 8000 ], stands(first).first(3)
+      later = stands(first).last
+
+      made = late_transfer(fake, first)
+      heard_of(first, sunday + 2.hours)
+      assert_equal [ "sending", 139_956, 0, later - 8000 ], stands(first)
+      late_transfer(fake, second)
+      heard_of(second, sunday + 3.hours)
+      fake.payout_becomes(made, "FAILED", failure_reason: "Account closed")
+      heard_of(first, sunday + 4.hours)
+      assert_equal [ "sending", 131_956, 8000, later ], stands(first)
+      assert_equal 0, Payouts::List.due_count(sunday + 4.hours)
+    end
+  end
+
+  test "an earlier payout was made after all, and the one sent since is turned back a week later: it isn't sent again" do
+    with_payments do |fake|
+      first, second = two_payouts(fake) do |payout|
+        fake.refuse_payout = false
+        send_job(payout, at: sunday + 1.hour)
+      end
+      later = stands(first).last
+      made = late_transfer(fake, first)
+      fake.payout_becomes(made, "PAID")
+      heard_of(first, sunday + 2.hours)
+      fake.payout_becomes(second.reload.airwallex_id, "PAID")
+      heard_of(second, sunday + 3.hours)
+      fake.payout_becomes(second.airwallex_id, "FAILED", failure_reason: "Account closed")
+      heard_of(second, sunday + 7.days)
+
+      assert_equal [ "paid", 139_956, 0, later - 8000 ], stands(first)
+      assert_equal [ sunday.to_date, 0 ], [ first.withdrawal.paid_on, Payouts::List.due_count(sunday + 7.days) ]
+      assert_raises(Admin::Refused) { travel_to(sunday + 7.days) { Payouts::Approve.new(staff: approver, now: Time.current).call } }
+    end
+  end
+
   test "an earlier payout that was made after all counts, also with a failed one after it" do
     with_payments do |fake|
       first = approved
