@@ -40,30 +40,6 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
                  told[users(:daniel)].body
   end
 
-  # The push and the email were all that said it: someone who missed both lost the lesson with nothing on their screens.
-  test "Home and the lesson's page say the card is missing from the first reminder until a card is added" do
-    moved
-    home = -> { Student::Home.new(sarah.reload, now: now).expired_card }
-    page = -> { Student::LessonPage.new(booked.reload, sarah, now: now).add_card_line }
-    booked
-    travel_to(now)
-    with_payments do
-      assert_equal [ nil, nil ], [ home.call, page.call ]
-      CardHoldsJob.perform_now
-      assert_equal({ title: "Add your card", button: "Add your card",
-                     line: "Your card didn't move over from the old HiCoach app. Add it by Mon 14 Dec, 10:00 am, or your lesson with Daniel on " \
-                           "Tue 15 Dec, 10:00 am is cancelled." }, home.call)
-      assert_equal "Your card didn't move over from the old HiCoach app. Add it in Account, Your card, by Mon 14 Dec, 10:00 am, " \
-                   "or this lesson is cancelled.", page.call
-
-      create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-16 10:00"), ends_at: t("2026-12-16 11:00"))
-      assert home.call[:line].end_with?("is cancelled. 1 more lesson needs it too."), home.call[:line]
-
-      give_card(sarah)
-      assert_equal [ nil, nil ], [ home.call, page.call ]
-    end
-  end
-
   test "someone whose first hold falls due after the 2 weeks is counted as never asked, and isn't" do
     travel_to(now)
     moved
@@ -262,8 +238,6 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
       assert_equal "Remind Sarah Koh to add a card. #{goes_ahead}", note[:card_missing_line]
       assert_equal "This lesson isn't paid for yet. It goes ahead. Add your card in Account, Your card, and S$80 is taken when it ends.",
                    student_page.add_card_line
-      assert_equal "Your card didn't move over from the old HiCoach app. Your lesson with Daniel on Sun 13 Dec, 7:00 am goes ahead, but isn't paid for yet.",
-                   Student::Home.new(sarah, now: now).expired_card[:line]
 
       charge_at(t("2026-12-13 08:05"))
     end

@@ -131,15 +131,6 @@ module Payments
     end
     private_class_method :remind_if_due, :lesson_ids, :daily?, :next_reminder, :urgent?, :tell
 
-    # The lessons the payer was asked to add a card for and still needs one for, soonest first.
-    def self.needing_card(payer, now:)
-      return [] unless Notification.exists?(user: payer, kind: KIND) && no_card?(payer)
-
-      lessons = Lesson.where(payer: payer, status: "confirmed", starts_at: now..).includes(:payer, :learner, coach_profile: :user).order(:starts_at).to_a
-      ids = missing_ids(lessons, now: now)
-      lessons.select { ids.include?(_1.id) }
-    end
-
     # Under "Card missing" on the coach's lesson screen: what to do, and what happens to the lesson.
     def self.coach_line(lesson)
       after = paid_at_once?(lesson) ? Coach::LessonDetailLines::GOES_AHEAD : "Without one the lesson is cancelled."

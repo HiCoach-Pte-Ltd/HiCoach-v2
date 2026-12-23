@@ -101,24 +101,6 @@ module Student
       { title: "Your card has expired", line: "Add a new one, or #{risk}.", button: "Change your card" } if risk
     end
 
-    # The same for someone moved from the old app whose card didn't move, once a lesson needs it: what the daily
-    # reminder says (Payments::CardGrace), for whoever missed it.
-    def self.missing_on_home(user, now:)
-      return unless Payments.on? && user.moved_from_v1?
-
-      lessons = Payments::CardGrace.needing_card(user, now: now)
-      return if lessons.empty?
-
-      lost = lessons.reject { Payments::CardGrace.paid_at_once?(_1) }
-      lesson = lost.first || lessons.first
-      name = "#{Emails.whose(lesson.learner, user)} lesson with #{Copy.first_name(lesson.coach_profile.user.name)} on #{Copy.day_time(lesson.starts_at)}"
-      what = lost.any? ? "Add it by #{Copy.day_time(Payments::PlaceHold.deadline(lesson))}, or #{name} is cancelled." : "#{name.upcase_first} goes ahead, but isn't paid for yet."
-      more = lessons.size - 1
-      { title: "Add your card", button: "Add your card",
-        line: [ "Your card didn't move over from the old HiCoach app.", what,
-                ("#{more} more #{more == 1 ? 'lesson needs' : 'lessons need'} it too." if more.positive?) ].compact.join(" ") }
-    end
-
     # The login's saved card, expired or not; nil with none.
     attr_reader :card
     # The login's UnpaidCharges still owing, oldest first.
