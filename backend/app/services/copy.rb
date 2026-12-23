@@ -365,6 +365,9 @@ module Copy
     "You're no longer #{name}'s parent on HiCoach. To book for #{name} or change anything of #{name}'s, ask another of #{name}'s parents for a link."
   end
 
+  # The same, for the coach who picks that parent for the child (LessonLinks::Form).
+  def self.payer_not_parent(payer, name) = "#{first_name(payer)} can't book for #{name} any more. Choose another of #{name}'s parents."
+
   # A child's age for the coach: "9 this year" for a learner with a birth year, else nil (an adult,
   # or a child added before the birth year was asked).
   def self.learner_age(learner, now = Time.current)
