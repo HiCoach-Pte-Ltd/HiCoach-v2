@@ -8,6 +8,10 @@ module Payouts
   #   chargeback took the wallet below zero while the transfer was with Airwallex, it comes off
   #   this withdrawal now, as it would have off one not yet sent (Payments::Chargeback.recover).
   #
+  # - Made after all, though it was called failed: what a payment that went back took off the withdrawal meanwhile goes
+  #   back onto it, since the whole amount went out. The wallet goes below zero, as for a chargeback while a transfer is
+  #   with Airwallex, and other withdrawals not yet sent make it up.
+  #
   # "Not made" is written only while the payout is still "starting": a late one never overwrites a payout that
   # Airwallex has.
   #
@@ -50,13 +54,24 @@ module Payouts
                         failure_reason: (reason.to_s.first(200) if status == "failed"),
                         paid_at: (@payout.paid_at || @now if status == "paid"),
                         failed_at: (@payout.failed_at || @now if status == "failed"))
-        # A late word about one whose money all went back changes only the payout's own record.
-        if !withdrawal.used_up? && withdrawal.payouts.where(created_at: @payout.created_at..).where.not(id: @payout.id).all?(&:failed?)
+        # Staff may have sent another since, or all of its money went back: then this changes only the payout's own record.
+        whole_again(withdrawal) if %w[sent paid].include?(status) && last_that_counts?(withdrawal)
+        if !withdrawal.used_up? && last_that_counts?(withdrawal)
           follow(withdrawal, withdrawal_status)
           tell_coach(withdrawal, withdrawal_status) if was != status
         end
       end
       @payout
+    end
+
+    def last_that_counts?(withdrawal) = withdrawal.payouts.where(created_at: @payout.created_at..).where.not(id: @payout.id).all?(&:failed?)
+
+    def whole_again(withdrawal)
+      taken = @payout.amount_cents - withdrawal.amount_cents
+      return unless taken.positive?
+
+      withdrawal.update!(status: "sending", amount_cents: @payout.amount_cents, reduced_cents: [ withdrawal.reduced_cents - taken, 0 ].max)
+      Payments::Chargeback.recover(withdrawal.coach_profile, @now)
     end
 
     def follow(withdrawal, status)

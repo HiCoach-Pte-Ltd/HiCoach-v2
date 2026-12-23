@@ -312,6 +312,33 @@ class PayoutsSendingTest < ActiveSupport::TestCase
     end
   end
 
+  # S$1,399.56 goes out, its answer is lost, and another no calls it failed. A student's bank then takes money back.
+  { "part of it" => [ 8000, 131_956, "failed" ], "all of it" => [ 150_000, 0, "used_up" ] }.each do |much, (cents, left, stands)|
+    test "a bank takes back #{much} while a payout that was made is called failed: the wallet owes that to the cent" do
+      with_payments do |fake|
+        payout = approved
+        fake.lose_answer = true
+        send_job(payout)
+        fake.lose_answer = false
+        fake.refuse_payout = true
+        fake.stub(:find_payout, nil) { every_five_minutes(sunday + 5.minutes) }
+        withdrawal = payout.withdrawal
+        wallet = -> { Coach::Wallet.available_cents(daniel, sunday + 2.hours) }
+        assert_equal 0, wallet.call
+        CoachEarning.create!(coach_profile: daniel, amount_cents: -cents, source: "chargeback", earned_at: sunday + 10.minutes)
+        Payments::Chargeback.recover(daniel, sunday + 10.minutes)
+        assert_equal [ stands, left, [ cents, 139_956 ].min, [ 139_956 - cents, 0 ].min ], [ *withdrawal.reload.values_at(:status, :amount_cents, :reduced_cents), wallet.call ]
+
+        # Airwallex's message about the transfer, twice.
+        2.times { Payouts::Sync.new(payout.reload, now: sunday + 1.hour).call }
+        assert_equal [ "sending", 139_956, 0, -cents ], [ *withdrawal.reload.values_at(:status, :amount_cents, :reduced_cents), wallet.call ]
+        fake.payout_becomes(payout.reload.airwallex_id, "PAID")
+        every_five_minutes(sunday + 2.hours)
+        assert_equal [ "paid", 139_956, -cents, [ 139_956 ] ], [ *withdrawal.reload.values_at(:status, :amount_cents), wallet.call, paid_out(fake) ]
+      end
+    end
+  end
+
   test "an earlier payout that was made after all counts, also with a failed one after it" do
     with_payments do |fake|
       first = approved
