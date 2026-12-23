@@ -46,7 +46,7 @@ class Import::V1::FilesTest < ActiveSupport::TestCase
     assert shown[:photo][:url]
   end
 
-  test "a photo becomes an upright square of 1080 px at most, from the middle, a JPEG with nothing about where it was taken" do
+  test "a photo becomes an upright square of 800 px at most, from the middle, a JPEG with nothing about where it was taken" do
     # Sideways, as a phone saves it: orientation 6 is turned a quarter to the right when shown.
     sideways = Vips::Image.new_from_buffer(V1Files.picture(1600, 1200), "").mutate { |image| image.set_type!(GObject::GINT_TYPE, "orientation", 6) }
                           .write_to_buffer(".jpg")
@@ -54,15 +54,15 @@ class Import::V1::FilesTest < ActiveSupport::TestCase
     with_file(:maya, sideways) { move(with: { maya: sideways }) }
 
     daniel = photo(:daniel)
-    assert_equal [ 1080, 1080, "jpegload_buffer" ], [ daniel.width, daniel.height, daniel.get("vips-loader") ]
+    assert_equal [ 800, 800, "jpegload_buffer" ], [ daniel.width, daniel.height, daniel.get("vips-loader") ]
     # Red on the left and blue on the right still, so the middle was kept.
     assert_operator daniel.getpoint(100, 500).first, :>, 180
-    assert_operator daniel.getpoint(980, 500).last, :>, 180
+    assert_operator daniel.getpoint(720, 500).last, :>, 180
 
     maya = photo(:maya)
-    assert_equal [ 1080, 1080 ], [ maya.width, maya.height ]
+    assert_equal [ 800, 800 ], [ maya.width, maya.height ]
     assert_operator maya.getpoint(500, 100).first, :>, 180, "the left half is on top once it is upright"
-    assert_operator maya.getpoint(500, 980).last, :>, 180
+    assert_operator maya.getpoint(500, 720).last, :>, 180
     assert_empty maya.get_fields.grep(/exif|orientation/)
 
     assert_equal [ 500, 500 ], [ photo(:in_v2_already).width, photo(:in_v2_already).height ], "a small photo isn't blown up"
