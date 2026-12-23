@@ -30,7 +30,10 @@ import 'student_holiday_models.dart';
 /// The coach's students for the picker, matching [query] (any case) when it
 /// isn't empty. One row per student, whoever pays.
 final _studentsProvider = FutureProvider.autoDispose
-    .family<List<StudentOption>, String>((ref, query) async {
+    .family<List<StudentOption>, String>(retry: (_, _) => null, (
+      ref,
+      query,
+    ) async {
       final json = await findStudents(ref.read(apiClientProvider), query);
       final seen = <String>{};
       return [
