@@ -57,6 +57,8 @@
 	<string>HiCoach adds your lessons to a calendar called HiCoach and checks when you're busy, so lessons aren't booked over your plans. Only the times you're busy leave your iPhone.</string>
 	<key>NSCalendarsUsageDescription</key>
 	<string>HiCoach adds your lessons to a calendar called HiCoach and checks when you're busy, so lessons aren't booked over your plans. Only the times you're busy leave your iPhone.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>HiCoach uses the camera only when you choose to take a photo to add.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>To add a photo or video you choose: a coach's profile photo and showcase video, or a photo about a lesson you disagree about.</string>
 	<key>LSRequiresIPhoneOS</key>

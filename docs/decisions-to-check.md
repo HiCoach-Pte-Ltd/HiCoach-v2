@@ -49,7 +49,6 @@ works, for the ones that have a recommendation.
 | P21 | Keep the names staff search for out of web addresses? | Yes |
 | P24 | Show the terms sentence on hicoach.app's sign-in box, as the app does? | Yes |
 | P27 | Only people who approve payouts can take one of them off the staff list? | Yes |
-| P26 | Add a sentence about the camera to the iPhone app, in case Apple asks? | Yes |
 | P25 | Put the court or meeting point in the message a coach shares? | For a lesson link yes, for a class no |
 
 **Before the live server is made** (each has more in `docs/deploy/live.md`, "Questions for Joshua"; "live 1 to 8 as recommended" answers all)
@@ -777,6 +776,7 @@ Nothing is waiting here now.
   Apple may refuse an app that has such a part and no sentence saying why. Apple shows the sentence only if the camera is
   asked for, which HiCoach doesn't do. Suggested: "HiCoach uses the camera only when you choose to take a photo to add."
   Recommended: yes, before the iPhone app goes to Apple.
+  Answered: yes, as recommended. Built.
 - **P25. The court or meeting point in a shared message.** Daniel types "Kallang Tennis Centre" and "Court 3". The message he
   shares on WhatsApp names only the place. Lisa reads "Court 3" on the lesson's page once she has signed in; anyone else who
   has the link never does, because the line can hold something private, such as a flat's unit number. Recommended: put it

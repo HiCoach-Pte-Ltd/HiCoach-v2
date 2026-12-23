@@ -19,6 +19,17 @@ void main() {
     );
   });
 
+  test('the iPhone app says what the camera is for: Apple may refuse an app '
+      'whose photo picker could open it and that says nothing', () {
+    expect(
+      read('ios/Runner/Info.plist'),
+      matches(
+        r'<key>NSCameraUsageDescription</key>\s*<string>HiCoach uses the '
+        r'camera only when you choose to take a photo to add\.</string>',
+      ),
+    );
+  });
+
   test("a notice's icon is a drawable the manifest names, so a shrunk build "
       'keeps it', () {
     final name = RegExp("_icon = '([a-z_]+)'")
