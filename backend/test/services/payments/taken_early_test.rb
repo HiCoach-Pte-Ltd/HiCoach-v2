@@ -745,6 +745,16 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     finish
     assert_equal [ [ "lesson_charge", expected(8000) ] ], earnings
     assert_left_over 8000, LeftOverPayment::CHANGED
+    # Who paid reads what is over until staff settle it. Another parent and the coach don't.
+    line = ->(user) { Student::PaymentLine.new(Lesson.find(lesson.id), user).call }
+    assert_equal "S$160 charged to your card, HiCoach is asked to settle the other S$80", line.(sarah)
+    assert_equal "S$160 charged to Sarah's card", line.(users(:priya))
+    assert_no_match(/asked to settle/, Coach::LessonDetails.new(daniel, Lesson.find(lesson.id), now: Time.current).call.to_s)
+    LeftOverPayment.sole.tap do |over|
+      over.update!(settled_at: Time.current)
+      assert_equal "S$160 charged to your card", line.(sarah)
+      over.update!(settled_at: nil)
+    end
     assert_equal "1 h (all of it): S$80 to Sarah's card", Disagreements::GiveBack.new(Lesson.find(lesson.id), now: Time.current).choices.first.last
 
     @bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 16_000)
