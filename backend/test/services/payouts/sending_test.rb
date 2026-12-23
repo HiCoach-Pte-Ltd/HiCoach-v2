@@ -65,6 +65,20 @@ class PayoutsSendingTest < ActiveSupport::TestCase
     end
   end
 
+  test "a payout that fails is reported to staff, and the next one is sent all the same" do
+    with_payments do |fake|
+      bad = approved
+      good = bad.dup.tap { _1.update!(request_id: SecureRandom.uuid, created_at: bad.created_at) }
+      bad, good = [ bad, good ].sort_by(&:id)
+      send = Payouts::Send.method(:new)
+      failing = ->(payout, **with) { payout == bad ? raise(KeyError) : send.call(payout, **with) }
+
+      reports = Payouts::Send.stub(:new, failing) { capture_error_reports(KeyError) { every_five_minutes(sunday + 5.minutes) } }
+      assert_equal [ "Payout #{bad.id}" ], reports.map { _1.context[:payout_not_brought_up_to_date] }
+      assert_equal [ %w[starting sent], 1 ], [ [ bad, good ].map { _1.reload.status }, fake.payouts.size ]
+    end
+  end
+
   # The list is read, then Airwallex is asked for its balance, then each payout is started: what changes while
   # Airwallex answers is seen before anything is sent.
   def approve_while(fake)
