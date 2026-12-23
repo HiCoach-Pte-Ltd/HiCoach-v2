@@ -79,7 +79,7 @@ class GroupClassPlace < ApplicationRecord
 
   # The coach didn't show up, by the student's own report, so it isn't paid for. It still counts towards the class
   # size: another student's report changes nothing for the others.
-  def missed_by_coach? = no_show_report&.accepted? || false
+  def missed_by_coach? = status == "confirmed" && (no_show_report&.accepted? || false)
 
   def late? = status != "confirmed" && !late_charge_cents.nil?
   def counts? = status == "confirmed" || (late? && still_counts != false)
