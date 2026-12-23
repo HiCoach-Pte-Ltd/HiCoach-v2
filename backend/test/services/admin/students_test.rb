@@ -23,7 +23,7 @@ class AdminStudentsTest < ActiveSupport::TestCase
   end
 
   test "cancellations count the student's own, out of lessons booked for a day this year" do
-    assert_equal "No lessons booked yet", page.cancellation_line
+    assert_equal "No lessons booked this year", page.cancellation_line
 
     travel_to(t(NOW)) do
       lesson("2026-03-01")

@@ -942,7 +942,8 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
         _ChoiceTile(
           title: chatId == null ? 'New student' : 'Someone new',
           subtitle: chatId == null
-              ? 'No account yet. They add their name when they open the link.'
+              ? 'Anyone not on your list yet, even if you invited them. '
+                    'They add their name when they open the link.'
               : 'They add the name when they confirm.',
           selected: false,
           icon: Symbols.person_add_rounded,

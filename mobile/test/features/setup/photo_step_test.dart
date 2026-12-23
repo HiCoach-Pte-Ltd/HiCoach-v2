@@ -154,11 +154,27 @@ void main() {
     expect(find.text('Add a video'), findsOneWidget);
     expect(
       find.text(
-        'Show yourself coaching: up to 60 seconds and 100 MB, MP4 or MOV.',
+        'Show yourself coaching: up to 60 seconds and 100 MB, MP4 or MOV. '
+        'You can add it later.',
       ),
       findsOneWidget,
     );
     expect(find.text('Save and continue'), findsNothing);
+    expect(find.text('Continue'), findsNothing);
+  });
+
+  testPhone('with only the photo added, Continue goes on to the next step', (
+    t,
+  ) async {
+    final m = MediaApp(picker: FakeMediaPicker(), photo: true);
+    await m.app.pump(t);
+    m.app.container.read(routerProvider).go(Routes.setup);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Add your photo and video'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Continue'));
+    await t.pumpAndSettle();
+    expect(find.text('Set your rate'), findsOneWidget);
   });
 
   testPhone('a photo is cropped square, sent to storage, then attached', (

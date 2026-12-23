@@ -269,11 +269,15 @@ class HcBandButton extends StatelessWidget {
     this.label, {
     super.key,
     this.icon,
+    this.semanticsLabel,
     required this.onPressed,
   });
 
   final String label;
   final IconData? icon;
+
+  /// What a screen reader says, where [label] alone is too short.
+  final String? semanticsLabel;
   final VoidCallback? onPressed;
 
   @override
@@ -287,7 +291,7 @@ class HcBandButton extends StatelessWidget {
         foregroundColor: dark ? c.emerald400 : c.emerald700,
         disabledForegroundColor: c.grey,
       ).copyWith(side: hcButtonSide(c, onDark: dark)),
-      label: Text(label, softWrap: false),
+      label: Text(label, semanticsLabel: semanticsLabel, softWrap: false),
     );
   }
 }

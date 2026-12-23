@@ -582,9 +582,12 @@ GoRouter buildRouter({
   // A screen to open once the person is signed in, instead of Home: a
   // hicoach.app link's, the coach's page after an install from it, or a
   // calendar screen Google sends the person back to while the app is still
-  // signing back in (a fresh page load, or the phone had closed the app). In a
-  // browser any screen, as a refresh starts the app again at its address.
+  // signing back in (a fresh page load, or the phone had closed the app), or
+  // the screen that was open when the sign-in ran out. In a browser any
+  // screen, as a refresh starts the app again at its address.
   String? afterSignIn;
+  // The login that screen is for: anyone else who signs in opens Home.
+  String? onlyFor;
   // A hicoach.app link arrived since the app started.
   var linkOpened = false;
   // [afterSignIn] is only the address a browser was refreshed at.
@@ -632,10 +635,12 @@ GoRouter buildRouter({
               : _stay;
         }
         afterSignIn = screen;
+        onlyFor = null;
         refreshed = false;
       } else if ((s is Restoring || s is RestoreFailed) &&
           _calendarScreens.contains(uri.path)) {
         afterSignIn = uri.toString();
+        onlyFor = null;
         refreshed = false;
       } else if (web && s is Restoring) {
         final at = uri.path == Routes.starting
@@ -643,8 +648,17 @@ GoRouter buildRouter({
             : uri.toString();
         if (at != null && at.startsWith('/')) {
           afterSignIn = at;
+          onlyFor = null;
           refreshed = true;
         }
+      } else if (s case SignedOut(:final ranOut?)
+          when sideFor(s, uri.path) != null) {
+        // A screen opened over another one is the last match's own address.
+        final open = router.routerDelegate.currentConfiguration.matches.last;
+        afterSignIn =
+            '${open is ImperativeRouteMatch ? open.matches.uri : uri}';
+        onlyFor = ranOut;
+        refreshed = false;
       } else if (refreshed && s is SignedOut) {
         // Whoever signs in next may be someone else.
         afterSignIn = null;
@@ -659,11 +673,14 @@ GoRouter buildRouter({
         final open = router.routerDelegate.navigatorKey.currentContext;
         if (open != null) Router.neglect(open, () {});
       }
+      if (s is SignedIn && onlyFor != null && onlyFor != s.user.id) {
+        afterSignIn = null;
+      }
       final waiting = afterSignIn;
       if (s is SignedIn && waiting != null) {
         final to = sideFor(s, Uri.parse(waiting).path);
         if (to != Routes.yourNumber && to != Routes.welcome) {
-          afterSignIn = null;
+          afterSignIn = onlyFor = null;
           // A screen of the other side opens the login's own Home.
           return to ?? waiting;
         }

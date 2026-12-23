@@ -183,8 +183,8 @@ module Disagreements
         batch = CreditBatch.find_by!(lesson: lesson, source: "decision")
         assert_equal [ 60, Date.new(2027, 12, 14) ], [ batch.minutes, batch.expires_on ]
         assert_equal [ 60, before, 0 ], [ credit_left, wallet_cents, CardRefund.count ]
-        assert_equal "HiCoach looked into it. 1 credit refunded to book with Daniel.", line("student")
-        assert_includes line("coach"), "1 credit refunded to Sarah to book with you. You keep what you were paid for it"
+        assert_equal "HiCoach looked into it. 1 credit refunded for booked or new lessons with Daniel.", line("student")
+        assert_includes line("coach"), "1 credit refunded to Sarah for booked or new lessons with you. You keep what you were paid for it"
 
         # Settling the lesson again changes nothing.
         Credits::Settle.new(lesson.reload, now: Time.current).call

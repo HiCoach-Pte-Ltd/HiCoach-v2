@@ -9,6 +9,15 @@ class WebCardPagesTest < ActionDispatch::IntegrationTest
     post "/auth/password", params: { email: lisa.email, password: "correct-horse", return_to: "/account/card" }
   end
 
+  test "signed out, the page signs in back to itself with the way back to the class" do
+    with_payments do
+      get "/account/card", params: { return_to: "/g/K7QM4-XP2RD" }
+      assert_select "form[action='/auth/password'] input[name=return_to][value=?]", "/account/card?return_to=%2Fg%2FK7QM4-XP2RD"
+      post "/auth/password", params: { email: lisa.email, password: "correct-horse", return_to: "/account/card?return_to=%2Fg%2FK7QM4-XP2RD" }
+      assert_redirected_to "/account/card?return_to=%2Fg%2FK7QM4-XP2RD"
+    end
+  end
+
   test "there is no card page while payments are off" do
     get "/account/card"
     assert_response :not_found
@@ -122,6 +131,26 @@ class WebCardPagesTest < ActionDispatch::IntegrationTest
       owed.update!(paid_at: Time.current)
       with_payments { get "/home" }
       assert_select "#home-owed", 0
+    end
+  end
+
+  test "the lesson's own page says it isn't paid and leads here, for the one who pays and until it is paid" do
+    owed = owed_lesson
+    tom = User.create!(email: "tom@example.sg", name: "Tom Lee", roles: [], password: "correct-horse")
+    ParentLinks.accept(ParentLinks.create(lisa, learners(:chloe), now: Time.current), tom, now: Time.current)
+    page = "/home/lessons/#{owed.lesson_id}"
+    at_sample_time do
+      with_payments do
+        post "/auth/password", params: { email: lisa.email, password: "correct-horse", return_to: page }
+        get page
+        assert_select ".web-alert p", "This lesson isn't paid yet: your card was declined. Pay it on Your card."
+        assert_select ".web-alert a[href='/account/card']", "See what's owed"
+        owed.update!(paid_at: Time.current)
+        get page
+        assert_select ".web-alert", 0
+        owed.update!(paid_at: nil)
+        assert_nil Student::LessonPage.new(owed.lesson, tom, now: Time.current).owed_line
+      end
     end
   end
 
