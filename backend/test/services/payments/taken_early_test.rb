@@ -111,7 +111,7 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal [ [ "taken_early", 60, daniel.id, lesson.sport_id, Date.new(2027, 12, 13) ] ], batches
     assert_equal [ "credited", 8000 ], [ payment.reload.status, payment.charged_cents ]
     assert_empty earnings
-    assert_match(/cancelled this lesson on Mon 14 Dec\. The S\$80 already taken from your card came back as 1 h of credit to book with Daniel\.\z/, page.intro)
+    assert_match(/cancelled this lesson on Mon 14 Dec\. The S\$80 already taken from your card came back as 1 h of credit for booked or new lessons with Daniel\.\z/, page.intro)
     assert_nothing_more_asked
   end
 
@@ -173,7 +173,7 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     jobs
     assert_equal [ [ "taken_early", 60 ] ], batches.map { _1.first(2) }
     assert_distance_goes_back
-    assert_match(/The S\$90 already taken from your card came back as 1 h of credit to book with Daniel, and the S\$10 distance charge in it goes back to the card\.\z/, page.intro)
+    assert_match(/The S\$90 already taken from your card came back as 1 h of credit for booked or new lessons with Daniel, and the S\$10 distance charge in it goes back to the card\.\z/, page.intro)
     # The coach's share is the lesson's, not the trip's.
     assert_equal expected(8000), PackagePurchase.sole.coach_cents
   end
@@ -257,7 +257,7 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal %w[cancelled cancelled], [ lesson, other ].map { _1.reload.status }
     assert_equal [ 60 ], batches.map(&:second)
     body = Notification.find_by!(user: sarah, kind: "coach_holiday").body
-    assert_includes body, "The S$80 already taken from your card came back as 1 h of credit to book with Daniel."
+    assert_includes body, "The S$80 already taken from your card came back as 1 h of credit for booked or new lessons with Daniel."
     assert_not_includes body, "Nothing is charged"
   end
 
@@ -271,7 +271,7 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
       Notification.where(user: sarah, kind: "coach_holiday_changed").order(:created_at).last.body
     end
     assert_equal "Daniel is now away Wed 16 – Thu 17 Dec. Cancelled Thu 17 Dec. The S$80 already taken from your card came back as " \
-                 "1 h of credit to book with Daniel.", change.(Date.new(2026, 12, 17))
+                 "1 h of credit for booked or new lessons with Daniel.", change.(Date.new(2026, 12, 17))
     assert_equal "cancelled", lesson.reload.status
 
     # Another lesson, on a day added later: the notice is about that one.
@@ -285,7 +285,7 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     Lessons::CancelByCoach.new(daniel, lesson, reason: "other", scope: "this_lesson", now: Time.current, note: "Court closed").call
     assert_equal [ 60 ], batches.map(&:second)
     told = Notification.find_by!(user: sarah, kind: "lesson_cancelled_by_coach")
-    assert_includes Push::Words.for(told).body, "The S$80 already taken from your card came back as 1 h of credit to book with Daniel."
+    assert_includes Push::Words.for(told).body, "The S$80 already taken from your card came back as 1 h of credit for booked or new lessons with Daniel."
     assert_not_includes Push::Words.for(told).body, "Nothing is charged"
 
     # The coach's own page of it, and staff's.
@@ -612,10 +612,10 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
   test "a booking the coach hasn't answered: the money waits with it, pays for it once accepted, and is credit once declined" do
     lesson.update!(status: "waiting_for_coach")
     taken
-    assert_match(/S\$80 was already taken from your card\. It pays for this lesson, and nothing more is taken\. If the lesson isn't booked, it comes back as 1 h of credit to book with Daniel\.\z/, page.intro)
+    assert_match(/S\$80 was already taken from your card\. It pays for this lesson, and nothing more is taken\. If the lesson isn't booked, it comes back as 1 h of credit for booked or new lessons with Daniel\.\z/, page.intro)
     lesson.reload.update!(status: "declined")
     assert_equal [ 60 ], batches.map(&:second)
-    assert_equal "Daniel couldn't take this time. The S$80 already taken from your card came back as 1 h of credit to book with Daniel.", page.intro
+    assert_equal "Daniel couldn't take this time. The S$80 already taken from your card came back as 1 h of credit for booked or new lessons with Daniel.", page.intro
   end
 
   test "her account is switched off with the lesson ahead: the money is her credit, and nothing more is taken" do
@@ -813,7 +813,7 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal [ [ "taken_early", 60 ] ], batches.map { _1.first(2) }
     assert_left_over 8000, LeftOverPayment::CHANGED
     assert_equal 8000, PackagePurchase.sole.charged_cents
-    assert_includes page.intro, "The S$160 already taken from your card came back as 1 h of credit to book with Daniel, and HiCoach is asked to settle the other S$80."
+    assert_includes page.intro, "The S$160 already taken from your card came back as 1 h of credit for booked or new lessons with Daniel, and HiCoach is asked to settle the other S$80."
   end
 
   test "made longer while her bank's screen was open: as a hold that no longer covers it, the money is let go, pays its part as credit, and the card is held for the rest" do

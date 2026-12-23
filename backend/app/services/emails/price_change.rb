@@ -48,7 +48,7 @@ module Emails
 
     def message
       Message.new(subject: subject, lines: [ new_bookings, *@notices.map { line(_1) }, cancel_free ].compact,
-                  button: "See your lessons", url: WebAddress.url("home"))
+                  button: "See your lessons", url: WebAddress.url("lessons"))
     end
 
     private

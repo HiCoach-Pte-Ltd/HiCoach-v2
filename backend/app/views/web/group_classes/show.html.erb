@@ -57,10 +57,10 @@
     </div>
   <% end %>
 
-  <% @page.waiting_for_bank.each do |waiting| %>
+  <% @page.payments_waiting.each do |waiting| %>
     <div class="web-ask">
       <p class="web-box-lead"><%= waiting.line %></p>
-      <a class="web-button" href="<%= "#{waiting.path}?#{{ return_to: request.path }.to_query}" %>"><%= waiting.button %></a>
+      <a class="web-button" href="<%= "#{waiting.path}?#{{ return_to: request.fullpath }.to_query}" %>"><%= waiting.button %></a>
     </div>
   <% end %>
 
@@ -131,7 +131,10 @@
     </script>
   <% end %>
 
-  <% if @page.can_join? %>
+  <% own_class = current_user && current_user.id == @page.coach.user_id %>
+  <% if own_class && (@page.can_join? || @page.can_wait?) %>
+    <div class="web-lines"><p><%= Copy.refusal("class_own") %></p></div>
+  <% elsif @page.can_join? %>
     <% if current_user.nil? %>
       <div class="web-sign-in-box">
         <%= render "web/shared/sign_in", heading: "Sign in to join", return_to: request.path %>
@@ -185,7 +188,7 @@
   <%# Message, the coach's page and, with a place, cancelling it, as the app's action tiles (the coach's own
       page has none of them). Each Cancel opens a pop-up that asks first (HTML popover, no script). %>
   <% leavers = state == :joined ? @page.my_learners : [] %>
-  <% chat_path, coach_page_path = @page.chat_path, @page.coach_page_path unless current_user && current_user.id == @page.coach.user_id %>
+  <% chat_path, coach_page_path = @page.chat_path, @page.coach_page_path unless own_class %>
   <% if chat_path || coach_page_path || leavers.any? || @page.no_show_buttons.any? %>
     <div class="web-actions" role="group" aria-label="About this class">
       <% if chat_path %>
