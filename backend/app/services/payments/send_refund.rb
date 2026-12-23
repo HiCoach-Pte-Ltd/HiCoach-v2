@@ -56,11 +56,22 @@ module Payments
         when "starting" then record(find || create)
         when "sent" then record(Payments.gateway.refund(@refund.airwallex_id))
         end
+        tell_payer if @refund.failed?
       end
       @refund
     end
 
     private
+
+    # Who paid was told that the money goes back when HiCoach decided (lesson_disagreement_decided), so they are told
+    # when it doesn't: once, also when staff send it again and that fails too.
+    def tell_payer
+      lesson = @refund.lesson
+      return unless lesson&.disagreement&.decided?
+      return if Notification.where(user: lesson.payer, kind: "refund_failed").exists?([ "data->>'refund_id' = ?", @refund.id ])
+
+      Notify.record(user: lesson.payer, kind: "refund_failed", lesson: lesson, data: { refund_id: @refund.id })
+    end
 
     def intent_id = @refund.intent_id
     def find = Payments.gateway.find_refund(intent_id, @refund.request_id)

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -67,10 +68,17 @@ String? signedInUserId(Ref ref) =>
       _ => null,
     };
 
+/// How long the app waits for an answer before it shows what the phone kept.
+/// On a weak signal the answer, or the failure, can take half a minute.
+const showKeptAfter = Duration(seconds: 5);
+
 /// Loads a screen's answer with [load]. A good answer is kept in [store] for
 /// the login signed in, and [since] is cleared. With no signal, the copy kept
 /// for that login is returned instead and [since] says when it was loaded;
 /// any other failure, or no copy, is rethrown.
+///
+/// A screen that opens gets the copy after [showKeptAfter] too. The answer
+/// takes its place as soon as it comes.
 Future<Map<String, dynamic>> loadOrLastKept(
   Ref ref, {
   required TokenStore store,
@@ -79,18 +87,46 @@ Future<Map<String, dynamic>> loadOrLastKept(
   required DateTime now,
 }) async {
   final userId = signedInUserId(ref);
-  try {
+  final offline = ref.read(since.notifier);
+
+  Future<Map<String, dynamic>> loadAndKeep() async {
     final json = await load();
-    if (userId != null) {
+    // Not once the screen is gone: the person may have signed out meanwhile.
+    if (userId != null && ref.mounted) {
       await LastLoaded.keep(store, userId: userId, json: json, at: now);
     }
-    if (ref.mounted) ref.read(since.notifier).set(null);
+    return json;
+  }
+
+  final late = offline._takeLate();
+  final answer = late == null ? loadAndKeep() : Future.value(late);
+  LastLoaded? early;
+  try {
+    final json = await (ref.isFirstBuild && userId != null
+        ? answer.timeout(
+            showKeptAfter,
+            onTimeout: () async {
+              early = await LastLoaded.read(store, userId);
+              if (early == null) return answer;
+              void landed(Map<String, dynamic> json) {
+                if (!ref.mounted) return;
+                offline._late = json;
+                ref.invalidateSelf();
+              }
+
+              // When it fails, the copy stays and the screen's next try runs.
+              unawaited(answer.then(landed, onError: (_) {}));
+              return early!.json;
+            },
+          )
+        : answer);
+    if (ref.mounted) offline.set(early?.savedAt);
     return json;
   } on Object catch (error) {
     if (userId == null || !isNoConnection(error)) rethrow;
     final kept = await LastLoaded.read(store, userId);
     if (kept == null) rethrow;
-    if (ref.mounted) ref.read(since.notifier).set(kept.savedAt);
+    if (ref.mounted) offline.set(kept.savedAt);
     return kept.json;
   }
 }
@@ -102,7 +138,18 @@ class OfflineSince extends Notifier<DateTime?> {
   @override
   DateTime? build() {
     ref.watch(sessionControllerProvider);
+    _late = null;
     return null;
+  }
+
+  /// An answer that came after the kept copy was shown, for the screen's next
+  /// build to show.
+  Map<String, dynamic>? _late;
+
+  Map<String, dynamic>? _takeLate() {
+    final late = _late;
+    _late = null;
+    return late;
   }
 
   void set(DateTime? at) => state = at;
