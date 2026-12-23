@@ -86,7 +86,7 @@ class ClassMonthDisputeTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "today, until Joshua decides (M123): the coach is still paid for the classes to come, and one they cancel is still refunded" do
+  test "nothing moves by itself (M123): the coach is still paid for the classes to come, and one they cancel is still refunded" do
     month_partly_used do
       bank_says("CHARGEBACK", "REQUIRES_RESPONSE")
       assert_includes disputes_page.sole, "1 of its 3 classes is over"

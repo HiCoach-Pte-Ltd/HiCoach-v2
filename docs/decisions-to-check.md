@@ -55,7 +55,6 @@ Q21 (#1065), Q22 (#1067), Q24 (#1066), Q26 (#1130), Q27 (#1139), M135 with M4 (#
 | M147 | The student who started a class loses the place because of a declined card: cancel the class, so that a friend never pays alone? | Yes |
 | M148 | The bank takes back S$30 of money it took too early: from the S$30 HiCoach still holds, or from the coach? | From HiCoach's S$30 first |
 | P31 | Somebody asks for a copy of their data: what is in it, and who makes it? | See P31 |
-| M123 | A student disputes a month of a weekly class at the bank: the same rule as for a package? | Yes |
 | M122 | A card that came across from the old app fails the first time: give the student until 24 hours before the lesson? | Yes |
 | P20 | Can a parent remove someone added by a parent they removed? | Yes |
 | P22 | Only people who approve payouts can switch off someone who approves payouts? | Yes |
@@ -745,20 +744,6 @@ use 10 hours of tennis at S$955.
   2. Once the coach agrees or doesn't answer, everyone pays nothing.
   3. Your staff decide each time.
   Recommended: 2.
-- **M123. A month of a weekly class that the student disputes at the bank.** Mei pays S$160 for 4 classes. After 2 of them she
-  disputes the payment, and the bank takes the S$160 back. For a lesson, a single class or a package your rules say who
-  pays. For a month they don't. Being built now: the dispute is recorded and staff are told, and no money moves. So
-  HiCoach pays: S$75.87 for the 2 classes the coach has given, and S$151.74 if Mei goes on coming to the other 2.
-  Your two rules for other payments differ. For a lesson, the coach pays. For a package, which is paid ahead as a month
-  is, you decided on 21 Dec that the coach keeps the money for what was used and gives back only what is left, and the
-  student owes for what they used. The choices for a month:
-  1. As for a package: the coach keeps S$75.87 for the 2 classes given and isn't paid for the other 2. Mei owes HiCoach
-     that S$75.87 for the 2 she came to, and can't come to the others until it is settled.
-  2. As for a lesson: S$75.87 comes off the coach's wallet, and goes back if the dispute is won.
-  3. HiCoach pays, as now.
-  If the coach cancels a class of a disputed month, nothing is refunded by itself: staff settle it by hand (#929, not
-  merged yet), so that Mei isn't paid by the bank and by HiCoach.
-  Recommended: 1.
 - **M122. A moved card that doesn't work the first time.** Say Lisa's saved card comes across from Stripe. HiCoach holds the
   money for her lesson 6 days before, and her bank says no. The usual rule cancels that lesson at once. In the 2 weeks after
   the move, a student whose card did not come across is treated more gently: a message each day, and the lesson is cancelled

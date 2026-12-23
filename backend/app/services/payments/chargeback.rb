@@ -21,8 +21,8 @@ module Payments
   # the student owes for the credit they used (Packages::Chargeback; Joshua, 21 Dec 2026).
   #
   # A dispute of the one payment that took a month of a weekly class (ClassMonth) is only recorded, for staff to settle
-  # by hand (spec, "Monthly subscriptions"): how a month that is partly over is shared isn't decided (M123), so the dispute
-  # moves no money. Until it is, the month runs on as if there were none: the coach is paid for each class to come, and
+  # by hand (spec, "Chargebacks", M123): nobody can pay for a month any more, so the rule isn't built and the dispute
+  # moves no money. The month runs on as if there were none: the coach is paid for each class to come, and
   # one they cancel is refunded (GroupClasses::Subscriptions).
   class Chargeback
     def initialize(airwallex_id, now:)
