@@ -9,6 +9,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/auth/session_controller.dart';
 import '../../core/widgets/hc_text_field.dart';
+import '../../core/widgets/whole_text.dart';
 
 /// Email and password sign-in for people who already have a login.
 class EmailSignInScreen extends ConsumerStatefulWidget {
@@ -73,7 +74,7 @@ class _EmailSignInScreenState extends ConsumerState<EmailSignInScreen> {
           onPressed: () =>
               context.canPop() ? context.pop() : context.go(Routes.signIn),
         ),
-        title: const Text('Sign in with email'),
+        title: HcWholeText('Sign in with email', style: HiCoachText.title2),
       ),
       body: SafeArea(
         child: SingleChildScrollView(

@@ -33,6 +33,7 @@ final coachScreens = <(String, String)>[
   ("A student's holiday", Routes.studentHolidayDates),
   ('Students away', Routes.studentsAway),
   ('Your holidays', Routes.holidays),
+  ('A holiday', Routes.holidayDetails(_holiday)),
   ('The daily briefing', Routes.briefing),
   ('Notifications', Routes.notices),
   ('Set-up', Routes.setup),
@@ -53,12 +54,21 @@ final coachScreens = <(String, String)>[
   ('New promo code', Routes.settingsPromoCodeNew),
   ('Packages', Routes.settingsPackages),
   ('New package', Routes.packageNew),
+  ('A package', Routes.packageEdit(_package)),
   ('Send a package', Routes.packageSend),
   ('Closing an account', Routes.settingsCloseAccount),
 ];
 
 final _sport =
     ((readExample('coach_sports')! as Map)['sports'] as List).first['id']
+        as String;
+
+final _holiday =
+    ((readExample('coach_holidays')! as Map)['holidays'] as List).first['id']
+        as String;
+
+final _package =
+    ((readExample('coach_packages')! as Map)['packages'] as List).first['id']
         as String;
 
 const _chloe = {
@@ -136,6 +146,7 @@ Object? _answerTo(String path) {
     ['group_classes', _] => 'coach_group_class',
     ['sports', _, final page] => 'coach_$page',
     ['account_closure'] => 'coach_account_closure_ready',
+    ['packages', 'preview'] => 'coach_package_preview',
     [final one] => 'coach_$one',
     _ => null,
   };

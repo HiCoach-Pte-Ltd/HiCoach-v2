@@ -10,6 +10,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/auth/session_controller.dart';
 import '../../core/widgets/hc_text_field.dart';
+import '../../core/widgets/whole_text.dart';
 
 /// Forgotten password, for people who sign in with an email: first the email,
 /// then the emailed code with a new password, which signs them in
@@ -102,7 +103,10 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     return Scaffold(
       appBar: AppBar(
         leading: BackButton(onPressed: _back),
-        title: Text(asked == null ? 'Forgot password' : 'Set a new password'),
+        title: HcWholeText(
+          asked == null ? 'Forgot password' : 'Set a new password',
+          style: HiCoachText.title2,
+        ),
       ),
       body: SafeArea(
         child: SingleChildScrollView(

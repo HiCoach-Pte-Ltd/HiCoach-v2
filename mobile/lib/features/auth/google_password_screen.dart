@@ -8,6 +8,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/auth/session_controller.dart';
 import '../../core/widgets/hc_text_field.dart';
+import '../../core/widgets/whole_text.dart';
 
 /// Google sign-in matched an existing login that Google does not vouch for:
 /// the person enters that login's password once to link Google to it.
@@ -75,7 +76,10 @@ class _GooglePasswordScreenState extends ConsumerState<GooglePasswordScreen> {
     return Scaffold(
       appBar: AppBar(
         leading: BackButton(onPressed: () => context.pop()),
-        title: const Text('Enter your HiCoach password'),
+        title: HcWholeText(
+          'Enter your HiCoach password',
+          style: HiCoachText.title2,
+        ),
       ),
       body: SafeArea(
         child: SingleChildScrollView(

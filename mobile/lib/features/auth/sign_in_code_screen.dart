@@ -9,6 +9,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/auth/session_controller.dart';
 import '../../core/widgets/hc_text_field.dart';
+import '../../core/widgets/whole_text.dart';
 
 /// Google or Apple sign-in found a HiCoach account, moved from the old app,
 /// under another email: the person types the code HiCoach emailed to that
@@ -102,7 +103,7 @@ class _SignInCodeScreenState extends ConsumerState<SignInCodeScreen> {
     return Scaffold(
       appBar: AppBar(
         leading: BackButton(onPressed: () => context.pop()),
-        title: const Text('Enter your code'),
+        title: HcWholeText('Enter your code', style: HiCoachText.title2),
       ),
       body: SafeArea(
         child: SingleChildScrollView(
