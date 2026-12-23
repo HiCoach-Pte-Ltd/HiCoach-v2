@@ -36,7 +36,7 @@ people's details, and small things. The rest of this file can wait.
 - Nothing here counts as answered until you say so. What happens today, the amounts and what each answer means are further down,
   under the number.
 - Not counted: older small questions in `docs/roadmap.md`, "Questions for Joshua". Each is built the careful way until you say otherwise.
-  Nor are the matters of taste, D13 to D30, under "Design findings".
+  Nor are the matters of taste, D13 to D34, under "Design findings".
 
 ### Group 1. These hold something up
 
@@ -2292,12 +2292,15 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 - **S97. The custom time, and the way to the coach's page** (23 Dec 2026). You asked for both. The wide "Custom time" bar
   is now a small link, "Set a custom time", under the times. It is a button only when no time is free. Lessons, weekly
   requests and group classes have a "Daniel's page" button next to "Message"; it opens the coach's booking page.
+- **S98. Paying for a package twice while the bank is slow** (24 Dec 2026). When the bank needs over 30 seconds for the
+  first press, a second press now says the payment is still being checked, and to look again in a minute before paying.
+  Before, it was the general error page. The package is paid for once either way.
 - **S70. The sign-in box on hicoach.app** (23 Dec 2026). You asked for it centred, with a better Google button. The
   choices made for you: Google and Apple are a pair of the same size and shape, email sits under "or" with no box of its
   own, and the Google button always says "Continue with Google". Google's own version showed the name and email of the
   account signed in to the browser; people now see that only after they press it.
 
-The next ones (S200 to S419) come from 23 and 24 Dec 2026, when many agents worked at once. Some numbers in between are left out.
+The next ones (S200 to S437) come from 23 and 24 Dec 2026, when many agents worked at once. Some numbers in between are left out.
 
 - **S200. Crash reports** (#683, #688). Built and switched off: nothing is sent until you fill in Sentry's address
   (`docs/deploy/joshua-steps.md`, section N). A report says where in the code it broke. It never holds the error's own
@@ -2539,6 +2542,37 @@ The next ones (S200 to S419) come from 23 and 24 Dec 2026, when many agents work
   "S$80 held" before.
 - **S419. Whose card pays, for a child's other parent** (#1418). Tom reads "so Lisa's card pays S$1.04" on a lesson that Lisa pays for. It said
   "your card" before.
+- **S420. "Ask Daniel" sent again in the app** (#1426) opens the request the first press made, as on hicoach.app. When the first answer was lost on
+  the way, it said "Another time can't be picked for that week any more."
+- **S421. A second press while the bank is still asked about the card** (#1426) waits for the answer to the first, on the booking page and for a
+  skipped week. It never asks the card itself. Before, it said "Daniel has your request", also when the card was then declined.
+- **S422. What the second press says when the card stopped the first** (#1426): "Your card was declined or couldn't be checked, so nothing is
+  booked. Check your card, then try again." The first press says which of the two it was.
+- **S423. A bank that takes longer than 30 seconds** (#1426): the second press says "The card is still being checked, so your request may or may not
+  go through. Look at your lessons in a minute before you try again."
+- **S424. The wallet on the day money becomes available** (#1451) says the time: "S$76.12 available from 5:00 pm today", one line for each time.
+  When it becomes available hasn't changed.
+- **S425. Home names the child** (#1451) in its lines about a payment to approve or a card that can't be held: "Chloe's lesson".
+- **S426. A past class says its year** (#1451) on its own page, once it was in an earlier year.
+- **S427. Very large text on a skipped week's page** (#1451): the price and "Ask Daniel" stay at the end of the form when they would cover over half
+  of the screen.
+- **S428. A forgotten password in a browser** (#1451): the page sends people to Google or Apple only where that version has them, else to the app on
+  their phone.
+- **S429. After the bank's approval, a child's lesson is named** (#1472): "Chloe's lesson on Tue 15 Dec, 10:00 am isn't going ahead", not "Your lesson".
+- **S430. The four tabs with very large text** (#1472): their words grow only as far as all four fit side by side.
+- **S431. Very large text on a phone** (#1472): what stood side by side goes one under the other, and the empty edges shrink from 20 to 12 px.
+  In a chat, the coach's name goes under the photo and the buttons. At the usual size nothing changes.
+- **S432. The bars at the foot of a page** (#1472), for booking, for moving a lesson and for writing a message, stay there only while they cover half of
+  the screen or less. Taller, they go to the end of the page.
+- **S433. A box that opens over a page** (#1472), such as "Invite a friend", is never taller than the screen: it scrolls inside.
+- **S434. The same price rise sent twice** (#1456), as when a coach's first press got no answer, tells each student once. Another price or another
+  first day is told as before. What anyone pays, and from which day, hasn't changed.
+- **S435. A coach who presses again after a lost answer** (#1479) sees what the first press did, for example for accepting, cancelling or a holiday.
+  Before, the app said "That request isn't waiting for an answer any more." as if somebody else had done it. Nothing is told, counted or charged
+  twice. A different choice the second time is refused as before.
+- **S436. "Withdraw" pressed again** (#1479), with nothing left and a withdrawal on its way, says so: "S$304 is to be paid on Sun 13 Dec." Before, it said
+  "There is nothing to withdraw yet." No amount or date changes.
+- **S437. A student's holiday saved again with the same dates** (#1479) tells nobody again.
 
 ## Design findings
 
@@ -2611,6 +2645,13 @@ Eleven more are from the last looks at both apps (23 Dec), not built. All are ma
   happens.
 - **D30. The app's first screen says "Your business. Full control.",** which speaks only to coaches, and students and parents see it first too.
   Recommended: words for both.
+
+Four are from hicoach.app with text at twice its size (24 Dec), not built:
+
+- **D31. Example words are cut inside a box** on a small phone, and so is "Anywhere in Singapore". Make them shorter. Recommended: yes.
+- **D32. The length "1 h 30 min" takes three lines.** Put the lengths two to a row at that size. Recommended: yes.
+- **D33. The tabs' words stop growing once all four fit.** The other ways are pictures without words, or two rows of tabs. Recommended: leave it.
+- **D34. A long email address or class link breaks in the middle** to fit. The other way is to draw it smaller. Recommended: leave it.
 
 Left as it is unless you say otherwise: on a laptop, hicoach.app's detail pages stay one narrow column, which is easy to
 read.

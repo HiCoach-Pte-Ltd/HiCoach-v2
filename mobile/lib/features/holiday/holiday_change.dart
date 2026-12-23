@@ -1,5 +1,6 @@
 import '../../core/models/json_fields.dart';
 import '../../core/models/lesson_card.dart';
+import '../schedule/schedule_models.dart';
 import 'holiday_preview.dart';
 
 /// What removing a holiday, or changing its dates, did: the API's `done`.
@@ -117,6 +118,28 @@ class HolidayChange {
       done: done == null ? null : HolidayChangeDone.fromJson(done),
     );
   }
+
+  /// [holiday] removed by a press whose answer was lost: the next one finds it
+  /// gone. What came back and who was told is not known here.
+  factory HolidayChange.removed(ScheduleHoliday holiday) => HolidayChange(
+    startsOn: holiday.startsOn,
+    endsOn: holiday.endsOn,
+    afterStartsOn: null,
+    afterEndsOn: null,
+    warning: null,
+    back: const [],
+    staying: const [],
+    stayingLine: null,
+    cancelled: const [],
+    requests: const HolidayRequests(count: 0, line: null),
+    students: const [],
+    whatHappens: const [],
+    done: const HolidayChangeDone(
+      title: 'Holiday removed',
+      lines: [],
+      told: null,
+    ),
+  );
 
   static LessonCard _card(Map<String, dynamic> json) =>
       LessonCard.fromJson({...json, 'id': json['id'] ?? ''});

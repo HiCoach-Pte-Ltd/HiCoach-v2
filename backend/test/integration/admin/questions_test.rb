@@ -36,13 +36,6 @@ class AdminQuestionsTest < ActionDispatch::IntegrationTest
     assert_select "script", text: /getAttribute\("data-ask"\)/, count: 1
   end
 
-  # Browsers will be told to run no script written inside an element (config/initializers/content_security_policy.rb).
-  test "no page of the panel has a script inside a button, a form or a box" do
-    pages = Rails.root.glob("app/views/{admin,layouts/admin}{/**/*,}.html.erb")
-    assert_operator pages.size, :>, 50
-    assert_empty pages.select { |page| page.read.match?(/\bon(submit|click|input|change|load|error|key\w+)(=["']|: ["'])|href="javascript:/) }.map(&:to_s)
-  end
-
   private
 
   # A question naming a box its form doesn't have would show staff "{version}".

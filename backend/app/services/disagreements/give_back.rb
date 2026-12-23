@@ -14,9 +14,10 @@ module Disagreements
   # - A lesson still unpaid isn't owed any more; only all of it can be let go.
   class GiveBack
     # card_cents: back to the card. owed_cents: not owed any more. credit_minutes: new credit.
-    # coach_cents: off the coach's wallet.
-    Amounts = Data.define(:card_cents, :owed_cents, :credit_minutes, :coach_cents) do
-      def none? = card_cents.zero? && owed_cents.zero? && credit_minutes.zero?
+    # coach_cents: off the coach's wallet. by_hand_cents: what went back at Airwallex already and is part of it.
+    Amounts = Data.define(:card_cents, :owed_cents, :credit_minutes, :coach_cents, :by_hand_cents) do
+      def initialize(by_hand_cents: 0, **rest) = super(by_hand_cents: by_hand_cents, **rest)
+      def none? = card_cents.zero? && owed_cents.zero? && credit_minutes.zero? && by_hand_cents.zero?
     end
 
     CHANGED = "This lesson's payment changed a moment ago. Look at it again, then decide.".freeze
@@ -25,8 +26,12 @@ module Disagreements
     READS = [ :payer, :cancellation, :unpaid_charge, :promo_code, { credit_batches: :credit_uses,
                                                                     card_payments: %i[card_refunds card_disputes left_over_payment] } ].freeze
 
+    # by_hand_cents: what already went back at Airwallex without HiCoach (Payments::RefundedByHand). As with credit given
+    # back before, the minutes picked are the total, so it comes off what is sent. Whether the coach bears it isn't
+    # decided (M177), so nothing comes off the wallet for it.
     # still_to_charge: whether a card is about to pay for the lesson (still_to_charge?), when a list has asked for all of its lessons at once.
-    def initialize(lesson, now:, still_to_charge: nil)
+    def initialize(lesson, now:, still_to_charge: nil, by_hand_cents: 0)
+      @by_hand_cents = by_hand_cents
       @lesson = lesson
       @now = now
       @still_to_charge = still_to_charge
@@ -56,6 +61,11 @@ module Disagreements
       problem ? [] : steps.reverse.map { [ _1, "#{Copy.duration(_1)}#{' (all of it)' if _1 == length}: #{say(amounts(_1))}" ] }
     end
 
+    # What already went back at Airwallex, for staff; nil with nothing.
+    def by_hand_note
+      "#{Copy.money(@by_hand_cents)} of this payment already went back at Airwallex. It counts, so only the rest is sent." if @by_hand_cents.positive?
+    end
+
     # What happens to credit given back for the lesson before, for staff; nil with none.
     def credit_note
       given = given_batches.sum(&:minutes)
@@ -65,11 +75,12 @@ module Disagreements
       already_used.zero? ? line : "#{line} #{Copy.duration(already_used)} of it is used or booked with, so that comes off what goes back."
     end
 
-    # That credit given back can't be booked with, because the coach's account is switched off or closed, for staff
-    # before they pick it; nil when it can be, or when no credit would go back.
+    # That credit given back can't be booked with, because the coach's account or the payer's is switched off or closed,
+    # for staff before they pick it; nil when it can be, or when no credit would go back.
     def no_booking_note
-      coach = @lesson.coach_profile
-      return if Identity::Access.bookable?(coach) || problem || steps.none? { amounts(_1).credit_minutes.positive? }
+      coach, payer = @lesson.coach_profile, @lesson.payer
+      return if (Identity::Access.bookable?(coach) && !Identity::Access.refused?(payer)) || problem || steps.none? { amounts(_1).credit_minutes.positive? }
+      return payer_shut_note(payer) if Identity::Access.bookable?(coach)
 
       name = Copy.first_name(coach.user.name)
       "#{name}'s account is #{Identity::Access.shut_how(coach.user)}, so #{payer_name} can't book with credit you give back here. " \
@@ -89,12 +100,18 @@ module Disagreements
       disagreement.update!(refunded_minutes: minutes, refunded_cents: back.card_cents, refunded_credit_minutes: back.credit_minutes,
                            credit_taken_back_minutes: given_batches.sum(&:minutes) - already_used)
       Credits::Settle.new(@lesson, now: @now).call
-      charged.card_refunds.create!(amount_cents: back.card_cents) if back.card_cents.positive?
+      charged.card_refunds.create!(amount_cents: back.card_cents, by_hand_cents: @by_hand_cents) if back.card_cents.positive?
       let_go_of_what_is_owed(by, minutes, back) if back.owed_cents.positive?
       take_off_wallet(back.coach_cents) if back.coach_cents.positive?
     end
 
     private
+
+    # A closed account's credit is on the Payouts page (Student::CloseAccount.for_staff).
+    def payer_shut_note(payer)
+      then_what = Identity::Access.closed?(payer) ? ". The Payouts page lists it, to settle by hand." : " until the account is on again."
+      "#{payer_name}'s account is #{Identity::Access.shut_how(payer)}, so credit you give back here can't be booked with#{then_what}"
+    end
 
     def length = @lesson.duration_minutes
     def payer_name = @payment.payer_first_name
@@ -142,7 +159,10 @@ module Disagreements
       end
 
       cents = charged ? card_cents(from_card, whole: minutes == length, by_card: by_card) : 0
-      Amounts.new(card_cents: cents, owed_cents: 0, credit_minutes: credit, coach_cents: cents)
+      # Fewer minutes than what went back by hand was for aren't offered: that can't be undone.
+      by_hand = cents >= @by_hand_cents ? @by_hand_cents : 0
+      cents = [ cents - @by_hand_cents, 0 ].max
+      Amounts.new(card_cents: cents, owed_cents: 0, credit_minutes: credit, coach_cents: cents, by_hand_cents: by_hand)
     end
 
     # The price of those minutes, never more than was charged. With the whole lesson, also what was
@@ -158,6 +178,8 @@ module Disagreements
 
     # "S$40 to Lisa's card and 30 min of credit"
     def say(back)
+      return "nothing more to send, #{Copy.money(back.by_hand_cents)} went back already" if back.with(by_hand_cents: 0).none?
+
       [ ("#{Copy.money(back.card_cents)} to #{payer_name}'s card" if back.card_cents.positive?),
         ("#{payer_name} no longer owes #{Copy.money(back.owed_cents)}" if back.owed_cents.positive?),
         ("#{Copy.credits(back.credit_minutes)} for #{payer_name}" if back.credit_minutes.positive?) ].compact.join(", and ")

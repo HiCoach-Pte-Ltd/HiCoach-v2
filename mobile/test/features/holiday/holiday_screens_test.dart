@@ -626,6 +626,33 @@ void main() {
     );
   });
 
+  testPhone('set with the answer lost: the review stays, and pressing again '
+      'says it is set', (t) async {
+    var set = false;
+    final app = await openReview(
+      t,
+      previewReply: (_) => set
+          ? errorReply(409, 'holiday_overlaps')
+          : jsonReply(200, example('coach_holiday_preview')),
+      setReply: (o) {
+        if (set) return jsonReply(201, doneBody());
+        set = true;
+        return noAnswer(o);
+      },
+    );
+    await t.tap(setButton());
+    await t.pumpAndSettle();
+    expect(find.textContaining('This may have gone through'), findsOneWidget);
+    expect(find.text('test message for holiday_overlaps'), findsNothing);
+    // The message covers the button for a few seconds.
+    await t.pump(const Duration(seconds: 5));
+    await t.pumpAndSettle();
+    await t.tap(setButton());
+    await t.pumpAndSettle();
+    expect(find.text('Holiday set'), findsOneWidget);
+    expect(app.requestsTo('POST', '/api/v1/coach/holidays'), hasLength(2));
+  });
+
   testPhone('the review reads the preview again as it opens and shows the new '
       'answer', (t) async {
     var calls = 0;
