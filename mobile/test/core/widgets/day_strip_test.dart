@@ -1,7 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/core/widgets/day_strip.dart';
+import 'package:material_ui/material_ui.dart';
 
+import '../../features/students/students_screen_test.dart' show loadAppFonts;
 import '../../support/pump.dart';
+import '../../support/word_split.dart';
 
 const _days = [
   HcDayStripDay(name: 'Sun', date: '13', label: 'Sun 13 Dec'),
@@ -43,6 +46,52 @@ void main() {
     expect(find.bySemanticsLabel('Fri 18 Dec, holiday'), findsOneWidget);
     handle.dispose();
   });
+
+  // A phone's strip with the page's 20 px at each side, in the app's own fonts.
+  for (final (width, text) in [(390.0, 1.0), (320.0, 2.0)]) {
+    testWidgets('"Day off" and "Holiday" keep off the edge of their day at '
+        '$width px and ${text}x text', (t) async {
+      await t.runAsync(loadAppFonts);
+      await t.pumpWidget(
+        wrap(
+          MediaQuery(
+            data: MediaQueryData(textScaler: TextScaler.linear(text)),
+            child: Center(
+              child: SizedBox(
+                width: width - 40,
+                child: HcDayStrip(
+                  days: [
+                    for (var i = 0; i < 7; i++)
+                      HcDayStripDay(
+                        name: 'Wed',
+                        date: '3$i',
+                        label: 'Wed 3$i Dec',
+                        off: true,
+                        offWord: i.isEven ? 'Day off' : 'Holiday',
+                      ),
+                  ],
+                  selectedIndex: null,
+                  onSelected: (_) {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(brokenWords(t), isEmpty);
+      for (final (i, word) in [(0, 'Day off'), (1, 'Holiday')]) {
+        final day = t.getRect(find.byKey(ValueKey('hc-day-$i')));
+        final said = t.getRect(find.text(word).first);
+        expect(said.left - day.left, greaterThanOrEqualTo(3), reason: word);
+        expect(day.right - said.right, greaterThanOrEqualTo(3), reason: word);
+      }
+      if (text == 1) {
+        final off = t.renderObject<RenderBox>(find.text('Day off').first);
+        final one = t.renderObject<RenderBox>(find.text('Holiday').first);
+        expect(off.size.height, one.size.height, reason: 'on one line');
+      }
+    });
+  }
 
   testWidgets('a tap picks a day; a day off cannot be picked', (t) async {
     final picked = <int>[];

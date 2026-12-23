@@ -102,6 +102,8 @@ class AdminCoachRemovalsTest < ActionDispatch::IntegrationTest
     perform_enqueued_jobs(only: CardRefundsJob) { post path, params: { reason: "Left" } }
     refund = CardRefund.sole
     assert_equal "failed", refund.status
+    get admin_coach_path(coach)
+    assert_includes page.squish, "Students get back what their unused package credit was worth, without HiCoach's fee, to the card or bank account they paid with. Some of it didn't go through."
 
     get admin_disagreements_path
     assert_select "section.admin-card p", /S\$915\.12 to Sarah Koh's card, for unused package credit\s+with Daniel Reyes, who was removed\./
@@ -128,6 +130,13 @@ class AdminCoachRemovalsTest < ActionDispatch::IntegrationTest
     perform_enqueued_jobs(only: CardRefundsJob) { post again }
     assert_equal "S$915.12 is being sent back to the card again.", flash[:notice]
     assert_equal "sent", refund.reload.status
+    get admin_coach_path(coach)
+    assert_includes page.squish, "they paid with. It is still being sent."
+    refund.update!(status: "done")
+    get admin_coach_path(coach)
+    assert_includes page, "Students got back what"
+    assert_not_includes page, "still being sent"
+    refund.update!(status: "sent")
     post again
     assert_response :not_found
     assert_equal 1, @fake.refunds.size
