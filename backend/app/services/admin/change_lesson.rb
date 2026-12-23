@@ -40,6 +40,26 @@ module Admin
                     usual: usual, date: usual.in_time_zone.to_date)
     end
 
+    # What making the lesson longer can do to it (CardHoldsJob: the hold that is too small is let go, and a new one is
+    # tried), said on the form before staff save. Nil when no card pays for a longer one or none can say no: payments
+    # off, credit or a code pays for all of it, no saved card, the longest length, money already taken (check_not_paid!),
+    # or a lesson from the old app that goes ahead whatever the card says.
+    def self.longer_line(lesson, now:)
+      return unless Payments.on? && lesson.duration_minutes < LENGTHS.last && Payments::PlaceHold.card_for(lesson.payer)
+      return unless Lessons::Payment.new(lesson, now: now).card_cents.positive?
+
+      held = lesson.card_payments.find_by(status: "held")
+      return if held&.taken_early_at || Payments::CardGrace.paid_at_once?(lesson)
+
+      card = "#{lesson.payer.name}'s card"
+      # A hold lost after the deadline doesn't cancel the lesson (LostHold).
+      coach_asked = held ? now >= Payments::PlaceHold.deadline(lesson) : LostHold.payment_for(lesson)
+      no = coach_asked ? "#{lesson.coach_profile.user.name} is asked whether to teach it anyway" : "the lesson is cancelled"
+      return "A longer lesson needs a bigger hold on #{card}. If the card says no, #{no}." unless held
+
+      "#{Copy.money(held.amount_cents)} is held on #{card} now. A longer lesson that costs more needs a bigger hold. If the card says no, #{no}."
+    end
+
     def initialize(lesson, by:, now:, reason:, scope: "this_lesson", starts_at: nil, minutes: nil, place_ticket: nil,
                    place_session: nil, location_detail: nil)
       @lesson = lesson
