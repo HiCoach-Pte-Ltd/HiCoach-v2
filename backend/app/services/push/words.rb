@@ -106,7 +106,8 @@ module Push
       title, body = @notification.title, @notification.body if @notification.title
       request = coach? && COACH_ALARMS.include?(@kind)
       # A request that doesn't ring (at night, snoozed) still waits on the coach: it keeps its channel.
-      Message.new(kind: @kind, title: title, body: body, address: address, alarm: request && ring?, channel: channel(request))
+      Message.new(kind: @kind, title: title, body: body, address: address, alarm: request && ring?, channel: channel(request),
+                  expires_at: expires_at, notice: @notification.id)
     end
 
     # "coach" or "student": the side of the app the notice is for, as its address is.
@@ -126,6 +127,30 @@ module Push
       thing = Reminders::Thing.new(kind: REMINDER_KINDS.fetch(@kind), record: nil, user_id: @notification.user_id,
                                    made_at: asked, lesson_at: lesson_at(asked), stop_at: nil)
       Reminders::Schedule.allowed?(thing, asked)
+    end
+
+    # A request's notice is useful until the request runs out, and one to approve a payment, or of rain, until it is
+    # over; every other for a day.
+    def expires_at = answer_by || @notification.over_at || @notification.created_at + USEFUL_FOR
+
+    # When the request the notice is about runs out; nil when it is about none, or the request to move is closed.
+    def answer_by
+      case @kind
+      when "booking_requested" then @lesson.answer_by
+      when "series_requested" then series.answer_by
+      when "reschedule_requested", "reschedule_proposed" then waiting_move&.answer_by
+      when "student_weather_reported" then @lesson.student_weather_report.answer_by
+      when "no_show_reported" then (@lesson || class_place).no_show_report.answer_by
+      when "lesson_hold_lost" then (@lesson.starts_at if coach?)
+      end
+    end
+
+    # The other side's request to move the lesson that still waits, the newest.
+    def waiting_move
+      return @waiting_move if defined?(@waiting_move)
+
+      @waiting_move = @lesson.reschedule_requests.where(status: "waiting").where.not(requested_by_id: @notification.user_id)
+                             .order(:created_at).last
     end
 
     # When the lesson a coach's request is about starts, as Reminders::Waiting counts it: a booking's
@@ -249,8 +274,7 @@ module Push
     end
 
     def reschedule_requested
-      request = @lesson.reschedule_requests.where(status: "waiting").where.not(requested_by_id: @notification.user_id)
-                       .order(:created_at).last
+      request = waiting_move
       who = Copy.first_name((request&.requested_by || @lesson.learner).name)
       [ "Reschedule request", "#{who} asked to move the lesson on #{Copy.day_time(@lesson.starts_at)} to #{new_time}.",
         answer_screen(request) ]
