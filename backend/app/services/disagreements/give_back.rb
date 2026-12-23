@@ -27,8 +27,8 @@ module Disagreements
                                                                     card_payments: %i[card_refunds card_disputes left_over_payment] } ].freeze
 
     # by_hand_cents: what already went back at Airwallex without HiCoach (Payments::RefundedByHand). As with credit given
-    # back before, the minutes picked are the total, so it comes off what is sent. Whether the coach bears it isn't
-    # decided (M177), so nothing comes off the wallet for it.
+    # back before, the minutes picked are the total, so it comes off what is sent. Whether the coach bears it is for
+    # staff to say (Decide), so it isn't in coach_cents.
     # still_to_charge: whether a card is about to pay for the lesson (still_to_charge?), when a list has asked for all of its lessons at once.
     def initialize(lesson, now:, still_to_charge: nil, by_hand_cents: 0)
       @by_hand_cents = by_hand_cents
@@ -102,7 +102,14 @@ module Disagreements
       Credits::Settle.new(@lesson, now: @now).call
       charged.card_refunds.create!(amount_cents: back.card_cents, by_hand_cents: @by_hand_cents) if back.card_cents.positive?
       let_go_of_what_is_owed(by, minutes, back) if back.owed_cents.positive?
-      take_off_wallet(back.coach_cents) if back.coach_cents.positive?
+      self.class.take_off_wallet(@lesson, back.coach_cents, now: @now) if back.coach_cents.positive?
+    end
+
+    # What goes back to the student comes off the coach's wallet. Call it inside CoachLock.
+    def self.take_off_wallet(lesson, cents, now:)
+      coach = lesson.coach_profile
+      CoachEarning.create!(coach_profile: coach, lesson: lesson, source: "refund", amount_cents: -cents, earned_at: now)
+      Payments::Chargeback.recover(coach, now)
     end
 
     private
@@ -198,12 +205,6 @@ module Disagreements
 
         unpaid.update!(paid_at: @now, paid_to: UnpaidCharge::NOBODY, marked_paid_by: by)
       end
-    end
-
-    def take_off_wallet(cents)
-      coach = @lesson.coach_profile
-      CoachEarning.create!(coach_profile: coach, lesson: @lesson, source: "refund", amount_cents: -cents, earned_at: @now)
-      Payments::Chargeback.recover(coach, @now)
     end
   end
 end

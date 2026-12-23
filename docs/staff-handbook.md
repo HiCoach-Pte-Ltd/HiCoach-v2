@@ -210,7 +210,9 @@ they never get to.
 
 Before you give money back, look in Airwallex's web app whether somebody already did it there. HiCoach asks Airwallex too,
 but may not see it. If it does, it says how much and offers only the rest: choose again. If what went back is already right, pick the choice
-that says "nothing more to send": both sides then read how much went back. "Airwallex is still sending" means that it can
+that says "nothing more to send": both sides then read how much went back. The page also asks who pays what already went
+back: the coach, as with any money you give back here, or HiCoach. The coach reads your answer. It can't be changed later, so if you
+aren't sure, ask Joshua first. "Airwallex is still sending" means that it can
 still fail: wait until Airwallex shows it as accepted.
 
 1. Pick one: "Leave it as it is", "Give back 1 h (all of it): S$80 to Lisa's card", or part of it in steps of

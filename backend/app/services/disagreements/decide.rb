@@ -8,12 +8,16 @@ module Disagreements
   # - "refunded-60": for the student: that many minutes of the lesson go back (GiveBack).
   # - "charged": for the coach: the lesson went ahead after all, and is charged (ChargeAfterAll).
   #
+  # by_hand_paid_by: when somebody already gave money of this payment back in Airwallex's web app, who bears it: "coach" (it
+  # comes off the wallet, as when HiCoach decides it here) or "hicoach". Staff say it each time (M177).
+  #
   # by: staff named to approve payouts, since it settles what a coach is paid.
   #
   # Refused (Admin::Refused): other staff, nothing picked, nothing typed or too much, decided
-  # already, or a choice the lesson doesn't have (any more).
+  # already, a choice the lesson doesn't have (any more), or nobody named for what went back by hand.
   class Decide
     UNCHANGED = "Leave it as it is".freeze
+    PAID_BY = %w[coach hicoach].freeze
 
     # What staff can pick for this disagreement: [ label, choice ]. back: its GiveBack, when the page has it already.
     def self.choices(disagreement, now:, back: GiveBack.new(disagreement.lesson, now: now))
@@ -27,7 +31,8 @@ module Disagreements
     # What went back at Airwallex without HiCoach: what the page said, and what Airwallex said once it was asked.
     attr_reader :by_hand_cents
 
-    def initialize(disagreement, choice:, decision:, by:, now:, by_hand_cents: 0)
+    def initialize(disagreement, choice:, decision:, by:, now:, by_hand_cents: 0, by_hand_paid_by: nil)
+      @by_hand_paid_by = by_hand_paid_by
       @seen_cents = @by_hand_cents = [ by_hand_cents, 0 ].max
       @disagreement = disagreement
       @outcome, @minutes = choice.to_s.match(/\A(unchanged|charged|refunded)(?:-(\d{1,4}))?\z/)&.captures
@@ -45,13 +50,17 @@ module Disagreements
         raise Admin::Refused.new("Type why, in up to 1,000 characters. The student and the coach both read it.", field: :decision)
       end
 
-      ask_what_went_back if @outcome == "refunded" && !@disagreement.decided?
+      ask_what_went_back if (@outcome == "refunded" || @seen_cents.positive?) && !@disagreement.decided?
+      if @by_hand_cents.positive? && PAID_BY.exclude?(@by_hand_paid_by)
+        raise Admin::Refused.new("Say who pays the #{Copy.money(@by_hand_cents)} that already went back at Airwallex.", field: :by_hand_paid_by)
+      end
       CoachLock.with(@disagreement.lesson.coach_profile) do
         @disagreement.with_lock do
           raise Admin::Refused, "That disagreement is decided already." if @disagreement.decided?
 
           @disagreement.update!(outcome: @outcome, decision: @decision, decided_by: @by, decided_at: @now, by_hand_cents: @by_hand_cents)
           carry_out(@disagreement.lesson)
+          settle_by_hand(@disagreement.lesson) if @by_hand_cents.positive?
           tell(@disagreement.lesson)
         end
       end
@@ -64,7 +73,7 @@ module Disagreements
     # Before staff's choice counts: the amounts they chose from may leave out a refund made in Airwallex's web app.
     def ask_what_went_back
       payment = @disagreement.lesson.card_payments.find_by(status: "charged")
-      return unless payment
+      return @by_hand_cents = 0 unless payment
 
       sending = Payments::RefundedByHand.still_sending_cents(payment)
       if sending.positive?
@@ -83,6 +92,18 @@ module Disagreements
       when "refunded" then GiveBack.new(lesson, now: @now, by_hand_cents: @by_hand_cents).call(@disagreement, @minutes.to_i, by: @by)
       when "charged" then ChargeAfterAll.new(lesson, now: @now).call
       end
+    end
+
+    # Never more than what is left of the payment once the coach has given back what the student's bank took.
+    def settle_by_hand(lesson)
+      cents = 0
+      if @by_hand_paid_by == "coach"
+        payment = lesson.card_payments.find_by!(status: "charged")
+        left = payment.earned_from_cents + CoachEarning.where(card_dispute: payment.card_disputes).sum(:amount_cents)
+        cents = @by_hand_cents.clamp(0, [ left - @disagreement.refunded_cents, 0 ].max)
+        GiveBack.take_off_wallet(lesson, cents, now: @now) if cents.positive?
+      end
+      @disagreement.update!(by_hand_coach_cents: cents)
     end
 
     def tell(lesson)

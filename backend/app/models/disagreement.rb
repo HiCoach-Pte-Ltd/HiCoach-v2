@@ -10,6 +10,8 @@ class Disagreement < ApplicationRecord
   #   card and refunded_credit_minutes of new credit, or it isn't owed any more. Credit given back for
   #   it before and not used, credit_taken_back_minutes, is gone (Disagreements::GiveBack).
   # by_hand_cents: what had gone back to the card at Airwallex before the decision, without HiCoach.
+  # by_hand_coach_cents: how much of that came off the coach, as staff said (M177): 0 when HiCoach pays it, nil when they
+  #   weren't asked.
   # - charged: for the coach. A lesson cancelled because the coach didn't show up went ahead after
   #   all, and is charged (Disagreements::ChargeAfterAll).
   OUTCOMES = %w[unchanged refunded charged].freeze
