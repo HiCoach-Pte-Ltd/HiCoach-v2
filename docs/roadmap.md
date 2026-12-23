@@ -107,15 +107,26 @@ Tests cover each of these. Nobody has seen them work outside a test, a stand-in 
 The steps are under "The tries on a test build" below.
 
 **With Airwallex's test system:** saving a card, holding it for a lesson, Apple Pay and Google Pay on the web, and
-PayNow, have worked. Not tried: the charge when a lesson ends, a package bought by card, a refund and its fee, a payout,
-a dispute, a new fee, a hold the bank has dropped, and Airwallex's messages to HiCoach. Whether Airwallex and a bank
-accept the "Evidence" page as it prints isn't known.
+PayNow, have worked. So did holding S$60 for a class place on a saved Google Pay test card, except that joining for two
+people at once was refused twice and worked a few minutes later (below). Not tried: the charge when a lesson ends, a
+package bought by card, a refund and its fee, a payout, a dispute, a new fee, a hold the bank has dropped, and
+Airwallex's messages to HiCoach. Whether Airwallex and a bank accept the "Evidence" page as it prints isn't known.
 
 **With other companies:** a real Google Calendar; Google and Apple sign-in for people who moved from v1; an email through
 Amazon SES, also to one of Apple's private addresses; staff's Google sign-in to the admin panel.
 
-**On the test site:** the eight stories below from start to end; the live chat in an ordinary browser, where a message
-should arrive without a reload; and whether the limit on password tries counts by the person's own address.
+**On the test site:** Claude walked seven of the eight stories below on 23 Dec 2026 as Daniel and Lisa, at phone and
+computer width, as far as they go without staff, a finished lesson or a new card. What was seen is in
+`docs/roadmap-history.md`, "The eight stories". Not tried:
+
+- a lesson's end and its charge, a late cancellation, rain, a disagreement, buying a package, the waiting list being
+  joined, and a withdrawal;
+- a chat message arriving at once on hicoach.app. In the coach app it did, on an open chat, within half a second.
+  Claude's network passes no web socket to hicoach.app's test address, so Lisa's page asked every 20 seconds instead;
+- why "Your card couldn't be checked right now. Try again in a minute." came twice, about 7:22 and 7:23 pm on 23 Dec,
+  when Lisa joined a class for herself and Chloe together. The reason is in the test server's log, on the line that
+  starts "PlaceHold: hold for class";
+- whether the limit on password tries counts by the person's own address.
 
 **The move:** v1's saved cards, a real v1 password in v2, the live server's own steps on Google Cloud, and the night from
 start to end.
@@ -165,12 +176,15 @@ worked.
 - Firebase Analytics isn't built.
 - New code can't be put on the rehearsal site from GitHub yet.
 - The issues still open on GitHub (#247, #249, #252, #255, #260, #263, #265 and the list #266) are fixed or couldn't be
-  made to happen again. Look at each once on the test site, then close it.
+  made to happen again. Look at each once on the test site, then close it. Looked at on 23 Dec 2026 and fixed: #247
+  (Withdraw with no bank account opens the Bank account screen), #255 (a search result opens the chat), and the fee in
+  #265 (a S$80 lesson pays S$76.12). The links in #265 still show the test server's own address.
 
 ### The eight stories
 
 Each story walks one job across the coach app, hicoach.app and the admin panel, as a test in
-`backend/test/integration/stories/`. All eight are built and pass, with no dead end. None has been walked on the test site.
+`backend/test/integration/stories/`. All eight are built and pass, with no dead end. Seven were walked part of the way
+on the test site on 23 Dec 2026, all but 6 (`docs/roadmap-history.md`, "The eight stories").
 
 1. A lesson link, from sending it to the money in the coach's wallet.
 2. A booking from the coach's page, accepted, with both told.
