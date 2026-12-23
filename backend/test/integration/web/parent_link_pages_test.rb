@@ -123,8 +123,8 @@ class WebParentLinkPagesTest < ActionDispatch::IntegrationTest
       get CHILDREN
     end
     assert_select "div[popover] h2", "Remove Tom Lee as a parent?"
-    assert_select "div[popover] p", "Tom Lee can no longer book for Chloe or see the lessons others book for Chloe."
-    assert_select "div[popover] p", "Lessons Tom booked stay with Tom, who still sees them and pays for them. Tom is told."
+    assert_select "div[popover] p", "Tom Lee can no longer book for Chloe or see the lessons and classes others book for Chloe."
+    assert_select "div[popover] p", "Lessons and class places Tom booked stay with Tom, who still sees them and pays for them. Tom is told."
   end
 
   test "a removed parent who paid for a lesson keeps the child on the list, with the reason and no form to change them" do

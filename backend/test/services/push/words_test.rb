@@ -680,7 +680,7 @@ class Push::WordsTest < ActiveSupport::TestCase
 
     assert_equal [ "Tom joined as Chloe's parent", "Tom can now see, move and cancel Chloe's lessons.", "/my/account/children", false ],
                  said(words(lisa, "parent_joined", data: { learner_name: "Chloe", parent_name: "Tom Moh" }))
-    assert_equal [ "Removed as a parent", "Tom removed you as a parent of Chloe. Lessons you booked stay yours.", "/my/home", false ],
+    assert_equal [ "Removed as a parent", "Tom removed you as a parent of Chloe. Lessons and class places you booked stay yours.", "/my/home", false ],
                  said(words(lisa, "parent_removed", data: { learner_name: "Chloe", parent_name: "Tom Moh" }))
   end
 
