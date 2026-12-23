@@ -171,7 +171,7 @@ module Coach
                        .map { _1.usual_starts_at.in_time_zone.to_date }.sort
       { id: request.id,
         requested_by: request.requested_by_id == @coach.user_id ? "coach" : "student",
-        requested_by_name: Copy.first_name(request.requested_by.name),
+        requested_by_name: person(request.requested_by),
         new_starts_at: iso(request.new_starts_at),
         new_ends_at: iso(request.new_ends_at),
         scope: request.scope,
@@ -181,7 +181,7 @@ module Coach
         times: (request.times.map { { starts_at: iso(_1.starts_at), ends_at: iso(_1.ends_at), label: Copy.day_time(_1.starts_at) } } if request.several_times?),
         status: request.status,
         answered_at: (iso(request.answered_at) if request.answered_at),
-        answered_by_name: (Copy.first_name(request.answered_by.name) if request.answered_by),
+        answered_by_name: person(request.answered_by),
         lines: LessonDetailLines.reschedule(request, @lesson, skipped, payment: @payment,
                                             waiting_for_student: request.status == "waiting" && request.requested_by_id == @coach.user_id) }
     end
@@ -196,7 +196,7 @@ module Coach
         detail_label: Copy.cancel_detail(c.reason, c.detail),
         cancelled_at: iso(c.cancelled_at),
         cancelled_by: cancelled_by(c),
-        cancelled_by_name: (Copy.first_name(c.cancelled_by.name) if c.cancelled_by),
+        cancelled_by_name: person(c.cancelled_by),
         reason_line: reason_line(c),
         inside_window: c.inside_window,
         window_hours: @lesson.cancellation_window_hours,
@@ -205,6 +205,14 @@ module Coach
         waived_at: (iso(c.waived_at) if c.waived_at),
         waived_line: waived_line(c),
         waiver: waiver(c) }
+    end
+
+    # Who did it, by first name: the coach, or someone on the student's side. Nil when nobody did, and for
+    # staff, whose names a coach isn't shown.
+    def person(user)
+      return unless user
+
+      Copy.first_name(user.name) if user.id == @coach.user_id || user.id == @lesson.learner.user_id || Family.member?(user, @lesson)
     end
 
     # The coach's weather report, when there is one, and the credit that can be given back on top.

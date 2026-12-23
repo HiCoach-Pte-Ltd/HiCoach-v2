@@ -77,6 +77,8 @@ class AdminChangeLessonTest < ActiveSupport::TestCase
     assert_equal "all_later", record.scope
     assert_equal [ @sam, @sam ], %i[chloe_dec_19 chloe_jan_2].map { LessonEvent.for(lessons(_1)).find_by!(kind: "moved").user }
     assert_equal 2, Notification.find_by!(user: lisa, kind: "lesson_changed_by_hicoach").data["lessons"]
+    shown = Coach::LessonDetails.new(coach_profiles(:daniel), lessons(:chloe_dec_19).reload, now: t(NOW)).call[:reschedule]
+    assert_equal [ nil, nil ], shown.values_at(:requested_by_name, :answered_by_name), "the coach isn't shown a staff member's name"
   end
 
   test "this and later lessons can't move by a week or more, and staff are told what they can do" do
