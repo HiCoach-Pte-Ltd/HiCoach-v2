@@ -218,7 +218,9 @@ module Admin
 
     def place!(pick)
       params = { location_name: pick.name, place_id: pick.place.id, location_detail: @detail, scope: @scope }
-      Lessons::EditDetails.new(coach, @lesson, ActionController::Parameters.new(params), now: @now, by_hicoach: true).call
+      edit = Lessons::EditDetails.new(coach, @lesson, ActionController::Parameters.new(params), now: @now, by_hicoach: true)
+      edit.call
+      @new_charge = edit.new_charge
     rescue ::Requests::Refused => e
       raise Refused, e.message
     end
@@ -245,7 +247,8 @@ module Admin
 
     def tell(record)
       data = { scope: @scope, lessons: @lessons, skipped_dates: @skipped.map(&:iso8601), closed_requests: @closed.size,
-               **record.became.slice(*TOLD).symbolize_keys, **record.was.slice(*TOLD).to_h { |key, value| [ :"was_#{key}", value ] } }
+               **record.became.slice(*TOLD).symbolize_keys, **record.was.slice(*TOLD).to_h { |key, value| [ :"was_#{key}", value ] },
+               **@new_charge.to_h }
       [ coach.user, @lesson.payer, *@closed.flat_map { Reschedules::Answer.told(_1) } ].compact.uniq.each do |user|
         Notify.record(user: user, kind: "lesson_changed_by_hicoach", lesson: @lesson, series: (series if all_later?), data: data)
       end

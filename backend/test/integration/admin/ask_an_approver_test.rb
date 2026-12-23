@@ -17,7 +17,7 @@ class Admin::AskAnApproverTest < ActionDispatch::IntegrationTest
     # Taken off the list: nobody to ask any more.
     StaffMember.create!(email: "old@hicoach.app", approves_payouts: true, removed_at: 1.day.ago)
     sign_in_staff("joy@hicoach.app", name: "Joy Staff")
-    pages.each { |path| assert_match(/Only (the )?staff (named to|who) approve payouts can [^.]+\. Ask Wei Ling or ann@hicoach\.app\./, read(path), path) }
+    pages.each { |path| assert_match(/Only staff named to approve payouts can [^.]+\. Ask Wei Ling or ann@hicoach\.app\./, read(path), path) }
   end
 
   test "while nobody is named, no name is made up" do
