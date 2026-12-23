@@ -62,7 +62,7 @@ module Web
       # The bank wants to approve a hold with them: that page first, then the lesson's own page.
       return redirect_to(payment_page_path(result.lesson.id, return_to: lesson_path)) if result.approve
 
-      flash[:notice] = ::Student::SkippedWeekPage.sent_notice(result.lesson)
+      flash[:notice] = ::Student::SkippedWeekPage.sent_notice(result.lesson, phone: told_on_phone?)
       redirect_to lesson_path
     end
 

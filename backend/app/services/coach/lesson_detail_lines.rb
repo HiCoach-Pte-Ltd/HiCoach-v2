@@ -3,6 +3,11 @@ module Coach
   # boards, and "Undrawn copy" in the slice 2 plan). Formats come from Copy; the app shows the lines
   # as given.
   module LessonDetailLines
+    # What ended a booking nobody had agreed to, by its Cancellation reason: on the lesson, and in the student's history.
+    NEVER_AGREED = {
+      "no_answer_from_coach" => "You didn't answer in time", "no_answer_from_student" => "Nobody accepted this lesson before it ended",
+      "another_booking_accepted" => "Another booking took this time", "request_withdrawn" => "The request was taken back"
+    }.freeze
     EARNINGS_UNCHANGED = "Your earnings for this lesson don't change.".freeze
 
     # The lesson's own title, or "Tennis lesson".
