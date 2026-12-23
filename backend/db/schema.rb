@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_24_033000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_24_040000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -348,7 +348,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_033000) do
     t.index ["coach_profile_id"], name: "index_coach_earnings_on_coach_profile_id"
     t.index ["group_class_place_id"], name: "index_coach_earnings_on_group_class_place_id"
     t.index ["lesson_id"], name: "index_coach_earnings_on_lesson_id"
-    t.index ["lesson_id"], name: "index_coach_earnings_one_promo_code_per_lesson", unique: true, where: "((source)::text = 'promo_code'::text)"
+    t.index ["lesson_id"], name: "index_coach_earnings_one_promo_code_per_lesson", unique: true, where: "(((source)::text = 'promo_code'::text) AND (package_purchase_id IS NULL))"
     t.index ["package_purchase_id"], name: "index_coach_earnings_on_package_purchase_id"
     t.index ["withdrawal_id"], name: "index_coach_earnings_on_withdrawal_id"
   end
@@ -1043,6 +1043,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_033000) do
     t.boolean "paynow", default: false, null: false
     t.uuid "card_payment_id"
     t.datetime "told_at"
+    t.integer "hicoach_adds_cents", default: 0, null: false
     t.index ["card_payment_id"], name: "index_package_purchases_on_card_payment_id", unique: true
     t.index ["coach_profile_id"], name: "index_package_purchases_on_coach_profile_id"
     t.index ["intent_id"], name: "index_package_purchases_on_intent_id", unique: true
