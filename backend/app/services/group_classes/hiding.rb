@@ -42,8 +42,11 @@ module GroupClasses
     end
 
     # The students it is hidden from, by name.
-    def self.names(group_class)
-      GroupClassHiding.for_class(group_class).joins(:learner).order("learners.name").pluck("learners.name")
+    def self.names(classes)
+      weekly, single = classes.partition(&:weekly?)
+      GroupClassHiding.where(group_class_id: single.map(&:id)).or(GroupClassHiding.where(group_class_series_id: weekly.map(&:group_class_series_id)))
+                      .joins(:learner).order("learners.name").pluck(:group_class_series_id, :group_class_id, "learners.name")
+                      .group_by { |series_id, class_id, _| series_id || class_id }.transform_values { |rows| rows.map(&:last) }
     end
 
     def initialize(group_class, now:)

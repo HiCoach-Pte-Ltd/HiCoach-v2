@@ -32,7 +32,8 @@ module Coach
     # class's share of their month (GroupClasses::Monthly). A class with fewer students than it
     # needs is left out: it is cancelled the night before unless more join.
     def classes(range)
-      classes = @coach.group_classes.with_students.where(starts_at: range).where("ends_at > ?", @now).includes(:places)
+      classes = @coach.group_classes.with_students.where(starts_at: range).where("ends_at > ?", @now)
+                      .includes(:places, :group_class_series, month_shares: :class_month)
       classes.filter_map do |group_class|
         counted = group_class.places.count(&:counts?)
         next if counted < group_class.min_students

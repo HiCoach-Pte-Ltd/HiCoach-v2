@@ -15,11 +15,14 @@ module LessonCalendarFile
   # Shown for a confirmed lesson or an open class that hasn't ended, when the coach has no calendar
   # that HiCoach keeps up to date: no Google Calendar it can write (none connected, access lost, or
   # Google Calendar off on this server) and no Apple Calendar on an iPhone (spec, slice 9's choice 14).
-  def self.offered?(record, now:)
-    return false unless on?(record) && record.ends_at > now
+  def self.offered?(record, now:) = to_come?(record, now: now) && !in_a_calendar?(record.coach_profile.user_id)
 
-    user_id = record.coach_profile.user_id
-    !(CalendarConnection.iphone.exists?(user_id: user_id) || (GoogleCalendar.on? && CalendarConnection.readable.exists?(user_id: user_id)))
+  # Confirmed or open, and not over.
+  def self.to_come?(record, now:) = on?(record) && record.ends_at > now
+
+  # Whether the coach has a calendar that HiCoach keeps up to date.
+  def self.in_a_calendar?(user_id)
+    CalendarConnection.iphone.exists?(user_id: user_id) || (GoogleCalendar.on? && CalendarConnection.readable.exists?(user_id: user_id))
   end
 
   def self.url(record)
