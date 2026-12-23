@@ -121,6 +121,8 @@ TestApp _app({
         ),
         '$_api/wallet' => jsonReply(200, _example('coach_wallet')),
         '$_api/packages' => jsonReply(200, _example('coach_packages')),
+        '$_api/promo_codes' => jsonReply(200, _example('coach_promo_codes')),
+        '$_api/holidays' => jsonReply(200, _example('coach_holidays')),
         '/api/v1/notifications' => jsonReply(200, _example('notifications')),
         '/api/v1/notifications/unread' ||
         '$_api/conversations/unread' => jsonReply(200, {'unread': 0}),
@@ -246,6 +248,23 @@ void main() {
         router.go(address);
         await t.pumpAndSettle();
       });
+    });
+  }
+
+  // The lists a change is made on, which no push reads again.
+  for (final (name, address, path) in [
+    ('Promo codes', Routes.settingsPromoCodes, '$_api/promo_codes'),
+    ('Your holidays', Routes.holidays, '$_api/holidays'),
+  ]) {
+    _testPhone('$name is read again when the answer to a change is lost', (
+      t,
+    ) async {
+      final app = _app(reply: _loses);
+      await _open(t, app, address);
+      final before = _asked(app, path);
+      expect(before, greaterThan(0));
+      await _change(t, app);
+      expect(_asked(app, path), before + 1);
     });
   }
 

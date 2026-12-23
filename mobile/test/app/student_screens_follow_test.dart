@@ -420,6 +420,8 @@ void main() {
   for (final (name, address, path) in [
     ('Home', Routes.studentHome, '$_api/home'),
     ('Lessons', Routes.studentLessons, '$_api/lessons'),
+    ('Your children', Routes.studentChildren, '$_api/children'),
+    ('Holidays', Routes.studentHolidays, '$_api/holidays'),
   ]) {
     _testPhone('$name is read again when the answer to a change is lost', (
       t,
