@@ -79,6 +79,25 @@ class AdminChatsTest < ActionDispatch::IntegrationTest
     assert_equal 2, ChatOpening.count
   end
 
+  test "a long chat opens with its newest messages, oldest first, and a link shows every one" do
+    chat = chat_with(:lisa)
+    shown = Admin::ChatsController::MESSAGES_SHOWN
+    texts = (1..shown + 2).map { "Message #{_1}." }
+    Message.insert_all!(texts.map.with_index do |text, i|
+      { conversation_id: chat.id, sender_id: users(:lisa).id, sent_by: "student", body: text, created_at: t("2026-12-01 09:00") + (i / 2).minutes }
+    end)
+    every = chat.messages.order(:created_at, :id).pluck(:body)
+
+    at_sample_time { get "/admin/chats/#{chat.id}" }
+    assert_equal every.last(shown), css_select(".admin-message .admin-text").map(&:text)
+    assert_select "a[href$='all=1']", "Show all #{shown + 2}"
+
+    at_sample_time { get "/admin/chats/#{chat.id}?all=1" }
+    assert_equal every, css_select(".admin-message .admin-text").map(&:text)
+    assert_select "a[href$='all=1']", 0
+    assert_equal 2, ChatOpening.count, "each opening is logged"
+  end
+
   test "a message from HiCoach shows as HiCoach to both sides, keeps who wrote it, and isn't the coach's reply" do
     chat = chat_with(:lisa, [ "student", "Are you there?", "2026-12-10 09:00" ])
 

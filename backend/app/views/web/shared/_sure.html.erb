@@ -1,13 +1,16 @@
 <%# Asks before removing something, as the app's sheet does ("Remove Ethan?"): a button that opens a pop-up (the
     HTML popover attribute: no script, Escape closes it) with what removing does, the Danger button and the way
-    back. Locals: id, label (the button's words), question, lines, keep (the way back's words), path; method
-    (post when left out) and button (the opening button's classes). %>
+    back. A screen reader reads the lines with the question. Locals: id, label (the button's words), question,
+    lines, keep (the way back's words), path; method (post when left out) and button (the opening button's
+    classes). %>
 <button type="button" class="<%= local_assigns.fetch(:button, "web-link-button web-danger-link") %>" popovertarget="<%= id %>"><%= label %></button>
-<div id="<%= id %>" popover role="dialog" tabindex="-1" autofocus class="web-popover web-sure" aria-labelledby="<%= id %>-title">
+<div id="<%= id %>" popover role="dialog" tabindex="-1" autofocus class="web-popover web-sure" aria-labelledby="<%= id %>-title" aria-describedby="<%= id %>-lines">
   <h2 class="web-popover-title" id="<%= id %>-title"><%= question %></h2>
-  <% lines.each do |line| %>
-    <p><%= line %></p>
-  <% end %>
+  <div id="<%= id %>-lines">
+    <% lines.each do |line| %>
+      <p><%= line %></p>
+    <% end %>
+  </div>
   <%= form_with url: path, method: local_assigns.fetch(:method, :post), class: "web-form" do %>
     <button type="submit" class="web-button web-button-danger"><%= label %></button>
   <% end %>
