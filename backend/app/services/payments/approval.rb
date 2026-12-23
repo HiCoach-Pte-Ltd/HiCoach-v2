@@ -101,6 +101,8 @@ module Payments
       "Approve it by #{Copy.day_time(approve_by)}, or the #{noun == "class" ? "place is given up" : "lesson is cancelled"}."
     end
 
+    def gone_line = ("This lesson is cancelled." if @lesson.status == "cancelled")
+
     # For Home: which payment waits for the bank, and until when; or whose hold was lost, and what can happen.
     def home_line
       return lost_home_line if hold_lost?

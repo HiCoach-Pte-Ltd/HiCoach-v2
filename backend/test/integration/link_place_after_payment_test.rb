@@ -197,7 +197,7 @@ class LinkPlaceAfterPaymentTest < ActionDispatch::IntegrationTest
         assert_includes page.decline_line, "The S$80 already taken from the card comes back as 1 h of credit."
         close.call
         assert_equal [ 60, [] ], [ CreditBatch.find_by!(payer: sarah, source: "taken_early").minutes, left_over ]
-        assert_includes page.intro, "The S$80 already taken from your card came back as 1 h of credit to book with Daniel."
+        assert_includes page.intro, "The S$80 already taken from your card came back as 1 h of credit for booked or new lessons with Daniel."
         raise ActiveRecord::Rollback
       end
     end

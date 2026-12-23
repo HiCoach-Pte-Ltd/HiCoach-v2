@@ -1959,7 +1959,7 @@ if [ "${1:-}" = live ]; then
     setup) start_up; set_up_live ;;
     key) start_up; need_tools gpg; show_public_key ;;
     load) start_up; load_copy ;;
-    import) start_up; run_live_import "${3:-}" "${4:-}" ;;
+    import) start_up; run_live_import "${@:3}" ;;
     cards-list) start_up; keep_cards_list "${3:-}" ;;
     cards-lookup) start_up; look_up_cards ;;
     status) start_up; show_status ;;
