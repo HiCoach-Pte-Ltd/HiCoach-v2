@@ -128,8 +128,14 @@ module Student
       when "declined"
         Payments::TakenEarly.said(@lesson.cancellation&.reason == "another_booking_accepted" ? TAKEN_LINE : "#{coach_first_name} couldn't take this time.", @lesson, whose: whose_card)
       when "cancelled" then Payments::TakenEarly.said(cancelled_line, @lesson, whose: whose_card)
-      when "confirmed" then [ booked_by_coach_line || free_to_cancel_line, (Payments::TakenEarly.paid_line(@lesson, whose: whose_card) || booked_held_line if booked?) ].compact.join(" ").presence
+      when "confirmed" then [ booked_by_coach_line || free_to_cancel_line, *(money_lines if booked?) ].compact.join(" ").presence
       end
+    end
+
+    # What was already taken from the card for a booked lesson, and what is held on it.
+    def money_lines
+      whose = whose_card
+      [ Payments::TakenEarly.split_line(@lesson, whose: whose), Payments::TakenEarly.paid_line(@lesson, whose: whose) || booked_held_line ]
     end
 
     # Until when a request waits: at that time it lapses (Requests::Lapse).
@@ -622,7 +628,7 @@ module Student
 
       whose = whose_card
       if payment.taken_early_at
-        back = Payments::TakenEarly.minutes_paid(@lesson, payment.charged_cents, now: @now)
+        back = Payments::TakenEarly.minutes_paid(payment, @lesson, now: @now)
         return "#{Payments::TakenEarly.paid_line(@lesson, whose: whose)} If the lesson isn't booked, it comes back as " \
                "#{Copy.credits(back)} for booked or new lessons with #{coach_first_name}."
       end

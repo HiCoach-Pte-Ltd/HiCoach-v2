@@ -112,8 +112,13 @@ class LinkMoneyTakenEarlyTest < ActionDispatch::IntegrationTest
     give.(15)
     LessonLinks::Confirm.new(made, sarah, now: now, learner_name: "Sarah Koh").call
     booked = made.first_lesson.reload
-    assert_equal [ "confirmed", 60, [ [ "credited", 4000 ] ] ], [ booked.status, booked.reserved_credit_minutes, booked.card_payments.pluck(:status, :charged_cents) ]
-    # 45 min given and 30 min for the S$40, less the lesson.
+    # The 30 min she had then and the S$40 pay for the lesson; the 15 min she got since stays hers.
+    assert_equal [ "confirmed", 30, [ [ "held", 4000 ] ] ], [ booked.status, booked.reserved_credit_minutes, booked.card_payments.pluck(:status, :charged_cents) ]
+    travel_to booked.ends_at + 5.minutes
+    [ CardHoldsJob, CardChargesJob ].each(&:perform_now)
+    assert_equal [ [ "charged", 4000 ] ], booked.card_payments.reload.pluck(:status, :charged_cents)
+    assert_equal booked.fee.coach_receives_cents(4000), daniel.coach_earnings.where(lesson: booked).sum(:amount_cents)
+    assert_equal 0, LeftOverPayment.count
     assert_equal 15, Credits.balance(payer_id: sarah.id, coach_profile_id: daniel.id, sport_id: sports(:tennis).id, now: now).minutes
   end
 
@@ -125,14 +130,12 @@ class LinkMoneyTakenEarlyTest < ActionDispatch::IntegrationTest
     assert_equal [ 30, [ [ "held", 4000 ] ] ], [ made.first_lesson.reload.reserved_credit_minutes, made.first_lesson.card_payments.pluck(:status, :charged_cents) ]
   end
 
-  test "the lesson costs more than was taken: the page says the money becomes credit, and that pays its part" do
+  test "the lesson costs more than was taken: the page says the money pays its part and what the card still pays, and one press does it" do
     made = paid_early(link)
     made.first_lesson.update!(surcharge_cents: 1000, surcharge_km: 5)
-    assert_match(/\AS\$80 was already taken from your card\. It becomes credit with Daniel once you accept\. S\$90 is held on your card/, page(made).payment_line)
-    # The price has changed by then, so Sarah is asked again.
-    assert_equal "link_price_changed", assert_raises(Requests::Refused) { LessonLinks::Confirm.new(made, sarah, now: now, learner_name: "Sarah Koh", shown_cents: page(made).shown_cents).call }.code
-    assert_match(/\AThis lesson uses .+ of your credit with Daniel\. S\$.+ is held on your card when you accept\./, page(made).payment_line)
-    assert_no_match(/already taken/, page(made).payment_line)
+    assert_match(/\AS\$80 was already taken from your card\. It pays for part of this lesson once you accept\. S\$10 is held on your card/, page(made).payment_line)
+    LessonLinks::Confirm.new(made, sarah, now: now, learner_name: "Sarah Koh", shown_cents: page(made).shown_cents).call
+    assert_equal [ "confirmed", 60 ], made.first_lesson.reload.values_at(:status, :reserved_credit_minutes)
     assert_empty told
   end
 
