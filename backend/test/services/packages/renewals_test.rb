@@ -93,17 +93,19 @@ module Packages
       end
     end
 
-    # Daniel can accept the later one alone. Its fourth lesson is made after the package has renewed, and renews it again.
-    test "one weekly time asked for from two dates: the page says the most" do
+    # One request, from the first date, so Daniel can't accept the later one alone and renew it once more.
+    test "one weekly time asked for from two dates: the page says what one request takes, before and after Repeat every week" do
       with_payments do
         has([ 2, 16_000, 4, 60 ], [ 10, 72_000, 52, 600, false ])
         asked = book("2026-12-16 07:00", "2026-12-23 07:00", repeat: true)
-        assert_includes said(asked), "that takes at most S$640 from your card."
-        later = asked.call.series.max_by(&:starts_on)
-        accept(later)
-        travel_to t("2026-12-17 09:00")
-        perform_enqueued_jobs(only: RenewPackageJob) { Series::Extend.new(later.reload, now: Time.current).call }
-        assert_equal [ 16_000 ] * 2, paid
+        line = "Your package renews each time its credit is used up: S$160 is then taken from your card."
+        assert_equal line, said(asked)
+        assert_equal line, Student::BookingPage.new(daniel, lisa, now: Time.current).weekly_renewal_line(book("2026-12-16 07:00", "2026-12-23 07:00")),
+                     "the app's question, before a yes"
+        series = asked.call.series.sole
+        accept(series)
+        assert_equal [ "2026-12-16", "2026-12-23", "2026-12-30", "2027-01-06" ], series.lessons.order(:starts_at).map { _1.starts_at.to_date.to_s }
+        assert_equal [ 16_000 ], paid
       end
     end
 

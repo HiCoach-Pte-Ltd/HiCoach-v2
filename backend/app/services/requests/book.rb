@@ -85,7 +85,7 @@ module Requests
     def self.earliest(coach_profile, now) = now + coach_profile.minimum_notice_hours.hours
 
     # Of starts picked at the same time of the week (two Wednesdays, 7:00 am), the earliest: a weekly lesson from it
-    # is on the later dates too, and the coach could accept only one of two. runs: [[starts_at, ends_at]], earliest first.
+    # is on the later dates too, and the coach could accept only one of two. runs: [[starts_at, anything]], earliest first.
     def self.once_a_week(runs) = runs.uniq { |starts_at, _| starts_at.in_time_zone.strftime("%u %H:%M") }
 
     # What a list of coaches loads first, so that open? and coach_sports read nothing more for each coach.
@@ -291,7 +291,7 @@ module Requests
     # coach can't accept (AcceptSeries#first_weeks). They take it at once, whichever day the coach accepts, when even
     # the last of them would be made today; several weekly times are accepted one by one.
     def first_weeks_renewals
-      lessons = planned
+      lessons = self.class.once_a_week(planned.map { [ _1.starts_at, _1 ] }).map(&:last)
       weeks = apart_each_week(first_weeks(lessons))
       minutes = weeks.sum { |lesson, made| Credits::Settle.wanted_minutes(lesson) * made.size }
       last_first = weeks.map { |lesson, _| lesson.starts_at.in_time_zone.to_date }.max
