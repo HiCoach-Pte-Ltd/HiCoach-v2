@@ -70,6 +70,7 @@ class WebPasswordResetPagesTest < ActionDispatch::IntegrationTest
     assert_no_emails { ask("nobody@example.sg") }
     assert_select "h1", "Set a new password"
     assert_match "If nobody@example.sg has a HiCoach password", css_select(".web-lines p").first.text
+    assert_select "p", /No email after a few minutes\?.*write to hello@hicoach\.app\./m
   end
 
   test "a wrong code and a short password come back to the form with the reason" do
