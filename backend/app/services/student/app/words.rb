@@ -4,8 +4,11 @@ module Student
     # than hicoach.app's sentences, and the same on every screen.
     module Words
       # "Tennis with Daniel": the sport and the coach, or the lesson's own title in place of the sport. A
-      # weekly lesson is named the same way.
-      def self.lesson(record) = with_coach(record.title.presence || record.sport.name, record.coach_profile)
+      # weekly lesson is named the same way. Asked for as a group class, it is "Tennis group class with Daniel".
+      def self.lesson(record)
+        name = record.for_class? ? Coach::LessonDetailLines.title(record) : record.title.presence || record.sport.name
+        with_coach(name, record.coach_profile)
+      end
 
       def self.group_class(group_class) = with_coach(group_class.shown_title, group_class.coach_profile)
 

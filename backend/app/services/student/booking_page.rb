@@ -550,7 +550,7 @@ module Student
     def self.sent(coach_profile, made, weekly:, card:)
       coach = Copy.first_name(coach_profile.user.name)
       what = weekly ? "weekly booking" : "booking"
-      lesson = made.many? ? "each lesson" : "the lesson"
+      lesson = "#{made.many? ? 'each' : 'the'} #{made.first.for_class? ? 'class' : 'lesson'}"
       { "title" => made.many? ? "#{made.size} #{what}s sent" : "#{what.capitalize} sent",
         "line" => "#{coach} has to accept before #{lesson} is confirmed. You'll be told when #{coach} answers.",
         "steps" => steps(card: card) }
