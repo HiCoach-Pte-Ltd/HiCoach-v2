@@ -116,6 +116,14 @@ class AdminGroupClassPagesTest < ActionDispatch::IntegrationTest
     assert_equal [ "Lost the place: Airwallex couldn't be reached to hold the money" ], rows("places").map { _1[2] }
   end
 
+  test "a place lost because its payment wasn't approved in time says that" do
+    group_class = make_class(starts_at: "2026-12-14T08:00:00+08:00")
+    group_class.places.create!(learner: learners(:marcus), payer: users(:marcus), status: "cancelled", cancelled_reason: "not_approved", cancelled_at: now)
+    sign_in_staff
+    open_page(group_class)
+    assert_equal [ "Lost the place: the payment wasn't approved with the bank in time" ], rows("places").map { _1[2] }
+  end
+
   test "a card that said no, and money given back" do
     group_class = make_class(starts_at: "2026-12-14T08:00:00+08:00")
     owing, back = %i[marcus priya].map { |name| group_class.places.create!(learner: learners(name), payer: users(name), status: "confirmed") }

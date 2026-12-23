@@ -276,7 +276,7 @@ was a yes to writing these down. The steps marked "Joshua's own step" are his to
 
 | Question | Decided | State |
 |---|---|---|
-| Q12, the code on GitHub | Make it private before the live server opens | Joshua's own step (`docs/deploy/live.md`, step 4) |
+| Q12, the code on GitHub | Make it private before the live server opens | Joshua's own step (`docs/deploy/live.md`, step 3) |
 | #670, the website fixes | Publish them on hicoach.app | Joshua's own step: he merges it, and merging puts it live |
 | M8, a HiCoach promo code | HiCoach pays at most S$80 for each use | Built (#908) |
 | M113, a week charged because of a late holiday | Another time for it costs the full price again, unless the coach waives one of the two charges | As built |
