@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:dio/dio.dart' show RequestOptions, ResponseBody;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart'
     show
@@ -45,9 +46,13 @@ class _Pages implements Sharing {
 }
 
 /// The sign-in screen on a phone, signed out, with [pages] for its browser.
-Future<void> _signIn(WidgetTester t, _Pages pages) async {
+Future<void> _signIn(
+  WidgetTester t,
+  _Pages pages, {
+  Size size = const Size(390, 844),
+}) async {
   t.view
-    ..physicalSize = const Size(390, 844)
+    ..physicalSize = size
     ..devicePixelRatio = 1;
   addTearDown(t.view.reset);
   await TestApp(
@@ -85,6 +90,22 @@ void testOn(
 }
 
 void main() {
+  testWidgets('the headline keeps its words whole on a small phone with text '
+      'twice the size', (t) async {
+    t.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    await _signIn(t, _Pages(), size: const Size(320, 640));
+    for (final line in ['Your lessons.', 'Your business.', 'Full control.']) {
+      final paragraph = t.renderObject<RenderParagraph>(find.text(line));
+      final boxes = paragraph.getBoxesForSelection(
+        TextSelection(baseOffset: 0, extentOffset: line.length),
+      );
+      expect(boxes.map((b) => b.top).toSet(), hasLength(1), reason: line);
+      expect(t.getRect(find.text(line)).right, lessThanOrEqualTo(320 - 24));
+    }
+    expect(t.takeException(), isNull);
+  });
+
   testOn(TargetPlatform.iOS, 'sign in screen matches the design copy', (
     t,
   ) async {
