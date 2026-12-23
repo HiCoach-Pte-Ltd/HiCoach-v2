@@ -13,6 +13,9 @@ module Reviews
   # false, or the form's "1" or "0". Not sent (an older app) keeps a review as it was, so a change made there
   # never puts the name back; a first review then shows the name.
   #
+  # changed: which of "stars", "words" and "anonymous" the person changed on their screen; the others stay as they are
+  # now, as another phone or tab may have changed them since (nil: all). An older page never puts the name back.
+  #
   # The notice of an anonymous review says "A student", and holds neither the author's name nor their id,
   # only writer_mark. A review that turns anonymous takes both out of the notice the coach was sent earlier.
   #
@@ -26,7 +29,7 @@ module Reviews
     STARS_LINE = "Pick 1 to 5 stars.".freeze
     WORDS_LINE = "Keep your review to #{Review::WORDS_MAX} characters.".freeze
 
-    def self.call(author:, coach:, stars:, words:, now:, anonymous: nil)
+    def self.call(author:, coach:, stars:, words:, now:, anonymous: nil, changed: nil)
       raise Requests::Refused.new("review_not_allowed", Reviews.not_yet(coach)) unless Allowed.call(author: author, coach: coach, now: now)
 
       stars = Integer(stars.to_s, exception: false) unless stars.is_a?(Integer)
@@ -52,7 +55,10 @@ module Reviews
           end
         end
         made = review.previously_new_record?
-        review.update!(stars: stars, words: words, anonymous: anonymous.nil? ? review.anonymous : anonymous) unless made
+        unless made
+          sent = { stars: stars, words: words, anonymous: anonymous.nil? ? review.anonymous : anonymous }
+          review.lock!.update!(changed.is_a?(Array) ? sent.select { |field, _| changed.include?(field.to_s) } : sent)
+        end
         ReviewModeration.where(author_id: author.id, coach_profile_id: coach.id, review_id: nil).update_all(review_id: review.id) if made
         forget_name(coach, author) if review.anonymous?
         tell(coach, author, review) if made && !review.hidden?
