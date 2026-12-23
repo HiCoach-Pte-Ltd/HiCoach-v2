@@ -25,10 +25,12 @@ advertising.
 | Chat between a student and a coach | Emails or Text Messages | Other in-app messages | Optional |
 | A coach's profile photo and showcase video; a photo sent with a disagreement | Photos or Videos | Photos, Videos | Optional |
 | A PDF sent with a disagreement | Other User Content | Files and docs | Optional |
-| Reviews, notes, reports, a coach's profile | Other User Content | Other user-generated content | Optional |
+| Reviews, notes, reports, a coach's profile, what a coach writes about a class, what each side writes when they disagree | Other User Content | Other user-generated content | Optional |
 | Busy times from Apple Calendar: start and end only, iPhone only | Other Data Types | None: the Android app doesn't read the phone's calendar | Optional |
 | A child's year of birth | Other Data Types | Other info | Only to add a child |
-| When the person last used HiCoach | Product Interaction | App interactions | Yes |
+| When the person last used HiCoach; when and how they signed in or set a new password (kept 1 year) | Product Interaction | App interactions | Yes |
+| The coaches a student keeps as favourites | Product Interaction | App interactions | Optional |
+| Someone a coach invites: the name and WhatsApp number the coach types. Kept until they join the coach, or 90 days | Name, Phone Number | Name, Phone number | Optional |
 | The phone's address for notices (Firebase's token), its kind and the app's version | Device ID | Device or other IDs | Only with notices on |
 | Crash reports: **not today**. Only once section N of `joshua-steps.md` is done; not linked to the person | Crash Data | Crash logs | Yes, then |
 
@@ -56,7 +58,7 @@ App Store Connect → HiCoach → **App Privacy → Data Types → Edit**. The a
 
 | Group | Tick | Leave empty, and why |
 | --- | --- | --- |
-| Contact Info | Name, Email Address, Phone Number, Physical Address | Other User Contact Info: none |
+| Contact Info | Name, Email Address, Phone Number, Physical Address | Other User Contact Info: none. An invited person's number is under Phone Number |
 | Health & Fitness | | None asked for |
 | Financial Info | Payment Info | Credit Info: none. Other Financial Info: see the questions below |
 | Location | | The app never asks where the phone is |
@@ -118,8 +120,9 @@ Play Console → HiCoach → **Policy → App content → Data safety → Manage
 
 1. **The privacy policy says nothing about how long data is kept, or how to ask for it to be deleted.** Apple's guideline
    5.1.1(i) asks for both. Words to agree or change: `privacy-policy-proposal.md`.
-2. **The policy doesn't name** a child's year of birth, a coach's bank account, the phone's address for notices, or when a
-   person last used HiCoach. Both forms do.
+2. **The policy doesn't name** a child's year of birth, a coach's bank account, the phone's address for notices, when a
+   person last used HiCoach, the coaches they keep as favourites, or the name and number a coach types to invite someone who isn't on
+   HiCoach yet. Both forms do.
 3. **Airwallex's analytics.** Search results quoting Airwallex say that a business must tell its customers that Airwallex
    collects this data, and link to Airwallex's policy. HiCoach's policy names Airwallex only as the holder of card numbers.
 4. **A coach's earnings and withdrawals.** HiCoach works them out itself; the coach doesn't type them in. Are they "Other

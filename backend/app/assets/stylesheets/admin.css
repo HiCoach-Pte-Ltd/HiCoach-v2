@@ -7,6 +7,13 @@
 /* Nothing typed (a long name, a note without spaces) widens the page. */
 body.admin { margin: 0; min-height: 100vh; background: var(--paper-2); color: var(--ink); font: 400 15px/1.5 var(--font-body); overflow-wrap: break-word; }
 
+/* The first stop for the keyboard: straight to the page's own content, past the bar's links. */
+.admin-skip {
+  position: absolute; z-index: 20; left: var(--space-2); top: var(--space-2); padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md); background: var(--paper); color: var(--ink); font-weight: 600; transform: translateY(-200%);
+}
+.admin-skip:focus { transform: none; }
+
 .admin-bar {
   display: flex; align-items: center; gap: var(--space-6); flex-wrap: wrap;
   padding: var(--space-3) var(--space-6); background: var(--ink); color: var(--white);
@@ -101,6 +108,11 @@ body.admin { margin: 0; min-height: 100vh; background: var(--paper-2); color: va
 .admin-table th, .admin-table td { text-align: left; padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--line); vertical-align: top; }
 .admin-table th { font-size: 14px; font-weight: 600; color: var(--grey); background: var(--paper-2); }
 .admin-table tr:last-child td { border-bottom: 0; }
+/* The line on top of the phone apps, as the app draws it (App versions). */
+.admin-app-line {
+  max-width: 390px; min-height: 44px; margin: var(--space-2) 0; padding: var(--space-3) var(--space-4);
+  background: var(--gold-tint); border-bottom: 1px solid var(--gold-soft); font-weight: 600; overflow-wrap: anywhere;
+}
 .admin-table-title { font: 600 15px var(--font-body); margin: 0; }
 .admin-table + .admin-hint, .admin-table-scroll + .admin-hint, .admin-table-scroll + form { margin-top: var(--space-3); }
 /* A second table in the same card (Phone notices: the phones, then the pushes) starts clear of the first. */
@@ -109,6 +121,8 @@ body.admin { margin: 0; min-height: 100vh; background: var(--paper-2); color: va
 .admin-table-scroll { overflow-x: auto; }
 /* What people wrote, or a sentence of HiCoach's, keeps a readable width in there: squeezed further, its words break in the middle. */
 .admin-table-scroll .admin-text, .admin-table-scroll .admin-words { min-width: 14rem; }
+/* A day and time in a list with many columns: two lines, not five. */
+.admin-table-scroll .admin-when { min-width: 9.5rem; }
 /* On a phone a row of a list is a block of its own, one line for each column with the column's name beside it, so what to do
    and by when is seen without scrolling sideways. The layout's script names the cells (is-stacked); without it, and on
    paper, the table scrolls as before. */
@@ -163,7 +177,6 @@ body.admin { margin: 0; min-height: 100vh; background: var(--paper-2); color: va
 .admin-field { max-width: 100%; }
 .admin-field input[type="file"] { min-width: 0; max-width: 100%; }
 .admin-field textarea { width: 100%; min-width: 0; resize: vertical; }
-.admin-field input:focus, .admin-field textarea:focus { outline: 2px solid var(--emerald-500); outline-offset: 1px; }
 /* On a phone there is less than 320px: the box takes the page's width, or its card's. */
 @media (max-width: 640px) {
   .admin-field { width: 100%; }

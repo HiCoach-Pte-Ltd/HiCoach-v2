@@ -75,6 +75,17 @@ class AdminPhoneNoticesTest < ActionDispatch::IntegrationTest
     assert_equal "Something new", Admin::NoticeNames.of("something_new")
   end
 
+  test "a push that was too late to be useful says it wasn't sent" do
+    PushMessage.create!(user: users(:priya), push_device: give_phone(users(:priya)),
+                        notification: Notification.create!(user: users(:priya), kind: "reschedule_proposed"),
+                        kind: "reschedule_proposed", title: "Daniel asked to move a lesson",
+                        body: "Daniel asked to move your lesson.", address: "/my/lessons/1", alarm: false, outcome: "expired")
+
+    get "/admin/students/#{users(:priya).id}"
+
+    assert_equal "Not sent: it was too late to be useful", cells("#pushes").sole.last
+  end
+
   test "a push recorded only says nothing left the server" do
     phone = give_phone(users(:priya))
     PushMessage.create!(user: users(:priya), push_device: phone, notification: Notification.create!(user: users(:priya), kind: "reschedule_proposed"),

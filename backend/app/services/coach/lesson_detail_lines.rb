@@ -14,7 +14,7 @@ module Coach
     def self.make_up(lesson)
       return unless lesson.make_up?
 
-      "Instead of #{Copy.first_name(lesson.learner.name)}'s #{Copy.day(lesson.make_up_usual_starts_at)} lesson, which was skipped."
+      "Instead of #{Copy.first_name(lesson.learner.name)}'s #{Copy.day(SkippedWeeks.made_up_starts_at(lesson))} lesson, which was skipped."
     end
 
     # How the lesson is paid, by its state. A code that takes the whole price is "Nothing to pay", so the row is
@@ -181,23 +181,37 @@ module Coach
 
     # What a reschedule request covers: one series lesson ("This lesson only.", "The series stays on
     # Saturdays.", the day the week's pattern has, during a period the period's), a period ("These
-    # weeks: Sat 12 Dec – Sat 2 Jan.", from this lesson's usual date, which a move doesn't change) or
-    # this and all future lessons, then the weeks it skips (usual dates). Nothing for a one-off lesson.
+    # weeks: Sat 12 Dec – Sat 2 Jan.", the days of the pattern, which moving one lesson doesn't change) or
+    # this and all future lessons, then the weeks it skips. Last, while it waits for the
+    # coach, what the student wrote with it; that is all a one-off lesson has.
     # While the coach's request waits for the student, the rest of the Reschedule-sent wording: what
     # stands until the student answers, and what happens either way (waiting_for_student).
-    def self.reschedule(request, lesson, skipped_dates, payment:, waiting_for_student:)
+    def self.reschedule(request, lesson, payment:, waiting_for_student:)
       pattern = RescheduleLines.pattern_start(lesson)
       lines =
         case request.scope
-        when "until" then [ "These weeks: #{Copy.day(lesson.series_usual_starts_at)} – #{Copy.day(request.until_on)}." ]
+        when "until" then [ "These weeks: #{Copy.day(pattern)} – #{Copy.day(RescheduleLines.week_start(lesson, request.until_on))}." ]
         when "all_later" then [ RescheduleLines::ALL_LATER ]
         else pattern ? [ "This lesson only.", "The series stays on #{Copy.weekday_plural(pattern.to_date.cwday)}." ] : []
         end
-      lines << "Skipped: #{skipped_dates.map { Copy.day(_1) }.join(', ')}." if skipped_dates.any?
+      lines = [ *lines, skipped(request), note(request) ].compact
       lines << offered_line(request, payment) if waiting_for_student && request.several_times?
       lines.concat(waiting_lines(request, lesson, pattern, payment)) if waiting_for_student
       lines
     end
+
+    # The weeks a change leaves out: "Skipped: Sat 26 Dec, Sat 2 Jan."; nil for none.
+    def self.skipped(request)
+      weeks = request.reschedule_request_weeks.select { _1.choice == "skip" }.map { RescheduleLines.changed_week(request, _1) }.sort
+      "Skipped: #{weeks.map { Copy.day(_1) }.join(', ')}." if weeks.any?
+    end
+
+    # "Lisa's note: Football on Saturdays", whoever of the family asked, as on the Requests list; nil once answered.
+    def self.note(request)
+      text = request.student_note_for_coach.presence if request.status == "waiting"
+      "#{Copy.first_name(request.requested_by.name)}'s note: #{text}" if text
+    end
+    private_class_method :note
 
     # "Lisa picks one of the 3 times you offered." (the times themselves are in reschedule.times)
     def self.offered_line(request, payment)
@@ -304,8 +318,13 @@ module Coach
 
     # "Answer by midnight. If you don't, the lesson is cancelled and you aren't paid."
     def self.no_show_answer_by(report)
-      paid = " and you aren't paid" unless Cancellations::Rules.free?(report.lesson) || report.lesson.paid_in_old_app
-      "Answer by #{report.answer_by_words}. If you don't, the lesson is cancelled#{paid}."
+      "Answer by #{report.answer_by_words}. If you don't, the lesson is cancelled#{no_show_unpaid(report.lesson, on: report.answer_by)}."
+    end
+
+    # Nothing for a lesson that costs nothing, one paid for in the old app, or one whose credit pays the coach anyway.
+    # on: when the lesson is cancelled.
+    def self.no_show_unpaid(lesson, on:)
+      " and you aren't paid" unless Cancellations::Rules.free?(lesson) || lesson.paid_in_old_app || Credits.expired_pays_coach?(lesson, on: on)
     end
 
     # "Chloe didn't show up. You recorded it on Sat 12 Dec, 11:20 am."
