@@ -600,7 +600,7 @@ class RefundInfo {
 
   final int? waivedMinutes;
 
-  /// "Given back Sat 12 Dec: Marcus gets 30 min of credit."
+  /// "Given back Sat 12 Dec: 0.5 credits refunded to Marcus."
   final String? waivedLine;
   final WaiverInfo? waiver;
 

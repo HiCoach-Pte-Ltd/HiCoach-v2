@@ -15,8 +15,11 @@ module Student
     # title and who: the app's words ("Tennis with Daniel", "Chloe"; App::Words), as on Home and Lessons.
     # id and path: the lesson and its own page. class_id and path: a class and the page that says it has ended and
     # what was paid; nil for one with no page to show (class_page).
-    # cost: "S$80", "1 h of credit" or "Cancelled" (PaymentLine#short), or nil. The lesson's page has the whole line.
-    Item = Data.define(:id, :class_id, :when_line, :title, :who, :cost, :path)
+    # cost: "S$80", "1 credit used, 9 left" or "Cancelled" (PaymentLine#short), or nil. The lesson's page has the whole line.
+    Item = Data.define(:id, :class_id, :when_line, :title, :who, :cost, :path) do
+      # What credit paid is too long to stand beside the lesson: it goes under it.
+      def cost_under? = cost.to_s.match?(/credit|\. /)
+    end
     Month = Data.define(:name, :items)
 
     # Cancelled while it still waited for an answer: a lesson link the coach took back, or a request
