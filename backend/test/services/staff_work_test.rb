@@ -63,20 +63,18 @@ class StaffWorkTest < ActiveSupport::TestCase
     dispute("dst_3", respond_by: t("2026-12-15 17:00"), status: "CHALLENGED")
     CardRefund.create!(card_payment: payment, amount_cents: 4321, status: "failed")
     UnpaidCharge.create!(lesson: lessons(:chloe_today), payer: users(:lisa), amount_cents: 8765, reason: "declined")
-    payouts = Payouts::List.due_count(Time.current)
-    assert_operator payouts, :>, 0
+    withdrawals(:daniel_last_sunday).update!(status: "requested")
 
     2.times { assert_emails(1) { morning } }
     assert_equal "HiCoach: work is waiting", last.subject
     [ "2 bank disputes need HiCoach's answer. The earliest date to answer by is Thu 17 Dec, 5:00 pm. Open the list: #{WebAddress.base}/admin/disputes",
       "1 card refund didn't go through. Open the list: #{WebAddress.base}/admin/disagreements",
-      "#{payouts} #{payouts == 1 ? "payout waits" : "payouts wait"} to be approved. Open the list: #{WebAddress.base}/admin/payouts",
+      "1 payout waits to be approved. Open the list: #{WebAddress.base}/admin/payouts",
       "1 case is on Unpaid. Open the list: #{WebAddress.base}/admin/unpaid_lessons" ].each { assert_includes words, _1 }
-    [ "Priya", "Lisa", "Daniel", "S$", "87.65", "43.21" ].each { assert_not_includes last.to_s, _1 }
+    [ "Priya", "Lisa", "Daniel", "S$", "87.65", "43.21", "5,034" ].each { assert_not_includes last.to_s, _1 }
   end
 
   test "nothing waiting means no email in the morning, and a disagreement alone doesn't send one" do
-    Withdrawal.to_send.update_all(paid_on: Date.current + 7)
     disagreement(:priya_done, "Short")
     assert_no_emails { morning }
   end
