@@ -215,7 +215,7 @@ module Coach
     # The card of a series week that has no lesson yet: the lesson it would be.
     def not_made_card(item)
       LessonCard.card(id: nil, starts_at: item.starts_at, ends_at: item.ends_at, learner: item.learner, payer: item.payer,
-                      location_name: item.series.location_name, private_note: nil, status: "confirmed", late_cancellation: false,
+                      location_name: item.series.location_name, location_detail: item.series.location_detail, private_note: nil, status: "confirmed", late_cancellation: false,
                       series: { weekday: Series::Occurrences.new(item.series).pattern_start(item.usual_starts_at).to_date.cwday }, reschedule: nil)
     end
 

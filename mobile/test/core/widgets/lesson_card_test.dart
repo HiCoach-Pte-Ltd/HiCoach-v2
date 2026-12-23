@@ -34,6 +34,12 @@ void main() {
     expect(find.text('Every Sat'), findsOneWidget);
   });
 
+  testWidgets('the court or meeting point is on the card', (t) async {
+    final court = lesson({'place_line': 'Farrer Park Tennis Centre · Court 3'});
+    await t.pumpWidget(wrap(HcLessonCard(lesson: court)));
+    expect(find.text('Farrer Park Tennis Centre · Court 3'), findsOneWidget);
+  });
+
   // Coach screens audit, finding 25: Emerald words read as a link.
   testWidgets('the series mark is grey', (t) async {
     await t.pumpWidget(wrap(HcLessonCard(lesson: chloe)));

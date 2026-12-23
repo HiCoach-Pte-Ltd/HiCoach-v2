@@ -13,6 +13,9 @@ module Payments
   class HoldFailed
     SERIES_LIMIT = 3
 
+    # Whether a lesson this cancelled had no card to try. A hold that was tried left a CardPayment, whatever became of it.
+    def self.no_card?(lesson) = lesson.card_payments.none?
+
     def initialize(lesson, now:, by: nil)
       @lesson = lesson
       @by = by
