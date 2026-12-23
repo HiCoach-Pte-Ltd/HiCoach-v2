@@ -3036,6 +3036,7 @@ The money line where the points above are silent (Recommended: Claude's choice, 
 - Before a start is picked, or without JavaScript: "The price of a lesson in the next 6 days is held on your card, not taken. Free to cancel until 24 hours before." While payments are off (the test site) nothing is held, so the line is only the cancelling.
 - A coach whose free cancelling ends the night before: "Free to cancel until 8 pm the night before."
 - A lesson already past its free cancelling says so instead: "This lesson is less than 24 hours away: once Daniel accepts, you pay for it even if you cancel." With later lessons too, or weekly: "The first lesson is less than 24 hours away: (the same). Later ones are free to cancel until 24 hours before." It isn't said of a lesson that costs nothing, and the app's weekly question says it too. (Recommended: Claude's choice, 23 Dec 2026; the rule is the settled one.)
+- A lesson link says the same before the student accepts, in the app and on hicoach.app, by the free cancelling the lesson was sent with: "Free to cancel until 24 hours before.", or "This lesson is less than 24 hours away: once you accept, you pay for it even if you cancel." It says nothing about cancelling a lesson that has started. (Recommended: Claude's choice, 23 Dec 2026)
 - With a group class picked, "Place" says "Needed for a class" until a place is set, and opens.
 
 The phone app's booking (the server's part built 12 Dec 2026; Recommended: Claude's choice, 12 Dec 2026, for Joshua to change):

@@ -298,8 +298,7 @@ module Requests
     # they are paid for once the coach accepts, for the money line. 0 when none of those would cost anything, and
     # while the request would be refused.
     def late_to_cancel
-      late = planned.select { _1.cancellation_window_closes_at < @now }
-      late.any? { _1.reserved_credit_minutes.positive? || Lessons::Payment.new(_1, now: @now).no_trip_card_cents.positive? } ? late.size : 0
+      Student::CancelLine.late(planned, now: @now)
     rescue Refused
       0
     end
