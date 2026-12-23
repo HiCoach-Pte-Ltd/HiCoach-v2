@@ -184,7 +184,7 @@ in a browser; not tried on a real phone yet.
 Before you start: the newer version must already be out in that store for everyone. If it is still in
 review or in a staged rollout, people are told to update to a version they can't get.
 
-1. Open the admin panel (`https://admin.hicoach.app/admin` once the live site is up; on the test site, the
+1. Open the admin panel (`https://admin.hicoach.app` once the live site is up; on the test site, the
    test site's address followed by `/admin`) and sign in with your HiCoach Google account.
 2. Press **App versions** in the bar at the top.
 3. You see two boxes, **iPhones** and **Android phones**. Each lists the versions people are signed in
@@ -318,7 +318,7 @@ Codemagic variable and make a new build.
 
 ### O. The store release of v2 (about 1 hour of forms, then the stores' reviews)
 
-Do this once the live v2 server is up, before cutover night: the plan is to send v2 to both stores early and
+Do this once the live v2 server is up (`docs/deploy/live.md`, steps 1 to 10), before cutover night: the plan is to send v2 to both stores early and
 hold its release until that night (`docs/requirements.md`, "Cutover plan"). Apple's rules were read on Apple's
 own site on 23 Dec 2026. App Store Connect and Play Console need a sign-in, and Google's help pages are blocked
 from Claude's machine, so **no button or page name in this section was checked on the screen**. If one isn't
@@ -346,7 +346,7 @@ What has to be true first. Each is Claude's to build or yours to decide, not a f
      HiCoach's other passwords. Never put them in a chat or in the code.
    - Tell Claude when the live server is up. The command reads the passwords from Google Cloud's Secret Manager
      (`REVIEW_COACH_PASSWORD` and `REVIEW_STUDENT_PASSWORD`), and the names there depend on how the live server is
-     set up, so Claude gives you the paste for that then, as for the test site's keys.
+     set up: the paste is in `docs/deploy/live.md`, step 8.
    - The sign-ins it makes are `coach@app-review.example` (Coach Sample) and `student@app-review.example` (Student
      Sample). Nobody can own an address that ends in `.example`, and HiCoach never emails these two. The coach isn't
      in Find a coach; someone who has the address of the coach's page can still open it.
