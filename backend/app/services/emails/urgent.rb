@@ -9,6 +9,7 @@ module Emails
   #   lesson_unpaid          the lesson went ahead and isn't paid for
   #   lesson_card_missing    a card that didn't move from the old app: add one, or the lesson is
   #                          cancelled (Payments::CardGrace); emailed even when the push reached a phone
+  #   card_stopped           HiCoach can't charge the saved card any more: add one, or what is booked is lost (UrgentCard)
   #   class_needs_approval, class_place_lost, class_unpaid   the same for a place in a group class
   #                          (UrgentClass)
   #   class_place_given, class_place_missed   a class's waiting list gave them a place, which they pay
@@ -24,12 +25,12 @@ module Emails
   # Nor someone the push of the same notice reached (slice 8, piece 11; spec, "Slice 8's choices"): a
   # person with a phone that allows notifications gets the email only after the push has had its
   # PUSH_WAIT, and none if it reached a phone (Push.reached?). Someone with no such phone is emailed at
-  # once, as before. This covers only the 14 kinds above (KINDS, UrgentClass::KINDS, PACKAGE_KINDS).
+  # once, as before. This covers only the kinds above (KINDS, UrgentClass::KINDS, PACKAGE_KINDS).
   # Price emails (Emails::PriceChange) still go to everyone, since they come "on top of the notice in the
   # app", and so do the sign-in code, password reset code and password changed emails (CodeMailer), which
   # are no notices.
   class Urgent
-    KINDS = %w[lesson_needs_approval lesson_hold_failed lesson_hold_lost lesson_unpaid lesson_card_missing].freeze
+    KINDS = %w[lesson_needs_approval lesson_hold_failed lesson_hold_lost lesson_unpaid lesson_card_missing card_stopped].freeze
     # Emailed at once even to someone whose phone the push reaches: "Cards that don't transfer" asks
     # for a push and an email both (spec, "Slice 8's choices").
     BOTH = %w[lesson_card_missing].freeze
@@ -87,6 +88,7 @@ module Emails
 
     def self.wanted?(notification)
       return package_wanted?(notification) if PACKAGE_KINDS.include?(notification.kind)
+      return Emails.reminds?(notification.user) if notification.kind == Payments::CardStopped::KIND
 
       about = UrgentClass::KINDS.include?(notification.kind) ? UrgentClass.place(notification) : notification.lesson
       user = notification.user
@@ -109,6 +111,7 @@ module Emails
       when "lesson_card_missing"
         Lesson.where(id: notification.data["lessons"]&.pluck("id") || notification.lesson_id).none? { needs_money?(_1, now) }
       when "lesson_unpaid" then notification.lesson&.unpaid_charge&.paid? || false
+      when Payments::CardStopped::KIND then UrgentCard.settled?(notification, now)
       when *UrgentClass::KINDS then UrgentClass.settled?(notification, now)
       when *PACKAGE_KINDS then bought_since?(notification)
       else false
@@ -133,6 +136,8 @@ module Emails
       if PACKAGE_KINDS.include?(notification.kind)
         return notification.kind == "package_renewal_declined" ? package_declined(notification.data) : package_approve(notification.data)
       end
+
+      return UrgentCard.new(notification).message if notification.kind == Payments::CardStopped::KIND
 
       (UrgentClass::KINDS.include?(notification.kind) ? UrgentClass : self).new(notification).message
     end

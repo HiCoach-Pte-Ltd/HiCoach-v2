@@ -29,7 +29,7 @@ module Emails
 
     def self.in_class?(place, now) = place&.status == "confirmed" && to_come?(place.group_class, now)
     def self.to_come?(group_class, now) = group_class.status == "open" && group_class.starts_at > now
-    private_class_method :in_class?, :to_come?
+    private_class_method :to_come?
 
     def initialize(notification)
       @notification = notification
