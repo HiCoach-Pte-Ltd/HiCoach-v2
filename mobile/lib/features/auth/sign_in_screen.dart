@@ -64,6 +64,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     String? message;
     GooglePasswordNeeded? passwordNeeded;
     EmailCodeNeeded? codeNeeded;
+    AdultNeeded? adultNeeded;
     try {
       if (provider == _Provider.google) {
         await session.signInWithGoogle();
@@ -74,6 +75,8 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
       passwordNeeded = e;
     } on EmailCodeNeeded catch (e) {
       codeNeeded = e;
+    } on AdultNeeded catch (e) {
+      adultNeeded = e;
     } on ApiError catch (e) {
       message = switch (e.code) {
         // The second and third come from asking for an emailed code.
@@ -113,6 +116,14 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
       );
       if (startAgain != null && mounted) {
         setState(() => _message = startAgain);
+      }
+    } else if (adultNeeded != null) {
+      final refused = await context.push<bool>(
+        Routes.signInAdult,
+        extra: adultNeeded,
+      );
+      if (refused == true && mounted) {
+        setState(() => _message = "$name sign-in didn't work. Try again.");
       }
     }
   }

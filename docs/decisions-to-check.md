@@ -78,7 +78,6 @@ works, for the ones that have a recommendation.
 
 | Number | The question | Recommended |
 |---|---|---|
-| Q17 | How does HiCoach find out that someone is 18? | They tick "I'm 18 or over" when they sign up |
 | Q3 | Only standard encryption, as you told Apple for the old app? | None: only you can confirm it |
 | Q8 | Say "reports" in general in the retention list and on the closing screen? | Yes |
 | Q9 | Add Apple's code to the retention list, so that the key can be set? | Yes |
@@ -873,6 +872,7 @@ Nothing is waiting here now.
   Today nobody is asked. The choices: a tick at sign-up, "I'm 18 or over", and someone who can't tick it reads that a
   parent makes the account and adds them; or a birth date, which HiCoach would then have to keep safe and name in the
   privacy policy. People can say something untrue in both. Recommended: the tick.
+  Answered: the tick, as recommended. Built. The terms still name no age.
 - **Q16. The old app's students under 18.** 120 students there are under 18. Some have their own login, and some may be a
   parent who typed the child's birthday. The import moves them like anyone else until you choose:
   1. The login becomes the parent's. At the first sign-in HiCoach asks for a parent, who says that they are 18 or over and
