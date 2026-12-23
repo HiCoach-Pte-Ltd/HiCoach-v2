@@ -15,6 +15,7 @@
     var status = document.getElementById("<%= id %>-status");
     if (!button || !window.fetch || !window.Promise) return;
     button.hidden = false; // without JavaScript it does nothing, and the page says so instead
+    hicoachKeepFocus(button, box);
     var path = button.getAttribute("data-path");
     var back = button.getAttribute("data-return") || path;
     var shown = button.getAttribute("data-shown-cents");

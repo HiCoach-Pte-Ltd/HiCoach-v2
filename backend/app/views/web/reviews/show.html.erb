@@ -21,7 +21,7 @@
       </div>
     <% end %>
     <% if @error %>
-      <p class="web-error" role="alert"><%= @error %></p>
+      <p class="web-error" id="review-error" role="alert"><%= @error %></p>
     <% end %>
     <%# Stars and words as typed when a save was refused, else as saved. %>
     <% stars = @error ? @stars : review&.stars %>
@@ -29,7 +29,7 @@
     <%= form_with url: @page.path, method: review ? :patch : :post, class: "web-box web-review" do %>
       <%# Five radio buttons, each a star with its count for screen readers ("4 stars"). The stars up to the one
           picked are filled, the rest outlined, so the choice never rests on colour alone. %>
-      <fieldset class="web-stars">
+      <fieldset class="web-stars"<%= ' aria-describedby="review-error"'.html_safe if @error && stars.blank? %>>
         <legend class="web-label"><%= Student::ReviewPage::STARS_LEGEND %></legend>
         <div class="web-stars-row">
           <% @page.star_choices.each do |value, said| %>

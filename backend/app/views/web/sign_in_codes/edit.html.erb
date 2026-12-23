@@ -21,7 +21,7 @@
 
 <div class="web-detail">
   <% if flash[:code_error] %>
-    <p class="web-error" role="alert"><%= flash[:code_error] %></p>
+    <p class="web-error" id="code-error" role="alert"><%= flash[:code_error] %></p>
   <% end %>
   <% if flash[:code_again] %>
     <p class="web-notice" role="status">A new code is on its way. Only the newest code works.</p>
@@ -42,7 +42,7 @@
     <label class="web-field">
       <span class="web-label">Code from the email</span>
       <input type="text" name="code" required inputmode="numeric" autocomplete="one-time-code"
-             aria-describedby="code-rule">
+             <%= flash[:code_error] ? 'aria-invalid="true" aria-describedby="code-error code-rule"'.html_safe : 'aria-describedby="code-rule"'.html_safe %>>
       <span class="web-hint" id="code-rule"><%= EmailCodes::DIGITS %> digits.</span>
     </label>
     <button type="submit" class="web-button">Sign in</button>

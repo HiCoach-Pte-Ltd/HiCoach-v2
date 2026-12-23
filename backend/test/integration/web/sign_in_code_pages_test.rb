@@ -110,7 +110,8 @@ class WebSignInCodePagesTest < ActionDispatch::IntegrationTest
     finish(emailed_code == "11111111" ? "22222222" : "11111111")
     assert_redirected_to "/auth/confirm?return_to=%2Fhome"
     follow_redirect!
-    assert_select "p.web-error[role=alert]", "That code is not right or has run out. Ask for a new one."
+    assert_select "p#code-error[role=alert]", "That code is not right or has run out. Ask for a new one."
+    assert_select "input[name=code][aria-invalid=true][aria-describedby='code-error code-rule']"
     refute signed_in_as_tom?
     assert_nil @tom.reload.google_uid
   end
