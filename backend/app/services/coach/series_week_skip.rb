@@ -37,7 +37,7 @@ module Coach
         refuse("not_skippable") unless weeks.all? { skippable?(_1[:occurrence], _1[:lesson]) }
 
         weeks.each do |w|
-          Series::SkipWeek.call(@series, usual_starts_at: w[:occurrence].usual_starts_at, reason: "coach", now: @now)
+          Series::SkipWeek.call(@series, usual_starts_at: w[:occurrence].usual_starts_at, reason: "coach", by: @coach.user, now: @now)
           give_point(w[:lesson]) if w[:lesson]
         end
 

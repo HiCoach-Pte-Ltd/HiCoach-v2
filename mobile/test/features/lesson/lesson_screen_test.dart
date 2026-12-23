@@ -272,6 +272,57 @@ void main() {
     expect(find.text('Confirmed'), findsOneWidget);
   });
 
+  testPhone('a moved lesson that was cancelled since says only that', (
+    t,
+  ) async {
+    await pumpLesson(
+      t,
+      example: 'coach_lesson_cancelled_late',
+      change: (j) => j['reschedule'] = rescheduleJson('accepted'),
+    );
+    expect(find.text('James cancelled at 8:30 am today'), findsOneWidget);
+    expect(find.textContaining('has moved'), findsNothing);
+    expect(find.text('What changed'), findsNothing);
+  });
+
+  testPhone("the child's other parent is named: who cancelled, who accepted", (
+    t,
+  ) async {
+    await pumpLesson(
+      t,
+      example: 'coach_lesson_cancelled_late',
+      change: (j) => (j['cancellation'] as Map)['cancelled_by_name'] = 'Tom',
+    );
+    expect(find.text('Tom cancelled at 8:30 am today'), findsOneWidget);
+
+    await pumpLesson(
+      t,
+      change: (j) =>
+          j['reschedule'] = rescheduleJson('accepted')
+            ..['answered_by_name'] = 'Tom',
+    );
+    expect(
+      find.text("Tom accepted. Chloe's lesson has moved."),
+      findsOneWidget,
+    );
+  });
+
+  testPhone('the other parent asked for a new time: they are named, and told', (
+    t,
+  ) async {
+    await pumpLesson(
+      t,
+      change: (j) {
+        waiting(j, by: 'student');
+        (j['reschedule'] as Map)
+          ..['lines'] = ['This lesson only.']
+          ..['requested_by_name'] = 'Tom';
+      },
+    );
+    expect(find.text('New time Tom asked for'), findsOneWidget);
+    expect(find.textContaining('If you decline, Tom is told'), findsOneWidget);
+  });
+
   testPhone('the accepted banner is gone once the lesson has started', (
     t,
   ) async {

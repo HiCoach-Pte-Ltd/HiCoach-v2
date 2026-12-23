@@ -171,6 +171,7 @@ module Coach
                        .map { _1.usual_starts_at.in_time_zone.to_date }.sort
       { id: request.id,
         requested_by: request.requested_by_id == @coach.user_id ? "coach" : "student",
+        requested_by_name: person(request.requested_by),
         new_starts_at: iso(request.new_starts_at),
         new_ends_at: iso(request.new_ends_at),
         scope: request.scope,
@@ -180,6 +181,7 @@ module Coach
         times: (request.times.map { { starts_at: iso(_1.starts_at), ends_at: iso(_1.ends_at), label: Copy.day_time(_1.starts_at) } } if request.several_times?),
         status: request.status,
         answered_at: (iso(request.answered_at) if request.answered_at),
+        answered_by_name: person(request.answered_by),
         lines: LessonDetailLines.reschedule(request, @lesson, skipped, payment: @payment,
                                             waiting_for_student: request.status == "waiting" && request.requested_by_id == @coach.user_id) }
     end
@@ -194,6 +196,7 @@ module Coach
         detail_label: Copy.cancel_detail(c.reason, c.detail),
         cancelled_at: iso(c.cancelled_at),
         cancelled_by: cancelled_by(c),
+        cancelled_by_name: person(c.cancelled_by),
         reason_line: reason_line(c),
         inside_window: c.inside_window,
         window_hours: @lesson.cancellation_window_hours,
@@ -202,6 +205,14 @@ module Coach
         waived_at: (iso(c.waived_at) if c.waived_at),
         waived_line: waived_line(c),
         waiver: waiver(c) }
+    end
+
+    # Who did it, by first name: the coach, or someone on the student's side. Nil when nobody did, and for
+    # staff, whose names a coach isn't shown.
+    def person(user)
+      return unless user
+
+      Copy.first_name(user.name) if user.id == @coach.user_id || user.id == @lesson.learner.user_id || Family.member?(user, @lesson)
     end
 
     # The coach's weather report, when there is one, and the credit that can be given back on top.
@@ -349,6 +360,7 @@ module Coach
     # cancellation it counts as, which decides the charge. "Lisa asked to cancel: Feeling unwell.
     # Counts as Lisa's late cancellation."; "Your reason: Sick. Lisa isn't charged." For one the student
     # cancelled, what they gave: "Lisa's reason: Fever". Nil otherwise.
+    # A week of a weekly lesson the coach skipped: "You skipped this week. Lisa isn't charged."
     # For a holiday, whose and when: "For Lisa's holiday, Wed 23 – Tue 29 Dec. Counts as Lisa's late
     # cancellation."; "For your holiday, Sat 26 – Thu 31 Dec. Lisa isn't charged."
     # One HiCoach cancelled because an account was switched off (SwitchedOff): "HiCoach cancelled this
@@ -361,6 +373,7 @@ module Coach
       by = cancelled_by(cancellation)
       return Copy.sentences("#{holiday_words(cancellation)}. #{charge_words(cancellation)}") if %w[student_holiday coach_holiday].include?(cancellation.reason)
       return ("#{Copy.first_name(cancellation.cancelled_by.name)}'s reason: #{why}" if why.present?) if by == "student"
+      return Copy.sentences("You skipped this week. #{charge_words(cancellation)}") if by == "coach" && cancellation.reason == "week_skipped"
       return unless by == "coach" && %w[student coach].include?(cancellation.reason)
 
       said = if cancellation.reason == "coach" then ("Your reason: #{why}. " if why.present?)
