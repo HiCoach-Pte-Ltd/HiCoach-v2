@@ -74,7 +74,7 @@ class WebSignInCodePagesTest < ActionDispatch::IntegrationTest
     assert_select "title", "Enter your code · HiCoach"
     assert_select "h1", "Enter the code from your email"
     assert_select "p[role=status]", /Your Google account is linked to a HiCoach account under another email address.\s+A code is on its way to t•••@o•••.example.\s+The code lasts 15 minutes./
-    assert_select "p", /You do this once. After that, Google signs you in straight away.\s+Can't open that inbox\? Go back and sign in with your email and password./
+    assert_select "p", /You do this once. After that, Google signs you in straight away.\s+Can't open that inbox\? Go back and sign in with your email and password,\s+or write to hello@hicoach.app./
     # For someone new whose Google account v1 held for another person: the way on, in words.
     assert_select "p", /New to HiCoach, and that address isn't yours\?\s+Go back and start with a different Google or Apple account./
     # Back, in the band, is a button: it also drops the waiting sign-in from this browser.
