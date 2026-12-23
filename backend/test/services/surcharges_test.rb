@@ -201,9 +201,9 @@ class SurchargesTest < ActiveSupport::TestCase
                      line.(chloe, location_name: "Kallang", place_id: court.id, scope: "all_later")
         assert_equal 0, chloe.reload.surcharge_cents, "nothing is changed by asking"
         chloe.update!(surcharge_cents: 3000)
-        assert_equal "This place has no distance charge. It was S$30. When you save, Lisa is told.", line.(chloe, location_name: "")
+        assert_equal "There is no distance charge any more. It was S$30. When you save, Lisa is told.", line.(chloe, location_name: "")
         chloe.payer = nil
-        assert_equal "This place has no distance charge. It was S$30. When you save, the lesson link shows the new price.", Copy.distance_charge_change(chloe, 0)
+        assert_equal "There is no distance charge any more. It was S$30. When you save, the lesson link shows the new price.", Copy.distance_charge_change(chloe, 0)
       end
     end
     chloe.reload.update!(surcharge_cents: 0)
