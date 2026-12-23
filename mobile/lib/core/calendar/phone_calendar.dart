@@ -279,8 +279,10 @@ abstract class PhoneCalendar {
     required DateTime to,
   });
 
-  /// Deletes every HiCoach calendar on the phone.
-  Future<void> removeHiCoachCalendar();
+  /// Deletes every HiCoach calendar on the phone. With [keptOnly], only one
+  /// this iPhone knows by its id as HiCoach's: with the same iCloud on two
+  /// iPhones, one found by its title can be the other iPhone's.
+  Future<void> removeHiCoachCalendar({bool keptOnly = false});
 }
 
 /// No Apple Calendar here: [available] is false and nothing is read.
@@ -323,7 +325,7 @@ class NoPhoneCalendar implements PhoneCalendar {
   }) async {}
 
   @override
-  Future<void> removeHiCoachCalendar() async {}
+  Future<void> removeHiCoachCalendar({bool keptOnly = false}) async {}
 }
 
 /// Apple Calendar on an iPhone, through EventKit in `ios/Runner/
@@ -457,8 +459,8 @@ class IosPhoneCalendar implements PhoneCalendar {
   });
 
   @override
-  Future<void> removeHiCoachCalendar() =>
-      channel.invokeMethod<void>('removeHiCoachCalendar');
+  Future<void> removeHiCoachCalendar({bool keptOnly = false}) => channel
+      .invokeMethod<void>('removeHiCoachCalendar', {'kept_only': keptOnly});
 }
 
 /// EventKit on an iPhone app; [NoPhoneCalendar] in the browser (which never

@@ -46,16 +46,6 @@ import 'until_picker_sheet.dart';
 import 'weather_sheet.dart';
 import 'waive_section.dart';
 
-/// What a lesson action says while its journey is built later. Keyed by the
-/// action's code; the routes `Routes.lessonLater` use it.
-String lessonLaterMessage(String action) {
-  final what = switch (action) {
-    'message' => 'Messaging',
-    _ => 'This',
-  };
-  return '$what is coming in a later update.';
-}
-
 /// One lesson of the coach (design/canvas/project/Lesson-details,
 /// Reschedule-sent, Reschedule-accepted and Late-cancel-waive). Shows what the
 /// API returns; the sentences about money and credit come ready-made.
@@ -728,6 +718,7 @@ class _AnswerRescheduleState extends ConsumerState<_AnswerReschedule> {
       ..invalidate(requestsProvider)
       ..invalidate(scheduleProvider)
       ..invalidate(homeControllerProvider);
+    await lessonReadAgain(container, widget.lessonId);
     if (mounted) setState(() => _sending = false);
     messenger
       ..hideCurrentSnackBar()
@@ -888,6 +879,12 @@ class _Facts extends StatelessWidget {
       null => null,
     };
     final place = card.locationName;
+    final stillOn = switch (card.status) {
+      LessonStatus.waitingForCoach ||
+      LessonStatus.waitingForStudent ||
+      LessonStatus.confirmed => true,
+      _ => false,
+    };
     final rain = card.rain;
     final rainCheck = rain?.check;
     // "Court 3 · You book the court".
@@ -910,11 +907,13 @@ class _Facts extends StatelessWidget {
           title: card.whoLabel,
           sub: card.learnerAge,
         ),
-        if (place != null)
+        // Until the lesson is over, a place still to agree is said, with who
+        // books the court.
+        if (place != null || stillOn)
           HcListRow(
             icon: Symbols.location_on_rounded,
             caption: 'Place',
-            title: place,
+            title: place ?? 'Not agreed yet',
             sub: placeLines.isEmpty ? null : placeLines.join(' · '),
           ),
         if (place != null && onOpenMap != null)

@@ -57,6 +57,7 @@ module Web
         return redirect_to(page_path)
       end
       flash[:buy_error] = e.message
+      flash[:buy_card_declined] = true if e.code == "package_card_declined"
       # A code that can't be used is taken out, so the button says what the next press pays.
       redirect_to page_with(e.code == "promo_code" ? nil : text_param(:promo_code))
     end

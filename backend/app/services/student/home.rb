@@ -12,8 +12,19 @@ module Student
     # Find a coach (Recommended: Claude's choice, 14 Dec 2026).
     FIND_LINE = "Find a coach, or open your coach's link.".freeze
 
-    # Whether Home offers "Find a coach": only to someone who has no coach yet (HasCoach).
-    def self.find_coach?(user) = !HasCoach.call(user)
+    # The same for someone whose coaches are all gone (Recommended: Claude's choice, 23 Dec 2026). Never why.
+    GONE_LINE = "Find a coach, or open another coach's link.".freeze
+
+    # What Home says with its "Find a coach" button: only to someone who has no coach (HasCoach); else nil.
+    def self.find_coach(user)
+      return if HasCoach.call(user)
+
+      gone = HasCoach.gone(user)
+      return { title: NEW_TITLE, line: FIND_LINE, button: Explore::Words::TITLE } if gone.empty?
+
+      who = gone.one? ? "#{Copy.first_name(gone.first.user.name)} is" : "Your coaches are"
+      { title: "#{who} no longer on HiCoach", line: GONE_LINE, button: Explore::Words::TITLE }
+    end
 
     # A weekly class's week opens a page of its own for someone who doesn't come every week, and for everyone once it
     # has started: the class's own link shows the next one then.
@@ -66,12 +77,29 @@ module Student
     end
 
     # The payments their bank wants to approve with them, each with its line and the page where they do it. A lesson
-    # or a place not approved in time is lost, so Home says it (Payments::Approval, ClassApproval).
+    # or a place not approved in time is lost, so Home says it (Payments::Approval, ClassApproval). First the lessons
+    # whose hold was lost close to them, which the coach can call off (LostHold).
     def to_approve
-      @to_approve ||= Payments.on? ? [ Payments::Approval, Payments::ClassApproval ].flat_map { _1.waiting(@user, now: @now) } : []
+      @to_approve ||= if Payments.on?
+        lost = Payments::Approval.to_fix(@user, now: @now)
+        waiting = [ Payments::Approval, Payments::ClassApproval ].flat_map { _1.waiting(@user, now: @now) }
+        lost + waiting.reject(&:hold_lost?)
+      else []
+      end
     end
 
-    def to_approve_title = "#{to_approve.size} #{'payment'.pluralize(to_approve.size)} to approve"
+    # "2 payments to approve", "1 payment to fix"; "2 payments need you" with some of each.
+    def to_approve_title
+      what = case to_approve.map(&:hold_lost?).uniq
+      when [ true ] then "to fix"
+      when [ false ] then "to approve"
+      else "need you"
+      end
+      "#{to_approve.size} #{'payment'.pluralize(to_approve.size)} #{what}"
+    end
+
+    # The button under a line of to_approve, as the lesson's own page has it.
+    def approve_label(approval) = approval.hold_lost? ? LessonPage::FIX_LABEL : LessonPage::APPROVE_LABEL
 
     # A card that has expired with lessons still to be held on it (CardPage.expired_on_home); or nil.
     def expired_card = @expired_card ||= CardPage.expired_on_home(@user, now: @now)

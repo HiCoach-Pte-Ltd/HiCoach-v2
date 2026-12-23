@@ -55,7 +55,7 @@ module Credits
     return Freed.new(back: Balance.new(lesson.reserved_credit_minutes, nil, 0), expired_minutes: 0, expired_on: nil) if uses.empty?
 
     expired, open = uses.partition { _1.credit_batch.expires_on < today(now) }
-    open.reject! { _1.credit_batch.package_purchase&.card_disputes&.any? { |dispute| Packages::Chargeback.taking?(dispute) } }
+    open.reject! { taken_by_bank?(_1) }
     first_day = open.map { _1.credit_batch.expires_on }.min
     Freed.new(back: Balance.new(open.sum(&:minutes), first_day, open.select { _1.credit_batch.expires_on == first_day }.sum(&:minutes)),
               expired_minutes: expired.sum(&:minutes), expired_on: expired.map { _1.credit_batch.expires_on }.max)
@@ -98,9 +98,13 @@ module Credits
     return lesson.reserved_credit_minutes if uses.empty?
 
     uses.select { %w[reserved returned].include?(_1.status) }
-        .reject { |use| use.credit_batch.expires_on < on || use.credit_batch.package_purchase&.card_disputes&.any?(&:money_taken?) }
+        .reject { _1.credit_batch.expires_on < on || taken_by_bank?(_1) }
         .sum(&:minutes)
   end
+
+  # Whether this credit is taken as it comes free: its package's whole payment is with the payer's bank. A dispute of
+  # part of the payment takes no credit (Packages::Chargeback).
+  def self.taken_by_bank?(use) = use.credit_batch.package_purchase&.card_disputes&.any? { Packages::Chargeback.taking?(_1) }
 
   # "1 Oct", or "8 Dec 2027" in another year than today's.
   def self.expiry_day(date, now)
