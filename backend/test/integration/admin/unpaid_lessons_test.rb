@@ -216,6 +216,10 @@ class AdminUnpaidLessonsTest < ActionDispatch::IntegrationTest
     row = css_select("div[aria-label='Money taken that paid for nothing'] tbody tr").text.squish
     [ lisa.name, lisa.email, "Daniel Reyes", "S$10", "S$90", "The distance charge: no trip was made, so nobody has earned it", "int_left" ].each { assert_includes row, _1 }
 
+    assert_not_includes row, "The bank took"
+    CardDispute.create!(card_payment: left.card_payment, airwallex_id: "dst_left", stage: "CHARGEBACK", status: "LOST", amount_cents: 1000, opened_at: Time.current)
+    get admin_unpaid_lessons_path
+    assert_includes CGI.unescapeHTML(response.body), "nobody has earned it. The bank took S$10 of it back: don't give that to the student again"
     assert_no_difference([ "CoachEarning.count", "CardRefund.count" ]) { post settle_admin_left_over_payment_path(left) }
     follow_redirect!
     assert_includes response.body, "#{lisa.name}&#39;s S$10 is marked as settled."

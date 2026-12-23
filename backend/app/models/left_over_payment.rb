@@ -34,4 +34,7 @@ class LeftOverPayment < ApplicationRecord
   def self.why(lesson, cents) = lesson.status != "completed" && cents <= lesson.surcharge_cents ? DISTANCE : CHANGED
 
   def settled? = settled_at.present?
+
+  # What the student's bank took back of it (Payments::Chargeback).
+  def bank_took_cents = @bank_took_cents ||= [ card_payment.card_disputes.sum { Payments::Chargeback.from_held_cents(_1) }, amount_cents ].min
 end

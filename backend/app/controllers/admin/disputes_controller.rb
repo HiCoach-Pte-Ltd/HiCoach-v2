@@ -7,7 +7,7 @@ module Admin
 
     # GET /admin/disputes, and ?over=all&page=2 for every one that is over, a page at a time
     def index
-      disputes = CardDispute.includes(:coach_earnings, card_payment: [ :payer, :card_refunds, { lesson: [ :learner, { coach_profile: :user } ],
+      disputes = CardDispute.includes(:coach_earnings, card_payment: [ :payer, :card_refunds, :left_over_payment, { lesson: [ :learner, { coach_profile: :user } ],
                                                           group_class_place: [ :learner, { group_class: { coach_profile: :user } } ] } ],
                                       package_purchase: [ :payer, :sport, :unpaid_charges, :card_refunds, { coach_profile: :user } ],
                                       class_month: [ :payer, :learner, :shares, :card_refunds, { group_class_series: { coach_profile: :user } } ])

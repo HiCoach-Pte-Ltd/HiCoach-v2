@@ -148,4 +148,38 @@ class PaymentsClassTakenEarlyTest < ActiveSupport::TestCase
     assert_equal 4720, earnings.sum(&:last)
     assert_nil Payments::Chargeback.why_no_refund(payment.card_refunds.sole)
   end
+
+  # M148: the S$30 the class didn't cost is still with HiCoach, as the bank asks about the payment when it is to go back.
+  # What the bank then takes back, and what the coach is left with of his S$47.20.
+  { 3000 => 4720, 5000 => 2720, 8000 => -280 }.each do |takes, left|
+    test "the bank takes #{takes} cents of the S$80 back: the S$30 HiCoach holds pays first" do
+      taken_for_two
+      part = ->(stage, status) do
+        @bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: stage, status: status, amount_cents: takes)
+        Payments::Chargeback.new("dst_1", now: Time.current).call
+      end
+      part.("RFI", "REQUIRES_RESPONSE")
+      finish
+      assert_equal "failed", payment.card_refunds.sole.status
+      dispute = part.("CHARGEBACK", "REQUIRES_RESPONSE")
+      assert_equal left, earnings.sum(&:last)
+      assert_match "S$30 comes from what HiCoach still held of this payment, so don't give that back again", Payments::Chargeback.note(dispute.reload)
+      assert_no_match(/HiCoach bears|refund that didn't go through/, Payments::Chargeback.note(dispute))
+      part.("CHARGEBACK", "LOST")
+      assert_equal left, earnings.sum(&:last)
+      assert_equal "The bank gave Sarah S$#{takes / 100} of this payment back, so the S$30 isn't sent any more.", Payments::Chargeback.why_no_refund(payment.card_refunds.sole)
+
+      part.("CHARGEBACK", "WON")
+      assert_equal 4720, earnings.sum(&:last)
+      assert_nil Payments::Chargeback.why_no_refund(payment.card_refunds.sole)
+    end
+  end
+
+  test "the S$30 went back to the card before the bank takes S$30: HiCoach holds nothing, so it is the coach's as before" do
+    taken_for_two
+    finish
+    @bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 3000)
+    Payments::Chargeback.new("dst_1", now: Time.current).call
+    assert_equal 1720, earnings.sum(&:last)
+  end
 end

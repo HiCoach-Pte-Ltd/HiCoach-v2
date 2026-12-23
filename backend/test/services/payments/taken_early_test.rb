@@ -740,6 +740,34 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal 8000, Coach::IncomeStatement.new(daniel).send(:paid_for, daniel.coach_earnings.find_by(lesson: lesson, source: "lesson_charge"))
   end
 
+  test "made shorter, so S$80 of the S$160 is still with HiCoach: that pays the bank first, for two disputes together, and not once staff had settled it" do
+    lesson(minutes: 120)
+    payment = taken_after(minutes: 60)
+    finish
+    left_over = payment.reload.left_over_payment
+    bank = ->(id, cents, status = "REQUIRES_RESPONSE") do
+      @bank.dispute_becomes(id, intent_id: payment.intent_id, stage: "CHARGEBACK", status: status, amount_cents: cents)
+      Payments::Chargeback.new(id, now: Time.current).call
+    end
+    off = -> { earnings.sum(&:last) - expected(8000) }
+
+    bank.("dst_1", 5000)
+    assert_equal [ 0, 5000 ], [ off.call, LeftOverPayment.find(left_over.id).bank_took_cents ]
+    bank.("dst_2", 5000)
+    assert_equal [ -2000, 8000 ], [ off.call, LeftOverPayment.find(left_over.id).bank_took_cents ]
+    # Staff mark it as settled now that the bank has it. Later messages change nothing.
+    travel 1.hour
+    left_over.update!(settled_at: Time.current, settled_by: users(:nina))
+    bank.("dst_2", 5000, "LOST")
+    assert_equal(-2000, off.call)
+    bank.("dst_1", 5000, "WON")
+    assert_equal 0, off.call
+
+    travel 1.hour
+    bank.("dst_3", 5000)
+    assert_equal(-5000, off.call)
+  end
+
   test "made shorter and then cancelled: credit for the lesson, and staff are asked to settle the other part" do
     lesson(minutes: 120)
     taken_after(minutes: 60)
