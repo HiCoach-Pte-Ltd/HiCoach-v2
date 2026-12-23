@@ -17,8 +17,9 @@ default: &default
   encoding: unicode
   # For details on connection pooling, see Rails configuration guide
   # https://guides.rubyonrails.org/configuring.html#database-pooling
-  # The test site's jobs run as threads beside the pages (config/puma.rb), so they share these.
-  max_connections: <%= ENV["SOLID_QUEUE_IN_PUMA"] ? 10 : ENV.fetch("RAILS_MAX_THREADS") { 5 } %>
+  # The most one process may open to each database, one for each of its threads (config/puma.rb); it opens only what
+  # it uses. The test site's jobs run as threads beside the pages, so they share these.
+  max_connections: <%= ENV["SOLID_QUEUE_IN_PUMA"] ? 10 : ENV.fetch("RAILS_MAX_THREADS") { 12 } %>
 
 
 development:
