@@ -44,6 +44,23 @@ class WebPageFrameTest < ActionDispatch::IntegrationTest
     assert_select "script", text: /getElementById\("web-large-text"\)/, count: 1
   end
 
+  # The script gives the focus to the answer, for a screen reader that starts a new page at its top.
+  def takes_focus_to_the_answer? = css_select("body > script").any? { _1.text.include?("shown.focus()") }
+
+  test "a page that answers what was sent moves the focus to the answer, and an ordinary visit leaves it at the top" do
+    get "/home"
+    refute takes_focus_to_the_answer?
+
+    post "/auth/password", params: { email: users(:lisa).email, password: "not-it", return_to: "/home" }
+    follow_redirect!
+    assert_select "#sign-in-error[role=alert]:not([hidden])"
+    assert takes_focus_to_the_answer?
+
+    post "/auth/password", params: { email: users(:lisa).email, password: "correct-horse", return_to: "/home" }
+    get "/account"
+    refute takes_focus_to_the_answer?
+  end
+
   test "every page opens its pop-ups itself on a phone without the popover attribute, before the page's own scripts" do
     get "/home"
     assert_select "head script", text: /if \("popover" in HTMLElement\.prototype\) return;.*web-no-popover/m

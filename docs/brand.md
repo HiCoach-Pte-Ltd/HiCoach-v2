@@ -244,7 +244,9 @@ Support system text scaling; don't clamp text, let containers grow. On the stude
 in px as above and sent as rem, so they follow the browser's text size. The one exception is the four tabs on a
 phone, whose words grow only as far as all four fit (Recommended: Claude's choice, 23 Dec 2026), also when the
 phone itself draws text larger. On a narrow screen with large text the edges shrink from 20 to 12px and what stands
-side by side is stacked (`web_large_text.css`; Recommended: Claude's choice, 24 Dec 2026).
+side by side is stacked (`web_large_text.css`; Recommended: Claude's choice, 24 Dec 2026). In the coach
+app the calendar a day is picked from stops growing at 130%: seven days share a phone's width, and at 200% "10"
+broke in two (Recommended: Claude's choice, 23 Dec 2026).
 
 ## Shape, spacing, elevation, icons
 
