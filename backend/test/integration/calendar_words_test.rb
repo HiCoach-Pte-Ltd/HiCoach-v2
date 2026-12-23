@@ -75,7 +75,34 @@ class CalendarWordsIntegrationTest < ActionDispatch::IntegrationTest
     on_iphone(:daniel)
     get "/api/v1/coach/calendar", headers: auth(:daniel)
     assert_equal [ true, false, nil, nil ], body["apple"].values_at("on", "on_this_iphone", "busy_read_at", "busy_line")
-    assert_equal({ "line" => "Apple Calendar is on, on another iPhone.", "button" => "Use this iPhone" }, body["apple"]["other_iphone"])
+    assert_equal({ "line" => "Apple Calendar is on, on another iPhone.", "button" => "Use this iPhone",
+                   "replace" => { "title" => "Use this iPhone instead?",
+                                  "line" => "Using this iPhone turns Apple Calendar off on your other iPhone, and the HiCoach calendar leaves it.",
+                                  "confirm_label" => "Use this iPhone", "keep_label" => "Keep the other iPhone" } }, body["apple"]["other_iphone"])
+  end
+
+  test "closing an account with Apple Calendar on says the person's own events go too, in the app and on hicoach.app; without it, nothing" do
+    line = "Any events you added to the HiCoach calendar yourself are deleted too."
+    { daniel: "coach", marcus: "student" }.each do |name, side|
+      marcus
+      path = "/api/v1/#{side}/account_closure"
+      get path, headers: auth(name)
+      assert_nil body.fetch("own_events"), "#{name}: no Apple Calendar"
+      assert_not_includes body["does"]["lines"], line
+
+      token = on_iphone(name)
+      get path, headers: bearer(token)
+      assert_equal({ "line" => line, "on_this_iphone" => true }, body["own_events"])
+      get path, headers: auth(name)
+      assert_equal({ "line" => line, "on_this_iphone" => false }, body["own_events"])
+    end
+
+    web_sign_in(users(:marcus), return_to: "/account")
+    get "/account/close"
+    assert_select "section[aria-labelledby=close-does] p", text: line, count: 1
+    users(:marcus).calendar_connections.destroy_all
+    get "/account/close"
+    assert_select "p", text: line, count: 0
   end
 
   test "the coach's calendar screen with Google Calendar or nothing: Apple Calendar is off, and the label follows" do
@@ -201,7 +228,8 @@ class CalendarWordsIntegrationTest < ActionDispatch::IntegrationTest
     assert_select "#calendar-state", text: "Apple Calendar is on, on your iPhone."
     assert_includes response.body, "Your lessons go into it while the HiCoach app is open there."
     assert_select "form[action='#{PAGE}/turn_off'] #calendar-turn-off",
-                  "Your coming lessons leave Apple Calendar on your iPhone, and your coach's booking page stops showing when you're busy."
+                  "Your coming lessons leave Apple Calendar on your iPhone, and your coach's booking page stops showing when you're busy. " \
+                  "Any events you added to the HiCoach calendar yourself are deleted too."
     assert_select "form[action='#{PAGE}/turn_off'] button", "Turn off"
     assert_select "form[action='#{PAGE}/disconnect']", 0
     assert_select "form[action='#{PAGE}/connect']", 0
