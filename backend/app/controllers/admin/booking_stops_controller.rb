@@ -18,7 +18,7 @@ module Admin
     def act
       redirect_to admin_student_path(student, anchor: "booking"), notice: yield
     rescue Refused => e
-      redirect_to admin_student_path(student, anchor: "booking"), alert: e.message
+      redirect_to admin_student_path(student, anchor: "booking"), **refusal(e)
     end
   end
 end

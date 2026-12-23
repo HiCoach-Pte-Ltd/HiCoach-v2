@@ -43,7 +43,7 @@ module Admin
     def act
       redirect_to page, **yield
     rescue Refused => e
-      redirect_to page, alert: e.message
+      redirect_to page, **refusal(e)
     end
   end
 end
