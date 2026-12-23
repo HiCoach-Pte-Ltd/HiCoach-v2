@@ -139,11 +139,20 @@ module Coach
         unpaid = use.minutes - paid_already(lesson, use)
         next 0 if unpaid.zero?
 
-        before = booked_before(lesson, use)
-        still_to_pay = [ before.sum(&:minutes) - paid_as_expired(use), 0 ].max
-        next purchase.hour_cents * unpaid / 60 if purchase.earned_minutes + still_to_pay + unpaid < purchase.minutes
+        still_to_pay = unpaid_before(lesson, use)
+        next purchase.hour_cents * unpaid / 60 if purchase.earned_minutes + still_to_pay.sum + unpaid < purchase.minutes
 
-        [ purchase.coach_cents - purchase.paid_out_cents - (purchase.hour_cents * still_to_pay / 60), 0 ].max
+        [ purchase.coach_cents - purchase.paid_out_cents - still_to_pay.sum { purchase.hour_cents * _1 / 60 }, 0 ].max
+      end
+    end
+
+    # The minutes each lesson before this one will still bring, the soonest first.
+    def unpaid_before(lesson, use)
+      paid = paid_as_expired(use)
+      booked_before(lesson, use).sort_by { [ _1.starts_at, _1.lesson_id ] }.map do |row|
+        covered = [ row.minutes, paid ].min
+        paid -= covered
+        row.minutes - covered
       end
     end
 

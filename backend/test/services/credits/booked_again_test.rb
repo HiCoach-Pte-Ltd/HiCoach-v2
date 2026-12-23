@@ -110,6 +110,19 @@ class CreditsBookedAgainTest < ActiveSupport::TestCase
     assert_equal "Paid to your wallet on Sat 12 Dec", coach_line
   end
 
+  test "the next lesson of the package says its own full sum, not what is left after the one paid already" do
+    later = @lesson.recurring_series.lessons.where("starts_at > ?", @lesson.starts_at).order(:starts_at).first
+    batch.credit_uses.create!(lesson: later, minutes: 60, status: "reserved")
+    later.update_columns(reserved_credit_minutes: 60)
+    holiday
+    jobs
+    assert_equal 15_290, earned.sum(&:last)
+    travel 1.hour
+    holiday_off
+    said = [ @lesson, later ].map { Coach::LessonCard.call(Lesson.find(_1.id), money: true).dig(:credit, :wallet_line) }
+    assert_equal [ "Paid to your wallet on Sat 12 Dec", "S$76.46 to your wallet" ], said
+  end
+
   test "the expired hour already sent to the coach's bank: paid once, and nothing comes off the wallet" do
     holiday
     jobs
