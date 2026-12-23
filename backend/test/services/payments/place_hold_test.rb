@@ -205,6 +205,54 @@ class PaymentsPlaceHoldTest < ActiveSupport::TestCase
     end
   end
 
+  test "money taken early on the old card for a lesson made longer since pays its part, and the new card is asked for the rest" do
+    give_card(sarah)
+    booked = lesson
+    with_payments do |fake|
+      fake.needs_action = true
+      old = place(booked)
+      fake.needs_action = false
+      fake.intent_becomes(old.intent_id, "SUCCEEDED")
+      booked.update!(ends_at: booked.ends_at + 1.hour)
+      card = replace_card
+
+      payment = place(booked.reload)
+      assert_equal [ "held", card, 8000 ], [ payment.status, payment.payment_card, payment.amount_cents ]
+      assert_equal [ "credited", 60 ], [ old.reload.status, booked.reload.reserved_credit_minutes ]
+    end
+  end
+
+  test "money taken early on the old card pays for the lesson, booked or still a link to confirm, and the new card isn't asked" do
+    give_card(sarah)
+    lessons = [ lesson, lesson(starts_at: t("2026-12-15 14:00"), status: "waiting_for_student") ]
+    with_payments do |fake|
+      fake.needs_action = true
+      old = lessons.map { place(_1, payer: sarah) }
+      fake.needs_action = false
+      old.each { fake.intent_becomes(_1.intent_id, "SUCCEEDED") }
+      replace_card
+
+      assert_equal old, lessons.map { place(_1.reload, payer: sarah) }
+      assert_equal [ [ "held", 8000 ] ] * 2, old.map { _1.reload.values_at(:status, :charged_cents) }
+      assert_equal [ 2, 0, [] ], [ CardPayment.count, CreditBatch.where(payer: sarah, source: Payments::TakenEarly::SOURCE).count, fake.held ]
+    end
+  end
+
+  test "a card replaced as two calls overlap: the one whose payment the other let go ends with the new card's hold, not with nothing" do
+    give_card(sarah)
+    booked = lesson
+    with_payments do |fake|
+      fake.stub(:confirm_hold, ->(*, **) { raise Payments::Unavailable, "down" }) { assert_raises(Payments::Unavailable) { place(booked) } }
+      card, first = nil, Payments::PlaceHold.new(booked, now: now)
+      # Just after the first has read the old payment, the card is replaced and the second runs from start to end.
+      second = -> { card ||= replace_card.tap { place(booked) } }
+      old_card = first.method(:on_old_card?)
+      payment = first.stub(:on_old_card?, ->(payment) { old_card.call(payment).tap { second.call } }) { first.call }
+      assert_equal [ "held", card ], [ payment.status, payment.payment_card ]
+      assert_equal [ %w[held released], 1 ], [ CardPayment.pluck(:status).sort, fake.held.size ]
+    end
+  end
+
   test "while the old payment can't be let go, the new card isn't asked" do
     give_card(sarah)
     booked = lesson

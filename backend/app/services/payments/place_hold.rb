@@ -48,8 +48,10 @@ module Payments
       # the rest, and the card was held a second time (23 Dec 2026).
       payment.with_lock { make(payment) if payment.status == "starting" && payment.intent_id.nil? }
       payment.with_lock { (hold = ask(payment)) && finish(payment, hold) if payment.status == "starting" }
-      # The card was replaced while its bank said no: the new one is asked.
-      payment.status == "failed" && on_old_card?(payment) ? call : payment
+      # The card was replaced while its bank said no, or another call let this payment go for the new card meanwhile: the
+      # new one is asked. This can't go round: a payment is always started on the card there is, so each round needs the
+      # card to have been replaced once more.
+      %w[failed released].include?(payment.status) && on_old_card?(payment) ? call : payment
     rescue AccountOff
       raise
     rescue Unavailable => e
@@ -77,8 +79,13 @@ module Payments
       return payment if payment.nil? || payment.held? || !on_old_card?(payment)
 
       Sync.new(payment, now: @now).call
+      return payment if payment.held?
+
       ReleaseHold.new(payment, now: @now, keep_held: true).call
-      payment unless %w[released failed].include?(payment.status)
+      # Taken early for less than the lesson costs now, so it is credit that pays its part (TakenEarly.split): the new card
+      # is asked for the rest.
+      @lesson.reload if payment.status == "credited"
+      payment unless %w[released failed credited].include?(payment.status)
     end
 
     # Whether the payer has another card now, with the lesson still to start.
