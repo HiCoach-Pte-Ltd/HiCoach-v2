@@ -223,6 +223,15 @@ void main() {
           {'page': '2'},
         ],
       );
+
+      // Read again, by pulling it down: it stays as long as it was.
+      await t.drag(find.byType(Scrollable).first, const Offset(0, 1200));
+      await t.pumpAndSettle();
+      await t.drag(find.byType(Scrollable).first, const Offset(0, 500));
+      await t.pumpAndSettle();
+      expect(app.requestsTo('GET', _path).length, 4);
+      await t.scrollUntilVisible(find.text('Ana21 T.'), 300);
+      expect(find.byKey(const ValueKey('reviews-older')), findsNothing);
     });
 
     testPhone('a review already reported shows the line, not Report', (

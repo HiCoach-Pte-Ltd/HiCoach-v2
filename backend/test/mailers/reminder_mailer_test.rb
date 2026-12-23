@@ -116,6 +116,16 @@ class ReminderMailerTest < ActionMailer::TestCase
     job = SendEmailJob.new("ReminderMailer", "urgent", "deliver_now", args: [])
     job.define_singleton_method(:perform) { |*, **| raise Net::OpenTimeout }
     assert_enqueued_with(job: SendEmailJob) { job.perform_now }
+
+    # Down for hours: tried again for about 4 hours, whatever way it can't be reached, and then it is an error.
+    [ Errno::ECONNREFUSED, SocketError, EOFError ].each do |down|
+      clear_enqueued_jobs
+      job = SendEmailJob.new("ReminderMailer", "urgent", "deliver_now", args: [])
+      job.define_singleton_method(:perform) { |*, **| raise down }
+      9.times { job.perform_now }
+      assert_in_delta 4.hours, enqueued_jobs.sum { Time.zone.parse(_1["scheduled_at"]) - Time.current }, 1.hour
+      assert_raises(down) { job.perform_now }
+    end
   end
 
   test "someone who stopped reminder emails gets none, and the notice is still recorded" do

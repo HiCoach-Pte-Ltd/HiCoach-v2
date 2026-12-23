@@ -70,6 +70,17 @@ class PushTest < ActiveSupport::TestCase
     end
   end
 
+  test "a push Firebase never took is reported after its last try, so staff hear that no phone rings" do
+    give_phone(daniel)
+    booking_requested
+    busy = ->(*, **) { raise Push::Busy, "Firebase answered 503" }
+    Push.stub(:deliver, busy) do
+      3.times { assert_no_error_reported { perform_enqueued_jobs(only: PushJob) } }
+      assert_error_reported(Push::Busy) { perform_enqueued_jobs(only: PushJob) }
+    end
+    assert_no_enqueued_jobs only: PushJob
+  end
+
   test "a switched-off account's cancelled lesson is never pushed" do
     give_phone(users(:priya))
 
