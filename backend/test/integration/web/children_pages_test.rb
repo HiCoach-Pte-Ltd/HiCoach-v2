@@ -171,7 +171,7 @@ class WebChildrenPagesTest < ActionDispatch::IntegrationTest
       post "/auth/password", params: { email: tom.email, password: "correct-horse", return_to: PAGE }
       get PAGE
     end
-    assert_select ".web-empty", text: /You haven't added a child yet\./
+    assert_select ".web-empty", text: /You haven't added a child yet/
     assert_select ".web-empty", text: /Add one below, and you can then book lessons for them\./
     assert_select "#new-child-name"
   end

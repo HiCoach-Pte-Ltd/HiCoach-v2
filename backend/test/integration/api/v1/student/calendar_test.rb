@@ -52,7 +52,7 @@ class StudentCalendarApiTest < ActionDispatch::IntegrationTest
     get CALENDAR, headers: auth(:marcus)
     assert_response :ok
     assert_matches_example "student_calendar_off.json", body
-    assert_equal({ "line" => "Connecting Google Calendar isn't available yet.",
+    assert_equal({ "line" => "Connecting Google Calendar isn't available yet",
                    "next_line" => "Until then, your lessons and their times are under Lessons.", "next_label" => "See your lessons" }, body["off"])
     assert_equal [ false, nil, nil ], body.values_at("available", "connected", "connect")
 

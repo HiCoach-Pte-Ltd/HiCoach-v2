@@ -1,6 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/router.dart';
@@ -13,6 +12,7 @@ import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/hicoach_logo.dart';
 import '../../core/widgets/sign_out_button.dart';
 import '../../core/widgets/whole_text.dart';
+import '../settings/rates_screen.dart' show SettingsPage;
 
 /// "+65 9123 4567" for a Singapore number; others as the API keeps them.
 String whatsappNumberLabel(String number) {
@@ -104,6 +104,17 @@ class _WhatsappNumberScreenState extends ConsumerState<WhatsappNumberScreen> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final session = ref.watch(sessionControllerProvider);
+    final side = session is SignedIn ? session.side : null;
+    if (widget.edit) {
+      return SettingsPage(
+        title: _title,
+        line: _whoSees(side),
+        back: widget.back,
+        student: side == Side.student,
+        action: _button('Save'),
+        children: _box(c),
+      );
+    }
     return Scaffold(
       backgroundColor: c.paper,
       body: SafeArea(
@@ -115,7 +126,7 @@ class _WhatsappNumberScreenState extends ConsumerState<WhatsappNumberScreen> {
               constraints: BoxConstraints(
                 minHeight: box.maxHeight - 2 * HiCoachShape.margin,
               ),
-              child: IntrinsicHeight(child: _form(context, session)),
+              child: IntrinsicHeight(child: _form(context, side)),
             ),
           ),
         ),
@@ -123,78 +134,77 @@ class _WhatsappNumberScreenState extends ConsumerState<WhatsappNumberScreen> {
     );
   }
 
-  Widget _form(BuildContext context, SessionState session) {
+  static const _title = 'Your WhatsApp number';
+
+  String _whoSees(Side? side) => switch (side) {
+    Side.coach =>
+      'Your students use it to reach you, and to send you '
+          'photos and videos on WhatsApp. Only students with a '
+          "lesson or a chat with you can see it. It isn't on "
+          'your booking page.',
+    Side.student =>
+      'Your coach uses it to reach you about your lessons, and '
+          'to send photos and videos on WhatsApp. Only coaches '
+          'you have a lesson or a chat with, and HiCoach, can '
+          'see it.',
+    null =>
+      'Coaches and students use it to reach each other about '
+          'lessons, and to send photos and videos on WhatsApp. '
+          'Only people you have a lesson or a chat with, and '
+          'HiCoach, can see it.',
+  };
+
+  List<Widget> _box(HiCoachColors c) => [
+    HcTextField(
+      label: 'WhatsApp number',
+      controller: _number,
+      enabled: !_sending,
+      keyboardType: TextInputType.phone,
+      autofillHints: const [AutofillHints.telephoneNumber],
+      textInputAction: TextInputAction.done,
+      maxLength: 30,
+      errorText: _error,
+      onSubmitted: (_) => _save(),
+    ),
+    const SizedBox(height: HiCoachShape.space8),
+    Text(
+      'For a number outside Singapore, start with the country '
+      'code, like +60.',
+      style: HiCoachText.caption.copyWith(color: c.grey),
+    ),
+  ];
+
+  Widget _button(String label) =>
+      FilledButton(onPressed: _sending ? null : _save, child: Text(label));
+
+  /// Someone new, as part of signing up.
+  Widget _form(BuildContext context, Side? side) {
     final c = context.colors;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (widget.edit)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: IconButton(
-              tooltip: 'Back',
-              onPressed: _leave,
-              icon: Icon(Symbols.chevron_left_rounded, color: c.ink),
-            ),
-          )
-        else ...[
-          const SizedBox(height: HiCoachShape.space8),
-          const Align(alignment: Alignment.centerLeft, child: HiCoachLockup()),
-        ],
+        const SizedBox(height: HiCoachShape.space8),
+        const Align(alignment: Alignment.centerLeft, child: HiCoachLockup()),
         const SizedBox(height: HiCoachShape.space32),
         Semantics(
           header: true,
           child: HcWholeWords(
-            'Your WhatsApp number',
+            _title,
             style: HiCoachText.title1.copyWith(color: c.ink),
             width: MediaQuery.sizeOf(context).width - 2 * HiCoachShape.margin,
           ),
         ),
         const SizedBox(height: HiCoachShape.space8),
-        Text(switch (session is SignedIn ? session.side : null) {
-          Side.coach =>
-            'Your students use it to reach you, and to send you '
-                'photos and videos on WhatsApp. Only students with a '
-                "lesson or a chat with you can see it. It isn't on "
-                'your booking page.',
-          Side.student =>
-            'Your coach uses it to reach you about your lessons, and '
-                'to send photos and videos on WhatsApp. Only coaches '
-                'you have a lesson or a chat with, and HiCoach, can '
-                'see it.',
-          null =>
-            'Coaches and students use it to reach each other about '
-                'lessons, and to send photos and videos on WhatsApp. '
-                'Only people you have a lesson or a chat with, and '
-                'HiCoach, can see it.',
-        }, style: HiCoachText.bodyText.copyWith(color: c.grey)),
-        const SizedBox(height: HiCoachShape.space24),
-        HcTextField(
-          label: 'WhatsApp number',
-          controller: _number,
-          enabled: !_sending,
-          keyboardType: TextInputType.phone,
-          autofillHints: const [AutofillHints.telephoneNumber],
-          textInputAction: TextInputAction.done,
-          maxLength: 30,
-          errorText: _error,
-          onSubmitted: (_) => _save(),
-        ),
-        const SizedBox(height: HiCoachShape.space8),
         Text(
-          'For a number outside Singapore, start with the country '
-          'code, like +60.',
-          style: HiCoachText.caption.copyWith(color: c.grey),
+          _whoSees(side),
+          style: HiCoachText.bodyText.copyWith(color: c.grey),
         ),
+        const SizedBox(height: HiCoachShape.space24),
+        ..._box(c),
         const Spacer(),
-        FilledButton(
-          onPressed: _sending ? null : _save,
-          child: Text(widget.edit ? 'Save' : 'Continue'),
-        ),
-        if (!widget.edit) ...[
-          const SizedBox(height: HiCoachShape.space12),
-          SignOutButton(enabled: !_sending),
-        ],
+        _button('Continue'),
+        const SizedBox(height: HiCoachShape.space12),
+        SignOutButton(enabled: !_sending),
         const SizedBox(height: HiCoachShape.space16),
       ],
     );

@@ -113,7 +113,7 @@
       <a class="web-action" href="<%= @page.move_path %>"><%= Student::LessonPage::MOVE_LABEL %><%= icon(:move) %></a>
     <% end %>
     <% if @page.weather_path %>
-      <a class="web-action" href="<%= @page.weather_path %>"><%= Student::LessonPage::WEATHER_LABEL %><%= icon(:rainy) %></a>
+      <a class="web-action" href="<%= @page.weather_path %>"><%= Student::LessonPage::WEATHER_LABEL %><%= icon(:cloud) %></a>
     <% end %>
     <% if @page.no_show_path %>
       <a class="web-action" href="<%= @page.no_show_path %>">My coach didn't show up<%= icon(:person_off) %></a>
@@ -125,7 +125,7 @@
       <a class="web-action" href="<%= review.path %>"><%= review.label %><%= icon(:star) %></a>
     <% end %>
     <% if @page.cancel_path %>
-      <a class="web-action web-action-danger" href="<%= @page.cancel_path %>"><%= Student::LessonPage::CANCEL_LABEL %><%= icon(:close) %></a>
+      <a class="web-action web-action-danger" href="<%= @page.cancel_path %>"><%= Student::LessonPage::CANCEL_LABEL %><%= icon(:cancel) %></a>
     <% end %>
   </div>
   <% if @page.take_back_path %>

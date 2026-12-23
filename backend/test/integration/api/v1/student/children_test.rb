@@ -71,7 +71,8 @@ class StudentChildrenApiTest < ActionDispatch::IntegrationTest
 
   test "with no child, the screen says so" do
     get CHILDREN, headers: auth(:marcus)
-    assert_equal [ [], "You haven't added a child yet." ], body.values_at("children", "none_line")
+    assert_equal [ [], "You haven't added a child yet", "Add one below, and you can then book lessons for them." ],
+                 body.values_at("children", "none_line", "none_hint")
   end
 
   test "Lisa adds, changes and removes a child; each answer has hicoach.app's notice and the screen again" do

@@ -11,6 +11,143 @@ Only a session that runs in the Default environment has that token.
 Every item below has all its steps written out, here or in the section it points to. Steps 1 to 5 of the
 older list further down are done; step 1b's status isn't known, so A below checks it.
 
+### Q. Move the saved cards from Stripe to Airwallex (30 minutes of yours, then about 4 weeks of waiting)
+
+**Start this first.** It waits on two other companies, and it can't be hurried on the night. If the cards move, a student
+with a saved card has nothing to do. If they don't, everyone who pays by card is asked to add their card again.
+
+What was checked: the spec holds what Airwallex confirmed to you on 30 Nov 2026. Stripe's and Airwallex's own pages don't
+open from Claude's machine, so Claude read them only as extracts in a search engine on 23 Dec 2026. Anything marked
+**(not checked)** wasn't seen on the screen. The pages, for you to open:
+[Stripe](https://docs.stripe.com/get-started/data-migrations/pan-export) and
+[Airwallex](https://www.airwallex.com/docs/payments__card-data-migration).
+
+**Which cards go**
+
+- Stripe copies the saved cards of the whole old account: 57 cards of 51 people on 18 Dec 2026. It is a copy. **Nothing is
+  deleted or changed at Stripe**, and the old app goes on charging those cards until the night.
+- Not in Stripe's copy: cards saved through Stripe's Link wallet, and past payments.
+- HiCoach then takes only each person's default card that is still switched on in the old app, that Airwallex has checked,
+  and that was issued in Singapore. Everyone else adds their card again.
+- Don't close the old Stripe account, now or after the night. Its records stay readable there only while it is open.
+
+**How long it takes**
+
+| Step | Who | How long |
+|---|---|---|
+| Airwallex answers the first email | Airwallex | Not known |
+| Stripe makes the file | Stripe | Up to about 10 working days, its page says |
+| Airwallex reads it | Airwallex | It works through requests once a week, and usually finishes the same day |
+
+So start at least 5 weeks before the night. The file usually stops working after 30 days, and Airwallex wants about 10
+working days left on it when it gets it: send it on as soon as you have it.
+
+**The steps**
+
+1. **Airwallex's real account must be approved first** (not the sandbox one). If its dashboard still asks for company
+   documents, finish that.
+2. **Send email 1 below to Neil at Airwallex.** You need three things back before Stripe can start: Airwallex's proof that
+   it may hold cards (the "PCI Attestation of Compliance", which Stripe asks for), its public encryption key, and how it
+   wants to be given the file.
+3. **Ask Stripe for the copy.** Sign in to `https://dashboard.stripe.com` with the old app's live account (the switch
+   **Test mode** must be off) as the account's owner. Open the Stripe page above and follow its link for exporting data
+   **from Stripe to a third party**. It leads to a form of Stripe's support **(not checked: where the link sits, what the
+   form is called)**. If you can't find it, open `https://support.stripe.com`, press **Contact support** and paste email 2
+   below. Attach what Airwallex sent in step 2.
+   - What Stripe will ask for: who receives the cards (Airwallex), the proof from step 2, and a public encryption key of
+     4096 bits or more, on a web address that belongs to Airwallex.
+   - What you should see: a confirmation with a case number. Stripe may ask you to confirm that you own the account.
+4. **Pass the file on.** Stripe sends it to Airwallex, or gives you a way to download it: do what Airwallex said in its
+   answer to email 1. The file is locked, and only Airwallex can open it. Still, never put it in a chat, in the code or in
+   an email to anybody else.
+5. **Airwallex sends a list back.** It has one row for each card: Airwallex's own references for the person and the card,
+   Stripe's references, whether the card passed, and the reason if it didn't. It has no names and no card numbers.
+   - Keep it on your computer. **Don't send the list to Claude and don't put it in the code.** Open it and send Claude
+     only its first line, the headings, and how many rows it has.
+   - Claude checks that HiCoach can read those headings. On the night the list is read into v2 (`docs/deploy/cutover.md`,
+     step 7).
+6. **Ask for a second copy 3 weeks before the night**, for cards people added after the first one. Send the same two emails
+   again, with the date of the first copy. Anyone who adds a card after that second copy adds it again in the new app.
+
+**Who tells the students whose card didn't move.** You do, a week before the night, with the version "The card didn't move"
+in `docs/deploy/announcement.md`. To find them: in Airwallex's list, take the rows that give a failure reason, aren't
+verified or have a country other than Singapore, and paste each "External customer ID" (it starts with `cus_`) into the
+search box at the top of Stripe's dashboard. The person's name and email show there. After the night, HiCoach also asks
+them itself: the app tells anyone with a card lesson coming up and no card, once a day.
+
+**Email 1: to Airwallex (Neil)**
+
+> **Subject:** Moving our saved cards from Stripe to Airwallex
+>
+> Hi Neil,
+>
+> On 30 November you confirmed that Airwallex can import our customers' saved cards from Stripe at no charge. We'd like to
+> start. It is about 60 cards.
+>
+> To ask Stripe for the export, I need from you:
+> 1. Your current PCI DSS Attestation of Compliance (Level 1), or your entry in Visa's Global Registry of Service Providers.
+> 2. The web address of your PGP public key for card data, 4096 bits or more, on an Airwallex domain. Stripe asks for that.
+> 3. How you want to receive the file: straight from Stripe, or from me. If from me, where do I upload it?
+> 4. The day of your weekly batch, and how many days before it you need the file.
+>
+> How we use the cards: we charge them after each lesson, when the customer isn't there. Please import them as
+> merchant-initiated, unscheduled. We've asked Stripe to include the original transaction reference for each card.
+>
+> When it's done, please send us the result as a CSV file, one row for each card, with these columns:
+> - Airwallex consent ID
+> - Airwallex customer ID
+> - Airwallex payment method ID
+> - External Card ID (Stripe's payment method ID, which starts with pm_ or card_)
+> - External customer ID (Stripe's customer ID, which starts with cus_)
+> - Migration failure reason
+> - Migration finish time
+> - Is verified
+> - Card issuing country (the two-letter code, for example SG)
+>
+> The first eight are in your documentation. **The last one isn't, and we can't use a card without it:** we only take
+> cards issued in Singapore. If it can't be in the file, how can we get it for each card?
+>
+> Three more questions:
+> 1. Which words can appear in "Is verified", and what does "Migration failure reason" say when nothing went wrong?
+> 2. Can we send a second, smaller file about three weeks later, for cards added after the first? Would a card that is in
+>    both files keep the same consent ID?
+> 3. Can we try this in the sandbox first, with a made-up file?
+>
+> Thank you,
+> Joshua
+> HiCoach
+
+**Email 2: to Stripe support (or paste it into the form)**
+
+> **Subject:** Export of our saved cards to Airwallex
+>
+> Hello,
+>
+> We're moving our card payments from Stripe to Airwallex. Please export the saved cards and customers of our account to
+> Airwallex, as described on docs.stripe.com under "PAN export". It is about 60 cards.
+>
+> - Receiving processor: Airwallex, PCI DSS Level 1. Its Attestation of Compliance is attached.
+> - Its PGP public key (4096 bits or more): `[ADDRESS FROM AIRWALLEX]`
+> - Where the file goes: `[WHAT AIRWALLEX SAID]`
+>
+> Please include for each card:
+> - your customer ID and your payment method or card ID
+> - the card's details and expiry
+> - whether it was saved for payments the customer makes or payments we make, and the reason for ours (unscheduled)
+> - the original transaction reference (the network transaction ID), where you have it. Airwallex needs it to charge the
+>   card later without the customer there.
+>
+> Please don't delete or change anything in our Stripe account. It stays open and goes on charging these cards for now.
+>
+> Could you also tell me:
+> 1. How long it takes, and how long the file can be downloaded for?
+> 2. Can we ask for a second export in about three weeks, for cards added after this one?
+> 3. Which cards are left out, for example cards saved with Link, and how many of ours that is?
+>
+> Thank you,
+> Joshua
+> HiCoach
+
 ### A. A test build on your phones (10 minutes, then about 40 minutes of waiting)
 
 Why Claude can't do the try itself: it runs in a cloud machine with no phone, and notifications with the app
@@ -184,7 +321,7 @@ in a browser; not tried on a real phone yet.
 Before you start: the newer version must already be out in that store for everyone. If it is still in
 review or in a staged rollout, people are told to update to a version they can't get.
 
-1. Open the admin panel (`https://admin.hicoach.app/admin` once the live site is up; on the test site, the
+1. Open the admin panel (`https://admin.hicoach.app` once the live site is up; on the test site, the
    test site's address followed by `/admin`) and sign in with your HiCoach Google account.
 2. Press **App versions** in the bar at the top.
 3. You see two boxes, **iPhones** and **Android phones**. Each lists the versions people are signed in
@@ -318,7 +455,7 @@ Codemagic variable and make a new build.
 
 ### O. The store release of v2 (about 1 hour of forms, then the stores' reviews)
 
-Do this once the live v2 server is up, before cutover night: the plan is to send v2 to both stores early and
+Do this once the live v2 server is up (`docs/deploy/live.md`, steps 1 to 10), before cutover night: the plan is to send v2 to both stores early and
 hold its release until that night (`docs/requirements.md`, "Cutover plan"). Apple's rules were read on Apple's
 own site on 23 Dec 2026. App Store Connect and Play Console need a sign-in, and Google's help pages are blocked
 from Claude's machine, so **no button or page name in this section was checked on the screen**. If one isn't
@@ -346,7 +483,7 @@ What has to be true first. Each is Claude's to build or yours to decide, not a f
      HiCoach's other passwords. Never put them in a chat or in the code.
    - Tell Claude when the live server is up. The command reads the passwords from Google Cloud's Secret Manager
      (`REVIEW_COACH_PASSWORD` and `REVIEW_STUDENT_PASSWORD`), and the names there depend on how the live server is
-     set up, so Claude gives you the paste for that then, as for the test site's keys.
+     set up: the paste is in `docs/deploy/live.md`, step 8.
    - The sign-ins it makes are `coach@app-review.example` (Coach Sample) and `student@app-review.example` (Student
      Sample). Nobody can own an address that ends in `.example`, and HiCoach never emails these two. The coach isn't
      in Find a coach; someone who has the address of the coach's page can still open it.

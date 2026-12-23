@@ -91,7 +91,7 @@ class StudentHolidaysApiTest < ActionDispatch::IntegrationTest
     assert_response :ok
     assert_equal [ "Holidays", "Tell your coaches when you're away. Lessons in those dates are cancelled, no weekly lessons are made in them, " \
                                "and your weekly lessons carry on afterwards.", [] ], body.values_at("title", "intro", "holidays")
-    assert_equal [ "No holidays set.", "Away soon? Add the first and last day below, and you see what it changes before anything is set.", nil ],
+    assert_equal [ "No holidays set", "Away soon? Add the first and last day below, and you see what it changes before anything is set.", nil ],
                  body.values_at("none_line", "none_hint", "nobody_line")
     # Lisa has no lessons of her own, so Chloe is away without being picked.
     assert_equal({ "title" => "Add a holiday", "who_label" => "Who is away?", "ask_who" => false,
@@ -267,7 +267,7 @@ class StudentHolidaysApiTest < ActionDispatch::IntegrationTest
     delete "#{HOLIDAYS}/#{holiday.id}", headers: auth(:lisa)
     assert_response :ok
     assert_equal "The holiday is removed. 3 weekly lessons are back on. Daniel has been told.", body["notice"]
-    assert_equal [ [], "No holidays set." ], body["screen"].values_at("holidays", "none_line")
+    assert_equal [ [], "No holidays set" ], body["screen"].values_at("holidays", "none_line")
     assert_equal %w[confirmed confirmed confirmed], statuses
 
     assert_no_changes -> { booked } do

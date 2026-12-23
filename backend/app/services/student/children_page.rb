@@ -38,7 +38,7 @@ module Student
 
     def title = "Your children"
     def intro = "Add each child you book lessons for. A coach sees the child's name and the age they reach this year."
-    def none_line = "You haven't added a child yet."
+    def none_line = "You haven't added a child yet"
     def none_hint = "Add one below, and you can then book lessons for them."
     def years = Children.years(@now)
     def name_max = Children::NAME_MAX
