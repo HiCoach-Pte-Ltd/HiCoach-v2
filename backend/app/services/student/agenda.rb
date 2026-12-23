@@ -19,10 +19,10 @@ module Student
     end
 
     # The confirmed lessons (Lesson) and group class places (GroupClassPlace) of the next 4 weeks that
-    # haven't ended.
+    # haven't ended, soonest first. Two at the same time go by the student's name, so the list never swaps them.
     def upcoming
       @upcoming ||= (confirmed_lessons.map { [ _1.starts_at, _1 ] } + class_places.map { [ _1.group_class.starts_at, _1 ] })
-                    .sort_by(&:first).map(&:last)
+                    .sort_by { |starts_at, booked| [ starts_at, booked.learner.name, booked.id ] }.map(&:last)
     end
 
     # The one Home shows as the next: the first of those, past a lesson weather stopped while it is still on.
@@ -37,7 +37,9 @@ module Student
     # Lesson links still open that this login may confirm: sent to them, or claimed by them.
     def open_links
       @open_links ||= begin
+        # Only links that can still be open (LessonLinks::Page.open?): the answered ones stay for good.
         mine = LessonLink.left_joins(:lesson, :recurring_series)
+                         .where("lessons.status = 'waiting_for_student' OR recurring_series.status = ?", LessonLinks::Page::OPEN_SERIES)
                          .where("lesson_links.claimed_by_id = :id OR lessons.payer_id = :id OR recurring_series.payer_id = :id",
                                 id: @user.id)
                          .includes(:coach_profile, :recurring_series, :lesson)
@@ -79,7 +81,7 @@ module Student
       rows = Family.waits(@user).waiting.includes(:learner, group_class: about).filter_map do |wait|
         Wait.new(record: wait, group_class: wait.group_class) if wait.group_class.to_come?(@now)
       end
-      rows.sort_by { _1.group_class.starts_at }
+      rows.sort_by { [ _1.group_class.starts_at, _1.record.learner.name, _1.record.id ] }
     end
 
     # Every coach the login has a lesson, a weekly request, a lesson link or a class place with, by name.
@@ -97,13 +99,7 @@ module Student
     end
 
     # The login's credit with a coach: [sport name, Credits::Balance] for each sport they have some in.
-    def credit(coach)
-      sports = Sport.where(id: CreditBatch.where(payer_id: @user.id, coach_profile_id: coach.id).select(:sport_id)).order(:name)
-      sports.filter_map do |sport|
-        balance = Credits.balance(payer_id: @user.id, coach_profile_id: coach.id, sport_id: sport.id, now: @now)
-        [ sport.name, balance ] unless balance.none?
-      end
-    end
+    def credit(coach) = credits.fetch(coach.id, [])
 
     # What that credit reads as: "3 h of credit until 1 Oct 2027"; with credit in more than one sport each names its own.
     def credit_lines(coach)
@@ -112,6 +108,18 @@ module Student
     end
 
     private
+
+    # { coach id => their credit }, read once for every coach: Home has a card for each.
+    def credits
+      @credits ||= begin
+        batches = Credits.open_batches_with_all_coaches(payer_id: @user.id, now: @now)
+        sports = Sport.where(id: batches.map(&:sport_id).uniq).order(:name).to_a
+        batches.group_by(&:coach_profile_id).transform_values do |theirs|
+          by_sport = theirs.group_by(&:sport_id)
+          sports.filter_map { |sport| [ sport.name, Credits.balance_of(by_sport[sport.id]) ] if by_sport[sport.id] }
+        end
+      end
+    end
 
     def horizon = @now + WEEKS_AHEAD.weeks
 

@@ -145,6 +145,20 @@ module Coach
       assert_equal %w[22:00 22:30 23:00], starts_to_book(FRIDAY, length: 60)
     end
 
+    test "the travel gap after a lesson that ends at midnight reaches the next day, and before one that starts then" do
+      friday_hours(0, 120)
+      late = Lesson.create!(coach_profile: coach, sport: sports(:tennis), learner: learners(:marcus), payer: users(:marcus), status: "confirmed",
+                                   starts_at: t("2026-12-17 23:00"), ends_at: t("2026-12-18 00:00"), rate_cents: 8000, created_via: "student_booking",
+                                   cancellation_window_hours: 24, reserved_credit_minutes: 0)
+      assert_equal %w[x0:00 0:15 0:30 1:00], starts_to_book(FRIDAY, length: 60, travel: 15)
+      assert_equal %w[0:00 0:30 1:00], starts_to_book(FRIDAY, length: 60)
+
+      late.update!(starts_at: t("2026-12-19 00:00"), ends_at: t("2026-12-19 01:00"))
+      coach.weekly_availabilities.find_by!(weekday: 5).update!(start_minute: 1320, end_minute: 1440)
+      coach.reload
+      assert_equal %w[22:00 22:30 x23:00], starts_to_book(FRIDAY, length: 60, travel: 15)
+    end
+
     # What a student sees that day for a lesson of that length (spec, "The length of a booked lesson, 11
     # Dec 2026"): the starts as "14:15", the taken ones as "x14:00", and every lesson as long as picked.
     def starts_to_book(date, length:, travel: 0)

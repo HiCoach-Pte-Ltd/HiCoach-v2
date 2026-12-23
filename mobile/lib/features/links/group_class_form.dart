@@ -421,7 +421,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
         ],
       ),
       Text(
-        '${clock(_start)} to ${clock(_start + _length)}',
+        clockTimes(_start, _length),
         style: HiCoachText.label.copyWith(color: c.grey),
       ),
       SwitchListTile(

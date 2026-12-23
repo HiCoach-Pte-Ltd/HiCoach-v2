@@ -115,7 +115,7 @@ module GoogleCalendar
 
     def from_draft(id, draft)
       Event.new(id: id, status: "confirmed", summary: draft.summary, location: draft.location, description: draft.description,
-                starts_at: draft.starts_at, ends_at: draft.ends_at)
+                starts_at: draft.starts_at, ends_at: draft.ends_at, key: draft.key.join(":"))
     end
 
     def tokens(refresh:)

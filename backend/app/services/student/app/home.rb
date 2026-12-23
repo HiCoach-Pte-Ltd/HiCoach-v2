@@ -59,17 +59,18 @@ module Student
       # "Your packages" while the login has a package with them whose auto-renew can be switched, as hicoach.app's
       # coach card has the switch; else nil.
       def coaches
-        @agenda.coaches.map do |coach|
+        found = @agenda.coaches
+        reviews = ReviewPage.links(@user, found, now: @now)
+        found.map do |coach|
           name = coach.user.name
           { id: coach.id, slug: coach.slug, name: name, first_name: Copy.first_name(name), photo_url: coach.photo_link,
             credit_lines: @agenda.credit_lines(coach), packages: packages(coach), closed_line: (Copy.refusal("coach_off") unless ::Identity::Access.bookable?(coach)),
-            # shortcut: three small queries a coach card, as on hicoach.app's Home; batch them if a family ever has many coaches.
-            review: self.class.review(ReviewPage.link(@user, coach, now: @now), coach) }
+            review: self.class.review(reviews[coach.id], coach) }
         end
       end
 
       def packages(coach)
-        return if web_home.renewals(coach).empty?
+        return unless web_home.renewals?(coach)
 
         { label: PackagesScreen::TITLE, api_path: PackagesScreen::PATH }
       end

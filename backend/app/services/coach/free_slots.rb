@@ -89,7 +89,7 @@ module Coach
       return [] if @travel.zero?
 
       day = @date.in_time_zone
-      @diary.commitments(day, day + 1.day).map { |_, ends_at| ends_at + @travel }
+      @diary.commitments(day - @travel, day + 1.day).map { |_, ends_at| ends_at + @travel }
             .select { _1.in_time_zone.to_date == @date && _1 > @now && fits_in_one_block?(blocks, _1, _1 + @length.minutes) }.uniq
     end
 
@@ -152,9 +152,10 @@ module Coach
         range_start = from.in_time_zone
         range_end = (to + 1).in_time_zone
         @hours = coach_profile.weekly_availabilities.to_a.group_by(&:weekday)
+        near_start, near_end = around_range
         @lessons = Lesson.where(coach_profile: coach_profile, status: LESSON_STATUSES)
-                         .where("starts_at < ? AND ends_at > ?", range_end, range_start).where.not(id: except_lessons).includes(:learner).to_a
-        @classes = GroupClass.holding_time.where(coach_profile: coach_profile).where("starts_at < ? AND ends_at > ?", range_end, range_start)
+                         .where("starts_at < ? AND ends_at > ?", near_end, near_start).where.not(id: except_lessons).includes(:learner).to_a
+        @classes = GroupClass.holding_time.where(coach_profile: coach_profile).where("starts_at < ? AND ends_at > ?", near_end, near_start)
                              .includes(:sport).to_a
         @holidays = CoachHoliday.where(coach_profile: coach_profile).where("starts_on <= ? AND ends_on >= ?", to, from).to_a
         @busy = coach_profile.user.calendar_connections.exists? ? busy_blocks(range_start, range_end) : []
@@ -199,9 +200,10 @@ module Coach
       private
 
       # What the weekly classes and the active series hold over the range, each worked out once: a page asks
-      # about hundreds of starts. The day either side is for a travel gap that reaches over midnight.
+      # about hundreds of starts.
       def weekly_holds = @weekly_holds ||= GroupClasses::WeeklyHolds.checker(@coach).holds(*around_range)
       def series_holds = @series_holds ||= Series::Holds.checker(@coach, except: @except_series).holds(*around_range)
+      # A day either side, for a travel gap that reaches over midnight.
       def around_range = [ (@from - 1).in_time_zone, (@to + 2).in_time_zone ]
 
       def overlapping(holds, starts_at, ends_at)

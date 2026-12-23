@@ -434,6 +434,26 @@ void main() {
     );
   });
 
+  testPhone('Close just as the answer lands goes back once, to the lesson', (
+    t,
+  ) async {
+    final gate = Completer<void>();
+    final app = await openPicker(t, proposeReply: sentReply);
+    await t.tap(find.text('9:00 am'));
+    await t.pumpAndSettle();
+    app.adapter.hold = gate.future;
+    await t.tap(find.text('Send Sun 13 Dec, 9:00 am to Lisa'));
+    await t.pump(const Duration(milliseconds: 50));
+    await t.tap(find.byTooltip('Close'));
+    // The page is still sliding away when the answer lands.
+    await t.pump(const Duration(milliseconds: 20));
+    gate.complete();
+    app.adapter.hold = null;
+    await t.pumpAndSettle();
+    expect(find.text('Pick a new time'), findsNothing);
+    expect(find.text("Chloe's backhand"), findsOneWidget);
+  });
+
   testPhone('a request already waiting shows the API message', (t) async {
     await openPicker(
       t,

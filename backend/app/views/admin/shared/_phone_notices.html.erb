@@ -77,7 +77,7 @@
           <% pushes.each do |push| %>
             <tr>
               <td><%= sg_time(push.created_at) %></td>
-              <td><%= push.kind.tr("_", " ").capitalize %><% if push.alarm %><br><span class="admin-muted">Alarm</span><% end %></td>
+              <td><%= Admin::NoticeNames.of(push.kind) %><% if push.alarm %><br><span class="admin-muted">Alarm</span><% end %></td>
               <td><strong><%= push.title %></strong><br><% if push.message %><span class="admin-muted">A chat message. Its words aren't kept here: <%= link_to "open the chat", admin_chat_path(push.message.conversation_id) %> to read them.</span><% else %><%= push.body %><% end %></td>
               <td><%= Admin::PhoneNotices.outcome(push) %><% if push.answer %><br><span class="admin-muted admin-text"><%= push.answer %></span><% end %>
                 <% unless push.push_device_id %><br><span class="admin-muted">That phone is no longer signed in.</span><% end %>

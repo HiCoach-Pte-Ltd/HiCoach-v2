@@ -19,9 +19,14 @@ module Credits
 
   # The batches with something left to book with, the one that expires soonest first.
   def self.open_batches(payer_id:, coach_profile_id:, sport_id:, now:)
-    CreditBatch.of(payer_id: payer_id, coach_profile_id: coach_profile_id, sport_id: sport_id)
-               .bookable(today(now)).includes(:credit_uses).select { _1.left_minutes.positive? }
+    with_some_left(CreditBatch.of(payer_id: payer_id, coach_profile_id: coach_profile_id, sport_id: sport_id), now)
   end
+
+  # The same for every coach and sport the payer has credit with, in one go: for a page that lists them all.
+  def self.open_batches_with_all_coaches(payer_id:, now:) = with_some_left(CreditBatch.where(payer_id: payer_id), now)
+
+  def self.with_some_left(batches, now) = batches.bookable(today(now)).includes(:credit_uses).select { _1.left_minutes.positive? }
+  private_class_method :with_some_left
 
   def self.balance(payer_id:, coach_profile_id:, sport_id:, now:)
     balance_of(open_batches(payer_id: payer_id, coach_profile_id: coach_profile_id, sport_id: sport_id, now: now))

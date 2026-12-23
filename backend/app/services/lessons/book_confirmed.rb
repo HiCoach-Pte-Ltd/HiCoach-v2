@@ -107,7 +107,7 @@ module Lessons
         heading: "Send a lesson or book it as confirmed",
         price_note: "If you send it, #{name} sees the price before confirming. If you book it as confirmed, it is paid with #{paid}.",
         lines: [ "Only do this if #{name} has agreed to it. #{name} isn't asked to accept.",
-                 "It is paid with #{paid}. No card is charged.",
+                 "It is paid with #{paid}. No card is charged for the lesson.",
                  "#{name} is told now and can cancel free for #{FREE_FOR.in_hours.to_i} hours. After that, your usual cancellation rules apply." ] }
     end
 

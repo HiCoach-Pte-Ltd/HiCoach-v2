@@ -217,11 +217,11 @@ class _Header extends StatelessWidget {
   }
 }
 
-/// "Wed 16 Dec, 8:00 am to 9:30 am".
+/// "Wed 16 Dec, 8:00 to 9:30 am".
 String _range(DateTime start, DateTime end) {
   final s = SgFormat.toSingapore(start);
   final e = SgFormat.toSingapore(end);
-  return '${SgFormat.day(s)}, ${SgFormat.time(s)} to ${SgFormat.time(e)}';
+  return '${SgFormat.day(s)}, ${SgFormat.times(s, e)}';
 }
 
 class _Body extends StatelessWidget {

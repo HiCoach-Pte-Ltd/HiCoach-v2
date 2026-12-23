@@ -353,6 +353,8 @@ void main() {
       expect(sent.single.data, {'text': 'See you Wed.'});
       expect(t.widget<TextField>(_box).controller!.text, isEmpty);
       expect(find.text('See you Wed.'), findsOneWidget);
+      // A screen reader hears it went: the new message isn't read by itself.
+      expect(t.takeAnnouncements().map((a) => a.message), ['Sent']);
     });
 
     testPhone('a refusal shows its sentence and keeps what was typed', (

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/push_opening.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
@@ -88,6 +89,13 @@ class _CloseAccountScreenState extends ConsumerState<CloseAccountScreen> {
     }
   }
 
+  /// Opens the screen where an outstanding thing is finished. Back returns
+  /// here, and the list is read again.
+  Future<void> _finish(String address) async {
+    await ref.read(pushOpeningProvider).openAddress(address);
+    if (mounted) ref.invalidate(_provider);
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -167,6 +175,17 @@ class _CloseAccountScreenState extends ConsumerState<CloseAccountScreen> {
                   icon: Symbols.pending_actions_rounded,
                   title: item.line,
                   sub: item.where,
+                  onTap: item.address == null
+                      ? null
+                      : () => _finish(item.address!),
+                  trailing: item.address == null
+                      ? null
+                      : ExcludeSemantics(
+                          child: Icon(
+                            Symbols.chevron_right_rounded,
+                            color: c.grey,
+                          ),
+                        ),
                 ),
             ],
           ),

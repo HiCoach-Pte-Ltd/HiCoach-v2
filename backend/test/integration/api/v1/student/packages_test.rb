@@ -183,6 +183,8 @@ class StudentPackagesApiTest < ActionDispatch::IntegrationTest
   test "a package whose credit has ended has no switch, and can't be turned on" do
     @purchase.update!(auto_renew: false)
     @purchase.credit_batch.update!(expires_on: Date.new(2026, 12, 11))
+    # Daniel's booking page takes bookings, so their packages are on offer there.
+    CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
     # With no saved card either, she is told what a card wouldn't change.
     post on_path, headers: lisa_headers, as: :json
     assert_equal "package_renew_closed", body.dig("error", "code")
@@ -190,10 +192,24 @@ class StudentPackagesApiTest < ActionDispatch::IntegrationTest
 
     get PACKAGES, headers: lisa_headers
     assert_equal [ [], "You have no packages or credit yet." ], [ body["coaches"], body["none_line"] ]
+    assert_equal [ { "label" => "Packages with Daniel Reyes", "address" => "/my/coaches/daniel-reyes/packages" } ], body["next"]
+
+    # Nothing to buy from Daniel: booking a lesson with them is the way on.
+    @package.update!(status: "paused")
+    get PACKAGES, headers: lisa_headers
+    assert_equal [ { "label" => "Book a lesson with Daniel", "address" => "/my/coaches/daniel-reyes/book" } ], body["next"]
     post on_path, headers: lisa_headers, as: :json
     assert_response :conflict
     assert_equal [ "package_renew_closed", "This package can't renew automatically any more.", nil ], error
     assert_not @purchase.reload.auto_renew
+  end
+
+  test "someone with no coach and no package is sent to Find a coach" do
+    newcomer = User.create!(email: "new@example.sg", name: "Nur Aisyah", roles: [ "student" ], password: "correct-horse")
+    post "/api/v1/sessions", params: { email: newcomer.email, password: "correct-horse" }, as: :json
+    get PACKAGES, headers: bearer(body.fetch("token"))
+    assert_equal [ "You have no packages or credit yet.", [ { "label" => "Find a coach", "address" => "/my/find" } ] ],
+                 body.values_at("none_line", "next")
   end
 
   test "Tom, a stranger and the coach don't find Lisa's package, and their screens don't list it" do

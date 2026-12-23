@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/providers.dart';
+import 'package:hi_coach/app/router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:hi_coach/features/schedule/requests_view.dart';
@@ -611,6 +612,51 @@ void main() {
     }
   });
 
+  testPhone('the button tapped says Sending, and no other', (t) async {
+    final reply = Completer<ResponseBody>();
+    final app = scheduleApp(
+      requests: notAsking(),
+      answerReply: (_) => reply.future,
+    );
+    await openRequests(t, app);
+    final accepts = find.widgetWithText(OutlinedButton, 'Accept');
+    final before = t.widgetList(accepts).length;
+    await t.tap(accepts.first);
+    await t.pump(const Duration(milliseconds: 10));
+    expect(find.widgetWithText(OutlinedButton, 'Sending…'), findsOneWidget);
+    expect(accepts, findsNWidgets(before - 1));
+    expect(find.widgetWithText(OutlinedButton, 'Decline'), findsNWidgets(3));
+    // Tapping it again, or another, sends nothing more.
+    await t.tap(find.text('Sending…'));
+    await t.tap(find.widgetWithText(OutlinedButton, 'Decline').last);
+    await t.pump();
+    expect(app.adapter.requests.where((r) => r.method == 'POST'), hasLength(1));
+    reply.complete(answered({james}));
+    await t.pumpAndSettle();
+    expect(find.text('Sending…'), findsNothing);
+  });
+
+  testPhone('Decline says Sending too', (t) async {
+    final reply = Completer<ResponseBody>();
+    final app = scheduleApp(answerReply: (_) => reply.future);
+    await openRequests(t, app);
+    await t.tap(find.widgetWithText(OutlinedButton, 'Decline').first);
+    await t.pump(const Duration(milliseconds: 10));
+    expect(find.widgetWithText(OutlinedButton, 'Sending…'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'Decline'), findsNWidgets(2));
+    reply.complete(answered({james}));
+    await t.pumpAndSettle();
+  });
+
+  testPhone('nothing says Sending while the coach is still being asked', (
+    t,
+  ) async {
+    await openRequests(t, scheduleApp());
+    await t.tap(find.widgetWithText(OutlinedButton, 'Accept').first);
+    await t.pumpAndSettle();
+    expect(find.text('Sending…'), findsNothing);
+  });
+
   testPhone('tapping a button does not open the lesson', (t) async {
     final app = scheduleApp(answerReply: (_) => answered({james}));
     await openRequests(t, app);
@@ -748,6 +794,69 @@ void main() {
       expect(patch.data, {'confirm_same_time_accept': false});
       final post = app.adapter.requests.singleWhere((r) => r.method == 'POST');
       expect(post.path, '/api/v1/coach/bookings/$james/accept');
+    });
+
+    group("Don't ask me again never holds up the answer:", () {
+      /// Accepts James's request with the question turned off, with the
+      /// setting's own answer coming from [setting].
+      Future<TestApp> accept(
+        WidgetTester t,
+        FutureOr<ResponseBody> Function(RequestOptions) setting,
+      ) async {
+        final app = scheduleApp(
+          answerReply: (_) => answered({james}),
+          settingReply: setting,
+        );
+        await openRequests(t, app);
+        await t.tap(buttonOn('James Wu', 'Accept'));
+        await t.pumpAndSettle();
+        await t.tap(find.text("Don't ask me again"));
+        await t.pumpAndSettle();
+        await t.tap(find.byKey(const ValueKey('same-time-accept')));
+        await t.pump();
+        return app;
+      }
+
+      Iterable<RequestOptions> sent(TestApp app) =>
+          app.requestsTo('POST', '/api/v1/coach/bookings/$james/accept');
+
+      testPhone('the coach leaves while the setting is saved', (t) async {
+        final setting = Completer<ResponseBody>();
+        final app = await accept(t, (_) => setting.future);
+        await t.pump(const Duration(milliseconds: 300));
+        app.container.read(routerProvider).go(Routes.students);
+        await t.pumpAndSettle();
+        setting.complete(jsonReply(200, example('coach_settings')));
+        await t.pumpAndSettle();
+        expect(sent(app), hasLength(1));
+        expect(find.text('Lesson confirmed.'), findsOneWidget);
+        expect(t.takeException(), isNull);
+      });
+
+      testPhone('the setting is slow', (t) async {
+        final setting = Completer<ResponseBody>();
+        final app = await accept(t, (_) => setting.future);
+        await t.pumpAndSettle();
+        expect(sent(app), hasLength(1));
+        expect(find.text('Lesson confirmed.'), findsOneWidget);
+        // Once it is saved the list is read again, so the next Accept
+        // doesn't ask.
+        final reads = app.requestsTo('GET', '/api/v1/coach/requests').length;
+        setting.complete(jsonReply(200, example('coach_settings')));
+        await t.pumpAndSettle();
+        expect(
+          app.requestsTo('GET', '/api/v1/coach/requests'),
+          hasLength(reads + 1),
+        );
+      });
+
+      testPhone('the setting fails', (t) async {
+        final app = await accept(t, (_) => errorReply(500, 'down'));
+        await t.pumpAndSettle();
+        expect(sent(app), hasLength(1));
+        expect(find.text('Lesson confirmed.'), findsOneWidget);
+        expect(find.text('test message for down'), findsNothing);
+      });
     });
 
     testPhone('with the question off, Accept sends at once', (t) async {

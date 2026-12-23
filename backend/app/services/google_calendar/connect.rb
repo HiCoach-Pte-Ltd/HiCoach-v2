@@ -9,6 +9,9 @@ module GoogleCalendar
   # Returns the result the coach app shows: "connected", "not_allowed" (the coach unticked a box on
   # Google's page) or "unavailable".
   class Connect
+    # What an account whose main calendar Google doesn't name is called.
+    UNNAMED = "Google account".freeze
+
     def initialize(user, code:, now:)
       @user = user
       @code = code
@@ -20,6 +23,7 @@ module GoogleCalendar
       return refuse(tokens) unless (SCOPES - tokens.scopes).empty?
 
       calendars = GoogleCalendar.client.calendars(tokens.access_token)
+      leave_other_accounts(calendars.find(&:main)&.id)
       connection = save(tokens, calendars.reject(&:hicoach), calendars.find(&:hicoach)&.id)
       begin
         BusyTimes.new(connection, now: @now).call
@@ -42,10 +46,17 @@ module GoogleCalendar
       "not_allowed"
     end
 
+    # Another Google account connected before is left as Disconnect leaves one: its lessons still to come go,
+    # and so does HiCoach's access. Connecting the same account again keeps its connection.
+    def leave_other_accounts(account)
+      others = @user.calendar_connections.google.where.not(google_account: account || UNNAMED)
+      others.each { Disconnect.new(@user).leave(_1, @now) }
+    end
+
     # hicoach_id: a calendar HiCoach made in this account before, used again rather than made twice.
     def save(tokens, calendars, hicoach_id)
       main = calendars.find(&:main)
-      account = main&.id || "Google account"
+      account = main&.id || UNNAMED
       ids = calendars.map(&:id)
       CalendarConnection.transaction do
         # Any other connection goes, Apple Calendar's too, and its busy times with it (the database's cascade).

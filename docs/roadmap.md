@@ -613,6 +613,9 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
   3. P20: may Lisa remove a parent that Tom added, once she has removed Tom? Recommended: yes.
   4. P21: should the admin panel's searches stay out of the web address? Recommended: yes.
   5. P22: should only someone who approves payouts be able to switch off another? Recommended: yes.
+  6. P23: may people change their own name? Recommended: yes.
+  7. P24 (legal): the app's terms sentence on hicoach.app's sign-in box too? Recommended: yes.
+  8. D1 to D6: six design changes that are a matter of taste. Recommended: all six.
 - The booking and payment sweep (22 Dec 2026). Each is built on the cautious side or left as it was.
   1. A late cancellation whose card says no. Lisa cancels a S$80 lesson 3 hours before it, nothing was held, and her
      card is declined. Reply "owed" (built: she pays before booking again) or "drop it" at the end of the day, your 7
@@ -1066,15 +1069,10 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
   send it back at once, as it already does for money taken after a class payment was given up
   (`GroupClasses::PayMonth.after_failing`)? Recommended: yes, send it back and hold the card again. Until then,
   staff are told by an error line (16 Dec, the card API).
-- Which of the student pages' other 17 design findings should be fixed?
 - The points still marked Recommended in open decisions 32, 33 and 34 stand until he changes one.
-- Which of the coach screens' 25 design findings should be fixed? (docs/reviews/2026-12-16-coach-screens-design-audit.md)
-  The build loop fixed 3 (a lesson's buttons split words), 4 (an off switch) and 5 (text boxes' edge) on 20 Dec,
-  as they break `docs/brand.md` and the antislop rules; 3's fix also ends 1's "Messa / ge" on a lesson. The rest
-  still wait on you.
-- Which of the student app's design findings 3 to 6 should be fixed? (docs/reviews/2026-12-20-student-app-design-audit.md:
-  an empty Your packages with no next step, Your card in the browser with no link, two kinds of back control,
-  the notifications list's own header.) The build loop fixed 1 and 2, which broke the large-text rule.
+- Which of the student app's design findings 5 and 6 should be fixed? (docs/reviews/2026-12-20-student-app-design-audit.md:
+  two kinds of back control, the notifications list's own header.) The build loop fixed 1 and 2, which broke the
+  large-text rule, and 3, which broke "No dead ends". 4 needs no change.
 - Should hicoach.app's home page swap its app screens, which are cut from the Screen Specs mockup, for photos of
   the built app? (docs/reviews/2026-12-21-hicoach-app-pages-recheck.md, finding 2.) The mockup's booking screen
   says "session", "Review & confirm" and "1.5h", where the app says "lesson" and "1 h 30 min"; the app can be

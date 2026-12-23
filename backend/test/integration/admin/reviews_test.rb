@@ -208,7 +208,8 @@ class AdminReviewsTest < ActionDispatch::IntegrationTest
     assert_equal NOW + 1.minute, review.reload.hidden_at
     2.times { post "/admin/reviews/#{review.id}/show_again" }
     assert_equal "Review shown again.", flash[:notice]
-    assert_equal %w[hidden shown], review.moderations.order(:created_at).pluck(:action)
+    # Once each. Both are made in the same frozen minute, so the time can't put them in order.
+    assert_equal %w[hidden shown], review.moderations.pluck(:action).sort
   end
 
   test "the coach's page shows the newest 20 reviews, with a link to all of them" do

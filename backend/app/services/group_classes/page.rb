@@ -39,14 +39,16 @@ module GroupClasses
     def self.week_path(group_class) = "/g/#{group_class.shared_code}?week=#{group_class.starts_at.in_time_zone.to_date.iso8601}"
 
     # one_week: the page shows a week of theirs other than the next class, so nobody joins from it.
-    def initialize(group_class, user, now:, one_week: false)
+    # reads: what it reads of the people in it, for a page in a list of them (Listed.items).
+    def initialize(group_class, user, now:, one_week: false, reads: PageReads.new([ group_class ], user))
       @group_class = group_class
       @user = user
       @now = now
       @coach = group_class.coach_profile
       @series = group_class.group_class_series
       @one_week = one_week
-      @joined = group_class.joined
+      @reads = reads
+      @joined = reads.joined(group_class)
     end
 
     def state
@@ -424,7 +426,7 @@ module GroupClasses
       return @can_join if defined?(@can_join)
 
       @can_join = !@one_week && self.class.open?(@group_class, @now) && spaces_left.positive? &&
-                  !WaitingList.ahead?(@group_class, @now)
+                  !WaitingList.ahead?(@group_class, @now, @reads.line(@group_class))
     end
 
     # In this class; for a weekly class in every week too, unless one of theirs only wants this week back.
@@ -432,7 +434,7 @@ module GroupClasses
 
     def spaces_here = @group_class.capacity - @joined
     # For someone who isn't in it yet, who joins a weekly class every week.
-    def spaces_for_new = @series ? [ spaces_here, WaitingList.spaces_every_week(@series) ].min : spaces_here
+    def spaces_for_new = @series ? [ spaces_here, @series.capacity - @reads.every_week(@series) ].min : spaces_here
 
     # Ticked to start with, unless the account's own learner is already in.
     def myself_ticked? = (my_places + my_members).none? { _1.learner.user_id == @user&.id }
@@ -496,8 +498,7 @@ module GroupClasses
     def my_waits
       return [] unless @user
 
-      @my_waits ||= WaitingList.waits(@group_class).where(id: Family.waits(@user).select(:id)).includes(:learner)
-                               .sort_by { [ own?(_1) ? 0 : 1, _1.learner.name ] }
+      @my_waits ||= @reads.waits(@group_class).sort_by { [ own?(_1) ? 0 : 1, _1.learner.name ] }
     end
 
     # "You're on the waiting list", or "Chloe Moh and Ethan Moh are on the waiting list".
@@ -855,8 +856,7 @@ module GroupClasses
     def my_places
       return [] unless @user
 
-      @my_places ||= @group_class.places.confirmed.where(id: Family.places(@user).select(:id)).includes(:learner, :payer)
-                                 .sort_by { [ _1.learner.user_id == @user.id ? 0 : 1, _1.learner.name ] }
+      @my_places ||= @reads.places(@group_class).sort_by { [ _1.learner.user_id == @user.id ? 0 : 1, _1.learner.name ] }
     end
 
     # The account's members of a weekly class, its own first: they have a place every week, whether
@@ -864,8 +864,7 @@ module GroupClasses
     def my_members
       return [] unless @user && @series
 
-      @my_members ||= @series.members.confirmed.where(id: Family.members(@user).select(:id)).includes(:learner, :payer)
-                             .sort_by { [ _1.learner.user_id == @user.id ? 0 : 1, _1.learner.name ] }
+      @my_members ||= @reads.members(@series).sort_by { [ _1.learner.user_id == @user.id ? 0 : 1, _1.learner.name ] }
     end
 
     def rates

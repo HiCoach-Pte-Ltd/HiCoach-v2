@@ -185,12 +185,20 @@ class StudentChildrenApiTest < ActionDispatch::IntegrationTest
     assert_equal [ lisa ], ParentLinks.parents(chloe.reload)
   end
 
+  test "a removed parent keeps the lesson he booked, and sees none of the others" do
+    tom_joins
+    his = lessons(:chloe_jan_2).tap { _1.update_columns(payer_id: tom.id) }
+    assert_operator Family.lessons(tom).count, :>, 1
+    delete "#{CHILDREN}/#{chloe.id}/parents/#{tom.id}", headers: auth(:lisa)
+    assert_equal [ his ], Family.lessons(tom).to_a
+  end
+
   test "Lisa removes Tom, who joined through her link; then Chloe is not found for him" do
     tom_joins
     get CHILDREN, headers: auth(:lisa)
     assert_equal [ { "id" => tom.id, "name" => "Tom Lee", "removable" => true, "remove_label" => "Remove Tom Lee as a parent",
-                     "remove_line" => "Tom Lee can no longer book for Chloe or see Chloe's lessons. Lessons Tom booked stay on " \
-                                      "Tom's card. Tom is told." } ],
+                     "remove_line" => "Tom Lee can no longer book for Chloe or see the lessons others book for Chloe. Lessons Tom booked " \
+                                      "stay with Tom, who still sees them and pays for them. Tom is told." } ],
                  screen_child("Chloe")["parents"]
 
     delete "#{CHILDREN}/#{chloe.id}/parents/#{tom.id}", headers: auth(:lisa)

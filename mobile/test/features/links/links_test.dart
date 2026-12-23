@@ -6,7 +6,9 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
+import 'package:hi_coach/core/widgets/avatar.dart';
 import 'package:hi_coach/core/widgets/hc_text_field.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:hi_coach/features/links/link_models.dart';
 import 'package:hi_coach/features/links/link_times.dart';
 
@@ -311,7 +313,7 @@ void main() {
         Routes.lessonLink,
       );
       expect(find.text('Mon 14 Dec'), findsOneWidget);
-      expect(find.text('5:00 pm to 6:00 pm'), findsOneWidget);
+      expect(find.text('5:00 to 6:00 pm'), findsOneWidget);
       expect(
         app
             .requestsTo('GET', '/api/v1/coach/lesson_links/next_free')
@@ -347,7 +349,7 @@ void main() {
       gate.complete();
       await t.pumpAndSettle();
       expect(find.text('Mon 14 Dec'), findsOneWidget);
-      expect(find.text('5:00 pm to 6:00 pm'), findsOneWidget);
+      expect(find.text('5:00 to 6:00 pm'), findsOneWidget);
     });
 
     testPhone('with no free time it starts at 9:00 am tomorrow', (t) async {
@@ -361,7 +363,7 @@ void main() {
         Routes.lessonLink,
       );
       expect(find.text('Sun 13 Dec'), findsOneWidget);
-      expect(find.text('9:00 am to 10:00 am'), findsOneWidget);
+      expect(find.text('9:00 to 10:00 am'), findsOneWidget);
     });
 
     testPhone('sends the link and opens Share the link', (t) async {
@@ -378,7 +380,7 @@ void main() {
       );
       expect(find.text('Send a lesson link'), findsOneWidget);
       expect(find.text('Sun 13 Dec'), findsOneWidget); // tomorrow
-      expect(find.text('9:00 am to 10:00 am'), findsOneWidget);
+      expect(find.text('9:00 to 10:00 am'), findsOneWidget);
       expect(find.text(r'S$80'), findsOneWidget);
       expect(find.text('Outside your weekly hours.'), findsOneWidget);
       final check = app
@@ -391,7 +393,13 @@ void main() {
         'place_chosen_by': 'coach',
       });
 
+      // Each student has their initial, as on Students (coach screens audit,
+      // finding 16), and keeps it once picked.
+      final face = find.widgetWithText(HcAvatar, 'L');
+      expect(face, findsOneWidget);
+      expect(find.byIcon(Symbols.person_rounded), findsNothing);
       await tapText(t, 'Lisa Moh');
+      expect(face, findsOneWidget);
       expect(find.text('Parent of Chloe · 9 this year'), findsOneWidget);
       expect(find.text('Note for Lisa'), findsOneWidget);
       await typeIn(t, 'Place', 'Condo court');
@@ -458,7 +466,7 @@ void main() {
         'question': 'Book this lesson as confirmed?',
         'lines': [
           "Only do this if Lisa has agreed to it. Lisa isn't asked to accept.",
-          "It is paid with 1 h of Lisa's tennis credit. No card is charged.",
+          "It is paid with 1 h of Lisa's tennis credit. No card is charged for the lesson.",
           'Lisa is told now and can cancel free for 24 hours. After that, '
               'your usual cancellation rules apply.',
         ],
@@ -1039,11 +1047,92 @@ void main() {
       expect(asked.data, {'query': 'chl'});
       expect(asked.queryParameters, isEmpty);
     });
+
+    testPhone('a search nobody matches says so', (t) async {
+      final app = linksApp(
+        reply: (o) => o.path == '/api/v1/coach/students/search'
+            ? jsonReply(200, {'students': <Object?>[]})
+            : null,
+      );
+      await open(t, app, Routes.lessonLink);
+      expect(find.text('No student with that name.'), findsNothing);
+      await t.enterText(find.byType(TextField).first, 'zoe');
+      await t.pump(const Duration(milliseconds: 400));
+      await t.pumpAndSettle();
+      expect(find.text('No student with that name.'), findsOneWidget);
+      expect(find.text('New student'), findsOneWidget);
+    });
+
+    testPhone('a coach with no students yet is not told a search failed', (
+      t,
+    ) async {
+      final app = linksApp(
+        reply: (o) => o.path == '/api/v1/coach/students'
+            ? jsonReply(200, {'students': <Object?>[]})
+            : null,
+      );
+      await open(t, app, Routes.lessonLink);
+      expect(find.text('No student with that name.'), findsNothing);
+      expect(find.text('New student'), findsOneWidget);
+    });
+
+    testPhone('with more students than fit, says only the first are shown', (
+      t,
+    ) async {
+      ResponseBody many(int count) => jsonReply(200, {
+        'students': [
+          for (var i = 1; i <= count; i++)
+            {
+              'learner_id': 'm$i',
+              'payer_id': 'm$i',
+              'name': 'Student $i',
+              'learner_name': 'Student $i',
+              'line': null,
+              'for_child': false,
+            },
+        ],
+      });
+      final app = linksApp(
+        reply: (o) => switch (o.path) {
+          '/api/v1/coach/students' => many(9),
+          '/api/v1/coach/students/search' => many(8),
+          _ => null,
+        },
+      );
+      await open(t, app, Routes.lessonLink);
+      expect(find.text('Student 8'), findsOneWidget);
+      expect(find.text('Student 9'), findsNothing);
+      expect(
+        find.text('Showing the first 8. Search by name to find the rest.'),
+        findsOneWidget,
+      );
+      // All 8 that match are on show, so nothing is left to say.
+      await t.enterText(find.byType(TextField).first, 'student');
+      await t.pump(const Duration(milliseconds: 400));
+      await t.pumpAndSettle();
+      expect(find.text('Student 8'), findsOneWidget);
+      expect(find.textContaining('Showing the first'), findsNothing);
+    });
+
+    testPhone('students that fail to load can be tried again', (t) async {
+      var down = true;
+      final app = linksApp(
+        reply: (o) => down && o.path == '/api/v1/coach/students'
+            ? errorReply(500, 'down')
+            : null,
+      );
+      await open(t, app, Routes.lessonLink);
+      expect(find.text("Couldn't load your students."), findsOneWidget);
+      down = false;
+      await tapText(t, 'Try again');
+      expect(find.text("Couldn't load your students."), findsNothing);
+      expect(find.text('Lisa Moh'), findsOneWidget);
+    });
   });
 
   group('waiting link on the lesson', () {
     testPhone('says who it waits for and shares again', (t) async {
-      final sharing = FakeSharing();
+      final sharing = FakeSharing(opens: false);
       await pumpLesson(
         t,
         change: (j) => j['link'] = lessonWithLink()['link'],
@@ -1059,7 +1148,16 @@ void main() {
       await t.tap(find.text('Copy'));
       await t.pumpAndSettle();
       expect(sharing.copied, [linkJson['url']]);
-      expect(find.text('Link copied'), findsOneWidget);
+      // On the sheet, not on the page it covers.
+      expect(find.text('Link copied').hitTestable(), findsOneWidget);
+      await t.tap(find.text('WhatsApp'));
+      await t.pumpAndSettle();
+      expect(
+        find
+            .text("Couldn't open that app. Copy the link instead.")
+            .hitTestable(),
+        findsOneWidget,
+      );
       await t.tap(find.text('More'));
       await t.pumpAndSettle();
       expect(sharing.shared, [linkJson['message']]);

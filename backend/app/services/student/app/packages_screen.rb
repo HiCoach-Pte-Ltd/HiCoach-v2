@@ -15,8 +15,11 @@ module Student
       end
 
       def call
-        coaches = Student::Home.new(@user, now: @now).coaches.filter_map { coach(_1) }
-        { title: TITLE, coaches: coaches, none_line: (NONE_LINE if coaches.empty?) }
+        agenda = Agenda.new(@user, now: @now)
+        home = Student::Home.new(@user, now: @now)
+        theirs = agenda.coaches
+        coaches = theirs.filter_map { coach(_1, agenda.credit_lines(_1), home.renewals(_1)) }
+        { title: TITLE, coaches: coaches, none_line: (NONE_LINE if coaches.empty?), next: coaches.empty? ? next_steps(theirs) : [] }
       end
 
       # hicoach.app's card page, which comes back to the home page; nil while payments are off, as that page is.
@@ -24,11 +27,25 @@ module Student
 
       private
 
-      def coach(card)
-        return if card.credit_lines.empty? && card.renewals.empty?
+      # With none, the way on (docs/brand.md, "No dead ends"), each with the app's screen it opens: the packages of
+      # their coaches who have some on offer; else booking their coaches; else Find a coach.
+      # Recommended: Claude's choice, 23 Dec 2026.
+      def next_steps(coaches)
+        return [ { label: Explore::Words::TITLE, address: "/my/find" } ] if coaches.empty?
 
-        { name: card.name, first_name: card.first_name, photo_url: card.photo_url,
-          credit_lines: card.credit_lines, packages: card.renewals.map { package(_1) } }
+        offered = coaches.map { PackageLinks::Offered.new(_1, @user, now: @now) }
+        selling = offered.select(&:button?)
+        return selling.map { { label: _1.title, address: "/my/coaches/#{_1.coach.slug}/packages" } } if selling.any?
+
+        offered.map { { label: _1.book_button, address: "/my/coaches/#{_1.coach.slug}/book" } }
+      end
+
+      def coach(coach, credit_lines, renewals)
+        return if credit_lines.empty? && renewals.empty?
+
+        name = coach.user.name
+        { name: name, first_name: Copy.first_name(name), photo_url: coach.photo_link,
+          credit_lines: credit_lines, packages: renewals.map { package(_1) } }
       end
 
       # api_path: POST it to turn auto-renew off or on; nil while a card is needed first, which web_url adds.

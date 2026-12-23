@@ -37,11 +37,21 @@ module Prices
     def lines
       kinds = @plan.series.map { @plan.kind(_1) }
       [ ("Students in a weekly lesson you pick are told today. A rise reaches their lessons from " \
-         "#{Copy.day(@plan.rises_from)}, and they can cancel the weekly lesson free." if kinds.include?("rise")),
+         "#{Copy.day(@plan.rises_from)}, and they can cancel the weekly lesson free. " \
+         "Only a lesson already inside your cancellation window is still charged." if kinds.include?("rise")),
         ("Students in a weekly lesson you don't pick are told the new rate isn't for them." if kinds.include?("rise") && @plan.rise_for_new_bookings?),
         ("A lower price reaches a weekly lesson you pick from its next lesson." if kinds.include?("drop")),
         Lines.one_offs_keep(@plan.one_off_lessons.size, told: @plan.rise_for_new_bookings?),
+        *Lines.packages(packages_that_follow),
         "Lesson links already sent keep their price." ].compact
+    end
+
+    # What Package.follow_rate! then changes, when the rate does.
+    def packages_that_follow
+      return 0 if @plan.rate_cents == @plan.previous_rate_cents
+
+      Package.kept.where(coach_profile_id: @plan.coach_sport.coach_profile_id, sport_id: @plan.coach_sport.sport_id)
+             .where.not(discount_percent: nil).count
     end
   end
 end

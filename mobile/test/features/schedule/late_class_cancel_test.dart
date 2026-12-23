@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 
@@ -60,6 +63,34 @@ void main() {
     expect(find.text('Priya Lim'), findsOneWidget);
     expect(find.text('James Wu'), findsOneWidget);
     expect(find.text('Accept'), findsOneWidget);
+  });
+
+  testPhone('the answer tapped says Sending, and no other', (t) async {
+    final reply = Completer<ResponseBody>();
+    final app = scheduleApp(
+      requests: requests(),
+      answerReply: (_) => reply.future,
+    );
+    await app.pump(t);
+    app.container.read(routerProvider).go(Routes.scheduleRequests);
+    await t.pumpAndSettle();
+    final others = lateCancel['choices'] as List;
+    await t.tap(find.text(r'S$60 each, the rate for 2'));
+    await t.pump();
+    expect(find.text('Sending…'), findsOneWidget);
+    expect(find.text(r'S$60 each, the rate for 2'), findsNothing);
+    for (final choice in others.cast<Map>()) {
+      if (choice['counts'] == false) continue;
+      expect(find.text(choice['label'] as String), findsOneWidget);
+    }
+    await t.tap(find.text('Sending…'));
+    await t.pump(const Duration(milliseconds: 100));
+    expect(app.adapter.requests.where((r) => r.method == 'POST'), hasLength(1));
+    // Refused: the answers are back.
+    reply.complete(errorReply(409, 'late_cancel_answered'));
+    await t.pumpAndSettle();
+    expect(find.text('Sending…'), findsNothing);
+    expect(find.text(r'S$60 each, the rate for 2'), findsOneWidget);
   });
 
   testPhone('a backend from before late cancels still lists requests', (
