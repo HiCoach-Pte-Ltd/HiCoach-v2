@@ -176,7 +176,7 @@ module Coach
     # The dates a change for a period can end on, each with what follows it (the next week's pattern).
     def until_choices
       name = Copy.first_name(@lesson.learner.name)
-      SeriesChangeOptions.until_choices(@lesson).map do |date|
+      SeriesChangeOptions.until_offered(@lesson).map do |date|
         { date: date.iso8601, label: Copy.day(RescheduleLines.week_start(@lesson, date)),
           caption: RescheduleLines.until_caption(name, RescheduleLines.week_start(@lesson, date + 7)) }
       end
@@ -440,11 +440,11 @@ module Coach
       cancellation.charged? ? "Counts as #{payer}'s late cancellation." : "#{payer} isn't charged."
     end
 
-    # A holiday removed since leaves no dates to say.
+    # A holiday removed since, or whose dates no longer have the lesson in them, leaves no dates to say.
     def holiday_words(cancellation)
       yours = cancellation.reason == "coach_holiday"
       holiday = yours ? cancellation.coach_holiday : cancellation.student_holiday
-      dates = ", #{HolidayLines.range(holiday.starts_on, holiday.ends_on)}" if holiday
+      dates = ", #{HolidayLines.range(holiday.starts_on, holiday.ends_on)}" if holiday&.covers?(@lesson.starts_at, @lesson.ends_at)
       "For #{yours ? 'your' : "#{Copy.first_name(@lesson.learner.name)}'s"} holiday#{dates}"
     end
 

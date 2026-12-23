@@ -139,7 +139,7 @@
           <label class="web-field">
             <span class="web-label"><%= @page.child_name_label %></span>
             <input type="text" id="book-child-name" name="child_name" maxlength="<%= @page.child_name_max %>" autocomplete="off" value="<%= kept["child_name"] %>"<%= refused.("book-child-name") %>>
-            <span class="web-hint">Only if you chose "A new child".</span>
+            <noscript><span class="web-hint">Only if you chose "A new child".</span></noscript>
           </label>
           <%= render "field_error" if error_at == "book-child-name" %>
           <label class="web-field">
