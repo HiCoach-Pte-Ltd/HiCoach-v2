@@ -88,6 +88,7 @@ that question before you press OK.
 |---|---|
 | No withdrawal, and money is available | Tell the coach to press "Withdraw" by Saturday 11:59 pm. It is paid on Sunday. |
 | To be paid on Sun 27 Dec | Nothing. Tell them the day. |
+| Waiting for HiCoach's approval | Its Sunday has passed and nobody approved it. Open **Payouts** and deal with it: see [the payouts](#2-it-is-sunday-the-payouts). |
 | On its way to your bank | Open **Payouts** and press "Check with Airwallex now". The bank can take some days. |
 | Couldn't be paid | See [A payout failed](#3-a-payout-failed). |
 | On hold while HiCoach checks it | Payouts says who holds it and why. Ask that person. |
@@ -95,6 +96,11 @@ that question before you press OK.
 
 **A lesson is missing from Earnings.** Look at the lesson on **Lessons**. If the student's card didn't pay, it is
 on **Unpaid**: see [A lesson wasn't paid for](#6-a-lesson-wasnt-paid-for).
+
+**"I taught 8 lessons and my wallet says S$0."** Open one of those lessons on **Lessons**. If it says
+"Paid with credit: 1 h, from the old app", that is why: credit from the old app adds nothing to the wallet. Tell the coach
+so. If they say they were never paid for those hours, don't argue and don't promise anything: note the student and the
+hours, and ask Joshua.
 
 **What the coach hears.** They get a notice when a withdrawal is paid or fails. A hold gives no notice.
 
