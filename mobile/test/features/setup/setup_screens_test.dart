@@ -10,9 +10,9 @@ import 'package:material_ui/material_ui.dart'
         DecoratedBox,
         DecorationPosition,
         FilledButton,
+        OutlinedButton,
         Size,
         SnackBar,
-        TextButton,
         TextField,
         ValueKey;
 
@@ -297,12 +297,45 @@ void main() {
       );
       await t.tap(find.byTooltip('Stop teaching Pickleball'));
       await t.pumpAndSettle();
-      await t.tap(find.widgetWithText(TextButton, 'Stop teaching Pickleball'));
+      await t.tap(
+        find.widgetWithText(OutlinedButton, 'Stop teaching Pickleball'),
+      );
       await t.pumpAndSettle();
       expect(
         app.requestsTo('DELETE', '/api/v1/coach/sports/$_pickleball'),
         hasLength(1),
       );
+    });
+
+    testPhone('a sport removed with the answer lost is gone on the next press, '
+        'with no refusal', (t) async {
+      var removed = false;
+      final without = readExample('coach_sports')! as Map;
+      (without['sports'] as List).removeWhere(
+        (s) => (s as Map)['id'] == _pickleball,
+      );
+      final app = setupApp(
+        replies: {
+          ('GET', '/api/v1/coach/sports'): (_) =>
+              jsonReply(200, removed ? without : readExample('coach_sports')),
+          ('DELETE', '/api/v1/coach/sports/$_pickleball'): (o) {
+            if (removed) return errorReply(404, 'not_found');
+            removed = true;
+            return noAnswer(o);
+          },
+        },
+      );
+      await open(t, app, Routes.setupSport);
+      for (var press = 0; press < 2; press++) {
+        await t.tap(find.byTooltip('Stop teaching Pickleball'));
+        await t.pumpAndSettle();
+        await t.tap(
+          find.widgetWithText(OutlinedButton, 'Stop teaching Pickleball'),
+        );
+        await t.pumpAndSettle();
+      }
+      expect(find.byTooltip('Stop teaching Pickleball'), findsNothing);
+      expect(find.text('test message for not_found'), findsNothing);
     });
 
     testPhone('the only sport can be removed too, after a warning', (t) async {
@@ -332,7 +365,7 @@ void main() {
         find.textContaining("It's your only sport, so add the one you teach"),
         findsOneWidget,
       );
-      await t.tap(find.widgetWithText(TextButton, 'Stop teaching Tennis'));
+      await t.tap(find.widgetWithText(OutlinedButton, 'Stop teaching Tennis'));
       await t.pumpAndSettle();
       expect(
         app.requestsTo('DELETE', '/api/v1/coach/sports/$_tennis'),
@@ -524,7 +557,10 @@ void main() {
       await t.pumpAndSettle();
       expect(app.requestsTo('DELETE', address), hasLength(1));
       expect(find.text('Other hours on one date'), findsNothing);
-      expect(find.text('Mon 1 Feb has your usual hours again'), findsOneWidget);
+      expect(
+        find.text('Mon 1 Feb has your usual hours again.'),
+        findsOneWidget,
+      );
     });
 
     testPhone('shows each day; a changed day is saved with the whole week', (
@@ -560,6 +596,8 @@ void main() {
               as Map<String, dynamic>;
       final days = sent['days'] as List<Object?>;
       expect(days, hasLength(7));
+      // The others stay as the server has them.
+      expect(sent['changed'], [5]);
       expect(days[4], {
         'weekday': 5,
         'blocks': [
@@ -653,14 +691,19 @@ void main() {
       );
       semantics.dispose();
 
-      // Tab to the first day: the ring shows round it, inside the card.
+      // Tab to the first day: the ring shows round it, inside the card's own
+      // edge.
       final ring = find.byWidgetPredicate(
         (w) =>
             w is DecoratedBox &&
             w.position == DecorationPosition.foreground &&
             w.decoration is BoxDecoration &&
             (w.decoration as BoxDecoration).border ==
-                Border.all(color: HiCoachColors.brand.emerald700, width: 2),
+                Border.all(
+                  color: HiCoachColors.brand.emerald700,
+                  width: 2,
+                  strokeAlign: -2,
+                ),
       );
       for (var i = 0; i < 6 && ring.evaluate().isEmpty; i++) {
         await t.sendKeyEvent(LogicalKeyboardKey.tab);

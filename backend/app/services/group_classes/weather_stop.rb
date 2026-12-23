@@ -29,11 +29,13 @@ module GroupClasses
     def self.student_line(group_class, places, user)
       each = places.reject(&:monthly)
       unless_missed = ", unless #{Copy.first_name(group_class.coach_profile.user.name)} didn't show up" if each.any? { _1.no_show_report&.answerable? }
+      # Someone who cancelled late pays the price their place had then, not what those in the class pay.
+      cents = Price.place_cents(each.first) if each.any?
       mine = each.count { _1.payer_id == user.id }
-      return said(group_class, mine > 1 ? "for each place you pay" : "you pay", "you aren't charged", unless_missed) if mine.positive?
+      return said(group_class, mine > 1 ? "for each place you pay" : "you pay", "you aren't charged", cents, but: unless_missed) if mine.positive?
 
       other = Copy.first_name(each.first.payer.name) if each.any?
-      return said(group_class, "#{other} pays", "#{other} isn't charged", unless_missed) if other
+      return said(group_class, "#{other} pays", "#{other} isn't charged", cents, but: unless_missed) if other
 
       return unless group_class.weather_stopped_at
 
@@ -44,7 +46,7 @@ module GroupClasses
 
     def self.stopped_line(group_class) = "Weather stopped the class at #{Copy.time(group_class.weather_stopped_at)}."
 
-    def self.said(group_class, pays, free, but = nil)
+    def self.said(group_class, pays, free, cents = Price.final_cents(group_class), but: nil)
       return unless group_class.weather_stopped_at
 
       played = group_class.weather_played_minutes
@@ -52,7 +54,7 @@ module GroupClasses
       return "#{stopped} Nothing was played, so #{free}." if played.zero?
 
       counts = played == group_class.duration_minutes ? "The whole class" : Copy.duration(played)
-      "#{stopped} #{counts} counts as played, so #{pays} #{Copy.money(Price.final_cents(group_class))}#{but}."
+      "#{stopped} #{counts} counts as played, so #{pays} #{Copy.money(cents)}#{but}."
     end
     private_class_method :said, :stopped_line
 

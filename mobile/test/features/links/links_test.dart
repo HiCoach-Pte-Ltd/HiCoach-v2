@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/core/widgets/refusal.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/core/widgets/avatar.dart';
 import 'package:hi_coach/core/widgets/hc_text_field.dart';
@@ -879,6 +880,37 @@ void main() {
       );
     });
 
+    testPhone('without a start for the trips there is a way to pick one', (
+      t,
+    ) async {
+      final app = await open(
+        t,
+        linksApp(
+          reply: (o) => switch ((o.method, o.path)) {
+            ('GET', '/api/v1/coach/lesson_links/check') => jsonReply(200, {
+              ...checkJson(),
+              'price_line': 'No distance charge: pick where your trips start.',
+              'price_line_opens': 'trips_start',
+            }),
+            ('GET', '/api/v1/coach/settings') => jsonReply(
+              200,
+              readExample('coach_settings'),
+            ),
+            _ => null,
+          },
+        ),
+        Routes.lessonLink,
+      );
+      int checks() =>
+          app.requestsTo('GET', '/api/v1/coach/lesson_links/check').length;
+      final before = checks();
+      await tapText(t, 'Pick where your trips start');
+      expect(find.text('Distance surcharges'), findsWidgets);
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      expect(checks(), greaterThan(before));
+    });
+
     testPhone('a rate for this link only is checked and sent', (t) async {
       final app = await open(t, linksApp(), Routes.lessonLink);
       expect(find.text('80'), findsOneWidget);
@@ -1354,6 +1386,52 @@ void main() {
       expect(find.text('Serve practice'), findsOneWidget);
     });
 
+    testPhone('a note rewritten since on another phone is shown under what was '
+        'typed, and only then replaced', (t) async {
+      final lesson =
+          deepCopy(readExample('coach_lesson')) as Map<String, dynamic>;
+      lesson['edit'] = {
+        'scopes': ['this_lesson'],
+      };
+      (lesson['notes'] as Map<String, dynamic>)['for_student'] = 'Bring balls';
+      final app = await open(
+        t,
+        linksApp(
+          lesson: lesson,
+          reply: (o) => o.method != 'PATCH'
+              ? null
+              : ((o.data as Map)['shown'] as Map)['note_for_student'] ==
+                    'Bring water'
+              ? jsonReply(200, lesson)
+              : jsonReply(409, {
+                  'error': {
+                    'code': 'note_changed',
+                    'message': 'changed since',
+                    'notes': {'note_for_student': 'Bring water'},
+                  },
+                }),
+        ),
+        Routes.lesson(lessonId),
+      );
+      await tapText(t, 'Edit details');
+      await t.enterText(
+        find.widgetWithText(TextField, 'Bring balls'),
+        'Bring a hat',
+      );
+      await tapText(t, 'Save');
+      expect(find.text('Bring a hat'), findsOneWidget);
+      expect(find.text('Bring water'), findsOneWidget);
+      expect(find.byType(HcNoteNow), findsOneWidget);
+
+      await tapText(t, 'Save');
+      expect(
+        app.requestsTo('PATCH', '/api/v1/coach/lessons/$lessonId'),
+        hasLength(2),
+      );
+      expect(find.byType(HcNoteNow), findsNothing);
+      expect(find.text('Go back'), findsNothing);
+    });
+
     // First week in the browser, 24 Dec 2026: Esc, a press beside the sheet
     // and the browser's Back threw away what was typed.
     testPhone('closing it, or its page, with words typed asks first', (
@@ -1469,6 +1547,7 @@ void main() {
       expect(sentBody(app, 'PATCH', '/api/v1/coach/lessons/$lessonId'), {
         'scope': 'this_lesson',
         'private_note': 'Gate code 4821',
+        'shown': {'private_note': (lesson['notes'] as Map)['private'] ?? ''},
       });
       expect(find.text('test message for not_editable'), findsOneWidget);
     });
@@ -1741,6 +1820,30 @@ void main() {
       );
       expect(find.text('Marcus Tan'), findsNothing);
       expect(find.text('Ready to invite'), findsNothing);
+    });
+
+    testPhone('one removed with the answer lost leaves the list on the next '
+        'press', (t) async {
+      var removed = false;
+      await open(
+        t,
+        linksApp(
+          reply: (o) {
+            if (o.method != 'DELETE') return null;
+            if (removed) return errorReply(404, 'invite_not_found');
+            removed = true;
+            return noAnswer(o);
+          },
+        ),
+        Routes.invite,
+      );
+      await t.tap(find.byTooltip('Remove Marcus Tan'));
+      await t.pumpAndSettle();
+      expect(find.text('Marcus Tan'), findsOneWidget);
+      await t.tap(find.byTooltip('Remove Marcus Tan'));
+      await t.pumpAndSettle();
+      expect(find.text('Marcus Tan'), findsNothing);
+      expect(find.text('test message for invite_not_found'), findsNothing);
     });
   });
 

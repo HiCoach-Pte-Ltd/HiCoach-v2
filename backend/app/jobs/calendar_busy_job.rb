@@ -7,26 +7,37 @@
 # While staff have the account switched off its calendar isn't read (Joshua, 23 Dec 2026). HiCoach still
 # goes to its own calendar there until the lessons that were cancelled are out of it. user_id: one person's
 # calendar alone, read at once when their account is switched on again (Admin::AccountSwitches).
+#
+# With Google slow, a round ends after ROUND, before the next one is due. The next begins with the calendars read longest
+# ago, so none is left out for good.
 class CalendarBusyJob < ApplicationJob
+  ROUND = 10.minutes
+
   queue_as :default
   queue_with_priority AFTER_THE_OTHERS
-  # With Google slow, one run can take longer than the 15 minutes to the next. Two at once would only take the other jobs' threads.
+  # Two rounds at once would only take the other jobs' threads.
   limits_concurrency to: 1, key: ->(options = {}) { "calendar-busy-#{options[:user_id] || 'all'}" }, duration: 30.minutes, on_conflict: :discard
 
   def perform(now: Time.current, user_id: nil)
     return unless GoogleCalendar.on?
 
+    ends_at = Time.current + ROUND
     connections = CalendarConnection.readable
     connections = connections.where(user_id: user_id) if user_id
-    connections.includes(:user).find_each do |connection|
+    connections.includes(:user).order(Arel.sql("busy_read_at ASC NULLS FIRST")).each do |connection|
+      break if Time.current >= ends_at
+
       if Identity::Access.refused_now?(connection.user)
         CalendarEventsJob.perform_later(connection.id) if connection.calendar_events.exists?
         next
       end
 
-      GoogleCalendar::BusyTimes.new(connection, now: now).call
-      Outage.over("google_calendar")
-      CalendarEventsJob.perform_later(connection.id)
+      GoogleCalendar.within(CalendarEventsJob::LONGEST) do
+        GoogleCalendar::BusyTimes.new(connection, now: now).call
+        Outage.over("google_calendar")
+        CalendarEventsJob.perform_later(connection.id)
+        GoogleCalendar::CalendarList.read(connection, now: now)
+      end
     rescue GoogleCalendar::Unavailable, GoogleCalendar::AccessLost => e
       Rails.logger.warn("Calendar connection #{connection.id} not brought up to date: #{e.class}: #{e.message}")
       if e.is_a?(GoogleCalendar::Unavailable)

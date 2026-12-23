@@ -56,7 +56,9 @@ module Admin
     end
 
     def cancelled_words(data)
-      return SwitchedOff::SENTENCE if data["reason"] == SwitchedOff::REASON
+      if data["reason"] == SwitchedOff::REASON
+        return !@class && Payments::TakenEarly.came_back?(@record) ? SwitchedOff::SENTENCE_ONLY : SwitchedOff::SENTENCE
+      end
 
       why = Reasons.cancelled(data["reason"], data["detail"])
       why.empty? ? "Cancelled" : "Cancelled (#{why})"
