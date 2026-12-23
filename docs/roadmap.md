@@ -128,6 +128,9 @@ worked.
   keep it as the lesson's payment (Decided, Joshua, 23 Dec 2026), which isn't built yet: `docs/requirements.md`, "Money
   taken early".
 - A file sent with a disagreement could be replaced for 15 minutes after it is sent. The fix waits on section B above.
+- Nobody under 18 is to have their own sign-in (Decided, Joshua, 23 Dec 2026), and nothing checks it yet. The old app has 120
+  students under 18, and the import moves those with their own login like anyone else. How they come under a parent's
+  account has to be chosen and built before the move: `docs/requirements.md`, "The youngest age".
 - A push whose job runs late can tell of something already answered. Jobs normally run within seconds.
 - A weekly lesson or class of a switched-off account that can't be closed stays open until a developer mends it. No card
   is held or charged for it.

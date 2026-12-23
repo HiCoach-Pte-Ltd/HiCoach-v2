@@ -58,7 +58,6 @@ works, for the ones that have a recommendation.
 
 | Number | The question | Recommended |
 |---|---|---|
-| Q2 | The youngest age for having your own sign-in? | None: ask your lawyer |
 | Q3 | Only standard encryption, as you told Apple for the old app? | None: only you can confirm it |
 | Q8 | Say "reports" in general in the retention list and on the closing screen? | Yes |
 | Q9 | Add Apple's code to the retention list, so that the key can be set? | Yes |
@@ -91,6 +90,7 @@ anything, look here and in `docs/requirements.md` first. A newer answer replaces
 | M37, M38, what stops a coach closing | 6 Dec, 21 Dec | "a coach is not able to delete their account or leave the platform when they still have obligation"; "if they have outstanding, they cannot close their account" | As built. The list under M37 is Claude's reading of "outstanding" |
 | M36, the wallet when a coach closes | 21 Dec | "yes" to paying it on the next Sunday | As built |
 | Q1, block a list of offensive words | 23 Dec | "yes this is good" | A list of words is blocked in chats, reviews and profiles. Joshua approves the list. Not built yet |
+| Q2, the youngest age for having your own sign-in | 23 Dec | "Yes, make it 18" | 18. A child takes lessons through a parent's account. Not built yet, and the old app's students under 18 need a way to come under a parent |
 | Q5, a small class in a coach's expected earnings | 8 Dec | "Approved I want it", to "say if you want it counted" | Count it once the class can't be cancelled any more. Not built yet |
 
 **Claude's reading of an answer to something close by (23 Dec 2026)**
@@ -676,6 +676,7 @@ Nothing is waiting here now.
   is built and you approve the list. No: it is a risk when Apple reviews the app.
   Answered: yes. See "Already answered by Joshua" near the top.
 - **Q2. The youngest age for having your own sign-in.** The terms and the app name none. Google's form is expected to ask.
+  Answered: 18. See "Already answered by Joshua" near the top.
 - **Q3. Encryption.** Apple asks for each build. If HiCoach uses only standard encryption, as you answered for the old
   app, that answer can go in the app once and Apple stops asking.
 

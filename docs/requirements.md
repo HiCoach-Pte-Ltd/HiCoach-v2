@@ -1105,6 +1105,12 @@ Link addresses (Decided, 5 Dec 2026: secure but easy to read, following common p
 
 Sign-in (Decided): new students sign up with Google or Apple only, on both the web app and the mobile app. Existing students and coaches who already have an email-and-password login can keep logging in with it, so the login screen offers three options and the sign-up screen two. There is no guest checkout.
 
+The youngest age for having your own sign-in is 18 (Decided, Joshua, 23 Dec 2026: "Yes, make it 18"; not built yet). A child under 18 takes lessons only through a parent's account. Not decided yet:
+
+- How HiCoach asks for or checks a person's age when they sign up. Today it asks nobody.
+- What happens to students under 18 who have their own login in the old app. The import moves them like anyone else today. They need to come under a parent's account, and the way to do that isn't chosen.
+- The words in the terms, which name no age.
+
 Limits on passwords, messages and uploads. Each line is Recommended: Claude's choice, 23 Dec 2026:
 
 - 10 tries in 15 minutes for one email from one connection, and 100 tries an hour from one connection. Right and wrong passwords both count, the app and hicoach.app count together, and so does the password asked for when Google is linked to an account. A connection is one IPv4 address, or one IPv6 /64, as for forgotten password.
