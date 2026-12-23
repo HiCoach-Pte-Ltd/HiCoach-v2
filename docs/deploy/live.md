@@ -481,6 +481,19 @@ sign-in page. Claude makes the pull request and **you say yes before it is merge
 **On the way back there is nothing to put back.** A no-go comes before this step, so the link still opens the test site as it does today. After the release there is no way back to the old app
 (`cutover.md`), so the link stays. To undo a slip, undo that pull request: the link is then the test site's again.
 
+## Making everybody update the app
+
+**App versions** in the admin panel does it, with one box for iPhones and one for Android phones: `joshua-steps.md`, K (2 minutes).
+
+| When | What to do |
+|---|---|
+| A normal new version | Nothing. Phones that update by themselves follow over days, and the server goes on answering the older app |
+| A part doesn't work in the older app, but there is a way round it | **The line on top of the app** says so. Nobody is stopped |
+| The older app does harm (a wrong amount, a lost message), or Claude says the server can't answer it any more | Raise **Oldest version allowed** in each box |
+
+Raise it only once the new version is in that store **for everyone**. Before that, people are told to get a version they can't. Clearing the box undoes it.
+It works only for v2's own versions, not for the old app.
+
 ## Going back to the version before
 
 **The site broke after a release (5 minutes).** GitHub → **Actions → Live**: open the last good run and copy the version from its

@@ -82,7 +82,7 @@ leaves out the waiting. Rows 1 to 5 are "Today's order", above.
 | 7 | Crash reports, Apple's key for closed accounts, HiCoach as a sender to Apple's private addresses with Amazon's limit on email, and Google and Apple in the coach app's browser version | N, P, V, X | 1 hour | Row 6, and your sentence in the privacy policy for N. X waits for nothing. V waits only for Amazon (`staging.md`, step 10), and must be done before the night | Your sign-ins at Sentry, GitHub, Google, Apple and Amazon. The key is a secret |
 | 8 | Rehearse the night on the live server while it is empty, then empty it. The old app keeps running, and v2's jobs stay off the whole time | H, then `cutover.md`, "The night on one page", and S for what only a trial can answer | An evening | Row 6, and Claude beside you | Your sign-ins at Google Cloud and AWS |
 | 9 | hicoach.app moves, jobs on, the reviewers' sign-ins, watching. Then PayNow, 10 minutes more | `live.md`, steps 5 to 8. PayNow is W | About 45 minutes | Row 8 | The same sign-ins as row 6. The word list is a secret |
-| 10 | Send the app to both stores, and hold the release | O (F is part of it) | About 1 hour | Rows 4, 7 and 9, then the stores | Your sign-ins at both stores. The answers are a declaration by you |
+| 10 | Compare two values so that links open the app. Then send the app to both stores, and hold the release | Y, then O (F is part of it) | About 1 hour | Rows 4, 7 and 9, then the stores | Your sign-ins at both stores. The answers are a declaration by you |
 | 11 | Put Airwallex's list of cards in, and look each card up | Q, step 5 | 15 minutes | Rows 2 and 6 | Your sign-ins at Airwallex and Google Cloud. The list never goes in a chat |
 | 12 | Copy the coaches' photos and videos | R | 20 minutes | Row 6 | Your sign-ins at AWS and Google Cloud |
 | **The week before** | | | | | |
@@ -579,7 +579,7 @@ No screen in this section was opened from here: the names are from memory and fr
     - What you should see: a small window of Google's or Apple's, and then HiCoach, signed in.
     - If the small window shows an error (Google's says `origin`, Apple's says `redirect`), send Claude a picture of it.
 
-The live server uses the same Google client and the same Services ID, so `live.md`, step 3, asks for these addresses too. Added once is enough.
+The live server uses this same Google client and Services ID, so what you do here counts for it too (`live.md`, step 3).
 
 ### E. Google Calendar (20 minutes, then Google's review)
 
@@ -714,7 +714,7 @@ what each answer unlocks. All five can go today, and number 2 matters most.
 2. The written yes to HiCoach's setup, which Neil gave by word on 11 Dec 2026. Real payments and payouts wait for it.
 3. HICOACH on students' card statements.
 4. Whether the account is ready for Apple Pay, Google Pay and PayNow on hicoach.app.
-5. What the card form in the Android app sends, for Google's Data safety form.
+5. What the card form in the Android app sends. Google's Data safety form waits for the answer (O, step 5).
 
 When an answer comes, paste it to Claude without the account ID.
 
@@ -774,7 +774,12 @@ review or in a staged rollout, people are told to update to a version they can't
    keeps working; 2.0.9 and older must update.
 5. Press **Save**, then **OK** on the question that pops up.
 6. What you should see: a green line, "iPhones need HiCoach 2.1.0 or newer.", and "Must update" beside each
-   older version in the list. It takes effect at once: a phone is told the next time the app is opened.
+   older version in the list. It takes effect at once: a phone is told the next time the app is opened. Someone who is
+   typing, booking or paying finishes that first, and is told the time after.
+
+**To ask everybody to update, do both boxes:** iPhones and Android phones each have their own. To ask without stopping anyone, write
+**The line on top of the app** on the same page instead: "Update HiCoach for the newest version." Type the last older version into
+**Up to version**, or phones that have updated see it too.
 
 If the page refuses with "No phone has HiCoach 2.1.0 or newer yet", nobody is signed in with that version
 or a newer one, so everyone would be locked out. Check the version number, or wait until the new version is
@@ -908,6 +913,22 @@ Before you start:
 To switch it off: delete the GitHub secret and run the Staging workflow again (and Live, for the live one); for the app, delete the
 Codemagic variable and make a new build.
 
+### Y. Do links open the app? Two things to compare (5 minutes, before the store release)
+
+hicoach.app lists which apps may open its links. If a value there is wrong, a link opens the browser instead of the app. Claude can read
+the website's list, but not your Google and Apple accounts. Neither value is secret.
+
+Google's menu names come from search results that quote its pages, not from the pages. If one isn't there, send Claude a picture.
+
+1. **Google.** Open Play Console → HiCoach and search for **App signing** in the menu. It may be under **Protected with Play**, or under
+   **Setup → App integrity**. Under **App signing key certificate** (not "Upload key certificate"), find **SHA-256 certificate fingerprint**.
+   - What you should see: a long line that starts with `CF:58:FF:CA` or with `E2:B7:6D:9D`. Tell Claude which one.
+   - It starts with anything else? Copy the whole line to Claude. The website's list needs it before the release.
+2. **Apple.** Open `https://developer.apple.com/account` → **Membership details** → **Team ID**.
+   - What you should see: `H7T2T5LPHY`. If it is anything else, send it to Claude.
+
+These are the values in hicoach.app's own lists, read on 23 Dec 2026.
+
 ### O. The store release of v2 (about 1 hour of forms, then the stores' reviews)
 
 Do this once the live v2 server is up (`docs/deploy/live.md`, steps 1 to 8), before cutover night: the plan is to send v2 to both stores early and
@@ -984,7 +1005,8 @@ Cover the address and phone number on a screenshot before you send it.
    your answer to Q32. If Apple won't take the app without it, tell Claude.
    Apple's help page doesn't say how long saved answers stay there unpublished: look again the next day.
 5. **Data safety** (Play Console → **Monitor and improve → Policy and programs → App content → Data safety → Manage**): the
-   same file, "Google". The web address for deleting an account, `https://hicoach.app/account/close`, works only once v2 is live on hicoach.app, so don't
+   same file, "Google". Tick by tick, with the reasons: the same file, "The ticks, one by one". It is a declaration by HiCoach, so Claude
+   can't make it for you. Send Airwallex email 5 (J) first: "Shared", for what Airwallex gets, and "Crash logs" wait for its answer. The web address for deleting an account, `https://hicoach.app/account/close`, works only once v2 is live on hicoach.app, so don't
    save it earlier.
 6. **Age rating**: App Store Connect → HiCoach → **App Information**, under **Age Ratings** → **Edit** (or **Set Up Age Ratings**), and
    Play Console → **Monitor and improve → Policy and programs → App content → Content ratings** and **Target audience and
