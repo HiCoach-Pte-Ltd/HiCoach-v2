@@ -6,10 +6,10 @@ module Import
     #
     # The time is v1's next week in Singapore time: its weekday and start, and the full length of its slots
     # (findings 9.9). The series is active, or waiting for the coach when its only booking is the first one
-    # and the coach hasn't answered it. It starts on the Singapore date of v1's first lesson, at the coach's
-    # rate now (v1 locks no rate), with v1's one cancellation window (the late_policy setting, 24 hours
-    # unless set), at the student's default address. A weekly lesson with no week booked for over 3 weeks
-    # moves like the others (Joshua, 18 Dec 2026, findings 9.18).
+    # and the coach hasn't answered it. It starts on the Singapore date of v1's first lesson (the
+    # first one booked, where v1 kept no start), at the coach's rate now (v1 locks no rate), with v1's one
+    # cancellation window (the late_policy setting, 24 hours unless set), at the student's default address. A
+    # weekly lesson with no week booked for over 3 weeks moves like the others (Joshua, 18 Dec 2026, findings 9.18).
     #
     # One whose only booking came to nothing (cancelled, refunded, never paid for or deleted) moves too,
     # waiting for the coach (Joshua, 22 Dec 2026, "Move both to v2"; findings 9.8). It counts as asked on the
@@ -30,10 +30,13 @@ module Import
     class WeeklyLessons
       WEEKLY = <<~SQL.freeze
         SELECT r.id, r.coach_id, r.student_id, r.status, r.interval, r.deleted_at, r.recurrence_times::text AS slots, r.created_at,
-               (coalesce(r.start_time, r.next_time) AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Singapore')::date::text AS starts_on,
+               (coalesce(r.start_time, least(r.next_time, first.start_at)) AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Singapore')::date::text AS starts_on,
                to_char(r.next_time AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Singapore', 'ID HH24 MI') AS usual,
                extract(epoch FROM r.next_time)::bigint AS next_at
-        FROM recurring_lessons r ORDER BY r.created_at, r.id
+        FROM recurring_lessons r
+        LEFT JOIN LATERAL (SELECT b.start_at FROM recurring_lesson_items i JOIN bookings b ON b.id = i.booking_id
+                           WHERE i.recurring_lesson_id = r.id ORDER BY i.created_at, i.id LIMIT 1) first ON true
+        ORDER BY r.created_at, r.id
       SQL
       # The bookings of each weekly lesson, first made first.
       WEEKS = <<~SQL.freeze
@@ -43,7 +46,7 @@ module Import
         ORDER BY i.recurring_lesson_id, i.created_at, i.id
       SQL
       ADDRESSES = <<~SQL.freeze
-        SELECT locationable_id AS student_id, coalesce(nullif(address, ''), display_name) AS name
+        SELECT locationable_id AS student_id, coalesce(nullif(btrim(address), ''), nullif(btrim(display_name), '')) AS name
         FROM locations WHERE locationable_type = 'Student'
         ORDER BY locationable_id, is_default DESC NULLS LAST, created_at, id
       SQL

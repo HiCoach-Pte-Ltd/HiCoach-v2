@@ -69,7 +69,7 @@ module Import
         LEFT JOIN students s ON s.id = b.student_id
         LEFT JOIN cancellation_reasons cr ON cr.id = b.cancellation_reason_id
         LEFT JOIN LATERAL (SELECT sum(duration_minutes)::integer AS minutes FROM booking_items WHERE booking_id = b.id) i ON true
-        LEFT JOIN LATERAL (SELECT coalesce(nullif(address, ''), display_name) AS name FROM locations
+        LEFT JOIN LATERAL (SELECT coalesce(nullif(btrim(address), ''), nullif(btrim(display_name), '')) AS name FROM locations
                            WHERE locationable_type = 'Booking' AND locationable_id = b.id ORDER BY created_at, id LIMIT 1) loc ON true
         WHERE b.lesson_package_id IS NULL AND b.deleted_at IS NULL
         ORDER BY b.start_at, b.id

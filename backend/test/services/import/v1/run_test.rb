@@ -65,6 +65,16 @@ class Import::V1::RunTest < ActiveSupport::TestCase
     assert_equal before, v2_state
   end
 
+  test "a run that stops says in which step" do
+    students = Import::V1::Students.new
+    error = students.stub(:call, ->(_) { raise ActiveRecord::RangeError, "a person's row" }) do
+      assert_raises(Run::Stopped) { Run.call(write: true, steps: [ Import::V1::People.new, students ]) }
+    end
+
+    assert_match "nothing was written: ActiveRecord::RangeError, in the step Students", error.message
+    assert_no_match "a person's row", error.message
+  end
+
   test "a second run is refused and changes nothing" do
     Run.call(write: true)
     after_first = v2_state

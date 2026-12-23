@@ -53,6 +53,31 @@ class Import::V1::ChecksTest < ActiveSupport::TestCase
                  line(check, words))
   end
 
+  test "it names a coach with two lessons at once, and counts credit below zero and card lessons with no price" do
+    # Lisa has two lessons with Daniel on Tuesday 2 March, both at about 10 am.
+    daniel = moved(:daniel).coach_profile
+    result = check
+    assert_match "one coach: 1", line(result, "pairs of lessons to come")
+    assert_includes result.lines, "    v2 coach ids: #{daniel.id}"
+    assert_match "in v2: 0 balances, 0 minutes", line(result, "credit below zero")
+    assert_match "rate in v2: 0", line(result, "card lessons to come with no price")
+
+    lesson = Lesson.find(V1Import.find_by!(v1_table: "bookings", v1_id: V1Database.id("booking-lisa_single")).v2_id)
+    booking = V1Database.id("booking-lisa_single")
+    read = Import::V1::Source.method(:rows)
+    rows = lambda do |sql|
+      case sql
+      when Import::V1::Checks::BELOW_ZERO then [ { "n" => 1, "minutes" => 120 } ]
+      when Import::V1::Checks::NO_PRICE then [ { "id" => booking } ]
+      else read.call(sql)
+      end
+    end
+    result = Import::V1::Source.stub(:rows, rows) { check }
+
+    assert_match "in v2: 1 balance, 120 minutes", line(result, "credit below zero")
+    assert_includes result.lines, "    v2 lesson ids: #{lesson.id} (S$80)"
+  end
+
   test "it gives the reason of each booking left out, and the credit in v1 that didn't move" do
     result = check
     left_out = line(result, "v1's bookings")[/(\d+) left out with a reason/, 1].to_i
