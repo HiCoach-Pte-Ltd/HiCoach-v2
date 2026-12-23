@@ -320,6 +320,31 @@ module Disagreements
       end
     end
 
+    test "a code takes nothing off what credit pays, so the choice names the credit's worth, and that is what is used" do
+      with_payments do |fake|
+        miss
+        lesson.update!(promo_code: PromoCode.create!(code: "SUMMER10", coach_profile: lesson.coach_profile, percent_off: 50))
+        give_credit(sarah, 60)
+        assert_equal "Charge it after all: S$80, from Sarah's credit first, then the card", choices["charged"]
+        decide("charged", at: "2026-12-16 10:00")
+        CardChargesJob.perform_now
+        assert_equal [ 60, [] ], [ lesson.reload.reserved_credit_minutes, fake.captured ]
+      end
+    end
+
+    test "with a code for the whole price there is nothing to pay, and everyone reads that" do
+      with_payments do |fake|
+        miss
+        lesson.update!(promo_code: PromoCode.create!(code: "SUMMER10", coach_profile: lesson.coach_profile, percent_off: 100))
+        assert_equal "Charge it after all: nothing to pay, SUMMER10 takes off the whole price", choices["charged"]
+        decide("charged", at: "2026-12-16 10:00")
+        said = "HiCoach looked into it and decided the lesson went ahead. There is nothing to pay for it."
+        assert_equal [ said, said ], [ line("student"), line("coach") ]
+        CardChargesJob.perform_now
+        assert_equal [ "completed", [], said ], [ lesson.reload.status, fake.captured, line("coach") ]
+      end
+    end
+
     test "for Daniel: a lesson cancelled as a no-show is charged after all" do
       with_payments do |fake|
         before = wallet_cents

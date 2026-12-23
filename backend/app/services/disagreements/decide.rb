@@ -18,7 +18,7 @@ module Disagreements
     # What staff can pick for this disagreement: [ label, choice ].
     def self.choices(disagreement, now:)
       lesson = disagreement.lesson
-      charge = ChargeAfterAll.new(lesson)
+      charge = ChargeAfterAll.new(lesson, now: now)
       [ [ UNCHANGED, "unchanged" ],
         ([ charge.label, "charged" ] if charge.open?),
         *GiveBack.new(lesson, now: now).choices.map { |minutes, label| [ "Give back #{label}", "refunded-#{minutes}" ] } ].compact
@@ -59,7 +59,7 @@ module Disagreements
     def carry_out(lesson)
       case @outcome
       when "refunded" then GiveBack.new(lesson, now: @now).call(@disagreement, @minutes.to_i, by: @by)
-      when "charged" then ChargeAfterAll.new(lesson).call
+      when "charged" then ChargeAfterAll.new(lesson, now: @now).call
       end
     end
 

@@ -14,8 +14,7 @@ import '../../core/api/api_error.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/left_early.dart';
-import '../lesson/series_scope_sheet.dart'
-    show SheetGrabber, closeLessonSheet, showLessonSheet;
+import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
 import '../setup/setup_controller.dart';
 import '../setup/setup_steps_card.dart' show setupStepAction, setupStepRoute;
 import 'link_models.dart';

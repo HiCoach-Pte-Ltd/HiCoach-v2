@@ -53,6 +53,8 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
       _refusal = null;
     });
     final note = _note.text.trim();
+    // Taken before the call: the sheet may be closed by hand while it is on
+    // its way, and the student must still hear that nothing was cancelled.
     final messenger = ScaffoldMessenger.of(context);
     try {
       final open = await changeLesson(
@@ -68,10 +70,9 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
           },
         ),
       );
-      if (open && mounted) Navigator.of(context).pop();
+      if (open && mounted) closeLessonSheet<void>(context);
     } on Object catch (e) {
-      if (!mounted || (e is ApiError && e.status == 401)) return;
-      if (e is ApiError && e.status == 404) return _gone(e.message);
+      if (e is ApiError && e.status == 401) return;
       // A lost answer may have been a yes, and a second tap is then refused:
       // the lesson's page says how it stands.
       if (answerLost(e) || (e is ApiError && e.status == 409)) {
@@ -81,11 +82,12 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
         if (now != null && now.buttons.cancel == null) {
           // Still booked, so not cancelled: it has started, say.
           if (now.booked) sayNotice(messenger, refusalMessage(e));
-          if (mounted && stillOpen(this)) Navigator.of(context).pop();
+          if (mounted) closeLessonSheet<void>(context);
           return;
         }
-        if (saidOnceClosed(this, messenger, e)) return;
       }
+      if (saidOnceClosed(this, messenger, e) || !mounted) return;
+      if (e is ApiError && e.status == 404) return _gone(e.message);
       setState(() {
         _sending = false;
         _refusal = refusalMessage(e);

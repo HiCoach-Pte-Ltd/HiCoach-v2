@@ -71,9 +71,10 @@ module Cancellations
       card_cents = payments(group).sum(&:no_trip_card_cents)
       credits = "#{@payer}'s #{Copy.credits(credit_minutes)} for #{noun(group)} is used" if credit_minutes.positive?
       card = Copy.money(card_cents) if card_cents.positive?
-      if credits && card then "#{credits} and the card is charged #{card}"
+      owes = "#{@payer} owes #{card} (no card saved)" if card && payments(group).all? { _1.no_trip_card_cents.zero? || _1.no_card? }
+      if credits && card then "#{credits} and #{owes || "the card is charged #{card}"}"
       elsif credits then credits
-      elsif card then "#{@payer} is charged #{card}"
+      elsif card then owes || "#{@payer} is charged #{card}"
       else "#{@payer} isn't charged"
       end
     end

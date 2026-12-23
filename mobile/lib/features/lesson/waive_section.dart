@@ -6,6 +6,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
+import '../../core/widgets/left_early.dart';
 import '../../core/widgets/stepper.dart';
 import '../home/home_controller.dart';
 import '../schedule/schedule_controller.dart';

@@ -12,8 +12,7 @@ import '../../core/sharing/sharing.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/lesson_action_bar.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
-import '../lesson/series_scope_sheet.dart'
-    show SheetGrabber, closeLessonSheet, showLessonSheet;
+import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
 import '../links/link_form_widgets.dart' show LinkDropdown;
 import '../places/place_field.dart';
 import '../places/place_models.dart';
@@ -545,7 +544,7 @@ class _DeclineSheetState extends ConsumerState<_DeclineSheet> {
       goBackFrom(router, page);
     } on Object catch (e) {
       if (e is ApiError && e.status == 401) return;
-      if (saidOnceClosed(this, messenger, e)) {
+      if (saidOnceClosed(this, messenger, refusalMessage(e))) {
         return container.invalidate(provider);
       }
       if (!mounted) return;

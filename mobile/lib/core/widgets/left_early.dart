@@ -7,11 +7,12 @@ import '../media/bucket_upload.dart' show UploadFailed;
 
 const _notUnderstood = 'The server sent something the app does not understand.';
 
-/// The API's words for a refusal, or why a file didn't arrive; anything else is
-/// a fault of the app's, said as [other].
+/// The API's words for a refusal, or why a file didn't arrive; words are said as
+/// they are, and anything else is a fault of the app's, said as [other].
 String refusalMessage(Object error, {String other = _notUnderstood}) =>
     switch (error) {
       ApiError(:final message) || UploadFailed(:final message) => message,
+      final String words => words,
       _ => other,
     };
 
@@ -21,23 +22,33 @@ String refusalMessage(Object error, {String other = _notUnderstood}) =>
 bool stillOpen(State state) =>
     state.mounted && (ModalRoute.of(state.context)?.isActive ?? false);
 
-/// For a refusal that may arrive once its screen was left or its sheet closed:
-/// says it over the page on the screen, through the [messenger] taken before
+/// Closes the sheet [context] is in, answering [result], if it is still open.
+/// A plain `pop` when the answer lands would close the page under a sheet that
+/// was closed by hand.
+void closeLessonSheet<T>(BuildContext context, [T? result]) {
+  final sheet = ModalRoute.of(context);
+  if (sheet == null || !sheet.isActive) return;
+  final navigator = Navigator.of(context);
+  sheet.isCurrent
+      ? navigator.pop(result)
+      : navigator.removeRoute(sheet, result);
+}
+
+/// For a refusal, or words, that may arrive once the screen was left or the
+/// sheet closed: says it over the page on the screen, through the [messenger] taken before
 /// the call, and answers true. False while [state] is open, which says it
 /// itself. A 401 is a sign-out the session is already acting on.
 bool saidOnceClosed(
   State state,
   ScaffoldMessengerState messenger,
-  Object error, {
+  Object said, {
   String other = _notUnderstood,
 }) {
   if (stillOpen(state)) return false;
-  if (error is ApiError && error.status == 401) return true;
+  if (said is ApiError && said.status == 401) return true;
   messenger
     ..hideCurrentSnackBar()
-    ..showSnackBar(
-      SnackBar(content: Text(refusalMessage(error, other: other))),
-    );
+    ..showSnackBar(SnackBar(content: Text(refusalMessage(said, other: other))));
   return true;
 }
 

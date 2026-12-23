@@ -13,6 +13,7 @@ import 'package:material_ui/material_ui.dart'
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
+import '../../support/slow_sheet.dart';
 
 /// Sat 12 Dec 2026, 8:45 am Singapore time, as an instant.
 final _saturdayMorning = DateTime.utc(2026, 12, 12, 0, 45);
@@ -303,6 +304,23 @@ void main() {
     await t.tap(find.text('Done'));
     await t.pumpAndSettle();
     expect(find.text('No limit'), findsOneWidget);
+  });
+
+  testPhone('a refused choice is said on Settings once its sheet is closed', (
+    t,
+  ) async {
+    final app = settingsApp(
+      replies: {
+        ('PATCH', '/api/v1/coach/settings'): (_) =>
+            errorReply(422, 'invalid_setting'),
+      },
+    );
+    await openSettings(t, app);
+    await t.tap(find.byKey(const ValueKey('rule-cancellation')));
+    await t.pumpAndSettle();
+    await closeSheetBeforeAnswer(t, app, find.text('12 hours before'));
+    expect(find.text('test message for invalid_setting'), findsOneWidget);
+    expect(find.byKey(const ValueKey('rule-cancellation')), findsOneWidget);
   });
 
   // Spec, "A custom time, 11 Dec 2026": the switch starts on.

@@ -17,7 +17,7 @@ import 'student_providers.dart';
 
 /// A reason, then the button that sends it. It pops with the server's line
 /// ([onSend]'s answer); a refusal stays in the sheet, with what was typed
-/// kept.
+/// kept. Closed by hand before the answer, both are said over the page.
 class ReportSheet extends StatefulWidget {
   const ReportSheet({super.key, required this.words, required this.onSend});
 
@@ -49,11 +49,8 @@ class _ReportSheetState extends State<ReportSheet> {
     const other = "Couldn't send. Check your connection and try again.";
     try {
       final line = await widget.onSend(_reason.text);
-      if (mounted && stillOpen(this)) {
-        Navigator.of(context).pop(line);
-      } else {
-        messenger.showSnackBar(SnackBar(content: Text(line)));
-      }
+      if (saidOnceClosed(this, messenger, line) || !mounted) return;
+      closeLessonSheet(context, line);
     } on Object catch (e) {
       if (saidOnceClosed(this, messenger, e, other: other)) return;
       setState(() => _error = refusalMessage(e, other: other));

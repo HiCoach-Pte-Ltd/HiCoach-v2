@@ -12,6 +12,7 @@ import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/hicoach_logo.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/sign_out_button.dart';
+import '../../core/widgets/whole_text.dart';
 
 /// "+65 9123 4567" for a Singapore number; others as the API keeps them.
 String whatsappNumberLabel(String number) {
@@ -138,9 +139,10 @@ class _WhatsappNumberScreenState extends ConsumerState<WhatsappNumberScreen> {
         const SizedBox(height: HiCoachShape.space32),
         Semantics(
           header: true,
-          child: Text(
+          child: HcWholeWords(
             'Your WhatsApp number',
             style: HiCoachText.title1.copyWith(color: c.ink),
+            width: MediaQuery.sizeOf(context).width - 2 * HiCoachShape.margin,
           ),
         ),
         const SizedBox(height: HiCoachShape.space8),

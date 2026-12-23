@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -348,16 +350,23 @@ class _Header extends StatelessWidget {
     );
   }
 
-  /// On a computer: the title, then both switches, on one line.
+  /// On a computer: the title, then both switches, on one line. Beside the
+  /// menu on an upright 13-inch iPad the filters take half, or the title had
+  /// no room for its words.
   Widget _wide(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(child: _title(context)),
-        const SizedBox(width: HiCoachShape.space16),
-        SizedBox(width: 480, child: _filters()),
-        const SizedBox(width: HiCoachShape.space12),
-        SizedBox(width: 144, child: _views()),
-      ],
+    return LayoutBuilder(
+      builder: (context, constraints) => Row(
+        children: [
+          Expanded(child: _title(context)),
+          const SizedBox(width: HiCoachShape.space16),
+          SizedBox(
+            width: math.min(480, constraints.maxWidth / 2),
+            child: _filters(),
+          ),
+          const SizedBox(width: HiCoachShape.space12),
+          SizedBox(width: 144, child: _views()),
+        ],
+      ),
     );
   }
 

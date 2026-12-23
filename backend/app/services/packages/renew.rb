@@ -94,6 +94,11 @@ module Packages
       used_up.filter_map { new(_1, now: now).price_when_used_up_cents }.sum.then { _1 if _1.positive? }
     end
 
+    # The price of the first of these packages that renews once its credit is used up, in cents, or nil.
+    def self.next_cents(batches, now:)
+      batches.filter_map(&:package_purchase).lazy.filter_map { new(_1, now: now).price_when_used_up_cents }.first if Payments.on?
+    end
+
     def price_when_used_up_cents
       return unless @purchase.paid? && @purchase.auto_renew && @purchase.renewed_at.nil?
 

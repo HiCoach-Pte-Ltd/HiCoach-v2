@@ -15,8 +15,7 @@ import '../schedule/schedule_controller.dart';
 import 'disagreement_files.dart';
 import 'lesson_controller.dart';
 import 'lesson_details.dart';
-import 'series_scope_sheet.dart'
-    show SheetGrabber, closeLessonSheet, showLessonSheet;
+import 'series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
 
 /// The mark of a disagreement, on the lesson and in the requests.
 const disagreementIcon = Symbols.flag_rounded;

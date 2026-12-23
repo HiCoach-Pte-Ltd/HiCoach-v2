@@ -72,6 +72,34 @@ class CancellingWordsMatchMoneyTest < ActiveSupport::TestCase
     assert_empty wrong, wrong.join("\n")
   end
 
+  # A lesson moved from the old app that starts within 24 hours of the move goes ahead with no card saved: what is
+  # charged is then owed (Payments::CardGrace.paid_at_once).
+  { "student_asked" => "this_lesson", "weather" => "this_lesson", "taught in part" => nil }.each do |reason, scope|
+    test "a moved lesson with no card saved, #{reason}: the coach reads what is owed" do
+      { "card" => [ 8000, 0 ], "part credit" => [ 4000, 30 ] }.each do |paid, (owed, minutes)|
+        with_payments do
+          CreditBatch.where(payer: sarah).delete_all
+          book(**PAID[paid])
+          CardPayment.where(lesson: @lesson).delete_all
+          PaymentCard.where(user: sarah).update_all(status: "replaced")
+          moved = t("2026-12-16 11:00")
+          V1Import.create!(v1_table: "bookings", v1_id: SecureRandom.uuid, v2_table: "lessons", v2_id: @lesson.id, booked_for: @lesson.starts_at, created_at: moved)
+          said = if scope then travel_to(moved + 22.hours) { coach_cancels(reason, Time.current) }
+          else Coach::WeatherOptions.new(coach, lesson, now: @lesson.starts_at + 30.minutes).call.to_s
+          end
+          assert_includes said, "Sarah owes #{Copy.money(owed)} (no card saved)"
+          assert_no_match(/is charged/, said)
+          settle(@lesson.ends_at) if scope
+          travel_to(@lesson.ends_at + 6.minutes) { CardChargesJob.perform_now } unless scope
+          assert_equal [ owed, minutes ], [ UnpaidCharge.owing.sole.amount_cents, CreditUse.where(lesson_id: @lesson.id, status: "used").sum(:minutes) ], paid
+          UnpaidCharge.delete_all
+          Lesson.where(id: @lesson.id).update_all(status: "declined")
+        end
+        @sarah = nil
+      end
+    end
+  end
+
   # Chloe's Saturdays from 19 Dec, stopped on Fri 18 Dec at noon: that week is late and on the card, the credit of
   # 2 Jan has expired and the credit of 9 Jan has not. The week of 12 Dec was before.
   { "the student" => ->(now) { student_stops(now) }, "the coach, asked by the student" => ->(now) { coach_stops("student_asked", now) },

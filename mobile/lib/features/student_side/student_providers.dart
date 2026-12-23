@@ -65,10 +65,6 @@ class StudentLessonController extends AsyncNotifier<StudentLesson> {
   Future<StudentLesson> build() async =>
       _read(await ref.watch(apiClientProvider).get(_path));
 
-  /// A change is on its way: reading the lesson again meanwhile would replace
-  /// its answer.
-  bool changing = false;
-
   /// Sends a change to the lesson (`/cancel`, `/move`, `/take_back`,
   /// `/requests/:id/accept`...) and shows its answer: the API's notice and the
   /// lesson as it now is. Home and Lessons are read again. Throws the API's
@@ -79,19 +75,28 @@ class StudentLessonController extends AsyncNotifier<StudentLesson> {
     String path, {
     Map<String, dynamic>? body,
     bool put = false,
+  }) {
+    final sent = _send(path, body: body, put: put);
+    changing = sent.then((_) {}, onError: (_) {});
+    return sent;
+  }
+
+  /// Done when the last [change] is answered, whatever the answer. A read sent
+  /// before then can land after it and show the lesson as it was.
+  Future<void>? changing;
+
+  Future<String?> _send(
+    String path, {
+    required Map<String, dynamic>? body,
+    required bool put,
   }) async {
     final api = ref.read(apiClientProvider);
-    changing = true;
-    try {
-      final json = put
-          ? await api.put('$_path/$path', body: body)
-          : await api.post('$_path/$path', body: body);
-      final lesson = _changed(json);
-      if (ref.mounted) _show(lesson);
-      return lesson.notice;
-    } finally {
-      changing = false;
-    }
+    final json = put
+        ? await api.put('$_path/$path', body: body)
+        : await api.post('$_path/$path', body: body);
+    final lesson = _changed(json);
+    if (ref.mounted) _show(lesson);
+    return lesson.notice;
   }
 
   /// The lesson as it stands after a change that wasn't answered, or was

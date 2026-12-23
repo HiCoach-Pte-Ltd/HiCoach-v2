@@ -187,8 +187,9 @@ questions, with what is built for each, are in `docs/roadmap.md` under "Question
 are in `docs/requirements.md`, "A student or parent who leaves".
 
 - **M60. Unused credit stops a student or parent closing.** Built: credit of every kind counts, bought or
-  given back with no price. The screen says how much with which coach and "Use it first, or write to
-  HiCoach." Nothing in the admin panel ends one student's credit yet, so credit nobody uses can stop a person
+  given back with no price, and also credit kept for a request the coach hasn't answered (23 Dec 2026): closing
+  would cancel the request and give the hour to an account nobody can book with. The screen says how much with
+  which coach and "Use it first, or write to HiCoach.", and for a kept hour "Take the request back" first. Nothing in the admin panel ends one student's credit yet, so credit nobody uses can stop a person
   closing until its last day, up to 52 weeks. Closing pays nothing back and takes nothing away. The other choices: pay it back as removing a
   coach does, or let them give it up by typing a word.
 - **M61. Lessons, weekly lessons and class places stop closing.** Built: closing cancels nothing, so they
@@ -210,6 +211,8 @@ are in `docs/requirements.md`, "A student or parent who leaves".
   is to let the student close too.
 - **M65. What closing cancels, free.** Built: requests still waiting, lesson links, new times and package
   links sent to them, and waiting-list places. Nobody is charged, and packages stop renewing by themselves.
+  A request that keeps credit isn't cancelled by closing: it stops the closing until it is answered or taken
+  back (M60, 23 Dec 2026).
 - **M66. The saved card.** Built: closing takes away HiCoach's permission to charge it at Airwallex, and
   for a card they had replaced too. If
   Airwallex can't be reached the account still closes, HiCoach tries again every hour, never charges the card

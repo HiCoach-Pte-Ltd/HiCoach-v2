@@ -76,7 +76,7 @@ void leaveGoneLesson(
   if (!(ModalRoute.of(context)?.isActive ?? false)) return;
   final messenger = ScaffoldMessenger.of(context);
   final router = GoRouter.of(context);
-  if (fromSheet) Navigator.of(context).pop();
+  if (fromSheet) closeLessonSheet<Object>(context);
   sayNotice(messenger, message);
   router.go(Routes.studentLessons);
 }
