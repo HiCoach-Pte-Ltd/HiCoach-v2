@@ -203,7 +203,8 @@ module Copy
     "book_sport" => "Pick one of the sports this coach teaches.",
     "book_court" => "Choose who books the court, or leave it for later.",
     "book_who" => "Pick who the lesson is for.",
-    "book_times" => "Pick at least one time, and no more than 12.",
+    "book_times" => "Pick at least one time.",
+    "book_times_most" => "Pick no more than 12 times.",
     "book_length" => "Pick how long the lesson is: 30 min, 1 h, 1 h 30 min or 2 h.",
     "book_overlap" => "Two of the times you picked overlap. Pick times that don't.",
     "book_custom_off" => "This coach doesn't take custom times. Pick one of the times shown.",
@@ -826,7 +827,14 @@ module Copy
   # The Account row's line and the coach's Schedule label, from the person's connection (CalendarConnection.of);
   # nil for none, and for a Google connection that lost its access, whose own "Access lost" line stands alone.
   CALENDAR_LABELS = { "google" => "Google Calendar connected", "iphone" => "Apple Calendar connected" }.freeze
-  def self.calendar_label(connection) = (CALENDAR_LABELS[connection.provider] if connection && !connection.access_lost?)
+  # An iPhone that hasn't sent for a day (HiCoach not opened, calendar access taken away, or a new phone) says since when:
+  # what the person added there since isn't known.
+  def self.calendar_label(connection, now: Time.current)
+    return if connection.nil? || connection.access_lost?
+    return "Apple Calendar: last sent #{day(connection.busy_read_at)}" if connection.iphone? && connection.busy_read_at&.before?(now - 1.day)
+
+    CALENDAR_LABELS[connection.provider]
+  end
 
   # The label on a busy block on the coach's Schedule, from the provider of the connection the busy times came
   # from (CalendarConnection.of), so the app never chooses; nil with no calendar connected.

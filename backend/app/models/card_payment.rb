@@ -18,6 +18,8 @@
 #
 # taken_early_at: when Airwallex took the money, where it was only to hold it. Held then means that the money waits for
 # the lesson, not on the card, and charged_cents is what was taken (Payments::TakenEarly).
+#
+# surcharge_cents: the distance charge in amount_cents, for a lesson; nil for a place in a class, and before 24 Dec 2026.
 class CardPayment < ApplicationRecord
   include ForLessonOrClass
 

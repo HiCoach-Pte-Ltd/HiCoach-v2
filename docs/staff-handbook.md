@@ -58,6 +58,11 @@ under "To give back by hand" stay in it for 14 days, whatever you did.
 **A red line at the top about card holds** ("Card holds last checked 4 h ago: lessons may go unheld.") means
 HiCoach's timed work has stopped. Tell Joshua at once. You can't fix it from the panel.
 
+**A line at the top about Airwallex** ("6 lessons were cancelled in the last 24 hours because Airwallex couldn't be reached.")
+means the money for them couldn't be held in time, and it wasn't the students' cards. **See which** lists them, the
+soonest first, with the classes where a student lost the place. The student and the coach have been told, and nothing was charged. There is
+nothing to press: help anyone who writes to book again. The line goes by itself after a day.
+
 **Two kinds of staff.** Some people are marked "Approves payouts" on the Staff page. This handbook calls them
 approvers. A few buttons are only for them, and other staff see the page without the buttons, with the names of
 the people to ask.
@@ -272,12 +277,13 @@ the coach didn't come. The student is told that HiCoach gives it back. Refund th
 there. The lesson stays on the list after that, because HiCoach can't see Stripe.
 
 **Money taken that paid for nothing.** Sometimes this list is on the same page. Airwallex took money from a card and
-nobody has earned it or got credit for it: a distance charge when no trip was made, the part that a lesson made shorter
-no longer costs, what the two payments of a lesson made longer come to above its price, what was taken for a lesson above
-what was still owed for it, or a place in a class that was only to be held. "Why" says which. Ask Joshua what to do with
-it, settle it with the student, and only then press "Settled". The button moves no money. Money for a place in a class
-leaves the list by itself when the place or the class is cancelled: it goes back to the card. If the student's bank is dealing with that
-payment, or took it back, "Why" says so and what to do.
+nobody has earned it or got credit for it: a distance charge when no trip was made, or for an earlier place when the
+place was changed since, the part that a lesson made shorter no longer costs, what the two payments of a lesson made
+longer come to above its price, what was taken for a lesson above what was still owed for it, or a place in a class that
+was only to be held. "Why" says which. Ask Joshua what to do with it, settle it with the student, and only then press
+"Settled". The button moves no money. Money for a place in a class leaves the list by itself when the
+place or the class is cancelled: it goes back to the card. If the student's bank is dealing with that payment, or took it
+back, "Why" says so and what to do.
 
 ## 7. The bank took a payment back
 

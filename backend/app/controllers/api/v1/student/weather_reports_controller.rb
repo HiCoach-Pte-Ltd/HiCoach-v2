@@ -18,7 +18,9 @@ module Api
         # POST /api/v1/student/lessons/:id/weather {stopped_at: ISO 8601, one of the choices, during the lesson}
         def create
           stopped_at = ::Student::WeatherPage.stopped_at_sent(params[:stopped_at])
-          ::Weather::StudentReport.new(current_user, @lesson, stopped_at: stopped_at, now: Time.current).call
+          once(done: -> { sent_again.weather?(@lesson, stopped_at: stopped_at) }) do
+            ::Weather::StudentReport.new(current_user, @lesson, stopped_at: stopped_at, now: Time.current).call
+          end
           render json: ::Student::App::WeatherScreen.sent(@lesson, current_user, now: Time.current)
         end
 

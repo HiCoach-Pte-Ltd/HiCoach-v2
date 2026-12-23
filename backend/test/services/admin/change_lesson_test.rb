@@ -254,6 +254,18 @@ class AdminChangeLessonTest < ActiveSupport::TestCase
                  told.(coach_profiles(:daniel).user), "the charge is told to whoever pays"
   end
 
+  test "a place for a lesson booked with no distance charge is saved while Google can't measure trips, whatever the coach charges now" do
+    home = Place.create!(google_place_id: "ChIJhome00", address: "1 Home Rd, Singapore")
+    coach_profiles(:daniel).update!(trips_start_from: "1 Home Rd", trips_start_place: home, surcharge_tiers: [ { "km" => 5, "cents" => 3000 } ])
+    with_places do
+      with_trips do |trips|
+        trips.down = true
+        change(one_off, place_ticket: Places::Ticket.for(Places.suggest("kallang tennis").first), place_session: "typing-1")
+      end
+    end
+    assert_equal [ "Kallang Tennis Centre", 0 ], [ one_off.reload.location_name, one_off.surcharge_cents ]
+  end
+
   test "another court at the same place is told to the coach and the payer, naming it" do
     with_places do
       pick = -> { Places::Ticket.for(Places.suggest("kallang tennis").first) }
