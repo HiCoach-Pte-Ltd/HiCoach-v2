@@ -560,6 +560,11 @@ class Push::WordsTest < ActiveSupport::TestCase
     one = create_request(learner: :marcus, starts_at: t("2026-12-19 09:00"), ends_at: t("2026-12-19 10:00"))
     one.update!(class_rates: rates, location_name: "Kallang Tennis Centre")
     assert_equal "Marcus Tan asked for a group class of up to 3 on Sat 19 Dec, 9:00 am.", words(daniel, "booking_requested", lesson: one).body
+    declined = words(users(:marcus), "booking_declined", lesson: one)
+    assert_equal [ "Class not booked", "Daniel couldn't take your class on Sat 19 Dec, 9:00 am. Nothing is charged. Pick another time on Daniel's booking page." ],
+                 [ declined.title, declined.body ]
+    assert_match(/so your class on Sat 19 Dec, 9:00 am isn't booked\./,
+                 words(users(:marcus), "request_expired", lesson: one, data: { starts_at: "2026-12-19T09:00:00+08:00" }).body)
 
     data = { starts_at: "2026-12-16T19:00:00+08:00", ends_at: "2026-12-16T20:00:00+08:00" }
     assert_equal "Sarah Koh asked for weekly lessons, Wednesdays at 7:00 pm, from Wed 16 Dec.", words(daniel, "series_requested", series: wednesdays, data: data).body
@@ -567,6 +572,10 @@ class Push::WordsTest < ActiveSupport::TestCase
     asked = words(daniel, "series_requested", series: wednesdays.reload, data: data)
     assert_equal [ "Weekly class request", "Sarah Koh asked for a weekly group class of up to 3, Wednesdays at 7:00 pm, from Wed 16 Dec." ],
                  [ asked.title, asked.body ]
+    declined = words(users(:sarah_koh), "series_declined", series: wednesdays, data: data)
+    assert_equal [ "Weekly class not booked", "Daniel couldn't take your weekly class, Wednesdays at 7:00 pm. Nothing is charged. Pick another time on Daniel's booking page." ],
+                 [ declined.title, declined.body ]
+    assert_match(/so your weekly class from Wed 16 Dec isn't booked\./, words(users(:sarah_koh), "request_expired", series: wednesdays, data: data).body)
   end
 
   test "at night a request's first notice comes without the alarm, in its channel, unless the lesson starts within 3 hours" do
