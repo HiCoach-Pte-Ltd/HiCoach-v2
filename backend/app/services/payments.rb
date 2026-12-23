@@ -21,7 +21,8 @@
 #   create_refund(intent_id, amount_cents:, request_id:)
 #                              -> Refund: money sent back to the card a payment was taken from.
 #                                 request_id is HiCoach's own id for it. Raises RefundRefused when
-#                                 Airwallex won't make it.
+#                                 Airwallex won't make it, and Unavailable when that request_id was used
+#                                 before (REQUEST_USED).
 #   refund(id)                 -> Refund, as it stands now
 #   find_refund(intent_id, request_id) -> Refund or nil: the one made for a request whose answer was lost
 #   dispute(id)                -> Dispute: a student's dispute of a charge with their bank

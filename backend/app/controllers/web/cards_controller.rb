@@ -20,8 +20,8 @@ module Web
     before_action -> { head :not_found unless Payments.on? }, only: %i[setup create pay]
     before_action -> { ask_for_number("/account/card") }, only: :show
     before_action -> { head :forbidden unless current_user }, only: %i[setup create pay]
-    # What was picked on a booking page whose card was declined is there again after the card is changed.
-    before_action -> { flash.keep(:book_kept) }, only: %i[show create pay]
+    # What was picked on a booking page, or who on a class's, whose card was declined is there again after the card is changed.
+    before_action -> { [ :book_kept, :who_sent ].each { flash.keep(_1) } }, only: %i[show create pay]
 
     # GET /account/card?return_to=/l/CODE
     def show

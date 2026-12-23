@@ -21,6 +21,9 @@ namespace :v1 do
     newest = Import::V1::Source.newest
     puts "The last booking or message in this copy of v1: #{newest ? "#{Copy.day_time(newest)} #{newest.year}" : 'none'}. Older than the moment v1 stopped? Then it's the wrong copy."
     puts Import::V1::Run.call(write: ENV["WRITE"] == "1", test_accounts: Import::V1::People::TEST_ACCOUNTS + extra, scrub: scrub)
+    # Postgres counts its tables by itself now and then. Done while the import was still writing, that count says 0 rows, and
+    # v1:check then took minutes instead of seconds (docs/deploy/cutover.md, "How long each step took"). It changes no row.
+    ApplicationRecord.connection.execute("ANALYZE") if ENV["WRITE"] == "1"
   rescue Import::V1::Source::NotReadOnly, Import::V1::Run::AlreadyImported, Import::V1::Run::Stopped, Import::V1::Quiet::Reached,
          Import::V1::ContactScrub::Refused => error
     abort error.message

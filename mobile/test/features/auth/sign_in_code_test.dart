@@ -80,7 +80,7 @@ void main() {
     expect(
       find.text(
         'Your Google account is linked to a HiCoach account under another '
-        'email address. A code is on its way to t•••@o•••.example. The code '
+        'email address. HiCoach emails a code to t•••@o•••.example. Each code '
         'lasts 15 minutes.',
       ),
       findsOneWidget,
@@ -89,7 +89,7 @@ void main() {
       find.text(
         'You do this once. After that, Google signs you in straight away. '
         "Can't open that inbox? Go back and sign in with your email and "
-        'password.',
+        'password, or write to hello@hicoach.app.',
       ),
       findsOneWidget,
     );
@@ -102,7 +102,13 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Code from the email'), findsOneWidget);
-    expect(find.text('8 digits.'), findsOneWidget);
+    expect(
+      find.text(
+        '8 digits. The email can take a few minutes. Look in your spam folder '
+        'too.',
+      ),
+      findsOneWidget,
+    );
     expect(_signIn(t).onPressed, isNull, reason: 'no code yet');
     expect(await app.tokens.read(), isNull);
     expect(app.container.read(sessionControllerProvider), isA<SignedOut>());

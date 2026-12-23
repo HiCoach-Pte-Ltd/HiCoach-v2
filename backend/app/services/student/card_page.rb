@@ -106,6 +106,15 @@ module Student
       { title: new(user, now: now).owed_title, line: BLOCKED, button: OWED_BUTTON }
     end
 
+    # Said in place of "You can buy it again" while something is owed, as nobody can buy a package then (Packages::Buy):
+    # "You have S$366.04 to pay before you can buy a package: see Your card." Else nil. Your card says what each part
+    # is for and how it is paid (line). Recommended: Claude's choice, 24 Dec 2026.
+    def self.owed_before_buying(user)
+      return unless Payments.on? && UnpaidCharge.owing_by?(user)
+
+      "You have #{Copy.money(UnpaidCharge.owing.where(payer: user).sum(:amount_cents))} to pay before you can buy a package: see Your card."
+    end
+
     # What Home says about a card that has expired while something booked is still to be held on it:
     # {title:, line:, button:}; nil otherwise. A hold on an expired card is still tried, and a refused one
     # cancels the lesson (Payments::HoldFailed), so it is said before that day.
