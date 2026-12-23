@@ -98,7 +98,7 @@ module Disagreements
       when "refunded" then [ "HiCoach looked into it.", *(@side == "coach" ? given_back_for_coach : given_back_for_student) ].join(" ")
       when "charged"
         paid = " You're paid once #{payer_name}'s payment goes through." if @side == "coach" && still_to_pay?
-        charged = nothing_to_pay? ? ". There is nothing to pay for it." : ", so it is charged in full."
+        charged = nothing_to_pay? ? ". There is nothing to pay for it." : ", so #{Copy.full_charge(@lesson, now: @now)}."
         "HiCoach looked into it and decided the lesson went ahead#{charged}#{paid}"
       else "HiCoach looked into it and the lesson stays as it is."
       end

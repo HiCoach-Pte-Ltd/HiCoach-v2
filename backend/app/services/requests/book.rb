@@ -116,9 +116,6 @@ module Requests
     # What the form sends as learner_id for a child named on the form (child_name, child_birth_year).
     NEW_CHILD = "new".freeze
 
-    # The login's children, by name (Children.of).
-    def self.children_of(user) = Children.of(user)
-
     # times: the starts picked, as Times (nil for any that couldn't be read). length: the minutes,
     # one of LENGTHS as a number or a string; blank for 1 h. learner_id: one of the login's children, blank for the person themself, or NEW_CHILD with the child's name and
     # birth year (Children.find_or_add: child_name, child_birth_year). place_ticket: the suggestion
@@ -374,6 +371,11 @@ module Requests
       nil
     end
 
+    # Who it is for, when they are on record already.
+    def known_learner
+      @learner_id ? Children.acting_for(@user).find { _1.id == @learner_id } : Learner.find_by(user: @user)
+    end
+
     private
 
     # Each lesson asked for, with the weeks a weekly request from it makes first once the coach accepts it; without
@@ -395,11 +397,6 @@ module Requests
         length = lesson.duration_minutes.minutes
         kept << [ lesson, made ] if kept.all? { |other, _| ((lesson.starts_at - other.starts_at) % 1.week).between?(length, 1.week - length) }
       end
-    end
-
-    # Who it is for, when they are on record already.
-    def known_learner
-      @learner_id ? Children.acting_for(@user).find { _1.id == @learner_id } : Learner.find_by(user: @user)
     end
 
     def renewals_for(minutes, taken_until: nil) = Packages::Renewals.new(credit_batches, minutes, now: @now, taken_until: taken_until)

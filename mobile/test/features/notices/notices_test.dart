@@ -126,6 +126,19 @@ Future<void> _openList(WidgetTester t, TestApp app) async {
   await t.pumpAndSettle();
 }
 
+/// Page 2, the last: one older notice.
+ResponseBody _older() => jsonReply(200, {
+  'notifications': [
+    {
+      ...(_notices()['notifications'] as List).first as Map<String, dynamic>,
+      'id': 'older',
+      'title': 'An older one',
+    },
+  ],
+  'next_page': null,
+  'unread': 3,
+});
+
 ResponseBody _failed() => jsonReply(500, {
   'error': {'code': 'server_error', 'message': 'Something went wrong.'},
 });
@@ -339,23 +352,12 @@ void main() {
     });
 
     testPhone('a next page asked for before the list was read again is '
-        'dropped, not put under the newer list', (t) async {
+        'asked for again, under the newer list', (t) async {
       // Page 2 answers only when told to, after the list was read again.
       final second = Completer<void>();
       Future<ResponseBody> page2() async {
         await second.future;
-        return jsonReply(200, {
-          'notifications': [
-            {
-              ...(_notices()['notifications'] as List).first
-                  as Map<String, dynamic>,
-              'id': 'older',
-              'title': 'An older one',
-            },
-          ],
-          'next_page': null,
-          'unread': 3,
-        });
+        return _older();
       }
 
       final app = _app(
@@ -378,10 +380,80 @@ void main() {
         app
             .requestsTo('GET', _list)
             .where((o) => o.queryParameters['page'] == '2'),
-        hasLength(1),
+        hasLength(2),
       );
-      expect(find.text('An older one'), findsNothing);
-      expect(find.text('Show more'), findsOneWidget);
+      expect(find.text('An older one'), findsOneWidget);
+      expect(find.text('Show more'), findsNothing);
+    });
+
+    testPhone('Show more pressed while the list is read again brings the '
+        'next page and the newer list', (t) async {
+      Completer<void>? again;
+      Future<ResponseBody> page1() async {
+        if (again == null) {
+          return jsonReply(200, {..._notices(), 'next_page': 2});
+        }
+        await again.future;
+        final rows = _notices()['notifications'] as List;
+        return jsonReply(200, {
+          'notifications': [
+            {...rows.first as Map, 'id': 'newer', 'title': 'A newer one'},
+            ...rows,
+          ],
+          'next_page': 2,
+          'unread': 4,
+        });
+      }
+
+      final app = _app(list: (page) => page == '2' ? _older() : page1());
+      await _openList(t, app);
+      again = Completer<void>();
+      app.container.invalidate(noticesProvider);
+      await t.pump();
+      await t.tap(find.text('Show more'));
+      for (var i = 0; i < 5; i++) {
+        await t.pump(const Duration(milliseconds: 50));
+      }
+      again.complete();
+      await t.pumpAndSettle();
+      expect(find.text('A newer one'), findsOneWidget);
+      expect(find.text('An older one'), findsOneWidget);
+    });
+
+    testPhone('read again, the list keeps as many as were shown', (t) async {
+      final app = _app(
+        list: (page) => page == '2'
+            ? _older()
+            : jsonReply(200, {..._notices(), 'next_page': 2}),
+      );
+      await _openList(t, app);
+      await t.tap(find.text('Show more'));
+      await t.pumpAndSettle();
+      expect(find.text('An older one'), findsOneWidget);
+
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await t.pumpAndSettle();
+      expect(find.text('An older one'), findsOneWidget);
+      expect(find.text('Show more'), findsNothing);
+    });
+
+    testPhone('the bell on a Home that a notice opened over the list reads '
+        'the list again', (t) async {
+      final notices = _notices();
+      (notices['notifications'] as List)[1]['address'] = Routes.home;
+      final app = _app(list: (_) => jsonReply(200, notices));
+      await _openList(t, app);
+      final id = (notices['notifications'] as List)[1]['id'] as String;
+      await t.tap(_row(id));
+      await t.pumpAndSettle();
+      expect(_at(app), Routes.home);
+      final asked = app.requestsTo('GET', _list).length;
+
+      await t.tap(_bell.last);
+      await t.pumpAndSettle();
+      expect(_at(app), Routes.notices);
+      expect(app.requestsTo('GET', _list), hasLength(asked + 1));
     });
 
     testPhone('is read again when the app comes back to the front', (t) async {

@@ -106,9 +106,12 @@ on **Unpaid**: see [A lesson wasn't paid for](#6-a-lesson-wasnt-paid-for).
 3. Compare the total with "Airwallex has S$… available". If Airwallex has less, the list can't be sent. Tell
    Joshua, who adds money to Airwallex.
 4. Press "Approve and send S$… in … payouts", read the question and press OK.
-5. Come back later the same day. Each row moves from "Being sent" to "Paid" or "Failed".
+5. Come back later the same day. Each row moves from "Being sent" to "Paid" or "Failed". "Not with Airwallex yet"
+   means that Airwallex hasn't confirmed it: HiCoach tries again by itself, and never sends it twice.
 
-**If it says "The list changed while you were looking at it."** nothing was sent. Read the new list and press again.
+**If it says "The list changed while you were looking at it."** your press sent
+nothing. Somebody held one back, or sent the list just before you: what they sent is under "With Airwallex". Read the
+page, and press again only for what is still under "To send now".
 
 **Can't be undone:** money that Airwallex has sent. Holding back works only before you press "Approve and send".
 

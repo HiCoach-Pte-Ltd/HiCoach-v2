@@ -140,6 +140,7 @@ module Student
     # package: they came from a package they are buying.
     def none_line(package: false)
       return if @card
+      return "Add your card once and it is used for every lesson you book, and for each package you pay for by card." if package && Payments.paynow?
       return "Packages are paid by card. Add yours once and it is used for every package you buy and lesson you book." if package
 
       "Lessons are paid by card. Add yours once and it is used for every lesson you book."
