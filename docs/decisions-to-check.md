@@ -52,7 +52,7 @@ Q21 (#1065), Q22 (#1067), Q24 (#1066), Q26 (#1130), Q27 (#1139), M135 with M4 (#
 | M141 | Money taken too early for a place in a class that is still ahead: does it pay for that place? | Yes, and the rest goes back |
 | M142 | A HiCoach code paid S$80 of a lesson, the student S$7, and it became an hour of credit: does HiCoach pay its part when the hour is used? | Yes |
 | M145 | A lesson is cancelled for weather and the student still owes for it: does the credit wait until it is paid? | Yes |
-| M147 | A friend joins a class that a student started: hold the most it can cost, S$75, and not S$110? | Yes |
+| M147 | The student who started a class loses the place because of a declined card: cancel the class, so that a friend never pays alone? | Yes |
 | M148 | The bank takes back S$30 of money it took too early: from the S$30 HiCoach still holds, or from the coach? | From HiCoach's S$30 first |
 | P31 | Somebody asks for a copy of their data: what is in it, and who makes it? | See P31 |
 | M123 | A student disputes a month of a weekly class at the bank: the same rule as for a package? | Yes |
@@ -819,9 +819,14 @@ use 10 hours of tennis at S$955.
   them, because a package for S$0 is refused. Today the coach keeps them outside HiCoach and blocks the hours, or sells a
   package at the lowest price, S$3.64. The choices: leave it so; or let a coach enter such hours as credit, on which HiCoach
   earns no fee. No recommendation: only your coaches can say how often it happens.
-- **M147. A friend in a class that a student started.** Sarah starts a class: S$80 an hour for 1 student, S$60 each for 2, and S$30
-  distance shared. Her friend Marcus joins, and S$110 is held on his card, the price for 1. But when Sarah leaves, the class is
-  cancelled, so Marcus is never alone in it and pays S$75 at most. Recommended: hold S$75. What is charged doesn't change.
+- **M147. A friend in a class that a student started.** Marcus starts a class: S$80 an hour for 1 student, S$60 each for 2, and S$30
+  distance shared. His friend Priya joins and pays S$75, but S$110 is held on her card, the price for 1. When Marcus cancels, the
+  class is cancelled for everyone. But when his card is declined, he only loses his place. Priya is then alone and pays S$110.
+  1. That class is cancelled too, and nobody pays. In a weekly class, the whole series is cancelled after the third time. Then
+     Priya never pays more than S$75, and only S$75 is held.
+  2. The class goes on and Priya pays S$75 at most. The coach earns less.
+  3. As today: S$110 is held, and she may pay it.
+  Recommended: 1.
 - **M148. The bank takes back part of money it took too early.** S$80 is taken, S$50 pays for the class (the coach gets S$47.20)
   and S$30 is still with HiCoach. Then the bank takes back S$30. Today it comes off the coach's wallet, who ends with S$17.20.
   Recommended: it comes from the S$30 that HiCoach still holds.
@@ -931,7 +936,7 @@ use 10 hours of tennis at S$955.
 ## Three more questions of 23 Dec
 
 - **Q23. The privacy policy and Apple.** Apple wants the policy to say how long details are kept and how to ask for deletion. Ours
-  doesn't. The proposal is written: 23 sentences with the source beside each, and questions A to H with a recommendation
+  doesn't. The proposal is written: 23 sentences with the source beside each, and questions A to I with a recommendation
   (`docs/deploy/store/privacy-policy-proposal.md`). It covers the sign-in log, anonymous reviews, crash reports and Airwallex's
   own statistics too. Nothing changes on the website until you say yes.
 - **Q24. What coaches wrote about themselves.** The new app keeps each coach's bio, and no page shows it. The old app also has 182
