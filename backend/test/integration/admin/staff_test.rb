@@ -78,6 +78,10 @@ class AdminStaffTest < ActionDispatch::IntegrationTest
     assert lee.reload.approves_payouts
     assert_not StaffMember.approves_payouts?(lee.user)
 
+    # Taking it away asks first, as giving it does.
+    get "/admin/staff"
+    assert_select "form[action='/admin/staff/#{lee.id}/approver'][onsubmit*='Take away the approval from lee@hicoach.app?']", count: 1
+
     delete "/admin/staff/#{mine.id}/approver"
     assert_equal "You can't take this from yourself.", flash[:alert]
     assert mine.reload.approves_payouts
@@ -120,5 +124,25 @@ class AdminStaffTest < ActionDispatch::IntegrationTest
     delete "/admin/staff/#{mine.id}"
     assert_equal "You can't remove yourself.", flash[:alert]
     assert_nil mine.reload.removed_at
+  end
+
+  test "what no other page says is listed with who did it, once each" do
+    StaffMember.active.find_by!(user: @sam).update!(approves_payouts: true)
+    lee = StaffMember.create!(email: "lee@hicoach.app", added_by: @sam)
+    2.times { post "/admin/staff/#{lee.id}/approver" }
+    2.times { delete "/admin/staff/#{lee.id}/approver" }
+    sport = Sport.create!(name: "Paddle")
+    patch "/admin/sports/#{sport.id}", params: { name: "Padel" }
+    patch "/admin/sports/#{sport.id}", params: { name: "" }
+    coach = coach_profiles(:daniel)
+    coach.update!(photo_key: "coaches/daniel.jpg")
+    2.times { delete "/admin/coaches/#{coach.id}/media/photo" }
+
+    get "/admin/staff"
+    assert_equal [ "Let lee@hicoach.app approve payouts", "Removed the photo", "Renamed the sport Paddle to Padel", "Took approving payouts away from lee@hicoach.app" ],
+                 css_select("[aria-label='Also done by staff'] tbody tr td:nth-child(3)").map(&:text).sort
+    assert_select "[aria-label='Also done by staff'] td", text: "Sam Staff", count: 4
+    get "/admin/coaches/#{coach.id}"
+    assert_select "#media p", /Removed the photo: Sam Staff, /
   end
 end

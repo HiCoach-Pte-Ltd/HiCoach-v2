@@ -117,7 +117,7 @@ Map<String, dynamic> inviteJson({bool sent = false}) => {
     'url': 'https://hicoach.app/daniel-reyes',
     'shown': 'hicoach.app/daniel-reyes',
     'message':
-        "Hi, I've moved my bookings to HiCoach. Book your next lesson with me "
+        'Hi, you can now book lessons with me on HiCoach. Pick a time '
         'here: hicoach.app/daniel-reyes',
   },
   'students': [
@@ -127,8 +127,8 @@ Map<String, dynamic> inviteJson({bool sent = false}) => {
       'mobile': '+6591234567',
       'sent': sent,
       'message':
-          "Hi Marcus, I've moved my bookings to HiCoach. Book your next "
-          'lesson with me here: hicoach.app/daniel-reyes',
+          'Hi Marcus, you can now book lessons with me on HiCoach. Pick a '
+          'time here: hicoach.app/daniel-reyes',
       'whatsapp_url': 'https://wa.me/6591234567?text=Hi%20Marcus',
     },
   ],
@@ -612,6 +612,32 @@ void main() {
 
         await tapText(t, 'Change');
         expect(find.text(why), findsNothing);
+      });
+
+      testPhone('a lesson that can only be sent still says the credit pays', (
+        t,
+      ) async {
+        const note =
+            "Lisa sees the price before confirming. It is paid with 1 h of "
+            "Lisa's tennis credit.";
+        await open(
+          t,
+          linksApp(
+            reply: offering({
+              'allowed': false,
+              'line': 'Pick the place first.',
+              'price_note': note,
+            }),
+          ),
+          Routes.lessonLink,
+        );
+        await tapText(t, 'Lisa Moh');
+        expect(find.text(note), findsOneWidget);
+        expect(
+          find.text('Lisa sees the price before confirming.'),
+          findsNothing,
+        );
+        expect(find.text('Book as confirmed'), findsNothing);
       });
 
       testPhone('a refusal stays on the form with its sentence', (t) async {
@@ -1386,6 +1412,48 @@ void main() {
       expect(
         app.requestsTo('POST', '/api/v1/coach/invited_students/s1/sent'),
         isEmpty,
+      );
+    });
+
+    testPhone('the first student added finishes the step on the set-up path', (
+      t,
+    ) async {
+      var invited = false;
+      final setup =
+          deepCopy(readExample('coach_setup')) as Map<String, dynamic>;
+      final app = linksApp(
+        reply: (o) => switch ((o.method, o.path)) {
+          ('GET', '/api/v1/coach/setup') => jsonReply(200, {
+            ...setup,
+            if (invited) ...{
+              'label': '6 of 6 done',
+              'done_count': 6,
+              'complete': true,
+              'next_step': null,
+            },
+          }),
+          ('GET', '/api/v1/coach/invited_students') when !invited => jsonReply(
+            200,
+            {...inviteJson(), 'students': <Object?>[]},
+          ),
+          ('POST', '/api/v1/coach/invited_students') => () {
+            invited = true;
+            return jsonReply(201, inviteJson());
+          }(),
+          _ => null,
+        },
+      );
+      await open(t, app, Routes.setup);
+      await tapText(t, 'Invite your students');
+      await typeIn(t, 'Name', 'Marcus Tan');
+      await typeIn(t, 'Mobile', '9123 4567');
+      await tapText(t, 'Add student');
+      await tapText(t, 'Done');
+      expect(find.text('6 of 6 done'), findsOneWidget);
+      expect(find.text('Go to Home'), findsOneWidget);
+      expect(
+        find.text('Skip any step and come back to it later.'),
+        findsNothing,
       );
     });
 

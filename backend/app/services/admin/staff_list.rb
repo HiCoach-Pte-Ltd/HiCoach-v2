@@ -11,10 +11,14 @@ module Admin
 
     def add!(email)
       staff = StaffMember.new(email: email, added_by: @by)
-      raise Refused, "#{staff.email} is already on the staff list." if StaffMember.active.exists?(email: staff.email)
+      already = "#{staff.email} is already on the staff list."
+      raise Refused, already if StaffMember.active.exists?(email: staff.email)
       raise Refused, "Add a @#{StaffMember.domain} email." unless staff.save
 
       staff
+    rescue ActiveRecord::RecordNotUnique
+      # Added twice at the same moment, by a second press or by someone else.
+      raise Refused, already
     end
 
     # Who approves payouts (Decided, Joshua, 9 Dec 2026): only someone who does can name another or
@@ -25,7 +29,10 @@ module Admin
         raise Refused, "You can't take this from yourself." if !approves && staff.user_id == @by.id
         raise Refused, "#{staff.email} is no longer on the staff list." if staff.removed?
 
+        next if staff.approves_payouts? == approves
+
         staff.update!(approves_payouts: approves)
+        StaffAction.create!(staff: @by, words: approves ? "Let #{staff.email} approve payouts" : "Took approving payouts away from #{staff.email}")
       end
       staff
     end

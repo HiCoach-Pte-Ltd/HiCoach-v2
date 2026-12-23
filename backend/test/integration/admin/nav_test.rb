@@ -13,7 +13,7 @@ class AdminNavTest < ActionDispatch::IntegrationTest
     get admin_payouts_path
     assert_response :ok
     assert_select "nav[aria-label=Admin]" do
-      assert_equal LINKS, css_select("a").map { |a| a.text.sub(/ \(\d+\)\z/, "") }
+      assert_equal LINKS, css_select("nav[aria-label=Admin] a").map { |a| a.text.sub(/ \(\d+\)\z/, "") }
       assert_select "a.is-current", "Payouts"
     end
     assert_select "header form button", "Sign out"

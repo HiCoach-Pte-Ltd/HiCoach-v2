@@ -112,7 +112,7 @@ module Student
       @card = user.payment_cards.active.first
       @expired = @card&.expired?(Credits.today(now)) || false
       @owed = UnpaidCharge.owing.where(payer: user)
-                          .includes(:lesson, group_class_place: :group_class, package_purchase: { coach_profile: :user })
+                          .includes(lesson: :learner, group_class_place: %i[learner group_class], package_purchase: { coach_profile: :user })
                           .order(:created_at).to_a
       # What a card can pay. The credit used from a package whose payment the bank took back is paid to
       # HiCoach another way (Payments::Unpaid.pay).
@@ -140,6 +140,7 @@ module Student
     # package: they came from a package they are buying.
     def none_line(package: false)
       return if @card
+      return "Add your card once and it is used for every lesson you book, and for each package you pay for by card." if package && Payments.paynow?
       return "Packages are paid by card. Add yours once and it is used for every package you buy and lesson you book." if package
 
       "Lessons are paid by card. Add yours once and it is used for every lesson you book."
@@ -162,13 +163,14 @@ module Student
         "#{usable? ? 'Pay now with your card, or use a different card: it is taken from the card you add.' : 'It is taken from the card you add.'}"
     end
 
-    # "S$80 for your lesson on Thu 10 Dec, 10:00 am isn't paid: your card was declined." For a package whose
+    # "S$80 for your lesson on Thu 10 Dec, 10:00 am isn't paid: your card was declined.", or "for Chloe's lesson", as
+    # the notice and the email about it say. For a package whose
     # payment the bank took back: "S$366.04 for the credit you used with Daniel isn't paid: your bank took back
     # the payment for the package. Message HiCoach on WhatsApp at +65 9737 5966 to pay it."
     def line(charge)
       return package_line(charge) if charge.for_package?
 
-      "#{Copy.money(charge.amount_cents)} for your #{charge.noun} on #{Copy.day_time(charge.occasion.starts_at)} isn't paid: #{charge.why}."
+      "#{Copy.money(charge.amount_cents)} for #{Emails.whose(charge.learner, @user)} #{charge.noun} on #{Copy.day_time(charge.occasion.starts_at)} isn't paid: #{charge.why}."
     end
 
     # Whether "Message HiCoach" shows: a package's debt is paid by writing to HiCoach (package_line).

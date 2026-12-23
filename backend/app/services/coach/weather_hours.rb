@@ -14,7 +14,7 @@ module Coach
     # nil when weather took nothing. percent is beside the largest amount, for the bar.
     def call
       range = @months.first.in_time_zone...(@months.last >> 1).in_time_zone
-      lost = LostLessons.new(@coach, range: range).call.select { _1.reason == "weather" }
+      lost = LostLessons.new(@coach, range: range, weather_only: true).call
       return if lost.empty?
 
       split = PARTS.map { |label, note, hours| [ label, note, lost.select { hours.cover?(_1.starts_at.hour) } ] }
