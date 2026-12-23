@@ -29,7 +29,7 @@ module Admin
     def act
       redirect_to admin_coach_path(coach, anchor: "points"), notice: yield
     rescue Refused => e
-      redirect_to admin_coach_path(coach, anchor: "points"), alert: e.message
+      redirect_to admin_coach_path(coach, anchor: "points"), **refusal(e)
     end
   end
 end

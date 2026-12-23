@@ -184,7 +184,18 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                                 ),
                                 const SizedBox(height: HiCoachShape.space4),
                                 Text(
-                                  'New to HiCoach? Start with Google or Apple.',
+                                  'New student or coach? Start with Google or '
+                                  'Apple.',
+                                  style: HiCoachText.label.copyWith(
+                                    color: c.greyOnDark,
+                                  ),
+                                ),
+                                const SizedBox(height: HiCoachShape.space4),
+                                // For the first three months after the move
+                                // (docs/requirements.md, "Coach welcome screen").
+                                Text(
+                                  'Had the old HiCoach app? Sign in the same way '
+                                  'as before.',
                                   style: HiCoachText.label.copyWith(
                                     color: c.greyOnDark,
                                   ),

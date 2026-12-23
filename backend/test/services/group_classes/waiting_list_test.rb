@@ -146,7 +146,8 @@ class GroupClasses::WaitingListTest < ActiveSupport::TestCase
       assert_empty told(:lisa, "class_place_given")
       assert_equal "Automatic joining has stopped. There's a place now. Join the class to take it.", wait_line(group_class, :lisa, at: late)
       assert_equal "There's a place now. Join the class to take it.", wait_line(group_class, :nina, at: late)
-      assert_equal "You're told when a place opens.", GroupClasses::Page.new(group_class.reload, users(:lisa), now: late).intro
+      # Said by her own row, so not above it as well.
+      assert_nil GroupClasses::Page.new(group_class.reload, users(:lisa), now: late).intro
       # The spec lets her change way at any time (Decided); now nothing is held for it either.
       assert_equal "automatic", GroupClasses::Page.new(group_class, users(:nina), now: late).my_wait_rows.sole.other_way
       change_way(group_class, :nina, "automatic", at: late)
@@ -461,6 +462,17 @@ class GroupClasses::WaitingListTest < ActiveSupport::TestCase
       fake.down = false
       travel_to(now + 70.minutes) { GiveClassPlacesJob.perform_now }
       assert in_class?(group_class, :lisa)
+    end
+  end
+
+  test "a class whose places can't be given is reported to staff, and the job doesn't fail" do
+    with_payments do
+      group_class = full_class
+      queue_up(group_class, :lisa, at: now + 1.minute)
+      reports = GroupClasses::GivePlaces.stub(:new, ->(*, **) { raise KeyError }) do
+        capture_error_reports(KeyError) { travel_to(now + 1.hour) { GiveClassPlacesJob.perform_now } }
+      end
+      assert_equal [ [ "GroupClass #{group_class.id}", true ] ], reports.map { [ _1.context[:places_not_given], _1.handled? ] }
     end
   end
 

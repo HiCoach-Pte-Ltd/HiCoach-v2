@@ -665,6 +665,24 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "once a child has a place the form ticks the one other child who hasn't, and nobody when several are left" do
+    ticked = -> { css_select("form[action$='/join'] input[type=checkbox][checked]").map { _1["value"] } }
+    at_sample_time do
+      sign_in_on_the_page(:lisa)
+      Children.add(users(:lisa), name: "Ethan", birth_year: 2019, now: now)
+      get path
+      assert_equal %w[1], ticked.call, "nobody has a place yet"
+
+      post "#{path}/join", params: { children: [ "Chloe" ] }
+      get path
+      assert_equal %w[Ethan], ticked.call, "only Ethan is left"
+
+      Children.add(users(:lisa), name: "Adam", birth_year: 2018, now: now)
+      get path
+      assert_empty ticked.call, "Ethan or Adam"
+    end
+  end
+
   test "a parent ticks the children they have, one who is in the class has a place, and a refused form keeps the ticks" do
     at_sample_time do
       sign_in_on_the_page(:lisa)

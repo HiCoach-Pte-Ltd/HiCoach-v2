@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
 import '../api/api_error.dart';
+import '../models/short_name.dart';
+import '../offline/last_loaded.dart' show showKeptAfter;
 import '../push/push_devices.dart';
 
 /// The two sides of the app: the coach's screens, and those of a student or
@@ -49,7 +51,7 @@ class User {
   final bool nameNeeded;
 
   /// "Lisa" for "Lisa Moh", to greet them with.
-  String get firstName => name.trim().split(' ').first;
+  String get firstName => shortName(name);
 }
 
 /// Google sign-in found an existing HiCoach login with this email that Google
@@ -159,12 +161,17 @@ class SessionController extends Notifier<SessionState> {
 
   Future<void>? _expiry;
 
+  /// Every token is plain letters, digits and signs. The phone refuses to send
+  /// anything else, which would read as "Can't reach HiCoach" at every try.
+  static final _canBeSent = RegExp(r'^[\x20-\x7e]*$');
+
   /// Checks a saved token. 200 signs in, 401 clears it, anything else
   /// (no connection, server trouble, an answer the app cannot read) keeps it
   /// and waits for a retry. With no connection a coach still gets in, as the
   /// login last loaded: their Home and Schedule are kept on the phone
-  /// (docs/requirements.md, "No signal"). A sign-in the server has ended
-  /// closes at the first answer.
+  /// (docs/requirements.md, "No signal"), also when no answer has come after
+  /// [showKeptAfter]. A sign-in the server has ended closes at the first
+  /// answer.
   Future<void> restore() async {
     state = const Restoring();
     _expiry = null;
@@ -172,9 +179,12 @@ class SessionController extends Notifier<SessionState> {
     final String? token;
     try {
       token = await tokens.read();
+      if (token != null && !_canBeSent.hasMatch(token)) {
+        throw const FormatException('Not a token');
+      }
     } on Object {
-      // Unreadable storage (e.g. after a backup restore): start clean rather
-      // than loop on it.
+      // Unreadable storage (e.g. after a backup restore), or something no
+      // request can carry: start clean rather than loop on it.
       try {
         await tokens.clear();
       } on Object {
@@ -188,7 +198,21 @@ class SessionController extends Notifier<SessionState> {
       return;
     }
     try {
-      final body = await ref.read(apiClientProvider).get('/api/v1/me');
+      final answer = ref.read(apiClientProvider).get('/api/v1/me');
+      SignedIn? early;
+      final body = await answer.timeout(
+        showKeptAfter,
+        onTimeout: () async {
+          early = await _keptCoach();
+          return early == null ? answer : const {};
+        },
+      );
+      if (early case final kept?) {
+        // The answer is still awaited for one thing: a sign-in that has ended,
+        // which the API client reports by itself.
+        if (state is Restoring) state = kept;
+        return;
+      }
       final user = await _keepLogin(body);
       state = SignedIn(user, last: await _lastSide(), restored: true);
     } on ApiError catch (e) {

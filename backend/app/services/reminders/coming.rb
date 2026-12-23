@@ -68,12 +68,12 @@ module Reminders
                "If #{who(record.learner, user)} can't make it, cancel #{whose} place in the app by " \
                "#{Copy.day_time(group_class.cancellation_window_closes_at)}."
         Push::Message.new(kind: KIND, title: "Class reminder", body: body, address: "/my/classes/#{group_class.id}", alarm: false,
-                          channel: "reminders")
+                          channel: "reminders", expires_at: group_class.starts_at)
       else
         body = "#{Emails.whose(record.learner, user).upcase_first} lesson with #{coach_first(record)} is on #{Copy.day_time(record.starts_at)}. " \
                "If #{who(record.learner, user)} can't make it, cancel in the app by #{Copy.day_time(record.free_to_cancel_until)}."
         Push::Message.new(kind: KIND, title: "Lesson reminder", body: body, address: "/my/lessons/#{record.id}", alarm: false,
-                          channel: "reminders")
+                          channel: "reminders", expires_at: record.starts_at)
       end
     end
 

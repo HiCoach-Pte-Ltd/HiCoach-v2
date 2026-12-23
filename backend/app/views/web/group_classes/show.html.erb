@@ -149,7 +149,7 @@
         <a class="web-button" href="<%= @page.card_page %>"><%= @page.card_button %></a>
       </div>
     <% else %>
-      <%= form_with url: "/g/#{@group_class.shared_code}/join", method: :post, class: "web-box web-form" do %>
+      <%= form_with url: "/g/#{@group_class.shared_code}/join", method: :post, class: "web-box web-form", data: { keep: current_user.id } do %>
         <%= render "who", label: "Who is joining?", myself: @page.myself_ticked?, service: GroupClasses::Join %>
         <% if @page.weekly_line %>
           <p class="web-money"><%= @page.weekly_line %></p>
@@ -227,3 +227,4 @@
     </div>
   <% end %>
 </div>
+<%= render "web/shared/keep_script" %>

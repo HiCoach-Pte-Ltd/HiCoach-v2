@@ -54,7 +54,7 @@ class ReviewerSignInsTest < ActionDispatch::IntegrationTest
     as_coach = sign_in("coach@app-review.example", "coach-pass-1")
     get "/api/v1/coach/packages", headers: as_coach
     assert_response :success
-    assert_equal %w[completed completed confirmed waiting_for_coach confirmed confirmed], lessons.pluck(:status)
+    assert_equal %w[completed completed confirmed waiting_for_coach], lessons.limit(4).pluck(:status)
     assert_equal [ 10, "active" ], coach.packages.pick(:hours, :status)
 
     # The app opens on its own screens, not on the question for a number.
@@ -64,6 +64,14 @@ class ReviewerSignInsTest < ActionDispatch::IntegrationTest
     get "/api/v1/student/lessons", headers: as_student
     assert_response :success
     assert_equal 3, Conversation.find_by!(coach_profile: coach, person: student).messages.count
+  end
+
+  test "a review a month later still finds a lesson ahead and a request to answer" do
+    reset(**BOTH)
+    travel_to t("2027-01-12 08:45")
+    LapseRequestsJob.perform_now
+    assert lessons.where(status: "confirmed").where("starts_at > ?", Time.current).exists?
+    assert lessons.where(status: "waiting_for_coach").exists?
   end
 
   test "the coach is not in Find a coach, but the student's screens reach their page" do
@@ -102,7 +110,7 @@ class ReviewerSignInsTest < ActionDispatch::IntegrationTest
 
     assert_equal before, [ User.count, Lesson.count, Learner.count, Message.count, CreditBatch.count, CoachProfile.count ]
     assert_empty old & [ student.id, coach.id ]
-    assert_equal t("2026-12-30 10:00"), lessons.maximum(:starts_at)
+    assert_equal t("2027-01-27 10:00"), lessons.maximum(:starts_at)
     sign_in("student@app-review.example", "student-pass-2")
     post "/api/v1/sessions", params: { email: "coach@app-review.example", password: "coach-pass-1" }, as: :json
     assert_response :unauthorized

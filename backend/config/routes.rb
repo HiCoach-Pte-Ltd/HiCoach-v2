@@ -449,7 +449,12 @@ Rails.application.routes.draw do
       # HiCoach's fee (Admin::FeesController); new is the page that asks staff to confirm, destroy cancels a change.
       resources :fees, only: %i[index new create destroy]
       # The oldest app version allowed, for iPhone and Android (Admin::AppVersionsController); :id is the platform.
-      resources :app_versions, only: %i[index update]
+      resources :app_versions, only: %i[index update] do
+        member do
+          put :notice, action: :write_notice
+          delete :notice, action: :remove_notice
+        end
+      end
       resources :students, only: %i[index show] do
         resource :booking_stop, only: %i[create destroy]
       end
@@ -490,6 +495,7 @@ Rails.application.routes.draw do
         end
         get "files/:file_id", on: :collection, action: :file, as: :file
         post "months/:refund_id/refund_again", on: :collection, action: :month_refund_again, as: :month_refund_again
+        post "refunds/:refund_id/by_hand", on: :collection, action: :by_hand, as: :refund_by_hand
       end
     end
   end

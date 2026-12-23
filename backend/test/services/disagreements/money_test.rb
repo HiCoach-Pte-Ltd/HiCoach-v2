@@ -405,9 +405,16 @@ module Disagreements
         teach
         disagree
         decide("refunded-60")
+        told = -> { Notification.where(kind: "refund_failed").map { [ _1.user, _1.title, _1.body ] } }
+        fake.down = true
+        CardRefundsJob.perform_now
+        assert_empty told.call, "Airwallex couldn't be reached: it is tried again"
+        fake.down = false
         fake.refuse_refund = true
         CardRefundsJob.perform_now
         assert_equal [ "failed", "Airwallex wouldn't make the refund (refused)" ], [ refund.status, refund.failure_reason ]
+        once = [ [ sarah, "Refund didn't go through", "Your lesson on Tue 15 Dec, 10:00 am: S$80 couldn't be sent back to your card." ] ]
+        assert_equal once, told.call
 
         fake.refuse_refund = false
         Payments::SendRefund.again!(refund, by: staff)
@@ -416,11 +423,29 @@ module Disagreements
         fake.refund_becomes(id, "FAILED", failure_reason: "insufficient balance")
         CardRefundsJob.perform_now
         assert_equal [ "failed", "insufficient balance" ], [ refund.status, refund.failure_reason ]
+        assert_equal once, told.call, "not told again when it fails again"
 
         Payments::SendRefund.again!(refund, by: staff)
         CardRefundsJob.perform_now
         assert_equal [ "sent", 2 ], [ refund.status, fake.refunds.size ]
         assert_raises(Admin::Refused) { Payments::SendRefund.again!(refund, by: staff) }
+      end
+    end
+
+    test "a refund that fails for a reason nobody expected is reported to staff, and the next one is sent all the same" do
+      with_payments do |fake|
+        teach
+        disagree
+        decide("refunded-60")
+        first = refund
+        second = first.dup.tap { _1.update!(request_id: SecureRandom.uuid) }
+        bad, good = [ first, second ].sort_by(&:id)
+        send = Payments::SendRefund.method(:new)
+        failing = ->(refund) { refund == bad ? raise(KeyError) : send.call(refund) }
+
+        reports = Payments::SendRefund.stub(:new, failing) { capture_error_reports(KeyError) { CardRefundsJob.perform_now } }
+        assert_equal [ "CardRefund #{bad.id}" ], reports.map { _1.context[:refund_not_sent] }
+        assert_equal [ %w[starting sent], 1 ], [ [ bad, good ].map { _1.reload.status }, fake.refunds.size ]
       end
     end
 
