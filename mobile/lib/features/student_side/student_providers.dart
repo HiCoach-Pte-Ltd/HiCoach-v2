@@ -687,8 +687,13 @@ final studentPackagesProvider =
 /// refusal, and the screen stays as it was.
 class StudentPackagesController extends AsyncNotifier<StudentPackages> {
   @override
-  Future<StudentPackages> build() async => StudentPackages.fromJson(
-    await ref.watch(apiClientProvider).get('/api/v1/student/packages'),
+  Future<StudentPackages> build() {
+    ref.watch(apiClientProvider);
+    return _read();
+  }
+
+  Future<StudentPackages> _read() async => StudentPackages.fromJson(
+    await ref.read(apiClientProvider).get('/api/v1/student/packages'),
   );
 
   /// Posts the package's `api_path`, with the price its button named when it
@@ -703,6 +708,20 @@ class StudentPackagesController extends AsyncNotifier<StudentPackages> {
     state = AsyncData(screen);
     ref.invalidate(studentHomeProvider);
     return notice;
+  }
+
+  /// The packages as they stand after an answer that was lost. Null while the
+  /// server still can't be reached.
+  Future<StudentPackages?> readAgain() async {
+    try {
+      final screen = await _read();
+      if (!ref.mounted) return screen;
+      state = AsyncData(screen);
+      ref.invalidate(studentHomeProvider);
+      return screen;
+    } on Object {
+      return null;
+    }
   }
 }
 
@@ -1107,6 +1126,24 @@ class PackageLinkController extends AsyncNotifier<PackageLinkPage> {
   /// takes the money and gives the credit. The notice, as [buy].
   Future<String> finishApproval(PackageApproval step, String intentId) async =>
       _bought(await _api.post(step.payPath, body: {'intent_id': intentId}));
+
+  /// How the link stands after an answer that was lost: bought, it was a yes.
+  /// Null while the server still can't be reached.
+  Future<PackageLinkPage?> readAgain() async {
+    try {
+      final page = await _read();
+      if (!ref.mounted) return page;
+      state = AsyncData(page);
+      if (page.bookButton != null) {
+        ref
+          ..invalidate(studentHomeProvider)
+          ..invalidate(studentPackagesProvider);
+      }
+      return page;
+    } on Object {
+      return null;
+    }
+  }
 
   /// The package bought, as the API answers it.
   String _bought(Map<String, dynamic> json) {
