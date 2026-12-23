@@ -4,6 +4,7 @@ import 'package:hi_coach/app/router.dart';
 
 import '../features/home/large_text_test.dart' show testAt;
 import '../support/fake_api.dart';
+import '../support/student_screens.dart';
 
 /// An app on [side] whose server fails every request but the sign-in check.
 TestApp _failing(String side) => TestApp(
@@ -16,19 +17,13 @@ TestApp _failing(String side) => TestApp(
       : errorReply(500, 'server_error'),
 );
 
+/// Pages that ask the server for nothing before they show.
+const _nothingToWaitFor = [Routes.studentNumber, Routes.studentNotifications];
+
 void main() {
   for (final (side, name, route) in [
-    ('student', 'Home', Routes.studentHome),
-    ('student', 'Lessons', Routes.studentLessons),
-    ('student', 'Booking', Routes.studentBook('daniel-reyes')),
-    ('student', 'Holidays', Routes.studentHolidays),
-    ('student', 'Account', Routes.studentAccount),
-    ('student', 'Messages', Routes.studentMessages),
-    ('student', 'Find a coach', Routes.studentFind),
-    ('student', 'Your packages', Routes.studentPackages),
-    ('student', 'Your children', Routes.studentChildren),
-    ('student', 'Notifications', Routes.studentNotices),
-    ('student', 'a lesson', Routes.studentLesson('lsn_1')),
+    for (final (name, route) in studentScreens)
+      if (!_nothingToWaitFor.contains(route)) ('student', name, route),
     ('coach', 'Home', Routes.home),
     ('coach', 'Schedule', Routes.schedule),
     ('coach', 'Students', Routes.students),

@@ -1,7 +1,8 @@
 module Push
   class Words
     # Holidays and families: the coach's holiday told to the families it cancels lessons for, a student's
-    # holiday told to the coach and the family, a parent joining or removed, and a coach's new review.
+    # holiday told to the coach and the family, a parent joining or removed, a coach's new review, and a
+    # person's own Google Calendar that HiCoach can't reach any more.
     # Dates and lines are the holiday screens' (Coach::HolidayLines).
     module People
       private
@@ -39,6 +40,15 @@ module Push
 
       def holiday_dates_line
         Coach::HolidayLines.changed(back: dates("back_dates"), cancelled: dates("cancelled_dates"))
+      end
+
+      # Google stopped HiCoach's access (GoogleCalendar::Access). It opens the screen with "Connect again".
+      def calendar_access_lost
+        stops = if coach? then "Busy times there no longer block bookings, and new lessons don't go into it."
+        else "\"Busy for you\" no longer shows when you book, and new lessons don't go into it."
+        end
+        [ "Google Calendar is disconnected", "Google stopped HiCoach's access. #{stops} Connect it again to fix this.",
+          coach? ? "/settings/calendar" : "/my/account/calendar" ]
       end
 
       # A student's holiday, set by the student, a parent or the coach. The coach's address is Students
