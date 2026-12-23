@@ -40,8 +40,10 @@ class LinkMoneyTakenEarlyTest < ActionDispatch::IntegrationTest
 
   def page(made, user = sarah) = LessonLinks::Page.new(LessonLink.find(made.id), user, now: now)
   def confirm(made, user, name) = LessonLinks::Confirm.new(LessonLink.find(made.id), user, now: now, learner_name: name).call
-  # Every notice Sarah has had about the lesson, as her phone and her list say it.
-  def told(user = sarah) = Notification.where(user: user).order(:id).filter_map { Push::Words.for(_1) }.map { [ _1.title, _1.body, _1.address ] }
+  # Every notice Sarah has had about the lesson since the link was sent to her, as her phone and her list say it.
+  def told(user = sarah)
+    Notification.where(user: user).where.not(kind: "lesson_link_sent").order(:id).filter_map { Push::Words.for(_1) }.map { [ _1.title, _1.body, _1.address ] }
+  end
   # For a second link in one test: the credit from the first would pay for it.
   def start_again = [ Notification, CreditUse, CreditBatch ].each(&:delete_all)
   def credit = CreditBatch.where(payer: sarah, source: "taken_early").sum(:minutes)
@@ -170,6 +172,9 @@ class LinkMoneyTakenEarlyTest < ActionDispatch::IntegrationTest
       assert_equal "It wasn't confirmed before the lesson's end. Ask Daniel for a new link. The S$80 already taken from the card comes back as 1 h of credit.",
                    page(made).intro
       3.times { LessonLinks::Expire.new(now: now).call }
+      # That the link was sent is told once, as it was made: nothing about accepting it comes now, nor could its push still go.
+      sent = Notification.where(user: sarah, kind: "lesson_link_sent")
+      assert_equal (for_sarah ? [ [ t("2026-12-12 08:45"), true ] ] : []), sent.map { [ _1.created_at, Push::Words.for(_1).expires_at < now ] }
       assert_equal [ NOT_BOOKED.sub("10:00 am", for_sarah ? "12:00 pm" : "10:00 am") ], told.map(&:second)
       assert_equal "It wasn't confirmed before the lesson's end. Ask Daniel for a new link. #{CAME_BACK}", page(made).intro
       assert_equal 60, credit

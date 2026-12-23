@@ -125,7 +125,8 @@ class CardHoldsJob < ApplicationJob
         else needs_card[lesson] = Payments::CardGrace.pay_now(lesson, now)
         end
       elsif payment&.status == "failed" || now >= Payments::PlaceHold.deadline(lesson)
-        Payments::HoldFailed.new(lesson, now: now).call
+        Payments::HoldFailed.new(lesson, now: now, out_of_reach: @out_of_reach || @asked.out_of_reach?(lesson),
+                                         unsure: @asked.unsure?(lesson)).call
       elsif payment&.status == "needs_action"
         ask_to_approve(lesson, payment)
       elsif payment.nil?
@@ -154,12 +155,14 @@ class CardHoldsJob < ApplicationJob
   end
 
   # The CardPayment, or nil when there is no card to hold or Airwallex can't be reached (PlaceHold
-  # records why).
+  # records why). @out_of_reach: whether this try failed because it can't.
   def try_hold(lesson, now, lost, at_once:)
+    @out_of_reach = false
     return if (lost || at_once) && !worth_trying?(lesson, now, since: lost&.settled_at)
 
     Payments::PlaceHold.new(lesson, now: now).call
-  rescue Payments::Unavailable
+  rescue Payments::Unavailable => e
+    @out_of_reach = e.is_a?(Payments::OutOfReach)
     nil
   end
 

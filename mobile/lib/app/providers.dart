@@ -8,6 +8,7 @@ import '../core/auth/session_controller.dart';
 import '../core/auth/social_sign_in.dart';
 import '../core/auth/token_store.dart';
 import '../core/push/push_devices.dart' show appVersion;
+import 'push_opening.dart';
 import 'install_referrer.dart' show isAndroidProvider;
 import 'update_required.dart' show appVersionNameProvider;
 import 'app_line.dart';
@@ -67,8 +68,13 @@ final lastScheduleStoreProvider = Provider<TokenStore>(
   (_) => const SecureTokenStore('hicoach_last_schedule'),
 );
 
-/// Who was signed in, as the server last said it, so a coach's app opens with
-/// no signal too ([SessionController.restore]). Signing out deletes it.
+/// A student's or parent's Home as last loaded, kept the same way.
+final lastStudentHomeStoreProvider = Provider<TokenStore>(
+  (_) => const SecureTokenStore('hicoach_last_student_home'),
+);
+
+/// Who was signed in, as the server last said it, so the app opens with no
+/// signal too ([SessionController.restore]). Signing out deletes it.
 final lastLoginStoreProvider = Provider<TokenStore>(
   (_) => const SecureTokenStore('hicoach_last_login'),
 );
@@ -106,6 +112,9 @@ final apiClientProvider = Provider<ApiClient>((ref) {
     onUnauthorized: (sent, error) => ref
         .read(sessionControllerProvider.notifier)
         .onUnauthorized(sent, error),
+    // The container's: these read through this client, and its own ref may
+    // not invalidate them.
+    onAnswerLost: () => readAfterLostAnswer(ref.container),
   );
 });
 

@@ -112,26 +112,11 @@ class _SignInCodeScreenState extends ConsumerState<SignInCodeScreen> {
                 liveRegion: true,
                 child: Text(
                   'Your $provider account is linked to a HiCoach account '
-                  'under another email address. A code is on its way to '
-                  '${_rules.sentTo}. The code lasts '
+                  'under another email address. HiCoach emails a code to '
+                  '${_rules.sentTo}. Each code lasts '
                   '${_rules.codeLastsMinutes} minutes.',
                   style: HiCoachText.bodyText.copyWith(color: c.ink),
                 ),
-              ),
-              const SizedBox(height: HiCoachShape.space8),
-              Text(
-                'You do this once. After that, $provider signs you in '
-                "straight away. Can't open that inbox? Go back and sign in "
-                'with your email and password.',
-                style: HiCoachText.label.copyWith(color: c.grey),
-              ),
-              const SizedBox(height: HiCoachShape.space8),
-              // The way on for someone new whose Google or Apple account the
-              // old app held for another person.
-              Text(
-                "New to HiCoach, and that address isn't yours? Go back and "
-                'start with a different Google or Apple account.',
-                style: HiCoachText.label.copyWith(color: c.grey),
               ),
               const SizedBox(height: HiCoachShape.space24),
               HcTextField(
@@ -148,7 +133,8 @@ class _SignInCodeScreenState extends ConsumerState<SignInCodeScreen> {
               ),
               const SizedBox(height: HiCoachShape.space4),
               Text(
-                '${_rules.codeDigits} digits.',
+                '${_rules.codeDigits} digits. The email can take a few '
+                'minutes. Look in your spam folder too.',
                 style: HiCoachText.caption.copyWith(color: c.grey),
               ),
               // What went wrong, or that a new code was asked for: read out
@@ -175,6 +161,24 @@ class _SignInCodeScreenState extends ConsumerState<SignInCodeScreen> {
               TextButton(
                 onPressed: _busy ? null : _askAgain,
                 child: const Text('Send a new code'),
+              ),
+              const SizedBox(height: HiCoachShape.space8),
+              // After the form: at large text it pushed the box for the code
+              // out of sight.
+              Text(
+                'You do this once. After that, $provider signs you in '
+                "straight away. Can't open that inbox? Go back and sign in "
+                'with your email and password, or write to '
+                'hello@hicoach.app.',
+                style: HiCoachText.label.copyWith(color: c.grey),
+              ),
+              const SizedBox(height: HiCoachShape.space8),
+              // The way on for someone new whose Google or Apple account the
+              // old app held for another person.
+              Text(
+                "New to HiCoach, and that address isn't yours? Go back and "
+                'start with a different Google or Apple account.',
+                style: HiCoachText.label.copyWith(color: c.grey),
               ),
             ],
           ),

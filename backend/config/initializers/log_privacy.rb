@@ -12,14 +12,3 @@ module TerseDatabaseErrors
   end
 end
 ActiveSupport.on_load(:active_record_postgresqladapter) { prepend TerseDatabaseErrors }
-
-# A request that isn't good JSON is refused with an error that quotes it from where it goes wrong, which can be a
-# password.
-json = ActionDispatch::Request.parameter_parsers.fetch(:json)
-ActionDispatch::Request.parameter_parsers = ActionDispatch::Request.parameter_parsers.merge(
-  json: lambda do |body|
-    json.call(body)
-  rescue JSON::ParserError
-    raise JSON::ParserError, "the request isn't JSON", cause: nil
-  end
-)

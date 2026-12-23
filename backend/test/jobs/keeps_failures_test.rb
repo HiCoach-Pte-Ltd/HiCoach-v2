@@ -94,6 +94,11 @@ class KeepsFailuresTest < ActiveJob::TestCase
       runs(ClassPaymentsJob, at: ended)
       assert_equal [ "1 of 1 class failed", [ [ "GroupClass", group_class.id ] ] ], [ said("Class payments"), failing ]
 
+      fake.down = false
+      failing_for(GroupClasses::Settle, group_class) { runs(ClassPaymentsJob, at: ended + 1.minute) }
+      assert_equal [ "1 of 1 class failed", [ [ "GroupClass", group_class.id ] ] ], [ said("Class payments"), failing ]
+
+      fake.down = true
       GroupClasses::Subscriptions.stub(:new, ->(**) { raise KeyError }) { assert_raises(KeyError) { runs(ClassPaymentsJob, at: ended + 5.minutes) } }
       assert_equal "1 of 1 class failed, and part of the work stopped before it was done", said("Class payments")
 
