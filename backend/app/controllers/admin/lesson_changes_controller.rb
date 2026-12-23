@@ -1,6 +1,8 @@
 module Admin
   # Staff changing an upcoming lesson's day and time, length or place (Admin::ChangeLesson).
   class LessonChangesController < BaseController
+    helper_method :student_page
+
     # GET /lessons/:lesson_id/change
     def new = show_form
 
@@ -10,10 +12,11 @@ module Admin
                                 starts_at: new_start, minutes: params[:minutes].presence&.to_i,
                                 place_ticket: params[:place_ticket], place_session: params[:place_session],
                                 location_detail: text_param(:location_detail))
-      redirect_to admin_student_path(lesson.payer, anchor: "upcoming"), notice: "The lesson is changed. #{told}"
+      redirect_to student_page || admin_lesson_path(lesson), notice: "The lesson is changed. #{told}"
     rescue Refused, ::Requests::Refused => e
       # The form comes back as it was typed: a time that is taken is one box to change, not five.
       flash.now[:alert] = e.message
+      flash.now[:refused] = refused(e.try(:field))
       @found = nil
       show_form(status: :unprocessable_entity)
     end
@@ -41,8 +44,12 @@ module Admin
       typed = Time.zone.parse("#{params[:date]} #{params[:time]}") if params[:date].present? && params[:time].present?
       typed if typed && typed != lesson.starts_at
     rescue ArgumentError
-      raise Refused, "Pick a day and a time."
+      raise Refused.new("Pick a day and a time.", field: :date)
     end
+
+    # The page of the student who pays, or nil when they have none: nobody pays yet, or a coach or someone on the
+    # staff list does (Students.all).
+    def student_page = (admin_student_path(lesson.payer, anchor: "upcoming") if Students.all.exists?(lesson.payer_id))
 
     def told = "#{lesson.coach_profile.user.name} and #{lesson.payer&.name || 'the student'} are told."
   end

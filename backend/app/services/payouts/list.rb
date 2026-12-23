@@ -2,7 +2,9 @@ module Payouts
   # The Payouts page of the admin panel: the withdrawals to send now, those with Airwallex, those
   # for a later Sunday, and what Airwallex's balance is beside the list's total.
   class List
+    # Of the payouts that are over: the last few, or enough for a whole Sunday.
     FINISHED_SHOWN = 30
+    FINISHED_MOST = 300
 
     # problem: why this one isn't sent with the list ("On hold", "Waits", "No bank account"), or nil. waits_for: what a
     # removed coach's payout waits for (Coach::RemovedPayout), or nil.
@@ -32,9 +34,9 @@ module Payouts
 
     def with_airwallex = Payout.open.includes(:staff, withdrawal: { coach_profile: :user }).order(:created_at)
 
-    def finished
+    def finished(most: false)
       Payout.where(status: %w[paid failed]).includes(:staff, withdrawal: [ :payouts, { coach_profile: :user } ])
-            .order(updated_at: :desc).limit(FINISHED_SHOWN)
+            .order(updated_at: :desc).limit(most ? FINISHED_MOST : FINISHED_SHOWN)
     end
 
     # What took all of a failed payout (Withdrawal, used_up): the wallet's rows below zero since the coach asked for it,

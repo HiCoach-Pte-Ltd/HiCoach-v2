@@ -25,6 +25,13 @@ class CopyTest < ActiveSupport::TestCase
     assert_equal "Sun 13 Dec", Copy.day(DateTime.new(2026, 12, 12, 16, 30)) # 12:30 am on Sunday in Singapore
   end
 
+  test "a past day of an earlier year says its year, from midnight in Singapore on 1 January" do
+    lesson = t("2026-12-31 18:00")
+    assert_equal "Thu 31 Dec", Copy.past_day(lesson, t("2026-12-31 23:59"))
+    assert_equal "Thu 31 Dec 2026", Copy.past_day(lesson, t("2027-01-01 00:00"))
+    assert_equal "Fri 1 Jan", Copy.past_day(t("2027-01-01 00:30"), t("2026-12-31 23:59")), "a day to come needs no year"
+  end
+
   test "weekdays run 1 (Monday) to 7 (Sunday)" do
     assert_equal [ "Mondays", "Saturdays", "Sundays" ], [ 1, 6, 7 ].map { Copy.weekday_plural(_1) }
     assert_equal [ "Mon", "Sat", "Sun" ], [ 1, 6, 7 ].map { Copy.weekday_short(_1) }
@@ -32,6 +39,13 @@ class CopyTest < ActiveSupport::TestCase
 
   test "first names" do
     assert_equal [ "Priya", "Chloe" ], [ Copy.first_name("Priya Lim"), Copy.first_name("Chloe") ]
+  end
+
+  # An older person's name is often typed the way they are called.
+  test "a title keeps the name after it" do
+    assert_equal [ "Mrs Lee", "mr. Ong", "Mdm Goh", "Mr", "Drew" ],
+                 [ "Mrs Lee Hui Min", "mr. Ong", "Mdm Goh", "Mr", "Drew Tan" ].map { Copy.first_name(_1) }
+    assert_equal({ "Mrs Lee" => "Mrs Lee", "Mrs Goh Siew Eng" => "Mrs Goh" }, Copy.line_names([ "Mrs Lee", "Mrs Goh Siew Eng" ]))
   end
 
   test "a lesson link's \"New student\" is the student, not someone called New" do
