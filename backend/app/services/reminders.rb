@@ -25,6 +25,10 @@ module Reminders
     def record_id = record.id
     def key = [ kind, record_id, user_id ]
 
+    # When a reminder about it stops being useful: when it can't be answered any more. A request runs out by its own
+    # deadline (answer_by), which can come before the lesson.
+    def runs_out_at = [ stop_at, (record.answer_by if record.respond_to?(:answer_by)) ].compact.min
+
     # What "the soonest" means when several are due together.
     def soonest_at = lesson_at || stop_at
   end
