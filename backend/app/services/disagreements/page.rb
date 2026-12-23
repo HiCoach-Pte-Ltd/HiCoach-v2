@@ -146,11 +146,14 @@ module Disagreements
         ("The #{Copy.credits(taken)} given back for this lesson earlier is taken back." if taken.positive?) ].compact
     end
 
-    # Nobody books a coach whose account is switched off or closed (Identity::Access.bookable?).
+    # Nobody books a coach whose account is switched off or closed (Identity::Access.bookable?), or with the credit of a
+    # payer whose own is: the other parent reads this then.
     def for_lessons_with
-      return " for booked or new lessons with #{other_name}." if Identity::Access.bookable?(@lesson.coach_profile)
-
-      ". #{other_name} isn't taking bookings on HiCoach right now, so write to #{Emails::HELP} about it."
+      if !Identity::Access.bookable?(@lesson.coach_profile)
+        ". #{other_name} isn't taking bookings on HiCoach right now, so write to #{Emails::HELP} about it."
+      elsif Identity::Access.refused?(@lesson.payer) then "."
+      else " for booked or new lessons with #{other_name}."
+      end
     end
 
     # "S$80 goes back to Lisa's card and comes off your wallet."
@@ -160,9 +163,16 @@ module Disagreements
       [ ("#{Copy.money(cents)} #{not_sent("#{payer_name}'s") || moved}" if cents.positive?),
         already_back,
         (let_go_for_coach if let_go?),
-        ("#{Credits::Said.refunded(credit)} to #{payer_name} for booked or new lessons with you. You keep what you were paid for it, " \
-         "so the new lesson pays nothing more." if credit.positive?),
+        (credit_for_coach(credit) if credit.positive?),
         ("The #{Copy.credits(taken)} given back for this lesson earlier is taken back." if taken.positive?) ].compact
+    end
+
+    # It doesn't say why no new lesson comes when the payer's account is switched off or closed.
+    def credit_for_coach(credit)
+      given = "#{Credits::Said.refunded(credit)} to #{payer_name}"
+      return "#{given}. You keep what you were paid for it." if Identity::Access.refused?(@lesson.payer)
+
+      "#{given} for booked or new lessons with you. You keep what you were paid for it, so the new lesson pays nothing more."
     end
 
     # The card has all of what HiCoach gave back (CardRefund, done).

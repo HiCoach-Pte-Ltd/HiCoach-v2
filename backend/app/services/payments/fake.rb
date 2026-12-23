@@ -53,7 +53,7 @@ module Payments
       @consents[id] = Consent.new(id: id, status: status, customer_id: intent.customer_id, next_triggered_by: next_triggered_by,
                                   payment_method_id: "mtd_test_#{@count}", brand: brand, last4: last4,
                                   expiry_month: expiry_month, expiry_year: expiry_year, issuer_country: issuer_country,
-                                  wallet: wallet)
+                                  wallet: wallet, first_intent_id: intent_id, created_at: Time.current)
       @intents[intent_id] = intent.with(status: "SUCCEEDED", consent_id: id, issuer_country: issuer_country)
       id
     end
@@ -68,9 +68,15 @@ module Payments
       @consents.fetch(id) { raise Unavailable.new("no such consent", code: "resource_not_found", status: 404) }
     end
 
+    def consents(customer_id)
+      check!
+      @consents.values.select { _1.customer_id == customer_id }
+    end
+
     def disable_consent(id)
       check!
       @disabled << id
+      @consents[id] = @consents[id].with(status: "DISABLED") if @consents.key?(id)
       nil
     end
 

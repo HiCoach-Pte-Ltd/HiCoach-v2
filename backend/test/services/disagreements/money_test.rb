@@ -569,6 +569,29 @@ module Disagreements
       end
     end
 
+    { switched_off_at: "switched off, so credit you give back here can't be booked with until the account is on again.",
+      closed_at: "closed, so credit you give back here can't be booked with. The Payouts page lists it, to settle by hand." }.each do |by, note|
+      test "credit for Sarah when her own account is #{by == :closed_at ? 'closed' : 'off'}: staff read first that it can't be booked with, and Daniel reads of no new lesson" do
+        with_payments do
+          teach(credit: 60)
+          disagree(side: "coach")
+          shut_sarah(by)
+          assert_equal "Sarah's account is #{note}", GiveBack.new(Lesson.find(lesson.id), now: Time.current).no_booking_note
+          before = wallet_cents
+          decide("refunded-60")
+          assert_equal "HiCoach looked into it. 1 credit refunded to Sarah. You keep what you were paid for it.", line("coach")
+          assert_equal before, wallet_cents
+          assert_equal "HiCoach looked into it. 1 of Sarah's credits refunded.", Page.new(lesson.reload, side: "student", viewer: users(:lisa), now: Time.current).line
+          listed = Student::CloseAccount.for_staff(now: Time.current).select { _1.user == sarah && _1.line.start_with?("Unused: 1 h of credit with Daniel Reyes.") }
+          assert_equal by == :closed_at ? 1 : 0, listed.size
+          next if by == :closed_at
+
+          Admin::AccountSwitches.on(sarah, by: staff, now: Time.current)
+          assert_includes line("coach"), "1 credit refunded to Sarah for booked or new lessons with you."
+        end
+      end
+    end
+
     test "money for Sarah's card when Daniel's account is off: nothing is said about credit" do
       with_payments do
         teach
@@ -729,6 +752,8 @@ module Disagreements
         2.times { CardRefundsJob.perform_now }
         assert_equal [ 6500, "failed", 3500 ], [ refund.amount_cents, refund.status, card_got(fake) ]
         assert_match(/\AS\$20 of this payment was given back at Airwallex by hand/, refund.failure_reason)
+        # A second run that had it on its list from before finds it stopped.
+        Payments::SendRefund.new(refund).call
         assert_empty Notification.where(kind: "refund_failed"), "staff look at it, and Sarah isn't told that it couldn't be sent"
 
         line = ->(user) { Student::PaymentLine.new(Lesson.find(lesson.id), user).call }
