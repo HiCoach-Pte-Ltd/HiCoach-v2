@@ -363,34 +363,32 @@ class _Body extends StatelessWidget {
                 Text(line, style: HiCoachText.caption.copyWith(color: c.grey)),
             ],
           ),
-        // Nobody pays for a class that isn't happening.
-        if (details.open)
-          LinkSection(
-            title: 'What each student pays',
-            children: [
-              Container(
-                decoration: BoxDecoration(
-                  color: c.paper,
-                  border: Border.all(color: c.line),
-                  borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
-                ),
-                child: Column(
-                  children: [
-                    for (final (i, rate) in details.rates.indexed)
-                      _RateRow(rate: rate, first: i == 0),
-                  ],
-                ),
+        LinkSection(
+          title: 'What each student pays',
+          children: [
+            Container(
+              decoration: BoxDecoration(
+                color: c.paper,
+                border: Border.all(color: c.line),
+                borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
               ),
-              Text(
-                details.repeatsLine != null
-                    ? 'Each week, a student pays the rate for how many are '
-                          "in that week's class when it starts."
-                    : 'Each student pays the rate for how many have joined '
-                          'when the class starts.',
-                style: HiCoachText.caption.copyWith(color: c.grey),
+              child: Column(
+                children: [
+                  for (final (i, rate) in details.rates.indexed)
+                    _RateRow(rate: rate, first: i == 0),
+                ],
               ),
-            ],
-          ),
+            ),
+            Text(
+              details.repeatsLine != null
+                  ? 'Each week, a student pays the rate for how many are '
+                        "in that week's class when it starts."
+                  : 'Each student pays the rate for how many have joined '
+                        'when the class starts.',
+              style: HiCoachText.caption.copyWith(color: c.grey),
+            ),
+          ],
+        ),
         if (description != null)
           LinkSection(
             title: 'What the class covers',
