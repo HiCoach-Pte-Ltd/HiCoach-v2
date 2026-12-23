@@ -269,7 +269,8 @@ app to Google Play's internal testing. Nothing goes to the public. Claude has no
 
 **What is known (23 Dec 2026).** Both apps built and were signed on Codemagic on 18 Dec (its builds 9 and 11). Build 12, on
 19 Dec, reached Google Play. Nobody wrote down whether its iPhone app arrived in TestFlight, or any try on a phone. Since
-then the icon, the name, the launch screen, one notice icon, Apple's privacy file and one small library have changed.
+then the icon, the name, the launch screen, one notice icon, Apple's privacy file, one small library and the iPhone's side of
+Apple Calendar (`AppDelegate.swift`) have changed.
 Claude checked those files by reading them. Codemagic, App Store Connect and Play Console need your sign-in, so **the
 names of the buttons there were not checked on the screen**. If one isn't there, send Claude a screenshot.
 
@@ -334,6 +335,7 @@ see its last lines. Send Claude the step's name and those lines whenever the tab
 | Work out the next build number, anything else | Apple's or Google's key in Codemagic was refused | Start again once, then tell Claude |
 | Build Android App Bundle | Something in the Android files. Claude couldn't build them here | Send Claude the last 30 lines |
 | Build iOS app (IPA), with "doesn't include" | The signing profile is older than what the app asks for | Step 1b, then start again |
+| Build iOS app (IPA), with "AppDelegate.swift" | Look for this name first. `mobile/ios/Runner/AppDelegate.swift` is the iPhone's side of Apple Calendar. It changed on 23 Dec, and only this build can check it: Claude can't compile it here | Send Claude the lines with that name in them |
 | Build iOS app (IPA), anything else | Something in the iPhone files | Send Claude the last 30 lines |
 | Publishing | One store said no. The other may still have the app | Look at both stores first (steps 4 and 5). With "full-screen intent": G, then start again. Anything else: send Claude the lines |
 
