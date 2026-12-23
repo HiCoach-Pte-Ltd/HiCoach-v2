@@ -65,6 +65,24 @@ module Disagreements
       end
     end
 
+    test "somebody gave some of it back at Airwallex by hand: nothing more is sent and nobody is told, whatever it was" do
+      with_payments do |fake|
+        teach
+        fake.refund_in_web_app(lesson.card_payments.sole.intent_id, 3000)
+        assert_equal "S$30 of this payment already went back at Airwallex, so nothing is sent from here. If more has to go back, do that at Airwallex too.",
+                     refused { give_back(60) }
+        assert_equal [ 0, 0, 0 ], [ Disagreement.count, CardRefund.count, told.count ]
+      end
+    end
+
+    test "Airwallex can't be asked: nothing is given back and nobody is told" do
+      with_payments do |fake|
+        teach
+        fake.stub(:refunds_of, ->(_) { raise Payments::Unavailable }) { assert_raises(Payments::Unavailable) { give_back(60) } }
+        assert_equal [ 0, 0, 0 ], [ Disagreement.count, CardRefund.count, told.count ]
+      end
+    end
+
     test "part of it goes back at the lesson's rate" do
       with_payments do
         teach

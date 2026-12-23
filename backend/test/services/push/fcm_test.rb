@@ -15,6 +15,7 @@ class Push::FcmTest < ActiveSupport::TestCase
   end
 
   setup do
+    freeze_time # what is sent and what is expected count from the same second
     @requests = []
     @replies = []
     @fcm = Push::Fcm.new(project: "hicoach-test", http: method(:answer), credentials: Signed.new("access-1"))
@@ -59,7 +60,7 @@ class Push::FcmTest < ActiveSupport::TestCase
                                   "notification" => { "title" => "Booking request", "body" => "Marcus Tan asked for a lesson." },
                                   "data" => { "kind" => "booking_requested", "address" => "/schedule?show=requests", "alarm" => "false",
                                               "channel" => "requests", "user" => users(:daniel).id },
-                                  "android" => { "ttl" => "86400s", "notification" => { "channel_id" => "requests" } },
+                                  "android" => { "ttl" => "86400s", "notification" => { "channel_id" => "hicoach_requests" } },
                                   "apns" => { "headers" => { "apns-expiration" => kept }, "payload" => { "aps" => { "sound" => "default" } } } } }, JSON.parse(request.body))
   end
 
@@ -88,7 +89,7 @@ class Push::FcmTest < ActiveSupport::TestCase
                                "body" => "Marcus Tan asked for a lesson." },
                    "android" => { "priority" => "high", "ttl" => "3600s" } }, alarm)
     assert_equal({ "title" => "Booking request", "body" => "Marcus Tan asked for a lesson." }, ordinary["notification"])
-    assert_equal({ "ttl" => "86400s", "notification" => { "channel_id" => "requests" } }, ordinary["android"])
+    assert_equal({ "ttl" => "86400s", "notification" => { "channel_id" => "hicoach_requests" } }, ordinary["android"])
     assert_equal "false", ordinary.dig("data", "alarm")
   end
 
@@ -103,12 +104,12 @@ class Push::FcmTest < ActiveSupport::TestCase
     sent, notice = @requests.map { JSON.parse(_1.body).fetch("message") }
     assert_equal({ "kind" => "chat_message", "address" => "/messages/chat/#{chat}", "alarm" => "false", "channel" => "messages",
                    "user" => users(:daniel).id, "conversation" => chat }, sent["data"])
-    assert_equal({ "ttl" => "7200s", "notification" => { "channel_id" => "messages", "tag" => "chat-#{chat}" } }, sent["android"])
+    assert_equal({ "ttl" => "7200s", "notification" => { "channel_id" => "hicoach_messages", "tag" => "chat-#{chat}" } }, sent["android"])
     assert_equal({ "headers" => { "apns-expiration" => kept(2.hours), "apns-collapse-id" => "chat-#{chat}" },
                    "payload" => { "aps" => { "sound" => "default", "thread-id" => "chat-#{chat}" } } }, sent["apns"])
     assert_operator "chat-#{chat}".bytesize, :<=, 64, "Apple takes an apns-collapse-id of 64 bytes at most"
     assert_not notice["data"].key?("conversation")
-    assert_equal({ "ttl" => "86400s", "notification" => { "channel_id" => "requests" } }, notice["android"])
+    assert_equal({ "ttl" => "86400s", "notification" => { "channel_id" => "hicoach_requests" } }, notice["android"])
     assert_equal({ "headers" => { "apns-expiration" => kept }, "payload" => { "aps" => { "sound" => "default" } } }, notice["apns"])
   end
 

@@ -8,11 +8,17 @@ import '../../app/theme/hicoach_theme.dart';
 import '../layout/wide_layout.dart';
 import 'ink_band.dart';
 import 'page_list.dart';
+import 'phone_back.dart';
 import 'whole_text.dart';
 
 /// Goes back from a page, or to [back] when it was opened by its address.
 void leavePage(BuildContext context, String back) =>
     context.canPop() ? context.pop() : context.go(back);
+
+/// Opens [route] in this page's place, in the browser's history too: Back
+/// would come to this page, which goes on to [route] again.
+void replacePage(BuildContext context, String route, {Object? extra}) =>
+    Router.neglect(context, () => context.pushReplacement(route, extra: extra));
 
 /// The top of every page opened from another (docs/brand.md, "One kind of page
 /// top"): Back with an optional [trailing] at the right, then [title] as the
@@ -122,15 +128,18 @@ class _BackButton extends StatelessWidget {
     // The arrow's own space lines it up with the edge.
     return Transform.translate(
       offset: const Offset(-HiCoachShape.space12, 0),
-      child: IconButton(
-        tooltip: close ? 'Close' : 'Back',
-        onPressed: onPressed,
-        icon: Icon(
-          close ? Symbols.close_rounded : Symbols.chevron_left_rounded,
+      child: HcPhoneBack(
+        onBack: onPressed,
+        builder: (back) => IconButton(
+          tooltip: close ? 'Close' : 'Back',
+          onPressed: back,
+          icon: Icon(
+            close ? Symbols.close_rounded : Symbols.chevron_left_rounded,
+          ),
+          color: dark ? c.paper : c.ink,
+          disabledColor: c.grey,
+          style: ButtonStyle(side: hcButtonSide(c, onDark: dark)),
         ),
-        color: dark ? c.paper : c.ink,
-        disabledColor: c.grey,
-        style: ButtonStyle(side: hcButtonSide(c, onDark: dark)),
       ),
     );
   }
@@ -260,11 +269,15 @@ class HcBandButton extends StatelessWidget {
     this.label, {
     super.key,
     this.icon,
+    this.semanticsLabel,
     required this.onPressed,
   });
 
   final String label;
   final IconData? icon;
+
+  /// What a screen reader says, where [label] alone is too short.
+  final String? semanticsLabel;
   final VoidCallback? onPressed;
 
   @override
@@ -278,7 +291,7 @@ class HcBandButton extends StatelessWidget {
         foregroundColor: dark ? c.emerald400 : c.emerald700,
         disabledForegroundColor: c.grey,
       ).copyWith(side: hcButtonSide(c, onDark: dark)),
-      label: Text(label, softWrap: false),
+      label: Text(label, semanticsLabel: semanticsLabel, softWrap: false),
     );
   }
 }
@@ -354,7 +367,9 @@ class HcInnerPage extends StatelessWidget {
                 removeTop: true,
                 child: Column(
                   children: [
-                    Expanded(child: body),
+                    // Tab goes through the page before the button under it,
+                    // also when the page is longer than the window.
+                    Expanded(child: FocusTraversalGroup(child: body)),
                     if (footer case final footer?)
                       Padding(
                         padding: const EdgeInsets.fromLTRB(
@@ -363,7 +378,12 @@ class HcInnerPage extends StatelessWidget {
                           HiCoachShape.space20,
                           HiCoachShape.space16,
                         ),
-                        child: SizedBox(width: double.infinity, child: footer),
+                        child: FocusTraversalGroup(
+                          child: SizedBox(
+                            width: double.infinity,
+                            child: footer,
+                          ),
+                        ),
                       ),
                   ],
                 ),

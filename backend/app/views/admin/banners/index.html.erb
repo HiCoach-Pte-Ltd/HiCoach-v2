@@ -4,6 +4,7 @@
   day to its last. One shows at a time: if two cover the same day, the one with the later first day shows.</p>
 
 <%= form_with url: admin_banners_path, method: :post, multipart: true, class: "admin-inline-form" do %>
+  <%= press_field %>
   <label class="admin-field">
     <span class="admin-label">Image (JPEG or PNG, up to 5 MB)</span>
     <input type="file" name="image" accept="image/jpeg,image/png" required>
@@ -52,7 +53,7 @@
             <td><%= banner.ends_on < @today ? "Ended" : shows(banner) %></td>
             <td class="admin-actions">
               <%= button_to "Take down", admin_banner_path(banner), method: :delete, class: "admin-link-button admin-danger",
-                            form: { onsubmit: "return confirm('Take this banner down and delete its image?')" } %>
+                            form: { data: { ask: "Take this banner down and delete its image?" } } %>
             </td>
           </tr>
         <% end %>

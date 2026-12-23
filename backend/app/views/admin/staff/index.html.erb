@@ -29,17 +29,17 @@
           <% if @approver && staff.user_id != current_staff.id %>
             <% if staff.approves_payouts? %>
               <%= button_to "Take away", approver_admin_staff_path(staff), method: :delete, class: "admin-link-button admin-danger",
-                            form: { onsubmit: "return confirm('Take away the approval from #{j staff.email}? They can no longer send payouts, decide disagreements, remove coaches or change the fee.')" } %>
+                            form: { data: { ask: "Take away the approval from #{staff.email}? They can no longer send payouts, decide disagreements, remove coaches or change the fee." } } %>
             <% else %>
               <%= button_to "Let them approve", approver_admin_staff_path(staff), method: :post, class: "admin-link-button",
-                            form: { onsubmit: "return confirm('Let #{j staff.email} send payouts, decide disagreements, remove coaches and change the fee?')" } %>
+                            form: { data: { ask: "Let #{staff.email} send payouts, decide disagreements, remove coaches and change the fee?" } } %>
             <% end %>
           <% end %>
         </td>
         <td class="admin-actions">
           <% unless staff.user_id == current_staff.id %>
             <%= button_to "Remove", admin_staff_path(staff), method: :delete, class: "admin-link-button admin-danger",
-                          form: { onsubmit: "return confirm('Remove #{j staff.email}?')" } %>
+                          form: { data: { ask: "Remove #{staff.email}?" } } %>
           <% end %>
         </td>
       </tr>
@@ -65,7 +65,7 @@
 
 <h2 class="admin-subtitle" id="actions">Also done by staff</h2>
 <p class="admin-hint">What no other page says: who may approve payouts, photos and videos removed, the sports list and banners taken
-  down. The rest is on the page of the person or lesson it was done to. The last <%= Admin::StaffController::ACTIONS_SHOWN %>, kept since 23 Dec 2026, each for 1 year.</p>
+  down. The rest is on the page of the person or lesson it was done to. Kept since 23 Dec 2026, each for 1 year.</p>
 <% if @actions.empty? %>
   <p class="admin-empty">Nothing yet.</p>
 <% else %>

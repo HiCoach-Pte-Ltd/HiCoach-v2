@@ -15,6 +15,18 @@ module Series
       assert_equal Date.new(2027, 1, 8), ravi.reload.lessons_created_until
     end
 
+    test "says the day the next week's lesson will be made, past a week that can't have one" do
+      Extend.new(ravi, now: now).call # up to Mon 4 Jan
+      far = Date.new(2027, 6, 1)
+      assert_equal Date.new(2026, 12, 15), Extend.new(ravi, now: now).next_made_on(before: far)
+      assert_nil Extend.new(ravi, now: now).next_made_on(before: Date.new(2027, 1, 10))
+      assert_empty Extend.new(ravi, now: t("2026-12-14 03:17")).call
+      assert_equal [ t("2027-01-11 19:00") ], Extend.new(ravi, now: t("2026-12-15 03:17")).call.map(&:starts_at)
+
+      CoachHoliday.create!(coach_profile: ravi.coach_profile, starts_on: Date.new(2027, 1, 18), ends_on: Date.new(2027, 1, 18))
+      assert_equal Date.new(2026, 12, 29), Extend.new(ravi, now: t("2026-12-15 04:00")).next_made_on(before: far), "Mon 18 Jan is a holiday"
+    end
+
     test "test_extend_skips_holiday_weeks" do
       SeriesWeek.delete_all   # the fixture's holiday skips, so Extend has to make them
       made = Extend.new(recurring_series(:sarah_chen_thursdays), now: t("2026-12-20 03:17")).call
@@ -129,6 +141,20 @@ module Series
     test "extend is idempotent" do
       Extend.new(ravi, now: now).call
       assert_no_difference([ "Lesson.count", "SeriesWeek.count", "Notification.count" ]) { Extend.new(ravi, now: now).call }
+    end
+
+    test "a week made later keeps the weekly lesson's own cancellation time, the night before" do
+      ravi.update!(cancellation_night_before_minute: 21 * 60)
+      made = Extend.new(ravi, now: now).call.sole
+      assert_equal [ t("2027-01-04 19:00"), t("2027-01-03 21:00") ], [ made.starts_at, made.cancellation_window_closes_at ]
+    end
+
+    test "a weekly lesson with a last day ends once its last lesson is over, not before" do
+      ravi.update!(ends_on: Date.new(2026, 12, 28))   # its last lesson is Mon 28 Dec, 7:00 to 8:00 pm
+      assert_empty Extend.new(ravi, now: t("2026-12-28 19:30")).call
+      assert_equal "active", ravi.reload.status
+      assert_empty Extend.new(ravi, now: t("2026-12-29 03:17")).call
+      assert_equal "ended", ravi.reload.status
     end
 
     test "a series that is not active is not extended" do

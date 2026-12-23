@@ -8,9 +8,9 @@ import '../../app/providers.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
-import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/layout/wide_layout.dart';
+import '../../core/models/json_fields.dart';
 import '../../core/widgets/segmented_control.dart';
 
 /// The answer of `GET /api/v1/coach/earnings_trend` (docs/api/README.md),
@@ -134,15 +134,7 @@ final earningsTrendProvider = FutureProvider.autoDispose
       final json = await ref
           .watch(apiClientProvider)
           .get('/api/v1/coach/earnings_trend', query: {'period': ?period});
-      try {
-        return EarningsTrend.fromJson(json);
-      } on FormatException {
-        throw const ApiError(
-          'unexpected_response',
-          'The server sent something the app does not understand.',
-          200,
-        );
-      }
+      return readAnswer(() => EarningsTrend.fromJson(json));
     });
 
 /// Home's earnings graph (docs/requirements.md, "An earnings trend graph on

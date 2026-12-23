@@ -17,6 +17,7 @@ import '../features/students/students_screen_test.dart' show loadAppFonts;
 import '../support/fake_api.dart';
 import '../support/parse_example.dart';
 import '../support/word_split.dart';
+import 'sides_test.dart' show sidesApp;
 
 const _phone = Size(390, 844);
 
@@ -150,6 +151,18 @@ void main() {
       expect(brokenWords(t), isEmpty);
     });
   }
+
+  testAt(
+    'someone new is asked for their side in whole words',
+    const Size(320, 640),
+    2,
+    (t) async {
+      await t.runAsync(loadAppFonts);
+      await sidesApp(const []).pump(t);
+      expect(find.text('How will you use HiCoach?'), findsOneWidget);
+      expect(brokenWords(t), isEmpty);
+    },
+  );
 
   testAt("the leaderboard shows every student's whole name", _phone, 2, (
     t,

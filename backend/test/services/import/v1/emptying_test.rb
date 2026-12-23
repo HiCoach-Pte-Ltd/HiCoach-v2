@@ -11,9 +11,10 @@ class Import::V1::EmptyingTest < ActiveSupport::TestCase
   # The live server as the night finds it: the reviewers, two of the staff, and nothing else. The jobs' tables are in a
   # database of their own, which the tests don't have: they are made inside the test's transaction.
   def setup
-    travel_to NOW
     ActiveRecord::Schema.verbose = false
+    # Before the clock is set: loading refuses when a migration is dated a day or more after "now".
     load Rails.root.join("db/queue_schema.rb")
+    travel_to NOW
     SolidQueue::Process.reset_column_information
     ApplicationRecord.connection.execute("TRUNCATE users, sports, fees CASCADE")
     ReviewerSignIns.reset!(coach_password: "courtside-1", student_password: "courtside-2")
@@ -173,6 +174,19 @@ class Import::V1::EmptyingTest < ActiveSupport::TestCase
 
     assert_equal({ "tra_1" => "payout of S$50 to a coach, sent. admin.hicoach.app/coaches/#{coach.id}" }, named(money_rows: 1))
     assert_nil Import::V1::Emptying.new(money_rows: 1, settled: %w[tra_1]).check!
+  end
+
+  test "emptying deletes every row and keeps the tables, their rules and the list of what was built" do
+    connection = ApplicationRecord.connection
+    card(join("Ella"))
+    rules = -> { connection.select_value("SELECT count(*) FROM pg_constraint") }
+    before = [ connection.tables.sort, rules.call, connection.select_value("SELECT count(*) FROM schema_migrations") ]
+
+    Import::V1::Emptying.truncate(connection)
+
+    left = (connection.tables - %w[schema_migrations ar_internal_metadata]).select { connection.select_value("SELECT EXISTS (SELECT FROM #{_1})") }
+    assert_equal [], left
+    assert_equal before, [ connection.tables.sort, rules.call, connection.select_value("SELECT count(*) FROM schema_migrations") ]
   end
 
   test "running jobs stop it, until 5 minutes after they were last heard from" do

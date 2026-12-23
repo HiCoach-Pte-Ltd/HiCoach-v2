@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
+import '../../core/api/api_error.dart';
 import '../home/home_controller.dart';
 import 'setup_models.dart';
 
@@ -43,8 +44,18 @@ class SportsController extends AsyncNotifier<CoachSports> {
   );
 
   /// Stops teaching it (`409 sport_in_use` while lessons are still to come).
-  Future<void> remove(String id) =>
-      _apply(ref.read(apiClientProvider).delete('/api/v1/coach/sports/$id'));
+  /// One removed by a press whose answer was lost is gone: the list is read.
+  Future<void> remove(String id) {
+    final api = ref.read(apiClientProvider);
+    return _apply(
+      api
+          .delete('/api/v1/coach/sports/$id')
+          .onError<ApiError>(
+            (_, _) => api.get('/api/v1/coach/sports'),
+            test: (e) => e.code == 'not_found',
+          ),
+    );
+  }
 
   /// Sets a sport's first rate, for new bookings only (the Rate step; once a
   /// sport has a rate, changing it is the price sheet's job).
@@ -58,8 +69,13 @@ class SportsController extends AsyncNotifier<CoachSports> {
   );
 
   /// Saves a sport's usual group class rates, in cents by class size from 2
-  /// students up with none missed; empty for none.
-  Future<void> setClassRates(String id, Map<int, int> rates) => _apply(
+  /// students up with none missed; empty for none. With [changed], only those
+  /// sizes are changed: the others may be newer on the server.
+  Future<void> setClassRates(
+    String id,
+    Map<int, int> rates, {
+    Iterable<int>? changed,
+  }) => _apply(
     ref
         .read(apiClientProvider)
         .put(
@@ -69,6 +85,7 @@ class SportsController extends AsyncNotifier<CoachSports> {
               for (final e in rates.entries)
                 {'students': e.key, 'hourly_rate_cents': e.value},
             ],
+            'changed': ?changed?.toList(),
           },
         ),
   );
@@ -102,16 +119,30 @@ class WeeklyHoursController extends AsyncNotifier<WeeklyHours> {
     return WeeklyHours.fromJson(json);
   }
 
-  /// Replaces the whole week. Throws ApiError (`422 invalid_hours`, with the
-  /// API's message) when it is refused; the saved week stays as it was.
-  Future<void> save(WeeklyHours week) async {
+  /// Saves the [changed] weekdays of [week]; the others stay as the server
+  /// has them, which may be newer (changed on another phone). Throws ApiError
+  /// (`422 invalid_hours`, with the API's message) when it is refused; the
+  /// saved week stays as it was.
+  Future<void> save(WeeklyHours week, {required Iterable<int> changed}) async {
     final json = await ref
         .read(apiClientProvider)
-        .put('/api/v1/coach/weekly_hours', body: week.toBody());
+        .put(
+          '/api/v1/coach/weekly_hours',
+          body: {...week.toBody(), 'changed': changed.toList()},
+        );
     final saved = WeeklyHours.fromJson(json);
     if (!ref.mounted) return;
     state = AsyncData(saved);
     setupChanged(ref);
+  }
+
+  /// The usual hours again on a date that has its own.
+  Future<void> useUsual(OtherHours other) async {
+    final json = await ref
+        .read(apiClientProvider)
+        .delete('/api/v1/coach/weekly_hours/other_dates/${other.date}');
+    if (!ref.mounted) return;
+    state = AsyncData(WeeklyHours.fromJson(json));
   }
 }
 

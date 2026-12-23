@@ -19,8 +19,10 @@ module Admin
     def approve
       act do
         sent = Payouts::Approve.new(staff: current_staff, now: Time.current).call(count: params[:count], total_cents: params[:total_cents])
-        "Approved. #{sent.size} #{sent.size == 1 ? 'payout is' : 'payouts are'} being sent: " \
-          "#{Copy.money(sent.sum(&:amount_cents))} in all. This page shows what Airwallex says came of each."
+        left = params[:count].to_i - sent.size
+        [ "Approved. #{sent.size} #{sent.size == 1 ? 'payout is' : 'payouts are'} being sent: " \
+          "#{Copy.money(sent.sum(&:amount_cents))} in all. This page shows what Airwallex says came of each.",
+          ("#{left} of the #{params[:count].to_i} on your list changed meanwhile, or someone else approved them, so you didn't send them." if left.positive?) ].compact.join(" ")
       end
     end
 
@@ -56,7 +58,10 @@ module Admin
         raise Refused, "Payouts can't be checked here: this site has no Airwallex keys." unless Payments.on?
 
         airwallex_answers!
-        PayoutsJob.new.perform
+        unless PayoutsJob.new.perform
+          raise Refused, "Airwallex stopped answering, so not every payout was checked. HiCoach asks again by itself every 5 minutes."
+        end
+
         "Checked with Airwallex."
       end
     end
@@ -76,7 +81,7 @@ module Admin
     def act
       redirect_to admin_payouts_path, notice: yield
     rescue Refused => e
-      redirect_to admin_payouts_path, alert: e.message
+      redirect_to admin_payouts_path, **refusal(e)
     end
   end
 end

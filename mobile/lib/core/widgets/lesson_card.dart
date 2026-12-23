@@ -82,7 +82,7 @@ class HcLessonCard extends StatelessWidget {
     final note = lesson.privateNote?.split('\n').first.trim();
     // The note from the student's previous lesson, when this one has none.
     final previous = lesson.privateNoteFrom != null;
-    final place = lesson.locationName;
+    final place = lesson.placeLine;
     final rain = lesson.rain;
     final ask = onAskAboutRain == null ? null : rain?.check?.ask;
     // A lesson weather stopped is still confirmed until its end time, but play
@@ -116,6 +116,12 @@ class HcLessonCard extends StatelessWidget {
           clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
             color: pressed ? c.emerald50 : c.paper,
+            border: Border.all(color: pressed ? c.emerald600 : c.line),
+            borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
+          ),
+          // Drawn again over the time block, whose square corners would hide
+          // the border's round ones.
+          foregroundDecoration: BoxDecoration(
             border: Border.all(color: pressed ? c.emerald600 : c.line),
             borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
           ),

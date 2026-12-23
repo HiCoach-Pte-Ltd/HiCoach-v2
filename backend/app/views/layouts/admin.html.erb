@@ -8,6 +8,7 @@
     <%= csrf_meta_tags %>
     <link rel="icon" href="/icon.svg" type="image/svg+xml">
     <%= stylesheet_link_tag "brand", "admin" %>
+    <%= render "admin/shared/ask" if current_staff %>
     <%= render "admin/shared/keep_typed" if current_staff %>
   </head>
 
@@ -34,31 +35,26 @@
         <button type="button" class="admin-menu" id="admin-menu" aria-controls="admin-nav" aria-expanded="false" hidden><%= waiting.zero? ? "Menu" : "Menu (#{waiting})" %></button>
         <nav class="admin-nav" id="admin-nav" aria-label="Admin">
           <%# With reports waiting it opens them, as "Coaches" does below; the page's other tabs are one press away. %>
-          <%= link_to(chats.zero? ? "Chats" : "Chats (#{chats})", chats.zero? ? admin_chats_path : admin_chats_path(view: "reported"),
-                      class: ("is-current" if controller_name.in?(%w[chats chat_messages chat_reports]))) %>
-          <%= link_to "Chat log", admin_chat_openings_path, class: ("is-current" if controller_name == "chat_openings") %>
-          <%= link_to(reviews.zero? ? "Reviews" : "Reviews (#{reviews})", admin_reviews_path,
-                      class: ("is-current" if controller_name == "reviews")) %>
+          <%= bar_link chats.zero? ? "Chats" : "Chats (#{chats})", chats.zero? ? admin_chats_path : admin_chats_path(view: "reported"),
+                       on: %w[chats chat_messages chat_reports] %>
+          <%= bar_link "Chat log", admin_chat_openings_path, on: "chat_openings" %>
+          <%= bar_link reviews.zero? ? "Reviews" : "Reviews (#{reviews})", admin_reviews_path, on: "reviews" %>
           <%# With reports waiting it opens them (ProfileReportsController), which has a tab for every coach. %>
-          <%= link_to(coaches.zero? ? "Coaches" : "Coaches (#{coaches})", coaches.zero? ? admin_coaches_path : admin_profile_reports_path,
-                      class: ("is-current" if controller_name.in?(%w[coaches coach_verifications penalty_points coach_media coach_sports profile_reports]))) %>
-          <%= link_to "Students", admin_students_path, class: ("is-current" if controller_name == "students") %>
-          <%= link_to "Lessons", admin_lessons_path, class: ("is-current" if controller_name.in?(%w[lessons lesson_changes group_classes])) %>
-          <%= link_to "Response times", admin_response_times_path, class: ("is-current" if controller_name == "response_times") %>
-          <%= link_to "Sports", admin_sports_path, class: ("is-current" if controller_name == "sports") %>
-          <%= link_to "Banners", admin_banners_path, class: ("is-current" if controller_name == "banners") %>
-          <%= link_to "Promo codes", admin_promo_codes_path, class: ("is-current" if controller_name == "promo_codes") %>
-          <%= link_to "Fee", admin_fees_path, class: ("is-current" if controller_name == "fees") %>
-          <%= link_to "App versions", admin_app_versions_path, class: ("is-current" if controller_name == "app_versions") %>
-          <%= link_to(to_pay.zero? ? "Payouts" : "Payouts (#{to_pay})", admin_payouts_path,
-                      class: ("is-current" if controller_name == "payouts")) %>
-          <%= link_to(owed.zero? ? "Unpaid" : "Unpaid (#{owed})", admin_unpaid_lessons_path,
-                      class: ("is-current" if controller_name == "unpaid_lessons")) %>
-          <%= link_to(disputed.zero? ? "Disputes" : "Disputes (#{disputed})", admin_disputes_path,
-                      class: ("is-current" if controller_name == "disputes")) %>
-          <%= link_to(disagreed.zero? ? "Disagreements" : "Disagreements (#{disagreed})", admin_disagreements_path,
-                      class: ("is-current" if controller_name == "disagreements")) %>
-          <%= link_to "Staff", admin_staff_index_path, class: ("is-current" if controller_name == "staff") %>
+          <%= bar_link coaches.zero? ? "Coaches" : "Coaches (#{coaches})", coaches.zero? ? admin_coaches_path : admin_profile_reports_path,
+                       on: %w[coaches coach_verifications penalty_points coach_media coach_sports profile_reports] %>
+          <%= bar_link "Students", admin_students_path, on: "students" %>
+          <%= bar_link "Lessons", admin_lessons_path, on: %w[lessons lesson_changes group_classes] %>
+          <%= bar_link "Response times", admin_response_times_path, on: "response_times" %>
+          <%= bar_link "Sports", admin_sports_path, on: "sports" %>
+          <%= bar_link "Banners", admin_banners_path, on: "banners" %>
+          <%= bar_link "Promo codes", admin_promo_codes_path, on: "promo_codes" %>
+          <%= bar_link "Fee", admin_fees_path, on: "fees" %>
+          <%= bar_link "App versions", admin_app_versions_path, on: "app_versions" %>
+          <%= bar_link to_pay.zero? ? "Payouts" : "Payouts (#{to_pay})", admin_payouts_path, on: "payouts" %>
+          <%= bar_link owed.zero? ? "Unpaid" : "Unpaid (#{owed})", admin_unpaid_lessons_path, on: "unpaid_lessons" %>
+          <%= bar_link disputed.zero? ? "Disputes" : "Disputes (#{disputed})", admin_disputes_path, on: "disputes" %>
+          <%= bar_link disagreed.zero? ? "Disagreements" : "Disagreements (#{disagreed})", admin_disagreements_path, on: "disagreements" %>
+          <%= bar_link "Staff", admin_staff_index_path, on: "staff" %>
         </nav>
         <%= form_with url: admin_sign_in_path, method: :delete, class: "admin-signout" do %>
           <span><%= current_staff.email %></span>
@@ -84,7 +80,8 @@
     <main class="admin-main" id="main">
       <% if current_staff && (late = holds_warning) %><p class="admin-flash admin-flash-error" role="alert"><%= late %></p><% end %>
       <% if notice %><p class="admin-flash" role="status" tabindex="-1" data-said><%= notice %></p><% end %>
-      <% if alert %><p class="admin-flash admin-flash-error" role="alert" tabindex="-1" data-said data-refused><%= alert %></p><% end %>
+      <% if alert %><p class="admin-flash admin-flash-error" role="alert" tabindex="-1" id="refused" data-said data-refused
+        data-form="<%= flash[:refused]&.dig("form") %>" data-field="<%= flash[:refused]&.dig("field") %>"><%= alert %></p><% end %>
       <%= yield %>
     </main>
 
@@ -103,7 +100,13 @@
           table.querySelectorAll("tbody tr").forEach(function (row) {
             Array.from(row.cells).forEach(function (cell, at) {
               cell.setAttribute("role", "cell");
-              if (names[at] && cell.colSpan === 1) cell.dataset.label = names[at];
+              if (names[at] && cell.colSpan === 1) {
+                cell.dataset.label = names[at];
+                var value = document.createElement("div");
+                value.className = "admin-cell";
+                value.append.apply(value, cell.childNodes);
+                cell.append(value);
+              }
               cell.classList.toggle("has-form", !!cell.querySelector("form"));
               cell.classList.toggle("is-blank", !cell.textContent.trim() && !cell.querySelector("img, input, button"));
             });
@@ -111,23 +114,44 @@
         });
 
         // What came of a press is read out and is where the keyboard goes on from. A page that opens at one of its
-        // sections (#badge) has the message there, not out of sight at the top. A box to put right keeps the focus.
+        // sections (#badge) has the message there, not out of sight at the top. When one box is to be put right (Admin::Refused),
+        // the message is above that box and the box has the focus.
+        function boxToPutRight(sentTo, name) {
+          var boxes = Array.from(document.getElementsByName(name)).filter(function (box) { return box.type !== "hidden"; });
+          return boxes.find(function (box) {
+            var method = box.form && box.form.querySelector("input[name=_method]");
+            return box.form && box.form.getAttribute("action") + " " + (method ? method.value : "") === sentTo;
+          }) || (boxes.length === 1 && boxes[0]);
+        }
         window.addEventListener("load", function () {
           var said = document.querySelector("[data-said]");
           if (!said) return;
+          var box = said.dataset.field && boxToPutRight(said.dataset.form, said.dataset.field);
+          if (box) {
+            (box.closest("label") || box).before(said);
+            box.setAttribute("aria-invalid", "true");
+            box.setAttribute("aria-describedby", said.id);
+            box.addEventListener("input", function () { box.removeAttribute("aria-invalid"); }, { once: true });
+            box.focus();
+            said.scrollIntoView({ block: "nearest" });
+            return;
+          }
           var section = location.hash && document.getElementById(location.hash.slice(1));
           if (section) section.before(said);
           if (document.activeElement === document.body) said.focus();
         });
 
         // A form is sent once: a second press on its way would add a second point or send a message twice.
-        // It runs after a form's own question (onsubmit), so "Cancel" leaves the button as it was.
+        // It runs after a form's own question (admin/shared/_ask), so "Cancel" leaves the button as it was.
         document.addEventListener("submit", function (event) {
           if (event.defaultPrevented) return;
           event.target.querySelectorAll("button[type=submit]").forEach(function (button) { button.disabled = true; });
+          // One that takes a while says so: data-working, on an element the form has for it.
+          event.target.querySelectorAll("[data-working]").forEach(function (line) { line.textContent = line.dataset.working; });
         });
         // Coming back to the page with the browser's Back button undoes it.
         window.addEventListener("pageshow", function () {
+          document.querySelectorAll("[data-working]").forEach(function (line) { line.textContent = ""; });
           document.querySelectorAll("button[type=submit]").forEach(function (button) { button.disabled = false; });
         });
       </script>

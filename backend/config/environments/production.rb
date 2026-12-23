@@ -74,7 +74,11 @@ Rails.application.configure do
       user_name: ENV["SMTP_USERNAME"],
       password: ENV["SMTP_PASSWORD"],
       authentication: :login,
-      enable_starttls_auto: true
+      enable_starttls_auto: true,
+      open_timeout: 5,
+      # A slow Amazon may have taken the email before it says so: hanging up after the usual 5 seconds and trying again
+      # sends the person a second copy.
+      read_timeout: 60
     }
   end
 

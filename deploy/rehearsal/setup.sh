@@ -565,6 +565,7 @@ run_import() {
   esac
   step "The v1 import on the rehearsal site: $what"
   need_running
+  one_at_a_time "$IMPORT_JOB"
   if [ "$what" = empty ]; then
     say "This empties the rehearsal site's own database, $V2_DATABASE: everything an import wrote there."
     say "It does not touch $V1_DATABASE, the test site, the live v2 or anything on AWS."
@@ -601,6 +602,16 @@ run_import() {
     --max-retries 0 --task-timeout 30m --memory 2Gi \
     --set-env-vars "^|^$settings" --set-secrets "$secrets" --quiet > /dev/null
   run_import_job "$what"
+}
+
+# A step goes on at Google when Cloud Shell closes, and two people can start one each. The job is shared, so a second step
+# waits until the first has ended.
+one_at_a_time() {
+  local running
+  running=$(gcloud run jobs executions list --job "$1" --project "$PROJECT" --region "$REGION" \
+    --format='value(metadata.name,status.runningCount)' 2> /dev/null | awk '$2 > 0 { print $1; exit }' || true)
+  [ -z "$running" ] ||
+    halt "A step is still running at Google ($running): somebody else started one, or a window closed before it ended. Wait 5 minutes and run this again. Nothing was changed."
 }
 
 # Runs the job once and shows what it printed.
@@ -664,6 +675,7 @@ run_live_import() {
   done
   step "The v1 import on the LIVE server: $what"
   need_running
+  if [[ $what == files-* ]]; then one_at_a_time "$FILES_JOB"; else one_at_a_time "$IMPORT_JOB"; fi
   # With the jobs on, imported lessons would be charged and people told before the check has passed.
   if [[ $what != cards* && $what != files* ]]; then
     workers=$(gcloud run worker-pools list --project "$PROJECT" --region "$REGION" --format=json 2> /dev/null) ||
@@ -1051,6 +1063,7 @@ load_copy() {
   need_restore
   need_running
   secret_exists "$PRIVATE_KEY" || halt "There is no key pair yet. Run: $ME setup"
+  one_at_a_time "$IMPORT_JOB"
   local plain="gs://$BUCKET/decrypted/v1.sql.gz" by_hand="gs://$BUCKET/incoming/v1.dump.gpg"
   local line part size=0 started=$SECONDS operation ended problem pasted="" lines=0
   local -a addresses=()
@@ -1959,7 +1972,7 @@ if [ "${1:-}" = live ]; then
     setup) start_up; set_up_live ;;
     key) start_up; need_tools gpg; show_public_key ;;
     load) start_up; load_copy ;;
-    import) start_up; run_live_import "${3:-}" "${4:-}" ;;
+    import) start_up; run_live_import "${@:3}" ;;
     cards-list) start_up; keep_cards_list "${3:-}" ;;
     cards-lookup) start_up; look_up_cards ;;
     status) start_up; show_status ;;

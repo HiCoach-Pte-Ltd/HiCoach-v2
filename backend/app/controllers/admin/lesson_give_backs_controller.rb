@@ -9,6 +9,8 @@ module Admin
       redirect_to admin_lesson_path(lesson), notice: "#{Copy.money(given.refunded_cents)} goes back to the card, and HiCoach pays it. Both sides are told."
     rescue Refused => e
       redirect_to admin_lesson_path(lesson), alert: e.message
+    rescue Payments::Unavailable
+      redirect_to admin_lesson_path(lesson), alert: "Airwallex can't be reached just now, so nothing is given back yet. Try again in a few minutes."
     end
   end
 end

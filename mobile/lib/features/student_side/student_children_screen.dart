@@ -182,7 +182,7 @@ class _StudentChildrenScreenState extends ConsumerState<StudentChildrenScreen> {
                       : null,
                   onSave: (name, year) => _send(
                     child.id,
-                    (children) => children.change(child.id, name, year),
+                    (children) => children.change(child, name, year),
                   ),
                   onRemove: (label) => _remove(child, label),
                   onRemoveParent: (id, label, line) =>
@@ -331,6 +331,7 @@ class _ChildCardState extends State<_ChildCard> {
           HcTextField(
             label: words.name,
             controller: _name,
+            saved: child.name,
             enabled: on,
             maxLength: widget.nameMax,
             textCapitalization: TextCapitalization.words,

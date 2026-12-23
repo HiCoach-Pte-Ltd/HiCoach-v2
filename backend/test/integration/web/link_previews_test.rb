@@ -52,7 +52,10 @@ class WebLinkPreviewsTest < ActionDispatch::IntegrationTest
     ), now: NOW).call
     shown = preview("/l/#{link.display_code}")
     assert_equal "A lesson link from your coach", shown["title"]
+    assert_equal "Open it to see the lesson, then accept or decline.", shown["description"]
     assert_names_nobody shown
+    # A browser's "Share" sends the tab's title along.
+    assert_select "title", "Lesson with Daniel Reyes · HiCoach"
 
     travel_to NOW + 10.days
     assert_equal shown, preview("/l/#{link.display_code}"), "the same once it has closed"
@@ -70,6 +73,9 @@ class WebLinkPreviewsTest < ActionDispatch::IntegrationTest
       assert_equal title, shown["title"]
       assert_names_nobody shown
     end
+    # The tab's title stays in the browser's history and shows on a shared screen.
+    preview("/parent/#{invite.display_code}")
+    assert_select "head title", "Family invite · HiCoach"
   end
 
   test "a class anyone can find says which it is; one only for people with the link names nobody" do
