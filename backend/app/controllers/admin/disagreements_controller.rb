@@ -13,8 +13,7 @@ module Admin
     # GET /disagreements, and ?decided=all&page=2 for every decided one, a page at a time
     def index
       all = Disagreement.includes(:opened_by, :replied_by, :decided_by, :files,
-                                  lesson: [ :payer, :cancellation, :unpaid_charge, { card_payments: %i[card_refunds card_disputes] },
-                                            { learner: :user, coach_profile: :user } ])
+                                  lesson: [ *Disagreements::GiveBack::READS, { learner: :user, coach_profile: :user } ])
       @open = all.undecided.order(:opened_at)
       @decided_count = Disagreement.where.not(decided_at: nil).count
       decided = all.where.not(decided_at: nil).order(decided_at: :desc, id: :desc)
@@ -29,6 +28,8 @@ module Admin
       @approver = StaffMember.approves_payouts?(current_staff)
       @earned = CoachEarning.where(lesson_id: @open.map(&:lesson_id), card_dispute_id: nil).group(:lesson_id).sum(:amount_cents)
       lessons = @open.map(&:lesson)
+      cancelled = lessons.select { _1.status == "cancelled" }.map(&:id)
+      @still_to_charge = Payments.on? && @approver && cancelled.any? ? Payments::Charge.still_to_charge(id: cancelled, now: @now).map(&:id).to_set : Set.new
       @chats = Conversation.where(coach_profile_id: lessons.map(&:coach_profile_id), person_id: lessons.map(&:payer_id))
                            .index_by { [ _1.coach_profile_id, _1.person_id ] }
     end
