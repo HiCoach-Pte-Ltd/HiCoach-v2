@@ -448,6 +448,12 @@ module Student
     # How a past lesson was paid (PaymentLine); nil for one still to come.
     def payment_line = @payment_line ||= (PaymentLine.new(@lesson, @user).call if past?)
 
+    # What a lesson the coach didn't come to costs, and the credit that came back: here and in its notice.
+    def no_show_money
+      cancellation = @lesson.cancellation
+      @lesson.paid_in_old_app || !cancellation ? Copy.no_show_money(@lesson) : not_charged(cancellation)
+    end
+
     # The other parent, who pays for this lesson, when the login doesn't; else nil.
     def other_payer = Family.payer_for(@user, @lesson)
 
@@ -478,14 +484,16 @@ module Student
       when "link_declined" then "#{who_did(cancellation.cancelled_by)} declined #{this_lesson(on)}. Nothing is charged."
       when "student_holiday" then holiday_line(cancellation)
       when "weather" then weather_cancelled_line(cancellation)
-      when "coach_no_show" then "This lesson was cancelled because #{coach_first_name} didn't show up. " \
-                                "#{@lesson.paid_in_old_app ? Copy.no_show_money(@lesson) : not_charged(cancellation)}"
+      when "coach_no_show" then "This lesson was cancelled because #{coach_first_name} didn't show up. #{no_show_money}"
       when "coach_holiday" then "This lesson was cancelled for #{coach_first_name}'s holiday#{dates_of(cancellation.coach_holiday)}. #{not_charged(cancellation)}"
       when "week_skipped" then "#{week_skipped_reason} #{not_charged(cancellation)}"
       when "another_booking_accepted" then TAKEN_LINE
       when "no_answer_from_student" then "Nobody accepted this lesson before it ended. Nothing is charged."
       when "failed_hold"
-        cancellation.out_of_reach? ? out_of_reach_line(cancellation) : "This lesson was cancelled because the payment for it couldn't be held. #{not_charged(cancellation)}"
+        return out_of_reach_line(cancellation) if cancellation.out_of_reach?
+
+        why = Payments::HoldFailed.no_card?(@lesson) ? "no card was saved" : "the payment for it couldn't be held"
+        "This lesson was cancelled because #{why}. #{not_charged(cancellation)}"
       when "series_cancelled"
         "This lesson was cancelled because the weekly lessons stopped: the payment couldn't be held " \
         "#{Payments::HoldFailed::SERIES_LIMIT} times. #{not_charged(cancellation)}"
@@ -503,17 +511,31 @@ module Student
         "Nothing was charged, and nothing is wrong with #{whose_card} card.", credit_back(cancellation) ].compact.join(" ")
     end
 
-    # "Daniel cancelled this lesson for the weather on Sat 12 Dec. It is charged. 1 credit refunded, 10 left
+    # "Daniel cancelled this lesson for the weather on Sat 12 Dec. S$80 is charged to your card. 1 credit refunded, 10 left
     # for booked or new lessons with Daniel." Booked too: credit that comes back goes first to the lessons already booked
     # that no credit pays for yet (Credits::TopUp).
     def weather_cancelled_line(cancellation)
       back = cancellation.rules_credit_back_minutes
       money = if !cancellation.charged? then "Nothing is charged."
-      elsif back.positive? then "It is charged. #{refunded(back)} for booked or new lessons with #{coach_first_name}."
-      else "It is charged."
+      elsif back.positive? then "#{weather_charge} #{refunded(back)} for booked or new lessons with #{coach_first_name}."
+      else weather_charge
       end
       what = @named ? "#{@named} for the weather" : "this lesson for the weather on #{Copy.day(cancellation.cancelled_at)}"
       "#{coach_first_name} cancelled #{what}. #{money}"
+    end
+
+    # What a lesson cancelled for the weather takes from the card: nothing when credit paid for all of it, as that credit
+    # comes back. Recommended: Claude's choice, 23 Dec 2026.
+    def weather_charge
+      return "It is charged." if @lesson.paid_in_old_app
+
+      taken = CardPayment.taken(@lesson)
+      cents = taken&.charged_cents || @lesson.unpaid_charge&.amount_cents || Lessons::Payment.new(@lesson, now: @now).card_cents
+      if cents.zero? then "Nothing is charged to #{whose_card} card."
+      elsif taken then "#{Copy.money(cents)} was charged to #{whose_card} card."
+      elsif @lesson.unpaid_charge then "It is charged."
+      else "#{Copy.money(cents)} is charged to #{whose_card} card."
+      end
     end
 
     # "It was a late cancellation, so the lesson is charged." and, when the coach gave credit back

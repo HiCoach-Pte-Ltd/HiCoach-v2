@@ -195,7 +195,7 @@ class CardHoldsJobTest < ActiveJob::TestCase
   end
 
   test "the coach calls off a lesson Airwallex couldn't be reached for: free, no penalty point, and it says why" do
-    unreached(at: day_before + 12.hours) do |booked, _|
+    unreached(at: day_before + 12.hours) do |booked, fake|
       assert_no_difference(-> { PenaltyPoint.count }) do
         travel_to(day_before + 13.hours) { Payments::AnswerLostHold.new(booked, teach: false, by: booked.coach_profile.user, now: Time.current).call }
       end
@@ -203,9 +203,19 @@ class CardHoldsJobTest < ActiveJob::TestCase
       assert_not booked.cancellation.charged?
       ours = "Nothing was charged, and nothing is wrong with"
       assert_equal "HiCoach couldn't reach the bank to hold the payment for your lesson with Daniel on Tue 15 Dec, 10:00 am, so it's cancelled. " \
-                   "#{ours} your card. You can book it again.", Notification.find_by!(lesson: booked, kind: "lesson_hold_failed").body
-      assert_equal "HiCoach couldn't reach the bank to hold the payment for this lesson, so it's cancelled. #{ours} your card.",
-                   Student::LessonPage.new(booked, sarah, now: Time.current).intro
+                   "#{ours} your card. You can book it again.", Notification.find_by!(lesson: booked, user: sarah, kind: "lesson_hold_failed").body
+
+      # There is a card: neither page says that none was saved.
+      said = [ Student::LessonPage.new(booked, sarah, now: Time.current).intro,
+               Coach::LessonDetails.new(booked.coach_profile, booked, now: Time.current).call.dig(:payment, :note) ]
+      assert_equal [ "HiCoach couldn't reach the bank to hold the payment for this lesson, so it's cancelled. #{ours} your card.",
+                     "The lesson was cancelled because HiCoach couldn't reach the bank to hold the payment. Nothing is wrong with Sarah's card." ], said
+
+      # The payment that never got its hold is closed, not left waiting.
+      fake.down = false
+      travel_to(day_before + 13.hours + 5.minutes) { CardHoldsJob.perform_now }
+      assert_equal "released", booked.card_payments.sole.status
+      assert_empty fake.held
     end
   end
 

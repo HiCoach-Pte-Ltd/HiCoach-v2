@@ -331,6 +331,7 @@ class _ChildCardState extends State<_ChildCard> {
           HcTextField(
             label: words.name,
             controller: _name,
+            saved: child.name,
             enabled: on,
             maxLength: widget.nameMax,
             textCapitalization: TextCapitalization.words,
