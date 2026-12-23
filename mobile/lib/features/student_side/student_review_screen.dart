@@ -188,8 +188,9 @@ class _ReviewState extends ConsumerState<StudentReviewScreen> {
                   // with the words under it.
                   Transform.translate(
                     offset: const Offset(-HiCoachShape.space4, 0),
+                    // No gap between them, or the fifth drops to a second line
+                    // on a phone 320 wide.
                     child: Wrap(
-                      spacing: HiCoachShape.space4,
                       children: [
                         for (final choice in screen.starChoices)
                           StarButton(
