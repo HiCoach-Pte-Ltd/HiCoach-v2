@@ -77,9 +77,12 @@ module Student
           .merge(@web ? {} : { api_path: "/api/v1/student/skipped_weeks/#{week.id}" })
       end
 
-      # A place in line for a full class (Agenda::Wait).
+      # A place in line for a full class (Agenda::Wait), or one with a place to take now, as the class's page says.
       def wait(wait)
-        group_class(wait.group_class, wait.record.learner, state: "waiting_list", line: "Full. You're on the waiting list.",
+        free = GroupClasses::Page.new(wait.group_class, @user, now: @now).place_free_for?(wait.record)
+        who = wait.record.learner.user_id == @user.id ? "You're" : "#{Copy.first_name(wait.record.learner.name)} is"
+        group_class(wait.group_class, wait.record.learner, state: "waiting_list",
+                    line: free ? "There's a place now. Open the class to take it." : "Full. #{who} on the waiting list.",
                     path: "/g/#{wait.group_class.shared_code}")
       end
 

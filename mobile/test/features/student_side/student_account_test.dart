@@ -679,7 +679,7 @@ void main() {
       );
     });
 
-    testPhone('removes a child after asking, and "Keep it" changes nothing', (
+    testPhone('removes a child after asking; "Keep Ethan" changes nothing', (
       t,
     ) async {
       final app = await _onChildren(
@@ -697,7 +697,7 @@ void main() {
       await _tap(t, find.text('Remove Ethan'));
       expect(find.text('Remove Ethan?'), findsOneWidget);
       expect(find.text('Ethan comes off your list.'), findsOneWidget);
-      await _tap(t, find.text('Keep it'));
+      await _tap(t, find.text('Keep Ethan'));
       expect(app.requestsTo('DELETE', '$_childrenPath/$_ethan'), isEmpty);
       expect(_card(_ethan), findsOneWidget);
 
@@ -728,6 +728,7 @@ void main() {
       );
       await _tap(t, find.text('Remove Tom Lee as a parent'));
       expect(find.text('Remove Tom Lee as a parent?'), findsOneWidget);
+      expect(find.text('Keep Tom Lee'), findsOneWidget);
       expect(
         find.textContaining(
           "Tom Lee can no longer book for Chloe or see the lessons others book for Chloe.",

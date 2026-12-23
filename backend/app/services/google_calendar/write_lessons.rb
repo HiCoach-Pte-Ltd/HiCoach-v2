@@ -36,7 +36,17 @@ module GoogleCalendar
     DELETED = { "deleted" => true }.freeze
 
     def call
-      @token = Access.new(@connection, now: @now).token if @connection.google?
+      return write_or_make_again unless @connection.google?
+
+      Access.new(@connection, now: @now).use do |token|
+        @token = token
+        write_or_make_again
+      end
+    end
+
+    private
+
+    def write_or_make_again
       write
     rescue CalendarGone
       # The coach deleted the whole calendar: it is made again, with every event, and nobody is told.
@@ -45,8 +55,6 @@ module GoogleCalendar
       @connection.update!(hicoach_calendar_id: nil)
       write
     end
-
-    private
 
     def write
       had_calendar = @connection.hicoach_calendar_id.present?
@@ -84,7 +92,8 @@ module GoogleCalendar
     def hicoach_calendar
       return @connection.hicoach_calendar_id if @connection.hicoach_calendar_id.present?
 
-      id = @client.create_calendar(@token, name: NAME, description: ABOUT)
+      # One an earlier run made is used: Google can make it and then fail to answer, or to show it.
+      id = @client.calendars(@token).find(&:hicoach)&.id || @client.create_calendar(@token, name: NAME, description: ABOUT)
       @client.show_calendar(@token, id)
       @connection.update!(hicoach_calendar_id: id)
       id

@@ -342,6 +342,33 @@ closing an account. A larger made-up v1: 23 bookings to come and 24 credit balan
 - **No payout goes out by itself.** A coach adds a bank account and asks for it, and staff approve it.
 - **Somebody with moved credit left can't close their account.** HiCoach says how many hours and with whom.
 
+- **Every coach is asked for a WhatsApp number at their first sign-in**, unless they are also a student whose number moved. It is
+  the first screen, it says who sees the number, and they can't go on without it. They are asked once. That is not a fault:
+  v1's number for a coach doesn't move, so that coaches read who sees it first (asked of Joshua on 23 Dec 2026, P33).
+
+## The first month
+
+The same walk went on to 8 Feb 2027, with three coaches asking for payouts, three students buying packages and staff approving on
+Sundays. Each amount was worked out by hand before the run, and every one came out the same to the cent. Airwallex was a
+stand-in. The jobs that run every few minutes ran in 9 minutes of each hour, the hourly and daily ones at their own minute.
+
+| What happened | By hand and in the run |
+|---|---|
+| Sun 3 Jan, the first payout: two new S$99.99 lessons on 29 and 30 Dec, and nothing for a lesson on moved credit | S$190.78 |
+| Sun 10 Jan: one S$90 lesson on Fri 1 Jan (S$85.76) and a S$810 package paid upfront (S$775.34) | S$861.10 |
+| Four lessons on moved credit, 31 Dec to 21 Jan | S$0 for the coach |
+| A S$340 package for 4 hours, bought by a student with moved credit: the moved credit is used first, then the package. It renews when its last hour is booked, Fri 22 Jan | charged S$340 on buying and S$340 on renewing, once |
+| The first lesson from that package, 28 Jan | S$81.31, paid Sun 31 Jan |
+| 3 unused hours of a new S$300 package end on 30 Jan | S$215.03 for the coach, paid Sun 7 Feb |
+| Moved credit that ended unused: 10 balances | S$0 for the coach, nothing charged |
+
+- **A lesson on Friday can't be paid out that Sunday.** Its money is ready 48 hours after it ends, and a coach asks by Saturday
+  11:59 pm. For a lesson on Fri 1 Jan the first Sunday is 10 Jan. Some coaches will ask why.
+- **Nobody is told that their credit is about to end.** In this run 10 of the 24 moved balances ended by 7 Feb, some within days,
+  and the students heard nothing. In the first week, open Students in the admin panel, pick "With unused credit", look for dates
+  in the next month and write to those people. Staff can give one more time from the student's page, but only before it ends.
+- **A weekly lesson stops after three weeks without a card.** The student and the coach are told each time.
+
 ## What the check's lines mean
 
 | Line | Fails when |
