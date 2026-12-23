@@ -647,6 +647,7 @@ What has to be true first. Each is Claude's to build or yours to decide, not a f
 2. The build number needs nothing from you: Codemagic takes the higher of the two stores' latest numbers and
    adds 1. The version is 2.0.0, above v1's 1.1.3. If a 2.0.0 was ever released to the public, ask Claude to
    raise it first: the App Store doesn't take the same version twice.
+   Every later release needs a higher version too, and Claude raises it: `releases.md`, "Each store release".
 3. **The reviewers' sign-ins.** Both stores need an email and password that work, because a person can't see the
    app without signing in, and new people can only join with Google or Apple. One is a coach with a few lessons
    and a package on sale; the other is a student with those lessons and a chat with that coach. A command makes
