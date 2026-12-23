@@ -432,7 +432,7 @@ class WebChatPagesTest < ActionDispatch::IntegrationTest
       sign_in_as(:daniel)
       get PATH
       assert_response :ok
-      assert_includes response.body, "You read and answer in the HiCoach coach app"
+      assert_includes response.body, "You read and answer in the HiCoach app"
 
       post "#{PATH}/messages", params: { text: "Hello me" }
       assert_redirected_to PATH
