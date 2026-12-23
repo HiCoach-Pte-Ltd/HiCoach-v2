@@ -86,6 +86,26 @@ module Coach
       assert_equal 1, ready("2026-12-27 10:00").size
     end
 
+    test "the Payouts page asks nothing more for each dispute with another coach's student" do
+      remove
+      run_at "2026-12-26 09:00"
+      card = give_card(users(:priya))
+      queries = lambda do
+        count = 0
+        ActiveSupport::Notifications.subscribed(->(*) { count += 1 }, "sql.active_record") { waits("2026-12-27 10:00") }
+        count
+      end
+      queries.call # the first one in a process also reads what the tables look like
+      before = queries.call
+      3.times do |i|
+        payment = CardPayment.create!(lesson: lessons(:mei_nina_completed), payer: users(:priya), payment_card: card, status: "charged", amount_cents: 8000,
+                                      charged_cents: 8000, intent_id: "int_many_#{i}")
+        CardDispute.create!(card_payment: payment, airwallex_id: "dst_many_#{i}", stage: "RFI", status: "REQUIRES_RESPONSE", amount_cents: 8000, opened_at: now)
+      end
+      assert_equal before, queries.call
+      assert_equal 1, ready("2026-12-27 10:00").size
+    end
+
     # A package of S$955 paid upfront: S$915.12 of it is in Daniel's wallet, for 10 hours Sarah hasn't used.
     def sarah_buys_upfront
       travel_to(t("2026-12-01 10:00")) do
