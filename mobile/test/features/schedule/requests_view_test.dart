@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:hi_coach/features/schedule/requests_view.dart';
 import 'package:hi_coach/features/schedule/same_time_stack.dart';
+import 'package:hi_coach/features/schedule/schedule_controller.dart';
 import 'package:hi_coach/features/schedule/schedule_models.dart';
 
 import '../../support/fake_api.dart';
@@ -177,8 +178,18 @@ void main() {
       (<String>[], 'Every Wed confirmed.'),
     ]) {
       testPhone('skipped $skipped', (t) async {
+        final schedule = example('coach_schedule');
+        final requests = example('coach_requests');
         final app = scheduleApp(
-          answerReply: (_) => answered({sarahSeries}, skippedDates: skipped),
+          schedule: schedule,
+          requests: requests,
+          answerReply: (_) {
+            (requests['requests'] as List).removeWhere(
+              (r) => (r as Map)['id'] == sarahSeries,
+            );
+            schedule['requests_waiting'] = 3;
+            return answered({sarahSeries}, waiting: 3, skippedDates: skipped);
+          },
         );
         await openRequests(t, app);
         await t.tap(find.widgetWithText(OutlinedButton, 'Accept every Wed'));
@@ -531,6 +542,27 @@ void main() {
     for (final b in t.widgetList<OutlinedButton>(find.byType(OutlinedButton))) {
       expect(b.onPressed, isNotNull);
     }
+  });
+
+  testPhone('a count that changed elsewhere reads the list again', (t) async {
+    final body = example('coach_requests');
+    final all = List.of(body['requests'] as List);
+    body['requests'] = <Object?>[];
+    final schedule = example('coach_schedule')..['requests_waiting'] = 0;
+    final app = scheduleApp(requests: body, schedule: schedule);
+    await openRequests(t, app);
+    expect(find.text('James Wu'), findsNothing);
+    int reads() => app.requestsTo('GET', '/api/v1/coach/requests').length;
+    final before = reads();
+
+    // They arrive, and Schedule is the first to hear of them.
+    body['requests'] = all;
+    schedule['requests_waiting'] = all.length;
+    app.container.invalidate(scheduleProvider);
+    await t.pumpAndSettle();
+    expect(find.text('James Wu'), findsWidgets);
+    // Once, and not again while the two agree.
+    expect(reads(), before + 1);
   });
 
   testPhone('a request the student took back leaves the list, both counts and '

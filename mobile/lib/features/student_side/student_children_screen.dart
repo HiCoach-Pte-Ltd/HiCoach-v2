@@ -65,31 +65,25 @@ class _StudentChildrenScreenState extends ConsumerState<StudentChildrenScreen> {
       _refusal = null;
     });
     final messenger = ScaffoldMessenger.of(context);
+    final children = ref.read(childrenProvider.notifier);
     try {
-      final notice = await change(ref.read(childrenProvider.notifier));
-      if (!mounted) return;
-      done?.call();
-      if (notice.isNotEmpty) {
-        messenger
-          ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(notice)));
-      }
+      final notice = await keepUntilDone(
+        context,
+        childrenProvider,
+        () => change(children),
+      );
+      if (notice.isNotEmpty) sayNotice(messenger, notice);
+      if (mounted) done?.call();
     } on Object catch (e) {
+      if (saidOnceClosed(this, messenger, e)) return;
       // A 401 is a sign-out the session is already acting on.
-      if (!mounted || (e is ApiError && e.status == 401)) return;
+      if (e is ApiError && e.status == 401) return;
       final message = refusalMessage(e);
       if (at != null && e is ApiError && e.status != 0) {
-        final gone = await ref
-            .read(childrenProvider.notifier)
-            .goneAfterReading(at);
-        if (!mounted) return;
+        final gone = await children.goneAfterReading(at);
         // The child's card has gone, and the refusal can't be said on it.
-        if (gone) {
-          messenger
-            ..hideCurrentSnackBar()
-            ..showSnackBar(SnackBar(content: Text(message)));
-          return;
-        }
+        if (gone) return sayNotice(messenger, message);
+        if (saidOnceClosed(this, messenger, e)) return;
       }
       setState(() => _refusal = (at: at, message: message));
     } finally {

@@ -6,10 +6,10 @@ import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
-import '../../core/api/api_error.dart';
 import '../../core/auth/session_controller.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/hicoach_logo.dart';
+import '../../core/widgets/left_early.dart';
 import '../../core/widgets/sign_out_button.dart';
 import '../../core/widgets/whole_text.dart';
 import '../settings/rates_screen.dart' show SettingsPage;
@@ -74,27 +74,22 @@ class _WhatsappNumberScreenState extends ConsumerState<WhatsappNumberScreen> {
       _error = null;
     });
     final messenger = ScaffoldMessenger.of(context);
+    final edit = widget.edit;
     try {
       await ref
           .read(sessionControllerProvider.notifier)
           .saveWhatsappNumber(_number.text);
-      if (!mounted || !widget.edit) return;
+      if (!edit) return;
       messenger.showSnackBar(
         const SnackBar(content: Text('WhatsApp number saved')),
       );
       // Saving changes the session, which the router reads again. Leaving
       // before it has can bring this screen back (seen from Account).
       await WidgetsBinding.instance.endOfFrame;
-      if (mounted) _leave();
-    } on ApiError catch (e) {
-      if (mounted) setState(() => _error = e.message);
-    } on FormatException {
-      if (mounted) {
-        setState(
-          () =>
-              _error = 'The server sent something the app does not understand.',
-        );
-      }
+      if (stillOpen(this)) _leave();
+    } on Object catch (e) {
+      if (saidOnceClosed(this, messenger, e)) return;
+      setState(() => _error = refusalMessage(e));
     } finally {
       if (mounted) setState(() => _sending = false);
     }

@@ -101,8 +101,10 @@ class Lesson < ApplicationRecord
   # original_starts_at is set only the first time; every move is counted. A series lesson keeps its
   # series_usual_starts_at (the week it belongs to). The row is locked and
   # read again first, so two moves at once cannot both start from the same old time.
-  def move_to!(new_starts_at, new_ends_at)
+  # by: whose answer or change moves it, for the lesson's history.
+  def move_to!(new_starts_at, new_ends_at, by: nil)
     with_lock do
+      @moved_by = by
       update!(starts_at: new_starts_at,
               ends_at: new_ends_at,
               original_starts_at: original_starts_at || starts_at,
@@ -181,7 +183,7 @@ class Lesson < ApplicationRecord
     end
     return unless saved_change_to_starts_at? && status != "cancelled"
 
-    LessonEvent.record!(self, "moved", data: { from: starts_at_before_last_save.iso8601, to: starts_at.iso8601 })
+    LessonEvent.record!(self, "moved", user: @moved_by, data: { from: starts_at_before_last_save.iso8601, to: starts_at.iso8601 })
   end
 
   # Who made a lesson made in its status: the payer asked for a booking; the coach sent a link, or
