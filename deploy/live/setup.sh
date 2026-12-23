@@ -246,7 +246,7 @@ AIRWALLEX_ID="" AIRWALLEX_KEY="" WEBHOOK="" SMTP_USER="" SMTP_PASS=""
 # by the real address, so a mix-up shows here and not on the first lesson.
 ask_airwallex() {
   local answer
-  say "From the REAL Airwallex account, not the sandbox: Account, then Developer, then API keys."
+  say "From the REAL Airwallex account, not the sandbox. How to make the key, and which six boxes to tick: docs/deploy/joshua-steps.md, U."
   while :; do
     typed "Client ID" '^[A-Za-z0-9_-]{10,}$' "it is one line of letters and numbers" || return 0
     AIRWALLEX_ID=$TYPED

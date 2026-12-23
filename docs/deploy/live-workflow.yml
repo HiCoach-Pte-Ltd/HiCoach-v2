@@ -109,8 +109,8 @@ jobs:
           PAYNOW: ${{ vars.LIVE_PAYNOW || '0' }}
           # A secret, not a variable: GitHub prints variables in the log, and the log is public.
           SENTRY_DSN: ${{ secrets.LIVE_SENTRY_DSN }}
-          # Who is told when somebody is reported. A secret too, because it can be a person's own address.
-          REPORTS_EMAIL: ${{ secrets.LIVE_REPORTS_EMAIL || 'hello@hicoach.app' }}
+          # Who is told when somebody is reported, if not hello@hicoach.app. A secret too, because it can be a person's own address.
+          REPORTS_EMAIL: ${{ secrets.LIVE_REPORTS_EMAIL }}
         run: |
           for name in GOOGLE_CLIENT_IDS GOOGLE_WEB_CLIENT_ID APPLE_CLIENT_IDS APPLE_WEB_CLIENT_ID FCM_PROJECT; do
             [ -n "${!name}" ] || { echo "::error::STAGING_$name is empty, and so is LIVE_$name. Add one of them (docs/deploy/staging.md, steps 4 and 12)."; exit 1; }
@@ -126,9 +126,10 @@ jobs:
           settings="$settings|CORS_ORIGINS=https://coach.hicoach.app,https://hicoach-coach.web.app|LOAD_BALANCER_IPS=$address"
           settings="$settings|GOOGLE_CLIENT_IDS=$GOOGLE_CLIENT_IDS|GOOGLE_WEB_CLIENT_ID=$GOOGLE_WEB_CLIENT_ID"
           settings="$settings|APPLE_CLIENT_IDS=$APPLE_CLIENT_IDS|APPLE_WEB_CLIENT_ID=$APPLE_WEB_CLIENT_ID"
-          settings="$settings|MEDIA_BUCKET=hicoach-live-media|MEDIA_SIGNER=$RUN_ACCOUNT|FCM_PROJECT=$FCM_PROJECT|REPORTS_EMAIL=$REPORTS_EMAIL"
+          settings="$settings|MEDIA_BUCKET=hicoach-live-media|MEDIA_SIGNER=$RUN_ACCOUNT|FCM_PROJECT=$FCM_PROJECT"
           settings="$settings|AIRWALLEX_LIVE=1|AIRWALLEX_APPLE_PAY=$APPLE_PAY|AIRWALLEX_GOOGLE_PAY=$GOOGLE_PAY|AIRWALLEX_PAYNOW=$PAYNOW"
           [ -z "$SENTRY_DSN" ] || settings="$settings|SENTRY_DSN=$SENTRY_DSN"
+          [ -z "$REPORTS_EMAIL" ] || settings="$settings|REPORTS_EMAIL=$REPORTS_EMAIL"
 
           gcloud secrets list --project "$PROJECT" --format 'value(name.basename())' > there.txt
           gcloud run worker-pools list --project "$PROJECT" --region "$REGION" --format json > pools.json

@@ -59,7 +59,8 @@ replaces a key. If it stops at the same place twice, copy the last ten lines to 
 
 Have ready, from the **real** Airwallex account and not the sandbox:
 
-- the **Client ID** and **API key** (**Account → Developer → API keys**);
+- the **Client ID** and **API key**, made as in `joshua-steps.md`, U. It says which six boxes to tick: Airwallex no longer makes a key that
+  may do everything, and a forgotten box stops cards or payouts;
 - the **secret key** of a webhook, made as in `staging.md`, step 9, with the address `https://api.hicoach.app/webhooks/airwallex` and the same
   events. That address doesn't answer yet. If Airwallex won't take it for that reason, leave this one for step 4 **(not checked)**.
 
@@ -307,6 +308,7 @@ What that means between the first release and the night:
 | The jobs stop: no charges, no notices | "HiCoach: the jobs have stopped" | 10 minutes |
 | Something fails while the site carries on | "HiCoach: something failed". Copy the line to Claude (`joshua-steps.md`, L, with the project `hicoach-live`) | A minute, then hourly at most |
 | The database has more than 185 of its 200 connections open for 5 minutes, its disk is over 80% full, or it is over 90% busy for 15 minutes | One alert for each | 10 to 20 minutes |
+| Somebody reports a chat, a coach or a review | An email to hello@hicoach.app, with a link (`docs/staff-handbook.md`, section 8) | 15 minutes |
 | The app or a page crashes | Sentry, once it is on (`joshua-steps.md`, N) | A minute |
 | The month's bill reaches half, 90% or all of US$250 | Google's billing. It only tells you; it stops nothing | A day |
 
@@ -481,7 +483,8 @@ from: `releases.md`, "Going back to an older server".
 
 **When not to go back.** A version can also start to keep something the one before can't read. From the release that keeps money Airwallex took
 early as credit (pull request #899), the older version breaks once one student has such credit: their Home doesn't open, and once some of it is
-used, **the job that charges lessons stops at that lesson and the ones after it aren't charged**. So don't go back past that release. Leave the new version
+used, **the job that charges lessons stops at that lesson and the ones after it aren't charged**. So don't go back past that release (`bad-days.md`, "A release goes wrong",
+names the oldest version that is safe). Leave the new version
 running, tell Claude what is wrong, and release a fix. If you did go back, release the newer version again: the lessons that waited are then charged.
 
 **Data was damaged, not the site.** Tell Claude first. Going back to a point in time makes a new database beside the old one (as `restore-test` does,
@@ -629,7 +632,7 @@ needed one missing doesn't start, and says which ("What may go wrong").
 | `live-devise-jwt-secret-key` | `DEVISE_JWT_SECRET_KEY` | Made |
 | `live-ar-primary-key`, `live-ar-deterministic-key`, `live-ar-key-derivation-salt` | `ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY`, `ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY`, `ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT` | Made. **Never change or delete these three**: without them nobody's calendar connection can be read, and HiCoach can't end Sign in with Apple for somebody who closes their account. Bank details aren't here: Airwallex keeps them |
 | `live-google-maps-api-key` | `GOOGLE_MAPS_API_KEY` | Made: a new key, only for place search and travel distance |
-| `live-airwallex-client-id`, `live-airwallex-api-key` | `AIRWALLEX_CLIENT_ID`, `AIRWALLEX_API_KEY` | You: the real Airwallex account, **Account → Developer → API keys** |
+| `live-airwallex-client-id`, `live-airwallex-api-key` | `AIRWALLEX_CLIENT_ID`, `AIRWALLEX_API_KEY` | You: the real Airwallex account. `joshua-steps.md`, U, has the six boxes to tick |
 | `live-airwallex-webhook-secret` | `AIRWALLEX_WEBHOOK_SECRET` | You: the real account's webhook (step 1). Until then a made-up one stands in, so that the server can start; the jobs can't go on with it |
 | `live-smtp-address`, `live-smtp-username`, `live-smtp-password` | `SMTP_ADDRESS`, `SMTP_USERNAME`, `SMTP_PASSWORD` | Copied from the test site's (`staging.md`, step 10). If it has none, the script asks you. Both sites send as hicoach.app from one Amazon account, so a second login would protect nothing more |
 | `live-review-coach-password`, `live-review-student-password` | `REVIEW_COACH_PASSWORD`, `REVIEW_STUDENT_PASSWORD` | Made. You read them in Secret Manager for the stores' forms (`joshua-steps.md`, O, item 3) |
@@ -656,11 +659,11 @@ variable, and a `LIVE_` one of the same name replaces it.
 | `FCM_PROJECT` | The test site's: the phone apps are built with it |
 | `GOOGLE_CLIENT_IDS`, `GOOGLE_WEB_CLIENT_ID` | The test site's own: the phone apps sign in with that web client, so a new one would be refused |
 | `APPLE_CLIENT_IDS`, `APPLE_WEB_CLIENT_ID` | The test site's: `com.app.hiCoach` and the Services ID; the Services ID |
-| `REPORTS_EMAIL` | Where HiCoach writes when a chat, a coach or a review is reported (#1280). `hello@hicoach.app`, and you needn't do anything. For another address: a GitHub **secret** named `LIVE_REPORTS_EMAIL`, made as in the next row |
+| `REPORTS_EMAIL` | Left out: when a chat, a coach's profile or a review is reported, HiCoach emails hello@hicoach.app, at most every 15 minutes, with no names. **Somebody must read that mailbox every day.** For another address, or two with a comma between them: a GitHub **secret** named `LIVE_REPORTS_EMAIL`, made as in the next row |
 | `SENTRY_DSN` | The same as the test site's, once the privacy policy says so (`joshua-steps.md`, N). In GitHub as a **secret**, never a variable, because the log is public: **Settings → Secrets and variables → Actions → Secrets → New repository secret**, name `LIVE_SENTRY_DSN` |
 
 Left alone, because the code's own value is right: `COACH_APP_URL`, `EMAIL_FROM`, `SMTP_PORT`, `STAFF_GOOGLE_DOMAIN`,
-`RAILS_LOG_LEVEL`, `RAILS_MAX_THREADS`, `JOB_CONCURRENCY`, `WEB_CONCURRENCY`, `PIDFILE`, `BUNDLE_GEMFILE`. The jobs worker sets `JOBS_WORKER` for itself. Google sets `PORT` and `K_REVISION`.
+`RAILS_LOG_LEVEL`, `RAILS_MAX_THREADS`, `JOB_CONCURRENCY`, `WEB_CONCURRENCY`, `PIDFILE`, `BUNDLE_GEMFILE`. The jobs worker sets `JOBS_WORKER` for itself, and the web server `WEB_SERVER`. Google sets `PORT` and `K_REVISION`.
 
 Used by one command only, never by the server: `EMAIL` (`live.sh staff`); `WRITE`, `MONEY_ROWS`, `PEOPLE`, `SETTLED`, `V1_CARDS_LIST`, `V1_FILES_DIR`, `V1_TEST_ACCOUNTS` and
 `DISABLE_DATABASE_ENVIRONMENT_CHECK` (the import and the emptying); `ONLY_IF_MISSING` (the test site's sample week).
