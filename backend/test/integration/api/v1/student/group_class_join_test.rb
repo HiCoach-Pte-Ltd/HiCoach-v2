@@ -213,9 +213,12 @@ class StudentGroupClassJoinTest < ActionDispatch::IntegrationTest
         2.times.map { post(at, params: { intent_id: intent }, headers: headers, as: :json) && [ response.status, body ] }.uniq.sole
       end
       # The first is held, and nobody has joined yet: the app goes on to the second's approval.
-      assert_equal [ 200, { "done" => true, "next" => { "api_path" => second } } ], approve.call(first)
+      status, answer = approve.call(first)
+      assert_equal [ 200, true, { "api_path" => second } ], [ status, *answer.values_at("done", "next") ]
+      assert_match(/\APayment for .* approved\. S\$60 is held on your card, not taken\.\z/, answer["notice"])
       assert_equal 1, group_class.reload.joined
-      assert_equal [ 200, { "done" => true } ], approve.call(second)
+      status, answer = approve.call(second)
+      assert_equal [ 200, true, nil ], [ status, *answer.values_at("done", "next") ]
       assert_equal 3, group_class.reload.joined
       assert_equal [ 6000, 6000 ], fake.held.map(&:last)
     end
