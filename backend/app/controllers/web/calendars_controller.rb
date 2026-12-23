@@ -27,8 +27,7 @@ module Web
 
     # POST /account/calendar/disconnect
     def disconnect
-      GoogleCalendar::Disconnect.new(current_user).call
-      flash[:notice] = ::Student::CalendarPage::DISCONNECTED
+      flash[:notice] = ::Student::CalendarPage::DISCONNECTED.fetch(GoogleCalendar::Disconnect.new(current_user).call)
       redirect_to PATH
     end
 

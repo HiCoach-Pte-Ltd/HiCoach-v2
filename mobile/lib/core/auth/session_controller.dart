@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
 import '../api/api_error.dart';
+import '../models/short_name.dart';
 import '../push/push_devices.dart';
 
 /// The two sides of the app: the coach's screens, and those of a student or
@@ -49,7 +50,7 @@ class User {
   final bool nameNeeded;
 
   /// "Lisa" for "Lisa Moh", to greet them with.
-  String get firstName => name.trim().split(' ').first;
+  String get firstName => shortName(name);
 }
 
 /// Google sign-in found an existing HiCoach login with this email that Google

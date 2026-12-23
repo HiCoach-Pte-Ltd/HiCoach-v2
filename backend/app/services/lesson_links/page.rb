@@ -99,7 +99,7 @@ module LessonLinks
         other_account: "#{coach_first_name} sent this lesson to another HiCoach account. Sign out, then sign in with " \
                        "the account it was sent to.",
         booked: "Sign in with the account that booked it to see the details.",
-        taken: "Someone else booked this time before it was confirmed. Pick a new time on #{coach_first_name}'s " \
+        taken: "This time was taken before it was confirmed. Pick a new time on #{coach_first_name}'s " \
                "booking page.",
         expired: "It wasn't confirmed before the lesson's end. Ask #{coach_first_name} for a new link.",
         declined: declined_intro,
@@ -158,6 +158,12 @@ module LessonLinks
       return [] unless state == :cancelled && mine? && @link.recurring_series
 
       @still_booked ||= @link.recurring_series.lessons.where(status: "confirmed").where("ends_at > ?", @now).order(:starts_at).to_a
+    end
+
+    # The page of a lesson this login accepted here and that was cancelled since: it has the reason and what
+    # became of the money. A weekly lesson's page says what is still booked instead.
+    def cancelled_lesson_path
+      "/home/lessons/#{@lesson.id}" if state == :cancelled && @user && @link.claimed_by_id == @user.id && !@link.recurring_series
     end
 
     # The court or meeting point (it can be a home's unit number) is for the people the link is for, once signed in:
