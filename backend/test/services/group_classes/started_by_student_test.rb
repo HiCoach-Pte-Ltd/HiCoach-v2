@@ -142,6 +142,26 @@ class GroupClasses::StartedByStudentTest < ActiveSupport::TestCase
     end
   end
 
+  test "a distance charge that doesn't split evenly is rounded up to the cent for each of the three" do
+    coach.update!(surcharge_tiers: [ { "km" => 5, "cents" => 1000 } ])
+    with_payments do
+      made = start_class(place_charge_cents: 1000)
+      join(made, :priya, :sarah_koh)
+      run_job(t("2026-12-16 08:00"))
+      assert_equal({ "Marcus Tan" => 5334, "Priya Lim" => 5334, "Sarah Koh" => 5334 }, charged(made))
+    end
+  end
+
+  test "a new fee that starts after Marcus asked isn't taken from the class Daniel makes of it" do
+    with_payments do
+      lesson = book.lessons.sole
+      fee = lesson.fee
+      Fee.create!(**Fees::FIRST, flat_cents: 2 * fee.flat_cents, starts_at: now + 1.hour)
+      travel_to(now + 2.hours) { Requests::AcceptBooking.new(coach, lesson, now: now + 2.hours).call }
+      assert_equal fee, lesson.reload.group_class.fee
+    end
+  end
+
   test "Marcus's lesson credit isn't kept for a class" do
     give_credit(users(:marcus), 120)
     assert_equal 0, book.lessons.sole.reload.reserved_credit_minutes
