@@ -67,14 +67,16 @@ module GroupClasses
     end
 
     # What the student is told once it is done, on hicoach.app and in the app: "The place is cancelled. Daniel
-    # has been told." left: the places call gave up.
+    # has been told." The second sentence is left out when the class's page, which shows under it, says it
+    # already: the family still has a place. left: the places call gave up.
     def notice(left)
       what =
         if @learner_id == @class.started_by_id then started_class_notice(left)
         elsif @scope == "every_week" then "The entire series is cancelled."
         else "The place is cancelled."
         end
-      "#{what} #{Copy.first_name(@coach.user.name)} has been told."
+      told = "#{Copy.first_name(@coach.user.name)} has been told."
+      Page.new(@class, @user, now: @now).intro.to_s.include?(told) ? what : "#{what} #{told}"
     end
 
     private

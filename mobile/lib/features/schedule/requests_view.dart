@@ -140,6 +140,9 @@ class _RequestCardListState extends ConsumerState<RequestCardList> {
         _picked.remove(request.id);
       });
     }
+    if (accept && result.ok) {
+      await lessonReadAgain(container, request.lesson.id);
+    }
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(result.message)));
