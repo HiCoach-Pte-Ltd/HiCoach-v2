@@ -277,16 +277,21 @@ class _NoteBoxState extends ConsumerState<_NoteBox>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          TextField(
-            controller: _text,
-            onChanged: (_) => setState(() {}),
-            minLines: 4,
-            maxLines: 10,
-            maxLength: 2000,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: InputDecoration(
-              hintText: 'Add a note about ${widget.name}. Only you see it.',
-              counterText: '',
+          // The box's name for a screen reader once there are words in it: the
+          // example text, read until then, is gone.
+          Semantics(
+            label: _text.text.isEmpty ? null : 'Your note about ${widget.name}',
+            child: TextField(
+              controller: _text,
+              onChanged: (_) => setState(() {}),
+              minLines: 4,
+              maxLines: 10,
+              maxLength: 2000,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: InputDecoration(
+                hintText: 'Add a note about ${widget.name}. Only you see it.',
+                counterText: '',
+              ),
             ),
           ),
           const SizedBox(height: HiCoachShape.space8),
