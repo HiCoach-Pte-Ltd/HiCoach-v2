@@ -681,11 +681,15 @@ module Copy
 
   # "Lisa" from "Lisa Moh"; "the student" for a lesson link's "New student", which is a placeholder
   # and not a name (issue #258). A sentence that may start with it goes through Copy.sentences.
+  # A title keeps the word after it: "Mrs Lee" from "Mrs Lee Hui Min" (short_name.dart does the same).
   def self.first_name(name)
     return "the student" if name == LessonLinks::Create::NEW_STUDENT
 
-    name.to_s.split.first
+    words = name.to_s.split
+    words.first&.match?(TITLE) ? words.first(2).join(" ") : words.first
   end
+
+  TITLE = /\A(mr|mrs|ms|miss|mdm|madam|dr|prof|coach|uncle|auntie|aunty)\.?\z/i
 
   # Starts each sentence with a capital: "the student isn't charged. the hold…" reads
   # "The student isn't charged. The hold…". A name that opens a sentence is already capitalised.

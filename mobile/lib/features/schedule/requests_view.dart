@@ -12,6 +12,7 @@ import '../../core/layout/wide_layout.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/models/line_names.dart';
+import '../../core/models/short_name.dart';
 import '../../core/push/lock_screen.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/empty_state_card.dart';
@@ -257,8 +258,6 @@ List<List<CoachRequest>> sameTimeStacks(List<CoachRequest> requests) {
   return items;
 }
 
-String _firstName(String name) => name.trim().split(RegExp(r'\s+')).first;
-
 class _RequestCard extends StatelessWidget {
   const _RequestCard({
     super.key,
@@ -315,8 +314,8 @@ class _RequestCard extends StatelessWidget {
   /// Priya and show your other open times."
   String get _sameTime {
     final others = request.alsoRequestedBy;
-    final first = _firstName(request.lesson.learnerName);
-    final whom = others.length == 1 ? _firstName(others.first) : 'them';
+    final first = shortName(request.lesson.learnerName);
+    final whom = others.length == 1 ? shortName(others.first) : 'them';
     return '${joinNames([for (final o in others) nameOf(o)])} also asked for '
         'this time. If you accept '
         "$first, we'll inform $whom and show your other open times.";
@@ -330,7 +329,7 @@ class _RequestCard extends StatelessWidget {
     final age = lesson.learnerAge;
     // Who wrote the note and offered the times: a child's parent, not the
     // child.
-    final asker = _firstName(lesson.payerName ?? lesson.learnerName);
+    final asker = shortName(lesson.payerName ?? lesson.learnerName);
     final start = SgFormat.toSingapore(lesson.startsAt);
     final large = HcLayout.largeTextOf(context);
     final length = SgFormat.length(lesson.duration);

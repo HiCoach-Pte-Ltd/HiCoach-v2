@@ -1553,6 +1553,7 @@ Slice 2's open questions (Decided, 7 Dec 2026; numbers as in the slice 2 handove
 - A lesson that overlaps a holiday at all is inside it and is cancelled, including one that runs past midnight into the holiday's first day (11:30 pm to 12:30 am).
 - Lines that say who was told name the person who gets the message. For a child's lesson that is the parent: "Lisa is told", not "Chloe is told".
 - First names are used in these lines; when two people in one line share a first name, full names are used ("Sarah Koh and Sarah Chen aren't charged").
+- A name typed with a title keeps the word after it, everywhere a first name is used, in the invitation on WhatsApp, notices and screens: "Mrs Lee" for "Mrs Lee Hui Min", "Mr Ong", "Mdm Goh" (Mr, Mrs, Ms, Miss, Mdm, Madam, Dr, Prof, Coach, Uncle, Auntie). It used to be "Hi Mrs,". Recommended: Claude's choice, 23 Dec 2026.
 
 Hosting (Decided, 7 Dec 2026):
 

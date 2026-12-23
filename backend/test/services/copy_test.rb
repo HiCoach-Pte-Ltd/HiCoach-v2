@@ -34,6 +34,13 @@ class CopyTest < ActiveSupport::TestCase
     assert_equal [ "Priya", "Chloe" ], [ Copy.first_name("Priya Lim"), Copy.first_name("Chloe") ]
   end
 
+  # An older person's name is often typed the way they are called.
+  test "a title keeps the name after it" do
+    assert_equal [ "Mrs Lee", "mr. Ong", "Mdm Goh", "Mr", "Drew" ],
+                 [ "Mrs Lee Hui Min", "mr. Ong", "Mdm Goh", "Mr", "Drew Tan" ].map { Copy.first_name(_1) }
+    assert_equal({ "Mrs Lee" => "Mrs Lee", "Mrs Goh Siew Eng" => "Mrs Goh" }, Copy.line_names([ "Mrs Lee", "Mrs Goh Siew Eng" ]))
+  end
+
   test "a lesson link's \"New student\" is the student, not someone called New" do
     assert_equal "the student", Copy.first_name("New student")
   end
