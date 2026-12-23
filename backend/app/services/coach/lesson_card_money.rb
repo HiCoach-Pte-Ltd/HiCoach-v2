@@ -139,7 +139,8 @@ module Coach
       cancellation = @lesson.cancellation
       return after_the_end if cancellation&.charged?
 
-      Money.new(state: :not_charged, note: (:hold_failed if cancellation&.reason == "failed_hold"))
+      failed = cancellation&.reason == "failed_hold"
+      Money.new(state: :not_charged, note: (cancellation.out_of_reach? ? :out_of_reach : :hold_failed if failed))
     end
   end
 end

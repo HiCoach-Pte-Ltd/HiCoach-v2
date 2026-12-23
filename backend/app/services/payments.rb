@@ -60,6 +60,11 @@ module Payments
     end
   end
 
+  # Airwallex gave no answer about the card at all: no connection, its own fault (5xx), too many requests, an
+  # unreadable answer, or HiCoach's key refused. So nothing is wrong with the card, which a plain Unavailable (a saved card's permission that no longer
+  # works, say) can't promise.
+  class OutOfReach < Unavailable; end
+
   # HiCoach won't ask Airwallex: the payer's account is switched off, and no card of a switched-off
   # account is held or charged (Joshua, 12 Dec 2026; Identity::Access.check_payer!). It is an
   # Unavailable, so everything that leaves a hold or a charge for its next run when Airwallex can't be

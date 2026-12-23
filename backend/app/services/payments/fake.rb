@@ -245,7 +245,7 @@ module Payments
     private
 
     def check!
-      raise Unavailable, "down" if @down
+      raise OutOfReach, "down" if @down
     end
   end
 end
