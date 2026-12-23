@@ -73,6 +73,7 @@ Map<String, dynamic> userJson({
   List<String> sides = const ['coach'],
   String? whatsappNumber = '+6591234567',
   bool nameNeeded = false,
+  Map<String, dynamic>? parentQuestion,
 }) => {
   'id': 'u1',
   'name': 'Mei Tan',
@@ -80,6 +81,7 @@ Map<String, dynamic> userJson({
   'sides': sides,
   'whatsapp_number': whatsappNumber,
   'name_needed': nameNeeded,
+  'parent_question': parentQuestion,
 };
 
 Map<String, dynamic> sessionJson({List<String> sides = const ['coach']}) => {

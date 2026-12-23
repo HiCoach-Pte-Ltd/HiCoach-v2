@@ -1151,8 +1151,16 @@ Sign-in (Decided): new students sign up with Google or Apple only, on both the w
 The youngest age for having your own sign-in is 18 (Decided, Joshua, 23 Dec 2026: "Yes, make it 18"; not built yet). A child under 18 takes lessons only through a parent's account. Not decided yet:
 
 - How HiCoach asks for or checks a person's age when they sign up. Today it asks nobody.
-- What happens to students under 18 who have their own login in the old app. The import moves them like anyone else today. They need to come under a parent's account, and the way to do that isn't chosen.
 - The words in the terms, which name no age.
+
+The old app's students under 18 who have their own login (question Q16): the login becomes the parent's.
+
+- The import moves them like anyone else and marks the login. The birth date isn't kept. At the first sign-in, in the app and on hicoach.app, HiCoach asks for a parent before anything else: "This becomes a parent's account". The parent types their name and ticks "I'm Tom Lee's parent, and I'm 18 or over".
+- The login is then the parent's, with the parent's name, and the student becomes a child under it. Lessons, credit, the card and the chats stay as they are. The child stops using the login.
+- Some are a parent who typed the child's birthday. They answer the same question, and can change the child's name under "Your children".
+- Staff help anyone who says no: the question has "Message HiCoach", and the student's page in the admin panel has "They are 18 or over", which stops the question. "Sign out" is the other way out.
+- A coach under 18 isn't asked, because the login holds their coaching too. The import counts them, and staff write to them.
+- The words, and that a coach isn't asked, are Recommended: Claude's choice, 23 Dec 2026.
 
 Limits on passwords, messages and uploads. Each line is Recommended: Claude's choice, 23 Dec 2026:
 

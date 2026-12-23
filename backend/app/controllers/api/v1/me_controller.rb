@@ -20,6 +20,14 @@ module Api
         render json: { user: user_json(current_user) }
       end
 
+      # POST /api/v1/me/parent {name, adult}: the answer to `parent_question` (Identity::ParentTakesOver).
+      def parent
+        ::Identity::ParentTakesOver.call(current_user, name: params[:name], adult: params[:adult] == true)
+        render json: { user: user_json(current_user) }
+      rescue ::Requests::Refused => e
+        render_error :unprocessable_entity, e.code, e.message
+      end
+
       private
 
       def update_name

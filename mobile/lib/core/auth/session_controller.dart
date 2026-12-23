@@ -18,6 +18,7 @@ class User {
     required this.sides,
     this.whatsappNumber,
     this.nameNeeded = false,
+    this.parentQuestion,
   });
 
   factory User.fromJson(Map<String, dynamic> json) => User(
@@ -29,6 +30,10 @@ class User {
     ],
     whatsappNumber: json['whatsapp_number'] as String?,
     nameNeeded: json['name_needed'] == true,
+    parentQuestion: switch (json['parent_question']) {
+      final Map<String, dynamic> ask => ParentQuestion.fromJson(ask),
+      _ => null,
+    },
   );
 
   final String id;
@@ -48,8 +53,48 @@ class User {
   /// server that doesn't send it asks nothing.
   final bool nameNeeded;
 
+  /// Asked first of one of the old app's students under 18: a parent takes
+  /// the login over. Null when there is nothing to ask.
+  final ParentQuestion? parentQuestion;
+
   /// "Lisa" for "Lisa Moh", to greet them with.
   String get firstName => name.trim().split(' ').first;
+}
+
+/// The question that hands the login of a student under 18 to a parent, in
+/// the server's words (docs/requirements.md, "Sign-in").
+class ParentQuestion {
+  const ParentQuestion({
+    required this.title,
+    required this.lines,
+    required this.tick,
+    required this.helpLine,
+    required this.helpLabel,
+    required this.helpUrl,
+  });
+
+  factory ParentQuestion.fromJson(Map<String, dynamic> json) {
+    final help = json['help'] as Map<String, dynamic>;
+    return ParentQuestion(
+      title: json['title'] as String,
+      lines: (json['lines'] as List).cast<String>(),
+      tick: json['tick'] as String,
+      helpLine: help['line'] as String,
+      helpLabel: help['label'] as String,
+      helpUrl: Uri.parse(help['url'] as String),
+    );
+  }
+
+  final String title;
+  final List<String> lines;
+
+  /// Beside the box to tick.
+  final String tick;
+
+  /// The way to HiCoach's staff, on WhatsApp.
+  final String helpLine;
+  final String helpLabel;
+  final Uri helpUrl;
 }
 
 /// Google sign-in found an existing HiCoach login with this email that Google
@@ -424,6 +469,20 @@ class SessionController extends Notifier<SessionState> {
     final answer = await ref
         .read(apiClientProvider)
         .patch('/api/v1/me', body: {'name': typed.trim()});
+    await _changed(answer);
+  }
+
+  /// A parent, by the name [typed], takes over the login of a student under
+  /// 18, having ticked that they are 18 or over ([User.parentQuestion]).
+  /// Throws [ApiError] (`invalid_name`).
+  Future<void> takeOverAsParent(String typed) async {
+    final answer = await ref
+        .read(apiClientProvider)
+        .post('/api/v1/me/parent', body: {'name': typed.trim(), 'adult': true});
+    await _changed(answer);
+  }
+
+  Future<void> _changed(Map<String, dynamic> answer) async {
     final user = await _keepLogin(answer);
     final now = state;
     if (now is SignedIn) state = SignedIn(user, last: now.side);

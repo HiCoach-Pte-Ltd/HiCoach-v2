@@ -69,7 +69,6 @@ works, for the ones that have a recommendation.
 
 | Number | The question | Recommended |
 |---|---|---|
-| Q16 | The old app's students under 18 who have their own login: how do they come under a parent? | The login becomes the parent's |
 | M133 | A moved student with no card, whose first lesson is more than 20 days after the move, is never asked for one: ask them too? | Yes |
 | M116 | Keep moved lessons in the first 48 hours, not only 24, when there is no card? | Yes |
 | M114, M115 | A lesson under way at the move, and one whose payment can't be told | Staff settle the few by hand |
@@ -882,6 +881,7 @@ Nothing is waiting here now.
      can sign in or book, and staff chase the ones with lessons or credit.
   3. Staff write to each family before the move. Whoever doesn't answer isn't moved.
   Recommended: 1. Nobody loses a lesson, and it is the least work for families and staff.
+  Answered: 1, as recommended. Built.
 - **Q15. Four rules that your staff will need in writing.** The staff handbook leaves these open: how to judge when a coach and
   a student disagree; when HiCoach pays for a student who doesn't; what gets an account switched off; and what to do with
   a copy of an identity card that somebody sends in. Shall Claude draft them for you to change? Recommended: yes for the

@@ -89,7 +89,7 @@ class Api::V1::SessionsTest < ActionDispatch::IntegrationTest
     get "/api/v1/me", headers: bearer(sign_in(:daniel))
     assert_response :success
     assert_equal({ "id" => users(:daniel).id, "name" => "Daniel Reyes", "roles" => [ "coach" ], "sides" => [ "coach" ], "whatsapp_number" => "+6591230001",
-                   "name_needed" => false },
+                   "name_needed" => false, "parent_question" => nil },
                  response.parsed_body["user"])
   end
 
