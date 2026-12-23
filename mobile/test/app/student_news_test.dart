@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/auth/session_controller.dart';
+import 'package:hi_coach/features/notices/notices.dart';
 
 import '../support/fake_api.dart';
 import '../support/parse_example.dart';
@@ -206,6 +207,21 @@ void main() {
     mark = 'two';
     await aMinute(t);
     expect(asked(app, '$_api/lessons/$_lesson'), screen + 1);
+  });
+
+  testWidgets('news already heard of waits for a connection too', (t) async {
+    final app = await open(t, Routes.studentLesson(_lesson));
+    final before = asked(app, '$_api/lessons/$_lesson');
+    mark = 'two';
+    // As the bell does when a Home opens.
+    unawaited(app.container.read(unreadNoticesProvider.notifier).refresh());
+    await t.pumpAndSettle();
+    mark = null;
+    await aMinute(t);
+    expect(asked(app, '$_api/lessons/$_lesson'), before);
+    mark = 'two';
+    await aMinute(t);
+    expect(asked(app, '$_api/lessons/$_lesson'), before + 1);
   });
 
   testWidgets('a phone, which has push, does not ask', (t) async {

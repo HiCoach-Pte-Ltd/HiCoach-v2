@@ -92,7 +92,8 @@ class _AppFrameState extends ConsumerState<AppFrame>
   /// A coach's app hears it with the requests (RequestsAlarm).
   Future<void> _lookForNews() async {
     if (_wasHidden || !_isStudent(ref.read(sessionControllerProvider))) return;
-    await ref.read(unreadNoticesProvider.notifier).refresh();
+    // Not read: the next minute tries again.
+    if (!await ref.read(unreadNoticesProvider.notifier).refresh()) return;
     if (!mounted || !_isStudent(ref.read(sessionControllerProvider))) return;
     final news = ref.read(newsProvider.notifier);
     if (!news.waiting) return;
