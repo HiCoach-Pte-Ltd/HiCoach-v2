@@ -34,7 +34,7 @@ void main() {
     expect(notice.fullScreen, isTrue);
 
     final android = androidDetailsFor(notice);
-    expect(android.channelId, 'requests');
+    expect(android.channelId, 'hicoach_requests');
     expect(android.channelName, 'Requests and alarms');
     expect(android.fullScreenIntent, isTrue);
     // No category: "alarm", "reminder" and "event" go through Do Not
@@ -107,7 +107,7 @@ void main() {
       expect(tried, hasLength(2));
       expect(tried.first.$2.fullScreenIntent, isTrue);
       expect(tried.last.$2.fullScreenIntent, isFalse);
-      expect(tried.last.$2.channelId, 'requests');
+      expect(tried.last.$2.channelId, 'hicoach_requests');
       expect(tried.last.$1, tried.first.$1);
 
       var calls = 0;

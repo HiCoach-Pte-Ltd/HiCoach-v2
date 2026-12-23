@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/app.dart';
+import 'package:hi_coach/app/app_line.dart';
 import 'package:hi_coach/app/install_referrer.dart';
 import 'package:hi_coach/app/providers.dart';
 import 'package:hi_coach/app/update_required.dart';
@@ -262,6 +263,8 @@ class TestApp {
   }
 
   late final ProviderContainer container = ProviderContainer(
+    observers: const [UnreadableAnswers()],
+    retry: retryLoading,
     overrides: [
       tokenStoreProvider.overrideWithValue(tokens),
       lastSideStoreProvider.overrideWithValue(lastSide),
