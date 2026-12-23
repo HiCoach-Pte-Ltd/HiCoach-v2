@@ -156,6 +156,8 @@ class _YourNameScreenState extends ConsumerState<YourNameScreen> {
         ),
         const SizedBox(height: HiCoachShape.space24),
         _box(),
+        // With the keyboard up the Spacer has nothing left.
+        const SizedBox(height: HiCoachShape.space24),
         const Spacer(),
         _button('Continue'),
         const SizedBox(height: HiCoachShape.space12),

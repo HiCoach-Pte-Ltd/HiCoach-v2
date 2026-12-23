@@ -23,6 +23,7 @@ module Student
           empty_line: (@view.empty_line if messages.empty?), blocked: blocked, blocked_line: @view.blocked_line,
           # The menu's "Block" row: not for a coach who closed their account, where there is nobody to block.
           can_block: !@view.closed?,
+          can_book: @view.can_book?,
           can_write: writer && blocked.nil?, write_line: (Copy.refusal("number_needed") unless writer),
           # hicoach.app shows it under the box to write in.
           whatsapp_url: (@view.whatsapp_url if writer && blocked.nil?),
@@ -34,7 +35,7 @@ module Student
       # A card's button opens the lesson link (code, for the app's own page) or hicoach.app (web_url).
       def message(row)
         card = row.card&.merge(code: (row.link_code if row.card[:url]), web_url: row.card[:url])
-        { id: row.id, text: row.text, sent_by: row.sent_by, mine: row.mine, from: row.from,
+        { id: row.id, text: row.text, parts: row.parts, sent_by: row.sent_by, mine: row.mine, from: row.from,
           sent_at: row.sent_at.in_time_zone.iso8601, time: row.time, day: row.day, seen: row.seen, card: card }
       end
     end

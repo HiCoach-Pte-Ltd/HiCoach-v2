@@ -630,16 +630,16 @@ run_import_job() {
 # One step of the import on the live server (docs/deploy/live.md, "The night"): the code the live web server runs, on the
 # live database, as an account of its own. It is given no key for email, push, maps or calendars, and Airwallex's only
 # for the moved cards, which it asks Airwallex about. No contact is replaced: these are the real people.
-#   empty [n]   bin/rails v1:empty           empties v2, only when nothing unexpected is there (Import::V1::Emptying).
-#                                            n: the rows of money it named, once each is known to be a test. A backup is
-#                                            made first.
+#   empty       bin/rails v1:empty           empties v2, only when nothing unexpected is there (Import::V1::Emptying). A
+#                                            backup is made first. What it named is given back once each was looked at:
+#                                            empty rows=42 people=1 settled=int_a,int_b
 #   cards-dry, cards-write   bin/rails v1:cards    the moved cards, from the list kept by cards-list. Asks Airwallex about
 #                                            each, and writes only those it may charge
 #   files-dry, files-write   bin/rails v1:files    coaches' photos and videos, from the bucket of copies
 # The rest are the rehearsal's steps, by the same names. The cards and the files can also be moved on a later day, so
 # those steps run with the jobs on too.
 run_live_import() {
-  local what=${1:-} money=${2:-0} tasks write=0 word=yes warning="" typed workers
+  local what=${1:-} money=0 people=0 settled="" given tasks write=0 word=yes warning="" typed workers
   local -a folder=()
   case "$what" in
     empty) tasks="v1:empty"; word="EMPTY LIVE"; warning="This DELETES everything in the live v2. It is only for cutover night, before the import." ;;
@@ -656,7 +656,12 @@ run_live_import() {
     files-write) tasks="v1:files"; write=1; word="WRITE LIVE"; warning="This puts coaches' photos and videos in the live v2, for everyone to see." ;;
     *) halt "Use: $ME import empty | dry | write | fill-dry | fill | check | credit | cards | cards-dry | cards-write | files | files-dry | files-write" ;;
   esac
-  [[ $money =~ ^[0-9]+$ ]] || halt "After 'empty' comes a number, or nothing. Nothing was changed."
+  for given in "${@:2}"; do
+    if [ "$what" = empty ] && [[ $given =~ ^rows=([0-9]+)$ ]]; then money=${BASH_REMATCH[1]}
+    elif [ "$what" = empty ] && [[ $given =~ ^people=([0-9]+)$ ]]; then people=${BASH_REMATCH[1]}
+    elif [ "$what" = empty ] && [[ $given =~ ^settled=([A-Za-z0-9_,-]+)$ ]]; then settled=${BASH_REMATCH[1]}
+    else halt "Not understood: $given. After 'empty' can come rows=42, people=1 and settled=int_a,int_b, with no spaces inside. Nothing was changed."; fi
+  done
   step "The v1 import on the LIVE server: $what"
   need_running
   # With the jobs on, imported lessons would be charged and people told before the check has passed.
@@ -691,7 +696,7 @@ run_live_import() {
     gcloud sql backups create --instance="$INSTANCE" --project "$PROJECT" --description="before emptying" --quiet > /dev/null 2>&1 ||
       halt "The backup didn't work, so nothing was emptied. Tell Claude."
   fi
-  settings="DATABASE_HOST=/cloudsql/$CLOUD_SQL|MONEY_ROWS=$money"
+  settings="DATABASE_HOST=/cloudsql/$CLOUD_SQL|MONEY_ROWS=$money|PEOPLE=$people|SETTLED=$settled"
   [ "$write" = 1 ] && settings="$settings|WRITE=1"
   secrets="HICOACH_DATABASE_PASSWORD=live-database-password:latest,SECRET_KEY_BASE=live-secret-key-base:latest,DEVISE_JWT_SECRET_KEY=live-devise-jwt-secret-key:latest,ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY=live-ar-primary-key:latest,ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY=live-ar-deterministic-key:latest,ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT=live-ar-key-derivation-salt:latest"
   secrets="$secrets,V1_DATABASE_URL=$V1_URL:latest"
@@ -1954,7 +1959,7 @@ if [ "${1:-}" = live ]; then
     setup) start_up; set_up_live ;;
     key) start_up; need_tools gpg; show_public_key ;;
     load) start_up; load_copy ;;
-    import) start_up; run_live_import "${3:-}" "${4:-}" ;;
+    import) start_up; run_live_import "${@:3}" ;;
     cards-list) start_up; keep_cards_list "${3:-}" ;;
     cards-lookup) start_up; look_up_cards ;;
     status) start_up; show_status ;;

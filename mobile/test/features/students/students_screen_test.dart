@@ -261,6 +261,25 @@ void main() {
     expect(path(app), startsWith(Routes.invite));
   });
 
+  testPhone('those invited who have not joined are named, and open Invite', (
+    t,
+  ) async {
+    const names = 'Mr Ong, Aaron Lee, Mrs Goh and 2 more';
+    final app = await openStudents(
+      t,
+      json: {
+        'count_line': '0 students',
+        'invited_line': names,
+        'packages_on_offer': false,
+        'students': <Object>[],
+      },
+    );
+    expect(find.text('Invited, not joined yet'), findsOneWidget);
+    await t.tap(find.text(names));
+    await t.pumpAndSettle();
+    expect(path(app), startsWith(Routes.invite));
+  });
+
   testPhone('a list that does not load can be tried again', (t) async {
     var fail = true;
     final app = TestApp(

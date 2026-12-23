@@ -11,11 +11,12 @@
   <% unless @coach.in_find_a_coach %><span class="admin-pill">Not in Find a coach</span><% end %>
 </h1>
 <p class="admin-hint"><%= user.email %><% if user.whatsapp_number %> · <%= user.whatsapp_number %><% end %> ·
-  <%# The address is hicoach.app plus the coach's checked name (CoachProfile::SLUG_FORMAT). %>
-  <a href="<%= WebAddress.url(@coach.slug) %>" target="_blank" rel="noopener">Booking page</a> ·
+  <%# The address is hicoach.app plus the coach's checked name (CoachProfile::SLUG_FORMAT). A shut account's page is shut too. %>
+  <% unless Identity::Access.refused?(user) %><a href="<%= WebAddress.url(@coach.slug) %>" target="_blank" rel="noopener">Booking page</a> ·<% end %>
   <%= link_to "Their lessons", admin_lessons_path(q: user.email) %> ·
   <%= link_to "Their chats", admin_chats_path(view: "all", q: user.email) %> ·
   <% if (ways = Admin::SignIns.ways_line(user)) %><%= ways %> · <% end %>Joined <%= sg_time(@coach.created_at) %></p>
+<% if (unanswered = Admin::SignIns.unanswered_line(user)) %><p class="admin-hint"><%= unanswered %></p><% end %>
 <% bank_account = @coach.bank_accounts.current.first %>
 <p class="admin-hint">Payouts go to: <%= bank_account ? "#{bank_account.line} (added #{sg_time(bank_account.created_at)})" : "no bank account yet" %>.
   The account number is with Airwallex only.</p>
@@ -50,16 +51,18 @@
       </table>
     </div>
   <% end %>
-  <p class="admin-hint">After HiCoach's fee, as the coach sees it in their wallet.</p>
-  <h3 class="admin-table-title">Withdrawals</h3>
+  <p class="admin-hint">After HiCoach's fee, as the coach sees it in their wallet.<% if @earnings_count > Admin::CoachesController::EARNINGS_SHOWN %>
+    The last <%= Admin::CoachesController::EARNINGS_SHOWN %> are shown; the wallet has <%= number_with_delimiter(@earnings_count) %> entries. What one lesson earned is on its page.<% end %></p>
+  <h3 class="admin-table-title" id="withdrawals">Withdrawals</h3>
   <% if @wallet[:withdrawals].empty? %>
-    <p class="admin-empty">The coach hasn't asked for a withdrawal yet. HiCoach pays out only what a coach asks for.</p>
+    <p class="admin-empty"><% if Identity::Access.closed?(user) || @coach.removed_at %>No withdrawals.<% else %>The coach hasn't asked for a withdrawal yet. HiCoach pays out only what a coach asks for.<% end %></p>
   <% else %>
     <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Withdrawals">
       <table class="admin-table">
         <thead><tr><th>Asked for</th><th>Amount</th><th>What the coach reads</th></tr></thead>
         <tbody>
-          <% @wallet[:withdrawals].first(Admin::CoachesController::EARNINGS_SHOWN).each do |withdrawal| %>
+          <% withdrawals = @all_withdrawals ? @wallet[:withdrawals] : @wallet[:withdrawals].first(Admin::CoachesController::EARNINGS_SHOWN) %>
+          <% withdrawals.each do |withdrawal| %>
             <tr>
               <td><%= sg_time(Time.zone.parse(withdrawal[:requested_at])) %></td>
               <td><%= Copy.money(withdrawal[:amount_cents]) %></td>
@@ -69,6 +72,9 @@
         </tbody>
       </table>
     </div>
+  <% end %>
+  <% if !@all_withdrawals && @withdrawals_count > Admin::CoachesController::EARNINGS_SHOWN %>
+    <p class="admin-hint">The last <%= Admin::CoachesController::EARNINGS_SHOWN %> are shown. <%= link_to "All #{@withdrawals_count} withdrawals", admin_coach_path(@coach, withdrawals: "all", anchor: "withdrawals") %></p>
   <% end %>
   <p class="admin-hint">Why one failed or is held back, and the buttons for it, are on <%= link_to "Payouts", admin_payouts_path %>.</p>
 </section>
@@ -121,6 +127,7 @@
   <h2 class="admin-subtitle">Penalty points: <%= points %> now</h2>
   <p class="admin-hint">Points reset 14 days after the last one. With <%= PenaltyPoint::HIDDEN_AT %> or more the coach is hidden from search, and shows again as soon as they have fewer.</p>
   <%= form_with url: admin_coach_penalty_points_path(@coach), method: :post, class: "admin-inline-form" do %>
+    <%= press_field %>
     <label class="admin-field">
       <span class="admin-label">Add a point: why?</span>
       <input type="text" name="note" required maxlength="<%= PenaltyPoint::NOTE_MAX %>">
@@ -224,7 +231,7 @@
                 <span class="admin-pill">Shown</span>
               <% end %>
               <% reports.each do |report| %>
-                <p class="admin-review-state">Reported <%= sg_time(report.created_at) %> by <%= render "admin/shared/person", user: report.reporter %>: <span class="admin-text"><%= report.reason || "No reason given" %></span></p>
+                <p class="admin-review-state">Reported <%= sg_time(report.created_at) %> by <%= person_link report.reporter, class: "admin-review-author" %>: <span class="admin-text"><%= report.reason || "No reason given" %></span></p>
               <% end %>
               <%# The record, once it says more than the hiding in force above. %>
               <% if review.moderations.size > (review.hidden? ? 1 : 0) %>
@@ -280,6 +287,11 @@
       <% end %>
     </div>
   </div>
+  <% actions = StaffAction.where(coach_profile: @coach).includes(:staff).order(created_at: :desc, id: :desc).limit(10) %>
+  <% actions.each do |action| %>
+    <p class="admin-muted"><%= action.words %>: <%= action.staff.name %>, <%= sg_time(action.created_at) %></p>
+  <% end %>
+  <%= cut_short actions, "last" %>
 </section>
 
 <%= render "admin/shared/phone_notices", user: user %>

@@ -19,7 +19,7 @@ class CardDispute < ApplicationRecord
   RETURNED_STATUSES = %w[WON REVERSED].freeze
   # Given up before the bank took the money: it is refunded.
   CONCEDED_STATUSES = %w[ACCEPTED LOST].freeze
-  OVER_STATUSES = (RETURNED_STATUSES + CONCEDED_STATUSES + %w[EXPIRED]).freeze
+  ENDED_STATUSES = (RETURNED_STATUSES + CONCEDED_STATUSES).freeze
 
   belongs_to :card_payment, optional: true
   belongs_to :package_purchase, optional: true
@@ -31,6 +31,14 @@ class CardDispute < ApplicationRecord
   validates :amount_cents, numericality: { only_integer: true, greater_than: 0 }
   validate { errors.add(:base, "is of one payment") unless [ card_payment_id, package_purchase_id, class_month_id ].one?(&:present?) }
 
+  # The same as over?, for queries.
+  scope :over, -> { where(status: ENDED_STATUSES).or(where(status: "EXPIRED", stage: TAKEN_STAGES)) }
+  scope :still_open, -> { where.not(id: over.select(:id)) }
+  # Those whose coach_profile is this coach.
+  scope :of_coach, ->(coach) {
+    left_joins(:package_purchase, card_payment: [ :lesson, { group_class_place: :group_class } ], class_month: :group_class_series)
+      .where("COALESCE(lessons.coach_profile_id, group_classes.coach_profile_id, package_purchases.coach_profile_id, group_class_series.coach_profile_id) = ?", coach.id)
+  }
   scope :needing_answer, -> { where(status: "REQUIRES_RESPONSE") }
 
   # Whether the student's bank has the money now, so it is off the coach's wallet.
@@ -47,7 +55,20 @@ class CardDispute < ApplicationRecord
   def off_coach? = credit_minutes.positive? || coach_earnings.sum(:amount_cents).negative?
 
   def needs_answer? = status == "REQUIRES_RESPONSE"
-  def over? = OVER_STATUSES.include?(status)
+
+  # An enquiry (RFI, PRE_CHARGEBACK) nobody answered in time isn't over: Airwallex says the bank will most probably go on
+  # and take the money.
+  def over? = ENDED_STATUSES.include?(status) || (status == "EXPIRED" && TAKEN_STAGES.include?(stage))
+
+  # Still open, though Airwallex may never say how it ends: an enquiry that was answered, or that ran out of time.
+  def may_never_end? = !over? && (status == "EXPIRED" || (stage == "RFI" && status == "CHALLENGED"))
+
+  # Of a payment that never became a package or a paid month: the money goes back to the card (Packages::Buy.send_back,
+  # GroupClasses::PayMonth.after_failing), and nothing of it was ever the coach's.
+  def nothing_bought? = !card_payment && !paid.paid?
+
+  # Whether there is a page of evidence for it (Admin::DisputeEvidence): not for a month, or when nothing was bought.
+  def evidence? = !class_month && !nothing_bought?
 
   # What it is of, who paid it, the coach they paid, and the student it was for (nil for a package).
   def paid = card_payment || package_purchase || class_month
@@ -62,7 +83,8 @@ class CardDispute < ApplicationRecord
     when "CHALLENGED" then "Answered, waiting for the bank"
     when "PENDING_CLOSURE" then "Airwallex is reviewing it"
     when "PENDING_DECISION" then "The card network is deciding"
-    when "ACCEPTED" then "Accepted: the student keeps the money"
+    # shortcut: Airwallex's pages differ on whether accepting an enquiry (RFI) refunds the student by itself, so staff look; say which once it is tried.
+    when "ACCEPTED" then stage == "RFI" ? "Accepted: check at Airwallex that the student was refunded" : "Accepted: the student keeps the money"
     when "LOST" then "Lost: the student keeps the money"
     when "WON" then "Won: the money is back"
     when "REVERSED" then "Dropped by the bank"

@@ -100,6 +100,35 @@ module Emails
       purchase.present? && purchase.payer_id == notification.user_id && Emails.reminds?(notification.user)
     end
 
+    # Whether what the email asks for is done, or can't be done any more: the payment was approved or paid, or the
+    # lesson, place or month it is about is gone. An email that waited would then say something untrue. One that only
+    # says what happened (a lesson cancelled, a place given up) stays true.
+    def self.settled?(notification, now = Time.current)
+      case notification.kind
+      when "lesson_needs_approval", "lesson_hold_lost" then !needs_money?(notification.lesson, now)
+      when "lesson_card_missing"
+        Lesson.where(id: notification.data["lessons"]&.pluck("id") || notification.lesson_id).none? { needs_money?(_1, now) }
+      when "lesson_unpaid" then notification.lesson&.unpaid_charge&.paid? || false
+      when *UrgentClass::KINDS then UrgentClass.settled?(notification, now)
+      when *PACKAGE_KINDS then bought_since?(notification)
+      else false
+      end
+    end
+
+    # Booked, not over, with no money held or taken for it, and not paid for with credit got since.
+    def self.needs_money?(lesson, now)
+      lesson&.status == "confirmed" && lesson.ends_at > now && !lesson.card_payments.exists?(status: %w[held charged]) &&
+        Lessons::Payment.new(lesson, now: now).card_cents.positive?
+    end
+
+    # The same package was bought after the notice, as Home asks before it offers it again (Student::Home).
+    def self.bought_since?(notification)
+      ended = PackagePurchase.where(id: notification.data["purchase_id"])
+      PackagePurchase.paid.where.not(id: ended).exists?(payer_id: notification.user_id, package_id: ended.select(:package_id),
+                                                        paid_at: notification.created_at..)
+    end
+    private_class_method :bought_since?
+
     def self.message(notification)
       if PACKAGE_KINDS.include?(notification.kind)
         return notification.kind == "package_renewal_declined" ? package_declined(notification.data) : package_approve(notification.data)
@@ -203,14 +232,17 @@ module Emails
                   button: "Add your card", url: WebAddress.url("account/card"))
     end
 
-    # The same for several lessons at once: each with the time it needs the card by, or what is taken for it.
+    # The same for several lessons at once: each with the time it needs the card by, or what is taken for it. One that
+    # has its money or was cancelled since is left out.
     def cards_missing
       lessons = Lesson.where(id: @data["lessons"].pluck("id")).includes(:learner, coach_profile: :user).index_by(&:id)
+      asks = @data["lessons"].select { self.class.needs_money?(lessons[_1["id"]], Time.current) }.presence || @data["lessons"]
+      one = asks.one?
       why, card, button = @data["declined"] ? [ "Your card was declined", "another card", "Add a new card" ] :
                                               [ "Your card didn't move over from the old HiCoach app", "your card", "Add your card" ]
-      Message.new(subject: "Add #{card} for #{@data['lessons'].size} lessons",
-                  lines: [ "#{why}. These lessons need #{@data['declined'] ? 'another one' : 'one'}:",
-                           *@data["lessons"].filter_map { |ask| (lesson = lessons[ask["id"]]) && lesson_needs_card(lesson, ask) } ],
+      Message.new(subject: "Add #{card} for #{asks.size} #{one ? 'lesson' : 'lessons'}",
+                  lines: [ "#{why}. #{one ? 'This lesson needs' : 'These lessons need'} #{@data['declined'] ? 'another one' : 'one'}:",
+                           *asks.filter_map { |ask| (lesson = lessons[ask["id"]]) && lesson_needs_card(lesson, ask) } ],
                   button: button, url: WebAddress.url("account/card"))
     end
 

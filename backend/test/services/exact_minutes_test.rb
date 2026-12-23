@@ -60,6 +60,19 @@ class ExactMinutesTest < ActiveSupport::TestCase
     end
   end
 
+  test "a coach whose free cancellation ends 6 hours before: a lesson whose card holds nothing is still cancelled at 24 hours" do
+    mei.update!(cancellation_window_hours: 6)
+    with_payments do |fake|
+      unheld = lesson("2026-12-16 10:00", held: false)
+      unheld.update!(cancellation_window_hours: 6)
+      fake.needs_action = true
+      run_at(unheld.starts_at - 24.hours - 1.second, CardHoldsJob)
+      assert_equal "confirmed", unheld.reload.status
+      run_at(unheld.starts_at - 24.hours, CardHoldsJob)
+      assert_equal [ "cancelled", "failed_hold" ], [ unheld.reload.status, unheld.cancellation.reason ]
+    end
+  end
+
   test "Saturday's last second is paid that Sunday, Sunday's first second the Sunday after, and staff can't send either a day early" do
     with_payments do
       [ [ 5000, "2026-12-19 23:59:59" ], [ 3000, "2026-12-20 00:00:00" ] ].each do |cents, at|

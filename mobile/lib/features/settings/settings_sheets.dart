@@ -214,6 +214,7 @@ class _SurchargeSheetState extends ConsumerState<_SurchargeSheet> {
   /// Where the trips start: searched and picked like a lesson's place, so it
   /// has a map position to measure distances from.
   late final PlaceFieldController _start;
+  late String _startWas;
   bool _whenNoTrip = false;
   bool _sending = false;
   String? _error;
@@ -232,6 +233,8 @@ class _SurchargeSheetState extends ConsumerState<_SurchargeSheet> {
       _whenNoTrip = s.surchargeWhenNoTrip;
     }
     if (_tiers.isEmpty) _tiers.add(_TierBoxes());
+    _startWas = _start.name;
+    _start.text.addListener(_startEdited);
   }
 
   @override
@@ -243,9 +246,24 @@ class _SurchargeSheetState extends ConsumerState<_SurchargeSheet> {
     super.dispose();
   }
 
+  /// What was refused has been changed: the refusal no longer holds.
+  void _edited() {
+    if (_error != null) setState(() => _error = null);
+  }
+
+  /// The box also tells of a tap that only moves the cursor.
+  void _startEdited() {
+    if (_start.name == _startWas) return;
+    _startWas = _start.name;
+    _edited();
+  }
+
   void _remove(int i) {
     final gone = _tiers[i];
-    setState(() => _tiers.removeAt(i));
+    setState(() {
+      _tiers.removeAt(i);
+      _error = null;
+    });
     // Once its boxes have left the screen.
     WidgetsBinding.instance.addPostFrameCallback((_) => gone.dispose());
   }
@@ -349,6 +367,7 @@ class _SurchargeSheetState extends ConsumerState<_SurchargeSheet> {
               key: const ValueKey('surcharge-start'),
               label: 'Where your trips start (an address or postal code)',
               controller: _start,
+              enabled: !_sending,
               withDetail: false,
               withRecent: false,
             ),
@@ -370,6 +389,7 @@ class _SurchargeSheetState extends ConsumerState<_SurchargeSheet> {
                       key: ValueKey('tier-$i-km'),
                       label: 'Distance, km',
                       controller: _tiers[i].km,
+                      onChanged: (_) => _edited(),
                       enabled: !_sending,
                       keyboardType: TextInputType.number,
                       inputFormatters: digits,
@@ -380,6 +400,7 @@ class _SurchargeSheetState extends ConsumerState<_SurchargeSheet> {
                       key: ValueKey('tier-$i-dollars'),
                       label: 'Charge, S\$',
                       controller: _tiers[i].dollars,
+                      onChanged: (_) => _edited(),
                       enabled: !_sending,
                       keyboardType: TextInputType.number,
                       inputFormatters: digits,

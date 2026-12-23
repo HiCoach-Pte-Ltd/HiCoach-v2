@@ -90,12 +90,28 @@ module Coach
       coach.user.update!(name: "José (Ben) Ong")
       pdf = IncomeStatementPdf.new(statement).render
       assert pdf.start_with?("%PDF-1.4"), "a PDF"
-      [ "(Income statement 2026)", "(80.00)", "(76.12)", "Jos\xE9 \\(Ben\\) Ong. 1 January 2026 to 12 December 2026.".b ].each { assert_includes pdf, _1.b }
+      [ "(Income statement 2026)", "(80.00)", "(76.12)", "(Jos\xE9 \\(Ben\\) Ong)".b, "(1 January 2026 to 12 December 2026. All" ].each { assert_includes pdf, _1.b }
       starts = pdf[/xref.*trailer/m].scan(/^(\d{10}) 00000 n/).flatten.map(&:to_i)
       assert_equal (1..7).map { "#{_1} 0 obj" }, starts.map { pdf.byteslice(_1, 7) }, "each object is where the list says"
+    end
 
-      coach.user.update!(name: "陈伟")
-      assert_includes IncomeStatementPdf.new(statement).render, "(1 January 2026 to"
+    # The words drawn under the heading, before the dates: [how far down, what].
+    def named(name)
+      coach.user.update!(name: name)
+      IncomeStatementPdf.new(statement).render.scan(/56 (\d+) Td \((.*?)\) Tj/n).drop(1).take_while { _2 !~ /January/ }
+    end
+
+    test "the coach's name has its own line, two when it is long, and never runs off the page" do
+      assert_equal [ [ "756", "Muhammad Firdaus bin Abdullah" ] ], named("Muhammad Firdaus bin Abdullah")
+      long = "MUHAMMAD FIRDAUS BIN ABDULLAH RAHMAN S/O MOHAMED WAHAB BINTE WAN MOHAMMAD HAMDAN"
+      assert_equal [ [ "756", "MUHAMMAD FIRDAUS BIN ABDULLAH RAHMAN S/O MOHAMED WAHAB BINTE" ], [ "740", "WAN MOHAMMAD HAMDAN" ] ], named(long)
+    end
+
+    test "a name in letters the PDF can't write has the coach's page address with what is left of it, or in its place" do
+      coach.update!(slug: "li-ming")
+      assert_equal [ [ "756", "Li Ming" ], [ "740", "hicoach.app/li-ming" ] ], named("李明 Li Ming")
+      assert_equal [ [ "756", "hicoach.app/li-ming" ] ], named("陈伟")
+      assert_equal [ [ "756", "Dang Van An" ] ], named("Đặng Văn An")
     end
 
     test "for the year a coach was moved from the old app it says what isn't included, on the screen and in the PDF" do

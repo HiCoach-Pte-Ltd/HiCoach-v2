@@ -39,7 +39,7 @@ class SampleWorldTest < ActiveSupport::TestCase
     home = Coach::HomeSummary.new(daniel, now: t("2026-12-12 08:45")).call
     assert_equal [ 139_956, 7_612 ], home[:money].values_at(:wallet_cents, :pending_cents)
     assert_equal 4, home[:requests_waiting]
-    assert_equal({ name: "December", earned_cents: 159_852, booked_cents: 38_060, best_month_cents: 468_336 }, home[:month])
+    assert_equal({ name: "December", earned_cents: 159_852, booked_cents: 38_060, best_month_cents: 468_336, best_since_moving: false }, home[:month])
   end
 
   test "the schedule and the requests list drawn from the seed equal the examples the app is tested against, apart from ids" do

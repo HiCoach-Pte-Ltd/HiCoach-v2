@@ -14,8 +14,10 @@ import '../../core/widgets/ink_band.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
 import '../../core/widgets/page_list.dart';
+import '../../core/widgets/phone_back.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/slot_chip.dart';
+import '../../core/widgets/typed_text.dart';
 import 'student_models.dart';
 import 'student_page.dart';
 import 'student_providers.dart';
@@ -64,7 +66,14 @@ class _StudentMoveScreenState extends ConsumerState<StudentMoveScreen> {
   bool get _hasStepBack => _scope != null && !_sending;
 
   void _back() {
-    if (!_hasStepBack) return _leave();
+    if (!_hasStepBack) {
+      TypedText.of(context)?.leave(
+        context,
+        _leave,
+        when: !_sending && _note.text.trim().isNotEmpty,
+      );
+      return;
+    }
     setState(() {
       _untilOn == null ? _scope = null : _untilOn = null;
       _picked = const [];
@@ -162,11 +171,18 @@ class _StudentMoveScreenState extends ConsumerState<StudentMoveScreen> {
     // can be scrolled to; only the first read and a failed one have none.
     final sheet = state.hasError ? null : state.value;
     final picking = sheet != null && sheet.button != null;
-    return PopScope(
-      canPop: !_hasStepBack,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _back();
-      },
+    return ListenableBuilder(
+      listenable: _note,
+      builder: (context, child) => PopScope(
+        canPop:
+            !_hasStepBack &&
+            _note.text.trim().isEmpty &&
+            !nothingUnder(context),
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _back();
+        },
+        child: child!,
+      ),
       child: Scaffold(
         backgroundColor: c.paper2,
         body: Column(
@@ -290,6 +306,7 @@ class _StudentMoveScreenState extends ConsumerState<StudentMoveScreen> {
       if (sheet.suggested case final suggested?)
         MoveTimesDay(
           day: suggested,
+          dated: true,
           picked: _live(sheet),
           onPick: _sending ? null : (value) => _pick(sheet, value),
         ),
@@ -483,9 +500,13 @@ class MoveTimesDay extends StatelessWidget {
     required this.picked,
     required this.onPick,
     this.full = false,
+    this.dated = false,
   });
 
   final MoveDay day;
+
+  /// The suggested times: each says its day, so it needs more room.
+  final bool dated;
   final List<String> picked;
   final ValueChanged<String>? onPick;
 
@@ -510,7 +531,8 @@ class MoveTimesDay extends StatelessWidget {
             const gap = HiCoachShape.space8;
             // Room for "Chosen" or "Busy for you" under a time: three to a
             // row on a phone.
-            final least = MediaQuery.textScalerOf(context).scale(96);
+            final least = MediaQuery.textScalerOf(context)
+                .scale(dated ? 152 : 96);
             final columns = ((box.maxWidth + gap) / (least + gap))
                 .floor()
                 .clamp(1, 3);

@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
-import 'package:flutter/widgets.dart' show RouteInformation;
+import 'package:flutter/widgets.dart' show RouteInformation, Size, SizedBox;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/auth/session_controller.dart';
@@ -23,6 +23,51 @@ void main() {
     // The screen's title and its tab.
     expect(find.text('Schedule'), findsNWidgets(2));
     expect(find.text('Home'), findsOneWidget); // the tab
+  });
+
+  testWidgets('a browser refreshed on a screen opens that screen again', (
+    t,
+  ) async {
+    t.platformDispatcher.defaultRouteNameTestValue = Routes.schedule;
+    addTearDown(t.platformDispatcher.clearDefaultRouteNameTestValue);
+    addTearDown(t.view.reset);
+    t.view.devicePixelRatio = 1;
+    // A phone, and a computer, where the menu comes once signed in.
+    for (final size in const [Size(390, 844), Size(1280, 800)]) {
+      t.view.physicalSize = size;
+      await t.pumpWidget(const SizedBox());
+      final app = TestApp(
+        token: 'tok',
+        web: true,
+        reply: (o) => _meAs(o, ['coach']),
+      );
+      await app.pump(t);
+      expect(
+        app.container.read(routerProvider).state.uri.path,
+        Routes.schedule,
+        reason: '$size',
+      );
+    }
+  });
+
+  testWidgets('a refresh that finds nobody signed in keeps no screen for the '
+      'next person', (t) async {
+    t.platformDispatcher.defaultRouteNameTestValue = Routes.schedule;
+    addTearDown(t.platformDispatcher.clearDefaultRouteNameTestValue);
+    final app = TestApp(
+      web: true,
+      reply: (o) => o.path == '/api/v1/sessions'
+          ? jsonReply(201, sessionJson())
+          : _meAs(o, ['coach']),
+    );
+    await app.pump(t);
+    unawaited(
+      app.container
+          .read(sessionControllerProvider.notifier)
+          .signInWithEmail('daniel@example.sg', 'password'),
+    );
+    await t.pumpAndSettle();
+    expect(app.container.read(routerProvider).state.uri.path, Routes.home);
   });
 
   testWidgets('signed out, /home sends the person to Sign in', (t) async {

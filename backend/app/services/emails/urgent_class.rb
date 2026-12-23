@@ -13,6 +13,24 @@ module Emails
       GroupClassPlace.find_by(id: data["place_id"]) || GroupClassWait.find_by(id: data["wait_id"])
     end
 
+    # Urgent.settled? for these: place is a GroupClassPlace, a ClassMonth or, for a place that is free, the place in line.
+    def self.settled?(notification, now)
+      place = place(notification)
+      case notification.kind
+      when "class_needs_approval" then !in_class?(place, now) || place.card_payments.exists?(status: %w[held charged])
+      when "class_place_given" then !in_class?(place, now)
+      when "class_unpaid" then place&.unpaid_charge&.paid? || false
+      when "class_month_unpaid" then !place&.open?
+      when "class_place_open"
+        place&.status != "waiting" || !to_come?(place.group_class, now) || place.group_class.joined >= place.group_class.capacity
+      else false
+      end
+    end
+
+    def self.in_class?(place, now) = place&.status == "confirmed" && to_come?(place.group_class, now)
+    def self.to_come?(group_class, now) = group_class.status == "open" && group_class.starts_at > now
+    private_class_method :in_class?, :to_come?
+
     def initialize(notification)
       @notification = notification
       @data = notification.data
@@ -58,6 +76,7 @@ module Emails
       lines = [ "We couldn't hold the payment for #{whose} place in #{title} on #{day_time}, so the place is given up. " \
                 "Nothing was charged." ]
       lines << "It was the third time, so the later weeks are given up too." if @data["weekly_ended"]
+      lines << "#{whose == "your" ? "You keep" : "#{Copy.first_name(@place.learner.name)} keeps"} the other weeks." if @data["keeps_other_weeks"]
       lines << "Check your card, then join again if there is still space."
       Message.new(subject: "#{whose.upcase_first} place in the class on #{day} is given up", lines: lines,
                   button: "Check your card", url: WebAddress.url("account/card?return_to=/g/#{@class.shared_code}"))

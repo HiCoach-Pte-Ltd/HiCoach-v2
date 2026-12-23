@@ -236,6 +236,40 @@ void main() {
     );
   });
 
+  testWidgets('a name too long for half the width: a row each, the name '
+      'wrapping at full size', (t) async {
+    const long = 'Muhammad Danish Iskandar bin Abdul Rahman Al-Haddad';
+    int? picked;
+    await t.pumpWidget(
+      wrap(
+        Center(
+          child: SizedBox(
+            width: 280,
+            child: HcSegmentedControl(
+              segments: const [
+                HcSegment('Me'),
+                HcSegment(long),
+                HcSegment('A new child'),
+              ],
+              selectedIndex: 0,
+              onChanged: (i) => picked = i,
+            ),
+          ),
+        ),
+      ),
+    );
+    final control = t.getRect(find.byType(HcSegmentedControl));
+    final name = t.getRect(find.text(long));
+    // Drawn at least two whole lines tall, so not shrunk to fit one.
+    expect(name.height, greaterThanOrEqualTo(2 * fullLine));
+    expect(control.contains(name.topLeft), isTrue);
+    expect(control.contains(name.bottomRight), isTrue);
+    expect(t.getRect(find.text('Me')).bottom, lessThan(name.top));
+    expect(t.getRect(find.text('A new child')).top, greaterThan(name.bottom));
+    await t.tap(find.text(long));
+    expect(picked, 1);
+  });
+
   testWidgets('2 to 4 segments only', (t) {
     expect(
       () => HcSegmentedControl(

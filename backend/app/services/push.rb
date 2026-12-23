@@ -17,9 +17,12 @@
 module Push
   # What a push says, the app address it opens, whether it is an alarm and the Android notice channel
   # it shows in (Push::Words). chat: the conversation of a chat message's push (Push::ChatWords), so
-  # the phone keeps one notice for each chat; nil on a notice's.
-  Message = Data.define(:kind, :title, :body, :address, :alarm, :channel, :chat) do
-    def initialize(chat: nil, **) = super
+  # the phone keeps one notice for each chat; nil on a notice's. notice: the id of a notice in the list of
+  # notices (Push::Words), so a tap marks it read; nil on every other push. expires_at: when it stops being
+  # useful (Recommended: Claude's choice, 23 Dec 2026): not sent from then on, and Firebase and Apple stop
+  # keeping it for a phone that is off.
+  Message = Data.define(:kind, :title, :body, :address, :alarm, :channel, :expires_at, :chat, :notice) do
+    def initialize(chat: nil, notice: nil, **) = super
   end
 
   # How long a chat message's push waits before it goes: long enough for a chat open on the reader's
@@ -27,10 +30,14 @@ module Push
   # stops the push.
   CHAT_WAIT = 5.seconds
 
-  # What a sender says became of one push. gone: Firebase no longer knows the phone, so it is removed.
+  # How long a push that asks for nothing by a set time, a chat message's too, is worth showing.
+  USEFUL_FOR = 24.hours
+
+  # What a sender says became of one push. expired: it stopped being useful before it went. gone: Firebase no longer knows the phone, so it is removed.
   # again: Firebase was busy or failing, so it is tried again later.
   Result = Data.define(:outcome, :answer, :gone, :again) do
     def self.sent(answer = nil) = new(outcome: "sent", answer: answer, gone: false, again: false)
+    def self.expired = new(outcome: "expired", answer: nil, gone: false, again: false)
     def self.failed(answer, gone: false, again: false) = new(outcome: "failed", answer: answer, gone: gone, again: again)
   end
 
@@ -100,12 +107,10 @@ module Push
   # allows notifications or whose sign-in has run out. A phone Firebase no longer knows is removed;
   # its rows stay, without it. Raises Busy when Firebase should be tried again.
   def self.deliver(notification, device, now: Time.current)
-    return if notification.over?(now)
-
     message = Words.for(notification) or return
     return unless phones(notification.user, now: now).exists?(device.id)
 
-    result = current.deliver(device, message)
+    result = send_now(device, message, now)
     record(result, device, user_id: notification.user_id, notification: notification, message: message)
   rescue Busy
     raise
@@ -168,7 +173,7 @@ module Push
     message = ChatWords.for(chat_message, reader) or return
     return unless phones(reader, now: now).exists?(device.id)
 
-    result = current.deliver(device, message)
+    result = send_now(device, message, now)
     record(result, device, user_id: reader.id, message: message, chat_message: chat_message)
   end
 
@@ -198,7 +203,7 @@ module Push
   def self.deliver_reminder(user, device, message, now: Time.current)
     return unless phones(user, now: now).exists?(device.id)
 
-    result = current.deliver(device, message)
+    result = send_now(device, message, now)
     record(result, device, user_id: user.id, message: message)
   end
 
@@ -219,6 +224,11 @@ module Push
     User.uncached { Identity::Access.chats_hidden.exists?(id: conversation.coach_profile.user_id) }
   end
 
+  # Late jobs and tries again too: a push whose time has passed isn't sent, and its row says "expired".
+  def self.send_now(device, message, now)
+    message.expires_at <= now ? Result.expired : current.deliver(device, message)
+  end
+
   # The try's row in the push log. A chat message's row keeps no words of the message. A refusal that
   # isn't about the phone is reported: it isn't tried again, and nobody at HiCoach would know that
   # phones stay silent.
@@ -233,5 +243,5 @@ module Push
     end
     raise Busy, "Firebase answered #{result.answer&.truncate(100)}" if result.again
   end
-  private_class_method :chat_readers, :read_since?, :coach_off?, :record, :record_fault
+  private_class_method :chat_readers, :read_since?, :coach_off?, :send_now, :record, :record_fault
 end

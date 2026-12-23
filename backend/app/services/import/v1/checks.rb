@@ -15,7 +15,8 @@ module Import
     #     balance equals v1's)
     #   - v1 owes no refund (wait_refund: settled in v1 before cutover night)
     # Under the bookings, the reasons of those left out. After the lines come notes that fail nothing: what the import left
-    # for a person to settle by hand, and the credit it left behind.
+    # for a person to settle by hand, the coaches with other hours on a date to come (ChangedHours), the credit it left
+    # behind, credit below zero, coaches with two lessons at once, and card lessons v1 had no price for.
     #
     # The other lines of the go or no-go check (signing in, a test card, a test payout) are done by a
     # person and are not here.
@@ -36,6 +37,8 @@ module Import
         WHERE lesson_package_id IS NULL AND deleted_at IS NULL AND status IN ('waiting_for_confirmation', 'upcoming', 'cancellation_pending')
       SQL
       REFUNDS_OWED = "SELECT count(*) AS n FROM bookings WHERE wait_refund AND deleted_at IS NULL".freeze
+      BELOW_ZERO = "SELECT count(*) AS n, round(coalesce(-sum(available_credits), 0) * 60)::bigint AS minutes FROM wallets WHERE available_credits < 0".freeze
+      NO_PRICE = "SELECT id FROM bookings WHERE payment_type = 'card' AND sub_total <= 0 AND deleted_at IS NULL".freeze
       # Left out by the import for a person to settle (findings 9.19; plan, pieces 7 and 8).
       BY_HAND = %w[cancellation_pending_in_v1 hot_slot_open weather_request_open still_open_after_its_end credit_lesson_with_no_usable_wallet].freeze
 
@@ -137,7 +140,9 @@ module Import
       end
 
       def credit
-        batches = CreditBatch.where(source: "moved")
+        # Only people from v1, as in UpcomingLessons#check_credit: the store reviewers' sample student holds moved credit too.
+        learners = V1Import.where(v1_table: "students", v2_table: "learners").select(:v2_id)
+        batches = CreditBatch.where(source: "moved", payer_id: Learner.where(id: learners).select(:user_id))
         taken = CreditUse.where(credit_batch_id: batches.select(:id)).where.not(status: "returned").group(:credit_batch_id).sum(:minutes)
         over = batches.pluck(:id, :minutes, :coach_profile_id).select { |id, minutes, _| taken.fetch(id, 0) > minutes }
         line over.empty?, "moved credit: #{batches.count} balances, #{batches.sum(:minutes)} minutes, #{taken.values.sum} reserved or used, " \
@@ -154,8 +159,18 @@ module Import
         by_hand.sort.each { |reason, count| @lines << "note  left out for a person to settle, #{reason}: #{count}" }
         aside = V1Import.where(v1_table: "recurring_lessons", v2_table: nil).group(:skip_reason).count
         aside.sort.each { |reason, count| @lines << "note  weekly lessons not moved, #{reason}: #{count}" }
+        changed_hours
         credit_left_behind
+        credit_below_zero
+        two_at_once
+        no_price
         start_jobs_by
+      end
+
+      def changed_hours
+        days = ChangedHours.lines(@now.in_time_zone.to_date)
+        @lines << "note  dates to come on which a coach had other hours in v1 than v2 offers: #{days.size}"
+        @lines.concat(days.map { "    #{_1}" })
       end
 
       # Credit v1 still shows somebody, which v2 doesn't: whoever it is may ask for it.
@@ -163,6 +178,33 @@ module Import
         CreditLeft.wallets.group_by { _1["reason"] }.sort.each do |reason, wallets|
           @lines << "note  credit in v1 that didn't move, #{reason}: #{wallets.size} #{'balance'.pluralize(wallets.size)}, #{wallets.sum { _1['minutes'].to_i }} minutes"
         end
+      end
+
+      # v2 has no credit below zero, so whatever such a student owes in lessons isn't carried over.
+      def credit_below_zero
+        row = Source.rows(BELOW_ZERO).first
+        @lines << "note  credit below zero in v1, which starts at nothing in v2: #{row['n']} #{'balance'.pluralize(row['n'].to_i)}, #{row['minutes']} minutes"
+      end
+
+      # v2 refuses to book a coach twice for one time, but moves what v1 had booked so.
+      def two_at_once
+        coaches = moved_to_come.joins("JOIN lessons other ON other.coach_profile_id = lessons.coach_profile_id AND other.id > lessons.id " \
+                                      "AND other.starts_at < lessons.ends_at AND other.ends_at > lessons.starts_at")
+                               .where(other: { status: Lesson::OPEN_STATUSES }).pluck(:coach_profile_id)
+        @lines << "note  pairs of lessons to come at the same time with one coach: #{coaches.size}"
+        @lines << "    v2 coach ids: #{coaches.uniq.sort.join(', ')}" if coaches.any?
+      end
+
+      # UpcomingLessons#rate gives these the coach's own rate.
+      def no_price
+        moved = V1Import.where(v1_table: "bookings", v2_table: "lessons", v1_id: Source.rows(NO_PRICE).pluck("id")).select(:v2_id)
+        lessons = moved_to_come.where(id: moved, paid_in_old_app: nil).order(:id).to_a
+        @lines << "note  card lessons to come with no price in v1, which cost the coach's rate in v2: #{lessons.size}"
+        @lines << "    v2 lesson ids: #{lessons.map { "#{_1.id} (#{Copy.money(_1.price_cents)})" }.join(', ')}" if lessons.any?
+      end
+
+      def moved_to_come
+        Lesson.where(id: V1Import.where(v1_table: "bookings", v2_table: "lessons").select(:v2_id), status: Lesson::OPEN_STATUSES).where("lessons.ends_at > ?", @now)
       end
 
       # The lessons, not safe as Payments::CardGrace.paid_at_once is, that must have their hold within a day of the

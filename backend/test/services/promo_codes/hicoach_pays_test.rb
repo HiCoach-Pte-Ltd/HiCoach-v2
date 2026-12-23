@@ -133,6 +133,16 @@ module PromoCodes
       series.update!(promo_code: PromoCode.create!(code: "JANUARY", percent_off: 50, lessons_to: Date.new(2027, 1, 31)))
       assert_equal [ "JANUARY", nil ], [ t("2027-01-30 11:00"), t("2027-02-06 11:00") ].map { series.promo_code_for(_1)&.code }
       assert_nil series.coach_promo_code_for(t("2027-01-30 11:00")), "HiCoach's code takes nothing off what the coach gets"
+      # The student pays S$40 that week; what the coach gets is worked out on S$80.
+      assert_equal [ 4000, 8000 ], [ false, true ].map { Price.week_cents(series, t("2027-01-30 11:00"), 60, coach: _1) }
+    end
+
+    test "a week not booked yet costs what its lesson will: HiCoach's code takes off no more than the weekly lesson keeps as the most" do
+      series = recurring_series(:chloe_saturdays)
+      series.update!(promo_code: half, rate_cents: 20_000, promo_most_cents: 8000)
+      assert_equal 12_000, Price.week_cents(series, t("2027-01-30 11:00"), 60), "S$80 off S$200, not half"
+      series.update_columns(promo_most_cents: nil)
+      assert_equal 10_000, Price.week_cents(series, t("2027-01-30 11:00"), 60), "booked before there was a most"
     end
   end
 end

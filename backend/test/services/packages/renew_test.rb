@@ -17,7 +17,7 @@ module Packages
     end
 
     def buy(fake, auto_renew: true)
-      give_card(sarah)
+      give_card(sarah) unless PaymentCard.active.exists?(user: sarah)
       purchase = Buy.new(PackageLink.create!(coach_profile: daniel, package: @package), sarah, now: now, auto_renew: auto_renew).call
       fake.captured.clear
       purchase
@@ -69,7 +69,10 @@ module Packages
       with_payments do |fake|
         buy(fake)
         @package.update!(price_cents: 99_000)
-        book(3, 3, 3, 1)
+        book(3, 3, 3)
+        assert_equal [ "price_changed" ], told("package_renews_soon").map { _1.data["reason"] }, "not that it renews for the new price"
+
+        book(1)
         assert_empty fake.captured
         assert_equal [ "price_changed", 99_000 ], told("package_renewal_stopped").sole.data.values_at("reason", "price_cents")
       end
@@ -207,6 +210,7 @@ module Packages
         sarah.payment_cards.each { _1.update!(expiry_year: 2025) }
         book(3, 3, 3, 1)
         assert_empty fake.captured
+        assert_equal [ "no_card" ], told("package_renews_soon").map { _1.data["reason"] }
         assert_equal [ "no_card" ], told("package_renewal_stopped").map { _1.data["reason"] }
       end
     end
@@ -283,6 +287,32 @@ module Packages
         travel 1.hour
         Renew.sweep(now: Time.current)
         assert_equal "paid", first.reload.renewal.status
+      end
+    end
+
+    # The hourly job opens only the packages in their last hour. Whatever it leaves alone has nothing to tell or to buy.
+    test "the hourly job finds every package in its last hour of credit, and leaves out none that has something to do" do
+      with_payments do |fake|
+        today = Date.new(2026, 12, 12)
+        taught = (1..6).map { |n| create_confirmed(learner: :sarah_koh, starts_at: now - n.days, ends_at: now - n.days + 1.hour, status: "completed") }
+        left = { full: {}, over: { minutes: 61 }, last: { minutes: 60 }, today: { minutes: 45, expires_on: today },
+                 expired: { minutes: 45, expires_on: today - 1 }, paid_back: { minutes: 600, paid_back_minutes: 540 },
+                 used: { minutes: 180 }, came_back: { minutes: 180 }, used_up: { minutes: 120 } }
+        bought = left.transform_values { buy(fake) }
+        left.each { |name, credit| bought[name].credit_batch.update!(credit) }
+        { used: %w[used reserved], came_back: %w[used returned], used_up: %w[used used] }.each do |name, statuses|
+          statuses.each { CreditUse.create!(credit_batch: bought[name].credit_batch, lesson: taught.shift, minutes: 60, status: _1) }
+        end
+
+        Renew.sweep(now: now)
+        assert_equal bought.values_at(:last, :today, :paid_back, :used).map(&:id).sort, told("package_renews_soon").map { _1.data["purchase_id"] }.sort
+        assert_equal bought[:used_up], PackagePurchase.where.not(renewed_from_id: nil).sole.renewed_from
+        assert_equal [ 95_500 ], fake.captured.map(&:last)
+
+        # As the job did before: every package that renews, one by one.
+        assert_no_difference [ -> { Notification.count }, -> { PackagePurchase.count }, -> { fake.captured.size } ] do
+          PackagePurchase.paid.where(auto_renew: true, renewed_at: nil).find_each { Renew.new(_1, now: now).call }
+        end
       end
     end
 
@@ -449,6 +479,47 @@ module Packages
         CardChargesJob.perform_now
         assert_equal [ [ "lesson_charge", 7612 ] ], CoachEarning.where(lesson: held).pluck(:source, :amount_cents)
         assert_equal [ true, nil ], held.reload.unpaid_charge.then { [ _1.paid?, _1.paid_to ] }
+      end
+    end
+
+    test "new credit pays only what its buyer owes, never another student's lesson with the same coach" do
+      with_payments do |fake|
+        first = buy(fake)
+        sarahs = owed_for("2026-12-08")
+        marcus = create_confirmed(learner: :marcus, starts_at: t("2026-12-09 09:00"), ends_at: t("2026-12-09 10:00"), status: "completed")
+        Payments::Unpaid.record(marcus, nil, now: marcus.ends_at)
+
+        assert_equal [ sarahs.starts_at.iso8601 ], PayOwed.call(first, now: now).pluck("starts_at")
+        assert_equal [ false, 0 ], [ marcus.reload.unpaid_charge.paid?, marcus.reserved_credit_minutes ]
+        assert_equal 540, first.credit_batch.reload.left_minutes
+      end
+    end
+
+    test "a lesson partly paid with older credit takes only the rest of its hour from the new credit" do
+      with_payments do |fake|
+        first = buy(fake)
+        lesson = owed_for("2026-12-08", reserved_credit_minutes: 30)
+        assert_equal 4000, lesson.unpaid_charge.amount_cents, "half of S$80"
+
+        assert_equal [ 30 ], PayOwed.call(first, now: now).pluck("minutes")
+        assert_equal [ true, 60, 570 ], [ lesson.reload.unpaid_charge.paid?, lesson.reserved_credit_minutes, first.credit_batch.reload.left_minutes ]
+      end
+    end
+
+    test "a payment her bank still waits to approve is let go once credit has paid the lesson, so approving it takes nothing" do
+      with_payments do |fake|
+        first = buy(fake)
+        lesson = owed_for("2026-12-08")
+        fake.needs_action = true
+        Payments::PlaceHold.new(lesson, now: now).call
+        payment = lesson.card_payments.sole
+        assert_equal "needs_action", payment.status
+
+        assert_equal [ 60 ], PayOwed.call(first, now: now).pluck("minutes")
+        assert_equal "released", payment.reload.status
+        CardChargesJob.perform_now
+        assert_empty fake.captured
+        assert_equal [ "package_credit_used" ], CoachEarning.where(lesson: lesson).pluck(:source)
       end
     end
 
