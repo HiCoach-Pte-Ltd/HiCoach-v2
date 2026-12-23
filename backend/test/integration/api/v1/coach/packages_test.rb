@@ -190,8 +190,7 @@ class CoachPackagesApiTest < ActionDispatch::IntegrationTest
     assert_equal "deleted", mine.reload.status
     assert_equal 600, credit.reload.left_minutes
 
-    delete "/api/v1/coach/packages/#{mine.id}", headers: auth(:daniel)
-    assert_response :not_found
+    assert_same_when_sent_again
     change(mine.id, status: "active")
     assert_equal [ 404, "not_found", "That isn't one of your packages." ], [ *refusal, error_message ]
   end

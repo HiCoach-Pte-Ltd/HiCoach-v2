@@ -57,10 +57,25 @@ class CoachHolidaysApiTest < ActionDispatch::IntegrationTest
                    "told" => "Sarah Chen and Lisa Moh have been told",
                    "resume" => "Sarah Chen on Thu 31 Dec. Chloe on Sat 2 Jan." }, body["done"])
     assert CoachHoliday.exists?(coach_profile: coach_profiles(:daniel), starts_on: "2026-12-24", ends_on: "2026-12-27")
+
+    # Sent again it is set, with nothing more to cancel or tell.
+    assert_same_when_sent_again(at: t("2026-12-12 08:46"), except: %w[set_at lessons students what_happens done])
+    assert_equal [ [], [] ], response.parsed_body.values_at("lessons", "students")
+    assert_nil response.parsed_body.dig("done", "told")
   end
 
-  test "test_second_call_changes_nothing" do
-    2.times { post_holiday({ starts_on: "2027-01-11", ends_on: "2027-01-12" }) }
+  test "sent again with a lesson booked in the holiday since: refused, as it wouldn't cancel that lesson" do
+    post_holiday({ starts_on: "2027-01-12", ends_on: "2027-01-12" })
+    assert_response :created
+    booked = create_confirmed(learner: :marcus, starts_at: t("2027-01-12 10:00"), ends_at: t("2027-01-12 11:00"))
+    post_holiday({ starts_on: "2027-01-12", ends_on: "2027-01-12" })
+    assert_response :conflict
+    assert_equal "confirmed", booked.reload.status
+  end
+
+  test "other days that share one with a holiday are refused" do
+    post_holiday({ starts_on: "2027-01-11", ends_on: "2027-01-12" })
+    post_holiday({ starts_on: "2027-01-11", ends_on: "2027-01-13" })
     assert_response :conflict
     assert_equal "holiday_overlaps", error_code
     assert_equal 1, CoachHoliday.where(starts_on: "2027-01-11").count
