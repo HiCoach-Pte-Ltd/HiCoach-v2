@@ -367,14 +367,15 @@ module Student
     end
 
     # Label and value pairs, for the app's lesson screen too. The day, the length and whose lesson it is are at the
-    # top (heading, who_line) and not said again here. A booking offering several times lists them.
+    # top (heading, who_line) and not said again here. A booking offering several times lists them. Nobody paid for a
+    # lesson that was cancelled or declined with nothing charged.
     def rows
       [
         ([ "Times", @lesson.times.map { Copy.day_time(_1.starts_at) }.join("; ") ] if offers_several?),
         ([ "Repeats", repeats_line ] if weekly?),
         ([ "Place", Places.line(@lesson) || "Agree with #{coach_first_name}" ] if @lesson.location_name || !past?),
         ([ "Court", court_line ] if court_line),
-        ([ "Paid by", other_payer.name ] if other_payer),
+        ([ "Paid by", other_payer.name ] if other_payer && (payment_line || %w[cancelled declined].exclude?(@lesson.status))),
         *price_rows,
         ([ "Payment", payment_line ] if payment_line)
       ].compact
