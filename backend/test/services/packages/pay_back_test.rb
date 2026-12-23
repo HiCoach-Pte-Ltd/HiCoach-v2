@@ -216,9 +216,9 @@ module Packages
       purchase
     end
 
-    def bank(purchase, stage, status, cents = 95_500)
-      @fake.dispute_becomes("dst_1", intent_id: purchase.intent_id, stage: stage, status: status, amount_cents: cents)
-      Payments::Chargeback.new("dst_1", now: Time.current).call
+    def bank(purchase, stage, status, cents = 95_500, id: "dst_1")
+      @fake.dispute_becomes(id, intent_id: purchase.intent_id, stage: stage, status: status, amount_cents: cents)
+      Payments::Chargeback.new(id, now: Time.current).call
     end
 
     def later(time = 1.day, &) = travel_to(Time.current + time, &)
@@ -279,6 +279,21 @@ module Packages
       assert_equal 95_500 - 64_059 - 3_988, UnpaidCharge.find_by!(package_purchase: purchase).amount_cents
       # Daniel received S$915.12 and gave back S$640.59: the dispute took nothing more.
       assert_equal 27_453, CoachEarning.where(package_purchase: purchase).sum(:amount_cents)
+    end
+
+    # M221: S$500 and S$455 count as the S$955 at once.
+    test "her bank gives her the whole payment in two parts: she reads that it is all back once it has given both" do
+      purchase = removed_while_disputed(stage: "CHARGEBACK", status: "LOST", cents: 50_000)
+      assert_match(/Your bank gave you S\$500 of this payment back, so HiCoach first checks what is still due to you\. We tell you then\.\z/, heard.sole)
+      assert_empty UnpaidCharge.where(package_purchase: purchase)
+
+      later
+      2.times { bank(purchase, "CHARGEBACK", "LOST", 45_500, id: "dst_2") }
+      assert_equal [ "Your bank gave you back the S$955 you paid, so the #{MONEY} isn't sent as well." ], heard.drop(1)
+      # As when the bank takes it all at once: she owes the 3 hours she used, and Daniel gives back nothing more.
+      assert_equal 95_500 - 64_059 - 3_988, UnpaidCharge.find_by!(package_purchase: purchase).amount_cents
+      assert_equal 27_453, CoachEarning.where(package_purchase: purchase).sum(:amount_cents)
+      assert_empty sent
     end
 
     test "an enquiry that never ends: she is told once staff have settled it by hand" do

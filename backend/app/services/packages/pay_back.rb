@@ -177,7 +177,7 @@ module Packages
     end
 
     # Where the money is, for the payer: "going_back", "bank_open" (their bank hasn't decided), "bank_paid" (it gave them the
-    # whole payment), "to_settle" (it gave part, or the refund is made at Airwallex: staff settle it), "settled" (they did).
+    # whole payment, at once or in parts), "to_settle" (it gave part, or the refund is made at Airwallex: staff settle it), "settled" (they did).
     # Nil when nothing stops it and it isn't sent yet, or when it failed for another reason.
     def self.stands(refund)
       return { stands: "settled" } if refund.settled_by_hand?
@@ -188,7 +188,7 @@ module Packages
       return { stands: "bank_open" } unless disputes.all?(&:over?)
 
       taken = disputes.select(&:money_taken?)
-      { stands: taken.any? { Chargeback.whole?(_1) } ? "bank_paid" : "to_settle", bank_cents: taken.sum(&:amount_cents) }
+      { stands: Chargeback.whole?(refund.package_purchase, taken) ? "bank_paid" : "to_settle", bank_cents: taken.sum(&:amount_cents) }
     end
 
     def self.tell(row, refund, held)
