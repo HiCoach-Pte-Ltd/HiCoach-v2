@@ -380,6 +380,8 @@ module Lessons
         with_trips do
           assert_equal "Lisa sees the price before confirming. It is paid with 1 h of Lisa's tennis credit, and the distance charge by card.",
                        note.(place_id: Places.pick("ChIJkallang01").id)
+          assert_equal "Lisa sees the price before confirming. The lessons are paid with Lisa's tennis credit, 10 h now, then by Lisa's saved card. " \
+                       "The card pays each lesson's distance charge.", note.(place_id: Places.pick("ChIJkallang01").id, repeats: true)
           CreditBatch.update_all(minutes: 30)
           assert_equal "Lisa sees the price before confirming. It is paid with 30 min of Lisa's tennis credit, then by card.",
                        note.(place_id: Places.pick("ChIJkallang01").id)

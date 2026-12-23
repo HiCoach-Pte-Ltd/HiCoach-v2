@@ -139,7 +139,9 @@ module Lessons
 
       name = Copy.first_name(asked.payer.name)
       credit = "#{name}'s #{asked.sport.name.downcase} credit"
-      paid = if asked.repeats then "The lessons are paid with #{credit}, #{Copy.duration(balance.minutes)} now, then by #{name}'s saved card."
+      paid = if asked.repeats
+        "The lessons are paid with #{credit}, #{Copy.duration(balance.minutes)} now, then by #{name}'s saved card." \
+          "#{" The card pays each lesson's distance charge." if asked.quote.cents.positive?}"
       else
         minutes = [ balance.minutes, asked.minutes ].min
         by_card = if minutes < asked.minutes then ", then by card"
