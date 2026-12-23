@@ -3587,6 +3587,7 @@ Cards that don't transfer (Decided): a recurring student whose card didn't trans
 - The lesson is not cancelled when the hold can't be placed.
 - The student gets a push notification and email at once, then daily: "Add your card to keep your lesson on \[date\]".
 - The coach sees a "card missing" flag on that lesson, so they can remind the student.
+- The student reads it on their own pages too, for any lesson booked that a card pays for, whether or not a notice has gone yet (Recommended: Claude's choice, 24 Dec 2026). Home, in the app and on hicoach.app: "Add your card", "Your lesson with Ray on Wed 3 Mar, 10:00 am is cancelled if there is no card by Tue 2 Mar, 10:00 am. Later lessons need it too.", with "Add a card". The lesson's page: "This lesson is cancelled if there is no card by Tue 2 Mar, 10:00 am. Add your card in Account, Your card." Both said only "Booked" and "Free to cancel until ..." before, while the coach read that the lesson would be cancelled. No notice is added, and when the lesson is cancelled is as before.
 - If the card is added at least 24 hours before the lesson starts, the hold and charge run as normal. As soon as a card is added, the add-card reminders stop and the coach's "card missing" flag is cleared (Decided).
 - If the card is still missing 24 hours before the lesson starts, the lesson is cancelled.
 - After the 2 weeks, the normal rule applies: a failed hold cancels the lesson.
