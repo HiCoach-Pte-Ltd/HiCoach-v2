@@ -62,6 +62,22 @@ void main() {
     expect(pages, ['1', '2']);
   });
 
+  testPhone('a day of an earlier year says its year', (t) async {
+    final old = _card('old', 13, 10, 'completed')
+      ..['starts_at'] = '2025-12-13T10:00:00+08:00'
+      ..['ends_at'] = '2025-12-13T11:00:00+08:00';
+    final app = scheduleApp(
+      lessonPages: {
+        'completed:1': _page([_card('a', 10, 10, 'completed'), old], null),
+      },
+    );
+    await openSchedule(t, app);
+    await t.tap(find.text('Completed'));
+    await t.pumpAndSettle();
+    expect(find.text('Thu 10 Dec'), findsOneWidget);
+    expect(find.text('Sat 13 Dec 2025'), findsOneWidget);
+  });
+
   testPhone('Cancelled shows cancelled and declined lessons', (t) async {
     final app = scheduleApp(
       lessonPages: {
