@@ -109,7 +109,7 @@ Match on `code`; `message` is for people and can change. A few errors carry one 
 | 422 | `invalid_hours` | Weekly hours: `days` isn't a list of days each sent once with `weekday` 1 to 7, a block doesn't start and end on the hour or half hour (`"07:30"`, up to `"24:00"`) or is under an hour, two blocks on a day overlap, or a day has more than 6. The message says which; the week stays as it was |
 | 422 | `sport_name` | Adding a sport by `name`: not 2 to 40 letters, numbers, spaces, hyphens, apostrophes or `&`, starting with a letter or number |
 | 422 | `sport_unknown` | Adding a sport by `sport_id`: no such sport |
-| 422 | `invalid_message` | Sending a chat message: empty ("Type a message.") or over 2,000 characters |
+| 422 | `invalid_message` | Sending a chat message: empty ("Type a message."), over 2,000 characters, or with a word on HiCoach's list ("Please change the word “…”. HiCoach doesn't allow it.", with the word as typed). `review_words`, `invalid_name`, `address_format` and `sport_name` can say the same |
 | 422 | `invalid_report` | Reporting a chat with no reason, or one over 500 characters |
 | 409 | `chat_blocked` | Sending a message or a card in a chat where either side has blocked the other |
 | 409 | `number_needed` | The student's chat: writing, reporting or blocking before the person has given a WhatsApp number. The app opens its own screen for the number. `error` also has `web_url`, the chat on hicoach.app, which asks for it |
