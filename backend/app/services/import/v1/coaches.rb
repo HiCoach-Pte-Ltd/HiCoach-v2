@@ -44,6 +44,33 @@ module Import
       SLOTS = "SELECT s.id, s.specific_date_availability_id FROM specific_date_availability_slots s ORDER BY s.id".freeze
       WEEKDAYS = %w[monday tuesday wednesday thursday friday saturday sunday].freeze
       DAY = WeeklyAvailability::MINUTES_IN_DAY
+      # The reason of a date with other hours than usual. The check lists those still to come (ChangedHours).
+      SPECIAL_HOURS = "special_hours_no_place_in_v2".freeze
+
+      # Pieces that overlap or touch become one block.
+      def self.join(spans)
+        spans.sort.each_with_object([]) do |(starts, ends), joined|
+          if joined.any? && starts <= joined.last[1]
+            joined.last[1] = [ joined.last[1], ends ].max
+          else
+            joined << [ starts, ends ]
+          end
+        end
+      end
+
+      # The Singapore date of a row of DATES, or nil when it has none.
+      def self.singapore_date(row)
+        date = Date.iso8601(row["date"]) if row["date"].present?
+        date && zone(row["time_zone"]).local(date.year, date.month, date.day).in_time_zone.to_date
+      end
+
+      # As v1 reads the zone text: a zone name, a "+08:00" offset, or else UTC.
+      def self.zone(name)
+        ActiveSupport::TimeZone[name.to_s] ||
+          (ActiveSupport::TimeZone.all.find { _1.formatted_offset == name } if name.to_s.match?(/\A[+-]\d{2}:\d{2}\z/)) ||
+          ActiveSupport::TimeZone["UTC"]
+      end
+      private_class_method :zone
 
       # hidden: what a test puts in place of the real name of v1's column.
       def initialize(hidden: "hidden_from_search")
@@ -164,7 +191,7 @@ module Import
         end.compact
 
         rows = blocks.flat_map do |(profile, weekday), spans|
-          join(spans).map { |starts, ends| { coach_profile_id: profile, weekday:, start_minute: starts, end_minute: ends, created_at: @now, updated_at: @now } }
+          self.class.join(spans).map { |starts, ends| { coach_profile_id: profile, weekday:, start_minute: starts, end_minute: ends, created_at: @now, updated_at: @now } }
         end
         WeeklyAvailability.insert_all!(rows) if rows.any?
 
@@ -183,17 +210,6 @@ module Import
         [ starts, ends ] if ends > starts
       end
 
-      # Pieces that overlap or touch become one block.
-      def join(spans)
-        spans.sort.each_with_object([]) do |(starts, ends), joined|
-          if joined.any? && starts <= joined.last[1]
-            joined.last[1] = [ joined.last[1], ends ].max
-          else
-            joined << [ starts, ends ]
-          end
-        end
-      end
-
       def blocked_dates(schedules)
         dates = Source.rows(DATES)
         slots = Source.rows(SLOTS)
@@ -202,9 +218,9 @@ module Import
 
         skipped = dates.to_h do |row|
           profile, = schedules[row["schedule_id"]]
-          day = singapore_date(row)
+          day = self.class.singapore_date(row)
           reason = if profile.nil? then "schedule_left_out"
-          elsif !truthy?(row["unavailable"]) then "special_hours_no_place_in_v2"
+          elsif !truthy?(row["unavailable"]) then SPECIAL_HOURS
           elsif day.nil? then "no_date"
           end
           unless reason
@@ -230,21 +246,9 @@ module Import
         @report.add("specific_date_availabilities", in_v1: dates.size, written: written.size, skipped: skipped.values.tally,
                     notes: { "day_moved_by_its_zone" => moved, "joined_with_neighbouring_days" => written.size - holidays.size }.reject { |_, n| n.zero? })
 
-        slot_skipped = slots.to_h { [ _1["id"], "special_hours_no_place_in_v2" ] }
+        slot_skipped = slots.to_h { [ _1["id"], SPECIAL_HOURS ] }
         record("specific_date_availability_slots", {}, slot_skipped, v2_table: nil)
         @report.add("specific_date_availability_slots", in_v1: slots.size, written: 0, skipped: slot_skipped.values.tally)
-      end
-
-      def singapore_date(row)
-        date = Date.iso8601(row["date"]) if row["date"].present?
-        date && zone(row["time_zone"]).local(date.year, date.month, date.day).in_time_zone.to_date
-      end
-
-      # As v1 reads the zone text: a zone name, a "+08:00" offset, or else UTC.
-      def zone(name)
-        ActiveSupport::TimeZone[name.to_s] ||
-          (ActiveSupport::TimeZone.all.find { _1.formatted_offset == name } if name.to_s.match?(/\A[+-]\d{2}:\d{2}\z/)) ||
-          ActiveSupport::TimeZone["UTC"]
       end
 
       def rate(coach) = coach["rate_cents"].to_i.positive? ? coach["rate_cents"].to_i : nil

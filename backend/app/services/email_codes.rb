@@ -40,6 +40,14 @@ module EmailCodes
     Rails.logger.silence { CodeMailer.code(email, name, code, PURPOSES.fetch(purpose)).deliver_now }
   end
 
+  # Whether the job that was to send a code sat in the queue for longer than a code lasts, because the jobs had stopped.
+  # Whoever asked has given up or asked again, and a code nobody waits for reads as if somebody else tried their account
+  # (Recommended: Claude's choice, 24 Dec 2026). Counted from when this try was due, so its own retries aren't late.
+  def self.waited_too_long?(job, now: Time.current)
+    due_at = job.scheduled_at || job.enqueued_at
+    due_at.present? && due_at < now - LASTS
+  end
+
   # For an address that is sent nothing: a row no code matches. Trying a code against it is the same
   # work, in the same time, as against a real one, so the try doesn't show who was sent a code.
   def self.decoy(email, purpose:, now: Time.current)
@@ -68,7 +76,7 @@ module EmailCodes
 
   # Codes that ran out are deleted once a day (config/recurring.yml), with the addresses they were for.
   def self.sweep(now: Time.current)
-    EmailCode.where(expires_at: ...now).delete_all
+    Disposal.record!({ email_codes: EmailCode.where(expires_at: ...now).delete_all }, at: now)
   end
 
   def self.keep(purpose, email, code, now)

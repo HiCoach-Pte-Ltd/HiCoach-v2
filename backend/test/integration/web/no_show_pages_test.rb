@@ -6,7 +6,8 @@ require "test_helper"
 class WebNoShowPagesTest < ActionDispatch::IntegrationTest
   def lesson = lessons(:chloe_today)
   def lesson_path = "/home/lessons/#{lesson.id}"
-  LINK = "My coach didn't show up".freeze
+  # As the page's HTML writes it.
+  LINK = CGI.escapeHTML(Student::LessonPage::NO_SHOW_LABEL).freeze
 
   def as_lisa(at, &)
     travel_to(t(at)) do
@@ -33,7 +34,7 @@ class WebNoShowPagesTest < ActionDispatch::IntegrationTest
       assert_includes response.body, "Daniel didn&#39;t show up?"
       assert_includes response.body, "Daniel is asked whether this is right, and can answer until midnight. If Daniel agrees or " \
                                      "doesn&#39;t answer, the lesson is cancelled and nothing is charged."
-      assert_includes response.body, "If Daniel says the lesson went ahead, it is charged in full."
+      assert_includes response.body, "If Daniel says the lesson went ahead, 1 h of credit is used."
 
       post "#{lesson_path}/no-show"
       assert_redirected_to lesson_path
@@ -65,7 +66,7 @@ class WebNoShowPagesTest < ActionDispatch::IntegrationTest
     NoShows::Report.new(users(:lisa), lesson, now: t("2026-12-12 11:12")).call
     NoShows::Answer.new(lesson, agree: false, now: t("2026-12-12 11:20"), by: users(:daniel)).call
     as_lisa("2026-12-12 11:30") { get lesson_path }
-    assert_includes response.body, "Daniel says the lesson went ahead, so it is charged in full."
+    assert_includes response.body, "Daniel says the lesson went ahead, so 1 h of credit is used."
 
     other = lessons(:chloe_dec_19)
     NoShows::Report.new(users(:lisa), other, now: other.starts_at + 12.minutes).call

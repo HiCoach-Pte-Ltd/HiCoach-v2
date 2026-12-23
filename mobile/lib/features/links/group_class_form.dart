@@ -177,14 +177,16 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
 
   /// What "Needs at least" means at this time.
   String _minimumLine() {
-    if (_minimum == 1) {
-      return 'The class runs with any number of students, up to $_capacity.';
-    }
+    // A class for 1 or more is checked too: with nobody in it, it is cancelled.
+    final few = _minimum == 1
+        ? 'nobody has joined'
+        : 'fewer than $_minimum have joined';
+    final free = _minimum == 1 ? '' : ' and nobody is charged';
     final check = _check?.value;
     final by = check == null ? '8 pm the night before' : check.tooFewCheck;
     if (_repeats) {
-      return 'Each week, if fewer than $_minimum have joined by 8 pm the '
-          "night before, that week's class is cancelled and nobody is charged."
+      return 'Each week, if $few by 8 pm the night before, '
+          "that week's class is cancelled$free."
           '${by == null ? " It's too late to check the first class, so it runs "
                     'with however many join.' : ''}';
     }
@@ -192,8 +194,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
       return "It's too late to check for too few students, so this class runs "
           'with however many join.';
     }
-    return 'If fewer than $_minimum have joined by $by, the class is '
-        'cancelled and nobody is charged.';
+    return 'If $few by $by, the class is cancelled$free.';
   }
 
   /// Reads what the API says about the time (a refusal, warnings).
@@ -362,7 +363,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
         LinkSection(title: 'When', children: _when(context)),
         LinkSection(
           title: 'Place',
-          children: [HcPlaceField(controller: _place)],
+          children: [HcPlaceField(controller: _place, enabled: !_sending)],
         ),
         LinkSection(title: 'Class size', children: _size(context)),
         LinkSection(title: 'Rates', children: _rateBoxes(context)),
@@ -478,19 +479,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
     }
     final check = state.value;
     if (state.hasError || check == null) {
-      return Row(
-        children: [
-          Expanded(
-            child: Text(
-              state.error is ApiError
-                  ? (state.error! as ApiError).message
-                  : "Couldn't check this time.",
-              style: HiCoachText.label.copyWith(color: c.danger),
-            ),
-          ),
-          TextButton(onPressed: _runCheck, child: const Text('Try again')),
-        ],
-      );
+      return LinkCheckFailed(error: state.error, onRetry: _runCheck);
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -585,6 +574,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
       HcTextField(
         label: 'Title',
         controller: _title,
+        enabled: !_sending,
         maxLength: 60,
         textCapitalization: TextCapitalization.sentences,
       ),
@@ -595,6 +585,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
       HcTextField(
         label: 'What the class covers',
         controller: _description,
+        enabled: !_sending,
         maxLength: 600,
         maxLines: 5,
         textCapitalization: TextCapitalization.sentences,
@@ -611,6 +602,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
       HcTextField(
         label: 'What students need first',
         controller: _prerequisite,
+        enabled: !_sending,
         maxLength: 300,
         maxLines: 3,
         textCapitalization: TextCapitalization.sentences,

@@ -204,16 +204,18 @@ module Coach
     def lesson_entry(item)
       return { lesson: not_made_card(item), within_24_hours: false, outcome: [ HolidayLines::SKIPPED_WEEK ] } unless item.lesson
 
+      # A lesson link the student hasn't accepted gives no point, however near it is.
+      point = item.decision.penalty_reason.present?
       within = item.decision.within_24_hours
-      penalty = within ? HolidayLines::POINT : (HolidayLines::NO_POINT if mixed_notice?)
-      { lesson: LessonCard.call(item.lesson), within_24_hours: within,
+      penalty = point ? HolidayLines::POINT : (HolidayLines::NO_POINT if mixed_notice? && !within)
+      { lesson: LessonCard.call(item.lesson), within_24_hours: point,
         outcome: [ HolidayLines.money(item.payment, within_24_hours: within), penalty ].compact }
     end
 
     # The card of a series week that has no lesson yet: the lesson it would be.
     def not_made_card(item)
       LessonCard.card(id: nil, starts_at: item.starts_at, ends_at: item.ends_at, learner: item.learner, payer: item.payer,
-                      location_name: item.series.location_name, private_note: nil, status: "confirmed", late_cancellation: false,
+                      location_name: item.series.location_name, location_detail: item.series.location_detail, private_note: nil, status: "confirmed", late_cancellation: false,
                       series: { weekday: Series::Occurrences.new(item.series).pattern_start(item.usual_starts_at).to_date.cwday }, reschedule: nil)
     end
 
@@ -226,9 +228,9 @@ module Coach
       ActiveRecord::Associations::Preloader.new(records: made.map(&:lesson), associations: { credit_uses: Credits::FREED_READS }).call
     end
 
-    # Lessons on both sides of the 24-hour line.
+    # Lessons on both sides of the 24-hour line, one of which gives a point.
     def mixed_notice?
-      made.any? { _1.decision.within_24_hours } && made.any? { !_1.decision.within_24_hours }
+      made.any? { _1.decision.penalty_reason } && made.any? { !_1.decision.within_24_hours }
     end
 
     def what_happens

@@ -113,6 +113,124 @@ class WebSkippedWeekPagesTest < ActionDispatch::IntegrationTest
     assert_equal 0, Lesson.where(created_via: "skipped_week").count
   end
 
+  # Spec, "Charging and credits", 13. The page's script puts the amount for the times picked in the form.
+  test "the price changes after the page was read: nothing is asked or held, and the page has the new one and what was picked" do
+    travel_to t("2026-12-12 08:45")
+    page_path = path
+    give_card(lisa)
+    sign_in(lisa)
+    amounts = -> { JSON.parse(css_select("form .web-move-ask [data-week-money]").sole["data-amounts"]) }
+    with_payments do |fake|
+      get page_path
+      assert_equal [ "" ], css_select("form input[type=hidden][name=shown_cents]").map { _1["value"].to_s }, "nothing is picked yet"
+      late, first = amounts.call.first(2)
+      assert_equal "S$80 is held on your card, not taken. For a time less than 24 hours away: once Daniel accepts, you pay for the lesson " \
+                   "even if you cancel.", late["line"]
+      assert_equal [ 8000, "S$80 is held on your card, not taken." ], first.values_at("shown_cents", "line")
+      recurring_series(:chloe_saturdays).update!(rate_cents: 9000)
+
+      sent = { times: [ first["from"] ], note: "Mornings are best", shown_cents: first["shown_cents"] }
+      post page_path, params: sent
+      assert_redirected_to page_path
+      assert_empty fake.held
+      assert_equal 0, Lesson.where(created_via: "skipped_week").count
+      follow_redirect!
+      assert_select ".web-error", "The price changed. Check the new price and try again."
+      assert_equal [ first["from"] ], css_select("input[name='times[]'][checked]").map { _1["value"] }
+      assert_select "textarea[name=note]", "Mornings are best"
+      assert_equal 9000, amounts.call.first["shown_cents"]
+
+      post page_path, params: sent.merge(shown_cents: 9000)
+      assert_equal 9000, Lesson.find_by!(created_via: "skipped_week").card_payments.sole.amount_cents
+    end
+  end
+
+  # Everything asking makes, holds or tells.
+  def made
+    [ Lesson.where(created_via: "skipped_week").count, BookingTime.count, CardPayment.count, CreditUse.count, Notification.count, LessonEvent.count ]
+  end
+
+  test "Ask Daniel pressed twice: the second opens the request the first made, with the same notice, and nothing is asked or held twice" do
+    travel_to t("2026-12-12 08:45")
+    page_path = path
+    give_card(lisa)
+    sign_in(lisa)
+    sent = { times: %w[2026-12-14T07:00:00+08:00 2026-12-13T09:00:00+08:00], note: "Mornings are best", shown_cents: 8000 }
+    with_payments do |fake|
+      post page_path, params: sent
+      lesson = Lesson.find_by!(created_via: "skipped_week")
+      once = [ made, fake.held.size ]
+      [ sent, sent.merge(times: sent[:times].reverse, note: "") ].each do |again|
+        post page_path, params: again
+        assert_redirected_to "/home/lessons/#{lesson.id}"
+        assert_equal "Daniel has your request. You'll be told when Daniel answers.", flash[:notice]
+      end
+
+      [ sent[:times].first(1), sent[:times] + [ "not a time" ], [] ].each do |other|
+        post page_path, params: sent.merge(times: other)
+        assert_response :not_found
+      end
+      assert_equal once, [ made, fake.held.size ]
+
+      Requests::DeclineBooking.new(coach_profiles(:daniel), lesson, now: Time.current).call
+      post page_path, params: sent
+      assert_not_equal "/home/lessons/#{lesson.id}", URI(response.location).path, "a declined request is no longer waiting: this asks again"
+    end
+  end
+
+  test "the second press comes while the first is being saved: it opens that request too, but not for other times" do
+    travel_to t("2026-12-12 08:45")
+    page_path = path
+    lisas = week
+    sign_in(lisa)
+    first = nil
+    # Read after the page's week was found and before the coach's lock.
+    saving = lambda do |*, **|
+      next if first
+
+      first = :saving
+      first = SkippedWeeks::Ask.new(lisa, lisas, times: [ t("2026-12-13 09:00") ], now: Time.current).call.lesson
+    end
+    GoogleCalendar::BusyNow.stub(:read, saving) { post page_path, params: { times: [ "2026-12-13T09:00:00+08:00" ] } }
+    assert_redirected_to "/home/lessons/#{first.id}"
+    assert_equal 1, made.first
+
+    first.destroy!
+    first = nil
+    GoogleCalendar::BusyNow.stub(:read, saving) { post page_path, params: { times: [ "2026-12-14T07:00:00+08:00" ] } }
+    assert_redirected_to "/home"
+    assert_equal Copy.refusal("week_not_open"), flash[:error]
+    assert_equal 1, made.first
+  end
+
+  test "the bank still wants to approve the first press's hold: the second goes to approving it as well" do
+    travel_to t("2026-12-12 08:45")
+    page_path = path
+    give_card(lisa)
+    sign_in(lisa)
+    with_payments do |fake|
+      fake.needs_action = true
+      2.times do
+        post page_path, params: { times: [ "2026-12-13T09:00:00+08:00" ] }
+        lesson = Lesson.find_by!(created_via: "skipped_week")
+        assert_redirected_to payment_page_path(lesson.id, return_to: "/home/lessons/#{lesson.id}")
+      end
+      assert_equal 1, CardPayment.count
+    end
+  end
+
+  test "the other parent pressing for the same times is refused, as the request isn't theirs" do
+    travel_to t("2026-12-12 08:45")
+    page_path = path
+    tom = User.create!(email: "tom@example.sg", name: "Tom Lee", roles: [], password: "correct-horse", whatsapp_number: "+6591234567")
+    ParentLinks.accept(ParentLinks.create(lisa, learners(:chloe), now: Time.current), tom, now: Time.current)
+    SkippedWeeks::Ask.new(lisa, week, times: [ t("2026-12-13 09:00") ], now: Time.current).call
+    sign_in(tom)
+    post page_path, params: { times: [ "2026-12-13T09:00:00+08:00" ] }
+    assert_response :not_found
+    assert_equal 1, made.first
+  end
+
   test "someone else's week is not found, and signed out goes to the home" do
     page_path = path
     get page_path
@@ -127,5 +245,15 @@ class WebSkippedWeekPagesTest < ActionDispatch::IntegrationTest
       assert_response :not_found
     end
     assert_equal 0, Lesson.where(created_via: "skipped_week").count
+  end
+  test "a week of hers that can't be picked for any more says so, not that it isn't hers" do
+    page_path = path
+    travel_to(t("2027-03-01 09:00")) do
+      sign_in(lisa)
+      get page_path
+      assert_response :not_found
+      assert_select "h1", "Another time can't be picked for that week any more"
+      assert_not_includes response.body, "one of yours"
+    end
   end
 end

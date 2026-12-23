@@ -27,10 +27,13 @@ class WebExplorePagesTest < ActionDispatch::IntegrationTest
       assert_nil response.headers["X-Robots-Tag"], path
       assert_select "meta[name=robots]", 0
       assert_select "link[rel=canonical][href=?]", plain
+      assert_select "meta[property='og:url'][content=?]", plain
+      assert_equal css_select("meta[property='og:description']").sole["content"], css_select("meta[name=description]").sole["content"]
     end
     %w[/ada-low/reviews /ada-low/packages].each do |path|
       get path
       assert closed_to_search?, path
+      assert_select "meta[name=description], meta[property='og:url']", 0
     end
 
     ada.update!(in_find_a_coach: false)

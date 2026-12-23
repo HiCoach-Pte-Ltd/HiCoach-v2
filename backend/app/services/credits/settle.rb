@@ -45,6 +45,16 @@ module Credits
       taken ? Payments::TakenEarly.credit_beside(lesson, taken.charged_cents, now: Time.current) : lesson.duration_minutes
     end
 
+    # What a lesson that is booked would hold once `call` has run, with credit the payer got since. Nothing is written.
+    def self.would_hold(lesson, now:)
+      uses = CreditUse.where(lesson_id: lesson.id).to_a
+      return lesson.reserved_credit_minutes if uses.empty? && lesson.reserved_credit_minutes.positive?
+
+      free = Credits.open_batches(payer_id: lesson.payer_id, coach_profile_id: lesson.coach_profile_id, sport_id: lesson.sport_id, now: now)
+                    .reject { _1.lesson_id == lesson.id }.sum(&:left_minutes)
+      [ wanted_minutes(lesson), uses.reject(&:returned?).sum(&:minutes) + free ].min
+    end
+
     # Whether the credit the lesson held went back to its batches: cancelled free, or declined. The lesson keeps its
     # number (reserved_credit_minutes), so a page that says what it was paid with asks this first.
     def self.gone_back?(lesson)
@@ -67,7 +77,10 @@ module Credits
     def call
       # First, and for a lesson link nobody confirmed, or another login did: the money is its own payer's.
       taken = Payments::TakenEarly.unspent(@lesson) if state
-      Payments::TakenEarly.to_credit(taken, now: @now) if taken && (state == :back || Payments::TakenEarly.anothers?(taken, @lesson))
+      if taken && (state == :back || Payments::TakenEarly.anothers?(taken, @lesson))
+        Payments::TakenEarly.to_credit(taken, now: @now)
+        @changed = true unless Payments::TakenEarly.anothers?(taken, @lesson)
+      end
       Payments::TakenEarly.take_back(@lesson, now: @now) if state == :booked
       return if @lesson.payer_id.nil?
 

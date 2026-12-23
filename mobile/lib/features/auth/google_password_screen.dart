@@ -8,6 +8,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/auth/session_controller.dart';
 import '../../core/widgets/hc_text_field.dart';
+import '../../core/widgets/page_band.dart';
 
 /// Google sign-in matched an existing login that Google does not vouch for:
 /// the person enters that login's password once to link Google to it.
@@ -55,10 +56,8 @@ class _GooglePasswordScreenState extends ConsumerState<GooglePasswordScreen> {
       error = switch (e.code) {
         // The same line as a wrong password on the email sign-in screen.
         'invalid_login' => "That email and password don't match.",
-        'too_many_tries' ||
-        'account_switched_off' ||
-        'network_error' => e.message,
-        _ => 'Something went wrong. Try again.',
+        // The server's own sentence, also for a refusal added after this app was built.
+        _ => e.message,
       };
     } on Object {
       error = 'Something went wrong. Try again.';
@@ -74,57 +73,51 @@ class _GooglePasswordScreenState extends ConsumerState<GooglePasswordScreen> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Scaffold(
-      appBar: AppBar(
-        leading: BackButton(onPressed: () => context.pop()),
-        title: const Text('Enter your HiCoach password'),
+    return HcInnerPage(
+      band: HcPageBand(
+        onBack: () => context.pop(),
+        title: 'Enter your HiCoach password',
+        about:
+            '${widget.pending.email} already has a HiCoach account. '
+            'Enter its password once to sign in with Google from now on.',
       ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(HiCoachShape.margin),
-          child: AutofillGroup(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  '${widget.pending.email} already has a HiCoach account. '
-                  'Enter its password once to sign in with Google from now on.',
-                  style: HiCoachText.bodyText.copyWith(color: c.ink),
-                ),
-                const SizedBox(height: HiCoachShape.space24),
-                HcTextField(
-                  label: 'Password',
-                  controller: _password,
-                  enabled: !_submitting,
-                  obscureText: true,
-                  textInputAction: TextInputAction.done,
-                  autofillHints: const [AutofillHints.password],
-                  onChanged: (_) => setState(() {}),
-                  onSubmitted: (_) => _submit(),
-                ),
-                if (_error != null) ...[
-                  const SizedBox(height: HiCoachShape.space12),
-                  Semantics(
-                    liveRegion: true,
-                    child: Text(
-                      _error!,
-                      style: HiCoachText.label.copyWith(
-                        color: c.danger,
-                        fontWeight: FontWeight.w600,
-                      ),
+      children: [
+        AutofillGroup(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              HcTextField(
+                label: 'Password',
+                controller: _password,
+                enabled: !_submitting,
+                obscureText: true,
+                textInputAction: TextInputAction.done,
+                autofillHints: const [AutofillHints.password],
+                onChanged: (_) => setState(() {}),
+                onSubmitted: (_) => _submit(),
+              ),
+              if (_error != null) ...[
+                const SizedBox(height: HiCoachShape.space12),
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    _error!,
+                    style: HiCoachText.label.copyWith(
+                      color: c.danger,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
-                ],
-                const SizedBox(height: HiCoachShape.space24),
-                FilledButton(
-                  onPressed: _canSubmit ? _submit : null,
-                  child: const Text('Continue'),
                 ),
               ],
-            ),
+              const SizedBox(height: HiCoachShape.space24),
+              FilledButton(
+                onPressed: _canSubmit ? _submit : null,
+                child: const Text('Continue'),
+              ),
+            ],
           ),
         ),
-      ),
+      ],
     );
   }
 }

@@ -30,6 +30,9 @@ module Coach
     WITHDRAWALS_SHOWN = 20
     # Shown where payments are off (no Airwallex keys): a withdrawal is recorded and nothing is paid.
     NOTICE = "Bank accounts come in a later update: on this test site no money is sent.".freeze
+    # On the page of a lesson paid with credit moved from the old app too (LessonDetails).
+    MOVED_CREDIT = "Credit from the old app adds nothing to your wallet.".freeze
+    MOVED_CREDIT_SAID_FOR = 30.days
     BANK_NEEDED = "Add your bank account to withdraw.".freeze
     BANK_FAILED = "Couldn't be paid: check your bank account, and HiCoach will send it again".freeze
 
@@ -77,7 +80,8 @@ module Coach
       @now = now.in_time_zone
     end
 
-    def call
+    # every_withdrawal: for staff, all of them instead of the last WITHDRAWALS_SHOWN.
+    def call(every_withdrawal: false)
       available = self.class.available_cents(@coach, @now)
       pending = self.class.pending_earnings(@coach, @now).includes(lesson: :disagreement, group_class_place: :group_class).to_a
       disagreed, dated = pending.partition { disagreed?(_1) }
@@ -90,14 +94,22 @@ module Coach
         withdraw: withdraw(available),
         on_the_way: on_the_way,
         owed_line: owed_line(available),
+        moved_credit_line: moved_credit_line,
         notice: (NOTICE unless Payments.on?),
         bank_account: bank_account,
-        withdrawals: withdrawals,
+        withdrawals: withdrawals(every: every_withdrawal),
         earnings: earnings
       }
     end
 
     private
+
+    # Why a lesson they taught lately isn't here: only package credit pays the coach (Credits::Settle).
+    def moved_credit_line
+      MOVED_CREDIT if CreditUse.where(status: "used").joins(:credit_batch, :lesson)
+                               .exists?(credit_batches: { source: "moved" },
+                                        lessons: { coach_profile_id: @coach.id, ends_at: (@now - MOVED_CREDIT_SAID_FOR)..@now })
+    end
 
     # Pending until HiCoach decides, so with no day to name.
     def disagreed?(earning)
@@ -191,6 +203,7 @@ module Coach
       elsif withdrawal.held? then [ 4, "", "is on hold while HiCoach checks it" ]
       elsif withdrawal.status == "requested" && withdrawal.paid_on >= @now.to_date
         [ 2, withdrawal.paid_on.iso8601, "is to be paid on #{Copy.day(withdrawal.paid_on)}" ]
+      elsif withdrawal.status == "requested" then [ 3, "", "is waiting for HiCoach's approval" ]
       else [ 3, "", "is waiting to be paid" ]
       end
     end
@@ -203,8 +216,8 @@ module Coach
     end
 
     # One a payment that went back used up isn't there any more for the coach, who was told; it is kept for staff.
-    def withdrawals
-      @coach.withdrawals.where.not(status: "used_up").order(requested_at: :desc, id: :desc).limit(WITHDRAWALS_SHOWN).map do |withdrawal|
+    def withdrawals(every:)
+      @coach.withdrawals.where.not(status: "used_up").order(requested_at: :desc, id: :desc).limit(every ? nil : WITHDRAWALS_SHOWN).map do |withdrawal|
         { id: withdrawal.id, amount_cents: withdrawal.amount_cents, status: withdrawal.status,
           requested_at: withdrawal.requested_at.in_time_zone.iso8601, paid_on: withdrawal.paid_on.iso8601,
           line: "#{standing(withdrawal)}#{reduced(withdrawal)}" }
@@ -218,7 +231,11 @@ module Coach
       when "sending" then "On its way to your bank"
       when "failed"
         new_account?(withdrawal) ? "Couldn't be paid. HiCoach will send it again, to your new bank account" : BANK_FAILED
-      else withdrawal.held? ? "On hold while HiCoach checks it" : "To be paid on #{Copy.day(withdrawal.paid_on)}"
+      else
+        if withdrawal.held? then "On hold while HiCoach checks it"
+        elsif withdrawal.paid_on < @now.to_date then "Waiting for HiCoach's approval"
+        else "To be paid on #{Copy.day(withdrawal.paid_on)}"
+        end
       end
     end
 
@@ -233,25 +250,28 @@ module Coach
       limit = @now - CONTEST_HOURS.hours
       @coach.coach_earnings.includes(lesson: %i[learner disagreement cancellation promo_code], package_purchase: :payer,
                                      group_class_place: [ :learner, { group_class: :sport } ])
-            .order(earned_at: :desc, id: :desc).limit(EARNINGS_SHOWN).map do |earning|
+            .order(earned_at: :desc, id: :desc).limit(EARNINGS_SHOWN * 2).group_by { one_row(_1) }.values.first(EARNINGS_SHOWN).map do |parts|
+        earning = parts.first
         waits = disagreed?(earning)
         pending = !waits && earning.occasion && earning.card_dispute_id.nil? && earning.occasion.ends_at > limit
-        { id: earning.id, amount_cents: earning.amount_cents, title: title(earning),
+        { id: earning.id, amount_cents: parts.sum(&:amount_cents), title: title(earning),
           earned_at: earning.earned_at.in_time_zone.iso8601, dated_on: dated_on(earning).iso8601,
           available_on: (available_on(earning).iso8601 if pending),
           waiting_line: ("waits for HiCoach's decision" if waits) }
       end
     end
 
-    # Money taken when a lesson or class ends: its row shows that lesson's day (Singapore), not the
-    # charge's, which can be after midnight (issue #254).
-    AT_LESSON_END = %w[lesson_charge class_charge package_credit_used].freeze
+    # A lesson paid with the credit of two packages is two entries, but one row. Twice the rows are read, so the last
+    # row shown has all of its parts.
+    def one_row(earning)
+      earning.source == "package_credit_used" && earning.lesson_id ? [ earning.lesson_id, title(earning) ] : earning.id
+    end
 
-    # The day a row shows. Everything else (a cancellation charge, a chargeback, a refund, package
-    # money) shows the day it happened, so the dates follow the list's order.
+    # The day a row shows. Money taken when a lesson or class ends shows that lesson's day (Singapore), not the
+    # charge's, which can be after midnight (issue #254). Everything else (a cancellation charge, a chargeback, a
+    # refund, package money) shows the day it happened, so the dates follow the list's order.
     def dated_on(earning)
-      at_end = AT_LESSON_END.include?(earning.source) || (earning.source == "promo_code" && earning.lesson&.status == "completed")
-      at = at_end && earning.occasion ? earning.occasion.starts_at : earning.earned_at
+      at = earning.at_end? && earning.occasion ? earning.occasion.starts_at : earning.earned_at
       at.in_time_zone.to_date
     end
 

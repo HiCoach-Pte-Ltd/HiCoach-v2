@@ -6,7 +6,7 @@ require "net/smtp"
 # fee"), to a student or parent whose unused credit is paid back because HiCoach removed the coach
 # (Packages::PayBack), and to a person whose account closes because they haven't signed in for 3 years
 # (Identity::Inactive), and for a lesson or class the coach cancelled when no phone was told
-# (Emails::Cancelled); nothing else is emailed.
+# (Emails::Cancelled); nothing else is emailed. Staff get one: somebody was reported (ReportAlert).
 #
 # Mail leaves through Amazon SES once SMTP_ADDRESS, SMTP_USERNAME and SMTP_PASSWORD are set
 # (config/environments/production.rb; docs/deploy/staging.md, "Email"). Until then nothing is sent.
@@ -27,8 +27,9 @@ module Emails
     can_reach?(user) && user.reminder_emails_stopped_at.nil?
   end
 
-  # Whether HiCoach can email this person at all.
-  def self.can_reach?(user) = on? && user.email.present? && !sample?(user)
+  # Whether HiCoach can email this person at all. Not once their account is switched off or closed: they are told
+  # nothing then (spec, "Accounts that are switched off").
+  def self.can_reach?(user) = on? && user.email.present? && !sample?(user) && !Identity::Access.refused?(user)
 
   # The test server's sample people have made-up addresses (SampleWorld), and so do the app stores' reviewers on
   # any server (ReviewerSignIns). Mail to them would bounce, and Amazon pauses an account that bounces too much.

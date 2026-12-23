@@ -62,6 +62,13 @@ module SkippedWeeks
     [ occurrence.starts_at, occurrence.ends_at ] if occurrence
   end
 
+  # When the skipped week that this lesson makes up for would have been. Its usual date is another day once the
+  # weekly lesson has moved for good.
+  def self.made_up_starts_at(lesson)
+    record = SeriesWeek.find_by(recurring_series_id: lesson.make_up_series_id, usual_starts_at: lesson.make_up_usual_starts_at)
+    (record && times(record, record.recurring_series)&.first) || lesson.make_up_usual_starts_at
+  end
+
   def self.open_make_ups = Lesson.where(status: %w[waiting_for_coach confirmed completed]).where.not(make_up_series_id: nil)
 
   # [[series id, usual start]] of the weeks another time waits for or is booked for.

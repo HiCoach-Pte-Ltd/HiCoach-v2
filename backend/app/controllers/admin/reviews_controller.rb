@@ -19,7 +19,7 @@ module Admin
       @reported_count = ReviewReport.open.count
       reports = ReviewReport.includes(:handled_by, reporter: :coach_profile, review: [ { author: :coach_profile }, { coach_profile: :user } ])
       reports = @view == "reported" ? reports.open.order(:created_at, :id) : reports.where.not(handled_at: nil).order(handled_at: :desc, id: :desc)
-      @reports = reports.limit(LIST_SIZE)
+      @reports = reports.limit(@view == "dealt_with" && params[:all] ? nil : LIST_SIZE)
     end
 
     # POST /reviews/:id/hide {reason, from}
@@ -32,7 +32,7 @@ module Admin
       flash[:hide_review_id] = review.id
       typed = params[:reason].to_s.first(TYPED_MAX)
       flash[:hide_reason] = typed if typed.to_json.bytesize <= TYPED_BYTES
-      redirect_to back_to(review), alert: e.message
+      redirect_to back_to(review), **refusal(e, field: :reason)
     end
 
     # POST /reviews/:id/show_again {from}

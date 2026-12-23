@@ -18,6 +18,7 @@ import '../../core/widgets/page_list.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/whole_text.dart';
 import '../rain/rain.dart';
+import '../links/link_times.dart' show sgDateIso;
 import 'schedule_models.dart';
 import 'week_view.dart';
 
@@ -138,18 +139,28 @@ class DayView extends StatelessWidget {
         if (lessons.any((l) => l.rain != null) ||
             classes.any((g) => g.rain != null))
           const RainCredit(),
-        if (cards.isEmpty)
-          Column(
-            children: [
-              const _Note('Free day'),
-              TextButton(
-                onPressed: () => context.go(Routes.lessonLinkFrom(1)),
+        if (cards.isEmpty) ...[
+          // A holiday's own row says why there is nothing on.
+          if (holiday == null)
+            _Note(
+              day.isBefore(today) || busy.isNotEmpty
+                  ? 'No lessons'
+                  : 'Free day',
+            ),
+          if (holiday == null && !day.isBefore(today))
+            Center(
+              child: TextButton(
+                onPressed: () => context.go(
+                  Routes.lessonLinkFrom(
+                    1,
+                    date: isToday ? null : sgDateIso(day),
+                  ),
+                ),
                 style: TextButton.styleFrom(minimumSize: const Size(44, 44)),
                 child: const Text('Send a lesson link'),
               ),
-            ],
-          )
-        else if (isToday)
+            ),
+        ] else if (isToday)
           const Padding(
             padding: EdgeInsets.only(top: HiCoachShape.space8),
             child: _Note('No more lessons today'),

@@ -67,6 +67,18 @@ Finder get _accept =>
     inAlarm(find.widgetWithText(OutlinedButton, 'Accept')).first;
 
 void main() {
+  testWidgets(
+    'a phone that cannot say whether it is locked is not covered, and '
+    'one that cannot unlock stays locked',
+    (t) async {
+      // Nothing answers MainActivity's channel here. The answer to that comes
+      // in real time, so the test waits in real time.
+      const phone = AndroidLockScreen();
+      expect(await t.runAsync(phone.locked), isFalse);
+      expect(await t.runAsync(phone.unlock), isFalse);
+    },
+  );
+
   testPhone('locked, the app shows only the alarm over a cover', (t) async {
     final phone = FakeLockScreen();
     await _app(phone, left: () => 2).pump(t);

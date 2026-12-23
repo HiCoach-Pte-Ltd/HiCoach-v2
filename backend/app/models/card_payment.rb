@@ -35,6 +35,15 @@ class CardPayment < ApplicationRecord
 
   def held? = status == "held"
 
+  # Since when this card has been asked for this lesson or place, with nothing held yet. A payer already told since then
+  # that the bank wants to approve it isn't told again when they open the approval page, which starts a payment afresh.
+  # A new card, or a hold needed again after one was held, is told anew.
+  def asked_since
+    payments = subject.card_payments
+    payments.where(payment_card_id: payment_card_id, held_at: nil)
+            .where(created_at: payments.where.not(held_at: nil).maximum(:created_at)..).minimum(:created_at)
+  end
+
   # The one the money of a lesson or a place was taken with, of its payments as they are loaded: at the end, or early.
   def self.taken(subject) = subject.card_payments.find { _1.status == "charged" } || Payments::TakenEarly.payment(subject)
 

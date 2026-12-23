@@ -23,7 +23,7 @@ class AdminStudentsTest < ActiveSupport::TestCase
   end
 
   test "cancellations count the student's own, out of lessons booked for a day this year" do
-    assert_equal "No lessons booked yet", page.cancellation_line
+    assert_equal "No lessons booked this year", page.cancellation_line
 
     travel_to(t(NOW)) do
       lesson("2026-03-01")
@@ -63,6 +63,20 @@ class AdminStudentsTest < ActiveSupport::TestCase
                    .card_refunds.create!(amount_cents: 75_000)
 
     assert_equal 8000 + 6000 + 75_000 - 6000, page.spent_cents
+  end
+
+  test "a lesson credit pays only a part of says what is held on the card for the rest" do
+    booked = lesson("2026-12-19", status: "confirmed")
+    booked.reserved_credit_minutes = 30
+    assert_equal "30 min of credit", page.paid_line(booked)
+
+    payment = CardPayment.create!(lesson: booked, payer: @hana, payment_card: give_card(@hana), status: "held", amount_cents: 4000, intent_id: "int_held")
+    booked.card_payments.reset
+    assert_equal "30 min of credit, S$40 held", page.paid_line(booked)
+
+    payment.update!(status: "charged", charged_cents: 4000, settled_at: t("2026-12-19 11:00"))
+    booked.card_payments.reset
+    assert_equal "30 min of credit, S$40 charged", page.paid_line(booked)
   end
 
   test "credit lines add up what is left with one coach for one sport, with the soonest expiry" do

@@ -9,6 +9,15 @@ class WebCardPagesTest < ActionDispatch::IntegrationTest
     post "/auth/password", params: { email: lisa.email, password: "correct-horse", return_to: "/account/card" }
   end
 
+  test "signed out, the page signs in back to itself with the way back to the class" do
+    with_payments do
+      get "/account/card", params: { return_to: "/g/K7QM4-XP2RD" }
+      assert_select "form[action='/auth/password'] input[name=return_to][value=?]", "/account/card?return_to=%2Fg%2FK7QM4-XP2RD"
+      post "/auth/password", params: { email: lisa.email, password: "correct-horse", return_to: "/account/card?return_to=%2Fg%2FK7QM4-XP2RD" }
+      assert_redirected_to "/account/card?return_to=%2Fg%2FK7QM4-XP2RD"
+    end
+  end
+
   test "there is no card page while payments are off" do
     get "/account/card"
     assert_response :not_found
@@ -125,6 +134,26 @@ class WebCardPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "the lesson's own page says it isn't paid and leads here, for the one who pays and until it is paid" do
+    owed = owed_lesson
+    tom = User.create!(email: "tom@example.sg", name: "Tom Lee", roles: [], password: "correct-horse")
+    ParentLinks.accept(ParentLinks.create(lisa, learners(:chloe), now: Time.current), tom, now: Time.current)
+    page = "/home/lessons/#{owed.lesson_id}"
+    at_sample_time do
+      with_payments do
+        post "/auth/password", params: { email: lisa.email, password: "correct-horse", return_to: page }
+        get page
+        assert_select ".web-alert p", "This lesson isn't paid yet: your card was declined. Pay it on Your card."
+        assert_select ".web-alert a[href='/account/card']", "See what's owed"
+        owed.update!(paid_at: Time.current)
+        get page
+        assert_select ".web-alert", 0
+        owed.update!(paid_at: nil)
+        assert_nil Student::LessonPage.new(owed.lesson, tom, now: Time.current).owed_line
+      end
+    end
+  end
+
   test "a lesson that isn't paid for is shown, and Pay now pays it with the saved card" do
     give_card(lisa)
     owed = owed_lesson
@@ -132,7 +161,7 @@ class WebCardPagesTest < ActionDispatch::IntegrationTest
       at_sample_time do
         sign_in_lisa
         get "/account/card"
-        assert_includes response.body, "S$80 for your lesson on"
+        assert_includes response.body, "S$80 for Chloe&#39;s lesson on"
         assert_includes response.body, "Thu 10 Dec, 10:00 am isn&#39;t paid: your card was declined."
         assert_select "section.web-ask .web-hint", text: "You can't book another lesson until this is paid. Pay now with your card, " \
                                                          "or use a different card: it is taken from the card you add."
@@ -195,7 +224,7 @@ class WebCardPagesTest < ActionDispatch::IntegrationTest
       at_sample_time do
         sign_in_lisa
         get "/account/card"
-        assert_includes response.body, "S$80 for your lesson on"
+        assert_includes response.body, "S$80 for Chloe&#39;s lesson on"
         assert_includes response.body, "Thu 10 Dec, 10:00 am isn&#39;t paid: it wasn&#39;t charged at the time."
         assert_select "section.web-ask .web-hint", text: /\AYou can't book another lesson until this is paid\./
 
@@ -376,6 +405,17 @@ class WebCardPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "where a package can be paid by PayNow too, the card page doesn't say packages are paid by card" do
+    with_paynow do
+      at_sample_time do
+        sign_in_lisa
+        get "/account/card", params: { return_to: "/p/K7QM4-XP2RD" }
+        assert_not_includes response.body, "Packages are paid by card"
+        assert_includes response.body, "Add your card once and it is used for every lesson you book, and for each package you pay for by card."
+      end
+    end
+  end
+
   test "someone who came from a package reads about the package, and once what they owe is paid goes back to it" do
     owed = owed_lesson
     package = "/p/K7QM4-XP2RD?auto_renew=0"
@@ -513,7 +553,7 @@ class WebCardPagesTest < ActionDispatch::IntegrationTest
       end
     end
     assert_select "section.web-ask h2", text: "S$80 to pay"
-    assert_select "section.web-ask p", text: /S\$80 for your lesson on Thu 10 Dec, 10:00 am isn't paid: your card was declined\./
+    assert_select "section.web-ask p", text: /S\$80 for Chloe's lesson on Thu 10 Dec, 10:00 am isn't paid: your card was declined\./
     assert_select "section.web-ask form[action='/account/card/pay'] button.web-button", text: "Pay S$80 now"
   end
 end

@@ -160,6 +160,10 @@ class Coach::LessonCardMoneyTest < ActiveSupport::TestCase
       assert_equal [ "0.5 credits used, S$40 not paid yet",
                      "Sarah's bank wanted Sarah to approve the payment. Sarah can't book again until it's paid, " \
                      "and you're paid once the money arrives." ], money(waiting, at: ended_at)
+
+      # Settled with nobody paying the card's part: the credit was still used.
+      waiting.unpaid_charge.update!(paid_at: ended_at, paid_to: UnpaidCharge::NOBODY)
+      assert_equal [ "0.5 credits used, nothing charged to the card", nil ], money(waiting, at: ended_at)
     end
   end
 

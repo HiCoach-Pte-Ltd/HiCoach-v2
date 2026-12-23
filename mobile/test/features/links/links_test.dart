@@ -117,7 +117,7 @@ Map<String, dynamic> inviteJson({bool sent = false}) => {
     'url': 'https://hicoach.app/daniel-reyes',
     'shown': 'hicoach.app/daniel-reyes',
     'message':
-        "Hi, I've moved my bookings to HiCoach. Book your next lesson with me "
+        'Hi, you can now book lessons with me on HiCoach. Pick a time '
         'here: hicoach.app/daniel-reyes',
   },
   'students': [
@@ -127,8 +127,8 @@ Map<String, dynamic> inviteJson({bool sent = false}) => {
       'mobile': '+6591234567',
       'sent': sent,
       'message':
-          "Hi Marcus, I've moved my bookings to HiCoach. Book your next "
-          'lesson with me here: hicoach.app/daniel-reyes',
+          'Hi Marcus, you can now book lessons with me on HiCoach. Pick a '
+          'time here: hicoach.app/daniel-reyes',
       'whatsapp_url': 'https://wa.me/6591234567?text=Hi%20Marcus',
     },
   ],
@@ -614,6 +614,32 @@ void main() {
         expect(find.text(why), findsNothing);
       });
 
+      testPhone('a lesson that can only be sent still says the credit pays', (
+        t,
+      ) async {
+        const note =
+            "Lisa sees the price before confirming. It is paid with 1 h of "
+            "Lisa's tennis credit.";
+        await open(
+          t,
+          linksApp(
+            reply: offering({
+              'allowed': false,
+              'line': 'Pick the place first.',
+              'price_note': note,
+            }),
+          ),
+          Routes.lessonLink,
+        );
+        await tapText(t, 'Lisa Moh');
+        expect(find.text(note), findsOneWidget);
+        expect(
+          find.text('Lisa sees the price before confirming.'),
+          findsNothing,
+        );
+        expect(find.text('Book as confirmed'), findsNothing);
+      });
+
       testPhone('a refusal stays on the form with its sentence', (t) async {
         await open(
           t,
@@ -979,6 +1005,67 @@ void main() {
       expect(boxText(t, rateLabel), '80');
     });
 
+    testPhone('a sport with no rate yet leads to setting it', (t) async {
+      int? rate;
+      await open(
+        t,
+        linksApp(reply: (o) => twoSportsReply(o, pickleballRate: rate)),
+        Routes.lessonLink,
+      );
+      await pickSport(t, 'Pickleball');
+      expect(find.text('Try again'), findsNothing);
+      await t.ensureVisible(find.text('Set your rate'));
+      await t.tap(find.text('Set your rate'));
+      await t.pumpAndSettle();
+      expect(find.text('Your rate'), findsOneWidget);
+      rate = 6000;
+      await t.tap(find.byTooltip('Back'));
+      await t.pumpAndSettle();
+      expect(boxText(t, rateLabel), '60');
+    });
+
+    testPhone('a coach with no sport is asked for one before the form', (
+      t,
+    ) async {
+      final sports = sportsJson()..['sports'] = <dynamic>[];
+      final app = await open(
+        t,
+        linksApp(
+          reply: (o) =>
+              o.path == '/api/v1/coach/sports' ? jsonReply(200, sports) : null,
+        ),
+        Routes.lessonLink,
+      );
+      expect(find.text('First, add your sport'), findsOneWidget);
+      expect(find.text('Send lesson link'), findsNothing);
+      await t.tap(find.text('Group class'));
+      await t.pumpAndSettle();
+      expect(find.text('First, add your sport'), findsOneWidget);
+      expect(find.text('Create class link'), findsNothing);
+      expect(app.requestsTo('GET', checkPath), isEmpty);
+      await t.tap(find.text('Add your sport'));
+      await t.pumpAndSettle();
+      expect(find.text('What do you teach?'), findsOneWidget);
+    });
+
+    testPhone('a coach whose only sport has no rate sets it first', (t) async {
+      final sports = sportsJson();
+      (sports['sports'] as List<dynamic>).first['hourly_rate_cents'] = null;
+      await open(
+        t,
+        linksApp(
+          reply: (o) =>
+              o.path == '/api/v1/coach/sports' ? jsonReply(200, sports) : null,
+        ),
+        Routes.lessonLink,
+      );
+      expect(find.text('First, set your hourly rate'), findsOneWidget);
+      expect(find.text('Send lesson link'), findsNothing);
+      await t.tap(find.text('Set your rate'));
+      await t.pumpAndSettle();
+      expect(find.text('Your rate'), findsOneWidget);
+    });
+
     testPhone('starts with a sport that has a rate', (t) async {
       final sports = sportsJson(two: true, pickleballRate: 6000);
       (sports['sports'] as List<dynamic>).first['hourly_rate_cents'] = null;
@@ -1085,6 +1172,8 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('No student with that name.'), findsOneWidget);
       expect(find.text('New student'), findsOneWidget);
+      // Someone only invited isn't on the list: the coach reads where to go.
+      expect(find.textContaining('even if you invited them'), findsOneWidget);
     });
 
     testPhone('a coach with no students yet is not told a search failed', (
@@ -1349,6 +1438,17 @@ void main() {
       expect(find.text('Set your hours'), findsNothing);
     });
 
+    testPhone('Done asks before a half-typed student is lost', (t) async {
+      await open(t, linksApp(), Routes.invite);
+      await typeIn(t, 'Name', 'Ann Lee');
+      await tapText(t, 'Done');
+      await tapText(t, 'Keep writing');
+      expect(find.text('Ann Lee'), findsOneWidget);
+      await tapText(t, 'Done');
+      await tapText(t, 'Leave');
+      expect(find.text('Ann Lee'), findsNothing);
+    });
+
     testPhone('Send on WhatsApp opens the chat and marks it sent', (t) async {
       final sharing = FakeSharing();
       final app = await open(
@@ -1386,6 +1486,48 @@ void main() {
       expect(
         app.requestsTo('POST', '/api/v1/coach/invited_students/s1/sent'),
         isEmpty,
+      );
+    });
+
+    testPhone('the first student added finishes the step on the set-up path', (
+      t,
+    ) async {
+      var invited = false;
+      final setup =
+          deepCopy(readExample('coach_setup')) as Map<String, dynamic>;
+      final app = linksApp(
+        reply: (o) => switch ((o.method, o.path)) {
+          ('GET', '/api/v1/coach/setup') => jsonReply(200, {
+            ...setup,
+            if (invited) ...{
+              'label': '6 of 6 done',
+              'done_count': 6,
+              'complete': true,
+              'next_step': null,
+            },
+          }),
+          ('GET', '/api/v1/coach/invited_students') when !invited => jsonReply(
+            200,
+            {...inviteJson(), 'students': <Object?>[]},
+          ),
+          ('POST', '/api/v1/coach/invited_students') => () {
+            invited = true;
+            return jsonReply(201, inviteJson());
+          }(),
+          _ => null,
+        },
+      );
+      await open(t, app, Routes.setup);
+      await tapText(t, 'Invite your students');
+      await typeIn(t, 'Name', 'Marcus Tan');
+      await typeIn(t, 'Mobile', '9123 4567');
+      await tapText(t, 'Add student');
+      await tapText(t, 'Done');
+      expect(find.text('6 of 6 done'), findsOneWidget);
+      expect(find.text('Go to Home'), findsOneWidget);
+      expect(
+        find.text('Skip any step and come back to it later.'),
+        findsNothing,
       );
     });
 

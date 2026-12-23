@@ -89,6 +89,11 @@ final weeklyHoursProvider =
     );
 
 class WeeklyHoursController extends AsyncNotifier<WeeklyHours> {
+  /// Whether the screen shows hours that are neither saved nor on their way:
+  /// the screen keeps this up to date, and leaving it asks first
+  /// (mayLeaveHours).
+  bool unsaved = false;
+
   @override
   Future<WeeklyHours> build() async {
     final json = await ref

@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
     <% if @open_to_search %>
       <link rel="canonical" href="<%= @open_to_search %>">
+      <meta name="description" content="<%= content_for(:preview_line) %>">
+      <meta property="og:url" content="<%= @open_to_search %>">
     <% else %>
       <meta name="robots" content="noindex, nofollow">
     <% end %>
@@ -22,6 +24,7 @@
     <link rel="icon" href="/icon.svg" type="image/svg+xml">
     <link rel="icon" href="/icon.png" type="image/png">
     <%= stylesheet_link_tag "brand", "web" %>
+    <%= render "web/shared/popover_script" %>
     <%= yield :head %>
   </head>
 
@@ -48,7 +51,7 @@
         </nav>
         <%# On a phone, signing out is on Account. %>
         <%= form_with url: "/auth", method: :delete, class: "web-signout" do %>
-          <%= hidden_field_tag :return_to, request.path %>
+          <%= hidden_field_tag :return_to, request.path, id: nil %>
           <span class="web-signed-in">Signed in as <%= current_user.name %></span>
           <button type="submit" class="web-link-button">Sign out</button>
         <% end %>

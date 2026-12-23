@@ -77,6 +77,13 @@ class CoachLessonCreditTest < ActiveSupport::TestCase
     assert_equal [ nil ] * 7 + [ to_sarah ] * 3, said.map { _1[:offer] }
   end
 
+  test "with 2 hours and a quarter left it isn't the time to offer the next package yet" do
+    buy
+    said = cards((14..20).map { book("2026-12-#{_1} 10:00") } + [ book("2026-12-21 10:00", minutes: 45) ])
+
+    assert_equal [ "2 h 15 min left after this lesson", nil, nil ], said.last.values_at(:line, :offer_line, :offer)
+  end
+
   test "a student who already has the next package isn't offered another" do
     buy
     buy(expiry_weeks: 60)
@@ -85,6 +92,26 @@ class CoachLessonCreditTest < ActiveSupport::TestCase
     assert_equal [ nil ], said.map { _1[:offer_line] }.uniq
     assert_equal [ nil ], said.map { _1[:offer] }.uniq
     assert_equal "Last lesson of Sarah's 10-hour package", said.last[:line]
+  end
+
+  # Seen in a browser, 23 Dec 2026: "A good time to offer Mei the next package", which Mei's was about to buy by itself.
+  test "a student whose package renews by itself isn't offered the next one, and is once that is off" do
+    buy
+    lessons = (14..23).map { book("2026-12-#{_1} 10:00") }
+    purchase = PackagePurchase.find_by!(payer: sarah)
+    give_card(sarah)
+    with_payments do
+      purchase.update!(auto_renew: true)
+      assert_equal [ [ nil, nil ] ], cards(lessons).map { _1.values_at(:offer_line, :offer) }.uniq
+      assert_equal "Last lesson of Sarah's 10-hour package", card(lessons.last)[:line]
+
+      purchase.update!(auto_renew: false)
+      assert_equal NEXT, card(lessons.last)[:offer_line]
+
+      purchase.update!(auto_renew: true)
+      purchase.package.update!(status: "paused")
+      assert_equal NEXT, card(lessons.last)[:offer_line], "a paused package doesn't renew"
+    end
   end
 
   test "the lesson that finishes a coach's first package says it unlocks Paid upfront, until they can offer it" do

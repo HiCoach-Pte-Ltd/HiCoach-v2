@@ -99,7 +99,7 @@ module Coach
     end
 
     def moved_on = defined?(@moved_on) ? @moved_on : @moved_on = @coach.moved_on
-    def earned(range) = @coach.coach_earnings.where(earned_at: range).sum(:amount_cents)
+    def earned(range) = @coach.coach_earnings.counted_in(range).sum(:amount_cents)
     def month_range(date) = date.beginning_of_month.in_time_zone...(date.beginning_of_month >> 1).in_time_zone
   end
 end

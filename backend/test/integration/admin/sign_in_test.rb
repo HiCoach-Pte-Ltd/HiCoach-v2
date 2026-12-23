@@ -102,6 +102,7 @@ class AdminSignInTest < ActionDispatch::IntegrationTest
     ENV["ADMIN_HOST"] = "admin.hicoach.app"
     Rails.application.reload_routes!
 
+    host! "hicoach.app"
     get "/sign_in"
     assert_response :not_found
     get "/admin/sign_in"
@@ -124,8 +125,44 @@ class AdminSignInTest < ActionDispatch::IntegrationTest
     get "/chats", params: { view: "all" }
     assert_response :ok
     assert_includes response.body, "href=\"/staff\""
-    get "/admin/chats"
+    # The student pages aren't on this host: anything that isn't the panel's goes to its start.
+    [ "/admin/chats", "/home", "/daniel-reyes", "/nothing/here" ].each do |path|
+      get path
+      assert_redirected_to "http://admin.hicoach.app/", path
+    end
+    get "/up"
+    assert_response :ok
+  ensure
+    ENV.delete("ADMIN_HOST")
+    Rails.application.reload_routes!
+  end
+
+  test "with ADMIN_HOST set, a page asked of the API's host opens on hicoach.app, and the API stays" do
+    ENV["ADMIN_HOST"] = "admin.hicoach.app"
+    Rails.application.reload_routes!
+
+    host! "api.hicoach.app"
+    [ "/", "/home", "/daniel-reyes?length=90", "/sign_in", "/nothing/here" ].each do |path|
+      get path
+      assert_redirected_to "https://hicoach.app#{path}", path
+    end
+    get "/api/v1/app_version"
+    assert_response :ok
+    get "/api/v1/nothing"
     assert_response :not_found
+    post "/webhooks/airwallex", params: "{}", headers: { "CONTENT_TYPE" => "application/json" }
+    assert_response :not_found # Airwallex's address itself, with no message secret here.
+    assert_empty response.body
+    get "/cable"
+    assert_response :not_found
+    get "/up"
+    assert_response :ok
+    JobsHealth.stub(:ok?, true) { get "/up/jobs" }
+    assert_response :ok
+
+    host! "hicoach.app"
+    get "/home"
+    assert_response :ok
   ensure
     ENV.delete("ADMIN_HOST")
     Rails.application.reload_routes!

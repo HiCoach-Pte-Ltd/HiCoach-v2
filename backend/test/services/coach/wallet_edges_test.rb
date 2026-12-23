@@ -44,6 +44,12 @@ module Coach
       assert_equal 0, available("2026-12-12 08:45")
     end
 
+    test "a wallet below zero has nothing to withdraw" do
+      earned(-500)
+      assert_equal "nothing_to_withdraw", assert_raises(::Requests::Refused) { withdraw("2026-12-12 08:45") }.code
+      assert_empty mei.withdrawals
+    end
+
     test "a lesson that ends at midnight on the year's last day is charged once, and can be withdrawn 48 hours after that midnight" do
       with_payments do |fake|
         late = lesson("2026-12-31 23:00")

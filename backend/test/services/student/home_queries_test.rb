@@ -66,7 +66,7 @@ module Student
       assert_equal({ web: 0, app: 0, packages: 0, lessons: 0 }, grown)
 
       cards = App::Home.new(@user, now: now).call[:coaches]
-      assert_equal [ "Rate Coach", "Change your review", "Rate Coach", "Change your review", "Rate Coach" ], cards.map { _1[:review][:label] }
+      assert_equal [ "Rate Coach B", "Change your review", "Rate Coach D", "Change your review", "Rate Coach F" ], cards.map { _1[:review][:label] }
       assert_equal [ [ "1 h of pickleball credit until 1 Jan 2030", "30 min of tennis credit until 1 Jan 2030" ] ] * 5, cards.map { _1[:credit_lines] }
     end
 

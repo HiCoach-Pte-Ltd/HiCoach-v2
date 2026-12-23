@@ -147,7 +147,7 @@ class WebPackageLinkPromoCodeTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "a code that can't be used says why before paying, is taken out of the field, and the price stays as it was" do
+  test "a code that can't be used says why before paying, stays in its box to be put right, and the price stays as it was" do
     code("LESSONS", packages: false)
     code("NINETY", percent_off: 90)
     code
@@ -159,7 +159,8 @@ class WebPackageLinkPromoCodeTest < ActionDispatch::IntegrationTest
         "nope" => "NOPE isn't a code we know. Check the spelling." }.each do |typed, sentence|
         apply(typed)
         assert_select "details.web-pick[open] #package-promo-error[role=alert]", text: sentence
-        assert_select "#package-promo[aria-describedby='package-promo-error package-promo-hint'][value='']"
+        assert_select "#package-promo[aria-describedby='package-promo-error package-promo-hint'][value='#{typed}']"
+        assert_select "#buy input[type=hidden][name=promo_code]:not([value])"
         assert_equal "S$50 is taken from your card now.", money_line
         assert_select "#buy button[type=submit]:not([formaction])", text: "Pay S$50"
       end
@@ -213,6 +214,8 @@ class WebPackageLinkPromoCodeTest < ActionDispatch::IntegrationTest
       assert_redirected_to "#{path}?promo_code=SUMMER"
       follow_redirect!
       assert_select "p.web-error", text: Copy.refusal("package_card_declined")
+      change = css_select(".web-error + a.web-button").sole
+      assert_equal [ "Change your card", "/account/card?#{{ return_to: "#{path}?promo_code=SUMMER" }.to_query}" ], [ change.text, change["href"] ]
       assert_select "#buy button[type=submit]:not([formaction])", text: "Pay S$915"
       assert_equal 0, promo.uses.counted.count
     end

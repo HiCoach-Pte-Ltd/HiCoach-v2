@@ -139,6 +139,12 @@ module Web
       render "web/shared/not_found", status: :not_found, locals: words
     end
 
+    # A lesson, package or payment that isn't the signed-in login's: most often opened from an email or a message
+    # with another account. The words of the app's API (Copy.refusal, "lesson_not_yours").
+    def not_yours(what)
+      not_found(title: "This #{what} isn't one of yours", line: "If it was booked with another account, sign in with that one.")
+    end
+
     # The Google web client id (one of GOOGLE_CLIENT_IDS) and the Apple Services ID (one of
     # APPLE_CLIENT_IDS) the sign-in buttons use; a button is hidden while its id isn't set.
     def google_client_id = ENV["GOOGLE_WEB_CLIENT_ID"].presence

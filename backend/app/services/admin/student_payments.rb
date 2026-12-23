@@ -46,7 +46,7 @@ module Admin
 
       case payment.status
       when "charged" then payment.taken_early_at ? "Taken before the #{payment.noun}" : "Taken"
-      when "credited" then "Taken before a lesson that didn't go ahead: it became credit"
+      when "credited" then "Taken before the lesson, and became credit"
       when "held" then held_words(payment)
       when "needs_action" then "Waiting for the bank's approval, not taken"
       when "released" then payment.held_at ? "Held, then let go: not taken" : "Let go: not taken"

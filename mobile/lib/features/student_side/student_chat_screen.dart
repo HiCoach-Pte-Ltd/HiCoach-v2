@@ -45,6 +45,9 @@ class _StudentChatScreenState extends ConsumerState<StudentChatScreen> {
   /// A refusal, said above the box to write in.
   String? _error;
 
+  /// A message whose answer was lost on the way.
+  ChatSending? _unsure;
+
   StudentChatController get _chat =>
       ref.read(studentChatProvider(widget.slug).notifier);
 
@@ -55,11 +58,12 @@ class _StudentChatScreenState extends ConsumerState<StudentChatScreen> {
   }
 
   Future<void> _send() async {
-    final text = _text.text.trim();
-    if (text.isEmpty || _sending) return;
+    if (_text.text.trim().isEmpty || _sending) return;
+    final sending = ChatSending(_text, _shown);
     setState(() {
       _sending = true;
       _error = null;
+      _unsure = null;
     });
     final messenger = ScaffoldMessenger.of(context);
     final chat = _chat;
@@ -67,10 +71,10 @@ class _StudentChatScreenState extends ConsumerState<StudentChatScreen> {
       await keepUntilDone(
         context,
         studentChatProvider(widget.slug),
-        () => chat.send(text),
+        () => chat.send(sending.text),
       );
       if (!mounted) return;
-      _text.clear();
+      sending.clear();
       // The message showing up in the chat isn't read out by itself.
       SemanticsService.sendAnnouncement(
         View.of(context),
@@ -81,12 +85,33 @@ class _StudentChatScreenState extends ConsumerState<StudentChatScreen> {
       if (saidOnceClosed(this, messenger, e)) return;
       if (e is ApiError && e.status == 401) return;
       setState(() => _error = refusalMessage(e));
+      // No answer, or a broken one: the message may be in the chat already, or
+      // show up when the connection is back.
+      if (e is ApiError && (e.status == 0 || e.status >= 500)) {
+        _unsure = sending;
+        _checkUnsure();
+      }
       // Blocked, no number or the coach switched off meanwhile: show the chat
       // as it now stands. What was typed stays.
       if (e is ApiError && e.status == 409) await chat.reload();
     } finally {
       if (mounted) setState(() => _sending = false);
     }
+  }
+
+  List<ChatMessage> get _shown =>
+      ref.read(studentChatProvider(widget.slug)).value?.messages ?? const [];
+
+  /// A message that was sent although its answer never came leaves the box,
+  /// so it isn't sent twice.
+  void _checkUnsure() {
+    final unsure = _unsure;
+    if (unsure == null || !unsure.landedIn(_shown)) return;
+    unsure.clear();
+    setState(() {
+      _unsure = null;
+      _error = null;
+    });
   }
 
   Future<void> _earlier() async {
@@ -218,6 +243,7 @@ class _StudentChatScreenState extends ConsumerState<StudentChatScreen> {
     final c = context.colors;
     final provider = studentChatProvider(widget.slug);
     final state = ref.watch(provider);
+    ref.listen(provider, (_, _) => _checkUnsure());
     final chat = state.value;
     final error = state.error;
     final signedOut = error is ApiError && error.status == 401;
@@ -273,6 +299,9 @@ class _StudentChatScreenState extends ConsumerState<StudentChatScreen> {
               photoUrl: chat?.coach.photoUrl,
               line: chat?.replyLine,
               onBack: _back,
+              onBook: chat != null && chat.canBook
+                  ? () => context.push(Routes.studentBook(chat.coach.slug))
+                  : null,
               // Nothing to report or block until there is a chat.
               onMenu: chat?.conversationId == null ? null : () => _menu(chat!),
             ),

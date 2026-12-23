@@ -70,7 +70,7 @@ module Student
     def add_title = "Add a child"
     def new_name_label = "Child's name"
     def add_label = "Add child"
-    def keep_label = "Keep it"
+    def keep_label(name) = "Keep #{name}"
 
     # Removing asks first, as the app does: "Remove Ethan?", what it does, then the button.
     def question(label) = "#{label}?"

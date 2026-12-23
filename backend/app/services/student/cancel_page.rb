@@ -59,6 +59,10 @@ module Student
     # What this page says it costs, in all: sent back on cancelling (Lessons::CancelByStudent).
     def shown_cost = Lessons::CancelByStudent.cost(lessons, now: @now)
 
+    # The same, said to the one who pays once someone else has cancelled this lesson late (Lessons::CancelByStudent).
+    # Asked before it is cancelled.
+    def told_line = "It was #{late_words(@lesson)}, so #{pay_clause(@lesson)}."
+
     def note_label = "Tell #{coach_first_name} why (optional)"
     def note_max = Lessons::CancelByStudent::NOTE_MAX_LENGTH
 
@@ -66,9 +70,10 @@ module Student
     def keep_label = all_later? ? "Keep the lessons" : "Keep the lesson"
 
     # What the lesson's page says once it is done. scope: what was cancelled, this_lesson or all_later.
-    def self.done_notice(lessons, coach_first_name, scope:)
+    def self.done_notice(lessons, coach_first_name, scope:, user:, now:)
       done = lessons.size == 1 ? "The lesson is cancelled" : "#{lessons.size} lessons are cancelled"
-      "#{done}#{', and the weekly lesson has stopped' if scope == 'all_later'}. #{coach_first_name} has been told."
+      [ "#{done}#{', and the weekly lesson has stopped' if scope == 'all_later'}. #{coach_first_name} has been told.",
+        Credits.moved_line(lessons, user, now: now) ].compact.join(" ")
     end
 
     private
@@ -88,7 +93,7 @@ module Student
     def cost_line(lesson)
       return free_line(lesson, Credits.freed_by_cancelling(lesson, now: @now)) unless charged?(lesson)
 
-      "#{late_clause(lesson)}, so #{pay_clause(lesson)}."
+      "It's #{late_words(lesson)}, so #{pay_clause(lesson)}."
     end
 
     # "Nothing is charged. Your 1 h of credit comes back, and still expires on 31 Dec." Credit past its last day can't
@@ -115,12 +120,12 @@ module Student
       ", and #{part}still expires on #{Credits.expiry_day(back.expires_on, @now)}"
     end
 
-    def late_clause(lesson)
+    def late_words(lesson)
       if lesson.cancellation_night_before_minute
-        "It's after #{CancellationWindow.clock(lesson.cancellation_night_before_minute)} the night before the lesson"
+        "after #{CancellationWindow.clock(lesson.cancellation_night_before_minute)} the night before the lesson"
       else
         hours = lesson.cancellation_window_hours
-        "It's less than #{hours} #{'hour'.pluralize(hours)} before the lesson"
+        "less than #{hours} #{'hour'.pluralize(hours)} before the lesson"
       end
     end
 

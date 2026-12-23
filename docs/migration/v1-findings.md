@@ -691,7 +691,8 @@ these steps on the server as well:
 5. **Switch off Sidekiq, and delete nothing in it.** Its scheduled queue holds the hold, charge and reminder jobs of
    every card lesson still to come. They are only in Redis, not in the database, so keep Redis as it is. Switched
    off, it places no hold and takes no charge.
-6. **Take the final copy**, then make the v1 database read-only.
+6. **Take the final copy**, and write down the minute it began. Then make the v1 database read-only. A booking made between the two is in v1 and not
+   in v2, and v2's check can't see it: the query in `docs/deploy/cutover.md`, "If something is wrong at a step", does.
 7. **Switch off v1's Stripe webhook.** After this point a refund made in Stripe must not reach v1
    (money fault 2).
 
@@ -699,11 +700,15 @@ Only after "Go", and before v2's jobs are switched on:
 
 8. **Release Stripe holds for lessons after cutover.** Lessons starting within about 24 hours already
    have one (8.35). v2 will hold again through Airwallex; without the release the student is held
-   twice.
-9. **Clear the timed jobs for lessons after cutover** in Sidekiq's scheduled queue, so v1 can never charge for a lesson v2
-   charges for, even if somebody starts Sidekiq again.
+   twice. **Write down each one first** (lesson, student, amount): if the night still turns back, these lessons have to be charged by hand.
 
-Steps 8 and 9 stood before the copy until 23 Dec 2026. Walking a no-go on paper showed why they can't: once those jobs are
+And only the morning after v2 is released in the stores, not on the night:
+
+9. **Clear the timed jobs for lessons after cutover** in Sidekiq's scheduled queue, so v1 can never charge for a lesson v2
+   charges for, even if somebody starts Sidekiq again. Until then Sidekiq stays off, so none of them runs. Left in place they
+   are the way back: once they are deleted, the old app takes no money for any card lesson already booked.
+
+Steps 8 and 9 stood before the copy until 23 Dec 2026, and step 9 on the night itself until later that day. Walking a no-go on paper showed why they can't: once those jobs are
 deleted and the holds are gone, the old app opens again but never takes the money for any card lesson already booked, and
 nothing in its database brings the jobs back. **After a no-go** undo 7, 6, 5, 2 and 1, in that order. Jobs that came due
 while Sidekiq was off should run when it starts (that is how Sidekiq works; not tried on v1).

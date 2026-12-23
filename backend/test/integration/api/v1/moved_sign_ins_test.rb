@@ -572,6 +572,18 @@ class Api::V1::MovedSignInsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a code whose job waited longer than a code lasts isn't sent" do
+    tom_asks
+    assert_emails 1
+    job = SignInCodeJob.new(@tom.id, "google")
+    job.enqueued_at = 16.minutes.ago
+    job.perform_now
+    assert_emails 1
+    job.enqueued_at = 14.minutes.ago
+    job.perform_now
+    assert_emails 2
+  end
+
   test "the code is in no log, even a log that keeps everything" do
     log = StringIO.new
     logger = ActiveSupport::Logger.new(log, level: :debug)

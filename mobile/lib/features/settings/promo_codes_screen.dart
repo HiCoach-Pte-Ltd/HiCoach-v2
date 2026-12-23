@@ -13,8 +13,8 @@ import 'rates_screen.dart' show SettingsPage;
 
 /// The coach's "Promo codes" (spec, "Promo codes"; slice 11, piece 12), from
 /// "Your profile and settings": each code with what it takes off, what it
-/// works on, how often it was used and what a lesson then brings, the newest
-/// first. A running code can be stopped, after a question; the button adds
+/// works on, how often it was used and what a lesson then brings, the ones
+/// students can type first. A running code can be stopped, after a question; the button adds
 /// another. Every word but Back and the loading failure is the API's.
 class PromoCodesScreen extends ConsumerStatefulWidget {
   const PromoCodesScreen({super.key});

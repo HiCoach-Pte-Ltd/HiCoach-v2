@@ -50,7 +50,7 @@ module Api
 
         def find_approval
           @approval = ::Student::App::PaymentScreen.find(params[:kind], params[:id], current_user, now: Time.current) if ::Payments.on?
-          not_found unless @approval
+          not_found("payment_not_yours") unless @approval
         end
       end
     end

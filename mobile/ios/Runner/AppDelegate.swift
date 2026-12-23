@@ -1,6 +1,7 @@
 import EventKit
 import Flutter
 import UIKit
+import UserNotifications
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
@@ -10,6 +11,11 @@ import UIKit
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
+    // The old app had this id too, so an update can leave its number on the icon and its reminders still to
+    // come. HiCoach makes neither now, so nothing else would ever take them away.
+    // Taking the number away also clears the notices already in the iPhone's list.
+    UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
+    if application.applicationIconBadgeNumber > 0 { application.applicationIconBadgeNumber = 0 }
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
@@ -39,7 +45,12 @@ import UIKit
 ///                          makes a new one; writes each of put over the event
 ///                          with its url (in Singapore time), and removes the
 ///                          events whose url is in remove
-///   removeHiCoachCalendar  deletes every HiCoach calendar
+///   holdsOwnEvents         whether a HiCoach calendar holds an event the
+///                          person added, from two years back to two years
+///                          ahead
+///   removeHiCoachCalendar  {kept_only}: deletes every HiCoach calendar; with
+///                          kept_only, never one found by its title, which
+///                          can be another iPhone's in the same iCloud
 /// Which calendars are HiCoach's: those whose identifier HiCoach kept in
 /// UserDefaults when it made them, whatever they are called now (a renamed one
 /// is still found, so it isn't made twice). Only when none of the kept ones is
@@ -87,8 +98,10 @@ final class PhoneCalendarChannel {
           answer = self.hicoachEvents(from: Self.date(args["from"]), to: Self.date(args["to"]))
         case "apply":
           try self.apply(args)
+        case "holdsOwnEvents":
+          answer = !self.hicoachCalendars().allSatisfy { self.onlyHiCoachEvents(in: $0) }
         case "removeHiCoachCalendar":
-          try self.removeHiCoachCalendars()
+          try self.removeHiCoachCalendars(keptOnly: args["kept_only"] as? Bool ?? false)
         default:
           answer = FlutterMethodNotImplemented
         }
@@ -261,8 +274,12 @@ final class PhoneCalendarChannel {
     })
   }
 
-  private func removeHiCoachCalendars() throws {
-    let calendars = hicoachCalendars()
+  private func removeHiCoachCalendars(keptOnly: Bool = false) throws {
+    let ids = Set(kept)
+    let calendars =
+      keptOnly
+      ? store.calendars(for: .event).filter { ids.contains($0.calendarIdentifier) }
+      : hicoachCalendars()
     if calendars.isEmpty { return }
     for calendar in calendars { try store.removeCalendar(calendar, commit: false) }
     try store.commit()

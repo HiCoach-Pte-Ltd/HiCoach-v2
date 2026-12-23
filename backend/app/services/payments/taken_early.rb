@@ -50,6 +50,13 @@ module Payments
       last if last&.taken_early_at && !split?(last)
     end
 
+    # The same for one login, whoever the lesson is booked for: a new student's lesson link has no payer yet, and someone
+    # else can accept it.
+    def self.paid_by(user, lesson)
+      last = CardPayment.where(lesson_id: lesson.id, payer_id: user.id).order(:created_at).last
+      last if last&.taken_early_at && !split?(last)
+    end
+
     def self.split?(payment) = payment.status == "credited" && split_uses(payment.lesson_id).exists?(package_purchases: { card_payment_id: payment.id })
 
     # What the lesson uses, or used, of credit that is money taken early for this same lesson.
@@ -112,6 +119,7 @@ module Payments
       payment.held? && lesson.status == "confirmed" && lesson.starts_at > now && !anothers?(payment, lesson) && too_little?(payment, lesson, now: now)
     end
 
+    # Whether the lesson costs the card more than was taken, beside the credit it reserves.
     def self.too_little?(payment, lesson, now:) = Lessons::Payment.new(lesson, now: now).card_cents > payment.charged_cents
 
     # The card's hold for the rest is CardHoldsJob's, as for any lesson.
@@ -119,7 +127,7 @@ module Payments
       to_credit(payment, now: now, goes_ahead: true)
       Credits::Settle.new(payment.lesson.reload, now: now).call
     end
-    private_class_method :split, :too_little?
+    private_class_method :split
 
     # The credit is the payer's own, who can be another login than the lesson's (a lesson link anyone can open).
     # goes_ahead: the lesson does, and this credit pays its part of it (split).
@@ -205,18 +213,20 @@ module Payments
       (0..lesson.duration_minutes).find { card[_1] <= cents } || lesson.duration_minutes
     end
 
+    def self.taken_line(payment, whose: "your") = "#{Copy.money(payment.charged_cents)} was already taken from #{whose} card."
+
     # For the student, while the lesson is ahead: "S$80 was already taken from your card. It pays for this lesson, and
     # nothing more is taken." Nil when nothing was taken early. whose: "your", or "Lisa's" for the other parent.
     def self.paid_line(lesson, whose: "your")
       taken = payment(lesson)
       return unless taken&.held?
 
-      "#{Copy.money(taken.charged_cents)} was already taken from #{whose} card. It pays for this lesson, and nothing more is taken."
+      "#{taken_line(taken, whose: whose)} It pays for this lesson, and nothing more is taken."
     end
 
     # "the S$80 already taken from the card comes back as 1 h of credit", for a lesson whose cancellation isn't charged; nil as above.
-    def self.back_clause(lesson, now:)
-      taken = payment(lesson) or return
+    def self.back_clause(lesson, now:, taken: payment(lesson))
+      return unless taken
 
       minutes = minutes_paid(lesson, taken.charged_cents, now: now)
       back_words("the #{Copy.money(taken.charged_cents)} already taken from the card", "comes back as #{Copy.credits(minutes)}", minutes,
@@ -246,15 +256,22 @@ module Payments
 
     # A student's sentences about a lesson called off: when its money had been taken, what became of that money is said
     # in place of "Nothing is charged.", or after them.
-    def self.said(words, lesson, whose: "your")
-      taken = payment(lesson) if words
-      return words unless taken&.status == "credited"
+    def self.said(words, lesson, whose: "your", taken: (payment(lesson) if words))
+      return words unless words && taken&.status == "credited"
 
-      minutes = CreditBatch.find_by(lesson_id: lesson.id, source: SOURCE)&.minutes.to_i
+      in_place(words, came_back_line(taken, whose: whose))
+    end
+
+    # line in place of "Nothing is charged.", or after the words.
+    def self.in_place(words, line) = words.sub(NOTHING_CHARGED, line).then { _1 == words ? "#{words} #{line}" : _1 }
+
+    # "The S$80 already taken from your card came back as 1 h of credit for booked or new lessons with Daniel.", for a payment that is credit now.
+    def self.came_back_line(taken, whose: "your")
+      lesson = taken.lesson
+      minutes = PackagePurchase.find_by(card_payment_id: taken.id)&.credit_batch&.minutes.to_i
       left_over = LeftOverPayment.open.find_by(card_payment_id: taken.id)&.amount_cents.to_i
-      back = back_words("The #{Copy.money(taken.charged_cents)} already taken from #{whose} card",
-                        "came back as #{Copy.credits(minutes)} to book with #{Copy.first_name(lesson.coach_profile.user.name)}", minutes, left_over, lesson) + "."
-      words.sub(NOTHING_CHARGED, back).then { _1 == words ? "#{words} #{back}" : _1 }
+      back_words("The #{Copy.money(taken.charged_cents)} already taken from #{whose} card",
+                 "came back as #{Copy.credits(minutes)} for booked or new lessons with #{Copy.first_name(lesson.coach_profile.user.name)}", minutes, left_over, lesson) + "."
     end
   end
 end

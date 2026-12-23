@@ -177,6 +177,8 @@ class WebHolidayChangePagesTest < ActionDispatch::IntegrationTest
       assert_response :not_found
       get "#{PATH}/no-such-holiday/remove"
       assert_response :not_found
+      assert_select "h1", "This holiday isn't on your list any more"
+      assert_select "a.web-button[href='#{PATH}']", text: "Your holidays"
     end
     assert_equal [ Date.new(2026, 12, 19), Date.new(2027, 1, 9) ], [ holiday.reload.starts_on, holiday.ends_on ]
   end

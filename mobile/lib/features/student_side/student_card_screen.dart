@@ -228,7 +228,10 @@ class _StudentCardScreenState extends ConsumerState<StudentCardScreen>
         : null;
     return StudentBandPage(
       onRefresh: _refresh,
-      band: StudentPageBand(when: screen?.title, back: Routes.studentAccount),
+      band: StudentPageBand(
+        when: screen?.title ?? 'Your card',
+        back: Routes.studentAccount,
+      ),
       children: switch (screen) {
         null => [
           StudentNotLoaded(
@@ -255,7 +258,7 @@ class _StudentCardScreenState extends ConsumerState<StudentCardScreen>
           if (widget.asking case final asking?) _Asking(asking),
           if (screen.card case final card?)
             _SavedCard(card)
-          else if (screen.noneLine case final line?)
+          else if (widget.asking?.noneLine ?? screen.noneLine case final line?)
             Text(line, style: HiCoachText.bodyText.copyWith(color: c.ink)),
           // The browser build can't open Airwallex's screen: the card is
           // added on hicoach.app.

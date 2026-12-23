@@ -42,10 +42,7 @@ class _HoldingScreenState extends ConsumerState<HoldingScreen> {
       if (mounted) setState(() => _failure = e.message);
     } on FormatException {
       if (mounted) {
-        setState(
-          () => _failure =
-              'The server sent something the app does not understand.',
-        );
+        setState(() => _failure = unreadableAnswer);
       }
     } finally {
       if (mounted) setState(() => _working = false);
