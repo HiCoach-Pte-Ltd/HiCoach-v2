@@ -117,7 +117,7 @@ Play Console → HiCoach → **Policy → App content → Data safety → Manage
 ## Questions for Joshua
 
 1. **The privacy policy says nothing about how long data is kept, or how to ask for it to be deleted.** Apple's guideline
-   5.1.1(i) asks for both. The facts are in `docs/data-retention.md`.
+   5.1.1(i) asks for both. Words to agree or change: `privacy-policy-proposal.md`.
 2. **The policy doesn't name** a child's year of birth, a coach's bank account, the phone's address for notices, or when a
    person last used HiCoach. Both forms do.
 3. **Airwallex's analytics.** Search results quoting Airwallex say that a business must tell its customers that Airwallex
