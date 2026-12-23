@@ -16,6 +16,7 @@ import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/page_band.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/sign_out_button.dart';
+import '../../core/widgets/whole_text.dart';
 import '../auth/whatsapp_number_screen.dart' show whatsappNumberLabel;
 import '../calendar/calendar_controller.dart';
 import '../payments/bank_account_controller.dart';
@@ -383,13 +384,13 @@ class _CustomTimesState extends ConsumerState<_CustomTimes> {
             ),
           ),
         ),
-        title: Text(
+        title: HcWholeWords(
           'Custom times',
           style: HiCoachText.bodyStrong.copyWith(color: c.ink),
         ),
         subtitle: line == null && _error == null
             ? null
-            : Text(
+            : HcWholeWords(
                 _error ?? line!,
                 style: HiCoachText.label.copyWith(
                   color: _error == null ? c.grey : c.danger,

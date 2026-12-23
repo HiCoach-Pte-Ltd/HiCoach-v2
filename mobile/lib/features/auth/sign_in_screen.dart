@@ -19,6 +19,7 @@ import '../../core/sharing/sharing.dart';
 import '../../core/widgets/hicoach_logo.dart';
 import '../../core/widgets/ink_band.dart';
 import '../../core/widgets/pressable.dart';
+import '../../core/widgets/whole_text.dart';
 import 'court_rally.dart';
 
 /// Sign in or create an account: Google, Apple, or email for existing users.
@@ -464,19 +465,19 @@ class _Hero extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
+                      HcWholeText(
                         'Your lessons.',
                         style: HiCoachText.displayLarge.copyWith(
                           color: c.paper,
                         ),
                       ),
-                      Text(
+                      HcWholeText(
                         'Your business.',
                         style: HiCoachText.displayLarge.copyWith(
                           color: c.paper,
                         ),
                       ),
-                      Text(
+                      HcWholeText(
                         'Full control.',
                         style: HiCoachText.displayLarge.copyWith(
                           color: c.emerald400,

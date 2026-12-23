@@ -7,6 +7,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
+import '../../core/widgets/dialogs.dart';
 import '../setup/setup_scaffold.dart' show SetupLoading;
 import 'promo_codes.dart';
 import 'rates_screen.dart' show SettingsPage;
@@ -32,7 +33,8 @@ class _PromoCodesScreenState extends ConsumerState<PromoCodesScreen> {
     final sure = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(code.code),
+        scrollable: true,
+        title: HcDialogTitle(code.code),
         content: Text(words.line),
         actions: [
           TextButton(

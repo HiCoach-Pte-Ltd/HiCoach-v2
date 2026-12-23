@@ -1,0 +1,196 @@
+import 'package:flutter/rendering.dart' show RenderParagraph;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/app/router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../features/home/large_text_test.dart' show testAt;
+import '../features/students/students_screen_test.dart' show loadAppFonts;
+import '../support/coach_screens.dart';
+import '../support/controls.dart';
+import '../support/student_screens.dart';
+import '../support/word_split.dart';
+
+/// A small phone, and the same with the whole page in view, so everything on
+/// it is built.
+const _phone = Size(320, 568);
+const _tall = Size(320, 9000);
+
+/// The words cut short, but for a chat's last message, which Messages shows
+/// one line of at every size.
+List<String> _cut(WidgetTester t) => [
+  for (final object in t.allRenderObjects)
+    if (object is RenderParagraph &&
+        object.attached &&
+        object.didExceedMaxLines &&
+        !_lastMessages.contains(object.text.toPlainText()))
+      object.text.toPlainText(),
+];
+
+const _lastMessages = {
+  'Great, see you at 11.',
+  'HiCoach: Court 3 today.',
+  "HiCoach: Hi both, HiCoach here. Marcus's refund for Tuesday has gone "
+      'through.',
+  "You: Hi Priya, bring the new racket on Monday and we'll try it.",
+};
+
+/// Under 44 by 44 on a 320px phone, and why that stands: seven days, or
+/// Stats' seven weekdays, share the width, and Home's "See all rankings" is
+/// words in a card that is one button.
+final _small = RegExp(
+  r'^(\d+, )?(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun|Tue|Wed|Thu|Sat)(day)?\b'
+  r'|^See all rankings$',
+);
+
+/// Nothing that can be tapped is without a name or too small for a finger.
+void _controlsAreFine(WidgetTester t, {bool sizes = true}) {
+  final all = controls(t);
+  expect(all, isNotEmpty);
+  expect(all.where((c) => c.words.isEmpty), isEmpty);
+  if (!sizes) return;
+  expect(
+    all.where(
+      (c) =>
+          (c.size.width < 44 || c.size.height < 44) &&
+          !_small.hasMatch(c.words),
+    ),
+    isEmpty,
+  );
+}
+
+void main() {
+  for (final (name, route) in coachScreens) {
+    testAt('coach $name reads whole and can be tapped', _tall, 2, (t) async {
+      final h = t.ensureSemantics();
+      await t.runAsync(loadAppFonts);
+      await openCoach(t, coachApp(), route);
+      expect(brokenWords(t), isEmpty);
+      expect(_cut(t), isEmpty);
+      _controlsAreFine(t);
+      await expectLater(t, meetsGuideline(textContrastGuideline));
+      // Nothing overflows on a real screen's height either.
+      t.view.physicalSize = _phone;
+      await t.pumpAndSettle();
+      h.dispose();
+    });
+  }
+
+  for (final (name, route) in studentScreens) {
+    testAt('student $name can be tapped', _tall, 2, (t) async {
+      final h = t.ensureSemantics();
+      await t.runAsync(loadAppFonts);
+      await openStudent(t, studentApp(), route);
+      _controlsAreFine(t);
+      await expectLater(t, meetsGuideline(textContrastGuideline));
+      t.view.physicalSize = _phone;
+      await t.pumpAndSettle();
+      h.dispose();
+    });
+  }
+
+  // A sheet or a question is opened on a small phone, and its last button can
+  // be reached: several ran off the bottom with no way to scroll to it.
+  for (final (name, route, opens, last) in [
+    (
+      'cancelling a weekly lesson',
+      Routes.lesson('l1'),
+      find.text('Cancel'),
+      find.text('Go back'),
+    ),
+    (
+      'moving a weekly lesson',
+      Routes.lesson('l1'),
+      find.text('Reschedule'),
+      find.text('Go back'),
+    ),
+    (
+      'changing a weekly lesson',
+      Routes.lesson('l1'),
+      find.text('Edit details'),
+      find.text('Go back'),
+    ),
+    (
+      "a chat's menu",
+      Routes.chat('c1'),
+      find.byTooltip('Report or block'),
+      find.byKey(const ValueKey('menu-block')),
+    ),
+    (
+      'what to send in a chat',
+      Routes.chat('c1'),
+      find.byKey(const ValueKey('chat-add')),
+      find.byKey(const ValueKey('add-whatsapp')),
+    ),
+    (
+      'a new address for the booking page',
+      Routes.invite,
+      find.text('Change'),
+      find.text('Save'),
+    ),
+    (
+      'disconnecting Google Calendar',
+      Routes.settingsCalendar,
+      find.text('Disconnect'),
+      find.text('Disconnect').last,
+    ),
+    (
+      'picking a day for a new lesson',
+      Routes.lessonLink,
+      find.text('Mon 14 Dec'),
+      find.text('OK'),
+    ),
+  ]) {
+    testAt('$name fits and can be finished', _phone, 2, (t) async {
+      await t.runAsync(loadAppFonts);
+      await openCoach(t, coachApp(), route);
+      await _press(t, opens);
+      expect(brokenWords(t), isEmpty);
+      await _reach(t, last);
+    });
+  }
+
+  testAt('a login that could not be made a coach can go back', _phone, 2, (
+    t,
+  ) async {
+    await t.runAsync(loadAppFonts);
+    final app = studentApp();
+    await openStudent(t, app, Routes.studentAccount);
+    await _press(t, find.text('Start coaching on HiCoach'));
+    await _reach(t, find.text('Go back'));
+  });
+
+  // The example text names the box until something is typed, and then goes.
+  for (final (name, route, box) in [
+    ('Search by name', Routes.students, find.byType(TextField)),
+    ('Search your students', Routes.lessonLink, find.byType(TextField).first),
+    ('Message', Routes.chat('c1'), find.byKey(const ValueKey('chat-text'))),
+  ]) {
+    testAt('"$name" is said once something is typed', _tall, 1, (t) async {
+      final h = t.ensureSemantics();
+      await openCoach(t, coachApp(), route);
+      await t.enterText(box, 'Li');
+      await t.pump(const Duration(milliseconds: 400));
+      await t.pumpAndSettle();
+      expect(t.getSemantics(box), isSemantics(label: name, value: 'Li'));
+      h.dispose();
+    });
+  }
+}
+
+/// Scrolls to [what] and taps it.
+Future<void> _press(WidgetTester t, Finder what) async {
+  await _reach(t, what);
+  await t.tap(what);
+  await t.pumpAndSettle();
+}
+
+/// [what] can be brought where a finger reaches it.
+Future<void> _reach(WidgetTester t, Finder what) async {
+  if (what.evaluate().isEmpty) {
+    await t.scrollUntilVisible(what, 200);
+  } else {
+    await t.ensureVisible(what);
+  }
+  await t.pumpAndSettle();
+  expect(what.hitTestable(), findsOneWidget);
+}

@@ -482,7 +482,7 @@ class _ChangeAddressSheetState extends ConsumerState<_ChangeAddressSheet> {
   Widget build(BuildContext context) {
     final c = context.colors;
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(
           HiCoachShape.space20,
           HiCoachShape.space8,

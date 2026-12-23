@@ -16,6 +16,7 @@ import '../../core/push/lock_screen.dart';
 import '../../core/widgets/ink_band.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
 import '../../core/widgets/pressable.dart';
+import '../../core/widgets/whole_text.dart';
 
 /// One lesson or group class on the briefing, in the API's words
 /// (`GET /api/v1/coach/briefing`).
@@ -332,7 +333,7 @@ class _Band extends StatelessWidget {
           ),
           if (line != null) ...[
             const SizedBox(height: HiCoachShape.space8),
-            Text(
+            HcWholeWords(
               line!,
               key: const ValueKey('briefing-line'),
               style: HiCoachText.title1.copyWith(color: c.paper),

@@ -11,6 +11,7 @@ import '../../core/widgets/left_early.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/refusal.dart';
+import '../../core/widgets/side_by_side.dart';
 import '../lesson/series_scope_sheet.dart';
 import 'setup_controller.dart';
 import 'setup_models.dart';
@@ -325,22 +326,18 @@ class _DaySheetState extends State<_DaySheet> {
                 ),
               ),
             const SizedBox(height: HiCoachShape.space8),
-            Row(
+            HcSideBySide(
               spacing: HiCoachShape.space8,
               children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: _blocks.length >= 6 ? null : _add,
-                    icon: const Icon(Symbols.add_rounded, size: 18),
-                    label: const Text('Add hours'),
-                  ),
+                OutlinedButton.icon(
+                  onPressed: _blocks.length >= 6 ? null : _add,
+                  icon: const Icon(Symbols.add_rounded, size: 18),
+                  label: const Text('Add hours'),
                 ),
                 if (_blocks.isNotEmpty)
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () => setState(_blocks.clear),
-                      child: const Text('Day off'),
-                    ),
+                  OutlinedButton(
+                    onPressed: () => setState(_blocks.clear),
+                    child: const Text('Day off'),
                   ),
               ],
             ),

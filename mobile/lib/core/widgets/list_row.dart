@@ -4,6 +4,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import 'pressable.dart';
+import 'whole_text.dart';
 
 /// One line of a list (design/system/project/components/ListRow): a leading
 /// icon on Emerald 50 or an avatar, an optional small [caption] above the
@@ -77,12 +78,12 @@ class HcListRow extends StatelessWidget {
                         caption!,
                         style: HiCoachText.caption.copyWith(color: c.grey),
                       ),
-                    Text(
+                    HcWholeWords(
                       title,
                       style: HiCoachText.bodyStrong.copyWith(color: c.ink),
                     ),
                     if (sub != null)
-                      Text(
+                      HcWholeWords(
                         sub!,
                         style: HiCoachText.label.copyWith(color: c.grey),
                       ),

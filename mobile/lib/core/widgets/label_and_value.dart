@@ -8,18 +8,30 @@ import '../layout/wide_layout.dart';
 /// by side, so the label keeps its whole words (coach screens audit, finding
 /// 1: beside a wide figure, "Weekly lessons" had no room for a word).
 class HcLabelAndValue extends StatelessWidget {
-  const HcLabelAndValue({super.key, required this.label, required this.value});
+  const HcLabelAndValue({
+    super.key,
+    required this.label,
+    required this.value,
+    this.gap = HiCoachShape.space12,
+    this.crossAxisAlignment = CrossAxisAlignment.center,
+  });
 
   final Widget label;
   final Widget value;
+
+  /// The space between them, and how they line up, side by side.
+  final double gap;
+  final CrossAxisAlignment crossAxisAlignment;
 
   @override
   Widget build(BuildContext context) {
     if (!HcLayout.largeTextOf(context)) {
       return Row(
+        crossAxisAlignment: crossAxisAlignment,
+        textBaseline: TextBaseline.alphabetic,
         children: [
           Expanded(child: label),
-          const SizedBox(width: HiCoachShape.space12),
+          SizedBox(width: gap),
           value,
         ],
       );

@@ -6,6 +6,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../layout/wide_layout.dart';
 import 'pressable.dart';
+import 'whole_text.dart';
 
 /// The coach app's main navigation: Home, Schedule, Students, Messages and
 /// Wallet, always in that order (design/system/project/components/TabBar).
@@ -199,12 +200,11 @@ class _Tab extends StatelessWidget {
                   const SizedBox(height: 2),
                   // Five tabs share 390px, so the label stops growing at 120%
                   // (as iOS's own tab bar does); the full word is always
-                  // shown and read out.
+                  // shown and read out, a little smaller on a 320px phone.
                   MediaQuery.withClampedTextScaling(
                     maxScaleFactor: 1.2,
-                    child: Text(
+                    child: HcWholeText(
                       label,
-                      maxLines: 1,
                       style: HiCoachText.caption.copyWith(
                         color: color,
                         fontWeight: selected

@@ -10,6 +10,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/auth/session_controller.dart';
+import '../../core/widgets/dialogs.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/list_row.dart';
@@ -80,7 +81,8 @@ class _BankAccountScreenState extends ConsumerState<BankAccountScreen> {
       final sure = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: Text('Replace your $current?'),
+          scrollable: true,
+          title: HcDialogTitle('Replace your $current?'),
           content: const Text('Your next payouts go to the new account.'),
           actions: [
             TextButton(

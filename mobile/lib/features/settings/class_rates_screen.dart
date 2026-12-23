@@ -6,6 +6,7 @@ import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/widgets/dialogs.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/refusal.dart';
 import '../links/class_rate_boxes.dart';
@@ -80,7 +81,8 @@ class _ClassRatesScreenState extends ConsumerState<ClassRatesScreen> {
     final sure = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Remove these rates?'),
+        scrollable: true,
+        title: const HcDialogTitle('Remove these rates?'),
         content: const Text(
           "New classes will start with your last class's rates instead. "
           "Classes you've already made keep theirs.",
