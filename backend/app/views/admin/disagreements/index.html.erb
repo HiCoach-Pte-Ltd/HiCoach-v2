@@ -112,7 +112,7 @@
           <fieldset class="admin-field">
             <legend class="admin-label">Who pays the <%= Copy.money(by_hand_cents) %> that already went back at Airwallex?</legend>
             <label><input type="radio" name="by_hand_paid_by" value="coach" required <%= "checked" if typed[:by_hand_paid_by] == "coach" %>> <%= coach %>: it comes off the wallet</label>
-            <label><input type="radio" name="by_hand_paid_by" value="hicoach" required <%= "checked" if typed[:by_hand_paid_by] == "hicoach" %>> HiCoach: nothing comes off the wallet for it</label>
+            <label><input type="radio" name="by_hand_paid_by" value="hicoach" required <%= "checked" if typed[:by_hand_paid_by] == "hicoach" %>> HiCoach: nothing comes off the wallet</label>
           </fieldset>
         <% end %>
         <label class="admin-field">
