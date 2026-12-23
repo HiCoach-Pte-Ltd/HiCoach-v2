@@ -235,15 +235,11 @@ module Coach
       end
     end
 
-    # Money taken when a lesson or class ends: its row shows that lesson's day (Singapore), not the
-    # charge's, which can be after midnight (issue #254).
-    AT_LESSON_END = %w[lesson_charge class_charge class_month package_credit_used].freeze
-
-    # The day a row shows. Everything else (a cancellation charge, a chargeback, a refund, package
-    # money) shows the day it happened, so the dates follow the list's order.
+    # The day a row shows. Money taken when a lesson or class ends shows that lesson's day (Singapore), not the
+    # charge's, which can be after midnight (issue #254). Everything else (a cancellation charge, a chargeback, a
+    # refund, package money) shows the day it happened, so the dates follow the list's order.
     def dated_on(earning)
-      at_end = AT_LESSON_END.include?(earning.source) || (earning.source == "promo_code" && earning.lesson&.status == "completed")
-      at = at_end && earning.occasion ? earning.occasion.starts_at : earning.earned_at
+      at = earning.at_end? && earning.occasion ? earning.occasion.starts_at : earning.earned_at
       at.in_time_zone.to_date
     end
 

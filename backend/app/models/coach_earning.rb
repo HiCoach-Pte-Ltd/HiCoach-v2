@@ -18,28 +18,50 @@ class CoachEarning < ApplicationRecord
                chargeback_returned refund package_paid_back promo_code promo_code_returned].freeze
 
   # When an earning counts, for the monthly figures and the yearly statement (Joshua, 23 Dec 2026): money taken as a
-  # lesson or class ended counts from its start, so 11:00 pm to midnight on 31 December is December's, though the card is
-  # charged after midnight. Everything else counts when it happened: a cancellation charge, a refund, a disputed payment,
-  # package money, and a lesson paid more than a day after it ended (an unpaid one, or one HiCoach decided about later).
-  # What is paid, and when, never follows from it.
+  # lesson or class ended (at_end?) counts from its start, so 11:00 pm to midnight on 31 December is December's, though
+  # the card is charged after midnight. Everything else counts when it happened: a cancellation's charge (by card, or
+  # with credit), a refund, a disputed payment, package money, and a lesson paid more than a day after it ended (an
+  # unpaid one, or one HiCoach decided about later). What is paid, and when, never follows from it.
+  # It reads the lesson and the class, so ask for them with it (counted_in, with_occasion).
   COUNTS_AT = Arel.sql(<<~SQL.squish)
-    COALESCE(
-      (SELECT lessons.starts_at FROM lessons WHERE lessons.id = coach_earnings.lesson_id
-         AND (coach_earnings.source IN ('lesson_charge', 'package_credit_used') OR (coach_earnings.source = 'promo_code' AND lessons.status = 'completed'))
-         AND coach_earnings.earned_at < lessons.ends_at + interval '1 day'),
-      (SELECT group_classes.starts_at FROM group_class_places JOIN group_classes ON group_classes.id = group_class_places.group_class_id
-         WHERE group_class_places.id = coach_earnings.group_class_place_id AND coach_earnings.source IN ('class_charge', 'class_month')
-         AND coach_earnings.earned_at < group_classes.ends_at + interval '1 day'),
-      coach_earnings.earned_at)
+    CASE
+      WHEN (coach_earnings.source = 'lesson_charge'
+            OR (coach_earnings.source IN ('package_credit_used', 'promo_code', 'promo_code_returned') AND lessons.status = 'completed'))
+        AND coach_earnings.earned_at < lessons.ends_at + interval '1 day' THEN lessons.starts_at
+      WHEN (coach_earnings.source = 'class_month' OR (coach_earnings.source = 'class_charge' AND group_classes.status = 'open'))
+        AND coach_earnings.earned_at < group_classes.ends_at + interval '1 day' THEN group_classes.starts_at
+      ELSE coach_earnings.earned_at
+    END
   SQL
   # The same in Singapore, for date_trunc.
   COUNTS_AT_LOCAL = "(#{COUNTS_AT}) AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Singapore'".freeze
+  # An earning counts within this of when it happened: a lesson or class is shorter than a day, and is paid within one.
+  COUNTS_WITHIN = 2.days
 
-  # range: of times, with or without a start or an end.
-  scope :counted_in, ->(range) { where(COUNTS_AT.between(range)) }
+  scope :with_occasion, -> { left_joins(:lesson, group_class_place: :group_class) }
+
+  # range: of times, with or without a start or an end. The dates of the earnings themselves are narrowed first, so that
+  # a month reads a month's rows by their index, not all the coach's.
+  scope :counted_in, lambda { |range|
+    near = Range.new(range.begin && (range.begin - COUNTS_WITHIN), range.end && (range.end + COUNTS_WITHIN))
+    with_occasion.where(earned_at: near).where(COUNTS_AT.between(range))
+  }
 
   # The Singapore day the first of them counts on, or nil.
-  def self.first_counted_on = minimum(COUNTS_AT)&.in_time_zone&.to_date
+  def self.first_counted_on
+    first = minimum(:earned_at) or return
+    with_occasion.where(earned_at: ..(first + COUNTS_WITHIN)).minimum(COUNTS_AT).in_time_zone.to_date
+  end
+
+  # Taken as the lesson or class ended, whoever was there: not for a cancellation. As COUNTS_AT has it.
+  def at_end?
+    case source
+    when "lesson_charge", "class_month" then true
+    when "package_credit_used", "promo_code", "promo_code_returned" then lesson&.status == "completed"
+    when "class_charge" then group_class_place.group_class.status == "open"
+    else false
+    end
+  end
 
   belongs_to :coach_profile
   belongs_to :withdrawal, optional: true

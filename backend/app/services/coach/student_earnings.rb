@@ -12,8 +12,8 @@ module Coach
 
     # range: the times it counts in (CoachEarning::COUNTS_AT), or nil for all time.
     def by_learner(range: nil)
-      totals = scope(range).joins(:lesson).group("lessons.learner_id").sum(:amount_cents)
-      from_classes = scope(range).joins(:group_class_place).group("group_class_places.learner_id").sum(:amount_cents)
+      totals = scope(range).where.not(lesson_id: nil).group("lessons.learner_id").sum(:amount_cents)
+      from_classes = scope(range).where.not(group_class_place_id: nil).group("group_class_places.learner_id").sum(:amount_cents)
       totals.merge!(from_classes) { |_learner_id, lessons, classes| lessons + classes }
       package_totals(range).each { |learner_id, cents| totals[learner_id] = totals.fetch(learner_id, 0) + cents }
       totals
@@ -31,7 +31,7 @@ module Coach
     private
 
     def scope(range)
-      range ? @coach.coach_earnings.counted_in(range) : @coach.coach_earnings
+      range ? @coach.coach_earnings.counted_in(range) : @coach.coach_earnings.with_occasion
     end
 
     def package_totals(range)

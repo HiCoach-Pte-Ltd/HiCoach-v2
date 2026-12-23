@@ -521,6 +521,33 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
     end
   end
 
+  { "by card" => nil, "with a package's credit" => "per_lesson" }.each do |how, payout|
+    test "a lesson on 1 January cancelled late on 31 December, paid #{how}: the charge counts in December everywhere" do
+      story do
+        travel_to t("2026-12-10 10:00")
+        give_card(sarah)
+        if payout
+          package = Package.create!(coach_profile: coach, sport: sports(:tennis), hours: 10, price_cents: 95_500, payout: payout)
+          Packages::Buy.new(PackageLink.create!(coach_profile: coach, package: package), sarah, now: Time.current).call
+        end
+        travel_to t("2026-12-29 10:00")
+        @lesson = create_confirmed(learner: :sarah_koh, starts_at: t("2027-01-01 10:00"), ends_at: t("2027-01-01 11:00"))
+        CardHoldsJob.perform_now
+        travel_to t("2026-12-31 20:00")
+        Lessons::CancelByStudent.new(sarah, @lesson, scope: "this_lesson", now: Time.current).call
+        CardChargesJob.perform_now
+
+        earned = payout ? 9151 : fee_taken
+        [ "2026-12-31 21:00", "2027-01-01 09:00", "2027-01-05 09:00" ].each do |at|
+          wallet = books_agree(t(at))
+          assert_equal [ earned, "2026-12-31" ], wallet["earnings"].sole.values_at("amount_cents", "dated_on"), at
+          assert_equal earned, statement(2026).months.last.received, at
+        end
+        assert_equal 0, statement(2027).received
+      end
+    end
+  end
+
   test "a December lesson that goes back in January: each year's statement keeps what happened in it" do
     story do
       give_card(sarah)

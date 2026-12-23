@@ -56,8 +56,9 @@ module BooksAgree
   # The month an earning counts in, "2026-12": of the lesson or class for money taken as it ended (within a day), else
   # of the day it happened.
   def counts_in(earning)
-    at_end = %w[lesson_charge class_charge class_month package_credit_used].include?(earning.source) ||
-             (earning.source == "promo_code" && earning.lesson.status == "completed")
+    at_end = %w[lesson_charge class_month].include?(earning.source) ||
+             (%w[package_credit_used promo_code promo_code_returned].include?(earning.source) && earning.lesson.status == "completed") ||
+             (earning.source == "class_charge" && earning.occasion.status == "open")
     at = at_end && earning.occasion && earning.earned_at < earning.occasion.ends_at + 1.day ? earning.occasion.starts_at : earning.earned_at
     at.in_time_zone.strftime("%Y-%m")
   end
