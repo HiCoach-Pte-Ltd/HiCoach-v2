@@ -97,10 +97,11 @@ module Identity
       kept = User.where(kept_column => uid).limit(2).to_a
       if kept.empty?
         raise InvalidToken, "no email on first sign-in" if email.blank?
-        raise AdultNeeded unless adult
 
         # The app and the page send Apple's name themselves, so it is tidied like any name typed.
         name = name.is_a?(String) ? name.squish.first(User::NAME_MAX) : ""
+        raise AdultNeeded unless adult
+
         # Without one, the start of the email stands in until they answer "Your name" (name_needed), asked before anything else.
         return User.create!(uid_column => uid, email: email, name: name.presence || email.split("@").first, name_needed: name.blank?, roles: [])
       end
