@@ -42,7 +42,8 @@ no, someone on the team adds your address on the **Staff** page.
 HiCoach's timed work has stopped. Tell Joshua at once. You can't fix it from the panel.
 
 **Two kinds of staff.** Some people are marked "Approves payouts" on the Staff page. This handbook calls them
-approvers. A few buttons are only for them, and other staff see the page without the buttons.
+approvers. A few buttons are only for them, and other staff see the page without the buttons, with the names of
+the people to ask.
 
 | Only an approver | Anyone on the staff list |
 |---|---|
@@ -88,6 +89,7 @@ that question before you press OK.
 |---|---|
 | No withdrawal, and money is available | Tell the coach to press "Withdraw" by Saturday 11:59 pm. It is paid on Sunday. |
 | To be paid on Sun 27 Dec | Nothing. Tell them the day. |
+| Waiting for HiCoach's approval | Its Sunday has passed and nobody approved it. Open **Payouts** and deal with it: see [the payouts](#2-it-is-sunday-the-payouts). |
 | On its way to your bank | Open **Payouts** and press "Check with Airwallex now". The bank can take some days. |
 | Couldn't be paid | See [A payout failed](#3-a-payout-failed). |
 | On hold while HiCoach checks it | Payouts says who holds it and why. Ask that person. |
@@ -95,6 +97,11 @@ that question before you press OK.
 
 **A lesson is missing from Earnings.** Look at the lesson on **Lessons**. If the student's card didn't pay, it is
 on **Unpaid**: see [A lesson wasn't paid for](#6-a-lesson-wasnt-paid-for).
+
+**"I taught 8 lessons and my wallet says S$0."** Open one of those lessons on **Lessons**. If it says
+"Paid with credit: 1 h, from the old app", that is why: credit from the old app adds nothing to the wallet. Tell the coach
+so. If they say they were never paid for those hours, don't argue and don't promise anything: note the student and the
+hours, and ask Joshua.
 
 **What the coach hears.** They get a notice when a withdrawal is paid or fails. A hold gives no notice.
 
@@ -135,6 +142,11 @@ is safe: it stays on this list, not in the coach's wallet.
   or change it. Never ask for it in a chat.
 - When that line is gone, an approver presses "Send again now", or leaves it for Sunday's list. The question names
   the new account.
+- If the row says **"Can be sent again from 4:35 pm"**, wait until then. HiCoach first makes sure that Airwallex didn't
+  make the payout after all. If Airwallex did, "Nothing was sent" names the coach, and the page then shows that
+  payout under "With Airwallex" or "Lately".
+- If the reason is **"Airwallex says it had this before, but shows nothing for it"**, look in Airwallex under
+  Transfers first. Send it again only when it isn't there. Ask Joshua if you aren't sure.
 
 **Can't be undone:** a payout sent again to the wrong account. Wait for the new one.
 
@@ -144,6 +156,7 @@ HiCoach has no button for "refund this person". What works depends on when they 
 
 | When, or what | What to do |
 |---|---|
+| They were promised money and don't see it | Open their page on **Students** and go to "Payments". The line under the payment says how much is going back, since when, and whether it went through. "Didn't go through": see [the next section](#5-the-two-disagree-about-a-lesson), "A refund that didn't go through". |
 | The lesson hasn't started | They cancel it in the app. It shows what is charged, if anything, before they confirm. |
 | Up to 48 hours after the lesson ended | They press "Report" on the lesson. It becomes a disagreement, and an approver can send all or part back. See [the next section](#5-the-two-disagree-about-a-lesson). |
 | Up to 2 weeks after the lesson | The coach can press "Give credit back" on the lesson in the app. The student gets credit with that coach, not money. |
@@ -175,6 +188,9 @@ they never get to.
 2. Type why. **Both sides read this**, so write it politely and to both.
 3. Press the button and read the question.
 
+**You aren't an approver?** The page shows you no buttons, and names who to ask. Tell one of them which lesson it
+is, and what both sides said. Write to the student and the coach that HiCoach is looking at it, and promise nothing.
+
 **What they hear.** Both get "Disagreement decided", with your choice and your reason.
 
 **The wrong amount went back?** The panel can't take back money that was sent, and a decision can't be changed. Don't
@@ -185,7 +201,9 @@ try to even it out with another button. Write down the lesson, what was sent and
 **Can't be undone:** the decision is final for that lesson.
 
 **A refund that didn't go through** is at the top of the same page with the reason. An approver presses "Send it
-again". There is no button while the student's bank has the payment, because the student could get the money twice.
+again", then opens the page again after a few minutes. Still there? Read the new reason, and don't press it over and over. Give
+Joshua the student's name, the amount and the reason, and tell the student that it isn't forgotten.
+There is no button while the student's bank has the payment, because the student could get the money twice.
 The page says why, and what to do once the dispute is over. **While a dispute is open, wait. Don't pay it by hand.**
 
 If you did give the money back another way (in Airwallex's web app, or by PayNow), an approver presses "Settled another
@@ -284,12 +302,18 @@ until 14 days after the last one. Staff can add or remove a point on the coach's
 | What you see | What to tell them |
 |---|---|
 | Nobody with that email | They signed up with another one. Search their name or WhatsApp number. |
+| "No WhatsApp number yet" | They stopped halfway through signing up, or haven't opened the new app yet. Signing in again goes on from there. |
+| Two people with the same name or number | They signed up twice, often once with "Hide My Email" from Apple. Look which one has the lessons, and tell them how that one signs in. |
 | "Closed" beside their name | The account was closed and can't be opened again. |
 | "Switched off" beside their name | Read why on the page. See [section 12](#12-an-account-must-be-switched-off). |
 | "Signs in with Google" | Press "Continue with Google" and pick that same address. There is no password. |
 | "Signs in with Apple" | The same with "Continue with Apple". |
 | "Signs in with password" | Press "Forgot password?". A code comes by email and works for 15 minutes. Look in spam too. |
 | They came from the old app and now press Google or Apple | HiCoach emails a code once, to be sure it is them. They type it in. |
+| "Too many tries with this email. Try again in 15 minutes." | The password was tried 10 times. Wait 15 minutes, or press "Forgot password?" now. |
+| "Too many tries from this connection. Try again in an hour." | Too many tries on one Wi-Fi, maybe by other people. Turn Wi-Fi off and try with the phone's own internet, or wait. |
+| "That is the most codes for one email in a day. Try again tomorrow." | Five codes were asked for. The newest one works for 15 minutes. After that, wait until tomorrow. You can't lift this. |
+| The code isn't accepted | Only the newest code works, for 15 minutes, and 5 wrong tries end it. Ask for a new one. |
 | The app says "Update HiCoach" | Their app is too old. Update it in the App Store or Google Play. |
 
 **Sign-ins**, at the bottom of their page, shows the last 10 that worked. If the newest is from today, they got in.

@@ -21,7 +21,7 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
   test "the link page shows the lesson and the sign-in, and is kept private" do
     at_sample_time { get path }
     assert_response :ok
-    assert_includes response.body, "Chloe&#39;s serve with Daniel Reyes"
+    assert_select ".web-head-about", text: /Daniel Reyes\s*Chloe's serve/
     assert_includes response.body, "S$80"
     assert_includes response.body, "Sign in to accept"
     with_payments { at_sample_time { get path } }

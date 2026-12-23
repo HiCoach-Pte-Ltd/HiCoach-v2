@@ -657,6 +657,7 @@ module Coach
       assert_equal [ false, "by_them", "Ben is no longer on HiCoach. You can still read this chat, but no new messages can be sent.", nil, nil ],
                    shown.values_at(:can_write, :blocked, :blocked_line, :whatsapp_url, :reply_line)
       assert_equal false, shown[:can_block], "nobody to block: the app's menu has no Block row"
+      assert_equal false, shown[:can_book], "and nobody to book: the chat has no Book"
 
       refused = assert_raises(::Requests::Refused) { Chat::StudentChat.send!(ben, sarah, "Are you there?") }
       assert_equal "coach_off", refused.code

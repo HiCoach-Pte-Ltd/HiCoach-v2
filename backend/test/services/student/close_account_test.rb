@@ -386,6 +386,30 @@ module Student
       assert_equal "g-2", users(:marcus).reload.google_uid
     end
 
+    test "while HiCoach still has money to give back, the WhatsApp number stays, the screen says so, and it goes once that is settled" do
+      gone = "Your Google or Apple sign-in, password and calendar connection are deleted at once."
+      stays = "HiCoach still has money to give back to you. Your WhatsApp number stays until that is done, and is then deleted."
+      number = "+6591230009"
+      paid = CardPayment.create!(lesson: lesson("2026-12-01 10:00", status: "completed"), payer: sarah, payment_card: give_card(sarah), amount_cents: 8000, charged_cents: 8000,
+                                 status: "charged", intent_id: "int_back")
+      sarah.update!(whatsapp_number: number)
+      back = CardRefund.create!(card_payment: paid, amount_cents: 8000, status: "failed", failure_reason: "The card is closed")
+      assert_equal [ gone, stays ], screen[:does][:lines].last(3).first(2)
+
+      close
+      Identity::CloseAccount.sweep(now: now)
+      assert_equal number, sarah.reload.whatsapp_number
+
+      back.update!(settled_at: now, settled_by: users(:nina), settled_note: "Paid by PayNow")
+      left = LeftOverPayment.create!(card_payment: paid, amount_cents: 1000, why: LeftOverPayment::DISTANCE)
+      Identity::CloseAccount.sweep(now: now)
+      assert_equal number, sarah.reload.whatsapp_number
+
+      left.update!(settled_at: now)
+      Identity::CloseAccount.sweep(now: now)
+      assert_nil sarah.reload.whatsapp_number
+    end
+
     test "a closed account is refused at sign-in with the closed account's sentence, and a second close changes nothing" do
       sarah.update!(password: "correct-horse")
       close

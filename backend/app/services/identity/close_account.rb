@@ -36,14 +36,16 @@ module Identity
                       "Type #{WORD} and press \"Close my account\". It closes at once." ] },
       does: { title: "What closing does",
               lines: [ "Your photo, showcase video, WhatsApp number, Google or Apple sign-in, password and calendar connection are deleted at once.",
+                       "If HiCoach still has money to give back to you, your WhatsApp number stays until that is done.",
                        "Your saved card is removed. The records of your payments stay.",
                        "You are signed out on every phone and browser, and can't sign in again." ] },
       kept: { title: "What HiCoach keeps", lines: [ KEPT.first, "A coach's bank account, as its bank and last 4 digits, stays on the payout records.", *KEPT.drop(1) ] }
     }.freeze
 
     # What the login no longer needs once it is closed. The email stays, so a sign-in with the same Google or Apple
-    # account is still told the account is closed.
-    FORGOTTEN = %i[encrypted_password google_uid apple_uid v1_google_uid v1_apple_uid whatsapp_number].freeze
+    # account is still told the account is closed. The WhatsApp number stays while HiCoach still has money to give back
+    # to them (Student::CloseAccount.to_be_paid): staff ask by it where to send the money, by PayNow for example.
+    FORGOTTEN = %i[encrypted_password google_uid apple_uid v1_google_uid v1_apple_uid].freeze
 
     # One thing still outstanding: what it is, and where the person deals with it. address: the app's screen
     # that finishes it, as a notice's address is, or nil when no screen does (a wait, or HiCoach's answer).
@@ -56,7 +58,8 @@ module Identity
     # something there (one query finds them). Then each side's own work: money that has reached a
     # closed coach's wallet, and what staff must be told about a closed student.
     def self.sweep(now:)
-      forget(Access.closed) # Those closed before the WhatsApp number and the sign-in ids went too.
+      # Those closed before the WhatsApp number and the sign-in ids went too, and those whose money has since gone back.
+      forget(Access.closed)
       left_outside.find_each { new(_1, now: now).delete_outside }
       Coach::CloseAccount.sweep(now: now)
       Student::CloseAccount.sweep(now: now)
@@ -64,6 +67,7 @@ module Identity
 
     def self.forget(users)
       FORGOTTEN.map { users.where.not(_1 => nil) }.reduce(:or).update_all(FORGOTTEN.index_with(nil))
+      users.where.not(whatsapp_number: nil).where.not(id: Student::CloseAccount.to_be_paid(users)).update_all(whatsapp_number: nil)
     end
 
     # The closed accounts that still have something outside the database.
@@ -180,8 +184,10 @@ module Identity
 
     def does
       spoken = sides.select { student? || _1.is_a?(Coach::CloseAccount) }
+      to_be_paid = Student::CloseAccount.to_be_paid(User.where(id: @user.id)).any?
       [ *spoken.flat_map(&:does),
-        "Your #{[ *spoken.flat_map(&:deleted), 'WhatsApp number', 'Google or Apple sign-in', 'password', 'calendar connection' ].to_sentence(last_word_connector: ' and ')} are deleted at once.",
+        "Your #{[ *spoken.flat_map(&:deleted), *('WhatsApp number' unless to_be_paid), 'Google or Apple sign-in', 'password', 'calendar connection' ].to_sentence(last_word_connector: ' and ')} are deleted at once.",
+        ("HiCoach still has money to give back to you. Your WhatsApp number stays until that is done, and is then deleted." if to_be_paid),
         "You are signed out on every phone and browser, and can't sign in again.",
         ("You are on HiCoach's staff list: you can't open the admin panel any more either." if StaffMember.active_user?(@user)) ].compact
     end

@@ -85,7 +85,7 @@ saving is in not keeping logs, media and backups long, which the schedule above 
 When someone closes their account (a coach can't while a student still holds package credits with them):
 
 1. **At once:** delete the profile picture, showcase video, chat photos and videos, device and calendar
-   tokens, sign-in tokens, the password, the WhatsApp number and the Google and Apple sign-in ids; remove the person from search and from other people's lists.
+   tokens, sign-in tokens, the password, the WhatsApp number (which stays while HiCoach still has money to give back to the person) and the Google and Apple sign-in ids; remove the person from search and from other people's lists.
 2. **Kept, then anonymised:** the name and email on money records and the lessons they explain stay until
    those records' 7 years end, because the law needs them. The people they had lessons or chats with still see the name there.
 3. **Chat text**, and the **photos and PDFs sent with a disagreement**, follow their own 2-year rule.
@@ -98,7 +98,11 @@ credits is sent an email; if there is still no sign-in 30 days later, it is clos
 ## How it is carried out
 
 - A daily job (Solid Queue) deletes and anonymises what has passed its time, in batches, and writes a line
-  to the security log for each run (what kind, how many). DPTM expects proof that disposal happens.
+  to the security log for each run (what kind, how many). DPTM expects proof that disposal happens. (Built
+  23 Dec 2026: `Disposal`, one line a day for each kind, 0 when nothing was due, kept 1 year like the rest of
+  that log. It counts notices, push records, chat text, chat and other reports, blocks, the sign-in log, ended
+  sign-ins, emailed codes, files of a disagreement, the Invite list and busy times from calendars. No page
+  shows it: a developer reads it out for an audit. Making old records anonymous isn't built.)
 - Cloud Storage lifecycle rules delete chat media after 1 year without any app code.
 - Retention settings on Google Cloud (Cloud SQL backups, Cloud Logging), Firebase and Sentry are set as
   above and noted in the deploy checklist.

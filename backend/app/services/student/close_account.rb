@@ -65,6 +65,15 @@ module Student
       unused(CreditBatch.where(payer_id: Identity::Access.closed.select(:id)), now).group_by(&:payer)
     end
 
+    # The ids of those of these logins that HiCoach still has money to give back to: a refund that hasn't gone through
+    # and that staff haven't settled by hand, or money their card paid for nothing (LeftOverPayment).
+    def self.to_be_paid(users)
+      refunds = CardRefund.unfinished
+      left_over = CardPayment.where(id: LeftOverPayment.open.select(:card_payment_id))
+      [ CardPayment.where(id: refunds.select(:card_payment_id)).or(left_over), ClassMonth.where(id: refunds.select(:class_month_id)),
+        PackagePurchase.where(id: refunds.select(:package_purchase_id)) ].flat_map { _1.where(payer_id: users.select(:id)).distinct.pluck(:payer_id) }.uniq
+    end
+
     # The batches with credit that can still be booked with.
     def self.unused(batches, now)
       batches.bookable(Credits.today(now)).where("minutes > paid_back_minutes")

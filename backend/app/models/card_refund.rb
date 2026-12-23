@@ -32,6 +32,8 @@ class CardRefund < ApplicationRecord
   scope :under_way, -> { where(status: %w[starting sent]) }
   scope :failed, -> { where(status: "failed") }
   scope :waiting_for_staff, -> { failed.where(settled_at: nil) }
+  # Those the payer hasn't got back yet, as far as HiCoach knows: under way, or waiting for staff.
+  scope :unfinished, -> { where.not(status: "done").where(settled_at: nil) }
   scope :settled_by_hand, -> { where.not(settled_at: nil) }
 
   def failed? = status == "failed"

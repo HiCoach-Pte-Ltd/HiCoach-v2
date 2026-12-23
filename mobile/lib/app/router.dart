@@ -412,7 +412,9 @@ abstract final class Routes {
       '/lessons/$id/reschedule?scope=${scope.wire}'
       '${until == null ? '' : '&until=$until'}';
 
-  static String lessonLinkFrom(int tab) => '$lessonLink?tab=$tab';
+  /// [date] (`YYYY-MM-DD`): the day the lesson starts on.
+  static String lessonLinkFrom(int tab, {String? date}) =>
+      '$lessonLink?tab=$tab${date == null ? '' : '&date=$date'}';
 
   /// New lesson with one of the coach's students already chosen, from the
   /// Students tab.

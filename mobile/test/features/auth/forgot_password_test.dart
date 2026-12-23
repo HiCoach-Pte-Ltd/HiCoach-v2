@@ -110,6 +110,34 @@ void main() {
     expect(router.state.uri.toString(), Routes.signIn);
   });
 
+  testWidgets('what is not a full email is said at once, and no code is '
+      'waited for', (t) async {
+    final app = TestApp(reply: _ok);
+    await app.pump(t);
+    await _open(t);
+    for (final typed in [
+      'mei',
+      '@example.com',
+      'mei@',
+      'mei tan@example.com',
+    ]) {
+      await t.enterText(find.byType(TextField), typed);
+      await t.pump();
+      await _askForCode(t);
+      expect(
+        find.text('Enter a full email, like name@example.com.'),
+        findsOneWidget,
+        reason: typed,
+      );
+    }
+    expect(app.adapter.requests, isEmpty);
+
+    await t.enterText(find.byType(TextField), 'mei@example.com');
+    await t.pump();
+    await _askForCode(t);
+    expect(find.text('Set a new password'), findsOneWidget);
+  });
+
   testWidgets('nothing is sent without an email, and the button waits while '
       'the code is asked for', (t) async {
     final app = TestApp(reply: _ok);

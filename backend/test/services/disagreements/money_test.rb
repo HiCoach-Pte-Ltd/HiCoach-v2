@@ -183,8 +183,8 @@ module Disagreements
         batch = CreditBatch.find_by!(lesson: lesson, source: "decision")
         assert_equal [ 60, Date.new(2027, 12, 14) ], [ batch.minutes, batch.expires_on ]
         assert_equal [ 60, before, 0 ], [ credit_left, wallet_cents, CardRefund.count ]
-        assert_equal "HiCoach looked into it. 1 credit refunded to book with Daniel.", line("student")
-        assert_includes line("coach"), "1 credit refunded to Sarah to book with you. You keep what you were paid for it"
+        assert_equal "HiCoach looked into it. 1 credit refunded for booked or new lessons with Daniel.", line("student")
+        assert_includes line("coach"), "1 credit refunded to Sarah for booked or new lessons with you. You keep what you were paid for it"
 
         # Settling the lesson again changes nothing.
         Credits::Settle.new(lesson.reload, now: Time.current).call
@@ -215,6 +215,21 @@ module Disagreements
         assert_includes line("student"), "The 30 min of credit given back for this lesson earlier is taken back."
         # Daniel can't give it again.
         assert_nil CreditRefund.for(lesson.reload, now: Time.current)
+      end
+    end
+
+    test "a lesson weather stopped, some of the rest given back by Daniel: Sarah gets the hour back once, not on top of that" do
+      with_payments do
+        book(credit: 60)
+        travel_to t("2026-12-15 10:35")
+        Weather::Report.new(daniel, lesson, stopped_at: t("2026-12-15 10:30"), now: Time.current).call
+        travel_to t("2026-12-15 11:01")
+        CardChargesJob.perform_now
+        Waivers::Set.new(daniel, lesson.reload, minutes: 15, now: Time.current).call
+        assert_equal 45, credit_left
+        disagree
+        decide("refunded-60")
+        assert_equal 60, credit_left
       end
     end
 
@@ -282,6 +297,7 @@ module Disagreements
         assert_not UnpaidCharge.owing_by?(sarah)
         assert_equal [ before, 0 ], [ wallet_cents, CardRefund.count ]
         assert_equal "HiCoach looked into it. You don't owe anything for this lesson any more.", line("student")
+        assert_equal [ "Nothing charged to Sarah's card", nil ], coach_payment
         CardChargesJob.perform_now
         assert_empty fake.captured
       end
@@ -405,9 +421,16 @@ module Disagreements
         teach
         disagree
         decide("refunded-60")
+        told = -> { Notification.where(kind: "refund_failed").map { [ _1.user, _1.title, _1.body ] } }
+        fake.down = true
+        CardRefundsJob.perform_now
+        assert_empty told.call, "Airwallex couldn't be reached: it is tried again"
+        fake.down = false
         fake.refuse_refund = true
         CardRefundsJob.perform_now
         assert_equal [ "failed", "Airwallex wouldn't make the refund (refused)" ], [ refund.status, refund.failure_reason ]
+        once = [ [ sarah, "Refund didn't go through", "Your lesson on Tue 15 Dec, 10:00 am: S$80 couldn't be sent back to your card." ] ]
+        assert_equal once, told.call
 
         fake.refuse_refund = false
         Payments::SendRefund.again!(refund, by: staff)
@@ -416,11 +439,26 @@ module Disagreements
         fake.refund_becomes(id, "FAILED", failure_reason: "insufficient balance")
         CardRefundsJob.perform_now
         assert_equal [ "failed", "insufficient balance" ], [ refund.status, refund.failure_reason ]
+        assert_equal once, told.call, "not told again when it fails again"
 
         Payments::SendRefund.again!(refund, by: staff)
         CardRefundsJob.perform_now
         assert_equal [ "sent", 2 ], [ refund.status, fake.refunds.size ]
         assert_raises(Admin::Refused) { Payments::SendRefund.again!(refund, by: staff) }
+      end
+    end
+
+    test "only staff named to approve payouts can send a refund again" do
+      other = User.create!(email: "nina@hicoach.app", name: "Nina Staff", roles: [ "admin" ], password: "correct-horse")
+      StaffMember.create!(email: other.email, user: other, approves_payouts: false)
+      with_payments do |fake|
+        teach
+        disagree
+        decide("refunded-60")
+        fake.refuse_refund = true
+        CardRefundsJob.perform_now
+        assert_match(/Only staff named to approve payouts/, refused { Payments::SendRefund.again!(refund, by: other) })
+        assert_equal "failed", refund.status
       end
     end
 

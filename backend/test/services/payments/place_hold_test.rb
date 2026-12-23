@@ -101,7 +101,7 @@ class PaymentsPlaceHoldTest < ActiveSupport::TestCase
       fake.confirm_hold(id, customer_id: sarah.airwallex_customer_id, consent_id: card.consent_id)
       CardPayment.create!(lesson: booked, payer: sarah, payment_card: card, amount_cents: 8000, status: "starting", intent_id: id)
 
-      payment = place(booked)
+      payment = fake.stub(:confirm_hold, ->(*, **) { flunk "asked for again" }) { place(booked) }
       assert_equal [ "held", id ], [ payment.status, payment.intent_id ]
       assert_equal [ [ id, 8000 ] ], fake.held
     end
