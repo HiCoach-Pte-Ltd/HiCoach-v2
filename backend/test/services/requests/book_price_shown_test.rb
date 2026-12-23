@@ -25,7 +25,7 @@ module Requests
     def request(*times, **options) = Book.new(lisa, CoachProfile.find(coach.id), times: times.map { t(_1) }, now: Time.current, **options)
 
     # The page is read, the block changes something, and "Book now" is pressed: refused, with nothing made, held or
-    # told. Returns what the page read again says, which books.
+    # told. What the page read again says then books, and is what the card pays for the lessons made. Returns the result.
     def changed(*times, from:, to:, **options)
       with_payments do |fake|
         assert_equal from, shown = request(*times, **options).shown_cents
@@ -38,6 +38,7 @@ module Requests
 
         assert_equal to, now = request(*times, **options).shown_cents
         result = request(*times, **options, shown_cents: now).call
+        assert_equal now, result.lessons.sum { Lessons::Payment.new(_1.reload, now: Time.current).card_cents } if result.series.empty?
         return result
       end
     end

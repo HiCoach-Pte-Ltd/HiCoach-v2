@@ -143,7 +143,8 @@ module Web
 
     # POST /:slug/book {length (minutes), times: [ISO 8601 start], sport_id, repeat,
     # learner_id, child_name, child_birth_year, location_name, place_ticket, place_charge_cents, place_session, location_detail, class_size,
-    # court_booker, title, note, promo_code, shown_cents (what the money line said the card pays)}; for a custom time {day, starts, minutes} in place of length and times.
+    # court_booker, title, note, promo_code, shown_cents (what the money line said the card pays)}; for a custom time
+    # {day, starts, minutes} in place of length and times.
     def create
       return redirect_to("/#{@coach.slug}") unless current_user
 
