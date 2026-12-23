@@ -74,8 +74,6 @@ class WalletScreen extends ConsumerWidget {
 bool _largeText(BuildContext context) =>
     MediaQuery.textScalerOf(context).scale(1) > 1.2;
 
-/// SGD from cents, with a minus sign when the amount is below zero (a wallet
-/// can go below zero once chargebacks exist).
 class _WalletBody extends StatelessWidget {
   const _WalletBody({required this.wallet, required this.wide});
 

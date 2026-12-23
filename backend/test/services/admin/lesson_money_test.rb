@@ -67,7 +67,7 @@ module Admin
       with_payments do |fake|
         teach
         decide_all_back
-        assert_equal [ "Charged to the card: S$80", "Given back to the card: S$80, not with Airwallex yet",
+        assert_equal [ "Charged to the card: S$80", "To go back to the card: S$80, not with Airwallex yet",
                        "Coach's earning: S$76.12", "Off the coach for what went back to the card: -S$80",
                        "Coach's earning in all: -S$3.88" ], lines
         CardRefundsJob.perform_now

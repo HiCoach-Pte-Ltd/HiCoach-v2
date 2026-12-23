@@ -80,7 +80,8 @@ module Coach
       @now = now.in_time_zone
     end
 
-    def call
+    # every_withdrawal: for staff, all of them instead of the last WITHDRAWALS_SHOWN.
+    def call(every_withdrawal: false)
       available = self.class.available_cents(@coach, @now)
       pending = self.class.pending_earnings(@coach, @now).includes(lesson: :disagreement, group_class_place: :group_class).to_a
       disagreed, dated = pending.partition { disagreed?(_1) }
@@ -96,7 +97,7 @@ module Coach
         moved_credit_line: moved_credit_line,
         notice: (NOTICE unless Payments.on?),
         bank_account: bank_account,
-        withdrawals: withdrawals,
+        withdrawals: withdrawals(every: every_withdrawal),
         earnings: earnings
       }
     end
@@ -215,8 +216,8 @@ module Coach
     end
 
     # One a payment that went back used up isn't there any more for the coach, who was told; it is kept for staff.
-    def withdrawals
-      @coach.withdrawals.where.not(status: "used_up").order(requested_at: :desc, id: :desc).limit(WITHDRAWALS_SHOWN).map do |withdrawal|
+    def withdrawals(every:)
+      @coach.withdrawals.where.not(status: "used_up").order(requested_at: :desc, id: :desc).limit(every ? nil : WITHDRAWALS_SHOWN).map do |withdrawal|
         { id: withdrawal.id, amount_cents: withdrawal.amount_cents, status: withdrawal.status,
           requested_at: withdrawal.requested_at.in_time_zone.iso8601, paid_on: withdrawal.paid_on.iso8601,
           line: "#{standing(withdrawal)}#{reduced(withdrawal)}" }
@@ -249,14 +250,21 @@ module Coach
       limit = @now - CONTEST_HOURS.hours
       @coach.coach_earnings.includes(lesson: %i[learner disagreement cancellation promo_code], package_purchase: :payer,
                                      group_class_place: [ :learner, { group_class: :sport } ])
-            .order(earned_at: :desc, id: :desc).limit(EARNINGS_SHOWN).map do |earning|
+            .order(earned_at: :desc, id: :desc).limit(EARNINGS_SHOWN * 2).group_by { one_row(_1) }.values.first(EARNINGS_SHOWN).map do |parts|
+        earning = parts.first
         waits = disagreed?(earning)
         pending = !waits && earning.occasion && earning.card_dispute_id.nil? && earning.occasion.ends_at > limit
-        { id: earning.id, amount_cents: earning.amount_cents, title: title(earning),
+        { id: earning.id, amount_cents: parts.sum(&:amount_cents), title: title(earning),
           earned_at: earning.earned_at.in_time_zone.iso8601, dated_on: dated_on(earning).iso8601,
           available_on: (available_on(earning).iso8601 if pending),
           waiting_line: ("waits for HiCoach's decision" if waits) }
       end
+    end
+
+    # A lesson paid with the credit of two packages is two entries, but one row. Twice the rows are read, so the last
+    # row shown has all of its parts.
+    def one_row(earning)
+      earning.source == "package_credit_used" && earning.lesson_id ? [ earning.lesson_id, title(earning) ] : earning.id
     end
 
     # The day a row shows. Money taken when a lesson or class ends shows that lesson's day (Singapore), not the

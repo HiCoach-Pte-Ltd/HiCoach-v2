@@ -112,7 +112,7 @@ module Admin
 
     def refunds
       @lesson.card_payments.flat_map(&:card_refunds).sort_by(&:created_at).map do |refund|
-        Line.new(label: "Given back to the card", value: "#{Copy.money(refund.amount_cents)}, #{refund.standing}", at: refund.created_at, word: "decided")
+        Line.new(label: refund.label, value: "#{Copy.money(refund.amount_cents)}, #{refund.standing}", at: refund.created_at, word: "decided")
       end
     end
 

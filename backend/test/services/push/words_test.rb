@@ -34,6 +34,22 @@ class Push::WordsTest < ActiveSupport::TestCase
     group_class
   end
 
+  test "another time for a skipped week that came to nothing is picked for that week again, not booked as a new lesson" do
+    travel_to now
+    week = Series::SkipWeek.call(recurring_series(:chloe_saturdays), usual_starts_at: t("2026-12-19 11:00"), reason: "coach", by: daniel, now: now)
+    asked = lessons(:chloe_jan_2)
+    asked.update!(status: "declined", recurring_series: nil, series_usual_starts_at: nil,
+                  make_up_series: week.recurring_series, make_up_usual_starts_at: week.usual_starts_at)
+    data = { starts_at: "2027-01-02T11:00:00+08:00" }
+    %w[booking_declined time_taken request_expired].each do |kind|
+      message = words(lisa, kind, lesson: asked, data: data)
+      assert_equal "/my/weeks/#{week.id}", message.address, kind
+      assert_match(/Pick (another|a new) time for the skipped week\.\z/, message.body)
+    end
+    travel_to t("2027-01-17 11:00")   # 4 weeks after it, it can't be made up any more
+    assert_match(/booking page\.\z/, words(lisa, "booking_declined", lesson: asked, data: data).body)
+  end
+
   test "every kind has words, on each side it is recorded for, and every kind but lesson_cancelled_account_off is pushed" do
     travel_to now
     assert_equal Notification::KINDS - Words::NEVER, Words::KINDS
@@ -501,6 +517,12 @@ class Push::WordsTest < ActiveSupport::TestCase
                    "/my/package-links/K7QM4-XP2RD" ], [ stopped.("not_finished").body, stopped.("not_finished").address ]
     assert_equal [ "Your 10 hours of tennis with Daniel didn't renew. The payment didn't go through, and nothing was charged.", "/my/home" ],
                  [ stopped.("not_finished", nil).body, stopped.("not_finished", nil).address ]
+    waiting = package.merge(reason: "waiting")
+    assert_equal [ "Your package with Daniel hasn't renewed yet", "A payment for your 10 hours of tennis with Daniel is still being checked with the bank. " \
+                                                                  "Until we know what became of it, nothing more is taken from your card. We tell you then.", "/my/packages", false ],
+                 said(words(lisa, "package_renewal_waiting", data: waiting))
+    assert_equal [ "Your package with Daniel is paid", "Your payment of S$760 for 10 hours of tennis with Daniel went through, and you have the credit.", "/my/packages", false ],
+                 said(words(lisa, "package_renewal_waiting", data: package.merge(reason: "paid", price_cents: 76_000)))
     assert_equal [ "Credit extended", "Your 2 h of tennis credit with Daniel now expires on 31 Mar 2027. It was 31 Jan 2027.", "/my/packages", false ],
                  said(words(lisa, "credit_extended", data: { coach_name: "Daniel Reyes", sport_name: "Tennis", minutes_left: 120, expires_on: "2027-03-31",
                                                              previous_expires_on: "2027-01-31" }))
