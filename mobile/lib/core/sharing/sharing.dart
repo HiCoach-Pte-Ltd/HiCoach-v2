@@ -137,6 +137,16 @@ final webViewProvider = Provider<Future<bool> Function(Uri uri)>(
       (uri) => launchUrl(uri, mode: LaunchMode.inAppWebView),
 );
 
+/// Signs that web view out of hicoach.app and forgets what its pages kept: it
+/// has its own cookies, so the next person on the phone would be signed in
+/// there as the last one (MainActivity).
+final forgetWebViewProvider = Provider<Future<void> Function()>(
+  (_) =>
+      () =>
+          const MethodChannel('com.app.hiCoach/alarm')
+              .invokeMethod<void>('forgetWebPages'),
+);
+
 /// The WhatsApp, Messages and Mail addresses for a message.
 abstract final class ShareLinks {
   static Uri whatsapp(String message) =>
