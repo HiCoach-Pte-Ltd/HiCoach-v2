@@ -10,6 +10,8 @@ module Credits
   #   or given back always lasts longer than that when it is new (Package::EXPIRY_WEEKS, GIVEN_BACK_LASTS).
   # - Credit a lesson has reserved isn't counted: it is still used for that lesson, also after its last day.
   # - It says to book only when the payer can (why_not). An account that is shut is told nothing.
+  # - Credit moved from the old app is emailed too, once, because its holder may not have opened the new app yet
+  #   (Emails::MovedCredit; question Q88, waits for Joshua). No other credit is.
   # - PackageCreditsJob runs it every hour, and it tells only from 10 am to 8 pm: a run that was missed is made up.
   module EndsSoon
     KIND = "credit_ends_soon".freeze
@@ -50,7 +52,7 @@ module Credits
       Notify.record(user: payer, kind: KIND,
                     data: { coach_name: coach.user.name, coach_slug: coach.slug, sport_name: (sports.sole.name if sports.one?),
                             minutes_left: open.sum(&:left_minutes), expires_on: open.first.expires_on.iso8601, today: today(now).iso8601,
-                            why_not: why_not(payer, coach, now) }.compact)
+                            why_not: why_not(payer, coach, now), moved: open.select(&:moved?).map(&:id).presence }.compact)
     end
 
     # Why the payer can't book with the coach now, or nil when they can.

@@ -54,6 +54,9 @@ class CreditBatch < ApplicationRecord
   # Bought in a package, with a purchase on record.
   def from_package? = package_purchase_id.present? && source != Payments::TakenEarly::SOURCE
 
+  # Credit the student had in the old app.
+  def moved? = source == "moved"
+
   # The minutes lessons have reserved or used, and those paid back as money.
   def taken_minutes = booked_minutes + paid_back_minutes
 
