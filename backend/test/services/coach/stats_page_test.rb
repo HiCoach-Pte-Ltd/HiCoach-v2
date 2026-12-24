@@ -161,6 +161,19 @@ module Coach
       assert_equal [ "Stopped by weather", "0" ], stats("2026-10")[:lessons][:rows].last.values, "no row for a month with none recorded"
     end
 
+    test "a coach with a group class in the period reads that classes aren't counted" do
+      lesson("2026-11-10 17:00") # so that November can be picked
+      group_class = GroupClass.create!(coach_profile: coach, sport: sports(:tennis), starts_at: t("2026-12-05 09:00"), ends_at: t("2026-12-05 10:00"),
+                                       location_name: "Farrer Park", capacity: 4, rates: { "1" => 5_000 }, status: "cancelled", cancelled_reason: "coach",
+                                       cancelled_at: t("2026-12-04 09:00"))
+      assert_equal "Group classes aren't counted.", stats[:lessons][:note]
+      assert_equal %w[0 0 0], stats[:lessons][:rows].map { _1[:line] }
+      assert_nil stats("2026-11")[:lessons][:note]
+
+      group_class.update!(coach_profile: coach_profiles(:daniel))
+      assert_nil stats[:lessons][:note], "another coach's class"
+    end
+
     test "how quickly requests were answered" do
       [ 15, 45, 120 ].each_with_index do |minutes, i|
         asked = create_request(learner: :marcus, starts_at: t("2027-01-0#{i + 5} 07:00"), ends_at: t("2027-01-0#{i + 5} 08:00"), coach_profile: coach,
@@ -174,6 +187,10 @@ module Coach
       page = stats
       assert_equal [ [ "You usually answer requests in", "45 min" ], [ "Requests not answered in time", "1" ] ], page[:lessons][:rows].first(2).map(&:values)
       assert_equal "10 pm to 10 am doesn't count in your answer time, unless you answer at night.", page[:lessons][:note]
+
+      GroupClass.create!(coach_profile: coach, sport: sports(:tennis), starts_at: t("2026-12-05 09:00"), ends_at: t("2026-12-05 10:00"),
+                         location_name: "Farrer Park", capacity: 4, rates: { "1" => 5_000 })
+      assert_equal "Group classes aren't counted. 10 pm to 10 am doesn't count in your answer time, unless you answer at night.", stats[:lessons][:note]
     end
 
     test "credit that ends within 30 days is a reason to get in touch, credit that ends later isn't" do
