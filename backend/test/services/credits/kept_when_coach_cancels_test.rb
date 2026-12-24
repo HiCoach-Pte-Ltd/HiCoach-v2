@@ -131,6 +131,29 @@ class CreditsKeptWhenCoachCancelsTest < ActiveSupport::TestCase
     assert_equal [ 0, 60, 0 ], [ @lesson.reload.reserved_credit_minutes, other.reload.reserved_credit_minutes, bookable ]
   end
 
+  # Whichever is on again first has the hour; the other goes on the card. Daniel is paid for both: the hour, and S$80 less
+  # its fee.
+  { "the lesson that gave the hour" => [ true, 60, 0 ], "the lesson that took it" => [ false, 0, 60 ] }.each do |first, (gave_first, *minutes)|
+    test "both lessons are cancelled by holidays, and #{first} is on again first: it has the hour, and the card pays the other" do
+      holiday = ->(day) { Holidays::Set.new(daniel, starts_on: day, ends_on: day, now: Time.current).call }
+      travel_to t("2026-12-12 08:45")
+      holiday.(Date.new(2026, 12, 14))
+      other = book("2026-12-20 13:00")
+      holiday.(Date.new(2026, 12, 20))
+      assert_equal 60, bookable
+      # As one holiday brings them back (Holidays::Change#bring_back): both read before the first is on again.
+      (gave_first ? [ @lesson, other ] : [ other, @lesson ]).each(&:reload).each do |lesson|
+        lesson.cancellation.destroy!
+        lesson.update!(status: "confirmed")
+      end
+      assert_equal [ *minutes, 0 ], [ @lesson.reload.reserved_credit_minutes, other.reload.reserved_credit_minutes, bookable ]
+      [ @lesson, other ].each { teach(_1) }
+      by_card = gave_first ? other : @lesson
+      assert_equal [ [ by_card.id, "charged", 8000 ] ], CardPayment.where(lesson_id: mine).pluck(:lesson_id, :status, :charged_cents)
+      assert_equal 40_216 + 7612, coach_got
+    end
+  end
+
   # What Admin::CoachRemovals pays back of a package is only what the removal itself cancelled (Packages::PayBack.booked_uses).
   def remove
     StaffMember.find_or_create_by!(email: "nina@hicoach.app") { |staff| staff.user = users(:nina) }.update!(approves_payouts: true)
