@@ -1,13 +1,13 @@
 <%# Enter (a phone's Go) in a box of a form that books never sends it: a promo code or a court number typed and
-    entered would hold money before its price is read. It leaves the box, so the price is worked out again and a
-    phone's keyboard closes. Only the button books. For forms marked data-enter-stays; a box with its own rule for
-    Enter keeps it. %>
+    entered would hold money before its price is read. It leaves a text box, so the price is worked out again and a
+    phone's keyboard closes. A tick box takes Space. Only the button books. For forms marked data-enter-stays; a
+    box with its own rule for Enter keeps it. %>
 <script>
   document.addEventListener("keydown", function (event) {
     if (event.key !== "Enter" || event.isComposing || event.defaultPrevented) return;
-    var form = event.target.form;
-    if (event.target.type !== "text" || !form || !form.hasAttribute("data-enter-stays")) return;
+    var box = event.target;
+    if (box.tagName !== "INPUT" || !box.form || !box.form.hasAttribute("data-enter-stays")) return;
     event.preventDefault();
-    event.target.blur();
+    if (box.type === "text") box.blur();
   });
 </script>
