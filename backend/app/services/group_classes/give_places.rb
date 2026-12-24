@@ -160,7 +160,7 @@ module GroupClasses
       place = @class.places.confirmed.find_by(learner: wait.learner)
       place&.update!(free_from_notice: true)
       data = about(wait).merge(place_id: place&.id, free_until: free_until.in_time_zone.iso8601)
-      data[:amount_cents] = Price.most_cents(@class) if Payments.on?
+      data[:amount_cents] = Price.most_for(@class, wait.learner_id) if Payments.on?
       Notify.record(user: wait.payer, kind: "class_place_given", data: data)
       Notify.record(user: @coach.user, kind: "class_joined",
                     data: about(wait).except(:learner_name, :coach_name, :wait_id)
