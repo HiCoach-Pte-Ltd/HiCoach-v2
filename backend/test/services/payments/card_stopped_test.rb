@@ -100,6 +100,13 @@ class PaymentsCardStoppedTest < ActiveSupport::TestCase
     assert_empty told
   end
 
+  test "nor of a place in a class whose money is held already" do
+    card = give_card(lisa)
+    class_place.card_payments.create!(payer: lisa, payment_card: card, status: "held", amount_cents: 5000, held_at: Time.current)
+    stop(card)
+    assert_empty told
+  end
+
   test "of lessons that came from the old app, those it says are cancelled are cancelled, and the others go ahead" do
     now = Time.current
     V1Import.create!(v1_table: "users", v1_id: SecureRandom.uuid, v2_table: "users", v2_id: lisa.id, created_at: now)
