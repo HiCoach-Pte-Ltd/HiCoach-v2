@@ -140,6 +140,7 @@ module Push
     def named_time
       case @kind
       when "booking_accepted", "reschedule_accepted" then @lesson&.starts_at
+      when "child_lesson_changed" then (@lesson&.starts_at if %w[booked moved].include?(@data["change"]))
       when "lesson_card_missing" then @data["add_by"] && Time.zone.parse(@data["add_by"])
       end
     end

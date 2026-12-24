@@ -159,6 +159,8 @@ class Push::WordsTest < ActiveSupport::TestCase
       assert_equal t("2026-12-12 09:00"), until_of.(marcus, kind, lesson: today, data: at.(today)), "#{kind}: it starts in 15 minutes"
       assert_equal now + 24.hours, until_of.(lisa, kind, lesson: lesson, data: at.(lesson)), "#{kind}: it starts next week"
     end
+    booked = { change: "booked", children: [ { name: "Chloe", coach: "Daniel Reyes", times: [ today.starts_at.iso8601 ] } ] }
+    assert_equal t("2026-12-12 09:00"), until_of.(lisa, "child_lesson_changed", lesson: today, data: booked)
     assert_equal t("2026-12-12 18:00"), until_of.(lisa, "lesson_card_missing", lesson: lesson, data: { add_by: "2026-12-12T18:00:00+08:00" })
     assert_equal now + 24.hours, until_of.(lisa, "lesson_card_missing", lesson: lesson, data: { add_by: "2026-12-18T09:00:00+08:00" })
     assert_equal now + 24.hours, until_of.(lisa, "lesson_card_missing", lesson: lesson, data: { pay_now: true, amount_cents: 8000 })
