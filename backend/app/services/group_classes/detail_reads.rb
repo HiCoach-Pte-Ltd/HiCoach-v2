@@ -2,11 +2,13 @@ module GroupClasses
   # What the coach's view of a class (Details) reads, for one class or for every class of the list at once, so a list
   # of 20 asks the database as often as a list of one. Make a new one for each answer: nothing here is read twice.
   class DetailReads
+    PLACE_READS = [ :learner, :payer, :unpaid_charge, { no_show_report: :reported_by, card_payments: [ :card_refunds, { card_disputes: :coach_earnings } ] } ].freeze
+
     def initialize(classes, now:)
       @classes = classes
       @now = now
       classes.each { _1.association(:shown_places).reset } # as they are now, for a class shown before
-      load(classes, :sport, :place, :group_class_series, :started_by, coach_profile: :user, shown_places: [ :learner, :payer, :unpaid_charge, { no_show_report: :reported_by } ])
+      load(classes, :sport, :place, :group_class_series, :started_by, coach_profile: :user, shown_places: PLACE_READS)
       load(classes.select(&:started_by_id), :asked_for, group_class_series: :asked_for) # GroupClass#request
     end
 
