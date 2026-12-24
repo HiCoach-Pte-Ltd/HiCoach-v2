@@ -234,7 +234,7 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
   end
 
   # Lisa approved S$60, the most the place could cost, and the class ended at S$50 (Payments::Sync).
-  test "the bank took S$60 for a S$50 class: only the S$50 Daniel earned on goes back, and staff settle the other S$10" do
+  test "the bank took S$60 for a S$50 class: staff give back only the S$50 Daniel earned on, and the other S$10 goes back by itself (M226)" do
     with_payments do |airwallex|
       before = wallet_cents
       everyone_joins
@@ -246,15 +246,16 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
       run_job(at("09:01"))
       airwallex.intent_becomes(intent, "SUCCEEDED")
       travel_to(at("09:05")) { Payments::Sync.new(CardPayment.find_by!(intent_id: intent), now: Time.current).call }
-      assert_equal [ 6000, [ 1000 ] ], [ charged["Chloe"], LeftOverPayment.open.pluck(:amount_cents) ]
+      assert_equal [ 6000, [ 1000 ] ], [ charged["Chloe"], CardRefund.pluck(:amount_cents) ]
       assert_equal before + (3 * 4720), wallet_cents
 
       write("student")
       assert_equal [ "Give back 1 h (all of it): S$50 to Lisa's card", "Give back 30 min: S$25 to Lisa's card" ], choices.values_at("refunded-60", "refunded-30")
       decide("refunded-60")
-      assert_equal [ 5000 ], CardRefund.pluck(:amount_cents)
+      assert_equal [ 1000, 5000 ], CardRefund.pluck(:amount_cents).sort
+      assert_equal [ 5000 ], place.disagreement.refunds.map(&:amount_cents)
       assert_equal before + (3 * 4720) - 5000, wallet_cents
-      assert_equal [ 1000 ], LeftOverPayment.open.pluck(:amount_cents), "still staff's to settle"
+      assert_empty LeftOverPayment.all
       assert_equal "HiCoach looked into it. S$50 goes back to your card. The bank can take some days to show it.", page("student").line
     end
   end
