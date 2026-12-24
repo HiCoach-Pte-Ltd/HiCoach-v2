@@ -33,8 +33,15 @@ module GroupClasses
       return "Each student pays #{Copy.money(low)}." if low == high
       return "Each student pays #{Copy.money(low)} to #{Copy.money(high)}, by how many are in the class." if rows.size > 4
 
-      sizes = rows.each_with_index.map { |row, i| "#{row[:price]} with #{row[:students]}#{' in the class' if i.zero?}" }
-      "Each student pays #{sizes.to_sentence(two_words_connector: ' or ', last_word_connector: ' or ')}."
+      # Sizes next to each other with one price are said once: "S$60 with 1 in the class, S$50 with 2, or S$45 with 3 or 4."
+      groups = rows.slice_when { |a, b| a[:price_cents] != b[:price_cents] }.to_a
+      sizes = groups.each_with_index.map do |group, i|
+        first, last = group.first[:students], group.last[:students]
+        count = first == last ? first : "#{first} #{last - first > 1 ? 'to' : 'or'} #{last}"
+        "#{group.first[:price]} with #{count}#{' in the class' if i.zero?}"
+      end
+      last_or = groups.size < rows.size ? ", or " : " or "
+      "Each student pays #{sizes.to_sentence(two_words_connector: last_or, last_word_connector: last_or)}."
     end
 
     # When a place costs less than the lowest card payment at some class size: "HiCoach doesn't allow a payment
@@ -58,8 +65,10 @@ module GroupClasses
     # cancelled late counts unless the coach chose otherwise (LateCancel).
     def self.final_cents(group_class) = due_cents(group_class, cents(group_class, group_class.counted))
 
-    # What one place costs: a place cancelled late keeps the price it had then (LateCancel).
+    # What one place costs: nothing once a report that the coach didn't show up is accepted (NoShows). A place cancelled late keeps the price it had then (LateCancel).
     def self.place_cents(place)
+      return 0 if place.missed_by_coach?
+
       place.late? ? due_cents(place.group_class, place.late_charge_cents) : final_cents(place.group_class)
     end
 

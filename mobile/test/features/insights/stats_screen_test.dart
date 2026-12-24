@@ -1,7 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/features/insights/busy_hours_card.dart';
 import 'package:hi_coach/features/insights/stats_models.dart';
-import 'package:material_ui/material_ui.dart' show Size, Text, ValueKey;
+import 'package:hi_coach/features/insights/stats_people_cards.dart';
+import 'package:material_ui/material_ui.dart';
 
+import '../../support/chart_contrast.dart';
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
 import '../home/earnings_trend_test.dart' show testPhone;
@@ -75,6 +79,14 @@ void main() {
       find.bySemanticsLabel('Monday, 6 am to 8 am: booked 50% of the time'),
       findsOneWidget,
     );
+  });
+
+  // Coach screens audit, finding 24.
+  testPhone('every chart colour can be seen on its card', (t) async {
+    await openStats(t, earningsApp());
+    expect(paleFills(t, find.byType(BusyHoursCard)), isEmpty);
+    expect(paleFills(t, find.byType(StudentMixCard)), isEmpty);
+    expect(paleFills(t, find.byType(BookingPageCard)), isEmpty);
   });
 
   testPhone('Message opens the chat, and Send package the packages', (t) async {
@@ -179,6 +191,22 @@ void main() {
     expect(find.text('This fills in after your first lesson.'), findsOneWidget);
     expect(find.text('Busy and empty hours'), findsNothing);
     expect(find.textContaining('No one right now.'), findsOneWidget);
+  });
+
+  testPhone('without weekly hours there is a way to set them', (t) async {
+    final json = _stats()
+      ..['hours'] = {
+        'title': 'Your open hours, December so far',
+        'line': null,
+        'parts': <Object?>[],
+        'note': 'Set your weekly hours in Settings to see how full they are.',
+        'opens': 'weekly_hours',
+      };
+    final app = earningsApp(stats: json);
+    await openStats(t, app);
+    await tap(t, find.text('Set your weekly hours'));
+    final where = app.container.read(routerProvider).state.uri;
+    expect('$where', Routes.fromSettings(Routes.setupHours));
   });
 
   testWidgets('a narrow phone with large text fits', (t) async {

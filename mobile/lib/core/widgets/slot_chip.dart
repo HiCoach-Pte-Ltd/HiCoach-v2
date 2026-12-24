@@ -66,7 +66,7 @@ class HcSlotChip extends StatelessWidget {
         : off
         ? null
         : onTap;
-    return Semantics(
+    return HcTapSemantics(
       button: true,
       selected: chosen,
       enabled: blocked ? tap != null : !off,
@@ -74,6 +74,7 @@ class HcSlotChip extends StatelessWidget {
       excludeSemantics: true,
       onTap: tap,
       child: HcPressable(
+        radius: radius,
         onTap: tap,
         builder: (context, pressed) => CustomPaint(
           foregroundPainter: blocked
@@ -99,7 +100,9 @@ class HcSlotChip extends StatelessWidget {
                           ? c.emerald600
                           : chosen
                           ? c.emerald700
-                          : c.line,
+                          : off
+                          ? c.line
+                          : c.grey,
                       width: chosen ? 2 : 1,
                     ),
               borderRadius: radius,

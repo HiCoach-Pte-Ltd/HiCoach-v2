@@ -37,6 +37,18 @@ module Coach
       assert_equal [ "current", "Chloe" ], day[:slots].find { _1[:starts_at] == "2026-12-12T11:00:00+08:00" }.values_at(:state, :learner_name)
     end
 
+    test "the picker opens on the lesson's own week, counting weeks from today" do
+      opens = ->(starts_at, at: now) do
+        lesson = create_confirmed(learner: :marcus, starts_at: t(starts_at), ends_at: t(starts_at) + 1.hour)
+        options_for(lesson, at: at)[:days].map { _1[:date] }.values_at(0, -1)
+      end
+      assert_equal %w[2026-12-12 2026-12-18], opens.("2026-12-14 07:00")
+      assert_equal %w[2026-12-19 2026-12-25], opens.("2026-12-21 07:00")
+      assert_equal %w[2027-01-02 2027-01-08], opens.("2027-01-08 14:00")
+      # Later than the picker goes: its last week.
+      assert_equal %w[2027-01-08 2027-01-14], opens.("2027-02-20 14:00")
+    end
+
     test "a one-off lesson has no scope line" do
       assert_nil options_for(:priya_next_sunday)[:scope_line]
     end
@@ -131,6 +143,13 @@ module Coach
       assert_nil days.find { _1[:date] == "2026-12-25" }[:no_free_line]   # Friday, a day off
     end
 
+    test "a holiday is said as a holiday, on a day with hours and on a day off" do
+      CoachHoliday.create!(coach_profile: coach, starts_on: Date.new(2026, 12, 17), ends_on: Date.new(2026, 12, 18))
+      days = options_for(:chloe_today, from: Date.new(2026, 12, 13))[:days].index_by { _1[:date] }
+      assert_equal [ [ false, true ], [ true, true ], [ false, false ] ],
+                   days.values_at("2026-12-17", "2026-12-18", "2026-12-16").map { _1.values_at(:day_off, :holiday) }
+    end
+
     test "during a period the series stays on the period's day and time (Task 8 note)" do
       SeriesPeriod.create!(recurring_series: recurring_series(:chloe_saturdays), from_on: Date.new(2026, 12, 12), until_on: Date.new(2027, 1, 2), offset_minutes: 22 * 60)
       assert_equal "The series stays on Sundays at 9:00 am.", options_for(:chloe_today)[:scope_line]
@@ -142,7 +161,8 @@ module Coach
 
     test "a lesson that has started or isn't confirmed is not reschedulable" do
       assert_equal "not_reschedulable", refusal(:marcus_today, at: t("2026-12-12 09:00")).code
-      assert_equal "not_reschedulable", refusal(:james_wong_cancelled).code
+      cancelled = refusal(:james_wong_cancelled)
+      assert_equal [ "not_reschedulable", "This lesson is already cancelled." ], [ cancelled.code, cancelled.message ]
       assert_equal "not_reschedulable", refusal(:james_wu_request).code
     end
 
@@ -151,9 +171,9 @@ module Coach
       (14..18).each { create_confirmed(learner: :marcus, starts_at: t("2026-12-#{_1} 17:00"), ends_at: t("2026-12-#{_1} 18:00")) }
       recurring_series(:sarah_koh_wednesdays).update!(status: "active", lessons_created_until: Date.new(2026, 12, 12))
       assert_equal base, picker_queries(from: Date.new(2026, 12, 13))
-      # One of them reads the group classes that hold their time, one the weekly classes, and one
-      # whether weather stopped the lesson being moved.
-      assert_operator base, :<=, 23
+      # One of them reads the group classes that hold their time, one the weekly classes, one the
+      # coach's own hours on single dates, and one whether weather stopped the lesson being moved.
+      assert_operator base, :<=, 24
     end
 
     test "searching for the next free date costs no query per day" do

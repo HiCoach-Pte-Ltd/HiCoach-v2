@@ -48,9 +48,9 @@ module Requests
           # A class made from the request adds the student itself (GroupClasses::TakePlaces).
           CoachStudent.join!(@coach, payer: @lesson.payer, learner: @lesson.learner, on: @now.in_time_zone.to_date)
         end
-        Notify.record(user: @lesson.payer, kind: "booking_accepted", lesson: @lesson,
-                      data: { starts_at: @lesson.starts_at.in_time_zone.iso8601, ends_at: @lesson.ends_at.in_time_zone.iso8601,
-                              group_class_id: made&.made&.id }.compact)
+        data = { starts_at: @lesson.starts_at.in_time_zone.iso8601, ends_at: @lesson.ends_at.in_time_zone.iso8601,
+                 group_class_id: made&.made&.id }.compact
+        Family.told_of_answer(@lesson).each { Notify.record(user: _1, kind: "booking_accepted", lesson: @lesson, data: data) }
         next Result.new(lesson: @lesson, declined_names: made.declined_names) if made
 
         declined = DeclineCompeting.call(@coach, starts_at: @lesson.starts_at, ends_at: @lesson.ends_at, except: @lesson, now: @now)

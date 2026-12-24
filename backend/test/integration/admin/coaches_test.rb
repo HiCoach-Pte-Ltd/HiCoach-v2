@@ -25,6 +25,19 @@ class AdminCoachesTest < ActionDispatch::IntegrationTest
     assert_includes section, "S$76.12"
   end
 
+  test "a coach's page shows how they sign in, and each withdrawal as the coach reads it" do
+    coach.withdrawals.delete_all
+    at_sample_time { get "/admin/coaches/#{coach.id}" }
+    assert_includes response.body, "Signs in with password"
+    assert_includes response.body, "The coach hasn't asked for a withdrawal yet."
+
+    coach.withdrawals.create!(amount_cents: 45_000, requested_at: t("2026-12-10 09:00"), paid_on: Date.new(2026, 12, 13))
+    coach.withdrawals.create!(amount_cents: 12_000, requested_at: t("2026-12-03 09:00"), paid_on: Date.new(2026, 12, 6), status: "paid")
+    at_sample_time { get "/admin/coaches/#{coach.id}" }
+    assert_equal [ [ "Thu 10 Dec 2026, 9:00 am", "S$450", "To be paid on Sun 13 Dec" ], [ "Thu 3 Dec 2026, 9:00 am", "S$120", "Paid on Sun 6 Dec" ] ],
+                 css_select("[aria-label=Withdrawals] tbody tr").map { |row| row.css("td").map { _1.text.strip } }
+  end
+
   test "a coach who took themselves out of Find a coach says so on their page" do
     at_sample_time { get "/admin/coaches/#{coach.id}" }
     assert_select ".admin-pill", text: "Not in Find a coach", count: 0
@@ -71,11 +84,11 @@ class AdminCoachesTest < ActionDispatch::IntegrationTest
   end
 
   test "past the newest 100 coaches, the list says so" do
-    count = Admin::CoachesController::LIST_SIZE - CoachProfile.count
+    count = Admin::CoachesController::LIST_SIZE + 1 - CoachProfile.count
     count.times { |i| CoachProfile.create!(user: User.create!(name: "Coach #{i}", email: "coach#{i}@example.sg", google_uid: "g#{i}", roles: %w[coach])) }
     get "/admin/coaches"
     assert_select "tbody tr", Admin::CoachesController::LIST_SIZE
-    assert_select ".admin-hint", "The newest 100 are shown. Search to find someone else."
+    assert_select ".admin-hint", "The newest 100 of 101 are shown. Search to find someone else."
     get "/admin/coaches", params: { q: "daniel" }
     assert_select ".admin-hint", text: /are shown/, count: 0
   end
@@ -205,11 +218,20 @@ class AdminCoachesTest < ActionDispatch::IntegrationTest
     refused = assert_raises(Admin::Refused) { Admin::PenaltyPoints.new(coach, by: users(:lisa)).remove!(seen_before, "Mine") }
     assert_equal "That point was already removed.", refused.message
     assert_equal [ @sam.id, "Added by mistake" ], point.reload.values_at(:removed_by_id, :removed_note)
+
+    assert_equal point, Admin::PenaltyPoints.new(coach, by: @sam).remove!(seen_before, "Added by mistake"), "Sam's own second press"
   end
 
   test "removing a coach's photo or video takes it down and deletes the file" do
     store = MediaStore.current = MediaStore::Fake.new
     coach.update!(photo_key: "coaches/#{coach.id}/photo.jpg", video_key: "coaches/#{coach.id}/video.mp4")
+
+    # The coach changed it since the page was opened: the new one, which nobody looked at, stays.
+    delete "/admin/coaches/#{coach.id}/media/video", params: { seen: "coaches/#{coach.id}/older.mp4" }
+    assert_equal "Nothing was done: the coach changed this, after you opened it. Look at the video below first.", flash[:alert]
+    assert_equal "coaches/#{coach.id}/video.mp4", coach.reload.video_key
+    get "/admin/coaches/#{coach.id}"
+    assert_select "form[action$='/media/video'] input[name=seen][value='#{coach.video_key}']"
 
     delete "/admin/coaches/#{coach.id}/media/video"
     assert_redirected_to "/admin/coaches/#{coach.id}#media"
@@ -261,5 +283,15 @@ class AdminCoachesTest < ActionDispatch::IntegrationTest
     assert_match "already teaches Padel", flash[:alert]
     assert_redirected_to "/admin/sports/#{paddle.id}/compare?with=#{padel.id}#coach-#{coach.id}"
     assert_equal 2, coach.coach_sports.where(sport_id: [ paddle.id, padel.id ]).count
+  end
+
+  test "a coach who hasn't given a WhatsApp number: their page says to write by email" do
+    sign_in_staff
+    path = "/admin/coaches/#{coach_profiles(:daniel).id}"
+    get path
+    assert_not_includes response.body, "No WhatsApp number yet"
+    users(:daniel).update!(whatsapp_number: nil)
+    get path
+    assert_includes response.body, "No WhatsApp number yet: write to them by email."
   end
 end

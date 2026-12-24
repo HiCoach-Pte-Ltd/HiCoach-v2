@@ -16,8 +16,8 @@ module Api
 
         # DELETE /api/v1/student/calendar
         def destroy
-          GoogleCalendar::Disconnect.new(current_user).call
-          render json: { notice: ::Student::CalendarPage::DISCONNECTED, screen: screen(nil).call }
+          said = disconnected
+          render json: said.merge(screen: screen(nil).call)
         end
 
         private

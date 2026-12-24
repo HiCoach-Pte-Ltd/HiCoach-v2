@@ -40,7 +40,11 @@ void main() {
   }
 
   Future<void> back(WidgetTester t) async {
-    await t.tap(find.byTooltip('Back').first);
+    // A long page has scrolled its top away: back up to it first.
+    final button = find.byTooltip('Back', skipOffstage: false).first;
+    await t.ensureVisible(button);
+    await t.pumpAndSettle();
+    await t.tap(button);
     await t.pumpAndSettle();
   }
 

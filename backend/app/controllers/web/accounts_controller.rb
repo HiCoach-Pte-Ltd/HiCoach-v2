@@ -5,7 +5,7 @@ module Web
     self.tab = :account
     WHATSAPP_PATH = "/account/whatsapp".freeze
 
-    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down }
+    limit_open_pages
 
     # POST /account/whatsapp_number {whatsapp_number, return_to}
     def whatsapp_number
@@ -38,13 +38,11 @@ module Web
       back = return_path_or_home
       return redirect_to(back) unless current_user
 
-      name = User.given_name(params[:name])
-      if name
-        current_user.update!(name: name, name_needed: false)
-      else
-        flash[:name_error] = User::NAME_ASK
-        flash[:name_typed] = params[:name].to_s.first(User::NAME_MAX)
-      end
+      current_user.take_name!(params[:name])
+      redirect_to back
+    rescue Requests::Refused => e
+      flash[:name_error] = e.message
+      flash[:name_typed] = params[:name].to_s.first(User::NAME_MAX)
       redirect_to back
     end
 

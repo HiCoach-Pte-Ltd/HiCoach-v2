@@ -36,7 +36,7 @@ class StudentExploreApiTest < ActionDispatch::IntegrationTest
     assert_equal({ "label" => "Verified Coach", "spoken" => "Verified coach", "seal" => true }, card["badge"])
     assert_equal [ "5.0 (1 review)", "Rated 5.0 out of 5 from 1 review" ], card["rating"].values_at("line", "spoken")
     assert_equal [ "Pickleball, S$60 an hour", "Tennis, S$80 an hour" ], card["sport_lines"]
-    assert_equal [ "Balls Provided", "Kid-Friendly" ], card["tags"]
+    assert_equal [ "Balls provided", "Kid-friendly" ], card["tags"]
     assert_nil card["distance_line"]
     assert_equal [ false, "Add Ada Low to your favourites" ], card.values_at("favourite", "heart_label")
     assert_equal [ "ada-low", nil ], [ card["slug"], body["coaches"].last["badge"] ]
@@ -156,7 +156,7 @@ class StudentExploreApiTest < ActionDispatch::IntegrationTest
 
     get PATH, params: { area: "kallang" }, headers: auth(:lisa)
     assert_response :ok
-    assert_equal [ "Group classes", "No group classes to join yet." ], body.values_at("classes_heading", "classes_empty")
+    assert_equal [ "Group classes", "None to join yet." ], body.values_at("classes_heading", "classes_empty")
     assert_equal [ "Near clinic", "Far clinic" ], body["classes"].map { _1["title"] }
     row = body["classes"].last
     assert_equal [ "Tue 15 Dec, 8:00 am · 1 h", "With Ada Low", "Kallang Tennis Centre", "2 of 2 places left", nil ],

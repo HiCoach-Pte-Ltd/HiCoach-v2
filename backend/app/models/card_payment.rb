@@ -6,20 +6,29 @@
 # - starting: about to be asked of Airwallex, or asked with no answer yet (tried again later).
 # - held: the money is set aside on the card and not taken.
 # - needs_action: the bank wants the student to approve it (3-D Secure) before it holds.
-# - failed: the card was declined; failure_code is Airwallex's word for why.
+# - failed: the card was declined; failure_code is Airwallex's word for why. On one still starting, Airwallex refuses the
+#   card itself and staff were told (Payments::PlaceHold#tell_staff).
 # - released: the hold was let go and nothing was taken.
 # - charged: the money was taken, charged_cents of it. On one still held, charged_cents is what a charge asked for
 #   without hearing back (Payments::Charge#taken_before?).
+# - credited: the money was taken early, for a lesson that didn't go ahead, and became the payer's credit,
+#   which pays the coach as it is used (its PackagePurchase).
+#
+# taken_early_at: when Airwallex took the money, where it was only to hold it. Held then means that the money waits for
+# the lesson, not on the card, and charged_cents is what was taken (Payments::TakenEarly).
+#
+# surcharge_cents: the distance charge in amount_cents, for a lesson; nil for a place in a class, and before 24 Dec 2026.
 class CardPayment < ApplicationRecord
   include ForLessonOrClass
 
-  STATUSES = %w[starting held needs_action failed released charged].freeze
+  STATUSES = %w[starting held needs_action failed released charged credited].freeze
   OPEN_STATUSES = %w[starting held needs_action].freeze
 
   belongs_to :payer, class_name: "User"
   belongs_to :payment_card
   has_many :card_disputes, dependent: :destroy
   has_many :card_refunds, dependent: :destroy
+  has_one :left_over_payment, dependent: :destroy
 
   validates :status, inclusion: { in: STATUSES }
   validates :amount_cents, numericality: { only_integer: true, greater_than: 0 }
@@ -29,6 +38,28 @@ class CardPayment < ApplicationRecord
 
   def held? = status == "held"
 
-  # What HiCoach sent back to the card after a disagreement; one that failed is still to be sent again.
-  def refunded_cents = card_refunds.sum(&:amount_cents)
+  # Since when this card has been asked for this lesson or place, with nothing held yet. A payer already told since then
+  # that the bank wants to approve it isn't told again when they open the approval page, which starts a payment afresh.
+  # A new card, or a hold needed again after one was held, is told anew.
+  def asked_since
+    payments = subject.card_payments
+    payments.where(payment_card_id: payment_card_id, held_at: nil)
+            .where(created_at: payments.where.not(held_at: nil).maximum(:created_at)..).minimum(:created_at)
+  end
+
+  # Whether the bank had asked the payer of this lesson or place to approve its payment before now, and it still waits for
+  # them. One the bank asks about only now is nobody's fault: they weren't told yet.
+  def self.waited_for_approval?(subject, now:)
+    last = subject.card_payments.where(payer_id: subject.payer_id).order(:created_at).last
+    last.present? && last.status == "needs_action" && last.created_at < now
+  end
+
+  # The one the money of a lesson or a place was taken with, of its payments as they are loaded: at the end, or early.
+  def self.taken(subject) = subject.card_payments.find { _1.status == "charged" } || Payments::TakenEarly.payment(subject)
+
+  # What was charged, less what nobody earned of it (LeftOverPayment).
+  def earned_from_cents = charged_cents - (left_over_payment&.amount_cents || 0)
+
+  # What HiCoach sent back to the card after a disagreement. One that failed hasn't gone back: it is still to be sent again.
+  def refunded_cents = card_refunds.reject(&:failed?).sum(&:amount_cents)
 end

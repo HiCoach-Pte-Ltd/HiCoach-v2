@@ -13,6 +13,8 @@ import '../../core/api/api_error.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/ink_band.dart';
+import '../../core/widgets/page_list.dart';
+import '../../core/widgets/phone_back.dart';
 import 'student_models.dart';
 import 'student_move_screen.dart'
     show MoveDays, MoveFooter, MoveTimesDay, chosenTimes;
@@ -93,9 +95,9 @@ class _StudentSkippedWeekScreenState
     leaveGoneLesson(context, message);
   }
 
-  /// Sends the times and the note. The body is made from the form alone, so
-  /// a second tap or a retry sends the very same request, which the server
-  /// refuses as `week_not_open`.
+  /// Sends the times and the note, with the amount the screen showed for
+  /// them. A retry of one that worked, its answer lost on the way, is answered
+  /// by the server with the request that one made.
   Future<void> _send(SkippedWeekScreen screen) async {
     final times = _live(screen);
     if (_sending || times.isEmpty) return;
@@ -104,16 +106,28 @@ class _StudentSkippedWeekScreenState
       _refusal = null;
     });
     final note = _note.text.trim();
+    final messenger = ScaffoldMessenger.of(context);
+    final router = GoRouter.of(context);
+    final container = ProviderScope.containerOf(context);
     try {
       final json = await ref
           .read(apiClientProvider)
           .post(
             skippedWeekPath(widget.id),
-            body: {'times': times, if (note.isNotEmpty) 'note': note},
+            body: {
+              'times': times,
+              if (note.isNotEmpty) 'note': note,
+              'shown_cents': ?screen.amountFor(times)?.shownCents,
+            },
           );
       final sent = SkippedWeekSent.fromJson(json);
-      if (mounted) _sent(sent);
+      container
+        ..invalidate(studentHomeProvider)
+        ..invalidate(comingUpProvider);
+      sayNotice(messenger, [sent.notice, ?sent.approve?.line].join('\n'));
+      if (stillOpen(this)) _open(router, sent);
     } on Object catch (e) {
+      if (saidOnceClosed(this, messenger, e)) return;
       if (!mounted || (e is ApiError && e.status == 401)) return;
       final code = e is ApiError ? e.code : '';
       if (e is ApiError && (e.status == 404 || code == 'week_not_open')) {
@@ -128,8 +142,8 @@ class _StudentSkippedWeekScreenState
         _sending = false;
         _refusal = (message: refusalMessage(e), at: at);
       });
-      // A time that went meanwhile: the times are read again.
-      if (code == 'slot_not_offered') {
+      // A time that went meanwhile, or another price: read again.
+      if (const {'slot_not_offered', 'book_price_changed'}.contains(code)) {
         ref.invalidate(skippedWeekProvider(widget.id));
       }
       if (at != _At.send) _showRefusal();
@@ -157,17 +171,8 @@ class _StudentSkippedWeekScreenState
     });
   }
 
-  void _sent(SkippedWeekSent sent) {
-    final messenger = ScaffoldMessenger.of(context);
-    final router = GoRouter.of(context);
-    ref
-      ..invalidate(studentHomeProvider)
-      ..invalidate(comingUpProvider);
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(content: Text([sent.notice, ?sent.approve?.line].join('\n'))),
-      );
+  /// The request's own page, over Lessons.
+  void _open(GoRouter router, SkippedWeekSent sent) {
     router
       ..go(Routes.studentLessons)
       ..push(Routes.studentLesson(sent.lessonId));
@@ -208,7 +213,7 @@ class _StudentSkippedWeekScreenState
               removeTop: true,
               // The band scrolls away with the rest, so large text keeps
               // room for the times.
-              child: ListView(
+              child: HcPageList(
                 padding: EdgeInsets.zero,
                 children: [
                   _Band(screen: screen, onBack: _leave),
@@ -246,6 +251,7 @@ class _StudentSkippedWeekScreenState
                 live,
                 suggested: screen.suggested,
               ),
+              moneyLine: screen.amountFor(live)?.line,
               onKeep: _sending ? null : _leave,
               onSend: _sending
                   ? null
@@ -272,9 +278,12 @@ class _StudentSkippedWeekScreenState
         Text(line, style: HiCoachText.bodyText.copyWith(color: c.ink)),
       if (screen.noneLine case final none?)
         Text(none, style: HiCoachText.bodyStrong.copyWith(color: c.ink)),
+      if (screen.busyLine case final line?)
+        Text(line, style: HiCoachText.label.copyWith(color: c.grey)),
       if (screen.suggested case final day?)
         MoveTimesDay(
           day: day,
+          dated: true,
           picked: live,
           full: full,
           onPick: _sending ? null : (value) => _pick(screen, value),
@@ -332,10 +341,13 @@ class _Band extends StatelessWidget {
         children: [
           Transform.translate(
             offset: const Offset(-HiCoachShape.space12, 0),
-            child: IconButton(
-              tooltip: 'Back',
-              onPressed: onBack,
-              icon: Icon(Symbols.chevron_left_rounded, color: c.paper),
+            child: HcPhoneBack(
+              onBack: onBack,
+              builder: (back) => IconButton(
+                tooltip: 'Back',
+                onPressed: back,
+                icon: Icon(Symbols.chevron_left_rounded, color: c.paper),
+              ),
             ),
           ),
           if (screen != null) ...[

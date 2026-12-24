@@ -125,7 +125,7 @@ module Requests
       end
       (overlapping(waiting.where.not(id: BookingTime.select(:lesson_id)), wanted, except) + several).map do |lesson|
         close(lesson, "declined", now)
-        tell(lesson.payer, lesson: lesson, starts_at: lesson.starts_at, ends_at: lesson.ends_at)
+        Family.told_of_answer(lesson).each { tell(_1, lesson: lesson, starts_at: lesson.starts_at, ends_at: lesson.ends_at) }
         lesson.payer.name
       end
     end
@@ -170,7 +170,7 @@ module Requests
       lessons.uniq { _1.recurring_series_id || _1.id }.filter_map do |lesson|
         next unless lesson.reload.status == "waiting_for_student"
 
-        LessonLinks::Close.call(lesson, kind: "another_booking_accepted", now: now)
+        LessonLinks::Close.call(lesson, kind: "another_booking_accepted", now: now, told: lesson.payer)
         times = { starts_at: lesson.starts_at.in_time_zone.iso8601, ends_at: lesson.ends_at.in_time_zone.iso8601 }
         Notify.record(user: coach_profile.user, kind: "link_taken", lesson: lesson, series: lesson.recurring_series,
                       data: times.merge(learner_name: lesson.learner.name))

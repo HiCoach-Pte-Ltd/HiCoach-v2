@@ -11,8 +11,8 @@ module Admin
     def self.off(user, reason:, by:, now:)
       reason = reason.to_s.strip
       raise Refused, "You can't switch off your own account." if user.id == by.id
-      raise Refused, "Write why #{user.name}'s account is switched off." if reason.empty?
-      raise Refused, "Keep the reason under #{AccountSwitch::NOTE_MAX} characters." if reason.length > AccountSwitch::NOTE_MAX
+      raise Refused.new("Write why #{user.name}'s account is switched off.", field: :reason) if reason.empty?
+      raise Refused.new("Keep the reason under #{AccountSwitch::NOTE_MAX} characters.", field: :reason) if reason.length > AccountSwitch::NOTE_MAX
 
       # The switch on its own, committed before anything the account has is closed: staff who must
       # stop an account now are never held up by one booking that can't be cancelled. The row is
@@ -43,6 +43,8 @@ module Admin
         CoachProfile.where(user_id: user.id).update_all(removed_at: nil)
         AccountSwitch.create!(user: user, staff: by, action: "switched_on", created_at: now)
       end
+      # Their Google Calendar wasn't read while the account was off: what they were busy with may have changed.
+      CalendarBusyJob.perform_later(user_id: user.id)
       user
     end
 

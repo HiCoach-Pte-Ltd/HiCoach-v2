@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
+import 'package:hi_coach/features/student_side/student_providers.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_api.dart';
@@ -191,12 +192,46 @@ void main() {
         screen: () => {
           ..._screen,
           'coaches': <Object>[],
-          'none_line': 'You have no packages or credit yet.',
+          'none_line': 'No packages or credit yet',
         },
       ),
     );
-    expect(find.text('You have no packages or credit yet.'), findsOneWidget);
+    expect(find.text('No packages or credit yet'), findsOneWidget);
     expect(find.text('Turn off'), findsNothing);
+  });
+
+  testPhone('with none, the way on opens its screen, one button for each '
+      'coach', (t) async {
+    var next = [
+      {
+        'label': 'Packages with Daniel Reyes',
+        'address': '/my/coaches/daniel-reyes/packages',
+      },
+      {
+        'label': 'Packages with Mei Tan',
+        'address': '/my/coaches/mei-tan/packages',
+      },
+    ];
+    Map<String, dynamic> none() => {
+      ..._screen,
+      'coaches': <Object>[],
+      'none_line': 'No packages or credit yet',
+      'next': next,
+    };
+    final app = await _onPackages(t, _app(screen: none));
+    expect(_button('Packages with Daniel Reyes'), findsOneWidget);
+    await _tap(t, _button('Packages with Mei Tan'));
+    expect(_router(app).state.uri.path, Routes.studentCoachPackages('mei-tan'));
+    _router(app).pop();
+    await t.pumpAndSettle();
+
+    next = [
+      {'label': 'Find a coach', 'address': '/my/find'},
+    ];
+    app.container.invalidate(studentPackagesProvider);
+    await t.pumpAndSettle();
+    await _tap(t, _button('Find a coach'));
+    expect(_router(app).state.uri.path, Routes.studentFind);
   });
 
   testPhone('shows the wait, then the screen', (t) async {
@@ -233,8 +268,8 @@ void main() {
     expect(app.requestsTo('GET', _path), hasLength(2));
   });
 
-  testPhone('Turn off, tapped twice while on its way, sends once and shows '
-      'the notice and the new screen', (t) async {
+  testPhone('Turn off, tapped twice while on its way, sends once and the '
+      'package says it, with no bar', (t) async {
     final answer = Completer<void>();
     final app = await _onPackages(t, _app());
     app.adapter.hold = answer.future;
@@ -247,10 +282,7 @@ void main() {
     app.adapter.hold = null;
     await t.pumpAndSettle();
     expect(app.requestsTo('POST', _off), hasLength(1));
-    expect(
-      find.text("Your 10 hours of tennis won't renew automatically."),
-      findsOneWidget,
-    );
+    expect(find.byType(SnackBar), findsNothing);
     expect(
       find.text("Your 10 hours of tennis doesn't renew automatically."),
       findsOneWidget,
@@ -267,7 +299,7 @@ void main() {
     expect(app.requestsTo('POST', _on), hasLength(1));
     expect(
       find.text('Your 10 hours of tennis renews automatically.'),
-      findsWidgets,
+      findsOneWidget,
     );
   });
 
@@ -441,7 +473,7 @@ void main() {
             ? {
                 ..._screen,
                 'coaches': <Object>[],
-                'none_line': 'You have no packages or credit yet.',
+                'none_line': 'No packages or credit yet',
               }
             : _isOff,
         reply: (o) {
@@ -461,7 +493,7 @@ void main() {
       find.text("This package can't renew automatically any more."),
       findsOneWidget,
     );
-    expect(find.text('You have no packages or credit yet.'), findsOneWidget);
+    expect(find.text('No packages or credit yet'), findsOneWidget);
     expect(find.text('Open hicoach.app'), findsNothing);
     expect(app.requestsTo('GET', _path), hasLength(2));
   });

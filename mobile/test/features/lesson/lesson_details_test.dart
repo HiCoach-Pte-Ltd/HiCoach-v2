@@ -23,7 +23,7 @@ void main() {
     expect(d.courtBooker, CourtBooker.student);
     expect(d.payment?.creditMinutes, 60);
     expect(d.payment?.cardCents, 0);
-    expect(d.paymentLine, "1 h of credit reserved from Lisa's package");
+    expect(d.paymentLine, "1 h of Lisa's credit reserved");
     expect(d.payment?.note, isNull);
     expect(d.payment?.creditLeft, isNull);
     expect(d.payment?.sub, isNull);
@@ -37,7 +37,7 @@ void main() {
     expect(s.weekday, 6);
     expect(s.startTime, '11:00');
     expect(s.repeatsLine, contains('repeats every Sat at 11:00 am'));
-    expect(s.untilChoices, hasLength(26));
+    expect(s.untilChoices, hasLength(25));
     expect(s.untilChoices.first.date, DateTime.utc(2026, 12, 19));
     expect(s.untilChoices.first.label, 'Sat 19 Dec');
     expect(s.untilChoices.first.caption, startsWith('After it, Chloe'));

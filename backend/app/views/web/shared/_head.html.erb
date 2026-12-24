@@ -7,7 +7,7 @@
     task, in title2 as the app's sheets have it. sheet: false gives a page of its own (Your children,
     Holidays) the title1 heading without a chip. A page with nowhere to go back to (the WhatsApp number,
     a link opened from a message) leaves out back_path. %>
-<% chip_icons = { booked: :check, done: :check, stopped: :rainy, waiting: :waiting, ask: :waiting, cancelled: :close } %>
+<% chip_icons = { booked: :check_circle, done: :done_all, stopped: :cloud, waiting: :waiting, ask: :waiting, cancelled: :cancel } %>
 <% sheet = local_assigns.fetch(:sheet, !local_assigns[:word]) %>
 <header class="web-head">
   <% if local_assigns[:back_path] || local_assigns[:word] %>

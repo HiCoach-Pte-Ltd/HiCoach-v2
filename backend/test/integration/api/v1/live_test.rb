@@ -23,6 +23,32 @@ class LiveApiTest < ActionDispatch::IntegrationTest
     assert_response :unauthorized
   end
 
+  # The login's other sign-ins connect again by themselves, with a new ticket; the one that ended gets none.
+  %i[daniel lisa].each do |name|
+    test "#{name} signing out closes the live connections at once, and the ended sign-in gets no new ticket" do
+      headers, other = auth(name), auth(name)
+      post "/api/v1/live_ticket", headers: headers
+      ticket = response.parsed_body["ticket"]
+      assert_broadcast_on("action_cable/#{users(name).to_gid_param}", type: "disconnect", reconnect: true) do
+        delete "/api/v1/session", headers: headers
+      end
+      assert_response :no_content
+      assert_nil Chat::Live.user_for(ticket)
+      post "/api/v1/live_ticket", headers: headers
+      assert_response :unauthorized
+      post "/api/v1/live_ticket", headers: other
+      assert_equal users(name), Chat::Live.user_for(response.parsed_body["ticket"])
+    end
+  end
+
+  test "signing out works when the live connections can't be closed" do
+    headers = auth(:daniel)
+    ActionCable.server.stub(:remote_connections, -> { raise "no cable" }) { delete "/api/v1/session", headers: headers }
+    assert_response :no_content
+    get "/api/v1/me", headers: headers
+    assert_response :unauthorized
+  end
+
   test "a message is announced to the open chat, without its text" do
     headers = auth(:daniel)
     assert_broadcast_on(stream, { event: "message", by: "coach" }) do

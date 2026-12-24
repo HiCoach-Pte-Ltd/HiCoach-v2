@@ -7,9 +7,9 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_client.dart';
-import '../../core/api/api_error.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/hc_text_field.dart';
+import '../../core/widgets/left_early.dart';
 import '../home/home_controller.dart';
 import '../schedule/schedule_controller.dart';
 import 'disagreement_files.dart';
@@ -91,7 +91,7 @@ class DisagreementBox extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(HiCoachShape.space16),
       decoration: BoxDecoration(
-        color: asked ? c.amberSoft : c.paper2,
+        color: asked ? c.amberSoft : c.paper,
         border: Border.all(color: asked ? c.amber : c.line),
         borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
       ),
@@ -137,13 +137,14 @@ class DisagreementBox extends StatelessWidget {
 
 /// Sends a form about the disagreement. The lesson then shows the answer, the
 /// requests, Home and Schedule are read again, the sheet closes and [done] is
-/// said. Answers what went wrong, or null.
+/// said. Answers what went wrong, for [sheet] to say while it is open, or null.
 Future<String?> _sendAndClose(
-  BuildContext context,
+  State sheet,
   String lessonId,
   Future<Map<String, dynamic>> Function(ApiClient api) send, {
   required String done,
 }) async {
+  final context = sheet.context;
   final messenger = ScaffoldMessenger.of(context);
   final container = ProviderScope.containerOf(context);
   final LessonDetails details;
@@ -151,17 +152,15 @@ Future<String?> _sendAndClose(
     details = LessonDetails.fromJson(
       await send(container.read(apiClientProvider)),
     );
-  } on ApiError catch (e) {
-    return e.message;
-  } on FormatException {
-    return 'The server sent something the app does not understand.';
+  } on Object catch (e) {
+    return saidOnceClosed(sheet, messenger, e) ? null : refusalMessage(e);
   }
   container.read(lessonDetailsProvider(lessonId).notifier).replace(details);
   container
     ..invalidate(requestsProvider)
     ..invalidate(scheduleProvider)
     ..invalidate(homeControllerProvider);
-  if (context.mounted) Navigator.of(context).pop();
+  if (context.mounted) closeLessonSheet<void>(context);
   messenger
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(content: Text(done)));
@@ -216,7 +215,7 @@ class _DisagreeSheetState extends ConsumerState<_DisagreeSheet> {
       _error = null;
     });
     final error = await _sendAndClose(
-      context,
+      this,
       widget.lessonId,
       (api) => api.post(
         '/api/v1/coach/lessons/${widget.lessonId}/disagreement',
@@ -265,6 +264,7 @@ class _DisagreeSheetState extends ConsumerState<_DisagreeSheet> {
             HcTextField(
               label: form.field,
               controller: _text,
+              enabled: !_sending,
               maxLength: form.maxLength,
               maxLines: 6,
               textCapitalization: TextCapitalization.sentences,
@@ -293,11 +293,8 @@ class _DisagreeSheetState extends ConsumerState<_DisagreeSheet> {
               child: Text(_sending ? 'Sending…' : 'Send'),
             ),
             TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: Text(
-                'Go back',
-                style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-              ),
+              onPressed: () => Navigator.of(context).maybePop(),
+              child: const Text('Go back'),
             ),
           ],
         ),
@@ -329,7 +326,7 @@ class _AddFilesSheetState extends State<_AddFilesSheet> {
       _error = null;
     });
     final error = await _sendAndClose(
-      context,
+      this,
       widget.lessonId,
       (api) => api.put(
         disagreementFilesPath(widget.lessonId),
@@ -397,10 +394,7 @@ class _AddFilesSheetState extends State<_AddFilesSheet> {
             ),
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: Text(
-                'Go back',
-                style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-              ),
+              child: const Text('Go back'),
             ),
           ],
         ),

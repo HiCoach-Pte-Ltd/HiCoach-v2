@@ -17,7 +17,8 @@ class Coach::GroupClassesOnScheduleAndHomeTest < ActiveSupport::TestCase
     group_class = GroupClass.create!({ coach_profile: coach, sport: sports(:tennis), starts_at: t(starts_at),
                                        ends_at: t(starts_at) + 90.minutes, location_name: "Kallang Tennis Centre",
                                        capacity: 4, min_students: 2, title: "Beginners' clinic",
-                                       rates: { "2" => 6000, "3" => 5000, "4" => 5500 } }.merge(attributes))
+                                       rates: { "2" => 6000, "3" => 5000, "4" => 5500 },
+                                       created_at: t("2026-12-01 09:00") }.merge(attributes))
     joined.each { GroupClassPlace.create!(group_class: group_class, learner: learners(_1), payer: users(:lisa)) }
     group_class
   end
@@ -33,12 +34,13 @@ class Coach::GroupClassesOnScheduleAndHomeTest < ActiveSupport::TestCase
     assert_equal "completed", ended.(t("2026-12-12 09:30"))
     group_class.update!(weather_stopped_at: t("2026-12-12 08:20"), weather_played_minutes: 30)
     assert_equal "stopped_by_weather", ended.(t("2026-12-12 09:30"))
+    assert_equal "stopped_by_weather", ended.(t("2026-12-12 08:40")), "from the moment it was stopped, as a lesson says it"
   end
 
   test "Schedule lists a class from when it is made, with how many have joined" do
-    group_class = make_class("2026-12-16 08:00")
+    group_class = make_class("2026-12-16 08:00", location_detail: "Court 3")
     assert_equal [ { id: group_class.id, title: "Beginners' clinic", starts_at: "2026-12-16T08:00:00+08:00",
-                     ends_at: "2026-12-16T09:30:00+08:00", location_name: "Kallang Tennis Centre", capacity: 4, joined: 0,
+                     ends_at: "2026-12-16T09:30:00+08:00", location_name: "Kallang Tennis Centre", place_line: "Kallang Tennis Centre · Court 3", capacity: 4, joined: 0,
                      joined_line: "0 of 4 joined", weekly: false, ended: nil, rain: nil } ], schedule[:group_classes]
 
     GroupClassPlace.create!(group_class: group_class, learner: learners(:chloe), payer: users(:lisa))
@@ -118,6 +120,31 @@ class Coach::GroupClassesOnScheduleAndHomeTest < ActiveSupport::TestCase
     make_class("2026-12-16 08:00", joined: %i[chloe marcus priya])
     # Three students at S$50 an hour for 90 minutes: S$75 each.
     assert_equal BOOKED_LESSONS + 3 * Fees.first.coach_receives_cents(7_500), home.dig(:month, :booked_cents)
+  end
+
+  test "a class too small to run counts once its last check is behind it, at what the one in it pays" do
+    small = make_class("2026-12-17 08:00", joined: %i[chloe])
+    booked = ->(at) { Coach::ExpectedEarnings.new(coach, now: t(at)).class_cents(t("2026-12-17 00:00")..t("2026-12-18 00:00")) }
+    alone = small.fee.coach_receives_cents(9_000) # S$60 an hour for 90 minutes, the rate for 2
+
+    assert_equal 0, booked.("2026-12-16 19:59")
+    small.update!(night_checked_at: t("2026-12-16 20:01"))
+    assert_equal alone, booked.("2026-12-16 20:01")
+
+    # A window that closes after 8 pm brings a second check, and until then students can still leave free.
+    small.update!(cancellation_window_hours: 2, cancellation_night_before_minute: nil)
+    assert_equal 0, booked.("2026-12-17 05:59")
+    small.update!(window_checked_at: t("2026-12-17 06:01"))
+    assert_equal alone, booked.("2026-12-17 06:01")
+  end
+
+  test "a small class made after the check counts at once, and one whose check was missed from its start" do
+    made_late = make_class("2026-12-12 18:00", joined: %i[chloe], created_at: t("2026-12-12 08:00"))
+    missed = make_class("2026-12-17 08:00", joined: %i[chloe])
+    classes = ->(at) { Coach::ExpectedEarnings.new(coach, now: t(at)).classes(t("2026-12-12 00:00")..t("2026-12-18 00:00")).map(&:first) }
+    assert_equal [ made_late ], classes.("2026-12-12 08:45")
+    assert_equal [], classes.("2026-12-17 07:59")
+    assert_equal [ missed ], classes.("2026-12-17 08:00")
   end
 
   test "booked leaves out an empty class, one too small to run, next month's and one that has ended" do

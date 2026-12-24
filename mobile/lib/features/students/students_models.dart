@@ -8,6 +8,7 @@ class StudentsOverview {
     required this.countLine,
     required this.packagesOnOffer,
     required this.students,
+    this.invitedLine,
   });
 
   /// "12 students".
@@ -19,11 +20,19 @@ class StudentsOverview {
 
   final List<StudentRow> students;
 
+  /// Those the coach invited who haven't joined yet: "Mr Ong, Aaron Lee, Mrs
+  /// Goh and 2 more"; null for none.
+  final String? invitedLine;
+
   factory StudentsOverview.fromJson(Map<String, dynamic> json) =>
       StudentsOverview(
         countLine: jsonString(json, 'count_line'),
         packagesOnOffer: jsonBool(json, 'packages_on_offer'),
         students: jsonList(json, 'students', StudentRow.fromJson),
+        // A backend from before 23 Dec 2026 doesn't send it.
+        invitedLine: json.containsKey('invited_line')
+            ? jsonOptString(json, 'invited_line')
+            : null,
       );
 }
 
@@ -41,6 +50,7 @@ class StudentRow {
     required this.lastLesson,
     required this.nextLesson,
     required this.credit,
+    required this.shutLine,
   });
 
   final String learnerId;
@@ -55,6 +65,10 @@ class StudentRow {
 
   /// "Lisa Moh pays", or null when the student pays.
   final String? payerLine;
+
+  /// "9 this year · Lisa Moh pays", or null when the student pays.
+  String? get whoLine =>
+      payerLine == null ? null : [?learnerAge, payerLine!].join(' · ');
 
   /// "Lisa", for "Message Lisa" and "Send Lisa a package".
   final String payerFirstName;
@@ -72,6 +86,10 @@ class StudentRow {
   final String? nextLesson;
 
   final List<StudentCredit> credit;
+
+  /// "Max is no longer on HiCoach.": why nothing new can be sent to them, or
+  /// null when it can.
+  final String? shutLine;
 
   /// Whether a search finds this student: by their name or who pays.
   bool matches(String query) {
@@ -93,6 +111,10 @@ class StudentRow {
     lastLesson: jsonOptString(json, 'last_lesson'),
     nextLesson: jsonOptString(json, 'next_lesson'),
     credit: jsonList(json, 'credit', StudentCredit.fromJson),
+    // A server from before 23 Dec 2026 doesn't send it.
+    shutLine: json.containsKey('shut_line')
+        ? jsonOptString(json, 'shut_line')
+        : null,
   );
 }
 

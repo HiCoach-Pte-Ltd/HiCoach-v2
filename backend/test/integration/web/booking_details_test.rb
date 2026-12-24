@@ -59,6 +59,27 @@ class WebBookingDetailsTest < ActionDispatch::IntegrationTest
     assert_equal FREE, line(times: [ SUNDAY ])
   end
 
+  # Seen in a browser, 23 Dec 2026: someone with 10 h of credit read that the price is held on the card.
+  test "with credit and nothing picked, only what the credit doesn't cover is held" do
+    with_payments do
+      at_sample_time { sign_in_as_lisa }
+      give_credit(users(:lisa), 60)
+      assert_equal "What your credit doesn't cover of a lesson in the next 6 days is held on your card, not taken. #{FREE}", line
+    end
+  end
+
+  test "a child who is away, or has a lesson with another coach then, is said first, and Lisa can still book" do
+    GuardianLink.create!(parent: lisa, learner: learners(:chloe))
+    StudentHoliday.create!(learner: learners(:chloe), set_by: lisa, starts_on: "2026-12-13", ends_on: "2026-12-14")
+    create_confirmed(learner: :chloe, coach_profile: coach_profiles(:mei), payer: lisa, starts_at: t("2026-12-16 07:30"), ends_at: t("2026-12-16 08:30"))
+    at_sample_time { sign_in_as_lisa }
+    asked = { times: [ SUNDAY, WEDNESDAY ], learner_id: learners(:chloe).id }
+    assert_equal "Chloe is away 13 to 14 Dec. Chloe also has a lesson with Mei on Wed 16 Dec, 7:30 am. #{FREE}", line(asked)
+    assert_equal FREE, line(asked.merge(times: [ NEXT_WEDNESDAY ]))
+    assert_equal FREE, line(asked.except(:learner_id)), "Lisa's own lesson"
+    assert_difference("Lesson.where(status: 'waiting_for_coach').count", 2) { at_sample_time { post "#{PAGE}/book", params: asked } }
+  end
+
   test "a lesson in the next 6 days says what is held, and it is what booking holds" do
     with_payments do
       at_sample_time do
@@ -144,6 +165,51 @@ class WebBookingDetailsTest < ActionDispatch::IntegrationTest
     assert_select "#book-promo", count: 0
   end
 
+  test "a request that uses up a package says it renews, and the card then pays that once the coach accepts" do
+    with_payments do |airwallex|
+      package = Package.create!(coach_profile: coach, sport: sports(:tennis), hours: 2, price_cents: 16_000)
+      at_sample_time do
+        sign_in_as_lisa
+        give_card(lisa)
+        Packages::Buy.new(PackageLink.create!(coach_profile: coach, package: package), lisa, now: Time.current, auto_renew: true).call
+      end
+      airwallex.captured.clear
+      bought = package.package_purchases.sole
+      bought.credit_batch.update!(minutes: 60)
+      renews = "This uses the last of your package's credit, so it renews once Daniel accepts: S$160 is then taken from your card."
+      assert_equal "Paid with your credit. #{FREE} #{renews}", line(times: [ SUNDAY ])
+      assert_equal "#{with_credit(60)} #{held(4000)} #{renews}", line(times: [ WEDNESDAY ], length: "90"), "credit covers a part"
+      weekly = "Your package renews each time its credit is used up. Booking the first 3 weekly lessons renews it twice: 2 x S$160 is then taken from your card." # Daniel is away on Sun 27 Dec
+      assert_equal "Paid with your credit, and by card if the credit runs out: S$80 a lesson. #{FREE} #{weekly}", line(times: [ SUNDAY ], repeat: "1")
+      bought.credit_batch.update!(minutes: 120)
+      once = "Paid with your credit, and by card if the credit runs out: S$80 a lesson. #{FREE} Your package renews each time its credit is used up: S$160 is then taken from your card."
+      assert_equal once, line(times: [ SUNDAY ], repeat: "1"), "its later weeks use up the rest"
+      assert_equal "Paid with your credit. #{FREE}", line(times: [ SUNDAY ]), "an hour is left"
+      bought.credit_batch.update!(minutes: 60)
+      StudentHoliday.create!(learner: learners(:chloe), set_by: lisa, starts_on: "2026-12-20", ends_on: "2026-12-20")
+      assert_includes line(times: [ SUNDAY ], repeat: "1"), "the first 3 weekly lessons"
+      assert_equal once, line(times: [ SUNDAY ], repeat: "1", learner_id: learners(:chloe).id), "Chloe is away on Sun 20 Dec, so there are 2"
+
+      bought.update!(auto_renew: false)
+      assert_equal "Paid with your credit. #{FREE}", line(times: [ SUNDAY ]), "not set to renew"
+      bought.update!(auto_renew: true)
+      package.update!(price_cents: 17_000)
+      assert_equal "Paid with your credit. #{FREE}", line(times: [ SUNDAY ]), "a raised price is asked about first"
+      package.update!(price_cents: 16_000)
+      other = give_credit(lisa, 60, expires_on: Date.new(2027, 1, 1))
+      assert_equal "Paid with your credit. #{FREE}", line(times: [ SUNDAY ]), "other credit that expires first pays"
+      other.destroy!
+
+      at_sample_time do
+        perform_enqueued_jobs(only: RenewPackageJob) { post "#{PAGE}/book", params: { times: [ SUNDAY ] } }
+        assert_empty airwallex.captured, "nothing until he accepts"
+        lesson = Lesson.find_by!(payer: lisa, status: "waiting_for_coach")
+        perform_enqueued_jobs(only: RenewPackageJob) { post "/api/v1/coach/bookings/#{lesson.id}/accept", headers: auth(:daniel) }
+      end
+      assert_equal [ 16_000 ], airwallex.captured.map(&:last)
+    end
+  end
+
   test "credit pays first, the earliest lesson first, as booking takes it" do
     with_payments do
       at_sample_time do
@@ -153,8 +219,15 @@ class WebBookingDetailsTest < ActionDispatch::IntegrationTest
       give_credit(lisa, 60)
       assert_equal "Paid with your credit. #{FREE}", line(times: [ SUNDAY ]), "credit covers it"
       assert_equal "Paid with your credit. #{FREE}", line(times: [ NEXT_WEDNESDAY ]), "also when no hold would be due yet"
-      assert_equal "S$80 a lesson. #{FREE}", line(times: [ SUNDAY ], repeat: "1"), "the card may pay for later weeks"
-      assert_equal "NOSUCH isn't a code we know. Check the spelling. #{FREE}", line(times: [ SUNDAY ], promo_code: "NOSUCH")
+      assert_equal "Paid with your credit, and by card if the credit runs out: S$80 a lesson. #{FREE}", line(times: [ SUNDAY ], repeat: "1"), "the card may pay for later weeks"
+      assert_equal "S$120 a lesson. #{FREE}", line(times: [ WEDNESDAY ], repeat: "1", length: "90"), "credit covers only a part of the first"
+      assert_equal "NOSUCH isn't a code we know. Check the spelling. #{with_credit(60)} #{FREE}", line(times: [ SUNDAY ], promo_code: "NOSUCH")
+      PromoCode.create!(code: "HALF50", coach_profile: coach, percent_off: 50, weekly_weeks: 1)
+      PromoCode.create!(code: "FREE100", coach_profile: coach, percent_off: 100, weekly_weeks: 1)
+      assert_equal "This lesson is S$20 (S$20 off with HALF50). #{with_credit(60)} #{held(2000)}",
+                   line(times: [ WEDNESDAY ], length: "90", promo_code: "HALF50")
+      assert_equal "This lesson is S$0 (S$40 off with FREE100). #{with_credit(60)} #{FREE}",
+                   line(times: [ WEDNESDAY ], length: "90", promo_code: "FREE100"), "the credit it takes is said when the card pays nothing"
       assert_equal "#{with_credit(60)} #{held(500)}", line(times: [ SUNDAY ], place_ticket: "x", place_charge_cents: 500), "a distance charge is always the card's"
       assert_equal "#{with_credit(60)} #{held(4000)}", line(times: [ WEDNESDAY ], length: "90"), "credit covers 1 h of 1 h 30 min"
       assert_equal "#{with_credit(60)} S$40 is paid by card. #{FREE}", line(times: [ NEXT_WEDNESDAY ], length: "90"), "held later, 6 days before"
@@ -177,6 +250,24 @@ class WebBookingDetailsTest < ActionDispatch::IntegrationTest
       give_credit(lisa, 90, expires_on: Date.new(2027, 10, 1))
       get PAGE
       assert_select ".web-book-coach .web-book-coach-line", text: "1 h 30 min of credit until 1 Oct 2027"
+    end
+  end
+
+  test "with all their credit on booked lessons, the page says so where it says the card pays, but not for a class" do
+    coach.coach_sports.sole.update!(class_rates: { "2" => 6000 })
+    on_booked = " Your 1 h of credit is on lessons you've booked."
+    with_payments do
+      at_sample_time do
+        sign_in_as_lisa
+        give_card(lisa)
+        give_credit(lisa, 60)
+        lesson = create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-28 10:00"), ends_at: t("2026-12-28 11:00"))
+        Credits::Settle.new(lesson, now: Time.current).call
+        get PAGE
+        assert_select ".web-money-line, .web-hint, p", text: /is held on your card, not taken\..*#{on_booked}/
+      end
+      assert_equal held(8000) + on_booked, line(times: [ WEDNESDAY ])
+      assert_equal held(8000), line(times: [ WEDNESDAY ], class_size: "2")
     end
   end
 

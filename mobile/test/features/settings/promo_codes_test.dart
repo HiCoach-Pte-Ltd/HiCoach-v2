@@ -4,13 +4,15 @@ import 'dart:ui' show CheckedState, Tristate;
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/core/api/api_error.dart' show unreadableAnswer;
 import 'package:hi_coach/features/packages/package_form_screen.dart'
-    show packageLiveDelay, packageWorkingOut;
+    show packageLiveDelay;
 import 'package:hi_coach/features/settings/promo_codes.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
+import '../../support/slow_answer.dart';
 import '../lesson/lesson_support.dart' show deepCopy;
 import 'settings_screen_test.dart' show settingsWith;
 
@@ -27,7 +29,6 @@ const _stopLine =
     'Nobody can type it from then on. It stays on lessons and packages '
     'already booked with it.';
 const _taken = 'That word is already a code. Pick another.';
-const _notUnderstood = 'The server sent something the app does not understand.';
 
 Map<String, dynamic> _example() =>
     deepCopy(readExample('coach_promo_codes')) as Map<String, dynamic>;
@@ -132,7 +133,7 @@ Future<void> _scrollTo(WidgetTester t, Finder target) async {
     // The page's own list, not a text box's.
     scrollable: find
         .descendant(
-          of: find.byType(SingleChildScrollView).last,
+          of: find.byType(CustomScrollView).last,
           matching: find.byType(Scrollable),
         )
         .first,
@@ -465,7 +466,11 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('Thu 24 Dec 2026'), findsOneWidget);
 
-      await _tapKey(t, 'promo-ends-on-clear');
+      final clear = find.text('Remove the last day');
+      await t.ensureVisible(clear);
+      await t.tap(clear);
+      await t.pumpAndSettle();
+      expect(clear, findsNothing);
       expect(find.text('No last day'), findsOneWidget);
       await _tapKey(t, 'promo-ends-on');
       await t.tap(find.text('OK'));
@@ -514,13 +519,13 @@ void main() {
       expect(_previews(app), isEmpty);
       await t.pump(packageLiveDelay);
       expect(_previews(app).single.queryParameters, {'percent_off': '50'});
-      expect(find.text(packageWorkingOut), findsOneWidget);
+      expect(find.text('Working out what you receive…'), findsOneWidget);
 
       answer.complete(
         jsonReply(200, {'discount_line': '50% off', 'receive_line': _receive}),
       );
       await t.pumpAndSettle();
-      expect(find.text(packageWorkingOut), findsNothing);
+      expect(find.text('Working out what you receive…'), findsNothing);
       expect(find.text('50% off'), findsOneWidget);
       expect(find.text(_receive), findsOneWidget);
     });
@@ -639,7 +644,7 @@ void main() {
 
       answer.complete(jsonReply(201, {'codes': 'none'}));
       await t.pumpAndSettle();
-      expect(find.text(_notUnderstood), findsOneWidget);
+      expect(find.text(unreadableAnswer), findsOneWidget);
       expect(t.widget<FilledButton>(_save).onPressed, isNotNull);
       expect(app.requestsTo('POST', _path), hasLength(1));
     });
@@ -656,6 +661,13 @@ void main() {
     await t.scrollUntilVisible(row, 300);
     expect(
       find.descendant(of: row, matching: find.text('Promo codes')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: row,
+        matching: find.text('A discount for students who type your code'),
+      ),
       findsOneWidget,
     );
     await t.tap(row);
@@ -717,5 +729,35 @@ void main() {
       greaterThanOrEqualTo(48),
     );
     semantics.dispose();
+  });
+
+  group('leaving before the answer', () {
+    testPhone('a code refused is told', (t) async {
+      final app = _app(
+        replies: {('POST', _path): (_) => errorReply(422, 'code_taken')},
+      );
+      await _openForm(t, app);
+      await t.enterText(_box('promo-code'), 'SUMMER10');
+      await t.enterText(_box('promo-value'), '50');
+      await t.pumpAndSettle();
+      await answeredAfter(t, app, _save, () => goTo(t, app, Routes.home));
+      expect(find.text('test message for code_taken'), findsOneWidget);
+    });
+
+    testPhone('a code saved as Back is tapped: only the form closes', (
+      t,
+    ) async {
+      final app = _app();
+      await _openForm(t, app);
+      await t.enterText(_box('promo-code'), 'SUMMER10');
+      await t.enterText(_box('promo-value'), '50');
+      await t.pumpAndSettle();
+      await answeredAfter(t, app, _save, () async {
+        app.container.read(routerProvider).pop();
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 50));
+      });
+      expect(_at(app), Routes.settingsPromoCodes);
+    });
   });
 }

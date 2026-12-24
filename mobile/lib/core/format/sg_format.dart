@@ -44,9 +44,25 @@ abstract final class SgFormat {
     return '$h:$m ${sg.hour < 12 ? 'am' : 'pm'}';
   }
 
+  /// "4:00 to 5:00 pm", or "11:00 am to 12:00 pm" across noon: the way the
+  /// server writes it. For two values from [toSingapore].
+  static String times(DateTime start, DateTime end) {
+    final from = time(start);
+    final to = time(end);
+    final sameHalf = from.endsWith(to.substring(to.length - 2));
+    return sameHalf
+        ? '${from.substring(0, from.length - 3)} to $to'
+        : '$from to $to';
+  }
+
   /// "Sat 12 Dec" for a value from [toSingapore].
   static String day(DateTime sg) =>
       '${_weekdays[sg.weekday - 1]} ${sg.day} ${_months[sg.month - 1]}';
+
+  /// The same for a day that can be long ago: one of an earlier year than [now]
+  /// (an instant) says its year, "Fri 12 Dec 2025".
+  static String pastDay(DateTime sg, DateTime now) =>
+      sg.year < toSingapore(now).year ? '${day(sg)} ${sg.year}' : day(sg);
 
   /// "1 h", "45 min", "1 h 30 min": the way the server writes credit
   /// ("1 h 30 min of credit"), so a lesson's length and its credit match.
@@ -83,4 +99,8 @@ abstract final class SgFormat {
         ? 'S\$$whole'
         : 'S\$$whole.${rest.toString().padLeft(2, '0')}';
   }
+
+  /// As [money], and "-S$80" below zero: what a payment that went back leaves.
+  static String signedMoney(int cents) =>
+      cents < 0 ? '-${money(-cents)}' : money(cents);
 }

@@ -596,6 +596,10 @@ void main() {
         200,
         scrollable: find.byType(Scrollable).first,
       );
+      // Built a little before it is on the screen; scrolled to, it can be
+      // pressed.
+      await t.ensureVisible(find.text(_tile));
+      await t.pumpAndSettle();
       expect(find.text(_tile).hitTestable(), findsOne);
       await _tap(t, find.text(_tile));
       await _tap(t, _report);

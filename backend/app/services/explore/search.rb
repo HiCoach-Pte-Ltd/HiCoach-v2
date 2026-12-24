@@ -29,8 +29,9 @@ module Explore
     Result = Data.define(:cards, :page, :more)
     MAX_PAGE = 10_000
 
-    def self.call(sport: nil, tags: [], area: nil, page: 1, now: Time.current)
-      new(sport: sport, tags: tags, area: area, page: page, now: now).call
+    # coaches: Listed.coaches, for a screen that has read them.
+    def self.call(sport: nil, tags: [], area: nil, page: 1, now: Time.current, coaches: Listed.coaches(now: now))
+      new(sport: sport, tags: tags, area: area, page: page, now: now).call(coaches)
     end
 
     def initialize(sport:, tags:, area:, page:, now:)
@@ -49,8 +50,8 @@ module Explore
       new(sport: nil, tags: [], area: area, page: 1, now: now).cards_of(coaches)
     end
 
-    def call
-      rows = Listed.coaches(now: @now).filter_map { |coach| row(coach) }
+    def call(coaches)
+      rows = coaches.filter_map { |coach| row(coach) }
       rows = rows.sort_by { order_key(_1) }
       from = (@page - 1) * PER_PAGE
       Result.new(cards: cards(rows.slice(from, PER_PAGE).to_a), page: @page, more: rows.size > from + PER_PAGE)
@@ -76,7 +77,7 @@ module Explore
       Row.new(coach: coach, sports: sports, km: kilometres(coach))
     end
 
-    # The tags the coach ticked, and "Group Lessons" while they have an open class to come (Joshua, 21 Dec 2026).
+    # The tags the coach ticked, and "Group lessons" while they have an open class to come (Joshua, 21 Dec 2026).
     def tags_of(coach)
       @with_classes ||= Classes.with_classes(@now)
       @with_classes.include?(coach.id) ? coach.tags | %w[group_lessons] : coach.tags

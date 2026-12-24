@@ -54,7 +54,7 @@ class StudentCoachPackagesTest < ActionDispatch::IntegrationTest
 
     five, ten = body["packages"]
     assert_equal 2, body["packages"].size
-    assert_equal [ @deal.id, "5 hours of tennis", "Buy 5 hours of tennis", "#{LIST}/#{@deal.id}/pick" ], five.values_at("id", "title", "button", "api_path")
+    assert_equal [ @deal.id, "5 hours of tennis", "See package", "#{LIST}/#{@deal.id}/pick" ], five.values_at("id", "title", "button", "api_path")
     assert_equal({ "was" => "S$400", "now" => "S$340", "badge" => "15% off", "an_hour" => "S$68 an hour",
                    "line" => "You save S$60 on Daniel's S$80 hourly rate." }, five["deal"])
     assert_equal [ [ "Use it by", "11 Dec 2027" ] ], five["rows"].map { _1.values_at("label", "value") }
@@ -83,7 +83,7 @@ class StudentCoachPackagesTest < ActionDispatch::IntegrationTest
 
     post "/api/v1/student/package_links/#{link.display_code}/buy", headers: @headers, as: :json
     assert_response :ok
-    assert_equal "Daniel has been told. You now have 10 h of tennis credit, expires 11 Dec 2027. Another 3 h is kept for your coming lessons.", body["notice"]
+    assert_equal "Daniel has been told. You now have 10 h of tennis credit. It expires on 11 Dec 2027. Another 3 h is kept for your coming lessons.", body["notice"]
     purchase = PackagePurchase.sole
     assert_equal [ link, lisa, "paid", 10, 95_500 ], [ purchase.package_link, purchase.payer, purchase.status, purchase.hours, purchase.price_cents ]
     assert_equal [ 600, Date.new(2027, 12, 11) ], CreditBatch.where(payer: lisa, coach_profile: coach).sole.then { [ _1.minutes, _1.expires_on ] }

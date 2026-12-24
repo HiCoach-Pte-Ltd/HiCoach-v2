@@ -1,5 +1,56 @@
 <% content_for :title, "Group class" %>
 <p class="admin-back"><%= link_to "← Lessons", admin_lessons_path(list_as_left("lessons")) %></p>
 <h1 class="admin-title"><%= @group_class.shown_title %> with <%= @group_class.coach_profile.user.name %></h1>
-<p class="admin-hint"><%= sg_time(@group_class.starts_at) %> · <%= @group_class.location_name %> · <%= Admin::Reasons.state(@group_class) %> · Coach: <%= person_link @group_class.coach_profile.user %></p>
+<p class="admin-hint"><%= sg_time(@group_class.starts_at) %> to <%= Copy.time(@group_class.ends_at) %> · <%= Places.line(@group_class) %> · <%= Admin::Reasons.state(@group_class) %> · Coach: <%= person_link @group_class.coach_profile.user %></p>
+<section class="admin-card" id="places">
+  <h2 class="admin-subtitle">Places and money</h2>
+  <% if @people.places.empty? %>
+    <p class="admin-muted">Nobody has a place in this class.</p>
+  <% else %>
+    <p class="admin-hint"><%= @group_class.joined_line %></p>
+    <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Places and money">
+    <table class="admin-table">
+      <thead><tr><th>Student</th><th>Paid by</th><th>Place</th><th>Money</th></tr></thead>
+      <tbody>
+        <% @people.places.each do |place| %>
+          <tr>
+            <td><%= place.learner.name %></td>
+            <td><%= person_link place.payer %></td>
+            <td><%= place.standing %></td>
+            <td class="admin-words">
+              <% if place.money.empty? %>
+                <span class="admin-muted">No money recorded yet</span>
+              <% else %>
+                <dl class="admin-facts">
+                  <% place.money.each do |line| %>
+                    <dt><%= line.label %></dt><dd><%= line.value %></dd>
+                  <% end %>
+                </dl>
+              <% end %>
+            </td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+    </div>
+  <% end %>
+</section>
+<% waiting = @people.waiting %>
+<% if waiting.any? %>
+  <section class="admin-card" id="waiting-list">
+    <h2 class="admin-subtitle">Waiting list</h2>
+    <p class="admin-hint">First in line first.</p>
+    <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Waiting list">
+    <table class="admin-table">
+      <thead><tr><th>Student</th><th>Who pays</th><th>When a place opens</th><th>In line since</th></tr></thead>
+      <tbody>
+        <% waiting.each do |wait| %>
+          <tr><td><%= wait.learner.name %></td><td><%= person_link wait.payer %></td><td><%= wait.way %></td><td><%= sg_time(wait.since) %></td></tr>
+        <% end %>
+      </tbody>
+    </table>
+    </div>
+  </section>
+<% end %>
 <%= render "admin/lessons/timeline", rows: @rows %>
+<%= render "admin/lessons/reports", reports: @reports, none: "No student reported that the coach didn't show up." %>

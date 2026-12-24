@@ -8,16 +8,16 @@ module Payments
       @lost = lost
     end
 
-    # The LostHold.
+    # The LostHold. The lesson is locked while it is looked up, so that two runs of CardHoldsJob at once ask once.
     def call
-      record = @lesson.lost_hold || @lesson.build_lost_hold
-      return record if record.card_payment_id == @lost.id
+      @lesson.with_lock("FOR NO KEY UPDATE") do
+        record = @lesson.lost_hold || @lesson.build_lost_hold
+        next record if record.card_payment_id == @lost.id
 
-      LostHold.transaction do
         record.update!(card_payment: @lost, status: "waiting", answered_at: nil, answered_by: nil)
         tell
+        record
       end
-      record
     end
 
     private

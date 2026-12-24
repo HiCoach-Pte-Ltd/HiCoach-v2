@@ -8,7 +8,7 @@ module Coach
   #   student   the student cancelled in time, or asked to leave a week out
   #   holiday   a holiday of the student's
   #   coach     the coach cancelled, left a week out, was on holiday or didn't show up
-  #   card      the student's card couldn't be held
+  #   card      the student's payment couldn't be held
   #   account   HiCoach cancelled it: an account was switched off, the student's or the coach's own
   #             (SwitchedOff). The words don't say so: "Cancelled by HiCoach".
   #   waived    the part of a late cancellation the coach gave back
@@ -17,7 +17,7 @@ module Coach
   # and a lesson cancelled in the old app (over_in_v1_ids). Group classes aren't counted.
   class LostLessons
     REASONS = { "weather" => "Weather", "student" => "Student cancelled in time", "holiday" => "Student's holiday",
-                "coach" => "You cancelled or were away", "card" => "Card couldn't be held",
+                "coach" => "You cancelled or were away", "card" => "Payment couldn't be held",
                 "account" => SwitchedOff::SHORT,
                 "waived" => "Late cancellation you waived" }.freeze
     # Cancellation reasons of a booking that was never agreed.
@@ -46,9 +46,11 @@ module Coach
       lessons.select { moved.key?(_1.id) && (_1.cancellation&.cancelled_at || _1.starts_at) < moved[_1.id] }.to_set(&:id)
     end
 
-    def initialize(coach_profile, range:)
+    # weather_only: call has only what weather took, and nothing else is read.
+    def initialize(coach_profile, range:, weather_only: false)
       @coach = coach_profile
       @range = range
+      @weather_only = weather_only
     end
 
     # Every loss in the range, the latest first.
@@ -93,7 +95,7 @@ module Coach
       case cancellation.reason
       when *NEVER_BOOKED then nil
       when "weather" then "weather"
-      when "failed_hold" then "card"
+      when "failed_hold", "series_cancelled" then "card" # the weekly lesson ended because its card kept failing
       when SwitchedOff::REASON then "account"
       when "student", "student_holiday" then "student"
       when "coach", "coach_holiday", "coach_no_show" then "coach"
@@ -118,7 +120,7 @@ module Coach
     end
 
     def unmade_weeks
-      @unmade_weeks ||= read_unmade_weeks
+      @unmade_weeks ||= @weather_only ? [] : read_unmade_weeks
     end
 
     def read_unmade_weeks
@@ -136,7 +138,9 @@ module Coach
 
     def cancelled_lessons
       @cancelled_lessons ||= begin
-        found = lessons.where(status: "cancelled").joins(:cancellation).includes(:learner, :cancellation).to_a
+        found = lessons.where(status: "cancelled").joins(:cancellation).includes(:learner, :cancellation)
+        found = found.where(cancellations: { reason: "weather" }) if @weather_only
+        found = found.to_a
         over_in_v1 = self.class.over_in_v1_ids(found)
         found.reject { over_in_v1.include?(_1.id) }
       end

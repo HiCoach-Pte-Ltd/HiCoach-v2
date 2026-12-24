@@ -5,7 +5,8 @@
 #   lesson weather stopped), waiver (the coach gave it back), refund (a coach's refund of a lesson),
 #   decision (HiCoach decided a disagreement for the student), moved (credit the student had in the old
 #   app, brought over by the v1 import: v1 can't tell bought credit from credit given back, so it has
-#   no purchase and no lesson; the findings, 9.4).
+#   no purchase and no lesson; the findings, 9.4), taken_early (money taken before a lesson that was then
+#   cancelled; Payments::TakenEarly).
 # - lesson: the lesson it was given back for; nil for credit that was bought.
 # - expires_on: the last day, in Singapore, it can be booked with. A lesson booked by then keeps
 #   its credit even when the lesson is later.
@@ -16,14 +17,14 @@
 # credit taken while the payer's bank has the package's money counts there too, until the dispute is
 # won or dropped (Packages::Chargeback).
 class CreditBatch < ApplicationRecord
-  SOURCES = %w[package weather waiver refund decision moved].freeze
+  SOURCES = %w[package weather waiver refund decision moved taken_early].freeze
 
   belongs_to :payer, class_name: "User"
   belongs_to :coach_profile
   belongs_to :sport
   belongs_to :lesson, optional: true
-  # The purchase it was bought in; nil for credit given back, and for credit from before purchases
-  # were recorded.
+  # The purchase it was bought in, whose money pays the coach as it is used; nil for credit given back, and for
+  # credit from before purchases were recorded. Credit for money taken early has one too (PackagePurchase#card_payment).
   belongs_to :package_purchase, optional: true
   has_many :credit_uses, dependent: :destroy
   # Each time staff extended its expiry (Admin::ExtendCredit).
@@ -38,6 +39,16 @@ class CreditBatch < ApplicationRecord
   # Credit that can still be booked with on that day, the batch that expires soonest first (spec,
   # "Charging and credits", 10).
   scope :bookable, ->(today) { where(expires_on: today..).order(:expires_on, :added_at, :id) }
+
+  # Lessons haven't used all of it: some can still be booked with, or is held by a lesson. A coach's old packages
+  # are most of what there is, so a screen that needs neither leaves them in the database.
+  scope :not_used_up, -> {
+    where("credit_batches.minutes > (SELECT COALESCE(SUM(uses.minutes), 0) FROM credit_uses uses " \
+          "WHERE uses.credit_batch_id = credit_batches.id AND uses.status = 'used')")
+  }
+
+  # Bought in a package, with a purchase on record.
+  def from_package? = package_purchase_id.present? && source != Payments::TakenEarly::SOURCE
 
   # The minutes lessons have reserved or used, and those paid back as money.
   def taken_minutes

@@ -8,19 +8,20 @@ module Web
     # Not one of the four tabs: none is marked.
     self.tab = nil
     # So the list can't be read in bulk.
-    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down }
+    limit_open_pages
 
     helper_method :explore_path
 
     # GET /explore
     def show
       now = Time.current
-      @sports = ::Explore::Sports.call(now: now)
+      coaches = ::Explore::Listed.coaches(now: now)
+      @sports = ::Explore::Sports.call(now: now, coaches: coaches)
       @sport = @sports.find { _1.key == first_value("sport") }
       # The tags narrow only once a sport is picked (spec, "Student web app").
       @tags = @sport ? CoachProfile::TAGS.keys & all_values("tags") : []
       @area = ::Explore::Areas.find(first_value("area"))
-      @result = ::Explore::Search.call(sport: @sport&.key, tags: @tags, area: @area&.key, page: first_value("page"), now: now)
+      @result = ::Explore::Search.call(sport: @sport&.key, tags: @tags, area: @area&.key, page: first_value("page"), now: now, coaches: coaches)
       # A page past the last (an old link): the first page with the same filters.
       return redirect_to(explore_path) if @result.cards.empty? && @result.page > 1
 
@@ -33,7 +34,7 @@ module Web
       @favourites = @result.page == 1 ? ::Explore::Search.cards(::Favourites::For.coaches(current_user), area: @area&.key, now: now) : []
       @return_to = explore_path(page: (@result.page if @result.page > 1))
       # "Group classes" under the coaches, on the first page only (slice 11, piece 9).
-      @classes = ::Explore::Classes.call(current_user, sport: @sport&.key, area: @area&.key, now: now) if @result.page == 1
+      @classes = ::Explore::Classes.call(current_user, sport: @sport&.key, area: @area&.key, now: now, coaches: coaches) if @result.page == 1
       @banner = ::Explore::Banner.call(now: now)
       open_to_search("explore")
     end

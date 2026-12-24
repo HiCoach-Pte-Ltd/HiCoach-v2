@@ -8,6 +8,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
+import '../../core/widgets/dialogs.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
@@ -15,6 +16,7 @@ import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
 import '../links/share_link_sheet.dart';
 import '../settings/rates_screen.dart' show SettingsPage;
 import '../setup/setup_scaffold.dart' show SetupLoading;
+import '../setup/setup_steps_card.dart' show setupStepAction;
 import 'package_controller.dart';
 import 'package_models.dart';
 
@@ -48,7 +50,8 @@ class PackagesScreen extends ConsumerWidget {
     final sure = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Cancel this link?'),
+        scrollable: true,
+        title: const HcDialogTitle('Cancel this link?'),
         content: const Text(
           'It closes for good: no one can buy through it. You can send a '
           'new one at any time.',
@@ -58,10 +61,7 @@ class PackagesScreen extends ConsumerWidget {
             onPressed: () => Navigator.of(context).pop(false),
             child: const Text('Keep it'),
           ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Cancel link'),
-          ),
+          const HcDangerAnswer('Cancel link'),
         ],
       ),
     );
@@ -91,8 +91,16 @@ class PackagesScreen extends ConsumerWidget {
       line:
           'Hours of lessons a student pays for in one go, then uses lesson '
           'by lesson.',
-      action: value == null || value.sports.isEmpty
+      action: value == null
           ? null
+          : value.sports.isEmpty
+          ? FilledButton(
+              onPressed: () async {
+                await context.push(Routes.fromSettings(Routes.setupSport));
+                if (context.mounted) ref.invalidate(packagesProvider);
+              },
+              child: Text(setupStepAction('sport')),
+            )
           : FilledButton(
               onPressed: () => context.push(Routes.packageNew),
               child: const Text('Add a package'),
@@ -176,7 +184,7 @@ class _SentLinkSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(
           HiCoachShape.space20,
           HiCoachShape.space8,
@@ -192,10 +200,11 @@ class _SentLinkSheet extends StatelessWidget {
             Semantics(
               header: true,
               child: Text(
-                '${link.title} for ${link.student}',
+                link.title,
                 style: HiCoachText.title2.copyWith(color: c.ink),
               ),
             ),
+            Text(link.student, style: HiCoachText.label.copyWith(color: c.ink)),
             Text(link.line, style: HiCoachText.label.copyWith(color: c.grey)),
             FilledButton(
               onPressed: () => Navigator.of(context).pop('share'),

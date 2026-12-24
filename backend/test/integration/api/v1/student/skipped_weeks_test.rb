@@ -59,7 +59,9 @@ class StudentSkippedWeeksApiTest < ActionDispatch::IntegrationTest
     assert_nil body["suggested"]
     page = Student::SkippedWeekPage.new(boxing_day, lisa, now: Time.current)
     assert_equal page.days.map { [ _1.label, _1.slots.map(&:value) ] }, body["days"].map { [ _1["label"], _1["slots"].map { |s| s["value"] } ] }
-    assert_equal({ "first_days" => 3, "more_label" => "Show #{page.days.size - 3} more days", "fewer_label" => "Show fewer days" }, body["fold"])
+    rest = "Show #{page.days.size - 3} more days"
+    assert_equal({ "first_shown" => 0, "first_days" => 3, "earlier_label" => nil, "later_label" => rest, "more_label" => rest,
+                   "fewer_label" => "Show fewer days" }, body["fold"])
     assert_equal [ false, 12, "Note for Daniel (optional)", 300, "Ask Daniel", nil, nil, "Back to your lessons" ],
                  body.values_at("one_time", "max_times", "note_label", "note_max", "button", "none_line", "message_label", "back_label")
   end
@@ -67,9 +69,12 @@ class StudentSkippedWeeksApiTest < ActionDispatch::IntegrationTest
   test "the example: a week Daniel skipped has suggestions first, the nearest times on that day" do
     Coach::SeriesWeekSkip.new(daniel, recurring_series(:chloe_saturdays), dates: [ "2027-01-02" ], now: Time.current).call
     week = SkippedWeeks.for_user(lisa, now: Time.current).find { _1.starts_at == t("2027-01-02 11:00") }
-    screen(week)
+    with_payments { screen(week) }
     assert_response :ok
     assert_matches_example "student_skipped_week.json", body
+    assert_equal [ [ "2026-12-12T10:00:00+08:00", 8000, "S$80 is held on your card, not taken. For a time less than 24 hours away: once Daniel accepts, you pay for the lesson even if you cancel." ],
+                   [ "2026-12-13T09:00:00+08:00", 8000, "S$80 is held on your card, not taken." ], [ "2026-12-19T07:00:00+08:00", 8000, "S$80 is paid by card." ] ],
+                 body["amounts"].map { _1.values_at("from", "shown_cents", "line") }
     assert_equal "Chloe's weekly lesson with Daniel has no lesson on Sat 2 Jan at 11:00 am: Daniel skipped this week.", body["intro_lines"].first
     assert_equal [ "Suggested", [ "Sat 2 Jan, 10:00 am", "Sat 2 Jan, 9:00 am", "Sat 2 Jan, 8:00 am" ] ],
                  [ body.dig("suggested", "label"), body.dig("suggested", "slots").map { _1["label"] } ]
@@ -90,7 +95,7 @@ class StudentSkippedWeeksApiTest < ActionDispatch::IntegrationTest
     assert_match(/\ADaniel has no free times before .+\. Message Daniel to find a time\.\z/, body["none_line"])
   end
 
-  test "asking with one time: a booking that waits for Daniel; sent again, it is refused and nothing is asked twice" do
+  test "asking with one time: a booking that waits for Daniel; sent again, it answers the same and nothing is asked twice" do
     time = free_times(1)
     ask(time, note: "Mornings are best")
     assert_response :ok
@@ -102,7 +107,15 @@ class StudentSkippedWeeksApiTest < ActionDispatch::IntegrationTest
     assert_equal [ Time.zone.iso8601(time.first), "Mornings are best", 0 ], [ lesson.starts_at, lesson.student_note_for_coach, lesson.booking_times.count ]
     before = booked
 
-    ask(time, note: "Mornings are best")
+    first = body
+    [ "Mornings are best", nil ].each do |note|
+      ask(time, note: note)
+      assert_response :ok
+      assert_equal first, body
+      assert_equal before, booked
+    end
+    # Another time isn't what was asked.
+    ask([ "2026-12-14T07:00:00+08:00" ])
     assert_response :conflict
     assert_equal [ "week_not_open", "Another time can't be picked for that week any more." ], error
     assert_equal before, booked
@@ -138,9 +151,48 @@ class StudentSkippedWeeksApiTest < ActionDispatch::IntegrationTest
       before = booked
 
       ask(time)
-      assert_response :conflict
+      assert_response :ok
+      assert_equal asked.sole.id, body.dig("lesson", "id")
       assert_equal before, booked
       assert_equal 1, fake.held.size
+    end
+  end
+
+  # Spec, "Charging and credits", 13.
+  test "the price changes after the screen was read: nothing is asked or held, and the amount read again asks" do
+    give_card(lisa)
+    with_payments do |fake|
+      time = free_times(1)
+      shown = body["amounts"].first["shown_cents"]
+      recurring_series(:chloe_saturdays).update!(rate_cents: 9000)
+      before = booked
+      post path, params: { times: time, shown_cents: shown }, headers: auth(:lisa), as: :json
+      assert_equal [ 409, "book_price_changed", "The price changed. Check the new price and try again." ], [ response.status, *error ]
+      assert_equal [ before, [] ], [ booked, fake.held ]
+
+      shown = screen["amounts"].first["shown_cents"]
+      post path, params: { times: time, shown_cents: shown }, headers: auth(:lisa), as: :json
+      assert_response :ok
+      assert_equal [ 9000, 9000 ], [ shown, CardPayment.sole.amount_cents ]
+    end
+  end
+
+  test "Tom's screen has the price his page says and nothing about Lisa's card or credit; his ask is compared with it" do
+    give_card(lisa)
+    give_credit(lisa, 60)
+    headers = tom_headers
+    with_payments do
+      amount, free = screen(headers: headers)["amounts"].first(2)
+      assert_equal [ 8000, "For a time less than 24 hours away: once Daniel accepts, Lisa pays for the lesson even if you cancel." ],
+                   amount.values_at("shown_cents", "line")
+      assert_equal [ 8000, nil ], free.values_at("shown_cents", "line")
+      assert_not_includes response.body, "credit"
+      time = body["days"].first["slots"].first["value"]
+      post path, params: { times: [ time ], shown_cents: 7000 }, headers: headers, as: :json
+      assert_equal "book_price_changed", error.first
+      post path, params: { times: [ time ], shown_cents: amount["shown_cents"] }, headers: headers, as: :json
+      assert_response :ok
+      assert_equal 60, asked.sole.reserved_credit_minutes
     end
   end
 
@@ -156,7 +208,8 @@ class StudentSkippedWeeksApiTest < ActionDispatch::IntegrationTest
       before = booked
 
       ask(time)
-      assert_response :conflict
+      assert_response :ok
+      assert_equal asked.sole.id, body.dig("lesson", "id")
       assert_equal before, booked
       assert_empty fake.held
     end
@@ -175,8 +228,11 @@ class StudentSkippedWeeksApiTest < ActionDispatch::IntegrationTest
       assert_equal "https://hicoach.app/account/pay/#{lesson.id}?return_to=%2Fhome%2Flessons%2F#{lesson.id}", body.dig("approve", "web_url")
       assert_includes body.dig("lesson", "alerts"), body.dig("approve", "line")
 
+      approve = body["approve"]
+
       ask(time)
-      assert_response :conflict
+      assert_response :ok
+      assert_equal approve, body["approve"]
       assert_equal 1, CardPayment.count
     end
   end

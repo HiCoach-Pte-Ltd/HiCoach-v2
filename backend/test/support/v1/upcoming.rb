@@ -56,6 +56,11 @@ module V1Database
                 start_at: Time.utc(2027, 3, 4, 8), created_at: Time.utc(2027, 3, 1), updated_at: Time.utc(2027, 3, 1) }
   booking.call(:alex_upcoming, :daniel, :alex, Time.utc(2027, 3, 4, 9), 60)
   booking.call(:nora_lisa_upcoming, :nora_one, :lisa, Time.utc(2027, 3, 4, 9), 60)
+  # Under way at noon, and v1 has taken Lisa's card for it (30 minutes after its start).
+  booking.call(:lisa_under_way, :daniel, :lisa, Time.utc(2027, 3, 1, 3, 15), 60)
+  add "payment_transactions", [ { id: id("charge-lisa_under_way"), amount: 8000, currency: "sgd", status: "succeeded", transaction_type: "captured",
+                                  user_id: id(:lisa), coach_id: id("coach-daniel"), payable_type: "Booking", payable_id: id("booking-lisa_under_way"),
+                                  created_at: Time.utc(2027, 3, 1, 3, 45), updated_at: Time.utc(2027, 3, 1, 3, 45) } ]
   # Not upcoming: ended this morning, so the past lessons (piece 8) take it.
   booking.call(:lisa_this_morning, :daniel, :lisa, Time.utc(2027, 3, 1, 1), 60)
 

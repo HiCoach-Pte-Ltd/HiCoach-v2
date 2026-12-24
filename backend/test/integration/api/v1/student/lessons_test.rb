@@ -128,7 +128,13 @@ class StudentLessonsApiTest < ActionDispatch::IntegrationTest
     assert_equal [ group_class.id, "booked", "1 h 30 min", "Beginners' clinic with Daniel", "Priya", "Kallang Tennis Centre" ],
                  place.values_at("id", "state", "length", "title", "who", "place")
     wait = ask("lessons")["lessons"].find { _1["kind"] == "group_class" }
-    assert_equal [ "waiting_list", "Chloe", "Full. You're on the waiting list." ], wait.values_at("state", "who", "line")
+    assert_equal [ "waiting_list", "Chloe", "Full. Chloe is on the waiting list." ], wait.values_at("state", "who", "line")
+
+    # She asked to be told: once a place is open the card says so, as the class's page does.
+    GroupClassWait.sole.update!(way: "tell")
+    GroupClassPlace.sole.update!(status: "cancelled", cancelled_at: Time.current)
+    wait = ask("lessons")["lessons"].find { _1["kind"] == "group_class" }
+    assert_equal "There's a place now. Open the class to take it.", wait["line"]
   end
 
   test "someone new has an empty Home and Lessons" do
@@ -143,6 +149,10 @@ class StudentLessonsApiTest < ActionDispatch::IntegrationTest
     Conversation.create!(coach_profile: coach_profiles(:daniel), person: wei_ling)
     get "/api/v1/student/home", headers: headers
     assert_equal [ [], nil ], response.parsed_body.values_at("coaches", "find_coach")
+    coach_profiles(:daniel).user.update!(closed_at: Time.current)
+    get "/api/v1/student/home", headers: headers
+    assert_equal({ "title" => "Daniel is no longer on HiCoach", "line" => "Find a coach, or open another coach's link.", "button" => "Find a coach" },
+                 response.parsed_body["find_coach"], "Wei Ling's only coach closed their account")
     get "/api/v1/student/lessons", headers: headers
     assert_empty response.parsed_body["lessons"]
     get "/api/v1/student/lessons/history", headers: headers
@@ -157,7 +167,7 @@ class StudentLessonsApiTest < ActionDispatch::IntegrationTest
     december = body["months"].first
     assert_equal "December", december["name"]
     assert_equal({ "id" => today.id, "class_id" => nil, "when" => "Sat 12 Dec, 11:00 am", "title" => "Chloe's backhand with Daniel", "who" => "Chloe",
-                   "cost" => "1 h of credit" }, december["lessons"].first)
+                   "cost" => "1 credit used" }, december["lessons"].first)
 
     21.times { |n| create_confirmed(learner: :james_wu, starts_at: t("2025-09-01 10:00") + n.days, ends_at: t("2025-09-01 11:00") + n.days, status: "completed") }
     get "/api/v1/student/lessons/history", params: { page: 2 }, headers: auth(:james_wu)
@@ -175,6 +185,38 @@ class StudentLessonsApiTest < ActionDispatch::IntegrationTest
     assert_equal [ [ "From Daniel", "Two-handed backhand today. Bring water." ], [ "From you", "Chloe has school team trials in January." ] ],
                  body["notes"].map { _1.values_at("label", "text") }
     assert_not_includes response.body, "tell the guard", "Daniel's private note"
+  end
+
+  test "a lesson shows the coach's note from the previous lesson until it has its own, and never the private note" do
+    today.update!(coach_private_note: "Only for Daniel.")
+    notes = ->(user = :lisa) { ask("lessons/#{dec_19.id}", user)["notes"].map { _1.values_at("label", "text") } }
+    before = [ [ "From Daniel · previous lesson, Sat 12 Dec", "Two-handed backhand today. Bring water." ] ]
+    assert_equal before, notes.call
+    assert_not_includes response.body, "Only for Daniel."
+    # The private note alone was written on the lesson before: there is nothing for the student from it.
+    today.update!(coach_note_for_student: nil)
+    assert_empty notes.call
+
+    today.update!(coach_note_for_student: "Two-handed backhand today. Bring water.")
+    dec_19.update!(coach_note_for_student: "Serve today.")
+    assert_equal [ [ "From Daniel", "Serve today." ] ], notes.call
+    # Emptied by the coach, it stays empty.
+    dec_19.update!(coach_note_for_student: "")
+    assert_empty notes.call
+  end
+
+  test "the previous lesson's note is only for someone who can open that lesson" do
+    before = "From Daniel · previous lesson, Sat 12 Dec"
+    label = ->(headers) { get "/api/v1/student/lessons/#{dec_19.id}", headers: headers; response.parsed_body["notes"].map { _1["label"] } }
+    ParentLinks.accept(ParentLinks.create(users(:lisa), learners(:chloe), now: Time.current), users(:alex), now: Time.current)
+    assert_equal [ before ], label.call(auth(:alex)), "Chloe's other parent opens both lessons"
+
+    # Alex pays for this lesson and is no longer her parent: the lesson before is Lisa's.
+    GuardianLink.where(parent: users(:alex)).delete_all
+    dec_19.update_columns(payer_id: users(:alex).id)
+    assert_empty label.call(auth(:alex))
+    assert_not_includes response.body, "Two-handed backhand"
+    assert_equal [ before ], label.call(auth(:lisa))
   end
 
   test "the price is what credit doesn't cover, and a place picked on the map opens it" do
@@ -244,6 +286,7 @@ class StudentLessonsApiTest < ActionDispatch::IntegrationTest
     assert_equal today.id, response.parsed_body.dig("next_lesson", "id")
     get "/api/v1/student/lessons/#{today.id}", headers: headers
     assert_includes response.parsed_body["rows"].map { _1.values_at("label", "value") }, [ "Paid by", "Lisa Moh" ]
+    assert_includes response.parsed_body["rows"].map { _1.values_at("label", "value") }, [ "Court", "Lisa books it" ]
     assert_includes response.parsed_body["notes"].map { _1["label"] }, "From Lisa"
   end
 
@@ -253,7 +296,7 @@ class StudentLessonsApiTest < ActionDispatch::IntegrationTest
       [ today.id, SecureRandom.uuid, "nonsense" ].each do |id|
         get "/api/v1/student/lessons/#{id}", headers: headers
         assert_response :not_found
-        assert_equal "not_found", response.parsed_body.dig("error", "code")
+        assert_equal [ "not_found", "That lesson isn't one of yours." ], response.parsed_body["error"].values_at("code", "message")
       end
       get "/api/v1/student/lessons", headers: headers
       assert_not_includes response.body, today.id

@@ -1,6 +1,5 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hi_coach/app/providers.dart';
 import 'package:hi_coach/core/push/lock_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -40,10 +39,8 @@ class FakeLockScreen implements LockScreen {
 TestApp _app(FakeLockScreen phone, {required int Function() left}) => TestApp(
   token: 'tok',
   alarm: true,
-  overrides: [
-    clockProvider.overrideWithValue(() => saturdayMorning),
-    lockScreenProvider.overrideWithValue(phone),
-  ],
+  now: saturdayMorning,
+  overrides: [lockScreenProvider.overrideWithValue(phone)],
   reply: (o) => switch ((o.method, o.path)) {
     (_, '/api/v1/me') => jsonReply(200, {'user': userJson()}),
     (_, '/api/v1/coach/home') => jsonReply(200, example('coach_home')),
@@ -67,6 +64,18 @@ Finder get _accept =>
     inAlarm(find.widgetWithText(OutlinedButton, 'Accept')).first;
 
 void main() {
+  testWidgets(
+    'a phone that cannot say whether it is locked is not covered, and '
+    'one that cannot unlock stays locked',
+    (t) async {
+      // Nothing answers MainActivity's channel here. The answer to that comes
+      // in real time, so the test waits in real time.
+      const phone = AndroidLockScreen();
+      expect(await t.runAsync(phone.locked), isFalse);
+      expect(await t.runAsync(phone.unlock), isFalse);
+    },
+  );
+
   testPhone('locked, the app shows only the alarm over a cover', (t) async {
     final phone = FakeLockScreen();
     await _app(phone, left: () => 2).pump(t);
@@ -75,6 +84,38 @@ void main() {
     // The app itself is not drawn, tapped or read out.
     expect(find.text('Schedule'), findsNothing);
     expect(phone.asked, 0);
+  });
+
+  testPhone('locked, the alarm says first names; unlocked, whole names', (
+    t,
+  ) async {
+    final phone = FakeLockScreen();
+    final app = _app(phone, left: () => 1);
+    await app.pump(t);
+    expect(inAlarm(find.text('James')), findsOneWidget);
+    expect(
+      inAlarm(find.textContaining('Priya also asked for this time.')),
+      findsOneWidget,
+    );
+    expect(find.textContaining('James Wu'), findsNothing);
+    expect(find.textContaining('Priya Lim'), findsNothing);
+    expect(find.bySemanticsLabel(RegExp('James Wu')), findsNothing);
+
+    phone.isLocked = false;
+    await app.container.read(overLockScreenProvider.notifier).check();
+    await t.pumpAndSettle();
+    expect(inAlarm(find.text('James Wu')), findsOneWidget);
+  });
+
+  testPhone('locked, a stack of requests for one time says first names too', (
+    t,
+  ) async {
+    final phone = FakeLockScreen();
+    await _app(phone, left: () => 3).pump(t);
+    expect(find.bySemanticsLabel('Show James'), findsOneWidget);
+    expect(find.bySemanticsLabel('Show Priya'), findsOneWidget);
+    expect(find.textContaining('James Wu'), findsNothing);
+    expect(find.textContaining('Priya Lim'), findsNothing);
   });
 
   testPhone('Close and Snooze work without unlocking, and leave the cover', (
@@ -88,9 +129,16 @@ void main() {
     expect(alarm, findsNothing);
     expect(find.text(_cover), findsOneWidget);
 
-    // Opening it again brings the alarm back; this time, Snooze.
-    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
-    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    // Opening it again, after the screen went off, brings the alarm back; this
+    // time, Snooze.
+    [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ].forEach(t.binding.handleAppLifecycleStateChanged);
     await t.pumpAndSettle();
     await t.tap(find.byKey(const ValueKey('alarm-snooze')));
     await t.pumpAndSettle();

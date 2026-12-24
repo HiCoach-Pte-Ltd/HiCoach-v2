@@ -3,6 +3,7 @@
   "lesson": {
     "id": "00000000-0000-4000-8000-000000000001",
     "status": "Booked",
+    "tone": "booked",
     "booked": true,
     "when": "Today, 11:00 am",
     "title": "Chloe's backhand with Daniel",
@@ -27,7 +28,7 @@
       { "label": "From Daniel", "text": "Two-handed backhand today. Bring water." },
       { "label": "From you", "text": "Chloe has school team trials in January." }
     ],
-    "buttons": { "message": "Message", "move": null, "cancel": null, "take_back": null, "no_moves_line": null },
+    "buttons": { "message": "Message", "coach_page": "Daniel's page", "move": null, "cancel": null, "take_back": null, "no_moves_line": null },
     "coach_request": null,
     "own_request": null,
     "other_times": null,

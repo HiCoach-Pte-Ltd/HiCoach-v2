@@ -2,8 +2,11 @@ import 'package:dio/dio.dart' show RequestOptions, ResponseBody;
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/features/insights/earnings_models.dart';
+import 'package:hi_coach/features/insights/lost_card.dart';
+import 'package:hi_coach/features/insights/top_students_card.dart';
 import 'package:material_ui/material_ui.dart' show IconButton, Size, ValueKey;
 
+import '../../support/chart_contrast.dart';
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
 import '../home/earnings_trend_test.dart' show testPhone;
@@ -183,6 +186,10 @@ TestApp earningsApp({
     (_, '/api/v1/coach/travel') =>
       travel?.call(o) ?? jsonReply(200, travelReply(o)),
     (_, '/api/v1/coach/home') => jsonReply(200, home()),
+    (_, '/api/v1/coach/settings') => jsonReply(
+      200,
+      readExample('coach_settings'),
+    ),
     ('GET', '/api/v1/coach/requests') => jsonReply(200, {
       'requests': <Object?>[],
     }),
@@ -297,6 +304,7 @@ void main() {
     expect(find.text('All 12 months'), findsOneWidget);
     expect(find.text(r'Weather: S$1,257'), findsOneWidget);
     expect(find.text(r'All reasons: S$2,003'), findsOneWidget);
+    expect(paleFills(t, find.byType(LostCard)), isEmpty);
 
     await tap(t, find.byKey(const ValueKey('lost-reason-student')));
     expect(find.text(r'Student cancelled in time: S$746'), findsOneWidget);
@@ -342,6 +350,7 @@ void main() {
 
     await tap(t, find.text('Pie'));
     expect(pie, findsOneWidget);
+    expect(paleFills(t, find.byType(TopStudentsCard), tallest: 10), isEmpty);
     expect(find.text('30%'), findsOneWidget);
     expect(find.text('Everyone else'), findsOneWidget);
     expect(find.text(r'S$318'), findsNothing);

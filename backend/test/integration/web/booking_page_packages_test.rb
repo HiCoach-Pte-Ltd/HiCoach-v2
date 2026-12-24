@@ -50,6 +50,20 @@ class WebBookingPagePackagesTest < ActionDispatch::IntegrationTest
     assert_equal "Book now", css_select("form.web-book-form button[type=submit]").sole.text.strip
   end
 
+  test "two packages with the same hours are told apart by price, and only a lone package has the main button" do
+    at_sample_time do
+      sign_in(return_to: LIST)
+      get LIST
+      buttons = -> { css_select("form[action^='#{LIST}/'] button") }
+      assert_not_includes buttons.call.sole["class"], "web-button-secondary"
+
+      Package.create!(coach_profile: coach, sport: tennis, hours: 10, price_cents: 75_000)
+      get LIST
+      assert_equal [ "See package: 10 hours of tennis, S$750", "See package: 10 hours of tennis, S$955" ], buttons.call.map { _1.text.strip }
+      assert(buttons.call.all? { _1["class"].include?("web-button-secondary") })
+    end
+  end
+
   test "the button shows only while the coach has a package on offer that the visitor could buy" do
     @package.update!(status: "paused")
     at_sample_time { get PAGE }
@@ -149,7 +163,7 @@ class WebBookingPagePackagesTest < ActionDispatch::IntegrationTest
       assert_includes css_select("header.web-head").sole.text, PackageLinks::Offered::OPEN_LINE
       form = css_select("section.web-offer form").sole
       assert_equal [ "#{LIST}/#{@package.id}", "post" ], [ form["action"], form["method"] ]
-      assert_equal "Buy 10 hours of tennis", form.css("button.web-button").sole.text.strip
+      assert_equal "See package: 10 hours of tennis", form.css("button.web-button").sole.text.strip
 
       link = pick
       assert_equal [ lisa, nil, @package, true, nil ],
@@ -160,8 +174,16 @@ class WebBookingPagePackagesTest < ActionDispatch::IntegrationTest
       follow_redirect!
       assert_includes response.body, "10 hours of tennis"
       assert_includes response.body, "S$955 · S$95.50 an hour"
-      assert_includes response.body, "It pays for your tennis lessons with Daniel, of any length, until it is used up."
+      assert_includes response.body, "It pays for your tennis lessons in person with Daniel, of any length, until it is used up."
       assert_includes response.body, "Get this package"
+      # The way back is the list it was picked in, also when the page opens again; from Home it is Home.
+      back = -> { css_select("a.web-head-back").sole.then { [ _1["href"], _1.text.strip ] } }
+      assert_equal [ LIST, "Packages" ], back.call
+      get "/p/#{link.display_code}", params: { auto_renew: "0" }
+      assert_equal [ LIST, "Packages" ], back.call
+      get "/home"
+      get "/p/#{link.display_code}"
+      assert_equal [ "/home", "Home" ], back.call
 
       # Picked again (the back button, a second click): the same link, not another.
       assert_equal link, pick
@@ -181,7 +203,7 @@ class WebBookingPagePackagesTest < ActionDispatch::IntegrationTest
         post "/p/#{link.display_code}/buy"
         get "/p/#{link.display_code}"
         assert_includes response.body, "Your package is bought"
-        assert_includes response.body, "Daniel has been told. You now have 10 h of tennis credit, expires 11 Dec 2027."
+        assert_includes response.body, "Daniel has been told. You now have 10 h of tennis credit. It expires on 11 Dec 2027."
 
         purchase = PackagePurchase.sole
         assert_equal [ link, lisa, "paid", 95_500, 10, 95_500, 52, "per_lesson", true ],
@@ -305,6 +327,7 @@ class WebBookingPagePackagesTest < ActionDispatch::IntegrationTest
       post "/p/#{link.display_code}/buy"
       listed = Coach::PackageLinks.new(coach, now: Time.current).call.sole
       assert_equal [ link.id, "Lisa Moh", "bought", "Bought Sat 12 Dec for S$955" ], listed.values_at(:id, :student, :status, :line)
+      assert_equal "Bought Sat 12 Dec 2026 for S$955", Coach::PackageLinks.new(coach, now: t("2027-01-02 09:00")).call.sole[:line]
     end
   end
 end

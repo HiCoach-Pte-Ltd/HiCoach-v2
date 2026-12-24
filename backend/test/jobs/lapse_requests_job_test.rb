@@ -49,7 +49,10 @@ class LapseRequestsJobTest < ActiveJob::TestCase
 
     with_push do |fake|
       Reminders::Coming.stub(:new, ->(**) { raise ArgumentError }) do
-        travel_to(t("2026-12-13 20:00")) { perform_enqueued_jobs(only: ScheduledPushJob) { LapseRequestsJob.perform_now } }
+        reports = capture_error_reports(ArgumentError) do
+          travel_to(t("2026-12-13 20:00")) { perform_enqueued_jobs(only: ScheduledPushJob) { LapseRequestsJob.perform_now } }
+        end
+        assert_equal [ "Reminders::Coming" ], reports.map { _1.context[:run_failed] }, "staff hear of it"
       end
 
       assert_equal [ "Daily briefing" ], fake.sent.map { _1.last.title }

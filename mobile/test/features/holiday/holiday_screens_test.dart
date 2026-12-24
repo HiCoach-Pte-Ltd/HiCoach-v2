@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/widgets/class_card.dart';
 import 'package:hi_coach/core/widgets/lesson_card.dart';
 import 'package:hi_coach/features/holiday/holiday_preview.dart';
@@ -62,7 +63,7 @@ Map<String, dynamic> shortNotice() {
   };
   final chloe = (b['lessons'] as List)[1] as Map<String, dynamic>;
   chloe['outcome'] = [
-    '1 h of credit goes back to Lisa\'s package.',
+    '1 h of credit goes back to Lisa\'s credits.',
     'No penalty: more than 24 hours away.',
   ];
   return b
@@ -307,14 +308,13 @@ void main() {
     await openReview(t);
     for (final s in [
       'Review your holiday',
-      'Thu 24 – Sun 27 Dec',
-      '· 4 days',
+      'Thu 24 – Sun 27 Dec · 4 days',
       'Thu 24 Dec',
       'Sarah Chen',
       'Sat 26 Dec',
       'Chloe (Lisa Moh)',
       "Sarah isn't charged. Nothing is taken from the card.",
-      "1 h of credit goes back to Lisa's package.",
+      "1 h of credit goes back to Lisa's credits.",
       'Students who will be told',
       'Lessons to cancel · 2',
       'Lessons resume Thu 31 Dec.',
@@ -346,9 +346,8 @@ void main() {
         last: 'Wed 16 Dec',
       );
       for (final s in [
-        'Mon 14 – Wed 16 Dec',
-        '· 3 days',
-        'If you set it now, Sun 13 Dec, 8:00 pm',
+        'Mon 14 – Wed 16 Dec · 3 days\n'
+            'If you set it now, Sun 13 Dec, 8:00 pm',
         'Within 24 hours',
         'Ravi Nair',
         'Ravi gets the lesson back as 1 h of credit.',
@@ -524,7 +523,7 @@ void main() {
       'Thu 24 – Sun 27 Dec',
       '2 lessons cancelled',
       "Sarah Chen on Thu 24 Dec and Chloe on Sat 26 Dec. Sarah isn't charged; "
-          "Lisa's credit is back in the package.",
+          "Lisa has the credit back.",
       'Sarah Chen and Lisa Moh have been told',
       'Series resume after your holiday',
       'Sarah Chen on Thu 31 Dec. Chloe on Sat 2 Jan.',
@@ -568,6 +567,32 @@ void main() {
     expect(find.text('Your hours are blocked'), findsOneWidget);
   });
 
+  // On the web the address can be typed or bookmarked: no Schedule is behind
+  // the holiday screens then, and leaving them left an empty page.
+  for (final (button, lands) in [
+    ('Back to schedule', 'Upcoming'),
+    ('See your holidays', 'Your holidays'),
+  ]) {
+    testPhone('"$button" leads on when the app opened at Set a holiday', (
+      t,
+    ) async {
+      final app = holidayApp();
+      await openSchedule(t, app);
+      app.container.read(routerProvider).go(Routes.holiday);
+      await t.pumpAndSettle();
+      await pickDays(t, 'Thu 24 Dec', 'Sun 27 Dec');
+      await t.tap(find.text('Continue'));
+      await t.pumpAndSettle();
+      await t.tap(setButton());
+      await t.pumpAndSettle();
+      await t.tap(find.text(button));
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+      expect(find.text(lands), findsWidgets);
+      expect(find.text('Holiday set'), findsNothing);
+    });
+  }
+
   testPhone('button disabled while sending', (t) async {
     final gate = Completer<void>();
     final app = await openReview(t);
@@ -601,6 +626,33 @@ void main() {
     );
   });
 
+  testPhone('set with the answer lost: the review stays, and pressing again '
+      'says it is set', (t) async {
+    var set = false;
+    final app = await openReview(
+      t,
+      previewReply: (_) => set
+          ? errorReply(409, 'holiday_overlaps')
+          : jsonReply(200, example('coach_holiday_preview')),
+      setReply: (o) {
+        if (set) return jsonReply(201, doneBody());
+        set = true;
+        return noAnswer(o);
+      },
+    );
+    await t.tap(setButton());
+    await t.pumpAndSettle();
+    expect(find.textContaining('This may have gone through'), findsOneWidget);
+    expect(find.text('test message for holiday_overlaps'), findsNothing);
+    // The message covers the button for a few seconds.
+    await t.pump(const Duration(seconds: 5));
+    await t.pumpAndSettle();
+    await t.tap(setButton());
+    await t.pumpAndSettle();
+    expect(find.text('Holiday set'), findsOneWidget);
+    expect(app.requestsTo('POST', '/api/v1/coach/holidays'), hasLength(2));
+  });
+
   testPhone('the review reads the preview again as it opens and shows the new '
       'answer', (t) async {
     var calls = 0;
@@ -618,7 +670,10 @@ void main() {
       app.requestsTo('GET', '/api/v1/coach/holidays/preview'),
       hasLength(2),
     );
-    expect(find.text('If you set it now, Sun 13 Dec, 8:00 pm'), findsOneWidget);
+    expect(
+      find.textContaining('If you set it now, Sun 13 Dec, 8:00 pm'),
+      findsOneWidget,
+    );
     expect(find.text('You get 1 penalty point.'), findsOneWidget);
     expect(
       find.text('No penalty: every lesson is more than 24 hours away.'),

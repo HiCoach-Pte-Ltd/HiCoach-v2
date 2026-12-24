@@ -286,12 +286,30 @@ void main() {
   });
 
   group('over the lock screen', () {
+    testPhone('it says first names, and whole names for two students who '
+        'share one; unlocked, whole names', (t) async {
+      final day = example('coach_briefing');
+      final items = day['items'] as List;
+      items.add({...items.first as Map, 'id': 'l3', 'name': 'Priya Nair'});
+      final phone = FakeLockScreen();
+      final app = await _open(t, _app(phone: phone, briefing: day));
+      expect(find.text('Alex'), findsOneWidget);
+      expect(find.text('Priya Lim'), findsOneWidget);
+      expect(find.text('Priya Nair'), findsOneWidget);
+      expect(find.text('Alex Tan'), findsNothing);
+
+      phone.isLocked = false;
+      await app.container.read(overLockScreenProvider.notifier).check();
+      await t.pumpAndSettle();
+      expect(find.text('Alex Tan'), findsOneWidget);
+    });
+
     testPhone('it shows, and a lesson asks the phone to unlock first; '
         'cancelled, nothing opens', (t) async {
       final phone = FakeLockScreen()..lets = false;
       final app = await _open(t, _app(phone: phone));
       expect(find.text(_cover), findsNothing);
-      expect(find.text('Priya Lim'), findsOneWidget);
+      expect(find.text('Priya'), findsOneWidget);
 
       await t.tap(_item(_priya));
       await t.pumpAndSettle();
@@ -491,6 +509,8 @@ void main() {
         label: '8:00 to 9:00 am\nPriya Lim\nKallang Tennis Centre',
         isButton: true,
         hasTapAction: true,
+        isFocusable: true,
+        hasFocusAction: true,
       ),
     );
     expect(

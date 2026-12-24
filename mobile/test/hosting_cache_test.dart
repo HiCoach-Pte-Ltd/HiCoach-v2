@@ -28,6 +28,18 @@ void main() {
     expect(cacheControl(everything.single), 'no-cache');
   });
 
+  // As hicoach.app answers: another site showing the app in a frame could have a
+  // signed-in coach press its buttons unseen.
+  test('no other site can show the app in a frame', () {
+    final everything = rules.singleWhere((r) => r['source'] == '**');
+    final headers = {
+      for (final h in (everything['headers'] as List).cast<Map>())
+        h['key']: h['value'],
+    };
+    expect(headers['X-Frame-Options'], 'DENY');
+    expect(headers['X-Content-Type-Options'], 'nosniff');
+  });
+
   test('no file is kept by the browser without checking', () {
     for (final rule in rules) {
       final value = cacheControl(rule);

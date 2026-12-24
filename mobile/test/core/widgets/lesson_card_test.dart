@@ -5,6 +5,7 @@ import 'package:hi_coach/core/widgets/lesson_card.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../features/students/students_screen_test.dart' show loadAppFonts;
 import '../../support/pump.dart';
 
 LessonCard lesson(Map<String, dynamic> o) => LessonCard.fromJson({
@@ -31,6 +32,44 @@ void main() {
     expect(find.text('Condo court, East Coast'), findsOneWidget);
     expect(find.text('Confirmed'), findsOneWidget);
     expect(find.text('Every Sat'), findsOneWidget);
+  });
+
+  testWidgets('two new students are told apart by the title typed', (t) async {
+    final mei = lesson({
+      'learner_name': 'New student',
+      'new_student_title': "Mei's first lesson",
+    });
+    await t.pumpWidget(wrap(HcLessonCard(lesson: mei)));
+    expect(find.text("New student · Mei's first lesson"), findsOneWidget);
+  });
+
+  testWidgets('the next lesson says Next, and Now once it has started', (
+    t,
+  ) async {
+    await t.pumpWidget(wrap(HcLessonCard(lesson: chloe, next: true)));
+    expect(find.text('Next'), findsOneWidget);
+    await t.pumpWidget(
+      wrap(HcLessonCard(lesson: chloe, next: true, underWay: true)),
+    );
+    expect(find.text('Now'), findsOneWidget);
+    expect(find.text('Next'), findsNothing);
+  });
+
+  testWidgets('the court or meeting point is on the card', (t) async {
+    final court = lesson({'place_line': 'Farrer Park Tennis Centre · Court 3'});
+    await t.pumpWidget(wrap(HcLessonCard(lesson: court)));
+    expect(find.text('Farrer Park Tennis Centre · Court 3'), findsOneWidget);
+  });
+
+  // Coach screens audit, finding 25: Emerald words read as a link.
+  testWidgets('the series mark is grey', (t) async {
+    await t.pumpWidget(wrap(HcLessonCard(lesson: chloe)));
+    const grey = HiCoachColors.brand;
+    expect(t.widget<Text>(find.text('Every Sat')).style!.color, grey.grey);
+    expect(
+      t.widget<Icon>(find.byIcon(Symbols.repeat_rounded)).color,
+      grey.grey,
+    );
   });
 
   testWidgets('shows only the first line of the private note', (t) async {
@@ -233,6 +272,19 @@ void main() {
     expect(find.text('Send a package link'), findsOneWidget);
   });
 
+  testWidgets('a lesson credit pays for in part says both parts', (t) async {
+    const part = 'Paid with 30 min of credit, then by card';
+    final card = lesson({
+      'credit': {
+        ...credit('After this lesson: 3 of 10 hours done', 3),
+        'part_line': part,
+      },
+    });
+    await t.pumpWidget(wrap(HcLessonCard(lesson: card)));
+    expect(find.text(part), findsOneWidget);
+    expect(find.text('After this lesson: 3 of 10 hours done'), findsOneWidget);
+  });
+
   testWidgets('credit that came from no package has a line and no bar', (
     t,
   ) async {
@@ -372,9 +424,62 @@ void main() {
     );
   });
 
-  Color blockOf(WidgetTester t) => t
-      .widget<Container>(find.byKey(const ValueKey('lesson-time-block')))
-      .color!;
+  /// How the card's time block is drawn.
+  BoxDecoration blockBox(WidgetTester t) =>
+      t
+              .widget<DecoratedBox>(
+                find
+                    .descendant(
+                      of: find.byKey(const ValueKey('lesson-time-block')),
+                      matching: find.byType(DecoratedBox),
+                    )
+                    .first,
+              )
+              .decoration
+          as BoxDecoration;
+
+  Color blockOf(WidgetTester t) => blockBox(t).color!;
+
+  // Coach screens audit, finding 12: the block grew with its hour, so the
+  // names down a day started at different places.
+  testWidgets('the time block is as wide at 9:00 am as at 10:00 pm', (t) async {
+    await t.runAsync(loadAppFonts);
+    final widths = <double>{};
+    for (final (start, end) in [
+      ('09:00', '10:00'),
+      ('10:00', '11:30'),
+      ('22:00', '23:00'),
+    ]) {
+      await t.pumpWidget(
+        wrap(
+          HcLessonCard(
+            lesson: lesson({
+              'starts_at': '2026-12-12T$start:00+08:00',
+              'ends_at': '2026-12-12T$end:00+08:00',
+            }),
+          ),
+        ),
+      );
+      widths.add(
+        t.getSize(find.byKey(const ValueKey('lesson-time-block'))).width,
+      );
+    }
+    expect(widths, hasLength(1));
+  });
+
+  testWidgets('a grey block has a line of its own, a green one none', (
+    t,
+  ) async {
+    await t.pumpWidget(
+      wrap(HcLessonCard(lesson: lesson({'status': 'cancelled'}))),
+    );
+    expect(
+      (blockBox(t).border! as Border).right.color,
+      HiCoachColors.brand.line,
+    );
+    await t.pumpWidget(wrap(HcLessonCard(lesson: lesson({}))));
+    expect((blockBox(t).border! as Border).right, BorderSide.none);
+  });
 
   testWidgets('the next lesson has a solid Emerald 500 time block', (t) async {
     await t.pumpWidget(wrap(HcLessonCard(lesson: lesson({}), next: true)));

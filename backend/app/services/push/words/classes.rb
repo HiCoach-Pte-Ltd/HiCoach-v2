@@ -10,6 +10,15 @@ module Push
       def class_title = @data.fetch("title")
       def class_starts = Time.zone.parse(Array(@data.fetch("starts_at")).first)
 
+      # "on Wed 16 Dec, 8:00 am", "on Wed 16 Dec and Wed 23 Dec", or "from Wed 16 Dec on" for every week.
+      def class_dates
+        starts = Array(@data.fetch("starts_at")).map { Time.zone.parse(_1) }
+        if @data["every_week"] then "from #{Copy.day(starts.first)} on"
+        elsif starts.one? then "on #{Copy.day_time(starts.first)}"
+        else "on #{starts.map { Copy.day(_1) }.to_sentence}"
+        end
+      end
+
       # The coach's: "Chloe joined Saturday beginners on Sat 19 Dec, 9:00 am. 3 of 4 places taken.", or for a
       # weekly class "Chloe joined Saturday beginners every week from Sat 19 Dec, 9:00 am. ..."
       def class_joined
@@ -54,6 +63,16 @@ module Push
         [ "Class place cancelled", line, "/classes/#{@data.fetch('group_class_id')}" ]
       end
 
+      # Another parent gave up places this parent pays for: "Tom cancelled Chloe's place in Saturday beginners on
+      # Sat 19 Dec, 9:00 am. Nothing is charged." A late one has class_late_charge as well, which says what it costs.
+      def class_left_by_parent
+        parent = Copy.first_name(@data.fetch("parent_name"))
+        child = Copy.first_name(@data.fetch("learner_name"))
+        everyone = " #{child} started the class, so it is cancelled for everyone." if @data["for_everyone"]
+        nothing = " Nothing is charged." unless @data["charged"]
+        [ "#{parent} cancelled #{child}'s class", "#{parent} cancelled #{child}'s place in #{class_title} #{class_dates}.#{everyone}#{nothing}", "/my/home" ]
+      end
+
       # "Tennis group class on Fri 25 Dec, 9:00 am is cancelled for everyone. Mira, who started it, cancelled. Nobody is charged."
       def started_class_cancelled
         name = Copy.first_name(@data.fetch("learner_name"))
@@ -77,37 +96,37 @@ module Push
       def class_too_few
         return unless group_class
 
-        minimum = @data.fetch("min_students")
-        fewer = "fewer than #{minimum == 1 ? '1 student' : "#{minimum} students"}"
-        why = if @data["check"] == "window" then "#{fewer} were in it when your cancellation window closed"
-        else "#{fewer} had joined by #{GroupClasses::Details::MINIMUM_CHECK} the night before"
-        end
+        why = GroupClasses::Details.too_few(@data.fetch("min_students"), window: @data["check"] == "window")
         [ "Class cancelled", "#{class_title} on #{Copy.day_time(class_starts)} is cancelled: #{why}. Nobody was charged.",
           "/classes/#{group_class.id}" ]
       end
 
-      # The class page's words for a cancelled class: the coach's reason, or why, and that nobody is charged.
+      # The class page's words for a cancelled class: the coach's reason, or why, and that nobody is charged. A parent
+      # reads whose class it is: "Chloe's class, Saturday beginners, is cancelled on Sat 19 Dec, 9:00 am."
       def class_cancelled
         return unless group_class
 
-        starts = Array(@data.fetch("starts_at")).map { Time.zone.parse(_1) }
-        dates = if @data["every_week"] then "from #{Copy.day(starts.first)} on"
-        elsif starts.one? then "on #{Copy.day_time(starts.first)}"
-        else "on #{starts.map { Copy.day(_1) }.to_sentence}"
-        end
         page = GroupClasses::Page.new(group_class, user, now: Time.current)
-        [ "Class cancelled", [ "#{class_title} is cancelled #{dates}.", (page.intro if page.state == :cancelled) ].compact.join(" "),
+        [ "Class cancelled", [ "#{class_of_child} is cancelled #{class_dates}.", (page.intro if page.state == :cancelled) ].compact.join(" "),
           "/my/classes/#{group_class.id}" ]
       end
 
+      def class_of_child
+        names = Array(@data["learner_names"])
+        return class_title if names.all? { _1 == user.name }
+
+        "#{names.map { named(_1) }.to_sentence.upcase_first} class, #{class_title},"
+      end
+
       # The class page's late line: "... after free cancellation ended, so you pay S$50 for your place. If
-      # someone else takes it, you pay nothing." Someone other than the payer gave it up, or a holiday did.
+      # someone else takes it, you pay nothing." Someone other than the payer gave it up (parent_name), or a holiday did.
       # In a class the student started (for_everyone) nobody can take it.
       def class_late_charge
+        place = "#{named(@data.fetch('learner_name'))} place in #{class_title} on #{Copy.day_time(class_starts)}"
+        what = @data["parent_name"] ? "#{Copy.first_name(@data['parent_name'])} cancelled #{place}" : "#{place.upcase_first} was cancelled"
         after = @data["for_everyone"] ? "The class is cancelled for everyone." : "If someone else takes it, you pay nothing."
         [ "Class place cancelled late",
-          "#{named(@data.fetch('learner_name')).upcase_first} place in #{class_title} on #{Copy.day_time(class_starts)} was cancelled after " \
-          "free cancellation ended, so you pay #{Copy.money(@data.fetch('amount_cents'))} for it. #{after}",
+          "#{what} after free cancellation ended, so you pay #{Copy.money(@data.fetch('amount_cents'))} for it. #{after}",
           "/my/classes/#{@data.fetch('group_class_id')}" ]
       end
 
@@ -138,9 +157,22 @@ module Push
           "/my/classes/#{@data.fetch('group_class_id')}" ]
       end
 
+      # "S$36 of what you paid for Chloe's place in Saturday beginners in December couldn't be sent back to your card.", in
+      # the class page's words (ClassMonth#back_words). It opens the last class of the month whose money came back.
+      def month_not_sent(refund)
+        month = refund.class_month
+        cents = Copy.money(refund.amount_cents)
+        paid = refund.amount_cents < month.amount_cents ? "#{cents} of what you paid" : "The #{cents} you paid"
+        back = month.shares.where(status: "back").includes(:group_class).map(&:group_class).max_by(&:starts_at)
+        [ "#{paid} for #{named(month.learner.name)} place in #{month.group_class_series.shown_title} in #{month.name} #{month.back_words}.",
+          back ? "/my/classes/#{back.id}" : "/my/home" ]
+      end
+
       def class_wait_ended
         dates = " on #{Copy.day_time(class_starts)}" unless @data["every_week"]
-        [ "Waiting list closed", "#{class_title}#{dates} is cancelled, so its waiting list has ended.", "/my/home" ]
+        names = Array(@data["learner_names"])
+        whose = " for #{names.map { _1 == user.name ? 'you' : Copy.first_name(_1) }.to_sentence}" unless names.all? { _1 == user.name }
+        [ "Waiting list closed", "#{class_title}#{dates} is cancelled, so its waiting list has ended#{whose}.", "/my/home" ]
       end
     end
   end

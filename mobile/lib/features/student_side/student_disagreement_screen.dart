@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../core/api/api_error.dart';
@@ -95,11 +96,15 @@ class _StudentDisagreementScreenState
       _filesError = null;
       _refusal = null;
     });
+    final messenger = ScaffoldMessenger.of(context);
     try {
-      await ref
-          .read(studentLessonProvider(widget.id).notifier)
-          .change(path, body: body, put: put);
-      if (mounted) _leave();
+      final open = await changeLesson(
+        this,
+        studentLessonProvider(widget.id),
+        Routes.studentLesson(widget.id),
+        (lesson) => lesson.change(path, body: body, put: put),
+      );
+      if (open) _leave();
     } on Object catch (e) {
       if (!mounted || (e is ApiError && e.status == 401)) return;
       if (e is ApiError && e.status == 404) {
@@ -115,10 +120,11 @@ class _StudentDisagreementScreenState
       // Files that are on what was sent did arrive, so "The upload didn't
       // arrive" isn't said: the lesson shows them.
       final sentAlready = await _sentAlready(e, put, body);
-      if (!mounted) return;
       if (sentAlready) {
+        if (!mounted || !stillOpen(this)) return;
         return showReportedLesson(context, ref, widget.id, null);
       }
+      if (saidOnceClosed(this, messenger, e)) return;
       setState(() {
         _sending = false;
         if (code == 'disagree_text') {
@@ -134,8 +140,8 @@ class _StudentDisagreementScreenState
     }
   }
 
-  /// Adding files again after an answer was lost: the API says
-  /// `media_missing` for files it already has, as it does for one that never
+  /// Adding files again after an answer was lost: an API from before 24 Dec
+  /// 2026 says `media_missing` for files it already has, as for one that never
   /// arrived, so the screen is read again to see whether they are there.
   Future<bool> _sentAlready(
     Object e,

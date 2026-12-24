@@ -9,9 +9,9 @@ module Web
     # than the pages people type an address or a message into.
     LIVE_REQUESTS_A_MINUTE = 120
 
-    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down },
+    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { visitor }, with: -> { slow_down },
                only: %i[show create report block unblock]
-    rate_limit to: LIVE_REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip },
+    rate_limit to: LIVE_REQUESTS_A_MINUTE, within: 1.minute, by: -> { visitor },
                with: -> { head :too_many_requests }, only: %i[messages live_ticket], name: "live"
 
     before_action :find_coach
@@ -36,9 +36,9 @@ module Web
       render partial: "web/chats/messages", locals: { chat: chat }
     end
 
-    # POST /chat/:slug/messages {text}
+    # POST /chat/:slug/messages {text, press}
     def create
-      ::Chat::StudentChat.send!(@coach, current_user, text_param(:text))
+      ::Chat::StudentChat.send!(@coach, current_user, text_param(:text), id: text_param(:press))
       redirect_to page_path
     rescue Requests::Refused => e
       # Nothing was made. The page comes back with what was typed.

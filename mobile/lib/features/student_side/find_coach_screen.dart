@@ -9,9 +9,11 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../app/web_links.dart';
+import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/ink_band.dart';
+import '../../core/widgets/phone_back.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/segmented_control.dart';
@@ -146,7 +148,7 @@ class _FindCoachState extends ConsumerState<FindCoachScreen> {
         ref.invalidate(findCoachProvider(query));
         await ref.read(findCoachProvider(query).future);
       },
-      band: _Band(title: filters?.title, line: filters?.line),
+      band: _Band(title: filters?.title ?? 'Find a coach', line: filters?.line),
       children: [
         if (filters?.banner case final banner?) _Banner(banner),
         if (filters != null)
@@ -230,7 +232,7 @@ class _Banner extends ConsumerWidget {
             }
           }
         : null;
-    return Semantics(
+    return HcTapSemantics(
       key: const ValueKey('find-coach-banner'),
       container: true,
       image: true,
@@ -243,27 +245,35 @@ class _Banner extends ConsumerWidget {
         radius: radius,
         builder: (context, _) => ClipRRect(
           borderRadius: radius,
-          child: Image.network(
-            banner.imageUrl,
-            width: double.infinity,
-            fit: BoxFit.fitWidth,
-            webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
-            errorBuilder: (context, _, _) {
-              final c = context.colors;
-              return Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(HiCoachShape.space16),
-                decoration: BoxDecoration(
-                  color: c.paper2,
-                  border: Border.all(color: c.line),
-                  borderRadius: radius,
-                ),
-                child: Text(
-                  banner.altText,
-                  style: HiCoachText.bodyText.copyWith(color: c.ink),
-                ),
-              );
-            },
+          // A picture from another site takes a press of Tab of its own in a
+          // browser, which shows nothing (as in HcAvatar).
+          child: ExcludeFocus(
+            child: Image.network(
+              banner.imageUrl,
+              width: double.infinity,
+              fit: BoxFit.fitWidth,
+              cacheWidth: shownPixels(
+                context,
+                MediaQuery.sizeOf(context).width,
+              ),
+              webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
+              errorBuilder: (context, _, _) {
+                final c = context.colors;
+                return Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(HiCoachShape.space16),
+                  decoration: BoxDecoration(
+                    color: c.paper2,
+                    border: Border.all(color: c.line),
+                    borderRadius: radius,
+                  ),
+                  child: Text(
+                    banner.altText,
+                    style: HiCoachText.bodyText.copyWith(color: c.ink),
+                  ),
+                );
+              },
+            ),
           ),
         ),
       ),
@@ -295,13 +305,16 @@ class _Band extends StatelessWidget {
         children: [
           Transform.translate(
             offset: const Offset(-HiCoachShape.space12, 0),
-            child: IconButton(
-              tooltip: 'Back',
-              style: inkFocusRing(c),
-              onPressed: () => context.canPop()
+            child: HcPhoneBack(
+              onBack: () => context.canPop()
                   ? context.pop()
                   : context.go(Routes.studentHome),
-              icon: Icon(Symbols.chevron_left_rounded, color: c.paper),
+              builder: (back) => IconButton(
+                tooltip: 'Back',
+                style: inkFocusRing(c),
+                onPressed: back,
+                icon: Icon(Symbols.chevron_left_rounded, color: c.paper),
+              ),
             ),
           ),
           if (title != null)
@@ -499,11 +512,11 @@ class _PickChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final radius = BorderRadius.circular(HiCoachShape.radiusMd);
-    return Semantics(
+    return HcTapSemantics(
       button: !checkbox,
       checked: checkbox ? picked : null,
       inMutuallyExclusiveGroup: !checkbox,
-      selected: !checkbox && picked,
+      selected: checkbox ? null : picked,
       label: label,
       excludeSemantics: true,
       onTap: onTap,
@@ -666,66 +679,67 @@ class _CardWords extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final avatar = HcAvatar(name: card.name, photoUrl: card.photoUrl, size: 56);
+    final words = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 2,
+      children: [
+        Text(card.name, style: HiCoachText.bodyStrong.copyWith(color: c.ink)),
+        if (card.badge case final badge?)
+          Semantics(
+            label: badge.spoken,
+            child: ExcludeSemantics(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 6,
+                children: [
+                  BadgeSeal(filled: badge.seal, size: 20, color: c.emerald700),
+                  Flexible(
+                    child: Text(
+                      badge.label,
+                      style: HiCoachText.labelStrong.copyWith(
+                        color: c.emerald700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        RatingLine(card.rating),
+        for (final line in card.sportLines)
+          Text(line, style: HiCoachText.startTime.copyWith(color: c.ink)),
+        if (card.distanceLine case final distance?)
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: HiCoachShape.space4,
+            children: [
+              Icon(Symbols.location_on_rounded, size: 16, color: c.grey),
+              Flexible(
+                child: Text(
+                  distance,
+                  style: HiCoachText.label.copyWith(color: c.grey),
+                ),
+              ),
+            ],
+          ),
+        if (card.tags.isNotEmpty) CoachTagChips(tags: card.tags),
+      ],
+    );
+    // Large text puts the photo above the words, which then keep whole.
+    if (HcLayout.largeTextOf(context)) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: HiCoachShape.space8,
+        children: [avatar, words],
+      );
+    }
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: HiCoachShape.space12,
       children: [
-        HcAvatar(name: card.name, photoUrl: card.photoUrl, size: 56),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 2,
-            children: [
-              Text(
-                card.name,
-                style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-              ),
-              if (card.badge case final badge?)
-                Semantics(
-                  label: badge.spoken,
-                  child: ExcludeSemantics(
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      spacing: 6,
-                      children: [
-                        BadgeSeal(
-                          filled: badge.seal,
-                          size: 20,
-                          color: c.emerald700,
-                        ),
-                        Flexible(
-                          child: Text(
-                            badge.label,
-                            style: HiCoachText.labelStrong.copyWith(
-                              color: c.emerald700,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              RatingLine(card.rating),
-              for (final line in card.sportLines)
-                Text(line, style: HiCoachText.label.copyWith(color: c.ink)),
-              if (card.distanceLine case final distance?)
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: HiCoachShape.space4,
-                  children: [
-                    Icon(Symbols.location_on_rounded, size: 16, color: c.grey),
-                    Flexible(
-                      child: Text(
-                        distance,
-                        style: HiCoachText.label.copyWith(color: c.grey),
-                      ),
-                    ),
-                  ],
-                ),
-              if (card.tags.isNotEmpty) CoachTagChips(tags: card.tags),
-            ],
-          ),
-        ),
+        avatar,
+        Expanded(child: words),
       ],
     );
   }

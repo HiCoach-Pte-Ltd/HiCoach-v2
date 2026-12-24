@@ -133,7 +133,11 @@ class ShownReview {
       stars = jsonInt(j, 'stars'),
       starsSpoken = jsonString(j, 'stars_spoken'),
       words = jsonOptString(j, 'words'),
-      changed = jsonString(j, 'changed');
+      changed = jsonString(j, 'changed'),
+      canReport = j.containsKey('can_report') && jsonBool(j, 'can_report'),
+      reportedLine = j.containsKey('reported_line')
+          ? jsonOptString(j, 'reported_line')
+          : null;
 
   final String id;
 
@@ -147,6 +151,40 @@ class ShownReview {
 
   /// The day it was last changed: "Mon 14 Dec".
   final String changed;
+
+  /// Whether the person can report it to HiCoach: not their own, and not one
+  /// they have reported, which has [reportedLine] instead. Neither is sent
+  /// with a coach's own reviews or by a server older than 23 Dec 2026.
+  final bool canReport;
+
+  /// "You reported this review. HiCoach will look at it."
+  final String? reportedLine;
+}
+
+/// The words of "Report" and of the sheet it opens, for a review or for a
+/// coach's profile.
+typedef ReportWords = ({
+  String label,
+  String title,
+  String hint,
+  String send,
+  int reasonMax,
+});
+
+/// The `report` of a booking screen or of all reviews: [kind] is `review` or
+/// `profile`. Null where there is nothing to report (the person's own
+/// profile), and from a server older than 23 Dec 2026.
+ReportWords? reportWords(Map<String, dynamic> j, String kind) {
+  if (!j.containsKey('report')) return null;
+  final words = jsonOptMap(jsonMap(j, 'report'), kind);
+  if (words == null) return null;
+  return (
+    label: jsonString(words, 'label'),
+    title: jsonString(words, 'title'),
+    hint: jsonString(words, 'hint'),
+    send: jsonString(words, 'send'),
+    reasonMax: jsonInt(words, 'reason_max'),
+  );
 }
 
 /// `GET /api/v1/student/coaches/:slug/reviews`: one page of 20, or several
@@ -159,6 +197,7 @@ class ReviewsPage {
     required this.reviews,
     required this.nextPage,
     required this.olderLabel,
+    required this.report,
   });
 
   ReviewsPage.fromJson(Map<String, dynamic> j)
@@ -167,7 +206,8 @@ class ReviewsPage {
       rating = CoachRating.fromJson(jsonMap(j, 'rating')),
       reviews = jsonList(j, 'reviews', ShownReview.fromJson),
       nextPage = jsonOptInt(j, 'next_page'),
-      olderLabel = jsonString(j, 'older_label');
+      olderLabel = jsonString(j, 'older_label'),
+      report = reportWords(j, 'review');
 
   /// "Reviews".
   final String heading;
@@ -178,6 +218,9 @@ class ReviewsPage {
   /// The page "Older reviews" opens; null on the last.
   final int? nextPage;
   final String olderLabel;
+
+  /// The words for reporting a review.
+  final ReportWords? report;
 
   /// With [older] under it. A review already shown is left out: one changed
   /// since this page was read moves the rest down.
@@ -193,6 +236,7 @@ class ReviewsPage {
       ],
       nextPage: older.nextPage,
       olderLabel: older.olderLabel,
+      report: older.report,
     );
   }
 }

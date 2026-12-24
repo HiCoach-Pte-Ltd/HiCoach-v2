@@ -11,8 +11,8 @@ module Web
     # Each start opens a payment with Airwallex, so they are limited more tightly than pages.
     STARTS_A_MINUTE = 10
 
-    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down }, only: :show
-    rate_limit to: STARTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, name: "pay",
+    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { visitor }, with: -> { slow_down }, only: :show
+    rate_limit to: STARTS_A_MINUTE, within: 1.minute, by: -> { visitor }, name: "pay",
                with: -> { render json: { error: Copy.refusal("slow_down") }, status: :too_many_requests },
                only: %i[setup create]
 
@@ -29,11 +29,14 @@ module Web
       @return_to = safe_return_path(params[:return_to]) || default_return if current_user
     end
 
-    # POST /account/pay/:lesson_id/setup: what Airwallex's form needs to start.
+    # POST /account/pay/:lesson_id/setup {shown_cents}: what Airwallex's form needs to start. When the amount is no
+    # longer the one the page said, reload says to open the page again: it comes back with the new one and why.
     def setup
-      render json: @approval.start
+      render json: @approval.start(shown_cents: params[:shown_cents])
     rescue Requests::Refused => e
-      render json: { error: e.message }, status: :unprocessable_entity
+      changed = e.code == "amount_changed"
+      flash[:pay_error] = e.message if changed
+      render json: { error: e.message, reload: changed }, status: :unprocessable_entity
     rescue Payments::Unavailable => e
       unavailable(e)
     end
@@ -74,7 +77,7 @@ module Web
       end
       return if @approval&.allowed?
 
-      action_name == "show" ? not_found : head(:not_found)
+      action_name == "show" ? not_yours("payment") : head(:not_found)
     end
 
     # Where the student goes afterwards when the page wasn't told: their card for an unpaid lesson,

@@ -52,13 +52,14 @@ class StudentPackageLinkBuyTest < ActionDispatch::IntegrationTest
       assert_equal [ "open", "10 hours of tennis with Daniel Reyes", nil ], body.values_at("state", "title", "intro")
       assert_equal [ [ "Package", "10 hours of tennis" ], [ "Price", "S$955 · S$95.50 an hour" ], [ "Use it by", "11 Dec 2027" ] ],
                    body["rows"].map { _1.values_at("label", "value") }
-      assert_equal "It pays for your tennis lessons with Daniel, of any length, until it is used up. It can't be used for group classes. " \
-                   "Credit you haven't used by 11 Dec 2027 is lost, and it can't be refunded.", body["terms"]
+      assert_equal "It pays for your tennis lessons in person with Daniel, of any length, until it is used up. It can't be used for group classes. " \
+                   "Credit you haven't used or booked by 11 Dec 2027 is lost, and it can't be refunded.", body["terms"]
       buy = body["buy"]
       assert_equal [ path("buy"), nil, "Pay S$955", "S$955 is taken from your card now.", "Paying with Visa ending 4242", card_page ],
                    buy.values_at("api_path", "blocked", "button", "payment_line", "paying_with", "card_url")
       assert_equal [ "Renew automatically", true ], buy["auto_renew"].values_at("label", "checked")
-      assert_equal "When your last hour is booked, we buy this package again at Daniel's price then. We tell you when you have 1 hour left. " \
+      assert_equal "When your last hour is booked, we buy this package again, if Daniel's price is the same or lower. " \
+                   "If it has gone up, we ask you first. We tell you when you have 1 hour left. " \
                    "You can turn this off in Your packages.", buy["auto_renew"]["hint"]
       assert_equal [ "https://hicoach.app/p/#{@link.display_code}", "https://hicoach.app/chat/#{coach.slug}", nil ],
                    body.values_at("web_url", "chat_url", "book_button")
@@ -88,7 +89,7 @@ class StudentPackageLinkBuyTest < ActionDispatch::IntegrationTest
       2.times do
         send_buy
         assert_response :ok
-        assert_equal "Daniel has been told. You now have 10 h of tennis credit, expires 11 Dec 2027. Another 3 h is kept for your coming lessons.", body["notice"]
+        assert_equal "Daniel has been told. You now have 10 h of tennis credit. It expires on 11 Dec 2027. Another 3 h is kept for your coming lessons.", body["notice"]
         assert_equal [ "bought", "Your package is bought", nil, "Book a lesson with Daniel" ],
                      screen.values_at("state", "title", "buy", "book_button")
       end
@@ -148,7 +149,7 @@ class StudentPackageLinkBuyTest < ActionDispatch::IntegrationTest
     UnpaidCharge.create!(lesson: old, payer: lisa, amount_cents: 8000, reason: "issuer_declined")
     with_payments do |fake|
       get path, headers: auth(:lisa)
-      assert_equal [ "A lesson you've had isn't paid for yet. Pay for it before you buy a package.", "Pay for it", card_page ],
+      assert_equal [ "You still have something to pay. Pay it before you buy a package.", "See what's owed", card_page ],
                    body["buy"]["blocked"].values_at("line", "button", "web_url")
 
       send_buy
@@ -220,7 +221,7 @@ class StudentPackageLinkBuyTest < ActionDispatch::IntegrationTest
       2.times do
         send_pay(session["intent_id"])
         assert_response :ok
-        assert_equal [ "Daniel has been told. You now have 10 h of tennis credit, expires 11 Dec 2027. Another 3 h is kept for your coming lessons.", "bought" ],
+        assert_equal [ "Daniel has been told. You now have 10 h of tennis credit. It expires on 11 Dec 2027. Another 3 h is kept for your coming lessons.", "bought" ],
                      [ body["notice"], screen["state"] ]
       end
       assert_equal [ [ session["intent_id"], 95_500 ] ], fake.captured

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/router.dart';
 import '../../core/api/api_error.dart';
 import '../../core/widgets/radio_row.dart';
 import 'student_models.dart';
@@ -46,13 +47,16 @@ class _StudentWeatherScreenState extends ConsumerState<StudentWeatherScreen> {
       _refusal = null;
     });
     try {
-      await ref
-          .read(studentLessonProvider(widget.id).notifier)
-          .change(
-            'weather',
-            body: screen.beforeStart ? {} : {'stopped_at': picked},
-          );
-      if (mounted) _leave();
+      final open = await changeLesson(
+        this,
+        studentLessonProvider(widget.id),
+        Routes.studentLesson(widget.id),
+        (lesson) => lesson.change(
+          'weather',
+          body: screen.beforeStart ? {} : {'stopped_at': picked},
+        ),
+      );
+      if (open) _leave();
     } on Object catch (e) {
       if (!mounted || (e is ApiError && e.status == 401)) return;
       if (e is ApiError && e.status == 404) {

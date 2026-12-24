@@ -10,6 +10,7 @@
       "You are signed out on every phone and browser, and can't sign in again."
     ]
   },
+  "own_events": null,
   "kept": {
     "title": "What HiCoach keeps",
     "lines": [
@@ -24,12 +25,20 @@
       {
         "code": "credit",
         "line": "2 students still have unused credit with you: Lisa Moh and James Wu.",
-        "where": "Students. To leave before the credit is used, write to hello@hicoach.app."
+        "where": "Students. To leave before the credit is used, write to hello@hicoach.app.",
+        "address": "/students"
       },
       {
         "code": "lessons",
         "line": "You have 3 lessons still to come.",
-        "where": "Schedule. Teach or cancel each one first."
+        "where": "Schedule. Teach or cancel each one first.",
+        "address": "/schedule"
+      },
+      {
+        "code": "deciding",
+        "line": "HiCoach is still deciding about 1 lesson.",
+        "where": "You can close once HiCoach has decided.",
+        "address": null
       }
     ]
   },

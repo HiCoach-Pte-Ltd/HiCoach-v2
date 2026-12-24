@@ -17,7 +17,7 @@
   },
   "holidays": {
     "label": "Holidays",
-    "line": "No holidays set.",
+    "line": "No holidays set",
     "api_path": "/api/v1/student/holidays",
     "web_url": "https://hicoach.app/account/holidays"
   },
@@ -29,5 +29,5 @@
     "api_path": "/api/v1/student/calendar",
     "web_url": "https://hicoach.app/account/calendar"
   },
-  "whatsapp": { "label": "WhatsApp", "line": "+65 9123 4567" }
+  "whatsapp": { "label": "WhatsApp number", "line": "+65 9123 4567" }
 }

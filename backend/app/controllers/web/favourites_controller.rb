@@ -7,7 +7,7 @@ module Web
   # A coach who isn't there, can't be booked or is switched off is "not found", except that removing one
   # always works.
   class FavouritesController < BaseController
-    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down }
+    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { visitor }, with: -> { slow_down }
 
     before_action :find_coach
     # A heart sent from a page loaded before signing out (or before a switched-off account's sign-in ended).

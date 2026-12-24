@@ -25,12 +25,13 @@ const _buyPath = '$_path/buy';
 const _homePath = '/api/v1/student/home';
 const _packagesPath = '/api/v1/student/packages';
 const _notice =
-    'Daniel has been told. You now have 10 h of tennis credit, expires 11 Dec '
-    '2027.';
+    'Daniel has been told. You now have 10 h of tennis credit. It expires on '
+    '11 Dec 2027.';
 const _cardUrl = 'https://hicoach.app/account/card?return_to=/p/K7QM4-XP2RD';
 const _hint =
-    "When your last hour is booked, we buy this package again at Daniel's "
-    'price then. We tell you when you have 1 hour left. You can turn this off '
+    "When your last hour is booked, we buy this package again, if Daniel's "
+    'price is the same or lower. If it has gone up, we ask you first. We tell you when '
+    'you have 1 hour left. You can turn this off '
     'in Your packages.';
 
 Map<String, dynamic> _example(String name) =>
@@ -169,9 +170,9 @@ void main() {
       r'S$955 · S$95.50 an hour',
       'Use it by',
       '11 Dec 2027',
-      "It pays for your tennis lessons with Daniel, of any length, until it is "
-          "used up. It can't be used for group classes. Credit you haven't used "
-          "by 11 Dec 2027 is lost, and it can't be refunded.",
+      "It pays for your tennis lessons in person with Daniel, of any length, "
+          "until it is used up. It can't be used for group classes. Credit you haven't used "
+          "or booked by 11 Dec 2027 is lost, and it can't be refunded.",
       'Renew automatically',
       _hint,
       r'S$955 is taken from your card now.',
@@ -276,7 +277,7 @@ void main() {
       expect(app.requestsTo('POST', _buyPath), hasLength(1));
       // The price the button was drawn with goes back as it came.
       expect(_sent(app), {'auto_renew': true, 'shown_cents': 95500});
-      expect(find.text(_notice), findsWidgets);
+      expect(find.text(_notice), findsOneWidget);
       expect(find.text('Your package is bought'), findsOneWidget);
       expect(_pay, findsNothing);
       expect(_at(app), Routes.studentPackageLink(_code));
@@ -518,6 +519,9 @@ void main() {
       expect(_at(app), Routes.studentCard);
       expect(sharing.opened, isEmpty);
       expect(app.requestsTo('POST', _buyPath), isEmpty);
+      app.container.read(routerProvider).pop(true);
+      await t.pumpAndSettle();
+      expect(find.text('Your card is saved.'), findsOneWidget);
     });
 
     testPhone("a login HiCoach stopped: the line, and HiCoach's WhatsApp chat", (
@@ -545,8 +549,8 @@ void main() {
     const off = r'This package is S$915 (S$40 off with SUMMER).';
     const taken = r'S$915 is taken from your card now.';
     const renewal =
-        "When your last hour is booked, we buy this package again at Daniel's "
-        'price then. SUMMER comes off this purchase only, so a renewal costs '
+        "When your last hour is booked, we buy this package again, if Daniel's "
+        'price is the same or lower. If it has gone up, we ask you first. SUMMER comes off this purchase only, so a renewal costs '
         r'the full price, S$955 today. We tell you when you have 1 hour left. '
         'You can turn this off in Your packages.';
     const lessonsOnly = 'SUMMER10 is for lessons, not packages.';
@@ -798,7 +802,9 @@ void main() {
           label: 'Promo code, Add',
           isButton: true,
           hasExpandedState: true,
+          isFocusable: true,
           hasTapAction: true,
+          hasFocusAction: true,
         ),
       );
       expect(t.getSize(rowKey).height, greaterThanOrEqualTo(48));
@@ -811,7 +817,9 @@ void main() {
           isButton: true,
           hasExpandedState: true,
           isExpanded: true,
+          isFocusable: true,
           hasTapAction: true,
+          hasFocusAction: true,
         ),
       );
       // The box is named, and why the code can't be used is read with it.
@@ -1040,7 +1048,7 @@ void main() {
         'intent_id': intentId,
       });
       expect(find.text('Your package is bought'), findsOneWidget);
-      expect(find.text(_notice), findsWidgets);
+      expect(find.text(_notice), findsOneWidget);
       expect(find.text(line), findsNothing);
       expect(sharing.opened, isEmpty);
       await _tap(t, find.byTooltip('Back'));

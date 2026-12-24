@@ -12,11 +12,18 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/ink_band.dart';
+import '../../core/widgets/left_early.dart';
 import '../../core/widgets/not_loaded.dart';
+import '../../core/widgets/page_list.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/tab_bar.dart';
+import '../../core/widgets/waiting.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber;
 import 'card_models.dart' show closeOnceSaved;
+import 'student_models.dart' show StudentLesson;
+import 'student_providers.dart' show StudentLessonController;
+
+export '../../core/widgets/left_early.dart';
 
 /// The button under a refusal that hicoach.app fixes (a package's bank
 /// approval), whose answer names no button.
@@ -34,15 +41,29 @@ String fixButtonFor(String url, {String? code}) =>
       null => openOnTheWebsite,
     };
 
+/// hicoach.app's words for it, too.
+const cardSaved = 'Your card is saved.';
+
 /// Opens the page a refusal names (`web_url`): the app's own "Your card" or
 /// "Approve your payment" (web_links.dart's [cardScreenFor]), finishing when
 /// it closes, or else hicoach.app. "Your card" closes by itself once a card
 /// is saved, which is true here. The caller then reads its page again.
-Future<bool> openFix(GoRouter router, Sharing sharing, String url) async {
+/// [messenger] says the card was saved, over the page it came back to: that
+/// page looks as it did before.
+Future<bool> openFix(
+  GoRouter router,
+  Sharing sharing,
+  String url, {
+  ScaffoldMessengerState? messenger,
+}) async {
   final uri = Uri.tryParse(url);
   if (uri == null) return false;
   if (cardScreenFor(uri) case final route?) {
-    return await router.push<bool>(route, extra: closeOnceSaved) ?? false;
+    final saved = await router.push<bool>(route, extra: closeOnceSaved);
+    if (saved == true && messenger != null && route == Routes.studentCard) {
+      sayNotice(messenger, cardSaved);
+    }
+    return saved ?? false;
   }
   await sharing.open(uri);
   return false;
@@ -60,56 +81,64 @@ void openPage(BuildContext context, Sharing sharing, String url) {
   }
 }
 
-/// A change found the lesson gone (`404`): says so in the API's [message] and
-/// goes back to Lessons, which no longer lists it. From a sheet, the sheet
-/// closes first.
+/// A lesson was found gone (`404`): says so in the API's [message] and goes
+/// back to Lessons, which no longer lists it. From a sheet, the sheet closes
+/// first. Does nothing once the page or sheet was left.
 void leaveGoneLesson(
   BuildContext context,
   String message, {
   bool fromSheet = false,
 }) {
+  if (!(ModalRoute.of(context)?.isActive ?? false)) return;
   final messenger = ScaffoldMessenger.of(context);
   final router = GoRouter.of(context);
-  if (fromSheet) Navigator.of(context).pop();
-  messenger
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(message)));
+  if (fromSheet) closeLessonSheet<Object>(context);
+  sayNotice(messenger, message);
   router.go(Routes.studentLessons);
 }
 
-/// The API's words for a refusal; anything else is a fault of the app's.
-String refusalMessage(Object error) => error is ApiError
-    ? error.message
-    : 'The server sent something the app does not understand.';
+/// Says [notice] in the bar at the bottom, over whichever page is on the
+/// screen.
+void sayNotice(ScaffoldMessengerState messenger, String notice) => messenger
+  ..hideCurrentSnackBar()
+  ..showSnackBar(SnackBar(content: Text(notice)));
 
-/// Says a refusal over the page that is left on the screen, when what was
-/// refused can't be tried again.
-void sayRefusal(BuildContext context, Object error) =>
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(refusalMessage(error))));
+/// Goes back from the page at [page], unless the person already left it.
+void goBackFrom(GoRouter router, String page) {
+  if (router.state.uri.path != page) return;
+  router.canPop() ? router.pop() : router.go(Routes.studentLessons);
+}
 
-/// Whether the server gave no answer to [error]'s request, or one that can't be
-/// read: what was asked may have been done all the same, so the page is read
-/// again.
-bool answerLost(Object error) =>
-    error is! ApiError || error.status == 0 || error.status >= 500;
-
-/// The look of a button that can't be undone (Cancel, Decline): Danger words
-/// and edge on Paper, Grey while it is off, and the focus ring in Emerald 700.
-ButtonStyle dangerButtonStyle(HiCoachColors c, {required bool ready}) =>
-    OutlinedButton.styleFrom(
-      backgroundColor: c.paper,
-      foregroundColor: c.danger,
-      disabledForegroundColor: c.grey,
-      disabledBackgroundColor: c.paper2,
-    ).copyWith(
-      side: WidgetStateProperty.resolveWith(
-        (states) => states.contains(WidgetState.focused)
-            ? BorderSide(color: c.emerald700, width: 2)
-            : BorderSide(color: ready ? c.danger : c.line, width: 1.5),
-      ),
-    );
+/// Runs [change] on a lesson to its end, even if the person leaves [state]'s
+/// page or closes its sheet meanwhile. True once it is done with that still
+/// open; its refusals are then thrown for it to say. Left before the answer,
+/// false: the notice or the refusal is said over the page on the screen,
+/// except a notice on the lesson's own page ([lessonPage]), which shows it.
+Future<bool> changeLesson(
+  ConsumerState state,
+  AsyncNotifierProvider<StudentLessonController, StudentLesson> provider,
+  String lessonPage,
+  Future<String?> Function(StudentLessonController lesson) change,
+) {
+  final context = state.context;
+  final messenger = ScaffoldMessenger.of(context);
+  final router = GoRouter.of(context);
+  final lesson = state.ref.read(provider.notifier);
+  return keepUntilDone(context, provider, () async {
+    try {
+      final notice = await change(lesson);
+      if (stillOpen(state)) return true;
+      if (notice != null && router.state.uri.path != lessonPage) {
+        sayNotice(messenger, notice);
+      }
+    } on Object catch (e) {
+      if (!saidOnceClosed(state, messenger, e)) rethrow;
+      // A lost answer may have been a yes.
+      await lesson.readAgain();
+    }
+    return false;
+  });
+}
 
 /// A refusal on the student side, the same as the coach's.
 typedef StudentRefusal = HcRefusal;
@@ -165,17 +194,16 @@ class SureSheet extends StatelessWidget {
             if (danger)
               OutlinedButton(
                 onPressed: () => Navigator.of(context).pop(true),
-                style: dangerButtonStyle(c, ready: true),
-                child: Text(label),
+                style: dangerButtonStyle(c),
+                child: Text(label, textAlign: TextAlign.center),
               )
             else
               FilledButton(
                 onPressed: () => Navigator.of(context).pop(true),
-                child: Text(label),
+                child: Text(label, textAlign: TextAlign.center),
               ),
             TextButton(
               onPressed: () => Navigator.of(context).pop(false),
-              style: TextButton.styleFrom(foregroundColor: c.ink),
               child: Text(keepLabel),
             ),
           ],
@@ -304,7 +332,7 @@ class StudentList extends StatelessWidget {
           ..showSnackBar(SnackBar(content: Text(said)));
       }
     },
-    child: ListView(
+    child: HcPageList(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: padding,
       children: children,
@@ -336,7 +364,6 @@ class StudentNotLoaded extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final error = state.error;
     // A 401 is a sign-out the session is already acting on.
     final waiting =
@@ -345,10 +372,7 @@ class StudentNotLoaded extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: HiCoachShape.space40),
       child: Center(
         child: waiting
-            ? CircularProgressIndicator(
-                color: c.emerald700,
-                semanticsLabel: 'Loading',
-              )
+            ? const HcWaiting()
             : HcNotLoaded(
                 error: error,
                 failed: failed,

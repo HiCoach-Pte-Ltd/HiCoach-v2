@@ -1,22 +1,23 @@
-<% content_for :title, "Approve your payment · HiCoach" %>
+<% content_for :title, "#{current_user ? @approval.title : "Your payment"} · HiCoach" %>
 <% content_for :main_class, "web-main-detail" %>
 
 <%# The frame of a lesson link (there is no drawing of this page): the page's name in the Ink band with the way
     back and the coach under it, what is paid for as the fact rows, a deadline in the amber box, then the
     payment in a Paper box with one button and "Not now".
     Signed out, only the name and the sign-in box. %>
-<%= render "web/shared/head", title: current_user ? @approval.title : "Approve your payment", sheet: false,
+<%= render "web/shared/head", title: current_user ? @approval.title : "Your payment", sheet: false,
       **(current_user ? { back_path: @return_to, back_label: "Back", page: @approval } : {}) %>
 
 <div class="web-detail">
   <% if current_user.nil? %>
-    <p>Sign in to approve a payment.</p>
+    <p>Sign in to see this payment.</p>
     <div class="web-sign-in-box">
       <%= render "web/shared/sign_in", heading: "Sign in", return_to: request.path %>
     </div>
   <% else %>
     <%# The approval before this one, of the lessons asked for together. %>
     <% if flash[:notice] %><p class="web-notice" role="status"><%= flash[:notice] %></p><% end %>
+    <% if flash[:pay_error] %><p class="web-error" role="alert"><%= flash[:pay_error] %></p><% end %>
     <% if @approval.deadline_line %>
       <div class="web-alert" role="alert"><p><%= @approval.deadline_line %></p></div>
     <% end %>
@@ -24,6 +25,7 @@
 
     <% if @approval.reason.nil? %>
       <p><%= @approval.nothing_line %></p>
+      <a class="web-button" href="/home">Your lessons</a>
     <% else %>
       <%# The sentences are the approval's own (Payments::PageBand), which the app's screen reads too. %>
       <section class="web-box" aria-label="Pay">
@@ -32,7 +34,8 @@
         <div id="pay-form" class="web-card-form" hidden></div>
         <noscript><p class="web-hint"><%= Payments::PageBand::NO_SCRIPT %></p></noscript>
         <button type="button" class="web-button" id="pay-start" hidden data-busy="<%= Payments::PageBand::OPENING %>"
-                data-done="<%= Payments::PageBand::CHECKING %>" data-path="<%= request.path %>" data-return="<%= @return_to %>"><%= @approval.button_label %></button>
+                data-done="<%= Payments::PageBand::CHECKING %>" data-path="<%= request.path %>" data-return="<%= @return_to %>"
+                data-shown-cents="<%= @approval.amount_cents %>"><%= @approval.button_label %></button>
         <p class="web-hint"><%= @approval.safe_line %></p>
         <a class="web-keep" href="<%= @return_to %>"><%= Payments::PageBand::NOT_NOW %></a>
       </section>

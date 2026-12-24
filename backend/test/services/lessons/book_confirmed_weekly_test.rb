@@ -158,6 +158,27 @@ module Lessons
       end
     end
 
+    test "a package that renews stays as it is through the coach's holiday, and renews at the week after it" do
+      package = Package.create!(coach_profile: coach, sport: tennis, hours: 5, price_cents: 38_000)
+      give_card(lisa)
+      with_payments do |fake|
+        travel_to(now) { Packages::Buy.new(PackageLink.create!(coach_profile: coach, package: package), lisa, now: now, auto_renew: true).call }
+        fake.captured.clear
+        perform_enqueued_jobs(only: RenewPackageJob) { book }
+        # Away for two of the four weeks made, and for the fifth, which would have taken the last hour.
+        away = { starts_on: Date.new(2026, 12, 30), ends_on: Date.new(2027, 1, 13) }
+        travel_to(now) { Holidays::Set.new(coach, **away, now: now).call }
+        assert_equal 180, left
+        %w[2026-12-17 2026-12-24 2026-12-31].each do |day|
+          perform_enqueued_jobs(only: RenewPackageJob) { run_jobs("#{day} 03:17", ExtendSeriesJob, PackageCreditsJob) }
+          assert_empty fake.captured, day
+        end
+        assert_equal 60, left
+        perform_enqueued_jobs(only: RenewPackageJob) { run_jobs("2027-01-07 03:17", ExtendSeriesJob) }
+        assert_equal [ 38_000 ], fake.captured.map(&:last)
+      end
+    end
+
     test "when the package's renewal is declined, the next week goes to the saved card under the usual hold rules" do
       package = Package.create!(coach_profile: coach, sport: tennis, hours: 2, price_cents: 15_000)
       give_card(lisa)
@@ -208,6 +229,13 @@ module Lessons
                      "Lisa's credit doesn't cover Chloe's lesson on Wed 23 Dec, 8:00 am, and Lisa has no saved card. " \
                      "It was sent to Lisa as a lesson link to accept and pay.", "/lessons/#{second.id}" ],
                    [ message.title, message.body, message.address ]
+
+      told = Notification.where(kind: "lesson_link_sent").sole
+      assert_equal [ lisa, second, series, "student" ], [ told.user, told.lesson, told.recurring_series, told.side ]
+      message = Push::Words.new(told).message
+      assert_equal [ "Daniel sent you a lesson to accept",
+                     "Your credit doesn't cover Chloe's lesson on Wed 23 Dec, 8:00 am, and you have no saved card. " \
+                     "Accept it and pay to keep it.", link.url ], [ message.title, message.body, message.address ]
 
       # Lisa finds it under "Waiting for you" and is reminded of it, as of any lesson link.
       at = t("2026-12-17 09:06")
@@ -283,6 +311,27 @@ module Lessons
         run_jobs("2026-12-23 09:05", CardChargesJob)
         assert_equal [ 8000 ], fake.captured.map(&:last)
       end
+    end
+
+    test "Tom's weekly lesson stays his once Lisa removes him: he still accepts the week that goes out as a link" do
+      CoachStudent.create!(coach_profile: coach, payer: tom, learner: chloe, joined_on: Date.new(2026, 12, 1))
+      GuardianLink.find_or_create_by!(parent: lisa, learner: chloe)
+      GuardianLink.where(parent: tom).update_all(invited_by_id: lisa.id)
+      credit(60, payer: tom)
+      his = { learner_id: chloe.id, payer_id: tom.id }
+      book(student: his)
+      ParentLinks.remove(lisa, chloe, tom.id, now: now)
+      with_payments do
+        run_jobs("2026-12-17 09:05", CardHoldsJob)
+        give_card(tom)
+        at = t("2026-12-18 10:00")
+        link = LessonLink.find_by!(lesson: week("2026-12-23"))
+        assert_equal :confirmed, travel_to(at) { LessonLinks::Confirm.new(link, tom, now: at).call }.status
+      end
+
+      credit(60, payer: tom)
+      assert_nil offer(student: his)
+      assert_equal "not_parent", assert_raises(::Requests::Refused) { book(student: his, starts_at: "2026-12-18T08:00:00+08:00") }.code
     end
 
     test "a week accepted and then left with no hold and no card goes out again through the same link; one whose hold is lost close to the lesson is the coach's to decide" do
@@ -617,7 +666,9 @@ module Lessons
                    offer)
 
       CreditBatch.update_all(minutes: 30)
-      assert_equal({ allowed: false, line: "Lisa has 30 min of tennis credit left, which doesn't cover the first lesson. Send it as a lesson link." }, offer)
+      assert_equal({ allowed: false, line: "Lisa has 30 min of tennis credit left, which doesn't cover the first lesson. Send it as a lesson link.",
+                     price_note: "Lisa sees the price before confirming. The lessons are paid with Lisa's tennis credit, 30 min now, " \
+                                 "then by Lisa's saved card." }, offer)
     end
   end
 end

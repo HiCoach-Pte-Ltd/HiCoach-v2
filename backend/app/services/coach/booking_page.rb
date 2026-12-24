@@ -6,6 +6,8 @@ module Coach
   # list, the website's pages and the app's own top-level routes; a test keeps all three and the phone app's copy in step).
   class BookingPage
     LENGTH = (3..30)
+    # The message a coach sends, before the address. True for a coach new to coaching as for one with students.
+    INVITE_WORDS = "you can now book lessons with me on HiCoach. Pick a time here:".freeze
     RESERVED = %w[
       l p explore admin api up coach coaches help about terms privacy login logout signin signup sign-in sign-up
       book booking bookings lesson lessons package packages invite student students parent parents assets rails
@@ -24,7 +26,7 @@ module Coach
     def call
       url = @coach.booking_page_url
       { slug: @coach.slug, url: url, shown: WebAddress.shown(url),
-        message: "Hi, I've moved my bookings to HiCoach. Book your next lesson with me here: #{WebAddress.shown(url)}",
+        message: "Hi, #{INVITE_WORDS} #{WebAddress.shown(url)}",
         to_book: SetupProgress.new(@coach).to_book }
     end
 
@@ -35,6 +37,7 @@ module Coach
 
       refuse("address_format", "address_ours") if RESERVED.include?(slug)
       refuse("address_format") unless self.class.usable?(slug)
+      BlockedWords.check!(slug, code: "address_format")
       CoachLock.with(@coach) do
         mine = @coach.old_slugs.find_by(slug: slug)
         refuse("address_taken") if !mine && (CoachProfile.exists?(slug: slug) || CoachProfileOldSlug.exists?(slug: slug))

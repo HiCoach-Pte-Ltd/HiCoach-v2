@@ -13,7 +13,7 @@ module Student
 
       def call
         { name: @user.name, card: CardScreen.row(@user), children: children, holidays: holidays, google_calendar: calendar,
-          whatsapp: { label: "WhatsApp", line: WhatsappNumber.display(@user.whatsapp_number) } }
+          whatsapp: { label: "WhatsApp number", line: WhatsappNumber.display(@user.whatsapp_number) } }
       end
 
       private
@@ -25,7 +25,7 @@ module Student
           children: list.map { { id: _1.id, name: _1.name, age_line: ChildrenPage.age_line(_1, @now) } } }
       end
 
-      # The next holiday's dates, "Sat 19 Dec – Sat 2 Jan", or "No holidays set.", as hicoach.app's page says them.
+      # The next holiday's dates, "Sat 19 Dec – Sat 2 Jan", or "No holidays set", as hicoach.app's page says them.
       # api_path: the app's own screen reads it. shortcut: web_url stays until the app's holiday screens ship
       # (A9, 3's screens); then it goes.
       def holidays

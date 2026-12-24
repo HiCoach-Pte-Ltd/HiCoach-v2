@@ -7,7 +7,9 @@
 # - giving: it is being given to them from the waiting list while their card is held
 #   (GroupClasses::GivePlaces). It doesn't take up space either.
 # - cancelled: given up, or never had; cancelled_reason "card" when it was given up because the
-#   payment couldn't be held (GroupClasses::PlaceLost). cancelled_at is empty for one never had.
+#   payment couldn't be held, "out_of_reach" when that was because Airwallex couldn't be reached, "not_approved" when
+#   the payer hadn't approved it with their bank in time
+#   (GroupClasses::PlaceLost). cancelled_at is empty for one never had.
 #
 # A place given up after free cancellation ended (late?) is still paid for (GroupClasses::LateCancel):
 # - late_charge_cents: what it costs, for the whole class. nil when it was given up in time.
@@ -30,7 +32,10 @@ class GroupClassPlace < ApplicationRecord
   include WritesToCalendar
 
   STATUSES = %w[confirmed paying giving cancelled].freeze
-  CANCEL_REASONS = %w[card].freeze
+  # Given up because its payment couldn't be held: the card, Airwallex couldn't be reached to hold it, or the payer hadn't
+  # approved it with their bank in time.
+  LOST = %w[card out_of_reach not_approved].freeze
+  CANCEL_REASONS = LOST
 
   belongs_to :group_class
   delegate :fee, to: :group_class
@@ -40,6 +45,7 @@ class GroupClassPlace < ApplicationRecord
   has_many :coach_earnings, dependent: :nullify
   has_one :unpaid_charge, dependent: :destroy
   has_one :month_share, class_name: "ClassMonthShare", dependent: :nullify
+  has_one :no_show_report, dependent: :destroy
 
   validates :status, inclusion: { in: STATUSES }
   validates :cancelled_reason, inclusion: { in: CANCEL_REASONS }, allow_nil: true
@@ -51,6 +57,8 @@ class GroupClassPlace < ApplicationRecord
   scope :late, -> { where.not(status: "confirmed").where.not(late_charge_cents: nil) }
   # The places that are paid for, and those that set the class size (GroupClasses::Price).
   scope :paid_for, -> { confirmed.or(late) }
+  # Not those whose student reported that the coach didn't show up, once that is accepted (NoShows).
+  scope :not_missed, -> { where.not(id: NoShowReport.for_classes.where(status: "accepted").select(:group_class_place_id)) }
   scope :counted, -> { confirmed.or(late.where(still_counts: [ true, nil ])) }
 
   # The money for it is held on the payer's card.
@@ -68,10 +76,15 @@ class GroupClassPlace < ApplicationRecord
   # Whether it is paid for. In a cancelled class, only the place of the student who started it and
   # cancelled it late (GroupClasses::GiveUp).
   def to_pay?
+    return false if missed_by_coach?
     return late? if group_class.cancelled_reason == "starter"
 
     group_class.status == "open" && (status == "confirmed" || late?)
   end
+
+  # The coach didn't show up, by the student's own report, so it isn't paid for. It still counts towards the class
+  # size: another student's report changes nothing for the others.
+  def missed_by_coach? = status == "confirmed" && (no_show_report&.accepted? || false)
 
   def late? = status != "confirmed" && !late_charge_cents.nil?
   def counts? = status == "confirmed" || (late? && still_counts != false)
@@ -101,7 +114,7 @@ class GroupClassPlace < ApplicationRecord
 
   # HiCoach, not the payer, gives up a place whose payment couldn't be held.
   def record_step(kind)
-    LessonEvent.record!(group_class, kind, user: (payer unless cancelled_reason == "card"),
+    LessonEvent.record!(group_class, kind, user: (payer unless LOST.include?(cancelled_reason)),
                                            data: { learner: learner_id, reason: cancelled_reason, late_charge_cents: late_charge_cents }.compact)
   end
 end

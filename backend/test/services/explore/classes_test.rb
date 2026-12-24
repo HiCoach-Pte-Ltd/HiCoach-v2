@@ -80,4 +80,27 @@ class Explore::ClassesTest < ActiveSupport::TestCase
     assert_equal [ "Full clinic", "Hidden from Priya" ], titles.sort, "signed out, nothing is hidden"
     assert_match(/\AFull/, classes.find { _1.item.title == "Full clinic" }.item.places_line)
   end
+  test "someone a login pays one coach for hides that coach's classes, not another coach's" do
+    ada, ben = make_coach("Ada Low"), make_coach("Ben Tan")
+    kid = Learner.create!(name: "Kid", birth_year: 2016)
+    CoachStudent.create!(coach_profile: ada, payer: users(:priya), learner: kid, joined_on: "2026-01-01")
+    [ make_class(ada, "Ada's"), make_class(ben, "Ben's") ].each { GroupClassHiding.create!(group_class: _1, learner: kid) }
+
+    assert_equal [ "Ben's" ], titles(users(:priya))
+    assert_equal [ "Ada's", "Ben's" ], titles.sort
+  end
+
+  test "each weekly class shows once, with its next week that is still open, unless it is hidden from the login" do
+    coaches = [ make_coach("Ada Low"), make_coach("Ben Tan") ]
+    coaches.each { |coach| make_class(coach, "#{coach.user.name}'s", repeats: true) }
+    ada, ben = coaches.map { _1.group_class_series.sole }
+    ben.group_classes.order(:starts_at).first.update!(status: "cancelled", cancelled_reason: "coach")
+
+    assert_equal [ [ "Ada Low's", "2026-12-16" ], [ "Ben Tan's", "2026-12-23" ] ],
+                 GroupClasses::Listed.classes(coaches, nil, now: NOW).map { [ _1.title, _1.starts_at.to_date.iso8601 ] }
+    assert_equal [ "Every Wednesday, 8:00 am · 1 h" ] * 2, classes.map { _1.item.when_line }
+
+    GroupClassHiding.create!(group_class_series: ada, learner: learners(:priya))
+    assert_equal [ "Ben Tan's" ], titles(users(:priya))
+  end
 end

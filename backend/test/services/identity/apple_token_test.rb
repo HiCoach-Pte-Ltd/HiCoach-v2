@@ -24,11 +24,11 @@ class Identity::AppleTokenTest < ActiveSupport::TestCase
   end
 
   test "accepts a token whose audience is one of APPLE_CLIENT_IDS" do
-    assert_equal({ uid: "a-123", email: "x@privaterelay.appleid.com" }, verify(token))
+    assert_equal({ uid: "a-123", email: "x@privaterelay.appleid.com", client_id: CLIENT_ID }, verify(token))
   end
 
   test "email is nil when Apple leaves it out" do
-    assert_equal({ uid: "a-123", email: nil }, verify(token("email" => nil, "email_verified" => nil)))
+    assert_equal({ uid: "a-123", email: nil, client_id: CLIENT_ID }, verify(token("email" => nil, "email_verified" => nil)))
   end
 
   test "rejects a token whose audience is not in APPLE_CLIENT_IDS" do

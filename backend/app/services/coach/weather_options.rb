@@ -47,23 +47,26 @@ module Coach
         lines: [ credit_line(stop), payment_line, LessonDetailLines::EARNINGS_UNCHANGED ].map { Copy.sentences(_1) } }
     end
 
-    # "30 min played. Marcus gets 30 min of credit to book with you again." A free lesson gives no
+    # "30 min played. Marcus gets 30 min of credit for booked or new lessons with you." A free lesson gives no
     # credit back: "30 min played. The lesson is free, so no credit comes back."
     def credit_line(stop)
       played = stop[:played_minutes].zero? ? "Nothing played." : "#{Copy.duration(stop[:played_minutes])} played."
       return "#{played} The lesson is free, so no credit comes back." if free?
       return "The whole lesson counts as played, so no credit comes back." if stop[:unplayed_minutes].zero?
 
-      "#{played} #{@payer} gets #{Copy.credits(stop[:unplayed_minutes])} to book with you again."
+      "#{played} #{@payer} gets #{Copy.credits(stop[:unplayed_minutes])} for booked or new lessons with you."
     end
 
     def free? = Cancellations::Rules.free?(@lesson)
 
-    # What is paid for the lesson: the card in full, the lesson's credit, or both; nothing when it is free.
+    # What is paid for the lesson: the card in full, the lesson's credit, or both; nothing when it is free or a
+    # promo code paid for all of it.
     def payment_line
       credits = @payment.credit_minutes.positive?
       card = @payment.card_cents.positive?
-      if free? then "#{@payer} isn't charged."
+      if @payment.nothing_to_pay? then "#{@payer} isn't charged."
+      elsif card && @payment.no_card?
+        "#{"The lesson's credit is used. " if credits}#{@payer} owes #{Copy.money(@payment.card_cents)} (no card saved)."
       elsif credits && card then "The lesson's credit is used and #{@payer}'s card is charged in full."
       elsif credits then "The lesson's credit is used."
       else "#{@payer}'s card is charged in full."

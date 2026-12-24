@@ -1,5 +1,7 @@
 import '../../core/api/api_client.dart';
+import '../../core/api/send_once.dart';
 import '../../core/models/json_fields.dart';
+import '../schedule/schedule_models.dart' show ScheduleData;
 import '../setup/setup_models.dart' show ToBook;
 
 /// One of the coach's students, for New lesson's picker
@@ -54,10 +56,60 @@ class StudentOption {
 
 /// The coach's students as the API sends them, matching [name] when it isn't
 /// empty. The name goes in the body, out of the address, which servers log.
-Future<Map<String, dynamic>> findStudents(ApiClient api, String name) =>
-    name.isEmpty
-    ? api.get('/api/v1/coach/students')
-    : api.post('/api/v1/coach/students/search', body: {'query': name});
+/// [forLesson] leaves out who a lesson can't be sent to.
+Future<Map<String, dynamic>> findStudents(
+  ApiClient api,
+  String name, {
+  bool forLesson = false,
+}) => name.isEmpty
+    ? api.get(
+        '/api/v1/coach/students',
+        query: forLesson ? {'for_lesson': 'true'} : null,
+      )
+    : api.post(
+        '/api/v1/coach/students/search',
+        body: {'query': name, if (forLesson) 'for_lesson': true},
+        asks: true,
+      );
+
+/// How many of the coach's students a form lists before they search.
+const studentsShown = 8;
+
+/// Under a search for one of the coach's people that finds nobody. Every such
+/// search looks at the students' names and at those of the parents who pay.
+const noStudentFound = 'No student or parent with that name.';
+
+/// What the list of students leaves unsaid: that nobody matches the [name]
+/// typed, or that only the first [studentsShown] of the [found] are on show.
+/// Null when the list speaks for itself. No total: the API sends 50 at most.
+String? studentListLine({required int found, required String name}) {
+  final searched = name.trim().isNotEmpty;
+  if (found == 0) return searched ? noStudentFound : null;
+  if (found <= studentsShown) return null;
+  return searched
+      ? 'Showing the first $studentsShown. Type more of the name to find the '
+            'rest.'
+      : 'Showing the first $studentsShown. Search by name to find the rest.';
+}
+
+/// The ids of what the coach's schedule has at [startsAt] (as the form sends
+/// it), of the kind [pick] takes: whether a lesson link or a class whose
+/// answer was lost was made ([SendOnce]).
+Future<Set<String>> scheduledAt(
+  ApiClient api,
+  String startsAt,
+  Iterable<(String id, DateTime startsAt)> Function(ScheduleData schedule) pick,
+) async {
+  final day = startsAt.substring(0, 10);
+  final schedule = ScheduleData.fromJson(
+    await api.get('/api/v1/coach/schedule', query: {'from': day, 'to': day}),
+  );
+  final at = DateTime.parse(startsAt);
+  return {
+    for (final (id, starts) in pick(schedule))
+      if (starts.isAtSameMomentAs(at)) id,
+  };
+}
 
 /// What `GET /api/v1/coach/lesson_links/check` says about a time.
 class LinkCheck {
@@ -68,6 +120,7 @@ class LinkCheck {
     required this.priceLine,
     required this.hourlyRateCents,
     required this.usualHourlyRateCents,
+    this.pickStart = false,
     this.confirm,
   });
 
@@ -78,6 +131,9 @@ class LinkCheck {
   /// "S$80".
   final String price;
   final String priceLine;
+
+  /// [priceLine] sends the coach to pick where their trips start.
+  final bool pickStart;
 
   /// The rate [price] is at: the one sent for this link, or the coach's.
   final int hourlyRateCents;
@@ -96,6 +152,7 @@ class LinkCheck {
       warnings: jsonStrings(j, 'warnings'),
       price: jsonString(j, 'price'),
       priceLine: jsonString(j, 'price_line'),
+      pickStart: j['price_line_opens'] == 'trips_start',
       hourlyRateCents: jsonInt(j, 'hourly_rate_cents'),
       usualHourlyRateCents: jsonInt(j, 'usual_hourly_rate_cents'),
       // Read only when sent, so a response from before it existed still loads.
@@ -130,9 +187,12 @@ class ConfirmOffer {
   final String? question;
   final List<String> lines;
 
-  /// The form's heading and the note under its price, which then speak of
-  /// sending it and of booking it as confirmed. Sent only when [allowed].
+  /// The form's heading, which then speaks of sending it and of booking it as
+  /// confirmed. Sent only when [allowed].
   final String? heading;
+
+  /// The note under the price: what the credit pays for, both ways when
+  /// [allowed]. Null when the student can't be booked in right now.
   final String? priceNote;
 
   factory ConfirmOffer.fromJson(Map<String, dynamic> j) {
@@ -144,7 +204,9 @@ class ConfirmOffer {
       question: allowed ? jsonString(j, 'question') : null,
       lines: allowed ? jsonStrings(j, 'lines') : const [],
       heading: allowed ? jsonString(j, 'heading') : null,
-      priceNote: allowed ? jsonString(j, 'price_note') : null,
+      priceNote: j.containsKey('price_note')
+          ? jsonString(j, 'price_note')
+          : null,
     );
   }
 }

@@ -28,8 +28,8 @@ class GroupClasses::LateCancelTest < ActiveSupport::TestCase
     travel_to(at) { GroupClasses::Join.new(group_class, users(user), now: at, **who).call }
   end
 
-  def leave(group_class, user, at:, learner: user)
-    GroupClasses::Leave.new(group_class, users(user), learner_id: learners(learner).id, scope: "this_class", now: at).call
+  def leave(group_class, user, at:, learner: user, scope: "this_class")
+    GroupClasses::Leave.new(group_class, users(user), learner_id: learners(learner).id, scope: scope, now: at).call
   end
 
   def answer(group_class, learner, counts:, at: late)
@@ -172,6 +172,18 @@ class GroupClasses::LateCancelTest < ActiveSupport::TestCase
     end
   end
 
+  test "Priya and then Marcus cancel late and one person joins: only Priya, who left first, pays nothing" do
+    with_payments do
+      group_class = class_priya_left(capacity: 3, rates: [ { students: 2, hourly_rate_cents: 6000 }, { students: 3, hourly_rate_cents: 5000 } ])
+      leave(group_class, :marcus, at: late + 5.minutes)
+      join(group_class, :lisa, at: late + 10.minutes)
+      assert_equal [ 1, 0 ], [ told(:priya, "class_place_taken").count, told(:marcus, "class_place_taken").count ]
+
+      run_job(t("2026-12-16 09:00"))
+      assert_equal({ "Marcus Tan" => 5000, "Priya Lim" => 0, "Sarah Koh" => 5000 }, charged(group_class).slice("Marcus Tan", "Priya Lim", "Sarah Koh"))
+    end
+  end
+
   test "with a place to spare, someone joining doesn't take Priya's: four pay the rate for four" do
     with_payments do
       group_class = class_priya_left
@@ -257,6 +269,10 @@ class GroupClasses::LateCancelTest < ActiveSupport::TestCase
       StudentHolidays::Set.new(users(:priya), learners: [ learners(:priya) ], starts_on: Date.new(2026, 12, 16), ends_on: Date.new(2026, 12, 17),
                                               now: late).call
       assert_equal 5000, place_of(group_class, :priya).late_charge_cents
+
+      StudentHolidays::Set.new(coach.user, learners: [ learners(:marcus) ], starts_on: Date.new(2026, 12, 16), ends_on: Date.new(2026, 12, 17),
+                                           now: late, coach: coach).call
+      assert_equal [ "cancelled", nil ], place_of(group_class, :marcus).then { [ _1.status, _1.late_charge_cents ] }
     end
   end
 
@@ -274,6 +290,36 @@ class GroupClasses::LateCancelTest < ActiveSupport::TestCase
       assert_equal [ [ group_class, 4720 * 3 ] ], expected.call
       answer(group_class, :priya, counts: false)
       assert_equal [ [ group_class, 4720 + (5684 * 2) ] ], expected.call
+    end
+  end
+
+  test "from a later week's page the entire series says which week it starts with, and what that week costs" do
+    with_payments do
+      first = make_class(repeats: true)
+      join(first, :marcus)
+      join(first, :priya)
+      third = first.group_class_series.group_classes.order(:starts_at).third
+      asked = lambda do |at|
+        page = GroupClasses::Page.new(third.reload, users(:marcus), now: at)
+        learner = page.my_learners.sole
+        [ learner.note, learner.cost, page.leave_line(learner) ]
+      end
+
+      assert_equal [ "Just this class is Wed 30 Dec. The entire series is every Wednesday from Wed 16 Dec.", nil,
+                     "You aren't charged for cancelling. Daniel is told." ], asked.(now)
+      assert_equal [ "Just this class is Wed 30 Dec. The entire series is every Wednesday from Wed 16 Dec.",
+                     "Cancelling just this class is free. The entire series isn't: it's less than 24 hours before the class, " \
+                     "so you pay S$60 for the place on Wed 16 Dec.", "Daniel is told." ], asked.(late)
+
+      leave(third, :marcus, at: late)
+      assert_equal [ "You have already cancelled Wed 30 Dec. The entire series starts on Wed 16 Dec.",
+                     "It's less than 24 hours before the class, so you pay S$60 for the place on Wed 16 Dec.", "Daniel is told." ], asked.(late)
+
+      leave(third, :marcus, at: late, scope: "every_week")
+      assert_equal 6000, place_of(first, :marcus).late_charge_cents
+      assert_equal [ first.id, "2026-12-16T08:00:00+08:00", true, 6000 ],
+                   told(:daniel, "class_left").order(:created_at, :id).last.data.values_at("group_class_id", "starts_at", "every_week", "late_charge_cents")
+      assert_equal [ 0, nil ], [ GroupClassPlace.confirmed.where(learner: learners(:marcus)).count, place_of(third, :marcus).late_charge_cents ]
     end
   end
 end

@@ -64,11 +64,13 @@ module Lessons
     # time that can't be had, or a student with no credit in the sport). Otherwise { allowed: true,
     # button:, line:, question:, lines:, heading:, price_note: } with the words of the button, the sheet
     # that asks first, and the form's heading and price note, which then speak of both ways; or
-    # { allowed: false, line: } with why it goes out as a lesson link.
+    # { allowed: false, line:, price_note: } with why it goes out as a lesson link, and that the credit pays
+    # for it then too (price_note left out for someone who can't be booked in right now).
     def self.offer(coach, params, now:)
       given = params[:student] || {}
       pair = coach.coach_students.includes(:learner, :payer).find_by(learner_id: given[:learner_id].to_s, payer_id: given[:payer_id].to_s)
-      return if pair.nil? || [ pair.payer, pair.learner.user ].compact.any? { Identity::Access.refused?(_1) }
+      return if pair.nil? || [ pair.payer, pair.learner.user ].compact.any? { Identity::Access.refused?(_1) } ||
+                Children.acting([ pair ]).empty?
 
       form = LessonLinks::Form.new(coach, params, now: now, time_only: true)
       student_picks = params[:place_chosen_by] == "student"
@@ -76,12 +78,13 @@ module Lessons
       asked = Asked.new(learner: pair.learner, payer: pair.payer, sport: form.sport, starts_at: form.starts_at,
                         minutes: form.duration_minutes, repeats: form.repeats, student_picks: student_picks,
                         quote: Surcharges.quote(coach, place))
-      return if credit(coach, asked, now).none?
+      balance = credit(coach, asked, now)
+      return if balance.none?
 
       why = why_not(coach, asked, now: now)
-      return { allowed: false, line: why.last } if why
+      return { allowed: false, line: why.last, price_note: sent_note(asked, balance, why.first) }.compact if why
 
-      offer = asked.repeats ? weekly_words(asked, credit(coach, asked, now)) : words(asked)
+      offer = asked.repeats ? weekly_words(asked, balance) : words(asked)
       declines = Copy.declines(asking(coach, form, now), "lesson", "Booking it")
       offer.merge(lines: [ *offer[:lines], declines ].compact)
     end
@@ -107,7 +110,7 @@ module Lessons
         heading: "Send a lesson or book it as confirmed",
         price_note: "If you send it, #{name} sees the price before confirming. If you book it as confirmed, it is paid with #{paid}.",
         lines: [ "Only do this if #{name} has agreed to it. #{name} isn't asked to accept.",
-                 "It is paid with #{paid}. No card is charged.",
+                 "It is paid with #{paid}. No card is charged for the lesson.",
                  "#{name} is told now and can cancel free for #{FREE_FOR.in_hours.to_i} hours. After that, your usual cancellation rules apply." ] }
     end
 
@@ -128,7 +131,27 @@ module Lessons
                  "that lesson goes to #{name} as a lesson link to accept and pay, and you are told.",
                  "#{name} is told now and can cancel free for #{FREE_FOR.in_hours.to_i} hours. After that, your usual cancellation rules apply." ] }
     end
-    private_class_method :asking, :words, :weekly_words
+
+    # Under the price of a lesson that can only be sent: what credit pays for once it is accepted (Lessons::Payment:
+    # credit first, then the card, which always pays a distance charge).
+    def self.sent_note(asked, balance, code)
+      return if %w[confirm_away confirm_unavailable].include?(code)
+
+      name = Copy.first_name(asked.payer.name)
+      credit = "#{name}'s #{asked.sport.name.downcase} credit"
+      paid = if asked.repeats
+        "The lessons are paid with #{credit}, #{Copy.duration(balance.minutes)} now, then by #{name}'s saved card." \
+          "#{" The card pays each lesson's distance charge." if asked.quote.cents.positive?}"
+      else
+        minutes = [ balance.minutes, asked.minutes ].min
+        by_card = if minutes < asked.minutes then ", then by card"
+        elsif asked.quote.cents.positive? then ", and the distance charge by card"
+        end
+        "It is paid with #{Copy.duration(minutes)} of #{credit}#{by_card}."
+      end
+      "#{name} sees the price before confirming. #{paid}"
+    end
+    private_class_method :asking, :words, :weekly_words, :sent_note
 
     # Why the lesson can't be booked as confirmed, [code, sentence], or nil when it can. The time
     # itself is TimeCheck's. A weekly lesson is asked about its first lesson.

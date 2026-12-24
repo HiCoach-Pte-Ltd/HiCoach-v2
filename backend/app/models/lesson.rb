@@ -48,6 +48,8 @@ class Lesson < ApplicationRecord
   # The promo code it was booked with, which stays on it (rule 15), and the payer's use of that code.
   belongs_to :promo_code, optional: true
   has_one :promo_code_use, dependent: :destroy
+  # The most one of HiCoach's codes takes off it. Empty on a lesson booked before there was a most: it has none.
+  attribute :promo_most_cents, default: -> { PromoCodes::HICOACH_MOST_CENTS }
   # The credit the lesson takes, and the credit given back for it (Credits::Settle).
   has_many :credit_uses, dependent: :destroy
   has_many :credit_batches, dependent: :nullify
@@ -69,12 +71,17 @@ class Lesson < ApplicationRecord
   validates :series_usual_starts_at, presence: true, if: :recurring_series_id?
   validate :ends_after_start
 
+  # The lessons of weekly weeks that are back on after a holiday: the one cancelled, or the one made since.
+  def self.back_on(weeks) = weeks.filter_map { _1.lesson || find_by(recurring_series: _1.series, starts_at: _1.starts_at, status: "confirmed") }
+
   # A lesson that is booked, moved, finished, cancelled or declined takes, keeps or gives back its
   # credit (Credits::Settle).
   after_save :settle_credit, if: -> { saved_change_to_status? || saved_change_to_starts_at? || saved_change_to_ends_at? }
   # Declined, or cancelled free: the use of its promo code is given back (PromoCodes::Uses).
   after_save -> { PromoCodes::Uses.settle(self) }, if: :saved_change_to_status?
   after_save -> { PromoCodes::HicoachPays.settle(self) }, if: :saved_change_to_status?
+  # Who asked for it, when that isn't the one who pays (SkippedWeeks::Ask); kept in its history.
+  attr_writer :asked_by
   # Its history, for the admin panel (LessonEvent). Cancellations record their own step.
   has_many :events, -> { in_order }, class_name: "LessonEvent", dependent: :delete_all
   after_create do
@@ -87,6 +94,10 @@ class Lesson < ApplicationRecord
   scope :completed, -> { where(status: "completed") }
   scope :cancelled_or_declined, -> { where(status: %w[cancelled declined]) }
   scope :waiting_for_coach, -> { where(status: "waiting_for_coach") }
+  # The old app took the money and the coach didn't show up: HiCoach's staff give it back in Stripe, by hand.
+  # shortcut: nothing records that it is given back, so it stays on their list; add a mark if there are ever more
+  # than a few (only a lesson under way at the move can get here).
+  scope :old_app_to_give_back, -> { where(paid_in_old_app: true, status: "cancelled").joins(:cancellation).where(cancellations: { reason: "coach_no_show" }) }
   # Requests the coach has left for as long as a chat may go unanswered: the admin panel's "not answering"
   # list. A weekly lesson counts once, by its first week.
   scope :request_not_answered, ->(now) do
@@ -101,8 +112,10 @@ class Lesson < ApplicationRecord
   # original_starts_at is set only the first time; every move is counted. A series lesson keeps its
   # series_usual_starts_at (the week it belongs to). The row is locked and
   # read again first, so two moves at once cannot both start from the same old time.
-  def move_to!(new_starts_at, new_ends_at)
+  # by: whose answer or change moves it, for the lesson's history.
+  def move_to!(new_starts_at, new_ends_at, by: nil)
     with_lock do
+      @moved_by = by
       update!(starts_at: new_starts_at,
               ends_at: new_ends_at,
               original_starts_at: original_starts_at || starts_at,
@@ -137,6 +150,9 @@ class Lesson < ApplicationRecord
   end
 
   def several_times? = booking_times.size > 1
+
+  # Nobody answered the request or the lesson link in time, so it was never booked.
+  def expired? = status == "cancelled" && LessonEvent::CANCELLATION_KINDS[cancellation&.reason] == "expired"
 
   # HiCoach decided a disagreement about it for the student: what went back is what it decided.
   def refunded_by_hicoach? = disagreement&.refunded? || false
@@ -181,14 +197,14 @@ class Lesson < ApplicationRecord
     end
     return unless saved_change_to_starts_at? && status != "cancelled"
 
-    LessonEvent.record!(self, "moved", data: { from: starts_at_before_last_save.iso8601, to: starts_at.iso8601 })
+    LessonEvent.record!(self, "moved", user: @moved_by, data: { from: starts_at_before_last_save.iso8601, to: starts_at.iso8601 })
   end
 
   # Who made a lesson made in its status: the payer asked for a booking; the coach sent a link, or
   # booked it as confirmed.
   def maker
     case status
-    when "waiting_for_coach" then payer
+    when "waiting_for_coach" then @asked_by || payer
     when "waiting_for_student" then coach_profile.user
     when "confirmed" then (coach_profile.user if created_via == "coach_confirmed")
     end

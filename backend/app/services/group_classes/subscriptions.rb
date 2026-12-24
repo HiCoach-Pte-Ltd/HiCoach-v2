@@ -6,14 +6,15 @@ module GroupClasses
   # - A month already paid runs to its end: the place is the student's, and once a class is over the
   #   coach receives the student's share of it (class_month), whether or not the student came and
   #   whatever the weather did.
-  # - A class the coach cancelled goes back to the student's card.
+  # - A class the coach cancelled, or didn't show up for (NoShows), goes back to the student's card.
   # - A month that was still to be paid is dropped, with nothing taken.
   # - From then on the student keeps the place and pays for each class, like everyone else: a place
   #   that no paid month covers is held and charged as any other (to_per_class). The payer is told once,
   #   3 days before the first of those holds (tell_before_first_hold).
   # - Someone who cancelled the entire series leaves after the last day paid for.
   #
-  # What Airwallex can't be reached for is left for the next run.
+  # What Airwallex can't be reached for is left for the next run. So is a month, a share or a student that fails for a
+  # reason nobody expected, which is reported; the rest still go on.
   #
   # shortcut: runs out what existed at the change, delete with the class_months tables once no paid
   # month has a class to come and no share waits to go back.
@@ -30,6 +31,12 @@ module GroupClasses
       ids = shares.ids
       shares.update_all(status: "back", updated_at: now)
       ClassMonthShare.of_paid_months.where(id: ids).group("class_months.payer_id").sum(:cents)
+    end
+
+    # The same for one student whose report that the coach didn't show up is accepted (NoShows::Answer).
+    def self.give_back_missed(place, now:)
+      share = ClassMonthShare.kept.of_paid_months.where(group_class: place.group_class, class_months: { learner_id: place.learner_id })
+      ClassMonthShare.where(id: share.ids).update_all(status: "back", updated_at: now) if place.monthly
     end
 
     # A student with a paid month cancels the entire series: they keep their place up to the end of the month they have paid
@@ -57,7 +64,12 @@ module GroupClasses
     def initialize(now:)
       @now = now
       @today = now.in_time_zone.to_date
+      @left = [] # months that failed in this run: nothing more is done with them, or with their student's places
+      @untold = Set.new
     end
+
+    # Whether the payer of this place should have been told of its hold in this run and wasn't: nothing is held before that.
+    def untold?(place) = @untold.include?([ place.group_class.group_class_series_id, place.learner_id ])
 
     def call
       end_stopped
@@ -85,6 +97,9 @@ module GroupClasses
           place = first_to_hold(member.reload)
           tell_of_hold(member, place) if place && !told_of_hold?(member)
         end
+      rescue StandardError => e
+        @untold << [ member.group_class_series_id, member.learner_id ]
+        Rails.error.report(e, handled: true, context: { not_told_of_first_hold: "User #{member.payer_id}" })
       end
     end
 
@@ -128,7 +143,11 @@ module GroupClasses
     end
 
     def end_stopped
-      GroupClassMember.confirmed.where(leaves_on: ...@today).find_each { _1.update!(status: "cancelled", cancelled_at: @now) }
+      GroupClassMember.confirmed.where(leaves_on: ...@today).find_each do |member|
+        member.update!(status: "cancelled", cancelled_at: @now)
+      rescue StandardError => e
+        Rails.error.report(e, handled: true, context: { stopped_member_not_ended: "User #{member.payer_id}" })
+      end
     end
 
     # Payments left unfinished: the student closed the page after their bank approved, or an answer
@@ -136,36 +155,44 @@ module GroupClasses
     def settle_open
       ClassMonth.open.where.not(intent_id: nil).find_each do |month|
         trying("month #{month.id} not settled") { PayMonth.settle(month, now: @now) }
+      rescue StandardError => e
+        leave(month, e)
       end
-      ClassMonth.open.where(joining: true, updated_at: ..(@now - CardHoldsJob::LEFT_BEHIND_AFTER)).find_each do |month|
+      ClassMonth.open.where(joining: true, updated_at: ..(@now - CardHoldsJob::LEFT_BEHIND_AFTER)).where.not(id: @left.map(&:id)).find_each do |month|
         locked(month) { PayMonth.fail!(month, "abandoned") if month.reload.open? }
+      rescue StandardError => e
+        leave(month, e)
       end
     end
 
     # A month taken on the 1st that wasn't paid: nothing is taken for it now, and its payment is let go.
     def drop_unpaid
-      ClassMonth.open.where(joining: false).find_each do |month|
+      ClassMonth.open.where(joining: false).where.not(id: @left.map(&:id)).find_each do |month|
         locked(month) { PayMonth.fail!(month, "monthly_ended") if month.reload.open? }
+      rescue StandardError => e
+        leave(month, e)
       end
     end
 
     # A place that no paid month covers is paid for as any other, so ClassPaymentsJob holds and charges
     # it. Once their paid month is over the student is in the class like everyone else.
+    # Not a student whose month failed in this run: whether they paid for it isn't known.
     def to_per_class
+      unsure = @left.map(&:learner_id)
       covered = ClassMonthShare.of_paid_months.where("class_month_shares.group_class_id = group_class_places.group_class_id " \
                                                      "AND class_months.learner_id = group_class_places.learner_id")
-      GroupClassPlace.confirmed.where(monthly: true).where(covered.arel.exists.not)
+      GroupClassPlace.confirmed.where(monthly: true).where.not(learner_id: unsure).where(covered.arel.exists.not)
                      .where(group_class_id: GroupClass.where(status: "open").where("starts_at > ?", @now).select(:id))
                      .update_all(monthly: false, updated_at: @now)
       paid = ClassMonth.paid.where(month: @today.beginning_of_month..)
                        .where("class_months.group_class_series_id = group_class_members.group_class_series_id " \
                               "AND class_months.learner_id = group_class_members.learner_id")
-      GroupClassMember.monthly.where(leaves_on: nil).where(paid.arel.exists.not).update_all(pays_monthly: false, updated_at: @now)
+      GroupClassMember.monthly.where(leaves_on: nil).where.not(learner_id: unsure).where(paid.arel.exists.not).update_all(pays_monthly: false, updated_at: @now)
     end
 
     def earn
       over = GroupClass.where(ends_at: ..@now).where("group_classes.status = 'open' OR group_classes.cancelled_reason = 'weather'")
-      ClassMonthShare.kept.of_paid_months.where(group_class: over).find_each do |share|
+      ClassMonthShare.kept.of_paid_months.where(group_class: over).where(no_show_waits.arel.exists.not).find_each do |share|
         share.with_lock do
           next unless share.status == "kept"
 
@@ -175,7 +202,16 @@ module GroupClasses
           end
           share.update!(status: "earned")
         end
+      rescue StandardError => e
+        Rails.error.report(e, handled: true, context: { month_share_not_paid_to_coach: "month #{share.class_month_id}" })
       end
+    end
+
+    # A report that the coach didn't show up decides whose the share is.
+    def no_show_waits
+      GroupClassPlace.confirmed.where(id: NoShowReport.waiting.for_classes.select(:group_class_place_id))
+                     .where("group_class_places.group_class_id = class_month_shares.group_class_id " \
+                            "AND group_class_places.learner_id = class_months.learner_id")
     end
 
     def send_back
@@ -184,6 +220,8 @@ module GroupClasses
       end
       waiting.each do |(series, learner, payer), shares|
         CoachLock.with(series.coach_profile) { refund(series, learner, payer, shares.map(&:id)) }
+      rescue StandardError => e
+        Rails.error.report(e, handled: true, context: { month_shares_not_sent_back: "month #{shares.first.class_month_id}" })
       end
       CardRefundsJob.perform_later if CardRefund.where(status: "starting").where.not(class_month_id: nil).exists?
     end
@@ -203,10 +241,16 @@ module GroupClasses
 
     def locked(month, &) = CoachLock.with(month.coach_profile, &)
 
+    def leave(month, error)
+      @left << month
+      Rails.error.report(error, handled: true, context: { class_month_not_finished: "month #{month.id}" })
+    end
+
     def trying(what)
       yield
     rescue Payments::Unavailable => e
       Rails.logger.warn("Subscriptions: #{what}: #{e.message}")
+      KeepsFailures.not_done(what, e)
       nil
     end
   end

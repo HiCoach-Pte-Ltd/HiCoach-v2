@@ -22,7 +22,8 @@
       <section class="web-box" aria-labelledby="calendar-state">
         <h2 class="web-box-title web-calendar-state" id="calendar-state"><%= icon(:check) %><span><%= @page.connected_line %></span></h2>
         <p><%= @page.keep_line %></p>
-        <p class="web-hint"><%= @page.apple_line %> <a class="web-change-link" href="<%= Student::CalendarPage::APPLE_SYNC %>" rel="noopener"><%= @page.apple_link_label %></a></p>
+        <p class="web-hint"><%= @page.apple_line %></p>
+        <a class="web-change-link" href="<%= Student::CalendarPage::APPLE_SYNC %>" rel="noopener"><%= @page.apple_link_label %></a>
       </section>
       <%= form_with url: Student::CalendarPage::DISCONNECT_PATH, method: :post, class: "web-box" do %>
         <p><%= @page.disconnect_line %></p>

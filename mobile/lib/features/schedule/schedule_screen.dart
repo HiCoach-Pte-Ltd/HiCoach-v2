@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -12,10 +14,13 @@ import '../../core/api/api_error.dart';
 import '../../core/layout/wide_layout.dart';
 import '../../core/offline/last_loaded.dart';
 import '../../core/widgets/whole_text.dart';
+import '../../core/widgets/ink_band.dart';
 import '../../core/widgets/last_updated_strip.dart';
 import '../../core/widgets/new_lesson_button.dart';
 import '../../core/widgets/segmented_control.dart';
 import '../../core/widgets/tab_bar.dart';
+import '../../core/widgets/settling.dart';
+import '../../core/widgets/waiting.dart';
 import 'day_view.dart';
 import 'lesson_list_view.dart';
 import 'requests_view.dart';
@@ -102,9 +107,10 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
         builder: (context, box) => Column(
           children: [
             // With large text on a small phone the header alone could fill
-            // the screen: it keeps to half and scrolls inside that.
+            // the screen: it keeps to three fifths, which holds all of it at
+            // the usual text size, and scrolls inside that.
             ConstrainedBox(
-              constraints: BoxConstraints(maxHeight: box.maxHeight / 2),
+              constraints: BoxConstraints(maxHeight: box.maxHeight * 0.6),
               child: SingleChildScrollView(
                 primary: false,
                 child: _Header(
@@ -128,14 +134,14 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                 color: c.emerald700,
                 backgroundColor: c.paper,
                 onRefresh: _reload,
-                child: _body(today),
+                child: HcSettling(
+                  shown: ref.watch(scheduleOfflineSinceProvider) != null,
+                  child: _body(today),
+                ),
               ),
             ),
           ],
         ),
-      ),
-      floatingActionButton: const NewLessonButton(
-        tabIndex: HcTabBar.scheduleIndex,
       ),
       bottomNavigationBar: HcTabBar(
         currentIndex: HcTabBar.scheduleIndex,
@@ -194,6 +200,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
     builder: (state) => LessonListView(
       kind: kind,
       state: state,
+      now: ref.watch(clockProvider)(),
       onMore: () => ref.read(lessonListProvider(kind).notifier).loadMore(),
     ),
   );
@@ -258,9 +265,7 @@ class _Loaded<T> extends StatelessWidget {
         ),
       );
     }
-    return Center(
-      child: CircularProgressIndicator(color: context.colors.emerald700),
-    );
+    return const Center(child: HcWaiting());
   }
 }
 
@@ -284,26 +289,17 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     // The screen's dark area (docs/brand.md, "One dark area per screen").
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.fromLTRB(
-        HiCoachShape.space20,
-        MediaQuery.paddingOf(context).top + HiCoachShape.space16,
-        HiCoachShape.space20,
-        HiCoachShape.space16,
-      ),
-      decoration: BoxDecoration(
-        color: c.ink,
-        borderRadius: const BorderRadius.vertical(
-          bottom: Radius.circular(HiCoachShape.radiusLg),
-        ),
+    return HcInkBand(
+      padding: const EdgeInsets.symmetric(
+        horizontal: HiCoachShape.space20,
+        vertical: HiCoachShape.space16,
       ),
       child: HcLayout.wideOf(context)
           ? _wide(context)
           : _column(
               Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: HiCoachShape.space12,
                 children: [
                   // With large text Day and Week go under the title, which
@@ -328,6 +324,7 @@ class _Header extends StatelessWidget {
                         SizedBox(width: 144, child: _views()),
                       ],
                     ),
+                  const NewLessonButton(tabIndex: HcTabBar.scheduleIndex),
                   HcSegmentedControl(
                     segments: [
                       HcSegment(
@@ -348,16 +345,23 @@ class _Header extends StatelessWidget {
     );
   }
 
-  /// On a computer: the title, then both switches, on one line.
+  /// On a computer: the title, then both switches, on one line. Beside the
+  /// menu on an upright 13-inch iPad the filters take half, or the title had
+  /// no room for its words.
   Widget _wide(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(child: _title(context)),
-        const SizedBox(width: HiCoachShape.space16),
-        SizedBox(width: 480, child: _filters()),
-        const SizedBox(width: HiCoachShape.space12),
-        SizedBox(width: 144, child: _views()),
-      ],
+    return LayoutBuilder(
+      builder: (context, constraints) => Row(
+        children: [
+          Expanded(child: _title(context)),
+          const SizedBox(width: HiCoachShape.space16),
+          SizedBox(
+            width: math.min(480, constraints.maxWidth / 2),
+            child: _filters(),
+          ),
+          const SizedBox(width: HiCoachShape.space12),
+          SizedBox(width: 144, child: _views()),
+        ],
+      ),
     );
   }
 

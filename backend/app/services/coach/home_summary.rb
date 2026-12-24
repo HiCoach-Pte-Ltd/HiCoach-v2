@@ -3,7 +3,6 @@ module Coach
   class HomeSummary
     TODAY_STATUSES = %w[confirmed completed waiting_for_student].freeze
     NEXT_STATUSES = %w[confirmed waiting_for_student].freeze
-    SATURDAY = 6 # Date#cwday, Monday = 1
 
     def initialize(coach_profile, now: Time.current)
       @coach = coach_profile
@@ -12,9 +11,9 @@ module Coach
 
     def call
       {
-        coach: { first_name: @coach.user.name.split.first, photo_url: @coach.photo_link },
+        coach: { first_name: Copy.first_name(@coach.user.name), photo_url: @coach.photo_link },
         today: { date: today.iso8601, lessons: LessonCard.for_list(todays_lessons.to_a, now: @now),
-                 group_classes: GroupClasses::Card.between(@coach, day_start, day_start + 1.day, now: @now),
+                 group_classes: GroupClasses::Card.between(@coach, today_from, day_start + 1.day, now: @now),
                  next_lesson: next_lesson_card, next_class: next_class_card },
         money: money,
         month: month,
@@ -38,7 +37,7 @@ module Coach
     # pending beside it. can_withdraw is false when there is nothing to withdraw, so Home drops its
     # Withdraw prompt (issue #249).
     def money
-      withdraw_on = today + ((SATURDAY - today.cwday) % 7)
+      withdraw_on = Wallet.withdraw_on(@now)
       available = Wallet.available_cents(@coach, @now)
       {
         wallet_cents: available,
@@ -55,15 +54,18 @@ module Coach
         name: @now.strftime("%B"),
         earned_cents: earned_cents,
         booked_cents: booked_cents,
-        best_month_cents: best_month_cents
+        best_month_cents: best_month_cents,
+        # Their months in the old app aren't in it, and the app says so.
+        best_since_moving: !moved_on.nil?,
+        # In the month of the move: "Month to date" is only what they earned since.
+        old_app_line: (MoneyPage::OLD_APP_LINE if moved_on && month_start.to_date < moved_on)
       }
     end
 
-    # Earnings of every source that reached the wallet this calendar month (Singapore), by when
-    # they were earned. null for a coach who has never earned, so the app shows no figure, not S$0.
+    # Earnings of every source that count in this calendar month (Singapore; CoachEarning::COUNTS_AT). null for a coach who has never earned, so the app shows no figure, not S$0.
     def earned_cents
       return nil unless @coach.coach_earnings.exists?
-      @coach.coach_earnings.where(earned_at: month_start...(month_start + 1.month)).sum(:amount_cents)
+      @coach.coach_earnings.counted_in(month_start...(month_start + 1.month)).sum(:amount_cents)
     end
 
     # What the lessons and classes still to come this month would pay (ExpectedEarnings).
@@ -73,10 +75,12 @@ module Coach
 
     # The highest total of any earlier calendar month (Singapore); null when none has earnings.
     def best_month_cents
-      @coach.coach_earnings.where(earned_at: ...month_start)
-            .group(Arel.sql("date_trunc('month', earned_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Singapore')"))
+      @coach.coach_earnings.counted_in(...month_start)
+            .group(Arel.sql("date_trunc('month', #{CoachEarning::COUNTS_AT_LOCAL})"))
             .sum(:amount_cents).values.max
     end
+
+    def moved_on = defined?(@moved_on) ? @moved_on : @moved_on = @coach.moved_on
 
     def month_start
       @now.beginning_of_month
@@ -86,9 +90,17 @@ module Coach
       @now.beginning_of_day
     end
 
+    # Where today's list starts: midnight, or the start of what is still going from the evening before (11:30 pm to
+    # 12:30 am), so the lesson being taught doesn't leave Home at midnight.
+    def today_from
+      @today_from ||= [ Lesson.where(coach_profile: @coach, status: "confirmed"), @coach.group_classes.with_students ]
+                      .filter_map { _1.where(starts_at: (day_start - 1.day)...day_start).where("ends_at > ?", @now).minimum(:starts_at) }
+                      .min || day_start
+    end
+
     def todays_lessons
       Lesson.where(coach_profile: @coach, status: TODAY_STATUSES)
-            .between(@now.beginning_of_day, @now.beginning_of_day + 1.day)
+            .between(today_from, day_start + 1.day)
             .includes(:learner, :payer, :recurring_series, :cancellation, :weather_report, :reschedule_requests)
             .order(:starts_at)
     end

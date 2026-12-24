@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -10,7 +12,9 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
+import '../../core/models/short_name.dart';
 import '../../core/widgets/hc_text_field.dart';
+import '../../core/widgets/page_band.dart';
 import '../../core/widgets/radio_row.dart';
 import '../../core/widgets/refusal.dart';
 import '../links/link_form_widgets.dart';
@@ -20,9 +24,6 @@ import '../settings/rates_screen.dart' show SettingsPage;
 import '../setup/setup_scaffold.dart' show SetupLoading;
 import 'package_controller.dart';
 import 'package_models.dart';
-
-/// How many students are listed before the coach searches.
-const _studentsShown = 8;
 
 /// "Send a package" from Packages in Settings: [SendPackageForm] on a page
 /// of its own, which closes once the link is made.
@@ -43,9 +44,7 @@ class SendPackageScreen extends StatelessWidget {
       SendPackageForm(
         learnerId: learnerId,
         payerId: payerId,
-        onSent: () => context.canPop()
-            ? context.pop()
-            : context.go(Routes.settingsPackages),
+        onSent: () => leaveSaved(context, Routes.settingsPackages),
       ),
     ],
   );
@@ -56,21 +55,12 @@ class SendPackageScreen extends StatelessWidget {
 /// shows the package's price as it is when the student opens it. It is the
 /// "Package" choice on New lesson, and "Send a package" in Packages.
 class SendPackageForm extends ConsumerStatefulWidget {
-  const SendPackageForm({
-    super.key,
-    this.header = false,
-    this.onSent,
-    this.learnerId,
-    this.payerId,
-  });
+  const SendPackageForm({super.key, this.onSent, this.learnerId, this.payerId});
 
   /// One of the coach's students to choose to begin with (the learner and
   /// who pays for them); the coach can still pick someone else.
   final String? learnerId;
   final String? payerId;
-
-  /// Whether the form says what it is ("Send a package link") at its top.
-  final bool header;
 
   /// Called once the link is made and "Share the link" has closed.
   final VoidCallback? onSent;
@@ -89,6 +79,11 @@ class _SendPackageFormState extends ConsumerState<SendPackageForm> {
   bool _sending = false;
   String? _error;
 
+  /// Whether there are more students than fit on the list. It stays true, so
+  /// the search box doesn't go when a search finds only a few.
+  bool _canSearch = false;
+  Timer? _searchTimer;
+
   @override
   void initState() {
     super.initState();
@@ -97,48 +92,66 @@ class _SendPackageFormState extends ConsumerState<SendPackageForm> {
 
   @override
   void dispose() {
+    _searchTimer?.cancel();
     _query.dispose();
     super.dispose();
   }
 
-  Future<void> _loadStudents() async {
+  void _loadStudents() {
     setState(() => _students = const AsyncLoading());
+    _search(_query.text.trim());
+    final (learnerId, payerId) = (widget.learnerId, widget.payerId);
+    if (learnerId != null && payerId != null) _choose(learnerId, payerId);
+  }
+
+  void _onQuery(String text) {
+    _searchTimer?.cancel();
+    _searchTimer = Timer(
+      const Duration(milliseconds: 300),
+      () => _search(text.trim()),
+    );
+  }
+
+  Future<void> _search(String query) async {
+    // An answer to words since typed over is dropped, a failed one too.
+    bool stale() => !mounted || _query.text.trim() != query;
     try {
-      final json = await ref
-          .read(apiClientProvider)
-          .get('/api/v1/coach/students');
-      if (!mounted) return;
+      final json = await findStudents(ref.read(apiClientProvider), query);
+      if (stale()) return;
       final students = StudentOption.listFromJson(json);
       setState(() {
         _students = AsyncData(students);
-        if (_chosen == null && !_newStudent) {
-          _chosen = students
-              .where(
-                (s) =>
-                    s.learnerId == widget.learnerId &&
-                    s.payerId == widget.payerId,
-              )
-              .firstOrNull;
-        }
+        if (students.length > studentsShown) _canSearch = true;
       });
     } on ApiError catch (e, s) {
-      if (mounted) setState(() => _students = AsyncError(e, s));
+      if (!stale()) setState(() => _students = AsyncError(e, s));
     } on FormatException catch (e, s) {
-      if (mounted) setState(() => _students = AsyncError(e, s));
+      if (!stale()) setState(() => _students = AsyncError(e, s));
     }
   }
 
-  /// The students whose name, or whose child's name, has the words typed.
-  List<StudentOption> _matching(List<StudentOption> all) {
-    final words = _query.text.trim().toLowerCase();
-    if (words.isEmpty) return all;
-    return [
-      for (final s in all)
-        if (s.name.toLowerCase().contains(words) ||
-            s.learnerName.toLowerCase().contains(words))
-          s,
-    ];
+  /// Picks the student the form was opened for. Asked for by who pays, as
+  /// the list has only the first 50.
+  Future<void> _choose(String learnerId, String payerId) async {
+    try {
+      final json = await ref
+          .read(apiClientProvider)
+          .get('/api/v1/coach/students', query: {'payer_id': payerId});
+      if (!mounted || _chosen != null || _newStudent) return;
+      final match = StudentOption.listFromJson(json)
+          .where((s) => s.learnerId == learnerId && s.payerId == payerId)
+          .firstOrNull;
+      if (match != null) setState(() => _chosen = match);
+    } on ApiError {
+      // The coach picks from the list instead.
+    } on FormatException {
+      // The coach picks from the list instead.
+    }
   }
+
+  /// Whether [s] is the student picked. Each search reads the students anew.
+  bool _isChosen(StudentOption s) =>
+      s.learnerId == _chosen?.learnerId && s.payerId == _chosen?.payerId;
 
   Future<void> _send(CoachPackage? package) async {
     final chosen = _chosen;
@@ -154,6 +167,8 @@ class _SendPackageFormState extends ConsumerState<SendPackageForm> {
       _sending = true;
       _error = null;
     });
+    // For a coach who leaves before the answer: they are told where they are.
+    final messenger = ScaffoldMessenger.of(context);
     try {
       final sent = await ref
           .read(packagesProvider.notifier)
@@ -162,13 +177,23 @@ class _SendPackageFormState extends ConsumerState<SendPackageForm> {
             learnerId: chosen?.learnerId,
             payerId: chosen?.payerId,
           );
-      if (!mounted) return;
+      if (!mounted) {
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Your package link is ready. Open it under Links sent, in '
+              'Packages, to share it.',
+            ),
+          ),
+        );
+        return;
+      }
       final share = sent.share;
       if (share != null) {
         await showShareLinkSheet(
           context,
           share,
-          recipient: chosen?.name.trim().split(' ').first,
+          recipient: chosen == null ? null : shortName(chosen.name),
         );
       }
       if (!mounted) return;
@@ -178,16 +203,24 @@ class _SendPackageFormState extends ConsumerState<SendPackageForm> {
       });
       widget.onSent?.call();
     } on ApiError catch (e) {
-      if (mounted) setState(() => _error = e.message);
+      if (e.status != 401) _failed(messenger, e.message);
     } on FormatException {
-      if (mounted) {
-        setState(
-          () =>
-              _error = 'The server sent something the app does not understand.',
-        );
-      }
+      _failed(
+        messenger,
+        'The server sent something the app does not understand.',
+      );
     } finally {
       if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  /// Says what went wrong: over the button, or in a snackbar once the coach
+  /// has left the form.
+  void _failed(ScaffoldMessengerState messenger, String message) {
+    if (mounted) {
+      setState(() => _error = message);
+    } else {
+      messenger.showSnackBar(SnackBar(content: Text(message)));
     }
   }
 
@@ -206,19 +239,11 @@ class _SendPackageFormState extends ConsumerState<SendPackageForm> {
       for (final p in data.packages)
         if (!p.paused) p,
     ];
-    final header = Semantics(
-      header: true,
-      child: Text(
-        'Send a package link',
-        style: HiCoachText.title1.copyWith(color: c.ink),
-      ),
-    );
     if (onOffer.isEmpty) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: HiCoachShape.space16,
         children: [
-          if (widget.header) header,
           Text(
             data.packages.isEmpty
                 ? 'You have no packages yet. Add one in Packages, then send '
@@ -241,7 +266,6 @@ class _SendPackageFormState extends ConsumerState<SendPackageForm> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: HiCoachShape.space20,
       children: [
-        if (widget.header) header,
         LinkSection(title: 'Student', children: _studentPicker(context)),
         LinkSection(
           title: 'Package',
@@ -289,18 +313,22 @@ class _SendPackageFormState extends ConsumerState<SendPackageForm> {
   List<Widget> _studentPicker(BuildContext context) {
     final c = context.colors;
     final students = _students;
-    final all = students.value ?? const <StudentOption>[];
+    final found = students.value ?? const <StudentOption>[];
     final chosen = _chosen;
-    final shown = _matching(all).take(_studentsShown).toList();
+    final shown = found.take(studentsShown).toList();
+    final listLine = students.hasValue
+        ? studentListLine(found: found.length, name: _query.text)
+        : null;
     // The student picked stays on the list whatever is typed.
-    final chosenAbove = chosen != null && !shown.contains(chosen);
+    final chosenAbove = chosen != null && !shown.any(_isChosen);
     return [
-      if (all.length > _studentsShown)
+      if (_canSearch)
         HcTextField(
           key: const ValueKey('send-student-search'),
           label: 'Search your students',
           controller: _query,
-          onChanged: (_) => setState(() {}),
+          search: true,
+          onChanged: _onQuery,
         ),
       if (students.isLoading)
         const LinearProgressIndicator()
@@ -319,11 +347,13 @@ class _SendPackageFormState extends ConsumerState<SendPackageForm> {
             ),
           ],
         ),
+      if (listLine != null)
+        Text(listLine, style: HiCoachText.caption.copyWith(color: c.grey)),
       HcRadioList(
         label: 'Student',
         children: [
           if (chosenAbove) _studentRow(chosen, selected: true),
-          for (final s in shown) _studentRow(s, selected: identical(s, chosen)),
+          for (final s in shown) _studentRow(s, selected: _isChosen(s)),
           HcRadioRow(
             key: const ValueKey('send-student-new'),
             label: 'New student',

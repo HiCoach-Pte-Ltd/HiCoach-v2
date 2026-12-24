@@ -1,0 +1,22 @@
+{
+  "id": "00000000-0000-4000-8000-000000000001",
+  "when": "Today, 8:00 am",
+  "about": "Beginners' clinic with Daniel",
+  "who": "Chloe, 1 h",
+  "coach": {
+    "id": "00000000-0000-4000-8000-000000000020",
+    "slug": "daniel-reyes",
+    "name": "Daniel Reyes",
+    "first_name": "Daniel",
+    "photo_url": "https://hicoach.app/assets/img/people/daniel-reyes.webp"
+  },
+  "title": "Daniel didn't show up?",
+  "intro_lines": [
+    "Daniel is asked whether this is right, and can answer until midnight. If Daniel agrees or doesn't answer, nothing is charged for Chloe's place.",
+    "If Daniel says the class went ahead, Chloe's place is charged in full.",
+    "This is about Chloe's place only. The other students report their own.",
+    "If Daniel turns out to be late, you can take this back."
+  ],
+  "button": "Yes, report it",
+  "back_label": "Back to the class"
+}

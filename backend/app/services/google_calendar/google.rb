@@ -10,6 +10,8 @@ module GoogleCalendar
     REVOKE = "https://oauth2.googleapis.com/revoke".freeze
     API = "https://www.googleapis.com/calendar/v3".freeze
     ZONE = "Asia/Singapore".freeze
+    # How many seconds one answer may take (GoogleCalendar.within can leave less).
+    LONGEST = 20
 
     # Google answers 404 or 410 for an event (or calendar) it doesn't have.
     class Gone < StandardError; end
@@ -65,7 +67,13 @@ module GoogleCalendar
     def busy(access_token, ids:, from:, to:)
       body = { timeMin: from.utc.iso8601, timeMax: to.utc.iso8601, items: ids.map { { id: _1 } } }
       answer = api(Net::HTTP::Post, "/freeBusy", access_token, body)
-      answer.fetch("calendars", {}).values.flat_map do |calendar|
+      # Google can answer for the rest and fail for one calendar: its times aren't known, which is not the
+      # same as free. A calendar the person no longer has ("notFound") has none.
+      calendars = answer.fetch("calendars", {}).values
+      failed = calendars.flat_map { _1.fetch("errors", []) }.map { _1["reason"] } - [ "notFound" ]
+      raise Unavailable, "Google couldn't read a calendar (#{failed.first})" if failed.any?
+
+      calendars.flat_map do |calendar|
         calendar.fetch("busy", []).map { Span.new(starts_at: Time.iso8601(_1.fetch("start")), ends_at: Time.iso8601(_1.fetch("end"))) }
       end
     end
@@ -139,7 +147,9 @@ module GoogleCalendar
 
     def event_from(item)
       Event.new(id: item.fetch("id"), status: item["status"], summary: item["summary"], location: item["location"],
-                description: item["description"], starts_at: time(item["start"]), ends_at: time(item["end"]))
+                description: item["description"], starts_at: time(item["start"]), ends_at: time(item["end"]),
+                key: item.dig("extendedProperties", "private", "hicoach"),
+                repeats: item["recurrence"].present?, repeat_of: item["recurringEventId"])
     end
 
     def time(field)
@@ -187,7 +197,12 @@ module GoogleCalendar
 
     def send_request(request)
       uri = request.uri
-      Net::HTTP.start(uri.host, uri.port, use_ssl: true, open_timeout: 5, read_timeout: 20) { _1.request(request) }
+      left = GoogleCalendar.seconds_left || LONGEST
+      raise Unavailable, "Google took too long" unless left.positive?
+
+      # Net::HTTP would ask a second time by itself after a timeout, and take twice as long.
+      Net::HTTP.start(uri.host, uri.port, use_ssl: true, open_timeout: [ 5, left ].min, read_timeout: [ LONGEST, left ].min,
+                                          max_retries: 0) { _1.request(request) }
     rescue Timeout::Error, SocketError, SystemCallError, OpenSSL::SSL::SSLError, EOFError => e
       raise Unavailable, "Google couldn't be reached (#{e.class})"
     end

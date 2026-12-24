@@ -1,0 +1,46 @@
+# Money Airwallex took from a student's card that paid for nothing, or not all of it, for staff to settle by hand (the
+# admin panel's Unpaid page): what is done with it isn't decided (docs/decisions-to-check.md, M126 and M127).
+#
+# - The distance charge in money taken before a lesson (Payments::TakenEarly) when no trip was made and none is due.
+# - What such money was more than the lesson, made shorter while the student was paying, costs.
+# - The distance charge in it for an earlier place, when the place was changed since.
+# - What such money and the card's rest of the lesson, made longer meanwhile, come to more than it costs.
+# - What was taken for a lesson that is owed for, more than is owed by then (Payments::Sync).
+# - A payment that was only to be held, for a place in a group class; or one for something paid meanwhile (Payments::Sync).
+#
+# why: the reason, as staff read it. Nothing here moves money: settled_at says staff have dealt with it.
+class LeftOverPayment < ApplicationRecord
+  DISTANCE = "the distance charge: no trip was made, so nobody has earned it".freeze
+  OTHER_PLACE = "the distance charge for an earlier place: the lesson's place was changed since".freeze
+  CHANGED = "the lesson costs less than was taken: it was changed while the student was paying".freeze
+  IN_TWO = "the lesson was changed while the student was paying, and its two payments come to more than it costs".freeze
+  OWED_LESS = "less was owed for the lesson than was taken: it was changed or called off, or credit paid part of it, while the student was paying".freeze
+
+  # Those that are a distance charge.
+  DISTANCES = [ DISTANCE, OTHER_PLACE ].freeze
+
+  belongs_to :card_payment
+  belongs_to :settled_by, class_name: "User", optional: true
+
+  validates :amount_cents, numericality: { only_integer: true, greater_than: 0 }
+  validates :why, presence: true
+
+  scope :open, -> { where(settled_at: nil) }
+
+  # Safe to call again: a payment has one, and the first stands. Call it with the payment locked.
+  def self.record(payment, cents, why)
+    find_or_create_by!(card_payment: payment) { _1.assign_attributes(amount_cents: cents, why: why) } if cents.positive?
+  end
+
+  # Why cents of money taken before the lesson are left over. in_two: it was booked, came to cost more, and
+  # the card pays the rest.
+  def self.why(payment, lesson, cents, in_two: false)
+    was = payment.surcharge_cents
+    if in_two then IN_TWO
+    elsif was && was != lesson.surcharge_cents && cents <= was then OTHER_PLACE
+    else lesson.status != "completed" && cents <= lesson.surcharge_cents ? DISTANCE : CHANGED
+    end
+  end
+
+  def settled? = settled_at.present?
+end

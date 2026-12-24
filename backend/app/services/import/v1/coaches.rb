@@ -22,6 +22,10 @@ module Import
     # turn it on. Where v1 has no such yes-or-no column every coach comes in with it on, as v2 starts them, and
     # the report counts them (hidden_from_search_v1_columns_not_as_expected); it doesn't stop the import.
     #
+    # A date with other hours than usual keeps them (SingleDateHours), each piece in Singapore time as above. One is left
+    # behind, for a person to settle, when its hours can't be told for sure: no date, no hours and no "blocked", or a
+    # piece past midnight. The check lists those (ChangedHours).
+    #
     # Blocked dates become one-day holidays, neighbouring days joined. v1 reads a blocked date in the zone
     # written beside it and shows it on the day that midnight falls in the viewer's zone
     # (Schedule#blocked_calendar_dates_in_time_zone); the same is done here for Singapore.
@@ -41,9 +45,37 @@ module Import
               "#{format(MINUTES, c: 'end_time')} AS ends FROM daily_availabilities ORDER BY id".freeze
       DATES = "SELECT id, schedule_id, date::text AS date, unavailable, time_zone, created_at " \
               "FROM specific_date_availabilities ORDER BY id".freeze
-      SLOTS = "SELECT s.id, s.specific_date_availability_id FROM specific_date_availability_slots s ORDER BY s.id".freeze
+      SLOTS = "SELECT id, specific_date_availability_id AS date_id, #{format(MINUTES, c: 'start_time')} AS starts, " \
+              "#{format(MINUTES, c: 'end_time')} AS ends FROM specific_date_availability_slots ORDER BY id".freeze
       WEEKDAYS = %w[monday tuesday wednesday thursday friday saturday sunday].freeze
       DAY = WeeklyAvailability::MINUTES_IN_DAY
+      # The reason of a date whose other hours can't be told for sure.
+      SPECIAL_HOURS = "special_hours_to_settle_by_hand".freeze
+
+      # Pieces that overlap or touch become one block.
+      def self.join(spans)
+        spans.sort.each_with_object([]) do |(starts, ends), joined|
+          if joined.any? && starts <= joined.last[1]
+            joined.last[1] = [ joined.last[1], ends ].max
+          else
+            joined << [ starts, ends ]
+          end
+        end
+      end
+
+      # The Singapore date of a row of DATES, or nil when it has none.
+      def self.singapore_date(row)
+        date = Date.iso8601(row["date"]) if row["date"].present?
+        date && zone(row["time_zone"]).local(date.year, date.month, date.day).in_time_zone.to_date
+      end
+
+      # As v1 reads the zone text: a zone name, a "+08:00" offset, or else UTC.
+      def self.zone(name)
+        ActiveSupport::TimeZone[name.to_s] ||
+          (ActiveSupport::TimeZone.all.find { _1.formatted_offset == name } if name.to_s.match?(/\A[+-]\d{2}:\d{2}\z/)) ||
+          ActiveSupport::TimeZone["UTC"]
+      end
+      private_class_method :zone
 
       # hidden: what a test puts in place of the real name of v1's column.
       def initialize(hidden: "hidden_from_search")
@@ -164,7 +196,7 @@ module Import
         end.compact
 
         rows = blocks.flat_map do |(profile, weekday), spans|
-          join(spans).map { |starts, ends| { coach_profile_id: profile, weekday:, start_minute: starts, end_minute: ends, created_at: @now, updated_at: @now } }
+          self.class.join(spans).map { |starts, ends| { coach_profile_id: profile, weekday:, start_minute: starts, end_minute: ends, created_at: @now, updated_at: @now } }
         end
         WeeklyAvailability.insert_all!(rows) if rows.any?
 
@@ -183,31 +215,21 @@ module Import
         [ starts, ends ] if ends > starts
       end
 
-      # Pieces that overlap or touch become one block.
-      def join(spans)
-        spans.sort.each_with_object([]) do |(starts, ends), joined|
-          if joined.any? && starts <= joined.last[1]
-            joined.last[1] = [ joined.last[1], ends ].max
-          else
-            joined << [ starts, ends ]
-          end
-        end
-      end
-
       def blocked_dates(schedules)
         dates = Source.rows(DATES)
         slots = Source.rows(SLOTS)
+        special = special_hours(schedules, dates.reject { truthy?(_1["unavailable"]) }, slots.group_by { _1["date_id"] })
         days = Hash.new { |all, profile| all[profile] = {} } # profile id => { Singapore date => [v1 ids, set_at] }
         moved = 0
 
         skipped = dates.to_h do |row|
           profile, = schedules[row["schedule_id"]]
-          day = singapore_date(row)
+          day = self.class.singapore_date(row)
           reason = if profile.nil? then "schedule_left_out"
-          elsif !truthy?(row["unavailable"]) then "special_hours_no_place_in_v2"
+          elsif !truthy?(row["unavailable"]) then (SPECIAL_HOURS unless special.key?(row["id"]))
           elsif day.nil? then "no_date"
           end
-          unless reason
+          unless reason || special.key?(row["id"])
             moved += 1 if day.to_s != row["date"]
             (days[profile][day] ||= [ [], row["created_at"] ])[0] << row["id"]
           end
@@ -227,24 +249,31 @@ module Import
         CoachHoliday.insert_all!(holidays) if holidays.any?
 
         record("specific_date_availabilities", written, skipped, v2_table: "coach_holidays")
-        @report.add("specific_date_availabilities", in_v1: dates.size, written: written.size, skipped: skipped.values.tally,
-                    notes: { "day_moved_by_its_zone" => moved, "joined_with_neighbouring_days" => written.size - holidays.size }.reject { |_, n| n.zero? })
+        record("specific_date_availabilities", special, {}, v2_table: "coach_profiles")
+        @report.add("specific_date_availabilities", in_v1: dates.size, written: written.size + special.size, skipped: skipped.values.tally,
+                    notes: { "other_hours_on_one_date" => special.size, "day_moved_by_its_zone" => moved, "joined_with_neighbouring_days" => written.size - holidays.size }.reject { |_, n| n.zero? })
 
-        slot_skipped = slots.to_h { [ _1["id"], "special_hours_no_place_in_v2" ] }
-        record("specific_date_availability_slots", {}, slot_skipped, v2_table: nil)
-        @report.add("specific_date_availability_slots", in_v1: slots.size, written: 0, skipped: slot_skipped.values.tally)
+        slot_written = slots.select { special.key?(_1["date_id"]) }.to_h { [ _1["id"], special[_1["date_id"]] ] }
+        slot_skipped = slots.reject { special.key?(_1["date_id"]) }.to_h { [ _1["id"], SPECIAL_HOURS ] }
+        record("specific_date_availability_slots", slot_written, slot_skipped, v2_table: "coach_profiles")
+        @report.add("specific_date_availability_slots", in_v1: slots.size, written: slot_written.size, skipped: slot_skipped.values.tally)
       end
 
-      def singapore_date(row)
-        date = Date.iso8601(row["date"]) if row["date"].present?
-        date && zone(row["time_zone"]).local(date.year, date.month, date.day).in_time_zone.to_date
-      end
+      # Writes the dates with other hours than usual whose hours are clear. v1 date id => v2 coach profile id for those.
+      def special_hours(schedules, dates, slots)
+        rows = []
+        days = dates.group_by { [ schedules[_1["schedule_id"]]&.first, self.class.singapore_date(_1) ] }
+        moved = days.select { |(profile, day), _| profile && day }.each_with_object({}) do |((profile, day), all), written|
+          spans = all.map { |row| slots.fetch(row["id"], []).map { span(_1) } }
+          next if spans.any? { _1.empty? || _1.include?(nil) }
 
-      # As v1 reads the zone text: a zone name, a "+08:00" offset, or else UTC.
-      def zone(name)
-        ActiveSupport::TimeZone[name.to_s] ||
-          (ActiveSupport::TimeZone.all.find { _1.formatted_offset == name } if name.to_s.match?(/\A[+-]\d{2}:\d{2}\z/)) ||
-          ActiveSupport::TimeZone["UTC"]
+          rows.concat(self.class.join(spans.flatten(1)).map { |starts, ends|
+            { coach_profile_id: profile, on: day, start_minute: starts, end_minute: ends, created_at: @now, updated_at: @now }
+          })
+          all.each { written[_1["id"]] = profile }
+        end
+        SingleDateHours.insert_all!(rows) if rows.any?
+        moved
       end
 
       def rate(coach) = coach["rate_cents"].to_i.positive? ? coach["rate_cents"].to_i : nil

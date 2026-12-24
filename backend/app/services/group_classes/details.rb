@@ -16,6 +16,8 @@ module GroupClasses
   #                   what the reason does to the coach's penalty points, or is null. details are
   #                   the whys the coach can add, each {detail, label}; weather has none. reasons
   #                   is empty when nobody is in the classes: no reason is asked for
+  #   edit_choices    which classes a new title or description can be for (EditWords), each {scope, label}: one for a
+  #                   one-off class; empty once it is over or cancelled
   #   cancel_line     under the choices: who is told and that nobody is charged
   #   late_cancels    each student who cancelled late and pays for their place (LateCancel.about), with
   #                   the coach's choice about them while there is one
@@ -24,6 +26,9 @@ module GroupClasses
   #   listed          true when anyone can find it, on the coach's booking page; false when only people
   #                   with the link can. The same for every week of a weekly class, as hidden_from is:
   #                   the names of the students it is hidden from (Hiding)
+  #   no_show_reports  each student's report that the coach didn't show up, which is about their own place (NoShows),
+  #                   {id, learner_name, line, answer_by_line}: id is the place's, and answer_by_line is null once
+  #                   the coach has answered
   #   can_report_weather  whether the coach can say now that weather stopped it (WeatherStop)
   #   weather_line    what the students pay when weather stopped it partway, else null
   #   cancelled_line  why a cancelled class isn't happening, else null
@@ -63,8 +68,9 @@ module GroupClasses
 
     # A class with fewer students than it needs and no check left to cancel it, such as one made for the same day:
     # "This class runs with however many join. With fewer than 2 students, each pays S$60." nil for any other class,
-    # and once it is over.
+    # once it is over, and when it needs only one student.
     def self.any_number_line(group_class, now:)
+      return if group_class.min_students == 1
       return unless group_class.runs_with_any? && group_class.ends_at > now && group_class.counted < group_class.min_students
 
       which = group_class.weekly? ? "The class on #{Copy.day(group_class.starts_at)}" : "This class"
@@ -75,27 +81,36 @@ module GroupClasses
     # What someone in line picked, under their name.
     WAY_LINES = { "automatic" => "Joins automatically", "tell" => "Asked to be told" }.freeze
 
-    def self.call(group_class, now: Time.current)
-      places = group_class.places.confirmed.includes(:learner, :payer).order(:created_at, :id).to_a
+    def self.call(group_class, now: Time.current) = list([ group_class ], now: now).first
+
+    # The same for each of a coach's classes, with what they need read for all of them at once.
+    def self.list(classes, now: Time.current)
+      reads = DetailReads.new(classes, now: now)
+      classes.map { one(_1, reads, now) }
+    end
+
+    def self.one(group_class, reads, now)
+      places = group_class.shown_places.select { _1.status == "confirmed" }.sort_by { [ _1.created_at, _1.id ] }
       joined = places.size
       late = LateCancel.list(group_class, now: now)
-      waiting = group_class.to_come?(now) ? WaitingList.waits(group_class).includes(:learner, :payer).in_line.to_a : []
+      waiting = group_class.to_come?(now) ? reads.waits(group_class) : []
       { id: group_class.id, title: group_class.shown_title, sport_name: group_class.sport.name,
         starts_at: group_class.starts_at.in_time_zone.iso8601, ends_at: group_class.ends_at.in_time_zone.iso8601,
         location_name: group_class.location_name, place: Places.shown(group_class),
-        rain: Rain::Cards.for([ group_class ], now: now)[group_class.id], description: group_class.description,
+        rain: reads.rain(group_class), description: group_class.description,
         prerequisite: group_class.prerequisite, status: group_class.status,
         repeats_line: group_class.group_class_series&.repeats_line,
         capacity: group_class.capacity, min_students: group_class.min_students, joined: joined,
         joined_line: group_class.joined_line(joined), lines: shown_lines(group_class, joined, places, now),
         rates: Price.rows(group_class),
         students: places.map { student(_1, now) }, waiting_list: waiting.map { student(_1, now).merge(way_line: WAY_LINES.fetch(_1.way)) },
-        waiting_line: waiting_line(waiting.size), listed: group_class.anyone?, hidden_from: Hiding.names(group_class),
-        can_cancel: group_class.to_come?(now), cancel_choices: cancel_choices(group_class, now),
+        waiting_line: waiting_line(waiting.size), listed: group_class.anyone?, hidden_from: reads.hidden_from(group_class),
+        can_cancel: group_class.to_come?(now), cancel_choices: cancel_choices(group_class, reads, now),
+        edit_choices: EditWords.scopes(group_class, now: now).map { { scope: _1, label: scope_label(group_class, _1) } },
         cancel_line: cancel_line(joined + late.size, waiting.size, monthly: places.any?(&:monthly)), cancelled_line: cancelled_line(group_class),
-        late_cancels: late, can_report_weather: WeatherStop.open?(group_class, joined: joined, now: now),
+        late_cancels: late, no_show_reports: no_show_reports(places), can_report_weather: WeatherStop.open?(group_class, joined: joined, now: now),
         weather_line: WeatherStop.line(group_class),
-        calendar_file_url: (LessonCalendarFile.url(group_class) if LessonCalendarFile.offered?(group_class, now: now)),
+        calendar_file_url: (LessonCalendarFile.url(group_class) if reads.calendar_file?(group_class)),
         can_share: group_class.to_come?(now) || group_class.weekly?, link: Share.call(group_class) }
     end
 
@@ -106,6 +121,17 @@ module GroupClasses
         pays_monthly: who.is_a?(GroupClassPlace) && who.monthly }
     end
 
+    def self.no_show_reports(places)
+      places.filter_map do |place|
+        report = place.no_show_report
+        next if report.nil? || report.status == "withdrawn"
+
+        words = NoShowWords.new(report)
+        waits = report.answerable?
+        { id: place.id, learner_name: place.learner.name, line: waits ? words.coach_line : words.settled_line, answer_by_line: (words.answer_by_line if waits) }
+      end
+    end
+
     # What the list does with a place that opens, for the coach.
     def self.waiting_line(waiting)
       return if waiting.zero?
@@ -114,18 +140,24 @@ module GroupClasses
         "The others are told, and the first to join gets it."
     end
 
-    def self.cancel_choices(group_class, now)
+    def self.cancel_choices(group_class, reads, now)
       return [] unless group_class.to_come?(now)
-      return [ cancel_choice(group_class, "this_class", "Cancel this class", now) ] unless group_class.weekly?
+      return [ cancel_choice(group_class, "this_class", "Cancel this class", reads, now) ] unless group_class.weekly?
 
-      [ cancel_choice(group_class, "this_class", "Just this class (#{Copy.day(group_class.starts_at)})", now),
-        cancel_choice(group_class, "all_later", "This and all future classes", now) ]
+      %w[this_class all_later].map { cancel_choice(group_class, _1, scope_label(group_class, _1), reads, now) }
     end
 
-    def self.cancel_choice(group_class, scope, label, now)
-      classes = Cancel.classes_for(group_class, scope)
-      joined = Card.joined_counts(classes)
-      reasons = Cancel.reasons_for(group_class, scope: scope, joined: joined.values.sum, now: now)
+    # Which classes a change is for.
+    def self.scope_label(group_class, scope)
+      return "This and all future classes" if scope == "all_later"
+
+      group_class.weekly? ? "Just this class (#{Copy.day(group_class.starts_at)})" : "This class"
+    end
+
+    def self.cancel_choice(group_class, scope, label, reads, now)
+      classes = scope == "all_later" ? reads.later_weeks(group_class) : [ group_class ]
+      joined = reads.joined_counts
+      reasons = Cancel.reasons_for(group_class, scope: scope, joined: classes.sum { joined[_1.id] }, now: now)
       { scope: scope, label: label,
         reasons: reasons.map do |reason|
           { reason: reason, label: Cancel::LABELS.fetch(reason), penalty_line: Cancel.penalty_line(classes, joined, reason: reason, now: now),
@@ -152,16 +184,24 @@ module GroupClasses
 
       point = " You got 1 penalty point." if group_class.penalty_point
       back = monthly_back_line(group_class)
+      told = told_line(group_class.shown_places.size)
       case group_class.cancelled_reason
-      when "holiday" then "Cancelled for your holiday. The students were told, and nobody was charged.#{back}#{point}"
+      when "holiday" then "Cancelled for your holiday. #{told}#{back}#{point}"
       when "too_few" then "#{too_few_line(group_class)}#{back}"
       when "starter" then starter_line(group_class)
       when SwitchedOff::REASON then "#{SwitchedOff::CLASS_LINE}#{back}"
-      when "weather" then "You cancelled this class for the weather. The students were told, and nobody was charged.#{back}"
+      when "weather" then "You cancelled this class for the weather. #{told}#{back}"
       else
         why = " Your reason: #{group_class.cancelled_why}." if group_class.cancelled_why
-        "You cancelled this class. The students were told, and nobody was charged.#{back}#{point}#{why}"
+        "You cancelled this class. #{told}#{back}#{point}#{why}"
       end
+    end
+
+    # students: those who were in it, and those who had cancelled late and then paid nothing.
+    def self.told_line(students)
+      return "Nobody was in it." if students.zero?
+
+      "#{students == 1 ? 'Its student was' : 'The students were'} told, and nobody was charged."
     end
 
     # "Priya, who started this class, cancelled it. The other students were told, and nobody else pays."
@@ -201,24 +241,32 @@ module GroupClasses
     # or, for the second check, "Cancelled: fewer than 3 students were in it when your cancellation
     # window closed. Nobody was charged."
     def self.too_few_line(group_class)
-      fewer = "fewer than #{group_class.min_students == 1 ? '1 student' : "#{group_class.min_students} students"}"
-      return "Cancelled: #{fewer} were in it when your cancellation window closed. Nobody was charged." if group_class.window_checked_at
-
-      "Cancelled: #{fewer} had joined by #{MINIMUM_CHECK} the night before. Nobody was charged."
+      "Cancelled: #{too_few(group_class.min_students, window: group_class.window_checked_at.present?)}. Nobody was charged."
     end
 
-    # Once it has started nobody can join, so what is said while it fills goes; once it has ended, only that is said.
+    # Why a check cancelled it, also in the coach's notice. A class that needs one student is only cancelled with
+    # nobody in it.
+    def self.too_few(minimum, window:)
+      return "#{minimum > 1 ? "fewer than #{minimum} students were" : 'nobody was'} in it when your cancellation window closed" if window
+
+      "#{minimum > 1 ? "fewer than #{minimum} students" : 'nobody'} had joined by #{MINIMUM_CHECK} the night before"
+    end
+
+    # Once it has started or is cancelled nobody can join, so what is said while it fills goes; once it has ended, only that is said.
     def self.shown_lines(group_class, joined, places, now)
       return [ ended_line(group_class, joined, places) ] if group_class.ends_at <= now
 
-      filling = [ *lines(group_class, joined, now), Price.least_line(group_class) ] if group_class.starts_at > now
+      filling = [ *lines(group_class, joined, now), Price.least_line(group_class) ] if group_class.to_come?(now)
       [ *started_lines(group_class), *filling, starter_note(group_class) ].compact
     end
 
-    # "This class has ended. Each student pays S$50." weather_line says what they pay when weather stopped it.
+    # "This class has ended. Each student pays S$50." weather_line says what they pay when weather stopped it, and
+    # no_show_reports that one pays nothing.
     def self.ended_line(group_class, joined, places)
+      # One who cancelled late can still pay, so "Nobody joined" would be wrong.
+      return "This class has ended. Everyone who joined cancelled." if joined.zero? && group_class.shown_places.any?(&:late?)
       return "This class has ended. Nobody joined." if joined.zero?
-      return "This class has ended." if group_class.weather_stopped_at || places.any?(&:monthly)
+      return "This class has ended." if group_class.weather_stopped_at || places.any?(&:monthly) || places.any?(&:missed_by_coach?)
 
       "This class has ended. #{joined == 1 ? 'Its student' : 'Each student'} pays #{Copy.money(Price.final_cents(group_class))}."
     end
@@ -254,6 +302,6 @@ module GroupClasses
         ("Needs at least #{minimum} students each week. A week with fewer by #{MINIMUM_CHECK} the night before is " \
          "cancelled, and nobody is charged for it.#{again}" if minimum > 1) ]
     end
-    private_class_method :student, :waiting_line, :shown_lines, :ended_line, :lines, :weekly_lines, :cancel_choices, :cancel_choice, :cancel_line, :cancelled_line, :monthly_back_line, :too_few_line, :started_lines, :starter_note, :starter_line
+    private_class_method :one, :student, :no_show_reports, :waiting_line, :shown_lines, :ended_line, :lines, :weekly_lines, :cancel_choices, :cancel_choice, :cancel_line, :cancelled_line, :monthly_back_line, :told_line, :too_few_line, :started_lines, :starter_note, :starter_line
   end
 end

@@ -183,6 +183,26 @@ class StudentChatsApiTest < ActionDispatch::IntegrationTest
     refute conversation.reload.blocked?, "reporting doesn't block"
   end
 
+  test "the same words sent again are one report until HiCoach has dealt with it" do
+    conversation = chat_with([ "coach", "Hi Lisa.", "2026-12-11 18:00" ])
+    report = lambda do |reason|
+      post "#{CHAT}/report", params: { reason: reason }, headers: auth(:lisa), as: :json
+      assert_response :created
+      assert_equal({ "notice" => "Sent to HiCoach. We'll look at this chat." }, body)
+      conversation.reports.count
+    end
+
+    assert_equal 1, report.("He was rude.")
+    assert_equal 1, report.("He was rude. "), "the answer to the first was lost"
+    assert_equal 2, report.("He asked for cash."), "something else happened"
+
+    Chat::Report.call(conversation, reporter: users(:daniel), side: "coach", reason: "He was rude.")
+    assert_equal 3, conversation.reports.count, "Daniel's own"
+
+    conversation.reports.find_by!(reporter: lisa, reason: "He was rude.").deal_with!(users(:daniel), now: Time.current)
+    assert_equal 4, report.("He was rude."), "it happened again"
+  end
+
   test "Block stops both sides until Lisa unblocks; a block by Daniel only he can lift" do
     conversation = chat_with([ "coach", "Hi Lisa.", "2026-12-11 18:00" ])
     assert_broadcast_on(ChatChannel.broadcasting_for(conversation), { event: "block", by: "student" }) do
@@ -273,6 +293,12 @@ class StudentChatsApiTest < ActionDispatch::IntegrationTest
     assert_equal 1, chat_of(lisa).messages.count
   end
 
+  test "an empty chat nobody can write in asks for nothing" do
+    Conversation.create!(coach_profile: coach, person: lisa, blocked_by_coach_at: Time.current)
+    get CHAT, headers: auth(:lisa)
+    assert_equal [ "No messages yet.", false ], body.values_at("empty_line", "can_write")
+  end
+
   test "a lesson's page offers Message only while the chat with its coach can be opened" do
     message = lambda do
       get "/api/v1/student/lessons/#{lessons(:chloe_dec_19).id}", headers: auth(:lisa)
@@ -283,6 +309,7 @@ class StudentChatsApiTest < ActionDispatch::IntegrationTest
     assert_nil message.call, "closed, and they have no chat to read"
     chat_with([ "coach", "Hi Lisa.", "2026-12-11 18:00" ])
     assert_equal "Message", message.call
+    assert_nil body["buttons"].fetch("coach_page"), "the coach's page isn't found while the account is shut"
     users(:daniel).update_columns(switched_off_at: Time.current)
     assert_nil message.call
   end

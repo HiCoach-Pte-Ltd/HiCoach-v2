@@ -113,10 +113,11 @@ Future<TestApp> _open(WidgetTester t, TestApp app) async {
 String _at(TestApp app) => app.container.read(routerProvider).state.uri.path;
 
 Finder get _wayIn => find.widgetWithText(OutlinedButton, _buyButton);
-Finder get _buyTen =>
-    find.widgetWithText(FilledButton, 'Buy 10 hours of tennis');
-Finder get _buyFive =>
-    find.widgetWithText(FilledButton, 'Buy 5 hours of tennis');
+
+/// Five hours is listed first, then ten; every button says the same.
+Finder get _see => find.widgetWithText(OutlinedButton, 'See package');
+Finder get _buyFive => _see.at(0);
+Finder get _buyTen => _see.at(1);
 
 void main() {
   group('The way in on the booking screen', () {
@@ -190,7 +191,33 @@ void main() {
       expect(t.getTopLeft(_buyFive).dy, lessThan(t.getTopLeft(_buyTen).dy));
       // No "Book a lesson" while there is something to buy.
       expect(find.textContaining('Book a lesson'), findsNothing);
+      // Of several, none is the main button, and each is heard with its name.
+      expect(_see, findsNWidgets(2));
+      expect(find.byType(FilledButton), findsNothing);
+      for (final name in ['5 hours of tennis', '10 hours of tennis']) {
+        expect(
+          find.bySemanticsLabel('See package: $name'),
+          findsOneWidget,
+          reason: name,
+        );
+      }
       expect(t.takeException(), isNull);
+    });
+
+    testPhone('the only package has the main button', (t) async {
+      final list = _example('coach_packages');
+      await _open(
+        t,
+        _app(
+          reply: (o) => o.path == _list
+              ? jsonReply(200, {
+                  ...list,
+                  'packages': [(list['packages'] as List).first],
+                })
+              : null,
+        ),
+      );
+      expect(find.widgetWithText(FilledButton, 'See package'), findsOneWidget);
     });
 
     testPhone('picking a package opens the package screen, where it is '
@@ -207,7 +234,7 @@ void main() {
       app.container.read(routerProvider).pop();
       await t.pumpAndSettle();
       expect(_at(app), Routes.studentCoachPackages(_slug));
-      expect(t.widget<FilledButton>(_buyTen).onPressed, isNotNull);
+      expect(t.widget<OutlinedButton>(_buyTen).onPressed, isNotNull);
     });
 
     testPhone('a second tap while the first is on its way picks once', (
@@ -227,8 +254,8 @@ void main() {
       await t.tap(_buyTen);
       await t.pump();
       // Every button is off while it is on its way.
-      expect(t.widget<FilledButton>(_buyTen).onPressed, isNull);
-      expect(t.widget<FilledButton>(_buyFive).onPressed, isNull);
+      expect(t.widget<OutlinedButton>(_buyTen).onPressed, isNull);
+      expect(t.widget<OutlinedButton>(_buyFive).onPressed, isNull);
       await t.tap(_buyTen, warnIfMissed: false);
       answer.complete();
       await t.pumpAndSettle();
@@ -268,7 +295,7 @@ void main() {
         ),
       );
       expect(find.text(_none), findsOneWidget);
-      expect(find.textContaining('Buy 1'), findsNothing);
+      expect(find.text('See package'), findsNothing);
       await _tap(
         t,
         find.widgetWithText(FilledButton, 'Book a lesson with Daniel'),

@@ -1,4 +1,6 @@
+import '../../core/format/sg_format.dart';
 import '../../core/models/json_fields.dart';
+import '../../core/widgets/status_chip.dart' show StatusChipKind;
 import '../lesson/lesson_details.dart' show DisagreeForm, DisagreementInfo;
 import '../links/link_models.dart' show LinkShare;
 import 'card_models.dart' show ApproveLink;
@@ -26,11 +28,18 @@ enum CardState {
 
 /// A lesson, a request, a skipped week or a group class, on Home and Lessons.
 class AgendaCard {
-  AgendaCard.fromJson(Map<String, dynamic> j)
+  /// [anotherDay]: the card is from a copy kept on another day, whose "Today"
+  /// is no longer today: it says the date.
+  AgendaCard.fromJson(Map<String, dynamic> j, {bool anotherDay = false})
     : kind = jsonString(j, 'kind'),
       id = jsonString(j, 'id'),
       state = CardState.fromWire(jsonString(j, 'state')),
-      day = jsonString(j, 'day'),
+      day = switch (jsonString(j, 'day')) {
+        'Today' when anotherDay => SgFormat.day(
+          SgFormat.toSingapore(DateTime.parse(jsonString(j, 'starts_at'))),
+        ),
+        final day => day,
+      },
       time = jsonString(j, 'time'),
       length = jsonString(j, 'length'),
       title = jsonString(j, 'title'),
@@ -86,7 +95,7 @@ class AgendaCard {
 }
 
 class StudentHome {
-  StudentHome.fromJson(Map<String, dynamic> j)
+  StudentHome.fromJson(Map<String, dynamic> j, {bool anotherDay = false})
     : today = jsonString(j, 'today'),
       // A copy kept from before 22 Dec 2026 doesn't have it.
       toPay = switch (j.containsKey('to_pay')
@@ -127,11 +136,19 @@ class StudentHome {
         null => null,
       },
       nextLesson = switch (jsonOptMap(j, 'next_lesson')) {
-        final card? => AgendaCard.fromJson(card),
+        final card? => AgendaCard.fromJson(card, anotherDay: anotherDay),
         null => null,
       },
-      waitingForYou = jsonList(j, 'waiting_for_you', AgendaCard.fromJson),
-      waitingForCoach = jsonList(j, 'waiting_for_coach', AgendaCard.fromJson),
+      waitingForYou = jsonList(
+        j,
+        'waiting_for_you',
+        (c) => AgendaCard.fromJson(c, anotherDay: anotherDay),
+      ),
+      waitingForCoach = jsonList(
+        j,
+        'waiting_for_coach',
+        (c) => AgendaCard.fromJson(c, anotherDay: anotherDay),
+      ),
       coaches = jsonList(j, 'coaches', StudentCoach.fromJson),
       unreadMessages = jsonInt(j, 'unread_messages'),
       findCoach = switch (jsonOptMap(j, 'find_coach')) {
@@ -222,6 +239,9 @@ class PastLessons {
   final List<PastMonth> months;
   final int? nextPage;
 
+  /// How many lessons it holds.
+  int get count => months.fold(0, (sum, month) => sum + month.lessons.length);
+
   /// With the next page under it. A month that goes on there stays one month,
   /// and a lesson already shown is left out: one that ended since the last
   /// page was read moves the rest down.
@@ -276,7 +296,7 @@ class PastLesson {
   final String title;
   final String? who;
 
-  /// "1 h of credit", "S$80" or "Cancelled".
+  /// "1 credit used, 9 left", "S$80" or "Cancelled".
   final String? cost;
 
   /// Tells one row from another, a class included.
@@ -288,6 +308,14 @@ class StudentLesson {
   /// [notice] is what the API said about a change just made to it.
   StudentLesson.fromJson(Map<String, dynamic> j, {this.notice})
     : status = jsonString(j, 'status'),
+      chip = switch (jsonString(j, 'tone')) {
+        'booked' => StatusChipKind.confirmed,
+        'waiting' => StatusChipKind.waitingForConfirmation,
+        'ask' => StatusChipKind.waitingForYou,
+        'stopped' => StatusChipKind.stoppedByWeather,
+        'cancelled' => StatusChipKind.cancelled,
+        _ => StatusChipKind.completed,
+      },
       booked = jsonBool(j, 'booked'),
       when = jsonString(j, 'when'),
       title = jsonString(j, 'title'),
@@ -387,6 +415,9 @@ class StudentLesson {
   /// "The lesson is cancelled. Daniel has been told."
   final String? notice;
   final String status;
+
+  /// How the chip with [status] is drawn, as on hicoach.app.
+  final StatusChipKind chip;
 
   /// Still to come, and booked.
   final bool booked;
@@ -589,6 +620,12 @@ class LessonLinkPage {
         final a? => LinkAccept.fromJson(a),
         null => null,
       },
+      lesson = switch (j.containsKey('lesson')
+          ? jsonOptMap(j, 'lesson')
+          : null) {
+        final l? => (id: jsonString(l, 'id'), label: jsonString(l, 'label')),
+        null => null,
+      },
       coachSlug = jsonString(jsonMap(j, 'coach'), 'slug');
 
   /// "Wed 16 Dec, 8:00 am", or "Wednesdays at 8:00 am, from Wed 16 Dec".
@@ -616,6 +653,10 @@ class LessonLinkPage {
   /// What Accept asks for first, or why it can't be accepted yet; null
   /// unless the link waits for this login.
   final LinkAccept? accept;
+
+  /// "See the lesson", once this login accepted it: the lesson it opens, the
+  /// next one of a weekly lesson.
+  final ({String id, String label})? lesson;
 
   /// The coach's address, which opens the chat with them ("Message Daniel").
   final String coachSlug;
@@ -713,6 +754,9 @@ class LinkPlace {
   final int detailMax;
 }
 
+/// A button about one learner's report that the coach of a class didn't show up.
+typedef ClassNoShowAction = ({String learnerId, String label, String apiPath});
+
 /// A group class the family is in (`GET /api/v1/student/group_classes/:id`),
 /// as hicoach.app's class page has it: open, joined, waiting, full, started,
 /// taken or cancelled. What it offers says which: only a place that can be
@@ -750,6 +794,8 @@ class GroupClassPage {
           webUrl: jsonString(a, 'web_url'),
         ),
       ),
+      reportNoShow = _noShowActions(j, 'report_no_show'),
+      takeBackNoShow = _noShowActions(j, 'take_back_no_show'),
       description = jsonOptString(j, 'description'),
       rows = jsonList(j, 'rows', LessonFact.fromJson),
       notes = jsonList(
@@ -778,8 +824,27 @@ class GroupClassPage {
         null => null,
       },
       messageLabel = jsonOptString(jsonMap(j, 'buttons'), 'message'),
+      coachPageLabel = jsonMap(j, 'buttons').containsKey('coach_page')
+          ? jsonOptString(jsonMap(j, 'buttons'), 'coach_page')
+          : null,
       bookingPageLabel = jsonOptString(jsonMap(j, 'buttons'), 'booking_page'),
       coachSlug = jsonString(jsonMap(j, 'coach'), 'slug');
+
+  /// None from a server of before 23 Dec 2026, which doesn't send them.
+  static List<ClassNoShowAction> _noShowActions(
+    Map<String, dynamic> j,
+    String key,
+  ) => !j.containsKey(key)
+      ? const []
+      : jsonList(
+          j,
+          key,
+          (a) => (
+            learnerId: jsonString(a, 'learner_id'),
+            label: jsonString(a, 'label'),
+            apiPath: jsonString(a, 'api_path'),
+          ),
+        );
 
   final String id;
 
@@ -797,6 +862,13 @@ class GroupClassPage {
 
   /// A place whose payment the bank wants approved, on hicoach.app.
   final List<({String line, String button, String webUrl})> approvals;
+
+  /// "My coach didn't show up", once for each of the family's places it can be
+  /// reported for now; each opens its own screen.
+  final List<ClassNoShowAction> reportNoShow;
+
+  /// "Daniel is here now": takes that learner's report back.
+  final List<ClassNoShowAction> takeBackNoShow;
   final String? description;
   final List<LessonFact> rows;
   final List<({String label, List<String> lines})> notes;
@@ -819,6 +891,10 @@ class GroupClassPage {
 
   /// "Message Daniel"; null when the coach opens the link of their own class.
   final String? messageLabel;
+
+  /// "Daniel's page", as on a lesson; null once [bookingPageLabel] goes there,
+  /// and from a server from before it was sent.
+  final String? coachPageLabel;
 
   /// "Go to Daniel's booking page", once another booking took the time.
   final String? bookingPageLabel;
@@ -1027,6 +1103,9 @@ class LessonButtons {
     : message = j.containsKey('message')
           ? jsonOptString(j, 'message')
           : 'Message',
+      coachPage = j.containsKey('coach_page')
+          ? jsonOptString(j, 'coach_page')
+          : null,
       move = jsonOptString(j, 'move'),
       cancel = jsonOptString(j, 'cancel'),
       takeBack = jsonOptString(j, 'take_back'),
@@ -1035,6 +1114,10 @@ class LessonButtons {
   /// Null when the chat can't be opened any more: the coach's account is
   /// shut. A server from before it was sent always has a chat.
   final String? message;
+
+  /// "Daniel's page", which opens the coach's booking page; null while the
+  /// coach's account is shut, and from a server from before it was sent.
+  final String? coachPage;
   final String? move;
   final String? cancel;
 
@@ -1165,6 +1248,7 @@ class MoveSheet {
       ),
       introLines = jsonStrings(j, 'intro_lines'),
       oneTime = jsonBool(j, 'one_time'),
+      busyLine = _busyWords(j, 'busy_line'),
       suggested = switch (jsonOptMap(j, 'suggested')) {
         final day? => moveDay(day),
         null => null,
@@ -1198,6 +1282,9 @@ class MoveSheet {
   /// Only one time can be picked; else several, up to the coach's limit.
   final bool oneTime;
 
+  /// What "Busy for you" means, while a time is marked so.
+  final String? busyLine;
+
   /// "Suggested", the times near the lesson: shown first. They are on their
   /// own day as well.
   final MoveDay? suggested;
@@ -1220,11 +1307,16 @@ class MoveSheet {
 }
 
 /// A day of the move sheet: "Sun 13 Dec", and its free times. A time's
-/// `note` names the weeks a change to the weekly lesson leaves out.
+/// `note` names the weeks a change to the weekly lesson leaves out; its `busy`
+/// is "Busy for you" when the login's own calendar has something then.
 typedef MoveDay = ({
   String label,
-  List<({String label, String value, String? note})> slots,
+  List<({String label, String value, String? note, String? busy})> slots,
 });
+
+/// Null from a server from before the words were sent (23 Dec 2026).
+String? _busyWords(Map<String, dynamic> j, String key) =>
+    j.containsKey(key) ? jsonOptString(j, key) : null;
 
 MoveDay moveDay(Map<String, dynamic> d) => (
   label: jsonString(d, 'label'),
@@ -1235,24 +1327,40 @@ MoveDay moveDay(Map<String, dynamic> d) => (
       label: jsonString(s, 'label'),
       value: jsonString(s, 'value'),
       note: jsonOptString(s, 'note'),
+      busy: _busyWords(s, 'busy_label'),
     ),
   ),
 );
 
-/// A long list of days: only the first [firstDays] show, and [more] ("Show 18
-/// more days") opens the rest. Null when they all show, and from a server from
-/// before it was sent (22 Dec 2026).
-typedef DayFold = ({int firstDays, String more, String fewer});
+/// A long list of days: only [firstDays] of them show, from the one at
+/// [firstShown]. [earlier] ("Show 3 earlier days") opens the ones before them
+/// and [more] ("Show 15 more days") the ones after, each null when it has none.
+/// Null when they all show, and from a server from before it was sent (22 Dec
+/// 2026). One from before 23 Dec 2026 starts at the first day.
+typedef DayFold = ({
+  int firstShown,
+  int firstDays,
+  String? earlier,
+  String? more,
+  String fewer,
+});
 
-DayFold? dayFold(Map<String, dynamic> j) =>
-    switch (j.containsKey('fold') ? jsonOptMap(j, 'fold') : null) {
-      final f? => (
-        firstDays: jsonInt(f, 'first_days'),
-        more: jsonString(f, 'more_label'),
-        fewer: jsonString(f, 'fewer_label'),
-      ),
-      null => null,
-    };
+DayFold? dayFold(Map<String, dynamic> j) => switch (j.containsKey('fold')
+    ? jsonOptMap(j, 'fold')
+    : null) {
+  final f? => (
+    firstShown: f.containsKey('first_shown') ? jsonInt(f, 'first_shown') : 0,
+    firstDays: jsonInt(f, 'first_days'),
+    earlier: f.containsKey('earlier_label')
+        ? jsonOptString(f, 'earlier_label')
+        : null,
+    more: f.containsKey('later_label')
+        ? jsonOptString(f, 'later_label')
+        : jsonString(f, 'more_label'),
+    fewer: jsonString(f, 'fewer_label'),
+  ),
+  null => null,
+};
 
 /// GET /api/v1/student/skipped_weeks/:id: another time for a week of a
 /// weekly lesson that has no lesson. The times have the move sheet's shape.
@@ -1267,6 +1375,7 @@ class SkippedWeekScreen {
       introLines = jsonStrings(j, 'intro_lines'),
       oneTime = jsonBool(j, 'one_time'),
       maxTimes = jsonInt(j, 'max_times'),
+      busyLine = _busyWords(j, 'busy_line'),
       suggested = switch (jsonOptMap(j, 'suggested')) {
         final day? => moveDay(day),
         null => null,
@@ -1277,6 +1386,19 @@ class SkippedWeekScreen {
       messageLabel = jsonOptString(j, 'message_label'),
       noteLabel = jsonOptString(j, 'note_label'),
       noteMax = jsonInt(j, 'note_max'),
+      amounts = [
+        // Not sent by a server from before this.
+        if (j.containsKey('amounts'))
+          ...jsonList(
+            j,
+            'amounts',
+            (a) => (
+              from: jsonString(a, 'from'),
+              shownCents: jsonShownCents(a),
+              line: jsonOptString(a, 'line'),
+            ),
+          ),
+      ],
       button = jsonOptString(j, 'button'),
       backLabel = jsonString(j, 'back_label');
 
@@ -1297,6 +1419,9 @@ class SkippedWeekScreen {
   final bool oneTime;
   final int maxTimes;
 
+  /// What "Busy for you" means, while a time is marked so.
+  final String? busyLine;
+
   /// "Suggested": shown first. Its times may be on their own day as well.
   final MoveDay? suggested;
   final List<MoveDay> days;
@@ -1308,8 +1433,22 @@ class SkippedWeekScreen {
   final String? messageLabel;
   final String? noteLabel;
   final int noteMax;
+
+  /// What asking costs from a start on, earliest first, in the server's words
+  /// and cents; empty when no card pays. The other parent has no line.
+  final List<({String from, int? shownCents, String? line})> amounts;
   final String? button;
   final String backLabel;
+
+  /// The amount for the times picked: the last one that isn't after the
+  /// earliest of them. The times are all written alike, so they sort as text.
+  ({String from, int? shownCents, String? line})? amountFor(
+    List<String> picked,
+  ) {
+    if (picked.isEmpty) return null;
+    final first = ([...picked]..sort()).first;
+    return amounts.where((a) => a.from.compareTo(first) <= 0).lastOrNull;
+  }
 
   /// Every time offered, once.
   Set<String> get offered => {
