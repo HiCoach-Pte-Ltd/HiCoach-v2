@@ -353,9 +353,8 @@ and `live.md`, "The night", has each one to paste.
 
    The list stays in Google Cloud and never goes into the repository or a chat. The last lines give, by v2 login id, the
    people who have a lesson to come that needs a card and have none: HiCoach asks each of them once their lesson is within
-   6 days, then each day, for the first 2 weeks. Whoever's first such lesson is more than 20 days after the import is
-   never asked, and the lesson is cancelled 24 hours before it starts: the last line names them, so write to them
-   yourself. The line above them also has people whose lessons their credit pays for, or who have none booked. A second
+   6 days, then each day, however long after the import that is. With no card by then, the lesson is cancelled 24 hours
+   before it starts. The line above them also has people whose lessons their credit pays for, or who have none booked. A second
    list, for cards added after Stripe's export, is read the same way on any later day. After a no-go, `v1:empty` counts
    these cards among its rows of cards: they are
    safe to delete, because the same list gives them back at the next try.
@@ -760,8 +759,7 @@ stand-in. The jobs that run every few minutes ran in 9 minutes of each hour, the
 | bookings v1 still owes a refund on | any are left: settle them in v1 first |
 
 The line "left out" under v1's bookings gives the reason for each one left out. The `note` lines fail nothing. One counts
-the credit v1 still shows somebody and v2 doesn't, for each reason (step 8). One gives how many people have a lesson to come that needs a card and have none, and
-how many of those HiCoach never asks, because their first such lesson is more than 20 days after the import. The others
+the credit v1 still shows somebody and v2 doesn't, for each reason (step 8). One gives how many people have a lesson to come that needs a card and have none. The others
 list what the import left for a person to settle ("Before the night", above).
 
 Five more notes, best read on the rehearsal's check, a week before the night:
