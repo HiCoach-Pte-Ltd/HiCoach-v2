@@ -21,12 +21,12 @@ Never paste a password or a key into a chat, an email or the repository. The rep
 
 | Step | Your time | Waiting | What has to be there first |
 |---|---|---|---|
-| 1. Make it | 10 minutes | 20 minutes. **Costs start here** | Your answers below, and Airwallex's approval of the real account |
+| 1. Make it | 10 minutes | 20 minutes. **Costs start here** | Your answers to 4 and 5 below, and Airwallex's approval of the real account |
 | 2. Six records at GoDaddy | 10 minutes | Up to an hour, for the certificate | Step 1 |
 | 3. Google, Apple and GitHub | 20 minutes | Claude's pull request | Step 1 |
 | 4. The first release, then two more records at GoDaddy | 15 minutes | 20 minutes | Steps 2 and 3 |
 | 5. hicoach.app moves | 10 minutes | 15 minutes | No red line after step 4 |
-| 6. The word list, jobs on, what the reviewers need | 25 minutes | 10 minutes | Step 5, and the list of offensive words you approved |
+| 6. The word list, jobs on, what the reviewers need | 25 minutes | 10 minutes | Step 5, the list of offensive words you approved, and part 1 of [before-anybody-pays.md](before-anybody-pays.md) |
 | 7. The alerts | 5 minutes | | Step 6 |
 | 8. A test restore | 5 minutes | 15 minutes | Step 1 |
 
@@ -35,8 +35,8 @@ Before the night, `bash live.sh ready` says whether everything for it is there (
 
 ## Questions for Joshua
 
-"Live 1 to 8 as recommended" answers them all, and the script is set to those answers. For another answer to 2, 3 or 4, put the word in the last
-column in front of the command in step 1.
+**Only 4 and 5 are still open.** You said yes to the others on 24 Dec 2026, as recommended, and the script is set to those answers. For another answer to 2, 3 or 4, put
+the word in the last column in front of the command in step 1.
 
 | | Question | Recommended | To choose the other |
 |---|---|---|---|
@@ -142,7 +142,8 @@ Over the limit, each minute costs US$0.006 **if the organization has a way to pa
 release of the live server is one of them. So before you press it:
 
 1. Look at the plan and at the way to pay: the organization's **Settings → Billing** **(not checked: Claude can't see either)**.
-2. Tell Claude what you found. When to switch is Q39 in `docs/decisions-to-check.md`. No answer yet? Go on with item 3, and come back to this one.
+2. Tell Claude what you found. You decided on 24 Dec (Q39): switch once the many agents have stopped, with a way to pay set up first. Not there yet? Go on with item 3, and
+   come back to this one.
 
 The limits and the price were read on 23 Dec 2026 in the text GitHub publishes its help pages from. The use is an estimate: Claude added up the minutes of about 240 of the month's 5,372
 runs, picked at random. The checks have been shorter since 23 Dec (#1160), and that isn't counted here.
@@ -169,8 +170,7 @@ runs, picked at random. The checks have been shorter since 23 Dec (#1160), and t
    ```
 
    **What you should see:** no `RED`. "The jobs are OFF" is right for now.
-7. **Two more records at GoDaddy, only when item 6 has no `RED`.** First ask Claude: "is #1485 in the version I released?" It lets many people behind one phone network sign in. If it isn't,
-   release `newest` once it is in. Then add the two **AAAA** records, `api` and `admin`, as `bash live.sh records` shows them. They are for phones that reach the internet by IPv6 ("Why two addresses",
+7. **Two more records at GoDaddy, only when item 6 has no `RED`.** Add the two **AAAA** records, `api` and `admin`, as `bash live.sh records` shows them. They are for phones that reach the internet by IPv6 ("Why two addresses",
    below). After 10 minutes `bash live.sh check` says `OK` for both.
    **To undo it:** delete the two. Phones then come by the A records, as before.
 
@@ -206,7 +206,8 @@ now, it would lead visitors to join before the emptying.
 
 ### 6. The word list, jobs on, and what the reviewers need (25 minutes)
 
-Items 1 to 4 have to be done **before the apps are sent for review**.
+Items 1 to 4 have to be done **before the apps are sent for review**. **From item 2 on, a real card can be charged:** go through
+part 1 of [before-anybody-pays.md](before-anybody-pays.md) first.
 
 **First tell Claude "the live server is up, start the store build".** Item 3 needs that app on your phone, and it takes up to an hour. Claude changes two values in Codemagic
 before it starts: `API_BASE_URL` becomes `https://api.hicoach.app`, and `APPLE_REDIRECT_URI` becomes `https://api.hicoach.app/api/v1/sessions/apple/callback`.
@@ -299,11 +300,12 @@ After each, run the workflow again with the jobs `as they are`, because a server
 
 The web server does these by itself, jobs or no jobs:
 
-- it sends the email with a sign-in code;
 - it saves a card, and takes the money for a package somebody buys;
 - **it holds the price of a lesson within 6 days on the card, at the moment of booking.** The money isn't taken: a job takes it after the lesson. If the booking is
   taken back or the coach says no, a job lets the hold go. With the jobs off neither happens, so the money stays held until the
   jobs run or the bank drops the hold, after about 7 days on most cards.
+
+**No email goes out while they are off, a sign-in code neither.** So nobody can set a new password then, and somebody from the old app who comes with Google or Apple for the first time can't get in.
 
 What that means between the first release and the night:
 

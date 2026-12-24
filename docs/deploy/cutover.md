@@ -229,7 +229,7 @@ left, the biggest unknown first. The clicks are in `joshua-steps.md` under the l
 | 2 | **Every `live` command on Google Cloud**, with a new copy and today's code | Joshua, with Claude. The clicks are in "The rehearsal, in clicks", under this table | A week before the night, so that a fault can be repaired and tried again | Nobody's data is touched: the old app is only copied. Claude repairs it, and the rehearsal runs again |
 | 3 | **The live server itself**, which isn't made yet | Joshua: `live.md`, steps 1 to 6 | Before number 2, and before 4 to 8 | It can be taken away and made again (`live.md`, "Taking it away again") as long as nobody has used it |
 | 4 | **The jobs on, off and on again; going back a version; putting back a backup** | Joshua (S, rows 4 and 5; `live.md`, step 8) | Before the night, with no moved people in it | Don't set the date of the night. A no-go and a serious fault both need these |
-| 5 | **Opening the old app again** after it was stopped | Joshua decides whether it may be tried (Q35; S, row 1), whoever runs v1 does it | A week before the night | Without a try, call a no-go early: how long it takes is a guess. If it doesn't open on the night, nobody has an app until it is repaired: write to everybody ("If it is a no-go", step 6) |
+| 5 | **Opening the old app again** after it was stopped | Joshua names the evening (he said yes on 24 Dec, Q35; S, row 1), whoever runs v1 does it | A week before the night | Without a try, call a no-go early: how long it takes is a guess. If it doesn't open on the night, nobody has an app until it is repaired: write to everybody ("If it is a no-go", step 6) |
 | 6 | **Stopping the old app**: the last charges, the last payout, its timed jobs | Whoever runs v1 | Can't be tried without doing it. It is timed on the night | Stop at step 1 and open the old app again. Nothing has moved yet |
 | 7 | **One real card, held, cancelled, then charged** | Joshua, and a coach who helps (S, row 6) | Before the night, once the real Airwallex account is approved and it has said yes in writing (J) | No go. Without cards nobody can pay for a lesson |
 | 8 | **One real payout** | The same two (S, row 7), once Airwallex has said yes in writing (J) | Before the first Sunday after the night | Coaches' money stays in HiCoach's account at Airwallex, and shows in their wallet. Approve no payout, tell the coaches, and ask Airwallex |
@@ -384,8 +384,8 @@ and `live.md`, "The night", has each one to paste.
    forgotten password can't be changed. For the Google sign-in use a staff account, which needs no code, and try
    a moved one once the jobs are on, before the release.
    The test payout is real money, and can't be called back once it is sent. No coach has any in v2 on this night, so there is nothing
-   to pay out. Recommended, and Joshua's to confirm: try the payout in the days before the night, with the test lesson in
-   `joshua-steps.md`, S, and not on it.
+   to pay out. Try the payout in the days before the night, with the test lesson in `joshua-steps.md`, S, and not on it
+   (Joshua, 24 Dec 2026, Q36).
    **Look at the notes "credit in v1 that didn't move" and the line "left out" under the bookings.** They count what a
    person had in v1 and won't see in v2. Nothing in v2 tells that person. Each of these people should have been written to
    already ("Before the night"). More than you wrote to? `bash rehearsal.sh live import credit` lists them. `expired_in_v1`

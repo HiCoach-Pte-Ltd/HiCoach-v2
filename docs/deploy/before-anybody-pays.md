@@ -1,0 +1,46 @@
+# Before anybody pays
+
+For Joshua. One page with what has to be right before a real card is charged and before a real payout leaves. The steps themselves, with every click, are in the
+pages named here. Their order is the table at the top of [joshua-steps.md](joshua-steps.md).
+
+**The first real payment can come before the night.** Once the live server's jobs are on and a real coach shows in Find a coach ([live.md](live.md), step 6), a store's
+reviewer or a stranger with a Singapore card can book that coach. HiCoach then charges the card for real. So part 1 comes before that step, not before the night.
+
+## 1. Before the jobs go on (row 17)
+
+| | What | Who | How you see that it is right | Where |
+|---|---|---|---|---|
+| 1 | Airwallex has approved the real account, for the business and for taking payments | Joshua | **Payments** in Airwallex no longer says "Get started" | `joshua-steps.md`, Q, step 1 |
+| 2 | Airwallex's **written** yes to how HiCoach takes and pays out money | Joshua | Neil's email. Keep it | [airwallex-emails.md](airwallex-emails.md), 2 |
+| 3 | The answers about costs, and about HICOACH on card statements | Joshua | Two answers by email, passed on to Claude without the account ID | The same page, 1 and 3 |
+| 4 | Nobody is charged twice when an answer from Airwallex gets lost | Joshua pastes, Claude reads | "All 6 are right. Nothing more to do." | `joshua-steps.md`, C2 |
+| 5 | The real key has its six boxes, and the real webhook's key is in | Joshua | `bash live.sh check` has no `RED`, and says "Airwallex's keys are there" and "The webhook's key is there". It can't see a forgotten box | `joshua-steps.md`, U. `live.md`, steps 1 and 4 |
+| 6 | Amazon lets HiCoach write to everybody, and takes its emails | Joshua | More than 200 emails a day, and "AMAZON TOOK BOTH" | `joshua-steps.md`, V, steps 1 to 3, and V2 |
+
+## 2. As soon as the jobs are on (rows 17 and 18)
+
+| | What | Who | How you see that it is right | Where |
+|---|---|---|---|---|
+| 7 | The jobs run | Joshua | <https://api.hicoach.app/up/jobs> says "Jobs are running." | `live.md`, step 6, item 2 |
+| 8 | HiCoach can ask Airwallex | Joshua | **Payouts** in the admin panel says "Airwallex has S$... available." | `joshua-steps.md`, U |
+| 9 | An email arrives | Joshua | The code after "Forgot password?" is in the inbox | `live.md`, step 6, item 5 |
+| 10 | You and a second person hear when something breaks | Joshua | `bash live.sh check` says "All six alerts are there", and one alert reached you | `live.md`, step 7 |
+| 11 | Your own card is held for a lesson and then let go | Joshua, and a coach who helps | The payment is in Airwallex's dashboard, and cancelled there within 10 minutes of taking the request back | `joshua-steps.md`, S, try 6 |
+
+If one of 7 to 11 isn't right, switch the jobs `off` and tell Claude. A booking still holds a card then, and buying a package still takes money
+(`live.md`, "What works while the jobs are off").
+
+## 3. Before the first payout (rows 18 and 28)
+
+| | What | Who | How you see that it is right | Where |
+|---|---|---|---|---|
+| 12 | One real payout to the coach who helps, before the night | Joshua, who approves it | The row on **Payouts** says "Paid", and the coach sees the money | `joshua-steps.md`, S, try 7 |
+| 13 | Enough money in Airwallex by the Thursday before | Joshua | **Payouts** shows no red line about the balance | `joshua-steps.md`, "Money for the first payouts" |
+
+## What can wait
+
+Cards work without these: PayNow, Apple Pay, Google Pay, the cards from the old app, the coaches' photos, crash reports, Google Calendar and Apple's key for
+closed accounts.
+
+**Not checked:** nobody has seen Airwallex's, Amazon's or Google's screens for this, and the live server doesn't exist yet. This page gathers what the other pages say
+(24 Dec 2026). If one of them says something else, tell Claude.

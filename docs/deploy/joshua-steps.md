@@ -11,6 +11,8 @@
 5. The message to whoever runs the old app: Q76 in [decisions-to-check.md](../decisions-to-check.md) (5 minutes).
 6. Row 4: Google's check of the name and logo (5 minutes).
 
+**What has to be right before anybody pays** is on one short page: [before-anybody-pays.md](before-anybody-pays.md). Read it before row 17.
+
 Rows 1 to 12 come to about 3 hours and 25 minutes of yours in all, added up from the table. Nobody has timed them.
 
 The letter is the step's name on this page. Every other name is a page in `docs/deploy/`, unless it says otherwise.
@@ -33,15 +35,15 @@ On a phone, tap a letter to jump to its step, and swipe the table sideways to se
 | 11 | [**E**](#e-google-calendar-20-minutes-then-googles-review), items 1 and 2: Google Calendar on the test site | Trying it, also in row 12 | 20 minutes | Nothing | Nothing | Test, live |
 | 12 | [**A**](#a-a-test-build-on-your-phones-about-an-hour): the test build on your phones. **It is built and waiting (build 28).** "The try over the old app" comes first | You find what is wrong before Apple and Google do | 1 hour | Nothing: the build is done | Q3: without it Apple can hold the iPhone build | Test |
 | | **Once your answers are in** | | | | | |
-| 13 | [**N**](#n-crash-reports-set-up-sentry-20-minutes-once-before-launch): crash reports. Items 1 to 5 can go today | You hear when something breaks | 20 minutes | Nothing | Q23, for items 6 and 7. The live half of item 6 needs row 15 | Live |
-| 14 | [**P**](#p-ending-sign-in-with-apple-when-an-account-closes-apples-key-15-minutes-before-the-store-release): Apple's key for closed accounts | One of Apple's demands, before row 20 | 15 minutes | Nothing | Q9. The live half, at its end, needs row 15 | Live |
+| 13 | [**N**](#n-crash-reports-set-up-sentry-20-minutes-once-before-launch): crash reports. Items 1 to 5 can go today | You hear when something breaks | 20 minutes | Nothing | The sentence about crash reports on hicoach.app/privacy, for items 6 and 7. You said yes to its words on 24 Dec (Q23), and it isn't there yet. The live half of item 6 needs row 15 | Live |
+| 14 | [**P**](#p-ending-sign-in-with-apple-when-an-account-closes-apples-key-15-minutes-before-the-store-release): Apple's key for closed accounts | One of Apple's demands, before row 20 | 15 minutes | Nothing | Claude's line in the list of what is kept (Q9, your yes of 24 Dec). The live half, at its end, needs row 15 | Live |
 | | **Once Airwallex has approved the account** | | | | | |
 | 15 | [**U**](#u-the-real-airwallex-key-which-boxes-to-tick-10-minutes-just-before-livemd-asks-for-it), then [live.md](live.md), steps 1 to 4: make the live server, jobs off. **Costs start here** | Everything below | 1 hour | About 1½ hours, and Claude's pull request | Airwallex's approval in row 1, not the cards. And row 6 | Live |
 | 16 | Rehearse the night on the empty live server, with Claude. **The old app isn't touched.** The list is in [cutover.md, "The rehearsal, in clicks"](cutover.md#the-rehearsal-in-clicks), and only that one. With it [**S**](#s-what-only-a-trial-can-answer-during-the-rehearsal-row-16-and-after-it-row-18), tries 2, 3 and 9. Try 1 does stop the old app, so it has an evening of its own. **Look first whether the key at Amazon still works: H, "The key has an end date"** | A date for the night | An evening | Copying, up to an hour | Row 15 | Move |
-| 17 | [live.md](live.md), steps 5 to 8: hicoach.app moves, jobs on. Then [**W**](#w-switch-paynow-on-for-hicoachapp-10-minutes-after-livemd-step-6), PayNow | Row 20 | 55 minutes | About 40 minutes in all | Rows 3 and 16, and the list of offensive words you approved (Q1) | Live |
-| 18 | [**S**](#s-what-only-a-trial-can-answer-during-the-rehearsal-row-16-and-after-it-row-18), tries 4 to 7: the jobs, going back a version, one real card, one real payout | Knowing that cards and payouts work before the night | 1 hour, over some days | The payout: the Sunday after a test lesson | Row 17. The payout also needs Airwallex's written yes (row 2, email 2) | Live |
+| 17 | [live.md](live.md), steps 5 to 8: hicoach.app moves, jobs on. Then [**W**](#w-switch-paynow-on-for-hicoachapp-10-minutes-after-livemd-step-6), PayNow | Row 20 | 55 minutes | About 40 minutes in all | Rows 2 (Airwallex's written yes), 3, 10 and 16, and the list of offensive words you approved (Q1). From here on a real card can be charged: [before-anybody-pays.md](before-anybody-pays.md) | Live |
+| 18 | [**S**](#s-what-only-a-trial-can-answer-during-the-rehearsal-row-16-and-after-it-row-18), tries 4 to 7: the jobs, going back a version, one real card, one real payout | Knowing that cards and payouts work before the night | 1 hour, over some days | The payout: the Sunday after a test lesson | Row 17 | Live |
 | 19 | [**R**](#r-coaches-photos-and-videos-a-read-only-key-to-v1s-storage-20-minutes-a-week-or-more-before-the-night): the coaches' photos and videos | Coaches don't add them again | 20 minutes | Nothing | Row 15, and a rehearsal copy with the import run on it | Move |
-| 20 | [**O**](#o-the-store-release-of-v2-about-1-hour-of-forms-then-the-stores-reviews): send the app to both stores, and hold the release | The night | 1 hour | **Apple: half within 24 hours, 9 out of 10 within 48. Google: up to 7 days, sometimes longer** | Rows 2, 5, 6 (Q18, P1, P38, P39), 7, 12, 14 and 17, and the privacy policy with your yes to Q23 and P39 on hicoach.app. Row 13 too, if crash reports go into this first version | Live |
+| 20 | [**O**](#o-the-store-release-of-v2-about-1-hour-of-forms-then-the-stores-reviews): send the app to both stores, and hold the release | The night | 1 hour | **Apple: half within 24 hours, 9 out of 10 within 48. Google: up to 7 days, sometimes longer** | Rows 2, 5, 6 (P38), 7, 12, 14 and 17, and the words you agreed to on 24 Dec (Q23 and P39) on hicoach.app. They aren't there yet. Row 13 too, if crash reports go into this first version | Live |
 | 21 | [**Q**](#q-move-the-saved-cards-from-stripe-to-airwallex-30-minutes-of-yours-then-about-4-weeks-of-waiting), step 5: put Airwallex's list of cards in | Who gets which message in row 24 | 15 minutes | Nothing | Airwallex's list (row 1), and row 15. Do it after any `live remove`, which deletes the list | Move |
 | 22 | [**Q**](#q-move-the-saved-cards-from-stripe-to-airwallex-30-minutes-of-yours-then-about-4-weeks-of-waiting), step 6, **3 weeks before the night you have in mind**: ask for a second copy of the cards. When its list is back, row 21 again | Cards added since the first copy move too | 15 minutes | Stripe 10 days, then Airwallex's weekly batch | Row 1 | Move |
 | | **The week before the night** | | | | | |
@@ -49,7 +51,7 @@ On a phone, tap a letter to jump to its step, and swipe the table sideways to se
 | 24 | [announcement.md](announcement.md): name the night, and tell everyone | The night | An evening | A week | Both stores' yes. Rows 8, 19 and 21 say which lines to keep: not done, keep the safe ones ("without", "not moved", "The card didn't move") | Move |
 | 25 | [cutover.md](cutover.md), "Before the night": what the old app still has open is settled there by hand. The same week, credit that can't move is paid back by hand, and those students are written to ("The credit that doesn't move") | The check on the night passes, and nobody finds credit missing | Depends on the counts | Nothing | Nothing: you said yes to both (Q31 and M139, 24 Dec) | Move |
 | | **The night, and after** | | | | | |
-| 26 | [cutover.md](cutover.md), "Have beside you on the night": `bash live.sh ready` a week before, and again the evening before. Then "The night on one page" | HiCoach v2 is open | 1 am to 5 am | | Rows 15 to 25. It can go ahead without the photos and the cards (rows 19, 21 and 22). Rows 2 (email 2) and 3 it can't do without | Move |
+| 26 | [cutover.md](cutover.md), "Have beside you on the night": `bash live.sh ready` a week before, and again the evening before. Then "The night on one page" | HiCoach v2 is open | 1 am to 5 am | | Rows 15 to 25. Your staff have read [a day at the desk](../staff-day.md), because people write from the first morning. It can go ahead without the photos and the cards (rows 19, 21 and 22). Rows 2 (email 2) and 3 it can't do without | Move |
 | 27 | [cutover.md](cutover.md), "The morning after": what the emptying took away, put in again. Then "The first two days" | | Half an hour, then a few minutes twice a day | | Row 26 | Move |
 | 28 | [staff-handbook.md](../staff-handbook.md), 2: approve the first Sunday's payouts. **By the Thursday before, look whether the money has arrived:** "Money for the first payouts", under this table | Coaches are paid | 10 minutes | The bank | Row 26, and Airwallex's written yes (row 2) | Live |
 | 29 | [google-calendar-approval.md](google-calendar-approval.md): ask Google to approve the calendars, with a video | No warning when somebody connects | 45 minutes | Google, up to 10 days | Rows 4 and 26, and the live key ([live.md](live.md), "Google Calendar") | Live |
@@ -408,7 +410,8 @@ The test app goes to you through TestFlight on the iPhone and Google Play's inte
 hand-overs were mended on 24 Dec, and this build shows that they work. **Don't install an older one over today's HiCoach:** those of 18 Dec were made before the
 app was safe for a phone that has the old one.
 **Known, and not in this build:** some buttons and prices are read out twice, or without what they are for, by the phone's screen reader (#1619), and two red buttons are still
-solid instead of outlined (#1608). Both are put right already and come with the next build. You don't have to report them.
+solid instead of outlined (#1608). Both are put right already and come with the next build. You don't have to report them. Everything else that changed in the app after 9:00 am on
+24 Dec isn't in this build either. Report what you see all the same: Claude looks whether it is mended.
 **What Claude could try:** on 23 Dec Claude ran Codemagic's own Android step on its machine, with a throwaway key, and the
 app opened to its sign-in page and the email sign-in on a pretend phone (Android 11). The iPhone app can't be built without a
 Mac: Claude read its files. Codemagic, App Store Connect and Play Console need your sign-in, so **the
@@ -732,7 +735,7 @@ send it to Claude, who puts it in `cutover.md`.
 | 3 | **Every `live` command**, with its time | Joshua | The rehearsal | [cutover.md, "The rehearsal, in clicks"](cutover.md#the-rehearsal-in-clicks), and nothing else. **Never "The night on one page"**: its first row stops the old app |
 | 4 | **The jobs on, then off, then on again** | Joshua | Row 18, after the rehearsal is emptied, never while moved people are in it: they would get emails | The clicks are in `live.md`, step 6, item 2, with **The jobs**: `on`. Open <https://api.hicoach.app/up/jobs>: "Jobs are running." Then the same with `off`, and `on` again |
 | 5 | **Going back a version, and forward again** | Joshua | Row 18 | `live.md`, "Going back to the version before" |
-| 6 | **One real card, held and then cancelled.** What does the dashboard call a payment that is held? | Joshua, and a coach who helps | Row 18, once the real Airwallex account is approved | In v2: save your own card and ask the coach for a lesson in 2 to 5 days. Airwallex's dashboard: find the payment, send Claude what it says beside it. In v2: take the request back. The jobs are on, so within 10 minutes the dashboard should show it cancelled |
+| 6 | **One real card, held and then cancelled.** What does the dashboard call a payment that is held? | Joshua, and a coach who helps | Row 18, once the real Airwallex account is approved and Airwallex has said yes in writing (J, email 2) | In v2: save your own card and ask the coach for a lesson in 2 to 5 days. Airwallex's dashboard: find the payment, send Claude what it says beside it. In v2: take the request back. The jobs are on, so within 10 minutes the dashboard should show it cancelled |
 | 7 | **One real payout** to a coach who helps. No coach has money in HiCoach on the night itself, so it can't be tried then (Q36) | Joshua, and the same coach | Row 18, once Airwallex has said yes in writing to paying coaches (J), the Sunday after a test lesson paid with your own card has ended | The coach adds a bank account and asks for the payout. Admin → **Payouts**: approve it. Send Claude what the page says the next day. It can't be called back |
 | 8 | **How long the stores take to show a release** | Joshua | Can't be tried before the release itself | None. Write down when you pressed Release, and when a phone first offered the update |
 | 9 | **The last look at the old app**: did it take anything after the copy? | Whoever runs v1 | Once as soon as they can, to see that it works. Again on the night, just before "Go" | The message and the query are below |
@@ -929,7 +932,7 @@ new change, again 14 days ahead.
 
 On the start day, by hand: the website still says "3.6% + $1 per payment" in its menu on every page and on
 the home page (the top lines, the example and "What does HiCoach cost?"). Ask Claude to change those words
-on that day. The coach terms don't promise the 14 days: that question is P6.
+on that day. You said yes to promising coaches the 14 days (P6, 24 Dec). The coach terms on the website don't say it yet.
 
 ### N. Crash reports: set up Sentry (20 minutes, once, before launch)
 
@@ -947,7 +950,7 @@ same minute in its log (L; if the search finds nothing, leave the search box emp
 
 Before you start:
 
-- The privacy policy doesn't mention crash reports yet, and its words are yours (Q23). Don't do items 6 and 7 until
+- The privacy policy doesn't mention crash reports yet. You said yes to the words on 24 Dec (Q23). Don't do items 6 and 7 until
   the sentence is on `hicoach.app/privacy`. Items 1 to 5 can be done before.
 - When you do item 7, tell Claude: the app's own privacy file then has to list crash reports too
   (`mobile/ios/Runner/PrivacyInfo.xcprivacy`).
@@ -1028,9 +1031,9 @@ What has to be true first. Each is Claude's to build or yours to decide, not a f
 - A, "A test build on your phones", went well, with the new app icon and name showing.
 
 **What to paste is ready**, as drafts to read and change first, in the folder `docs/deploy/store/`. Each step below names
-its file. `guidelines.md` there compares the app with both stores' rules. Three things could get the app refused at once: the
-list of offensive words isn't on the live server yet, the filter doesn't read what coaches write about a group class until your yes to
-Q18, and the privacy policy doesn't say how long data is kept or how to be deleted. Step 9 has you check all three.
+its file. `guidelines.md` there compares the app with both stores' rules. Two things could get the app refused at once: the
+list of offensive words isn't on the live server yet, and the privacy policy doesn't say how long data is kept or how to be deleted. Step 9
+has you check both.
 
 #### Before anything else: is HiCoach registered on Android? (2 minutes, any day; best this week)
 
@@ -1109,11 +1112,9 @@ Cover the address and phone number on a screenshot before you send it.
      the 10-inch box), `google-feature-graphic.png` and `google-icon.png`. Google takes 8 pictures in each box at most, so
      leave out `student-4` and `coach-4`.
    - The words, field by field: `store/texts.md`. Read "Before you paste" at its top.
-9. **Send both, and hold the release.** First check four things, because the reviewers will look for them:
+9. **Send both, and hold the release.** First check three things, because the reviewers will look for them:
    - The list of offensive words is on the live server (`docs/deploy/live.md`, step 6, item 1). The list never goes in the
-     repository.
-   - The filter reads group classes too. Answer **Q18** in `docs/decisions-to-check.md` with yes, and Claude merges it (#1063) and puts it
-     on the live server.
+     repository. The filter reads group classes and booking notes too since 24 Dec (Q18).
    - The privacy policy on `hicoach.app/privacy` says how long data is kept and how to be deleted.
    - A real coach shows in Find a coach, or the reviewer finds it empty. It can be you, or a coach who agreed to it. **Don't put a
      coach on the staff list for this:** staff can read everybody's chats. The emptying on the night stops at a coach who isn't staff.
@@ -1147,8 +1148,8 @@ The steps were read on Apple's help pages on 23 Dec 2026. The names marked * are
 need your sign-in, so **no screen in this section was opened from here**. If a button isn't there, send Claude a
 screenshot (never one that shows the key).
 
-Before you start, answer Q9. While the key is on, HiCoach keeps a token from Apple, scrambled, for each person who signs in with Apple, until they
-close their account, and `docs/data-retention.md` doesn't list that yet.
+While the key is on, HiCoach keeps a token from Apple, scrambled, for each person who signs in with Apple, until they
+close their account. You said yes on 24 Dec to adding that to `docs/data-retention.md` (Q9), and it isn't in there yet. Before you start, ask Claude whether it is.
 
 1. Open <https://developer.apple.com/account> and sign in as the Account Holder or an Admin.
 2. **Membership details**\*: copy the **Team ID** (10 letters and numbers) into a note.
@@ -1270,7 +1271,7 @@ the same page is where you ask Amazon for more, so don't leave it for the night.
 
 **Needed before:** the live server's jobs go on (row 17). HiCoach's emails now ask Amazon to report an email it couldn't deliver to hello@hicoach.app.
 If Amazon refused that address, **no email would go out at all**, sign-in codes neither. This finds out with two emails. It changes nothing.
-It is best done before #1528 is merged, which is the change that asks Amazon for this: then a refusal can't stop the test site's emails either.
+Do it soon: the change that asks Amazon for this has been in since 24 Dec (#1528). If Amazon refuses, the test site sends no email either.
 
 **Why you:** it reads the test site's mail login with your sign-in at Google, and you can open the inbox. Not run at Amazon yet (24 Dec 2026).
 
