@@ -181,6 +181,33 @@ class AdminLeftOverDisputesTest < ActionDispatch::IntegrationTest
     assert_equal [ true, "charged", 0 ], [ owed.reload.paid?, payment.reload.status, LeftOverPayment.count ]
   end
 
+  test "staff can't mark a lesson's S$80 settled while the bank only asks about it, answered or not: won, it pays the lesson, and a later dispute is the coach's" do
+    lesson = create_confirmed(learner: :sarah_koh, status: "completed", starts_at: t("2026-12-10 10:00"), ends_at: t("2026-12-10 11:00"))
+    UnpaidCharge.create!(lesson: lesson, payer: sarah, amount_cents: 8000, reason: "needs_approval")
+    payment = Payments::Approval.new(lesson, sarah, now: Time.current).start.then { lesson.card_payments.sole }
+    @bank.intent_becomes(payment.intent_id, "SUCCEEDED")
+    sign_in_approver
+    says = "The bank is still deciding about this S$80. Settle it once the dispute is over."
+    %w[REQUIRES_RESPONSE CHALLENGED EXPIRED].each do |status|
+      disputed(payment, stage: "RFI", status: status)
+      Payments::Sync.new(payment, now: Time.current).call
+      get admin_unpaid_lessons_path
+      assert_select "td.admin-actions", text: says
+      assert_select "form[action=?]", settle_admin_left_over_payment_path(left), 0
+      post settle_admin_left_over_payment_path(left)
+      assert_equal [ says, false ], [ flash[:alert], left.settled? ], status
+    end
+
+    disputed(payment, stage: "RFI", status: "WON")
+    get admin_unpaid_lessons_path
+    assert_select "form[action=?]", settle_admin_left_over_payment_path(left)
+    Payments::Sync.new(payment, now: Time.current).call
+    assert_empty LeftOverPayment.all
+    @bank.dispute_becomes("dst_2", intent_id: payment.intent_id, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 8000)
+    Payments::Chargeback.new("dst_2", now: Time.current).call
+    assert_equal({ "lesson_charge" => 7612, "chargeback" => -8000 }, CoachEarning.where(lesson: lesson).pluck(:source, :amount_cents).to_h)
+  end
+
   # She has S$50 to pay for the class, and the bank is deciding about the S$80 taken for it.
   def disputed_and_owed
     place = taken_place
@@ -224,7 +251,7 @@ class AdminLeftOverDisputesTest < ActionDispatch::IntegrationTest
     place, owed = disputed_and_owed
     sign_in_approver
     post settle_admin_left_over_payment_path(left)
-    assert_equal "Sarah Koh's S$80 isn't marked as settled: the student's bank is still deciding about it. Wait until the dispute is over.", flash[:alert]
+    assert_equal "The bank is still deciding about this S$80. Settle it once the dispute is over.", flash[:alert]
     assert_not left.settled?
 
     Payments::Unpaid.mark_paid(owed, to: "hicoach", by: User.find_by!(email: "sam@hicoach.app"), now: Time.current)

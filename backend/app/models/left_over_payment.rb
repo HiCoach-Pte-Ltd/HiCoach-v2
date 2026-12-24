@@ -43,4 +43,12 @@ class LeftOverPayment < ApplicationRecord
   end
 
   def settled? = settled_at.present?
+
+  # Why staff can't mark it settled now, as they read it; nil when they can. While the student's bank is deciding, the money
+  # can still pay what is owed (Payments::Sync), and what was settled is taken for money that nobody earned.
+  def why_not_settle
+    return unless card_payment.card_disputes.any? { !_1.over? }
+
+    "The bank is still deciding about this #{Copy.money(amount_cents)}. Settle it once the dispute is over."
+  end
 end
