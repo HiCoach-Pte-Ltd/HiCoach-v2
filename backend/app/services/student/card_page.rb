@@ -55,11 +55,12 @@ module Student
     # what is still owed at once. If Airwallex can't be reached for that just now the card is still saved, and
     # the page goes on saying what is owed. Sent again, the same card is answered and nothing is paid twice.
     # shown_cents: what the page said is owed, as pay takes it: when that changed, the card is kept and pays nothing.
+    # While staff have stopped the cards (Paused) it pays nothing: what is owed stays on the page.
     # Returns Saved: the PaymentCard, and what became of what was owed. Raises Requests::Refused (card_not_saved,
     # card_not_singapore) or Payments::Unavailable.
     def self.save(user, intent_id:, now:, shown_cents: nil)
       card = Payments::SaveCard.new(user, intent_id: intent_id, now: now).call
-      Saved.new(card: card, paid: pay(user, now: now, shown_cents: shown_cents))
+      Saved.new(card: card, paid: Paused.stops_paying?(user) ? NOTHING_OWED : pay(user, now: now, shown_cents: shown_cents))
     rescue Payments::Unavailable => e
       raise unless card
 
@@ -165,6 +166,9 @@ module Student
       # HiCoach another way (Payments::Unpaid.pay).
       @by_card = @owed.reject(&:for_package?)
     end
+
+    # Whether something they have booked still waits for its hold on a card.
+    def to_hold? = lessons_to_hold? || class_places_to_hold?
 
     def expired? = @expired
     # A card Pay now can try.
