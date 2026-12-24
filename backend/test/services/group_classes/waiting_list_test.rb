@@ -468,8 +468,8 @@ class GroupClasses::WaitingListTest < ActiveSupport::TestCase
       note = told(:lisa, "class_place_missed").sole
       assert_equal "no_card", note.data["reason"]
       message = Emails::Urgent.message(note)
-      assert_equal "Your place in the class on Wed 16 Dec went to the next in line", message.subject
-      assert_includes message.lines.first, "There's no card on your account that can be charged, so it went to the next in line."
+      assert_equal "You didn't get the place in the class on Wed 16 Dec", message.subject
+      assert_includes message.lines.first, "There's no card on your account that can be charged, so you didn't get it."
     end
   end
 

@@ -52,8 +52,6 @@ module Web
       state = page.state
       return head(:not_found) unless %i[open signed_out].include?(state)
 
-      # Several of these are on their way at once: none may put back the session cookie from before a sign-in or a booking.
-      request.session_options[:skip] = true
       render partial: "length_parts", locals: { page: page, pick: state == :open }
     end
 
