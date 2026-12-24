@@ -3,7 +3,7 @@
   <% @message.lines.each do |line| %>
     <p style="margin: 0 0 16px;"><%= line %></p>
   <% end %>
-  <p style="margin: 24px 0;">
+  <% if @message.url %><p style="margin: 24px 0;">
     <a href="<%= @message.url %>" style="display: inline-block; padding: 12px 20px; border-radius: 12px; background: #09C07A; color: #0B1311; font-weight: 700; text-decoration: none;"><%= @message.button %></a>
-  </p>
+  </p><% end %>
 </div>
