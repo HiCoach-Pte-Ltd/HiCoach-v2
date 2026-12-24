@@ -345,7 +345,7 @@ class WebCardPagesTest < ActionDispatch::IntegrationTest
         assert_equal "/account/pay/#{owed.lesson_id}?return_to=%2Faccount%2Fcard", add_card(fake)
         # Not now: the line's reason is this card's, no longer the first one's.
         get "/account/card"
-        assert_select "section.web-ask p", text: /isn't paid: your bank wanted to approve the payment\./
+        assert_select "section.web-ask p", text: /isn't paid: your bank wanted you to approve the payment\./
         assert_select "section.web-ask a", text: "Approve it with your bank"
 
         fake.needs_action = false

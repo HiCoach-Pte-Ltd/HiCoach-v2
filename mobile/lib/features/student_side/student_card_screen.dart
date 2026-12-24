@@ -37,6 +37,7 @@ const _approvalGone = {
   'class_full',
   'class_closed',
   'amount_changed',
+  'money_taken',
 };
 
 /// The same for "Your card": some of it may have been paid, payments were

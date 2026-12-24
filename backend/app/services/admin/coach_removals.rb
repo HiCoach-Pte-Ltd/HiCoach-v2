@@ -79,7 +79,16 @@ module Admin
         raise Refused, "What goes back to students changed while the page was open: it is #{Copy.money(due)} now. Nothing was done. Check it below, then press again."
       end
 
-      AccountSwitches.off(user, reason: reason, by: by, now: now) unless Identity::Access.refused?(user)
+      # Marked as removed before the lessons are cancelled: the hourly job (Packages::Earn.expired) could run in between, and
+      # would pay the coach for credit that goes back to the student.
+      if Identity::Access.refused?(user) then mark(coach, reason: reason, by: by, now: now)
+      else AccountSwitches.off(user, reason: reason, by: by, now: now) { mark(coach, reason: reason, by: by, now: now) }
+      end
+      Packages::PayBack.call(coach, now: now)
+    end
+
+    def self.mark(coach, reason:, by:, now:)
+      user = coach.user
       # The account's row first, as switching it on takes the two (AccountSwitches.on), or two staff could wait for each other.
       user.with_lock("FOR NO KEY UPDATE") do
         raise Refused, "#{user.name}'s account was switched on again just now, so nothing is removed or paid back. Look again." unless Identity::Access.refused?(user)
@@ -90,7 +99,7 @@ module Admin
         coach.update_columns(removed_at: now, updated_at: now)
         AccountSwitch.create!(user: user, staff: by, action: "removed", note: reason, created_at: now)
       end
-      Packages::PayBack.call(coach, now: now)
     end
+    private_class_method :mark
   end
 end

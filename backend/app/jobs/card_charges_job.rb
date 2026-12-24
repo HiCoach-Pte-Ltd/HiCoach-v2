@@ -56,10 +56,9 @@ class CardChargesJob < ApplicationJob
 
       take_up("Lesson #{lesson.id}")
       charge = Payments::Charge.new(lesson, now: now)
-      # Under the coach's lock, as credit that arrives is given to booked lessons under it
-      # (Credits::TopUp): the lesson's credit is settled by one or the other, never both at once.
-      # Not when the card has paid already and only the answer was lost: credit that came since stays the payer's.
-      CoachLock.with(lesson.coach_profile) { Credits::Settle.new(lesson, now: now).call } unless charge.taken_before?
+      # Another run is charging it at this moment, and ends it.
+      next unless charge.credit_first
+
       payment = charge.call
       # Under the coach's lock before any row, as everything else that changes the lesson is: ending it uses its credit, and
       # of a package in dispute that takes the coach's lock too. Taken only then, it and the bank's message waited for

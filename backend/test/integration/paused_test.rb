@@ -57,7 +57,7 @@ class PausedTest < ActionDispatch::IntegrationTest
     "api/v1/password_resets" => %w[create finish],
     "api/v1/passwords" => %w[create],
     "api/v1/places" => %w[create index],
-    "api/v1/sessions" => %w[apple create destroy google],
+    "api/v1/sessions" => %w[apple create destroy destroy_all google],
     "api/v1/sign_in_codes" => %w[create finish],
     "api/v1/student/account_closures" => %w[create],
     "api/v1/student/bookings" => %w[place],
@@ -109,6 +109,7 @@ class PausedTest < ActionDispatch::IntegrationTest
     "web/reviews" => %w[destroy save],
     "web/sessions" => %w[apple create destroy google],
     "web/sign_in_codes" => %w[create destroy finish],
+    "web/sign_outs" => %w[create],
     "web/weather_reports" => %w[create]
   }.freeze
 

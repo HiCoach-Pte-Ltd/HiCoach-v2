@@ -3,7 +3,9 @@ module Identity
   # Order: the provider uid; else an existing user with the same email (the uid is linked to it,
   # so email and social logins are one account); else a moved account that v1 kept this uid for
   # (the person confirms with an emailed code, Identity::SignInCode); else a new user with no role
-  # and no password.
+  # and no password, once the person has ticked "I'm 18 or over" (adult: true). Without the tick
+  # AdultNeeded is raised and nothing about them is kept: the app or the page asks, and sends the same
+  # sign-in again with it. The account itself is the record that it was ticked.
   #
   # Google links to an existing email only when Google vouches for the inbox (a Gmail address or a
   # Google Workspace account); otherwise the account's password is needed once (docs/requirements.md,
@@ -40,8 +42,13 @@ module Identity
     # The password sent to link Google is not the account's password.
     class WrongPassword < StandardError; end
 
-    def self.google(claims, password: nil)
-      resolve("google", claims[:uid], claims[:email], claims[:name]) do |user|
+    # Someone new, who hasn't said that they are 18 or over (spec, "Sign-in").
+    class AdultNeeded < StandardError
+      def initialize = super("Only people of 18 and over have their own sign-in. Under 18? A parent makes the account and adds you as their child.")
+    end
+
+    def self.google(claims, password: nil, adult: false)
+      resolve("google", claims[:uid], claims[:email], claims[:name], adult) do |user|
         next if google_vouches?(claims[:email], claims[:hd])
         # A closed account has no password left to ask for, and no other way in to name.
         Access.check!(user) if Access.closed?(user)
@@ -55,8 +62,8 @@ module Identity
       end
     end
 
-    def self.apple(claims, name:)
-      resolve("apple", claims[:uid], claims[:email], name)
+    def self.apple(claims, name:, adult: false)
+      resolve("apple", claims[:uid], claims[:email], name, adult)
     end
 
     def self.google_vouches?(email, hd)
@@ -65,7 +72,7 @@ module Identity
     private_class_method :google_vouches?
 
     # Yields the existing user found by email before linking it, so a caller can refuse the link.
-    def self.resolve(provider, uid, email, name)
+    def self.resolve(provider, uid, email, name, adult)
       raise InvalidToken, "no id in the sign-in" if uid.blank?
 
       uid_column = :"#{provider}_uid"
@@ -94,6 +101,8 @@ module Identity
         Paused.check_new_account!(email)
         # The app and the page send Apple's name themselves, so it is tidied like any name typed.
         name = name.is_a?(String) ? name.squish.first(User::NAME_MAX) : ""
+        raise AdultNeeded unless adult
+
         # Without one, the start of the email stands in until they answer "Your name" (name_needed), asked before anything else.
         return User.create!(uid_column => uid, email: email, name: name.presence || email.split("@").first, name_needed: name.blank?, roles: [])
       end

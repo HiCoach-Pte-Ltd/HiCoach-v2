@@ -194,7 +194,7 @@ button[aria-busy]:not(.web-button) { opacity: 0.5; }
 /* Ours to look at, Google's to press: its button is laid over the face, see-through, and stretched past
    every edge so no part of the face misses it. */
 .web-google { position: relative; overflow: hidden; }
-.web-google[hidden], .web-apple[hidden], .web-or[hidden] { display: none; }
+.web-google[hidden], .web-apple[hidden], .web-or[hidden], #sign-in-adult[hidden] { display: none; }
 .web-google-face {
   min-height: 48px; padding: 0 var(--space-4); border: 1px solid var(--grey); border-radius: inherit;
   background: var(--paper); color: var(--ink);
@@ -313,7 +313,7 @@ button[aria-busy]:not(.web-button) { opacity: 0.5; }
   width: 100%; padding: var(--space-3); border: 1px solid var(--grey); border-radius: var(--radius-md);
   font: inherit; background: var(--paper); resize: vertical;
 }
-.web-keep { display: flex; align-items: center; justify-content: center; min-height: 44px; margin-top: var(--space-2); font-size: 14px; font-weight: 600; }
+.web-keep { display: flex; align-items: center; justify-content: center; text-align: center; min-height: 44px; margin-top: var(--space-2); font-size: 14px; font-weight: 600; }
 
 /* What each side wrote about a lesson they disagree about (Disagreements::Page), as typed. */
 p.web-said-by { margin: var(--space-2) 0 0; font-size: 14px; font-weight: 600; }
