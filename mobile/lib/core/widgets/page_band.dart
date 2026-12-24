@@ -310,8 +310,8 @@ class HcBandButton extends StatelessWidget {
 
 /// A coach's page opened from another: the [band], then [children], which
 /// scroll away together, and [footer] (the page's main button) fixed at the
-/// bottom. [fill] takes the rest of the page instead of [children] while there
-/// is nothing to list yet.
+/// bottom. [fill] stands near the top instead of [children] while there is
+/// nothing to list yet.
 class HcInnerPage extends StatelessWidget {
   const HcInnerPage({
     super.key,
@@ -339,7 +339,12 @@ class HcInnerPage extends StatelessWidget {
       slivers: [
         SliverToBoxAdapter(child: band),
         if (fill case final fill?)
-          SliverFillRemaining(hasScrollBody: false, child: Center(child: fill))
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.only(top: HiCoachShape.space40),
+              child: Center(child: fill),
+            ),
+          )
         else
           SliverToBoxAdapter(
             child: Padding(
