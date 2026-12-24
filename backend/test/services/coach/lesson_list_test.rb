@@ -86,6 +86,48 @@ class Coach::LessonListTest < ActiveSupport::TestCase
     assert_equal [ "Nina Park" ], list("completed", for_coach: coach_profiles(:mei))[:lessons].map { _1[:learner_name] }
   end
 
+  # A 1-hour class of Daniel's with these students in it.
+  def group_class(starts_at, learners, **attributes)
+    starts_at = t(starts_at)
+    made = GroupClass.create!({ coach_profile: coach, sport: sports(:tennis), title: "Clinic", starts_at: starts_at, ends_at: starts_at + 1.hour,
+                                location_name: "Kallang Tennis Centre", capacity: 4, min_students: 1,
+                                rates: (1..4).to_h { [ _1.to_s, 6000 ] } }.merge(attributes))
+    learners.each { made.places.create!(learner: learners(_1), payer: learners(_1).user, status: "confirmed") }
+    made
+  end
+
+  def titles(name) = list(name)[:group_classes].map { [ _1[:title], _1[:joined_line], _1[:ended] ] }
+
+  test "classes a student was in are in the lists: over, or cancelled" do
+    group_class("2026-12-11 08:00", %i[marcus priya], title: "Yesterday")
+    group_class("2026-12-10 08:00", [], title: "Nobody came")
+    group_class("2026-12-12 08:00", %i[marcus], title: "Still on")
+    group_class("2026-12-20 08:00", %i[marcus], title: "Called off", status: "cancelled", cancelled_reason: "coach")
+    group_class("2026-12-21 08:00", [], title: "Taken back", status: "cancelled", cancelled_reason: "coach")
+    group_class("2026-12-22 08:00", [], title: "Started by a student", status: "cancelled", cancelled_reason: "starter")
+
+    assert_equal [ [ "Yesterday", "2 of 4 joined", "completed" ] ], titles("completed")
+    assert_equal [ [ "Started by a student", "0 of 4 joined", "cancelled" ], [ "Called off", "1 of 4 joined", "cancelled" ] ], titles("cancelled")
+    assert_equal [], titles("upcoming")
+  end
+
+  test "a class everybody left is with the completed ones when somebody left too late and pays, and not when leaving was free" do
+    { "Left late" => 6000, "Left in time" => nil }.each do |title, cents|
+      group_class("2026-12-11 08:00", %i[marcus], title: title).places.sole.update!(status: "cancelled", cancelled_at: t("2026-12-10 20:00"), late_charge_cents: cents)
+    end
+    assert_equal [ [ "Left late", "0 of 4 joined", "completed" ] ], titles("completed")
+    assert_empty titles("cancelled")
+  end
+
+  test "a page is twenty lessons and classes together, in one order" do
+    group_class("2026-12-11 23:00", %i[marcus], title: "Newest")
+    first = list("completed")
+    assert_equal [ 19, 1 ], [ first[:lessons].size, first[:group_classes].size ]
+    pages = (1..).lazy.map { list("completed", page: _1) }.take_while { _1[:lessons].any? }.to_a
+    assert_equal Lesson.where(coach_profile: coach, status: "completed").count, pages.flat_map { |page| page[:lessons].map { _1[:id] } }.uniq.size
+    assert_equal 1, pages.sum { _1[:group_classes].size }
+  end
+
   test "listing does not query once per lesson" do
     Fees.find(Fees.first.id)   # read once for the process: read here, whichever test runs first
     count = 0
@@ -94,6 +136,7 @@ class Coach::LessonListTest < ActiveSupport::TestCase
     # 11 with the "card missing" flag (Payments::CardGrace): one query for the whole list.
     # The fee the lessons were booked at isn't in the count: it is read above.
     # 13 with the changes to the weekly lessons' day and time: one query for the whole list.
-    assert_operator count, :<=, 13
+    # 14 with the classes in one order with the lessons: one query for the page's ids.
+    assert_operator count, :<=, 14
   end
 end

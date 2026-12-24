@@ -2,7 +2,8 @@ module Admin
   # Who is in a group class and who is in line for it, with each place's money, for the class's page in the admin
   # panel. Read only. Someone who gave a place up for free, with no money left on it, is only in the class's history.
   class ClassPeople
-    Place = Data.define(:learner, :payer, :standing, :money)
+    # nothing: what is said for a place with no money on it.
+    Place = Data.define(:learner, :payer, :standing, :money, :nothing)
     Wait = Data.define(:learner, :payer, :way, :since)
 
     def initialize(group_class, now:)
@@ -15,7 +16,7 @@ module Admin
         money = ClassPlaceMoney.new(place).lines
         next if place.status == "cancelled" && !place.late? && !lost?(place) && money.empty?
 
-        Place.new(learner: place.learner, payer: place.payer, standing: standing(place), money: money)
+        Place.new(learner: place.learner, payer: place.payer, standing: standing(place), money: money, nothing: nothing(place))
       end
     end
 
@@ -29,6 +30,17 @@ module Admin
     end
 
     private
+
+    # Its hold has been let go by then: held money has a line of its own (LessonMoney#held).
+    def nothing(place)
+      return "Not charged" if lost?(place)
+
+      why = if @group_class.status == "cancelled" then "the class was cancelled"
+      elsif place.missed_by_coach? then "the coach didn't show up"
+      elsif @group_class.weather_played_minutes == 0 then "weather stopped the class before anything was played"
+      end
+      why ? "Not charged: #{why}" : "No money recorded yet"
+    end
 
     def lost?(place) = GroupClassPlace::LOST.include?(place.cancelled_reason)
 

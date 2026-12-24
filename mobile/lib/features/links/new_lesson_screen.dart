@@ -16,7 +16,7 @@ import '../../core/api/api_error.dart';
 import '../../core/api/send_once.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/models/lesson_card.dart' show LessonStatus;
-import '../../core/models/short_name.dart';
+import '../../core/models/line_names.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/dialogs.dart';
 import '../../core/widgets/empty_state_card.dart';
@@ -213,6 +213,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
       }, fireImmediately: true);
     }
     _place.addListener(_placeChanged);
+    _place.text.addListener(_placeTyped);
     ref.listenManual(
       sportsProvider,
       (_, next) => _sportsRead(next),
@@ -264,6 +265,11 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
     _runCheck();
   }
 
+  /// "Type the place" doesn't stay beside a typed place.
+  void _placeTyped() {
+    if (_error != null && _place.name.isNotEmpty) setState(() => _error = null);
+  }
+
   /// A place picked, or a picked place typed over, changes the price.
   void _placeChanged() {
     if (_placeForCheck != _checkedPlace) _runCheck();
@@ -283,7 +289,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
   /// Who the messages and labels name: the payer's first name, "the student"
   /// for a new student.
   String get _who {
-    if (_chosen != null) return shortName(_chosen!.name);
+    if (_chosen != null) return firstNameOf(_chosen!.name);
     return 'the student';
   }
 
@@ -1036,7 +1042,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
       HcSegmentedControl(
         segments: [
           const HcSegment('You'),
-          HcSegment(_chosen == null ? 'The student' : _who),
+          HcSegment(_chosen == null ? 'The student' : sentenceCase(_who)),
         ],
         selectedIndex: _courtBooker == 'coach' ? 0 : 1,
         onChanged: (i) =>
@@ -1073,7 +1079,9 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
         textCapitalization: TextCapitalization.sentences,
       ),
       Text(
-        _chosen == null ? 'The student sees this.' : '$_who sees this.',
+        _chosen == null
+            ? 'The student sees this.'
+            : '${sentenceCase(_who)} sees this.',
         style: HiCoachText.caption.copyWith(color: c.grey),
       ),
       HcTextField(
@@ -1159,7 +1167,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
           _chosen == null
               ? 'The student sees the price before they confirm.'
               : check.confirm?.priceNote ??
-                    '$_who sees the price before confirming.',
+                    '${sentenceCase(_who)} sees the price before confirming.',
           style: HiCoachText.caption.copyWith(color: c.grey),
         ),
         if (check.refusal != null)

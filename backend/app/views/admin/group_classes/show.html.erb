@@ -1,7 +1,7 @@
 <% content_for :title, "Group class" %>
-<p class="admin-back"><%= link_to "← Lessons", admin_lessons_path(list_as_left("lessons")) %></p>
+<p class="admin-back"><%= link_to "← Lessons", admin_lessons_path(as_left: 1) %></p>
 <h1 class="admin-title"><%= @group_class.shown_title %> with <%= @group_class.coach_profile.user.name %></h1>
-<p class="admin-hint"><%= sg_time(@group_class.starts_at) %> to <%= Copy.time(@group_class.ends_at) %> · <%= Places.line(@group_class) %> · <%= Admin::Reasons.state(@group_class) %> · Coach: <%= person_link @group_class.coach_profile.user %></p>
+<p class="admin-hint"><%= sg_time(@group_class.starts_at) %> to <%= Copy.time(@group_class.ends_at) %> · <%= Places.line(@group_class) %> · <%= Admin::Reasons.class_state(@group_class, Time.current) %> · Coach: <%= person_link @group_class.coach_profile.user %></p>
 <section class="admin-card" id="places">
   <h2 class="admin-subtitle">Places and money</h2>
   <% if @people.places.empty? %>
@@ -19,7 +19,7 @@
             <td><%= place.standing %></td>
             <td class="admin-words">
               <% if place.money.empty? %>
-                <span class="admin-muted">No money recorded yet</span>
+                <span class="admin-muted"><%= place.nothing %></span>
               <% else %>
                 <dl class="admin-facts">
                   <% place.money.each do |line| %>

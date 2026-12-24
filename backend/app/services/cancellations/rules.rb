@@ -46,6 +46,9 @@ module Cancellations
     # A coach can cancel for weather only from this long before the lesson starts (spec, 7 Dec 2026).
     WEATHER_HOURS_BEFORE = 2
 
+    # No point while the coach is still asked whether to teach a lesson whose payment can't be held (LostHold): "Call it
+    # off" is free then, so Cancel, a skipped week and a holiday over it are too. After "Teach it" they promised to come.
+    #
     # now: when the cancellation happens. set_at: when a holiday was set (the 24-hour rule counts from
     # then); for every other kind it is now.
     def self.decide(lesson:, kind:, now:, set_at: now)
@@ -60,7 +63,7 @@ module Cancellations
       Decision.new(reason: reason, inside_window: inside_window, within_24_hours: within_24_hours, charged: charged,
                    reserved_credits_returned: !charged,
                    credit_back_minutes: credit_back_minutes(reason: reason, lesson_minutes: lesson.duration_minutes, free: free),
-                   penalty_reason: (penalty_reason(kind, within_24_hours) if agreed))
+                   penalty_reason: (penalty_reason(kind, within_24_hours).then { _1 unless _1 && still_asked?(lesson) } if agreed))
     end
 
     # A lesson whose price is S$0 stays free: never charged, no credit back, nothing to waive (spec,
@@ -107,6 +110,9 @@ module Cancellations
 
       penalty_reason(kind, group_class.starts_at - set_at < PENALTY_HOURS.hours)
     end
+
+    def self.still_asked?(lesson) = LostHold.answerable.exists?(lesson_id: lesson.id)
+    private_class_method :still_asked?
 
     def self.penalty_reason(kind, within_24_hours)
       return unless within_24_hours

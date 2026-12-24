@@ -32,6 +32,7 @@ import '../features/student_side/student_review_screen.dart';
 import '../features/student_side/student_skipped_week_screen.dart';
 import '../features/student_side/student_tabs.dart';
 import '../features/student_side/student_weather_screen.dart';
+import '../features/auth/adult_screen.dart';
 import '../features/auth/change_password_screen.dart';
 import '../features/auth/email_sign_in_screen.dart';
 import '../features/briefing/briefing_screen.dart';
@@ -39,6 +40,7 @@ import '../features/auth/forgot_password_screen.dart';
 import '../features/auth/google_password_screen.dart';
 import '../features/auth/holding_screen.dart';
 import '../features/auth/on_the_website_screen.dart';
+import '../features/auth/parent_takes_over_screen.dart';
 import '../features/auth/restore_screen.dart';
 import '../features/auth/sign_in_code_screen.dart';
 import '../features/auth/sign_in_screen.dart';
@@ -93,6 +95,7 @@ import '../features/setup/setup_path_screen.dart';
 import '../features/setup/sport_step_screen.dart';
 import 'install_referrer.dart';
 import 'providers.dart' show isWebProvider, studentsOnWebsiteProvider;
+import 'theme/hicoach_theme.dart' show HiCoachShape;
 import 'web_links.dart';
 
 abstract final class Routes {
@@ -106,6 +109,9 @@ abstract final class Routes {
 
   /// Takes an [EmailCodeNeeded] as `extra`.
   static const signInCode = '/sign-in/code';
+
+  /// Takes an [AdultNeeded] as `extra`.
+  static const signInAdult = '/sign-in/adult';
 
   /// Makes the login a coach as it opens, so it opens only from a tap on
   /// "I'm a coach" or "Start coaching on HiCoach", which pass `extra: true`:
@@ -204,9 +210,10 @@ abstract final class Routes {
   static String studentChat(String slug) => '/my/chat/$slug';
   static const studentAccount = '/my/account';
 
-  /// "Your children" and changing the WhatsApp number, from Account. Open
+  /// "Your children" and changing the name or WhatsApp number, from Account. Open
   /// them with `push`, so Back returns to Account.
   static const studentChildren = '/my/account/children';
+  static const studentName = '/my/account/name';
   static const studentNumber = '/my/account/whatsapp-number';
 
   /// "Change password", from Account. Open it with `push`.
@@ -254,6 +261,7 @@ abstract final class Routes {
   /// "Your name": asked right after sign-in from a login moved from the old
   /// app without a name, before the WhatsApp number.
   static const yourName = '/your-name';
+  static const parentTakesOver = '/parent-account';
 
   /// The set-up path (design Setup-path) and its steps. Open a step with
   /// `push`; it pops back to where the coach was once saved.
@@ -271,7 +279,8 @@ abstract final class Routes {
   /// Open them with `push`; the price sheet pops with what changed.
   static const settingsRates = '/settings/rates';
 
-  /// Changing the WhatsApp number from Settings. Open it with `push`.
+  /// Changing the name or WhatsApp number from Settings. Open them with `push`.
+  static const settingsName = '/settings/name';
   static const settingsNumber = '/settings/whatsapp-number';
 
   /// "Change password", from Settings. Open it with `push`.
@@ -471,6 +480,8 @@ const _beforeHome = {
   Routes.signInForgot,
   Routes.signInGooglePassword,
   Routes.signInCode,
+  Routes.signInAdult,
+  Routes.parentTakesOver,
   Routes.yourName,
   Routes.yourNumber,
   Routes.welcome,
@@ -759,6 +770,16 @@ GoRouter buildRouter({
           _ => const SignInScreen(),
         },
       ),
+      GoRoute(
+        path: Routes.signInAdult,
+        // As the code screen: nothing to make without the pending sign-in.
+        redirect: (_, state) =>
+            state.extra is AdultNeeded ? null : Routes.signIn,
+        builder: (_, state) => switch (state.extra) {
+          final AdultNeeded pending => AdultScreen(pending: pending),
+          _ => const SignInScreen(),
+        },
+      ),
       GoRoute(path: Routes.welcome, builder: (_, _) => const WelcomeScreen()),
       GoRoute(
         path: Routes.holding,
@@ -928,6 +949,11 @@ GoRouter buildRouter({
         ),
       ),
       GoRoute(
+        path: Routes.studentName,
+        builder: (_, _) =>
+            const YourNameScreen(edit: true, back: Routes.studentAccount),
+      ),
+      GoRoute(
         path: Routes.studentNumber,
         builder: (_, _) =>
             const WhatsappNumberScreen(edit: true, back: Routes.studentAccount),
@@ -965,10 +991,18 @@ GoRouter buildRouter({
         builder: (_, state) =>
             StudentHolidayChangeScreen(id: state.pathParameters['id']!),
       ),
+      GoRoute(
+        path: Routes.parentTakesOver,
+        builder: (_, _) => const ParentTakesOverScreen(),
+      ),
       GoRoute(path: Routes.yourName, builder: (_, _) => const YourNameScreen()),
       GoRoute(
         path: Routes.yourNumber,
         builder: (_, _) => const WhatsappNumberScreen(),
+      ),
+      GoRoute(
+        path: Routes.settingsName,
+        builder: (_, _) => const YourNameScreen(edit: true),
       ),
       GoRoute(
         path: Routes.settingsNumber,
@@ -1087,6 +1121,7 @@ GoRouter buildRouter({
       GoRoute(
         path: Routes.schedule,
         builder: (_, state) => HcTabPage(
+          wideSide: HiCoachShape.space20,
           child: ScheduleScreen(
             showRequests: state.uri.queryParameters['show'] == 'requests',
           ),
@@ -1321,9 +1356,15 @@ String? _redirect(
               path == Routes.signInEmail ||
               path == Routes.signInForgot ||
               path == Routes.signInGooglePassword ||
-              path == Routes.signInCode
+              path == Routes.signInCode ||
+              path == Routes.signInAdult
           ? null
           : Routes.signIn,
+    // The login of a student under 18, moved from the old app: a parent takes
+    // it over before anything else.
+    SignedIn(:final user) when user.parentQuestion != null => to(
+      Routes.parentTakesOver,
+    ),
     // A login moved from the old app without a name gives one first.
     SignedIn(:final user) when user.nameNeeded => to(Routes.yourName),
     // Signing up isn't finished without a WhatsApp number.

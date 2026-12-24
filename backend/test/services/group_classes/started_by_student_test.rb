@@ -124,6 +124,14 @@ class GroupClasses::StartedByStudentTest < ActiveSupport::TestCase
     end
   end
 
+  test "while it waits, Marcus's page says class, not lesson" do
+    with_payments do
+      page = Student::LessonPage.new(book.lessons.sole, users(:marcus), now: now)
+      assert_equal "Tennis group class with Daniel", page.about
+      assert_includes page.intro, "S$110 is held on your card, not taken. It is let go if the class isn't booked."
+    end
+  end
+
   test "with nobody else in it, Marcus pays the one-student rate and the whole distance charge" do
     with_payments do
       made = start_class
@@ -288,5 +296,212 @@ class GroupClasses::StartedByStudentTest < ActiveSupport::TestCase
     StudentHolidays::Set.new(users(:marcus), learners: [ marcus ], starts_on: Date.new(2027, 1, 11), ends_on: Date.new(2027, 1, 15), now: now).call
     made = GroupClasses::ExtendWeekly.new(series, now: t("2026-12-30 00:05")).call
     assert_equal [ t("2027-01-20 07:00") ], made.map(&:starts_at)
+  end
+
+  # What a friend's place holds (M147). Marcus's own holds S$110, the price for one with the whole distance charge. A
+  # friend is never alone in the class, so theirs holds S$75, the price for two.
+  AWAY = "2026-12-23 07:00".freeze # 11 days off: nothing is held before 17 Dec.
+
+  # What is held now, by learner: { "Priya Lim" => 7500 }.
+  def held(group_class)
+    CardPayment.where(status: "held", group_class_place: group_class.places).to_h { [ _1.group_class_place.learner.name, _1.amount_cents ] }
+  end
+
+  # Every charge came from a hold of at least that much, and no card was asked for more later.
+  def assert_covered(group_class)
+    group_class.places.reload.flat_map(&:card_payments).select(&:charged_cents).each { assert_operator _1.charged_cents, :<=, _1.amount_cents }
+    assert_equal CardPayment.where(group_class_place: group_class.places).count, CardPayment.where(group_class_place: group_class.places).distinct.count(:group_class_place_id)
+  end
+
+  def decline(bank, user)
+    bad = users(user).airwallex_customer_id
+    bank.define_singleton_method(:confirm_hold) do |*args, customer_id:, **options|
+      self.decline_with = ("insufficient_funds" if customer_id == bad)
+      super(*args, customer_id: customer_id, **options)
+    end
+  end
+
+  test "a friend's place holds the price for two, on the page, the bank's approval and the card, and a third student only lowers it" do
+    with_payments do
+      made = start_class
+      assert_includes GroupClasses::Page.new(made, users(:priya), now: now).payment_line, "We hold S$75 on your card for each student now"
+      join(made, :priya)
+      assert_equal 7500, Payments::ClassApproval.new(made.places.find_by!(learner: learners(:priya)), users(:priya), now: now).amount_cents
+      join(made, :sarah_koh)
+      assert_equal({ "Marcus Tan" => 11_000, "Priya Lim" => 7500, "Sarah Koh" => 7500 }, held(made))
+      run_job(t("2026-12-16 08:00"))
+      assert_equal({ "Marcus Tan" => 6000, "Priya Lim" => 6000, "Sarah Koh" => 6000 }, charged(made))
+      assert_covered(made)
+    end
+  end
+
+  test "Marcus leaves before his friend's money is held: nothing is ever held for her" do
+    with_payments do
+      made = start_class(at: AWAY)
+      join(made, :priya)
+      leave(made, :marcus, at: t("2026-12-14 10:00"))
+      run_job(t("2026-12-17 08:00"))
+      run_job(t("2026-12-23 08:10"))
+      assert_empty CardPayment.where(payer: users(:priya))
+    end
+  end
+
+  test "Marcus leaves late, once his friend's S$75 is held: it goes back, and she pays nothing" do
+    with_payments do
+      made = start_class
+      join(made, :priya)
+      leave(made, :marcus, at: late)
+      run_job(late + 5.minutes)
+      assert_empty held(made)
+      assert_equal 0, charged(made)["Priya Lim"]
+    end
+  end
+
+  test "a friend with two children has S$75 held for each, and one who cancels late pays no more than that" do
+    with_payments do
+      made = start_class
+      travel_to(now) { GroupClasses::Join.new(made, users(:priya), now: now, child_names: %w[Ana Ben], child_birth_years: %w[2015 2016]).call }
+      assert_equal({ "Marcus Tan" => 11_000, "Ana" => 7500, "Ben" => 7500 }, held(made))
+      travel_to(late) { GroupClasses::Leave.new(made, users(:priya), learner_id: Learner.find_by!(name: "Ana").id, scope: "this_class", now: late).call }
+      run_job(t("2026-12-16 08:00"))
+      assert_equal({ "Marcus Tan" => 6000, "Ana" => 6000, "Ben" => 6000 }, charged(made))
+      assert_covered(made)
+    end
+  end
+
+  test "both Marcus's friends cancel late and Daniel doesn't count one of them: S$75 at most, from what is held" do
+    with_payments do
+      made = start_class
+      join(made, :priya, :sarah_koh)
+      %i[priya sarah_koh].each { leave(made, _1, at: late) }
+      made.places.find_by!(learner: learners(:priya)).update!(still_counts: false)
+      run_job(t("2026-12-16 08:00"))
+      assert_equal({ "Marcus Tan" => 7500, "Priya Lim" => 6000, "Sarah Koh" => 6000 }, charged(made))
+      assert_covered(made)
+    end
+  end
+
+  test "a weekly class with one week left holds S$75 for a friend in that week" do
+    with_payments do
+      series = start_weekly
+      first, *others = series.group_classes.order(:starts_at)
+      others.each { leave(_1, :marcus, at: now) }
+      join(first, :priya)
+      run_job(now)
+      assert_equal 1, first.places.joins(:group_class).where(learner: learners(:priya)).count
+      assert_equal({ "Marcus Tan" => 11_000, "Priya Lim" => 7500 }, held(first))
+      run_job(t("2026-12-16 08:00"))
+      assert_equal({ "Marcus Tan" => 7500, "Priya Lim" => 7500 }, charged(first))
+      assert_covered(first)
+    end
+  end
+
+  test "S$110 held for a friend before this change stays held, and the class's own price is taken from it" do
+    with_payments do |bank|
+      made = start_class(at: AWAY)
+      join(made, :priya)
+      place = made.places.find_by!(learner: learners(:priya))
+      travel_to(t("2026-12-17 08:00")) { Payments::ClassHold.new(place, now: Time.current, amount_cents: 11_000).call }
+      run_job(t("2026-12-17 08:05"))
+      assert_equal({ "Marcus Tan" => 11_000, "Priya Lim" => 11_000 }, held(made))
+      run_job(t("2026-12-23 08:00"))
+      assert_equal({ "Marcus Tan" => 7500, "Priya Lim" => 7500 }, charged(made))
+      assert_empty bank.released
+      assert_covered(made)
+    end
+  end
+
+  test "Marcus's card is declined: the class is cancelled for everyone, and nobody pays" do
+    with_payments do |bank|
+      made = start_class(at: AWAY)
+      join(made, :priya)
+      decline(bank, :marcus)
+      run_job(t("2026-12-17 08:00"))
+      run_job(t("2026-12-17 08:05"))
+      assert_equal %w[cancelled starter_card], made.reload.values_at(:status, :cancelled_reason)
+      assert_empty held(made)
+      run_job(t("2026-12-23 08:10"))
+      assert_equal [ 0 ], charged(made).values.uniq
+
+      words = ->(user, kind) { Push::Words.for(told(user, kind).sole).body }
+      assert_includes words.(:priya, "class_cancelled"), "Marcus, who started the class, lost their place in it. Nobody is charged."
+      assert_includes words.(:marcus, "class_place_lost"), "You started it, so the class is cancelled for everyone."
+      assert_includes words.(:daniel, "class_place_lost"), "Marcus started it, so the class is cancelled for everyone."
+      assert_empty told(:marcus, "class_cancelled")
+      assert_includes GroupClasses::Page.new(made, users(:marcus), now: now).intro, "The payment couldn't be held, and you started the class, so it's cancelled for everyone."
+      assert_not_includes GroupClasses::Page.new(made, users(:priya), now: now).intro, "payment"
+      assert_includes GroupClasses::Details.call(made, now: now)[:cancelled_line], "couldn't be held"
+    end
+  end
+
+  test "the bank can't be reached for Marcus: it is tried until the last try, and only then is the class cancelled, with no word about his card" do
+    with_payments do |bank|
+      made = start_class(at: AWAY)
+      join(made, :priya)
+      bank.down = true
+      last_try = Payments::ClassHold.last_try(made)
+      [ t("2026-12-17 08:00"), last_try - 5.minutes ].each do |at|
+        run_job(at)
+        assert_equal "open", made.reload.status, at
+      end
+      run_job(last_try)
+      run_job(last_try + 5.minutes)
+      assert_equal %w[cancelled starter_card], made.reload.values_at(:status, :cancelled_reason)
+      assert_empty held(made)
+      assert_empty CardPayment.where(status: "charged")
+
+      mine = Push::Words.for(told(:marcus, "class_place_lost").sole).body
+      assert_includes mine, "HiCoach couldn't reach the bank"
+      assert_includes mine, "You started it, so the class is cancelled for everyone."
+      assert_no_match(/declined|check your card/i, mine)
+      assert_includes Push::Words.for(told(:priya, "class_cancelled").sole).body, "Nobody is charged."
+      assert_empty told(:priya, "class_place_lost")
+    end
+  end
+
+  test "Marcus's card is declined in the run that would hold his friends' too: no card of theirs is asked, whoever was read first" do
+    with_payments do |bank|
+      made = start_class(at: AWAY)
+      join(made, :priya, :sarah_koh)
+      # The job reads places by id: Priya's before Marcus's, Sarah's after.
+      { "priya" => "00000000-0000-4000-8000-000000000001", "sarah_koh" => "ffffffff-ffff-4fff-bfff-ffffffffffff" }.each do |who, id|
+        GroupClassPlace.where(group_class: made, learner: learners(who.to_sym)).update_all(id: id)
+      end
+      decline(bank, :marcus)
+      bank.needs_action = true
+      run_job(t("2026-12-17 08:00"))
+      assert_equal "cancelled", made.reload.status
+      assert_empty CardPayment.where(payer: [ users(:priya), users(:sarah_koh) ])
+      %i[priya sarah_koh].each { assert_equal [ 1, 0 ], [ told(_1, "class_cancelled").count, told(_1, "class_needs_approval").count ] }
+      assert_includes GroupClasses::Details.call(made, now: now)[:cancelled_line], "The other students were told, and nobody was charged."
+    end
+  end
+
+  test "Marcus's card is declined with nobody else in the class: Daniel isn't told of other students" do
+    with_payments do |bank|
+      made = start_class(at: AWAY)
+      decline(bank, :marcus)
+      run_job(t("2026-12-17 08:00"))
+      assert_equal "The payment for Marcus, who started this class, couldn't be held. Nobody was charged.",
+                   GroupClasses::Details.call(made.reload, now: now)[:cancelled_line]
+    end
+  end
+
+  test "Marcus's card is declined for a weekly class: that week is cancelled, and the third time the entire series" do
+    with_payments do |bank|
+      series = start_weekly
+      weeks = series.group_classes.order(:starts_at).to_a
+      join(weeks.first, :priya)
+      decline(bank, :marcus)
+      run_job(t("2026-12-18 09:00"))
+      assert_equal %w[open cancelled open open], weeks.map { _1.reload.status }
+      assert_equal "active", series.reload.status
+      run_job(t("2026-12-25 09:00"))
+      travel_to(t("2026-12-26 09:00")) { GroupClasses::ExtendWeekly.new(series, now: Time.current).call }
+      run_job(t("2027-01-01 09:00"))
+      assert_equal "cancelled", series.reload.status
+      assert_empty series.group_classes.where(status: "open").where("starts_at > ?", t("2027-01-01 09:00"))
+      assert_equal true, told(:priya, "class_cancelled").order(:created_at).last.data["every_week"]
+    end
   end
 end

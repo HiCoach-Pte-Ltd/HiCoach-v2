@@ -87,12 +87,16 @@ module Payments
 
     # In place of letting a hold go (ReleaseHold): a lesson going ahead keeps its money. A lesson link not confirmed
     # yet doesn't: the money was for another login or another amount than what is confirmed now, and becomes credit.
+    # Under the coach's lock, as all credit is given, and with the lesson read again there. So never call it, or ReleaseHold,
+    # with the payment's row held and that lock not: whoever has the lock waits for the row.
     def self.let_go(payment, now:)
-      lesson = payment.lesson.reload
-      unused = Credits::Settle.gone_back?(lesson) || lesson.status == "waiting_for_student" || anothers?(payment, lesson) ||
-               lesson.card_payments.where.not(id: payment.id).exists?(status: "charged")
-      if unused then to_credit(payment, now: now)
-      elsif short?(payment, lesson, now: now) then CoachLock.with(lesson.coach_profile) { split(payment, now: now) }
+      CoachLock.with(payment.lesson.coach_profile) do
+        lesson = payment.lesson.reload
+        unused = Credits::Settle.gone_back?(lesson) || lesson.status == "waiting_for_student" || anothers?(payment, lesson) ||
+                 lesson.card_payments.where.not(id: payment.id).exists?(status: "charged")
+        if unused then to_credit(payment, now: now)
+        elsif short?(payment, lesson, now: now) then split(payment, now: now)
+        end
       end
     end
 
@@ -127,7 +131,7 @@ module Payments
     end
 
     # The credit pays its part once the lesson is booked, as any credit of theirs does; the card is held for the rest first.
-    def self.accept(payment, now:) = to_credit(payment, now: now, goes_ahead: true)
+    def self.accept(payment, now:) = CoachLock.with(payment.lesson.coach_profile) { to_credit(payment, now: now, goes_ahead: true) }
 
     # The card's hold for the rest is CardHoldsJob's, as for any lesson.
     def self.split(payment, now:)
@@ -168,6 +172,7 @@ module Payments
     def self.hold_for_coach(payment, lesson, minutes, cents, now, from:)
       purchase = PackagePurchase.create!(card_payment: payment, coach_profile_id: lesson.coach_profile_id, sport_id: lesson.sport_id,
                                          payer_id: payment.payer_id, fee_id: lesson.fee_id, price_cents: cents, charged_cents: cents,
+                                         hicoach_adds_cents: PromoCodes::HicoachPays.off_credit_cents(lesson, minutes, cents),
                                          expiry_weeks: Credits::GIVEN_BACK_LASTS.in_weeks.to_i, payout: "per_lesson", status: "paid", paid_at: payment.taken_early_at,
                                          intent_id: payment.intent_id)
       purchase.create_credit_batch!(payer_id: payment.payer_id, coach_profile_id: lesson.coach_profile_id, sport_id: lesson.sport_id, source: SOURCE,

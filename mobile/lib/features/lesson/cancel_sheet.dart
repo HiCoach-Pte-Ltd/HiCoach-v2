@@ -179,6 +179,10 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
     final c = context.colors;
     final card = widget.details.card;
     final start = SgFormat.toSingapore(card.startsAt);
+    // Cancelled or started since: the lesson's page is as old.
+    ref.listen(cancellationPreviewProvider(_key), (_, next) {
+      if (refused(next.error)) ref.invalidate(lessonDetailsProvider(_id));
+    });
     final preview = ref.watch(cancellationPreviewProvider(_key));
     final ready = preview.hasValue && !preview.isLoading;
     final details = _details;
@@ -294,7 +298,10 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
                       ? null
                       : () => Navigator.of(context).pop(),
                   child: Text(
-                    _withdraw
+                    // Cancelled or started since: nothing is left to keep.
+                    refused(preview.error)
+                        ? 'Back to the lesson'
+                        : _withdraw
                         ? 'Keep the link'
                         : _weekly
                         ? 'Keep the weekly lesson'
@@ -347,7 +354,8 @@ class _WhatHappens extends StatelessWidget {
               style: HiCoachText.label.copyWith(color: c.ink),
             ),
           ),
-          TextButton(onPressed: onRetry, child: const Text('Try again')),
+          if (!refused(error))
+            TextButton(onPressed: onRetry, child: const Text('Try again')),
         ],
       );
     } else {
