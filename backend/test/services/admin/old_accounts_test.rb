@@ -199,6 +199,12 @@ class Admin::OldAccountsTest < ActiveSupport::TestCase
     assert_match "is switched off", refused { start }.message
   end
 
+  test "the open account is found, not a closed one with the same email" do
+    @new.update_columns(closed_at: 1.day.ago)
+    fresh = User.create!(email: @new.email, name: "Lisa")
+    assert_equal fresh, start.second
+  end
+
   # A new table that points at a person has to be put in one of the two lists, or it could be lost with the empty account.
   test "every place that points at a person or a learner is looked at, or named as something that may be left" do
     known = Admin::OldAccounts::OWN.values.flatten + Admin::OldAccounts::LEFT

@@ -36,7 +36,7 @@ module Admin
 
     def self.start!(first, email:, by:, now:)
       approver!(by)
-      second = User.find_by(email: EmailCodes.normal(email)) or
+      second = ::Identity::Access.by_email(email) or
         raise Refused.new("No account has that email. The student signs in with it once first.", field: :email)
 
       join = AccountJoin.transaction do
