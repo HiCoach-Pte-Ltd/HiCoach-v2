@@ -806,6 +806,38 @@ void main() {
       expect(tick.value, isTrue);
     });
 
+    testPhone('adding a child unticks "Me", once, unless it was set by hand', (
+      t,
+    ) async {
+      final page = _page(
+        _class({
+          'join': step({
+            'who': who({
+              'myself': {'label': 'Me, Lisa Moh', 'ticked': true, 'in': false},
+              'children': <Object>[],
+            }),
+          }),
+        }),
+      );
+      await _open(t, _app(reply: page));
+      await openSheet(t);
+      bool me() => t
+          .widget<CheckboxListTile>(
+            find.ancestor(
+              of: inSheet(find.text('Me, Lisa Moh')),
+              matching: find.byType(CheckboxListTile),
+            ),
+          )
+          .value!;
+      expect(me(), isTrue);
+      await _tap(t, inSheet(find.text('Add a child')));
+      expect(me(), isFalse);
+      // She joins as well.
+      await _tap(t, inSheet(find.text('Me, Lisa Moh')));
+      await _tap(t, inSheet(find.text('Add a child')));
+      expect(me(), isTrue);
+    });
+
     testPhone('sends who was ticked and each new child with a year, then '
         'shows the class as it now reads', (t) async {
       final app = await _open(
@@ -1661,6 +1693,8 @@ void main() {
       await t.tap(find.text('Add to the class'));
       await t.pump();
       expect(send, findsOneWidget);
+      // A sheet takes no tap while a double tap lasts.
+      await t.pumpAndSettle();
       app.adapter.hold = gate.future;
       await t.tap(send);
       // Settles while the answer is on its way: nothing turns.

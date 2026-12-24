@@ -19,7 +19,7 @@ module Api
         # GET /api/v1/student/lessons/:id/disagreement
         def show
           ::Student::App::DisagreementScreen.check_open!(@lesson, now: @now)
-          render json: ::Student::App::DisagreementScreen.new(@lesson, current_user, now: @now).call
+          render json: ::Student::App::DisagreementScreen.for(@lesson, current_user, now: @now).call
         end
 
         # POST /api/v1/student/lessons/:id/disagreement {text, file_ids}
@@ -53,7 +53,7 @@ module Api
 
         private
 
-        def page = ::Disagreements::Page.new(@lesson.reload, side: "student", viewer: current_user, now: @now)
+        def page = ::Disagreements::Page.for(@lesson.reload, side: "student", viewer: current_user, now: @now)
 
         def files = ::Disagreements::Files.new(@lesson, user: current_user, side: "student", now: @now)
 

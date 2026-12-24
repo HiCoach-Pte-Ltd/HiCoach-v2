@@ -44,13 +44,20 @@ class PluginSharing implements Sharing {
   /// Android opens only the paths in AndroidManifest.xml in the app, and
   /// those leave out the pages the app sends people to.
   @override
-  Future<bool> open(Uri uri) => launchUrl(
-    uri,
-    mode: launchModeFor(
-      uri,
-      iPhone: !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS,
-    ),
-  );
+  Future<bool> open(Uri uri) async {
+    try {
+      return await launchUrl(
+        uri,
+        mode: launchModeFor(
+          uri,
+          iPhone: !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS,
+        ),
+      );
+    } on PlatformException {
+      // How Android says that nothing opens it: a tablet without Messages.
+      return false;
+    }
+  }
 
   @override
   Future<void> share(
@@ -128,6 +135,16 @@ LaunchMode launchModeFor(Uri uri, {required bool iPhone}) =>
 final webViewProvider = Provider<Future<bool> Function(Uri uri)>(
   (_) =>
       (uri) => launchUrl(uri, mode: LaunchMode.inAppWebView),
+);
+
+/// Signs that web view out of hicoach.app and forgets what its pages kept: it
+/// has its own cookies, so the next person on the phone would be signed in
+/// there as the last one (MainActivity).
+final forgetWebViewProvider = Provider<Future<void> Function()>(
+  (_) =>
+      () =>
+          const MethodChannel('com.app.hiCoach/alarm')
+              .invokeMethod<void>('forgetWebPages'),
 );
 
 /// The WhatsApp, Messages and Mail addresses for a message.

@@ -876,6 +876,38 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal "Daniel couldn't take this time. The S$80 already taken from your card came back as 1 h of credit for booked or new lessons with Daniel.", page.intro
   end
 
+  test "credit beside money taken early is reserved, for the coach too, until the lesson is over" do
+    CreditBatch.create!(payer: sarah, coach_profile: daniel, sport: sports(:tennis), source: "waiver", minutes: 60, added_at: Time.current, expires_on: "2027-06-30")
+    lesson(minutes: 120)
+    Credits::Settle.new(lesson, now: Time.current).call
+    assert_equal 60, lesson.reload.reserved_credit_minutes
+    taken
+    %w[waiting_for_coach confirmed].each do |status|
+      lesson.update_columns(status: status)
+      assert_includes coach_reads, "1 h of credit reserved, S$80 charged to Sarah's card"
+    end
+    finish
+    assert_includes coach_reads, "1 credit used, 0 left, S$80 charged to Sarah's card"
+  end
+
+  test "credit beside money taken early on the coach's link isn't reserved yet, for the coach, until she accepts" do
+    CoachStudent.create!(coach_profile: daniel, learner: learners(:sarah_koh), payer: sarah, joined_on: Date.new(2026, 12, 1))
+    CoachSport.find_or_create_by!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
+    CreditBatch.create!(payer: sarah, coach_profile: daniel, sport: sports(:tennis), source: "waiver", minutes: 60, added_at: Time.current, expires_on: "2027-06-30")
+    params = { student: { learner_id: learners(:sarah_koh).id, payer_id: sarah.id }, starts_at: t(START).iso8601, duration_minutes: 120, repeats: false,
+               place_chosen_by: "coach", location_name: "Condo court, East Coast", court_booker: "student", title: "Serve" }
+    made = LessonLinks::Create.new(daniel, ActionController::Parameters.new(params), now: Time.current).call
+    @lesson = made.lesson
+    taken
+    assert_equal 0, lesson.reload.reserved_credit_minutes
+    assert_includes coach_reads, "1 h of credit once Sarah confirms, S$80 charged to Sarah's card"
+    LessonLinks::Confirm.new(made.reload, sarah, now: Time.current).call
+    assert_equal 60, lesson.reload.reserved_credit_minutes
+    assert_includes coach_reads, "1 h of credit reserved, S$80 charged to Sarah's card"
+    finish
+    assert_includes coach_reads, "1 credit used, 0 left, S$80 charged to Sarah's card"
+  end
+
   test "her account is switched off with the lesson ahead: the money is her credit, and nothing more is taken" do
     taken
     Admin::AccountSwitches.off(sarah, reason: "Asked to be shut out", by: users(:nina), now: Time.current)
@@ -2001,6 +2033,7 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
 
   test "money taken for a place, left to staff and heard of again while nothing is owed for the place, stays staff's" do
     _, place, intent = place_at_the_bank
+    place.update!(status: "cancelled", cancelled_at: Time.current)
     @bank.intent_becomes(intent, "SUCCEEDED")
     hear(intent)
     place.card_payments.sole.left_to_staff!(now: Time.current)
@@ -2009,8 +2042,9 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_left_over place.card_payments.sole.amount_cents, LeftOverPayment::ONLY_HELD
   end
 
-  test "a place in a class has no credit to give back: staff are told, and the money goes back to her card once she gives the place up" do
+  test "a place in a class given up while the bank's screen was open has no credit to give back: staff are told, and all of the money goes back to her card" do
     group_class, place, intent = place_at_the_bank
+    place.update!(status: "cancelled", cancelled_at: Time.current)
     @bank.intent_becomes(intent, "SUCCEEDED")
     logged = []
     Rails.logger.stub(:error, ->(line) { logged << line }) { hear(intent) }
@@ -2020,8 +2054,7 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_left_over place.card_payments.sole.amount_cents, "nothing was owed for it: the money was only to be held"
     assert_empty batches
 
-    # She gives the place up. Airwallex can't let go what it has taken, so it isn't asked to: all of it is sent back, once (M127).
-    GroupClasses::Leave.new(group_class.reload, sarah, learner_id: place.learner_id, scope: "this_class", now: Time.current).call
+    # Airwallex can't let go what it has taken, so it isn't asked to: all of it is sent back, once (M127).
     asked = 0
     @bank.define_singleton_method(:release) { |id| (asked += 1) && super(id) }
     2.times { ClassPaymentsJob.perform_now }
@@ -2030,9 +2063,8 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_empty batches
   end
 
-  # The jobs were stopped from before the deadline until the class was over, with the bank's screen still open for the most
-  # the place could cost.
   # Sarah's place in a class of two that is over: S$80 was taken before it, S$50 is owed. Heard of only before it was owed.
+  # It went to staff, as it did before such money paid for the place (Payments::TakenEarly.keeps?).
   def owed_after_taken
     CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
     params = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang Tennis Centre", capacity: 2,
@@ -2042,7 +2074,7 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     group_class.places.create!(learner: learners(:chloe), payer: users(:lisa), status: "confirmed")
     intent = Payments::ClassApproval.new(place, sarah, now: Time.current).start.fetch(:intent_id)
     @bank.intent_becomes(intent, "SUCCEEDED")
-    hear(intent)
+    Payments::TakenEarly.stub(:keeps?, false) { hear(intent) }
     travel_to group_class.ends_at + 1.minute
     ClassPaymentsJob.perform_now
     UnpaidCharge.find_by!(group_class_place: place)
@@ -2230,6 +2262,8 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     users(:lisa)
   end
 
+  # The jobs were stopped from before the deadline until the class was over, with the bank's screen still open for the most
+  # the place could cost.
   test "a class that ended for less than the bank's screen asked: what is owed is paid from it, and the rest is staff's to settle" do
     CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
     params = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang Tennis Centre", capacity: 2,

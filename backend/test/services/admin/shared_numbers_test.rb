@@ -1,6 +1,6 @@
 require "test_helper"
 
-# A WhatsApp number on more than one account (question P45, waits for Joshua): only staff are told,
+# A WhatsApp number on more than one account (Joshua, P45): only staff are told,
 # so they can help the person back to their first account.
 class Admin::SharedNumbersTest < ActiveSupport::TestCase
   test "no number means no other accounts" do

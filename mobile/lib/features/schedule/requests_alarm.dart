@@ -16,6 +16,7 @@ import '../../core/api/api_error.dart';
 import '../../core/app_in_view.dart';
 import '../../core/auth/session_controller.dart';
 import '../../core/models/json_fields.dart';
+import '../../core/widgets/phone_back.dart';
 import '../notices/notices.dart';
 import '../settings/coach_reviews.dart';
 import 'requests_view.dart';
@@ -172,14 +173,15 @@ class _RequestsAlarmState extends ConsumerState<RequestsAlarm>
     super.dispose();
   }
 
-  static ThemeData _noMessages(ThemeData theme) => theme.copyWith(
-    snackBarTheme: theme.snackBarTheme.copyWith(
-      backgroundColor: Colors.transparent,
-      elevation: 0,
-      contentTextStyle: const TextStyle(color: Colors.transparent),
-      actionTextColor: Colors.transparent,
-    ),
-  );
+  static ThemeData _covered(ThemeData theme) =>
+      withoutSwipeBack(theme).copyWith(
+        snackBarTheme: theme.snackBarTheme.copyWith(
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          contentTextStyle: const TextStyle(color: Colors.transparent),
+          actionTextColor: Colors.transparent,
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -215,9 +217,9 @@ class _RequestsAlarmState extends ConsumerState<RequestsAlarm>
             },
             // The alarm's own Scaffold shows every message, so the page's
             // copy under it isn't drawn as well. The page still has it when
-            // the alarm goes.
+            // the alarm goes. Nor does the page go back unseen.
             child: Theme(
-              data: show ? _noMessages(Theme.of(context)) : Theme.of(context),
+              data: show ? _covered(Theme.of(context)) : Theme.of(context),
               child: widget.child,
             ),
           ),

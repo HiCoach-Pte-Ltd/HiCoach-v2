@@ -19,6 +19,7 @@ class AdminLeftOverDisputesTest < ActionDispatch::IntegrationTest
   def left = LeftOverPayment.sole
 
   # Sarah's place in Daniel's class on Wed 16 Dec, which costs S$80 alone and S$50 each for two. The bank took the S$80 at the approval.
+  # It went to staff, as it did before such money paid for the place (Payments::TakenEarly.keeps?).
   def taken_place
     CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
     params = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang Tennis Centre", capacity: 2,
@@ -27,7 +28,7 @@ class AdminLeftOverDisputesTest < ActionDispatch::IntegrationTest
     place = group_class.places.create!(learner: learners(:sarah_koh), payer: sarah, status: "confirmed")
     intent = Payments::ClassApproval.new(place, sarah, now: Time.current).start.fetch(:intent_id)
     @bank.intent_becomes(intent, "SUCCEEDED")
-    Payments::Sync.new(place.card_payments.sole, now: Time.current).call
+    Payments::TakenEarly.stub(:keeps?, false) { Payments::Sync.new(place.card_payments.sole, now: Time.current).call }
     assert_equal 8000, left.amount_cents
     place
   end
@@ -110,8 +111,12 @@ class AdminLeftOverDisputesTest < ActionDispatch::IntegrationTest
     sign_in_staff
     get evidence_admin_dispute_path(CardDispute.sole)
     page = response.parsed_body.at_css("main").text.squish
-    assert_match(/Taken from the card S\$80/, page)
+    assert_match(/Taken from the card S\$80 · recorded Sat 12 Dec 2026/, page)
     assert_not_includes page, "Charged to the card"
+
+    left.update!(taken_at: t("2026-12-10 09:00"))
+    get evidence_admin_dispute_path(CardDispute.sole)
+    assert_match(/Taken from the card S\$80 · Thu 10 Dec 2026, 9:00 am/, response.parsed_body.at_css("main").text.squish, "where HiCoach knows when the card paid")
 
     get admin_group_class_path(place.group_class)
     page = response.parsed_body.at_css("main").text.squish
@@ -184,7 +189,7 @@ class AdminLeftOverDisputesTest < ActionDispatch::IntegrationTest
     @bank.intent_becomes(payment.intent_id, "SUCCEEDED")
     disputed(payment)
     assert_no_difference("CoachEarning.count") { Payments::Sync.new(payment, now: Time.current).call }
-    assert_equal [ false, "the student disputes it with their bank" ], [ owed.reload.paid?, left.why ]
+    assert_equal [ false, LeftOverPayment::DISPUTED ], [ owed.reload.paid?, left.why ]
 
     disputed(payment, status: "WON")
     Payments::Sync.new(payment, now: Time.current).call
@@ -292,6 +297,36 @@ class AdminLeftOverDisputesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "HiCoach first hears of the S$80 with its dispute, and she pays the S$50 another way: once HiCoach wins, the S$80 goes back by itself, once" do
+    place, owed = disputed_and_owed
+    left.destroy!
+    Student::CardPage.pay(User.find(sarah.id), now: Time.current, shown_cents: 5000)
+    assert_equal [ true, LeftOverPayment::DISPUTED ], [ owed.reload.paid?, left.why ]
+    assert_match(/settle it on the Unpaid page if it is still there\z/, note)
+    assert_match(/if HiCoach wins, the money can still go back to the card by itself\z/, left.bank_note)
+    [ nil, "LOST", "WON", nil ].each_with_index do |status, i|
+      disputed(place.card_payments.find_by!(amount_cents: 8000), status: status) if status
+      travel 5.minutes
+      ClassPaymentsJob.perform_now
+      assert_equal i > 1 ? [ 8000 ] : [], CardRefund.pluck(:amount_cents), status
+      assert_equal [ 4720 ], earned_for(place)
+    end
+    assert_equal [ [ 5000, "charged", 5000 ], [ 8000, "returned", 8000 ] ], taken_for(place)
+  end
+
+  test "a lesson's disputed money that something else paid for stays with staff once HiCoach has won (M240)" do
+    sign_in_approver
+    lesson = create_confirmed(learner: :sarah_koh, status: "completed", starts_at: t("2026-12-10 10:00"), ends_at: t("2026-12-10 11:00"))
+    owed = UnpaidCharge.create!(lesson: lesson, payer: sarah, amount_cents: 8000, reason: "needs_approval")
+    @bank.intent_becomes(Payments::Approval.new(Lesson.find(lesson.id), User.find(sarah.id), now: Time.current).start.fetch(:intent_id), "SUCCEEDED")
+    disputed(lesson.card_payments.sole)
+    Payments::Unpaid.mark_paid(owed, to: "hicoach", by: User.find_by!(email: "sam@hicoach.app"), now: Time.current)
+    assert_equal LeftOverPayment::DISPUTED, left.why
+    disputed(lesson.card_payments.sole, status: "WON")
+    ClassPaymentsJob.perform_now
+    assert_equal [ 0, true, "settle it on the Unpaid page" ], [ CardRefund.count, LeftOverPayment.open.exists?, note.split("; ").last ]
+  end
+
   test "her place was cancelled late, and the money pays that once HiCoach has won: it doesn't go back as well" do
     place = taken_place
     disputed(place.card_payments.sole)
@@ -306,6 +341,15 @@ class AdminLeftOverDisputesTest < ActionDispatch::IntegrationTest
     assert_equal [ true, [ [ 8000, "charged", 8000 ] ], 0 ], [ owed.reload.paid?, taken_for(place), CardRefund.count ]
   end
 
+  test "her place was cancelled late, she left her bank's screen for the S$50, and HiCoach has won: the S$80 pays it, so nobody tells her that it goes back" do
+    place, owed = disputed_and_owed
+    place.update!(status: "cancelled", cancelled_at: Time.current)
+    Payments::ClassApproval.new(GroupClassPlace.find(place.id), User.find(sarah.id), now: Time.current).start
+    disputed(place.card_payments.find_by!(amount_cents: 8000), status: "WON")
+    assert_equal [ "released", false ], [ place.card_payments.find_by!(amount_cents: 8000).status, owed.reload.paid? ]
+    assert_nil Payments::PlaceMoneyBack.line([ place.reload ], sarah)
+  end
+
   test "her bank wants to approve the S$50: the approval opens, and pays it once" do
     place, owed = disputed_and_owed
     approval = -> { Payments::ClassApproval.new(GroupClassPlace.find(place.id), User.find(sarah.id), now: Time.current) }
@@ -314,6 +358,31 @@ class AdminLeftOverDisputesTest < ActionDispatch::IntegrationTest
     approval.call.finish(intent)
     assert owed.reload.paid?
     assert_equal [ [ [ 5000, "charged", 5000 ], [ 8000, "released", nil ] ], [ 4720 ] ], [ taken_for(place), earned_for(place) ]
+  end
+
+  test "the approval page asks for the S$50 only while the S$80 doesn't pay for the class" do
+    place = taken_place
+    page = -> { Payments::ClassApproval.new(GroupClassPlace.find(place.id), User.find(sarah.id), now: Time.current) }
+    asks = -> { page.call.then { [ _1.reason, (_1.amount_cents if _1.reason) ] } }
+    payment = place.card_payments.sole
+    disputed(payment)
+    assert_equal [ nil, nil ], asks.call, "nothing is owed before the class"
+    disputed(payment, status: "WON")
+
+    instance_exec(place, &STORIES.fetch("two came, so S$50 is owed"))
+    sorted_out = "S$80 was taken from your card for this class. HiCoach is sorting it out, so there is nothing to approve here."
+    assert_equal [ [ nil, nil ], sorted_out ], [ asks.call, page.call.nothing_line ]
+    [ %w[RFI REQUIRES_RESPONSE], %w[CHARGEBACK CHALLENGED], %w[CHARGEBACK LOST] ].each do |stage, status|
+      disputed(payment, stage: stage, status: status)
+      assert_equal [ :unpaid, 5000 ], asks.call, "#{stage} #{status}"
+      # The first screen, still open, says nothing of "nothing to approve here".
+      assert_equal "payment_not_approved", assert_raises(Requests::Refused) { page.call.finish(payment.intent_id) }.code
+    end
+    disputed(payment, status: "WON")
+    assert_equal [ [ nil, nil ], sorted_out ], [ asks.call, page.call.nothing_line ]
+
+    left.update!(settled_at: Time.current)
+    assert_equal [ :unpaid, 5000 ], asks.call, "staff have settled the S$80"
   end
 
   test "HiCoach wins while her bank's screen for the S$50 is open: Airwallex's message changes nothing, and her next press uses the S$80 and asks for nothing" do
@@ -353,31 +422,6 @@ class AdminLeftOverDisputesTest < ActionDispatch::IntegrationTest
     assert_equal [ [ [ 5000, "charged", 5000 ], [ 8000, "released", nil ] ], 8000 ], [ taken_for(place), left.amount_cents ]
   end
 
-  test "the approval page asks for the S$50 only while the S$80 doesn't pay for the class" do
-    place = taken_place
-    page = -> { Payments::ClassApproval.new(GroupClassPlace.find(place.id), User.find(sarah.id), now: Time.current) }
-    asks = -> { page.call.then { [ _1.reason, (_1.amount_cents if _1.reason) ] } }
-    payment = place.card_payments.sole
-    disputed(payment)
-    assert_equal [ nil, nil ], asks.call, "nothing is owed before the class"
-    disputed(payment, status: "WON")
-
-    instance_exec(place, &STORIES.fetch("two came, so S$50 is owed"))
-    sorted_out = "S$80 was taken from your card for this class. HiCoach is sorting it out, so there is nothing to approve here."
-    assert_equal [ [ nil, nil ], sorted_out ], [ asks.call, page.call.nothing_line ]
-    [ %w[RFI REQUIRES_RESPONSE], %w[CHARGEBACK CHALLENGED], %w[CHARGEBACK LOST] ].each do |stage, status|
-      disputed(payment, stage: stage, status: status)
-      assert_equal [ :unpaid, 5000 ], asks.call, "#{stage} #{status}"
-      # The first screen, still open, says nothing of "nothing to approve here".
-      assert_equal "payment_not_approved", assert_raises(Requests::Refused) { page.call.finish(payment.intent_id) }.code
-    end
-    disputed(payment, status: "WON")
-    assert_equal [ [ nil, nil ], sorted_out ], [ asks.call, page.call.nothing_line ]
-
-    left.update!(settled_at: Time.current)
-    assert_equal [ :unpaid, 5000 ], asks.call, "staff have settled the S$80"
-  end
-
   test "staff mark the S$50 paid to HiCoach while the bank is deciding; the S$80 can't be marked settled until it has" do
     place, owed = disputed_and_owed
     sign_in_approver
@@ -397,7 +441,7 @@ class AdminLeftOverDisputesTest < ActionDispatch::IntegrationTest
     place, owed = disputed_and_owed
     left.destroy!
     Payments::Unpaid.settle(UnpaidCharge.find(owed.id), now: Time.current)
-    assert_equal [ true, 8000, "the student disputes it with their bank" ], [ owed.reload.paid?, left.amount_cents, left.why ]
+    assert_equal [ true, 8000, LeftOverPayment::DISPUTED ], [ owed.reload.paid?, left.amount_cents, left.why ]
   end
 
   test "HiCoach wins and the job counts the S$80 just as she presses Pay now: it stays counted, and nothing more is taken" do

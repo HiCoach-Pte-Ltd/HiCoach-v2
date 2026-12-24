@@ -202,7 +202,8 @@ module Push
         words = GroupClasses::NoShowWords.about(class_place)
         title = "No-show report accepted"
         if coach?
-          said = "You didn't answer #{no_show_by}'s report in time, so #{words.unpaid_line("#{class_title} on #{Copy.day_time(class_starts)}")}."
+          said = "You didn't answer #{no_show_by}'s report in time, so #{words.unpaid_line("#{class_title} on #{Copy.day_time(class_starts)}")}. " \
+                 "#{Disagreements::Page.later_line("class")}"
         else
           # Someone who reported nothing isn't told of a report.
           reported = class_place.no_show_report&.accepted?
@@ -217,55 +218,66 @@ module Push
         report = class_place&.no_show_report or return
         after = GroupClasses::NoShowWords.new(report).if_went_ahead(user)
         [ "No-show report declined", "#{coach_first} says #{class_title} on #{Copy.day_time(class_starts)} went ahead#{", so #{after}" if after}. " \
-                                     "#{GroupClasses::NoShowWords.wrong_line}", class_screen ]
+                                     "#{Disagreements::Page.later_line("class")}", class_screen ]
       end
 
       # A disagreement going on, told to the other side (Disagreements::Page has the words).
 
-      def lesson_disagreement_answered
-        return unless @lesson
+      # The class ones (a student's place, GroupClasses.place_data) open the class's screen, which has it.
+      def class_disagreed(by)
+        return unless class_place
 
-        [ "Disagreement", "#{Copy.first_name(@data.fetch('by'))} sent their side about #{lesson_ref} on #{Copy.day_time(@lesson.starts_at)}. " \
+        asked = coach? && Disagreement.for_coach_to_answer.exists?(group_class_place_id: class_place.id)
+        [ "Disagreement", "#{by} disagrees about #{disagreed_about(by: @data.fetch('by'))}. Send your side, then HiCoach decides.", asked ? REQUESTS : class_screen ]
+      end
+
+      def lesson_disagreement_answered
+        return unless @lesson || class_place
+
+        [ "Disagreement", "#{Copy.first_name(@data.fetch('by'))} sent their side about #{disagreed_about(by: @data.fetch('by'))}. " \
                           "HiCoach has both sides and decides next.", disagreement_screen ]
       end
 
       def lesson_disagreement_files_added
-        return unless @lesson
+        return unless @lesson || class_place
 
-        [ "Disagreement", "#{Copy.first_name(@data.fetch('by'))} added photos or PDFs about #{lesson_ref} on #{Copy.day_time(@lesson.starts_at)}.",
+        [ "Disagreement", "#{Copy.first_name(@data.fetch('by'))} added photos or PDFs about #{disagreed_about(by: @data.fetch('by'))}.",
           disagreement_screen ]
       end
 
       # Each side's decided line: "HiCoach looked into it. S$80 goes back to your card. ..."
       def lesson_disagreement_decided
-        return unless @lesson&.disagreement&.decided?
+        about = @lesson || class_place
+        return unless about&.disagreement&.decided?
 
-        page = Disagreements::Page.new(@lesson, side: coach? ? "coach" : "student", viewer: user, now: Time.current)
-        [ @lesson.disagreement.hicoach_pays? ? page.title : "Disagreement decided",
-          "#{lesson_ref.upcase_first} on #{Copy.day_time(@lesson.starts_at)}: #{page.line}", disagreement_screen ]
+        page = Disagreements::Page.for(about, side: coach? ? "coach" : "student", viewer: user, now: Time.current)
+        [ about.disagreement.hicoach_pays? ? page.title : "Disagreement decided", "#{disagreed_about.upcase_first}: #{page.line}", disagreement_screen ]
       end
 
-      # A refund that failed, of a lesson, or of a month of a weekly class (Classes) or a package (Money).
+      # A refund that failed: of a lesson or a place in a class HiCoach decided about, or of a month of a weekly class
+      # (Classes) or a package (Money).
       def refund_failed
-        return lesson_refund_failed if @lesson
+        about = @lesson || class_place
+        return decided_refund_failed(about) if about
 
         refund = CardRefund.find_by(id: @data["refund_id"]) or return
         [ "Refund didn't go through", *(refund.class_month ? month_not_sent(refund) : package_not_sent(refund)) ]
       end
 
-      # The refund a decided notice promised failed: the lesson page's "S$80 couldn't be sent back to your card."
-      def lesson_refund_failed
-        return unless @lesson.disagreement&.decided?
+      # The refund a decided notice promised failed: the page's "S$80 couldn't be sent back to your card."
+      def decided_refund_failed(about)
+        return unless about.disagreement&.decided?
 
-        said = Disagreements::Page.new(@lesson, side: "student", viewer: user, now: Time.current).refund_failed_line or return
-        [ "Refund didn't go through", "#{lesson_ref.upcase_first} on #{Copy.day_time(@lesson.starts_at)}: #{said}", disagreement_screen ]
+        said = Disagreements::Page.for(about, side: "student", viewer: user, now: Time.current).refund_failed_line or return
+        held = CardRefund.find_by(id: @data["refund_id"])&.waits_for_bank?
+        [ held ? "Refund waits for your bank" : "Refund didn't go through", "#{disagreed_about.upcase_first}: #{said}", disagreement_screen ]
       end
 
       # Staff's next try for it went through (Payments::SendRefund.tell_sent).
       def refund_sent
         shows = "It can take a few days to show."
-        if @lesson
-          return [ "Refund sent", "#{lesson_ref.upcase_first} on #{Copy.day_time(@lesson.starts_at)}: #{Copy.money(@data.fetch('amount_cents'))} was sent back to your #{refund_goes_to} " \
+        if @lesson || class_place
+          return [ "Refund sent", "#{disagreed_about.upcase_first}: #{Copy.money(@data.fetch('amount_cents'))} was sent back to your #{refund_goes_to} " \
                                   "after all. #{shows}", disagreement_screen ]
         end
 
@@ -275,13 +287,26 @@ module Push
 
       # refund_failed for the coach: what HiCoach decided is off their wallet already.
       def student_refund_failed
-        [ "Refund didn't go through", "#{lesson_ref.upcase_first} on #{Copy.day_time(@lesson.starts_at)}: #{Copy.money(@data.fetch('amount_cents'))} couldn't be sent back to " \
-                                      "#{payer}'s #{refund_goes_to} yet. HiCoach sorts that out. Nothing more comes off your wallet for it.", lesson_screen ] if @lesson
+        about = @lesson || class_place or return
+        [ "Refund didn't go through", "#{disagreed_about.upcase_first}: #{Copy.money(@data.fetch('amount_cents'))} couldn't be sent back to " \
+                                      "#{Copy.first_name(about.payer.name)}'s #{refund_goes_to} yet. HiCoach sorts that out. Nothing more comes off your wallet for it.", disagreement_screen ]
       end
 
       def refund_goes_to = CardRefund.find_by(id: @data["refund_id"])&.goes_to || "card"
 
-      def disagreement_screen = coach? ? "/lessons/#{@lesson.id}" : "/my/lessons/#{@lesson.id}/disagreement"
+      def disagreement_screen
+        return class_screen unless @lesson
+
+        coach? ? "/lessons/#{@lesson.id}" : "/my/lessons/#{@lesson.id}/disagreement"
+      end
+
+      # "Chloe's lesson on Sat 12 Dec, 11:00 am", or "your place in Beginners' clinic on Wed 16 Dec, 8:00 am". The class
+      # alone when it is their own place: by, whom the sentence names already.
+      def disagreed_about(by: nil)
+        return "#{lesson_ref} on #{Copy.day_time(@lesson.starts_at)}" if @lesson
+
+        "#{"#{named(@data.fetch('learner_name'))} place in " unless by == @data.fetch('learner_name')}#{class_title} on #{Copy.day_time(class_starts)}"
+      end
 
       # HiCoach's staff moved a lesson, changed its length or its place (Admin::ChangeLesson), for both sides.
       def lesson_changed_by_hicoach

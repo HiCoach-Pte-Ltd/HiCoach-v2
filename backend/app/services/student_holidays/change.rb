@@ -198,6 +198,13 @@ module StudentHolidays
         !(new_days && Overlap.overlaps?(*window(new_days), starts_at, ends_at))
     end
 
+    # The same of a week that would be on again at that time. The weekly lesson may have moved to another day since the
+    # holiday skipped the week: the day it was on then (before) counts too.
+    def week_freed?(before, starts_at, ends_at)
+      freed?(starts_at, ends_at) ||
+        (before.present? && freed?(*before) && !(new_days && Overlap.overlaps?(*window(new_days), starts_at, ends_at)))
+    end
+
     def soon?(starts_at) = starts_at <= @now + NOTICE
 
     # Only what is with the coach a coach's holiday is for.
@@ -215,7 +222,16 @@ module StudentHolidays
         next if lesson && !(lesson.status == "cancelled" && lesson.cancellation&.student_holiday_id == @holiday.id)
 
         starts_at, ends_at = week_times(week, series)
-        next unless starts_at && freed?(starts_at, ends_at)
+        before = Series::Occurrences.new(series).time_before(week)
+        unless starts_at && week_freed?(before, starts_at, ends_at)
+          # Its old day is free again, and the weekly lesson's new one is still in the holiday.
+          if lesson && freed?(*before)
+            series_lessons << lesson.id
+            @staying << Staying.new(week: week, lesson: lesson, learner: series.learner, coach: series.coach_profile,
+                                    starts_at: lesson.starts_at, ends_at: lesson.ends_at, why: "new_day")
+          end
+          next
+        end
 
         series_lessons << lesson.id if lesson
         why = SkippedWeeks.made_up?(series, week.usual_starts_at) ? "made_up" : why_not(series, lesson, starts_at, ends_at)
@@ -261,14 +277,8 @@ module StudentHolidays
       end
     end
 
-    # A skipped week's time: its lesson's, or the time the week would have had (nil when the
-    # weekly lesson has no such week any more).
-    def week_times(week, series)
-      return [ week.lesson.starts_at, week.lesson.ends_at ] if week.lesson
-
-      occurrence = Series::Occurrences.new(series).for_usual(week.usual_starts_at)
-      [ occurrence.starts_at, occurrence.ends_at ] if occurrence
-    end
+    # When a skipped week would be on again; nil when the weekly lesson has no such week any more.
+    def week_times(week, series) = Series::Occurrences.new(series).time_back(week)
 
     # Another holiday covers the day: one this coach set for the learner (the learner's own can't
     # share a day with this one).
@@ -351,8 +361,8 @@ module StudentHolidays
       end
     end
 
-    # The cancelled lesson is booked again, at its own time: the week goes back to the weekly
-    # pattern, or, when the lesson had been moved, stays moved to the lesson's time.
+    # The cancelled lesson is booked again, at its own time or the weekly lesson's new one: the week goes back to the
+    # weekly pattern, or, when the lesson had been moved on its own, stays moved to the lesson's time.
     def bring_back(item)
       week = item.week
       lesson = item.lesson
@@ -362,6 +372,7 @@ module StudentHolidays
       end
 
       lesson.cancellation.destroy!
+      lesson.move_to!(item.starts_at, item.ends_at, by: @by) unless lesson.starts_at == item.starts_at
       lesson.update!(status: "confirmed")
       if lesson.starts_at == Series::Occurrences.new(item.series).pattern_start(week.usual_starts_at)
         week.destroy!

@@ -237,6 +237,12 @@ class TestApp {
 
   /// The weekly hours changed and not saved, as the phone keeps them.
   final TokenStore changedHours = InMemoryTokenStore();
+
+  /// The page that last opened Android's photo picker, as the phone keeps it.
+  final TokenStore picking = InMemoryTokenStore();
+
+  /// The link that waits for a sign-in, as the phone keeps it.
+  final TokenStore waitingLink = InMemoryTokenStore();
   final FakeAdapter adapter;
   final SocialSignIn social;
 
@@ -285,6 +291,8 @@ class TestApp {
       lastStudentHomeStoreProvider.overrideWithValue(lastStudentHome),
       classWordsStoreProvider.overrideWithValue(classWords),
       changedHoursStoreProvider.overrideWithValue(changedHours),
+      pickingStoreProvider.overrideWithValue(picking),
+      waitingLinkStoreProvider.overrideWithValue(waitingLink),
       socialSignInProvider.overrideWithValue(social),
       dioProvider.overrideWithValue(Dio()..httpClientAdapter = adapter),
       clockProvider.overrideWithValue(
@@ -304,12 +312,18 @@ class TestApp {
     ],
   );
 
-  Future<void> pump(WidgetTester t) async {
+  /// [around] puts the app inside something, such as Android's own text sizes
+  /// (android_text.dart).
+  Future<void> pump(
+    WidgetTester t, {
+    Widget Function(Widget app)? around,
+  }) async {
     addTearDown(container.dispose);
+    const app = HiCoachApp();
     await t.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const HiCoachApp(),
+        child: around?.call(app) ?? app,
       ),
     );
     await t.pumpAndSettle();

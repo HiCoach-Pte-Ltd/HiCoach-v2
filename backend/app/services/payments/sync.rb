@@ -20,9 +20,9 @@ module Payments
   #   that is the payment the approval was for, so it is recorded as charged with the coach's earning, as
   #   Charge records one, and is never asked for again, on a card from abroad too: sending it back can cost a
   #   fee (spec, "Money taken early", 23 Dec 2026). For a lesson that only needed a hold it is kept as that
-  #   lesson's payment, or as credit (TakenEarly). For a place in a class that only needed a hold nothing is
-  #   recorded as paid and staff are told (LeftOverPayment): what happens to that money while the class is ahead isn't
-  #   decided. Once the place has nothing to pay it goes back to the card (PlaceMoneyBack).
+  #   lesson's payment, or as credit (TakenEarly), and for a place in a class still ahead as that place's. For a place
+  #   that has nothing to pay it isn't recorded as paid but as money that paid for nothing (LeftOverPayment), and it goes
+  #   back to the card (PlaceMoneyBack).
   #   Money the student disputes pays for nothing that is owed until the bank has decided: it stays owed (CardPayment#with_the_bank?).
   #   When less is owed for the lesson or class by then than was taken, it pays what is owed, and staff settle the rest.
   #
@@ -94,9 +94,9 @@ module Payments
     def record_taken(intent)
       subject = @payment.subject
       owed = subject.unpaid_charge
-      if owed.nil? && TakenEarly.for?(subject)
+      if owed.nil? && TakenEarly.keeps?(@payment)
         TakenEarly.record(@payment, intent.amount_cents, now: @now)
-        return true
+        return TakenEarly.for?(subject)
       end
 
       # Less than is owed: the lesson was made longer while the bank's screen was open. It pays its part (TakenEarly.pay_part).
@@ -141,7 +141,7 @@ module Payments
     def not_paid_because(owed, subject, intent)
       if owed.paid? then "what was owed is paid already"
       elsif @payment.left_over_payment&.lock!&.settled? then "staff have settled it"
-      elsif @payment.with_the_bank? then "the student disputes it with their bank"
+      elsif @payment.with_the_bank? then LeftOverPayment::DISPUTED
       elsif intent.amount_cents != @payment.amount_cents then "HiCoach asked for #{@payment.amount_cents} cents"
       elsif subject.card_payments.exists?(status: "charged") then "another payment has already paid for it"
       end

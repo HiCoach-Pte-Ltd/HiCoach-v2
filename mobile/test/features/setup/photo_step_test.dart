@@ -35,6 +35,9 @@ class FakeMediaPicker implements MediaPicker {
 
   @override
   Future<PickedPdf?> pickPdf() async => null;
+
+  @override
+  Future<LostPick?> lost() async => null;
 }
 
 /// A photo that is only in iCloud, with no signal.
