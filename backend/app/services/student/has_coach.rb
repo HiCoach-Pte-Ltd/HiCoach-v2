@@ -7,7 +7,7 @@ module Student
   # coach's Students (every lesson, weekly lesson or class that was ever booked made one), a request waiting for the
   # coach, a lesson link or package link sent to them or claimed by them, a class place, or credit.
   #
-  # Only having asked is not having a coach (waits for Joshua, P51): a request the coach declined
+  # Only having asked is not having a coach (Joshua, P51): a request the coach declined
   # or didn't answer, one they took back, a chat, or a class's waiting list. Home has no coach's card for any of
   # these, so without "Find a coach" it was empty and led nowhere.
   #
