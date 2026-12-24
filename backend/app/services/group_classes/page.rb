@@ -106,7 +106,7 @@ module GroupClasses
         started: started_intro,
         taken: "Someone booked this time with #{coach_first_name} before anyone joined the class. Ask " \
                "#{coach_first_name} for a new class, or pick a time on their booking page.",
-        cancelled: cancelled_intro
+        cancelled: [ cancelled_intro, (Payments::PlaceMoneyBack.line(my_places, @user) if state == :cancelled && @user) ].compact.join(" ")
       }[state]
     end
 
@@ -127,8 +127,12 @@ module GroupClasses
     # Someone of theirs is in this class, so whoever joins now is someone else.
     def in_it? = state == :joined && !away?
 
-    # The coach didn't show up, by this account's report or another student's.
-    def missed? = state == :joined && my_places.any? && @group_class.starts_at <= @now && @group_class.missed_by_coach?
+    # The coach didn't show up, by this account's report or another student's. Also for a place given up late, which
+    # would have been paid for.
+    def missed?
+      had_place = state == :joined ? my_places.any? : state == :started && late_places.any?
+      had_place && @group_class.starts_at <= @now && @group_class.missed_by_coach?
+    end
 
     # What each of its places cost, as History says it: "S$50 charged to your card.", or for a child
     # "Mira: S$50 charged to your card." Then why the price is for more students than were in it. Not a place the
@@ -232,9 +236,11 @@ module GroupClasses
                                    .includes(:learner, *Student::PaymentLine::PLACE_RECORDS, group_class: { coach_profile: :user }).sort_by { _1.learner.name }
     end
 
-    # The coach didn't show up, so nothing is to be paid for it, unless money was taken all the same.
+    # The coach didn't show up, so nothing is to be paid for it. Money that was taken all the same goes back to the card,
+    # unless the bank is dealing with it.
     def missed_late_line(place)
-      [ NoShowWords.about(place).student_line(@user), (CardPayment::STILL_CHECKING if CardPayment.still_checking?(place)) ].compact.join(" ")
+      money = Payments::PlaceMoneyBack.line([ place ], @user) || (CardPayment::STILL_CHECKING if CardPayment.still_checking?(place))
+      [ NoShowWords.about(place).student_line(@user), money ].compact.join(" ")
     end
     private :late_places, :missed_late_line
 
@@ -261,10 +267,14 @@ module GroupClasses
     def no_show_lines = my_places.filter_map { NoShowWords.about(_1).student_line(@user) }
 
     # A button about one of this account's places: reporting that the coach didn't show up (from 10 minutes into the
-    # class until it ends), and taking that report back while the coach hasn't answered. path: hicoach.app's.
+    # class until it ends), and taking that report back while the coach hasn't answered. path: hicoach.app's. While a
+    # report this login sent for one child waits there is no button for the other: one report is enough for the whole
+    # class. The other parent's report hides nothing, because they can take it back once it is too late to report.
     PlaceButton = Data.define(:learner_id, :label, :path)
 
     def no_show_buttons
+      return [] if my_places.any? { _1.no_show_report&.answerable? && _1.no_show_report.reported_by_id == @user.id }
+
       my_places.select { NoShows::Report.open?(_1, now: @now) }.map do |place|
         PlaceButton.new(learner_id: place.learner_id, path: "/home/classes/#{place.id}/no-show",
                         label: my_places.one? ? Student::LessonPage::NO_SHOW_LABEL : "My coach didn't show up for #{own?(place) ? 'me' : Copy.first_name(place.learner.name)}")

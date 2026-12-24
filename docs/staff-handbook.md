@@ -263,7 +263,10 @@ is, and what both sides said. Write to the student and the coach that HiCoach is
 **What they hear.** Both get "Disagreement decided", with your choice and your reason.
 
 **The wrong amount went back?** The panel can't take back money that was sent, and a decision can't be changed. Don't
-try to even it out with another button. Write down the lesson, what was sent and what was meant, and tell Joshua the same day.
+try to even it out with another button. The student keeps it. HiCoach makes it up to the coach: under the decision, further
+down the page, an approver opens "Too much went back?", types how much too much and what went wrong, and presses "Pay the
+coach". S$80 went back where S$40 was meant: type 40. It works once for each lesson, and only for what came off the
+coach's wallet. **Can't be undone.** Tell Joshua the same day.
 
 **The coach pays for what goes back.** The whole amount comes off their wallet, the card fee included.
 
@@ -343,13 +346,15 @@ the coach didn't come. The student is told that HiCoach gives it back. Joshua re
 there: send him the name, the lesson's day and the amount. The lesson stays on the list after that, because HiCoach can't see Stripe.
 
 **Money taken that paid for nothing.** Sometimes this list is on the same page. Airwallex took money from a card and
-nobody has earned it or got credit for it: the part that a lesson made shorter no longer costs (also when Airwallex took
-all that was held for it), what the two payments of a lesson made longer come to above its price, what was taken for a
-lesson or class above what was still owed for it, a place in a class that was only to be held, or a lesson HiCoach
-charged without hearing back from the bank, which was then cancelled because the coach didn't come. "Why" says which. Ask
-Joshua what to do with it (M127), settle it with the student, and only then press "Settled". The button moves no money. A
-distance charge for a trip nobody made, or for a place that was changed since, goes back to the card by itself. It is on
-this list only when the student's bank was already asked about the payment.
+nobody has earned it or got credit for it: the part that a lesson made shorter no longer costs (also when Airwallex
+took all that was held for it), what the two payments of a lesson made longer come to above its price, what was taken
+for a lesson or class above what was still owed for it, a place in a class that was only to be held, or a lesson
+HiCoach charged without hearing back from the bank, which was then cancelled because the coach didn't come. "Why" says
+which. Ask Joshua what to do with it (M141, or M240 for that lesson), settle it with the student, and only then press
+"Settled". The button moves no money. A distance charge for a trip nobody made, or for a place that was changed since,
+goes back to the card by itself. It is on this list only when the student's bank was already asked about the payment.
+Money for a place in a class leaves the list by itself when the place or the class is cancelled: it goes back to the
+card. If the student's bank is dealing with that payment, or took it back, "Why" says so and what to do.
 
 ## 7. The bank took a payment back
 
@@ -397,6 +402,7 @@ give the money back while the dispute is open, or the student can get it twice: 
 enquiry counts as well. Airwallex may never say how one ends, so for one that was answered or ran out of time the button is back after
 120 days (from the enquiry, if that came later than the money), and the page names the day. Ask Airwallex first. The
 button is back at once when the bank has taken the money in another dispute that is over. Once it is over, the page says what is left to settle.
+When HiCoach has won and the place is cancelled, or was paid for another way, the money goes back to the card by itself and leaves the list.
 
 **Who may do it:** any staff in the panel. Answering needs a sign-in for Airwallex.
 

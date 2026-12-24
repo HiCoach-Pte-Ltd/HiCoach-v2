@@ -39,7 +39,7 @@ module Student
       return [ (cancelled_words.upcase_first if cancelled?), refunded ].compact.join(". ") if all_credit_back?
 
       parts = monthly? ? [ "paid monthly" ] : [ *old_app&.downcase_first ].presence || short_parts
-      cost = [ (cancelled_words if cancelled?), parts.join(", ").presence ].compact.join(credit_minutes ? ". " : ", ").upcase_first
+      cost = [ (cancelled_words if cancelled? || missed_class?), parts.join(", ").presence ].compact.join(credit_minutes ? ". " : ", ").upcase_first
       [ cost.presence, refunded ].compact.join(". ").presence
     end
 
@@ -59,6 +59,8 @@ module Student
 
     # "cancelled", or what cancelled it when no one did: "Daniel didn't show up", "your payment couldn't be held".
     def cancelled_words
+      return "#{coach_name} didn't show up" if missed_class?
+
       case (@subject.cancellation&.reason if lesson?)
       when "coach_no_show" then "#{coach_name} didn't show up"
       when "failed_hold", "series_cancelled" then not_the_card || "#{yours? ? 'your' : "#{payer_name}'s"} payment couldn't be held"
@@ -73,6 +75,7 @@ module Student
       end
     end
 
+    def missed_class? = !lesson? && @subject.missed_by_coach?
     def monthly? = !lesson? && @subject.monthly
     # A lesson paid with credit in the old app says the credit, like any other (Joshua, 23 Dec 2026).
     def old_app = (Copy.old_app_paid(@subject) if lesson? && !@subject.reserved_credit_minutes.positive?)
@@ -80,7 +83,7 @@ module Student
     def short_parts
       parts = [ (used? ? credit_used : Copy.credits(credit_minutes) if credit_minutes), *short_card, to_charge ].compact
       return parts if parts.any?
-      return [ "nothing charged" ] if !lesson? && @subject.missed_by_coach?
+      return [ "nothing charged" ] if missed_class?
       return [] unless to_pay?
 
       if free? then [ "free" ]
@@ -94,15 +97,20 @@ module Student
 
     # What the card paid and what went back to it or is on its way, or what is owed. One that isn't sent yet when the bank
     # has the money may never go, so it isn't said.
-    def short_card
-      unpaid = @subject.unpaid_charge
-      if charged
-        going, gone = charged.card_refunds.reject(&:failed?).partition(&:under_way?)
-        going = going.reject { _1.status == "starting" } if charged.card_disputes.any?(&:money_taken?)
-        back = by_hand_cents + gone.sum(&:amount_cents) + charged.card_disputes.sum { _1.stands_in_cents + (_1.money_taken? ? _1.amount_cents : 0) }
-        on_its_way = going.sum(&:amount_cents)
-        [ Copy.money(charged.charged_cents), ("#{Copy.money(back)} back" if back.positive?), ("#{Copy.money(on_its_way)} going back" if on_its_way.positive?) ]
-      elsif unpaid.nil? then []
+    def short_card = [ *short_charged, *short_owed ]
+
+    def short_charged
+      return [] unless charged
+
+      going, gone = charged.card_refunds.reject(&:failed?).partition(&:under_way?)
+      going = going.reject { _1.status == "starting" } if charged.card_disputes.any?(&:money_taken?)
+      back = by_hand_cents + gone.sum(&:amount_cents) + charged.card_disputes.sum { _1.stands_in_cents + (_1.money_taken? ? _1.amount_cents : 0) }
+      on_its_way = going.sum(&:amount_cents)
+      [ Copy.money(charged.charged_cents), ("#{Copy.money(back)} back" if back.positive?), ("#{Copy.money(on_its_way)} going back" if on_its_way.positive?) ]
+    end
+
+    def short_owed
+      if unpaid.nil? then []
       elsif !unpaid.paid? then [ "#{Copy.money(unpaid.amount_cents)} to pay" ]
       elsif unpaid.paid_to == UnpaidCharge::NOBODY then [ "nothing to pay" ]
       else [ Copy.money(unpaid.amount_cents) ]
@@ -225,6 +233,9 @@ module Student
       @left_over = ("HiCoach is asked to settle #{what}" if cents.positive?)
     end
 
+    # What is or was owed. A payment of the card's settled it, unless its money went back (Payments::PlaceMoneyBack).
+    def unpaid = (@subject.unpaid_charge if charged.nil? || charged.status == "returned")
+
     # "S$40 couldn't be sent back", for each reason, less what stands in for those still waiting.
     def not_sent(failed, instead)
       failed.group_by { CardRefund.not_sent([ _1 ]) }.filter_map do |why, those|
@@ -239,8 +250,7 @@ module Student
     end
 
     def owed
-      unpaid = @subject.unpaid_charge
-      return [] if unpaid.nil? || charged
+      return [] if unpaid.nil?
 
       amount = Copy.money(unpaid.amount_cents)
       return [ "#{amount} not paid yet" ] unless unpaid.paid?
@@ -274,7 +284,8 @@ module Student
     # Unless money was taken for it, or may have been (CardPayment.still_checking?), or the old app cancelled it.
     def nothing_charged
       if lesson? && @subject.cancellation&.in_old_app? then nil
-      elsif CardPayment.still_checking?(@subject) then CardPayment::STILL_CHECKING.delete_suffix(".")
+      elsif CardPayment.still_checking?(@subject)
+        ((Payments::PlaceMoneyBack.line([ @subject ], @user) unless lesson?) || CardPayment::STILL_CHECKING).delete_suffix(".")
       elsif !CardPayment.taken_and_settled?(@subject) then "Nothing charged"
       end
     end

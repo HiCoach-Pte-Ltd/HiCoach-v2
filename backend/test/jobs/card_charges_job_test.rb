@@ -289,7 +289,8 @@ class CardChargesJobTest < ActiveJob::TestCase
       assert_equal [ "completed", "failed" ], [ booked.reload.status, booked.card_payments.sole.status ]
       owed = booked.unpaid_charge
       assert_equal [ sarah, 8000, "issuer_declined", nil ], [ owed.payer, owed.amount_cents, owed.reason, owed.paid_at ]
-      assert_equal %w[lesson_unpaid], Notification.where(lesson: booked).pluck(:kind)
+      # Q68: the coach hears it too.
+      assert_equal({ sarah => "lesson_unpaid", booked.coach_profile.user => "lesson_not_paid_yet" }, Notification.where(lesson: booked).to_h { [ _1.user, _1.kind ] })
 
       # Later runs don't try the card again on their own.
       fake.decline_with = nil
