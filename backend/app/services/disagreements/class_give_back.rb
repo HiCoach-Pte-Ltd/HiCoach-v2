@@ -29,7 +29,7 @@ module Disagreements
       return share.status == "kept" if share
 
       @lesson.card_payments.any?(&:held?) ||
-        (Payments.on? && @class.settled_at.nil? && charged_for? && charged.nil? && unpaid.nil?)
+        (Payments.on? && @class.settled_at.nil? && @lesson.to_pay? && charged_for? && charged.nil? && unpaid.nil?)
     end
 
     def disputed? = share ? CardDispute.where(class_month: months).any? { bank_or_refunded?(_1) } : super
