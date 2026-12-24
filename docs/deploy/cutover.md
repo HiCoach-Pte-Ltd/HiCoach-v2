@@ -840,6 +840,12 @@ goes in the admin panel's address, `/admin/lessons/` and then the id. Copy the l
   give credit back for it in v2, also when the student already has the money back. The ids are the ones where that is still possible. Look each one up
   in v1's record and in Stripe. If the student already got the money, tell the coach not to give credit for it.
 
+**"finished lessons that weren't paid in v1"** (Q90, waits for Joshua): how many, what they come to by v1's prices, for how many a payment
+failed, and for how many v1 has no payment at all (they may have paid another way). HiCoach asks nobody for this money and
+stops nobody from booking. The line under it gives the page of the admin panel with the student, the coach, the day and the amount of each: the names
+are there and not in the check, because Google keeps what the check prints. They can wait until the morning. Settle each as you do in the old app. A lesson stays
+on the page after that, because HiCoach can't see it. Ids listed with "no price in v1" are on the page too, at the coach's price, and need nothing.
+
 **"dates to come on which a coach had other hours in v1":** the import moves these hours, so only the few it couldn't tell for sure are
 listed (no hours given, past midnight, or no date). v2 offers the coach's usual hours on them. If the number is 0, there is nothing to do. A week before the
 night, from the rehearsal's check, open each coach by the id in the rehearsal site's admin panel (`rehearsal.md`, "Running the

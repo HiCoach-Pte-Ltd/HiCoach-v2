@@ -98,6 +98,8 @@ class Lesson < ApplicationRecord
   # shortcut: nothing records that it is given back, so it stays on their list; add a mark if there are ever more
   # than a few (only a lesson under way at the move can get here).
   scope :old_app_to_give_back, -> { where(paid_in_old_app: true, status: "cancelled").joins(:cancellation).where(cancellations: { reason: "coach_no_show" }) }
+  # Finished in the old app without its being paid (Import::V1::PastLessons). HiCoach charges nothing for them.
+  scope :not_paid_in_old_app, -> { where(paid_in_old_app: false) }
   # Requests the coach has left for as long as a chat may go unanswered: the admin panel's "not answering"
   # list. A weekly lesson counts once, by its first week.
   scope :request_not_answered, ->(now) do
