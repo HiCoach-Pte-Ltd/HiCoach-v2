@@ -474,7 +474,7 @@ module Packages
       send_refunds
 
       assert_equal [ [ purchase.intent_id, 91_512 ] ], sent
-      assert_empty Notification.where(user: sarah)
+      assert_empty Notification.where(user: sarah).where.not(kind: "package_bought_by_you")   # that one is from before
     end
 
     test "credit a lesson that has ended still holds stays with the lesson, and the coach is paid for exactly that" do

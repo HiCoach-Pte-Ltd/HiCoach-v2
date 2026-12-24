@@ -51,7 +51,7 @@ class ParentLinksTest < ActiveSupport::TestCase
 
     # A parent whose account is switched off isn't shown on the child's page, and hears nothing.
     travel 1.second
-    tom.update!(disabled_at: Time.current)
+    tom.update_columns(switched_off_at: Time.current)
     ParentLinks.accept(ParentLinks.create(lisa, chloe, now: Time.current), User.create!(email: "ben@example.sg", name: "Ben Lee", roles: []),
                        now: Time.current)
     assert_equal [ [ "Tom Lee", "Ana Lee", "Ben Lee" ], [ "Ana Lee" ], [ "Ben Lee" ] ], [ lisa, tom, ana ].map(&told)
