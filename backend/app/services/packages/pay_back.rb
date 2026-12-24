@@ -137,6 +137,12 @@ module Packages
     def self.booked_in_time(batch) = batch.coach_profile.removed_at ? booked_minutes(batch) : 0
     def self.booked_minutes(batch) = booked_uses(batch).sum(&:minutes).clamp(0, batch.left_minutes)
 
+    # Whether what a cancelled lesson held goes back to the payer as money, or went, though it is past its last day.
+    def self.goes_back?(use)
+      batch = use.credit_batch
+      !use.paid_back_at.nil? || (!batch.coach_profile.removed_at.nil? && booked_uses(batch).include?(use))
+    end
+
     # Since the account was switched off, which staff can have done some time before they removed the coach.
     def self.booked_uses(batch)
       off_at = batch.coach_profile.user.switched_off_at
