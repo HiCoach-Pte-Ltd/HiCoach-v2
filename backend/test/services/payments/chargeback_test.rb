@@ -315,6 +315,31 @@ class PaymentsChargebackTest < ActiveSupport::TestCase
     end
   end
 
+  # Taken before the lesson, both disputed while it had earned nothing: once it has, one look takes the money for both.
+  test "two disputes that take money at once say only once that the withdrawal is smaller" do
+    with_payments do |fake|
+      payment = charged_payment
+      payment.update!(taken_early_at: t("2026-12-05 10:00"))
+      earned = CoachEarning.where(lesson: payment.lesson).map(&:attributes)
+      CoachEarning.where(lesson: payment.lesson).delete_all
+      [ [ "dst_1", 5000 ], [ "dst_2", 3000 ] ].each do |id, cents|
+        fake.dispute_becomes(id, intent_id: payment.intent_id, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: cents)
+        Payments::Chargeback.new(id, now: now).call
+      end
+      assert_empty told("lesson_charge_disputed")
+
+      earned.each { CoachEarning.create!(_1) }
+      asked = Coach::Withdraw.new(daniel, now: now).call
+      Payments::Chargeback.new("dst_1", now: now).call
+      assert_equal [ 147_568 - 8000, 8000 ], [ asked.reload.amount_cents, asked.reduced_cents ]
+      bodies = told("lesson_charge_disputed").map(&:body)
+      assert_equal [ 1, 1 ], [ /S\$50 /, /S\$30 / ].map { |cents| bodies.grep(cents).size }
+      assert_equal 2, bodies.size
+      assert_equal 1, bodies.grep(/Your withdrawal of S\$1,475\.68 is now S\$1,395\.68\./).size
+      assert_equal 1, bodies.grep(/withdrawal/).size
+    end
+  end
+
   test "one Airwallex is sending is left alone, and the wallet goes below zero" do
     with_payments do |fake|
       payment = charged_payment

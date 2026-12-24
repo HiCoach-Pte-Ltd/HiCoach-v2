@@ -235,8 +235,11 @@ module Payments
     def self.tell_coach_paid(charge)
       return if charge.for_package? || !(charge.paid? || charge.covered?) || [ "coach", UnpaidCharge::NOBODY ].include?(charge.paid_to)
 
-      told = Notification.where(user: charge.coach_profile.user).where("data->>'charge_id' = ?", charge.id).pluck(:kind)
-      record_for_coach(charge, "lesson_paid_later", covered: !charge.paid?) if told == %w[lesson_not_paid_yet]
+      # Under the charge's lock, so that of two presses of Pay now in the same moment only one tells the coach.
+      charge.with_lock do
+        told = Notification.where(user: charge.coach_profile.user).where("data->>'charge_id' = ?", charge.id).pluck(:kind)
+        record_for_coach(charge, "lesson_paid_later", covered: !charge.paid?) if told == %w[lesson_not_paid_yet]
+      end
     rescue StandardError => e
       Rails.error.report(e, handled: true, context: { coach_not_told_paid: "UnpaidCharge #{charge.id}" })
     end

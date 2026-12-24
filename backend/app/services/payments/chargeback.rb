@@ -597,13 +597,11 @@ module Payments
     # The payment's other disputes too: one that goes back can leave more for another to take.
     def settle_all(dispute, payment, coach)
       moved = [ dispute, *payment.card_disputes.where.not(id: dispute.id) ].to_h { [ _1, settle(_1, payment, coach) ] }.reject { |_, change| change.zero? }
-      smaller = moved.values.any?(&:negative?) ? self.class.recover(coach, @now) : []
+      smaller = self.class.recover(coach, @now) if moved.values.any?(&:negative?)
+      # Withdrawals made smaller are said once, in the last notice of money that came off.
+      last_taken = moved.keys.reverse.find { moved[_1].negative? }
       # What one gives back and another takes at once changes nothing for the coach.
-      return if moved.values.sum.zero?
-
-      # The withdrawals made smaller are said once, with the first that took money.
-      took = moved.key(moved.values.find(&:negative?))
-      moved.each { |each, change| tell_moved(each, payment, coach, change, each == took ? smaller : []) }
+      moved.each { |each, change| tell_moved(each, payment, coach, change, (smaller if each == last_taken)) } unless moved.values.sum.zero?
     end
 
     # paid: the CardPayment, the PackagePurchase or the ClassMonth the dispute is of.

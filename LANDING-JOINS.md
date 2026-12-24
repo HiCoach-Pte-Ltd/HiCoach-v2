@@ -211,3 +211,5 @@ Git joins these without a word, and the result is wrong.
 | #1237 (landed) with the drafts | main's `take_again` and `read_minutes_again` with the drafts' `CreditGivenBack.follow`. **git puts `kept_from_id` twice in schema.rb without a clash** (the schema then doesn't load) |
 | #1139 (landed) with P49 | main's words, and the P49 line stays under them |
 | #1592 (landed) with its older draft | **git keeps `LowerPrice` twice in lessons/edit_details.rb without a clash**: once, last, as on main (found by other_parents_test) |
+| #1623 (landed) with its older draft | **git puts `after_update_commit { tell_coach_paid }` twice in unpaid_charge.rb without a clash**; `settle_all` is main's (withdrawals made smaller are said in the last notice) |
+| #1547 (landed) with `by_hand_coach_cents` | `coach_gave_back` and `made_up` stay; make_up.rb asks `earned_refunds` as on main |

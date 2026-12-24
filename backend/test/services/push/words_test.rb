@@ -125,6 +125,7 @@ class Push::WordsTest < ActiveSupport::TestCase
              "class_terms_changed" => { lines: [ "From Wed 13 Jan the class is at Bishan." ] },
              "card_stopped" => { card: "Visa ending 4242", bookings: [ { lesson_id: lesson.id, by: at.("2026-12-18 09:00") } ] },
              "lesson_price_lowered" => { old_cents: 8000, new_cents: 6000, card_cents: 6000 },
+             "payout_released" => { standing: "To be paid on Sun 20 Dec" },
              "owed_marked_paid" => { paid_to: "coach", noun: "lesson" },
              "lesson_price_lowered" => { old_cents: 8000, new_cents: 6000, card_cents: 6000 },
              "class_month_unpaid" => { class_month_id: month.id, month: "2027-01-01" }, "class_month_lost" => { class_month_id: month.id, month: "2027-01-01" } }
@@ -1045,6 +1046,15 @@ class Push::WordsTest < ActiveSupport::TestCase
     assert_equal [ "Not paid for yet", "Lisa's payment for Chloe's place in Beginners' clinic on Wed 16 Dec, 8:00 am didn't go through. " \
                                        "Lisa can't book again until it's paid, and you're paid once the money arrives.", "/wallet", false ],
                  said(words(daniel, "lesson_not_paid_yet", data: data))
+
+    # Somebody who hasn't given a name yet.
+    no_name = data.merge(learner_name: "New student", payer_name: "New student")
+    place = "the place in Beginners' clinic on Wed 16 Dec, 8:00 am"
+    assert_equal [ "The student's payment for #{place} didn't go through. The student can't book again until it's paid, and you're paid once the money arrives.",
+                   "The student has paid for #{place}, so you're paid for it too.",
+                   "The student hasn't paid for #{place} yet. HiCoach has paid you for it." ],
+                 [ [ "lesson_not_paid_yet", {} ], [ "lesson_paid_later", {} ], [ "lesson_paid_later", { covered: true } ] ]
+                   .map { |kind, more| words(daniel, kind, data: no_name.merge(more)).body }
   end
 
   test "weekly lessons cancelled because an account was switched off: words for the list on each side, never pushed, never whose account" do
