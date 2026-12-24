@@ -32,6 +32,9 @@ class FakeSharing implements Sharing {
   final opened = <Uri>[];
   final shared = <String>[];
 
+  /// Where an iPad was told to point each share sheet.
+  final from = <Rect>[];
+
   /// The names of the files given to the person, with their contents.
   final saved = <String, List<int>>{};
 
@@ -46,7 +49,14 @@ class FakeSharing implements Sharing {
   }
 
   @override
-  Future<void> share(String text, {String? subject}) async => shared.add(text);
+  Future<void> share(
+    String text, {
+    required Rect origin,
+    String? subject,
+  }) async {
+    shared.add(text);
+    from.add(origin);
+  }
 
   @override
   Future<void> saveFile(
@@ -1405,6 +1415,11 @@ void main() {
       await t.tap(find.text('More'));
       await t.pumpAndSettle();
       expect(sharing.shared, [linkJson['message']]);
+      // On an iPad the sheet comes out of the button, not the screen's middle.
+      expect(
+        sharing.from.single.contains(t.getCenter(find.text('More'))),
+        isTrue,
+      );
     });
 
     testPhone('a lesson without a link has no waiting block', (t) async {
