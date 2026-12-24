@@ -70,6 +70,10 @@ class Coach::RequestsTest < ActiveSupport::TestCase
                    "Your Google Calendar is busy on Wed 23 Dec and Wed 6 Jan.", "Outside your weekly hours. Your Google Calendar is busy then." ],
                  [ "Alex Tan", "Marcus Tan", "Sarah Koh", "Nina Park" ].map(&line)
 
+    # A week with no lesson can't clash.
+    SeriesWeek.create!(recurring_series: recurring_series(:sarah_koh_wednesdays), usual_starts_at: t("2027-01-06 19:00"), status: "skipped", reason: "coach_choice")
+    assert_equal "Your Google Calendar is busy on Wed 23 Dec.", line.("Sarah Koh")
+
     Reschedules::Answer.new(reschedule_requests(:alex_moves_sunday), by: coach.user, accept: true, now: now).call
     assert_equal t("2026-12-13 07:00"), lessons(:alex_next_sunday).reload.starts_at
   end

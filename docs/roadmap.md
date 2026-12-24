@@ -181,6 +181,11 @@ password. No real money moves. Never type a real card.
   Press **Disconnect** first: Daniel starts as connected to a made-up account. Then connect your own Google account as
   Daniel in the app: you come back to the app by yourself, also on the iPhone.
 
+- [ ] **13. A holiday that somebody else changed.** Be Daniel on both phones. On the first, add a holiday and stay on its page. On the
+  second, open the same holiday and change its last day. Then press remove on the first, before it has read the page again.
+  - You should see: it isn't removed, and the page says that the holiday was changed. What the phone saw travels in a way some
+    networks drop, so this is worth one try. If the holiday goes, tell Claude.
+
 "Update required" can't be tried yet: the test site asks nobody to update, and making it ask would lock out both phones.
 
 ## Known gaps, left as they are

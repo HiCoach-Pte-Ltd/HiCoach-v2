@@ -88,9 +88,9 @@ module Admin
         (LessonMoney::Line.new(label: "Late cancellation charge", value: Copy.money(@place.late_charge_cents)) if @place.late_charge_cents) ].compact
     end
 
-    # What had gone back to the card already, for the bank: Airwallex's number is the receipt. A package's are with
-    # the package.
-    def refunds = @payment ? @payment.card_refunds.reject(&:failed?).sort_by(&:created_at) : []
+    # What had gone back to the card already, or Airwallex is sending, for the bank: Airwallex's number is the receipt.
+    # A package's are with the package.
+    def refunds = @payment ? @payment.card_refunds.reject { _1.failed? || _1.status == "starting" }.sort_by(&:created_at) : []
 
     def history = LessonTimeline.new(@record).rows
 

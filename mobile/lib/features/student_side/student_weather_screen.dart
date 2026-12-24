@@ -129,7 +129,7 @@ class StudentWeatherTimes extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => HcRadioList(
-    label: screen.title,
+    // The page's heading asks the question.
     children: [
       for (final choice in screen.choices)
         HcRadioRow(

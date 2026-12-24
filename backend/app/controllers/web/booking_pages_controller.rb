@@ -279,13 +279,13 @@ module Web
       @coach = CoachProfile.find_by(slug: params[:slug])
       old = CoachProfileOldSlug.find_by(slug: params[:slug])&.coach_profile unless @coach
       # A coach whose account is switched off is not found, by any address and before any forwarding.
-      return not_found unless [ @coach, old ].compact.any? { ::Identity::Access.bookable?(_1) }
+      return no_coach_here unless [ @coach, old ].compact.any? { ::Identity::Access.bookable?(_1) }
       return if @coach
       if request.get? || request.head?
         return redirect_to("/#{old.slug}#{"/reviews" if action_name == "reviews"}", status: :moved_permanently)
       end
 
-      not_found
+      no_coach_here
     end
 
     # The starts ticked: a Time for each, nil for one that can't be read.
