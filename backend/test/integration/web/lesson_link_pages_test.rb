@@ -82,10 +82,8 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
       post "#{path}/confirm"
       assert_redirected_to path
       get path
-      # Nothing is emailed and no phone takes her notices: the page says how to find it without the link.
-      assert_select ".web-lines-lead p", "To see this lesson again, sign in at hicoach.app."
-      give_phone(users(:lisa))
-      get path
+      # Only somebody signed in reads this page, so it doesn't ask them to sign in; "See the lesson" is on it.
+      assert_select ".web-lines-lead p", 1
       assert_not_includes response.body, "sign in at hicoach.app"
     end
     assert_includes response.body, "Your lesson is booked"

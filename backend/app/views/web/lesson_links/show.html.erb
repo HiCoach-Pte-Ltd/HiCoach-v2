@@ -25,7 +25,6 @@
   <% if state == :confirmed %>
     <div class="web-lines web-lines-lead">
       <p><%= @page.confirmed_line %></p>
-      <% unless told_on_phone? %><p><%= @page.find_again_line %></p><% end %>
       <% @page.weeks_off.each do |week| %>
         <p><%= week.line %> <a class="web-change-link" href="<%= week.path %>"><%= Student::BookingPage::OTHER_TIMES_LABEL %></a></p>
       <% end %>
