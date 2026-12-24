@@ -63,7 +63,7 @@ and Q74 (#1624).
 - Nothing else here counts as answered until you say so. What happens today, the amounts and what each answer means are further down,
   under the number.
 - Not counted: older small questions in `docs/roadmap.md`, "Questions for Joshua". Each is built the careful way until you say otherwise.
-  Nor are the matters of taste, D13 to D78, under "Design findings".
+  Nor are the matters of taste, D13 to D78 and D83 to D88, under "Design findings".
 
 ### Built before you answered
 
@@ -2932,7 +2932,7 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   own, and the Google button always says "Continue with Google". Google's own version showed the name and email of the
   account signed in to the browser; people now see that only after they press it.
 
-The next ones (S200 to S476) come from 23 and 24 Dec 2026, when many agents worked at once. Some numbers in between are left out.
+The next ones (S200 to S482) come from 23 and 24 Dec 2026, when many agents worked at once. Some numbers in between are left out.
 
 - **S200. Crash reports** (#683, #688). Built and switched off: nothing is sent until you fill in Sentry's address
   (`docs/deploy/joshua-steps.md`, section N). A report says where in the code it broke. It never holds the error's own
@@ -3231,6 +3231,19 @@ The next ones (S200 to S476) come from 23 and 24 Dec 2026, when many agents work
 - **S475. Rain reported, and credit from the coach** (#1639, not merged yet). Money: while a student's report of rain waits, the coach answers it before giving credit back himself.
   Before, a lesson of 1 hour could give back 2 hours.
 - **S476. When people hear of the move** (#1634): only once both stores have said yes, and at least a week ahead. The second copy of the saved cards may be asked for before that.
+- **S477. More was sent while staff had the page open** (#1616). A disagreement isn't decided when either side wrote more after staff opened the
+  page. Staff are asked to read it first, and then decide.
+- **S478. Two people change the same child or holiday at the same moment** (#1616). Whoever comes first counts. When two parents remove each other or the
+  child, one of them always stays. The other person is told what happened.
+- **S479. A parent removed as they press a button** (#1667). Cancelling, moving, answering the coach, taking a request back or picking another time for the
+  child's lesson changes nothing, and they read that they aren't the child's parent any more. Money: before, their late cancellation could still
+  charge the other parent.
+- **S480. Money taken early for a lesson that then cost less** (#1622). The person who pays reads "HiCoach is asked to settle the other S$80" until staff
+  have settled it. No amount changes.
+- **S481. The app with large text, or on a small phone** (#1663). A bar at the bottom that would take more than half of the page goes to the end of the
+  page. In a chat, only the box and Send stay. The titles of Lessons, Messages and Account scroll away.
+- **S482. Sheets and words in the app** (#1663). A sheet that slides up ends above the keyboard, for coaches too, so its button can be reached. A word wider
+  than its space is drawn smaller, not split. A choice such as "1 h" is at least 44 wide.
 
 ## Design findings
 
@@ -3372,6 +3385,15 @@ D64 to D70 are taste again.
 - **D76. "Withdraw" and "Replace"** look the same as "Not now" beside them. Recommended: make them stronger than "Not now".
 - **D77. The coach's Day view** has no dots on the days that have lessons.
 - **D78. "Done" is the largest button** when a coach sends a link.
+
+D83 to D88 are about the student app with the phone's text set very large. They change nothing at the usual size.
+
+- **D83. The WhatsApp link in a chat** sits at the end of the messages. It could be an icon beside the box, always in sight. Recommended: make it.
+- **D84. "Next" and "Ask Daniel"** are at the end of the page. A slim bar with only the button could stay in place. Recommended: leave it.
+- **D85. Icons don't grow with the text,** so the back arrow, the heart and the star look tiny. Recommended: make them grow a little.
+- **D86. In Messages, the last message stops after two lines.** It could be shown whole. Recommended: leave it.
+- **D87. The coach's photo on the booking page** sits beside the name and squeezes it into three lines. Recommended: put it above the name.
+- **D88. A chat's top bar keeps the photo** beside the name and two icons. Recommended: leave the photo out there.
 
 **Twelve of these are on a page of their own, with pictures:** D20, D21, D25, D30, D43, D47, D58, D59, D75, D76, D77 and D78.
 
