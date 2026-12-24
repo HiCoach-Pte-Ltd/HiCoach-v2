@@ -257,9 +257,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_094500) do
     t.integer "by_hand_cents", default: 0, null: false
     t.string "earlier_ids", default: [], null: false, array: true
     t.datetime "failed_at"
+    t.uuid "disagreement_id"
+    t.integer "hicoach_paid_cents"
     t.index ["airwallex_id"], name: "index_card_refunds_on_airwallex_id", unique: true
     t.index ["card_payment_id"], name: "index_card_refunds_on_card_payment_id"
     t.index ["class_month_id"], name: "index_card_refunds_on_class_month_id"
+    t.index ["disagreement_id"], name: "index_card_refunds_on_disagreement_id"
     t.index ["package_purchase_id"], name: "index_card_refunds_on_package_purchase_id"
     t.index ["request_id"], name: "index_card_refunds_on_request_id", unique: true
     t.index ["settled_by_id"], name: "index_card_refunds_on_settled_by_id"
@@ -1772,6 +1775,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_094500) do
   add_foreign_key "card_payments", "users", column: "payer_id"
   add_foreign_key "card_refunds", "card_payments"
   add_foreign_key "card_refunds", "class_months"
+  add_foreign_key "card_refunds", "disagreements"
   add_foreign_key "card_refunds", "package_purchases"
   add_foreign_key "card_refunds", "users", column: "settled_by_id"
   add_foreign_key "chat_openings", "conversations"
