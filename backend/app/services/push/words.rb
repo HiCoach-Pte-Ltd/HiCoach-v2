@@ -59,7 +59,8 @@ module Push
                     rain_before_lesson link_confirmed link_taken link_declined link_expired class_joined class_taken class_left
                     class_too_few lesson_cancelled_by_student lesson_charge_disputed lesson_dispute_returned lesson_dispute_lost payout_paid
                     payout_failed package_bought no_show_withdrawn review_left week_sent_as_link package_charge_disputed
-                    package_dispute_returned package_dispute_lost fee_change fee_change_cancelled calendar_quiet].freeze
+                    package_dispute_returned package_dispute_lost fee_change fee_change_cancelled
+                    calendar_quiet lesson_not_paid_yet lesson_paid_later payout_held payout_released student_refund_failed].freeze
     BOTH_SIDES = %w[lesson_hold_lost lesson_hold_failed lesson_disagreed class_place_lost class_month_lost reschedule_accepted
                     reschedule_declined reschedule_lapsed no_show_accepted lesson_disagreement_answered
                     lesson_disagreement_files_added lesson_disagreement_decided lesson_changed_by_hicoach calendar_event_restored
@@ -105,7 +106,8 @@ module Push
       title, body, address = words
       # The lesson page's words (page_intro) say it already.
       body = Payments::TakenEarly.said(body, @lesson, whose: (@lesson.payer_id == user.id ? "your" : "#{payer}'s")) if @lesson && !coach? && body.match?(Payments::TakenEarly::NOTHING_CHARGED)
-      # "New student" reads "the student" (Copy.first_name), which can open a sentence.
+      # "New student" reads "the student" (Copy.first_name), which can open a title or a sentence.
+      title = title.sub(/\Athe student\b/, "The student")
       body = body.gsub(/(\A|[.?!] )the student\b/, '\1The student')
       # The words as they were sent (Notify.record keeps them): a lesson or class moved since, or a price
       # or report changed, doesn't change what an earlier notice said. Older rows have none and read as
