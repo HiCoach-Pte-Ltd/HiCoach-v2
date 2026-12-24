@@ -107,6 +107,7 @@ class PaymentsLostHoldTest < ActiveJob::TestCase
       assert_nil booked.unpaid_charge
       refused = assert_raises(Requests::Refused) { answer(true, at: "2026-12-14 17:00") }
       assert_equal "not_waiting", refused.code
+      assert_includes refused.message, "it's cancelled"
     end
   end
 
