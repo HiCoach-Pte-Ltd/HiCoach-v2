@@ -75,9 +75,11 @@ module Push
         whose_lesson = child == who ? "the" : "#{child}'s"
         all_later = @data["scope"] == "all_later"
         what = all_later ? "#{whose_lesson} weekly lessons from #{Copy.day(@lesson.starts_at)} on" : "#{whose_lesson} lesson on #{Copy.day_time(@lesson.starts_at)}"
-        charged = Array(@data["lessons"]).any? { _1["charged"] }
-        [ all_later ? "Lessons cancelled" : "Lesson cancelled",
-          "#{who} cancelled #{what}. #{charged ? "Counts as #{payer}'s late cancellation." : "#{payer} isn't charged."}", "/lessons/#{@lesson.id}" ]
+        money = if Array(@data["lessons"]).any? { _1["charged"] } then "Counts as #{payer}'s late cancellation."
+        elsif !all_later && @lesson.old_app_money_back? then Copy.old_app_money_back_to(payer)
+        else "#{payer} isn't charged."
+        end
+        [ all_later ? "Lessons cancelled" : "Lesson cancelled", "#{who} cancelled #{what}. #{money}", "/lessons/#{@lesson.id}" ]
       end
 
       # Told to the one who cancelled a weekly lesson from a lesson on, as the cancel page says it.
