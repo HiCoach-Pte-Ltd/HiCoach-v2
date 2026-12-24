@@ -5,6 +5,18 @@ require_relative "admin_test_helper"
 class AdminLessonsPagesTest < ActionDispatch::IntegrationTest
   include AdminTestHelper
 
+  test "History has the column Took, and its line about the night, only when a step took time" do
+    travel_to t("2026-12-12 11:00")
+    sign_in_staff
+    lesson = create_confirmed(learner: :priya, starts_at: t("2026-12-20 08:00"), ends_at: t("2026-12-20 09:00"))
+    LessonEvent.record!(lesson, "made", at: t("2026-12-12 10:00"), user: users(:priya))
+    history = -> { get admin_lesson_path(lesson); [ css_select("[aria-label=History] th").map(&:text), response.body.include?("leaves out 10 pm to 10 am") ] }
+    assert_equal [ [ "When", "What happened", "Who" ], false ], history.()
+    LessonEvent.record!(lesson, "accepted", at: t("2026-12-12 10:20"), user: users(:daniel))
+    assert_equal [ [ "When", "What happened", "Who", "Took" ], true ], history.()
+    assert_includes css_select("[aria-label=History] td:nth-child(4)").map(&:text), "20 min"
+  end
+
   test "signed out, the pages ask to sign in" do
     get admin_lessons_path
     assert_redirected_to admin_sign_in_path
