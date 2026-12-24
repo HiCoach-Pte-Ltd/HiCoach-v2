@@ -744,9 +744,9 @@ closing an account. A larger made-up v1: 23 bookings to come and 24 credit balan
 - **No payout goes out by itself.** A coach adds a bank account and asks for it, and staff approve it.
 - **Somebody with moved credit left can't close their account.** HiCoach says how many hours and with whom.
 
-- **Every coach is asked for a WhatsApp number at their first sign-in**, unless they are also a student whose number moved. It is
+- **Every coach is asked for a WhatsApp number at their first sign-in**, also one who was a student in the old app. It is
   the first screen, it says who sees the number, and they can't go on without it. They are asked once. That is not a fault:
-  v1's number for a coach doesn't move, so that coaches read who sees it first (asked of Joshua on 23 Dec 2026, P33).
+  v1's number for a coach doesn't move, so that coaches read who sees it first (Joshua, 24 Dec 2026, P33).
 
 ## The first month
 
