@@ -79,14 +79,14 @@ module Push
 
       # The coach's side of lesson_unpaid and class_unpaid: their pay waits for the money (Payments::Unpaid).
       def lesson_not_paid_yet
-        payer = Copy.first_name(@data.fetch("payer_name"))
+        payer = Copy.first_name(@data.fetch("payer_name")).upcase_first
         [ "Not paid for yet", "#{payer}'s payment for #{owed_for} didn't go through. #{payer} can't book again until it's paid, and you're paid once the money arrives.",
           owed_for_screen ]
       end
 
       # What lesson_not_paid_yet told of is paid, or HiCoach pays the coach without waiting for it ("covered").
       def lesson_paid_later
-        payer = Copy.first_name(@data.fetch("payer_name"))
+        payer = Copy.first_name(@data.fetch("payer_name")).upcase_first
         return [ "HiCoach has paid you", "#{payer} hasn't paid for #{owed_for} yet. HiCoach has paid you for it.", owed_for_screen ] if @data["covered"]
 
         [ "Paid for now", "#{payer} has paid for #{owed_for}, so you're paid for it too.", owed_for_screen ]
