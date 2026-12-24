@@ -258,6 +258,25 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a decision from a page that said money for a package's credit is refused when none would go back, and can then be made" do
+    give_card(users(:lisa))
+    lesson.update!(reserved_credit_minutes: 0)
+    with_payments do
+      travel_to(t("2026-12-12 08:45")) { Payments::PlaceHold.new(lesson, now: Time.current).call }
+      travel_to(t("2026-12-12 12:01")) { CardChargesJob.perform_now }
+      path = decide_admin_disagreement_path(disagreement)
+      travel_to t("2026-12-12 13:00")
+      sign_in_approver
+      seen = -> { css_select("form[action='#{path}'] input[name=bought_cents]").sole["value"] }
+      decide = ->(cents) { post path, params: { choice: "refunded-30", decision: "Sorry.", bought_cents: cents } }
+      decide["13405"]
+      assert_includes CGI.unescapeHTML(response.body), "What goes back for the package's credit has changed. Choose again."
+      assert_equal [ "0", false ], [ seen[], disagreement.reload.decided? ]
+      decide[seen[]]
+      assert disagreement.reload.decided?
+    end
+  end
+
   test "staff open the photos and PDFs each side sent" do
     MediaStore.current = MediaStore::Fake.new
     files = Disagreements::Files.new(lesson, user: users(:lisa), side: "student", now: t("2026-12-12 12:30"))

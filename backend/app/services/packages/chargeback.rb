@@ -92,7 +92,8 @@ module Packages
           minutes += taking?(dispute) ? take(dispute, purchase, batch, now) : -give_back(dispute, purchase, batch)
           cents += move_wallet(dispute, purchase, now)
         end
-        change, owing = owe(purchase, taking.any? ? split(batch, now: now).owed_cents : 0)
+        owed = taking.any? ? split(batch, now: now).owed_cents - never_sent_cents(purchase, taking.map(&:opened_at).min) : 0
+        change, owing = owe(purchase, [ owed, 0 ].max)
         tell_coach(purchase, minutes, cents)
         tell_payer(purchase, taking.any?, minutes, change, owing)
       end
@@ -105,6 +106,13 @@ module Packages
 
       PackagePurchase.where(id: CardDispute.where(package_purchase_id: purchase_ids).select(:package_purchase_id))
                      .find_each { settle(_1, now: now) }
+    end
+
+    # What HiCoach gave back for a lesson that credit paid for (Disagreements::GiveBack) and that never reached the student:
+    # the bank gave it to them instead, so they don't owe that credit. Settled by hand before the bank took the payment, it did.
+    def self.never_sent_cents(purchase, taken_at)
+      purchase.card_refunds.reject { _1.disagreement_id.nil? || %w[sent done].include?(_1.status) || (_1.settled_at && _1.settled_at < taken_at) }
+              .sum(&:amount_cents)
     end
 
     # What the coach is told when a dispute they read of while it was open is lost (Payments::Chargeback).
@@ -136,7 +144,7 @@ module Packages
 
     # Money that went back to the card before the bank took the whole payment (PayBack, a removed
     # coach): the student has it twice, and it is in nothing this settles. Not what went back for a lesson HiCoach decided
-    # on (Disagreements::GiveBack): that credit counts as used, so the student owes it again.
+    # on (Disagreements::GiveBack): that credit counts as used, so the student owes it again once it was sent.
     def self.refunded_note(dispute, purchase)
       refunded = purchase.card_refunds.reject { _1.failed? || _1.disagreement_id }.sum(&:amount_cents)
       return unless dispute.money_taken? && refunded.positive?
@@ -225,6 +233,6 @@ module Packages
       { purchase_id: purchase.id, hours: purchase.hours, credit_title: (purchase.title unless purchase.package?), sport_name: purchase.sport.name,
         price_cents: (purchase.card_payment || purchase).charged_cents }.compact
     end
-    private_class_method :owed_notes, :refunded_note, :take, :give_back, :move_wallet, :owe, :tell_coach, :tell_payer, :package_data
+    private_class_method :never_sent_cents, :owed_notes, :refunded_note, :take, :give_back, :move_wallet, :owe, :tell_coach, :tell_payer, :package_data
   end
 end

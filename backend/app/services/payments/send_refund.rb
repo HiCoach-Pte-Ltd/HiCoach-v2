@@ -91,17 +91,23 @@ module Payments
         # worry them. Staff look at it.
         tell_payer if @refund.failed? && !@refund.back_by_hand?
       end
-      ::Packages::PayBack.follow_up(@refund)
+      follow_up
       @refund
     end
 
     # Records the refund Airwallex has for a failed one, if it has one.
     def look_for_it
       @refund.with_lock { record(find) if @refund.failed? && !@refund.settled_by_hand? }
-      ::Packages::PayBack.follow_up(@refund)
+      follow_up
     end
 
     private
+
+    # What the student owes a disputed package follows whether the money for a decided lesson reached them.
+    def follow_up
+      ::Packages::PayBack.follow_up(@refund)
+      ::Packages::Chargeback.follow([ @refund.package_purchase_id ], now: Time.current) if @refund.disagreement_id
+    end
 
     # Who paid is told when the money doesn't go back, whatever it was for: once, also when staff send it again and that
     # fails too. A lesson's opens its disagreement, so without a decided one there is nothing to say. A removed coach's

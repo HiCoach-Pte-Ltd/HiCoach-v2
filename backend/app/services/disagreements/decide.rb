@@ -8,6 +8,8 @@ module Disagreements
   # - "refunded-60": for the student: that many minutes of the lesson go back (GiveBack).
   # - "charged": for the coach: the lesson went ahead after all, and is charged (ChargeAfterAll).
   #
+  # bought_cents: what the page said a package's credit comes back as in money (GiveBack#bought_cents); nil when no page did.
+  #
   # by: staff named to approve payouts, since it settles what a coach is paid.
   #
   # Refused (Admin::Refused): other staff, nothing picked, nothing typed or too much, decided
@@ -27,7 +29,8 @@ module Disagreements
     # What went back at Airwallex without HiCoach: what the page said, and what Airwallex said once it was asked.
     attr_reader :by_hand_cents
 
-    def initialize(disagreement, choice:, decision:, by:, now:, by_hand_cents: 0)
+    def initialize(disagreement, choice:, decision:, by:, now:, by_hand_cents: 0, bought_cents: nil)
+      @bought_cents = bought_cents
       @seen_cents = @by_hand_cents = [ by_hand_cents, 0 ].max
       @disagreement = disagreement
       @outcome, @minutes = choice.to_s.match(/\A(unchanged|charged|refunded)(?:-(\d{1,4}))?\z/)&.captures
@@ -80,9 +83,20 @@ module Disagreements
 
     def carry_out(lesson)
       case @outcome
-      when "refunded" then GiveBack.new(lesson, now: @now, by_hand_cents: @by_hand_cents).call(@disagreement, @minutes.to_i, by: @by)
+      when "refunded"
+        back = GiveBack.new(lesson, now: @now, by_hand_cents: @by_hand_cents)
+        refuse_old_page(back)
+        back.call(@disagreement, @minutes.to_i, by: @by)
       when "charged" then ChargeAfterAll.new(lesson, now: @now).call
       end
+    end
+
+    # The coach was switched off or on, or the bank asked about the package, since staff opened the page: then money goes
+    # back where they read credit, or the other way round.
+    def refuse_old_page(back)
+      return if @bought_cents.nil? || @bought_cents == back.bought_cents
+
+      raise Admin::Refused.new("Nothing is decided yet. What goes back for the package's credit has changed. Choose again.", field: :choice)
     end
 
     def tell(lesson)

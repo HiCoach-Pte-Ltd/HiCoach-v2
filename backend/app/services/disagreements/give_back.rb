@@ -116,8 +116,15 @@ module Disagreements
       charged.card_refunds.create!(amount_cents: back.card_cents, by_hand_cents: @by_hand_cents) if back.card_cents.positive?
       back.bought.each { |purchase, cents| purchase.card_refunds.create!(amount_cents: cents, disagreement: disagreement) }
       let_go_of_what_is_owed(by, minutes, back) if back.owed_cents.positive?
-      take_off_wallet(back.coach_cents) if back.coach_cents.positive?
+      # Each part its own row: the income statement reads what a row was for.
+      own = back.coach_cents - back.bought_cents
+      take_off_wallet(own) if own.positive?
+      back.bought.each { |purchase, cents| take_off_wallet(cents, purchase) }
     end
+
+    # What a package's credit comes back as in money, were all of the lesson given back. The page sends it along, so that
+    # a decision made on an old page is refused (Decide).
+    def bought_cents = problem ? 0 : amounts(length).bought_cents
 
     private
 
@@ -245,9 +252,12 @@ module Disagreements
       end
     end
 
-    def take_off_wallet(cents)
+    # purchase: the package it was the money of. "Paid upfront", the coach has that money already, so it counts at once and
+    # makes a withdrawal not yet sent smaller, as in Packages::PayBack. All else counts when the lesson's own pay does.
+    def take_off_wallet(cents, purchase = nil)
       coach = @lesson.coach_profile
-      CoachEarning.create!(coach_profile: coach, lesson: @lesson, source: "refund", amount_cents: -cents, earned_at: @now)
+      CoachEarning.create!(coach_profile: coach, lesson: (@lesson unless purchase&.upfront?), package_purchase: purchase, source: "refund",
+                           amount_cents: -cents, earned_at: @now)
       Payments::Chargeback.recover(coach, @now)
     end
   end

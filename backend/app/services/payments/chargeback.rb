@@ -87,6 +87,9 @@ module Payments
       if refund.card_payment then covered = beyond_coach(paid)
       # All of it was the student's, so what the bank gave back is part of the refund.
       elsif taken.first.nothing_bought? then covered = taken.sum(&:amount_cents)
+      # Given back for a lesson its credit paid for: the student doesn't owe that credit then (Packages::Chargeback).
+      elsif refund.disagreement_id && taken.sum(&:amount_cents) >= paid.charged_cents
+        return "#{bank}, which is all of it, so the #{sum} isn't sent any more."
       else return "#{bank}, so #{sum} can't be sent from here. Settle by hand what is still #{name}'s."
       end
       return if covered.zero?
