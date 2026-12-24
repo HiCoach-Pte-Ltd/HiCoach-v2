@@ -306,6 +306,34 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_match(/The S\$10 already taken from your card doesn't come back as credit\. The S\$10 distance charge in it goes back to the card\./, page.intro)
   end
 
+  # Due without a trip too, so the coach reads about the card.
+  def trip_alone_taken
+    CreditBatch.create!(payer: sarah, coach_profile: daniel, sport: lesson(surcharge_cents: 1000, surcharge_km: 12, surcharge_when_no_trip: true).sport,
+                        source: "waiver", minutes: 60, added_at: Time.current, expires_on: Date.new(2027, 6, 1))
+    Credits::TopUp.call(lesson)
+    taken(of: lesson.reload).tap { assert_equal 1000, _1.charged_cents }
+  end
+
+  test "only the distance charge was taken: the coach doesn't read that some of it came back as credit" do
+    trip_alone_taken
+    cancel
+    assert_includes coach_reads, "It was taken before the lesson. It goes back to Sarah's card."
+  end
+
+  test "only the distance charge was taken, and her bank is asked about it: both read that staff settle it, and that they have" do
+    @bank.dispute_becomes("dst_1", intent_id: trip_alone_taken.intent_id, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 1000)
+    Payments::Chargeback.new("dst_1", now: Time.current).call
+    cancel
+    assert_left_over 1000, LeftOverPayment::DISTANCE
+    assert_match(/The S\$10 already taken from your card doesn't come back as credit\. HiCoach is asked to settle the S\$10 distance charge in it\./, page.intro)
+    @bank.dispute_becomes("dst_1", intent_id: lesson.card_payments.sole.intent_id, stage: "CHARGEBACK", status: "WON", amount_cents: 1000)
+    Payments::Chargeback.new("dst_1", now: Time.current).call
+    assert_includes coach_reads, "It was taken before the lesson. It didn't come back to Sarah as credit. HiCoach settles the S$10 with Sarah."
+    LeftOverPayment.sole.update!(settled_at: Time.current)
+    assert_includes coach_reads, "It was taken before the lesson. It didn't come back to Sarah as credit. HiCoach has settled the S$10 with Sarah."
+    assert_match(/doesn't come back as credit\. HiCoach has settled the S\$10 distance charge in it\. 1 credit refunded, 1 left\.\z/, page.intro)
+  end
+
   test "the coach's holiday gives the credit too, and its one notice says so in place of nothing charged" do
     taken
     other = create_confirmed(learner: :sarah_koh, starts_at: lesson.starts_at + 1.day, ends_at: lesson.ends_at + 1.day)
