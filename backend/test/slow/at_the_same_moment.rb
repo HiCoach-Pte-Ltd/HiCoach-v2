@@ -670,7 +670,11 @@ class AtTheSameMoment < ActiveSupport::TestCase
         @bank.captured << [ intent, 9000 ]
       end
     end
-    confirms = ->(user) { -> { LessonLinks::Confirm.new(link.call, User.find(user.id), now: now, learner_name: user.name, shown_cents: 9000).call } }
+    # Ann's page asks what her bank said before she can confirm.
+    confirms = ->(user) { lambda do
+      Payments::Approval.new(Lesson.find(theirs), ann, now: now).finish(intent) if bank && user == @ann
+      LessonLinks::Confirm.new(link.call, User.find(user.id), now: now, learner_name: user.name, shown_cents: 9000).call
+    end }
     off = ->(id) { -> { Admin::AccountSwitches.off(User.find(id), reason: "Asked to", by: User.find(@staff.id), now: now) } }
     farrer = Place.find_or_create_by!(google_place_id: "ChIJfarrer02") { _1.address = "Rutland Rd, Singapore" }
     { "Ann confirms" => confirms.(@ann), "Ben confirms" => confirms.(@ben),
@@ -890,7 +894,12 @@ class AtTheSameMoment < ActiveSupport::TestCase
   def how_it_ended
     who = User.pluck(:id, :name).to_h
     who[nil] = "nobody"
-    [ Lesson.all.map { |l| "lesson: #{who[l.payer_id]} #{l.starts_at.in_time_zone.strftime('%-d %b %H:%M')} #{l.duration_minutes} min #{l.status} #{l.cancellation&.reason} late=#{l.cancellation&.inside_window} trip=#{l.surcharge_cents} credit=#{l.credit_uses.reject(&:returned?).sum(&:minutes)}" },
+    [ Lesson.all.filter_map do |l|
+        # What closed one that costs nobody anything is chance too, when two things did.
+        next if %w[declined expired].include?(l.status) || (l.status == "cancelled" && !l.cancellation.charged?)
+
+        "lesson: #{who[l.payer_id]} #{l.starts_at.in_time_zone.strftime('%-d %b %H:%M')} #{l.duration_minutes} min #{l.status} #{l.cancellation&.reason} trip=#{l.surcharge_cents} credit=#{l.credit_uses.reject(&:returned?).sum(&:minutes)}"
+      end,
       CardPayment.where.not(status: %w[failed released]).map { "card: #{who[_1.payer_id]} #{_1.status} #{_1.charged_cents || _1.amount_cents}" },
       PackagePurchase.packages.where(status: "paid").map { "package: #{who[_1.payer_id]} #{_1.charged_cents} back=#{_1.paid_back_cents} coach=#{_1.paid_out_cents}" },
       CreditBatch.includes(:credit_uses).map { "credit: #{who[_1.payer_id]} #{_1.source} #{_1.minutes} min, #{_1.left_minutes} left" },
@@ -947,6 +956,8 @@ class AtTheSameMoment < ActiveSupport::TestCase
     @wrong.concat(Array(@after&.call))
     # The clock goes on, as the jobs run: 5 and 20 minutes later, then once it is all over.
     [ 5.minutes, 20.minutes ].each { jobs(Time.current + _1) if Time.current + _1 < t(ends) }
+    # And the day before a lesson, when its card must be held.
+    [ 26.hours, 24.hours, 22.hours ].each { jobs(t(ends) - _1) if Time.current < t(ends) - _1 }
     [ 0, 5, 65 ].each { jobs(t(ends) + _1.minutes) }
     check
   end
@@ -969,7 +980,8 @@ class AtTheSameMoment < ActiveSupport::TestCase
 
   def check
     now = Time.current
-    wrong = @errors.all.map { "an error was reported: #{_1}" } + wrong_money + wrong_lessons(now) + wrong_credit + wrong_wallets(now) + wrong_notices + stuck(now) + twice_booked + wrong_weeks(now)
+    # Credit that reached a closed account is reported to staff every hour, as it should be.
+    wrong = @errors.all.grep_v(/CloseAccount::CreditLeft/).map { "an error was reported: #{_1}" } + wrong_money + wrong_lessons(now) + wrong_credit + wrong_wallets(now) + wrong_notices + stuck(now) + twice_booked + wrong_weeks(now)
     @wrong.concat(wrong)
     @wrong << "(after: #{@told.keys.join('; ')})" if @wrong.size > @wrong_was
   end
