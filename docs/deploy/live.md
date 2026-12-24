@@ -326,7 +326,7 @@ What that means between the first release and the night:
 | The database has more than 185 of its 200 connections open for 5 minutes, its disk is over 80% full, or it is over 90% busy for 15 minutes | One alert for each | 10 to 20 minutes |
 | Money stops moving: a payout for 3 days, a refund for 7, or a lesson or class not settled a day after it ended | "HiCoach: something failed", once for each ("Money that has stopped moving") | The next morning, 9:13 am |
 | A lesson is still on with no money held after its deadline | "HiCoach: something failed", once for each lesson | Under 2 hours |
-| A lesson, class, package, refund or payout fails in every run | A number behind "Timed work" in the admin panel, with its name on that page. An unexpected error is in "HiCoach: something failed" too | 3 hours |
+| A lesson, class, package, refund, payout or bank dispute fails in every run | A number behind "Timed work" in the admin panel, with its name on that page. An unexpected error is in "HiCoach: something failed" too | 3 hours |
 | Less was taken than a lesson costs, because it was made longer while the bank was approving the payment | "HiCoach: something failed", once for each lesson ("was taken and ... was to be paid") | A minute, then hourly at most |
 | Airwallex's messages are refused, for example because its webhook's secret changed | "HiCoach: something failed" ("Airwallex's messages are refused") | An hour |
 | Airwallex refuses for a day to say anything about a dispute it told HiCoach of | "HiCoach: something failed", once a week for each dispute ("Airwallex refuses to say how") | A day; two nights for one that is over |
@@ -345,9 +345,8 @@ Addresses of personal links are left out of Google's request list: step 1 sets t
 
 ### Every timed job
 
-What `backend/config/recurring.yml` starts by itself while the jobs are on, in Singapore time. "Timed work" in the admin panel lists only the seven that
-hold, charge, pay out and pay back; the last column says which. An unexpected error in any other is in "HiCoach: something failed". `disputes`
-isn't on that page: what it can't do comes as the two emails about disputes in the table above.
+What `backend/config/recurring.yml` starts by itself while the jobs are on, in Singapore time. "Timed work" in the admin panel lists only the eight that
+move money or ask about it; the last column says which. An unexpected error in any other is in "HiCoach: something failed".
 
 | Job | When | What it does | On "Timed work" |
 |---|---|---|---|
@@ -366,7 +365,7 @@ isn't on that page: what it can't do comes as the two emails about disputes in t
 | `package_credits` | Hourly, at 9 past | Packages renew. Credit that ended pays the coach. The notice 14 days before credit ends | Yes |
 | `clear_solid_queue_finished_jobs` | Hourly, at 19 past | Finished work is cleared from the list |  |
 | `money_watch` | Hourly, at 21 past | Does Airwallex answer, do its messages come in, is a lesson on with no money held |  |
-| `disputes` | Hourly, at 33 past | Airwallex is asked where each bank dispute stands |  |
+| `disputes` | Hourly, at 33 past | Airwallex is asked where each bank dispute stands | Yes |
 | `clear_ended_sign_ins` | 3:11 am | Ended sign-ins are deleted |  |
 | `clear_old_records` | 3:13 am | What the retention list says is old is deleted. Accounts not used for 3 years are emailed, then closed |  |
 | `extend_series` | 3:17 am | Weekly lessons are booked 4 weeks ahead |  |
