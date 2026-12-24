@@ -6,7 +6,8 @@
 #   decision (HiCoach decided a disagreement for the student), moved (credit the student had in the old
 #   app, brought over by the v1 import: v1 can't tell bought credit from credit given back, so it has
 #   no purchase and no lesson; the findings, 9.4), taken_early (money taken before a lesson that was then
-#   cancelled; Payments::TakenEarly).
+#   cancelled; Payments::TakenEarly), coach_cancelled (credit past its last day that a lesson booked in time held when
+#   the coach cancelled it; Credits::Settle).
 # - lesson: the lesson it was given back for; nil for credit that was bought.
 # - expires_on: the last day, in Singapore, it can be booked with. A lesson booked by then keeps
 #   its credit even when the lesson is later.
@@ -17,7 +18,7 @@
 # credit taken while the payer's bank has the package's money counts there too, until the dispute is
 # won or dropped (Packages::Chargeback).
 class CreditBatch < ApplicationRecord
-  SOURCES = %w[package weather waiver refund decision moved taken_early].freeze
+  SOURCES = %w[package weather waiver refund decision moved taken_early coach_cancelled].freeze
 
   belongs_to :payer, class_name: "User"
   belongs_to :coach_profile
@@ -26,6 +27,8 @@ class CreditBatch < ApplicationRecord
   # The purchase it was bought in, whose money pays the coach as it is used; nil for credit given back, and for
   # credit from before purchases were recorded. Credit for money taken early has one too (PackagePurchase#card_payment).
   belongs_to :package_purchase, optional: true
+  # The purchase an hour that came back was first bought in (Packages::Kept). Its money pays the coach nothing more.
+  belongs_to :kept_from, class_name: "PackagePurchase", optional: true
   has_many :credit_uses, dependent: :destroy
   # Each time staff extended its expiry (Admin::ExtendCredit).
   has_many :credit_extensions, dependent: :destroy
@@ -51,9 +54,10 @@ class CreditBatch < ApplicationRecord
   def from_package? = package_purchase_id.present? && source != Payments::TakenEarly::SOURCE
 
   # The minutes lessons have reserved or used, and those paid back as money.
-  def taken_minutes
-    credit_uses.reject(&:returned?).sum(&:minutes) + paid_back_minutes
-  end
+  def taken_minutes = booked_minutes + paid_back_minutes
+
+  # The minutes lessons hold or have used.
+  def booked_minutes = credit_uses.reject(&:returned?).sum(&:minutes)
 
   # The minutes still free to book with.
   def left_minutes

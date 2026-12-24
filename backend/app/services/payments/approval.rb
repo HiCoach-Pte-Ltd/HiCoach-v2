@@ -225,9 +225,6 @@ module Payments
       end
     end
 
-    # "your", or "Chloe's" when it is a child's.
-    def whose = Emails.whose(@lesson.learner, @user)
-
     def lost_home_line
       "We can't hold the payment for #{whose} #{noun} on #{when_line} any more. #{@lesson.lost_hold.next_step(Copy.first_name(coach_name))}"
     end
