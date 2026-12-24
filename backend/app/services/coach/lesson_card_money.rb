@@ -23,9 +23,16 @@ module Coach
     # What the student's bank has done with a charged payment since they disputed it (the latest dispute): the note's kind and
     # the amount it names; nil with no dispute, or none that matters any more. Of a lesson, or of a place in a class.
     def self.dispute_note(charged)
-      dispute = charged.card_disputes.max_by(&:opened_at)
+      disputes = charged.card_disputes.sort_by(&:opened_at)
+      return [ :dispute_won_refunded, disputes.sum(&:taken_cents) ] if disputes.any?(&:stays_off_though_won?)
+
+      # One the bank gave up that took nothing says nothing about what HiCoach refunded for an enquiry before it.
+      dispute = disputes.reverse.find { !_1.over? || _1.money_taken? || _1.refunded_cents.positive? || _1.coach_earnings.any? } || disputes.last
       returned = dispute&.coach_earnings&.select { _1.source == "chargeback_returned" }&.max_by(&:earned_at)
       note = if dispute.nil? then nil
+      # Refunded in Airwallex's web app: that doesn't come back, also when the bank's own dispute is won.
+      elsif dispute.refunded_by_hicoach? then dispute.taken_cents.zero? ? :dispute_refunded_no_more : :dispute_refunded
+      elsif dispute.refunded_cents.positive? then dispute.taken_cents.zero? ? :dispute_no_more : :dispute_lost
       elsif dispute.money_taken? && dispute.taken_cents.zero? then :dispute_no_more
       elsif dispute.money_taken? then dispute.over? ? :dispute_lost : :dispute_taken
       elsif returned then (:dispute_returned if charged.card_refunds.none? { _1.created_at > returned.earned_at })

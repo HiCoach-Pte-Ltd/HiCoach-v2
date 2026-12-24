@@ -434,18 +434,18 @@ class GroupClasses::StartedByStudentTest < ActiveSupport::TestCase
     end
   end
 
-  test "the bank can't be reached for Marcus: it is tried until the deadline, and only then is the class cancelled, with no word about his card" do
+  test "the bank can't be reached for Marcus: it is tried until the last try, and only then is the class cancelled, with no word about his card" do
     with_payments do |bank|
       made = start_class(at: AWAY)
       join(made, :priya)
       bank.down = true
-      deadline = Payments::ClassHold.deadline(made)
-      [ t("2026-12-17 08:00"), deadline - 5.minutes ].each do |at|
+      last_try = Payments::ClassHold.last_try(made)
+      [ t("2026-12-17 08:00"), last_try - 5.minutes ].each do |at|
         run_job(at)
         assert_equal "open", made.reload.status, at
       end
-      run_job(deadline)
-      run_job(deadline + 5.minutes)
+      run_job(last_try)
+      run_job(last_try + 5.minutes)
       assert_equal %w[cancelled starter_card], made.reload.values_at(:status, :cancelled_reason)
       assert_empty held(made)
       assert_empty CardPayment.where(status: "charged")
