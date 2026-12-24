@@ -111,6 +111,7 @@ class ClassStudent {
     required this.payerName,
     this.learnerAge,
     this.paysMonthly = false,
+    this.disputeLine,
     this.wayLine,
   });
 
@@ -126,6 +127,10 @@ class ClassStudent {
   /// class.
   final bool paysMonthly;
 
+  /// What the bank did since the payment was disputed: "Lisa disputed this
+  /// payment and the bank took it back. ..."; else null.
+  final String? disputeLine;
+
   /// On the waiting list, what they picked: "Joins automatically" or "Asked to
   /// be told". Null for someone in the class.
   final String? wayLine;
@@ -138,6 +143,9 @@ class ClassStudent {
         ? jsonOptString(j, 'learner_age')
         : null,
     paysMonthly: j.containsKey('pays_monthly') && jsonBool(j, 'pays_monthly'),
+    disputeLine: j.containsKey('dispute_line')
+        ? jsonOptString(j, 'dispute_line')
+        : null,
     wayLine: j.containsKey('way_line') ? jsonOptString(j, 'way_line') : null,
   );
 

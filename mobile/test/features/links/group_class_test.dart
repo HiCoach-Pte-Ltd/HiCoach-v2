@@ -997,6 +997,25 @@ void main() {
       expect(find.text('Lisa Moh pays'), findsNWidgets(2));
     });
 
+    testPhone('says under a name what the bank did with a payment', (t) async {
+      const said =
+          'Lisa disputed this payment and the bank took it back. S\$60 is off '
+          'your wallet, and goes back if the dispute is won.';
+      final details = classExample();
+      (details['group_class'] as Map<String, dynamic>)['students'] = [
+        {
+          'learner_name': 'Chloe',
+          'payer_name': 'Lisa Moh',
+          'dispute_line': said,
+        },
+        {'learner_name': 'Marcus Tan', 'payer_name': null},
+      ];
+      await open(t, classApp(details: details), Routes.groupClass(classId));
+      final line = t.getCenter(find.text(said)).dy;
+      expect(line, greaterThan(t.getCenter(find.text('Lisa Moh pays')).dy));
+      expect(line, lessThan(t.getCenter(find.text('Marcus Tan')).dy));
+    });
+
     testPhone('Cancel class asks first, then says who was told', (t) async {
       final app = await open(
         t,
