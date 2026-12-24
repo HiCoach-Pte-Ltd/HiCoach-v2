@@ -55,8 +55,9 @@ class GroupClasses::WasHeldTest < ActiveSupport::TestCase
   end
 
   # Marcus may report it while staff still ask the coach (M227): his 48 hours run meanwhile.
-  test "reported while staff ask: not held, nobody pays and staff read so; held, he pays and can get it back" do
-    { false => [ [ "released", nil ], "There is nothing left to give back for this class." ], true => [ [ "charged", 6000 ], nil ] }.each do |held, (paid, problem)|
+  { false => [ "nobody pays, and staff read so", [ "released", nil ], "There is nothing left to give back for this class." ],
+    true => [ "he pays, and can get it back", [ "charged", 6000 ], nil ] }.each do |held, (what, paid, problem)|
+    test "reported while staff still ask, then #{"not " unless held}held: #{what}" do
       short_class do |group_class|
         place, later = group_class.places.sole, ended + 20.minutes
         travel_to(ended) { Disagreements::Write.new(place, user: users(:marcus), side: "student", text: "Nobody came.", now: ended).call }
@@ -64,10 +65,10 @@ class GroupClasses::WasHeldTest < ActiveSupport::TestCase
         run_jobs(ended + 15.minutes)
         place = GroupClassPlace.find(place.id)
         assert_equal paid, CardPayment.where(group_class_place: place).pick(:status, :charged_cents)
-        assert_equal problem, Disagreements::GiveBack.for(place, now: later).problem
+        given = Disagreements::GiveBack.for(place, now: later).problem
+        problem ? assert_equal(problem, given) : assert_nil(given)
         picks = Disagreements::Decide.choices(place.disagreement, now: later).map(&:last)
-        assert_equal held, picks.include?("refunded-60")
-        assert_includes picks, "unchanged"
+        assert_equal [ true, held ], [ picks.include?("unchanged"), picks.include?("refunded-60") ]
       end
     end
   end
