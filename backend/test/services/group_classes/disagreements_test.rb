@@ -1007,6 +1007,37 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
     end
   end
 
+  test "the server stops between the S$10 that failed and the bank's disputes: the next run does both" do
+    with_payments do |airwallex|
+      ten_sent_when_bank_takes(airwallex, 5000)
+      staff_settle_what_they_read("17:00")
+      travel_to(at("18:00"))
+      airwallex.refund_becomes(CardRefund.where(status: "sent").sole.airwallex_id, "FAILED", failure_reason: "The card is closed")
+      stops = ->(*, **) { raise "the server stopped" }
+      Payments::Chargeback.stub(:follow, stops) { capture_error_reports(RuntimeError) { CardRefundsJob.perform_now } }
+      assert_empty Notification.where(kind: "refund_failed").where("created_at >= ?", at("18:00"))
+      2.times { CardRefundsJob.perform_now }
+      assert_equal [ 1000, 2500 ], CardRefund.waiting_for_staff.pluck(:amount_cents).sort
+      assert_equal 5000, off_daniel
+    end
+  end
+
+  test "the bank gives its S$30 back while HiCoach asks Airwallex about the S$10: what is Lisa's of the S$25 is listed once" do
+    with_payments do |airwallex|
+      ten_sent_when_bank_takes(airwallex, 3000)
+      assert_equal [ [ 2500, 2000 ] ], staff_settle_what_they_read("17:00")
+      travel_to(at("18:00"))
+      ask = airwallex.method(:refund)
+      meanwhile = lambda do |id|
+        capture_error_reports(Payments::Chargeback::CameBack) { bank_answers(airwallex, "WON", 3000, "18:00", stage: "PRE_ARBITRATION") }
+        ask.call(id)
+      end
+      airwallex.stub(:refund, meanwhile) { CardRefundsJob.perform_now }
+      assert_equal [ 500 ], CardRefund.waiting_for_staff.pluck(:amount_cents)
+      assert_equal 3500, CardRefund.sum(:amount_cents)
+    end
+  end
+
   # Daniel gives back S$25 with staff's decision and S$25 for the first dispute, so there is nothing left for the second one's S$1.
   # When the S$10 fails, S$10 of the first comes from that, and there is room for the S$1, whichever dispute is worked out first.
   test "two disputes have S$25 and S$1 when the S$10 fails: S$41 is off Daniel in all, and he is told what is back, once" do

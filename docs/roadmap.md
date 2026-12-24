@@ -216,8 +216,6 @@ Each line was held against the code on 24 Dec 2026.
 
 - A video filmed on an iPhone may not play in Chrome on Android or Windows. The fix may cost money, so it is Joshua's call.
 - "Find a coach" on hicoach.app says the page isn't there until Joshua opens it on the night (`docs/deploy/live.md`, "Step 10").
-- If the server stops between recording that a refund failed and working out the bank disputes of that payment, what the student is due and
-  what comes off the coach are put right only when the next message about such a dispute comes (#1846).
 - A push whose job runs late can tell of something already answered. Jobs normally run within seconds.
 - A weekly lesson or class of a switched-off account that can't be closed stays open until a developer mends it. HiCoach tries
   again every minute, and no card is held or charged for it.
@@ -225,6 +223,8 @@ Each line was held against the code on 24 Dec 2026.
   back there once the 48 hours are over, as a lesson's can.
 - Two findings of the student pages' design audit are matters of taste and wait for Joshua: 18 and 21
   (`docs/reviews/2026-12-09-student-pages-design-audit.md`).
+- If the server stops just after a refund goes through in its very first answer, or just after staff mark one as settled, what
+  the bank's dispute still takes is worked out only at the next message about that dispute (#1864).
 - Firebase Analytics isn't built.
 - New code can't be put on the rehearsal site from GitHub yet.
 - While Airwallex is down, the checks of payouts, refunds and disputes stop at the first one it gives no answer about. Four others

@@ -237,14 +237,19 @@ module Student
       "/home/lessons/#{@lesson.id}/take_back" if Requests::TakeBack.open?(@lesson, @user)
     end
 
+    # Whether the buttons under these lines show: not while staff have stopped the cards (Paused), when the lines say so.
+    def may_pay? = !Paused.stops_paying?(@user)
+    BANK_ASKS = "Your bank wants you to approve the payment for this lesson.".freeze
+
     # A hold waiting for the student's bank: approve it in time or the lesson is cancelled (Payments::Approval).
     # nil with nothing to approve.
     def approve_line
       approval = Payments::Approval.new(@lesson, @user, now: @now)
       return unless approval.bank_waiting?
+      return "#{BANK_ASKS} #{Payments::PageBand::CLOSED}" unless may_pay?
 
       by = approval.approve_by
-      "Your bank wants you to approve the payment for this lesson. " +
+      "#{BANK_ASKS} " +
         (by ? "Approve it by #{Copy.day_time(by)}, or the lesson is cancelled." : "Approve it now, so it's paid for when it ends. The lesson goes ahead.")
     end
 
@@ -276,11 +281,15 @@ module Student
 
       if other_payer
         payer = Copy.first_name(other_payer.name)
+        return "#{payer}'s bank wants #{payer} to approve the payment for this lesson. #{Payments::PageBand::CLOSED}" unless may_pay?
+
         return "#{payer}'s bank wants #{payer} to approve the payment for this lesson. Ask #{payer} to approve it now, so the " \
                "lesson can go ahead when #{coach_first_name} accepts."
       end
 
-      "Your bank wants you to approve the payment for this lesson. Approve it now, so the lesson can go ahead when " \
+      return "#{BANK_ASKS} #{Payments::PageBand::CLOSED}" unless may_pay?
+
+      "#{BANK_ASKS} Approve it now, so the lesson can go ahead when " \
         "#{coach_first_name} accepts."
     end
 
@@ -289,7 +298,8 @@ module Student
       record = @lesson.lost_hold
       return if other_payer || !record&.unresolved?(@now) || record.out_of_reach?
 
-      "We can't hold the payment for this lesson any more. #{record.next_step(coach_first_name)}"
+      "We can't hold the payment for this lesson any more. " +
+        (may_pay? ? record.next_step(coach_first_name) : "It can't be fixed while HiCoach is closed.")
     end
 
     # The same while Airwallex can't be reached: there is nothing for them to fix, so no button. Or nil.
@@ -593,9 +603,10 @@ module Student
       [ ("Nothing is charged." unless cancellation.in_old_app?), (let_go_line(cancellation) unless @named), *credit_after(cancellation) ].compact.join(" ").presence
     end
 
+    # What the payer's bank has of it only for who paid, and here only until the page has a Payment row, which says it then.
     def credit_after(cancellation)
       back = credit_back(cancellation)
-      [ back, credit_gone(part: back.present?) ]
+      [ back, credit_gone(part: back.present?), (Credits.bank_line(@lesson) unless other_payer || past?) ]
     end
 
     def credit_gone(part: false)
@@ -606,14 +617,14 @@ module Student
 
     def credit_back(cancellation)
       minutes = Credits.back_minutes(@lesson, on: Credits.today(cancellation.cancelled_at))
-      "#{refunded(minutes)}." if minutes.positive?
+      "#{refunded(minutes, left: Credits.left_then(@lesson, minutes))}." if minutes.positive?
     end
 
     # "1 credit refunded, 10 left". What is left is said when these minutes are all that came back for the lesson: with
     # more than one sum, the Payment row says it with the total (PaymentLine).
-    def refunded(minutes)
+    def refunded(minutes, left: @lesson.credit_left_minutes)
       total = @lesson.credit_batches.sum(&:minutes)
-      left = @lesson.credit_left_minutes if total.zero? || total == minutes
+      left = nil unless total.zero? || total == minutes
       Credits::Said.refunded(minutes, left: left, whose: (Copy.first_name(other_payer.name) if other_payer))
     end
 
