@@ -492,7 +492,7 @@ class StudentCardApiTest < ActionDispatch::IntegrationTest
       get CARD, headers: headers
       # The example has a last payment that failed too, which is tested on its own.
       assert_matches_example "student_card.json", body.merge("last_failed" => LAST_FAILED)
-      assert_equal [ { "line" => "S$80 for Chloe's lesson on Thu 10 Dec, 10:00 am isn't paid: your bank wanted to approve the payment.",
+      assert_equal [ { "line" => "S$80 for Chloe's lesson on Thu 10 Dec, 10:00 am isn't paid: your bank wanted you to approve the payment.",
                        "approve" => approve } ], body.dig("owed", "lines")
 
       fake.needs_action = true
@@ -519,7 +519,7 @@ class StudentCardApiTest < ActionDispatch::IntegrationTest
     UnpaidCharge.create!(group_class_place: place, payer: lisa, amount_cents: 6000, reason: "needs_approval")
     with_payments do
       get CARD, headers: auth(:lisa)
-      assert_equal [ { "line" => "S$60 for Chloe's class on Thu 10 Dec, 8:00 am isn't paid: your bank wanted to approve the payment.",
+      assert_equal [ { "line" => "S$60 for Chloe's class on Thu 10 Dec, 8:00 am isn't paid: your bank wanted you to approve the payment.",
                        "approve" => { "kind" => "class_place", "id" => place.id, "label" => "Approve it with your bank",
                                       "api_path" => "/api/v1/student/payments/class_places/#{place.id}" } } ], body.dig("owed", "lines")
     end

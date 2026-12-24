@@ -573,7 +573,7 @@ module GroupClasses
 
         whose = place.learner.user_id == @user.id ? "your" : "#{Copy.first_name(place.learner.name)}'s"
         Waiting.new(path: "/account/pay/class/#{place.id}", button: "Approve the payment",
-                    line: "Your bank wants to approve the payment for #{whose} place. Approve it by " \
+                    line: "Your bank wants you to approve the payment for #{whose} place. Approve it by " \
                                               "#{Copy.day_time(by)}, or the place is given up.")
       end
     end

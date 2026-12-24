@@ -1614,7 +1614,7 @@ void main() {
                   _sent(
                     approve: {
                       'lesson_id': _lessonId,
-                      'line': 'Your bank wants to approve the S\$80 hold.',
+                      'line': 'Your bank wants you to approve the S\$80 hold.',
                       'web_url': url,
                     },
                   ),

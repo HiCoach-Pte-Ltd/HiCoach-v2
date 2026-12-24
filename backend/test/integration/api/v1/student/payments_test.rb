@@ -84,7 +84,7 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
 
       waiting = home.call(auth(:lisa))
       assert_equal "2 payments to approve", waiting["title"]
-      assert_equal "Your bank wants to approve the payment for Chloe's lesson on Tue 15 Dec, 10:00 am. " \
+      assert_equal "Your bank wants you to approve the payment for Chloe's lesson on Tue 15 Dec, 10:00 am. " \
                    "Approve it by Mon 14 Dec, 10:00 am, or the lesson is cancelled.", waiting["payments"].first["line"]
       assert_match(/payment for Chloe's class on Wed 16 Dec, 8:00 am\. Approve it by .*, or the place is given up\./, waiting["payments"].last["line"])
       assert_equal [ path(lesson), place_path(place) ], waiting["payments"].map { _1["approve"]["api_path"] }
@@ -187,7 +187,7 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
                      "rows" => [ { "label" => "When", "value" => "Tue 15 Dec, 10:00 am" }, { "label" => "For", "value" => "Chloe" },
                                  { "label" => "Amount", "value" => "S$80" } ],
                      "nothing_line" => nil,
-                     "money_line" => "Your bank wants to approve this payment with you. Once it has, S$80 is held on your card, not taken. " \
+                     "money_line" => "Your bank wants you to approve this payment. Once you have, S$80 is held on your card, not taken. " \
                                      "It is charged when the lesson ends.",
                      "button" => "Approve with your bank", "shown_cents" => 8000, "opening_label" => "Opening the payment form",
                      "failed_line" => "The payment wasn't approved. Try again, or use a different card.",
@@ -237,7 +237,7 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
 
     get "/api/v1/student/lessons/#{lesson.id}", headers: auth(:lisa)
     assert_response :ok
-    assert_equal [ "Your bank wants to approve the payment for this lesson. Approve it now, so the lesson can go ahead " \
+    assert_equal [ "Your bank wants you to approve the payment for this lesson. Approve it now, so the lesson can go ahead " \
                    "when Daniel accepts." ], body["alerts"]
     assert_equal({ "label" => "Approve the payment", "api_path" => path(lesson) }, body["approve"])
 
@@ -256,7 +256,7 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
       waiting = CardPayment.create!(lesson: lesson, payer: lisa, payment_card: card, amount_cents: 8000, status: "needs_action",
                                     intent_id: "int_waiting")
       get "/api/v1/student/lessons/#{lesson.id}", headers: auth(:lisa)
-      assert_equal [ [ "Your bank wants to approve the payment for this lesson. Approve it by Mon 14 Dec, 10:00 am, or the lesson " \
+      assert_equal [ [ "Your bank wants you to approve the payment for this lesson. Approve it by Mon 14 Dec, 10:00 am, or the lesson " \
                        "is cancelled." ], { "label" => "Approve the payment", "api_path" => path(lesson) } ], body.values_at("alerts", "approve")
       get "/api/v1/student/lessons/#{lesson.id}", headers: tom
       assert_response :ok

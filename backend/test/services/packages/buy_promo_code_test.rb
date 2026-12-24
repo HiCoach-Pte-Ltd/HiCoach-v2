@@ -243,7 +243,7 @@ module Packages
         @code.update!(stopped_at: Time.current)
         page = PackageLinks::Page.new(@link.reload, sarah, now: Time.current, promo_code: "SUMMER")
         assert_equal [ "SUMMER", nil ], [ page.promo_code, page.promo_refusal ]
-        assert_includes page.approve_line, "S$915 is taken from your card once it has."
+        assert_includes page.approve_line, "S$915 is taken from your card once you have."
 
         setup = buy("SUMMER").start
         assert_equal [ 91_500, 1 ], [ fake.intent(setup[:intent_id]).amount_cents, uses ]
@@ -309,7 +309,7 @@ module Packages
         said = "The package's price changed, so TENPC can't be used now."
         page = PackageLinks::Page.new(@link.reload, sarah, now: Time.current, promo_code: "TENPC")
         assert_equal [ nil, said ], [ page.promo_code, page.promo_refusal ]
-        assert_includes page.approve_line, "S$2,000 is taken from your card once it has."
+        assert_includes page.approve_line, "S$2,000 is taken from your card once you have."
         error = assert_raises(Requests::Refused) { buy("TENPC").start }
         assert_equal [ "promo_code", said, 1 ], [ error.code, error.message, uses(ten) ]
 

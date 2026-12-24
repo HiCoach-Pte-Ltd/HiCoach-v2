@@ -1229,7 +1229,7 @@ void main() {
         lesson: {
           ..._example('lesson'),
           'alerts': [
-            'Your bank wants to approve the payment for this lesson. '
+            'Your bank wants you to approve the payment for this lesson. '
                 'Approve it by Mon 14 Dec, 10:00 am, or the lesson is '
                 'cancelled.',
           ],

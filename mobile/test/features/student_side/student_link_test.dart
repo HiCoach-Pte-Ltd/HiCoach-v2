@@ -58,7 +58,7 @@ const _cardLine =
 const _cardUrl =
     'https://hicoach.app/account/card?return_to=%2Fl%2FK7QM4-XP2RD';
 const _approveLine =
-    'Your bank wants to approve this payment with you. Approve it, then '
+    'Your bank wants you to approve this payment. Approve it, then '
     'confirm again.';
 const _firstLesson = '00000000-0000-4000-8000-000000000701';
 const _approveUrl =
