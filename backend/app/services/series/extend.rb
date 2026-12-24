@@ -20,10 +20,13 @@ module Series
     # links_take_time: false while the coach accepts the series: a lesson link waiting for the
     # student then closes instead of skipping the week (Requests::AcceptSeries). The daily job keeps
     # the default.
-    def initialize(series, now:, links_take_time: true)
+    # tell_others: the child's other parents hear of a week with no lesson too (OtherParents): only the daily job,
+    # where nothing else tells them.
+    def initialize(series, now:, links_take_time: true, tell_others: false)
       @series = series
       @now = now
       @links_take_time = links_take_time
+      @tell_others = tell_others
     end
 
     # The lessons created.
@@ -79,6 +82,10 @@ module Series
       return create_lesson(occurrence) unless reason
 
       SkipWeek.call(@series, usual_starts_at: occurrence.usual_starts_at, reason: reason, holiday: holiday, now: @now)
+      if @tell_others
+        child = OtherParents::Child.new(learner: @series.learner, payer: @series.payer, coach: @series.coach_profile, times: [ occurrence.starts_at ])
+        OtherParents.tell("cancelled", [ child ], series: @series)
+      end
       nil
     end
 

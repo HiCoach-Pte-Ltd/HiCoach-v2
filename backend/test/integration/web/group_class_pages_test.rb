@@ -39,6 +39,15 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
     assert_equal "strict-origin", response.headers["Referrer-Policy"]
   end
 
+  test "opening the page of a place from the waiting list starts the hour to give it up free" do
+    place = @class.places.create!(learner: learners(:chloe), payer: users(:lisa), status: "confirmed", free_from_notice: true)
+    at_sample_time { get path }
+    assert place.reload.free_from_notice, "nobody signed in"
+    at_sample_time { sign_in_on_the_page(:lisa) }
+    at_sample_time { get path }
+    assert_equal [ false, now + 1.hour ], [ place.reload.free_from_notice, place.free_until ]
+  end
+
   test "someone with lesson credit is told that it can't be used for the class" do
     said = "Your lesson credit with Daniel can&#39;t be used for classes."
     give_card(users(:lisa))
