@@ -12,6 +12,7 @@ import '../../core/api/api_error.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/empty_state_card.dart';
+import '../../core/widgets/whole_text.dart';
 import '../lesson/series_scope_sheet.dart' show showLessonSheet;
 import 'follows_others.dart';
 import 'package_models.dart';
@@ -342,7 +343,7 @@ class _CoachPackages extends StatelessWidget {
               children: [
                 Semantics(
                   liveRegion: true,
-                  child: Text(
+                  child: HcWholeWords(
                     package.line,
                     style: HiCoachText.bodyText.copyWith(color: c.ink),
                   ),

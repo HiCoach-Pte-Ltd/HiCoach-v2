@@ -63,6 +63,38 @@ void main() {
     );
   });
 
+  testWidgets('a short label beside long ones is still 44px wide', (t) async {
+    // The booking page's lengths at 200% on a 360px phone: "1 h" was 38.
+    await t.pumpWidget(
+      wrap(
+        Center(
+          child: SizedBox(
+            width: 380,
+            child: HcSegmentedControl(
+              segments: const [
+                HcSegment('m'),
+                HcSegment('30 minutes'),
+                HcSegment('90 minutes'),
+              ],
+              selectedIndex: 0,
+              onChanged: (_) {},
+            ),
+          ),
+        ),
+      ),
+    );
+    final widths = [
+      for (var i = 0; i < 3; i++)
+        t.getSize(find.byKey(ValueKey('hc-segment-$i'))).width,
+    ];
+    expect(widths, everyElement(greaterThanOrEqualTo(44)));
+    // One row still, and nothing past its edge.
+    expect(
+      t.getTopLeft(find.byKey(const ValueKey('hc-segment-0'))).dy,
+      t.getTopLeft(find.byKey(const ValueKey('hc-segment-2'))).dy,
+    );
+  });
+
   testWidgets('a disabled segment cannot be picked', (t) async {
     int? picked;
     await t.pumpWidget(
