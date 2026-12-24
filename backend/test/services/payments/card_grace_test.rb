@@ -47,6 +47,42 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
     end
   end
 
+  test "at night it waits until 8 am, unless the lesson is lost by then" do
+    moved(at: t("2026-12-12 05:00"))
+    booked
+    with_payments do
+      run_at(t("2026-12-12 05:10"))
+      run_at(t("2026-12-12 07:59"))
+      assert_empty reminders
+      run_at(t("2026-12-12 08:00"))
+      assert_equal [ t("2026-12-12 08:00") ], reminders.pluck(:created_at)
+
+      Notification.delete_all
+      booked.update!(starts_at: t("2026-12-14 08:00"), ends_at: t("2026-12-14 09:00"))
+      run_at(t("2026-12-12 22:00"))
+      assert_equal t("2026-12-12 22:00"), reminders.sole.created_at
+    end
+  end
+
+  test "at night a lesson of the first day is asked to be paid for at once only when it starts by 8 am" do
+    moved(at: t("2026-12-12 05:00"))
+    early, later = [ "08:00", "09:00" ].map { create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-12 #{_1}"), ends_at: t("2026-12-12 #{_1}") + 30.minutes) }
+    [ early, later ].each { V1Import.create!(v1_table: "lessons", v1_id: SecureRandom.uuid, v2_table: "lessons", v2_id: _1.id, created_at: t("2026-12-12 05:00"), booked_for: _1.starts_at) }
+    told = -> { Notification.where(user: sarah, kind: "lesson_card_missing").count }
+    with_payments do
+      later.update!(status: "cancelled")
+      run_at(t("2026-12-12 05:10"))
+      assert_equal 1, told.call
+      Notification.delete_all
+      later.update!(status: "confirmed")
+      early.update!(status: "cancelled")
+      run_at(t("2026-12-12 05:15"))
+      assert_equal 0, told.call
+      run_at(t("2026-12-12 08:00"))
+      assert_equal 1, told.call
+    end
+  end
+
   test "the coach reads by when the card is needed, not that HiCoach won't take the payment" do
     note = ->(at) { Coach::LessonDetails.new(booked.coach_profile, booked.reload, now: at).call.dig(:payment, :note) }
     moved
@@ -397,9 +433,9 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
       2.times { run_at(now) }
       assert_equal "confirmed", soon.reload.status
       asked = Notification.where(lesson: soon, kind: "lesson_needs_approval").sole
-      assert_equal "Your bank wants to approve S$80 for your lesson with Daniel on Sun 13 Dec, 7:00 am. " \
+      assert_equal "Your bank wants you to approve S$80 for your lesson with Daniel on Sun 13 Dec, 7:00 am. " \
                    "Approve it now, so it's paid for when it ends. The lesson goes ahead.", asked.body
-      assert_equal "Your bank wants to approve the payment for this lesson. Approve it now, so it's paid for when it ends. The lesson goes ahead.",
+      assert_equal "Your bank wants you to approve the payment for this lesson. Approve it now, so it's paid for when it ends. The lesson goes ahead.",
                    student_page.approve_line
       assert_nil Payments::Approval.new(soon, sarah, now: now).deadline_line
       assert_equal "Sarah's bank wants Sarah to approve the payment. #{goes_ahead}", note.dig(:payment, :note)

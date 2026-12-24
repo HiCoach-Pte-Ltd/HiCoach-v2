@@ -14,6 +14,7 @@ module Emails
   #   class_place_given, class_place_missed   a class's waiting list gave them a place, which they pay
   #                          for without being asked again, or passed them over
   #   class_place_open       a place is free in a class whose waiting list they asked to be told by
+  #   class_every_week_open  a place is free every week in a weekly class they waited for one week of, and got none
   #   class_month_unpaid, class_month_lost   a month of a weekly class isn't paid, or the place went with it
   #   package_renewal_declined   a package's auto-renew didn't go through, so it is bought again by hand
   #   package_renewal_needs_approval   the bank wants the student to approve a package's renewal
@@ -193,7 +194,7 @@ module Emails
     def needs_approval
       by = @data["approve_by"] && Time.zone.parse(@data["approve_by"])
       Message.new(subject: "Approve the payment for #{whose} lesson on #{day}",
-                  lines: [ "Your bank wants to approve #{Copy.money(@data.fetch('amount_cents'))} for #{whose} lesson with #{coach} on #{day_time}.",
+                  lines: [ "Your bank wants you to approve #{Copy.money(@data.fetch('amount_cents'))} for #{whose} lesson with #{coach} on #{day_time}.",
                            by ? "Approve it by #{Copy.day_time(by)}, or the lesson is cancelled." : "Approve it now, so it's paid for when it ends. The lesson goes ahead." ],
                   button: "Approve the payment", url: WebAddress.url("account/pay/#{@lesson.id}"))
     end
@@ -249,9 +250,11 @@ module Emails
     end
 
     def unpaid
+      waiting = Credits::AfterPayment.waiting_minutes(@lesson, now: Time.current)
       Message.new(subject: "#{whose.upcase_first} lesson on #{day} isn't paid for yet",
                   lines: [ "#{Copy.money(@data.fetch('amount_cents'))} for #{whose} lesson with #{coach} on #{day_time} isn't paid for yet.",
-                           "You can't book another lesson until it's paid." ],
+                           "You can't book another lesson until it's paid.",
+                           ("Once it's paid, you get #{Copy.credits(waiting)} for the weather, for booked or new lessons with #{coach}." if waiting.positive?) ].compact,
                   button: "Pay now", url: WebAddress.url("account/card"))
     end
 
