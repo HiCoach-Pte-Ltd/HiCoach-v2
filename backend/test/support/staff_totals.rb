@@ -1,3 +1,5 @@
+require "support/paid_pages"
+
 # Every sum on staff's pages, compared to the cent with the lessons, card payments and transfers under it: Payouts, the
 # promo codes HiCoach pays for, a student's "Spent", "Owes" and credit left, Unpaid lessons, Disputes and Disagreements.
 # Staff's page of the coach is compared by BooksAgree. No page adds up HiCoach's own fees, so there is none to compare.
@@ -44,6 +46,7 @@ module StaffTotals
     back = CardRefund.all.reject(&:failed?).sum(&:amount_cents) + CardDispute.all.sum { _1.refunded_cents + (_1.money_taken? ? _1.amount_cents : 0) }
     by_year = (2026..at.year).map { Admin::Students::Page.new(sarah, now: [ at, Time.zone.local(_1).end_of_year ].min).spent_cents }
     assert_equal airwallex.captured.sum(&:last) - back, by_year.sum, "Spent"
+    assert_equal by_year.sum, PaidPages.moved_cents(sarah), "the student's own Payments page"
     get "/admin/students/#{sarah.id}"
     assert_equal by_year.last, cents_of(css_select("#year strong").last.text), "Spent, this year"
   end
