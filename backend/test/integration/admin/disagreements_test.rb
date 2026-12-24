@@ -387,6 +387,12 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
         post decide_admin_disagreement_path(disagreement), params: { choice: "refunded-60", decision: "", by_hand_cents: seen }
         assert_select "#{card} option[value=refunded-25]", count: 0
         post decide_admin_disagreement_path(disagreement), params: { choice: "refunded-60", decision: "All of it.", by_hand_cents: seen }
+        assert_select ".admin-flash-error", text: "Say who pays the S$40 that already went back at Airwallex."
+        assert_select "#{card} legend", "Who pays the S$40 that already went back at Airwallex?"
+        assert_select "#{card} input[name=by_hand_paid_by][checked]", count: 0
+        post decide_admin_disagreement_path(disagreement), params: { choice: "refunded-60", decision: "", by_hand_cents: seen, by_hand_paid_by: "coach" }
+        assert_select "#{card} input[name=by_hand_paid_by][value=coach][checked]"
+        post decide_admin_disagreement_path(disagreement), params: { choice: "refunded-60", decision: "All of it.", by_hand_cents: seen, by_hand_paid_by: "coach" }
         assert_redirected_to admin_disagreements_path
       end
     end

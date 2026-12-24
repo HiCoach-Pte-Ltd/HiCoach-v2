@@ -135,7 +135,21 @@ module Disagreements
     # What somebody at HiCoach had given back at Airwallex before the decision.
     def already_back
       cents = @disagreement.by_hand_cents
-      "#{Copy.money(cents)} already went back to #{@lesson.payer_id == @viewer.id ? 'your' : "#{payer_name}'s"} card." if cents.positive?
+      return unless cents.positive?
+
+      [ "#{Copy.money(cents)} already went back to #{@lesson.payer_id == @viewer.id ? 'your' : "#{payer_name}'s"} card.",
+        (who_pays_by_hand(cents, @disagreement.by_hand_coach_cents) if @side == "coach") ].compact.join(" ")
+    end
+
+    # Nil for a decision from before staff said who pays.
+    def who_pays_by_hand(cents, off)
+      if off.nil? then nil
+      elsif off.zero? then "HiCoach pays it, so nothing comes off your wallet for it."
+      elsif off < cents then "#{Copy.money(off)} of it comes off your wallet."
+      elsif @lesson.card_payments.flat_map(&:card_disputes).any?(&:money_taken?)
+        "You pay it. With what the bank took back, never more than the payment comes off your wallet."
+      else "It comes off your wallet."
+      end
     end
 
     # "S$80 goes back to your card. The bank can take some days to show it."; "went back" once it has.
