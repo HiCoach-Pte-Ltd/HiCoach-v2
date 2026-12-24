@@ -225,7 +225,7 @@ There is no single button for "refund this person". What works depends on when t
 | Later than 48 hours, and a card paid | An approver opens the lesson and uses "Give money back": pick how much, type why, press "Give it back". HiCoach pays it, the coach keeps the pay, and both sides read what was typed. It can be done once for a lesson. **Can't be undone.** |
 | Later than 2 weeks, and credit paid | Nothing in the panel does it. |
 | Unused hours of a package | Nothing in the panel does it for one student. "Extend" on their page gives them longer to use it. |
-| A place in a group class | Nothing in the panel does it by hand. |
+| A place in a group class | Only when they reported during the class that the coach didn't come. Up to 48 hours after the class they press "Report", and an approver can send that place's money back, or a part. See [the next section](#5-the-two-disagree-about-a-lesson). For anything else, nothing in the panel does it by hand. |
 
 **Don't promise money** for the last three. When HiCoach gives money back there **is Joshua's decision and not
 settled**. Write down who, which lesson or package, the amount and why, and ask him.
@@ -239,6 +239,9 @@ reason, is only Joshua's to give (Q57, answered 24 Dec 2026). The panel doesn't 
 class to cancel it for the weather, and the coach never answered. Nobody in the class is charged while it waits. Write to the coach
 and ask. Then an approver presses "It was played" (everybody pays the full price, and the coach is paid) or "The weather
 stopped it" (nobody pays). **Can't be undone.** If the coach answers in the app first, it leaves the list by itself.
+
+**A place in a group class** can be here too, after a report that the coach didn't come. What you decide moves the money of that one place, and
+nobody else in the class pays more or less.
 
 **How it starts.** Only the student or the coach can open one, with "Report" on the lesson, until 48 hours after it
 ends. You can't open one for them. If somebody writes to you on WhatsApp, tell them to do that today. While it is

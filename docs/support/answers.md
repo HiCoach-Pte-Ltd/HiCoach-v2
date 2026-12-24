@@ -13,7 +13,7 @@ this page only links to it. What to reply once you have looked in the panel is i
 - **Never ask for** a password, a code from an email, a card number or a bank account number.
 - **Don't tell somebody whether an email is known to HiCoach** unless you are sure that it is theirs.
 - These answers are about lessons. For a group class, open its page in the app first: it shows its own last day to cancel for free. "My coach didn't
-  show up" and "Report weather" are on a class too, but "Report" after it ended isn't.
+  show up" and "Report weather" are on a class too. "Report" is there after the class only for somebody who reported during it that the coach didn't come.
 - Taps are for the app. Students find Home, Lessons, Messages and Account at the bottom. A coach finds Settings behind the round
   picture at the top left of Home.
 
