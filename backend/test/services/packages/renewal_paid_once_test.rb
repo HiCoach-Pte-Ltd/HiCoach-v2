@@ -414,7 +414,7 @@ module Packages
       with_payments do |fake|
         first = first_package(fake)
         line = -> { Student::App::PackageLinkScreen.new(PackageLinks::Page.new(new_link, sarah, now: Time.current)).call.dig(:buy, :payment_line) }
-        alone = "S$190 is taken from your card now."
+        alone = "S$190 is taken from your card now for 2 hours of tennis with Daniel."
         assert_equal "You already have this package, and it renews automatically. Once its last hour is booked, S$190 is taken from your card. #{alone}",
                      line.call, "2 hours left"
         create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-20 10:00"), ends_at: t("2026-12-20 11:00"))

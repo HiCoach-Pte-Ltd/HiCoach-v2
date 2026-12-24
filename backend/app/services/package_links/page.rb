@@ -116,10 +116,11 @@ module PackageLinks
 
     def rows? = %i[open yours bought].include?(state)
 
-    # Label and value pairs for the package: as it is now, or as it was bought. A deal shows the price itself.
+    # Label and value pairs for the package: as it is now, or as it was bought. A deal shows the price itself, and while it
+    # can be bought the page's title is the package.
     def rows
       [
-        [ "Package", package_title ],
+        ([ "Package", package_title ] unless state == :open),
         ([ "Price", price_words ] unless deal),
         [ "Use it by", Copy.day_year(use_by) ]
       ].compact
@@ -261,8 +262,11 @@ module PackageLinks
       return "Payment comes in a later update: on this test site you get the credit without paying." unless pays?
       return "Nothing is taken from your card." unless charges?
 
-      "#{Copy.money(quote.due_cents)} is taken from your card now."
+      "#{Copy.money(quote.due_cents)} is taken from your card now#{bought_words}."
     end
+
+    # What the money by the button is for: with the title, the one other place that says the package and its coach.
+    private def bought_words = " for #{package_title} with #{coach_first_name}"
 
     # --- PayNow, on hicoach.app only (Packages::PayNow; spec, "PayNow at package checkout") ---
 
@@ -290,7 +294,7 @@ module PackageLinks
       [ OR_CARD_LINE, ("A promo code works when you pay by card." if promo_row?) ].compact.join(" ")
     end
 
-    def by_card_line = paynow? ? "If you pay by card, #{Copy.money(quote.due_cents)} is taken from it now." : payment_line
+    def by_card_line = paynow? ? "If you pay by card, #{Copy.money(quote.due_cents)} is taken from it now#{bought_words}." : payment_line
     def by_card_button = paynow? ? "Pay #{Copy.money(quote.due_cents)} by card" : buy_button
 
     # Money this login paid by PayNow that came too late, or for a link someone else had bought through by then

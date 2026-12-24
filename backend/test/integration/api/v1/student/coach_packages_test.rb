@@ -78,7 +78,7 @@ class StudentCoachPackagesTest < ActionDispatch::IntegrationTest
     # The app's package screen reads it and buys it as a link Daniel sent.
     get "/api/v1/student/package_links/#{link.display_code}", headers: @headers
     assert_response :ok
-    assert_equal [ "open", "10 hours of tennis with Daniel Reyes", "Get this package" ],
+    assert_equal [ "open", "10 hours of tennis", "Get this package" ],
                  [ body["state"], body["title"], body.dig("buy", "button") ]
 
     post "/api/v1/student/package_links/#{link.display_code}/buy", headers: @headers, as: :json

@@ -1214,6 +1214,7 @@ void main() {
       await open(t, classApp(details: details), Routes.groupClass(classId));
       expect(find.text(why), findsOneWidget);
       expect(find.text('Cancel class'), findsNothing);
+      expect(find.text('What each student pays'), findsNothing);
     });
 
     testPhone('a class that does not load can be tried again', (t) async {
