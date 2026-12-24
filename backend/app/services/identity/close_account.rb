@@ -118,6 +118,12 @@ module Identity
     # now or something has become outstanding. Returns whether it closed.
     def close_inactive! = shut { !Access.refused?(@user) && Inactive.told?(@user) && clear? }
 
+    # Closes an account staff switched off long ago (Inactive), unless it was switched on again meanwhile. Money in a
+    # coach's wallet leaves it alone, as the retention policy says: closing would pay it out.
+    def close_switched_off!
+      shut { @user.switched_off_at.present? && !Access.closed?(@user) && clear? && !(@coach && ::Coach::Wallet.available_cents(@coach, @now).positive?) }
+    end
+
     def clear? = outstanding.none?
 
     # What closing deletes outside the database (docs/data-retention.md, "Closed accounts", point 1),
