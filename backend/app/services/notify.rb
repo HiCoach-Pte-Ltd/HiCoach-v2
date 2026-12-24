@@ -1,6 +1,6 @@
 # Records a notification for a person. Each is in-app; the kinds Push::Words has words for also go to
 # the person's phones (Push.send_for), and the few a student loses a lesson without are also emailed
-# (Emails::Urgent), as is a lesson or class the coach cancelled (Emails::Cancelled), unless the push reached one
+# (Emails::Urgent), as is a lesson or class the coach cancelled (Emails::Cancelled) or a lesson that moves (Emails::Moved), unless the push reached one
 # of their phones. A price change emails its own, one for
 # all its notices (Emails::PriceChange).
 module Notify
