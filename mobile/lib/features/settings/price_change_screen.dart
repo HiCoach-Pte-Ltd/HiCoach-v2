@@ -7,7 +7,6 @@ import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
-import '../../core/widgets/focus_ring.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/widgets/section_label.dart';
@@ -123,17 +122,16 @@ class _PriceChangeScreenState extends ConsumerState<PriceChangeScreen> {
   };
 
   Future<void> _pickStart(PricePreview p) async {
-    final picked = await showDatePicker(
-      context: context,
-      dayBuilder: hcCalendarDay,
-      initialDate: p.risesFromOn,
-      firstDate: p.earliestRiseOn,
-      lastDate: p.earliestRiseOn.add(const Duration(days: 365)),
+    final picked = await pickDay(
+      context,
+      now: ref.read(clockProvider)(),
+      initial: p.risesFromOn,
+      first: p.earliestRiseOn,
+      last: p.earliestRiseOn.add(const Duration(days: 365)),
       helpText: 'Rise starts',
-      builder: calendarThatFits,
     );
     if (picked == null || !mounted) return;
-    _startsOn = DateTime.utc(picked.year, picked.month, picked.day);
+    _startsOn = picked;
     await _load(p.hourlyRateCents);
   }
 
