@@ -1,10 +1,12 @@
 <%# "Are you sure?" before a form is sent: data-ask holds the question. {name} in it is what the form's box of that name
     says at that moment (a list's chosen line, a day as "12 Dec 2026", the words typed); data-ask-empty is asked instead when that box is empty.
+    A button with a data-ask of its own asks that one.
     It listens before the page's other scripts (true, at the end), so "Cancel" leaves the form and its button as they were.
     Also: data-shown-in names the element that shows what is typed, and data-print prints the page. %>
 <script>
   document.addEventListener("submit", function (event) {
-    var form = event.target, question = form.getAttribute("data-ask"), empty = false;
+    var form = event.target, button = event.submitter, empty = false;
+    var question = (button && button.getAttribute("data-ask")) || form.getAttribute("data-ask");
     if (!question) return;
     question = question.replace(/\{(\w+)\}/g, function (whole, name) {
       var box = form.elements[name];
