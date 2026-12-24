@@ -57,8 +57,13 @@ class BlockedWordsTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "a review, a name, a booking page address and a new sport" do
+  test "a review, a name, a booking page address, a new sport and About you" do
     with_list do
+      patch "/api/v1/coach/settings", params: { about: "I coach.\nNo banana." }, headers: auth(:daniel), as: :json
+      assert_response :unprocessable_entity
+      assert_equal [ "invalid_setting", asks("banana") ], response.parsed_body["error"].values_at("code", "message")
+      assert_nil daniel.reload.bio
+
       Reviews::Allowed.stub(:call, true) do
         refused = assert_raises(Requests::Refused) do
           Reviews::Write.call(author: users(:lisa), coach: daniel, stars: 1, words: "A banana.", now: t("2026-12-12 08:45"))

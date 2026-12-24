@@ -28,7 +28,7 @@ namespace :v1 do
     connection = ApplicationRecord.connection
     connection.execute("ANALYZE #{connection.tables.map { connection.quote_table_name(_1) }.join(', ')}") if ENV["WRITE"] == "1"
   rescue Import::V1::Source::NotReadOnly, Import::V1::Run::AlreadyImported, Import::V1::Run::Stopped, Import::V1::Quiet::Reached,
-         Import::V1::ContactScrub::Refused => error
+         Import::V1::ContactScrub::Refused, Import::V1::AboutCoaches::ColumnsNotAsExpected => error
     abort error.message
   end
 

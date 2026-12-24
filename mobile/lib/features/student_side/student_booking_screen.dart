@@ -860,6 +860,7 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
                               ? [
                                   ..._shut(screen),
                                   ..._classes(screen),
+                                  ..._about(screen),
                                   ..._reviews(screen),
                                   ..._reportCoach(screen),
                                 ]
@@ -904,6 +905,7 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
                               : [
                                   ..._classes(screen),
                                   ..._times(screen),
+                                  ..._about(screen),
                                   ..._reviews(screen),
                                   ..._reportCoach(screen),
                                 ],
@@ -1005,6 +1007,23 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
       ),
     ];
   }
+
+  /// What the coach wrote about themselves, after the times as on hicoach.app:
+  /// it can be long.
+  List<Widget> _about(BookingScreen screen) => [
+    if (screen.coachAbout case (:final heading, :final text))
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: HiCoachShape.space8,
+        children: [
+          HcSectionLabel(heading),
+          Text(
+            text,
+            style: HiCoachText.bodyText.copyWith(color: context.colors.ink),
+          ),
+        ],
+      ),
+  ];
 
   /// The newest reviews after the times, so they don't push booking down,
   /// with "Show all reviews" while more show in all. With none there is no

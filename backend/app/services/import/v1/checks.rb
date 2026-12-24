@@ -15,6 +15,8 @@ module Import
     #   - every week attached to a moved weekly lesson is one v2 recognises (its usual start)
     #   - no moved credit has more reserved or used than it holds (the import itself stops unless every
     #     balance equals v1's)
+    #   - every experience text and package bullet point v1 holds was moved, or left out for a reason the import
+    #     recorded, and each moved text is in its coach's bio, whole
     #   - v1 owes no refund (wait_refund: settled in v1 before cutover night)
     # First come the four numbers to compare with the old app itself (Noted), which a person does.
     # Under the bookings, the reasons of those left out. After the lines come notes that fail nothing: what the import left
@@ -68,6 +70,7 @@ module Import
         one_lesson_a_day
         usual_starts
         credit
+        coach_texts
         refunds_owed
         notes
         Result.new(lines: @lines, failed: @failed)
@@ -164,6 +167,19 @@ module Import
         over = batches.pluck(:id, :minutes, :coach_profile_id).select { |id, minutes, _| taken.fetch(id, 0) > minutes }
         line over.empty?, "moved credit: #{batches.count} balances, #{batches.sum(:minutes)} minutes, #{taken.values.sum} reserved or used, " \
                           "#{over.size} with more taken than they hold", over.map(&:last)
+      end
+
+      def coach_texts
+        words = AboutCoaches.new.experience_words
+        bios = CoachProfile.where(id: V1Import.where(v1_table: "experiences").select(:v2_id)).pluck(:id, :bio).to_h
+        { "experiences" => "coaches' experience texts", "achievements" => "packages' bullet points" }.each do |table, name|
+          in_v1 = Source.columns(table).any? ? Source.rows("SELECT count(*) AS n FROM #{table}").first["n"].to_i : 0
+          moved, left_out = V1Import.where(v1_table: table).pluck(:v1_id, :v2_id).partition(&:last)
+          gone = moved.reject { |v1_id, coach| words[v1_id].present? && bios[coach].to_s.include?(words[v1_id]) }
+          unknown = in_v1 - moved.size - left_out.size
+          line unknown.zero? && gone.empty?, "#{name}: #{in_v1} in v1, #{moved.size - gone.size} in the coach's bio in v2, #{left_out.size} left out with a reason, " \
+                                             "#{gone.size} moved but not in the bio, #{unknown} not accounted for", gone.map(&:last)
+        end
       end
 
       def refunds_owed
