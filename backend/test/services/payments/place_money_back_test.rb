@@ -114,7 +114,7 @@ class PaymentsPlaceMoneyBackTest < ActiveSupport::TestCase
   test "the refund didn't go through and staff settled it another way: nothing more is promised" do
     taken
     leave
-    jobs
+    2.times { jobs }
     CardRefund.last.update!(status: "failed", failure_reason: "refused")
     assert_equal "The S$60 already taken from your card goes back to it.", said_on_page, "staff send it again"
     CardRefund.last.update!(settled_at: Time.current, settled_by: users(:marcus), settled_note: "Paid by PayNow")
