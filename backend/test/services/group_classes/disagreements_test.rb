@@ -260,6 +260,44 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
     end
   end
 
+  # Lisa opened her bank's screen for S$60 before the class and hasn't answered it when staff decide. Her payment for it.
+  def approval_open_until(choice, agree:)
+    everyone_joins
+    CardPayment.where(group_class_place: place).update_all(status: "released", settled_at: at("07:30"))
+    intent = travel_to(at("07:40")) { Payments::ClassApproval.new(place, lisa, now: Time.current).start.fetch(:intent_id) }
+    lisa.payment_cards.update_all(status: "replaced")
+    report
+    answer(agree)
+    run_job(at("09:01"))
+    write(agree ? "coach" : "student")
+    decide(choice)
+    run_job(at("15:05"))
+    CardPayment.find_by!(intent_id: intent)
+  end
+
+  test "S$60 comes after staff decided for Daniel: S$50 pays for the place, and the S$10 that goes back isn't staff's decision" do
+    with_payments do |airwallex|
+      payment = approval_open_until("charged", agree: true)
+      before = wallet_cents
+      # Letting go of it had no answer from Airwallex, so her bank could still take it.
+      payment.update!(status: "needs_action", settled_at: nil)
+      airwallex.intent_becomes(payment.intent_id, "SUCCEEDED")
+      airwallex.captured << [ payment.intent_id, 6000 ]
+      travel_to(at("15:10")) { Payments::Sync.new(payment, now: Time.current).call }
+      assert_equal before + 4720, wallet_cents
+      assert_equal [ 1000, true ], CardRefund.sole.then { [ _1.amount_cents, _1.over_class_cost? ] }
+      assert_empty place.disagreement.refunds
+      assert_empty LeftOverPayment.all
+    end
+  end
+
+  test "staff let the S$50 go while her bank's S$60 was still open: that is closed first, so no money comes after" do
+    with_payments do
+      assert_equal "released", approval_open_until("refunded-60", agree: false).status
+      assert_empty CardRefund.all
+    end
+  end
+
   test "S$20 given back in Airwallex's web app before staff decide: they are told, and only the other S$30 is sent and comes off Daniel" do
     with_payments do |airwallex|
       held(agree: false)
