@@ -278,7 +278,8 @@ module SkippedWeeks
       lisa.payment_cards.delete_all
       with_payments do
         give_credit(lisa, 60).update!(expires_on: Date.new(2026, 12, 12))
-        asked = Ask.new(lisa, week(lisa), times: [ t(WEDNESDAY) ], now: Time.current)
+        # Held only later, so nothing else would refuse it.
+        asked = Ask.new(lisa, week(lisa), times: [ t(JANUARY) ], now: Time.current)
         travel_to t("2026-12-13 00:01")
         assert_no_difference("Lesson.count") { assert_equal "card_needed", assert_raises(::Requests::Refused) { asked.call }.code }
       end
