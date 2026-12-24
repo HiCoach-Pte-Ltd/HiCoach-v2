@@ -168,7 +168,7 @@ void main() {
           '8:00 am.',
       '1 person is ahead of Ethan.',
       'Take Ethan off the waiting list',
-      "Your bank wants to approve the payment for Chloe's place. Approve it "
+      "Your bank wants you to approve the payment for Chloe's place. Approve it "
           'by Tue 15 Dec, 8:00 am, or the place is given up.',
       'Approve the payment',
       'Grips, rallying and serving.',

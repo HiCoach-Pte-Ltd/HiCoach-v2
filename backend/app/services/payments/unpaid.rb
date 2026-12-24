@@ -110,7 +110,7 @@ module Payments
     end
 
     # Paid outside the app, to: "hicoach" (the coach earns as usual, unless HiCoach covered them
-    # already) or "coach" (cash to the coach: no earning). A hold or bank approval still open for
+    # already) or "coach" (cash to the coach: no earning). The payer is told (tell_paid). A hold or bank approval still open for
     # the lesson is let go first, so the card isn't charged as well. Raises Admin::Refused, or
     # Unavailable when Airwallex can't be reached to let it go.
     def self.mark_paid(charge, to:, by:, now:)
@@ -132,6 +132,7 @@ module Payments
 
         charge.update!(paid_at: now, paid_to: to, marked_paid_by: by)
         Charge.earn(lesson, charge.amount_cents, now: now) if to == "hicoach" && !charge.covered?
+        tell_paid(charge)
       end
       raise Admin::Refused, [ paid, (cash_back_line(charge) if to == "coach") ].compact.join(" ") if paid
 
@@ -156,6 +157,7 @@ module Payments
         raise Admin::Refused, "That #{charge.noun} is paid already." if charge.paid?
 
         charge.update!(paid_at: now, paid_to: to, marked_paid_by: by)
+        tell_paid(charge)
       end
       charge
     end
@@ -198,6 +200,19 @@ module Payments
         Notify.record(user: charge.payer, kind: "lesson_unpaid", lesson: charge.lesson, data: data)
       end
     end
-    private_class_method :tell
+
+    # Staff marked it paid: the payer is told, as they couldn't book until then. What else they owe is read when the
+    # words are written (Push::Words::Money).
+    def self.tell_paid(charge)
+      return if Identity::Access.refused_now?(charge.payer)
+
+      data = { amount_cents: charge.amount_cents, paid_to: charge.paid_to, noun: charge.noun, coach_name: charge.coach_profile.user.name }
+      unless charge.for_package?
+        data.merge!(starts_at: charge.occasion.starts_at.in_time_zone.iso8601, learner_name: charge.learner.name,
+                    group_class_id: charge.group_class_place&.group_class_id)
+      end
+      Notify.record(user: charge.payer, kind: "owed_marked_paid", lesson: charge.lesson, data: data.compact)
+    end
+    private_class_method :tell, :tell_paid
   end
 end
