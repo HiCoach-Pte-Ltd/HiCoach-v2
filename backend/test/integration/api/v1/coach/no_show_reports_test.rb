@@ -31,13 +31,15 @@ class CoachNoShowReportsApiTest < ActionDispatch::IntegrationTest
     assert_nil body["no_show"]
     assert_equal [ "coach_no_show", "student", nil ], body["cancellation"].values_at("reason", "cancelled_by", "charged_line")
     assert_equal "cancelled", body["lesson"]["status"]
+    assert_same_when_sent_again(at: t("2026-12-12 11:21"))
   end
 
-  test "saying he was there keeps the lesson, and a second answer is refused" do
+  test "saying he was there keeps the lesson, and the other answer then is refused" do
     lisa_reports
     post_answer("decline")
     assert_response :ok
     assert_equal [ nil, nil ], response.parsed_body.values_at("no_show", "cancellation")
+    assert_same_when_sent_again(at: t("2026-12-12 11:21"))
     post_answer("agree", at: "2026-12-12 11:25")
     assert_response :conflict
     assert_equal "not_waiting", response.parsed_body.dig("error", "code")

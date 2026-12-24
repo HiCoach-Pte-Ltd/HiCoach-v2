@@ -31,10 +31,14 @@ module Credits
 
     # The same from inside a save that must not fail with it, such as a purchase whose card is already
     # charged: the pass runs on a savepoint, so one that fails is undone alone and reported, and
-    # TopUpCreditJob tries it again.
+    # TopUpCreditJob tries it again. Not when the connection is lost: the whole save went with it, and what the caller
+    # wrote next would be saved alone, on a new one.
     def self.attempt(whose)
+      inside_a_save = ApplicationRecord.current_transaction.open?
       ApplicationRecord.transaction(requires_new: true) { call(whose) }
     rescue StandardError => e
+      raise if inside_a_save && e.is_a?(ActiveRecord::ConnectionFailed)
+
       Rails.error.report(e, handled: true, context: { credit_not_topped_up: "#{whose.class.name} #{whose.id}" })
       ActiveRecord.after_all_transactions_commit { TopUpCreditJob.perform_later(whose) }
     end

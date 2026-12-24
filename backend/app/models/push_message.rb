@@ -8,9 +8,10 @@
 #
 #   sent           Firebase took it
 #   recorded_only  no Firebase project is set (Push::Recorder): nothing left the server
+#   expired        it stopped being useful before it could go (Push::Message, expires_at), so it wasn't sent
 #   failed         Firebase refused it or couldn't be reached; answer says what it said
 class PushMessage < ApplicationRecord
-  OUTCOMES = %w[sent recorded_only failed].freeze
+  OUTCOMES = %w[sent recorded_only expired failed].freeze
 
   belongs_to :user
   belongs_to :push_device, optional: true

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/providers.dart';
 import '../../core/api/api_error.dart';
 import '../../core/auth/session_controller.dart';
+import '../../core/models/json_fields.dart';
 import 'earnings_models.dart';
 
 /// The figures of `POST /api/v1/coach/travel` (docs/api/README.md), parsed
@@ -100,6 +101,7 @@ class TravelAnswer {
     required this.ready,
     required this.line,
     required this.figures,
+    this.pickStart = false,
   });
 
   /// The coach can ask now: once a month.
@@ -107,6 +109,9 @@ class TravelAnswer {
 
   /// "You can do it again from 1 January."
   final String line;
+
+  /// [line] sends the coach to pick where their trips start.
+  final bool pickStart;
 
   /// Null until the coach asks. Never kept, here or on the server.
   final Travel? figures;
@@ -116,6 +121,7 @@ class TravelAnswer {
       return TravelAnswer(
         ready: json['ready']! as bool,
         line: json['line']! as String,
+        pickStart: json['opens'] == 'trips_start',
         figures: switch (json['figures'] as Map<String, dynamic>?) {
           null => null,
           final f => Travel.fromJson(f),
@@ -129,17 +135,8 @@ class TravelAnswer {
 
 const _path = '/api/v1/coach/travel';
 
-TravelAnswer _read(Map<String, dynamic> json) {
-  try {
-    return TravelAnswer.fromJson(json);
-  } on FormatException {
-    throw const ApiError(
-      'unexpected_response',
-      'The server sent something the app does not understand.',
-      200,
-    );
-  }
-}
+TravelAnswer _read(Map<String, dynamic> json) =>
+    readAnswer(() => TravelAnswer.fromJson(json));
 
 /// Whether the coach can ask for a period's travel. Google isn't asked.
 final travelProvider = FutureProvider.autoDispose.family<TravelAnswer, String>(

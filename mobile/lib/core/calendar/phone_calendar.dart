@@ -279,6 +279,12 @@ abstract class PhoneCalendar {
     required DateTime to,
   });
 
+  /// Whether the HiCoach calendar holds an event the person added themself,
+  /// which goes with the calendar. Null when the phone doesn't say.
+  /// shortcut: two years either way, EventKit's most in one question; ask for
+  /// more years if people keep older or later events there.
+  Future<bool?> holdsOwnEvents();
+
   /// Deletes every HiCoach calendar on the phone. With [keptOnly], only one
   /// this iPhone knows by its id as HiCoach's: with the same iCloud on two
   /// iPhones, one found by its title can be the other iPhone's.
@@ -323,6 +329,9 @@ class NoPhoneCalendar implements PhoneCalendar {
     required DateTime from,
     required DateTime to,
   }) async {}
+
+  @override
+  Future<bool?> holdsOwnEvents() async => null;
 
   @override
   Future<void> removeHiCoachCalendar({bool keptOnly = false}) async {}
@@ -457,6 +466,10 @@ class IosPhoneCalendar implements PhoneCalendar {
     'from': _ms(from),
     'to': _ms(to),
   });
+
+  @override
+  Future<bool?> holdsOwnEvents() =>
+      channel.invokeMethod<bool>('holdsOwnEvents');
 
   @override
   Future<void> removeHiCoachCalendar({bool keptOnly = false}) => channel

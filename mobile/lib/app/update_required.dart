@@ -4,6 +4,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/sharing/sharing.dart';
 import '../core/widgets/hicoach_logo.dart';
+import '../core/widgets/phone_frame.dart';
+import '../core/widgets/typed_text.dart';
+import '../features/chat/chat_parts.dart' show ChatComposer;
+import '../features/student_side/follows_others.dart';
+import 'app_line.dart';
 import 'install_referrer.dart' show isAndroidProvider;
 import 'providers.dart';
 import 'theme/hicoach_colors.dart';
@@ -46,8 +51,10 @@ class UpdateCheck extends Notifier<UpdateRequired?> {
 
   /// Asks the server. A request that fails, or an answer the app can't
   /// read, changes nothing: the app goes on as it was. The browser build
-  /// never asks, because a browser always loads the newest app.
-  Future<void> check() async {
+  /// never asks, because a browser always loads the newest app. While
+  /// [midway] says the person is in the middle of something, a yes is left for
+  /// the next time the app comes back or starts.
+  Future<void> check({bool Function()? midway}) async {
     final version = ref.read(appVersionNameProvider);
     if (ref.read(isWebProvider) || version == null) return;
     try {
@@ -61,6 +68,7 @@ class UpdateCheck extends Notifier<UpdateRequired?> {
             },
           );
       if (!ref.mounted) return;
+      ref.read(appLineProvider.notifier).fromStaff(answer['notice']);
       if (answer['update_required'] == false) {
         state = null;
         return;
@@ -75,7 +83,8 @@ class UpdateCheck extends Notifier<UpdateRequired?> {
           line is String &&
           label is String &&
           url != null &&
-          url.hasScheme) {
+          url.hasScheme &&
+          !(state == null && (midway?.call() ?? false))) {
         state = UpdateRequired(
           title: title,
           line: line,
@@ -114,8 +123,30 @@ class _UpdateRequiredGateState extends ConsumerState<UpdateRequiredGate>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      ref.read(updateRequiredProvider.notifier).check();
+      ref.read(appLineProvider.notifier).forgetRefusal();
+      ref.read(updateRequiredProvider.notifier).check(midway: _midway);
     }
+  }
+
+  /// Whether something typed isn't sent, or a payment or a booking is on its
+  /// way (the bank's own app was open over this one): "Update HiCoach" would
+  /// take it away.
+  bool _midway() {
+    if (!mounted) return false;
+    var found = TypedText.anywhere;
+    void look(Element e) {
+      if (found) return;
+      final widget = e.widget;
+      found =
+          widget is ChatComposer && widget.controller.text.trim().isNotEmpty ||
+          e is StatefulElement &&
+              e.state is FollowsOthers &&
+              (e.state as FollowsOthers).halfDone;
+      e.visitChildren(look);
+    }
+
+    context.visitChildElements(look);
+    return found;
   }
 
   @override
@@ -129,7 +160,9 @@ class _UpdateRequiredGateState extends ConsumerState<UpdateRequiredGate>
     final update = ref.watch(updateRequiredProvider);
     // The app itself isn't built under the screen: an app too old to use
     // stops asking the server for anything else.
-    return update == null ? widget.child : UpdateRequiredScreen(update: update);
+    return update == null
+        ? AppLineFrame(child: widget.child)
+        : PhoneFrame(child: UpdateRequiredScreen(update: update));
   }
 }
 

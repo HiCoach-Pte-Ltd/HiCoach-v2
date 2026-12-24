@@ -13,7 +13,7 @@ module Admin
     def places
       @places ||= @group_class.places.includes(:group_class, :learner, :payer, *ClassPlaceMoney::RECORDS).order(:created_at, :id).filter_map do |place|
         money = ClassPlaceMoney.new(place).lines
-        next if place.status == "cancelled" && !place.late? && money.empty?
+        next if place.status == "cancelled" && !place.late? && !lost?(place) && money.empty?
 
         Place.new(learner: place.learner, payer: place.payer, standing: standing(place), money: money)
       end
@@ -30,9 +30,13 @@ module Admin
 
     private
 
+    def lost?(place) = GroupClassPlace::LOST.include?(place.cancelled_reason)
+
     def standing(place)
       return "Gave the place up late" if place.late?
-      return "Lost the place: the money couldn't be held" if place.cancelled_reason == "card"
+      return "Lost the place: Airwallex couldn't be reached to hold the money" if place.cancelled_reason == "out_of_reach"
+      return "Lost the place: the payment wasn't approved with the bank in time" if place.cancelled_reason == "not_approved"
+      return "Lost the place: the money couldn't be held" if lost?(place)
 
       DisputeEvidence::PLACE_STATUSES.fetch(place.status)
     end

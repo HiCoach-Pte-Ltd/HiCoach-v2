@@ -31,6 +31,9 @@
   <% if @messages.empty? %>
     <p class="admin-empty">No messages yet.</p>
   <% end %>
+  <% if @count > @messages.size %>
+    <p class="admin-hint">The newest <%= @messages.size %> messages are shown. <%= link_to "Show all #{number_with_delimiter(@count)}", admin_chat_path(@chat, all: 1) %></p>
+  <% end %>
   <% @messages.each do |message| %>
     <article class="admin-message admin-message-<%= message.sent_by %>">
       <header>
@@ -48,6 +51,7 @@
 </section>
 
 <%= form_with url: admin_chat_messages_path(@chat), method: :post, class: "admin-reply", id: "latest" do %>
+  <%= press_field %>
   <label class="admin-field">
     <span class="admin-label">Send a message as HiCoach</span>
     <textarea name="text" rows="3" maxlength="<%= Message::MAX_LENGTH %>" required></textarea>

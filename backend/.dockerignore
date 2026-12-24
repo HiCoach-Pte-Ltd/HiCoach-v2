@@ -36,6 +36,11 @@
 !/app/assets/builds/.keep
 /public/assets
 
+# Ignore the tests, their made-up people and what is written for developers: the server needs none of it.
+/test
+/*.md
+/.rubocop.yml
+
 # Ignore CI service files.
 /.github
 
