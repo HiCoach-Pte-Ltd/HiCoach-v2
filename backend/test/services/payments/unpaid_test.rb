@@ -253,6 +253,19 @@ class PaymentsUnpaidTest < ActiveSupport::TestCase
     end
   end
 
+  test "a notice for the coach that fails: what is owed is recorded all the same, and the payer is told" do
+    with_payments do |fake|
+      fake.decline_with = "issuer_declined"
+      record = Notify.method(:record)
+      ended = lesson
+      Notify.stub(:record, ->(**given) { given[:kind] == "lesson_not_paid_yet" ? Notification.connection.execute("SELECT no_such_column") : record.call(**given) }) do
+        ended.transaction { end_unpaid(fake, ended) }
+      end
+      assert_equal [ "completed", 8000 ], [ ended.reload.status, ended.unpaid_charge.amount_cents ]
+      assert_equal %w[lesson_unpaid], Notification.where(lesson: ended).pluck(:kind)
+    end
+  end
+
   test "for a place in a class the refusals say class, not lesson" do
     lisa = users(:lisa)
     CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)

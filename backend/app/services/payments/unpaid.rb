@@ -169,7 +169,12 @@ module Payments
 
     def self.tell(charge)
       Rails.logger.error("Unpaid #{charge.noun} #{charge.subject.id}: #{charge.amount_cents} cents owed (#{charge.reason})")
+      tell_payer(charge)
       tell_coach(charge)
+    end
+    private_class_method :tell
+
+    def self.tell_payer(charge)
       # Nobody is told anything while their account is switched off: they see what they owe on "Your
       # card", and can't book, once it is on again.
       return if Identity::Access.refused_now?(charge.payer)
@@ -182,11 +187,16 @@ module Payments
         Notify.record(user: charge.payer, kind: "lesson_unpaid", lesson: charge.lesson, data: data)
       end
     end
-    private_class_method :tell
+    private_class_method :tell_payer
 
-    # The coach's pay waits for the money. Not when HiCoach pays them at once (SwitchedOff.cover).
+    # The coach's pay waits for the money. Not when HiCoach pays them at once (SwitchedOff.cover). In a savepoint of its
+    # own: this runs where the lesson ends and what is owed is recorded, and a fault here undoes neither.
     def self.tell_coach(charge)
-      record_for_coach(charge, "lesson_not_paid_yet") unless charge.reason == SwitchedOff::REASON
+      return if charge.reason == SwitchedOff::REASON
+
+      Notification.transaction(requires_new: true) { record_for_coach(charge, "lesson_not_paid_yet") }
+    rescue StandardError => e
+      Rails.error.report(e, handled: true, context: { coach_not_told_unpaid: "UnpaidCharge #{charge.id}" })
     end
     private_class_method :tell_coach
 
