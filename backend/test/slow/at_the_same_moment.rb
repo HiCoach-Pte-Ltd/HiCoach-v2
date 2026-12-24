@@ -906,6 +906,166 @@ class AtTheSameMoment < ActiveSupport::TestCase
                                                 but: { [ "staff give Dan's lesson back", "Dan's bank takes it back" ] => "his bank has the payment before the refund is sent, which then isn't (Payments::SendRefund)" }) { money_goes_back }
   either_order("the coach's money, one or the other", happens: WALLET, at: "2027-01-04 09:00", now: "2027-01-10 09:00", ends: "2027-01-10 12:00") { money_to_pay_out }
 
+  # --- a distance charge on its way back to the card ------------------------------------------------------------------------
+
+  # What can happen to money that paid for nothing (LeftOverPayment). settles: as the admin panel's Unpaid page does.
+  def left_over_acts(intent, dispute)
+    { "the refunds job" => -> { CardRefundsJob.perform_now },
+      "her bank takes it back" => -> { Payments::Chargeback.new(dispute, now: now).call },
+      "Airwallex's message" => -> { Payments::Sync.new(CardPayment.find_by!(intent_id: intent), now: now).call },
+      "staff press Settled" => lambda do
+        left = LeftOverPayment.joins(:card_payment).find_by(card_payments: { intent_id: intent }) or raise Requests::Refused.new("none", "It isn't on the list")
+        raise Requests::Refused.new("bank", "The bank is still deciding") if !left.settled? && left.why_not_settle
+        raise Requests::Refused.new("back", "It goes back by itself") unless left.settle(by: User.find(@staff.id))
+      end }
+  end
+
+  # Ann's bank took the S$90 for her lesson of Wed 13 Jan at once, S$10 of it for the trip. asked: her bank has asked about
+  # it since. off: she has cancelled, and the job that sends the S$10 back hasn't run.
+  def a_trip_paid_early(asked: false, off: false)
+    @ann = student("Ann")
+    booked(@ann, "2027-01-13 10:00")
+    the_lesson.update_columns(surcharge_cents: 1000, surcharge_km: 5)
+    intent = Payments::Approval.new(the_lesson, ann, now: now).start.fetch(:intent_id)
+    @bank.approve(intent)
+    @bank.intent_becomes(intent, "SUCCEEDED")
+    @bank.captured << [ intent, 9000 ]
+    Payments::Sync.new(CardPayment.find_by!(intent_id: intent), now: now).call
+    acts = lesson_acts
+    @bank.dispute_becomes("dst_ann", intent_id: intent, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 9000)
+    Payments::Chargeback.new("dst_ann", now: now).call if asked
+    @bank.dispute_becomes("dst_ann", intent_id: intent, stage: "CHARGEBACK", status: "WON", amount_cents: 9000) if asked
+    if off
+      workers = ActiveJob::Base.queue_adapter
+      ActiveJob::Base.queue_adapter = :test
+      acts.fetch("the student cancels").call
+      ActiveJob::Base.queue_adapter = workers
+    end
+    acts.merge(left_over_acts(intent, "dst_ann"), "her bank gives it back" => -> { Payments::Chargeback.new("dst_ann", now: now).call })
+  end
+
+  TRIP = [ "the student cancels", "the coach cancels", "the refunds job", "her bank takes it back", "staff press Settled", "Airwallex's message", "the holds job", "the charging job" ].freeze
+  either_order("a trip paid early", happens: TRIP, at: "2027-01-05 09:00", ends: "2027-01-13 15:00") { a_trip_paid_early }
+  either_order("a trip paid early, on its way back", happens: [ "the refunds job", "her bank takes it back", "staff press Settled", "Airwallex's message" ],
+                                                     at: "2027-01-05 09:00", ends: "2027-01-13 15:00") { a_trip_paid_early(off: true) }
+  either_order("a trip paid early, and her bank had asked", happens: [ "the student cancels", "the coach cancels", "the refunds job", "her bank gives it back", "staff press Settled" ],
+                                                            at: "2027-01-05 09:00", ends: "2027-01-13 15:00") { a_trip_paid_early(asked: true) }
+
+  # --- money taken for a place in a class, on its way back ----------------------------------------------------------------------
+
+  PLACE_BACK = [ "Dan leaves", "the coach cancels the class", "the class job", "the refunds job", "his bank takes it back", "staff press Settled", "Airwallex's message", "Dan's account is switched off" ].freeze
+
+  # Dan's bank took the S$60 for a place in class_with_a_place that was only to be held. left: Dan has given the place up since.
+  def a_place_paid_early(left: false)
+    @on = "2027-01-13 10:00"
+    acts = class_with_a_place
+    place = GroupClassPlace.find_by!(payer: @dan)
+    intent = Payments::ClassApproval.new(place, User.find(@dan.id), now: now).start.fetch(:intent_id)
+    @bank.intent_becomes(intent, "SUCCEEDED")
+    @bank.captured << [ intent, 6000 ]
+    Payments::Sync.new(CardPayment.find_by!(intent_id: intent), now: now).call
+    @bank.dispute_becomes("dst_dan", intent_id: intent, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 6000)
+    acts.fetch("Dan leaves").call if left
+    acts.merge(left_over_acts(intent, "dst_dan"), "his bank takes it back" => -> { Payments::Chargeback.new("dst_dan", now: now).call },
+               "Dan's account is switched off" => -> { Admin::AccountSwitches.off(User.find(@dan.id), reason: "Asked to", by: User.find(@staff.id), now: now) })
+  end
+
+  either_order("a place paid early", happens: PLACE_BACK, at: "2027-01-05 09:00", ends: "2027-01-13 13:00") { a_place_paid_early }
+  either_order("a place paid early, given up", happens: PLACE_BACK - [ "Dan leaves" ], with: [ "the class job", "the refunds job", "staff press Settled", "his bank takes it back" ],
+                                               at: "2027-01-05 09:00", ends: "2027-01-13 13:00") { a_place_paid_early(left: true) }
+
+  # --- an hour that had run out, as its lesson is called off -------------------------------------------------------------------
+
+  RUN_OUT = [ "the coach cancels", "the student cancels", "the coach goes on holiday", "Ann goes on holiday", "the hourly job", "the holds job", "Ann asks for one lesson", "her bank takes the package back",
+              "staff make the credit last longer", "Mia is removed", "the account is switched off" ].freeze
+  AS_USED = [ "the coach cancels", "the coach says they weren't there", "the student cancels", "the charging job", "Ann asks for one lesson", "her bank takes the package back" ].freeze
+
+  # Ann's 2 hours for S$160 last until Tue 2 Feb. One is booked for Mon 15 Feb at 10 am, and nobody booked the other.
+  def an_hour_that_ran_out
+    @ann = student("Ann")
+    bought = buy(@ann, package(2, 16_000, weeks: 4), renew: false)
+    booked(@ann, "2027-02-15 10:00")
+    late = the_lesson.id
+    @bank.dispute_becomes("dst_ann", intent_id: bought.intent_id, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 16_000)
+    travel_to t("2027-02-04 09:00")
+    PackageCreditsJob.perform_now
+    lesson = -> { Lesson.find(late) }
+    off = Date.new(2027, 2, 15)
+    { "the coach cancels" => -> { Lessons::CancelByCoach.new(mia, lesson.call, reason: "other", scope: "this_lesson", now: now).call },
+      "the student cancels" => -> { Lessons::CancelByStudent.new(ann, lesson.call, scope: "this_lesson", now: now).call },
+      "the coach goes on holiday" => -> { Holidays::Set.new(mia, starts_on: off, ends_on: off, now: now).call },
+      "Ann goes on holiday" => -> { StudentHolidays::Set.new(ann, learners: [ own(ann) ], starts_on: off, ends_on: off, now: now).call },
+      "the hourly job" => -> { PackageCreditsJob.perform_now }, "the holds job" => -> { CardHoldsJob.perform_now }, "the charging job" => -> { CardChargesJob.perform_now },
+      "Ann asks for one lesson" => -> { ask(ann, "2027-02-17 10:00") },
+      "her bank takes the package back" => -> { Payments::Chargeback.new("dst_ann", now: now).call },
+      "staff make the credit last longer" => -> { Admin::ExtendCredit.call(CreditBatch.find_by!(package_purchase_id: bought.id), to: Date.new(2027, 3, 31), reason: "Asked to", by: User.find(@staff.id), now: now) },
+      "the coach says they weren't there" => -> { NoShows::Answer.new(lesson.call, agree: true, now: now, by: mia.user).call },
+      "Mia is removed" => -> { Admin::CoachRemovals.remove(mia, reason: "Asked to", by: User.find(@staff.id), now: now) },
+      "the account is switched off" => -> { Admin::AccountSwitches.off(ann, reason: "Asked to", by: User.find(@staff.id), now: now) } }
+  end
+
+  either_order("an hour that had run out", happens: RUN_OUT, at: "2027-01-05 09:00", now: "2027-02-13 09:00", ends: "2027-02-17 13:00") { an_hour_that_ran_out }
+  either_order("an hour that had run out, an hour before", happens: RUN_OUT, with: [ "the coach cancels", "the student cancels" ],
+                                                           at: "2027-01-05 09:00", now: "2027-02-15 09:00", ends: "2027-02-17 13:00") { an_hour_that_ran_out }
+  # She said at 10:30 that Mia wasn't there, and the lesson has just ended.
+  either_order("an hour that had run out, as it is used", happens: AS_USED, at: "2027-01-05 09:00", now: "2027-02-15 11:00", ends: "2027-02-17 13:00") do
+    an_hour_that_ran_out.tap do
+      travel_to t("2027-02-15 10:30")
+      NoShows::Report.new(ann, the_lesson, now: now).call
+    end
+  end
+
+  # --- a class whose check never ran -------------------------------------------------------------------------------------------
+
+  NEVER_CHECKED = [ "it was held", "it wasn't held", "the class job", "the small class check", "Airwallex's message", "a new card", "the account is switched off", "the coach says rain stopped it" ].freeze
+
+  # Ann alone is in a class that needs 2, on Thu 7 Jan at 10 am. The jobs were off from the day before until it was over.
+  def a_class_never_checked
+    @ann = student("Ann")
+    group = class_at("2027-01-07 10:00")
+    join(group, @ann)
+    setup = Payments::StartCard.new(@ann).call[:intent_id]
+    @bank.complete_setup(setup)
+    says = ->(held) { -> { GroupClasses::WasHeld.answer(GroupClass.find(group.id), held: held, by: User.find(@staff.id), now: now) } }
+    { "it was held" => says.(true), "it wasn't held" => says.(false),
+      "the class job" => -> { ClassPaymentsJob.perform_now }, "the small class check" => -> { CancelSmallClassesJob.perform_now },
+      "Airwallex's message" => -> { Payments::Sync.new(GroupClassPlace.find_by!(payer: @ann).card_payments.last, now: now).call },
+      "a new card" => -> { Student::CardPage.save(ann, intent_id: setup, now: now) },
+      "the account is switched off" => -> { Admin::AccountSwitches.off(ann, reason: "Asked to", by: User.find(@staff.id), now: now) },
+      "the coach says rain stopped it" => -> { GroupClasses::WeatherStop.new(GroupClass.find(group.id), now: now, stopped_at: t("2027-01-07 10:30")).call } }
+  end
+
+  either_order("a class never checked", happens: NEVER_CHECKED, with: NEVER_CHECKED.first(3), at: "2027-01-05 09:00", now: "2027-01-07 12:00", ends: "2027-01-08 13:00") { a_class_never_checked }
+
+  # --- a charge whose answer was lost, for a lesson the coach then says they missed ------------------------------------------------
+
+  LOST = [ "the coach says they weren't there", "the charging job", "the holds job", "Airwallex's message", "staff charge it after all", "staff press Settled", "her bank takes it back", "a new card" ].freeze
+
+  # Ann's S$80 was taken as her lesson ended, HiCoach never heard, and her report of the last second came after. missed: Mia
+  # has said so since.
+  def an_answer_lost(missed: false)
+    @ann = student("Ann")
+    booked(@ann, "2027-01-07 10:00")
+    acts = lesson_acts
+    intent = the_lesson.card_payments.sole.intent_id
+    @bank.dispute_becomes("dst_ann", intent_id: intent, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 8000)
+    travel_to t("2027-01-07 11:00")
+    @bank.lose_answer = true
+    CardChargesJob.perform_now
+    @bank.lose_answer = false
+    NoShows::Report.new(ann, the_lesson, now: now - 1).call
+    says = -> { NoShows::Answer.new(the_lesson, agree: true, now: now, by: mia.user).call }
+    says.call if missed
+    acts.merge(left_over_acts(intent, "dst_ann"), "the coach says they weren't there" => says,
+               "staff charge it after all" => lambda do
+                 Disagreements::Write.new(the_lesson, user: mia.user, side: "coach", text: "I was on court 3.", now: now).call unless Disagreement.exists?
+                 Disagreements::Decide.new(Disagreement.sole, choice: "charged", decision: "Mia was there.", by: User.find(@staff.id), now: now).call
+               end)
+  end
+
+  either_order("a lost answer", happens: LOST - [ "staff charge it after all" ], at: "2027-01-05 09:00", now: "2027-01-07 11:05", ends: "2027-01-08 13:00") { an_answer_lost }
+  either_order("a lost answer, and a coach who wasn't there", happens: LOST.drop(1), at: "2027-01-05 09:00", now: "2027-01-07 11:05", ends: "2027-01-08 13:00") { an_answer_lost(missed: true) }
+
   moments("a coach who wasn't there, three days on", happens: SHUT, at: "2027-01-05 09:00", now: "2027-01-10 12:00", ends: "2027-01-13 12:00") { not_there_and_disagreed }
 
   private
