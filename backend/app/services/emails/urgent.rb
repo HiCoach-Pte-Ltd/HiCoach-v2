@@ -20,6 +20,7 @@ module Emails
   #   class_month_unpaid, class_month_lost   a month of a weekly class isn't paid, or the place went with it
   #   package_renewal_declined   a package's auto-renew didn't go through, so it is bought again by hand
   #   package_renewal_needs_approval   the bank wants the student to approve a package's renewal
+  #   credit_ends_soon       credit moved from the old app expires soon (Credits::EndsSoon); no other credit (question Q88, waits for Joshua)
   #
   # Only the person paying is emailed, never the coach, and not someone who stopped reminder emails
   # with the link at the foot of one.
@@ -27,7 +28,7 @@ module Emails
   # Nor someone the push of the same notice reached (slice 8, piece 11; spec, "Slice 8's choices"): a
   # person with a phone that allows notifications gets the email only after the push has had its
   # PUSH_WAIT, and none if it reached a phone (Push.reached?). Someone with no such phone is emailed at
-  # once, as before. This covers only the kinds above (KINDS, UrgentClass::KINDS, PACKAGE_KINDS).
+  # once, as before. This covers only the kinds above (KINDS, UrgentClass::KINDS, PACKAGE_KINDS, MovedCredit::KIND).
   # Price emails (Emails::PriceChange) still go to everyone, since they come "on top of the notice in the
   # app", and so do the sign-in code, password reset code and password changed emails (CodeMailer), which
   # are no notices.
@@ -91,6 +92,7 @@ module Emails
     def self.wanted?(notification)
       return package_wanted?(notification) if PACKAGE_KINDS.include?(notification.kind)
       return Emails.reminds?(notification.user) if notification.kind == Payments::CardStopped::KIND
+      return MovedCredit.wanted?(notification) if notification.kind == MovedCredit::KIND
 
       about = UrgentClass::KINDS.include?(notification.kind) ? UrgentClass.place(notification) : notification.lesson
       user = notification.user
@@ -116,6 +118,7 @@ module Emails
       when Payments::CardStopped::KIND then UrgentCard.settled?(notification, now)
       when *UrgentClass::KINDS then UrgentClass.settled?(notification, now)
       when *PACKAGE_KINDS then bought_since?(notification)
+      when MovedCredit::KIND then MovedCredit.none_left?(notification)
       else false
       end
     end
@@ -142,6 +145,7 @@ module Emails
       end
 
       return UrgentCard.new(notification).message if notification.kind == Payments::CardStopped::KIND
+      return MovedCredit.message(notification) if notification.kind == MovedCredit::KIND
 
       (UrgentClass::KINDS.include?(notification.kind) ? UrgentClass : self).new(notification).message
     end
