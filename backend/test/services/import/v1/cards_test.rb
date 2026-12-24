@@ -272,8 +272,8 @@ class Import::V1::CardsTest < ActiveJob::TestCase
   test "what it prints is counts and v2 ids" do
     words = read_list(row(:lisa), row(:chloe, country: "MY")).to_s
     assert_includes words, moved(:chloe).id
-    # Without the id: it is random, and can hold "4242" by chance.
-    assert_no_match(/oldapp|Lisa|Chloe|pm_|cst_|aw_|cus_|4242/, words.remove(moved(:chloe).id))
+    # Without the ids, everybody's: they are random, and can hold "4242" by chance.
+    assert_no_match(/oldapp|Lisa|Chloe|pm_|cst_|aw_|cus_|4242/, words.gsub(/\h{8}(-\h{4}){3}-\h{12}/, ""))
   end
 
   test "it writes nothing where there is no import, nor in a rehearsal's database" do

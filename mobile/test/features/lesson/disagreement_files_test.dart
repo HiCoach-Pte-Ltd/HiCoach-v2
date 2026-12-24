@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/media/media_picker.dart';
@@ -33,6 +34,17 @@ class FakePicker implements MediaPicker {
 
   @override
   Future<PickedPdf?> pickPdf() async => pdf;
+}
+
+/// A photo that is only in iCloud, with no signal.
+class BrokenPicker extends FakePicker {
+  @override
+  Future<PickedPhoto?> pickEvidencePhoto() async =>
+      throw PlatformException(code: 'invalid_image');
+
+  @override
+  Future<PickedPdf?> pickPdf() async =>
+      throw PlatformException(code: 'invalid_image');
 }
 
 class FakeSharing implements Sharing {
@@ -250,6 +262,22 @@ void main() {
     expect(
       a.app.requestsTo('POST', path).single.data,
       containsPair('file_ids', ['upload-2']),
+    );
+  });
+
+  testPhone('a file the phone can\'t hand over says so', (t) async {
+    final a = FilesApp(picker: BrokenPicker());
+    await a.open(t);
+    await tapText(t, 'Report');
+    await tapText(t, 'Add a photo');
+    expect(
+      find.text("Couldn't open that photo. Try again, or pick another one."),
+      findsOneWidget,
+    );
+    await tapText(t, 'Add a PDF');
+    expect(
+      find.text("Couldn't open that PDF. Try again, or pick another one."),
+      findsOneWidget,
     );
   });
 
