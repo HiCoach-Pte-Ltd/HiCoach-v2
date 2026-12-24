@@ -38,6 +38,10 @@ class CardPayment < ApplicationRecord
 
   def held? = status == "held"
 
+  # A charge asked for this money, and its answer never came: it isn't known yet whether it was taken
+  # (Payments::Charge#taken_before?).
+  def asked_for? = held? && !charged_cents.nil? && taken_early_at.nil?
+
   # Since when this card has been asked for this lesson or place, with nothing held yet. A payer already told since then
   # that the bank wants to approve it isn't told again when they open the approval page, which starts a payment afresh.
   # A new card, or a hold needed again after one was held, is told anew.
@@ -64,8 +68,9 @@ class CardPayment < ApplicationRecord
   STILL_CHECKING = "HiCoach is still checking the payment.".freeze
 
   # Whether it isn't known, or not settled yet, what became of money asked for a lesson or place that is given up: the
-  # bank may have let Airwallex take it (Payments::AskApprovals), or did, and staff still have to look at it
-  # (LeftOverPayment). Nobody then reads that nothing was charged. Read from its payments as they are loaded.
+  # bank may have let Airwallex take it (Payments::AskApprovals), or a charge's answer was lost (asked_for?), or it was
+  # taken and staff still have to look at it (LeftOverPayment). Nobody then reads that nothing was charged. Read from its
+  # payments as they are loaded.
   def self.still_checking?(subject) = unfinished(subject).any? { !_1.left_over_payment&.settled? }
 
   # Money was taken for it, paid for nothing, and staff have settled it since.
@@ -75,7 +80,8 @@ class CardPayment < ApplicationRecord
   def self.unfinished(subject)
     subject.card_payments.select do |payment|
       payment.payer_id == subject.payer_id &&
-        ((payment.status == "needs_action" && payment.intent_id) || (payment.status == "released" && payment.left_over_payment && payment.paid_for_nothing?))
+        ((payment.status == "needs_action" && payment.intent_id) || payment.asked_for? ||
+          (payment.status == "released" && payment.left_over_payment && payment.paid_for_nothing?))
     end
   end
   private_class_method :unfinished
