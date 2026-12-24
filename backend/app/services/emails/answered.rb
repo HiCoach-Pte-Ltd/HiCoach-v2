@@ -1,6 +1,6 @@
 module Emails
   # What became of something a student asked a coach for, emailed by the rule of Emails::Cancelled when no notice
-  # reached their phone (question Q27, waits for Joshua): someone who only uses hicoach.app otherwise doesn't know
+  # reached their phone (question Q27): someone who only uses hicoach.app otherwise doesn't know
   # whether to turn up. One email for each request; a weekly lesson is one request. To whoever the notice is for:
   # the one who pays, and the other parent when they asked.
   #
