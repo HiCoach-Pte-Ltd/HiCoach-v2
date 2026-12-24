@@ -577,7 +577,7 @@ module Oracle
       next if @gone[p.payer_id] || @gone[coach_of(o).user_id]
       next if p.group_class_place && UnpaidCharge.owing.exists?(group_class_place: p.group_class_place)
       next if p.lesson && UnpaidCharge.owing.exists?(lesson: p.lesson)
-      wrong!("a payment of #{p.amount_cents} is #{p.status} since #{p.created_at.in_time_zone.strftime('%-d %b')} and its #{o.class.name} is #{o.status}, over") if o.ends_at < now - 1.day || (%w[cancelled declined].include?(o.status) && o.updated_at < now - 30.minutes)
+      wrong!("a payment of #{p.amount_cents} is #{p.status} since #{p.created_at.in_time_zone.strftime('%-d %b')} and its #{o.class.name} is #{o.status}, over") if o.ends_at < now - 1.day || (%w[cancelled declined].include?(o.status) && o.updated_at < now - 75.minutes) # here a job runs once in about 20 minutes, and Airwallex can fail twice (seed 4101)
     end
     PackagePurchase.where(status: "starting", created_at: ..now - 3.days).each { wrong!("package #{_1.id} of #{@by_id[_1.payer_id].name} is still starting since #{_1.created_at}") }
     CardPayment.where(created_at: now - 1.day..).where.not(intent_id: nil).each do |p|
