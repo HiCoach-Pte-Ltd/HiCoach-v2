@@ -18,7 +18,7 @@ module KeepsFailures
     "Lesson" => "Lesson", "Payment" => "CardPayment", "hold" => "CardPayment", "CardRefund" => "CardRefund", "Payout" => "Payout",
     "GroupClass" => "GroupClass", "class" => "GroupClass", "GroupClassPlace" => "GroupClassPlace", "place" => "GroupClassPlace",
     "month" => "ClassMonth", "PackagePurchase" => "PackagePurchase", "package_purchase" => "PackagePurchase",
-    "package_not_renewed" => "PackagePurchase", "CoachProfile" => "CoachProfile", "User" => "User"
+    "package_not_renewed" => "PackagePurchase", "CoachProfile" => "CoachProfile", "User" => "User", "CardDispute" => "CardDispute"
   }.freeze
 
   # For code that runs in such a job, and elsewhere too: there it does nothing. words: "Lesson <id>".

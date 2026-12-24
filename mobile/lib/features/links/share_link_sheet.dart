@@ -69,7 +69,7 @@ class _ShareLinkSheetState extends ConsumerState<ShareLinkSheet> {
             const SheetGrabber(),
             Semantics(
               header: true,
-              child: Text(
+              child: HcWholeWords(
                 share.heading,
                 style: HiCoachText.title2.copyWith(color: c.ink),
               ),

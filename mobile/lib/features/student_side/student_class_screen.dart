@@ -1,3 +1,4 @@
+import 'package:flutter/semantics.dart' show SemanticsService;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -86,14 +87,35 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
   Future<void> _leave(ClassLearner learner) =>
       _sheet((_) => _LeaveSheet(classKey: widget.classKey, learner: learner));
 
-  Future<void> _join(String title, ClassJoinStep step) => _sheet(
-    (_) => _JoinSheet(
-      classKey: widget.classKey,
-      title: title,
-      step: step,
-      onFix: (url) => _fixThenJoin(url, step),
-    ),
-  );
+  /// Joined, or in line: the title says so ("Your place is booked"), so it is
+  /// scrolled to and read out. The button pressed is far below it.
+  Future<void> _join(String title, ClassJoinStep step) async {
+    final before = ref.read(_provider).value;
+    await _sheet(
+      (_) => _JoinSheet(
+        classKey: widget.classKey,
+        title: title,
+        step: step,
+        onFix: (url) => _fixThenJoin(url, step),
+      ),
+    );
+    if (!mounted || _refusal != null) return;
+    final now = ref.read(_provider).value;
+    if (now == null || identical(now, before)) return;
+    SemanticsService.sendAnnouncement(
+      View.of(context),
+      now.title,
+      TextDirection.ltr,
+    );
+    final scroll = PrimaryScrollController.maybeOf(context);
+    if (scroll == null || !scroll.hasClients) return;
+    if (MediaQuery.disableAnimationsOf(context)) return scroll.jumpTo(0);
+    await scroll.animateTo(
+      0,
+      duration: const Duration(milliseconds: 250),
+      curve: Curves.easeOut,
+    );
+  }
 
   /// The card [step] waits for, in the app, then the same sheet again: the
   /// card alone takes no place, and the page looks as it did before.
@@ -278,6 +300,14 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
                       label: label,
                       onTap: () =>
                           context.push(Routes.studentBook(page.coachSlug)),
+                    ),
+                  if (page.reportWeather case final report?)
+                    HcLessonAction(
+                      icon: Symbols.cloud_rounded,
+                      label: report.label,
+                      onTap: () => context.push(
+                        Routes.studentClassWeather(page.id, report.learnerId),
+                      ),
                     ),
                   for (final report in page.reportNoShow)
                     HcLessonAction(

@@ -52,6 +52,7 @@ module Student
                      coach_page: (@page.coach_page_label if @page.coach_page_path && coach.user_id != @user.id),
                      booking_page: (@page.booking_page_button if @page.state == :taken) },
           invite: invite,
+          report_weather: no_shows([ @page.weather_button ].compact, "weather").first,
           report_no_show: no_shows(@page.no_show_buttons, "no_show"), take_back_no_show: no_shows(@page.no_show_take_backs, "no_show/take_back"),
           join: (join_step if @page.join_form?), wait: (wait_step if wait_button),
           web_url: web_url, chat_url: WebAddress.url("chat/#{coach.slug}") }
@@ -64,8 +65,8 @@ module Student
       # Which class it is, where neither the title nor the sentences under it say ("This class is full").
       def class_line = ("#{@class.shown_title} with #{@page.coach_name}." if @page.attended? || %i[open joined].exclude?(@page.state))
 
-      # A payment for a place the bank wants approved, or one that isn't paid: hicoach.app's page for it, which the app
-      # opens as its own screen (piece A5).
+      # A payment for a place the bank wants approved, one that isn't paid, or a place that is lost without a card:
+      # hicoach.app's page for it, which the app opens as its own screen (piece A5).
       def approvals
         @page.payments_waiting.map { { line: _1.line, button: _1.button, web_url: WebAddress.url(_1.path.delete_prefix("/")) } }
       end
@@ -80,7 +81,7 @@ module Student
       def notes
         return [] unless details? && !@page.started?
 
-        prices = [ *@page.price_lines, @page.distance_line, @page.price_note, @page.minimum_line, @page.cancel_line ].compact
+        prices = [ *@page.price_lines, @page.change_line, @page.distance_line, @page.price_note, @page.minimum_line, @page.cancel_line ].compact
         [ { label: "What each student pays", lines: prices },
           ({ label: "Before you join", lines: [ @page.prerequisite ] } if @page.prerequisite) ].compact
       end
@@ -96,7 +97,7 @@ module Student
         end
       end
 
-      # For each of the family's places, from 10 minutes into the class: reporting that the coach didn't show up, and
+      # For each of the family's places (report_weather: the one it is sent for), from 10 minutes into the class: reporting that the coach didn't show up, and
       # taking the report back while it waits. learner_id is sent with either.
       def no_shows(buttons, path)
         buttons.map { { learner_id: _1.learner_id, label: _1.label, api_path: "#{api_path}/#{path}" } }

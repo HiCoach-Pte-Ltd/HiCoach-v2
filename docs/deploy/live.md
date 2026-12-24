@@ -329,7 +329,11 @@ What that means between the first release and the night:
 | A lesson, class, package, refund or payout fails in every run | A number behind "Timed work" in the admin panel, with its name on that page. An unexpected error is in "HiCoach: something failed" too | 3 hours |
 | Less was taken than a lesson costs, because it was made longer while the bank was approving the payment | "HiCoach: something failed", once for each lesson ("was taken and ... was to be paid") | A minute, then hourly at most |
 | Airwallex's messages are refused, for example because its webhook's secret changed | "HiCoach: something failed" ("Airwallex's messages are refused") | An hour |
+| Airwallex refuses for a day to say anything about a dispute it told HiCoach of | "HiCoach: something failed", once a week for each dispute ("Airwallex refuses to say how") | A day; two nights for one that is over |
+| Airwallex refuses for a day to give its list of disputes, or gives one that can't be read whole. HiCoach reads it for a dispute whose first message got lost | "HiCoach: something failed", once a week ("HiCoach can't read Airwallex's list of disputes") | A day |
 | Somebody reports a chat, a coach or a review | An email to hello@hicoach.app, with a link (`docs/staff-handbook.md`, section 8) | 15 minutes |
+| A bank's dispute has a day to answer by | An email to hello@hicoach.app, with a link | 15 minutes |
+| Disputes, disagreements, failed refunds, payouts to approve or cases on Unpaid still wait | One email with the counts, to hello@hicoach.app | Each morning, 8:39 am |
 | Airwallex moved other money than HiCoach has, also one cent | "HiCoach: something failed" ("Airwallex and HiCoach differ"), at most one a day | Two mornings later, 9:43 am |
 | The app or a page crashes | Sentry, once it is on (`joshua-steps.md`, N) | A minute |
 | The month's bill reaches half, 90% or all of US$250 | Google's billing. It only tells you; it stops nothing | A day |
@@ -717,7 +721,7 @@ variable, and a `LIVE_` one of the same name replaces it.
 Left alone, because the code's own value is right: `COACH_APP_URL`, `EMAIL_FROM`, `SMTP_PORT`, `STAFF_GOOGLE_DOMAIN`,
 `RAILS_LOG_LEVEL`, `RAILS_MAX_THREADS`, `JOB_CONCURRENCY`, `WEB_CONCURRENCY`, `PIDFILE`, `BUNDLE_GEMFILE`. The jobs worker sets `JOBS_WORKER` for itself, and the web server `WEB_SERVER`. Google sets `PORT` and `K_REVISION`.
 
-Used by one command only, never by the server: `EMAIL` (`live.sh staff`); `BACK_TO` (`live.sh lost-hours`); `WRITE`, `MONEY_ROWS`, `PEOPLE`, `SETTLED`, `V1_CARDS_LIST`, `V1_FILES_DIR`, `V1_TEST_ACCOUNTS` and
+Used by one command only, never by the server: `EMAIL` (`live.sh staff`); `BACK_TO` (`live.sh lost-hours`); `WRITE`, `MONEY_ROWS`, `PEOPLE`, `SETTLED`, `V1_CARDS_LIST`, `V1_FILES_DIR`, `V1_STATEMENTS_DIR`, `V1_TEST_ACCOUNTS` and
 `DISABLE_DATABASE_ENVIRONMENT_CHECK` (the import and the emptying); `ONLY_IF_MISSING` (the test site's sample week).
 
 ## Where the test site's address could still reach real people

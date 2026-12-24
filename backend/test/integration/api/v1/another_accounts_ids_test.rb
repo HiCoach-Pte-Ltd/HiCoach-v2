@@ -31,7 +31,7 @@ class Api::V1::AnotherAccountsIdsTest < ActionDispatch::IntegrationTest
              "skipped_weeks" => series_weeks(:chloe_dec_26_holiday), "files" => file, "students" => chloe, "children" => chloe, "parents" => lisa,
              "conversations" => Conversation.create!(coach_profile: coach, person: lisa), "package_links" => link,
              "lesson_links" => LessonLink.create!(coach_profile: coach, lesson: lesson, for_child: false, place_chosen_by: "coach"),
-             "late_cancels" => (place = group_class.places.create!(learner: chloe, payer: lisa, status: "confirmed")), "no_show_reports" => place,
+             "late_cancels" => (place = group_class.places.create!(learner: chloe, payer: lisa, status: "confirmed")), "no_show_reports" => place, "student_weather" => place,
              "sports" => CoachSport.create!(coach_profile: coach, sport: tennis, hourly_rate_cents: 8000),
              "price_changes" => PriceChange.create!(coach_profile: coach, sport: tennis, applies_to: "all_series", rate_cents: 9000),
              "promo_codes" => coach.promo_codes.create!(code: "SUMMER", percent_off: 10),

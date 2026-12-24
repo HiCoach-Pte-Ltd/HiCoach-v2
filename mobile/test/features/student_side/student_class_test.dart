@@ -168,7 +168,7 @@ void main() {
           '8:00 am.',
       '1 person is ahead of Ethan.',
       'Take Ethan off the waiting list',
-      "Your bank wants to approve the payment for Chloe's place. Approve it "
+      "Your bank wants you to approve the payment for Chloe's place. Approve it "
           'by Tue 15 Dec, 8:00 am, or the place is given up.',
       'Approve the payment',
       'Grips, rallying and serving.',
@@ -753,6 +753,38 @@ void main() {
       expect([for (final c in ticks) c.value], [false, false]);
       expect(inSheet(find.text("A child's name")), findsNothing);
       expect(t.takeException(), isNull);
+    });
+
+    testWidgets('once joined, the title is in view and read out', (t) async {
+      final app = await _open(
+        t,
+        _app(
+          reply: answering(
+            joinPath,
+            () => jsonReply(200, {
+              'notice': null,
+              'group_class': _class({'title': 'Your places are booked'}),
+            }),
+          ),
+        ),
+      );
+      t.view.physicalSize = const Size(320, 568);
+      t.view.devicePixelRatio = 1;
+      t.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(t.view.reset);
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      await t.pumpAndSettle();
+      await openSheet(t);
+      await _tap(t, inSheet(find.text('Me, Lisa Moh')));
+      await _tap(t, inSheet(find.text('Chloe')));
+      expect(find.text('Your places are booked').hitTestable(), findsNothing);
+      await _tap(t, send);
+
+      expect(app.requestsTo('POST', joinPath), hasLength(1));
+      expect(find.text('Your places are booked').hitTestable(), findsOneWidget);
+      expect([
+        for (final said in t.takeAnnouncements()) said.message,
+      ], contains('Your places are booked'));
     });
 
     testPhone('someone with no children starts ticked', (t) async {
@@ -1954,8 +1986,7 @@ void main() {
       for (final words in [
         "Daniel didn't show up?",
         "Beginners' clinic with Daniel",
-        "This is about Chloe's place only. The other students report their "
-            'own.',
+        "If Daniel says the class went ahead, Chloe's place is charged in full.",
         'Back to the class',
       ]) {
         expect(find.text(words), findsOneWidget, reason: words);
@@ -2016,6 +2047,81 @@ void main() {
       );
       expect(find.text('Your place is booked'), findsOneWidget);
       expect(find.text(tile), findsNothing);
+    });
+  });
+
+  group('reporting weather on a class', () {
+    const weather = '$_path/weather';
+    final open = _class({
+      'report_weather': {
+        'learner_id': _chloe,
+        'label': 'Report weather',
+        'api_path': weather,
+      },
+    });
+    const said =
+        "Daniel has your weather report. You'll be told when Daniel answers.";
+
+    testPhone('asks when it stopped play, and sends the time picked', (
+      t,
+    ) async {
+      final phone = await _open(
+        t,
+        _app(
+          reply: (o) => switch ((o.path, o.method)) {
+            (weather, 'GET') => jsonReply(200, _example('class_weather')),
+            (weather, _) => jsonReply(200, {
+              'notice': said,
+              'group_class': _class(),
+            }),
+            (_path, _) => jsonReply(200, open),
+            _ => null,
+          },
+        ),
+      );
+      await _tap(t, find.text('Report weather'));
+      expect(_at(phone), Routes.studentClassWeather(_id, _chloe));
+      expect(find.text('When did weather stop play?'), findsOneWidget);
+      // Nothing is picked yet, so nothing is sent.
+      await _tap(t, find.text('Report weather'));
+      expect(phone.requestsTo('POST', weather), isEmpty);
+      await _tap(t, find.text('8:30 am · 30 min counts as played'));
+      await _tap(t, find.text('Report weather'));
+      expect(phone.requestsTo('POST', weather).single.data, {
+        'learner_id': _chloe,
+        'stopped_at': '2026-12-16T08:30:00+08:00',
+      });
+      expect(_at(phone), Routes.studentClass(_id));
+      expect(find.text(said), findsOneWidget);
+    });
+
+    testPhone('before the class it asks the coach to cancel, with no time', (
+      t,
+    ) async {
+      final before = _example('class_weather')
+        ..['before_start'] = true
+        ..['choices'] = <Object>[]
+        ..['title'] = 'Ask Daniel to cancel for the weather?'
+        ..['button'] = 'Ask to cancel';
+      final phone = await _open(
+        t,
+        _app(
+          reply: (o) => switch ((o.path, o.method)) {
+            (weather, 'GET') => jsonReply(200, before),
+            (weather, _) => jsonReply(200, {
+              'notice': said,
+              'group_class': _class(),
+            }),
+            (_path, _) => jsonReply(200, open),
+            _ => null,
+          },
+        ),
+      );
+      await _tap(t, find.text('Report weather'));
+      await _tap(t, find.text('Ask to cancel'));
+      expect(phone.requestsTo('POST', weather).single.data, {
+        'learner_id': _chloe,
+      });
     });
   });
 }

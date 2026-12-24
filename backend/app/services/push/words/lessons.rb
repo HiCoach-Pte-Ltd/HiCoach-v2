@@ -113,11 +113,13 @@ module Push
       # min played. 30 min of credit comes back for booked or new lessons with Daniel."
       def weather_reported
         report = @lesson&.weather_report or return
-        back = report.rules_credit_back_minutes
+        waiting = Credits::AfterPayment.waiting_minutes(@lesson, now: Time.current)
+        back = report.rules_credit_back_minutes - waiting
         [ "Weather stopped play",
           [ "#{coach_first} reported that weather stopped play at #{Copy.time(report.stopped_at)} in #{whose} lesson on " \
             "#{Copy.day(@lesson.starts_at)}#{Weather.played_words(report.played_minutes, report.unplayed_minutes)}",
-            ("#{Copy.credits(back).upcase_first} comes back for booked or new lessons with #{coach_first}." if back.positive?) ].compact.join(" "),
+            ("#{Copy.credits(back).upcase_first} comes back for booked or new lessons with #{coach_first}." if back.positive?),
+            ("#{Copy.credits(waiting).upcase_first} comes#{' too' if back.positive?}#{Credits::AfterPayment.once_paid(@lesson, now: Time.current)}." if waiting.positive?) ].compact.join(" "),
           "/my/lessons/#{@lesson.id}" ]
       end
 
@@ -134,12 +136,21 @@ module Push
       end
 
       def weather_report_declined
-        return unless @lesson
+        return class_weather_report_declined unless @lesson
 
         outcome = Student::LessonPage.new(@lesson, user, now: Time.current).declined_outcome
         later = " #{Disagreements::Page.later_line}" unless Time.current < @lesson.starts_at
         [ "Weather report not accepted", "#{coach_first} said no to the weather report for #{whose} lesson on #{Copy.day(@lesson.starts_at)}, " \
                                          "so #{outcome}.#{later}", "/my/lessons/#{@lesson.id}" ]
+      end
+
+      # The same in a group class. A yes is told to everybody in it, as the class's own notice (Weather::AnswerStudentReport).
+      def class_weather_report_declined
+        report = class_place&.student_weather_report or return
+        outcome = GroupClasses::StudentWeatherWords.new(report, now: Time.current).declined_outcome
+        wrong = " #{GroupClasses::NoShowWords.wrong_line}" unless Time.current < class_starts
+        [ "Weather report not accepted", "#{coach_first} said no to the weather report for #{class_title} on #{Copy.day(class_starts)}, " \
+                                         "so #{outcome}.#{wrong}", class_screen ]
       end
 
       # A report that the coach didn't show up.
@@ -166,7 +177,7 @@ module Push
         unless coach?
           money = Student::LessonPage.new(@lesson, user, now: Time.current).no_show_money
           return [ "No-show report accepted", "#{late}#{whose.upcase_first} lesson on #{Copy.day_time(@lesson.starts_at)} was cancelled " \
-                                              "because #{coach_first} didn't show up. #{money}", "/my/lessons/#{@lesson.id}" ]
+                                              "because #{coach_first} didn't show up. #{money}".strip, "/my/lessons/#{@lesson.id}" ]
         end
 
         paid = Coach::LessonDetailLines.no_show_unpaid(@lesson, on: @lesson.cancellation&.cancelled_at || Time.current)
@@ -186,12 +197,14 @@ module Push
 
       # The same for a place in a group class: the class's screen has the same words (GroupClasses::NoShowWords).
       def class_no_show_accepted
-        report = class_place&.no_show_report or return
-        words = GroupClasses::NoShowWords.new(report)
+        return unless class_place
+
+        words = GroupClasses::NoShowWords.about(class_place)
         if coach?
-          said = "You didn't answer #{no_show_by}'s report in time, so #{words.unpaid_line} in #{class_title} on #{Copy.day_time(class_starts)}."
+          said = "You didn't answer #{no_show_by}'s report in time, so #{words.unpaid_line("#{class_title} on #{Copy.day_time(class_starts)}")}."
         else
-          late = "#{coach_first} didn't answer in time. " unless @data["answered"]
+          # Not to someone who reported nothing.
+          late = "#{coach_first} didn't answer in time. " if !@data["answered"] && class_place.no_show_report&.accepted?
           said = "#{late}#{coach_first} didn't show up for #{class_title} on #{Copy.day_time(class_starts)}, so #{words.nothing_charged(user)}."
         end
         [ "No-show report accepted", said, class_screen ]
@@ -224,8 +237,9 @@ module Push
       def lesson_disagreement_decided
         return unless @lesson&.disagreement&.decided?
 
-        line = Disagreements::Page.new(@lesson, side: coach? ? "coach" : "student", viewer: user, now: Time.current).line
-        [ "Disagreement decided", "#{lesson_ref.upcase_first} on #{Copy.day_time(@lesson.starts_at)}: #{line}", disagreement_screen ]
+        page = Disagreements::Page.new(@lesson, side: coach? ? "coach" : "student", viewer: user, now: Time.current)
+        [ @lesson.disagreement.hicoach_pays? ? page.title : "Disagreement decided",
+          "#{lesson_ref.upcase_first} on #{Copy.day_time(@lesson.starts_at)}: #{page.line}", disagreement_screen ]
       end
 
       # A refund that failed, of a lesson, or of a month of a weekly class (Classes) or a package (Money).

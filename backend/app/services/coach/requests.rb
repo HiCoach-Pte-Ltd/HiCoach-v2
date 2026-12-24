@@ -6,14 +6,14 @@ module Coach
   # Students' weather reports (weather_reports), reports that the coach didn't show up
   # (no_show_reports), lessons whose card hold was lost close to them (lost_holds) and disagreements
   # about a lesson that wait for the coach's side (disagreements), and students who cancelled a group
-  # class late (late_class_cancels) or report that the coach didn't show up for it
-  # (class_no_show_reports), are lists of their own, because an installed app from before them refuses
+  # class late (late_class_cancels), report that the coach didn't show up for it (class_no_show_reports)
+  # or report the weather in it (class_weather_reports), are lists of their own, because an installed app from before them refuses
   # a request kind it doesn't know.
   class Requests
     # How many requests wait, all of those included; the Home and Schedule screens show this number.
     def self.waiting_count(coach)
       waiting_bookings(coach).count + waiting_series(coach).count + waiting_reschedules(coach).count +
-        waiting_weather(coach).count + waiting_no_shows(coach).or(waiting_class_no_shows(coach)).count + waiting_lost_holds(coach).count +
+        waiting_weather(coach).or(waiting_class_weather(coach)).count + waiting_no_shows(coach).or(waiting_class_no_shows(coach)).count + waiting_lost_holds(coach).count +
         waiting_disagreements(coach).count + waiting_late_class_cancels(coach).size
     end
 
@@ -38,6 +38,11 @@ module Coach
     # contests", 10 Dec 2026).
     def self.waiting_weather(coach)
       StudentWeatherReport.answerable.where(lessons: { coach_profile_id: coach.id })
+    end
+
+    # The same for a group class.
+    def self.waiting_class_weather(coach)
+      StudentWeatherReport.answerable.where(group_classes: { coach_profile_id: coach.id })
     end
 
     # Students' reports that the coach didn't show up, not answered yet (the same part of the spec).
@@ -103,7 +108,7 @@ module Coach
       @taught = taught(@groups.values.flatten.map(&:learner))
       { requests: entries.map { present(_1, entries) }, weather_reports: weather_reports, no_show_reports: no_show_reports,
         lost_holds: lost_holds, disagreements: disagreements, late_class_cancels: late_class_cancels,
-        class_no_show_reports: class_no_show_reports }
+        class_no_show_reports: class_no_show_reports, class_weather_reports: class_weather_reports }
     end
 
     private
@@ -146,6 +151,17 @@ module Coach
       found = self.class.waiting_class_no_shows(@coach).includes(:reported_by, group_class_place: [ :learner, :payer, { group_class: :shown_places } ])
       found.sort_by { [ _1.answer_by, _1.id ] }.map do |report|
         words = ::GroupClasses::NoShowWords.new(report)
+        learner = report.learner
+        { id: report.group_class_place_id, group_class: class_ref(report.occasion), learner_name: learner.name, learner_photo_url: learner.photo_url,
+          line: words.coach_line, answer_by: LessonCard.iso(report.answer_by), answer_by_line: words.answer_by_line }
+      end
+    end
+
+    # The same for weather. The answer is for the whole class.
+    def class_weather_reports
+      found = self.class.waiting_class_weather(@coach).includes(:reported_by, group_class_place: [ :learner, :group_class ])
+      found.sort_by { [ _1.answer_by, _1.id ] }.map do |report|
+        words = ::GroupClasses::StudentWeatherWords.new(report, now: @now)
         learner = report.learner
         { id: report.group_class_place_id, group_class: class_ref(report.occasion), learner_name: learner.name, learner_photo_url: learner.photo_url,
           line: words.coach_line, answer_by: LessonCard.iso(report.answer_by), answer_by_line: words.answer_by_line }
@@ -252,7 +268,7 @@ module Coach
       asked = entry.request
       court = case asked.court_booker
       when "coach" then "You book the court"
-      when "student" then "#{Copy.first_name(asked.payer.name)} books the court"
+      when "student" then "#{Copy.first_name(asked.payer.name).upcase_first} books the court"
       end
       [ ("No place agreed yet" unless asked.location_name), court ].compact.join(". ").presence
     end

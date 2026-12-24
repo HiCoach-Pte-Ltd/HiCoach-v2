@@ -34,9 +34,16 @@ class CardPayment < ApplicationRecord
   validates :amount_cents, numericality: { only_integer: true, greater_than: 0 }
   validate :for_one_thing
 
+  # Credit for weather waits until the lesson's money is there (Credits::AfterPayment).
+  after_save { Credits::AfterPayment.follow(lesson_id) if saved_change_to_status? && %w[held charged].include?(status) }
+
   scope :open, -> { where(status: OPEN_STATUSES) }
 
   def held? = status == "held"
+
+  # A charge asked for this money, and its answer never came: it isn't known yet whether it was taken
+  # (Payments::Charge#taken_before?).
+  def asked_for? = held? && !charged_cents.nil? && taken_early_at.nil?
 
   # The first payment this card was asked for, for this lesson or place, with nothing held yet. A payer told of that one
   # that the bank wants to approve it isn't told again when they open the approval page, which starts a payment afresh.
@@ -46,6 +53,19 @@ class CardPayment < ApplicationRecord
     payments = subject.card_payments
     payments.where(payment_card_id: payment_card_id, held_at: nil)
             .where(created_at: payments.where.not(held_at: nil).maximum(:created_at)..).order(:created_at, :id).pick(:id) || id
+  end
+
+  # Whether the payer was told before then that the bank wants to approve it. A card replaced after that time changes
+  # nothing: what they were told about the card before it counts. One replaced sooner counts from when it was asked.
+  # shortcut: someone who opened the approval page themselves in the last 5 minutes before that time, with no run of the
+  # job in between to tell them, isn't seen here and gets the later time. Keep when a payment was first asked about if it matters.
+  def told_before?(time)
+    payments = subject.card_payments
+    told = Notification.where(user: subject.payer, kind: "#{noun}_needs_approval", created_at: ...time)
+    return told.exists?([ "data->>'payment_id' = ?", first_asked_id ]) if payments.exists?(id: first_asked_id, created_at: ...time)
+
+    told = told.where(created_at: payments.maximum(:held_at)..)
+    (lesson ? told.where(lesson: lesson) : told.where("data->>'place_id' = ?", group_class_place_id)).exists?
   end
 
   # Whether the bank had asked the payer of this lesson or place to approve its payment before now, and it still waits for
@@ -62,11 +82,25 @@ class CardPayment < ApplicationRecord
   # The one the money of a lesson or a place was taken with, of its payments as they are loaded: at the end, or early.
   def self.taken(subject) = subject.card_payments.find { _1.status == "charged" } || Payments::TakenEarly.payment(subject)
 
+  # What becomes of the money held for a lesson that costs nothing now: "The S$80 held on your card is let go.", or "was"
+  # once it has been. nil when the card held nothing for it, or it isn't known that nothing was taken. when_cancelled: nil
+  # before it is cancelled; a hold let go earlier than that isn't said.
+  def self.let_go_line(lesson, whose:, when_cancelled: nil)
+    hold = lesson.card_payments.select(&:only_held?).max_by(&:held_at)
+    return if hold.nil? || (hold.status == "released" && (when_cancelled.nil? || hold.settled_at < when_cancelled))
+
+    "The #{Copy.money(hold.amount_cents)} held on #{whose} card #{hold.held? ? 'is' : 'was'} let go."
+  end
+
+  # Held on the card, or let go since, with none of it taken as far as HiCoach knows.
+  def only_held? = held_at.present? && %w[held released].include?(status) && taken_early_at.nil? && charged_cents.nil? && left_over_payment.nil?
+
   STILL_CHECKING = "HiCoach is still checking the payment.".freeze
 
   # Whether it isn't known, or not settled yet, what became of money asked for a lesson or place that is given up: the
-  # bank may have let Airwallex take it (Payments::AskApprovals), or did, and staff still have to look at it
-  # (LeftOverPayment). Nobody then reads that nothing was charged. Read from its payments as they are loaded.
+  # bank may have let Airwallex take it (Payments::AskApprovals), or a charge's answer was lost (asked_for?), or it was
+  # taken and staff still have to look at it (LeftOverPayment). Nobody then reads that nothing was charged. Read from its
+  # payments as they are loaded.
   def self.still_checking?(subject) = unfinished(subject).any? { !_1.left_over_payment&.settled? }
 
   # Money was taken for it, paid for nothing, and staff have settled it since.
@@ -76,13 +110,17 @@ class CardPayment < ApplicationRecord
   def self.unfinished(subject)
     subject.card_payments.select do |payment|
       payment.payer_id == subject.payer_id &&
-        ((payment.status == "needs_action" && payment.intent_id) || (payment.status == "released" && payment.left_over_payment && payment.paid_for_nothing?))
+        ((payment.status == "needs_action" && payment.intent_id) || payment.asked_for? ||
+          (payment.status == "released" && payment.left_over_payment && payment.paid_for_nothing?))
     end
   end
   private_class_method :unfinished
 
   # What was charged, less what nobody earned of it (LeftOverPayment).
   def earned_from_cents = charged_cents - (left_over_payment&.amount_cents || 0)
+
+  # What went back of what was earned: not what nobody earned of it (LeftOverPayment), which the coach never had.
+  def earned_refunds = card_refunds.none? ? [] : card_refunds.reject { _1.id == left_over_payment&.card_refund_id }
 
   # Whether this money, if Airwallex took it, has paid for nothing: it was only to be held, or was owed no more (Payments::Sync).
   # Its status doesn't say that it was taken; its LeftOverPayment does, unless HiCoach never heard.

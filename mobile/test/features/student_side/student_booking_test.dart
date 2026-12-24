@@ -36,7 +36,8 @@ const _booking = '/api/v1/student/coaches/daniel-reyes/booking';
 const _lessonId = '00000000-0000-4000-8000-000000000041';
 const _taken = "Daniel isn't free 7:30 to 8:30 am.";
 const _held =
-    'S\$80 is held on your card, not taken. Free to cancel until 24 hours '
+    'Daniel has to accept first. S\$80 is held on your card, not taken. Free '
+    'to cancel until 24 hours '
     'before.';
 const _cardUrl = 'https://hicoach.app/account/card?return_to=/daniel-reyes';
 
@@ -1614,7 +1615,7 @@ void main() {
                   _sent(
                     approve: {
                       'lesson_id': _lessonId,
-                      'line': 'Your bank wants to approve the S\$80 hold.',
+                      'line': 'Your bank wants you to approve the S\$80 hold.',
                       'web_url': url,
                     },
                   ),
@@ -1857,6 +1858,12 @@ void main() {
               case ('POST', '/api/v1/student/card'):
                 saved = true;
                 return jsonReply(200, card);
+              case (_, '$_booking/details') when !saved:
+                return jsonReply(200, {
+                  ..._details(),
+                  'card_line': next,
+                  'steps': steps,
+                });
               case ('POST', _booking) when !saved:
                 return jsonReply(409, {
                   'error': {
@@ -1927,6 +1934,63 @@ void main() {
           'Pick a time, done',
           'Add a card, done',
           'Book, current step',
+        ]);
+      });
+
+      testPhone('with credit, the details say whether a card comes next', (
+        t,
+      ) async {
+        // The screen, before a time is picked, asks for none.
+        Map<String, Object?> request(List<String> steps, String? line) => {
+          ..._details(),
+          'steps': steps,
+          'card_line': line,
+        };
+        var covered = false;
+        final short = [steps.first, steps.last];
+        await _book(
+          t,
+          _app(
+            screen: _screen(changes: {'card_line': null, 'steps': short}),
+            reply: (o) => o.path == '$_booking/details'
+                ? jsonReply(
+                    200,
+                    covered ? request(short, null) : request(steps, next),
+                  )
+                : null,
+          ),
+        );
+        await _toDetails(t);
+        expect(find.text(next), findsOneWidget);
+        expect(_steps(t), [
+          'Pick a time, done',
+          'Add a card, current step',
+          'Book',
+        ]);
+
+        covered = true;
+        await _tap(t, find.byType(Switch));
+        expect(find.text(next), findsNothing);
+        expect(_steps(t), ['Pick a time, done', 'Book, current step']);
+      });
+
+      testPhone('an older server says it only once for the screen', (t) async {
+        await _book(
+          t,
+          _app(
+            screen: _screen(changes: {'card_line': next, 'steps': steps}),
+            details: _details()
+              ..remove('card_line')
+              ..remove('steps'),
+          ),
+        );
+        await _toDetails(t);
+        expect(find.text(_details()['line'] as String), findsOneWidget);
+        expect(find.text(next), findsOneWidget);
+        expect(_steps(t), [
+          'Pick a time, done',
+          'Add a card, current step',
+          'Book',
         ]);
       });
 
@@ -2434,6 +2498,29 @@ void main() {
       expect(find.text(line), findsOneWidget);
       await _tapText(t, badge);
       expect(find.text(line), findsNothing);
+    });
+
+    testPhone('what the coach wrote about themselves, after the times and '
+        'before the reviews', (t) async {
+      const about = 'Junior squads since 2012. I play on clay and hard courts.';
+      await _book(t, _app());
+      expect(find.text('About Daniel'), findsOneWidget);
+      final words = t.getTopLeft(find.text(about)).dy;
+      expect(
+        words,
+        greaterThan(t.getTopLeft(find.text('Set a custom time')).dy),
+      );
+      expect(words, lessThan(t.getTopLeft(find.text('Reviews')).dy));
+
+      final none = BookingScreen.fromJson(
+        coach({'about': null, 'about_heading': null}),
+      );
+      expect(none.coachAbout, isNull);
+      final older = _screen();
+      (older['coach'] as Map)
+        ..remove('about')
+        ..remove('about_heading');
+      expect(BookingScreen.fromJson(older).coachAbout, isNull);
     });
 
     testPhone('how fast the coach replies, under the tags; nothing until the '

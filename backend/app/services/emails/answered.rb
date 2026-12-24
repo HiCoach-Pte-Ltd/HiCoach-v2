@@ -43,8 +43,8 @@ module Emails
       # "Your lesson stays on ...": not once it is off, or has moved after all.
       when "reschedule_declined", "reschedule_lapsed" then lesson&.status != "confirmed" || moved_since?(notification, lesson)
       when "time_taken" then lesson&.status == "confirmed" && moved_since?(notification, lesson)
-      when *TIMES_NOW then lesson&.status == "cancelled"
-      when "series_accepted" then %w[cancelled ended].include?(notification.recurring_series&.status)
+      when *TIMES_NOW then lesson&.status == "cancelled" || out_of_class?(lesson)
+      when "series_accepted" then %w[cancelled ended].include?(notification.recurring_series&.status) || out_of_class?(notification.recurring_series)
       else false
       end
     end
@@ -67,6 +67,16 @@ module Emails
     def self.moved_since?(notification, lesson)
       lesson.reschedule_requests.where(status: "accepted").exists?(answered_at: notification.created_at..) ||
         LessonChange.where(lesson: lesson, created_at: notification.created_at..).any? { _1.was["starts_at"] != _1.became["starts_at"] }
+    end
+
+    # A request the coach accepted as a group class keeps its row as "class_made" whatever happens to the class: whether
+    # that class is off since, or the learner has left it. A weekly class goes on when only one of its weeks is off.
+    def self.out_of_class?(request)
+      return false unless request&.status == "class_made"
+
+      made = request.is_a?(RecurringSeries) ? request.group_class_series : request.group_class
+      going_on = made.is_a?(GroupClassSeries) ? made.status == "active" && made.members.confirmed : made.status == "open" && made.places.confirmed
+      !going_on || !going_on.exists?(learner_id: request.learner_id)
     end
 
     # The notice's words, and its one button. nil for old news.
@@ -96,6 +106,6 @@ module Emails
       else Cancelled::LESSONS_BUTTON.call
       end
     end
-    private_class_method :button, :again_line, :moved_there?, :later_moved_there, :moved_since?
+    private_class_method :button, :again_line, :moved_there?, :later_moved_there, :moved_since?, :out_of_class?
   end
 end

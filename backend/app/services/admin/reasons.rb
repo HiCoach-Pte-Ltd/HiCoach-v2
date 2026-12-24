@@ -12,7 +12,8 @@ module Admin
       "another_booking_accepted" => "another booking took the time", "week_skipped" => "that week was skipped",
       "request_withdrawn" => "the student took the request back", "link_declined" => "the student declined the lesson link",
       "account_switched_off" => "an account was switched off",
-      "too_few" => "too few students", "starter" => "the student who started it cancelled"
+      "too_few" => "too few students", "starter" => "the student who started it cancelled",
+      "starter_card" => "the payment for the student who started it couldn't be held"
     }.freeze
 
     # Why the money couldn't be held, when it wasn't the card (Cancellation#detail).
@@ -48,6 +49,7 @@ module Admin
     # declined Airwallex's word too, which staff can look up there.
     def self.unpaid(charge)
       return "not charged while the account was switched off" if charge.reason == SwitchedOff::REASON
+      return "the bank wanted the payer to approve the payment" if charge.reason == "needs_approval"
 
       words = charge.why.sub(/\Ayour /, "the ")
       declined = charge.why == UnpaidCharge::DECLINED && charge.reason != "declined"

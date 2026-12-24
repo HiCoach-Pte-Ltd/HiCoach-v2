@@ -252,6 +252,7 @@ module LessonLinks
     def confirm_lesson(lesson)
       lesson.update!(status: "confirmed")
       Requests::DeclineCompeting.call(@coach, starts_at: lesson.starts_at, ends_at: lesson.ends_at, except: lesson, now: @now)
+      OtherParents.tell_of("booked", lesson, by: @user)
       []
     end
 
