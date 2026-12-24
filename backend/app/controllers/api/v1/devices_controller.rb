@@ -3,6 +3,7 @@ module Api
     # The phone this sign-in uses, for push notices (PushDevices). The token goes in the body, never
     # in the address: an address is written to the server's logs, and a push token never is.
     class DevicesController < BaseController
+      self.before_parent = %w[create destroy]
       before_action :authenticate_user!
 
       # POST /api/v1/devices {token, platform, allows_notifications, allows_alarm, app_version}
