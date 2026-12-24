@@ -38,6 +38,19 @@ module Admin
       user
     end
 
+    # For a lost phone: every sign-in ends, and nothing else changes. A person who signs in with Google or Apple
+    # only has no password to change, which is what ends the sign-ins of the others.
+    def self.sign_out(user, by:, now:)
+      user.with_lock("FOR NO KEY UPDATE") do
+        raise Refused, "You can't sign yourself out on every phone here. Another staff member can." if user.id == by.id
+        raise Refused, "#{user.name}'s account is #{Identity::Access.shut_how(user)}, so it is signed out already." if Identity::Access.refused?(user)
+
+        Identity::Access.sign_out_everywhere!(user, now: now)
+        AccountSwitch.create!(user: user, staff: by, action: "signed_out", created_at: now)
+      end
+      Chat::Live.cut(user)
+    end
+
     def self.may_switch_off?(user, by:) = !StaffMember.approves_payouts?(user) || StaffMember.approves_payouts?(by)
 
     def self.approver_line(user) = "#{user.name} approves payouts, so only someone else who does can switch off this account."
