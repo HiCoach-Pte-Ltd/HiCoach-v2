@@ -56,7 +56,7 @@ class ClassMoneyGoesBackTest < ActionDispatch::IntegrationTest
       @airwallex.intent_becomes(place.card_payments.sole.intent_id, "CANCELLED")
       @airwallex.decline_with = "insufficient_funds"
       class_ends
-      assert_equal [ 0, "Not paid yet" ], [ CoachEarning.where(coach_profile: coach).count, GroupClasses::Details.student(place.reload, Time.current)[:unpaid_line] ]
+      assert_equal [ 0, "Not paid yet" ], [ CoachEarning.where(coach_profile: coach).count, class_screen(:unpaid_line) ]
 
       @airwallex.decline_with = nil
       travel_to t("2026-12-16 10:00")
@@ -129,7 +129,7 @@ class ClassMoneyGoesBackTest < ActionDispatch::IntegrationTest
   end
 
   # What the coach's class screen says under Sarah's name.
-  def class_screen = GroupClasses::Details.call(GroupClass.find(@class.id), now: Time.current)[:students].sole[:dispute_line]
+  def class_screen(line = :dispute_line) = GroupClasses::Details.call(GroupClass.find(@class.id), now: Time.current)[:students].sole[line]
 
   def staff_page(path)
     staff_read(Time.current)
