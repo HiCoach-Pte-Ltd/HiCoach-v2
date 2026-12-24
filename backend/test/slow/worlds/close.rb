@@ -86,23 +86,26 @@ module Close
       elsif kept && kept != figures.to_csv
         kept.lines.zip(figures.to_csv.lines).each { |was, is| wrong!("MONTH #{month} changed after it ended: #{was.strip} is now #{is.strip}") if was != is }
       end
+      heard = lines.select { heard_at(_1).in_time_zone.to_date.beginning_of_month == month }
       theirs = lines.select { _1.at.in_time_zone.to_date.beginning_of_month == month }
       sum = ->(*types) { theirs.select { types.include?(_1.type) }.sum(&:amount_cents) }
       # A refund staff made in Airwallex's web app is in "Settled by hand", once they said what it was for. HiCoach never hears of one that failed.
-      sent_back = lines.select { %w[REFUND REFUND_FAILURE].include?(_1.type) && !by_web.include?(_1.source_id) && heard_at(_1).in_time_zone.to_date.beginning_of_month == month }.sum(&:amount_cents)
+      sent_back = heard.select { %w[REFUND REFUND_FAILURE].include?(_1.type) && !by_web.include?(_1.source_id) }.sum(&:amount_cents)
+      paid_out = heard.select { %w[PAYOUT PAYOUT_FAILURE].include?(_1.type) }.sum(&:amount_cents)
       ours = figures.moved.to_h { [ _1.key, _1.cents ] }
       pairs = { "paid_in" => sum.("PAYMENT"), "refunded" => sent_back, "disputed" => sum.("DISPUTE", "DISPUTE_REVERSAL"),
-                "paid_out" => sum.("PAYOUT", "PAYOUT_FAILURE"), "moved_cost" => -theirs.sum(&:fee_cents) }
+                "paid_out" => paid_out, "moved_cost" => -theirs.sum(&:fee_cents) }
       pairs.each { |key, cents| wrong!("MONTH #{month} #{key}: #{ours[key]} on the page, #{cents} at Airwallex") if ours[key] != cents }
       wrong!("MONTH #{month} the page's parts differ by #{figures.unexplained_cents}") unless figures.unexplained_cents.zero?
       puts "MONTH #{month} #{(figures.own + figures.moved + figures.held).map { "#{_1.key} #{_1.cents}" }.join(', ')}"
     end
   end
 
-  # When HiCoach first knew of a line on Airwallex's list about a refund: within a day, or the line's own time.
+  # When HiCoach counted a line on Airwallex's list about a refund or a payout: within a day, or the line's own time.
   def heard_at(line)
     @refund_of ||= CardRefund.all.flat_map { |refund| [ refund.airwallex_id, *refund.earlier_ids.each_slice(2).map(&:first) ].compact.map { [ _1, refund.id ] } }.to_h
-    MoneyMove.where(record_id: @refund_of[line.source_id], kind: "refunded", cents: -line.amount_cents, moved_at: line.at..line.at + 1.day).minimum(:moved_at) || line.at
+    @payout_of ||= Payout.where.not(airwallex_id: nil).pluck(:airwallex_id, :id).to_h
+    MoneyMove.where(record_id: @refund_of[line.source_id] || @payout_of[line.source_id], kind: %w[refunded paid_out], cents: -line.amount_cents, moved_at: line.at..line.at + 1.day).minimum(:moved_at) || line.at
   end
 end
 Sim.include(Close)
