@@ -75,6 +75,21 @@ class SignOutEverywhereTest < ActionDispatch::IntegrationTest
     assert_not signed_in_here?
   end
 
+  test "a coach whose Apple Calendar goes off with it is told, once, as after a new password, and nobody else is" do
+    daniel = users(:daniel)
+    daniel.calendar_connections.destroy_all
+    here = phone(daniel)
+    PhoneCalendars.turn_on(daniel.allowlisted_jwts.first, phone_id: "daniels-iphone", replace: false)
+    phone(users(:lisa)).then { delete "/api/v1/sessions", headers: _1 }
+    assert_empty Notification.where(kind: "calendar_access_lost"), "no Apple Calendar, nothing to say"
+
+    delete "/api/v1/sessions", headers: here
+    assert_response :ok
+    assert_empty CalendarConnection.where(user: daniel)
+    told = Notification.where(kind: "calendar_access_lost").sole
+    assert_equal [ daniel, true, true ], [ told.user, told.data["to_coach"], told.data["iphone"] ]
+  end
+
   test "live chats are closed, and one that can't be stops nothing" do
     here = phone(users(:lisa))
     cut = []

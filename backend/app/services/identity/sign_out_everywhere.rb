@@ -1,7 +1,7 @@
 module Identity
   # "Sign out on all phones" (P37): the person ends every sign-in of their account themself, the one they are using
   # too, also with only Google or Apple and so no password to change. The phones get no more notices, and Apple
-  # Calendar goes off, as with any sign-in that ends. Staff's sign-in to the admin panel with this account ends too.
+  # Calendar goes off, as with any sign-in that ends: a notice says so (AllowlistedJwt.end_all). Staff's sign-in to the admin panel with this account ends too.
   module SignOutEverywhere
     LABEL = "Sign out on all phones".freeze
     LINES = [
@@ -13,7 +13,7 @@ module Identity
     NOTICE = "You are signed out on every phone and in every browser.".freeze
 
     def self.call(user, now:)
-      user.with_lock("FOR NO KEY UPDATE") { Access.end_sign_ins!(user, now: now) }
+      user.with_lock("FOR NO KEY UPDATE") { Access.sign_out_everywhere!(user, now: now) }
       cut_live(user)
       NOTICE
     end
