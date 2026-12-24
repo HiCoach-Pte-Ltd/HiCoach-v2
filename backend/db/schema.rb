@@ -792,6 +792,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_041500) do
     t.datetime "finished_at", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.jsonb "details", default: {}, null: false
     t.index ["name"], name: "index_job_runs_on_name", unique: true
   end
 

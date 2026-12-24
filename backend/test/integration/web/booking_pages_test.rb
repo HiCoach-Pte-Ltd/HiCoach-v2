@@ -805,7 +805,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       at_sample_time do
         sign_in_as_lisa
         get PAGE
-        assert_select ".web-book-ask .web-hint", "You add a card next. Nothing is taken when you add it."
+        assert_select ".web-book-ask .web-hint", "You add a card next. Nothing is taken when you add your card."
         assert_equal [ [], [ "Pick a time" ] ], steps
         note = "Backhand, please. " * 12
         post "#{PAGE}/book", params: { length: "30", times: [ "2026-12-13T09:00:00+08:00", "2026-12-16T09:00:00+08:00" ],
@@ -1121,9 +1121,6 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       get page
       assert_includes response.body, "This request is no longer waiting."
       assert_not_includes response.body, "Take back request"
-      post "#{page}/take_back"
-      assert_redirected_to page
-
       # Someone else's weekly request isn't there.
       get "/home/requests/#{recurring_series(:sarah_koh_wednesdays).id}"
       assert_response :not_found

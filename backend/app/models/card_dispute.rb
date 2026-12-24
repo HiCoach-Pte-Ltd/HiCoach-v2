@@ -62,7 +62,7 @@ class CardDispute < ApplicationRecord
   # Whether staff can record that refund: of a lesson or class place, until all of the disputed amount is back. Not of money
   # taken early for a lesson that didn't go ahead ("credited"): the coach earned nothing from it.
   # shortcut: a package or a month of a weekly class is settled by hand; do a package when an enquiry about one is accepted.
-  def refund_to_record? = card_payment_id.present? && accepted_enquiry? && refunded_cents < amount_cents && card_payment.status != "credited"
+  def refund_to_record? = card_payment_id.present? && accepted_enquiry? && refunded_cents < amount_cents && card_payment.status != "credited" && !card_payment.paid_for_nothing?
 
   # Whether a removed coach's last payout waits for it (Coach::RemovedPayout): not once the bank has the money for good,
   # which is off the wallet, or staff said that there is no refund.

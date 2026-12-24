@@ -11,32 +11,27 @@ module Web
 
     # POST /home/lessons/:id/requests/:request_id/accept {starts_at}: the time picked, when several are offered.
     def accept
-      ::Reschedules::Answer.new(@request, by: current_user, accept: true, now: Time.current, starts_at: picked_param).call
+      once(done: -> { sent_again.reschedule_answer?(@request, accept: true, starts_at: picked_param) }) do
+        ::Reschedules::Answer.new(@request, by: current_user, accept: true, now: Time.current, starts_at: picked_param).call
+      end
       flash[:notice] = ::Student::RequestCard.accepted_notice(@request, @lesson.reload)
       redirect_to lesson_path
     rescue Requests::Refused => e
-      return redirect_to(lesson_path, notice: ::Student::RequestCard.accepted_notice(@request, @lesson.reload)) if answered?(e, "accepted")
-
       refused(e)
     end
 
     # POST /home/lessons/:id/requests/:request_id/decline
     def decline
-      ::Reschedules::Answer.new(@request, by: current_user, accept: false, now: Time.current).call
+      once(done: -> { sent_again.reschedule_answer?(@request, accept: false) }) do
+        ::Reschedules::Answer.new(@request, by: current_user, accept: false, now: Time.current).call
+      end
       flash[:notice] = ::Student::RequestCard.declined_notice(@lesson.reload)
       redirect_to lesson_path
     rescue Requests::Refused => e
-      return redirect_to(lesson_path, notice: ::Student::RequestCard.declined_notice(@lesson.reload)) if answered?(e, "declined")
-
       refused(e)
     end
 
     private
-
-    # Sent again by the one who gave this same answer (a double tap): it is answered as the first time.
-    def answered?(error, status)
-      error.code == "not_waiting" && @request.reload.status == status && @request.answered_by_id == current_user.id
-    end
 
     def refused(error)
       flash[:error] = error.message

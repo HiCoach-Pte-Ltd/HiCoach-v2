@@ -24,6 +24,7 @@ module Reviews
   # hidden, with that hiding's staff, time and reason, and the kept moderations are tied to it (no new row).
   # A change keeps the hiding as it is. The author is never told; only staff see that a review is hidden.
   module Write
+    # made: the login's first review of the coach, also when that same first save was sent twice.
     Written = Data.define(:review, :made)
 
     STARS_LINE = "Pick 1 to 5 stars.".freeze
@@ -62,7 +63,7 @@ module Reviews
         ReviewModeration.where(author_id: author.id, coach_profile_id: coach.id, review_id: nil).update_all(review_id: review.id) if made
         forget_name(coach, author) if review.anonymous?
         tell(coach, author, review) if made && !review.hidden?
-        Written.new(review: review, made: made)
+        Written.new(review: review, made: made || (!review.saved_changes? && review.updated_at == review.created_at))
       end
     end
 
