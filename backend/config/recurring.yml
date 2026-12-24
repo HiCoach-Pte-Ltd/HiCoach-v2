@@ -85,7 +85,7 @@ development:
   disputes:
     class: DisputesJob
     queue: default
-    schedule: every hour at minute 39
+    schedule: every hour at minute 33
   stuck_money:
     class: StuckMoneyJob
     queue: default
@@ -197,7 +197,7 @@ production:
   disputes:
     class: DisputesJob
     queue: default
-    schedule: every hour at minute 39
+    schedule: every hour at minute 33
   stuck_money:
     class: StuckMoneyJob
     queue: default
