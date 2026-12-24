@@ -210,10 +210,9 @@ module Oracle
     end
   end
 
-  # Staff said that the coach pays what was given back by hand (M177). When HiCoach wins a dispute after that, HiCoach does.
+  # Staff said that the coach pays what was given back by hand (M177). That stands when HiCoach wins a dispute after it (M234).
   def coach_pays_by_hand?(about)
-    f = @facts[:by_hand][about.id] or return false
-    f[:pays] == "coach" && !@facts[:won][f[:intent]]&.>=(f[:at])
+    @facts[:by_hand][about.id]&.dig(:pays) == "coach"
   end
 
   def settled?(l) = !@bank.just_lost?(now) && l.updated_at < now - 40.minutes && @outage_ends < now - 1.hour && (l.cancellation.nil? || l.cancellation.cancelled_at < now - 40.minutes)
