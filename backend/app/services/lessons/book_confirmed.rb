@@ -135,7 +135,7 @@ module Lessons
     # Under the price of a lesson that can only be sent: what credit pays for once it is accepted (Lessons::Payment:
     # credit first, then the card, which always pays a distance charge).
     def self.sent_note(asked, balance, code)
-      return if %w[confirm_away confirm_unavailable].include?(code)
+      return if code == "confirm_unavailable"
 
       name = Copy.first_name(asked.payer.name)
       credit = "#{name}'s #{asked.sport.name.downcase} credit"
@@ -161,9 +161,9 @@ module Lessons
       if asked.student_picks then [ "confirm_place", Copy.refusal("confirm_place") ]
       elsif asked.quote.cents.positive? then [ "confirm_distance", Copy.refusal("confirm_distance") ]
       elsif asked.starts_at < now + NOTICE then [ "confirm_notice", Copy.refusal("confirm_notice") ]
-      elsif StudentHolidays.away_ids([ asked.learner.id ], coach, day).any?
-        [ "confirm_away", "#{Copy.first_name(asked.learner.name).upcase_first} is away on #{Copy.day(asked.starts_at)}, so this lesson can't be booked as confirmed." ]
-      elsif BookingStop.stopped?(asked.payer) || (Payments.on? && UnpaidCharge.owing_by?(asked.payer))
+      # One sentence for the three: the coach isn't told which, nor that the student is away.
+      elsif StudentHolidays.away_ids([ asked.learner.id ], coach, day).any? || BookingStop.stopped?(asked.payer) ||
+          (Payments.on? && UnpaidCharge.owing_by?(asked.payer))
         [ "confirm_unavailable", "This lesson can't be booked as confirmed for #{name} right now. #{LINK}" ]
       elsif (left = credit(coach, asked, now).minutes) < asked.minutes
         has = left.zero? ? "no #{asked.sport.name.downcase} credit with you" : "#{Copy.duration(left)} of #{asked.sport.name.downcase} credit left"
