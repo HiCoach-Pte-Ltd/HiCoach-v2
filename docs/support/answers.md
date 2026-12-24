@@ -198,7 +198,7 @@ this page only links to it. What to reply once you have looked in the panel is i
 - **They tap:** Home, Book.
 - **You look first:** "Credit and cards" on their page. "Extend" gives more time, up to 4 weeks for illness or a coach who was away. More than that, or another reason, is Joshua's to give. It can't be undone, and doesn't work once the credit has ended.
 - **Good to know:** 14 days before the last day HiCoach tells them once, in the app and on the phone, how many hours aren't booked yet. Credit that has fewer days left when it comes is told of within the hour, but only from 10 am to 8 pm. After "Extend" they are told again before the new last day.
-- **Waits for Joshua:** money back for unused hours.
+- **Never promise:** money back for unused hours. The rule is that credit can't be refunded. If they insist, ask Joshua.
 
 ### 24. Why was my lesson cancelled?
 
