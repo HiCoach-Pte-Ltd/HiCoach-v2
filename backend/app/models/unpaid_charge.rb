@@ -33,6 +33,8 @@ class UnpaidCharge < ApplicationRecord
   CREDIT = "credit".freeze
   PACKAGE_DISPUTED = "package_disputed".freeze
   NO_CARD = "no_card".freeze
+  # The lesson was made longer while the student was approving its payment, so part of it was taken (Payments::TakenEarly.pay_part).
+  MADE_LONGER = "made_longer".freeze
   # What #why says of a card that was refused, whatever Airwallex's word for it.
   DECLINED = "your card was declined".freeze
 
@@ -74,6 +76,7 @@ class UnpaidCharge < ApplicationRecord
     when PACKAGE_DISPUTED then "your bank took back the payment for #{package_purchase&.card_payment_id ? 'it' : 'the package'}"
     when "needs_approval" then "your bank wanted you to approve the payment"
     when NO_CARD then "there was no card to charge"
+    when MADE_LONGER then "the lesson was made longer after your payment"
     # Not charged while the account was switched off (SwitchedOff.cover). It doesn't say so: the payer
     # was told by staff, and the card wasn't refused.
     when SwitchedOff::REASON then "it wasn't charged at the time"
