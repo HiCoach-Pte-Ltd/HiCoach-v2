@@ -38,12 +38,24 @@ module Credits
 
     # What a booked lesson reserves from the payer's credit: its length, or nothing for a free lesson,
     # a booking that asks for a group class (classes are paid by card), or a lesson the old app took the money for.
-    # One whose money has been taken already: what that money doesn't pay for.
-    def self.wanted_minutes(lesson)
+    # One whose money has been taken already: what that money doesn't pay for. One a promo code pays the rest of: what it
+    # has (held).
+    def self.wanted_minutes(lesson, held: lesson.reserved_credit_minutes)
       return 0 if Cancellations::Rules.free?(lesson) || lesson.for_class? || lesson.paid_in_old_app
 
       taken = Payments::TakenEarly.waiting(lesson) if lesson.persisted?
-      taken ? Payments::TakenEarly.credit_beside(taken, lesson, now: Time.current) : lesson.duration_minutes
+      return Payments::TakenEarly.credit_beside(taken, lesson, now: Time.current) if taken
+
+      code_pays_the_rest?(lesson, held) ? held : lesson.duration_minutes
+    end
+
+    # Whether a promo code already takes off all that `held` minutes of credit leave of the lesson: credit that comes
+    # later is then for the payer's other lessons (spec, "Promo codes"). A lesson being made takes the credit there is,
+    # as the booking page says: the code takes off what is left after it.
+    def self.code_pays_the_rest?(lesson, held)
+      return false if lesson.promo_code_id.nil? || lesson.new_record? || lesson.previously_new_record? || held >= lesson.duration_minutes
+
+      Lessons::Payment.new(lesson, now: Time.current, credit: held).then { _1.card_lesson_cents.zero? && _1.promo_off_cents.positive? }
     end
 
     # What a lesson that is booked would hold once `call` has run, with credit the payer got since. Nothing is written.
@@ -53,7 +65,7 @@ module Credits
 
       free = Credits.open_batches(payer_id: lesson.payer_id, coach_profile_id: lesson.coach_profile_id, sport_id: lesson.sport_id, now: now)
                     .reject { _1.lesson_id == lesson.id }.sum(&:left_minutes)
-      [ wanted_minutes(lesson), (uses.reject(&:returned?) + back_with(uses, kept(lesson), now: now)).sum(&:minutes) + free ].min
+      [ wanted_minutes(lesson, held: uses.sum(&:minutes)), (uses.reject(&:returned?) + back_with(uses, kept(lesson), now: now)).sum(&:minutes) + free ].min
     end
 
     # Whether the credit the lesson held went back to its batches: cancelled free, or declined. The lesson keeps its
@@ -118,7 +130,9 @@ module Credits
         bought = uses.filter_map { Packages::Kept.purchase_id(_1.credit_batch) }.uniq
         given_for = uses.filter_map { _1.credit_batch.lesson_id }.uniq
         case state
-        when :booked then reserve
+        when :booked
+          reserve
+          PromoCodes::Uses.settle(@lesson, now: @now)
         when :used then uses.select(&:reserved?).each { use!(_1) }
         when :back then uses.select(&:reserved?).each { give_up(_1) }
         end
@@ -200,9 +214,9 @@ module Credits
 
       # Credit that went back while the lesson was cancelled is reserved afresh, if it is still there.
       take_again
+      wanted = self.class.wanted_minutes(@lesson, held: uses.sum(&:minutes))
       uses.select(&:returned?).each(&:destroy!)
       uses.reject!(&:destroyed?)
-      wanted = self.class.wanted_minutes(@lesson)
       held = uses.sum(&:minutes)
       held -= let_go(held - wanted) if held > wanted
       held += take(wanted - held) if held < wanted

@@ -1158,6 +1158,14 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal paid_and_earned.last, Coach::LessonWorth.new([ lesson ]).cents(lesson)
   end
 
+  test "made longer with a promo code, and later credit pays for the second hour: the code took S$10 off the first, so its use stays" do
+    code = PromoCode.create!(code: "SUMMER10", coach_profile: daniel, amount_off_cents: 1000)
+    code.uses.create!(user: sarah, lesson: lesson(promo_code: code))
+    taken_after(minutes: 120)
+    Credits::TopUp.call(give_credit(sarah, 60))
+    assert_equal [ 120, 0, 1 ], [ lesson.reload.reserved_credit_minutes, Lessons::Payment.new(lesson, now: Time.current).card_cents, code.uses.counted.count ]
+  end
+
   test "made longer with a percentage of the coach's: it comes off both hours, as if the card had paid them together" do
     lesson(promo_code: PromoCode.create!(code: "HALF", coach_profile: daniel, percent_off: 50))
     taken_after(minutes: 120)
