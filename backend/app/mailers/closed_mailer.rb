@@ -10,5 +10,5 @@ class ClosedMailer < ApplicationMailer
 
   private
 
-  def stop_for_a_shut_account = nil
+  def to_shut_account? = false
 end
