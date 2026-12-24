@@ -90,7 +90,7 @@ module Admin
     # Why these figures can't be used yet; empty when they can.
     def warnings
       [ ("#{missing.sum(&:cents).then { Copy.money(_1) }} that moved isn't counted yet, in this month or another. HiCoach adds it by itself in the morning. Don't use these figures before that, and tell Joshua if this still shows tomorrow." if missing.any?),
-        ("The three parts differ by #{format('S$%.2f', unexplained_cents / 100.0)}. Don't use these figures yet: tell Joshua." unless unexplained_cents.zero?) ].compact
+        ("The three parts differ by #{Copy.money(unexplained_cents.abs)}. Don't use these figures yet: tell Joshua." unless unexplained_cents.zero?) ].compact
     end
 
     # shortcut: every cell is in quotes by hand; use a library if a cell ever holds a line break.

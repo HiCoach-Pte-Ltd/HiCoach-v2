@@ -43,4 +43,13 @@ class AdminMonthTest < ActionDispatch::IntegrationTest
     assert_match(/filename="hicoach-2026-10.csv"/, response.headers["Content-Disposition"])
     assert_includes response.body, %("2026-10","What moved at Airwallex","Students paid","700.00")
   end
+
+  test "figures that can't be used yet say so before the file and the figures" do
+    sign_in_approver
+    missing = [ MoneyMove::Missing.new("CardPayment", SecureRandom.uuid, 8000) ]
+    MoneyMove.stub(:missing, missing) { get admin_month_path }
+    warning = response.body.index("S$80 that moved isn&#39;t counted yet")
+    assert_operator warning, :<, response.body.index("Download the file")
+    assert_no_match(/agree to the cent/, response.body)
+  end
 end

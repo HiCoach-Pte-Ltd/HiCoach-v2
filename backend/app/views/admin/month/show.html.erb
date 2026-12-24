@@ -11,6 +11,9 @@
   <% if @earlier %><%= link_to "← #{@earlier.strftime("%B %Y")}", admin_month_path(month: @earlier.strftime("%Y-%m")) %><% end %>
   <% if @later %><%= link_to "#{@later.strftime("%B %Y")} →", admin_month_path(month: @later.strftime("%Y-%m")) %><% end %>
 </p>
+<% @figures.warnings.each do |line| %>
+  <p class="admin-flash admin-flash-error" role="alert"><%= line %></p>
+<% end %>
 <p><%= link_to "Download the file (CSV)", admin_month_path(format: :csv, month: @figures.month.strftime("%Y-%m")), class: "admin-button admin-button-secondary" %></p>
 
 <% totals = [ [ "Left for HiCoach", @figures.own_cents ], [ "More or less at Airwallex", @figures.moved_cents ], [ "Held for others in all", @figures.held_cents ] ] %>
@@ -34,9 +37,5 @@
 <% end %>
 <% if @figures.right? %>
   <p class="admin-hint">The three parts agree to the cent.</p>
-<% else %>
-  <% @figures.warnings.each do |line| %>
-    <p class="admin-flash admin-flash-error" role="alert"><%= line %></p>
-  <% end %>
 <% end %>
 <% end %>
