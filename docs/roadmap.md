@@ -436,6 +436,9 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
   98. Q69: take out what is left of monthly payments for classes? Recommended: yes, after the opening.
   99. M231 (money): the whole hour went back as credit: may staff still give back the S$10 distance charge?
       Recommended: yes, staff decide.
+  100. M232 (money): the rain credit is used and the lesson was never paid: may staff let go of the part that the used credit doesn't cover?
+      Recommended: yes, staff decide.
+  101. Q71: may Claude fetch Apple's own logo for "Continue with Apple" from Apple's address? Recommended: yes.
 - The booking and payment sweep (22 Dec 2026). Each is built on the cautious side or left as it was.
   1. Answered: owed. A late cancellation whose card says no. Lisa cancels a S$80 lesson 3 hours before it, nothing was
      held, and her
