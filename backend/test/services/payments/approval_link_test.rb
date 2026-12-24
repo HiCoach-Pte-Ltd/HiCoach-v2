@@ -41,8 +41,8 @@ class PaymentsApprovalLinkTest < ActiveSupport::TestCase
     end
   end
 
-  # Her payment has no id at Airwallex yet, so there was nothing there to cancel. A screen that opened after that took S$80
-  # that nobody heard of.
+  # Her payment has no id at Airwallex yet, so there was nothing there to cancel. Money taken on a screen
+  # that opened after that paid for nothing.
   test "Sarah accepts the lesson as Lisa's bank screen is being opened: the screen never opens, and its payment is cancelled" do
     with_payments do |fake|
       lesson = lesson_for({ new: true })

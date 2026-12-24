@@ -185,7 +185,7 @@ module Payments
       setup = Payments.gateway.start_payment(customer_id: @user.airwallex_customer_id, amount_cents: cents,
                                              order_id: "#{noun}-#{payment.id}")
       # Let go while Airwallex made it, when it had nothing there to cancel (somebody else accepted the same lesson link, or
-      # this page was opened again). Its screen never opens: money taken for it would pay for nothing, and nobody would know.
+      # the button was pressed again). Its screen never opens: money taken for it would pay for nothing.
       open = payment.with_lock { payment.update!(intent_id: setup.intent_id) && payment.status == "needs_action" }
       unless open
         Payments.gateway.release(setup.intent_id)
