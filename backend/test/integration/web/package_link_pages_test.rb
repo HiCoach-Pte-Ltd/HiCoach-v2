@@ -833,6 +833,34 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "her booked lessons use all of the package: Renew automatically starts off, and stays as she sets it" do
+    give_card(lisa)
+    @package.update!(hours: 2, price_cents: 15_000)
+    Lesson.where(payer: lisa).update_all(status: "cancelled")
+    CreditBatch.where(payer: lisa).update_all(expires_on: Date.new(2026, 12, 1))
+    ticked = -> { css_select("#buy input[type=checkbox][name=auto_renew]").sole.key?("checked") }
+    with_payments do |fake|
+      at_sample_time do
+        sign_in
+        get path
+        assert ticked.call, "nothing uses all of it"
+
+        2.times { |week| chloes_lesson(t("2026-12-16 16:00") + week.weeks) }
+        get path
+        assert_not ticked.call
+        assert_select "#buy p.web-money", text: /\AWith "Renew automatically" on, it renews at once: another S\$150 is taken from your card/
+        # On, and a code is tried or the card changed: still on.
+        post "#{path}/promo", params: { promo_typed: "", auto_renew: "1" }
+        follow_redirect!
+        assert ticked.call
+
+        get path
+        perform_enqueued_jobs(only: RenewPackageJob) { post "#{path}/buy", params: { auto_renew: "0", shown_cents: 15_000 } }
+        assert_equal [ 15_000 ], fake.captured.map(&:last)
+      end
+    end
+  end
+
   test "a package that is renewing for her can't be bought by hand meanwhile, and the page says so in place of the button" do
     give_card(lisa)
     with_payments do |fake|
