@@ -1457,7 +1457,7 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal [ 1000 ], @bank.held.map(&:last)
   end
 
-  test "a place in a class has no credit to give back, so nothing is decided: it isn't recorded, and staff are told" do
+  test "a place in a class has no credit to give back: staff are told, and the money goes back to her card once she gives the place up" do
     CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
     params = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang Tennis Centre", capacity: 2,
                min_students: 2, title: "Clinic", rates: [ { students: 2, hourly_rate_cents: 6000 } ] }
@@ -1473,14 +1473,14 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_left_over place.card_payments.sole.amount_cents, "nothing was owed for it: the money was only to be held"
     assert_empty batches
 
-    # She gives the place up. Airwallex can't let go what it has taken, so it isn't asked every 5 minutes, now or once settled.
+    # She gives the place up. Airwallex can't let go what it has taken, so it isn't asked to: all of it is sent back, once (M127).
     GroupClasses::Leave.new(group_class.reload, sarah, learner_id: place.learner_id, scope: "this_class", now: Time.current).call
     asked = 0
     @bank.define_singleton_method(:release) { |id| (asked += 1) && super(id) }
-    ClassPaymentsJob.perform_now
-    LeftOverPayment.sole.update!(settled_at: Time.current)
-    ClassPaymentsJob.perform_now
-    assert_equal [ 0, "needs_action" ], [ asked, place.card_payments.sole.status ]
+    2.times { ClassPaymentsJob.perform_now }
+    assert_equal [ 0, "returned" ], [ asked, place.card_payments.sole.status ]
+    assert_equal [ place.card_payments.sole.amount_cents ], CardRefund.pluck(:amount_cents)
+    assert_empty batches
   end
 end
 
