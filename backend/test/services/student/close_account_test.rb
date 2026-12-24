@@ -55,6 +55,21 @@ module Student
 
     # --- The screen -----------------------------------------------------------------------------
 
+    test "money is owed back for a month of a class only while its refund hasn't gone through" do
+      CoachSport.find_or_create_by!(coach_profile: daniel, sport: tennis) { _1.hourly_rate_cents = 8000 }
+      asked = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang", capacity: 2, min_students: 1, title: "Clinic",
+                repeats: true, rates: [ 1, 2 ].map { { students: _1, hourly_rate_cents: 6000 } } }
+      weekly = GroupClasses::Create.new(daniel, ActionController::Parameters.new(asked), now: now).call.group_class_series
+      month = ClassMonth.create!(group_class_series: weekly, learner: learners(:sarah_koh), payer: sarah, month: Date.new(2027, 1, 1),
+                                 joining: false, value_cents: 18_000, amount_cents: 18_000, status: "paid", paid_at: now, intent_id: "int_m")
+      owed = -> { Student::CloseAccount.to_be_paid(User.where(id: sarah.id)) }
+      assert_empty owed.()
+      refund = CardRefund.create!(class_month: month, amount_cents: 6000, status: "failed")
+      assert_equal [ sarah.id ], owed.()
+      refund.update!(status: "done", airwallex_id: "rfd_m")
+      assert_empty owed.()
+    end
+
     test "the screen names only what the login has: number, Google or Apple, password, calendar connection" do
       deleted = -> { closing.call.dig(:does, :lines).grep(/deleted at once/) }
       sarah.update!(whatsapp_number: nil)
