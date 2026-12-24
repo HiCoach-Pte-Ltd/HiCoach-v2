@@ -8,6 +8,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/format/sg_format.dart';
+import '../../core/widgets/label_and_value.dart';
 import '../../core/widgets/pressable.dart';
 import 'earnings_screen.dart';
 import 'figure_bar.dart';
@@ -181,7 +182,7 @@ class _Bars extends StatelessWidget {
       children: [
         for (final (i, m) in months.indexed)
           Expanded(
-            child: Semantics(
+            child: HcTapSemantics(
               container: true,
               button: true,
               selected: picked == i,
@@ -273,18 +274,14 @@ class _ReasonRow extends StatelessWidget {
             color: picked || pressed ? c.emerald50 : null,
             borderRadius: radius,
           ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  reason.label,
-                  style: (picked ? HiCoachText.labelStrong : HiCoachText.label)
-                      .copyWith(color: c.ink),
-                ),
-              ),
-              const SizedBox(width: HiCoachShape.space12),
-              EarningsNumber(reason.line),
-            ],
+          child: HcLabelAndValue(
+            oneStop: false,
+            label: Text(
+              reason.label,
+              style: (picked ? HiCoachText.labelStrong : HiCoachText.label)
+                  .copyWith(color: c.ink),
+            ),
+            value: EarningsNumber(reason.line),
           ),
         ),
       ),
@@ -316,26 +313,22 @@ class _LessonRow extends StatelessWidget {
             color: pressed ? c.emerald50 : null,
             border: Border(top: BorderSide(color: c.line)),
           ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      lesson.learnerName,
-                      style: HiCoachText.labelStrong.copyWith(color: c.ink),
-                    ),
-                    Text(
-                      '${lesson.when} · ${lesson.reason}',
-                      style: HiCoachText.caption.copyWith(color: c.grey),
-                    ),
-                  ],
+          child: HcLabelAndValue(
+            oneStop: false,
+            label: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  lesson.learnerName,
+                  style: HiCoachText.labelStrong.copyWith(color: c.ink),
                 ),
-              ),
-              const SizedBox(width: HiCoachShape.space12),
-              EarningsNumber(lesson.line),
-            ],
+                Text(
+                  '${lesson.when} · ${lesson.reason}',
+                  style: HiCoachText.caption.copyWith(color: c.grey),
+                ),
+              ],
+            ),
+            value: EarningsNumber(lesson.line),
           ),
         ),
       ),

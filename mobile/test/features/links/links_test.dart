@@ -3,13 +3,16 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/core/widgets/refusal.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/core/widgets/avatar.dart';
 import 'package:hi_coach/core/widgets/hc_text_field.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:hi_coach/core/widgets/segmented_control.dart';
+import 'package:hi_coach/core/widgets/typed_text.dart';
 import 'package:hi_coach/features/links/link_models.dart';
 import 'package:hi_coach/features/links/link_times.dart';
 
@@ -457,6 +460,50 @@ void main() {
       expect(find.text('Waiting for Lisa Moh to confirm'), findsOneWidget);
     });
 
+    testPhone('a link whose answer is lost is made once, and opens Share the '
+        'link', (t) async {
+      // Another link already waits at the same time: it isn't this one.
+      final waiting = {
+        ...(readExample('coach_schedule')! as Map)['lessons'][0] as Map,
+        'id': 'older',
+        'starts_at': '2026-12-13T09:00:00+08:00',
+        'ends_at': '2026-12-13T10:00:00+08:00',
+        'status': 'waiting_for_student',
+      };
+      var lessons = <Object?>[waiting];
+      final app = await open(
+        t,
+        linksApp(
+          reply: (o) {
+            if (o.path == '/api/v1/coach/schedule' &&
+                o.queryParameters['from'] == '2026-12-13') {
+              return jsonReply(200, {
+                ...readExample('coach_schedule')! as Map<String, dynamic>,
+                'lessons': lessons,
+              });
+            }
+            if (o.method == 'POST' && o.path.endsWith('lesson_links')) {
+              lessons = [
+                waiting,
+                {...waiting, 'id': lessonId},
+              ];
+              return noAnswer(o);
+            }
+            return null;
+          },
+        ),
+        Routes.lessonLink,
+      );
+      await tapText(t, 'Lisa Moh');
+      await typeIn(t, 'Place', 'Condo court');
+      await tapText(t, 'Send lesson link');
+      expect(
+        app.requestsTo('POST', '/api/v1/coach/lesson_links'),
+        hasLength(1),
+      );
+      expect(find.text("Chloe's serve with Daniel Reyes"), findsOneWidget);
+    });
+
     testPhone('a taken time shows why and the link cannot be sent', (t) async {
       await open(
         t,
@@ -833,6 +880,37 @@ void main() {
       );
     });
 
+    testPhone('without a start for the trips there is a way to pick one', (
+      t,
+    ) async {
+      final app = await open(
+        t,
+        linksApp(
+          reply: (o) => switch ((o.method, o.path)) {
+            ('GET', '/api/v1/coach/lesson_links/check') => jsonReply(200, {
+              ...checkJson(),
+              'price_line': 'No distance charge: pick where your trips start.',
+              'price_line_opens': 'trips_start',
+            }),
+            ('GET', '/api/v1/coach/settings') => jsonReply(
+              200,
+              readExample('coach_settings'),
+            ),
+            _ => null,
+          },
+        ),
+        Routes.lessonLink,
+      );
+      int checks() =>
+          app.requestsTo('GET', '/api/v1/coach/lesson_links/check').length;
+      final before = checks();
+      await tapText(t, 'Pick where your trips start');
+      expect(find.text('Distance surcharges'), findsWidgets);
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      expect(checks(), greaterThan(before));
+    });
+
     testPhone('a rate for this link only is checked and sent', (t) async {
       final app = await open(t, linksApp(), Routes.lessonLink);
       expect(find.text('80'), findsOneWidget);
@@ -1166,11 +1244,11 @@ void main() {
             : null,
       );
       await open(t, app, Routes.lessonLink);
-      expect(find.text('No student with that name.'), findsNothing);
+      expect(find.text('No student or parent with that name.'), findsNothing);
       await t.enterText(find.byType(TextField).first, 'zoe');
       await t.pump(const Duration(milliseconds: 400));
       await t.pumpAndSettle();
-      expect(find.text('No student with that name.'), findsOneWidget);
+      expect(find.text('No student or parent with that name.'), findsOneWidget);
       expect(find.text('New student'), findsOneWidget);
       // Someone only invited isn't on the list: the coach reads where to go.
       expect(find.textContaining('even if you invited them'), findsOneWidget);
@@ -1185,7 +1263,7 @@ void main() {
             : null,
       );
       await open(t, app, Routes.lessonLink);
-      expect(find.text('No student with that name.'), findsNothing);
+      expect(find.text('No student or parent with that name.'), findsNothing);
       expect(find.text('New student'), findsOneWidget);
     });
 
@@ -1308,6 +1386,97 @@ void main() {
       expect(find.text('Serve practice'), findsOneWidget);
     });
 
+    testPhone('a note rewritten since on another phone is shown under what was '
+        'typed, and only then replaced', (t) async {
+      final lesson =
+          deepCopy(readExample('coach_lesson')) as Map<String, dynamic>;
+      lesson['edit'] = {
+        'scopes': ['this_lesson'],
+      };
+      (lesson['notes'] as Map<String, dynamic>)['for_student'] = 'Bring balls';
+      final app = await open(
+        t,
+        linksApp(
+          lesson: lesson,
+          reply: (o) => o.method != 'PATCH'
+              ? null
+              : ((o.data as Map)['shown'] as Map)['note_for_student'] ==
+                    'Bring water'
+              ? jsonReply(200, lesson)
+              : jsonReply(409, {
+                  'error': {
+                    'code': 'note_changed',
+                    'message': 'changed since',
+                    'notes': {'note_for_student': 'Bring water'},
+                  },
+                }),
+        ),
+        Routes.lesson(lessonId),
+      );
+      await tapText(t, 'Edit details');
+      await t.enterText(
+        find.widgetWithText(TextField, 'Bring balls'),
+        'Bring a hat',
+      );
+      await tapText(t, 'Save');
+      expect(find.text('Bring a hat'), findsOneWidget);
+      expect(find.text('Bring water'), findsOneWidget);
+      expect(find.byType(HcNoteNow), findsOneWidget);
+
+      await tapText(t, 'Save');
+      expect(
+        app.requestsTo('PATCH', '/api/v1/coach/lessons/$lessonId'),
+        hasLength(2),
+      );
+      expect(find.byType(HcNoteNow), findsNothing);
+      expect(find.text('Go back'), findsNothing);
+    });
+
+    // First week in the browser, 24 Dec 2026: Esc, a press beside the sheet
+    // and the browser's Back threw away what was typed.
+    testPhone('closing it, or its page, with words typed asks first', (
+      t,
+    ) async {
+      final lesson =
+          deepCopy(readExample('coach_lesson')) as Map<String, dynamic>;
+      lesson['edit'] = {
+        'scopes': ['this_lesson'],
+      };
+      final app = await open(
+        t,
+        linksApp(lesson: lesson),
+        Routes.lesson(lessonId),
+      );
+      await tapText(t, 'Edit details');
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await t.pumpAndSettle();
+      expect(find.text('Save'), findsNothing);
+
+      await tapText(t, 'Edit details');
+      await typeIn(t, 'Title', 'Serve practice');
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await t.pumpAndSettle();
+      expect(find.text('Leave without saving?'), findsOneWidget);
+      await tapText(t, 'Keep writing');
+      expect(find.text('Serve practice'), findsOneWidget);
+
+      // The browser's Back: its address changes first.
+      final shown = TypedText.address;
+      TypedText.address = () => Routes.schedule;
+      addTearDown(() => TypedText.address = shown);
+      app.container.read(routerProvider).go(Routes.schedule);
+      await t.pumpAndSettle();
+      expect(find.text('Leave without saving?'), findsOneWidget);
+      await tapText(t, 'Keep writing');
+      expect(find.text('Serve practice'), findsOneWidget);
+      TypedText.address = shown;
+
+      await tapText(t, 'Go back');
+      await tapText(t, 'Leave');
+      expect(find.text('Save'), findsNothing);
+      expect(find.text('Edit details'), findsOneWidget);
+    });
+
     testPhone('a link for a new student says "the student", not "New"', (
       t,
     ) async {
@@ -1378,6 +1547,7 @@ void main() {
       expect(sentBody(app, 'PATCH', '/api/v1/coach/lessons/$lessonId'), {
         'scope': 'this_lesson',
         'private_note': 'Gate code 4821',
+        'shown': {'private_note': (lesson['notes'] as Map)['private'] ?? ''},
       });
       expect(find.text('test message for not_editable'), findsOneWidget);
     });
@@ -1436,6 +1606,17 @@ void main() {
       expect(find.text('hicoach.app/daniel-reyes'), findsOneWidget);
       expect(find.text(line), findsNothing);
       expect(find.text('Set your hours'), findsNothing);
+    });
+
+    testPhone('Done asks before a half-typed student is lost', (t) async {
+      await open(t, linksApp(), Routes.invite);
+      await typeIn(t, 'Name', 'Ann Lee');
+      await tapText(t, 'Done');
+      await tapText(t, 'Keep writing');
+      expect(find.text('Ann Lee'), findsOneWidget);
+      await tapText(t, 'Done');
+      await tapText(t, 'Leave');
+      expect(find.text('Ann Lee'), findsNothing);
     });
 
     testPhone('Send on WhatsApp opens the chat and marks it sent', (t) async {
@@ -1559,6 +1740,41 @@ void main() {
       expect(find.text('test message for invite_mobile'), findsNothing);
     });
 
+    testPhone('a student whose answer is lost is added once', (t) async {
+      var added = false;
+      final app = await open(
+        t,
+        linksApp(
+          reply: (o) {
+            if (!o.path.endsWith('invited_students')) return null;
+            if (o.method == 'POST') {
+              added = true;
+              return noAnswer(o);
+            }
+            final json = inviteJson();
+            final marcus = (json['students'] as List).single as Map;
+            return jsonReply(200, {
+              ...json,
+              'students': [
+                marcus,
+                if (added) {...marcus, 'id': 's2', 'name': 'Ann Lee'},
+              ],
+            });
+          },
+        ),
+        Routes.invite,
+      );
+      await typeIn(t, 'Name', 'Ann Lee');
+      await typeIn(t, 'Mobile', '9876 5432');
+      await tapText(t, 'Add student');
+      expect(
+        app.requestsTo('POST', '/api/v1/coach/invited_students'),
+        hasLength(1),
+      );
+      expect(find.text('Ann Lee'), findsOneWidget);
+      expect(boxText(t, 'Name'), isEmpty);
+    });
+
     testPhone('Add from contacts adds each one picked', (t) async {
       final app = await open(
         t,
@@ -1604,6 +1820,30 @@ void main() {
       );
       expect(find.text('Marcus Tan'), findsNothing);
       expect(find.text('Ready to invite'), findsNothing);
+    });
+
+    testPhone('one removed with the answer lost leaves the list on the next '
+        'press', (t) async {
+      var removed = false;
+      await open(
+        t,
+        linksApp(
+          reply: (o) {
+            if (o.method != 'DELETE') return null;
+            if (removed) return errorReply(404, 'invite_not_found');
+            removed = true;
+            return noAnswer(o);
+          },
+        ),
+        Routes.invite,
+      );
+      await t.tap(find.byTooltip('Remove Marcus Tan'));
+      await t.pumpAndSettle();
+      expect(find.text('Marcus Tan'), findsOneWidget);
+      await t.tap(find.byTooltip('Remove Marcus Tan'));
+      await t.pumpAndSettle();
+      expect(find.text('Marcus Tan'), findsNothing);
+      expect(find.text('test message for invite_not_found'), findsNothing);
     });
   });
 

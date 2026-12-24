@@ -101,7 +101,6 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final key = (id: widget.id, scope: _scope);
     ref.listen(cancelSheetProvider(key), (_, next) {
       if (next.error case ApiError(status: 404, :final message)) {
@@ -131,13 +130,23 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
                 onRetry: () => ref.invalidate(cancelSheetProvider(key)),
               )
             else if (sheet.asksScope)
-              ..._scopeStep(context, sheet)
+              // Large text can make it taller than the phone.
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: HiCoachShape.space16,
+                    children: _scopeStep(context, sheet),
+                  ),
+                ),
+              )
             else
               Flexible(child: _costStep(context, sheet)),
             if (sheet != null && !state.isLoading)
               TextButton(
-                onPressed: _sending ? null : () => Navigator.of(context).pop(),
-                style: TextButton.styleFrom(foregroundColor: c.ink),
+                onPressed: _sending
+                    ? null
+                    : () => Navigator.of(context).maybePop(),
                 child: Text(sheet.keepLabel),
               ),
           ],
@@ -154,12 +163,12 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
       if (i == 0)
         FilledButton(
           onPressed: () => setState(() => _scope = choice.scope),
-          child: Text(choice.label),
+          child: Text(choice.label, textAlign: TextAlign.center),
         )
       else
         OutlinedButton(
           onPressed: () => setState(() => _scope = choice.scope),
-          child: Text(choice.label),
+          child: Text(choice.label, textAlign: TextAlign.center),
         ),
   ];
 

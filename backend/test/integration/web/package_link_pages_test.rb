@@ -53,7 +53,7 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
       sign_in
       post "#{path}/buy"
       get path
-      assert_includes response.body, "You now have 8 h of tennis credit, expires 11 Dec 2027. Another 5 h is kept for your coming lessons."
+      assert_includes response.body, "You now have 8 h of tennis credit. It expires on 11 Dec 2027. Another 5 h is kept for your coming lessons."
     end
   end
 
@@ -101,7 +101,7 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
       assert_redirected_to path
       get path
       assert_includes response.body, "Your package is bought"
-      assert_includes response.body, "Daniel has been told. You now have 10 h of tennis credit, expires 11 Dec 2027."
+      assert_includes response.body, "Daniel has been told. You now have 10 h of tennis credit. It expires on 11 Dec 2027."
       assert_includes response.body, %(href="/#{coach.slug}")
 
       # Sent again (a second click): the page she bought it on, with nothing refused.
@@ -495,6 +495,8 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
       assert_includes response.body, "This link is for another account"
       assert_includes response.body, "Sign out"
       assert_not_includes response.body, "Get this package"
+      # Nothing of the package (spec, "Buying a package link in the app", 16 Dec 2026); signed out, who it's for may read it.
+      assert_no_match(/S\$|hours of|Use it by/, css_select("main").text)
 
       post "#{path}/buy"
       assert_equal Copy.refusal("link_other_account"), flash[:buy_error]
@@ -644,7 +646,8 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
         first.credit_batch.update!(minutes: 60)
         sign_in
         get path
-        line = "You already have this package, and it renews automatically. It is down to its last hour: once that is booked, S$955 is taken from your card."
+        line = "You already have this package, and it renews automatically. It is down to its last hour: once that is booked, S$955 is taken from your card. " \
+               "Your weekly lesson can book it by itself, as soon as Sun 13 Dec."
         assert_select "#buy p.web-money", text: line, count: 1
         assert_operator response.body.index("You already have this package"), :<, response.body.index('id="paynow-start"')
         assert_operator response.body.index("You already have this package"), :<, response.body.index('id="buy-pay"')
@@ -766,6 +769,20 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
       assert_select "h1", "Your package is bought"
       assert_select "main a[href='/daniel-reyes']", 0
       assert_select "main a[href='/home']", "Your lessons"
+    end
+  end
+  test "Daniel, opening a package link of his that is bought or closed, isn't sent to sign in or to ask himself" do
+    users(:daniel).update!(password: "correct-horse", whatsapp_number: "+6591234567")
+    at_sample_time do
+      Packages::Buy.new(@link, lisa, now: Time.current, auto_renew: false).call
+      sign_in(users(:daniel))
+      get path
+      assert_includes css_select("main").text, "Your student bought it. Their credit is in your coach app."
+      assert_select ".web-detail .web-button", count: 0
+
+      get "/p/#{PackageLink.create!(coach_profile: coach, package: @link.package, cancelled_at: Time.current).display_code}"
+      assert_select "h1", "This link has closed"
+      assert_includes css_select("main").text, "Nobody can buy through it. You can send a new one from your coach app."
     end
   end
 end

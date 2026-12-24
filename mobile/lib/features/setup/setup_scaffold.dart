@@ -7,6 +7,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/widgets/page_band.dart';
+import '../../core/widgets/typed_text.dart';
 import 'setup_controller.dart';
 
 /// Leaves a set-up step: back to where the coach came from (the path or
@@ -69,7 +70,10 @@ class SetupStepScaffold extends ConsumerWidget {
                     ),
                   HcBandButton(
                     'Skip',
-                    onPressed: () => leaveSetupStep(context, skipped: true),
+                    onPressed: () => TypedText.of(context)?.leave(
+                      context,
+                      () => leaveSetupStep(context, skipped: true),
+                    ),
                   ),
                 ],
               ),
@@ -124,5 +128,7 @@ void setupStepSaved(BuildContext context, WidgetRef ref, String message) {
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(message)));
   }
-  if (ModalRoute.of(context)?.isActive ?? false) leaveSetupStep(context);
+  if (ModalRoute.of(context)?.isActive ?? false) {
+    leaveSaved(context, Routes.setup, false);
+  }
 }

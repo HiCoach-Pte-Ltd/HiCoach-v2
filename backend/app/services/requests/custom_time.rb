@@ -54,13 +54,12 @@ module Requests
       slots.nothing_on?(starts_at, ends_at) ? :free : :taken
     end
 
-    # Whether a time isn't inside one block of the coach's weekly hours. hours: the coach's
-    # WeeklyAvailability rows.
-    def self.outside_hours?(hours, starts_at, ends_at)
+    # Whether a time isn't inside one block of the coach's hours on that date.
+    def self.outside_hours?(coach_profile, starts_at, ends_at)
       from = starts_at.in_time_zone
       start_minute = from.hour * 60 + from.min
       end_minute = start_minute + ((ends_at - starts_at) / 60).round
-      hours.none? { _1.weekday == from.to_date.cwday && _1.start_minute <= start_minute && end_minute <= _1.end_minute }
+      coach_profile.hours_on(from.to_date).none? { |starts, ends| starts <= start_minute && end_minute <= ends }
     end
   end
 end

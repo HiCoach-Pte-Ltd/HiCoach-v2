@@ -117,6 +117,18 @@ class GroupClasses::OtherParentTest < ActiveSupport::TestCase
     end
   end
 
+  test "a holiday Lisa sets tells Tom of the week he pays for only" do
+    with_payments do
+      add_chloe(lisa)
+      give_up(lisa, week("2026-12-23"))
+      add_chloe(@tom, to: week("2026-12-23"), at: now + 1.hour)
+      set_at = now + 2.hours
+      travel_to(set_at) { StudentHolidays::Set.new(lisa, learners: [ chloe ], starts_on: Date.new(2026, 12, 21), ends_on: Date.new(2027, 1, 1), now: set_at).call }
+      note = Notification.find_by!(user: @tom, kind: "student_holiday_set")
+      assert_equal [ "2026-12-23T08:00:00+08:00" ], note.data["classes"].map { _1["starts_at"] }
+    end
+  end
+
   test "Tom gives up a place Lisa pays for: she is told once, and nobody is told of their own" do
     with_payments do
       add_chloe(lisa)

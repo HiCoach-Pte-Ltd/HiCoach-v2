@@ -80,19 +80,24 @@ class StudentLessonChangesApiTest < ActionDispatch::IntegrationTest
     assert_nil body.dig("lesson", "coach_request")
     assert_equal t("2026-12-13 09:00"), today.reload.starts_at
 
-    send_it(today, "requests/#{request.id}/accept", params: { starts_at: "2026-12-13T09:00:00+08:00" })
+    assert_same_when_sent_again
+    # Another time, or the other answer, is another choice.
+    send_it(today, "requests/#{request.id}/accept", params: { starts_at: "2026-12-13T10:00:00+08:00" })
+    assert_refused :conflict, "not_waiting"
+    send_it(today, "requests/#{request.id}/decline")
     assert_refused :conflict, "not_waiting"
     assert_equal t("2026-12-13 09:00"), today.reload.starts_at
   end
 
-  test "declining Daniel's request keeps the lesson; a second answer is refused" do
+  test "declining Daniel's request keeps the lesson; declined twice it answers the same, and accepting is then refused" do
     request = daniel_proposes(t("2026-12-13 09:00"))
     body = send_it(today, "requests/#{request.id}/decline")
     assert_response :ok
     assert_equal "The lesson stays at Sat 12 Dec, 11:00 am. Daniel has been told.", body["notice"]
     assert_equal "declined", request.reload.status
 
-    send_it(today, "requests/#{request.id}/decline")
+    assert_same_when_sent_again
+    send_it(today, "requests/#{request.id}/accept")
     assert_refused :conflict, "not_waiting"
   end
 
@@ -262,6 +267,7 @@ class StudentLessonChangesApiTest < ActionDispatch::IntegrationTest
     sheet = ask(dec_19, "move", params: { scope: "until" })
     assert_equal [ "Until when?", "Last lesson to move", "Continue" ], sheet.values_at("title", "until_label", "continue_label")
     assert sheet["until_choices"].any?
+    assert_not_includes sheet["until_choices"].pluck("value"), "2026-12-26", "a skipped week"
 
     sheet = ask(dec_19, "move", params: { scope: "this_lesson" })
     assert_matches_example "student_move.json", sheet
@@ -332,7 +338,8 @@ class StudentLessonChangesApiTest < ActionDispatch::IntegrationTest
     asked = lisa_asks
     body = send_it(asked, "take_back")
     assert_response :ok
-    assert_equal "You took your request back. Nothing is charged.", body["notice"]
+    assert_equal "Your request is taken back.", body["notice"]
+    assert_equal 1, body.to_json.scan("Nothing is charged").size, "the page under the notice says it"
     assert_equal "cancelled", asked.reload.status
 
     assert_equal body["notice"], send_it(asked, "take_back")["notice"], "a second tap answers as the first"

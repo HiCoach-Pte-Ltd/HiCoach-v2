@@ -52,6 +52,7 @@ class HcLessonCard extends StatelessWidget {
     this.onAskAboutRain,
     this.onOfferPackage,
     this.next = false,
+    this.underWay = false,
     this.quietWhenConfirmed = false,
   });
 
@@ -71,6 +72,9 @@ class HcLessonCard extends StatelessWidget {
   /// "Next" above the time.
   final bool next;
 
+  /// It has started: [next] then says "Now".
+  final bool underWay;
+
   /// Leaves out the "Confirmed" chip, so a list of mostly confirmed lessons
   /// shows a chip only where the status needs a look (as Week view does).
   /// The Emerald 50 time block still marks the lesson as confirmed.
@@ -82,7 +86,7 @@ class HcLessonCard extends StatelessWidget {
     final note = lesson.privateNote?.split('\n').first.trim();
     // The note from the student's previous lesson, when this one has none.
     final previous = lesson.privateNoteFrom != null;
-    final place = lesson.locationName;
+    final place = lesson.placeLine;
     final rain = lesson.rain;
     final ask = onAskAboutRain == null ? null : rain?.check?.ask;
     // A lesson weather stopped is still confirmed until its end time, but play
@@ -107,7 +111,8 @@ class HcLessonCard extends StatelessWidget {
       onTap: onTap,
       tapInBuilder: true,
       radius: BorderRadius.circular(HiCoachShape.radiusLg),
-      builder: (context, pressed) => Semantics(
+      builder: (context, pressed) => HcTapSemantics(
+        inBuilder: true,
         container: true,
         button: onTap != null,
         onTap: onTap,
@@ -141,6 +146,7 @@ class HcLessonCard extends StatelessWidget {
                   timeColor: timeColor,
                   lengthColor: lengthColor,
                   next: next,
+                  underWay: underWay,
                   above: large,
                 ),
                 // Flex 0 when stacked: under the time it takes its own height.
@@ -250,7 +256,7 @@ class _AskButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Semantics(
+    return HcTapSemantics(
       button: true,
       label: label,
       excludeSemantics: true,

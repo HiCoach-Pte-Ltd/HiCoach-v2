@@ -10,12 +10,14 @@ class NightImportTest < ActiveSupport::TestCase
   GCLOUD = <<~'SH'.freeze
     #!/usr/bin/env bash
     echo "$*" >> "$FAKE/calls"
+    if [ -n "${QUIETLY:-}" ] && [[ "$*" == "$QUIETLY"* ]]; then exit 1; fi
     case "$*" in
       "projects describe"*) echo 222 ;;
       "sql instances describe"*state*) echo RUNNABLE ;;
       "sql instances describe"*activationPolicy*) echo ALWAYS ;;
       "run worker-pools list"*) echo "${WORKERS:-[]}" ;;
       "run services describe"*) echo "the-image:abc" ;;
+      "run jobs executions list"*runningCount*) printf 'earlier-run\t\n%b' "${RUNNING:-}" ;;
       "run jobs executions list"*) echo "the-run" ;;
       "logging read"*) echo "What the job said" ;;
     esac
@@ -49,12 +51,30 @@ class NightImportTest < ActiveSupport::TestCase
     assert_match(/MONEY_ROWS=0\|PEOPLE=0\|SETTLED= /, calls)
   end
 
+  test "a step waits while another is still running at Google, before anything is asked, made or changed" do
+    said, well, calls = run_it("live import empty", RUNNING: 'the-other\t1\n')
+    assert_not well
+    assert_match(/STOPPED: A step is still running at Google \(the-other\)/, said)
+    assert_no_match(/jobs deploy|jobs execute|backups create/, calls)
+  end
+
+  test "a command of Google's that fails without a word doesn't leave a screen that just ends" do
+    said, well, = run_it("live import dry", QUIETLY: "projects describe hicoach-live --format")
+    assert_not well
+    assert_match(/STOPPED: this ended before it was done. Run the same command again/, said)
+    # A check that failed has said so itself.
+    said, well, = run_it("live import check", QUIETLY: "run jobs execute")
+    assert_not well
+    assert_match(/The step ended with an error/, said)
+    assert_no_match(/STOPPED/, said)
+  end
+
   test "nothing runs for a word it doesn't know, without the words typed, or with the jobs on" do
     [ run_it("live import empty rows=42 pepole=1"), run_it("live import write now"), run_it("live import write", typed: "yes"), run_it("live import"),
       run_it("live import dry", WORKERS: '[{"metadata": {"name": "hicoach-live-jobs"}}]') ].each do |said, well, calls|
       assert_not well, said
       assert_match(/STOPPED: /, said)
-      assert_no_match(/run jobs|backups create/, calls)
+      assert_no_match(/run jobs (deploy|execute)|backups create/, calls)
     end
   end
 end

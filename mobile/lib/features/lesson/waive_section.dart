@@ -91,11 +91,7 @@ class _WaiveSectionState extends State<WaiveSection> {
       if (e.status == 401) return;
       _failed(messenger, container, e.message);
     } on FormatException {
-      _failed(
-        messenger,
-        container,
-        'The server sent something the app does not understand.',
-      );
+      _failed(messenger, container, unreadableAnswer);
     }
   }
 
@@ -215,10 +211,7 @@ Future<void> showWaiveSheet(
             ),
             TextButton(
               onPressed: () => Navigator.of(sheet).pop(),
-              child: Text(
-                'Go back',
-                style: HiCoachText.bodyStrong.copyWith(color: sheet.colors.ink),
-              ),
+              child: const Text('Go back'),
             ),
           ],
         ),

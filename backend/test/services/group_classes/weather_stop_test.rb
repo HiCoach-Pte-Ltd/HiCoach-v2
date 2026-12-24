@@ -71,6 +71,20 @@ class GroupClasses::WeatherStopTest < ActiveSupport::TestCase
     assert_equal [ "This class has ended. Nobody joined." ], page.(t("2026-12-16 09:00")).first
   end
 
+  test "a class whose last student cancelled late doesn't say nobody joined, as that student pays" do
+    with_payments do
+      group_class = class_of_three
+      leave = lambda do |name, at|
+        travel_to(at) { GroupClasses::Leave.new(group_class, users(name), learner_id: learners(name).id, scope: "this_class", now: at).call }
+      end
+      leave.(:marcus, now)
+      leave.(:priya, now)
+      leave.(:sarah_koh, t("2026-12-16 07:00"))
+      assert_equal [ "This class has ended. Everyone who joined cancelled." ],
+                   GroupClasses::Details.call(group_class.reload, now: t("2026-12-16 09:00"))[:lines]
+    end
+  end
+
   test "nothing played: nobody is charged or owes anything, and the holds are let go" do
     with_payments do |fake|
       group_class = class_of_three
@@ -81,6 +95,26 @@ class GroupClasses::WeatherStopTest < ActiveSupport::TestCase
       assert_equal 3, fake.released.size
       assert_empty UnpaidCharge.where(group_class_place: group_class.places)
       assert_equal t("2026-12-16 09:00"), group_class.reload.settled_at
+    end
+  end
+
+  # Airwallex won't cancel a payment whose money it took early (staff see it on Unpaid).
+  test "nothing played, and one hold can't be let go: the others are, and the class is tried again until that one is settled" do
+    with_payments do |fake|
+      group_class = class_of_three
+      stuck = group_class.places.find_by!(learner: learners(:marcus)).card_payments.sole.intent_id
+      fake.intent_becomes(stuck, "SUCCEEDED")
+      report(group_class, at: t("2026-12-16 08:00"), now: t("2026-12-16 08:03"))
+      2.times { run_job(t("2026-12-16 09:00")) }
+
+      assert_equal 2, fake.released.uniq.size
+      assert_empty fake.held
+      assert_empty fake.captured
+      assert_nil group_class.reload.settled_at
+
+      fake.intent_becomes(stuck, "REQUIRES_CAPTURE")
+      run_job(t("2026-12-16 09:05"))
+      assert_equal t("2026-12-16 09:05"), group_class.reload.settled_at
     end
   end
 
@@ -110,6 +144,10 @@ class GroupClasses::WeatherStopTest < ActiveSupport::TestCase
       run_job(t("2026-12-16 09:00"))
       assert_equal [ 2500, 3000, 3000 ], fake.captured.map(&:last).sort
       assert_equal 2500, place.card_payments.sole.charged_cents
+      # Each is told what they pay: the late one's own price, not the one those who stayed pay.
+      words = ->(who) { Push::Words.for(Notification.find_by!(kind: "class_weather_stopped", user: users(who))).body }
+      assert_includes words.(:priya), "so you pay S$25."
+      assert_includes words.(:marcus), "so you pay S$30."
     end
   end
 

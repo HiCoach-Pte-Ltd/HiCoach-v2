@@ -22,7 +22,7 @@ and `CORS_ORIGINS=http://localhost:8080` on the backend.
 - Google and Apple each show on the sign-in screen once `GOOGLE_CLIENT_ID` or `APPLE_SERVICE_ID`
   is in the build. Google's web client must list the page's address under "Authorized JavaScript
   origins", and Apple's Services ID must have its domain and, as a return URL, the address with
-  its last `/` (`docs/deploy/joshua-steps.md`, U). `APPLE_REDIRECT_URI` isn't used there.
+  its last `/` (`docs/deploy/joshua-steps.md`, X). `APPLE_REDIRECT_URI` isn't used there.
 - The sign-in token is kept in the browser's storage (`flutter_secure_storage` on the web).
 
 ## Build settings (nothing secret is committed)

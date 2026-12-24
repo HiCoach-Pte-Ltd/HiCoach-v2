@@ -98,6 +98,41 @@ class AdminGroupClassPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "once the coach cancels the class, a place given up late has no charge to come" do
+    with_payments do
+      group_class = make_class
+      join_all(group_class)
+      leave(group_class, :priya, at: late)
+      travel_to(late + 5.minutes) do
+        GroupClasses::Cancel.new(coach, group_class.reload, now: Time.current, reason: "other", scope: "this_class").call
+        ClassPaymentsJob.perform_now # lets the holds go
+      end
+      travel_to(t("2026-12-16 09:01")) { ClassPaymentsJob.perform_now }
+      assert_equal [ 0, 0 ], [ CardPayment.where(status: "charged").count, UnpaidCharge.count ]
+      sign_in_staff
+      open_page(group_class, at: t("2026-12-16 10:00"))
+      assert_equal [ "Priya Lim", "Gave the place up late", "No money recorded yet" ], rows("places").second.values_at(0, 2, 3)
+    end
+  end
+
+  test "the student who started the class and cancelled it late still has a charge to come, then the charge" do
+    with_payments do
+      group_class = make_class
+      join_all(group_class)
+      group_class.update!(started_by: learners(:priya))
+      leave(group_class, :priya, at: late)
+      assert_equal [ "cancelled", "starter" ], group_class.reload.values_at(:status, :cancelled_reason)
+      sign_in_staff
+      open_page(group_class, at: late)
+      assert_equal "Held on the card: S$60; Late cancellation charge: S$50, not taken yet", rows("places").second.last
+
+      travel_to(late + 5.minutes) { ClassPaymentsJob.perform_now }
+      open_page(group_class, at: late + 6.minutes)
+      assert_match(/\ACharged to the card: S\$50; Coach's earning: /, rows("places").second.last)
+      assert_equal [ "No money recorded yet" ] * 2, rows("places").values_at(0, 2).map(&:last)
+    end
+  end
+
   test "a place lost because the money couldn't be held stays on the page and says so" do
     group_class = make_class(starts_at: "2026-12-14T08:00:00+08:00")
     group_class.places.create!(learner: learners(:marcus), payer: users(:marcus), status: "confirmed")
@@ -105,6 +140,23 @@ class AdminGroupClassPagesTest < ActionDispatch::IntegrationTest
     sign_in_staff
     open_page(group_class)
     assert_equal [ [ "Marcus Tan", "Marcus Tan", "Lost the place: the money couldn't be held" ] ], rows("places").map { _1.first(3) }
+  end
+
+  test "a place lost because Airwallex couldn't be reached says that" do
+    group_class = make_class(starts_at: "2026-12-14T08:00:00+08:00")
+    group_class.places.create!(learner: learners(:marcus), payer: users(:marcus), status: "confirmed")
+    travel_to(now) { GroupClasses::PlaceLost.new(group_class.places.sole, now: now, out_of_reach: true).call }
+    sign_in_staff
+    open_page(group_class)
+    assert_equal [ "Lost the place: Airwallex couldn't be reached to hold the money" ], rows("places").map { _1[2] }
+  end
+
+  test "a place lost because its payment wasn't approved in time says that" do
+    group_class = make_class(starts_at: "2026-12-14T08:00:00+08:00")
+    group_class.places.create!(learner: learners(:marcus), payer: users(:marcus), status: "cancelled", cancelled_reason: "not_approved", cancelled_at: now)
+    sign_in_staff
+    open_page(group_class)
+    assert_equal [ "Lost the place: the payment wasn't approved with the bank in time" ], rows("places").map { _1[2] }
   end
 
   test "a card that said no, and money given back" do

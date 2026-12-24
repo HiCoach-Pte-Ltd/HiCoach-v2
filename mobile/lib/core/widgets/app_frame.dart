@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/scheduler.dart';
-import 'package:flutter/services.dart' show SystemUiOverlayStyle;
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -27,6 +27,7 @@ import 'last_updated_strip.dart';
 import 'lock_screen_cover.dart';
 import 'phone_frame.dart';
 import 'side_menu.dart';
+import 'typed_text.dart';
 
 /// Lays out every screen for the window (docs/requirements.md, "Coach in the
 /// browser"). A window at least [wideLayoutMinWidth] wide, once signed in,
@@ -149,7 +150,10 @@ class _AppFrameState extends ConsumerState<AppFrame>
     }
     _plan();
     WidgetsBinding.instance.addObserver(this);
-    FocusManager.instance.addListener(_showFocused);
+    FocusManager.instance
+      ..addListener(_showFocused)
+      ..addListener(_keepPlace)
+      ..addEarlyKeyEventHandler(_keyFirst);
     // Each sign-in tells the server about this phone, for push, opens a
     // notice that is waiting for it, and brings Apple Calendar up to date
     // when it is on here. Signing out takes the HiCoach calendar off the
@@ -223,7 +227,10 @@ class _AppFrameState extends ConsumerState<AppFrame>
       final asked = ref.read(unreadNoticesProvider.notifier).refresh();
       // And the list of notices, if it is open.
       ref.invalidate(noticesProvider);
-      if (wasHidden) _readScreens(asked, chats: true);
+      if (wasHidden) {
+        _readScreens(asked, chats: true);
+        ref.read(sessionControllerProvider.notifier).readAgain();
+      }
     }
   }
 
@@ -232,6 +239,7 @@ class _AppFrameState extends ConsumerState<AppFrame>
   /// screen Tab went on to things above the top edge, out of sight.
   void _showFocused() {
     final manager = FocusManager.instance;
+    if (_backOnTop(manager.primaryFocus)) return;
     if (manager.highlightMode != FocusHighlightMode.traditional) return;
     final focused = manager.primaryFocus;
     final at = focused?.context;
@@ -242,6 +250,123 @@ class _AppFrameState extends ConsumerState<AppFrame>
     ]) {
       Scrollable.ensureVisible(at, alignmentPolicy: edge);
     }
+  }
+
+  /// What last had the focus, and a button that had it until it was turned off
+  /// (it is sending), with what Flutter gave the focus to instead.
+  FocusNode? _last;
+  FocusNode? _off;
+  FocusNode? _instead;
+
+  /// A button that is sending turns off, and Flutter moves the focus to
+  /// something before it, often Back. Once the button is on again (Continue
+  /// became "Add package", or it was refused) the focus returns to it, unless
+  /// the person has moved it meanwhile.
+  void _keepPlace() {
+    final now = FocusManager.instance.primaryFocus;
+    final before = _last;
+    if (identical(now, before)) return;
+    _last = now;
+    _off?.removeListener(_backFromOff);
+    _off = _instead = null;
+    final at = before?.context;
+    if (at == null || !at.mounted || before!.canRequestFocus) return;
+    // After a tap nothing shows where the focus is, and on a phone a box that
+    // got it back would open the keyboard again.
+    if (FocusManager.instance.highlightMode != FocusHighlightMode.traditional) {
+      return;
+    }
+    _off = before..addListener(_backFromOff);
+    _instead = now;
+  }
+
+  void _backFromOff() {
+    final button = _off!;
+    if (!button.canRequestFocus) return;
+    button.removeListener(_backFromOff);
+    _off = null;
+    if (!identical(FocusManager.instance.primaryFocus, _instead)) return;
+    // Enter pressed twice still presses it once (_keyFirst).
+    _pressed = _instead;
+    button.requestFocus();
+  }
+
+  /// What Enter or Space last pressed, and when.
+  FocusNode? _pressed;
+  Duration _pressedAt = Duration.zero;
+
+  /// Keys the whole window answers, before what has the focus sees them.
+  KeyEventResult _keyFirst(KeyEvent event) {
+    final focused = FocusManager.instance.primaryFocus;
+    final at = focused?.context;
+    if (at == null || event is KeyUpEvent) return KeyEventResult.ignored;
+    if (event.logicalKey == LogicalKeyboardKey.escape) {
+      return _closesOnTop(at) ? KeyEventResult.handled : KeyEventResult.ignored;
+    }
+    // A button that is sending turns off, and the focus goes to the one before
+    // it. Enter held a moment too long, or pressed twice, then pressed that
+    // one: Accept, then Decline or Snooze.
+    if (!_presses.contains(event.logicalKey) || _typing(at)) {
+      // Tab or an arrow moved the focus: the next Enter is meant.
+      _pressed = null;
+      return KeyEventResult.ignored;
+    }
+    if (event is KeyRepeatEvent) return KeyEventResult.handled;
+    final again =
+        _pressed != null &&
+        !identical(focused, _pressed) &&
+        event.timeStamp - _pressedAt < const Duration(milliseconds: 500);
+    _pressedAt = event.timeStamp;
+    if (again) return KeyEventResult.handled;
+    _pressed = focused;
+    return KeyEventResult.ignored;
+  }
+
+  static final _presses = {
+    LogicalKeyboardKey.enter,
+    LogicalKeyboardKey.numpadEnter,
+    LogicalKeyboardKey.space,
+  };
+
+  static bool _typing(BuildContext at) =>
+      at.findAncestorWidgetOfExactType<EditableText>() != null;
+
+  /// The page, sheet or question on top of the others.
+  Route<Object?>? get _top {
+    Route<Object?>? top;
+    _router?.routerDelegate.navigatorKey.currentState?.popUntil((route) {
+      top = route;
+      return true;
+    });
+    return top;
+  }
+
+  /// A tab gets narrower as a page opens over it, and what had the focus on it
+  /// can go. Flutter then gave the focus to something else on that covered
+  /// tab, where Tab and Enter went on out of sight: the page on top takes it.
+  bool _backOnTop(FocusNode? focused) {
+    final at = focused?.context;
+    if (at == null || !at.mounted || focused is FocusScopeNode) return false;
+    if (ModalRoute.of(at)?.isCurrent ?? true) return false;
+    final top = _top;
+    if (top is! ModalRoute || top.subtreeContext == null) return false;
+    FocusScope.of(
+      top.subtreeContext!,
+      createDependency: false,
+    ).requestScopeFocus();
+    return true;
+  }
+
+  /// Esc with the focus on the menu, beside an open sheet or question, closes
+  /// it as it does from inside. [at] is what has the focus.
+  bool _closesOnTop(BuildContext at) {
+    if (Navigator.maybeOf(at) != null) return false;
+    final top = _top;
+    if (top is PopupRoute && top.barrierDismissible) {
+      top.navigator?.maybePop();
+      return true;
+    }
+    return false;
   }
 
   @override
@@ -257,11 +382,13 @@ class _AppFrameState extends ConsumerState<AppFrame>
   }
 
   // The router can announce a change while the app is building (setting the
-  // first screen, a redirect): then this rebuilds on the next frame.
+  // first screen, a redirect): then this rebuilds on the next frame. The app's
+  // very first build is done before any frame, and has no root until it ends.
   void _changed() {
     if (!mounted) return;
-    if (SchedulerBinding.instance.schedulerPhase ==
-        SchedulerPhase.persistentCallbacks) {
+    if (WidgetsBinding.instance.rootElement == null ||
+        SchedulerBinding.instance.schedulerPhase ==
+            SchedulerPhase.persistentCallbacks) {
       SchedulerBinding.instance.addPostFrameCallback((_) {
         if (mounted) setState(() {});
       });
@@ -275,7 +402,11 @@ class _AppFrameState extends ConsumerState<AppFrame>
     _news?.cancel();
     _stopReading();
     WidgetsBinding.instance.removeObserver(this);
-    FocusManager.instance.removeListener(_showFocused);
+    FocusManager.instance
+      ..removeListener(_showFocused)
+      ..removeListener(_keepPlace)
+      ..removeEarlyKeyEventHandler(_keyFirst);
+    _off?.removeListener(_backFromOff);
     _router?.routerDelegate.removeListener(_changed);
     super.dispose();
   }
@@ -293,10 +424,15 @@ class _AppFrameState extends ConsumerState<AppFrame>
         _hasMenu(uri.path);
     final signedIn = _hasMenu(uri.path);
     final briefing = uri.path == Routes.briefing;
-    // Home and Schedule say it themselves, with the time of their own copy.
-    final old = uri.path == Routes.home || uri.path == Routes.schedule
-        ? null
-        : ref.watch(screensOldSinceProvider);
+    // The coach's Home and Schedule say it themselves, with the time of their
+    // own copy. The student's Home has one too, and says it here.
+    final screensOld = ref.watch(screensOldSinceProvider);
+    final homeOld = ref.watch(studentHomeOfflineSinceProvider);
+    final old = switch (uri.path) {
+      Routes.home || Routes.schedule => null,
+      Routes.studentHome => homeOld ?? screensOld,
+      _ => screensOld,
+    };
     final screens = UnderLine(
       line: old == null
           ? null
@@ -343,7 +479,18 @@ class _AppFrameState extends ConsumerState<AppFrame>
           alarm: briefing,
           child: RainNoticeFrame(
             active: signedIn,
-            child: _WideShell(uri: uri, onGo: router.go, child: screens),
+            child: _WideShell(
+              uri: uri,
+              onGo: (to) async {
+                final screens = router.routerDelegate.navigatorKey;
+                // The screen that is open keeps what was typed.
+                final same = Uri.parse(to).path == uri.path;
+                if (same || await TypedText.mayGo(screens.currentContext)) {
+                  router.go(to);
+                }
+              },
+              child: screens,
+            ),
           ),
         ),
       ),
@@ -359,6 +506,7 @@ bool _hasMenu(String path) =>
     path != Routes.briefing &&
     path != Routes.starting &&
     path != Routes.holding &&
+    path != Routes.yourName &&
     path != Routes.yourNumber &&
     path != Routes.welcome &&
     !path.startsWith(Routes.studentSide) &&

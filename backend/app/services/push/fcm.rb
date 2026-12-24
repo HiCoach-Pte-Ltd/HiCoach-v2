@@ -1,4 +1,3 @@
-require "googleauth"
 require "net/http"
 
 module Push
@@ -72,7 +71,8 @@ module Push
         return { token: device.token, data: data.merge(title: message.title, body: message.body), android: { priority: "high", ttl: ttl } }
       end
 
-      android = { channel_id: message.channel }
+      # The app's own name for it (androidChannelId in push_phone.dart), so a plain "requests" of the old app's can't silence it.
+      android = { channel_id: "hicoach_#{message.channel}" }
       apns = { headers: { "apns-expiration" => kept_until.to_i.to_s }, payload: { aps: aps } }
       # Shown once on the phone: Android replaces the notice with the same tag, the iPhone the one with the
       # same apns-collapse-id (64 bytes at most). For a chat that is its newest message, and the iPhone groups
@@ -129,7 +129,7 @@ module Push
     end
 
     def credentials
-      @credentials ||= Google::Auth.get_application_default([ SCOPE ])
+      @credentials ||= GoogleLogin.credentials(SCOPE)
     end
 
     def send_request(request)
