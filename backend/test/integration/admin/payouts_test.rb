@@ -53,15 +53,38 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
     assert_no_match "Sent more than once", page
 
     first.update!(status: "paid")
+    withdrawal.update!(status: "sending")
     page
-    assert_select "#sent-twice", text: /Nothing is taken\s+back by itself/ do
+    assert_select ".admin-nav a", "Payouts (1)"
+    assert_select "#sent-twice", text: /Nothing is off the wallet yet/ do
       assert_select "li", 1
       assert_select "li", text: /Daniel Reyes:\s+S\$1,399\.56 approved Sun 13 Dec 2026, 10:00 am \(paid\) and S\$1,319\.56 approved Sun 13 Dec 2026, 11:30 am \(being sent\)/
       assert_select "button", 0
     end
 
+    post dealt_with_admin_payout_path(withdrawal)
+    assert_equal "Both payouts haven't arrived yet, so there is nothing to deal with.", flash[:alert]
+
     second.update!(status: "failed")
     assert_no_match "Sent more than once", page
+  end
+
+  test "a withdrawal that arrived twice is counted beside Payouts until any staff member has dealt with it" do
+    withdrawal = asked
+    sign_in_staff
+    sent = { recipient_id: "ben_daniel", bank: "dbs", last4: "4321", staff: User.find_by!(email: "sam@hicoach.app"), status: "paid" }
+    2.times { withdrawal.payouts.create!(**sent, amount_cents: 131_956, request_id: "number #{_1}", created_at: t(SUNDAY) + _1.hours) }
+    withdrawal.update!(status: "paid", amount_cents: 131_956, extra_cents: 131_956, extra_at: t(SUNDAY) + 2.hours)
+    page
+    assert_select ".admin-nav a", "Payouts (1)"
+    assert_select "#sent-twice li", text: /S\$1,319\.56 is off the wallet, and the coach is told\./
+
+    2.times { post dealt_with_admin_payout_path(withdrawal) }
+    assert_equal "Daniel Reyes's withdrawal that was sent twice is dealt with.", flash[:notice]
+    assert_no_match "Sent more than once", page
+    assert_select ".admin-nav a", "Payouts"
+    assert_equal "sam@hicoach.app", withdrawal.reload.extra_dealt_by.email
+    assert_equal 131_956, withdrawal.extra_cents, "the wallet stays as it is"
   end
 
   test "signed out, the page asks to sign in and nothing can be approved" do

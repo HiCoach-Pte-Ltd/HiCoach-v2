@@ -93,7 +93,11 @@ module Push
 
       # The wallet's words for a withdrawal: "Couldn't be paid: check your bank account, and HiCoach will send it again".
       def payout_paid
-        [ "Withdrawal paid", "#{Copy.money(@data.fetch('amount_cents'))} was paid to your #{@data.fetch('bank_account')}.", "/wallet" ]
+        paid = "#{Copy.money(@data.fetch('amount_cents'))} was paid to your #{@data.fetch('bank_account')}"
+        # The same withdrawal arrived twice (Payouts::Outcome).
+        return [ "Withdrawal paid twice", "#{paid} a second time. It is off your wallet, and your next earnings make it up.", "/wallet" ] if @data["again"]
+
+        [ "Withdrawal paid", "#{paid}.", "/wallet" ]
       end
 
       def payout_failed

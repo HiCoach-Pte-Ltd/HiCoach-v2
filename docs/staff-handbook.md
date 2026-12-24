@@ -50,8 +50,8 @@ can sign in until Google is back. Whoever is signed in already can go on: don't 
    somebody may be in danger, everything else waits ([section 8](#8-someone-reports-a-chat-a-profile-or-a-review)).
 2. **Disputes**: after its "Answer by" day the bank decides without us. The nearest day is on top
    ([section 7](#7-the-bank-took-a-payment-back)).
-3. **Payouts**. Open it every day, also without a number: "Sent more than once", "Waiting too long" and "Closed and removed
-   accounts that need you" have none. The number is only what is to be sent now, with what somebody held back ([section 2](#2-it-is-sunday-the-payouts)
+3. **Payouts**. Open it every day, also without a number: "Waiting too long" and "Closed and removed accounts that need
+   you" have none. The number is what is to be sent now, with what somebody held back and what was sent more than once ([section 2](#2-it-is-sunday-the-payouts)
    and [section 3](#3-a-payout-failed)).
 4. **Disagreements**: first the refunds that didn't go through, then what is to be decided
    ([section 5](#5-the-two-disagree-about-a-lesson)).
@@ -196,9 +196,10 @@ is safe: it stays on this list, not in the coach's wallet.
   Transfers first. Send it again only when it isn't there. Ask Joshua if you aren't sure.
 
 **"Sent more than once"** at the top of the page means that Airwallex made a payout after all that was called failed,
-and another was sent for the same withdrawal. It names the coach, both amounts and when each was approved. Nothing is
-taken back by itself, and what happens with the second payout **is Joshua's decision and not settled** (M212): tell him, and
-don't promise or ask the coach anything before. It goes from the page when one of the two comes back.
+and another was sent for the same withdrawal. It names the coach, both amounts and when each was approved. Once both have
+arrived, the second amount comes off the coach's wallet by itself, the coach is told, and their next earnings make it up. Don't
+ask the coach to send it back. Press **Dealt with** when you have read it: it moves no money. It also goes from the page when
+one of the two comes back.
 
 **Can't be undone:** a payout sent again to the wrong account. Wait for the new one.
 
