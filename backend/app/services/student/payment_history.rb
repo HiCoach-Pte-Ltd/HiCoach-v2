@@ -125,6 +125,7 @@ module Student
     def back(paid, about, way)
       refunds = paid.card_refunds.map do |refund|
         said = if refund.settled_by_hand? then "#{Copy.money(refund.amount_cents)} was settled another way"
+        elsif refund.failed? && refund.waits_for_bank? then "#{Copy.money(refund.amount_cents)} #{CardRefund.not_sent([ refund ])}"
         elsif refund.failed? then "#{Copy.money(refund.amount_cents)} couldn't be sent back"
         elsif refund.under_way? then "On its way back"
         else "Sent back"
