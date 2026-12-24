@@ -33,7 +33,7 @@ module Payments
                                         "AND (pauses.ended_at IS NULL OR cancellations.cancelled_at <= pauses.ended_at + INTERVAL '#{FIRST_RUN_WITHIN.to_i} seconds'))")
       as_link = Lesson.joins(:recurring_series).where.not(recurring_series: { coach_confirmed_at: nil })
                       .where.not(payer_id: PaymentCard.active.select(:user_id))
-      told = JobRun.where("job_runs.name = 'told_#{TOLD}_' || lessons.id")
+      told = JobRun.where("job_runs.name = CAST(? AS text) || lessons.id", "told_#{TOLD}_")
       payers = User.where.not(airwallex_customer_id: nil).or(User.where(id: V1Import.where(v2_table: "users").select(:v2_id)))
       Lesson.where(status: "cancelled", id: late.select(:lesson_id), payer_id: payers.select(:id))
             .where.not(id: as_link.select(:id)).where.not(id: over_in_old_app.select(:id)).where.not(told.arel.exists)
