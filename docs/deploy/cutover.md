@@ -58,7 +58,7 @@ Each is an answer you can't find at 2 am. Get them the day before, except where 
 | The test app at an address of its own. Without it the last step, coach.hicoach.app, stops red | `staging.md`, step 2 |
 | Paper, for the old app's holds and for anybody who joined | Step 9, and "If it is a no-go", step 3 |
 | The hour at which you call it off: 4 am is recommended | "Going back" |
-| The name of the old app's update setting in Firebase, and its value today, on paper | "The old app asks for the update", under step 9b. Whoever runs v1 knows the name |
+| The name of the old app's update setting in Firebase, and its value today, on paper | "The old app asks for the update", under step 9b. Whoever runs v1 has to say (Q76) |
 | **On the night itself:** the block of download addresses for the last copy. It works for one hour, so ask for it when you are ready to paste it. Too late? Ask for a new one: the copy itself is still there | Claude, once the copy is uploaded |
 
 The numbers after `import empty` (`rows=`, `people=`, `settled=`) can't be prepared: the refusal itself names them.
@@ -96,7 +96,7 @@ also has to start the job each time.
 | 9. v2's jobs on | Joshua | The release workflow, jobs `on`, the version typed | Not measured on Google. The jobs answer within 6 s | "Jobs are running." The first emails go out within 5 minutes | They don't start before the time in the check's note |
 | 9. The reviewers | Joshua | `bash live.sh reviewers` | 5 s | "The reviewers' sign-ins are ready" | |
 | **9. Release v2: the last moment to go back** | Joshua | App Store Connect and Google Play | Hours, for the stores to show it **(not checked)** | | Anything looks wrong. There is no way back after this |
-| 9c. The old app asks for the update | Joshua, or whoever runs v1 | Firebase, Remote Config: "The old app asks for the update", below | 5 minutes **(a guess)** | A phone with the old app says that it needs an update | A store doesn't show 2.0.0 on a phone yet. Wait: the button would lead to the old app |
+| 9c. The old app asks for the update. **Waits for the answer to Q76** | Whoever runs v1, when Joshua says so | "The old app asks for the update", below | Not known | A phone with the old app says that it needs an update | A store doesn't show 2.0.0 on a phone yet. Wait |
 | The next morning: the old app's timed jobs | Whoever runs v1 | The findings, section 5, step 9 | 10 minutes **(a guess)** | None left for a lesson v2 has | |
 | 10. coach.hicoach.app | Joshua | The release workflow, "Publish coach.hicoach.app" ticked, the version typed | Not measured | A student who signs in there lands on hicoach.app/home | hicoach.app/home doesn't open |
 | 10. "Find a coach", and the website's sign-in | Joshua | `bash live.sh explore open`, then yes to Claude's pull request (`live.md`, "Step 10") | Some minutes each **(not measured)** | hicoach.app/explore shows the coaches. "Student or parent" opens hicoach.app/home | |
@@ -385,13 +385,13 @@ and `live.md`, "The night", has each one to paste.
 
    The first is a dry run: it opens and checks every file and keeps none. Read its "left out" lines. `not_in_the_folder`
    means a file wasn't copied, `broken_file` that the copy isn't what v1 has.
-9c. **The old app asks for the update.** The spec's last step of the night (`docs/requirements.md`, "Cutover plan", 3). Without it somebody who didn't read the announcement
-   opens the old app, nothing works, and nothing says why. v2's own page **App versions** can't do it: it reaches only v2.
-   - **When:** once both stores show 2.0.0 on a phone. Before that its button leads to the old app.
-   - **Where:** <https://console.firebase.google.com> → HiCoach's project → **Remote Config**. The old app reads there the oldest version it still allows. It is raised to `2.0.0`
-     and published. **What the setting is called isn't written down in this repository, and the screen was not checked.** Find it before the night, and write its name and today's value on paper.
-   - **What you should see:** a phone that still has the old app says that it needs an update, when it is opened again. It can take a while **(not measured)**.
-   - **To undo it:** put the old value back.
+9c. **The old app asks for the update. Waits for the answer to Q76** (`docs/decisions-to-check.md`, with the message to send). It is the plan's last step of the night
+   (`docs/requirements.md`, "Cutover plan", 3). Without it the old app doesn't tell anybody to update, and its server is off. v2's own page **App versions** can't do it: it
+   reaches only v2.
+   - **Who:** whoever runs v1. The setting belongs to the old app, in Firebase Remote Config. Its name and its clicks go here once they have answered.
+   - **When:** once both stores show 2.0.0 on a phone. Before that a store would still offer the old app.
+   - **What you should see:** a phone that still has the old app says "Update required" when it is opened again. How long that takes: not known yet.
+   - **To undo it:** the old value again. Write it on paper before the night.
 
 10. **After a go: coach.hicoach.app sends students and parents to hicoach.app.** First open
     `https://hicoach.app/home` in a browser and see v2's sign-in page: until v2 answers there, a student
