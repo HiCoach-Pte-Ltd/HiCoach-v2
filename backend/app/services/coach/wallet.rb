@@ -344,7 +344,7 @@ module Coach
       # It comes off with the decision, before the refund is sent, and also when that fails.
       when "refund" then name ? "HiCoach's decision, #{name}" : "HiCoach's decision"
       when "refund_made_up" then name ? "Paid by HiCoach, too much was given back, #{name}" : "Paid by HiCoach, too much was given back"
-      when "promo_code" then [ "HiCoach paid for #{earning.lesson&.promo_code&.code || 'a promo code'}", name ].compact.join(", ")
+      when "promo_code" then [ "HiCoach paid for #{earning.promo_code&.code || 'a promo code'}", name ].compact.join(", ")
       when "promo_code_returned" then [ "Taken back for #{earning.lesson&.promo_code&.code || 'a promo code'}, credit paid the lesson", name ].compact.join(", ")
       when "package_credit_expired" then buyer(earning, "#{earning.package_purchase&.package? == false ? 'Credit' : 'Package credit'} that expired unused")
       when "package_paid_back" then buyer(earning, "Unused package credit paid back")
