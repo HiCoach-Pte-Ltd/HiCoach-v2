@@ -10,7 +10,7 @@ module GroupClasses
   class WeatherStop
     def self.open?(group_class, joined:, now:)
       group_class.status == "open" && joined.positive? && group_class.weather_stopped_at.nil? &&
-        now >= group_class.starts_at && now < group_class.ends_at
+        now >= group_class.starts_at && now < group_class.ends_at && !group_class.missed_by_coach?
     end
 
     # For the coach: "Weather stopped the class at 8:20 am. 30 min counts as played, so each student
@@ -129,7 +129,7 @@ module GroupClasses
 
     def monthly? = @class.places.confirmed.where(monthly: true).exists?
     def full = @full ||= Price.cents(@class, @class.counted)
-    def paid_for = @paid_for ||= @class.places.paid_for.not_missed.where(monthly: false).to_a
+    def paid_for = @paid_for ||= @class.places.paid_for.where(monthly: false).to_a
 
     # 0 for a class nothing of was played, except what comes from the students who pay monthly.
     def earned(played)
@@ -140,8 +140,7 @@ module GroupClasses
     end
 
     def tell
-      # Not those the coach didn't show up for: nothing is paid for them.
-      @class.places.paid_for.not_missed.includes(:learner, :payer).order(:created_at, :id).each do |place|
+      @class.places.paid_for.includes(:learner, :payer).order(:created_at, :id).each do |place|
         data = GroupClasses.place_data(place).merge(
           coach_name: @class.coach_profile.user.name, stopped_at: @class.weather_stopped_at.in_time_zone.iso8601,
           played_minutes: @class.weather_played_minutes, pays_monthly: place.monthly,
