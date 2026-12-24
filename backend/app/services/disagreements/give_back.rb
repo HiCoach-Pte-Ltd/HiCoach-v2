@@ -80,6 +80,19 @@ module Disagreements
       "#{Copy.money(@by_hand_cents)} of this payment already went back at Airwallex. It counts, so only the rest is sent." if @by_hand_cents.positive?
     end
 
+    # That HiCoach paid the coach for a lesson still owed for, which comes off the wallet again when staff let it go, for
+    # staff before they pick it; nil when it didn't.
+    def cover_note
+      return if problem || !owing&.covered?
+
+      back = amounts(length)
+      coach = Copy.first_name(@lesson.coach_profile.user.name)
+      paid = owing.fee.coach_receives_cents(owing.amount_cents)
+      off = back.coach_cents - back.bought.sum(&:last)
+      "HiCoach paid #{coach} #{Copy.money(paid)} for this lesson, because #{payer_name} hadn't paid. " \
+        "If #{payer_name} no longer owes it, #{off == paid ? 'that' : "#{Copy.money(off)} of it"} comes off #{coach}'s wallet again."
+    end
+
     # What happens to credit given back for the lesson before, for staff; nil with none.
     def credit_note
       given = given_batches.sum(&:minutes)

@@ -32,7 +32,8 @@ module Payments
   # happens to its money isn't decided: Sync tells staff.
   module TakenEarly
     SOURCE = "taken_early".freeze
-    NOTHING_CHARGED = /Nothing (is|was) charged\./
+    # With what comes after it when Airwallex couldn't be reached to hold the payment (Payments::OutOfReach).
+    NOTHING_CHARGED = /Nothing (is|was) charged(, and nothing is wrong with [^.]+ card)?\./
 
     def self.for?(subject) = subject.is_a?(Lesson) && !subject.for_class?
 

@@ -38,12 +38,14 @@ module Coach
     # came back as credit too (Payments::TakenEarly): "S$40 charged to Ravi's card, 1 credit refunded, 1 left".
     # earlier: Payments::TakenEarly.earlier_line, said last.
     # While payments are on, the card's part says what has really happened (LessonCardMoney), with
-    # three more states, and card_cents is the amount really held, charged or owed:
+    # four more states, and card_cents is the amount really held, charged or owed:
     # - held:        "S$80 held on James's card", "1 h of credit reserved, S$40 held on Ravi's card"
     #                (the hold's own amount: more than the card's part when credit came after it,
     #                and the note then says what is taken: payment_note, :held_more)
     # - charging:    the same after the lesson: "1 credit used, S$40 held on Ravi's card"
     # - unpaid:      "S$80 not paid yet", "1 credit used, 0 left, S$40 not paid yet"
+    # - checking:    "HiCoach is still checking the payment", in place of "Nothing charged": cancelled for its payment, and
+    #                it isn't known yet whether the money was taken (CardPayment.still_checking?)
     # and two for an unpaid lesson staff marked as paid outside the app:
     # - paid_to_hicoach: "S$80 paid to HiCoach"
     # - paid_to_you:     "S$80 paid to you directly"
@@ -71,6 +73,8 @@ module Coach
           [ *back_parts(payment.credit_minutes, back_minutes, payer, left), ("nothing charged to the card" if card) ].compact.join(", ")
         else "Nothing charged to #{payer}'s card"
         end
+      when :checking
+        [ *(back_parts(payment.credit_minutes, back_minutes, payer, left) if credits), CardPayment::STILL_CHECKING.delete_suffix(".") ].join(", ")
       else raise ArgumentError, "unknown payment state #{state.inspect}"
       end
     end

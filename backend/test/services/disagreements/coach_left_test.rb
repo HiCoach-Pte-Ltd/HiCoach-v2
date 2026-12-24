@@ -289,6 +289,8 @@ module Disagreements
         half_owed
         Payments::Unpaid.cover(lesson.unpaid_charge, by: staff, now: Time.current) if covered
         leave
+        paid = "HiCoach paid Daniel S$37.56 for this lesson, because Sarah hadn't paid. If Sarah no longer owes it, that comes off Daniel's wallet again."
+        assert_equal [ (paid if covered) ], [ GiveBack.new(lesson.reload, now: Time.current).cover_note ]
         before = statement
         decide("refunded-60")
         assert_equal taken, CoachEarning.where(lesson: lesson, source: "refund").pluck(:amount_cents).map(&:-@).sort

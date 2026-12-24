@@ -55,9 +55,9 @@ module Admin
       redirect_to admin_disagreements_path, notice: "Decided: #{what} #{told_words(disagreement.lesson)}"
     rescue Refused => e
       @by_hand_cents = decide&.by_hand_cents
-      show_again(e.message, field: e.field)
+      show_again(decided_already(disagreement) || e.message, field: e.field)
     rescue Payments::Unavailable
-      show_again("Airwallex can't be reached just now, so nothing is decided yet. Try again in a few minutes.")
+      show_again(decided_already(disagreement) || "Airwallex can't be reached just now, so nothing is decided yet. Try again in a few minutes.")
     end
 
     # POST /disagreements/:id/refund_again {refund_id}: a refund that didn't go through; refund_id for one of a package. One sent or settled since the page was
@@ -93,6 +93,14 @@ module Admin
     end
 
     private
+
+    # Pressed again after the answer was lost, or while someone else decided: "Already decided by Sam Staff on Thu 24 Dec
+    # 2026, 9:24 am. Gave back 1 h: S$80 to the card (being sent by Airwallex)." nil while it is open.
+    def decided_already(disagreement)
+      return unless disagreement.reload.decided?
+
+      "Already decided by #{disagreement.decided_by.name} on #{sg_time(disagreement.decided_at)}. #{decided_words(disagreement)}."
+    end
 
     # "Both sides are told.", or "Mia is told. Ann can't read it: the account is closed."
     def told_words(lesson)

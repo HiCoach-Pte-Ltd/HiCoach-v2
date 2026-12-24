@@ -392,10 +392,13 @@ module Disagreements
       with_payments do |fake|
         before = wallet_cents
         owed = teach_unpaid(fake)
+        note = -> { GiveBack.new(lesson.reload, now: Time.current).cover_note }
+        assert_nil note.call
         Payments::Unpaid.cover(owed, by: staff, now: Time.current)
         disagree
+        assert_equal "HiCoach paid Daniel S$76.12 for this lesson, because Sarah hadn't paid. If Sarah no longer owes it, that comes off Daniel's wallet again.", note.call
         decide("refunded-60")
-        assert_equal before, wallet_cents
+        assert_equal [ before, nil ], [ wallet_cents, note.call ]
         assert_includes line("coach"), "The S$76.12 HiCoach paid you comes off your wallet."
       end
     end
@@ -441,6 +444,20 @@ module Disagreements
         assert_not UnpaidCharge.owing_by?(sarah)
         assert_equal before + lesson.fee.coach_receives_cents(4000), wallet_cents
         assert_equal "HiCoach looked into it. You no longer owe S$40 of this lesson.", line("student")
+      end
+    end
+
+    test "HiCoach had paid Daniel all of it, and S$40 stays owed: staff read what it paid and what comes off, and that comes off" do
+      with_payments do |fake|
+        before = wallet_cents
+        Payments::Unpaid.cover(rained_off_unpaid(fake), by: staff, now: Time.current)
+        assert_equal "HiCoach paid Daniel S$76.12 for this lesson, because Sarah hadn't paid. If Sarah no longer owes it, S$38.56 of it comes off Daniel's wallet again.",
+                     GiveBack.new(lesson.reload, now: Time.current).cover_note
+        decide("refunded-60")
+        assert_equal [ 7612, -3856 ], CoachEarning.where(lesson: lesson).order(amount_cents: :desc).pluck(:amount_cents)
+        assert_equal before + 7612 - 3856, wallet_cents
+        Payments::Unpaid.pay(sarah, now: Time.current)
+        assert_equal before + 7612 - 3856, wallet_cents
       end
     end
 
