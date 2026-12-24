@@ -31,7 +31,9 @@ module Coach
     # - not_charged: "1 credit refunded, 10 left", "Nothing charged to Priya's card",
     #                "1 credit refunded, 1 left, nothing charged to the card"; of credit that had expired
     #                by the day it came free, only back_minutes are back (Credits.back_minutes): "0.5 credits refunded,
-    #                3 left, the other 30 min has expired", "Lisa's 1 h of credit has expired"
+    #                3 left, the other 30 min has expired", "Lisa's 1 h of credit has expired". What the payer's bank took
+    #                as it came free (bank_minutes) says so: "Lisa's 1 h of credit didn't come back, because the bank took
+    #                back the payment for it"
     # given_minutes: credit given back for the lesson (weather, the coach, HiCoach), said last with what is left then:
     # "1 credit used, 0.5 credits refunded, 9.5 left". left: lesson.credit_left_minutes (Credits::Said).
     # back_minutes: nil when the lesson used its credit. With :charged it didn't go ahead, and the money, taken before it,
@@ -51,7 +53,7 @@ module Coach
     # and two for an unpaid lesson staff marked as paid outside the app:
     # - paid_to_hicoach: "S$80 paid to HiCoach"
     # - paid_to_you:     "S$80 paid to you directly"
-    def self.payment(payment, state:, card_cents: nil, back_minutes: nil, given_minutes: 0, left: nil, earlier: nil)
+    def self.payment(payment, state:, card_cents: nil, back_minutes: nil, bank_minutes: 0, given_minutes: 0, left: nil, earlier: nil)
       payer = payment.payer_first_name
       given_minutes += back_minutes if back_minutes && state == :charged
       given = (Credits::Said.refunded(given_minutes, left: left) if given_minutes.positive?)
@@ -74,20 +76,22 @@ module Coach
       when :not_charged
         if used then paid_line(used, ("nothing charged to the card" if card), given)
         elsif credits
-          [ *back_parts(payment.credit_minutes, back_minutes, payer, left), ("nothing charged to the card" if card) ].compact.join(", ")
+          [ *back_parts(payment.credit_minutes, back_minutes, bank_minutes, payer, left), ("nothing charged to the card" if card) ].compact.join(", ")
         else "Nothing charged to #{payer}'s card"
         end
       when :checking
-        [ *(back_parts(payment.credit_minutes, back_minutes, payer, left) if credits), CardPayment::STILL_CHECKING.delete_suffix(".") ].join(", ")
+        [ *(back_parts(payment.credit_minutes, back_minutes, bank_minutes, payer, left) if credits), CardPayment::STILL_CHECKING.delete_suffix(".") ].join(", ")
       else raise ArgumentError, "unknown payment state #{state.inspect}"
       end
     end
 
-    def self.back_parts(credit_minutes, back_minutes, payer, left)
-      expired = credit_minutes - back_minutes
-      return [ "#{payer}'s #{Copy.credits(expired)} has expired" ] if back_minutes.zero?
-
-      [ Credits::Said.refunded(back_minutes, left: left), ("the other #{Copy.duration(expired)} has expired" if expired.positive?) ].compact
+    def self.back_parts(credit_minutes, back_minutes, bank_minutes, payer, left)
+      parts = back_minutes.zero? ? [] : [ Credits::Said.refunded(back_minutes, left: left) ]
+      { credit_minutes - back_minutes - bank_minutes => "has expired",
+        bank_minutes => "didn't come back, because the bank took back the payment for it" }.each do |minutes, what|
+        parts << "#{parts.empty? ? "#{payer}'s #{Copy.credits(minutes)}" : "the other #{Copy.duration(minutes)}"} #{what}" if minutes.positive?
+      end
+      parts
     end
     private_class_method :back_parts
 
