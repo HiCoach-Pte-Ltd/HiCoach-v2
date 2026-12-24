@@ -132,7 +132,8 @@ module Student
         row(refund.updated_at, about, [ about[:when], said ], refund.failed? ? 0 : -refund.amount_cents, way, "Refund: ")
       end
       disputes = paid.card_disputes.select(&:money_taken?).map do |dispute|
-        row(dispute.opened_at, about, [ about[:when], "Taken back by your bank" ], -dispute.amount_cents, way, "Refund: ")
+        # The day the bank took it: the dispute can have opened days before, with a question.
+        row(dispute.taken_at || dispute.opened_at, about, [ about[:when], "Taken back by your bank" ], -dispute.amount_cents, way, "Refund: ")
       end
       # Refunded at Airwallex for an enquiry of the bank, once staff can record that (#1320 adds the two columns).
       asked = paid.card_disputes.select { _1.try(:refunded_cents).to_i.positive? }.map do |dispute|

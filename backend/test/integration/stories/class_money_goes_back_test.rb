@@ -70,7 +70,7 @@ class ClassMoneyGoesBackTest < ActionDispatch::IntegrationTest
 
       assert_nil class_screen
       dispute("2026-12-17 07:00", "REQUIRES_RESPONSE", stage: "RFI")
-      assert_equal "Sarah's bank is asking about this payment. HiCoach is answering, and nothing has come off your wallet.", class_screen
+      assert_equal "Sarah's bank is asking about this payment. HiCoach is answering, and nothing has come off your wallet for it.", class_screen
       dispute("2026-12-18 07:00", "REQUIRES_RESPONSE")
       assert_equal [ -PRICE, EARNED ], books_agree(t("2026-12-18 07:10")).values_at("available_cents", "pending_cents")
       dispute("2026-12-28 09:00", "WON")

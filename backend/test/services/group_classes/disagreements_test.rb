@@ -281,6 +281,8 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
       assert_equal "HiCoach looked into it. S$30 goes back to Lisa's card and comes off your wallet. S$20 already went back to Lisa's card. HiCoach pays it, so nothing comes off your wallet for it.", page("coach").line
       line = Student::PaymentLine.new(place.reload, lisa)
       assert_equal [ "S$50 charged to your card, S$20 went back, S$30 is going back", "S$50, S$20 back, S$30 going back" ], [ line.call, line.short ]
+      staff_read = Admin::ClassPlaceMoney.new(place.reload).lines.map { "#{_1.label}: #{_1.value}" }
+      assert_equal [ "Charged to the card: S$50", "Given back at Airwallex: S$20, before HiCoach's decision" ], staff_read.first(2)
     end
   end
 
@@ -335,6 +337,7 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
           wallet_cents
         end
         assert_equal before - 5000, bank.("REQUIRES_RESPONSE", "16:00")
+        assert_includes Payments::Chargeback.note(CardDispute.sole), "S$20 of this payment was already refunded to the card, so the student gets S$70 back for the S$50 they paid"
         # Whether staff's answer still stands then waits for Joshua, as for a lesson (M234): HiCoach pays it until he says.
         assert_equal [ before, 0 ], [ bank.("WON", "17:00"), place.reload.disagreement.by_hand_coach_cents ]
       end

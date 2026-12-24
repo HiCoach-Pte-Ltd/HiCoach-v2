@@ -128,6 +128,13 @@ class AdminDisputeEvidenceTest < ActionDispatch::IntegrationTest
     group_class.update_columns(status: "taken")
     get evidence_admin_dispute_path(class_dispute)
     assert_includes css_select("dd").map { _1.text.strip }, "Another booking took the class's time, left the class"
+
+    # Refunded at Airwallex for the bank's enquiry: on the evidence, and on the class's own page.
+    class_dispute.update!(refunded_cents: 3000, refund_recorded_by: users(:nina), refund_recorded_at: t("2026-12-13 09:00"))
+    [ evidence_admin_dispute_path(class_dispute), admin_group_class_path(group_class) ].each do |path|
+      get path
+      assert_match(/Given back at Airwallex\s*S\$30, for the bank's enquiry/, css_select("main").text.squish)
+    end
   end
 
   test "every state of a class has its words on the evidence" do
