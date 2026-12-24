@@ -376,6 +376,7 @@ module Acts
     choices = @bank.quietly { Disagreements::Decide.choices(d, now: now) }.map(&:last)
     c = pick(choices)
     c = "charged" if choices.include?("charged") && chance(0.7)
+    @facts[:nobody_books][d.id] = true if @gone[coach_of(d.lesson).user_id]
     staff("decide #{c[/\A[a-z]+/]}") { Disagreements::Decide.new(d, choice: c, decision: "Looked into it.", by: @staff, now: now).call }
     note("disagreement on #{d.lesson_id}: #{c}")
   end

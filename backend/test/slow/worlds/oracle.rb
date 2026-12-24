@@ -116,7 +116,7 @@ module Oracle
     wrong!("#{who}: #{n} earnings for one lesson") if n > 1
     promo = by["promo_code"].to_i + by["promo_code_returned"].to_i
     wrong!("#{who}: HiCoach's code #{code.code} should bring the coach #{hic}, not #{promo} (#{by}, #{credit} min by credit)") if hic != promo && code && code.coach_profile_id.nil? && !off && u&.paid_to != "coach" && u&.paid_to != "nobody"
-    wrong!("#{who}: a refund of #{asked_back} took #{by['refund'].to_i} off the coach") if -by["refund"].to_i != (u&.covered_at && u.paid_to == "nobody" ? fee.coach(u.amount_cents) : asked_back)
+    wrong!("#{who}: a refund of #{asked_back} took #{by['refund'].to_i} off the coach") if -by["refund"].to_i != (u&.covered_at && u.paid_to == "nobody" ? fee.coach(u.amount_cents) : asked_back) + credit_as_money(l, who)
     bank_back = intents.sum { @bank.refunded(_1) }
     wrong!("#{who}: more went back (#{bank_back}) than was taken (#{taken})") if bank_back > taken
     taken_by_bank = by["chargeback"].to_i + by["chargeback_returned"].to_i
@@ -133,6 +133,31 @@ module Oracle
     if d&.outcome == "refunded" && d.refunded_minutes.to_i == l.duration_minutes && paid.positive? && asked_back != paid
       wrong!("#{who}: the whole lesson was given back, #{paid} was paid and #{asked_back} went back (used credit #{d.credit_taken_back_minutes})") unless CreditBatch.where(lesson_id: l.id).exists?
     end
+  end
+
+  # Credit given back with a coach whose account is switched off goes back as money (M175): what the coach got for those
+  # minutes, to the card or bank account that paid for the package. Returns what comes off the coach for this lesson.
+  def credit_as_money(l, who)
+    d = l.disagreement
+    back = d ? CardRefund.where(disagreement_id: d.id).includes(package_purchase: %i[credit_batch card_disputes]).to_a : []
+    return 0 unless d&.outcome == "refunded"
+
+    uses = CreditUse.where(lesson_id: l.id, status: "used").includes(credit_batch: { package_purchase: :card_disputes }).order(:created_at, :id)
+    # Credit given back for it before was taken back, but for what was used by then: that comes off.
+    left = [ d.refunded_minutes - CreditBatch.where(lesson_id: l.id).sum(:minutes) - (l.duration_minutes - uses.sum(&:minutes)), 0 ].max
+    due = uses.filter_map do |use|
+      minutes = [ left, use.minutes ].min
+      left -= minutes
+      pack = use.credit_batch.package_purchase
+      Rational(pack.coach_cents * minutes, use.credit_batch.minutes) if @facts[:nobody_books][d.id] && pack&.status == "paid" && pack.intent_id && minutes.positive?
+    end
+    got = back.sum(&:amount_cents)
+    asked = uses.any? { _1.credit_batch.package_purchase&.card_disputes&.any? } # with the bank's question it comes back as credit
+    wrong!("#{who}: credit worth #{due.sum.to_f.round} was given back with a coach who is switched off, and #{got} went back as money") if (got - due.sum).abs > 2 * uses.size && !(asked && got < due.sum)
+    @credit_as_money << d.id if got.positive?
+    rows = CoachEarning.where(source: "refund", package_purchase_id: back.map(&:package_purchase_id), earned_at: d.decided_at).sum(:amount_cents)
+    wrong!("#{who}: #{got} went back for its credit, and #{-rows} came off the coach") if -rows != got
+    back.reject { _1.package_purchase.payout == "upfront" }.sum(&:amount_cents)
   end
 
   def settled?(l) = !@bank.just_lost?(now) && l.updated_at < now - 40.minutes && @outage_ends < now - 1.hour && (l.cancellation.nil? || l.cancellation.cancelled_at < now - 40.minutes)

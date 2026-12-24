@@ -59,7 +59,7 @@ module Close
     many = @classes.values.select { _1.last > 1 }
     puts "RULES #{many.count { _1.include?(:missed) }} classes of 2 or more missed by the coach, #{many.count { _1.include?(:rained) }} stopped by rain, " \
          "#{StudentWeatherReport.where.not(group_class_place_id: nil).group(:status).count} reports of rain in a class, #{@facts[:lowered].size} prices lowered, " \
-         "#{CardDispute.where("refunded_cents > 0").count} refunds for enquiries recorded, #{GroupClass.where.not(said_held: nil).group(:said_held).count} classes staff asked about, #{@taught_without_card.size} taught with no card and owed"
+         "#{CardDispute.where("refunded_cents > 0").count} refunds for enquiries recorded, #{GroupClass.where.not(said_held: nil).group(:said_held).count} classes staff asked about, #{@taught_without_card.size} taught with no card and owed, #{@credit_as_money.size} times credit given back as money"
     puts "CLOSE seed #{SEED}: " + sums.map { |k, (a, b)| "#{k} #{a}/#{b}" }.join(", ") + ", disputed #{taken_back}, balance #{@bank.balance}"
   end
 end
