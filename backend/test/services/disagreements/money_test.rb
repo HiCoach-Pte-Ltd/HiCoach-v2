@@ -115,6 +115,29 @@ module Disagreements
       end
     end
 
+    test "a distance charge that couldn't be sent back is no part of what came off the coach, before or after HiCoach makes some up" do
+      with_payments do |fake|
+        teach
+        payment = lesson.card_payments.sole
+        fake.captured << [ payment.intent_id, 3500 ]
+        payment.update!(charged_cents: 11_500)
+        LeftOverPayment.record(payment, 3500, LeftOverPayment::OTHER_PLACE)
+        disagree
+        decide("refunded-60")
+        CardRefundsJob.perform_now
+        distance = LeftOverPayment.sole.card_refund
+        distance.update!(status: "failed")
+        make_up("40")
+        assert_equal 4000, @disagreement.reload.made_up_cents
+
+        fake.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: "CHARGEBACK", status: "LOST", amount_cents: 3000)
+        Payments::Chargeback.new("dst_1", now: Time.current).call
+        # Sarah paid S$115, and has the S$80 and the bank's S$30.
+        assert_equal "The bank gave Sarah S$30 of this payment back. S$5 of the S$35 is still Sarah's, so settle that by hand.",
+                     Payments::Chargeback.why_no_refund(CardRefund.find(distance.id))
+      end
+    end
+
     test "nothing is made up without a decision that took it, for more than it took, by other staff, or while the bank has the payment" do
       with_payments do |fake|
         teach

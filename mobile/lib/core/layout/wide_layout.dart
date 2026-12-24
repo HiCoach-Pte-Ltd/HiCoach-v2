@@ -31,9 +31,11 @@ class HcLayout extends InheritedWidget {
           MediaQuery.textScalerOf(context).scale(295);
 
   /// Too little height to keep a page's top in place over its list: large
-  /// text, or a phone on its side.
+  /// text, a phone on its side, or text at 130% on the shortest phones.
   static bool lowOf(BuildContext context) =>
-      largeTextOf(context) || MediaQuery.sizeOf(context).height < 480;
+      largeTextOf(context) ||
+      MediaQuery.sizeOf(context).height <
+          MediaQuery.textScalerOf(context).scale(480);
 
   @override
   bool updateShouldNotify(HcLayout old) => old.wide != wide;

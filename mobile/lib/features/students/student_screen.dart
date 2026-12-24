@@ -11,9 +11,11 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
+import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/class_card.dart';
 import '../../core/widgets/empty_state_card.dart';
+import '../../core/widgets/label_and_value.dart';
 import '../../core/widgets/leave_unsaved.dart';
 import '../../core/widgets/lesson_card.dart';
 import '../../core/widgets/not_loaded.dart';
@@ -390,6 +392,24 @@ class _HistoryRowTile extends StatelessWidget {
     final start = SgFormat.toSingapore(row.startsAt);
     final end = SgFormat.toSingapore(row.endsAt);
     final place = row.locationName;
+    final grey = HiCoachText.caption.copyWith(color: c.grey);
+    final when = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          SgFormat.pastDay(start, now),
+          style: HiCoachText.labelStrong.copyWith(color: c.ink),
+        ),
+        Text(SgFormat.times(start, end), style: grey),
+        if (row.classTitle case final title?) Text(title, style: grey),
+        if (place != null) Text(place, style: grey),
+      ],
+    );
+    final outcome = Text(
+      row.outcome,
+      textAlign: HcLayout.crowdedOf(context) ? null : TextAlign.end,
+      style: HiCoachText.label.copyWith(color: c.ink),
+    );
     return HcPressable(
       onTap: onTap,
       tapInBuilder: true,
@@ -404,44 +424,18 @@ class _HistoryRowTile extends StatelessWidget {
             horizontal: HiCoachShape.space16,
             vertical: HiCoachShape.space12,
           ),
-          child: Row(
+          // With large text what happened goes under when and where, which
+          // were left a few letters beside it.
+          child: HcLabelAndValue(
+            oneStop: false,
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      SgFormat.pastDay(start, now),
-                      style: HiCoachText.labelStrong.copyWith(color: c.ink),
-                    ),
-                    Text(
-                      SgFormat.times(start, end),
-                      style: HiCoachText.caption.copyWith(color: c.grey),
-                    ),
-                    if (row.classTitle case final title?)
-                      Text(
-                        title,
-                        style: HiCoachText.caption.copyWith(color: c.grey),
-                      ),
-                    if (place != null)
-                      Text(
-                        place,
-                        style: HiCoachText.caption.copyWith(color: c.grey),
-                      ),
-                  ],
-                ),
+            label: when,
+            value: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: HcLayout.crowdedOf(context) ? double.infinity : 150,
               ),
-              const SizedBox(width: HiCoachShape.space12),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 150),
-                child: Text(
-                  row.outcome,
-                  textAlign: TextAlign.end,
-                  style: HiCoachText.label.copyWith(color: c.ink),
-                ),
-              ),
-            ],
+              child: outcome,
+            ),
           ),
         ),
       ),

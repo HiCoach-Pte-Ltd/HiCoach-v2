@@ -13,7 +13,7 @@
     <dt>Paid by</dt><dd><%= evidence.payer.name %>, <%= evidence.payer.email %></dd>
     <dt>Coach</dt><dd><%= evidence.coach.name %>, <%= evidence.coach.email %></dd>
     <dt>Charged to the card</dt><dd><%= Copy.money((purchase.card_payment || purchase).charged_cents) %></dd>
-    <% purchase.card_refunds.sort_by(&:created_at).each do |refund| %>
+    <% purchase.all_refunds.sort_by(&:created_at).each do |refund| %>
       <dt><%= refund.label %></dt><dd><%= Copy.money(refund.amount_cents) %>, <%= render "refund", refund: refund %></dd>
     <% end %>
   </dl>
