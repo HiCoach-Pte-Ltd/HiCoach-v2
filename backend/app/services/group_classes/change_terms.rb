@@ -4,9 +4,9 @@ module GroupClasses
   #
   # - A higher price, at any class size, and another place start on a day at least 14 days after the students are told: the
   #   earliest one, or a later one the coach picks (starts_on).
-  # - A lower price is for the next class nobody's money is held for yet, and every later one. A class with a hold keeps
-  #   the price it was held at, also when a planned price is replaced or called off, and what everyone reads names it
-  #   (GroupClassSeries#held_price_lines).
+  # - A lower price is for the next class nobody's money is held for yet, and every later one.
+  # - A class with a hold keeps its price and its place, also when a planned change is replaced or called off: by then it
+  #   can be too late to leave it free. What everyone reads names it (GroupClassSeries#held_lines).
   #
   # Everyone who comes every week, and everyone with a place or in line for a class it changes, is told once
   # (class_terms_changed). Leaving costs nothing more than on any other day: free
@@ -57,13 +57,13 @@ module GroupClasses
       @series.update!(next_on: nil, next_rates: nil, next_location_name: nil, next_place_id: nil, next_location_detail: nil,
                       **later, **(lower ? { rates: lower.to_h } : {}))
       made = weeks
-      changed = made.select { set(_1) }
+      changed = made.reject { money_held?(_1) }.select { set(_1) }
       if lower
         from = made.find { @series.price_words(_1.rates) == @series.price_words(lower.to_h) }&.starts_at || @series.next_unmade_week(@now)
         from = from&.in_time_zone&.to_date
       end
       first = [ (@series.first_class_from(off) if off), from, (@series.first_class_from(@series.next_on) if @series.next_on) ].compact.min
-      tell(lines(off, before, from), changed, first)
+      tell(lines(off, before, from), changed, first, called_off: from.nil? && @series.next_on.nil?)
     end
 
     # The weeks made already. Those made later take the class's own (ExtendWeekly).
@@ -71,8 +71,7 @@ module GroupClasses
 
     # Whether the week changes.
     def set(week)
-      terms = @series.terms_on(week.starts_at.in_time_zone.to_date)
-      week.assign_attributes(money_held?(week) ? terms.except(:rates) : terms)
+      week.assign_attributes(@series.terms_on(week.starts_at.in_time_zone.to_date))
       week.changed?.tap { week.save! }
     end
 
@@ -85,17 +84,17 @@ module GroupClasses
       new = [ (@series.price_line(lower_from, @series.rates, before) if lower_from), @series.change_line ].compact
       new = [ "Nothing changes: the price and the place stay as they are." ] if new.empty?
       old = "The change from #{Copy.day(@series.first_class_from(off))} we told you about is off." if off
-      [ old, *new, *@series.held_price_lines(weeks) { |date| before if lower_from && date < lower_from } ].compact
+      [ old, *new, *@series.held_lines(weeks, but: true) { |date| before if lower_from && date < lower_from } ].compact
     end
 
     # Once each, whoever pays, however many children they have in it. first: the day of the first class it changes; someone
     # who has left by then isn't told.
-    def tell(lines, changed, first)
+    def tell(lines, changed, first, called_off:)
       members = @series.members.confirmed.includes(:payer).select { first.nil? || _1.there_on?(first) }
       places = GroupClassPlace.confirmed.where(group_class: changed).includes(:payer).to_a
       waits = GroupClassWait.where(group_class: changed, status: "waiting").includes(:payer).to_a
       about = { group_class_id: @group_class.id, title: @series.shown_title, coach_name: @series.coach_profile.user.name,
-                lines: lines, next_on: @series.next_on&.iso8601 }
+                lines: lines, next_on: @series.next_on&.iso8601, called_off: called_off }
       (members + places + waits).uniq(&:payer_id).each do |who|
         id = { GroupClassMember => :member_id, GroupClassPlace => :place_id, GroupClassWait => :wait_id }.fetch(who.class)
         Notify.record(user: who.payer, kind: "class_terms_changed", data: about.merge(id => who.id))

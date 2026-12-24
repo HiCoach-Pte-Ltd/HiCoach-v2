@@ -157,7 +157,8 @@ module GroupClasses
       wanted = series.terms_on(series.next_on || now.in_time_zone.to_date)
       { rates: Rates.new(wanted[:rates]).rows(from: series.min_students, up_to: series.capacity, minutes: series.duration_minutes),
         location_name: wanted[:location_name], place_id: wanted[:place_id], location_detail: wanted[:location_detail],
-        starts_on: series.next_on&.iso8601, earliest_on: PriceChange.earliest_rise_on(now).iso8601, line: [ series.change_line, *series.held_price_lines(reads.coming_weeks(group_class)) ].compact.join(" ").presence }
+        starts_on: series.next_on&.iso8601, earliest_on: PriceChange.earliest_rise_on(now).iso8601,
+        line: [ series.change_line, *series.held_lines(reads.coming_weeks(group_class), but: !series.next_on.nil?) ].compact.join(" ").presence }
     end
 
     # Which classes a change is for.

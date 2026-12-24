@@ -79,9 +79,41 @@ class GroupClasses::ChangeTermsTest < ActiveSupport::TestCase
     page = ->(week) { GroupClasses::Page.new(week.reload, users(:lisa), now: later).change_line }
     assert_equal "This price is for Wed 30 Dec only: it is the one it had when money was held for it. " \
                  "On other Wednesdays each student pays S$60 with 1 in the class or S$50 with 2.", page.(third)
-    assert_equal HELD, page.(@series.group_classes.order(:starts_at).last)
-    assert_equal HELD, GroupClasses::Details.call(third, now: later)[:change_terms][:line]
+    alone = HELD.delete_prefix("But ").upcase_first
+    assert_equal alone, page.(@series.group_classes.order(:starts_at).last)
+    assert_equal alone, GroupClasses::Details.call(third, now: later)[:change_terms][:line]
     assert_nil GroupClasses::Page.new(third, users(:lisa), now: t("2026-12-31 09:00")).change_line&.then { _1[HELD] }
+  end
+
+  # It moves to Bishan from 30 Dec by the plan. Calling that off on 29 Dec would move it back after the class can be left free.
+  test "a planned place called off or replaced after money was held: that class keeps its place, and everyone reads so" do
+    change(location_name: "Bishan Sports Hall", starts_on: "2026-12-30")
+    third = @series.group_classes.order(:starts_at).third
+    CardPayment.create!(group_class_place: third.places.first, payer: users(:lisa), payment_card: give_card(users(:lisa)), amount_cents: 6000, status: "held")
+    later = t("2026-12-29 09:00")
+    kept = "on Wed 30 Dec the class is at Bishan Sports Hall, the place it had when money was held for it."
+    kallang, bishan = "Kallang Tennis Centre", "Bishan Sports Hall"
+    change(at: later, location_name: kallang)
+    assert_equal [ kallang, kallang, bishan, kallang ], places
+    assert_equal [ "The change from Wed 30 Dec we told you about is off.", "Nothing changes: the price and the place stay as they are.", "But #{kept}" ], lines
+    assert_equal "Clinic with Daniel: the change is off", Emails::Urgent.message(told.last).subject
+    page = ->(week) { GroupClasses::Page.new(week.reload, users(:lisa), now: later).change_line }
+    assert_equal "This place is for Wed 30 Dec only: it is the one it had when money was held for it. On other Wednesdays the class is at #{kallang}.", page.(third)
+    assert_equal kept.upcase_first, page.(@series.group_classes.order(:starts_at).last)
+    assert_equal kept.upcase_first, GroupClasses::Details.call(third, now: later)[:change_terms][:line]
+
+    change(at: later, location_name: "Yio Chu Kang", rates: rates(7000, 7000))
+    assert_equal [ kallang, kallang, bishan, kallang ], places
+    assert_equal "But #{kept}", lines.last
+    assert_equal "Clinic with Daniel changes", Emails::Urgent.message(told.last).subject
+  end
+
+  test "a planned price and place called off after money was held: one sentence says both for that class" do
+    change(location_name: "Bishan Sports Hall", rates: rates(7000, 7000), starts_on: "2026-12-30")
+    third = @series.group_classes.order(:starts_at).third
+    CardPayment.create!(group_class_place: third.places.first, payer: users(:lisa), payment_card: give_card(users(:lisa)), amount_cents: 7000, status: "held")
+    change(at: t("2026-12-29 09:00"), location_name: "Kallang Tennis Centre", rates: rates(6000, 5000))
+    assert_equal "But on Wed 30 Dec each student pays S$70 and the class is at Bishan Sports Hall, as when money was held for it.", lines.last
   end
 
   test "a planned price replaced after money was held at it: that class keeps it, and everyone reads so" do

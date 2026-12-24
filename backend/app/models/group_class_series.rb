@@ -74,15 +74,19 @@ class GroupClassSeries < ApplicationRecord
   # The classes made already that haven't started.
   def coming_weeks(now) = group_classes.where(status: "open").where("starts_at > ?", now).order(:starts_at).to_a
 
-  # Of weeks (coming_weeks), those whose price isn't what the block says of their day (terms_on's, without one): money was held for
-  # them at another price, and a class keeps that one (GroupClasses::ChangeTerms). A sentence for each.
-  def held_price_lines(weeks)
+  # Of weeks (coming_weeks), those whose price or place isn't the one of their day: money was held for them at another, and
+  # a class keeps that one (GroupClasses::ChangeTerms). The price of a day is what the block says, or else terms_on's.
+  # A sentence for each. but: for after a sentence it is an exception to.
+  def held_lines(weeks, but:)
     weeks.filter_map do |week|
       date = week.starts_at.in_time_zone.to_date
-      words = price_words(week.rates)
-      next if words == price_words((yield(date) if block_given?) || terms_on(date)[:rates])
+      price = price_words(week.rates)
+      price = nil if price == price_words((yield(date) if block_given?) || terms_on(date)[:rates])
+      place = "the class is at #{week.location_name}" unless week.location_name == terms_on(date)[:location_name]
+      next unless price || place
 
-      "But on #{Copy.day(date)} #{words}, the price it had when money was held for it."
+      kept = if price && place then "as when money was held for it" else "the #{price ? 'price' : 'place'} it had when money was held for it" end
+      "#{but ? 'But on' : 'On'} #{Copy.day(date)} #{[ price, place ].compact.join(' and ')}, #{kept}."
     end
   end
 

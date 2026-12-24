@@ -90,18 +90,24 @@ class GroupClass < ApplicationRecord
   def weekly? = group_class_series_id.present?
 
   # What a weekly class costs in other weeks, and where they are, when that isn't as this week's page says: a change to come
-  # (GroupClassSeries#change_line), and the weeks that keep the price their money was held at, this one or others.
+  # (GroupClassSeries#change_line), and the weeks that keep the price and place their money was held at, this one or others.
   # weeks: the weekly class's GroupClassSeries#coming_weeks.
   def change_line(weeks)
     return unless (series = group_class_series)
 
     date = starts_at.in_time_zone.to_date
     planned = series.next_on && date < series.next_on
-    if series.price_words(rates) != series.price_words(series.terms_on(date)[:rates])
+    terms = series.terms_on(date)
+    if series.price_words(rates) != series.price_words(terms[:rates])
       only = "This price is for #{Copy.day(date)} only: it is the one it had when money was held for it."
-      others = "On other #{series.weekday_name}s #{series.price_words(series.terms_on(date)[:rates])}." unless planned && series.next_rates
+      others = "On other #{series.weekday_name}s #{series.price_words(terms[:rates])}." unless planned && series.next_rates
     end
-    [ only, others, (series.change_line if planned), *series.held_price_lines(weeks.reject { _1.id == id }) ].compact.join(" ").presence
+    if location_name != terms[:location_name]
+      there = "This place is for #{Copy.day(date)} only: it is the one it had when money was held for it."
+      elsewhere = "On other #{series.weekday_name}s the class is at #{terms[:location_name]}." unless planned && series.next_location_name
+    end
+    lines = [ only, others, there, elsewhere, (series.change_line if planned) ].compact
+    [ *lines, *series.held_lines(weeks.reject { _1.id == id }, but: lines.any?) ].join(" ").presence
   end
 
   # Anyone can find it, not only people with the link.
