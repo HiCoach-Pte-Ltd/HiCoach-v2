@@ -823,7 +823,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       at_sample_time do
         sign_in_as_lisa
         get PAGE
-        assert_select ".web-book-ask .web-hint", "You add a card next. Nothing is taken when you add it."
+        assert_select ".web-book-ask .web-hint", "You add a card next. Nothing is taken when you add your card."
         assert_equal [ [], [ "Pick a time" ] ], steps
         note = "Backhand, please. " * 12
         post "#{PAGE}/book", params: { length: "30", times: [ "2026-12-13T09:00:00+08:00", "2026-12-16T09:00:00+08:00" ],

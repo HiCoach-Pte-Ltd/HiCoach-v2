@@ -130,7 +130,7 @@ class StudentPackageLinkBuyTest < ActionDispatch::IntegrationTest
   test "without a card the screen says to add one, and buying is refused with hicoach.app's card page" do
     with_payments do |fake|
       get path, headers: auth(:lisa)
-      assert_equal({ "line" => "Packages are paid by card. Nothing is taken when you add it.", "button" => "Add a card to buy",
+      assert_equal({ "line" => "Packages are paid by card. Nothing is taken when you add your card.", "button" => "Add a card to buy",
                      "web_url" => card_page }, body["buy"]["blocked"])
       assert_equal [ nil, nil ], body["buy"].values_at("paying_with", "card_url")
       assert_nil body["buy"]["api_path"]
