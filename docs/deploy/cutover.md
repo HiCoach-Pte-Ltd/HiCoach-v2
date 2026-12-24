@@ -195,11 +195,13 @@ Under the balances is a second list: what v1 had taken, credit or card money, fo
 starts at nothing. This makes one PDF for each coach, with a page for each year: what students paid, HiCoach's fee and what the
 coach received. It reads the copy of v1, needs no import and sends nothing. **The night doesn't wait for it.** Not run for real yet.
 
-*A week or more before the night*, on the rehearsal's copy, in Cloud Shell. It prints counts and v1's payment ids, and writes nothing:
+*A week or more before the night*, in the rehearsal on the live server ("The rehearsal, in clicks", line 8, below). It prints counts and v1's payment ids, and writes nothing:
 
 ```bash
-bash rehearsal.sh import statements-dry
+bash rehearsal.sh live import statements-dry
 ```
+
+(On the separate rehearsal site it is `bash rehearsal.sh import statements-dry`, after `bash rehearsal.sh site`, which gives that site today's code.)
 
 1. **Refunds.** v1 doesn't record whether the coach's part was taken back. Each one is printed: look it up in Stripe. The statement
    says how many aren't in it, each year on its own page.
@@ -223,15 +225,15 @@ bash rehearsal.sh import statements-dry
 4. Fetch them all to your computer as one zip file:
 
    ```bash
-   mkdir -p ~/statements && gcloud storage cp 'gs://hicoach-live-v1-statements/*' ~/statements/ && python3 -m zipfile -c ~/statements.zip ~/statements/ && cloudshell download ~/statements.zip
+   rm -rf ~/statements ~/statements.zip && mkdir ~/statements && gcloud storage cp 'gs://hicoach-live-v1-statements/*' ~/statements/ && python3 -m zipfile -c ~/statements.zip ~/statements/ && cloudshell download ~/statements.zip
    ```
 
-   Your browser asks to download it **(not checked)**. Then take the copies out of Cloud Shell: `rm -r ~/statements ~/statements.zip`.
+   Your browser asks to download it **(not checked)**. This paste shows the coaches' email addresses, so don't send Claude what it prints. Then take the copies out of Cloud Shell: `rm -r ~/statements ~/statements.zip`.
 5. Compare one coach's total with Stripe before any is sent. Then send each coach their own, by email.
-6. Once each coach has theirs, delete the folder: `gcloud storage rm -r gs://hicoach-live-v1-statements`. Forgotten, Google deletes the PDFs
+6. Once each coach has theirs, delete the zip file and the PDFs on your own computer, older downloads too. Then the folder: `gcloud storage rm -r gs://hicoach-live-v1-statements`. Forgotten, Google deletes the PDFs
    after 30 days. They hold real names and money: never in the repository or a chat.
 
-Something wrong in one? Run step 3 again: it deletes the PDFs there and makes new ones.
+Something wrong in one? Run step 3 again: it deletes the PDFs there and makes new ones. Then step 4 again, and throw the earlier download away.
 
 Three things on the live server can be switched on before the night or on any later day. None of them stops it:
 
@@ -279,7 +281,7 @@ Before you start: `https://api.hicoach.app/up/jobs` says "Jobs are not running."
 | 5 | `bash rehearsal.sh live import dry`, then the same with `write` | Counts for every table, then "written to v2" |
 | 6 | `bash rehearsal.sh live import fill-dry`, then `fill` | "written to v2" and how many lessons |
 | 7 | Only if Airwallex's list is there: `bash rehearsal.sh live import cards-dry`, then `cards-write` | The number written |
-| 8 | `bash rehearsal.sh live import check` | "Every number passes." |
+| 8 | `bash rehearsal.sh live import check`, then `bash rehearsal.sh live import statements-dry` | "Every number passes." Then the counts for the coaches' statements. What to do with them: "Before the night", "Each coach's statement" |
 | 9 | Only if the photos are copied: `bash rehearsal.sh live import files-dry`. Leave `files-write` for the night: line 10 wouldn't take the files out of the storage again | How many it would write |
 | 10 | **Always, also when it stopped halfway:** `bash rehearsal.sh live import empty`, then `bash live.sh staff` | "v2 is empty." After line 7 it refuses once and names the cards: run it again with the number it gives |
 | 11 | `bash rehearsal.sh live remove` | The copy, its key and Airwallex's list are gone. For the next time start at line 1, and put the list in again (`joshua-steps.md`, Q, step 5) |

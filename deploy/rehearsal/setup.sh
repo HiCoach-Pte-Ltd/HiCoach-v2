@@ -635,12 +635,13 @@ run_import_job() {
   ended=$(date +%s)
   execution=$(gcloud run jobs executions list --job "$IMPORT_JOB" --project "$PROJECT" --region "$REGION" \
     --sort-by='~metadata.creationTimestamp' --limit 1 --format='value(metadata.name)' 2> /dev/null || true)
-  # The job's lines reach the log a few seconds after it ends.
+  # The job's lines reach the log a few seconds after it ends. The app prints no address; Google's own lines about the
+  # statements' folder could name a file, which is a coach's.
   sleep 15
   say ""
   if [ -n "$execution" ]; then
     gcloud logging read "resource.type=\"cloud_run_job\" AND resource.labels.job_name=\"$IMPORT_JOB\" AND labels.\"run.googleapis.com/execution_name\"=\"$execution\"" \
-      --project "$PROJECT" --order=asc --limit 2000 --format='value(textPayload)' 2> /dev/null | grep -v '^$' || true
+      --project "$PROJECT" --order=asc --limit 2000 --format='value(textPayload)' 2> /dev/null | sed -E 's/[^[:space:]"/]+@[^[:space:]"]+/(address left out)/g' | grep -v '^$' || true
   fi
   say ""
   say "Step: $what. It took $((ended - started)) seconds. Send Claude everything between the two blank lines, and this line."
@@ -777,10 +778,14 @@ run_live_import() {
 # The private folder for the coaches' statements, empty. They hold real names and money, and each file's name is the
 # coach's address. A coach who gets none this time mustn't keep the one from before.
 make_statements_folder() {
+  local there
   if have gcloud storage buckets describe "gs://$STATEMENTS_BUCKET"; then
-    if have gcloud storage ls "gs://$STATEMENTS_BUCKET/**"; then
+    # Of an empty folder gcloud says "One or more URLs matched no objects." (its own code, version of 24 Dec 2026).
+    if there=$(gcloud storage ls "gs://$STATEMENTS_BUCKET/**" 2>&1); then
       gcloud storage rm "gs://$STATEMENTS_BUCKET/**" --quiet > /dev/null 2>&1 ||
         halt "The PDFs from an earlier time couldn't be deleted, so no new ones were made. Tell Claude."
+    elif [[ $there != *"matched no objects"* ]]; then
+      halt "Couldn't see whether PDFs from an earlier time are still there, so no new ones were made. Run it again."
     fi
   else
     gcloud storage buckets create "gs://$STATEMENTS_BUCKET" --project "$PROJECT" --location="$REGION" \

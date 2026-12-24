@@ -785,7 +785,8 @@ The six lines hold no name and no amount, so they can be sent to Claude as they 
 1. Cloud Shell, with the newest script: `bash rehearsal.sh destroy`. Type `hicoach-rehearsal` when asked. It
    deletes the rehearsal copy and its site. Send Claude the last lines it prints.
 2. Cloud Shell: `bash rehearsal.sh live remove`. It deletes the copy of the old app's data beside the live database, and Airwallex's list. **Only when the photos and
-   every card are in, and the coaches' statements are made** (row 27): nothing more can be moved after it. If it says that the copies of the photos are still there, paste the line it gives you.
+   every card are in, and the coaches' statements are made** (row 27): nothing more can be moved after it. If it says that the copies of the photos are still there, paste the line it gives you. The same for the
+   coaches' statements, but only once each coach has theirs.
 3. AWS console → **IAM → Users → `hicoach-rehearsal-claude`** → **Delete**, and type the name to confirm. The same for the user of R, the photos' key. Then
    **IAM → Policies**: delete `hicoach-rehearsal-copy` and `hicoach-v1-files-read`.
 4. In the Claude environment "HiCoach Testing": remove `HICOACH_V1_AWS_KEY_ID` and `HICOACH_V1_AWS_SECRET`.

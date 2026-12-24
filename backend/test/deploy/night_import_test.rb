@@ -19,7 +19,8 @@ class NightImportTest < ActiveSupport::TestCase
       "run services describe"*) echo "the-image:abc" ;;
       "run jobs executions list"*runningCount*) printf 'earlier-run\t\n%b' "${RUNNING:-}" ;;
       "run jobs executions list"*) echo "the-run" ;;
-      "logging read"*) echo "What the job said" ;;
+      "logging read"*) echo "What the job said"; echo 'open "daniel.reyes@oldapp.example 1234.pdf": denied' ;;
+      "storage ls"*) if [ -n "${LISTED:-}" ]; then echo "$LISTED" >&2; exit 1; fi ;;
     esac
   SH
 
@@ -40,6 +41,7 @@ class NightImportTest < ActiveSupport::TestCase
       said, well, calls = run_it(line)
       assert well, "#{line}\n#{said}"
       assert_includes said, "What the job said", line
+      assert_no_match(/@oldapp/, said, "Joshua sends Claude what it prints")
       assert_match(/run jobs execute hicoach-live-/, calls, line)
       assert_equal line.match?(/write|fill\z/), calls.include?("WRITE=1"), line
     end
@@ -67,6 +69,17 @@ class NightImportTest < ActiveSupport::TestCase
     assert_not well
     assert_match(/no new ones were made/, said)
     assert_no_match(/run jobs execute/, calls)
+  end
+
+  test "the statements' folder counts as empty only when Google says so" do
+    said, well, calls = run_it("live import statements-write", LISTED: "ERROR: (gcloud.storage.ls) One or more URLs matched no objects.")
+    assert well, said
+    assert_no_match(/storage rm/, calls)
+
+    said, well, calls = run_it("live import statements-write", LISTED: "ERROR: (gcloud.storage.ls) There was a problem refreshing your sign-in.")
+    assert_not well
+    assert_match(/STOPPED: Couldn't see whether PDFs/, said)
+    assert_no_match(/run jobs (deploy|execute)/, calls)
   end
 
   test "all that empty named and Joshua dealt with is passed on, in any order" do
