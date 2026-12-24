@@ -204,6 +204,28 @@ class ClosedOffersNothingRefusedTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a coach's packages: none to pick, and no way to the list from their booking page, until HiCoach is open" do
+    with_payments do
+      CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
+      package = Package.create!(coach_profile: daniel, sport: sports(:tennis), hours: 10, price_cents: 95_500)
+      signed_in
+      list, app = "/#{daniel.slug}/packages", "#{STUDENT}/coaches/#{daniel.slug}"
+      offered = lambda do
+        [ page("/#{daniel.slug}").include?(PackageLinks::Offered::BUTTON), page(list).include?(PackageLinks::Offered::SEE_BUTTON),
+          screen("#{app}/packages")["packages"].any? ]
+      end
+
+      pause = close
+      assert_equal [ false ] * 3, offered.call
+      assert_includes page(list), PackageLinks::Offered::CLOSED_LINE
+      assert_equal [ PackageLinks::Offered::CLOSED_LINE, nil, nil ], screen("#{app}/packages").values_at("line", "book_button", "help")
+      refused "#{list}/#{package.id}"
+
+      pause.update!(ended_at: Time.current)
+      assert_equal [ true ] * 3, offered.call
+    end
+  end
+
   test "staff and whoever they let in are offered everything, as they are refused nothing" do
     with_payments do
       signed_in
