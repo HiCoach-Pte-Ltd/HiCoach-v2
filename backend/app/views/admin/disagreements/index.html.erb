@@ -54,6 +54,7 @@
           <summary>Settled another way?</summary>
           <%= form_with url: refund_by_hand_admin_disagreements_path(refund.id), method: :post, class: "admin-stack-form",
                         data: { ask: "Mark #{Copy.money(refund.amount_cents)} as settled by hand? HiCoach sends no money for it, now or later." } do %>
+            <%= hidden_field_tag :seen, why, id: nil %>
             <label class="admin-field">
               <span class="admin-label">What did you check at Airwallex, and how was it settled? Only staff read this.</span>
               <textarea name="note" rows="2" required maxlength="<%= Payments::SendRefund::NOTE_LENGTH %>"></textarea>
