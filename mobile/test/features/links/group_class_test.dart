@@ -1307,6 +1307,13 @@ void main() {
       // Already filled in, and a one-off class doesn't ask which classes.
       expect(find.widgetWithText(TextField, "Beginners' clinic"), findsOne);
       expect(find.text('This class'), findsNothing);
+      expect(
+        find.text(
+          'For another time, place or price, cancel the class and make a new '
+          'one. Your students join it from its link.',
+        ),
+        findsOne,
+      );
       await typeIn(t, 'Title', ' Serve clinic ');
       await tapText(t, 'Save');
       expect(sentBody(app, 'PATCH', '$classesPath/$classId/words'), {
@@ -1375,6 +1382,17 @@ void main() {
         ),
         Routes.groupClass(classId),
       );
+      await tapText(t, 'Edit title and description');
+      expect(
+        find.text(
+          'For another price or place, use "Change price or place". For '
+          'another time, cancel the class and make a new one. Your students '
+          'join it from its link.',
+        ),
+        findsOneWidget,
+      );
+      await t.tapAt(const Offset(10, 10));
+      await t.pumpAndSettle();
       await tapText(t, 'Change price or place');
       await typeIn(t, '2 students', '');
       await tapText(t, 'Save and tell students');

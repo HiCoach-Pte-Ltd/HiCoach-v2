@@ -378,6 +378,21 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
     assert_empty @class.places
   end
 
+  test "a weekly class stopped for good says so, and an old week's link doesn't point to a week that is off too" do
+    first = make_class(repeats: true)
+    travel_to(now) { GroupClasses::Join.new(first, users(:lisa), now: now, child_names: [ "Chloe" ]).call }
+    at_sample_time do
+      sign_in_on_the_page(:lisa)
+      GroupClasses::Cancel.new(first.coach_profile, first, scope: "all_later", reason: "other", now: Time.current).call
+      get "/g/#{first.shared_code}?week=2026-12-23"
+      assert_select "h1", text: "Daniel cancelled this class"
+      assert_not_includes CGI.unescapeHTML(response.body), "so this page shows"
+      assert_includes CGI.unescapeHTML(response.body), "The weeks after it are cancelled too. Ask Daniel if another class is coming up."
+      assert_equal "Chloe's class, Beginners' clinic, is cancelled from Wed 16 Dec on. Nobody is charged. Ask Daniel if another class is coming up.",
+                   Push::Words.for(Notification.where(user: users(:lisa), kind: "class_cancelled").sole).body
+    end
+  end
+
   test "a week's card on Home and Lessons opens that week, where it can be cancelled, and a cancelled week says so" do
     first = make_class(repeats: true)
     travel_to(now) { GroupClasses::Join.new(first, users(:lisa), now: now, child_names: [ "Chloe" ]).call }
@@ -479,6 +494,8 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
       post "#{weekly_path}/leave", params: { learner_id: chloe.id, scope: "this_class" }
       assert_redirected_to weekly_path
       get weekly_path
+      assert_select ".web-head h1", text: "No place on Wed 16 Dec"
+      assert_select ".web-head", text: /Booked/, count: 0
       [ "The place is cancelled.", "Chloe has cancelled Wed 16 Dec and keeps the other weeks.",
         "Cancel the entire series?", "Yes, cancel the entire series" ].each { assert_includes response.body, _1 }
       assert_equal 1, response.body.scan("Daniel has been told.").size
@@ -690,6 +707,34 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
       assert_select "input[name=myself]:not([checked])"
       assert_equal [ "Mira", "Noah", nil ], css_select("input[name='child_names[]']").map { _1["value"].presence }
       assert_equal [ "2017" ], css_select("select[name='child_birth_years[]'] option[selected]").map { _1["value"] }
+
+      get path
+      assert_empty css_select("input[name='child_names[]']").filter_map { _1["value"].presence }
+    end
+  end
+
+  test "the form says who in the family has something at the same time, and they can still join" do
+    other = make_class(starts_at: "2026-12-17T08:00:00+08:00", title: "Serve clinic")
+    said = lambda do
+      get path
+      css_select("form[action$='/join'] p.web-money").map(&:text).join(" ").scan(/This class overlaps with [^.]*\./)
+    end
+    at_sample_time do
+      sign_in_on_the_page(:lisa)
+      assert_empty said.call
+      lesson = Lesson.where(payer: users(:lisa), learner: learners(:chloe), status: "confirmed").order(:starts_at).last
+      { "2026-12-16 07:00" => [], "2026-12-16 07:30" => [ "This class overlaps with Chloe's lesson with Daniel on Wed 16 Dec, 7:30 to 8:30 am." ], "2026-12-16 10:00" => [] }.each do |at, lines|
+        lesson.update_columns(starts_at: t(at), ends_at: t(at) + 1.hour)
+        assert_equal lines, said.call, at
+      end
+
+      GroupClasses::Join.new(other, users(:lisa), now: Time.current, myself: true).call
+      assert_empty said.call
+      # With another coach, as nobody can teach two at once.
+      other.update_columns(coach_profile_id: coach_profiles(:mei).id, starts_at: @class.starts_at, ends_at: @class.ends_at)
+      assert_equal [ "This class overlaps with your place in Serve clinic with #{Copy.first_name(coach_profiles(:mei).user.name)} on Wed 16 Dec, 8:00 to 9:30 am." ], said.call
+      post "#{path}/join", params: { myself: "1" }
+      assert_equal %w[Lisa], @class.places.confirmed.map { Copy.first_name(_1.learner.name) }
     end
   end
 

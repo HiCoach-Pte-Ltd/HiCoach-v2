@@ -251,9 +251,11 @@ module Emails
     end
 
     def unpaid
+      waiting = Credits::AfterPayment.waiting_minutes(@lesson, now: Time.current)
       Message.new(subject: "#{whose.upcase_first} lesson on #{day} isn't paid for yet",
                   lines: [ "#{Copy.money(@data.fetch('amount_cents'))} for #{whose} lesson with #{coach} on #{day_time} isn't paid for yet.",
-                           "You can't book another lesson until it's paid." ],
+                           "You can't book another lesson until it's paid.",
+                           ("Once it's paid, you get #{Copy.credits(waiting)} for the weather, for booked or new lessons with #{coach}." if waiting.positive?) ].compact,
                   button: "Pay now", url: WebAddress.url("account/card"))
     end
 

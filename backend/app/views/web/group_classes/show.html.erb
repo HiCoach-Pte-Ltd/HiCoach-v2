@@ -15,7 +15,7 @@
          elsif current_user then { back_path: "/lessons", back_label: "Lessons" }
          else {}
          end),
-      **({ joined: { tone: :booked, word: "Booked" }, cancelled: { tone: :cancelled, word: "Cancelled" } }[@page.attended? ? nil : state] || {}) %>
+      **({ joined: { tone: :booked, word: "Booked" }, cancelled: { tone: :cancelled, word: "Cancelled" } }[@page.attended? || @page.away? ? nil : state] || {}) %>
 
 <div class="web-detail">
   <% [ flash[:leave_error], flash[:join_error], flash[:error] ].compact.each do |refusal| %>

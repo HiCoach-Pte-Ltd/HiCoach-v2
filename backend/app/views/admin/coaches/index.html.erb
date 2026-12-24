@@ -2,9 +2,9 @@
 <h1 class="admin-title">Coaches</h1>
 
 <nav class="admin-tabs" aria-label="Coach lists">
-  <%= link_to "All coaches", admin_coaches_path(q: @query.presence), open_tab(@view == "all") %>
-  <%= link_to "Hidden from search", admin_coaches_path(view: "hidden", q: @query.presence), open_tab(@view == "hidden") %>
-  <%= link_to "Verified", admin_coaches_path(view: "verified", q: @query.presence), open_tab(@view == "verified") %>
+  <%= link_to "All coaches", admin_coaches_path(view: "all", as_left: 1), open_tab(@view == "all") %>
+  <%= link_to "Hidden from search", admin_coaches_path(view: "hidden", as_left: 1), open_tab(@view == "hidden") %>
+  <%= link_to "Verified", admin_coaches_path(view: "verified", as_left: 1), open_tab(@view == "verified") %>
   <%= link_to "Reported", admin_profile_reports_path %>
 </nav>
 
@@ -12,7 +12,7 @@
   <p class="admin-hint">Coaches with <%= PenaltyPoint::HIDDEN_AT %> or more penalty points right now. They show in search again as soon as they have fewer. Their existing students can still book them.</p>
 <% end %>
 
-<%= form_with url: admin_coaches_path, method: :get, class: "admin-inline-form" do %>
+<%= form_with url: admin_coaches_path, class: "admin-inline-form" do %>
   <%= hidden_field_tag :view, @view %>
   <label class="admin-field">
     <span class="admin-label">Find a coach</span>
