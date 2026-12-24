@@ -12,6 +12,7 @@ import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/label_and_value.dart';
 import '../../core/widgets/page_band.dart';
 import '../../core/widgets/page_list.dart';
+import '../../core/widgets/page_top.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/whole_text.dart';
 import '../payments/wallet_frame.dart';
@@ -124,16 +125,14 @@ class _Frame extends StatelessWidget {
     }
     return Scaffold(
       backgroundColor: c.paper2,
-      body: Column(
-        children: [
-          HcPageBand(
-            onBack: () => leavePage(context, Routes.schedule),
-            title: 'Students away',
-            below: period,
-            joined: joined,
-          ),
-          Expanded(child: child),
-        ],
+      body: HcPageTop(
+        top: HcPageBand(
+          onBack: () => leavePage(context, Routes.schedule),
+          title: 'Students away',
+          below: period,
+          joined: joined,
+        ),
+        page: child,
       ),
     );
   }

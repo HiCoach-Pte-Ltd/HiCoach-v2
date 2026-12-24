@@ -197,7 +197,7 @@ class _HoursSplit extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final large = HcLayout.largeTextOf(context);
+    final large = HcLayout.crowdedOf(context);
     BoxDecoration paint(String key, double radius) => BoxDecoration(
       color: switch (key) {
         'lessons' => c.emerald400,

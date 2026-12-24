@@ -21,6 +21,7 @@ import '../../core/widgets/section_label.dart';
 import '../../core/widgets/lesson_card.dart';
 import '../../core/widgets/new_lesson_button.dart';
 import '../../core/widgets/page_list.dart';
+import '../../core/widgets/page_top.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/label_and_value.dart';
 import '../../core/widgets/tab_bar.dart';
@@ -162,23 +163,23 @@ class HomeScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: c.paper2,
-      body: Column(
-        children: [
-          _Header(
-            summary: summary,
-            now: now,
-            joined: summary != null && _MoneyBand.shows(summary),
-          ),
-          ?lastUpdated,
-          Expanded(
-            child: RefreshIndicator(
-              color: c.emerald700,
-              backgroundColor: c.paper,
-              onRefresh: reload,
-              child: HcSettling(shown: shown, child: body),
+      body: HcPageTop(
+        top: Column(
+          children: [
+            _Header(
+              summary: summary,
+              now: now,
+              joined: summary != null && _MoneyBand.shows(summary),
             ),
-          ),
-        ],
+            ?lastUpdated,
+          ],
+        ),
+        page: RefreshIndicator(
+          color: c.emerald700,
+          backgroundColor: c.paper,
+          onRefresh: reload,
+          child: HcSettling(shown: shown, child: body),
+        ),
       ),
       bottomNavigationBar: HcTabBar(
         currentIndex: 0,
@@ -657,7 +658,7 @@ class _RequestsState extends ConsumerState<_Requests> {
     final count = requests.length;
     final title = count == 1 ? 'Request waiting' : 'Requests waiting';
     final names = _names(requests);
-    final large = HcLayout.largeTextOf(context);
+    final large = HcLayout.crowdedOf(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: HiCoachShape.space24),
       child: Column(
@@ -975,7 +976,7 @@ class _StudentBar extends StatelessWidget {
     // The first row alone, as its crown, also when two students tie for it.
     final top = rank == 1;
     final placeWords = joint ? 'Joint ${_ordinal(place)}' : _ordinal(place);
-    final large = HcLayout.largeTextOf(context);
+    final large = HcLayout.crowdedOf(context);
     final still = MediaQuery.disableAnimationsOf(context);
     return Semantics(
       container: true,
@@ -1196,32 +1197,31 @@ class _Today extends StatelessWidget {
         ? (nextClass != null ? nextClass.rain : nextLesson?.rain) != null
         : lessons.any((l) => l.rain != null) ||
               groupClasses.any((g) => g.rain != null);
+    final head = [
+      HcSectionLabel(heading),
+      if (tomorrow)
+        Text(
+          SgFormat.day(laterDay),
+          style: HiCoachText.caption.copyWith(color: c.grey),
+        ),
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
+        HcLabelAndValue(
+          oneStop: false,
           crossAxisAlignment: CrossAxisAlignment.baseline,
-          textBaseline: TextBaseline.alphabetic,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
-              children: [
-                HcSectionLabel(heading),
-                if (tomorrow) ...[
-                  const SizedBox(width: HiCoachShape.space8),
-                  Text(
-                    SgFormat.day(laterDay),
-                    style: HiCoachText.caption.copyWith(color: c.grey),
-                  ),
-                ],
-              ],
-            ),
-            if (count != null)
-              Text(count, style: HiCoachText.caption.copyWith(color: c.grey)),
-          ],
+          label: HcLayout.largeTextOf(context)
+              ? Wrap(spacing: HiCoachShape.space8, children: head)
+              : Row(
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  spacing: HiCoachShape.space8,
+                  children: head,
+                ),
+          value: count == null
+              ? const SizedBox.shrink()
+              : Text(count, style: HiCoachText.caption.copyWith(color: c.grey)),
         ),
         const SizedBox(height: HiCoachShape.space8),
         if (showsLater) ...[

@@ -87,81 +87,76 @@ class _ClassWordsSheetState extends ConsumerState<_ClassWordsSheet> {
     final c = context.colors;
     final choices = widget.details.editChoices;
     return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.viewInsetsOf(context).bottom,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(
+          HiCoachShape.space20,
+          HiCoachShape.space8,
+          HiCoachShape.space20,
+          HiCoachShape.space24,
         ),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(
-            HiCoachShape.space20,
-            HiCoachShape.space8,
-            HiCoachShape.space20,
-            HiCoachShape.space24,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: HiCoachShape.space16,
-            children: [
-              const SheetGrabber(),
-              Semantics(
-                header: true,
-                child: Text(
-                  'Edit title and description',
-                  style: HiCoachText.title2.copyWith(color: c.ink),
-                ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: HiCoachShape.space16,
+          children: [
+            const SheetGrabber(),
+            Semantics(
+              header: true,
+              child: Text(
+                'Edit title and description',
+                style: HiCoachText.title2.copyWith(color: c.ink),
               ),
-              HcTextField(
-                label: 'Title',
-                controller: _title,
-                enabled: !_saving,
-                maxLength: 60,
-                textCapitalization: TextCapitalization.sentences,
+            ),
+            HcTextField(
+              label: 'Title',
+              controller: _title,
+              enabled: !_saving,
+              maxLength: 60,
+              textCapitalization: TextCapitalization.sentences,
+            ),
+            Text(
+              'Leave it empty for "$_default".',
+              style: HiCoachText.caption.copyWith(color: c.grey),
+            ),
+            HcTextField(
+              label: 'What the class covers',
+              controller: _description,
+              enabled: !_saving,
+              maxLength: 600,
+              maxLines: 5,
+              textCapitalization: TextCapitalization.sentences,
+            ),
+            if (choices.length > 1)
+              HcRadioList(
+                label: 'Which classes',
+                children: [
+                  for (final choice in choices)
+                    HcRadioRow(
+                      label: choice.label,
+                      selected: choice.scope == _scope,
+                      onTap: _saving
+                          ? null
+                          : () => setState(() => _scope = choice.scope),
+                    ),
+                ],
               ),
-              Text(
-                'Leave it empty for "$_default".',
-                style: HiCoachText.caption.copyWith(color: c.grey),
-              ),
-              HcTextField(
-                label: 'What the class covers',
-                controller: _description,
-                enabled: !_saving,
-                maxLength: 600,
-                maxLines: 5,
-                textCapitalization: TextCapitalization.sentences,
-              ),
-              if (choices.length > 1)
-                HcRadioList(
-                  label: 'Which classes',
-                  children: [
-                    for (final choice in choices)
-                      HcRadioRow(
-                        label: choice.label,
-                        selected: choice.scope == _scope,
-                        onTap: _saving
-                            ? null
-                            : () => setState(() => _scope = choice.scope),
-                      ),
-                  ],
-                ),
-              Text(
-                "Students see this on the class page. They aren't told that "
-                'it changed.',
-                style: HiCoachText.caption.copyWith(color: c.grey),
-              ),
-              if (_error != null) HcRefusal(_error!),
-              FilledButton(
-                onPressed: _saving ? null : _save,
-                child: Text(_saving ? 'Saving…' : 'Save'),
-              ),
-              TextButton(
-                onPressed: _saving
-                    ? null
-                    : () => Navigator.of(context).maybePop(),
-                child: const Text('Go back'),
-              ),
-            ],
-          ),
+            Text(
+              "Students see this on the class page. They aren't told that "
+              'it changed.',
+              style: HiCoachText.caption.copyWith(color: c.grey),
+            ),
+            if (_error != null) HcRefusal(_error!),
+            FilledButton(
+              onPressed: _saving ? null : _save,
+              child: Text(_saving ? 'Saving…' : 'Save'),
+            ),
+            TextButton(
+              onPressed: _saving
+                  ? null
+                  : () => Navigator.of(context).maybePop(),
+              child: const Text('Go back'),
+            ),
+          ],
         ),
       ),
     );

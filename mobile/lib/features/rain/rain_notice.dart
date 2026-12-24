@@ -168,7 +168,10 @@ class _NoticeCard extends ConsumerWidget {
             ),
             const SizedBox(width: HiCoachShape.space12),
             Expanded(
-              child: Padding(
+              // Taller than the screen with very large text, it scrolls; the
+              // way to close it stays in sight.
+              child: SingleChildScrollView(
+                primary: false,
                 padding: const EdgeInsets.only(top: HiCoachShape.space8),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,

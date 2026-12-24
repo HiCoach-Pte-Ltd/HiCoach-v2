@@ -171,7 +171,7 @@ class _StepRow extends StatelessWidget {
     final c = context.colors;
     final route = setupStepRoute(step.key);
     final done = step.done;
-    final large = HcLayout.largeTextOf(context);
+    final large = HcLayout.crowdedOf(context);
     final mark = Container(
       width: 28,
       height: 28,
