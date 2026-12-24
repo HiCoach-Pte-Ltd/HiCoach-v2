@@ -45,6 +45,7 @@ class GroupClasses::WasHeldTest < ActiveSupport::TestCase
       run_jobs(ended + 7.days)
       assert_empty fake.captured
       assert_equal [ group_class ], to_ask(ended + 7.days)
+      assert_empty to_ask(ended - 1.minute), "it is still on"
       travel_to(ended + 7.days) { assert_equal 1, StaffWork.unpaid_count }
       assert_equal [ "open", nil ], [ group_class.status, group_class.reload.settled_at ]
       assert_empty told(:marcus, "class_unpaid") + told(:marcus, "class_cancelled")
@@ -75,6 +76,15 @@ class GroupClasses::WasHeldTest < ActiveSupport::TestCase
       assert_equal "night_before", told(:daniel, "class_too_few").sole.data["check"]
       assert_empty to_ask
       assert_empty UnpaidCharge.where(group_class_place: group_class.places)
+    end
+  end
+
+  test "a class whose first check ran and whose second was missed keeps the first one's time" do
+    coach.update!(cancellation_window_hours: 6, cancellation_night_before_minute: nil)
+    short_class do |group_class, _|
+      group_class.update!(night_checked_at: t("2026-12-15 20:00"))
+      answer(group_class, held: true)
+      assert_equal [ t("2026-12-15 20:00"), ended ], group_class.reload.values_at(:night_checked_at, :window_checked_at)
     end
   end
 

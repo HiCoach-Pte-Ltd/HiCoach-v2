@@ -3417,6 +3417,15 @@ The next ones (S200 to S494) come from 23 and 24 Dec 2026, when many agents work
 - **S520. A package that can renew once a weekly request is accepted** (#1739, not merged yet). The page says it before the student pays, with "up to" and the amount.
 - **S521. A class place that was cancelled late** (#1724). The page says what became of the payment, and the box says what is still owed.
 - **S522. A refund that staff settled by hand while the bank had the money** (#1721). Money: when HiCoach then wins the dispute, the refund is on staff's list again, unless the student got it already.
+- **S523. Money a bank takes early, as two people press Confirm on one lesson link** (#1702). Money: it pays for the lesson, or it becomes credit, never both. Before, Ann got the lesson and S$80 of credit too. The amounts
+  and the rules are the same.
+- **S524. When only the distance charge was taken early** (#1743), and Sarah's credit paid for the lesson, the coach reads "It goes back to Sarah's card." and no longer that the rest came back as credit. When staff settle it
+  instead, Sarah reads "HiCoach has settled the S$10 distance charge in it." once they have.
+- **S525. The coach's app with large text, or on a small phone** (#1753). The dark top of Home, Schedule, Students, Messages and the Wallet scrolls away with the page. In the sheets for cancelling, weather, skipping weeks and
+  hiding a class, the title and the buttons scroll with the rest.
+- **S526. Words in the coach's app with large text** (#1753). A word wider than its space is drawn smaller and not split. Things side by side go one under the other. While a coach types a message, the top is the name alone. In
+  Schedule's weeks a holiday's dashed block has no word on it; the line under the weeks says what it is.
+- **S527. A phone that is turned on its side** (#1753) starts Schedule, Students and the other tabs from the first row again. What was typed in a search stays.
 
 ## Design findings
 
@@ -3579,6 +3588,11 @@ D83 to D88 are about the student app with the phone's text set very large. They 
 - **D86. In Messages, the last message stops after two lines.** It could be shown whole. Recommended: leave it.
 - **D87. The coach's photo on the booking page** sits beside the name and squeezes it into three lines. Recommended: put it above the name.
 - **D88. A chat's top bar keeps the photo** beside the name and two icons. Recommended: leave the photo out there.
+
+D90 and D91 are about the coach's app with the phone's text set very large. They change nothing at the usual size.
+
+- **D90. The number on Home's bell** covers half of the bell. Recommended: put it beside the bell there.
+- **D91. The rain notice covers nearly the whole of a small phone.** Its close button stays in sight. Recommended: leave it.
 
 **Twelve of these are on a page of their own, with pictures:** D20, D21, D25, D30, D43, D47, D58, D59, D75, D76, D77 and D78.
 

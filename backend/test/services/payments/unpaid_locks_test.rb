@@ -169,6 +169,25 @@ module Payments
       assert_equal UnpaidCharge::CREDIT, lesson.reload.unpaid_charge.paid_to
     end
 
+    # Both presses of Pay now have marked it paid and come to tell Mei.
+    test "two presses of Pay now in the same moment tell the coach once that she is paid" do
+      charge = owed_lesson.unpaid_charge
+      Payments::Unpaid.send(:tell_coach, charge)
+      charge.update_columns(paid_at: now)
+      tell = -> { on_its_own_connection { Payments::Unpaid.tell_coach_paid(UnpaidCharge.find(charge.id)) } }
+
+      stopping_before(Notify, :record) do |arrived, go|
+        first = tell.call
+        assert arrived.pop(timeout: 5), "the first never got to telling Mei"
+        second = tell.call
+        wait_until("the second waits for the first") { waiting_for_a_row == 1 }
+        2.times { go << true }
+        finished(first, second)
+      end
+
+      assert_equal 1, Notification.where(user: mei.user, kind: "lesson_paid_later").count
+    end
+
     # Her bank asked her to approve the late payment. As she approves it, Airwallex takes the money and says so
     # (Sync) in the moment the renewal's credit pays the lesson and lets that approval go.
     test "credit pays the lesson as Airwallex says her approved payment went through: both finish, and Mei earns once" do

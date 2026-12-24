@@ -193,6 +193,24 @@ module Disagreements
       end
     end
 
+    test "all S$80 is refunded for an enquiry about S$50, and the bank takes the S$50 too: Daniel gives back S$80, not less" do
+      with_payments do |fake|
+        teach
+        payment = lesson.card_payments.sole
+        before = wallet_cents
+        fake.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: "RFI", status: "ACCEPTED", amount_cents: 5000)
+        Payments::Chargeback.new("dst_1", now: Time.current).call
+        travel 2.hours
+        made = fake.refund_in_web_app(payment.intent_id, 8000)
+        Payments::Chargeback.new("dst_1", now: Time.current).record_refund([ made ], by: staff)
+        refunded = before - wallet_cents
+        travel 1.day
+        fake.dispute_becomes("dst_2", intent_id: payment.intent_id, stage: "CHARGEBACK", status: "LOST", amount_cents: 5000)
+        Payments::Chargeback.new("dst_2", now: Time.current).call
+        assert_equal [ 8000, 8000 ], [ refunded, before - wallet_cents ]
+      end
+    end
+
     test "the S$10 distance charge went back too, and the bank takes all S$90: Daniel gives back his S$80 and never the S$10" do
       with_payments do |fake|
         with_distance_back(fake)

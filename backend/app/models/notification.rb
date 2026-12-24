@@ -22,6 +22,7 @@ class Notification < ApplicationRecord
     package_charge_disputed package_dispute_returned package_dispute_lost package_payment_taken_back package_payment_given_back
     fee_change fee_change_cancelled lesson_place_changed refund_failed lesson_link_sent
     package_bought_by_you google_calendar_connected whatsapp_number_changed child_lesson_changed
+    lesson_not_paid_yet lesson_paid_later payout_held payout_released student_refund_failed refund_sent package_renewal_off
   ].freeze
   CHANNELS = %w[in_app push email].freeze
   # The side of the app it is for, set by Notify.record (Push::Words#side); empty on older rows.

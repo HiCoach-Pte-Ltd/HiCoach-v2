@@ -367,13 +367,16 @@ class GroupClasses::NoShowTest < ActiveSupport::TestCase
       assert place.monthly
       travel_to(t("2026-12-17 08:12")) { NoShows::Report.new(users(:marcus), place, now: Time.current).call }
       share = ClassMonthShare.find_by!(group_class: weekly)
+      # The class of the week before, which nobody reported.
+      before = weekly.dup.tap { _1.update!(code: nil, starts_at: weekly.starts_at - 1.week, ends_at: weekly.ends_at - 1.week) }
+      earned = share.dup.tap { _1.update!(group_class: before) }
       run_job(t("2026-12-17 09:05"))
-      assert_equal "kept", share.reload.status
+      assert_equal %w[kept earned], [ share, earned ].map { _1.reload.status }
       travel_to(t("2026-12-17 09:10")) { NoShows::Answer.new(place, agree: true, now: Time.current, by: daniel).call }
       run_job(t("2026-12-17 09:15"))
       assert_equal "back", share.reload.status
       assert_equal share.cents, share.class_month.card_refunds.sum(:amount_cents)
-      assert_empty CoachEarning.where(source: "class_month")
+      assert_equal [ t("2026-12-17 09:05") ], CoachEarning.where(source: "class_month").pluck(:earned_at), "for the week before alone"
     end
   end
 
