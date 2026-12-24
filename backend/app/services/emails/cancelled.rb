@@ -15,8 +15,14 @@ module Emails
   # And, by the same rule, when a cancelled lesson is back on (question Q21): the person may not come, and pays.
   #
   #   coach_holiday_removed, coach_holiday_changed   the lessons back on because the holiday was taken away or shortened
+  #
+  # To the coach too, by the same rules (Q65), so that nobody waits at a court for a lesson that isn't on:
+  #
+  #   lesson_hold_failed          a lesson HiCoach cancelled because no card was saved, or the payment couldn't be held
+  #   class_place_lost            the same for a place in a class, when it was the last one in it
   class Cancelled
     KINDS = %w[lesson_cancelled_by_coach week_skipped coach_holiday coach_holiday_changed coach_holiday_removed class_cancelled].freeze
+    COACH_KINDS = %w[lesson_hold_failed class_place_lost].freeze
     CLASS_REASONS = %w[coach weather holiday too_few starter].freeze
     # Firebase takes a push for a phone whose app was deleted for some days before it knows, so a phone that
     # hasn't opened HiCoach this long doesn't count as reached: better an email too many than none.
@@ -24,9 +30,15 @@ module Emails
     # One cancellation's notices are saved together, moments apart.
     TOGETHER = 1.minute
 
-    def self.about?(notification) = KINDS.include?(notification.kind)
+    def self.about?(notification) = KINDS.include?(notification.kind) || for_coach?(notification)
 
-    # Whether this notice says something was cancelled or is back on, to someone HiCoach can email.
+    # A notice of COACH_KINDS goes to the payer as well, whose email is Urgent's.
+    def self.for_coach?(notification)
+      COACH_KINDS.include?(notification.kind) && notification.user_id == (notification.lesson || group_class(notification))&.coach_profile&.user_id &&
+        notification.user_id != (notification.lesson || UrgentClass.place(notification))&.payer_id
+    end
+
+    # Whether this notice says something was cancelled or is back on, that this email is about, to someone HiCoach can email.
     def self.wanted?(notification)
       about?(notification) && worth_it?(notification) && Emails.can_reach?(notification.user)
     end
@@ -40,6 +52,9 @@ module Emails
       when "coach_holiday" then data["skipped_dates"].present?
       when "coach_holiday_changed", "coach_holiday_removed" then data.values_at("cancelled_dates", "classes", "back_dates").any?(&:present?)
       when "class_cancelled" then CLASS_REASONS.include?(data["reason"])
+      when "lesson_hold_failed" then true
+      # Read again as the email goes: somebody may have joined since.
+      when "class_place_lost" then group_class(notification).joined.zero?
       end
     end
 
@@ -94,7 +109,7 @@ module Emails
     # The notices of the same cancellation that are neither emailed nor left out yet.
     def self.together(notification)
       near = (notification.created_at - TOGETHER)..(notification.created_at + TOGETHER)
-      Notification.where(user_id: notification.user_id, kind: KINDS, created_at: near, emailed_at: nil, email_skipped_at: nil)
+      Notification.where(user_id: notification.user_id, kind: [ *KINDS, *COACH_KINDS ], created_at: near, emailed_at: nil, email_skipped_at: nil)
                   .order(:created_at, :id).select { wanted?(_1) && act(_1) == act(notification) }
     end
 
@@ -144,6 +159,8 @@ module Emails
       return "#{Copy.first_name(holiday.first.data.fetch('coach_name'))} is away, so lessons are cancelled" if holiday
 
       notice, words = said.first
+      return "#{notice.lesson.learner.name}'s lesson on #{Copy.day(notice.lesson.starts_at)} is cancelled" if notice.kind == "lesson_hold_failed"
+      return "Nobody is in #{notice.data.fetch('title')} on #{Copy.day(Time.zone.parse(notice.data.fetch('starts_at')))} now" if notice.kind == "class_place_lost"
       return "No lesson on #{said.map { |n, _| Copy.day(Date.iso8601(n.data.fetch('date'))) }.to_sentence}" if said.many?
       return words.title unless notice.kind == "class_cancelled"
 
@@ -155,6 +172,7 @@ module Emails
     # "Also cancelled: Sat 19 Dec, 9:00 am; Sat 26 Dec, 9:00 am."
     def self.lines(notice, words)
       return [ "#{words.title}. #{words.body}" ] if notice.kind == "week_skipped"
+      return [ words.body, "Nobody else is in this class now." ] if notice.kind == "class_place_lost"
 
       later = Array(notice.data["lessons"]).drop(1).map { Copy.day_time(Time.zone.parse(_1["starts_at"])) }
       [ words.body, ("Also cancelled: #{later.join('; ')}." if later.any?) ].compact
@@ -162,6 +180,8 @@ module Emails
 
     def self.button(notice, words)
       case notice.kind
+      # The coach's screens are only in the app.
+      when *COACH_KINDS then {}
       when "lesson_cancelled_by_coach" then { button: "See the lesson", url: WebAddress.url("home/lessons/#{notice.lesson_id}") }
       when "class_cancelled" then { button: "See the class", url: class_url(notice) }
       when "week_skipped"

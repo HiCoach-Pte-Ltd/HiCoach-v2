@@ -196,6 +196,23 @@ module Push
                              "#{Copy.day_year(on('previous_expires_on'))}.", "/my/packages" ]
       end
 
+      # 14 days before credit's last day (Credits::EndsSoon). Only what isn't booked, and "book" only when they can.
+      def credit_ends_soon
+        coach = package_coach
+        day = Copy.day(on("expires_on"))
+        ends = { 0 => "today, #{day}", 1 => "tomorrow, #{day}" }.fetch((on("expires_on") - on("today")).to_i, "on #{day}")
+        fact = "#{Copy.duration(@data.fetch('minutes_left'))} of your #{"#{@data['sport_name'].downcase} " if @data['sport_name']}credit with #{coach} " \
+               "isn't booked yet and expires #{ends}."
+        rest = case @data["why_not"]
+        when nil then "Book by then to use it. The lesson itself can be later."
+        when "coach_off" then "#{coach} isn't taking bookings on HiCoach right now."
+        when "owed" then Copy.refusal("book_payment_owed")
+        when "no_times" then "#{coach} has no free times to book right now. Message #{coach} to set up a lesson."
+        end
+        [ "Your credit expires soon", [ fact, rest ].compact.join(" "),
+          @data["why_not"] ? "/my/packages" : "/my/coaches/#{@data.fetch('coach_slug')}/book" ]
+      end
+
       # HiCoach removed the coach: what the unused credit was worth goes back to the card (Packages::PayBack), or waits for
       # the payer's bank or for HiCoach ("stands"). "again": where that money is now, once it changed.
       def package_paid_back

@@ -120,7 +120,9 @@ class Push::WordsTest < ActiveSupport::TestCase
     }
     # Kinds that read a key in a shape of their own.
     only = { "child_lesson_changed" => { children: [ { name: "Chloe", coach: "Daniel Reyes", times: [ at.("2026-12-19 09:00") ] } ] },
+             "credit_ends_soon" => { today: "2027-03-17", coach_slug: "daniel-reyes" },
              "distance_charge_changed" => { lessons: 1, old_cents: 0, new_cents: 1000 }, "lesson_place_changed" => { lessons: 1 }, "class_place_missed" => { reason: "declined" },
+             "class_terms_changed" => { lines: [ "From Wed 13 Jan the class is at Bishan." ] },
              "owed_marked_paid" => { paid_to: "coach", noun: "lesson" },
              "class_month_unpaid" => { class_month_id: month.id, month: "2027-01-01" }, "class_month_lost" => { class_month_id: month.id, month: "2027-01-01" } }
     rules = { rule: "4% + S$1", package_rule: "4% + S$0.50 + S$0.50 an hour", now_rule: "3.6% + S$1", now_package_rule: "3.6% + S$0.50 + S$0.50 an hour" }
@@ -642,6 +644,20 @@ class Push::WordsTest < ActiveSupport::TestCase
     assert_equal [ "Credit extended", "Your 2 h of tennis credit with Daniel now expires on 31 Mar 2027. It was 31 Jan 2027.", "/my/packages", false ],
                  said(words(lisa, "credit_extended", data: { coach_name: "Daniel Reyes", sport_name: "Tennis", minutes_left: 120, expires_on: "2027-03-31",
                                                              previous_expires_on: "2027-01-31" }))
+    ends = ->(**more) do
+      words(lisa, "credit_ends_soon", data: { coach_name: "Daniel Reyes", coach_slug: "daniel-reyes", sport_name: "Tennis", minutes_left: 90,
+                                              expires_on: "2026-12-26", today: "2026-12-12" }.merge(more))
+    end
+    assert_equal [ "Your credit expires soon", "1 h 30 min of your tennis credit with Daniel isn't booked yet and expires on Sat 26 Dec. " \
+                                               "Book by then to use it. The lesson itself can be later.", "/my/coaches/daniel-reyes/book", false ], said(ends.())
+    assert_equal "1 h 30 min of your credit with Daniel isn't booked yet and expires tomorrow, Sat 26 Dec. Book by then to use it. The lesson itself can be later.",
+                 ends.(sport_name: nil, today: "2026-12-25").body
+    assert_match(/ expires today, Sat 26 Dec\. Book by then/, ends.(today: "2026-12-26").body)
+    { "coach_off" => " Daniel isn't taking bookings on HiCoach right now.", "no_times" => " Daniel has no free times to book right now. Message Daniel to set up a lesson.",
+      "owed" => " #{Copy.refusal('book_payment_owed')}", "stopped" => "", "blocked" => "" }.each do |why, rest|
+      assert_equal [ "1 h 30 min of your tennis credit with Daniel isn't booked yet and expires on Sat 26 Dec.#{rest}", "/my/packages" ],
+                   ends.(why_not: why).then { [ _1.body, _1.address ] }
+    end
   end
 
   test "holidays and families: a coach's holiday to the families, a student's to the coach and the family, a parent joining or removed" do
