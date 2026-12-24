@@ -257,4 +257,23 @@ class AdminLeftOverDisputesTest < ActionDispatch::IntegrationTest
     Payments::Sync.stub(:new, pressed) { Payments::Unpaid.settle(UnpaidCharge.find(owed.id), now: Time.current) }
     assert_equal [ [ [ 8000, "charged", 8000 ] ], true, [] ], [ taken_for(place), owed.reload.paid?, @bank.captured ]
   end
+
+  test "no job sets a lesson's disputed money aside while the bank decides, so it pays the lesson when HiCoach wins" do
+    lesson = create_confirmed(learner: :sarah_koh, status: "completed", starts_at: t("2026-12-10 10:00"), ends_at: t("2026-12-10 11:00"))
+    owed = UnpaidCharge.create!(lesson: lesson, payer: sarah, amount_cents: 8000, reason: "needs_approval")
+    @bank.intent_becomes(Payments::Approval.new(lesson, sarah, now: Time.current).start.fetch(:intent_id), "SUCCEEDED")
+    payment = lesson.card_payments.sole
+    disputed(payment)
+    jobs = [ CardHoldsJob, CardChargesJob ]
+    4.times do
+      jobs.each(&:perform_now)
+      assert_equal [ "needs_action", false ], [ payment.reload.status, owed.reload.paid? ]
+      travel 40.minutes
+    end
+
+    disputed(payment, status: "WON")
+    jobs.each(&:perform_now)
+    assert_equal [ "charged", true, [ 7612 ], 0, [] ],
+                 [ payment.reload.status, owed.reload.paid?, CoachEarning.where(lesson: lesson).pluck(:amount_cents), LeftOverPayment.count, @bank.captured ]
+  end
 end

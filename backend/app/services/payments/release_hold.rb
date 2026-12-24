@@ -4,10 +4,13 @@ module Payments
   # let go: it stays with a lesson that goes ahead, and becomes credit for one that doesn't (TakenEarly).
   class ReleaseHold
     # keep_held: leave a hold that is held as it is, and only close one still waiting.
-    def initialize(payment, now:, keep_held: false)
+    # set_aside: money the student disputes is set aside too, because somebody presses a button that pays what is owed
+    # another way. Never for a job: the money pays what is owed if the dispute is won.
+    def initialize(payment, now:, keep_held: false, set_aside: false)
       @payment = payment
       @now = now
       @keep_held = keep_held
+      @set_aside = set_aside
     end
 
     # The CardPayment, released. Raises Unavailable when Airwallex can't be reached; the hold stays
@@ -32,7 +35,7 @@ module Payments
 
     private
 
-    def disputed_and_owed? = @payment.subject.unpaid_charge && @payment.with_the_bank?
+    def disputed_and_owed? = @set_aside && @payment.subject.unpaid_charge && @payment.with_the_bank?
 
     def let_go
       @payment.with_lock do
