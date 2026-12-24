@@ -95,7 +95,7 @@ module Emails
       elsif @data["weekly_ended"]
         lines << "#{third}, so the later weeks are given up too."
       end
-      lines << "#{whose == "your" ? "You keep" : "#{Copy.first_name(@place.learner.name)} keeps"} the other weeks." if @data["keeps_other_weeks"]
+      lines << "#{whose == "your" ? "You keep" : "#{Copy.first_name(@place.learner.name).upcase_first} keeps"} the other weeks." if @data["keeps_other_weeks"]
       again = if @data["for_everyone"] then ("Check your card before you book again." unless not_the_card)
       else not_the_card ? "You can join again if there is still space." : "Check your card, then join again if there is still space."
       end
@@ -146,7 +146,7 @@ module Emails
     def place_missed
       why = MISSED.fetch(@data.fetch("reason"))
       who = whose == "your" ? "You" : Copy.first_name(@place.learner.name)
-      Message.new(subject: "#{who} didn't get the place in the class on #{day}",
+      Message.new(subject: "#{who.upcase_first} didn't get the place in the class on #{day}",
                   lines: [ "A place opened in #{title} on #{day_time}. #{why}, so #{whose == "your" ? "you" : who} didn't get it. Nothing was charged.",
                            "#{who_is.upcase_first} off the waiting list now. Check your card, then join the class or its waiting list again." ],
                   button: "Check your card", url: WebAddress.url("account/card?return_to=/g/#{@class.shared_code}"))

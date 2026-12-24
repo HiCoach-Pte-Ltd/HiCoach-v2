@@ -147,6 +147,25 @@ class Push::WordsTest < ActiveSupport::TestCase
         assert_includes Words::CHANNELS, message.channel
       end
     end
+
+    # The same for a student and another parent without a name: "New student" reads "the student", and no title, sentence
+    # or email line opens with it in small letters.
+    [ learners(:chloe), place.learner ].each { _1.update!(name: "New student") }
+    unnamed = ->(hash) { JSON.parse(hash.to_json.gsub(/Tom Moh|(?<=")Chloe(?=")/, "New student")) }
+    more = { "class_place_lost" => { "keeps_other_weeks" => true } }
+    opened = Notification::KINDS.flat_map do |kind|
+      Words.sides(kind).flat_map do |side|
+        series = saturdays if kind.start_with?("price_", "series_", "week_")
+        notification = Notify.record(user: side == :coach ? daniel : lisa, kind: kind, lesson: lesson, series: series, holiday: holiday,
+                                     data: unnamed.(data.merge(only.fetch(kind, {}))).merge(more.fetch(kind, {}), "to_coach" => side == :coach))
+        message = Words.new(notification).message
+        email = Emails::Urgent.message(notification) if Words::URGENT.include?(kind) && side == :student
+        [ message.title, message.body, email&.subject, *email&.lines ].compact
+      end
+    end
+    assert_includes opened, "The student changed the student's lesson"
+    assert_includes opened, "The student keeps the other weeks."
+    assert_empty opened.grep(/(\A|[.?!:] )the student\b/)
   end
 
   test "a push is useful until its request runs out or the payment to approve or the rain is over, and any other for a day" do
