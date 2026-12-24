@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:intl/intl.dart' show DateFormat;
 
 import '../auth/token_store.dart';
 import 'api_error.dart';
@@ -20,6 +21,8 @@ class ApiClient {
     this.onAnswerLost,
     this.app,
     this.onRefusedPage,
+    this.onServerTime,
+    this.isWeb = false,
     Dio? dio,
   }) : _dio = (dio ?? Dio())..options.baseUrl = baseUrl;
 
@@ -48,7 +51,17 @@ class ApiClient {
   /// Called with the API's sentence when it refuses to load a page and marks
   /// the sentence as meant for people (`"on_top": true`), as when a part of
   /// HiCoach is switched off. Most screens say only that they couldn't load.
-  final void Function(String words)? onRefusedPage;
+  /// So does a Wi-Fi that wants a sign-in, then null once HiCoach answers.
+  final void Function(String? words)? onRefusedPage;
+  bool _wifiSaid = false;
+
+  /// Called with the time on each answer of the API, for a phone whose own
+  /// clock is set wrong.
+  final void Function(DateTime now)? onServerTime;
+
+  /// In a browser, where Dio counts the wait for an answer as time spent
+  /// connecting.
+  final bool isWeb;
 
   final Dio _dio;
 
@@ -95,6 +108,7 @@ class ApiClient {
           headers: _headers(token),
         ),
       );
+      if (_isWifiPage(response)) throw _wifiPage(changes: false);
       return Uint8List.fromList(response.data ?? const []);
     } on DioException catch (e) {
       throw _failed(e, token);
@@ -122,7 +136,15 @@ class ApiClient {
       );
       final data = response.data;
       if (data == null || data == '') return <String, dynamic>{};
-      if (data is Map<String, dynamic>) return data;
+      if (data is Map<String, dynamic>) {
+        _tellTime(response);
+        if (_wifiSaid) onRefusedPage?.call(null);
+        _wifiSaid = false;
+        return data;
+      }
+      if (_isWifiPage(response)) {
+        throw _wifiPage(changes: method != 'GET' && !asks, asks: asks);
+      }
       if (method != 'GET' && !asks) onAnswerLost?.call();
       throw ApiError(
         'unexpected_response',
@@ -130,11 +152,52 @@ class ApiClient {
         response.statusCode ?? 0,
       );
     } on DioException catch (e) {
-      throw _failed(e, token, changes: method != 'GET' && !asks);
+      throw _failed(e, token, changes: method != 'GET' && !asks, asks: asks);
     }
   }
 
-  ApiError _failed(DioException e, String? token, {bool changes = false}) {
+  /// The sign-in page of a cafe's or a hotel's Wi-Fi, in place of the API,
+  /// which never sends anyone elsewhere and never answers a page with a 2xx.
+  static bool _isWifiPage(Response<Object?> response) {
+    final status = response.statusCode ?? 0;
+    if (status == 511 || (status >= 300 && status < 400)) return true;
+    final type = response.headers.value(Headers.contentTypeHeader) ?? '';
+    return status < 300 && type.startsWith('text/html');
+  }
+
+  /// As with no connection, so the copies kept on the phone show. The words
+  /// fit a change as well as a page: they never say to send it again.
+  ApiError _wifiPage({required bool changes, bool asks = false}) {
+    const words =
+        'The Wi-Fi may need you to sign in first. Open any website to check, '
+        'then come back and look again.';
+    if (changes) onAnswerLost?.call();
+    // On top for a page, which says only that it couldn't load.
+    if (!changes && !asks) {
+      _wifiSaid = true;
+      onRefusedPage?.call(words);
+    }
+    return ApiError(changes ? 'no_answer' : 'network_error', words, 0);
+  }
+
+  void _tellTime(Response<Object?> response) {
+    final said = response.headers.value('date');
+    final now = said == null ? null : _httpDate.tryParseUtc(said);
+    if (now != null) onServerTime?.call(now);
+  }
+
+  /// "Thu, 24 Dec 2026 01:00:00 GMT"
+  static final _httpDate = DateFormat('EEE, dd MMM yyyy HH:mm:ss', 'en_US');
+
+  ApiError _failed(
+    DioException e,
+    String? token, {
+    bool changes = false,
+    bool asks = false,
+  }) {
+    if (e.response case final response? when _isWifiPage(response)) {
+      return _wifiPage(changes: changes, asks: asks);
+    }
     final error = _toApiError(e, changes: changes);
     if (error.status == 401 && !_signInFailures.contains(error.code)) {
       onUnauthorized?.call(token, error);
@@ -146,6 +209,7 @@ class ApiClient {
       onAnswerLost?.call();
     }
     if (!changes && error.details['on_top'] == true) {
+      _wifiSaid = false;
       onRefusedPage?.call(error.message);
     }
     return error;
@@ -155,8 +219,9 @@ class ApiClient {
   /// answer in time, or the connection cut after it was made. A phone says when
   /// it couldn't connect at all; a browser never says which of the two it was.
   /// Dio tells these apart only in its words, and dart:io isn't in a browser.
-  static bool _mayHaveArrived(DioException e) => switch (e.type) {
+  bool _mayHaveArrived(DioException e) => switch (e.type) {
     DioExceptionType.receiveTimeout => true,
+    DioExceptionType.connectionTimeout => isWeb,
     DioExceptionType.unknown => !'${e.error}'.startsWith('HandshakeException'),
     DioExceptionType.connectionError =>
       '${e.message}'.contains('Connection closed before full header') ||

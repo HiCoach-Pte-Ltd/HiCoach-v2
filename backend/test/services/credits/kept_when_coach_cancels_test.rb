@@ -131,6 +131,23 @@ class CreditsKeptWhenCoachCancelsTest < ActiveSupport::TestCase
     assert_equal [ 0, 60, 0 ], [ @lesson.reload.reserved_credit_minutes, other.reload.reserved_credit_minutes, bookable ]
   end
 
+  test "on again with other credit, then the student cancels: that credit comes back, and the hour of before isn't said again" do
+    travel_to t("2026-12-12 08:45")
+    day = Date.new(2026, 12, 14)
+    Holidays::Set.new(daniel, starts_on: day, ends_on: day, now: Time.current).call
+    book("2026-12-20 13:00")
+    @lesson.reload.cancellation.destroy!
+    @lesson.reload.update!(status: "confirmed")
+    lasting = give_credit(sarah, 60, expires_on: Date.new(2027, 6, 1))
+    Credits::Settle.new(@lesson.reload, now: Time.current).call
+    assert_equal [ 60, 0 ], [ @lesson.reload.reserved_credit_minutes, lasting.reload.left_minutes ]
+    travel_to t("2026-12-13 08:45")
+    Lessons::CancelByStudent.new(sarah, @lesson, scope: "this_lesson", now: Time.current).call
+    assert_equal 60, bookable
+    assert_equal "1 credit refunded, 1 left", coach_reads
+    assert_no_match(/other|comes back/, student_reads)
+  end
+
   # Whichever is on again first has the hour; the other goes on the card. Daniel is paid for both: the hour, and S$80 less
   # its fee.
   { "the lesson that gave the hour" => [ true, 60, 0 ], "the lesson that took it" => [ false, 0, 60 ] }.each do |first, (gave_first, *minutes)|

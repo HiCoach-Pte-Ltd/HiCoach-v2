@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart'
+    show debugDefaultTargetPlatformOverride;
 import 'package:flutter/semantics.dart' show SemanticsNode;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
@@ -1180,6 +1182,11 @@ void main() {
         expect(find.byType(BottomSheet), findsNothing);
         expect(find.text('test message for $code'), findsOneWidget);
         expect(app.requestsTo('GET', _path), hasLength(1));
+        // Joining again stays possible, as the quieter button.
+        expect(
+          find.widgetWithText(OutlinedButton, 'Add to the class'),
+          findsOneWidget,
+        );
         // The refusal's, above the page's own approval box.
         await _tap(t, find.widgetWithText(FilledButton, button).first);
         expect(_at(app), screen);
@@ -1782,6 +1789,42 @@ void main() {
 
     Future<TestApp> openLink(WidgetTester t, TestApp app, {String? week}) =>
         _open(t, app, at: Routes.studentClassLink('K7QM4-XP2RD', week: week));
+
+    for (final (name, platform) in [
+      ('a phone', TargetPlatform.android),
+      ("a computer's browser", TargetPlatform.linux),
+    ]) {
+      testPhone('once joined, the page is back at its title on $name', (
+        t,
+      ) async {
+        debugDefaultTargetPlatformOverride = platform;
+        try {
+          await openLink(
+            t,
+            _app(
+              reply: (o) => switch ((o.method, o.path)) {
+                ('GET', byCode) => jsonReply(200, open()),
+                ('POST', '$byCode/join') => jsonReply(200, {
+                  'notice': null,
+                  'group_class': _class(),
+                }),
+                _ => null,
+              },
+            ),
+          );
+          t.view.physicalSize = const Size(390, 600);
+          await t.pumpAndSettle();
+          await _tap(t, find.text('Join the class'));
+          await _tap(t, find.text('Join the class').last);
+          expect(
+            find.text('Your place is booked').hitTestable(),
+            findsOneWidget,
+          );
+        } finally {
+          debugDefaultTargetPlatformOverride = null;
+        }
+      });
+    }
 
     testPhone('it can be joined from there; a place then goes by the class, '
         'not the link', (t) async {
