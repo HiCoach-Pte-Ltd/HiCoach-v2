@@ -151,10 +151,12 @@ WORK=""
 PARTS=()
 # 1 while Cloud SQL is reading the decrypted file: it must not be deleted under it.
 IMPORTING=0
+# 1 once the script has said why it ends.
+SAID=0
 
 say() { printf '%s\n' "$*"; }
 step() { printf '\n== %s\n' "$*"; }
-halt() { printf '\nSTOPPED: %s\n' "$*" >&2; exit 1; }
+halt() { printf '\nSTOPPED: %s\n' "$*" >&2; SAID=1; exit 1; }
 have() { "$@" > /dev/null 2>&1; }
 
 # A folder in memory for the key while it is used. It is wiped when the script ends, however it ends.
@@ -165,9 +167,15 @@ work_folder() {
 }
 
 tidy() {
+  local code=${1:-$?}
   if [ -n "$WORK" ] && [ -d "$WORK" ]; then
     gpgconf --homedir "$WORK/gpg" --kill gpg-agent > /dev/null 2>&1 || true
     rm -rf "$WORK"
+  fi
+  # A command of Google's that failed without a word would leave Joshua with a screen that just ends.
+  if [ "$code" -ne 0 ] && [ "$SAID" = 0 ]; then
+    SAID=1
+    printf '\nSTOPPED: this ended before it was done. Run the same command again. The second time: send Claude the last ten lines.\n' >&2
   fi
   return 0
 }
@@ -473,7 +481,7 @@ SQL
     unset password
     return 0
   fi
-  address=$(private_address)
+  address=$(private_address) || { SAID=1; exit 1; }
   if ! secret_exists "$V1_URL"; then
     printf 'postgres://%s:%s@%s/%s' "$V1_ROLE" "$password" "$address" "$V1_DATABASE" |
       keep_new_secret "$V1_URL"
@@ -581,7 +589,7 @@ run_import() {
     --format='value(spec.template.spec.containers[0].image)' 2> /dev/null || true)
   [ -n "$image" ] || halt "The rehearsal site isn't there, so there is no code to run. Run: bash rehearsal.sh site"
   make_import_account
-  address=$(private_address)
+  address=$(private_address) || { SAID=1; exit 1; }
   settings="DATABASE_URL=postgres://$V2_ROLE@$address/$V2_DATABASE"
   settings="$settings|CACHE_DATABASE_URL=postgres://$V2_ROLE@$address/${V2_DATABASE}_cache"
   settings="$settings|QUEUE_DATABASE_URL=postgres://$V2_ROLE@$address/${V2_DATABASE}_queue"
@@ -634,6 +642,7 @@ run_import_job() {
   if [ "$result" != 0 ]; then
     say "The step ended with an error. For check, that means a number failed (a line starting NO)."
     say "If nothing is printed above, wait a minute and tell Claude: the lines may not have reached the log yet."
+    SAID=1
     return 1
   fi
 }
@@ -856,7 +865,7 @@ deploy_site() {
     say "Everything else is ready. Tell Claude, then run: bash rehearsal.sh site"
     return 0
   fi
-  address=$(private_address)
+  address=$(private_address) || { SAID=1; exit 1; }
   urls="DATABASE_URL=postgres://$V2_ROLE@$address/$V2_DATABASE"
   urls="$urls|CACHE_DATABASE_URL=postgres://$V2_ROLE@$address/${V2_DATABASE}_cache"
   urls="$urls|QUEUE_DATABASE_URL=postgres://$V2_ROLE@$address/${V2_DATABASE}_queue"
@@ -1050,12 +1059,13 @@ print("kind %s: %s" % (kind, line) if line else "kind %s" % kind)'
 # Runs when load ends, however it ends. The decrypted file is deleted, unless Cloud SQL may still
 # be reading it: then it stays, and the next load deletes it once Cloud SQL has finished.
 load_exit() {
+  local code=$?
   if [ "$IMPORTING" = 1 ]; then
     printf '\nThe opened file was left in the private bucket because Cloud SQL may still be reading it.\nRun load again in 10 minutes: it deletes that file once Cloud SQL has finished.\n' >&2
   else
     gcloud storage rm "gs://$BUCKET/decrypted/v1.sql.gz" --quiet > /dev/null 2>&1 || true
   fi
-  tidy
+  tidy "$code"
 }
 
 load_copy() {
@@ -1077,7 +1087,7 @@ load_copy() {
   step "The encrypted backup file"
   say "If Claude gave you a block of download addresses: paste all of it at once (it doesn't show,"
   say "but each line is counted as it lands), then press Enter until this moves on."
-  say "If the file was uploaded by hand with an upload link: just press Enter."
+  [ "$LIVE" = 1 ] || say "If the file was uploaded by hand with an upload link: just press Enter."
   while IFS= read -r -s line; do
     line=${line//[[:space:]]/}
     [ -n "$line" ] || break
@@ -1999,6 +2009,7 @@ case "${1:-}" in
   *)
     say "Use: bash rehearsal.sh setup | key | load | link | site | import | stop | start | status | counts | destroy"
     say "The steps are in docs/deploy/rehearsal.md."
+    SAID=1
     exit 1
     ;;
 esac

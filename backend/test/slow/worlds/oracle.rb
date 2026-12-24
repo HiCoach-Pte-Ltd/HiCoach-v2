@@ -57,7 +57,8 @@ module Oracle
     went = l.status == "completed"
     paid_for = went || (l.status == "cancelled" && !FREE.include?(can&.reason) && (can.reason == "weather" || can.inside_window))
     if Lesson::OPEN_STATUSES.include?(l.status)
-      wrong!("#{who} ended and nothing came of it") if l.ends_at < now - 75.minutes && !off && !NoShowReport.where(lesson_id: l.id, status: "waiting").exists? && @outage_ends < now - 1.hour
+      # Charged after all: it is a booked lesson again from the moment staff decided so, hours after it ended.
+      wrong!("#{who} ended and nothing came of it") if [ l.ends_at, l.disagreement&.decided_at ].compact.max < now - 75.minutes && !off && !NoShowReport.where(lesson_id: l.id, status: "waiting").exists? && @outage_ends < now - 1.hour
       return
     end
     unless paid_for
@@ -218,6 +219,7 @@ module Oracle
   end
 
   # A lesson booked in time, cancelled free and on again has the credit it was booked with, also past its last day.
+  # Not when the payer's other lessons took all of it while it was free: it pays for those.
   def check_on_again
     @gone_back ||= {}
     CreditUse.where(status: "returned").joins(:lesson, :credit_batch).where(lessons: { status: "cancelled", starts_at: now.. })
@@ -227,7 +229,7 @@ module Oracle
       @on_again = @on_again.to_i + 1
       batch = CreditBatch.find(b)
       has = CreditUse.where(lesson_id: l.id).where.not(status: "returned").sum(:minutes)
-      wrong!("#{name_of(l)} is on again without the #{m} min of credit it was booked with (it has #{has}; #{batch.left_minutes} left past the last day)") if has < [ m, l.duration_minutes ].min && batch.paid_back_minutes.zero?
+      wrong!("#{name_of(l)} is on again without the #{m} min of credit it was booked with (it has #{has}; #{batch.left_minutes} left past the last day)") if has < [ m, l.duration_minutes ].min && batch.left_minutes.positive? && batch.paid_back_minutes.zero?
     end
   end
 
@@ -366,10 +368,11 @@ module Oracle
       next if @gone[s.id]
       %w[student/home student/card student/packages student/lessons/history student/lessons].each { |p| a = call(:get, s, p); wrong!("#{p} answered #{a.status} #{a.code} to #{s.name}") unless a.ok? }
       year = Admin::Students::Page.new(User.find(s.id), now: now).spent_cents rescue (wrong!("the staff page of #{s.name}: #{$!.class} #{$!.message[0, 100]}"); next)
-      mine = @bank.book.values.select { |b| b.customer == customer(s) && b.taken_at && b.taken_at.in_time_zone.year == now.year }
+      mine = @bank.book.values.select { |b| b.customer == customer(s) && b.taken_at }
       next if @outage_ends > now - 2.hours || mine.any? { _1.taken_at > now - 2.hours }
       next if LeftOverPayment.joins(:card_payment).exists?(card_payments: { payer_id: s.id }) # known: staff settle it by hand
-      spent = mine.sum { |b| b.taken - @bank.refunds.values.select { |r| r[:intent_id] == b.id && r[:state] != "FAILED" }.sum { |r| r[:amount_cents] } - b.disputed }
+      # Money given back or disputed counts in the year that happens, also for a payment of last year. Here that is this year.
+      spent = mine.sum { |b| (b.taken_at.in_time_zone.year == now.year ? b.taken : 0) - @bank.refunds.values.select { |r| r[:intent_id] == b.id && r[:state] != "FAILED" }.sum { |r| r[:amount_cents] } - b.disputed }
       wrong!("#{s.name}: staff read S$#{year / 100.0} spent this year, the bank #{spent / 100.0}") if year != spent && CardRefund.where(status: %w[starting failed]).none? && now.month < 7 && now.year == @start.year
     end
   end
