@@ -17,7 +17,7 @@ class Import::V1::CoachesTest < ActiveSupport::TestCase
     import
 
     daniel = profile(:daniel)
-    assert_equal "Tennis coach in Bishan.", daniel.bio
+    assert_equal "Tennis coach in Bishan.", daniel.bio.lines(chomp: true).first # what follows it: about_coaches_test.rb
     assert_equal Time.utc(2025, 6, 1), daniel.created_at
     assert_equal [ [ "Tennis", 8000 ] ], daniel.coach_sports.map { [ _1.sport.name, _1.hourly_rate_cents ] }
     assert_includes moved(:daniel).roles, "coach"
@@ -61,7 +61,7 @@ class Import::V1::CoachesTest < ActiveSupport::TestCase
     assert_equal 6550, profile(:maya).coach_sports.sole.hourly_rate_cents
     assert_nil profile(:ben).coach_sports.sole.hourly_rate_cents
     assert_nil profile(:in_v2_already).coach_sports.sole.hourly_rate_cents
-    assert_nil profile(:maya).bio
+    assert_nil profile(:ben).bio
   end
 
   test "a login v2 already had gets its coach profile, and keeps the roles it had" do

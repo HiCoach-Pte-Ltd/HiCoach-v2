@@ -73,6 +73,7 @@ module GroupClasses
       money = @taken && !@taken.settled? ? { taken_cents: left_over.open.sum(:amount_cents) } : {}
       Notify.record(user: @place.payer, kind: "class_place_lost", data: { **data, **money })
       Notify.record(user: @coach.user, kind: "class_place_lost", data: data)
+      OtherParents.tell_of_class("cancelled", @class, [ OtherParents.place(@class, learner: @place.learner, payer: @place.payer) ], weekly: weekly_ended || nil)
     end
   end
 end
