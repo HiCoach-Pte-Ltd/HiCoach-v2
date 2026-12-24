@@ -15,7 +15,7 @@ module Coach
     # "Chloe's place in Juniors on Sat 19 Dec, 9:00 am stays given up."
     def rejoin_lines
       @change.places_to_rejoin.map do |place|
-        "#{whose(place.learner)} place in #{place.group_class.shown_title} on #{Copy.day_time(place.group_class.starts_at)} stays given up."
+        "#{whose(place.learner).upcase_first} place in #{place.group_class.shown_title} on #{Copy.day_time(place.group_class.starts_at)} stays given up."
       end
     end
 
@@ -37,7 +37,7 @@ module Coach
     # "Chloe's holiday, Sat 19 Dec – Sat 9 Jan, is set. Lisa and Tom have been told."
     def self.set_notice(plan)
       learner = plan.learners.first
-      "#{Copy.first_name(learner.name)}'s holiday, #{::Student::HolidaysPage.dates(plan.starts_on, plan.ends_on)}, is set."         "#{have_been_told(StudentHolidays::Set.told_by_coach(plan))}"
+      Copy.sentences("#{Copy.first_name(learner.name)}'s holiday, #{::Student::HolidaysPage.dates(plan.starts_on, plan.ends_on)}, is set."         "#{have_been_told(StudentHolidays::Set.told_by_coach(plan))}")
     end
 
     # What the app says once the coach removes the holiday or changes its dates.
@@ -48,7 +48,7 @@ module Coach
       end
       back = change.back.size + change.class_back.size
       back_line = " #{back} #{back == 1 ? 'lesson is' : 'lessons are'} back on." if back.positive?
-      "#{done}#{back_line}#{have_been_told(change.told_by_coach)}"
+      Copy.sentences("#{done}#{back_line}#{have_been_told(change.told_by_coach)}")
     end
 
     def self.have_been_told(people)
