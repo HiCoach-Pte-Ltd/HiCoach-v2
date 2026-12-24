@@ -354,7 +354,8 @@ which. Ask Joshua what to do with it (M240 for that lesson), settle it with the 
 "Settled". The button moves no money. A distance charge for a trip nobody made, or for a place that was changed since,
 goes back to the card by itself. It is on this list only when the student's bank was already asked about the payment.
 Money taken early for a place in a class pays for the place. It is on this list only when the place or the class is
-cancelled, or costs nothing, and leaves it by itself: it goes back to the card. If the student's bank is dealing with that payment, or took it back, "Why" says so and what to do.
+cancelled, or costs nothing, and leaves it by itself: it goes back to the card. If the student's bank is dealing with
+that payment, or took it back, "Why" says so and what to do.
 
 ## 7. The bank took a payment back
 
