@@ -338,7 +338,7 @@ follows Airwallex by itself.
 yet: the page says soon whether that money left.
 
 **"This money paid for nothing."** The disputed money is on **Unpaid** as well. Answer the bank by its day all the same. Don't
-give the money back while the dispute is open, or the student can get it twice. Once it is over, the page says what is
+give the money back while the dispute is open, or the student can get it twice: "Settled" isn't accepted until it is over. Once it is over, the page says what is
 left to settle.
 
 **Who may do it:** any staff in the panel. Answering needs a sign-in for Airwallex.

@@ -44,7 +44,7 @@ class LeftOverPayment < ApplicationRecord
     end
   end
 
-  def self.goes_back?(payment, why) = DISTANCES.include?(why) && Payments::Chargeback.disputes_of(payment).none? { _1.money_taken? || !_1.over? }
+  def self.goes_back?(payment, why) = DISTANCES.include?(why) && Payments::Chargeback.disputes_of(payment).all?(&:returned?)
 
   # Why cents of money taken before the lesson are left over. in_two: it was booked, came to cost more, and
   # the card pays the rest.

@@ -63,6 +63,9 @@ class CardDispute < ApplicationRecord
   # Still open, though Airwallex may never say how it ends: an enquiry that was answered, or that ran out of time.
   def may_never_end? = !over? && (status == "EXPIRED" || (stage == "RFI" && status == "CHALLENGED"))
 
+  # Won, or dropped by the bank: the money is HiCoach's again.
+  def returned? = RETURNED_STATUSES.include?(status)
+
   # Of a payment that never became a package or a paid month: the money goes back to the card (Packages::Buy.send_back,
   # GroupClasses::PayMonth.after_failing), and nothing of it was ever the coach's.
   def nothing_bought? = !card_payment && !paid.paid?

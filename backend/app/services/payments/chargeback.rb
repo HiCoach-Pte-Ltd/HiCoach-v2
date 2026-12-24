@@ -267,6 +267,8 @@ module Payments
         # Asked again under the lock: the first answer only said whose lock to take. Of two messages
         # about one dispute, whichever writes last then writes what Airwallex said last, not an older answer.
         told = told_it_may_come_back?
+        # Locked: money that pays for something just now (Sync) has either paid it before this reads it, or sees the dispute.
+        payment&.lock!
         dispute = record(Payments.gateway.dispute(@airwallex_id), payment || purchase || month)
         next dispute if month || dispute.nothing_bought?
 
