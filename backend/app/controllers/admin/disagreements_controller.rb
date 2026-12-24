@@ -2,7 +2,8 @@ module Admin
   # The dispute log (spec, "Weather reports, coach no-show and contests", Joshua, 11 Dec 2026):
   # lessons a student or coach disagrees about, with what each side wrote. Any staff member sees the
   # page; staff named to approve payouts decide, and send a refund that failed again. The Disagreements
-  # link in the bar counts the open ones and the failed refunds. What students' banks take back is on Disputes.
+  # link in the bar counts the open ones, the failed refunds and the classes to ask the coach about
+  # (Weather::AskTheCoach). What students' banks take back is on Disputes.
   class DisagreementsController < BaseController
     DECIDED_SHOWN = 50
     NOTICES = { "unchanged" => "the lesson stays as it is.", "refunded" => "it goes back to the student.",
@@ -25,6 +26,7 @@ module Admin
       @by_hand = CardRefund.settled_by_hand.includes(:settled_by, card_payment: :payer, class_month: :payer, package_purchase: :payer)
                            .order(settled_at: :desc).limit(DECIDED_SHOWN)
       @now = Time.current
+      @to_ask = Weather::AskTheCoach.to_ask(@now)
       @approver = StaffMember.approves_payouts?(current_staff)
       @earned = CoachEarning.where(lesson_id: @open.map(&:lesson_id), card_dispute_id: nil).group(:lesson_id).sum(:amount_cents)
       lessons = @open.map(&:lesson)

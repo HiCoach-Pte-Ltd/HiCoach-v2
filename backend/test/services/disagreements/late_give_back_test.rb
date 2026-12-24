@@ -153,6 +153,21 @@ module Disagreements
       give_back(60)
     end
 
+    test "S$80 and S$10 are still to go back and the bank gives S$5: it comes off one of them only, whichever is asked about first" do
+      with_payments do |fake|
+        with_distance_back(fake)
+        dispute(fake, 500, "LOST")
+        distance = LeftOverPayment.sole.card_refund
+        earned = CardRefund.where.not(id: distance.id).sole
+        assert_equal %w[starting starting], [ distance.status, earned.status ]
+        assert_nil Payments::Chargeback.why_no_refund(distance)
+        assert_equal "The bank gave Sarah S$5 of this payment back. S$75 of the S$80 is still Sarah's, so settle that by hand.", Payments::Chargeback.why_no_refund(earned)
+        2.times { CardRefundsJob.perform_now }
+        assert_equal %w[sent failed], [ distance.reload.status, earned.reload.status ]
+        assert_equal [ 1000 ], fake.refunds.values.map { _1[:amount_cents] }
+      end
+    end
+
     # What HiCoach refunded in Airwallex's web app for the bank's enquiry, of S$90 with S$10 for distance => what the coach bears.
     { 8000 => 8000, 9000 => 8000 }.each do |refunded, borne|
       test "the distance charge's refund failed, and #{refunded} cents are refunded for the bank's enquiry: it was never off Daniel's wallet, so he bears #{borne}" do
