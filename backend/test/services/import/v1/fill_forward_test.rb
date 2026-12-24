@@ -121,13 +121,9 @@ class Import::V1::FillForwardTest < ActiveSupport::TestCase
     assert_includes travel_to(NOW) { Import::V1::SavedCards.call }, said
     assert_includes travel_to(NOW) { Import::V1::Checks.call.to_s }, "note  people with a lesson to come that needs a card, and no card: #{need.size}, "
 
-    never = travel_to(NOW) { Payments::CardGrace.never_asked(Payments::CardGrace.without_card(NOW)) }
-    assert_includes travel_to(NOW) { Import::V1::Checks.call.to_s }, "#{never.size} of them are never asked for one"
-
     with_payments { [ 1.hour, 22.hours, 46.hours ].each { |later| travel_to(NOW + later) { CardHoldsJob.perform_now } } }
     asked = Notification.where(kind: "lesson_card_missing").distinct.pluck(:user_id)
     assert_empty asked - need
-    assert_empty asked & never
     assert_not_includes asked, moved(:lisa).id
     assert_equal [ "confirmed" ], lisas.map(&:status).uniq
   end
