@@ -511,13 +511,13 @@ class Push::WordsTest < ActiveSupport::TestCase
     assert_equal "Beginners' clinic is cancelled, so its waiting list has ended.",
                  words(marcus, "class_wait_ended", data: about.merge(every_week: true, learner_names: [ "Marcus Tan" ])).body
     assert_equal [ "Class place cancelled late", "Chloe's place in Beginners' clinic on Wed 16 Dec, 8:00 am was cancelled after free cancellation ended, " \
-                                                 "so you pay S$50 for it. If someone else takes it, you pay nothing.", family, false ],
+                                                 "so you pay S$50 for it. If the class still fills up, you pay nothing.", family, false ],
                  said(words(lisa, "class_late_charge", data: about.merge(place_id: place.id, learner_name: "Chloe", amount_cents: 5000)))
     assert_equal "Chloe's place in Beginners' clinic on Wed 16 Dec, 8:00 am was cancelled after free cancellation ended, so you pay S$50 for it. " \
                  "The class is cancelled for everyone.",
                  words(lisa, "class_late_charge", data: about.merge(place_id: place.id, learner_name: "Chloe", amount_cents: 5000, for_everyone: true)).body
     assert_equal "Tom cancelled Chloe's place in Beginners' clinic on Wed 16 Dec, 8:00 am after free cancellation ended, so you pay S$50 for it. " \
-                 "If someone else takes it, you pay nothing.",
+                 "If the class still fills up, you pay nothing.",
                  words(lisa, "class_late_charge", data: about.merge(place_id: place.id, learner_name: "Chloe", amount_cents: 5000, parent_name: "Tom Lee")).body
     by_tom = about.merge(learner_name: "Chloe", parent_name: "Tom Lee", every_week: false, charged: false)
     assert_equal [ "Tom cancelled Chloe's class", "Tom cancelled Chloe's place in Beginners' clinic on Wed 16 Dec, 8:00 am. Nothing is charged.", "/my/home", false ],
