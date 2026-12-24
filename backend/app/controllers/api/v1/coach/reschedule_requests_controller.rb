@@ -20,7 +20,7 @@ module Api
 
         def answer(accept:)
           service = ::Reschedules::Answer.new(@request, by: current_user, accept: accept, now: Time.current, starts_at: picked_param)
-          service.call
+          once(done: -> { sent_again.reschedule_answer?(@request, accept: accept, starts_at: picked_param) }) { service.call }
           render_requests_after_answer(service.declined_names)
         rescue ::Requests::Refused => e
           render_error e.http_status, e.code, e.message

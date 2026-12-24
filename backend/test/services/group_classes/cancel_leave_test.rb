@@ -292,8 +292,52 @@ class GroupClasses::CancelLeaveTest < ActiveSupport::TestCase
     week = series.group_classes.find_by!(starts_at: t("2026-12-30 08:00"))
     assert_equal "Daniel is away then. Nobody is charged. The class is back on Wed 6 Jan, 8:00 am.", page(week, :marcus).intro
     # The weekly class has ended since: nothing comes after that week.
-    series.group_classes.where("starts_at > ?", week.starts_at).update_all(status: "cancelled", cancelled_reason: "coach")
+    GroupClasses::Cancel.new(coach, series.group_classes.find_by!(starts_at: t("2027-01-06 08:00")), scope: "all_later", reason: "other", now: now).call
     assert_equal "Daniel is away then. Nobody is charged. Ask Daniel if another class is coming up.", page(week, :marcus).intro
+  end
+
+  # Weeks are made 4 weeks ahead, so a holiday near or past the last of them leaves no later class to name.
+  test "a holiday that reaches past the weeks made says when the class is back, and the coach reads of the later weeks" do
+    travel_to now   # the notice names the next class still to come
+    first = make_class(repeats: true)                                          # Wed 16, 23 and 30 Dec and 6 Jan, 8:00 am
+    series = first.group_class_series
+    join(first, :marcus)
+    dates = { starts_on: Date.new(2027, 1, 5), ends_on: Date.new(2027, 1, 21) }
+    review = Coach::HolidayPreview.new(coach, **dates, now: now).call
+    assert_includes review[:what_happens], "Beginners' clinic has no class from Wed 13 Jan to Wed 20 Jan. Its students are told 4 weeks before."
+    one_day = Coach::HolidayPreview.new(coach, starts_on: Date.new(2027, 5, 5), ends_on: Date.new(2027, 5, 5), now: now).call
+    assert_includes one_day[:what_happens], "Beginners' clinic has no class on Wed 5 May. Its students are told 4 weeks before."
+    assert_not(Coach::HolidayPreview.new(coach, starts_on: Date.new(2027, 5, 6), ends_on: Date.new(2027, 5, 6), now: now).call[:what_happens].any? { _1.include?("clinic") })
+
+    Holidays::Set.new(coach, **dates, now: now).call
+    back = "Daniel is away then. Nobody is charged. The class is back on Wed 27 Jan, 8:00 am."
+    week = series.group_classes.find_by!(starts_at: t("2027-01-06 08:00"))
+    assert_equal back, page(week, :marcus).intro
+    told = Notification.where(user: users(:marcus), kind: "class_cancelled").sole
+    assert_equal "Beginners' clinic is cancelled on Wed 6 Jan, 8:00 am. #{back}", Push::Words.for(told).body
+
+    series.reload.update!(ends_on: Date.new(2027, 1, 20))
+    assert_equal "Daniel is away then. Nobody is charged. Ask Daniel if another class is coming up.", page(week, :marcus).intro
+  end
+
+  test "the last class of a weekly class is given up as one class, and isn't said to be every week" do
+    first = make_class(repeats: true)
+    series = first.group_class_series
+    join(first, :marcus)
+    GroupClasses::Cancel.new(coach, series.group_classes.find_by!(starts_at: t("2026-12-23 08:00")), scope: "all_later", reason: "other", now: now).call
+    last = page(first.reload, :marcus)
+    mine = last.my_learners.sole
+    assert_equal [ "Cancel your place on Wed 16 Dec?", "It's the last class.", [ [ "this_class", "Yes, cancel the place" ] ] ], [ mine.question, mine.note, mine.choices ]
+    assert_equal "Wed 16 Dec is the last class.", page(first, :priya).weekly_line
+  end
+
+  test "a cancelled week's screen says nothing of what filling it takes" do
+    first = make_class(repeats: true)
+    join(first, :marcus)
+    said = -> { GroupClasses::Details.call(first.reload, now: now)[:lines] }
+    assert_includes said.call, "This time is held for the class every week, so nobody else can book it."
+    GroupClasses::Cancel.new(coach, first, scope: "this_class", reason: "other", now: now).call
+    assert_empty said.call
   end
 
   test "a holiday that takes someone's lessons and class is one notice, also when its dates are changed" do
@@ -479,6 +523,15 @@ class GroupClasses::CancelLeaveTest < ActiveSupport::TestCase
     leave(steady, :priya, learners(:priya), at: t("2026-12-16 08:30"))
     travel_to(t("2026-12-16 08:35")) { CancelSmallClassesJob.perform_now }
     assert_equal "open", steady.reload.status, "a class is given its window check once"
+  end
+
+  test "a class keeps the time the night before that ended free cancelling when it was made, whatever the coach picks later" do
+    coach.update!(cancellation_window_hours: 24, cancellation_night_before_minute: 21 * 60)
+    once, weekly = make_class, make_class(starts_at: "2026-12-17T10:00:00+08:00", repeats: true)
+    coach.update!(cancellation_night_before_minute: nil)
+    assert_equal [ t("2026-12-15 21:00"), t("2026-12-16 21:00") ], [ once, weekly ].map { _1.reload.cancellation_window_closes_at }
+    # The next week is Thu 31 Dec: Daniel is on holiday on Thu 24 Dec.
+    assert_equal t("2026-12-30 21:00"), weekly.group_class_series.group_classes.order(:starts_at).second.cancellation_window_closes_at
   end
 
   test "a class made after its last check says it runs with however many join, until it has enough" do

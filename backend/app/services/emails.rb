@@ -14,11 +14,28 @@ module Emails
   FROM = "HiCoach <no-reply@hicoach.app>".freeze
   # Where a person writes for help, at the foot of every email (Joshua, 21 Dec 2026): no-reply isn't read.
   HELP = "hello@hicoach.app".freeze
-  # The mail server is busy, or can't be reached at all: worth another try. A refusal isn't one of these.
+  # The mail server is busy, or can't be reached at all: worth another try. A refusal of the address or the email isn't one of these.
   UNREACHABLE = [ Net::SMTPServerBusy, Timeout::Error, SocketError, SystemCallError, OpenSSL::SSL::SSLError, EOFError ].freeze
+  # It refuses HiCoach's own login: every email waits until the password is put right.
+  LOGIN_REFUSED = Net::SMTPAuthenticationError
+  WAITS_FOR = [ *UNREACHABLE, LOGIN_REFUSED ].freeze
   STOP_PURPOSE = :reminder_emails
   # ".example" is kept free by the internet's own rules, so nobody can own an address that ends so.
   REVIEWERS = "@app-review.example".freeze
+
+  # Around whatever talks to the mail server, in a job: staff hear when it has been out of reach for a quarter of an hour, and
+  # at once when it refuses the password, which doesn't pass by itself.
+  def self.watched
+    yield.tap { %w[email email_login].each { Outage.over(_1) } }
+  rescue LOGIN_REFUSED => e
+    Outage.failed("email_login", e, what_it_means: "No email goes out: Amazon refuses HiCoach's mail password. Emails wait about 11 hours for the right one; " \
+                                                   "a code for a password has to be asked for again")
+    raise
+  rescue *UNREACHABLE => e
+    Outage.failed("email", e, after: 15.minutes, what_it_means: "No email goes out: Amazon's mail server doesn't answer. " \
+                                                               "Emails wait and go when it does; a code for a password has to be asked for again")
+    raise
+  end
 
   def self.on? = Rails.env.test? || ENV["SMTP_ADDRESS"].present?
 

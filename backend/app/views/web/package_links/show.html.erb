@@ -6,10 +6,11 @@
 <% approving = @approve && state == :open && current_user && !@page.stopped? && !@page.owes? && !@page.renewing? %>
 
 <%# The same frame as a lesson link (there is no drawing of this page): the coach in the Ink band with the way
-    back to Home for someone signed in, "Bought" once it is, then what the package gives as the app's rows,
-    what it is for and what paying does, and one button. %>
+    back to Home for someone signed in (to the coach's packages when it was picked there), "Bought" once it is,
+    then what the package gives as the app's rows, what it is for and what paying does, and one button. %>
+<% back = state != :bought && packages_path ? { back_path: packages_path, back_label: "Packages" } : { back_path: "/home", back_label: "Home" } %>
 <%= render "web/shared/head", title: @page.band_title, sheet: false, line: @page.intro, page: @page,
-      **(current_user ? { back_path: "/home", back_label: "Home" } : {}),
+      **(current_user ? back : {}),
       **(state == :bought ? { tone: :booked, word: "Bought" } : {}) %>
 
 <div class="web-detail">
@@ -20,6 +21,9 @@
     <% if flash[:buy_card_declined] %>
       <a class="web-button web-button-secondary" href="<%= card_page_path(return_to: page_with(@page.promo_code)) %>">Change your card</a>
     <% end %>
+  <% end %>
+  <% if flash[:card_paid] %>
+    <p class="web-notice" role="status"><%= flash[:card_paid] %></p>
   <% end %>
   <% if approving %>
     <%= render "approve" %>
@@ -85,6 +89,8 @@
               what the code takes off, or why it can't be used, so it is read before paying and without JavaScript.
               It is the form's first button, so Enter in the field applies the code and never pays. %>
           <% refusal = @page.promo_refusal %>
+          <%# The new price is the answer to "Apply": it takes the focus, so a screen reader says it (shared/answer_script). %>
+          <% content_for :answer, "promo code" if refusal || @page.promo_code %>
           <details class="web-pick"<%= " open" if @page.promo_code || refusal %>>
             <summary>
               <span class="web-pick-name"><%= PackageLinks::Page::PROMO_ROW %></span>
@@ -95,7 +101,7 @@
               <label class="web-label" for="package-promo"><%= PackageLinks::Page::PROMO_ROW %></label>
               <div class="web-promo">
                 <input type="text" id="package-promo" name="promo_typed" maxlength="<%= @page.promo_max %>" autocomplete="off" autocapitalize="characters"
-                       spellcheck="false" value="<%= @page.promo_typed %>" aria-describedby="<%= "package-promo-error " if refusal %>package-promo-hint">
+                       spellcheck="false" value="<%= @page.promo_typed %>"<%= ' aria-invalid="true"'.html_safe if refusal %> aria-describedby="<%= "package-promo-error " if refusal %>package-promo-hint">
                 <button type="submit" class="web-button web-button-secondary" formaction="<%= @page.path %>/promo"><%= PackageLinks::Page::PROMO_BUTTON %></button>
               </div>
               <% if refusal %>
@@ -111,7 +117,7 @@
         <% if @page.paynow? %>
           <%= render "paynow", page: @page %>
         <% end %>
-        <p class="web-money"><%= [ @page.promo_line, @page.paynow_refusal, @page.by_card_line ].compact.join(" ") %></p>
+        <p class="web-money"<%= " data-answer" if @page.promo_code %>><%= [ @page.promo_line, @page.paynow_refusal, @page.by_card_line ].compact.join(" ") %></p>
         <% if @page.charges? %>
           <p class="web-hint web-pay-card"><%= @page.paying_with %> · <button type="submit" class="web-link-button" formaction="<%= @page.path %>/card">Change</button></p>
         <% end %>

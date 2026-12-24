@@ -21,4 +21,17 @@ module AdminListsHelper
 
     tag.p safe_join([ "The #{which} #{list.size} of #{number_with_delimiter(all)} are shown.", more ].compact, " "), class: "admin-hint"
   end
+
+  # "101 to 200 of 1,204. Newer · Older" under a list that comes a page at a time (BaseController#in_pages). Nothing when
+  # it is all on one page. The block gives a page's address.
+  def page_links(list)
+    count = list.unscope(:limit, :offset, :order, :includes).count
+    return if count <= list.limit_value
+
+    page = list.offset_value / list.limit_value + 1
+    more = [ (link_to("Newer", yield(page - 1), rel: "prev") if page > 1),
+             (link_to("Older", yield(page + 1), rel: "next") if list.offset_value + list.size < count) ]
+    range = "#{number_with_delimiter(list.offset_value + 1)} to #{number_with_delimiter(list.offset_value + list.size)}"
+    tag.p safe_join([ "#{range} of #{number_with_delimiter(count)}. ", safe_join(more.compact, " · ") ]), class: "admin-hint"
+  end
 end

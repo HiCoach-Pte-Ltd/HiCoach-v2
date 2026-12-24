@@ -27,7 +27,8 @@ class AtTheSameMomentTest < ActiveSupport::TestCase
     request = anns
     answers = at_once(-> { Requests::TakeBack.new(ann, Lesson.find(request.id), now: now - 1).call },
                       -> { Requests::AcceptBooking.new(mia, request, now: now - 1).call }, -> { Requests::Lapse.new(now: now).call })
-    assert_equal [ :done, Copy.refusal("not_waiting"), :done ], answers
+    # In the order they finished, which can be any: who won is what the lesson says.
+    assert_equal({ :done => 2, Copy.refusal("not_waiting") => 1 }, answers.tally)
     assert_equal [ "cancelled", [ "request_withdrawn" ] ], [ anns.status, Cancellation.pluck(:reason) ]
     assert_books("2027-01-07 12:00")
     assert_empty @bank.captured

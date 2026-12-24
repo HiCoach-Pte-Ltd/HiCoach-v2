@@ -180,6 +180,7 @@ class LessonCredit {
     required this.line,
     required this.doneMinutes,
     required this.totalMinutes,
+    this.partLine,
     required this.walletLine,
     required this.offerLine,
     required this.unlockLine,
@@ -194,6 +195,11 @@ class LessonCredit {
   /// both null for credit that came from no package.
   final int? doneMinutes;
   final int? totalMinutes;
+
+  /// "Paid with 30 min of credit, then by card", for a package's lesson that
+  /// a card pays for too; null otherwise, and from a server older than
+  /// 24 Dec 2026.
+  final String? partLine;
 
   /// "S$92.15 to your wallet", "Paid upfront", or null.
   final String? walletLine;
@@ -224,6 +230,7 @@ class LessonCredit {
       line: _string(json, 'line'),
       doneMinutes: _optInt(json, 'done_minutes'),
       totalMinutes: _optInt(json, 'total_minutes'),
+      partLine: _optString(json, 'part_line', required: false),
       walletLine: _optString(json, 'wallet_line'),
       offerLine: _optString(json, 'offer_line'),
       unlockLine: _optString(json, 'unlock_line'),
@@ -254,6 +261,8 @@ class LessonCard {
     this.money,
     this.credit,
     this.weatherStopped = false,
+    this.expired = false,
+    this.newStudentTitle,
     this.cardMissing = false,
   }) : placeLine = placeLine ?? locationName;
 
@@ -279,6 +288,13 @@ class LessonCard {
   final LessonStatus status;
   final bool lateCancellation;
 
+  /// Cancelled because nobody answered in time: the lesson was never booked.
+  final bool expired;
+
+  /// The title the coach typed for a lesson with somebody new who has no name
+  /// yet, which tells one "New student" from another; null otherwise.
+  final String? newStudentTitle;
+
   /// Weather stopped play. The chip says "Stopped by weather" in place of
   /// "Confirmed", and of "Completed" once the lesson is charged.
   final bool weatherStopped;
@@ -303,8 +319,13 @@ class LessonCard {
   Duration get duration => endsAt.difference(startsAt);
 
   /// "Chloe (Lisa Moh)" when someone else pays, else the learner's name.
-  String get whoLabel =>
+  String get nameLabel =>
       payerName == null ? learnerName : '$learnerName ($payerName)';
+
+  /// [nameLabel] for a list, where two new students must differ: "New student
+  /// · Mei's first lesson".
+  String get whoLabel =>
+      newStudentTitle == null ? nameLabel : '$nameLabel · $newStudentTitle';
 
   factory LessonCard.fromJson(Map<String, dynamic> json) {
     final series = _optMap(json, 'series');
@@ -333,6 +354,9 @@ class LessonCard {
       // Read only when sent, so a response from before it existed still loads.
       weatherStopped:
           json.containsKey('weather_stopped') && _bool(json, 'weather_stopped'),
+      // Read only when sent, so a response from before they existed still loads.
+      expired: json.containsKey('expired') && _bool(json, 'expired'),
+      newStudentTitle: _optString(json, 'new_student_title', required: false),
       // Read only when sent, so a response from before it existed still loads.
       cardMissing:
           json.containsKey('card_missing') && _bool(json, 'card_missing'),

@@ -30,7 +30,8 @@ module Coach
     test "a coach who has just started" do
       page = stats
       assert_equal [ "2026-12", "December 2026", nil, nil ], page.values_at(:period, :title, :earlier, :later)
-      assert_equal({ title: "Your open hours, December so far", line: nil, parts: [], note: "Set your weekly hours in Settings to see how full they are." },
+      assert_equal({ title: "Your open hours, December so far", line: nil, parts: [], note: "Set your weekly hours in Settings to see how full they are.",
+                     opens: "weekly_hours" },
                    page[:hours])
       assert_nil page[:rest]
       assert_nil page[:busy_hours]
@@ -89,6 +90,14 @@ module Coach
       assert_nil page[:rest]
       assert_equal "Your open hours in the last 3 months", stats("3m")[:hours][:title]
       assert_equal "Your open hours in total", stats("all")[:hours][:title]
+    end
+
+    test "an afternoon ends at 5 pm in busy and empty hours, as in lost to weather" do
+      coach.weekly_availabilities.create!(weekday: 1, start_minute: 960, end_minute: 1080) # Mondays, 4 pm to 6 pm
+      lesson("2026-12-07 17:00")
+      busy = stats[:busy_hours]
+      assert_equal "Fullest on Monday evenings, emptiest on Monday afternoons.", busy[:summary]
+      assert_equal [ [ "4 pm" ], "Monday, 4 pm to 6 pm: booked 50% of the time" ], [ busy[:rows].map { _1[:label] }, busy[:rows][0][:cells][0][:line] ]
     end
 
     test "busy and empty hours, over 12 weeks for a month" do

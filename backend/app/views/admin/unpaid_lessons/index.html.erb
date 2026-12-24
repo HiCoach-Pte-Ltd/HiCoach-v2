@@ -1,13 +1,13 @@
-<% content_for :title, "Unpaid lessons" %>
-<h1 class="admin-title">Unpaid lessons</h1>
+<% content_for :title, "Unpaid" %>
+<h1 class="admin-title">Unpaid</h1>
 <% if @to_ask.any? %>
   <h2 class="admin-subtitle" id="ask">Ask the coach: was this class held?</h2>
   <p class="admin-hint">These classes had fewer students than they need. HiCoach would have cancelled them, free, but its jobs were
     off at the time. Nobody is charged until you mark what the coach says. A class stays here until then.
-    <% unless @approver %>Only staff named to approve payouts can mark it.<% end %></p>
+    <% unless @approver %>Only staff named to approve payouts can mark it.<%= ask_an_approver %><% end %></p>
   <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Ask the coach: was this class held?">
   <table class="admin-table">
-    <thead><tr><th>Class</th><th>Coach</th><th>Students</th><th>Each pays if it was held</th><th></th></tr></thead>
+    <thead><tr><th>Class</th><th>Coach</th><th>Students</th><th>Each pays if it was held</th><th>Actions</th></tr></thead>
     <tbody>
       <% @to_ask.each do |group_class| %>
         <% coach = group_class.coach_profile.user %>
@@ -21,10 +21,10 @@
             <% if @approver %>
               <% yes = "#{coach.name} says the class was held? Its students are charged #{each} each, and #{coach.name} is paid as usual." %>
               <%= button_to "It was held", was_held_admin_group_class_path(group_class), params: { held: "yes" }, class: "admin-link-button",
-                            form_class: "admin-row-form", form: { onsubmit: "return confirm('#{j yes}')" } %>
+                            form_class: "admin-row-form", form: { data: { ask: yes } } %>
               <% no = "#{coach.name} says the class wasn't held? It is cancelled, nobody is charged, and the students and #{coach.name} are told." %>
               <%= button_to "It wasn't held", was_held_admin_group_class_path(group_class), params: { held: "no" }, class: "admin-link-button",
-                            form_class: "admin-row-form", form: { onsubmit: "return confirm('#{j no}')" } %>
+                            form_class: "admin-row-form", form: { data: { ask: no } } %>
             <% end %>
           </td>
         </tr>
@@ -69,7 +69,7 @@
 <% else %>
   <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Unpaid">
   <table class="admin-table">
-    <thead><tr><th>Lesson or package</th><th>Owed by</th><th>Student</th><th>Coach</th><th>Owed</th><th>Why</th><th>Since</th><th></th></tr></thead>
+    <thead><tr><th>Lesson or package</th><th>Owed by</th><th>Student</th><th>Coach</th><th>Owed</th><th>Why</th><th>Since</th><th>Actions</th></tr></thead>
     <tbody>
       <% @owing.each do |charge| %>
         <% coach = charge.coach_profile.user.name %>
@@ -94,14 +94,14 @@
               <% to_hicoach = "Mark #{charge.payer.name}'s #{owed} as paid to HiCoach? " +
                               (coach_paid ? "#{coach} was paid already." : "#{coach} is paid #{earning} as usual.") %>
               <%= button_to "Paid to HiCoach", paid_admin_unpaid_lesson_path(charge), params: { to: "hicoach" }, class: "admin-link-button",
-                            form_class: "admin-row-form", form: { onsubmit: "return confirm('#{j to_hicoach}')" } %>
+                            form_class: "admin-row-form", form: { data: { ask: to_hicoach } } %>
               <% unless coach_paid %>
                 <% to_coach = "Mark #{charge.payer.name}'s #{owed} as paid to #{coach} in person? HiCoach pays #{coach} nothing for it and takes no fee." %>
                 <%= button_to "Paid the coach directly", paid_admin_unpaid_lesson_path(charge), params: { to: "coach" }, class: "admin-link-button",
-                              form_class: "admin-row-form", form: { onsubmit: "return confirm('#{j to_coach}')" } %>
+                              form_class: "admin-row-form", form: { data: { ask: to_coach } } %>
                 <% cover = "Pay #{coach} #{earning} from HiCoach for this #{charge.noun}? #{charge.payer.name} still owes #{owed}." %>
                 <%= button_to "HiCoach pays the coach", cover_admin_unpaid_lesson_path(charge), class: "admin-link-button",
-                              form_class: "admin-row-form", form: { onsubmit: "return confirm('#{j cover}')" } %>
+                              form_class: "admin-row-form", form: { data: { ask: cover } } %>
               <% end %>
             <% end %>
           </td>
@@ -119,7 +119,7 @@
     <% unless @approver %>Only staff named to approve payouts can mark it.<%= ask_an_approver %><% end %></p>
   <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Money taken that paid for nothing">
   <table class="admin-table">
-    <thead><tr><th>Lesson or class</th><th>Paid by</th><th>Coach</th><th>Left over</th><th>Of</th><th>Why</th><th>Airwallex's id</th><th>Since</th><th></th></tr></thead>
+    <thead><tr><th>Lesson or class</th><th>Paid by</th><th>Coach</th><th>Left over</th><th>Of</th><th>Why</th><th>Airwallex's id</th><th>Since</th><th>Actions</th></tr></thead>
     <tbody>
       <% @left_over.each do |left| %>
         <% payment = left.card_payment %>
@@ -137,7 +137,7 @@
             <% if @approver %>
               <% ask = "Mark #{payment.payer.name}'s #{Copy.money(left.amount_cents)} as settled? This moves no money: do it once you have dealt with it." %>
               <%= button_to "Settled", settle_admin_left_over_payment_path(left), class: "admin-link-button",
-                            form_class: "admin-row-form", form: { onsubmit: "return confirm('#{j ask}')" } %>
+                            form_class: "admin-row-form", form: { data: { ask: ask } } %>
             <% end %>
           </td>
         </tr>
@@ -175,7 +175,9 @@
     </tbody>
   </table>
   </div>
-  <% if @paid_count > @paid.size %>
+  <% if params[:paid] == "all" %>
+    <%= page_links(@paid) { |page| admin_unpaid_lessons_path(paid: "all", page: page, anchor: "paid") } %>
+  <% elsif @paid_count > @paid.size %>
     <p class="admin-hint">The last <%= @paid.size %> are shown. <%= link_to "All #{@paid_count} paid", admin_unpaid_lessons_path(paid: "all", anchor: "paid") %></p>
   <% end %>
 <% end %>

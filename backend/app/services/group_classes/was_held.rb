@@ -13,10 +13,11 @@ module GroupClasses
                 .includes(:shown_places, coach_profile: :user).order(:starts_at, :id).select { unknown?(_1) }
     end
 
-    # Weather that stopped it partway says that it was held. One nobody pays for has nothing to ask about.
+    # Weather that stopped it partway says that it was held. One nobody pays for has nothing to ask about,
+    # also when the coach has said already that they didn't come.
     def self.unknown?(group_class)
       group_class.status == "open" && group_class.said_held.nil? && group_class.weather_stopped_at.nil? &&
-        !group_class.runs_with_any? && group_class.shown_places.any? && group_class.counted < group_class.min_students
+        !group_class.runs_with_any? && group_class.shown_places.any? { !_1.missed_by_coach? } && group_class.counted < group_class.min_students
     end
 
     # What the coach said. Held: its students are charged by the next run, as for any class. Not held: it is cancelled as

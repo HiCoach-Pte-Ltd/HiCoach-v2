@@ -76,6 +76,8 @@ class _HolidayReviewScreenState extends ConsumerState<HolidayReviewScreen> {
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text(e.message)));
+      // Set perhaps, its answer lost: pressing again finds out.
+      if (answerLost(e)) return;
       // The review may be stale (a holiday already set, a lesson started).
       await controller.preview().then<void>((_) {}, onError: (Object _) {});
     } finally {

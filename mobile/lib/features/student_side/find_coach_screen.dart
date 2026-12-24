@@ -232,7 +232,7 @@ class _Banner extends ConsumerWidget {
             }
           }
         : null;
-    return Semantics(
+    return HcTapSemantics(
       key: const ValueKey('find-coach-banner'),
       container: true,
       image: true,
@@ -512,7 +512,7 @@ class _PickChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final radius = BorderRadius.circular(HiCoachShape.radiusMd);
-    return Semantics(
+    return HcTapSemantics(
       button: !checkbox,
       checked: checkbox ? picked : null,
       inMutuallyExclusiveGroup: !checkbox,

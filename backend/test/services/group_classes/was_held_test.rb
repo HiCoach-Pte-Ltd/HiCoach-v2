@@ -121,6 +121,17 @@ class GroupClasses::WasHeldTest < ActiveSupport::TestCase
     end
   end
 
+  test "a class whose coach already said they didn't come isn't asked about, and costs nobody anything" do
+    short_class do |group_class, fake|
+      NoShowReport.create!(group_class_place: group_class.places.sole, reported_by: users(:marcus), reported_at: ended, status: "accepted", answered_at: ended)
+      assert_empty to_ask
+      run_jobs(ended + 10.minutes)
+      assert_empty fake.captured
+      assert_empty fake.held
+      assert group_class.reload.settled_at
+    end
+  end
+
   test "with the jobs back a minute before it starts it is cancelled by itself" do
     with_payments do |fake|
       group_class = make_class

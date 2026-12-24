@@ -105,7 +105,7 @@ AndroidNotificationDetails androidDetailsFor(
   final channel = _channelOf(notice);
   final loud = channel.loud || notice.fullScreen;
   return AndroidNotificationDetails(
-    channel.id,
+    androidChannelId(channel),
     channel.name,
     importance: loud ? Importance.high : Importance.defaultImportance,
     priority: loud ? Priority.high : Priority.defaultPriority,
@@ -302,7 +302,7 @@ class FirebasePushPhone implements PushPhone {
       // silences it.
       await android.createNotificationChannel(
         AndroidNotificationChannel(
-          channel.id,
+          androidChannelId(channel),
           channel.name,
           importance: channel.loud
               ? Importance.high

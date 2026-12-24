@@ -84,14 +84,23 @@ module Children
   end
 
   # Changes a child's name and birth year. The year the child already has stays allowed.
-  def self.change(user, child, name:, birth_year:, now:)
+  # shown: { name:, birth_year: }, what the page or the app showed of what it sends; one changed since by somebody else
+  # is refused (child_changed) with what it is now. Without it (an older app) nothing is compared.
+  def self.change(user, child, name:, birth_year:, now:, shown: {})
     parent!(user, child)
     name = name!(name)
     year = child.birth_year && birth_year.to_s == child.birth_year.to_s ? child.birth_year : year!(birth_year, now, name)
     other = named(user, name)
     refuse("child_twice", Copy.child_twice(other.name)) if other && other.id != child.id
 
-    child.update!(name: name, birth_year: year)
+    child.with_lock do
+      now_words = { name: [ "name", name ], birth_year: [ "birth year", year ] }.filter_map do |field, (word, sent)|
+        is = child[field].to_s
+        "The #{word} now: #{is}." if shown[field].is_a?(String) && ![ shown[field].strip, sent.to_s ].include?(is)
+      end
+      refuse("child_changed", [ Copy.changed_since("somebody"), *now_words ].join(" ")) if now_words.any?
+      child.update!(name: name, birth_year: year)
+    end
     child
   end
 
@@ -117,19 +126,25 @@ module Children
 
   # Takes the child off the login's list. An only parent's child is deleted; with another parent
   # linked, only this parent's link goes, and the child stays the other parent's.
+  # Under the child's lock: with both parents leaving at once, the second is an only parent, and a booking that is
+  # going through is seen.
   def self.remove(user, child)
-    refuse("child_in_use", Copy.child_in_use(child.name)) unless removable?(user, child)
+    child.with_lock do
+      refuse("child_in_use", Copy.child_in_use(child.name)) unless removable?(user, child)
 
-    # They come off the waiting lists they are on.
-    waits = GroupClassWait.where(learner_id: child.id)
-    if other_parents?(user, child)
-      waits.where(payer_id: user.id).delete_all
-      child.guardian_links.where(parent_id: user.id).destroy_all
-    else
-      waits.delete_all
-      child.destroy!
+      # They come off the waiting lists they are on.
+      waits = GroupClassWait.where(learner_id: child.id)
+      if other_parents?(user, child)
+        waits.where(payer_id: user.id).delete_all
+        child.guardian_links.where(parent_id: user.id).destroy_all
+      else
+        waits.delete_all
+        child.destroy!
+      end
     end
     child
+  rescue ActiveRecord::RecordNotFound
+    child # removed already, by a second press or the other parent
   end
 
   def self.create(user, name, year)

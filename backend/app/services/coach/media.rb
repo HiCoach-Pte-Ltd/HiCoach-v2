@@ -15,14 +15,22 @@ module Coach
     READ_LINK = 6.hours
     READ_LINK_REUSED = 5.hours
 
+    # While links can't be signed, one page a minute tries: a page shows many photos, and would wait for each.
+    LINKS_DOWN = "media-links-down".freeze
+
     # A link that shows the file, or nil when the store can't sign one now.
     def self.link(key)
       store = MediaStore.current
       return unless key && store
 
-      Rails.cache.fetch([ "media-link", key ], expires_in: READ_LINK_REUSED) { store.read_url(key, expires_in: READ_LINK) }
+      Rails.cache.fetch([ "media-link", key ], expires_in: READ_LINK_REUSED) do
+        return if Rails.cache.exist?(LINKS_DOWN)
+
+        store.read_url(key, expires_in: READ_LINK).tap { Outage.over("pictures") }
+      end
     rescue MediaStore::Unavailable => e
-      Rails.error.report(e, handled: true)
+      Rails.cache.write(LINKS_DOWN, true, expires_in: 1.minute)
+      Outage.failed("pictures", e, after: 10.minutes, what_it_means: "Coaches' photos don't show: Google's storage doesn't answer")
       nil
     end
 
@@ -67,21 +75,24 @@ module Coach
       call
     end
 
-    # Takes the photo or video down. Returns call.
-    def remove!(kind)
+    # Takes the photo or video down. Returns call. seen: the file staff looked at; one the coach put in its place since
+    # stays (nil: whichever is there).
+    def remove!(kind, seen: nil)
       spec_for(kind)
-      replace(kind, nil)
+      replace(kind, nil, seen: seen)
       call
     end
 
     private
 
-    def replace(kind, key)
+    def replace(kind, key, seen: nil)
       column = :"#{kind}_key"
       old = nil
       CoachLock.with(@coach) do
         @coach.reload
         old = @coach[column]
+        refuse("media_changed", "#{Copy.changed_since('the coach')} Look at the #{kind} below first.") if seen && old && old != seen
+
         @coach.update!(column => key)
       end
       discard(old) if old && old != key

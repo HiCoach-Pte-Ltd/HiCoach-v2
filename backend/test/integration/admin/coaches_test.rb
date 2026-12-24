@@ -218,11 +218,20 @@ class AdminCoachesTest < ActionDispatch::IntegrationTest
     refused = assert_raises(Admin::Refused) { Admin::PenaltyPoints.new(coach, by: users(:lisa)).remove!(seen_before, "Mine") }
     assert_equal "That point was already removed.", refused.message
     assert_equal [ @sam.id, "Added by mistake" ], point.reload.values_at(:removed_by_id, :removed_note)
+
+    assert_equal point, Admin::PenaltyPoints.new(coach, by: @sam).remove!(seen_before, "Added by mistake"), "Sam's own second press"
   end
 
   test "removing a coach's photo or video takes it down and deletes the file" do
     store = MediaStore.current = MediaStore::Fake.new
     coach.update!(photo_key: "coaches/#{coach.id}/photo.jpg", video_key: "coaches/#{coach.id}/video.mp4")
+
+    # The coach changed it since the page was opened: the new one, which nobody looked at, stays.
+    delete "/admin/coaches/#{coach.id}/media/video", params: { seen: "coaches/#{coach.id}/older.mp4" }
+    assert_equal "Nothing was done: the coach changed this, after you opened it. Look at the video below first.", flash[:alert]
+    assert_equal "coaches/#{coach.id}/video.mp4", coach.reload.video_key
+    get "/admin/coaches/#{coach.id}"
+    assert_select "form[action$='/media/video'] input[name=seen][value='#{coach.video_key}']"
 
     delete "/admin/coaches/#{coach.id}/media/video"
     assert_redirected_to "/admin/coaches/#{coach.id}#media"

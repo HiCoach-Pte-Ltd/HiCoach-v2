@@ -42,7 +42,7 @@ module Credits
       return 0 if Cancellations::Rules.free?(lesson) || lesson.for_class? || lesson.paid_in_old_app
 
       taken = Payments::TakenEarly.waiting(lesson) if lesson.persisted?
-      taken ? Payments::TakenEarly.credit_beside(lesson, taken.charged_cents, now: Time.current) : lesson.duration_minutes
+      taken ? Payments::TakenEarly.credit_beside(taken, lesson, now: Time.current) : lesson.duration_minutes
     end
 
     # What a lesson that is booked would hold once `call` has run, with credit the payer got since. Nothing is written.
@@ -52,7 +52,7 @@ module Credits
 
       free = Credits.open_batches(payer_id: lesson.payer_id, coach_profile_id: lesson.coach_profile_id, sport_id: lesson.sport_id, now: now)
                     .reject { _1.lesson_id == lesson.id }.sum(&:left_minutes)
-      [ wanted_minutes(lesson), uses.reject(&:returned?).sum(&:minutes) + free ].min
+      [ wanted_minutes(lesson), (uses.reject(&:returned?) + still_booked(uses, now: now)).sum(&:minutes) + free ].min
     end
 
     # Whether the credit the lesson held went back to its batches: cancelled free, or declined. The lesson keeps its
@@ -61,12 +61,32 @@ module Credits
       lesson.status == "declined" || (lesson.status == "cancelled" && !lesson.cancellation&.charged?)
     end
 
+    # The credit past its last day that the lesson was booked with in time and gets back when it is booked again: a
+    # holiday that cancelled it was removed. Not what is no longer in its batch. A dispute at the payer's bank takes no
+    # credit past its last day, so it doesn't matter here: once used, the hour is owed (Packages::Chargeback).
+    def self.still_booked(uses, now:)
+      uses.select do |use|
+        batch = use.credit_batch
+        use.returned? && batch.expires_on < Credits.today(now) && batch.left_minutes >= use.minutes
+      end
+    end
+
     # What the payer can still book with right after the lesson's credit was used or given back, kept with the lesson
     # because it says so from then on ("1 credit used, 9 left"; Credits::Said) and later changes must not move it. It is
     # before the credit that came free goes to the payer's other lessons (TopUp).
     def self.keep_what_is_left(lesson, now:)
       left = Credits.balance(payer_id: lesson.payer_id, coach_profile_id: lesson.coach_profile_id, sport_id: lesson.sport_id, now: now)
       lesson.update_columns(credit_left_minutes: left.minutes)
+    end
+
+    # Which of the payer's batches so many minutes of a lesson come out of, and how many of each, in the order of the
+    # batches. Credit given back for this very lesson is for another one: weather that stops a lesson is still charged in full.
+    def self.shares(lesson, batches, minutes)
+      batches.reject { _1.lesson_id == lesson.id }.filter_map do |batch|
+        part = [ batch.left_minutes, minutes ].min
+        minutes -= part
+        [ batch, part ] if part.positive?
+      end
     end
 
     def initialize(lesson, now:)
@@ -132,6 +152,7 @@ module Credits
       return if uses.empty? && @lesson.reserved_credit_minutes.positive?
 
       # Credit that went back while the lesson was cancelled is reserved afresh, if it is still there.
+      self.class.still_booked(uses, now: @now).each { _1.update!(status: "reserved") }
       uses.select(&:returned?).each(&:destroy!)
       uses.reject!(&:destroyed?)
       wanted = self.class.wanted_minutes(@lesson)
@@ -144,26 +165,18 @@ module Credits
     end
 
     # Takes up to `minutes` from the payer's batches, soonest expiry first. The batches are locked,
-    # so two lessons booked at once can't both take the same credit. Credit given back for this
-    # very lesson is for another one: weather that stops a lesson is still charged in full. Returns
-    # the minutes taken.
+    # so two lessons booked at once can't both take the same credit. Returns the minutes taken.
     def take(minutes)
-      taken = 0
       batches = CreditBatch.of(payer_id: @lesson.payer_id, coach_profile_id: @lesson.coach_profile_id, sport_id: @lesson.sport_id)
                            .bookable(Credits.today(@now)).lock.to_a
-      batches.reject { _1.lesson_id == @lesson.id }.each do |batch|
-        part = [ batch.left_minutes, minutes - taken ].min
-        next unless part.positive?
-
+      self.class.shares(@lesson, batches, minutes).sum do |batch, part|
         use = uses.find { _1.credit_batch_id == batch.id }
         if use then use.update!(minutes: use.minutes + part)
         else uses << CreditUse.create!(credit_batch: batch, lesson: @lesson, minutes: part, status: "reserved")
         end
         renew_soon(batch) if batch.left_minutes - part <= Packages::Renew::NOTICE_MINUTES
-        taken += part
-        break if taken == minutes
+        part
       end
-      taken
     end
 
     # A package nearly used up is told about, or renewed, once this is saved (Packages::Renew).
@@ -176,7 +189,7 @@ module Credits
     # Gives `minutes` back, to the batch that expires last first. Returns the minutes given back.
     def let_go(minutes)
       back = 0
-      uses.sort_by { [ _1.credit_batch.expires_on, _1.credit_batch.added_at ] }.reverse_each do |use|
+      uses.sort_by { [ _1.credit_batch.expires_on, _1.credit_batch.added_at, _1.credit_batch_id ] }.reverse_each do |use|
         part = [ use.minutes, minutes - back ].min
         part == use.minutes ? use.destroy! : use.update!(minutes: use.minutes - part)
         @freed = true

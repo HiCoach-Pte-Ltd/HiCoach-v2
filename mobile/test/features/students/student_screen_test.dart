@@ -3,11 +3,14 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/core/api/api_error.dart';
 import 'package:hi_coach/core/auth/session_controller.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/widgets/class_card.dart';
 import 'package:hi_coach/core/widgets/lesson_card.dart';
 import 'package:material_ui/material_ui.dart';
+
+import 'package:hi_coach/core/widgets/typed_text.dart';
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart' show readExample;
@@ -234,8 +237,49 @@ void main() {
     await t.pumpAndSettle();
     expect(app.requestsTo('PUT', '$_page/note').single.data, {
       'text': 'Serve is better',
+      'shown': (pageJson()['note'] as Map)['text'],
     });
     expect(find.text('Saved Sat 12 Dec · only you see this'), findsOneWidget);
+    expect(t.widget<FilledButton>(_save).onPressed, isNull);
+  });
+
+  testPhone('a note changed since on another phone is shown under what was '
+      'typed, and only then replaced', (t) async {
+    const now = {'text': 'Volleys next.', 'saved_on': 'Sat 12 Dec'};
+    final app = await openChloe(
+      t,
+      save: (o) => (o.data as Map)['shown'] == now['text']
+          ? jsonReply(200, {
+              'note': {'text': 'Serve is better', 'saved_on': 'Sat 12 Dec'},
+            })
+          : jsonReply(409, {
+              'error': {
+                'code': 'note_changed',
+                'message': 'changed since',
+                'note': now,
+              },
+            }),
+    );
+    await t.enterText(find.byType(TextField), 'Serve is better');
+    await t.pump();
+    await t.tap(_save);
+    await t.pumpAndSettle();
+    expect(find.text('Serve is better'), findsOneWidget);
+    expect(find.text('Volleys next.'), findsOneWidget);
+    expect(
+      find.text(
+        'You changed this on another phone or computer, after you opened it. '
+        'The note now:',
+      ),
+      findsOneWidget,
+    );
+    expect(find.byType(SnackBar), findsNothing);
+
+    await t.ensureVisible(_save);
+    await t.tap(_save);
+    await t.pumpAndSettle();
+    expect(app.requestsTo('PUT', '$_page/note'), hasLength(2));
+    expect(find.text('Volleys next.'), findsNothing);
     expect(t.widget<FilledButton>(_save).onPressed, isNull);
   });
 
@@ -357,6 +401,8 @@ void main() {
 
     testPhone('Back asks first; Keep writing keeps the text', (t) async {
       final app = await typed(t);
+      // So does a browser before a refresh.
+      expect(TypedText.asksBeforeRefresh, isTrue);
       await t.tap(find.byTooltip('Back'));
       await t.pumpAndSettle();
       expect(find.text(question), findsOneWidget);
@@ -375,6 +421,7 @@ void main() {
       expect(path(app), '/students');
       expect(app.requestsTo('PUT', '$_page/note'), isEmpty);
       expect(find.text(question), findsNothing);
+      expect(TypedText.asksBeforeRefresh, isFalse);
     });
 
     testPhone("the phone's own Back asks too", (t) async {
@@ -508,6 +555,33 @@ void main() {
       );
     });
 
+    testPhone('a save whose answer is lost after the coach left may be '
+        'saved', (t) async {
+      final ask = Completer<void>();
+      await openChloe(
+        t,
+        save: (o) async {
+          await ask.future;
+          return noAnswer(o);
+        },
+      );
+      await t.enterText(find.byType(TextField), 'Serve is better');
+      await t.pump();
+      await t.tap(_save);
+      await t.pump();
+      await t.tap(find.byTooltip('Back'));
+      await t.pumpAndSettle();
+      ask.complete();
+      await t.pumpAndSettle();
+      expect(
+        find.text(
+          "Your note about Chloe may not be saved. HiCoach's answer didn't "
+          'arrive. This may have gone through, so check before you try again.',
+        ),
+        findsOneWidget,
+      );
+    });
+
     testPhone('words typed after Save, while it is saving, count as not '
         'saved', (t) async {
       final answer = Completer<ResponseBody>();
@@ -620,7 +694,7 @@ void main() {
   testPhone('an answer the app cannot read says so', (t) async {
     final json = pageJson();
     (json['history'] as Map<String, dynamic>)['next_page'] = 2;
-    const message = 'The server sent something the app does not understand.';
+    const message = unreadableAnswer;
     await openChloe(
       t,
       json: json,

@@ -7,6 +7,7 @@ import 'package:hi_coach/app/providers.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:dio/dio.dart';
 import 'package:hi_coach/core/api/api_error.dart';
+import 'package:material_ui/material_ui.dart' show Scrollable;
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
@@ -442,7 +443,11 @@ void main() {
       await app.pump(t);
       await t.tap(find.text('Account'));
       await t.pumpAndSettle();
-      await t.scrollUntilVisible(find.text('Sign out'), 200);
+      await t.scrollUntilVisible(
+        find.text('Sign out'),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
       await t.pumpAndSettle();
       await t.tap(find.text('Sign out'));
       await t.pumpAndSettle();
@@ -466,7 +471,11 @@ void main() {
       await app.pump(t);
       await t.tap(find.text('Account'));
       await t.pumpAndSettle();
-      await t.scrollUntilVisible(find.text('Sign out'), 200);
+      await t.scrollUntilVisible(
+        find.text('Sign out'),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
       await t.pumpAndSettle();
       await t.tap(find.text('Sign out'));
       await t.pumpAndSettle();
@@ -492,7 +501,11 @@ void main() {
       await app.pump(t);
       await t.tap(find.text('Account'));
       await t.pumpAndSettle();
-      await t.scrollUntilVisible(find.text('Sign out'), 200);
+      await t.scrollUntilVisible(
+        find.text('Sign out'),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
       await t.pumpAndSettle();
       await t.tap(find.text('Sign out'));
       await t.pumpAndSettle();

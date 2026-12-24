@@ -19,8 +19,13 @@ Check these on the day you send. The drafts are wrong if one of them has changed
   coaches, keep one of the two lines marked CARDS.
 - **Photos and videos.** Keep one of the two lines marked PHOTOS in the coaches' drafts. Keep "moved" only after the
   photos have been copied, or when a dry run says they will be (`cutover.md`, "The night, in order").
-- **Old phones.** The drafts say which phones can't take the new app, and that coach.hicoach.app asks coaches for an email and a
-  password. If Google sign-in has been switched on there by then, change that sentence.
+- **Old phones.** The drafts say which phones can't take the new app, and send those coaches to coach.hicoach.app. Keep one of the two
+  lines marked BROWSER in the coaches' drafts. To know which: open
+  `https://coach.hicoach.app` on a computer, signed out. Keep "with Google and Apple" only if **Continue with Google** and **Continue with
+  Apple** both show, and each one signs you in when you press it (`joshua-steps.md`, X, step 10). Until the night this page is the test
+  site, but the live server uses the same Google and Apple set-up (`live.md`, step 3), so the answer holds after the move.
+
+  Only one of the two buttons works, or you aren't sure? Keep "without". It is safe for everyone.
 - **Weekly lessons the import sets aside.** A few don't move, and `cutover.md` ("Before the night", item 6) lists them.
   Write to those coaches yourself, with the name and time of each lesson.
 - **Credit that stays behind.** A few students have credit that doesn't move, for example with a coach who closed their
@@ -41,6 +46,8 @@ the list is in `joshua-steps.md`, Q.
 
 ## Who sends it, to whom and how
 
+- **Try it on yourself first:** send one email and one WhatsApp message to yourself. What you should see: no word in square brackets, and no
+  line that still starts with CARDS, PHOTOS or BROWSER. A message that is sent can't be called back.
 - **When:** a week before `[NIGHT]`, in the daytime. If the night has to be tried again, send a short note with the new
   date.
 - **Who:** Joshua, from hello@hicoach.app and from HiCoach's WhatsApp, +65 9737 5966.
@@ -53,7 +60,8 @@ the list is in `joshua-steps.md`, Q.
 
 ## Coaches: email
 
-Where a line starts with *CARDS* or *PHOTOS*, keep the one that is true, delete the other, and delete the words in italics.
+Where a line starts with *CARDS*, *PHOTOS* or *BROWSER*, keep the one that is true, delete the other, and delete the words in italics.
+The WhatsApp draft has the same pairs.
 
 **Subject:** HiCoach is moving to a new app on `[NIGHT]`
 
@@ -88,7 +96,12 @@ Where a line starts with *CARDS* or *PHOTOS*, keep the one that is true, delete 
 >
 > **If your phone is old or full**
 > The new app needs Android 7 or iOS 15, or newer. If your phone says it has too little space, free about 1 GB and
-> try again. If it still can't update, open coach.hicoach.app on a newer phone or a computer. You need an email and a password
+> try again.
+>
+> *BROWSER, with Google and Apple:* If it still can't update, open coach.hicoach.app on a newer phone or a computer, and sign in as
+> you do now.
+>
+> *BROWSER, without:* If it still can't update, open coach.hicoach.app on a newer phone or a computer. You need an email and a password
 > there. If you sign in with Google or Apple, write to hello@hicoach.app first.
 >
 > If something is missing or looks wrong, write to hello@hicoach.app or WhatsApp us at 9737 5966.
@@ -119,7 +132,11 @@ Where a line starts with *CARDS* or *PHOTOS*, keep the one that is true, delete 
 >
 > *CARDS, not moved:* Your students need to add their card again, so please remind them.
 >
-> The new app needs Android 7 or iOS 15, or newer. If your phone says it has too little space, free about 1 GB and try again. If it still can't update, use coach.hicoach.app on a newer phone or a computer. If you sign in with Google or Apple, tell me first.
+> The new app needs Android 7 or iOS 15, or newer. If your phone says it has too little space, free about 1 GB and try again.
+>
+> *BROWSER, with Google and Apple:* If it still can't update, open coach.hicoach.app on a newer phone or a computer, and sign in as you do now.
+>
+> *BROWSER, without:* If it still can't update, use coach.hicoach.app on a newer phone or a computer. If you sign in with Google or Apple, tell me first.
 >
 > If anything looks wrong, reply here or write to hello@hicoach.app.
 
