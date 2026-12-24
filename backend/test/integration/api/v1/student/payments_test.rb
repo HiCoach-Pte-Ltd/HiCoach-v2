@@ -328,6 +328,22 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "pressed again before HiCoach heard that the bank approved: the app reads that it is held, and nothing is let go" do
+    give_card(lisa)
+    lesson = chloes_lesson
+    with_payments do |fake|
+      headers = auth(:lisa)
+      intent = start(path(lesson), headers)["intent_id"]
+      fake.approve(intent)
+      post "#{path(lesson)}/setup", headers: headers
+      assert_response :conflict
+      assert_equal [ "nothing_to_approve", "Payment for Tue 15 Dec, 10:00 am approved. S$80 is held on your card, not taken." ], error
+      assert_equal [ [ [ intent, 8000 ] ], [] ], [ fake.held, fake.released ]
+      get path(lesson), headers: headers
+      assert_nil body["button"]
+    end
+  end
+
   test "a payment the bank didn't approve, or that isn't this lesson's, records nothing" do
     give_card(lisa)
     lesson = chloes_lesson
