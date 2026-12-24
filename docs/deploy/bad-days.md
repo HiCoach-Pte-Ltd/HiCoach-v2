@@ -134,7 +134,8 @@ card in the lost hours isn't sent again: the page says how much already went bac
 
    Then run step 6 again, until it says "Nothing is left" or "The payments are right". **One that is forgotten is charged twice.**
 8. **Tell people**, with the text below. Give them some hours to do again what is lost, cancelled lessons above all.
-9. **Switch the jobs `on`**: at most 20 hours after step 1, and before 8 pm if there are classes the next day ("The jobs stop", above).
+9. **Run step 6 once more, just before the jobs go on.** A payment that somebody had open can finish after the list said "Nothing is left". Put right what it names now.
+   Then **switch the jobs `on`**: at most 20 hours after step 1, and before 8 pm if there are classes the next day ("The jobs stop", above).
 10. **The two mornings after**, an "Error report:" says "Airwallex and HiCoach differ" and lists the payments, refunds and payouts of the lost hours. That is right. Send
     it to Claude, who looks for one that step 6 didn't name. It lists no holds.
 

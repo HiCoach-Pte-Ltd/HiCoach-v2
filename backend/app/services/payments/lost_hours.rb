@@ -52,7 +52,10 @@ module Payments
     # Money that HiCoach should know: it is from before the time it went back to. So that time is wrong, or something else is.
     def too_early
       paid = all_unknown_payments.select { before?(_1) && _1.order_id.match?(OURS) && !NOTHING_HELD.include?(_1.status) && to_undo(_1) }
-      sent = all_unknown_payouts.select { before?(_1) && [ nil, ::Payouts::REFERENCE ].include?(_1.reference) }
+      # Airwallex or the bank can change the reference, so one sent to a coach's bank account counts whatever it says.
+      sent = all_unknown_payouts.select do |payout|
+        before?(payout) && ([ nil, ::Payouts::REFERENCE ].include?(payout.reference) || CoachBankAccount.exists?(recipient_id: payout.recipient_id))
+      end
       paid.map { "TOO EARLY: #{sgd(_1.amount_cents)} on a card. Payment #{_1.id}, #{at(_1)}." } +
         sent.map { "TOO EARLY: #{sgd(_1.amount_cents)} sent to a coach. Transfer #{_1.id}, #{at(_1)}." }
     end

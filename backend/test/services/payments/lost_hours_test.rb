@@ -88,6 +88,17 @@ class LostHoursTest < ActiveSupport::TestCase
     assert_match(/\AHOLD BACK every payout to this coach .*One waits now/, list.first)
   end
 
+  test "a payout to a coach's bank account from before the time typed says so, though its reference was changed" do
+    transfer = @bank.send_payout(recipient_id: @mia.bank_accounts.current.first.recipient_id, amount_cents: 7612, request_id: "lost", reference: "HICOACH PAYOUT").id
+    @bank.send_payout(recipient_id: "ben_1", amount_cents: 500, request_id: "rent", reference: "RENT") # not to a coach
+    travel 3.hours
+    @back_to = Time.current - 20.minutes
+
+    said = list
+    assert_equal 2, said.size, said.join("\n")
+    assert_match(/\ATOO EARLY: S\$76.12 .*#{transfer}/, said[0])
+  end
+
   test "a payment or payout from before the time typed says that the time may be wrong, and never what to give back" do
     charge = taken(@ann)
     @bank.create_payment(customer_id: nil, amount_cents: 700, order_id: "lesson-#{SecureRandom.uuid}") # nothing held or taken: no sign of a wrong time
