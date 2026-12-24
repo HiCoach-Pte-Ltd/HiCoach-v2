@@ -97,11 +97,12 @@ module Payments
         # Beside another dispute of the payment that the bank won.
         return "#{bank}, which is all of it, so the #{sum} isn't sent any more." if gave >= whole
         return "#{name} already got all of this payment back, so the #{sum} isn't sent any more." if (disputes.sum(&:refunded_cents) + gave) >= whole
-        # What is recorded for the enquiry and stands in for this refund, as the student reads it (Student::PaymentLine).
+        # What is recorded for the enquiry and stands in for this refund, as the student reads it (Student::PaymentLine). Never for a
+        # distance charge's own refund.
         got = disputes.sum(&:stands_in_cents)
         return "HiCoach accepted the bank's enquiry about this payment at Airwallex, and #{Copy.money(got)} is recorded as refunded there, so #{sum} can't be sent from " \
                "here: #{Copy.money(refund.amount_cents - got)} of it is still #{name}'s. Refund only that at Airwallex, or settle it another way. Then mark " \
-               "it settled by hand." if taken.empty? && refund.card_payment && got.positive? && got < refund.amount_cents
+               "it settled by hand." if taken.empty? && refund.card_payment && !refund.left_over_payment && got.positive? && got < refund.amount_cents
         return "HiCoach accepted the bank's enquiry about this payment at Airwallex, and its refund is made there, so #{sum} can't be sent from here: " \
                "#{name} could get it twice. Check in Airwallex's web app that #{name} got it, or refund it there. Then mark it settled by hand." if taken.empty?
 
