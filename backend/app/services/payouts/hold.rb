@@ -22,8 +22,13 @@ module Payouts
       end
     end
 
-    def release!
+    # held_at: when the hold the page showed was made. One made since has another reason, which nobody read.
+    def release!(held_at: nil)
       change do
+        if held_at && @withdrawal.held? && @withdrawal.held_at.iso8601(6) != held_at
+          raise Admin::Refused, "That payout was held back again while the page was open, so it stays held. Read why before you release it."
+        end
+
         was_held = @withdrawal.held?
         @withdrawal.update!(held_at: nil, held_by: nil, held_reason: nil)
         tell_coach("payout_released", standing: Coach::Wallet.new(@withdrawal.coach_profile, now: @now).standing(@withdrawal)) if was_held

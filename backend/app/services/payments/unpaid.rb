@@ -5,7 +5,7 @@ module Payments
   # running, or the hold was lost close to the lesson and the coach taught it: LostHold) and a card
   # that then said no. A late cancellation that is charged can be unpaid the same way.
   #
-  # - HiCoach's staff see it in the admin panel (Unpaid lessons).
+  # - HiCoach's staff see it in the admin panel (Unpaid).
   # - The payer is told (lesson_unpaid) and can't book again until it is paid. The coach is told too (lesson_not_paid_yet),
   #   and again once they are paid for it (lesson_paid_later).
   # - The coach's earning is recorded when the money arrives, not before (Payments::Charge).

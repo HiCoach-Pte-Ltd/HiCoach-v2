@@ -162,7 +162,6 @@ Future<String?> _choose(
               Flexible(
                 child: SingleChildScrollView(
                   child: HcRadioList(
-                    label: name,
                     children: [
                       for (final choice in list)
                         HcRadioRow(

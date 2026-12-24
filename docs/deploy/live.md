@@ -340,9 +340,10 @@ Addresses of personal links are left out of Google's request list: step 1 sets t
 
 ## The night: the pastes for the live server
 
-These go with `cutover.md`. Do them only when Claude has read the last dress rehearsal.
+These go with `cutover.md`. Do them only when Claude has read the last dress rehearsal. **For a rehearsal** use the list in `cutover.md`, "The rehearsal, in clicks":
+it leaves out what stops the old app, turns the jobs on or releases v2.
 
-**Step 3, jobs off.** Run the workflow with the jobs `off`, and **type the version**: the 40 letters and numbers of the last dress rehearsal, from its run's summary. Have them on
+**Step 3, jobs off.** Run the workflow with the jobs `off`, and **type the version**: the 40 letters and numbers that `bash live.sh ready` prints. Have them on
 paper, and type the same ones in steps 9 and 10. The jobs go first, so they are off even when the run turns red later; its summary says so. `https://api.hicoach.app/up/jobs` must say "Jobs are not running." No lesson is charged and no
 notice goes out from here on, but a booking within 6 days still holds a card at once ("What works while the jobs are off"). So tell nobody about the new site before the go.
 
@@ -758,7 +759,7 @@ for the picture, what it says and its dates.
 1. **coach.hicoach.app.** The test site publishes there after every merge. Before the live app goes there, the test app needs an address of its
    own, or the next merge puts it back in front of real coaches. It is built and waits for you: `staging.md`, step 2, "An address of its own".
 2. **The release workflow.** It is a draft in `docs/deploy/live-workflow.yml`, outside `.github/workflows/`, so it can't run. Claude moves it after step 3.
-3. **One dress rehearsal of the whole night** on the empty live server, before the real one.
+3. **One dress rehearsal of the night's commands** on the empty live server, before the real one (`cutover.md`, "The rehearsal, in clicks").
 
 **Who can release.** The draft's first lines say how it is guarded. GitHub's own approval button ("Required reviewers") isn't used: it stops working on a private repository on
 our plan. The guard stops a slip and another person's press. It doesn't stop somebody who can change `main`, because the check is in a file on `main`. So `main` needs a rule that
