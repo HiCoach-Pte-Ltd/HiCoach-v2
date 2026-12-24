@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/core/auth/session_controller.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/features/links/group_class_models.dart';
 import 'package:material_ui/material_ui.dart';
@@ -485,6 +487,88 @@ void main() {
       expect(app.requestsTo('GET', '$classesPath/$classId'), isNotEmpty);
     });
 
+    /// The phone puts the app away, as when the coach opens another one.
+    void hide(WidgetTester t) => [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+    ].forEach(t.binding.handleAppLifecycleStateChanged);
+
+    void show(WidgetTester t) => [
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ].forEach(t.binding.handleAppLifecycleStateChanged);
+
+    const broughtBack = 'What you wrote about the class is still here';
+
+    testPhone('what was written about the class is back after the phone closed '
+        'the app, and nothing else', (t) async {
+      final app = classApp();
+      await openClassForm(t, app);
+      await typeIn(t, 'Place', '12 Tan Kah Kee Road');
+      await typeIn(t, '2 students', '65');
+      await typeIn(t, 'Title', "Beginners' clinic");
+      await typeIn(t, 'What the class covers', 'Serves and volleys');
+      hide(t);
+      await t.pump();
+      final kept = await app.classWords.read();
+      expect(kept, contains('Serves and volleys'));
+      expect(kept, isNot(contains('Tan Kah Kee')));
+      expect(kept, isNot(contains('65')));
+      show(t);
+
+      // The app starts again on the same phone.
+      final again = classApp();
+      await again.classWords.write(kept!);
+      await openClassForm(t, again);
+      expect(find.textContaining(broughtBack), findsOneWidget);
+      expect(boxText(t, 'Title'), "Beginners' clinic");
+      expect(boxText(t, 'What the class covers'), 'Serves and volleys');
+      expect(boxText(t, 'Place'), '');
+
+      // Still not saved, so leaving asks, and then nothing is kept.
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      await tapText(t, 'Leave');
+      expect(await again.classWords.read(), isNull);
+    });
+
+    for (final (why, user, age) in [
+      ("another login's", 'someone-else', Duration.zero),
+      ('older than a day', null, const Duration(hours: 25)),
+    ]) {
+      testPhone('words kept that are $why stay out of the form', (t) async {
+        final app = classApp();
+        await openClassForm(t, app);
+        await typeIn(t, 'Title', 'Clinic');
+        hide(t);
+        await t.pump();
+        final kept =
+            jsonDecode((await app.classWords.read())!) as Map<String, dynamic>;
+        show(t);
+        kept['at'] = DateTime.parse(kept['at'] as String)
+            .subtract(age)
+            .toIso8601String();
+        if (user != null) kept['user'] = user;
+
+        final again = classApp();
+        await again.classWords.write(jsonEncode(kept));
+        await openClassForm(t, again);
+        expect(boxText(t, 'Title'), '');
+        expect(find.textContaining(broughtBack), findsNothing);
+      });
+    }
+
+    testPhone('signing out deletes what was written about a class', (t) async {
+      final app = classApp();
+      await openClassForm(t, app);
+      await app.classWords.write('kept');
+      unawaited(
+        app.container.read(sessionControllerProvider.notifier).signOut(),
+      );
+      await t.pumpAndSettle();
+      expect(await app.classWords.read(), isNull);
+    });
+
     testPhone('rates typed for the class stay when the sport changes', (
       t,
     ) async {
@@ -584,6 +668,7 @@ void main() {
       await tapText(t, 'Create class link');
       expect(find.text('Type the place.'), findsOneWidget);
       await typeIn(t, 'Place', 'Kallang Tennis Centre');
+      expect(find.text('Type the place.'), findsNothing);
       await tapText(t, 'Create class link');
       expect(find.text('Type a rate for every class size.'), findsOneWidget);
       expect(find.text(rateHint), findsNWidgets(3));
@@ -855,6 +940,7 @@ void main() {
       (ended['group_class'] as Map<String, dynamic>)
         ..['can_share'] = false
         ..['joined_line'] = '2 of 4 joined'
+        ..['rates'] = <Object>[]
         ..['lines'] = [r'This class has ended. Each student pays S$50.'];
       await open(t, classApp(details: ended), Routes.groupClass(classId));
       expect(find.text('2 of 4 joined'), findsOneWidget);
@@ -863,6 +949,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Share the link'), findsNothing);
+      expect(find.text('What each student pays'), findsNothing);
     });
 
     testPhone('a class of an earlier year says its year', (t) async {

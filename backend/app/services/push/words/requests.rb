@@ -73,7 +73,7 @@ module Push
         return unless @lesson
 
         again, address = pick_again("another", @lesson.starts_at)
-        [ "Lesson not booked", "#{coach_first} couldn't take #{whose} lesson on #{Copy.day_time(@lesson.starts_at)}. Nothing is charged. #{again}", address ]
+        [ "#{noun_asked.upcase_first} not booked", "#{coach_first} couldn't take #{whose} #{noun_asked} on #{Copy.day_time(@lesson.starts_at)}. Nothing is charged. #{again}", address ]
       end
 
       # The coach accepted someone else, or made a class, for the time a booking, a weekly request, a lesson link or a request
@@ -95,9 +95,11 @@ module Push
         return unless coach_profile
 
         again, address = pick_again("another", at("starts_at"))
-        what = series && !@lesson ? "weekly lessons from #{Copy.day(at('starts_at'))} aren't" : "lesson on #{Copy.day_time(at('starts_at'))} isn't"
-        [ series && !@lesson ? "Weekly lessons not booked" : "Lesson not booked",
-          "#{coach_first} didn't answer in time, so #{whose} #{what} booked. Nothing is charged. #{again}", address ]
+        weekly = series && !@lesson
+        what = weekly ? asked_for_weekly : noun_asked
+        time = weekly ? "from #{Copy.day(at('starts_at'))}" : "on #{Copy.day_time(at('starts_at'))}"
+        [ "#{what.upcase_first} not booked",
+          "#{coach_first} didn't answer in time, so #{whose} #{what} #{time} #{what.end_with?('lessons') ? "aren't" : "isn't"} booked. Nothing is charged. #{again}", address ]
       end
 
       # "Your weekly lesson is booked" (the link page), with the weeks skipped because the time is taken
@@ -122,9 +124,13 @@ module Push
       def series_declined
         return unless series
 
-        [ "Weekly lessons not booked", "#{coach_first} couldn't take #{whose} weekly lessons, #{Prices::Lines.series_when(series)}. Nothing is charged. " \
+        [ "#{asked_for_weekly.upcase_first} not booked", "#{coach_first} couldn't take #{whose} #{asked_for_weekly}, #{Prices::Lines.series_when(series)}. Nothing is charged. " \
                                        "Pick another time on #{coach_first}'s booking page.", booking_page(series.first_starts_at) ]
       end
+
+      # What the student asked for: a lesson or a group class, or one every week.
+      def noun_asked = @lesson&.for_class? ? "class" : "lesson"
+      def asked_for_weekly = series.for_class? ? "weekly class" : "weekly lessons"
 
       # Home's card for a skipped week: "Daniel is away. Pick another time by Sat 23 Jan."
       def week_skipped

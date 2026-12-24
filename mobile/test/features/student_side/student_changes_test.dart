@@ -9,6 +9,7 @@ import 'package:hi_coach/features/student_side/student_page.dart'
 import 'package:material_ui/material_ui.dart';
 
 import '../students/students_screen_test.dart' show loadAppFonts;
+import '../../support/browser_history.dart';
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
 import '../../support/slow_sheet.dart';
@@ -40,6 +41,13 @@ Map<String, dynamic> _lesson([Map<String, dynamic> changes = const {}]) => {
 /// What a change answers: the notice and the lesson as it now is.
 Map<String, dynamic> _changed(String notice, [Map<String, dynamic>? lesson]) =>
     {'notice': notice, 'lesson': lesson ?? _lesson()};
+
+/// The lesson once it is cancelled.
+Map<String, dynamic> get _cancelled => _lesson({
+  'status': 'Cancelled',
+  'tone': 'cancelled',
+  'buttons': _noButtons,
+});
 
 const _request = {
   'id': 'r1',
@@ -834,12 +842,14 @@ void main() {
       await _tap(t, find.text('9:00 am'));
       await _tap(t, find.text('9:00 am'));
       await t.enterText(find.byType(TextField), 'After school is best.');
+      final told = browserHistory(t);
       await _tap(t, send);
       expect(_posts(app, 'move').single.data, {
         'times': ['2026-12-16T08:00:00+08:00', '2026-12-13T09:00:00+08:00'],
         'scope': 'this_lesson',
         'note': 'After school is best.',
       });
+      expect(told.single.$2, isTrue, reason: "takes the form's place");
       // Back on the lesson's page, with the notice and the request.
       expect(find.text(after['notice'] as String), findsOneWidget);
       expect(find.text('You asked to move this lesson'), findsOneWidget);
@@ -962,6 +972,41 @@ void main() {
         'until_on': '2027-01-02',
       });
     });
+
+    for (final (what, button) in [
+      ('move', 'Move lesson'),
+      ('cancel', 'Cancel lesson'),
+    ]) {
+      testPhone('$button of a lesson the other parent has just cancelled: says '
+          'so, and goes back to it as cancelled', (t) async {
+        const said = 'This lesson is already cancelled.';
+        var cancelled = false;
+        final app = await _openLesson(
+          t,
+          _app(
+            reply: (o) => switch (o.path) {
+              _lessonPath when cancelled => jsonReply(200, _cancelled),
+              _ when o.path == '$_lessonPath/$what' => jsonReply(409, {
+                'error': {'code': 'already_cancelled', 'message': said},
+              }),
+              _ => null,
+            },
+          ),
+        );
+        cancelled = true;
+        await _tap(t, find.text(button));
+        expect(find.text(said), findsOneWidget);
+        expect(find.text('Try again'), findsNothing);
+        await _tap(t, find.text('Back to the lesson'));
+        expect(
+          app.container.read(routerProvider).state.uri.path,
+          Routes.studentLesson(_id),
+        );
+        expect(find.text(said), findsNothing);
+        expect(find.text('Cancelled'), findsOneWidget);
+        expect(find.text(button), findsNothing);
+      });
+    }
 
     testPhone('says when the coach has no free time', (t) async {
       final app = await _openLesson(
@@ -1300,7 +1345,7 @@ void main() {
         t,
         _app(
           reply: (o) => o.path == '$_lessonPath/move' && !up
-              ? errorReply(409, 'reschedule_waiting')
+              ? errorReply(503, 'server_error')
               : null,
         ),
       );
@@ -1313,7 +1358,7 @@ void main() {
       app.adapter.hold = null;
       gate.complete();
       await t.pumpAndSettle();
-      expect(find.text('test message for reschedule_waiting'), findsOneWidget);
+      expect(find.text('test message for server_error'), findsOneWidget);
       up = true;
       await _tap(t, find.text('Try again'));
       expect(find.text('Sun 13 Dec'), findsOneWidget);
