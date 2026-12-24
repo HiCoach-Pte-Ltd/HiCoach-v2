@@ -5,6 +5,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import 'pressable.dart';
+import 'whole_text.dart';
 
 /// "Why? (optional)" under a cancelling reason, for a lesson or a class: the
 /// API's `detail` codes and their words as pills, one at most, then who sees
@@ -87,7 +88,7 @@ class _WhyChip extends StatelessWidget {
         label: label,
         onTap: onTap,
         child: Container(
-          constraints: const BoxConstraints(minHeight: 40),
+          constraints: const BoxConstraints(minHeight: 44),
           padding: const EdgeInsets.symmetric(
             horizontal: HiCoachShape.space12,
             vertical: HiCoachShape.space8,
@@ -108,7 +109,7 @@ class _WhyChip extends StatelessWidget {
                 Icon(Symbols.check_rounded, size: 16, color: c.emerald700),
               // A long why wraps on a narrow phone rather than overflowing.
               Flexible(
-                child: Text(
+                child: HcWholeWords(
                   label,
                   style:
                       (chosen ? HiCoachText.bodyStrong : HiCoachText.bodyText)

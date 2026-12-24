@@ -1,6 +1,7 @@
 import 'dart:ui' show AppLifecycleState, Size;
 
 import 'package:dio/dio.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart' show LogicalKeyboardKey, SystemChannels;
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -11,7 +12,7 @@ import 'package:hi_coach/core/widgets/empty_state_card.dart';
 import 'package:hi_coach/core/widgets/ink_band.dart';
 import 'package:hi_coach/features/chat/chat_models.dart';
 import 'package:material_ui/material_ui.dart'
-    show Focus, OutlinedButton, TextField, ValueKey;
+    show Focus, ListView, OutlinedButton, RichText, TextField, ValueKey;
 
 import 'package:hi_coach/core/auth/session_controller.dart';
 import 'package:hi_coach/core/widgets/typed_text.dart';
@@ -1149,6 +1150,53 @@ void main() {
     await t.pumpAndSettle();
     expect(app.requestsTo('DELETE', '$_chats/$_lisa/block'), hasLength(1));
     expect(find.byKey(const ValueKey('chat-text')), findsOneWidget);
+  });
+
+  // On its side the phone has no room for what stands under a blocked chat, so
+  // that goes to the end of the messages, and back when it is turned again.
+  testPhone('turning the phone keeps the place and the selected words', (
+    t,
+  ) async {
+    const up = Size(390, 700);
+    t.view.physicalSize = up;
+    final app = chatApp(
+      replies: {
+        ('GET', '$_chats/$_lisa'): (_) => jsonReply(
+          200,
+          _thread(
+            blocked: 'by_you',
+            messages: [for (var i = 1; i <= 40; i++) _message('m$i', 'Hi $i')],
+          ),
+        ),
+      },
+    );
+    await openLisa(t, app);
+    final words = find.text('Hi 38');
+    await t.longPress(words);
+    await t.pumpAndSettle();
+    bool selected() => t
+        .renderObject<RenderParagraph>(
+          find.descendant(of: words, matching: find.byType(RichText)),
+        )
+        .selections
+        .isNotEmpty;
+    expect(selected(), isTrue);
+    final unblock = find.byKey(const ValueKey('chat-unblock'));
+    bool inList() => find
+        .ancestor(of: unblock, matching: find.byType(ListView))
+        .evaluate()
+        .isNotEmpty;
+    expect(inList(), isFalse);
+    final newest = t.getRect(find.text('Hi 40'));
+
+    t.view.physicalSize = const Size(700, 190);
+    await t.pumpAndSettle();
+    expect(inList(), isTrue);
+    t.view.physicalSize = up;
+    await t.pumpAndSettle();
+    expect(inList(), isFalse);
+    expect(t.getRect(find.text('Hi 40')), newest);
+    expect(selected(), isTrue);
   });
 
   testPhone('a chat the other person blocked says so, with nothing to undo', (

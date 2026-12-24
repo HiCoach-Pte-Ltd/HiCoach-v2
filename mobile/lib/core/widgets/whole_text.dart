@@ -99,7 +99,7 @@ class HcWholeWords extends StatelessWidget {
     // Letter spacing doesn't shrink with the letters, so the size is found
     // against the measured width, a few times over. A pixel under, as a
     // measured width rounds up.
-    for (var round = 0; round < 4; round++) {
+    for (var round = 0; round < 4 && width > 1; round++) {
       final widest = _widest(drawn, TextScaler.linear(scale));
       if (widest <= width - 1) break;
       scale *= (width - 1) / widest;

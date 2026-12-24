@@ -79,8 +79,8 @@ class _BankAccountScreenState extends ConsumerState<BankAccountScreen> {
         context: context,
         builder: (context) => AlertDialog(
           scrollable: true,
-          title: HcDialogTitle('Replace your $current?'),
-          content: Text(
+          title: HcDialogWords('Replace your $current?'),
+          content: HcDialogWords(
             page.replaceLine ?? 'Your next payouts go to the new account.',
           ),
           actions: [
@@ -215,6 +215,7 @@ class _BankAccountScreenState extends ConsumerState<BankAccountScreen> {
             hint: const Text('Choose your bank'),
             decoration: InputDecoration(
               errorText: _bankError,
+              errorMaxLines: 10,
               errorStyle: HiCoachText.caption.copyWith(
                 color: c.danger,
                 fontWeight: FontWeight.w600,

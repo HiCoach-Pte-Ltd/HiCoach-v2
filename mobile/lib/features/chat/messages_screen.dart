@@ -12,6 +12,7 @@ import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/page_band.dart';
+import '../../core/widgets/page_top.dart';
 import '../../core/widgets/tab_bar.dart';
 import 'chat_controller.dart';
 import 'chat_models.dart';
@@ -51,26 +52,22 @@ class MessagesScreen extends ConsumerWidget {
             constraints: BoxConstraints(
               maxWidth: HcLayout.wideOf(context) ? 720 : double.infinity,
             ),
-            child: Column(
-              children: [
-                HcTabBand(
-                  title: 'Messages',
-                  trailing: HcBandButton(
-                    'New message',
-                    key: const ValueKey('messages-new'),
-                    icon: Symbols.edit_rounded,
-                    onPressed: () => context.push(Routes.newChat),
-                  ),
+            child: HcPageTop(
+              top: HcTabBand(
+                title: 'Messages',
+                trailing: HcBandButton(
+                  'New message',
+                  key: const ValueKey('messages-new'),
+                  icon: Symbols.edit_rounded,
+                  onPressed: () => context.push(Routes.newChat),
                 ),
-                Expanded(
-                  child: RefreshIndicator(
-                    color: c.emerald700,
-                    backgroundColor: c.paper,
-                    onRefresh: () => ref.refresh(chatListProvider.future),
-                    child: body,
-                  ),
-                ),
-              ],
+              ),
+              page: RefreshIndicator(
+                color: c.emerald700,
+                backgroundColor: c.paper,
+                onRefresh: () => ref.refresh(chatListProvider.future),
+                child: body,
+              ),
             ),
           ),
         ),
