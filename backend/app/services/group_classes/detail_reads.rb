@@ -6,7 +6,7 @@ module GroupClasses
       @classes = classes
       @now = now
       classes.each { _1.association(:shown_places).reset } # as they are now, for a class shown before
-      load(classes, :sport, :place, :group_class_series, :started_by, coach_profile: :user, shown_places: [ :learner, :payer, { no_show_report: :reported_by } ])
+      load(classes, :sport, :place, :group_class_series, :started_by, coach_profile: :user, shown_places: [ :learner, :payer, :unpaid_charge, { no_show_report: :reported_by } ])
       load(classes.select(&:started_by_id), :asked_for, group_class_series: :asked_for) # GroupClass#request
     end
 
