@@ -74,8 +74,13 @@ module Web
       before = session.to_hash.deep_dup
       yield
       commit_csrf_token(request) # Rails puts a new page's form token in the session only after this
-      request.session_options[:skip] = true if session.to_hash == before && !session.key?("flash") && request.flash_hash.blank?
+      return if session.to_hash != before || session.key?("flash") || request.flash_hash.present? || cookie_renewed?
+
+      request.session_options[:skip] = true
     end
+
+    # Rails read a cookie of an old secret or format, and has today's ready to send in its place.
+    def cookie_renewed? = Rails.application.config.session_options[:key].then { |name| request.cookie_jar[name] != request.cookies[name] }
 
     # What the page says once it is open again.
     def out_of_date = flash[:out_of_date] = "#{OUT_OF_DATE} #{current_user ? "Check it" : "Sign in"}, then send it again."
