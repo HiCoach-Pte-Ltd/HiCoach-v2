@@ -210,6 +210,11 @@ class ReminderMailerTest < ActionMailer::TestCase
     assert_not_includes words(mail), "join again"
 
     GroupClass.where(title: "Beginners' clinic").destroy_all
+    mail, = class_email("class_place_lost", weekly_ended: false, taken_cents: 6000, out_of_reach: true)
+    assert_includes words(mail), "so it's given up. But S$60 was taken from your card for it. HiCoach is sorting it out."
+    assert_not_includes words(mail), "Nothing was charged"
+
+    GroupClass.where(title: "Beginners' clinic").destroy_all
     mail, = class_email("class_place_lost", weekly_ended: false, taken_settled: true)
     assert_includes words(mail), "so the place is given up."
     assert_not_includes words(mail), "Nothing was charged"

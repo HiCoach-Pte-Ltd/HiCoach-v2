@@ -30,7 +30,6 @@ class WhoCanFind extends StatelessWidget {
       spacing: HiCoachShape.space12,
       children: [
         HcRadioList(
-          label: 'Who can find it',
           children: [
             for (final (value, label) in const [
               (false, 'Only people with the link'),

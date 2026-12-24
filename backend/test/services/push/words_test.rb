@@ -50,6 +50,25 @@ class Push::WordsTest < ActiveSupport::TestCase
     assert_match(/booking page\.\z/, words(lisa, "booking_declined", lesson: asked, data: data).body)
   end
 
+  test "a change to the account opens the screen that shows it, on the side it was recorded for" do
+    travel_to now
+    number = [ [ daniel, true ], [ lisa, false ] ].map { |user, coach| words(user, "whatsapp_number_changed", data: { to_coach: coach }) }
+    assert_equal %w[/settings/whatsapp-number /my/account/whatsapp-number], number.map(&:address)
+    assert_equal "Coaches now reach you at the new one. Open this to check the number, or to change it.", number.last.body
+
+    first = words(daniel, "google_calendar_connected", data: { to_coach: true, another: false })
+    another = words(lisa, "google_calendar_connected", data: { to_coach: false, another: true })
+    assert_equal [ "Google Calendar is connected", "/settings/calendar" ], [ first.title, first.address ]
+    assert_equal "Your lessons go into it now, and busy times there block bookings. Open this to see which Google account it is, or to disconnect it.", first.body
+    assert_equal [ "Another Google Calendar is connected", "/my/account/calendar" ], [ another.title, another.address ]
+  end
+
+  test "a package paid for with nothing left to pay says no amount" do
+    travel_to now
+    data = { coach_name: "Daniel Reyes", hours: 10, sport_name: "Tennis", price_cents: 0, minutes_left: 600 }
+    assert_equal "You bought 10 hours of tennis with Daniel. 10 h of credit is left to book with Daniel.", words(lisa, "package_bought_by_you", data: data).body
+  end
+
   test "every kind has words, on each side it is recorded for, and every kind but lesson_cancelled_account_off is pushed" do
     travel_to now
     assert_equal Notification::KINDS - Words::NEVER, Words::KINDS
@@ -284,6 +303,17 @@ class Push::WordsTest < ActiveSupport::TestCase
     body = Words.for(Notification.find_by!(kind: "lesson_cancelled_by_coach", lesson: asked)).body
     assert_match(/\ADaniel cancelled Chloe's lesson on Sat 19 Dec, 9:00 am because you asked\. /, body)
     [ weather.body, body ].each { assert_no_match(/this lesson/, _1) }
+  end
+
+  test "a weekly lesson the coach ends says that it has stopped, also with one lesson on the calendar" do
+    travel_to now
+    last = Lesson.joins(:recurring_series).where(coach_profile: coach, status: "confirmed", recurring_series: { status: "active" })
+                 .where("lessons.starts_at > ?", now).where(learner: learners(:chloe)).order(:starts_at).last
+    Lessons::CancelByCoach.new(coach, last, reason: "other", detail: "cant_make_it", scope: "all_later", now: now).call
+    words = Words.for(Notification.find_by!(kind: "lesson_cancelled_by_coach", lesson: last))
+    assert_equal "Chloe's weekly lessons stop from #{Copy.day(last.starts_at)}", words.title
+    assert_match(/\ADaniel cancelled Chloe's lesson on #{Copy.day_time(last.starts_at)}\. Nothing is charged\..* Daniel's reason: No longer able to make it\. The weekly lessons have stopped\./, words.body)
+    assert_no_match(/later/, words.body)
   end
 
   test "a lesson cancelled, credit given back, weather and a coach who didn't show up, as the lesson page says them" do
@@ -793,7 +823,7 @@ class Push::WordsTest < ActiveSupport::TestCase
                               new_starts_at: t("2026-12-20 10:00"), new_ends_at: t("2026-12-20 11:00"))
 
     asked = words(daniel, "reschedule_requested", lesson: lesson, data: { starts_at: "2026-12-20T10:00:00+08:00", ends_at: "2026-12-20T11:00:00+08:00" })
-    assert_equal [ "Reschedule request", "Lisa asked to move the lesson on Sat 19 Dec, 9:00 am to Sun 20 Dec, 10:00 am.", "/schedule?show=requests", true ],
+    assert_equal [ "Reschedule request", "Lisa asked to move Chloe's lesson on Sat 19 Dec, 9:00 am to Sun 20 Dec, 10:00 am.", "/schedule?show=requests", true ],
                  said(asked)
 
     proposed = words(lisa, "reschedule_proposed", lesson: lesson,
@@ -803,6 +833,16 @@ class Push::WordsTest < ActiveSupport::TestCase
                    "/my/lessons/#{lesson.id}", false ], said(proposed)
     several = words(lisa, "reschedule_proposed", lesson: lesson, data: { starts_at: "2026-12-20T10:00:00+08:00", times: [ {}, {}, {} ] })
     assert_equal "Daniel asked to move Chloe's lesson on Sat 19 Dec, 9:00 am to one of 3 new times.", several.body
+  end
+
+  # Grace has two children with the same coach (seen in a month's notices, 24 Dec 2026).
+  test "a parent's report about a child's lesson names the child to the coach" do
+    travel_to now
+    lesson = chloe_lesson
+    report = StudentWeatherReport.create!(lesson: lesson, reported_by: lisa, reported_at: now, status: "waiting")
+    assert_match(/\ALisa asks you to cancel Chloe's lesson on Sat 19 Dec, 9:00 am for the weather\./, words(daniel, "student_weather_reported", lesson: lesson).body)
+    report.update!(stopped_at: t("2026-12-19 09:20"))
+    assert_match(/\ALisa reported that weather stopped play at 9:20 am in Chloe's lesson on Sat 19 Dec\./, words(daniel, "student_weather_reported", lesson: lesson).body)
   end
 
   test "a student's weather report says what they asked and until when the coach can answer" do
@@ -929,7 +969,7 @@ class Push::WordsTest < ActiveSupport::TestCase
     lesson = chloe_lesson
     open = Disagreement.create!(lesson: lesson, opened_by: lisa, side: "student", opened_at: now, reason: "Short")
 
-    assert_equal [ "Disagreement", "Lisa disagrees about the lesson on Sat 19 Dec, 9:00 am. Send your side, then HiCoach decides.",
+    assert_equal [ "Disagreement", "Lisa disagrees about Chloe's lesson on Sat 19 Dec, 9:00 am. Send your side, then HiCoach decides.",
                    "/schedule?show=requests", false ], said(words(daniel, "lesson_disagreed", lesson: lesson, data: { by: "Lisa Moh" }))
     assert_equal [ "Disagreement", "Daniel disagrees about Chloe's lesson on Sat 19 Dec, 9:00 am. Send your side, then HiCoach decides.",
                    "/my/lessons/#{lesson.id}/disagreement", false ], said(words(lisa, "lesson_disagreed", lesson: lesson, data: { by: "Daniel Reyes" }))

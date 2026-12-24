@@ -64,6 +64,17 @@ class PaymentsClassTakenEarlyTest < ActiveSupport::TestCase
     assert_nil UnpaidCharge.find_by(group_class_place: @place)
   end
 
+  test "Approve pressed again before HiCoach has heard of the S$80: no second screen opens, and it pays for the place" do
+    @bank.intent_becomes(approval.start.fetch(:intent_id), "SUCCEEDED")
+    told = assert_raises(Payments::Approval::Approved) { approval.start(shown_cents: 8000) }
+    assert_equal [ payment, "held", 8000 ], [ told.payment, payment.status, payment.charged_cents ]
+    assert_equal "S$80 was already taken from your card. It pays for this class. When the class ends, what the class doesn't cost goes back to your card.",
+                 told.message
+    finish
+    assert_equal [ [ "class_charge", 7612 ] ], earnings
+    assert_empty LeftOverPayment.all
+  end
+
   test "S$80 taken and nobody else comes: all of it is the price, the coach gets S$76.12 and nothing goes back" do
     taken
     finish
@@ -92,6 +103,48 @@ class PaymentsClassTakenEarlyTest < ActiveSupport::TestCase
     assert_equal [ [ 8000, LeftOverPayment::ONLY_HELD, nil ] ], LeftOverPayment.pluck(:amount_cents, :why, :settled_at)
     finish
     assert_empty earnings
+  end
+
+  { "at once" => false, "once the job has given the money to staff" => true }.each do |when_, job_ran|
+    test "given up in time and taken again #{when_}: it is paid for anew, and the first S$80 is staff's" do
+      taken
+      @place.update!(status: "cancelled", cancelled_at: Time.current)
+      jobs if job_ran
+      # As joining does (GroupClasses::Join).
+      @place.update!(status: "paying")
+      assert_equal "held", Payments::ClassHold.new(@place, now: Time.current).call.status
+      @place.update!(status: "confirmed")
+      jobs
+      assert_equal [ [ "held", nil ], [ "released", 8000 ] ], @place.card_payments.map { [ _1.status, _1.left_over_payment&.amount_cents ] }.sort_by(&:first)
+      finish
+      assert_equal [ [ "class_charge", 7612 ] ], earnings
+      assert_equal [ 8000, 8000 ], @bank.captured.map(&:last)
+      assert_empty CardRefund.all
+      assert_equal [ 8000 ], LeftOverPayment.open.pluck(:amount_cents)
+    end
+  end
+
+  test "given up late and taken again: the S$80 it was still to be paid from pays for the place" do
+    chloe_comes
+    taken
+    @place.update!(status: "cancelled", cancelled_at: Time.current, late_charge_cents: 5000)
+    @place.update!(status: "paying")
+    @place.update!(status: "confirmed")
+    finish
+    assert_equal [ [ "class_charge", 4720 ] ], earnings
+    assert_equal [ 8000, [ 3000 ] ], [ @bank.captured.sum(&:last), payment.card_refunds.pluck(:amount_cents) ]
+    assert_empty LeftOverPayment.all
+  end
+
+  test "the place becomes another payer's, whose card works: their own card is held at the first run, and the place stays" do
+    taken
+    give_card(users(:lisa))
+    @place.update!(payer: users(:lisa))
+    assert_equal "held", Payments::ClassHold.new(@place, now: Time.current).call.status
+    travel_to Payments::ClassHold.deadline(@class) + 1.minute
+    jobs
+    assert_equal [ "confirmed", 1 ], [ @place.reload.status, @bank.held.size ]
+    assert_equal [ [ sarah, 8000 ] ], LeftOverPayment.open.map { [ _1.card_payment.payer, _1.amount_cents ] }
   end
 
   test "a class weather stopped before it began costs nothing: the money is on staff's list too" do
@@ -201,6 +254,36 @@ class PaymentsClassTakenEarlyTest < ActiveSupport::TestCase
     bank_says("CHARGEBACK", "LOST")
     2.times { CardRefundsJob.perform_now }
     assert_equal [ [ "class_charge", 4720 ], [ "chargeback", -5000 ] ], earnings
+    assert_empty @bank.refunds
+  end
+
+  # HiCoach hears of the S$80 only while the bank has it: it is on staff's list, and she still owes S$50.
+  def disputed_first
+    approved_after
+    bank_says("CHARGEBACK", "REQUIRES_RESPONSE")
+    hear
+    assert_equal [ false, 8000 ], [ owed.paid?, LeftOverPayment.open.sole.amount_cents ]
+  end
+
+  test "disputed before HiCoach heard of it, and won: S$50 is paid, S$30 goes back, and staff aren't asked to give back the S$80 too" do
+    disputed_first
+    bank_says("CHARGEBACK", "WON")
+    2.times { hear }
+    2.times { CardRefundsJob.perform_now }
+    assert owed.paid?
+    assert_empty LeftOverPayment.all
+    assert_equal [ [ "class_charge", 4720 ] ], earnings
+    assert_equal [ 3000 ], @bank.refunds.values.map { _1[:amount_cents] }
+  end
+
+  test "disputed first, and staff have settled the S$80 by hand: it pays for nothing, and nothing goes back on top" do
+    disputed_first
+    LeftOverPayment.sole.update!(settled_at: Time.current)
+    bank_says("CHARGEBACK", "WON")
+    hear
+    2.times { CardRefundsJob.perform_now }
+    assert_equal [ false, true ], [ owed.paid?, LeftOverPayment.sole.settled? ]
+    assert_empty earnings
     assert_empty @bank.refunds
   end
 end

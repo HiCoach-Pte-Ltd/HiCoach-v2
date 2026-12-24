@@ -13,7 +13,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
 import '../lesson/disagreement_files_test.dart'
-    show FakePicker, FakeSharing, pdf;
+    show FakePicker, FakeSharing, OverTheApp, pdf;
 
 // Report (a disagreement) with photos and PDFs (piece A10, 3): the lesson's
 // "Report", "Send your side" and "Add photos or PDFs" open the Report screen,
@@ -492,6 +492,34 @@ void main() {
       await _tap(t, _send);
       expect(a.requests('POST', _path).single.data, {'text': _lisaWords});
     });
+
+    for (final signal in [true, false]) {
+      testPhone('the words stay when the phone opens its picker over the app '
+          'and comes back ${signal ? 'online' : 'offline'}', (t) async {
+        var away = false;
+        final a = await _open(
+          t,
+          _App(
+            picker: OverTheApp(t, pdf: pdf()),
+            reply: (o) => away && !signal
+                ? throw DioException.connectionError(
+                    requestOptions: o,
+                    reason: 'no signal',
+                  )
+                : null,
+          ),
+        );
+        await _type(t, _lisaWords);
+        away = true;
+        await _tap(t, find.text('Add a PDF'));
+        expect(t.widget<TextField>(_field).controller!.text, _lisaWords);
+        expect(
+          find.text('court-booking.pdf'),
+          signal ? findsOneWidget : findsNothing,
+        );
+        expect(a.requests('POST', _path), isEmpty);
+      });
+    }
 
     testPhone('Send waits while a file is still uploading', (t) async {
       final a = _App(picker: FakePicker(pdf: pdf()));
@@ -1021,7 +1049,11 @@ void main() {
           await _type(t, _lisaWords);
           await _tap(t, _send);
           expect(t.takeException(), isNull);
-          expect(find.text(long), findsOneWidget);
+          // A bar this tall follows the page: the refusal is scrolled to, and
+          // Send is under it.
+          expect(find.text(long).hitTestable(), findsOneWidget);
+          await t.ensureVisible(_send);
+          await t.pumpAndSettle();
           expect(_send.hitTestable(), findsOne);
           // The screen keeps a third of the height to scroll in.
           expect(
@@ -1030,9 +1062,10 @@ void main() {
           );
           await t.scrollUntilVisible(
             find.text('Add a PDF'),
-            200,
+            -200,
             scrollable: find.byType(Scrollable).first,
           );
+          await t.pumpAndSettle();
           expect(find.text('Add a PDF').hitTestable(), findsOne);
         },
       );

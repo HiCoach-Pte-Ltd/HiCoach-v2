@@ -4,16 +4,20 @@
 # One that fails for a reason nobody expected is reported, and the rest are still sent. Once Airwallex gives no answer,
 # the rest wait for the next run, which takes them in another order (as in PayoutsJob).
 class CardRefundsJob < ApplicationJob
+  include KeepsFailures
+
   queue_as :default
 
   def perform
     return unless Payments.on?
 
     CardRefund.under_way.to_a.shuffle.each do |refund|
+      take_up("CardRefund #{refund.id}")
       Payments::SendRefund.new(refund).call
     rescue Payments::Unavailable => e
       Rails.logger.warn("CardRefundsJob: refund #{refund.id} left for the next run: #{e.message}")
-      break if e.is_a?(Payments::OutOfReach)
+      not_done("CardRefund #{refund.id}", e)
+      break stop_early if e.is_a?(Payments::OutOfReach)
     rescue StandardError => e
       Rails.error.report(e, handled: true, context: { refund_not_sent: "CardRefund #{refund.id}" })
     end
