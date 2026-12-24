@@ -51,7 +51,7 @@ can sign in until Google is back. Whoever is signed in already can go on: don't 
 2. **Disputes**: after its "Answer by" day the bank decides without us. The nearest day is on top
    ([section 7](#7-the-bank-took-a-payment-back)).
 3. **Payouts**. Open it every day, also without a number: "Waiting too long" and "Closed and removed accounts that need
-   you" have none. The number is what is to be sent now, with what somebody held back and what was sent more than once ([section 2](#2-it-is-sunday-the-payouts)
+   you" have none. The number is what is to be sent now, with what somebody held back, and what was sent more than once ([section 2](#2-it-is-sunday-the-payouts)
    and [section 3](#3-a-payout-failed)).
 4. **Disagreements**: first the refunds that didn't go through, then what is to be decided
    ([section 5](#5-the-two-disagree-about-a-lesson)).
