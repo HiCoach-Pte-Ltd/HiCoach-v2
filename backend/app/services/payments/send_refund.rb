@@ -98,7 +98,11 @@ module Payments
 
     # Records the refund Airwallex has for a failed one, if it has one.
     def look_for_it
-      @refund.with_lock { record(find) if @refund.failed? && !@refund.settled_by_hand? }
+      @refund.with_lock do
+        record(find) if @refund.failed? && !@refund.settled_by_hand?
+        # No later run looks at one that is done.
+        tell_sent if @refund.done?
+      end
       ::Packages::PayBack.follow_up(@refund)
     end
 

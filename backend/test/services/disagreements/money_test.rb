@@ -1012,6 +1012,31 @@ module Disagreements
       end
     end
 
+    # A refund Airwallex made, whose answer was lost and that is then called failed.
+    def failed_though_made(fake)
+      teach
+      disagree
+      decide("refunded-30")
+      fake.lose_answer = true
+      CardRefundsJob.perform_now
+      fake.lose_answer = false
+      fake.refuse_refund = true
+      fake.stub(:find_refund, nil) { CardRefundsJob.perform_now }
+    end
+
+    test "staff settle by hand a refund that Airwallex had made and sent after all: she hears that it went back" do
+      with_payments do |fake|
+        failed_though_made(fake)
+        assert_equal 1, Notification.where(user: sarah, kind: "refund_failed").count
+        fake.refund_becomes(fake.refunds.keys.sole, "SETTLED")
+        travel 31.minutes
+        assert_raises(Admin::Refused) { Payments::SendRefund.by_hand!(refund, note: "Sent by PayNow", by: staff, now: Time.current) }
+        CardRefundsJob.perform_now
+        assert_equal "done", refund.status
+        assert_equal [ "Refund sent" ], Notification.where(user: sarah, kind: "refund_sent").map(&:title)
+      end
+    end
+
     # The refund is made, its answer is lost and Airwallex's list doesn't show it; then another no ends it.
     { "Airwallex's other no" => ->(fake, _) { fake.refuse_refund = true },
       "the student's bank asking about the payment" => ->(_, payment) { payment.card_disputes.create!(airwallex_id: "dsp_1", stage: "RFI", status: "CHALLENGED", amount_cents: 8000, opened_at: Time.current) } }.each do |what, ends|
