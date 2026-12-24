@@ -446,6 +446,32 @@ module Packages
       assert_equal [ nil, 0, -91_512 ], taken_of(purchase)
     end
 
+    test "S$500 lost, S$500 again under another number and open, S$455 lost: the lost two are all of it, so Daniel reads that it is gone" do
+      purchase = buy(payout: "upfront")
+      part(purchase, "dst_a", "LOST", at: now)
+      again = -> { dispute(purchase, "PRE_ARBITRATION", _1, id: "dst_c", amount_cents: 50_000, at: Time.current + 1.hour) }
+      again.call("REQUIRES_RESPONSE")
+      part(purchase, "dst_b", "LOST", at: now + 2.hours)
+      assert_equal [ nil, 0, -91_512 ], taken_of(purchase)
+      again.call("LOST")
+      assert_match(/S\$915\.12 is off your wallet for the 10 h not used\.\z/, said(told(daniel.user, "package_charge_disputed").sole).second)
+      assert_empty told(daniel.user, "package_dispute_lost")
+      assert_equal [ nil, 0, -91_512 ], taken_of(purchase)
+    end
+
+    test "she pays for the hours used while two parts had it all, and one is won: staff read at both that she paid" do
+      purchase = buy(payout: "upfront")
+      4.times { play("2026-12-0#{_1 + 2} 13:00") }
+      PARTS.each_key { |id| part(purchase, id, "REQUIRES_RESPONSE", at: now) }
+      assert_equal 36_604, owed(purchase)
+      UnpaidCharge.owing.find_by!(package_purchase: purchase).update!(paid_at: now, paid_to: "hicoach", marked_paid_by: users(:nina))
+      part(purchase, "dst_b", "WON", at: now + 1.hour)
+      paid = "the student paid S$366.04 for the credit used while the bank had the money: look at it by hand"
+      assert_equal [ "part of the payment: nothing is taken, settle it by hand once the dispute is over; #{paid}",
+                     "part of the payment: nothing is taken, settle it by hand; #{paid}" ],
+                   PARTS.keys.map { Chargeback.note(CardDispute.find_by!(airwallex_id: _1)) }
+    end
+
     test "two disputes of one purchase: its credit and what she owes follow whichever has the money, in any order" do
       purchase = buy(payout: "upfront")
       %w[2026-12-02 2026-12-03 2026-12-04 2026-12-05].each { play("#{_1} 13:00") }

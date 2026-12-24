@@ -296,11 +296,20 @@ module Packages
       assert_empty sent
     end
 
+    test "her bank gives her S$300, S$400 and S$400 more: the sum she reads never goes down, and staff never read more than she paid" do
+      purchase = removed_while_disputed(stage: "CHARGEBACK", status: "LOST", cents: 30_000)
+      %w[dst_2 dst_3].each { |id| later; bank(purchase, "CHARGEBACK", "LOST", 40_000, id: id) }
+      # The S$1,100 of the three is more than S$955, so two of them may be the same money.
+      assert_equal %w[S$300 S$700 S$800], heard.map { _1[/Your bank gave you (S\$\d+) of this payment back/, 1] }
+      assert_match(/\AThe bank gave Sarah S\$800 of this payment back, so /, Payments::Chargeback.why_no_refund(purchase.card_refunds.sole))
+    end
+
     # Airwallex can have the S$500 under two numbers.
     test "her bank's S$500 comes twice, under two numbers: she isn't told that all S$955 is back, and owes nothing for it" do
       purchase = removed_while_disputed(stage: "CHARGEBACK", status: "LOST", cents: 50_000)
       later
       bank(purchase, "PRE_ARBITRATION", "LOST", 50_000, id: "dst_2")
+      assert_match(/\AThe bank gave Sarah S\$500 of this payment back, so /, Payments::Chargeback.why_no_refund(purchase.card_refunds.sole))
       assert_match(/Your bank gave you S\$500 of this payment back, so HiCoach first checks what is still due to you\. We tell you then\.\z/, heard.sole)
       assert_empty UnpaidCharge.where(package_purchase: purchase)
       assert_empty sent
@@ -352,9 +361,9 @@ module Packages
       purchase = removed_while_disputed(stage: "CHARGEBACK", status: "LOST", cents: 50_000)
       assert_includes heard.sole, "Your bank gave you S$500 of this payment back"
       later
-      @fake.dispute_becomes("dst_2", intent_id: purchase.intent_id, stage: "CHARGEBACK", status: "LOST", amount_cents: 45_500)
+      @fake.dispute_becomes("dst_2", intent_id: purchase.intent_id, stage: "CHARGEBACK", status: "LOST", amount_cents: 20_000)
       2.times { Payments::Chargeback.new("dst_2", now: Time.current).call }
-      assert_equal [ "#{MONEY} is due to you. Your bank gave you S$955 of this payment back, so HiCoach first checks what is still due to you. We tell you then." ],
+      assert_equal [ "#{MONEY} is due to you. Your bank gave you S$700 of this payment back, so HiCoach first checks what is still due to you. We tell you then." ],
                    heard.drop(1)
       assert_empty sent
     end

@@ -62,7 +62,9 @@ module Payments
       sum = Copy.money(refund.amount_cents)
       open = paid.card_disputes.reject(&:over?)
       taken = paid.card_disputes.select(&:money_taken?)
-      bank = "The bank gave #{name} #{Copy.money(taken.sum(&:amount_cents))} of this payment back"
+      # A package's disputes can be the same money twice.
+      gave = paid.is_a?(PackagePurchase) && paid.paid? ? ::Packages::Chargeback.bank_cents(paid, taken) : taken.sum(&:amount_cents)
+      bank = "The bank gave #{name} #{Copy.money(gave)} of this payment back"
       if open.any?
         # An old enquiry beside a dispute that is lost.
         return "#{bank}, and another enquiry about it is still open, so #{sum} can't be sent from here. Ask Airwallex whether the bank can " \
@@ -80,7 +82,7 @@ module Payments
         return "HiCoach accepted the bank's enquiry about this payment at Airwallex, and its refund is made there, so #{sum} can't be sent from here: " \
                "#{name} could get it twice. Check in Airwallex's web app that #{name} got it, or refund it there. Then mark it settled by hand." if taken.empty?
         # Beside another dispute of the payment that the bank won.
-        return "#{bank}, which is all of it, so the #{sum} isn't sent any more." if taken.sum(&:amount_cents) >= (refund.card_payment ? paid.charged_cents : paid.taken_cents)
+        return "#{bank}, which is all of it, so the #{sum} isn't sent any more." if gave >= (refund.card_payment ? paid.charged_cents : paid.taken_cents)
 
         return "#{bank}, and HiCoach accepted an enquiry about it too, so #{sum} can't be sent from here. Check in Airwallex's web app what " \
                "#{name} got, then settle by hand what is still #{name}'s."

@@ -82,12 +82,13 @@ module Packages
     # Whether these disputes come to the whole payment or more, but may be the same money under two numbers.
     def self.maybe_twice?(purchase, disputes) = !whole?(purchase, disputes) && disputes.sum(&:amount_cents) >= purchase.charged_cents
 
-    # What the bank has of the payment, as far as is known: never more than was paid, nor what may be the same money twice.
+    # What the bank has of the payment, as far as is known: never more than was paid. When its disputes may be the same money
+    # twice, the largest sum of them below what was paid, so one more dispute never makes this less.
     def self.bank_cents(purchase, disputes)
       return purchase.charged_cents if whole?(purchase, disputes)
 
-      amounts = disputes.map(&:amount_cents)
-      maybe_twice?(purchase, disputes) ? amounts.max : amounts.sum
+      sums = disputes.map(&:amount_cents).inject([ 0 ]) { |found, cents| (found + found.map { _1 + cents }).uniq }
+      sums.select { _1 < purchase.charged_cents }.max
     end
 
     # Whether the package's credit and money are taken for this dispute now: it has the money, and with the others that have
@@ -101,8 +102,11 @@ module Packages
     # payment. Nil when there is none.
     def self.may_come_back(purchase)
       disputes = CardDispute.where(package_purchase: purchase).order(:opened_at, :id).to_a
-      disputes.find(&:off_coach?) unless whole?(purchase, disputes.select { _1.over? && _1.money_taken? })
+      disputes.find(&:off_coach?) unless lost_for_good?(purchase, disputes)
     end
+
+    # Whether the disputes the bank has ruled on make up the whole payment by themselves, whatever is still open beside them.
+    def self.lost_for_good?(purchase, disputes) = whole?(purchase, disputes.select { _1.over? && _1.money_taken? })
 
     # Makes the purchase's credit, the coach's wallet and what the student owes match its disputes.
     # Safe to run again, at any time: it takes or gives back only the difference, and tells people
@@ -153,10 +157,12 @@ module Packages
       unless whole?(purchase, [ dispute ])
         unless taking?(dispute)
           having = purchase.card_disputes.select(&:money_taken?)
-          return "part of the payment: nothing is taken, settle it by hand#{once}" unless dispute.money_taken? && maybe_twice?(purchase, having)
+          # Paid while the disputes together had taken the whole payment.
+          paid = owed_notes(dispute, purchase.unpaid_charges).compact
+          return [ "part of the payment: nothing is taken, settle it by hand#{once}", *paid ].join("; ") unless dispute.money_taken? && maybe_twice?(purchase, having)
 
-          return "the bank's disputes of this payment come to #{Copy.money(having.sum(&:amount_cents))}, and #{Copy.money(purchase.charged_cents)} was paid, " \
-                 "so two of them may be the same money: nothing is taken. Look them up in Airwallex, then settle it by hand#{once}"
+          return [ "the bank's disputes of this payment come to #{Copy.money(having.sum(&:amount_cents))}, and #{Copy.money(purchase.charged_cents)} was paid, " \
+                 "so two of them may be the same money: nothing is taken. Look them up in Airwallex, then settle it by hand#{once}", *paid ].join("; ")
         end
 
         together = "counted with the bank's other disputes of this payment, which make up all of it"
@@ -171,7 +177,7 @@ module Packages
 
     def self.owed_notes(dispute, charges)
       owing, paid = charges.partition { !_1.paid? }.map { |list| list.sum(&:amount_cents) }
-      by_hand = " while the bank had the money: look at it by hand" unless dispute.money_taken?
+      by_hand = " while the bank had the money: look at it by hand" unless taking?(dispute)
       [ ("the student owes #{Copy.money(owing)} for the credit used" if owing.positive?),
         ("the student paid #{Copy.money(paid)} for the credit used#{by_hand}" if paid.positive?) ]
     end
@@ -246,7 +252,7 @@ module Packages
 
       Notify.record(user: purchase.coach_profile.user, kind: minutes.positive? ? "package_charge_disputed" : "package_dispute_returned",
                     data: package_data(purchase).merge(payer_name: purchase.payer.name, minutes: minutes.abs, amount_cents: cents.abs,
-                                                      over: purchase.card_disputes.reload.select(&:money_taken?).all?(&:over?)))
+                                                      over: lost_for_good?(purchase, purchase.card_disputes.reload)))
     end
 
     # The payer is told when credit is taken or comes back, and each time what they owe changes: with
