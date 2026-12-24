@@ -80,7 +80,7 @@ module Coach
     def self.pending(lesson)
       payer = Copy.first_name(lesson.payer.name)
       whose = lesson.learner.user_id == lesson.payer_id ? "the lesson" : "#{Copy.first_name(lesson.learner.name)}'s lesson"
-      "#{payer} gets the new time to accept. Until #{payer} accepts, #{whose} stays at #{Copy.day_time(lesson.starts_at)}."
+      Copy.sentences("#{payer} gets the new time to accept. Until #{payer} accepts, #{whose} stays at #{Copy.day_time(lesson.starts_at)}.")
     end
 
     # After each day in the picker's heading ("Sun 13 Dec · 1-hour lessons"): "1-hour lessons",
