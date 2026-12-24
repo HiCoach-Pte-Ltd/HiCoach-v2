@@ -505,6 +505,10 @@ Rails.application.routes.draw do
           post :cover
           post :name
         end
+        # Staff take a parent off a child (question P53, waits for Joshua).
+        resources :children, only: [] do
+          resource :parent_removal, only: :create, controller: "parent_removals"
+        end
         # The copy of their data somebody asked for.
         resource :data_copy, only: :create
       end

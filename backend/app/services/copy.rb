@@ -402,6 +402,8 @@ module Copy
 
   def self.child_twice(name) = "You already have a child called #{name}."
   def self.child_in_use(name) = "#{name} has had a lesson or class booked, so #{name} can't be removed."
+  # The same for one of two parents (question P53, waits for Joshua).
+  def self.child_still_paid_for(name) = "You pay for a lesson or class of #{name}'s that is still to come. Once nothing is left to come, you can remove #{name}."
 
   # A second holiday for a child over the same days (holiday_overlaps).
   def self.child_holiday_overlaps(name) = "#{name} already has a holiday in those dates."
