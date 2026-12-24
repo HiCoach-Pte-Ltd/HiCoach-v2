@@ -54,8 +54,7 @@ module Identity
 
     # The accounts a sign-in can find. Not a closed one: its email stays on its records, and the same person may have
     # started again with it. But one that staff had switched off and HiCoach closed 3 years later (Inactive) is found,
-    # and refused: that person can't start again. By their email only: closing deletes the Google and Apple ids
-    # (CloseAccount::FORGOTTEN), so a Google or Apple account with another email starts a new one.
+    # and refused: that person can't start again.
     def self.found = User.where(closed_at: nil).or(User.where.not(switched_off_at: nil))
 
     # The account an email signs in to, or nil. An open one comes first.

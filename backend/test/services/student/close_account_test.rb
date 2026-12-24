@@ -399,7 +399,7 @@ module Student
       assert_equal "g-2", users(:marcus).reload.google_uid
     end
 
-    test "somebody staff had switched off is still refused by their email once closing has deleted the ids" do
+    test "closing deletes the ids of an account staff had switched off too, and it stays refused" do
       sarah.update_columns(google_uid: "g-1", switched_off_at: now - 3.years, closed_at: now)
       Identity::CloseAccount.sweep(now: now)
       assert_nil sarah.reload.google_uid

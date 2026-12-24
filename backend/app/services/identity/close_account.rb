@@ -45,9 +45,8 @@ module Identity
       kept: { title: "What HiCoach keeps", lines: [ KEPT.first, "A coach's bank account, as its bank and last 4 digits, stays on the payout records.", *KEPT.drop(1) ] }
     }.freeze
 
-    # What the login no longer needs once it is closed. The email stays on the records; signing in with it again starts a
-    # new account (AFTER), except for somebody staff had switched off (Access.found): without the ids, only the email
-    # tells who that is. The WhatsApp number stays while HiCoach still has money to give back
+    # What the login no longer needs once it is closed. The email stays on the records (Access.by_email).
+    # The WhatsApp number stays while HiCoach still has money to give back
     # to them (Student::CloseAccount.to_be_paid): staff ask by it where to send the money, by PayNow for example.
     FORGOTTEN = %i[encrypted_password google_uid apple_uid v1_google_uid v1_apple_uid].freeze
 
