@@ -211,6 +211,27 @@ class AdminChangeLessonTest < ActiveSupport::TestCase
     assert_not Notification.exists?(kind: %w[time_taken reschedule_declined reschedule_withdrawn])
   end
 
+  # A lesson of S$70 became S$105 with a notice that said only how long it is (a month's notices, 24 Dec 2026).
+  test "another length says to whoever pays, and nobody else, how the lesson is now paid for" do
+    said = ->(user) { Push::Words.for(Notification.where(lesson: one_off, user: user).order(:created_at).last).body }
+    with_payments do
+      give_card(lisa)
+      ask(one_off, "2026-12-17 10:00")
+      change(one_off, minutes: 90)
+      assert_equal "HiCoach changed Chloe's lesson on Wed 16 Dec, 10:00 am: it is now 1 h 30 min long. S$120 is charged to your card when it ends. " \
+                   "The request to move it is closed.", said.(lisa)
+      [ tom, users(:daniel) ].each { assert_no_match(/S\$/, said.(_1)) }
+
+      travel_to(t(NOW)) { give_credit(lisa, 60) }
+      change(one_off, minutes: 120)
+      assert_equal "HiCoach changed Chloe's lesson on Wed 16 Dec, 10:00 am: it is now 2 h long. " \
+                   "Your 1 h of credit pays for part of it, and S$80 is charged to your card when it ends.", said.(lisa)
+
+      change(one_off, starts_at: t("2026-12-18 09:00"))
+      assert_no_match(/S\$/, said.(lisa), "only the day changed")
+    end
+  end
+
   test "a new place, or a change that is refused, leaves a waiting request as it is" do
     request = ask(one_off, "2026-12-17 10:00")
     with_places { change(one_off, place_ticket: Places::Ticket.for(Places.suggest("kallang tennis").first), place_session: "typing-1") }

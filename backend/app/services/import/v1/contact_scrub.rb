@@ -134,6 +134,7 @@ module Import
              lessons.class_rates recurring_series.class_rates group_class_series.rates group_classes.rates],
         "What happened to a lesson, or what a notice says: times, reasons, counts and names. v2 puts no address or number in it." =>
           %w[lesson_events.data notifications.data lesson_changes.was lesson_changes.became],
+        "What the last run of a money job couldn't do: kinds of records, their ids in v2, counts and times." => %w[job_runs.details],
         "The weather service's forecast." => %w[weather_feeds.payload],
         "A push v2 tried to send: the phone's row (its token is replaced above) and the app screen it opens. " \
         "The import writes none, and a phone whose token is replaced can't be reached." =>

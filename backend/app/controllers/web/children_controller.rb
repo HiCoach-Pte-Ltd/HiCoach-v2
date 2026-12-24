@@ -37,7 +37,8 @@ module Web
 
     # POST /account/children/:id {name, birth_year, shown_name, shown_birth_year}
     def update
-      ::Children.change(current_user, @child, name: typed(:name), birth_year: typed(:birth_year), now: Time.current)
+      ::Children.change(current_user, @child, name: typed(:name), birth_year: typed(:birth_year), now: Time.current,
+                                               shown: { name: params[:shown_name], birth_year: params[:shown_birth_year] })
       flash[:notice] = ::Student::ChildrenPage.changed_notice(@child)
       redirect_to PATH
     rescue Requests::Refused => e

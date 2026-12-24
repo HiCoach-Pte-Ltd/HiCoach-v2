@@ -69,7 +69,8 @@ module Admin
       charge = @lesson.unpaid_charge
       return unless charge
 
-      cents = "#{Copy.money(charge.amount_cents)} (#{Reasons.unpaid(charge)})"
+      let_go = ", after #{Copy.money(charge.lesson.let_go_cents)} was #{SETTLED[UnpaidCharge::NOBODY]}" if charge.lesson&.let_go_cents.to_i.positive?
+      cents = "#{Copy.money(charge.amount_cents)} (#{Reasons.unpaid(charge)})#{let_go}"
       if !charge.paid?
         return Line.new(label: "Owed", value: cents, at: charge.created_at, word: "since") unless charge.covered?
 

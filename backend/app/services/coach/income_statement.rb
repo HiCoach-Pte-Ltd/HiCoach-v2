@@ -78,7 +78,7 @@ module Coach
       case earning.source
       when "lesson_charge", "cancellation_charge", "class_charge"
         lesson = earning.subject
-        lesson&.card_payments&.find { _1.status == "charged" }&.earned_from_cents || lesson&.unpaid_charge&.amount_cents || earning.amount_cents
+        counted_when_covered(lesson) || lesson&.card_payments&.find { _1.status == "charged" }&.earned_from_cents || lesson&.unpaid_charge&.amount_cents || earning.amount_cents
       when "class_month" then earning.group_class_place&.month_share&.cents || earning.amount_cents
       when "package_upfront", "package_credit_used", "package_credit_expired" then package_shares.fetch(earning.id, earning.amount_cents)
       when "refund" then (never_paid_cents(earning.lesson) unless earning.package_purchase_id) || earning.amount_cents
@@ -90,7 +90,18 @@ module Coach
     # counted as paid goes off again, not only the coach's part of it. What a package paid for is a row of its own.
     def never_paid_cents(lesson)
       owed = lesson&.unpaid_charge
-      -owed.amount_cents if owed&.paid_to == UnpaidCharge::NOBODY
+      return -owed.amount_cents if owed&.paid_to == UnpaidCharge::NOBODY
+
+      -lesson.let_go_cents if lesson&.let_go_cents.to_i.positive?
+    end
+
+    # The same when only part was let go: all of it was counted when HiCoach paid the coach, and the part goes off.
+    # Paid only after the decision, it was never more than what stayed owed.
+    def counted_when_covered(lesson)
+      return unless lesson.is_a?(Lesson) && lesson.let_go_cents.positive? && lesson.unpaid_charge&.covered?
+      return if lesson.unpaid_charge.covered_at >= lesson.disagreement.decided_at
+
+      lesson.unpaid_charge.amount_cents + lesson.let_go_cents
     end
 
     # { earning id => cents }: each payment out of a package's price, in step with what the coach has
