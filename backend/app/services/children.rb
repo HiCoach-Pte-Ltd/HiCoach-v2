@@ -120,28 +120,43 @@ module Children
 
   def self.other_parents?(user, child) = child.guardian_links.where.not(parent_id: user.id).exists?
 
-  # Whether the login can take the child off their list. An only parent: a child who has never had
-  # a lesson or class booked. With another parent (ParentLinks): a child they pay for nothing still
-  # to come (question P53, waits for Joshua; before, anything they had ever paid for kept the child).
+  # Whether this login is a parent of the child now. A parent another parent (or staff) removed may
+  # still have the child on their list, because they paid for a lesson, but is no longer a parent.
+  def self.linked?(user, child) = child.guardian_links.exists?(parent_id: user.id)
+
+  # Whether the login can take the child off their list. A removed parent can't: the child only
+  # shows for them because they paid, and the page tells them so (Copy.not_parent). An only parent:
+  # a child who has never had a lesson or class booked. With another parent (ParentLinks): a child
+  # they pay for nothing still to come (question P53, waits for Joshua; before, anything they had
+  # ever paid for kept the child).
   def self.removable?(user, child, now: Time.current)
+    return false if child.guardian_links.exists? && !linked?(user, child)
+
     other_parents?(user, child) ? !owes_ahead?(user, child, now) : !used?(child)
   end
 
-  # Takes the child off the login's list. An only parent's child is deleted; with another parent
-  # linked, only this parent's link goes, and the child stays the other parent's.
+  # Takes the child off the login's list, under the child's lock (with both parents leaving at once,
+  # the second is then an only parent, and a booking going through is seen). An only parent's child
+  # is deleted; with another parent linked, only this parent's link goes, and the child stays theirs.
   def self.remove(user, child, now: Time.current)
-    refuse("child_in_use", Copy.child_in_use(child.name)) unless removable?(user, child, now: now)
+    child.with_lock do
+      refuse("child_in_use", Copy.child_in_use(child.name, still_ahead: other_parents?(user, child))) unless removable?(user, child, now: now)
 
-    # They come off the waiting lists they are on.
-    waits = GroupClassWait.where(learner_id: child.id)
-    if other_parents?(user, child)
-      waits.where(payer_id: user.id).delete_all
-      child.guardian_links.where(parent_id: user.id).destroy_all
-    else
-      waits.delete_all
-      child.destroy!
+      if other_parents?(user, child)
+        child.guardian_links.where(parent_id: user.id).destroy_all
+      else
+        GroupClassWait.where(learner_id: child.id).delete_all
+        child.destroy!
+      end
     end
+    # Their places in line for the child are given up as a parent ParentLinks removes gives theirs
+    # up, so none is given to them and charged later. Outside the child's lock, because it takes each
+    # coach's lock and nothing may hold the child's lock and a coach's at once (a booking holds the
+    # coach's and waits on the child). The child is gone in the only-parent case, its lines with it.
+    ParentLinks.leave_lines(user, child, now) unless child.destroyed?
     child
+  rescue ActiveRecord::RecordNotFound
+    child # removed already, by a second press or the other parent
   end
 
   def self.create(user, name, year)

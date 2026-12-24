@@ -55,8 +55,8 @@
                 <% if child.removable %>
                   <%= render "web/shared/sure", keep: @page.keep_label(child.name), id: "remove-#{child.id}", label: @page.remove_label(child),
                         question: @page.question(@page.remove_label(child)), lines: @page.remove_lines(child), path: "#{child.path}/remove" %>
-                <% else %>
-                  <p class="web-hint"><%= @page.kept_line(child) %></p>
+                <% elsif child.kept_line %>
+                  <p class="web-hint"><%= child.kept_line %></p>
                 <% end %>
 
                 <% child.others.each do |parent| %>

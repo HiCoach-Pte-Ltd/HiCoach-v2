@@ -162,6 +162,15 @@ class ParentLinksTest < ActiveSupport::TestCase
     end
   end
 
+  test "the page tells a co-parent why they can't leave yet (P53)" do
+    travel_to(now) do
+      join # Lisa has fixture lessons to come for Chloe; Tom is now a parent too.
+      child = Student::ChildrenPage.new(lisa, now: now).children.find { _1.id == chloe.id }
+      assert_not child.removable
+      assert_equal "You still pay for a lesson or class of Chloe's that is still to come, so you can leave Chloe once that's over.", child.kept_line
+    end
+  end
+
   # Tom has paid Daniel for a lesson of Chloe's, so she stays on his list after Lisa removes him.
   def remove_tom_who_paid
     join
@@ -197,6 +206,10 @@ class ParentLinksTest < ActiveSupport::TestCase
 
     page = Student::ChildrenPage.new(tom, now: now).children.sole
     assert_equal [ nil, NO_LONGER, [] ], [ page.invite_path, page.full_line, page.parents ]
+    # A removed parent can't "remove" the child (it only shows because he paid), and sees no "stays
+    # on your list" line: the not-a-parent line above says what happened instead (P53).
+    assert_not page.removable
+    assert_nil page.kept_line
     assert_not_includes Student::BookingPage.new(coach_profiles(:daniel), tom, now: now).people.map(&:last), "Chloe"
   end
 

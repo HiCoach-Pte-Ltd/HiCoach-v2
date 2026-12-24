@@ -383,7 +383,14 @@ module Copy
   end
 
   def self.child_twice(name) = "You already have a child called #{name}."
-  def self.child_in_use(name) = "#{name} has had a lesson or class booked, so #{name} can't be removed."
+  # Why a child can't be taken off a list. A sole parent's child can't go once it has a lesson on
+  # record. A parent with another parent (P53) can leave only once nothing they pay for is still to
+  # come, so there the reason is what they still pay for ahead, not that a lesson was ever booked.
+  def self.child_in_use(name, still_ahead: false)
+    return "You still pay for a lesson or class of #{name}'s that is still to come, so you can't leave #{name} yet." if still_ahead
+
+    "#{name} has had a lesson or class booked, so #{name} can't be removed."
+  end
 
   # A second holiday for a child over the same days (holiday_overlaps).
   def self.child_holiday_overlaps(name) = "#{name} already has a holiday in those dates."

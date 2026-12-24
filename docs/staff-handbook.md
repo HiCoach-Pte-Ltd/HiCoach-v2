@@ -574,5 +574,15 @@ help (both wait for Joshua's yes to P53).
   class place does. Lessons they booked stay theirs.
 - **You remove a parent.** On the parent's page, each of their children lists its other parents with "Remove this
   parent". It asks for a reason and keeps a record. Only the parent link goes: lessons that parent booked stay theirs,
-  the child stays the other parents', and the removed parent is told. A child must keep at least one parent. Check who
-  you are speaking to first; what proof to ask for waits for Joshua.
+  the child stays the other parents', their places in line for the child are given up free, and the removed parent is
+  told. A child must keep at least one parent who can still sign in, so you can't take off the last one, or one whose
+  only co-parent has closed or been switched off.
+
+  Before you press, take care:
+  - **The removed parent is told at once.** Tell the person asking that this will happen, before you do it.
+  - **Read the name.** The form on a page removes the *other* parent of that child, not the person whose page you are on.
+  - **"Lessons stay theirs" means they still see them.** Everything that parent booked for the child, and that is still
+    to come, a weekly lesson too, stays theirs: they go on seeing the day, time and place where the child will be. If
+    that is a danger, the other parent can cancel it and book again, before you remove anybody or straight after.
+  - **Look at the list again.** Someone the removed parent added as a parent stays a parent and still sees everything.
+  - **What proof to ask for waits for Joshua.** Check who you are speaking to first.

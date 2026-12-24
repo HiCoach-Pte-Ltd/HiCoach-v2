@@ -11,7 +11,7 @@ module Student
     # parents the login can remove. invite: the login's link that is still open, or nil.
     # invite_path: where "Add another parent" posts, or nil once the child has 4 parents.
     Child = Data.define(:id, :name, :birth_year, :age_line, :years, :removable, :path, :parents, :parents_line, :others,
-                        :invite, :invite_path, :full_line)
+                        :invite, :invite_path, :full_line, :kept_line)
     # One of the child's other parents.
     Parent = Data.define(:id, :name)
     # A parent the login can remove.
@@ -52,11 +52,24 @@ module Student
         Child.new(id: child.id, name: child.name, birth_year: child.birth_year, age_line: self.class.age_line(child, @now),
                   years: (years | [ child.birth_year ].compact).sort.reverse, removable: Children.removable?(@user, child, now: @now),
                   path: path, parents: parents, parents_line: parents_line(parents), others: (mine ? others(child, path) : []), invite: (invite(child) if mine),
-                  invite_path: ("#{path}/parent_link" if mine && !full), full_line: mine ? (Copy.parent_limit(child.name) if full) : Copy.not_parent(child.name))
+                  invite_path: ("#{path}/parent_link" if mine && !full), full_line: mine ? (Copy.parent_limit(child.name) if full) : Copy.not_parent(child.name),
+                  kept_line: kept_line(child, mine))
       end
     end
 
-    def kept_line(child) = "#{child.name} has had a lesson or class booked, so #{child.name} stays on your list."
+    # Why the child stays on the list when they can't be taken off, or nil when it isn't the login's
+    # to take off (a removed parent, who sees Copy.not_parent instead). A parent with another parent
+    # stays because they still pay for something to come (P53); an only parent, because the child has
+    # a lesson on record.
+    def kept_line(child, mine)
+      return unless mine
+
+      if Children.other_parents?(@user, child)
+        "You still pay for a lesson or class of #{child.name}'s that is still to come, so you can leave #{child.name} once that's over."
+      else
+        "#{child.name} has had a lesson or class booked, so #{child.name} stays on your list."
+      end
+    end
 
     def add_parent_label = "Add another parent"
 
