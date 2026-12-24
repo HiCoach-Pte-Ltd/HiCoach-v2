@@ -119,6 +119,8 @@ void main() {
           app.lastSchedule,
           app.referrerRead,
           app.fullScreenAsked,
+          app.waitingLink,
+          app.picking,
         ]) {
           await store.write(junk);
         }

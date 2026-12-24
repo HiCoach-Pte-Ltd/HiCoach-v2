@@ -44,6 +44,12 @@ class FakePushPhone implements PushPhone {
   @override
   Future<void> openNotificationSettings() async => settingsOpens++;
 
+  /// How many times the app took its notices off the phone.
+  int cleared = 0;
+
+  @override
+  Future<void> clearNotices() async => cleared++;
+
   @override
   final String platform;
 
