@@ -128,7 +128,10 @@ module Payments
 
     # What a class's hold does differently (ClassHold): when it is, what it is for, how much, and its name.
     def occasion = @lesson
-    def what_for = { lesson: @lesson, amount_cents: Lessons::Payment.new(@lesson, now: @now, confirming: @payer).card_cents }
+    def what_for
+      pays = Lessons::Payment.new(@lesson, now: @now, confirming: @payer)
+      { lesson: @lesson, amount_cents: pays.card_cents, surcharge_cents: pays.surcharge_cents }
+    end
     def name = "lesson"
 
     def start

@@ -186,9 +186,12 @@ module Payments
       "We can't hold the payment for #{whose} #{noun} on #{when_line} any more. #{@lesson.lost_hold.next_step(Copy.first_name(coach_name))}"
     end
 
+    # "your", or "Chloe's" for a child, as the notices say it.
+    def whose = @lesson.learner.user_id == @user.id ? "your" : "#{Copy.first_name(@lesson.learner.name)}'s"
+
     def called_off? = %w[cancelled declined].include?(@lesson.reload.status) && !@lesson.cancellation&.charged?
     def mine? = @lesson.payer_id == @user.id
-    def paid_for = { lesson: @lesson }
+    def paid_for = { lesson: @lesson, surcharge_cents: Lessons::Payment.new(@lesson, now: @now).surcharge_cents }
 
     # The lesson link this login may confirm, when this is the lesson it books.
     def link

@@ -830,6 +830,8 @@ void main() {
           isImage: true,
           isLink: true,
           hasTapAction: true,
+          isFocusable: true,
+          hasFocusAction: true,
         ),
       );
       expect(

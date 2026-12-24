@@ -37,6 +37,7 @@
                 <td><%= purchase.title %>, <%= purchase.package? ? (purchase.upfront? ? "paid upfront" : "paid per lesson") : "paid before a cancelled lesson" %></td>
                 <td><%= Copy.money(refund.amount_cents) %></td>
                 <td><span class="admin-text"><%= refund.standing.upcase_first %></span>
+                  <% if (late = Admin::CoachRemovals.too_late_note(refund)) && !Payments::Chargeback.why_no_refund(refund) %><br><%= late %><% end %>
                   <% if refund.settled_by_hand? %>
                   <% elsif refund.failed? && (why = Payments::Chargeback.why_no_refund(refund)) %>
                     <br><%= why %>
@@ -92,7 +93,8 @@
       <p class="admin-note" id="pay-back-total"><%= Copy.money(plan.cents) %> goes back to <%= plan.payers == 1 ? "1 student" : "#{plan.payers} students" %>.
         <% if plan.wallet_cents.positive? %><%= Copy.money(plan.wallet_cents) %> of it comes off <%= user.name %>'s wallet<% if plan.short_cents.positive? %>,
           which is <%= Copy.money(plan.short_cents) %> short: HiCoach pays that, and <%= user.name %> owes it<% end %>.<% end %>
-        <% if plan.cents > plan.wallet_cents %><%= Copy.money(plan.cents - plan.wallet_cents) %> is money HiCoach still holds for credit that isn't used yet.<% end %></p>
+        <% if plan.cents > plan.wallet_cents %><%= Copy.money(plan.cents - plan.wallet_cents) %> is money HiCoach still holds for credit that isn't used yet.<% end %>
+        <%= Admin::CoachRemovals.too_late_line(plan.rows) %></p>
     <% else %>
       <p class="admin-note" id="pay-back-total"><%= plan.left_line ? "No money would go back." : "No student has unused package credit, so nothing would be paid back." %></p>
     <% end %>

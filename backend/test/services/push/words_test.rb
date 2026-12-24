@@ -286,6 +286,17 @@ class Push::WordsTest < ActiveSupport::TestCase
     [ weather.body, body ].each { assert_no_match(/this lesson/, _1) }
   end
 
+  test "a weekly lesson the coach ends says that it has stopped, also with one lesson on the calendar" do
+    travel_to now
+    last = Lesson.joins(:recurring_series).where(coach_profile: coach, status: "confirmed", recurring_series: { status: "active" })
+                 .where("lessons.starts_at > ?", now).where(learner: learners(:chloe)).order(:starts_at).last
+    Lessons::CancelByCoach.new(coach, last, reason: "other", detail: "cant_make_it", scope: "all_later", now: now).call
+    words = Words.for(Notification.find_by!(kind: "lesson_cancelled_by_coach", lesson: last))
+    assert_equal "Chloe's weekly lessons stop from #{Copy.day(last.starts_at)}", words.title
+    assert_match(/\ADaniel cancelled Chloe's lesson on #{Copy.day_time(last.starts_at)}\. Nothing is charged\..* Daniel's reason: No longer able to make it\. The weekly lessons have stopped\./, words.body)
+    assert_no_match(/later/, words.body)
+  end
+
   test "a lesson cancelled, credit given back, weather and a coach who didn't show up, as the lesson page says them" do
     travel_to now
     lesson = chloe_lesson
@@ -669,7 +680,7 @@ class Push::WordsTest < ActiveSupport::TestCase
 
     assert_equal [ "Tom joined as Chloe's parent", "Tom can now see, move and cancel Chloe's lessons.", "/my/account/children", false ],
                  said(words(lisa, "parent_joined", data: { learner_name: "Chloe", parent_name: "Tom Moh" }))
-    assert_equal [ "Removed as a parent", "Tom removed you as a parent of Chloe. Lessons you booked stay yours.", "/my/home", false ],
+    assert_equal [ "Removed as a parent", "Tom removed you as a parent of Chloe. Lessons and class places you booked stay yours.", "/my/home", false ],
                  said(words(lisa, "parent_removed", data: { learner_name: "Chloe", parent_name: "Tom Moh" }))
   end
 
