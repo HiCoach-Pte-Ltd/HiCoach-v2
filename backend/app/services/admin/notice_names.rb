@@ -50,6 +50,7 @@ module Admin
       "lesson_disagreement_answered" => "Disagreement",
       "lesson_disagreement_files_added" => "Disagreement",
       "lesson_disagreement_decided" => "Disagreement decided",
+      "student_refund_failed" => "Student's refund didn't go through",
       "refund_failed" => "Refund didn't go through",
       "calendar_event_restored" => "Back in the calendar",
       "calendar_access_lost" => "A calendar is disconnected",

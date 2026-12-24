@@ -103,7 +103,7 @@ module Payments
 
     private
 
-    # Who paid is told when the money doesn't go back, whatever it was for: once, also when staff send it again and that
+    # Who paid is told when the money doesn't go back, whatever it was for, and a lesson's coach too: once, also when staff send it again and that
     # fails too. A lesson's opens its disagreement, so without a decided one there is nothing to say. A removed coach's
     # package that their bank stops has its own notice (Packages::PayBack.follow_up).
     def tell_payer
@@ -111,10 +111,15 @@ module Payments
       return if @refund.card_payment && !lesson&.disagreement&.decided?
       return if ::Packages::PayBack.says_why?(@refund)
 
-      payer = (lesson || @refund.paid).payer
-      return if Notification.where(user: payer, kind: "refund_failed").exists?([ "data->>'refund_id' = ?", @refund.id ])
+      tell_once((lesson || @refund.paid).payer, "refund_failed")
+      coach = lesson&.coach_profile&.user
+      tell_once(coach, "student_refund_failed", amount_cents: @refund.amount_cents) if coach && !Identity::Access.refused?(coach)
+    end
 
-      Notify.record(user: payer, kind: "refund_failed", lesson: lesson, data: { refund_id: @refund.id })
+    def tell_once(user, kind, **data)
+      return if Notification.where(user: user, kind: kind).exists?([ "data->>'refund_id' = ?", @refund.id ])
+
+      Notify.record(user: user, kind: kind, lesson: @refund.lesson, data: { refund_id: @refund.id, **data })
     end
 
     def intent_id = @refund.intent_id
