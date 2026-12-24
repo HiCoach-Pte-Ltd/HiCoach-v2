@@ -24,7 +24,7 @@ module Disagreements
       elsif Identity::Access.closed?(payer) then ", but the card of a closed account can't be charged"
       else " once the account is on again"
       end
-      "Charge it after all: #{Copy.money(cents)} to #{payer_name}'s card#{when_off}#{", for the #{Copy.duration(played)} played before the rain" if rain && !share}"
+      "Charge it after all: #{Copy.money(cents)} to #{payer_name}'s card#{when_off}#{", for the #{Copy.duration(played)} played before weather stopped it" if rain && !share}"
     end
 
     # A class takes no credit, so it is all of the place's price; nothing while the month's money stays with the coach.

@@ -522,7 +522,7 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
       answer(true, time: at("08:40"))
       run_job(at("09:01"))
       write("coach")
-      assert_equal "Charge it after all: S$25 to Lisa's card, for the 30 min played before the rain", choices["charged"]
+      assert_equal "Charge it after all: S$25 to Lisa's card, for the 30 min played before weather stopped it", choices["charged"]
       before = wallet_cents
       decide("charged")
       2.times { |n| run_job(at("15:0#{n + 1}")) }
