@@ -79,9 +79,11 @@ module Emails
 
     def place_lost
       # Money was taken, or may have been: then it isn't said that nothing was charged (GroupClasses::PlaceLost).
-      taken = @data["taken_cents"]
+      goes_back = Payments::PlaceMoneyBack.line([ @place ], @place.payer)
+      taken = @data["taken_cents"] unless goes_back
       not_the_card = @data["out_of_reach"] || @data["not_approved"] || @data["checking"] || @data["taken_settled"]
-      money = if taken then "But #{Copy.money(taken)} was taken from your card for it. HiCoach is sorting it out."
+      money = if goes_back then goes_back
+      elsif taken then "But #{Copy.money(taken)} was taken from your card for it. HiCoach is sorting it out."
       elsif @data["checking"] then CardPayment::STILL_CHECKING
       elsif !@data["taken_settled"] then "Nothing was charged#{", and nothing is wrong with your card" if @data["out_of_reach"]}."
       end

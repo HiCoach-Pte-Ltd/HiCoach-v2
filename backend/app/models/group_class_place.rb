@@ -118,7 +118,7 @@ class GroupClassPlace < ApplicationRecord
     elsif before == "confirmed" then record_step("left")
     end
   end
-  # Taken again after it was given up: it is paid for anew, and what Airwallex took too early for it before is staff's. One
+  # Taken again after it was given up: it is paid for anew, and what Airwallex took too early for it before goes back. One
   # given up late was still paid for, so its money pays for it now, as its hold does.
   after_update do
     if status_before_last_save == "cancelled" && saved_change_to_status?

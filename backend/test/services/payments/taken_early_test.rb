@@ -1965,7 +1965,7 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_left_over place.card_payments.sole.amount_cents, LeftOverPayment::ONLY_HELD
   end
 
-  test "a place in a class given up while the bank's screen was open has no credit to give back: the money isn't recorded, and staff are told" do
+  test "a place in a class given up while the bank's screen was open has no credit to give back: staff are told, and all of the money goes back to her card" do
     group_class, place, intent = place_at_the_bank
     place.update!(status: "cancelled", cancelled_at: Time.current)
     @bank.intent_becomes(intent, "SUCCEEDED")
@@ -1977,13 +1977,13 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_left_over place.card_payments.sole.amount_cents, "nothing was owed for it: the money was only to be held"
     assert_empty batches
 
-    # The place is given up. Airwallex can't let go what it has taken, so it isn't asked every 5 minutes, now or once settled.
+    # Airwallex can't let go what it has taken, so it isn't asked to: all of it is sent back, once (M127).
     asked = 0
     @bank.define_singleton_method(:release) { |id| (asked += 1) && super(id) }
-    ClassPaymentsJob.perform_now
-    LeftOverPayment.sole.update!(settled_at: Time.current)
-    ClassPaymentsJob.perform_now
-    assert_equal [ 0, "needs_action" ], [ asked, place.card_payments.sole.status ]
+    2.times { ClassPaymentsJob.perform_now }
+    assert_equal [ 0, "returned" ], [ asked, place.card_payments.sole.status ]
+    assert_equal [ place.card_payments.sole.amount_cents ], CardRefund.pluck(:amount_cents)
+    assert_empty batches
   end
 
   # Sarah's place in a class of two that is over: S$80 was taken before it, S$50 is owed. Heard of only before it was owed.
@@ -2151,7 +2151,7 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_not owed.reload.paid?
   end
 
-  test "a place given up while the bank's screen was open, then taken, and no message comes: staff are told by the next run, once" do
+  test "a place given up while the bank's screen was open, then taken, and no message comes: the next run records it, and it goes back to the card, once" do
     CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
     params = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang Tennis Centre", capacity: 2,
                min_students: 1, title: "Clinic", rates: [ { students: 1, hourly_rate_cents: 8000 }, { students: 2, hourly_rate_cents: 5000 } ] }
@@ -2162,7 +2162,7 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     @bank.intent_becomes(intent, "SUCCEEDED")
     2.times { ClassPaymentsJob.perform_now }
     assert_left_over 8000, "nothing was owed for it: the money was only to be held"
-    assert_equal "needs_action", place.card_payments.sole.status
+    assert_equal [ "returned", 8000 ], [ place.card_payments.sole.status, CardRefund.sole.amount_cents ]
   end
 
   test "once staff have settled that money, what is owed is paid another way, once" do

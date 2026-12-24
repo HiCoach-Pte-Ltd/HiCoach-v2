@@ -17,7 +17,8 @@ module GroupClasses
   # out_of_reach: Airwallex couldn't be reached to hold the money, so nobody is told it was the card, and it isn't one of the 3.
   # unsure: Airwallex couldn't say whether the payer had approved it, so nobody is told that they hadn't, or that nothing
   # was charged. Nor when Airwallex took the money it was only to hold (LeftOverPayment): both read that HiCoach is still
-  # checking the payment, and nothing about money once staff have settled it.
+  # checking the payment, and nothing about money once staff have settled it. When it goes back to the card by itself
+  # (Payments::PlaceMoneyBack) the payer reads that, and the coach nothing about money.
   class PlaceLost
     def initialize(place, now:, out_of_reach: false, unsure: false)
       @place = place
@@ -48,9 +49,10 @@ module GroupClasses
 
     def give_up(place, reason) = place.update!(status: "cancelled", cancelled_reason: reason, cancelled_at: @now)
 
-    # The money their card paid for the place where it was only to be held, the one staff haven't settled first.
+    # The money their card paid for the place where it was only to be held, the one staff haven't settled first. Not what
+    # went back already, from when they had the place before.
     def money_taken = left_over.order(settled_at: :desc).first
-    def left_over = LeftOverPayment.joins(:card_payment).merge(CardPayment.about(@place).where(payer_id: @place.payer_id))
+    def left_over = LeftOverPayment.where(card_refund_id: nil).joins(:card_payment).merge(CardPayment.about(@place).where(payer_id: @place.payer_id))
 
     def member
       @member ||= @class.group_class_series&.members&.confirmed&.find_by(learner_id: @place.learner_id)
@@ -77,11 +79,13 @@ module GroupClasses
     end
 
     def tell(weekly_ended)
+      known = @taken && (@taken.settled? || Payments::PlaceMoneyBack.line([ @place ], @place.payer).present?)
       data = GroupClasses.place_data(@place).merge(payer_name: @place.payer.name, coach_name: @coach.user.name, weekly_ended: weekly_ended,
                                                    keeps_other_weeks: member.present? && !weekly_ended, out_of_reach: @out_of_reach, not_approved: @not_approved,
-                                                   checking: @taken ? !@taken.settled? : @unsure, taken_settled: @taken&.settled? || false,
+                                                   checking: @taken ? !known : @unsure, taken_settled: known || false,
                                                    joined: @class.joined, capacity: @class.capacity, for_everyone: (true if @place.starter?))
-      money = @taken && !@taken.settled? ? { taken_cents: left_over.open.sum(:amount_cents) } : {}
+      # It doesn't go back by itself: the student's bank is dealing with it.
+      money = @taken && !known ? { taken_cents: left_over.open.sum(:amount_cents) } : {}
       Notify.record(user: @place.payer, kind: "class_place_lost", data: { **data, **money })
       Notify.record(user: @coach.user, kind: "class_place_lost", data: data)
       OtherParents.tell_of_class("cancelled", @class, [ OtherParents.place(@class, learner: @place.learner, payer: @place.payer) ], weekly: weekly_ended || nil)

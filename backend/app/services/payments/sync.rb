@@ -21,7 +21,8 @@ module Payments
   #   Charge records one, and is never asked for again, on a card from abroad too: sending it back can cost a
   #   fee (spec, "Money taken early", 23 Dec 2026). For a lesson that only needed a hold it is kept as that
   #   lesson's payment, or as credit (TakenEarly), and for a place in a class still ahead as that place's. For a place
-  #   that isn't, nothing is recorded as paid and staff are told (LeftOverPayment): what happens to that money isn't decided.
+  #   that has nothing to pay it isn't recorded as paid but as money that paid for nothing (LeftOverPayment), and it goes
+  #   back to the card (PlaceMoneyBack).
   #   Money the student disputes pays for nothing that is owed until the bank has decided: it stays owed (CardPayment#with_the_bank?).
   #   When less is owed for the lesson or class by then than was taken, it pays what is owed, and staff settle the rest.
   #

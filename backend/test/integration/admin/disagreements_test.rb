@@ -322,7 +322,7 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
     assert_not_waiting month_refund_again_admin_disagreements_path(refund.id)
   end
 
-  # Waits for Joshua, M141: S$81.07 taken early for a class that cost S$50.
+  # M141: S$81.07 taken early for a class that cost S$50.
   test "a refund that failed of money taken early for a class says so, and is sent again from the same page" do
     CoachSport.create!(coach_profile: coach_profiles(:daniel), sport: sports(:tennis), hourly_rate_cents: 8000)
     params = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang Tennis Centre", capacity: 2,
@@ -359,7 +359,8 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
     assert_equal "starting", left.card_refund.reload.status
     # Staff can't also mark it as settled by hand.
     post settle_admin_left_over_payment_path(left)
-    assert_response :not_found
+    assert_equal "Lisa Moh's S$10 goes back to the card by itself, so there is nothing to settle.", flash[:alert]
+    assert_not left.reload.settled?
   end
 
   test "a refund that failed for a package payment that never became a purchase says so, and is sent again" do
