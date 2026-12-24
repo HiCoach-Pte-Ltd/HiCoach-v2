@@ -69,8 +69,8 @@ String classNoShowSaid(StudentReportKind kind, {required bool agree}) =>
         'Weather recorded. The students are told.',
       (StudentReportKind.weather, false) => 'Saved. They are told.',
       (_, true) =>
-        'Saved. Nobody pays for this class, and each family is told.',
-      (_, false) => 'Saved. The family is told you were there.',
+        'Saved. Nobody pays for this class, and everyone in it is told.',
+      (_, false) => 'Saved. They are told you were there.',
     };
 
 /// Until when, and a lesson's two answers. Either can cost the coach the

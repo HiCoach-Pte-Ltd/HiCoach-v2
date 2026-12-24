@@ -211,7 +211,7 @@ module GroupClasses
     # "You cancelled after free cancellation ended. S$50 charged to your card."
     def late_lines
       @late_lines ||= late_places.map do |place|
-        next NoShowWords.about(place).student_line(@user) if @group_class.missed_by_coach?
+        next missed_late_line(place) if @group_class.missed_by_coach?
 
         own = own?(place)
         line = "#{own ? 'You' : Copy.first_name(place.learner.name)} cancelled#{" #{Copy.past_day(@group_class.starts_at, @now)}" if @series} after free cancellation ended"
@@ -231,7 +231,6 @@ module GroupClasses
       @late_places ||= @group_class.places.late.where(id: Family.places(@user).select(:id))
                                    .includes(:learner, *Student::PaymentLine::PLACE_RECORDS, group_class: { coach_profile: :user }).sort_by { _1.learner.name }
     end
-    private :late_places
 
     # What weather stopping the class partway means for this account's places, or nil. Not when the coach didn't
     # show up: nothing is paid for it. Before that: a student's report of it waiting for the coach, or the
@@ -241,6 +240,12 @@ module GroupClasses
 
       WeatherStop.student_line(@group_class, my_places, @user) || waiting_weather_line || declined_weather_line(my_places)
     end
+
+    # The coach didn't show up, so nothing is to be paid for it, unless money was taken all the same.
+    def missed_late_line(place)
+      [ NoShowWords.about(place).student_line(@user), Payments::PlaceMoneyBack.line([ place ], @user) || (CardPayment::STILL_CHECKING if CardPayment.still_checking?(place)) ].compact.join(" ")
+    end
+    private :late_places, :missed_late_line
 
     # The button that reports the weather, for the whole class: one, however many of this account are in it. A family
     # reports it once.

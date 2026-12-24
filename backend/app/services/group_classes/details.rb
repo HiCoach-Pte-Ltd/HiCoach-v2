@@ -304,7 +304,7 @@ module GroupClasses
       pays_line(group_class, joined) unless group_class.status != "open" || joined.zero? || unpriced?(group_class, places)
     end
 
-    # No one price: weather_line says what they pay, a month paid for it, or one of them pays nothing.
+    # No one price: weather_line says what they pay, a month paid for it, or nobody pays.
     def self.unpriced?(group_class, places)
       group_class.weather_stopped_at || places.any?(&:monthly) || group_class.missed_by_coach?
     end

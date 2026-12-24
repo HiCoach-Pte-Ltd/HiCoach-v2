@@ -275,6 +275,23 @@ class GroupClasses::NoShowTest < ActiveSupport::TestCase
     end
   end
 
+  test "money taken for a place cancelled late, in a class the coach missed: the page doesn't stop at nothing is charged" do
+    with_payments do |fake|
+      everyone_joins
+      travel_to(at("07:00")) { GroupClasses::Leave.new(@class, users(:priya), learner_id: learners(:priya).id, scope: "this_class", now: at("07:00")).call }
+      report
+      answer(true)
+      said = -> { GroupClasses::Page.new(@class.reload, users(:priya), now: at("09:05")).late_lines }
+      assert_equal [ "Daniel didn't show up, so nothing is charged for your place." ], said.call
+      payment = money_taken(fake, place(:priya))
+      run_job(at("09:00"))
+      travel_to(at("09:05")) do
+        assert_equal [ "Daniel didn't show up, so nothing is charged for your place. The S$60 already taken from your card goes back to it." ], said.call
+        assert_sent_back(payment)
+      end
+    end
+  end
+
   test "an adult's own place isn't named after them again, to the coach" do
     with_payments do
       everyone_joins
