@@ -28,6 +28,7 @@ module Prices
         told = waiting.map do |series|
           planned_rate = series.next_rate_cents
           SeriesRates.undo_rise(series)
+          SeriesRates.cap_lowered(series, @now)
           Notify.record(user: series.payer, kind: "price_rise_cancelled", series: series,
                         data: { rate_cents: series.rate_cents, cancelled_rate_cents: planned_rate })
         end

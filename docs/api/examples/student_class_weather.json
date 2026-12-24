@@ -1,0 +1,26 @@
+{
+  "id": "00000000-0000-4000-8000-000000000001",
+  "when": "Today, 8:00 am",
+  "about": "Beginners' clinic with Daniel",
+  "who": "Chloe, 1 h",
+  "coach": {
+    "id": "00000000-0000-4000-8000-000000000020",
+    "slug": "daniel-reyes",
+    "name": "Daniel Reyes",
+    "first_name": "Daniel",
+    "photo_url": "https://hicoach.app/assets/img/people/daniel-reyes.webp"
+  },
+  "title": "When did weather stop play?",
+  "before_start": false,
+  "intro_lines": [
+    "If Daniel agrees, it counts for everyone in the class: each student pays only for the time played.",
+    "Daniel can agree or say no until 10:00 am. If Daniel doesn't answer by then, your report is accepted."
+  ],
+  "choices": [
+    { "value": "2026-12-16T08:00:00+08:00", "label": "8:00 am · Nothing counts as played" },
+    { "value": "2026-12-16T08:15:00+08:00", "label": "8:15 am · 15 min counts as played" },
+    { "value": "2026-12-16T08:30:00+08:00", "label": "8:30 am · 30 min counts as played" }
+  ],
+  "button": "Report weather",
+  "back_label": "Back to the class"
+}

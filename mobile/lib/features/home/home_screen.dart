@@ -11,6 +11,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/layout/wide_layout.dart';
 import '../../core/format/sg_format.dart';
+import '../../core/models/line_names.dart';
 import '../../core/widgets/whole_text.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/class_card.dart';
@@ -21,13 +22,13 @@ import '../../core/widgets/section_label.dart';
 import '../../core/widgets/lesson_card.dart';
 import '../../core/widgets/new_lesson_button.dart';
 import '../../core/widgets/page_list.dart';
+import '../../core/widgets/page_top.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/label_and_value.dart';
 import '../../core/widgets/tab_bar.dart';
 import '../../core/models/class_card.dart';
 import '../../core/models/day_item.dart';
 import '../../core/models/lesson_card.dart';
-import '../../core/models/short_name.dart';
 import '../../core/offline/last_loaded.dart';
 import '../../core/widgets/last_updated_strip.dart';
 import '../../core/widgets/settling.dart';
@@ -162,23 +163,23 @@ class HomeScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: c.paper2,
-      body: Column(
-        children: [
-          _Header(
-            summary: summary,
-            now: now,
-            joined: summary != null && _MoneyBand.shows(summary),
-          ),
-          ?lastUpdated,
-          Expanded(
-            child: RefreshIndicator(
-              color: c.emerald700,
-              backgroundColor: c.paper,
-              onRefresh: reload,
-              child: HcSettling(shown: shown, child: body),
+      body: HcPageTop(
+        top: Column(
+          children: [
+            _Header(
+              summary: summary,
+              now: now,
+              joined: summary != null && _MoneyBand.shows(summary),
             ),
-          ),
-        ],
+            ?lastUpdated,
+          ],
+        ),
+        page: RefreshIndicator(
+          color: c.emerald700,
+          backgroundColor: c.paper,
+          onRefresh: reload,
+          child: HcSettling(shown: shown, child: body),
+        ),
       ),
       bottomNavigationBar: HcTabBar(
         currentIndex: 0,
@@ -245,7 +246,7 @@ class _Header extends StatelessWidget {
         Text(date, style: HiCoachText.caption.copyWith(color: c.greyOnDark)),
         Semantics(
           header: true,
-          child: Text(
+          child: HcWholeWords(
             s == null ? greeting : '$greeting, ${s.firstName}',
             style: HiCoachText.title2.copyWith(color: c.paper),
           ),
@@ -657,7 +658,7 @@ class _RequestsState extends ConsumerState<_Requests> {
     final count = requests.length;
     final title = count == 1 ? 'Request waiting' : 'Requests waiting';
     final names = _names(requests);
-    final large = HcLayout.largeTextOf(context);
+    final large = HcLayout.crowdedOf(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: HiCoachShape.space24),
       child: Column(
@@ -715,7 +716,7 @@ class _RequestsState extends ConsumerState<_Requests> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
+                          HcWholeWords(
                             title,
                             style: HiCoachText.bodyStrong.copyWith(
                               color: c.ink,
@@ -771,7 +772,7 @@ class _RequestsState extends ConsumerState<_Requests> {
 String? _leaderNote(List<TopStudent> top, List<int> places) {
   if (top.length < 2) return null;
   if (places[1] == 1) return 'Tied for the top spot';
-  final next = shortName(top[1].name);
+  final next = firstNameOf(top[1].name);
   final gap = SgFormat.money(top[0].earnedCents - top[1].earnedCents);
   return '$gap ahead of $next';
 }
@@ -825,7 +826,7 @@ class _StudentsCard extends StatelessWidget {
                       ),
                       const SizedBox(width: 6),
                       Expanded(
-                        child: Text(
+                        child: HcWholeWords(
                           students.heading,
                           style: HiCoachText.labelStrong.copyWith(
                             color: c.grey,
@@ -975,7 +976,7 @@ class _StudentBar extends StatelessWidget {
     // The first row alone, as its crown, also when two students tie for it.
     final top = rank == 1;
     final placeWords = joint ? 'Joint ${_ordinal(place)}' : _ordinal(place);
-    final large = HcLayout.largeTextOf(context);
+    final large = HcLayout.crowdedOf(context);
     final still = MediaQuery.disableAnimationsOf(context);
     return Semantics(
       container: true,
@@ -1006,13 +1007,12 @@ class _StudentBar extends StatelessWidget {
                   // With large text the amount goes under the name, which was
                   // cut to a letter or two beside it.
                   HcLabelAndValue(
-                    label: Text(
+                    label: HcWholeWords(
                       student.name,
                       maxLines: large ? null : 1,
-                      overflow: large ? null : TextOverflow.ellipsis,
                       style: HiCoachText.bodyStrong.copyWith(color: c.ink),
                     ),
-                    value: Text(
+                    value: HcWholeWords(
                       amount,
                       style: (top ? HiCoachText.bodyStrong : HiCoachText.label)
                           .copyWith(color: c.ink),
@@ -1196,32 +1196,31 @@ class _Today extends StatelessWidget {
         ? (nextClass != null ? nextClass.rain : nextLesson?.rain) != null
         : lessons.any((l) => l.rain != null) ||
               groupClasses.any((g) => g.rain != null);
+    final head = [
+      HcSectionLabel(heading),
+      if (tomorrow)
+        Text(
+          SgFormat.day(laterDay),
+          style: HiCoachText.caption.copyWith(color: c.grey),
+        ),
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
+        HcLabelAndValue(
+          oneStop: false,
           crossAxisAlignment: CrossAxisAlignment.baseline,
-          textBaseline: TextBaseline.alphabetic,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
-              children: [
-                HcSectionLabel(heading),
-                if (tomorrow) ...[
-                  const SizedBox(width: HiCoachShape.space8),
-                  Text(
-                    SgFormat.day(laterDay),
-                    style: HiCoachText.caption.copyWith(color: c.grey),
-                  ),
-                ],
-              ],
-            ),
-            if (count != null)
-              Text(count, style: HiCoachText.caption.copyWith(color: c.grey)),
-          ],
+          label: HcLayout.largeTextOf(context)
+              ? Wrap(spacing: HiCoachShape.space8, children: head)
+              : Row(
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  spacing: HiCoachShape.space8,
+                  children: head,
+                ),
+          value: count == null
+              ? const SizedBox.shrink()
+              : Text(count, style: HiCoachText.caption.copyWith(color: c.grey)),
         ),
         const SizedBox(height: HiCoachShape.space8),
         if (showsLater) ...[

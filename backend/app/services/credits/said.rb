@@ -15,6 +15,9 @@ module Credits
     end
     private_class_method :line
 
+    # Credit still to come: "1 credit", "35 min of credit".
+    def self.to_come(minutes) = amount(minutes, nil)
+
     def self.amount(minutes, whose)
       credits = number(minutes)
       return "#{Copy.duration(minutes)} of #{"#{whose}'s " if whose}credit" unless credits

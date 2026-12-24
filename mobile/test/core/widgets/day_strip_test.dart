@@ -22,6 +22,32 @@ void main() {
     }
   });
 
+  testWidgets('the first day of another month says its month', (t) async {
+    expect(HcDayStripDay.monthChanges('Thu 31 Dec', 'Sat 2 Jan'), isTrue);
+    expect(HcDayStripDay.monthChanges('Sat 2 Jan', 'Sun 3 Jan'), isFalse);
+    await t.pumpWidget(
+      wrap(
+        HcDayStrip(
+          days: const [
+            HcDayStripDay(name: 'Thu', date: '31', label: 'Thu 31 Dec'),
+            HcDayStripDay(
+              name: 'Fri',
+              date: '1',
+              label: 'Fri 1 Jan',
+              newMonth: true,
+            ),
+            HcDayStripDay(name: 'Sat', date: '2', label: 'Sat 2 Jan'),
+          ],
+          selectedIndex: 0,
+          onSelected: (_) {},
+        ),
+      ),
+    );
+    for (final s in ['31', '1 Jan', '2']) {
+      expect(find.text(s), findsOneWidget, reason: s);
+    }
+  });
+
   testWidgets('a holiday says Holiday, and is read out as one', (t) async {
     final handle = t.ensureSemantics();
     await t.pumpWidget(

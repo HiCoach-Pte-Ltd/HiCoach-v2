@@ -38,7 +38,7 @@ module Packages
       raise Requests::Refused.new("package_renew_closed", Copy.refusal("package_renew_closed")) unless Renew.switchable?(purchase, now: now)
       raise Requests::Refused.new("card_needed", Copy.refusal("renew_card_needed")) unless user.usable_card(Credits.today(now))
       if price && shown_cents.to_s != price.to_s
-        raise Requests::Refused.new("renew_price_not_shown", "Nothing is bought yet. Turning this on now buys the next package for #{Copy.money(price)}.")
+        raise Requests::Refused.new("renew_price_not_shown", buying_line(purchase, "Nothing is bought yet. Turning this on now buys the next package for #{Copy.money(price)}.", now: now))
       end
 
       purchase.update!(auto_renew: true)
@@ -53,11 +53,21 @@ module Packages
     # S$750 was charged to your card."
     def self.notice(purchase, buying_cents: nil)
       latest = with_renewals(purchase).last
-      return renewed_notice(latest) if latest != purchase && !latest.auto_renew
+      return renewed_notice(latest) if off_after_renewing?(purchase)
 
       [ "Your #{latest.title} #{latest.auto_renew ? 'renews' : "won't renew"} automatically.",
         ("The next package is being bought now for #{Copy.money(buying_cents)}." if buying_cents) ].compact.join(" ")
     end
+
+    # line: what turning it on buys now. With it, said before they do, the packages bought right after that one when their
+    # booked lessons use all of it.
+    def self.buying_line(purchase, line, now:)
+      again = RenewsAgain.words(purchase.package, purchase.payer, now: now)
+      [ line, ("Then #{again}" if again) ].compact.join(" ")
+    end
+
+    # Whether the notice tells of money taken: turned off on a page read before it renewed.
+    def self.off_after_renewing?(purchase) = with_renewals(purchase).last.then { _1 != purchase && !_1.auto_renew }
 
     def self.renewed_notice(renewal)
       return "Your #{renewal.title} is renewing now: #{Copy.money(renewal.due_cents)} is taken if your card is accepted. It won't renew again after that." unless renewal.paid?

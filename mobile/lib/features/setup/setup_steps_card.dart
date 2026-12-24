@@ -9,6 +9,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/label_and_value.dart';
 import '../../core/widgets/pressable.dart';
+import '../../core/widgets/whole_text.dart';
 import 'setup_models.dart';
 
 /// Where each set-up step is done, or null for one with nothing to open (the
@@ -171,7 +172,7 @@ class _StepRow extends StatelessWidget {
     final c = context.colors;
     final route = setupStepRoute(step.key);
     final done = step.done;
-    final large = HcLayout.largeTextOf(context);
+    final large = HcLayout.crowdedOf(context);
     final mark = Container(
       width: 28,
       height: 28,
@@ -234,7 +235,7 @@ class _StepRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
+                  HcWholeWords(
                     step.title,
                     style: HiCoachText.bodyStrong.copyWith(
                       color: done ? c.grey : c.ink,
@@ -242,7 +243,7 @@ class _StepRow extends StatelessWidget {
                     ),
                   ),
                   if (showLine)
-                    Text(
+                    HcWholeWords(
                       step.line,
                       style: HiCoachText.label.copyWith(color: c.grey),
                     ),

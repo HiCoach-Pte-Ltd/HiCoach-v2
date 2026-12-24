@@ -20,7 +20,7 @@ module BooksAgree
     entries = CoachEarning.where(coach_profile: coach)
     total = entries.sum(:amount_cents)
     wallet = coach_reads("wallet")
-    asked_for = Withdrawal.where(coach_profile: coach).sum(:amount_cents)
+    asked_for = Withdrawal.where(coach_profile: coach).sum("amount_cents + extra_cents")
     assert_equal total, wallet["available_cents"] + wallet["pending_cents"] + asked_for, "the wallet and what was withdrawn"
     assert_equal total, wallet["earnings"].sum { _1["amount_cents"] }, "the wallet's rows"
 

@@ -11,6 +11,7 @@ import '../../core/api/api_error.dart';
 import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/label_and_value.dart';
 import '../../core/widgets/page_list.dart';
+import '../../core/widgets/whole_text.dart';
 import '../chat/chat_controller.dart';
 import '../payments/wallet_frame.dart';
 import 'busy_hours_card.dart';
@@ -143,7 +144,7 @@ class _Band extends ConsumerWidget {
           Text(hours.title, style: title),
           if (hours.line != null) ...[
             const SizedBox(height: 2),
-            Text(
+            HcWholeWords(
               hours.line!,
               style: HiCoachText.displayLarge.copyWith(color: c.emerald400),
             ),
@@ -197,7 +198,7 @@ class _HoursSplit extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final large = HcLayout.largeTextOf(context);
+    final large = HcLayout.crowdedOf(context);
     BoxDecoration paint(String key, double radius) => BoxDecoration(
       color: switch (key) {
         'lessons' => c.emerald400,
@@ -237,7 +238,7 @@ class _HoursSplit extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
+                      HcWholeWords(
                         p.line,
                         style: HiCoachText.title2.copyWith(
                           color: c.paper,

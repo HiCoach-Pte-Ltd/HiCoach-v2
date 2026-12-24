@@ -125,8 +125,8 @@ Future<bool> askLeaveUnsaved(
       routeSettings: routeSettings,
       builder: (context) => AlertDialog(
         scrollable: true,
-        title: const HcDialogTitle('Leave without saving?'),
-        content: Text(what),
+        title: const HcDialogWords('Leave without saving?'),
+        content: HcDialogWords(what),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),

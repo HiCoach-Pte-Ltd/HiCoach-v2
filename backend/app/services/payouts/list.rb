@@ -16,8 +16,28 @@ module Payouts
       @now = now.in_time_zone
     end
 
-    # How many withdrawals are waiting to be sent today, for the link in the bar.
+    # How many withdrawals are waiting to be sent today.
     def self.due_count(now) = Withdrawal.to_send.where(paid_on: ..now.in_time_zone.to_date).count
+
+    # Those and the ones sent twice that nobody has dealt with, for the link in the bar.
+    def self.waiting_count(now) = due_count(now) + sent_twice.count
+
+    # Withdrawals with more than one payout that hasn't failed: one called failed was made after all (Outcome), and
+    # another had been sent for it. Each matches its own transfer at Airwallex, so nothing else tells staff. Not once staff
+    # have dealt with it.
+    def self.sent_twice
+      Withdrawal.where(extra_dealt_at: nil)
+                .where(id: Payout.where.not(status: "failed").group(:withdrawal_id).having("COUNT(*) > 1").select(:withdrawal_id))
+    end
+
+    # Staff have dealt with one that arrived twice: it leaves the page and the number.
+    def self.deal_with_twice(withdrawal, by:, now:)
+      withdrawal.with_lock do
+        raise Admin::Refused, "Both payouts haven't arrived yet, so there is nothing to deal with." unless withdrawal.extra_cents.positive?
+
+        withdrawal.update!(extra_dealt_by: by, extra_dealt_at: now) unless withdrawal.extra_dealt_at
+      end
+    end
 
     def today = @now.to_date
 
@@ -34,12 +54,7 @@ module Payouts
 
     def with_airwallex = Payout.open.includes(:staff, withdrawal: { coach_profile: :user }).order(:created_at)
 
-    # Withdrawals with more than one payout that hasn't failed: one called failed was made after all (Outcome), and
-    # another had been sent for it. Each matches its own transfer at Airwallex, so nothing else tells staff.
-    def sent_twice
-      Withdrawal.where(id: Payout.where.not(status: "failed").group(:withdrawal_id).having("COUNT(*) > 1").select(:withdrawal_id))
-                .includes(:payouts, coach_profile: :user).order(:requested_at)
-    end
+    def sent_twice = self.class.sent_twice.includes(:payouts, coach_profile: :user).order(:requested_at)
 
     def finished(most: false)
       Payout.where(status: %w[paid failed]).includes(:staff, withdrawal: [ :payouts, { coach_profile: :user } ])

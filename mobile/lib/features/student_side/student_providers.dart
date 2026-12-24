@@ -19,6 +19,7 @@ import 'find_coach_models.dart';
 import 'follows_others.dart';
 import 'holiday_models.dart';
 import 'package_models.dart';
+import 'payments_models.dart';
 import 'review_models.dart';
 import 'student_models.dart';
 
@@ -285,9 +286,13 @@ class GroupClassController extends AsyncNotifier<GroupClassPage> {
       _send(apiPath, {'learner_id': learnerId, 'way': way});
 
   /// Reports at [apiPath] that the coach didn't show up for [learnerId]'s
-  /// place, or takes the report back.
-  Future<ClassAnswer> answerNoShow(String apiPath, String learnerId) =>
-      _send(apiPath, {'learner_id': learnerId});
+  /// place, or takes the report back. Or reports weather there, which
+  /// stopped play at [stoppedAt]; null before the class.
+  Future<ClassAnswer> answerNoShow(
+    String apiPath,
+    String learnerId, {
+    String? stoppedAt,
+  }) => _send(apiPath, {'learner_id': learnerId, 'stopped_at': ?stoppedAt});
 
   /// Joins the class or its waiting list at the step's [apiPath], for who
   /// [body] names.
@@ -380,6 +385,24 @@ final classNoShowScreenProvider = FutureProvider.autoDispose
         await ref
             .watch(apiClientProvider)
             .get(classNoShowPath(key.id), query: {'learner_id': key.learnerId}),
+      ),
+    );
+
+/// Reporting weather on class [id] for one learner's place: the address its
+/// `report_weather` names.
+String classWeatherPath(String id) =>
+    '/api/v1/student/group_classes/$id/weather';
+
+final classWeatherScreenProvider = FutureProvider.autoDispose
+    .family<WeatherScreen, ({String id, String learnerId})>(
+      retry: (_, _) => null,
+      (ref, key) async => WeatherScreen.fromJson(
+        await ref
+            .watch(apiClientProvider)
+            .get(
+              classWeatherPath(key.id),
+              query: {'learner_id': key.learnerId},
+            ),
       ),
     );
 
@@ -686,6 +709,17 @@ class PastLessonsController extends AsyncNotifier<PastLessons> {
   );
 }
 
+/// "Payments" in a year; null is the newest with something in it.
+final studentPaymentsProvider = FutureProvider.autoDispose
+    .family<StudentPayments, int?>(
+      retry: (_, _) => null,
+      (ref, year) async => StudentPayments.fromJson(
+        await ref
+            .watch(apiClientProvider)
+            .get('/api/v1/student/payments', query: {'year': ?year}),
+      ),
+    );
+
 /// The Account tab. A new WhatsApp number reads it again, so its row shows
 /// the number as the server now writes it. Signing out doesn't: the sign-in
 /// is gone, and the request would only be refused.
@@ -694,10 +728,12 @@ final studentAccountProvider = FutureProvider.autoDispose<StudentAccount>(
   (ref) async {
     ref.listen(
       sessionControllerProvider.select(
-        (s) => s is SignedIn ? s.user.whatsappNumber : null,
+        (s) => s is SignedIn
+            ? (name: s.user.name, number: s.user.whatsappNumber)
+            : null,
       ),
-      (_, number) {
-        if (number != null) ref.invalidateSelf();
+      (_, details) {
+        if (details != null) ref.invalidateSelf();
       },
     );
     return StudentAccount.fromJson(
@@ -807,17 +843,24 @@ class StudentPackagesController extends AsyncNotifier<StudentPackages>
   );
 
   /// Posts the package's `api_path`, with the price its button named when it
-  /// buys the next package ([PackageEntry.shownCents]).
-  Future<String> send(String apiPath, {int? shownCents}) async {
+  /// buys the next package ([PackageEntry.shownCents]). `renewed`: it had
+  /// renewed since the screen was read, and the notice says what that took.
+  Future<({String notice, bool renewed})> send(
+    String apiPath, {
+    int? shownCents,
+  }) async {
     final json = await ref
         .read(apiClientProvider)
         .post(apiPath, body: {'shown_cents': ?shownCents});
-    final notice = jsonString(json, 'notice');
+    final answer = (
+      notice: jsonString(json, 'notice'),
+      renewed: json.containsKey('renewed') && jsonBool(json, 'renewed'),
+    );
     final screen = StudentPackages.fromJson(jsonMap(json, 'screen'));
-    if (!ref.mounted) return notice;
+    if (!ref.mounted) return answer;
     state = AsyncData(screen);
     ref.invalidate(studentHomeProvider);
-    return notice;
+    return answer;
   }
 
   /// The packages as they stand now ([readQuietly]).

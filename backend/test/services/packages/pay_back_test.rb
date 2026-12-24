@@ -216,9 +216,9 @@ module Packages
       purchase
     end
 
-    def bank(purchase, stage, status, cents = 95_500)
-      @fake.dispute_becomes("dst_1", intent_id: purchase.intent_id, stage: stage, status: status, amount_cents: cents)
-      Payments::Chargeback.new("dst_1", now: Time.current).call
+    def bank(purchase, stage, status, cents = 95_500, id: "dst_1")
+      @fake.dispute_becomes(id, intent_id: purchase.intent_id, stage: stage, status: status, amount_cents: cents)
+      Payments::Chargeback.new(id, now: Time.current).call
     end
 
     def later(time = 1.day, &) = travel_to(Time.current + time, &)
@@ -281,6 +281,133 @@ module Packages
       assert_equal 27_453, CoachEarning.where(package_purchase: purchase).sum(:amount_cents)
     end
 
+    # M221: S$500 and S$455 count as the S$955 at once.
+    test "her bank gives her the whole payment in two parts: she reads that it is all back once it has given both" do
+      purchase = removed_while_disputed(stage: "CHARGEBACK", status: "LOST", cents: 50_000)
+      assert_match(/Your bank gave you S\$500 of this payment back, so HiCoach first checks what is still due to you\. We tell you then\.\z/, heard.sole)
+      assert_empty UnpaidCharge.where(package_purchase: purchase)
+
+      later
+      2.times { bank(purchase, "CHARGEBACK", "LOST", 45_500, id: "dst_2") }
+      assert_equal [ "Your bank gave you back the S$955 you paid, so the #{MONEY} isn't sent as well." ], heard.drop(1)
+      # As when the bank takes it all at once: she owes the 3 hours she used, and Daniel gives back nothing more.
+      assert_equal 95_500 - 64_059 - 3_988, UnpaidCharge.find_by!(package_purchase: purchase).amount_cents
+      assert_equal 27_453, CoachEarning.where(package_purchase: purchase).sum(:amount_cents)
+      assert_empty sent
+    end
+
+    test "her bank gives her S$300, S$400 and S$400 more: the sum she reads never goes down, and staff never read more than she paid" do
+      purchase = removed_while_disputed(stage: "CHARGEBACK", status: "LOST", cents: 30_000)
+      %w[dst_2 dst_3].each { |id| later; bank(purchase, "CHARGEBACK", "LOST", 40_000, id: id) }
+      # The S$1,100 of the three is more than S$955, so two of them may be the same money.
+      assert_equal %w[S$300 S$700 S$800], heard.map { _1[/Your bank gave you (S\$\d+) of this payment back/, 1] }
+      assert_match(/\AThe bank gave Sarah S\$800 of this payment back, so /, Payments::Chargeback.why_no_refund(purchase.card_refunds.sole))
+    end
+
+    # Airwallex can have the S$500 under two numbers.
+    test "her bank's S$500 comes twice, under two numbers: she isn't told that all S$955 is back, and owes nothing for it" do
+      purchase = removed_while_disputed(stage: "CHARGEBACK", status: "LOST", cents: 50_000)
+      later
+      bank(purchase, "PRE_ARBITRATION", "LOST", 50_000, id: "dst_2")
+      assert_match(/\AThe bank gave Sarah S\$500 of this payment back, so /, Payments::Chargeback.why_no_refund(purchase.card_refunds.sole))
+      assert_match(/Your bank gave you S\$500 of this payment back, so HiCoach first checks what is still due to you\. We tell you then\.\z/, heard.sole)
+      assert_empty UnpaidCharge.where(package_purchase: purchase)
+      assert_empty sent
+    end
+
+    # Sarah's card paid S$90 for a lesson before it, S$10 of it for the distance. She cancelled it in time, so S$80 is credit.
+    def taken_early
+      give_card(sarah)
+      travel_to now
+      lesson = book("2026-12-17 10:00", surcharge_cents: 1000, surcharge_km: 12)
+      intent_id = Payments::Approval.new(lesson, sarah, now: now).start.fetch(:intent_id)
+      @fake.approve(intent_id)
+      @fake.intent_becomes(intent_id, "SUCCEEDED")
+      Payments::Sync.new(CardPayment.find_by!(intent_id: intent_id), now: now).call
+      Lessons::CancelByStudent.new(sarah, lesson.reload, scope: "this_lesson", now: now).call
+      PackagePurchase.find_by!(intent_id: intent_id)
+    end
+
+    # The bank's disputes, each lost, a day apart. Yields after each.
+    def bank_takes(purchase, amounts)
+      amounts.each_with_index do |cents, at|
+        later
+        bank(purchase, "CHARGEBACK", "LOST", cents, id: "dst_#{at}")
+        yield at
+      end
+    end
+
+    # What staff read that the bank gave her, for a refund of this purchase.
+    def staff_read(purchase)
+      Payments::Chargeback.why_no_refund(CardRefund.new(package_purchase: purchase.reload, amount_cents: 1000))[/\AThe bank gave Sarah (S\$[\d.,]+) of this payment back/, 1]
+    end
+
+    test "S$90 taken early, S$80 of it credit, and Daniel is removed: S$50 and S$40 from her bank read as the S$90 at once" do
+      [ [ 9000 ], [ 5000, 4000 ] ].each do |amounts|
+        ActiveRecord::Base.transaction do
+          purchase = taken_early
+          assert_equal [ 8000, 9000 ], [ purchase.charged_cents, purchase.card_payment.charged_cents ]
+          bank(purchase, "RFI", "REQUIRES_RESPONSE", 9000, id: "dst_0")
+          remove(CoachProfile.find(daniel.id))
+          send_refunds
+          bank_takes(purchase, amounts) { nil }
+          assert_match(/\AYour bank gave you back the S\$90 you paid, so the .+ isn't sent as well\.\z/, heard.last)
+          assert_equal "S$90", staff_read(purchase)
+          assert_empty sent
+          raise ActiveRecord::Rollback
+        end
+      end
+    end
+
+    # Of a payment of 18 parts: what the bank takes, and what of it is known to be taken after each.
+    TAKEN = { [ 18 ] => [ 18 ], [ 10, 8 ] => [ 10, 18 ], [ 10, 10, 8 ] => [ 10, 10, 18 ], [ 9, 9 ] => [ 9, 9 ], [ 17, 4 ] => [ 17, 17 ] }.freeze
+
+    test "whatever parts the bank takes, for a package and for money taken early, with the coach here or removed: people read the same sum" do
+      # The purchase, a part of its payment, and how many parts of it in one dispute take the credit.
+      { package: [ -> { buy(price_cents: 90_000, payout: "upfront").tap { travel_to now } }, 5000, 18 ], early: [ -> { taken_early }, 500, 16 ] }.each do |kind, (bought, part, enough)|
+        TAKEN.to_a.product([ false, true ]).each do |(parts, known), removed|
+          ActiveRecord::Base.transaction do
+            purchase = bought.call
+            minutes = purchase.credit_batch.left_minutes
+            if removed
+              bank(purchase, "RFI", "REQUIRES_RESPONSE", part, id: "dst_0")
+              remove(CoachProfile.find(daniel.id))
+              send_refunds
+            end
+            bank_takes(purchase, parts.map { _1 * part }) do |at|
+              where = "#{kind}, #{parts.first(at + 1)}, #{removed ? 'removed' : 'here'}"
+              sum = Copy.money(known[at] * part)
+              all = known[at] == 18 || parts.first(at + 1).max >= enough
+              assert_equal sum, staff_read(purchase), where
+              if removed
+                assert_equal [ sum, all ], [ heard.last[/Your bank gave you (?:back the )?(S\$[\d.,]+)/, 1], heard.last.include?("isn't sent as well") ], where
+              else
+                assert_equal all ? 0 : minutes, purchase.credit_batch.reload.left_minutes, where
+              end
+            end
+            assert_empty sent
+            raise ActiveRecord::Rollback
+          end
+        end
+      end
+    end
+
+    test "the bank's sum over every list of up to four parts: never above what it took or was paid, never less than before, all of it when parts make it up" do
+      { package: [ PackagePurchase.new(charged_cents: 9000), 9000 ],
+        early: [ PackagePurchase.new(charged_cents: 8000, card_payment: CardPayment.new(charged_cents: 9000)), 8000 ] }.each do |kind, (purchase, enough)|
+        [ 1000, 2500, 4000, 4500, 5000, 8000, 9000 ].then { |all| (1..4).flat_map { all.repeated_permutation(_1).to_a } }.each do |parts|
+          disputes = parts.map { CardDispute.new(amount_cents: _1) }
+          sum = Chargeback.bank_cents(purchase, disputes)
+          before = Chargeback.bank_cents(purchase, disputes[..-2])
+          makes_it_up = (1..4).any? { |some| parts.uniq.combination(some).any? { _1.sum == 9000 } }
+          assert_operator sum, :<=, [ parts.sum, 9000 ].min, "#{kind} #{parts}"
+          assert_operator sum, :>=, [ before, parts.max ].max, "#{kind} #{parts}"
+          assert_equal makes_it_up, sum == 9000, "#{kind} #{parts}"
+          assert_equal makes_it_up || parts.max >= enough, Chargeback.whole?(purchase, disputes), "#{kind} #{parts}"
+        end
+      end
+    end
+
     test "an enquiry that never ends: she is told once staff have settled it by hand" do
       purchase = removed_while_disputed
       later
@@ -327,9 +454,9 @@ module Packages
       purchase = removed_while_disputed(stage: "CHARGEBACK", status: "LOST", cents: 50_000)
       assert_includes heard.sole, "Your bank gave you S$500 of this payment back"
       later
-      @fake.dispute_becomes("dst_2", intent_id: purchase.intent_id, stage: "CHARGEBACK", status: "LOST", amount_cents: 45_500)
+      @fake.dispute_becomes("dst_2", intent_id: purchase.intent_id, stage: "CHARGEBACK", status: "LOST", amount_cents: 20_000)
       2.times { Payments::Chargeback.new("dst_2", now: Time.current).call }
-      assert_equal [ "#{MONEY} is due to you. Your bank gave you S$955 of this payment back, so HiCoach first checks what is still due to you. We tell you then." ],
+      assert_equal [ "#{MONEY} is due to you. Your bank gave you S$700 of this payment back, so HiCoach first checks what is still due to you. We tell you then." ],
                    heard.drop(1)
       assert_empty sent
     end
@@ -542,6 +669,232 @@ module Packages
       # Expired credit of a "Paid per lesson" package is the coach's, as always.
       Earn.expired(now: Time.current)
       assert_equal [ 91_512 ], CoachEarning.where(package_purchase: expired).pluck(:amount_cents)
+    end
+
+    # The simulation's case (seed 211): 3 hours for S$419.26. HiCoach's fee is S$17.10, so S$402.16 is the coach's, S$134.05 an hour and 1 cent over.
+    def three_hours(payout: "per_lesson")
+      buy(at: "2026-11-02 10:00", hours: 3, price_cents: 41_926, expiry_weeks: 4, payout: payout).tap { assert_equal 40_216, _1.coach_cents }
+    end
+
+    def expired_pay(purchase) = CoachEarning.where(package_purchase: purchase, source: "package_credit_expired").sum(:amount_cents)
+
+    # Everything that runs by itself, twice.
+    def jobs
+      2.times { [ LapseRequestsJob, PackageCreditsJob ].each(&:perform_now) }
+      send_refunds
+    end
+
+    test "booked in time, and past its last day when the removal cancels the lessons: the student gets it back, and the coach nothing" do
+      purchase = three_hours
+      %w[2026-12-14 2026-12-15 2026-12-16].each { book("#{_1} 13:00") }
+      travel_to now
+      assert_operator purchase.credit_batch.reload.expires_on, :<, now.to_date
+      PackageCreditsJob.perform_now
+      assert_equal [ [ 180, 40_216 ] ], Admin::CoachRemovals.plan(daniel, now: now).rows.map { [ _1.minutes, _1.cents ] }
+
+      remove
+      jobs
+      assert_equal [ [ purchase.intent_id, 40_216 ] ], sent
+      assert_equal [ 40_216, 0, 0 ], [ purchase.reload.paid_back_cents, purchase.paid_out_cents, expired_pay(purchase) ]
+      assert_predicate purchase, :settled?
+      assert_equal [ 180, 40_216 ], told(sarah).sole.data.values_at("minutes", "amount_cents")
+      assert_empty Admin::CoachRemovals.plan(daniel, now: now).rows
+    end
+
+    test "the same, Paid upfront: it comes off the wallet, and HiCoach pays what the wallet doesn't have" do
+      purchase = three_hours(payout: "upfront")
+      %w[2026-12-14 2026-12-15 2026-12-16].each { book("#{_1} 13:00") }
+      travel_to now
+      CoachEarning.create!(coach_profile: daniel, source: "chargeback", amount_cents: 10_216 - wallet, earned_at: now - 3.days)
+      assert_equal 10_216, wallet
+      plan = Admin::CoachRemovals.plan(daniel, now: now)
+      assert_equal [ 40_216, 40_216, 30_000 ], [ plan.cents, plan.wallet_cents, plan.short_cents ]
+
+      remove
+      jobs
+      assert_equal [ [ purchase.intent_id, 40_216 ] ], sent
+      assert_equal [ [ -40_216 ], -30_000 ], [ taken_off(purchase), wallet ]
+    end
+
+    # The cent the rounding leaves goes with the last of the credit.
+    { before: [ 13_406, 26_810 ], after: [ 13_405, 26_811 ] }.each do |when_paid, (back, coach)|
+      test "partly booked, the coach paid for the rest #{when_paid} the removal: only the booked part goes back" do
+        purchase = three_hours
+        book("2026-12-14 13:00")
+        travel_to now
+        Earn.expired(now: now) if when_paid == :before
+        remove
+        jobs
+        assert_equal [ [ purchase.intent_id, back ] ], sent
+        assert_equal [ back, coach, coach ], [ purchase.reload.paid_back_cents, purchase.paid_out_cents, expired_pay(purchase) ]
+      end
+    end
+
+    # The cent the rounding leaves goes with the last of the credit.
+    { "per_lesson" => 13_406, "upfront" => 13_405 }.each do |payout, kept|
+      test "removed on the credit's last day (#{payout}), a lesson running that doesn't count: its hour is the coach's, an hour booked for later isn't paid back twice" do
+        purchase = buy(at: "2026-11-16 10:00", hours: 3, price_cents: 41_926, expiry_weeks: 4, payout: payout)
+        assert_equal Date.new(2026, 12, 14), purchase.credit_batch.expires_on
+        running = book("2026-12-14 08:30")
+        book("2026-12-20 13:00")
+        travel_to t("2026-12-14 08:46")
+        NoShows::Report.new(sarah, running, now: Time.current).call
+        remove(at: t("2026-12-14 08:50"))
+        jobs
+        travel_to t("2026-12-15 00:01")
+        NoShows::AcceptUnanswered.new(now: Time.current).call
+        assert_equal "coach_no_show", running.reload.cancellation.reason
+        travel 1.hour
+        jobs
+        assert_equal [ 120, 40_216 - kept ], [ purchase.credit_batch.reload.paid_back_minutes, sent.sum(&:last) ]
+        assert_equal kept, CoachEarning.where(package_purchase: purchase).sum(:amount_cents)
+      end
+    end
+
+    test "a lesson that has started keeps its credit and pays the coach, and one the student had cancelled before stays the coach's" do
+      purchase = three_hours
+      cancelled = book("2026-12-13 13:00")
+      started = book("2026-12-12 08:30")
+      book("2026-12-14 13:00")
+      travel_to now
+      Lessons::CancelByStudent.new(sarah, cancelled, scope: "this_lesson", now: now).call
+      remove
+      assert_equal "confirmed", started.reload.status
+      travel_to started.ends_at + 5.minutes
+      CardChargesJob.perform_now
+      jobs
+      assert_equal [ [ purchase.intent_id, 13_405 ] ], sent
+      assert_equal [ [ "package_credit_expired", 13_406 ], [ "package_credit_used", 13_405 ] ],
+                   CoachEarning.where(package_purchase: purchase).pluck(:source, :amount_cents).sort
+    end
+
+    def dispute(purchase, stage, status)
+      @fake.dispute_becomes("dst_1", intent_id: purchase.intent_id, stage: stage, status: status, amount_cents: 41_926)
+      Payments::Chargeback.new("dst_1", now: Time.current).call
+    end
+
+    # A holiday cancelled the lesson, the coach was paid for its hour as expired, and then the lesson was on again
+    # (Credits::Settle.still_booked). That pay is undone: the student gets the hour's value, off the wallet.
+    { 1 => 13_405, 2 => 26_811 }.each do |booked, back|
+      test "#{booked} booked, one of them paid as expired while a holiday had it: all of it goes back, that hour off the wallet" do
+        purchase = three_hours
+        lesson = book("2026-12-19 13:00")
+        book("2026-12-20 13:00") if booked == 2
+        travel_to now
+        day = Date.new(2026, 12, 19)
+        Holidays::Set.new(daniel, starts_on: day, ends_on: day, now: now).call
+        jobs
+        lesson.reload.cancellation.destroy!
+        lesson.reload.update!(status: "confirmed")
+        assert_equal 60, lesson.reload.reserved_credit_minutes
+        plan = Admin::CoachRemovals.plan(daniel, now: now)
+        assert_equal [ [ 60 * booked, back, 13_405 ] ], plan.rows.map { [ _1.minutes, _1.cents, _1.wallet_cents ] }
+
+        remove
+        jobs
+        assert_equal [ [ purchase.intent_id, back ] ], sent
+        assert_equal [ [ -13_405 ], 40_216 - back ], [ taken_off(purchase), CoachEarning.where(package_purchase: purchase).sum(:amount_cents) ]
+        assert_equal [ 60 * booked, back ], told(sarah).sole.data.values_at("minutes", "amount_cents")
+        assert_empty Admin::CoachRemovals.plan(daniel, now: now).rows
+      end
+    end
+
+    test "removed, on again and removed again: the hour booked since goes back too, and nothing twice" do
+      purchase = buy(at: "2026-11-02 10:00", hours: 3, price_cents: 41_926, expiry_weeks: 6)
+      running = book("2026-12-10 10:00")
+      remove(at: t("2026-12-10 10:15"))
+      jobs
+      assert_equal [ [ purchase.intent_id, 26_810 ] ], sent
+      Admin::AccountSwitches.on(daniel.user, by: nina, now: Time.current)
+      Cancellation.create!(lesson: running, reason: "coach", inside_window: false, cancelled_at: Time.current)
+      running.reload.update!(status: "cancelled")
+      assert_equal 60, book("2026-12-20 13:00").reload.reserved_credit_minutes
+      remove(daniel.reload, at: t("2026-12-16 09:00"))
+      jobs
+      assert_equal [ [ purchase.intent_id, 13_406 ], [ purchase.intent_id, 26_810 ] ], sent.sort
+      assert_equal 0, expired_pay(purchase)
+    end
+
+    # The bank takes the payment on 10 Dec. The last day is 14 Dec (6 weeks) or 30 Nov (4 weeks). Of 3 hours one is booked.
+    # What goes to the card, and what the coach is paid, once the dispute is over.
+    [ [ 6, "LOST", 0, 0 ], [ 6, "WON", 13_405, 26_811 ], [ 4, "LOST", 0, 26_810 ], [ 4, "WON", 13_406, 26_810 ] ].each do |weeks, result, back, coach|
+      test "the bank had the payment at the removal, #{weeks} weeks of credit, #{result}: nothing goes back before it is over, or twice" do
+        purchase = buy(at: "2026-11-02 10:00", hours: 3, price_cents: 41_926, expiry_weeks: weeks)
+        book("2026-12-20 13:00")
+        travel_to t("2026-12-10 10:00")
+        jobs
+        dispute(purchase, "CHARGEBACK", "REQUIRES_RESPONSE")
+        remove(daniel.reload, at: t("2026-12-16 09:00"))
+        jobs
+        assert_empty [ *sent, *told(sarah), *Admin::CoachRemovals.plan(daniel, now: Time.current).rows ]
+
+        dispute(purchase, "CHARGEBACK", result)
+        jobs
+        assert_equal [ back, coach ], [ sent.sum(&:last), expired_pay(purchase) ]
+        assert_empty Admin::CoachRemovals.plan(daniel, now: Time.current).rows
+      end
+    end
+
+    test "the hourly job runs while the removal cancels the lessons: the coach still isn't paid for them" do
+      purchase = three_hours
+      %w[2026-12-14 2026-12-15 2026-12-16].each { book("#{_1} 13:00") }
+      travel_to now
+      follow = SwitchedOff.method(:follow)
+      SwitchedOff.stub(:follow, ->(user, now:) { follow.call(user, now: now).tap { PackageCreditsJob.perform_now } }) { remove }
+      jobs
+      assert_equal [ [ [ purchase.intent_id, 40_216 ] ], 0 ], [ sent, expired_pay(purchase) ]
+    end
+
+    test "only switched off, not removed: nothing changes, the credit past its last day is still the coach's" do
+      purchase = three_hours
+      book("2026-12-14 13:00")
+      travel_to now
+      Admin::AccountSwitches.off(daniel.user, reason: "Asked", by: nina, now: now)
+      jobs
+      assert_empty sent
+      assert_equal 40_216, expired_pay(purchase)
+    end
+
+    # Staff press "Switch off" first. The hourly job pays the coach for the credit in between, and that comes off the wallet again.
+    { "five minutes" => 5.minutes, "a month" => 30.days }.each do |name, later|
+      # Per lesson, the cent the rounding leaves went to the coach with the last of the credit.
+      { "per_lesson" => 13_405, "upfront" => 13_406 }.each do |payout, back|
+        test "switched off and removed #{name} later (#{payout}): the hour booked in time goes back, one the student had cancelled before doesn't" do
+          purchase = three_hours(payout: payout)
+          cancelled = book("2026-12-13 13:00")
+          book("2026-12-14 13:00")
+          travel_to now
+          Lessons::CancelByStudent.new(sarah, cancelled, scope: "this_lesson", now: now).call
+          Admin::AccountSwitches.off(daniel.user, reason: "Asked", by: nina, now: now)
+          jobs
+          assert_empty sent
+          assert_equal 40_216, CoachEarning.where(package_purchase: purchase).sum(:amount_cents)
+          travel later
+          plan = Admin::CoachRemovals.plan(daniel.reload, now: Time.current)
+          assert_equal [ [ 60, back, back ] ], plan.rows.map { [ _1.minutes, _1.cents, _1.wallet_cents ] }
+          remove(daniel, at: Time.current)
+          jobs
+          assert_equal [ [ purchase.intent_id, back ] ], sent
+          assert_equal [ 60, [ -back ] ], [ purchase.credit_batch.reload.paid_back_minutes, taken_off(purchase) ]
+        end
+      end
+    end
+
+    test "switched off, on again and then removed: a lesson the first switch cancelled stays as it was, one booked since goes back" do
+      purchase = buy(at: "2026-11-02 10:00", hours: 3, price_cents: 41_926, expiry_weeks: 6)
+      book("2026-12-18 13:00")
+      travel_to now
+      Admin::AccountSwitches.off(daniel.user, reason: "Asked", by: nina, now: now)
+      travel 5.minutes
+      Admin::AccountSwitches.on(daniel.user, by: nina, now: Time.current)
+      book("2026-12-20 13:00")
+      travel_to t("2026-12-16 09:00")
+      jobs
+      assert_equal 26_810, expired_pay(purchase)
+      remove(daniel.reload, at: Time.current)
+      jobs
+      assert_equal [ [ purchase.intent_id, 13_406 ] ], sent
+      assert_equal 26_810, CoachEarning.where(package_purchase: purchase).sum(:amount_cents)
     end
 
     test "where payments are off nothing was paid, so the credit ends and no money moves" do

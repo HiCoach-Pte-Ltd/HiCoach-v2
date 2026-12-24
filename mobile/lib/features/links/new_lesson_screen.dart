@@ -16,7 +16,7 @@ import '../../core/api/api_error.dart';
 import '../../core/api/send_once.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/models/lesson_card.dart' show LessonStatus;
-import '../../core/models/short_name.dart';
+import '../../core/models/line_names.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/dialogs.dart';
 import '../../core/widgets/empty_state_card.dart';
@@ -28,6 +28,7 @@ import '../../core/widgets/price_advice.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/segmented_control.dart';
 import '../../core/widgets/side_by_side.dart';
+import '../../core/widgets/whole_text.dart';
 import '../chat/chat_controller.dart';
 import '../home/home_controller.dart';
 import '../packages/send_package_form.dart';
@@ -213,6 +214,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
       }, fireImmediately: true);
     }
     _place.addListener(_placeChanged);
+    _place.text.addListener(_placeTyped);
     ref.listenManual(
       sportsProvider,
       (_, next) => _sportsRead(next),
@@ -264,6 +266,11 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
     _runCheck();
   }
 
+  /// "Type the place" doesn't stay beside a typed place.
+  void _placeTyped() {
+    if (_error != null && _place.name.isNotEmpty) setState(() => _error = null);
+  }
+
   /// A place picked, or a picked place typed over, changes the price.
   void _placeChanged() {
     if (_placeForCheck != _checkedPlace) _runCheck();
@@ -283,7 +290,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
   /// Who the messages and labels name: the payer's first name, "the student"
   /// for a new student.
   String get _who {
-    if (_chosen != null) return shortName(_chosen!.name);
+    if (_chosen != null) return firstNameOf(_chosen!.name);
     return 'the student';
   }
 
@@ -847,7 +854,10 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
                 });
                 _studentChanged();
               },
-              child: const Text('Change', semanticsLabel: 'Change student'),
+              child: const HcWholeWords(
+                'Change',
+                semanticsLabel: 'Change student',
+              ),
             ),
           ),
           if (_newStudent)
@@ -881,6 +891,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
     final listLine = found == null
         ? null
         : studentListLine(found: found.length, name: _query.text);
+    final large = HcLayout.largeTextOf(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: HiCoachShape.space8,
@@ -893,11 +904,17 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
             child: TextField(
               controller: _query,
               onChanged: _onQuery,
-              decoration: const InputDecoration(
-                hintText: 'Search your students',
-                // Whole with large text, on a second line.
+              decoration: InputDecoration(
+                hintText: large ? null : 'Search your students',
+                // Whole with large text, on as many lines as it needs.
+                hint: large
+                    ? HcWholeWords(
+                        'Search your students',
+                        style: HiCoachText.bodyText.copyWith(color: c.grey),
+                      )
+                    : null,
                 hintMaxLines: 2,
-                prefixIcon: Icon(Symbols.search_rounded),
+                prefixIcon: const Icon(Symbols.search_rounded),
               ),
             ),
           ),
@@ -1036,7 +1053,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
       HcSegmentedControl(
         segments: [
           const HcSegment('You'),
-          HcSegment(_chosen == null ? 'The student' : _who),
+          HcSegment(_chosen == null ? 'The student' : sentenceCase(_who)),
         ],
         selectedIndex: _courtBooker == 'coach' ? 0 : 1,
         onChanged: (i) =>
@@ -1073,7 +1090,9 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
         textCapitalization: TextCapitalization.sentences,
       ),
       Text(
-        _chosen == null ? 'The student sees this.' : '$_who sees this.',
+        _chosen == null
+            ? 'The student sees this.'
+            : '${sentenceCase(_who)} sees this.',
         style: HiCoachText.caption.copyWith(color: c.grey),
       ),
       HcTextField(
@@ -1159,7 +1178,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
           _chosen == null
               ? 'The student sees the price before they confirm.'
               : check.confirm?.priceNote ??
-                    '$_who sees the price before confirming.',
+                    '${sentenceCase(_who)} sees the price before confirming.',
           style: HiCoachText.caption.copyWith(color: c.grey),
         ),
         if (check.refusal != null)
@@ -1221,12 +1240,12 @@ class _ChoiceTile extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   spacing: 2,
                   children: [
-                    Text(
+                    HcWholeWords(
                       title,
                       style: HiCoachText.bodyStrong.copyWith(color: c.ink),
                     ),
                     if (subtitle != null)
-                      Text(
+                      HcWholeWords(
                         subtitle!,
                         style: HiCoachText.caption.copyWith(color: c.grey),
                       ),

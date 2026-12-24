@@ -33,12 +33,6 @@ module GroupClasses
       ClassMonthShare.of_paid_months.where(id: ids).group("class_months.payer_id").sum(:cents)
     end
 
-    # The same for one student whose report that the coach didn't show up is accepted (NoShows::Answer).
-    def self.give_back_missed(place, now:)
-      share = ClassMonthShare.kept.of_paid_months.where(group_class: place.group_class, class_months: { learner_id: place.learner_id })
-      ClassMonthShare.where(id: share.ids).update_all(status: "back", updated_at: now) if place.monthly
-    end
-
     # A student with a paid month cancels the entire series: they keep their place up to the end of the month they have paid
     # for, and the places after that are given up, each as any place is (LateCancel): one the month
     # doesn't cover is paid for each class, so giving it up late costs. With no month paid for, they
@@ -137,7 +131,7 @@ module GroupClasses
       Notify.record(user: member.payer, kind: "class_month_ending",
                     data: GroupClasses.place_data(place).merge(
                       group_class_series_id: member.group_class_series_id, learner_id: member.learner_id,
-                      coach_name: group_class.coach_profile.user.name, amount_cents: Price.most_cents(group_class),
+                      coach_name: group_class.coach_profile.user.name, amount_cents: Price.most_for(group_class, member.learner_id),
                       hold_on: hold_at&.in_time_zone&.to_date&.iso8601
                     ))
     end
@@ -207,11 +201,10 @@ module GroupClasses
       end
     end
 
-    # A report that the coach didn't show up decides whose the share is.
+    # Any student's report that the coach didn't show up decides whose the share is.
     def no_show_waits
-      GroupClassPlace.confirmed.where(id: NoShowReport.waiting.for_classes.select(:group_class_place_id))
-                     .where("group_class_places.group_class_id = class_month_shares.group_class_id " \
-                            "AND group_class_places.learner_id = class_months.learner_id")
+      GroupClassPlace.where(id: NoShowReport.waiting.for_classes.select(:group_class_place_id))
+                     .where("group_class_places.group_class_id = class_month_shares.group_class_id")
     end
 
     def send_back
