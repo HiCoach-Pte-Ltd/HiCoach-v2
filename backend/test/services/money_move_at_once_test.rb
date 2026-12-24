@@ -57,4 +57,14 @@ class MoneyMoveAtOnceTest < ActiveSupport::TestCase
     assert_equal [ payment.id ], MoneyMove.where(kind: "taken").pluck(:record_id)
     assert_raises(ActiveRecord::RecordNotUnique) { MoneyMove.create!(record_id: payment.id, kind: "taken", cents: 1, moved_at: now) }
   end
+
+  test "a payment's line fails and a part of it is left over: the line that follows is for all of it, not for that part" do
+    taught
+    CardChargesJob.perform_now
+    payment = CardPayment.sole
+    MoneyMove.delete_all
+    LeftOverPayment.record(payment, 1000, LeftOverPayment::OTHER_PLACE)
+    assert_equal [ [ payment.id, payment.charged_cents ] ], MoneyMove.pluck(:record_id, :cents)
+    assert_empty MoneyMove.missing
+  end
 end

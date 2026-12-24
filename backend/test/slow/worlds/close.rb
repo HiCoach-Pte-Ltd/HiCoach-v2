@@ -81,7 +81,9 @@ module Close
     (first..last).select { _1.day == 1 }.each do |month|
       figures = Admin::MonthFigures.new(month, now: now)
       kept = @months&.fetch(month, nil)
-      if kept && kept != figures.to_csv
+      # Said then that it couldn't be used yet, as a line was missing (MoneyMove.missing): it is there now.
+      if kept&.include?("Don't use yet") then puts "MONTH #{month} couldn't be used yet as it ended: #{kept.lines.last.strip}"
+      elsif kept && kept != figures.to_csv
         kept.lines.zip(figures.to_csv.lines).each { |was, is| wrong!("MONTH #{month} changed after it ended: #{was.strip} is now #{is.strip}") if was != is }
       end
       theirs = lines.select { _1.at.in_time_zone.to_date.beginning_of_month == month }

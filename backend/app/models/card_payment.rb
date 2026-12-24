@@ -47,12 +47,15 @@ class CardPayment < ApplicationRecord
   def held? = status == "held"
 
   def keep_money_lines(late: false)
-    if taken_early_at || %w[charged credited].include?(status)
+    if known_taken?
       MoneyMove.took(self, charged_cents || amount_cents, taken_early_at || settled_at || Time.current)
     elsif late && left_over_payment
       MoneyMove.took(self, left_over_payment.amount_cents, left_over_payment.taken_at || left_over_payment.created_at)
     end
   end
+
+  # HiCoach knows that Airwallex took it, by this payment itself and not only by its left-over money.
+  def known_taken? = taken_early_at.present? || %w[charged credited].include?(status)
 
   # A charge asked for this money, and its answer never came: it isn't known yet whether it was taken
   # (Payments::Charge#taken_before?).
