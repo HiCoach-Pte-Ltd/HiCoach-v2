@@ -135,7 +135,7 @@ module Lessons
     end
 
     # The card's part can only be owed as things stand: nothing is held and whoever pays has no card saved. Only a
-    # lesson moved from the old app gets this far without a card (Payments::CardGrace.paid_at_once).
+    # lesson moved from the old app, or one staff made longer, gets this far without a card (Payments::CardGrace.paid_at_once?).
     def no_card?
       Payments.on? && lesson.payer.present? && !hold_placed? && Payments::PlaceHold.card_for(lesson.payer).nil?
     end

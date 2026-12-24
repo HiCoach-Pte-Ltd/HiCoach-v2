@@ -39,6 +39,10 @@ module Payments
 
     def self.no_card?(payer) = payer.moved_from_v1? && PlaceHold.card_for(payer).nil?
 
+    # Whether the lesson's payer is asked for a card: they were moved and have none, or have none for a lesson that staff
+    # made longer than its credit.
+    def self.waits_for_card?(lesson) = PlaceHold.card_for(lesson.payer).nil? && (lesson.payer.moved_from_v1? || !MadeLonger.at(lesson).nil?)
+
     # The lessons still to come that a card pays something for, and whose payer has none. CardHoldsJob asks a moved
     # person about each once its hold is due, if that is within the 2 weeks (never_asked is the rest). One that credit
     # pays for in full isn't here.
@@ -64,7 +68,8 @@ module Payments
                    "AND lessons.starts_at <= v1_imports.created_at + INTERVAL '24 hours')")
     end
 
-    def self.paid_at_once?(lesson) = paid_at_once.exists?(lesson.id)
+    # Whether the lesson goes ahead so: one of those, or one that staff made longer too late to ask for a card first.
+    def self.paid_at_once?(lesson) = paid_at_once.exists?(lesson.id) || MadeLonger.late?(lesson)
 
     # What to ask the payer of such a lesson, for remind. Nil when there is nothing they can do: Airwallex can't be
     # reached just now. The bank's approval is asked for as for any lesson (CardHoldsJob).
@@ -72,20 +77,26 @@ module Payments
       declined = declined_payment(lesson)
       return unless declined || PlaceHold.card_for(lesson.payer).nil?
 
-      { pay_now: true, declined: !declined.nil?, amount_cents: Lessons::Payment.new(lesson, now: now).card_cents }
+      { pay_now: true, declined: !declined.nil?, amount_cents: Lessons::Payment.new(lesson, now: now).card_cents,
+        longer: MadeLonger.at(lesson) && true }.compact
     end
 
-    # The same for a confirmed lesson whose hold is due and wasn't placed: by when it needs the card. Nil for a payer
-    # who has one or wasn't moved.
-    def self.add_by(lesson)
-      { add_by: PlaceHold.deadline(lesson).in_time_zone.iso8601 } if no_card?(lesson.payer)
+    # The same for a confirmed lesson whose hold is due and wasn't placed: by when it needs the card. Nil when nobody is
+    # asked for one. longer: staff made it longer than its credit, which is asked about after the 2 weeks too.
+    def self.add_by(lesson, now)
+      return unless waits_for_card?(lesson)
+
+      by = { add_by: PlaceHold.deadline(lesson).in_time_zone.iso8601 }
+      return by unless MadeLonger.at(lesson)
+
+      { **by, longer: true, amount_cents: Lessons::Payment.new(lesson, now: now).card_cents }
     end
 
-    # By when a booked lesson needs the card its payer, moved from the old app, doesn't have: said on their own pages
+    # By when a booked lesson needs the card its payer doesn't have (waits_for_card?): said on their own pages
     # whether or not a notice has gone yet (Student::LessonPage, CardPage). Nil when nothing cancels it for that: credit
     # pays, it goes ahead whatever the card does (paid_at_once), or the week is sent as a link instead.
     def self.needs_card_by(lesson, now)
-      return unless Payments.on? && lesson.status == "confirmed" && lesson.payer && no_card?(lesson.payer)
+      return unless Payments.on? && lesson.status == "confirmed" && lesson.payer && waits_for_card?(lesson)
       return if paid_at_once?(lesson) || Series::WeekAsLink.for?(lesson) || LostHold.payment_for(lesson) || lesson.card_payments.any?(&:held?)
 
       by = PlaceHold.deadline(lesson)
@@ -108,7 +119,7 @@ module Payments
     def self.remind_if_due(payer, asks, now)
       told = Notification.where(user: payer, kind: KIND).order(:created_at).to_a
       last_told = told.each_with_object({}) { |notice, last| lesson_ids(notice).each { last[_1] = notice.created_at } }
-      asks = asks.select { |lesson, ask| ask[:pay_now] || last_told[lesson.id] || on?(now) }
+      asks = asks.select { |lesson, ask| ask[:pay_now] || ask[:longer] || last_told[lesson.id] || on?(now) }
       return if asks.empty?
 
       tell(payer, asks) if told.empty? || daily?(told.last, now) ||

@@ -63,7 +63,7 @@ class MoneyWatchJob < ApplicationJob
   # updated_at: one accepted or moved in its last day is past its deadline already.
   def not_held?(lesson, now)
     now >= [ Payments::PlaceHold.deadline(lesson), lesson.updated_at ].max + NOT_HELD_AFTER && Payments::PlaceHold.due?(lesson, now) &&
-      (lesson.payer.airwallex_customer_id || lesson.payer.moved_from_v1?) && !Payments::CardGrace.paid_at_once?(lesson) &&
+      !Payments::PlaceHold.left_alone?(lesson) && !Payments::CardGrace.paid_at_once?(lesson) &&
       !LostHold.payment_for(lesson) && !Identity::Access.refused?(lesson.payer)
   end
 

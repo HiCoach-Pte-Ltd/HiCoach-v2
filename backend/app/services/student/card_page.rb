@@ -129,12 +129,12 @@ module Student
       { title: "Your card has expired", line: "Add a new one, or #{risk}.", button: "Change your card" } if risk
     end
 
-    # The same for someone moved from the old app who has no card here and a lesson booked that is cancelled without
+    # The same for someone who has no card here, moved from the old app or not, and a lesson booked that is cancelled without
     # one: the soonest, and by when (Payments::CardGrace). Their pages said "Booked" and nothing else until the lesson was
     # gone. Recommended: Claude's choice, 24 Dec 2026.
     # shortcut: reads their booked lessons one by one until two need a card; a login has a few weeks of them.
     def self.missing_on_home(user, now:)
-      return unless Payments.on? && Payments::CardGrace.no_card?(user)
+      return unless Payments.on? && Payments::PlaceHold.card_for(user).nil?
 
       first, later = Lesson.where(payer: user, status: "confirmed").where("starts_at > ?", now).order(:starts_at)
                            .includes(:payer, :learner, coach_profile: :user).lazy
