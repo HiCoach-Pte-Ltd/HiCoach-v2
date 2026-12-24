@@ -184,6 +184,10 @@ module GroupClasses
     end
     private :late_week_line
 
+    # Money taken early for a place this account gave up: "The S$80 already taken from your card goes back to it." Once
+    # the class is cancelled, intro says it.
+    def money_back_line = (Payments::PlaceMoneyBack.line(given_up, @user) if @user && state != :cancelled)
+
     # What this account pays for places cancelled late: "You cancelled after free cancellation ended,
     # so you pay S$50 for your place. If someone else takes it, you pay nothing." ("Lisa pays ..."
     # when the other parent pays.)
@@ -199,10 +203,6 @@ module GroupClasses
         @group_class.to_come?(@now) ? "#{line} If someone else takes it, #{pays} nothing." : line
       end
     end
-
-    # Money taken early for a place this account gave up: "The S$80 already taken from your card goes back to it." Once
-    # the class is cancelled, intro says it.
-    def money_back_line = (Payments::PlaceMoneyBack.line(given_up, @user) if @user && state != :cancelled)
 
     # What weather stopping the class partway means for this account's places, or nil. Not for one the coach didn't
     # show up for: nothing is paid for it.
