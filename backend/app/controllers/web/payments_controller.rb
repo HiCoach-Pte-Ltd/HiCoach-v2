@@ -81,7 +81,10 @@ module Web
       end
       return if @approval&.allowed?
 
-      action_name == "show" ? not_yours("payment") : head(:not_found)
+      return not_yours("payment") if action_name == "show"
+
+      closed = @approval.closed_line if @approval && lesson?
+      closed ? render(json: { error: closed }, status: :unprocessable_entity) : head(:not_found)
     end
 
     # Where the student goes afterwards when the page wasn't told: their card for an unpaid lesson,

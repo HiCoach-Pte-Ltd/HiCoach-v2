@@ -60,6 +60,19 @@ module Payments
     # Whether this login pays for the lesson, or may confirm its lesson link.
     def allowed? = !@user.nil? && (mine? || !link.nil?)
 
+    # For someone who was paying to accept a lesson link when it closed, most often because somebody else accepted it while
+    # they were at their bank: trying again can't help. With what became of money their bank took instead of holding it.
+    # nil for anyone else: the payment isn't there for them.
+    def closed_line
+      return if @user.nil? || allowed? || !(@lesson.lesson_link || @lesson.recurring_series&.lesson_link)
+
+      theirs = @lesson.card_payments.where(payer: @user).order(:created_at).to_a
+      return if theirs.empty?
+
+      credited = theirs.reverse.find { _1.status == "credited" }
+      [ Copy.refusal("link_closed"), (TakenEarly.came_back_line(credited) if credited) ].compact.join(" ")
+    end
+
     def reason
       return @reason if defined?(@reason)
 
