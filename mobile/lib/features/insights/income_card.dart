@@ -89,8 +89,7 @@ class _IncomeCardState extends ConsumerState<IncomeCard> {
   ) async {
     if (_saving != null) return;
     setState(() => _saving = kind);
-    final box = button.findRenderObject()! as RenderBox;
-    final origin = box.localToGlobal(Offset.zero) & box.size;
+    final origin = placeOf(button);
     try {
       final bytes = await ref
           .read(apiClientProvider)

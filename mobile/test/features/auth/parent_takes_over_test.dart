@@ -57,6 +57,15 @@ FilledButton _continue(WidgetTester t) =>
     t.widget<FilledButton>(find.widgetWithText(FilledButton, 'Continue'));
 
 void main() {
+  // The coach's menu, with Wallet and New lesson, stood beside it.
+  testWidgets('there is no menu beside it on a computer', (t) async {
+    await _open(t, _app());
+    t.view.physicalSize = const Size(1280, 900);
+    await t.pumpAndSettle();
+    expect(find.text("This becomes a parent's account"), findsOneWidget);
+    expect(find.byKey(const ValueKey('side-menu-0')), findsNothing);
+  });
+
   testWidgets('a parent takes the login over before anything else is asked', (
     t,
   ) async {
