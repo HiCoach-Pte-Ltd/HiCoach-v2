@@ -25,7 +25,7 @@ module Payments
     def self.last_try(group_class) = [ super, group_class.night_check_at - BEFORE_NIGHT_CHECK ].min
 
     # amount_cents: the real price, when the class is over and its price is known.
-    def initialize(place, now:, amount_cents: GroupClasses::Price.most_cents(place.group_class))
+    def initialize(place, now:, amount_cents: GroupClasses::Price.most_for(place.group_class, place.learner_id))
       super(place, now: now, payer: place.payer)
       @amount_cents = amount_cents
     end
