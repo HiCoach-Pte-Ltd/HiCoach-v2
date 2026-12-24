@@ -599,6 +599,7 @@ What the app's Account tab shows (piece A9; drawing `design/student/project/Acco
 
 - `name`: "Lisa Moh".
 - `card`: `label` "Your card", `line` (the login's saved card, "Visa ending 4242"; `null` before one is saved), `api_path` (`/api/v1/student/card`, which the app's own card screen reads) and, for the app opened in a browser, where Airwallex's card screen can't be shown, `browser_line` ("The app can't open the card form in a browser. Add or change your card on hicoach.app.") and `web_url` (hicoach.app's card page). `null` while payments are off on the server (no Airwallex keys): leave the row out.
+- `payments`: `label` "Payments", `line` `null` and `api_path` (`/api/v1/student/payments`). `null` while payments are off on the server: leave the row out.
 - `children`: `label` "Your children", `line` (the names, "Chloe" or "Chloe and Ethan"; `null` with none), `count`, and `children` (`id`, `name`, `age_line` "9 this year" or "Birth year not given yet", as "Your children" says it beside the name).
 - `holidays`: `label` "Holidays", `line` (the next holiday's dates as hicoach.app's holidays page writes them, "Sat 19 Dec – Sat 2 Jan", or "No holidays set"), `api_path` (`/api/v1/student/holidays`, which the app's own Holidays screen reads) and `web_url`, hicoach.app's holidays page. Since the app's holiday screens (12 Dec 2026) the app no longer reads `web_url`; it is still sent for older app builds.
 - `google_calendar`: `label` "Google Calendar", `state` (`connected`, `access_lost` or `not_connected`), `line` ("Connected to lisa.moh@gmail.com", "Access lost. Connect again", "Not connected"), `calendar_label` ("Google Calendar connected", "Apple Calendar connected", or `null` with nothing connected or a Google Calendar that lost its access), `api_path` (`/api/v1/student/calendar`, which the app's own Google Calendar screen reads) and `web_url`, hicoach.app's calendar page, still sent for app builds from before the app's screen. With Apple Calendar on, `state` is `connected` and `line` "Apple Calendar connected". `null` while Google Calendar is switched off on the server and Apple Calendar isn't on: leave the row out, except on an iPhone, where the app shows the row named by the calendar screen's `apple.row_label` with `calendar_label` as its line (no line with `null`).
@@ -615,6 +616,16 @@ A student or parent closing their own account (`Identity::CloseAccount`, with th
 `own_events` is `null`, or, with Apple Calendar on for the login, `{"line", "on_this_iphone"}`: `line` is "Any events you added to the HiCoach calendar yourself are deleted too.", to show after `does.lines`. With `on_this_iphone` (turned on in this request's sign-in) the app asks the phone first and leaves the line out when the HiCoach calendar holds no events the person added; otherwise it always shows it. It is the same on the coach's screen.
 
 `POST` `{"confirm": "CLOSE"}` closes the account: `200` `{"notice": "Your HiCoach account is closed."}` (as `examples/coach_account_closure_closed.json`), `422 close_word` or `409 close_outstanding`, as for a coach. Closing cancels free what was still waiting (requests, lesson and package links sent to the person, waiting-list places), stops packages renewing, removes the saved card at Airwallex and deletes the password, sign-in tokens, device tokens and calendar connections. Lessons, payment records, chats, reviews and children's profiles stay.
+
+### Payments: GET /api/v1/student/payments
+
+What the login paid and what came back, as hicoach.app/account/payments has it (`Student::PaymentHistory`), for matching a card statement: each payment is on the day the money moved. Show every word as given. Signed out is `401`.
+
+`?year=2025` asks for a year; without it, or for a year with nothing in it, the newest year with something is answered. `200` with (example: `examples/student_payments.json`):
+
+- `title`, `payer_line` ("Paid by Lisa Moh"), `hint`, `none_line` (with nothing paid yet, else `null`), `old_app_line` (for someone who paid for lessons in the old app, else `null`), `print_line` (`null` with nothing paid yet).
+- `year` (`null` with nothing paid yet) and `other_years`, the others with something in them, newest first.
+- `months`, newest first: `name`, `total_line` ("Total S$1,209.50", what was paid less what came back), `ways_line` ("S$80 by card, S$750 by PayNow, S$85 paid directly"; `null` when all of it was by card), and `payments`, newest first: `day`, `title`, `who` (the child, or the login's own first name; `null` for a package), `lines` and `amount` ("S$80", "-S$40.50" for money that came back, "S$0" for credit).
 
 ### Your card: /api/v1/student/card
 
