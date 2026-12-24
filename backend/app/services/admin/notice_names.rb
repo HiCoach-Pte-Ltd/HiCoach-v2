@@ -105,6 +105,7 @@ module Admin
       "payout_failed" => "Withdrawal not paid",
       "payout_held" => "Withdrawal on hold",
       "payout_released" => "Withdrawal no longer on hold",
+      "bank_account_changed" => "Bank account changed",
       "fee_change" => "HiCoach's fee changes",
       "fee_change_cancelled" => "HiCoach's fee isn't changing",
       # Packages and credit.

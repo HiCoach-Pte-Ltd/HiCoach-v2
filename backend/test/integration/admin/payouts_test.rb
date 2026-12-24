@@ -321,12 +321,19 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
           "Send again now", "Approve and send S$1,399.56 in 1 payout", "hasn&#39;t changed their bank account since" ].each { assert_includes body, _1.sub("&#39;", "'") }
       end
 
-      # The coach puts their bank account right, and staff send it again.
+      # The coach puts their bank account right. It waits for the first Sunday of the new one, and then staff send it again.
       travel_to t("2026-12-13 11:00") do
-        old_account = daniel.bank_accounts.current.sole
         put "/api/v1/coach/bank_account", params: { bank: "uob", account_number: "1234567890", account_name: "Daniel Reyes" },
                                           headers: auth(:daniel), as: :json
         assert_response :ok
+        body = page
+        assert_includes body, "Waits: new bank account, since Sun 13 Dec. It can be sent from Sun 20 Dec"
+        assert_not_includes body, "Send again now"
+        assert_select "form[action='#{approve_admin_payouts_path}']", 0
+      end
+
+      travel_to t("2026-12-20 11:00") do
+        old_account = CoachBankAccount.new(id: SecureRandom.uuid)
         # It asks first, with the amount and the account, and sends only the amount it asked about.
         assert_not_includes page, "changed their bank account since"
         again = css_select("form[action='#{send_again_admin_payout_path(withdrawal)}']").sole

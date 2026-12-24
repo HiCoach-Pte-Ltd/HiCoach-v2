@@ -116,6 +116,13 @@ module Push
         [ "Withdrawal paid", "#{paid}.", "/wallet" ]
       end
 
+      # The first payout to it waits until that Sunday (CoachBankAccount.pays_from).
+      def bank_account_changed
+        [ "Your bank account was changed",
+          "Your next payout goes to your #{@data.fetch('bank_account')} on #{Copy.day(Date.iso8601(@data.fetch('pays_from')))}. " \
+          "Wasn't you? Write to #{Emails::HELP}.", "/wallet" ]
+      end
+
       def payout_failed
         cents = @data.fetch("amount_cents")
         less = @data["less_cents"].to_i
