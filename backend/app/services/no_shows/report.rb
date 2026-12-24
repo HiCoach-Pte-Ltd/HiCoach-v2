@@ -35,6 +35,16 @@ module NoShows
     def self.settled?(subject) = subject.is_a?(Lesson) && (subject.disagreement || subject.credit_refund).present?
     private_class_method :weather?, :missed?, :settled?
 
+    # The places in the same class that a report about this one counts for too: those of the same login that have no
+    # report of their own, and whose money isn't taken yet. That login has no button for them while the report waits
+    # (GroupClasses::Page#no_show_buttons).
+    def self.also_for(place, user)
+      Family.places(user).confirmed.where(group_class_id: place.group_class_id).where.not(id: place.id)
+            .where.not(id: NoShowReport.where.not(status: "withdrawn").for_classes.select(:group_class_place_id))
+            .where.not(id: CardPayment.where(status: "charged").where.not(group_class_place_id: nil).select(:group_class_place_id))
+            .includes(:learner).sort_by { [ _1.learner.name, _1.id ] }
+    end
+
     def initialize(user, subject, now:)
       @user = user
       @subject = subject

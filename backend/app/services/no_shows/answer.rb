@@ -9,7 +9,8 @@ module NoShows
   # In a group class one student's report is enough: agreed, or left unanswered, nobody pays for the class
   # (GroupClass#missed_by_coach?), what a paid month paid for it goes back to the card
   # (GroupClasses::Subscriptions.give_back), the other students' waiting reports are settled the same way, and
-  # everyone in it, and who cancelled late, is told. Said no, that report alone is answered.
+  # everyone in it, and who cancelled late, is told. Said no, that report is answered, for the reporter's other children in
+  # the class too (Report.also_for): each place can then be disagreed about. Another student's report still waits.
   # A lesson cancelled another way while the report waited is left as it is: the report closes and no
   # one is told.
   #
@@ -39,7 +40,7 @@ module NoShows
         elsif @agree
           lesson? ? cancel(report) : miss_class
           answer(report, "accepted", places: lesson? ? [ @subject ] : @subject.group_class.places.paid_for.includes(:learner, :payer))
-        else answer(report, "declined", places: [ @subject ])
+        else answer(report, "declined", places: [ @subject, *also_declined(report) ])
         end
         report
       end
@@ -64,6 +65,16 @@ module NoShows
                   .update_all(status: "accepted", answered_at: @now, answered_by_id: @by&.id, updated_at: @now)
       # Nobody pays, so weather changes nothing: a student's report of it isn't asked about any more, or accepted later.
       StudentWeatherReport.waiting.where(group_class_place: @subject.group_class.places).update_all(status: "closed", answered_at: @now, updated_at: @now)
+    end
+
+    # The places the report counts for too, each with the same report and answer.
+    def also_declined(report)
+      return [] if lesson?
+
+      Report.also_for(@subject, report.reported_by).each do |place|
+        NoShowReport.about(place).first_or_initialize.update!(reported_by: report.reported_by, reported_at: report.reported_at, status: "declined",
+                                                              answered_at: @now, answered_by: @by)
+      end
     end
 
     # places: whose families are told, or the lesson.

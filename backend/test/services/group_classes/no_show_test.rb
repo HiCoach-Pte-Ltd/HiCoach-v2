@@ -373,6 +373,46 @@ class GroupClasses::NoShowTest < ActiveSupport::TestCase
     end
   end
 
+  test "siblings: 'I was there' to the report for one child counts for the other, so each place can be disagreed about" do
+    with_payments do
+      everyone_joins
+      travel_to(now) { GroupClasses::Join.new(@class, lisa, now: now, child_names: [ "Ethan" ], child_birth_years: [ "2016" ]).call }
+      ethan = @class.places.joins(:learner).find_by!(learners: { name: "Ethan" })
+      assert_includes Student::ClassNoShowPage.new(place, lisa).intro_lines, "This report counts for Ethan's place too."
+      report
+      report(place(:priya), by: users(:priya), clock: "08:15")
+      # After the class, when Lisa can't report Ethan's any more.
+      answer(false, clock: "09:30")
+      assert_equal %w[declined declined waiting], [ place, ethan, place(:priya) ].map { _1.reload.no_show_report.status }
+      assert_equal [ lisa.id, place.no_show_report.reported_at, daniel.id ], ethan.no_show_report.then { [ _1.reported_by_id, _1.reported_at, _1.answered_by_id ] }
+      assert_nil place(:marcus).no_show_report
+      assert_equal %w[Chloe's Ethan's].map { "Daniel says Beginners' clinic on Wed 16 Dec, 8:00 am went ahead, so #{_1} place is charged in full. If you disagree, you can report it for 48 hours after the class." },
+                   words("no_show_declined").map(&:last).sort
+      answer(false, place(:priya), clock: "09:31")
+      run_job(at("09:35"))
+      assert_equal [ "Report for Chloe", "Report for Ethan" ], GroupClasses::Page.new(@class.reload, lisa, now: at("09:40")).disagree_buttons.map(&:label).sort
+      travel_to(at("09:41")) { Disagreements::Write.new(ethan.reload, user: lisa, side: "student", text: "Nobody came.", now: at("09:41")).call }
+      assert_equal ethan, Disagreement.sole.subject
+    end
+  end
+
+  test "siblings: a report counts for no place that has its own report or whose money is taken, and one child has no such line" do
+    with_payments do
+      everyone_joins
+      assert_empty Student::ClassNoShowPage.new(place, lisa).intro_lines.grep(/counts for/)
+      travel_to(now) { GroupClasses::Join.new(@class, lisa, now: now, child_names: [ "Ethan" ], child_birth_years: [ "2016" ]).call }
+      ethan = @class.places.joins(:learner).find_by!(learners: { name: "Ethan" })
+      also = -> { NoShows::Report.also_for(place, lisa) }
+      assert_equal [ ethan ], also.call
+      own = NoShowReport.create!(group_class_place: ethan, reported_by: lisa, reported_at: at("08:11"), status: "waiting")
+      assert_empty also.call
+      own.update!(status: "withdrawn")
+      assert_equal [ ethan ], also.call
+      ethan.card_payments.sole.update!(status: "charged", charged_cents: 5000)
+      assert_empty also.call
+    end
+  end
+
   test "siblings: the other parent's report doesn't take the button away, as they may take it back too late to report" do
     with_payments do
       everyone_joins

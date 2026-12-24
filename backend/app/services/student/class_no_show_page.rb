@@ -28,13 +28,19 @@ module Student
       went_ahead = @words.if_went_ahead(@user)
       [ "#{coach_first_name} is asked whether this is right, and can answer until #{answer_by_words}. If #{coach_first_name} " \
         "agrees or doesn't answer, #{@words.nothing_charged(@user)}#{', and nobody else in the class pays either' if @place.group_class.joined > 1}.",
-        ("If #{coach_first_name} says the class went ahead, #{went_ahead}." if went_ahead),
+        ("If #{coach_first_name} says the class went ahead, #{went_ahead}." if went_ahead), also_line,
         "If #{coach_first_name} turns out to be late, you can take this back." ].compact
     end
 
     def keep_label = "Back to the class"
 
     private
+
+    # "This report counts for Noah's place too."
+    def also_line
+      others = NoShows::Report.also_for(@place, @user).map { _1.learner.user_id == @user.id ? "your own" : "#{Copy.first_name(_1.learner.name)}'s" }
+      "This report counts for #{others.to_sentence} place#{"s" if others.many?} too." if others.any?
+    end
 
     def answer_by_words = NoShowReport.new(group_class_place: @place).answer_by_words
   end
