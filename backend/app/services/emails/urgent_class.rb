@@ -2,7 +2,7 @@ module Emails
   # The emailed reminders about a student's place in a group class (Urgent says who gets them).
   class UrgentClass
     KINDS = %w[class_needs_approval class_place_lost class_unpaid class_place_given class_place_missed
-               class_place_open class_month_unpaid class_month_lost].freeze
+               class_place_open class_every_week_open class_month_unpaid class_month_lost].freeze
 
     # The place it is about, or the month of a weekly class (ClassMonth); or the place in line, for
     # someone the waiting list passed over or told of a place. Each names who learns and pays.
@@ -23,6 +23,7 @@ module Emails
       when "class_month_unpaid" then !place&.open?
       when "class_place_open"
         place&.status != "waiting" || !to_come?(place.group_class, now) || place.group_class.joined >= place.group_class.capacity
+      when "class_every_week_open" then place.nil? || GroupClasses::WaitingList.spaces_every_week(place.group_class.group_class_series) < 1
       else false
       end
     end
@@ -46,6 +47,7 @@ module Emails
       when "class_place_given" then place_given
       when "class_place_missed" then place_missed
       when "class_place_open" then place_open
+      when "class_every_week_open" then every_week_open
       when "class_month_unpaid" then month_unpaid
       when "class_month_lost" then month_lost
       end
@@ -154,6 +156,15 @@ module Emails
     def place_open
       Message.new(subject: "A place is free in the class on #{day}",
                   lines: [ "A place is free in #{title} on #{day_time}.",
+                           "It isn't kept for you: the first to join the class gets it." ],
+                  button: "See the class", url: WebAddress.url("g/#{@class.shared_code}"))
+    end
+
+    # To someone who waited for one week of a weekly class and got none (GroupClasses::WaitedInVain).
+    def every_week_open
+      title = "#{@data.fetch('title')} with #{coach}"
+      Message.new(subject: "A place is free in #{title}",
+                  lines: [ "A place is free in #{title} every #{@class.group_class_series.weekday_name}, from #{day_time}.",
                            "It isn't kept for you: the first to join the class gets it." ],
                   button: "See the class", url: WebAddress.url("g/#{@class.shared_code}"))
     end
