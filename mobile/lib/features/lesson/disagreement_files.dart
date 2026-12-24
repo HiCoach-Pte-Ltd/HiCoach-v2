@@ -14,6 +14,8 @@ import '../../core/media/bucket_upload.dart';
 import '../../core/media/media_picker.dart';
 import '../../core/models/json_fields.dart';
 import '../../core/sharing/sharing.dart';
+import '../../core/widgets/side_by_side.dart';
+import '../../core/widgets/whole_text.dart';
 import 'lesson_details.dart';
 
 /// A file that has arrived and waits to be sent with the form.
@@ -212,19 +214,21 @@ class _AddFilesFieldState extends ConsumerState<AddFilesField> {
             ),
           ),
         if (!full)
-          Row(
+          HcSideBySide(
             spacing: HiCoachShape.space8,
             children: [
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: open ? _addPhoto : null,
-                  child: const Text('Add a photo'),
+              OutlinedButton(
+                onPressed: open ? _addPhoto : null,
+                child: const HcWholeWords(
+                  'Add a photo',
+                  textAlign: TextAlign.center,
                 ),
               ),
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: open ? _addPdf : null,
-                  child: const Text('Add a PDF'),
+              OutlinedButton(
+                onPressed: open ? _addPdf : null,
+                child: const HcWholeWords(
+                  'Add a PDF',
+                  textAlign: TextAlign.center,
                 ),
               ),
             ],
