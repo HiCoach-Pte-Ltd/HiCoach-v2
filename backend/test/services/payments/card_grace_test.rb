@@ -551,6 +551,27 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
     end
   end
 
+  test "the coach isn't told to remind them about a lesson that lost its hold: they choose whether to teach it" do
+    give_card(sarah)
+    booked
+    with_payments do
+      later = lesson_on(18)
+      run_at(t("2026-12-12 10:00"))
+      hold = booked.card_payments.sole
+      assert hold.held?
+      sarah.payment_cards.sole.update!(status: "disabled")
+      later.card_payments.destroy_all
+      # Lost after the deadline, so nothing cancels the lesson for the card any more.
+      hold.update!(status: "released", settled_at: t("2026-12-14 10:05"))
+      [ "2026-12-14 10:10", "2026-12-15 08:00" ].each { run_at(t(_1)) }
+
+      assert_equal [ "confirmed", true ], [ booked.reload.status, booked.lost_hold.waiting? ]
+      lessons = [ booked, later.reload ]
+      assert_equal Set[later.id], Payments::CardGrace.missing_ids(lessons, now: t("2026-12-15 08:05"))
+      assert_not card_missing?(t("2026-12-15 08:05"))
+    end
+  end
+
   test "a card that stopped has its own notice, and the reminders carry on from the next day" do
     give_card(sarah)
     booked

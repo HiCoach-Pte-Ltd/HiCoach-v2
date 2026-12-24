@@ -192,6 +192,7 @@ module Payments
     # The ids among these lessons the coach sees "card missing" on: confirmed and not started, a card pays something for
     # it (credit that came since can pay for all of it), and the payer still has no card and was told about the lesson,
     # or was told about another and will be about this one at the next 10 am.
+    # Not a lesson that lost its hold: it stays on unless the coach calls it off (LostHold).
     # One query for the reminders; only the lessons of somebody who was told are read further.
     def self.missing_ids(lessons, now:)
       upcoming = lessons.select { _1.status == "confirmed" && _1.starts_at > now && _1.payer_id }
@@ -201,7 +202,7 @@ module Payments
       upcoming.select do |lesson|
         notices = told[lesson.payer_id] or next
         waits_for_card?(lesson) && Lessons::Payment.new(lesson, now: now).card_cents.positive? &&
-          (notices.any? { lesson_ids(_1).include?(lesson.id) } || PlaceHold.due?(lesson, now))
+          (notices.any? { lesson_ids(_1).include?(lesson.id) } || PlaceHold.due?(lesson, now)) && LostHold.payment_for(lesson).nil?
       end.to_set(&:id)
     end
   end
