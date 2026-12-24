@@ -253,6 +253,8 @@ class GroupClasses::LateCancelTest < ActiveSupport::TestCase
       fake.decline_with = "issuer_declined"
       run_job(t("2026-12-16 09:00"))
       assert_equal 5000, place.reload.unpaid_charge.amount_cents
+      assert_equal "Priya cancelled late and pays S$50. Not paid yet. You chose that Priya doesn't count towards the class size.",
+                   listed(group_class, at: t("2026-12-16 09:00")).sole[:line]
     end
   end
 

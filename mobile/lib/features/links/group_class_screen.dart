@@ -561,7 +561,8 @@ class _StudentList extends StatelessWidget {
 /// "Chloe", with "Lisa Moh pays" under it when a parent pays, and "Pays
 /// monthly" or "Lisa Moh pays monthly" for someone whose month, paid before
 /// monthly payments were taken out, covers this class. On the waiting list,
-/// "Joins automatically" or "Asked to be told".
+/// "Joins automatically" or "Asked to be told". "Not paid yet" stands beside the
+/// name of someone whose place is still owed for.
 class _StudentRow extends StatelessWidget {
   const _StudentRow({required this.student, required this.first});
 
@@ -585,10 +586,22 @@ class _StudentRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 2,
         children: [
-          Text(
-            student.label,
-            style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-          ),
+          if (student.unpaidLine case final line?)
+            HcLabelAndValue(
+              label: Text(
+                student.label,
+                style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+              ),
+              value: Text(
+                line,
+                style: HiCoachText.label.copyWith(color: c.grey),
+              ),
+            )
+          else
+            Text(
+              student.label,
+              style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+            ),
           if (payer != null || student.paysMonthly)
             Text(
               '${payer == null ? 'Pays' : '$payer pays'}'

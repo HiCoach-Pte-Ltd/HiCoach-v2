@@ -112,6 +112,7 @@ class ClassStudent {
     required this.payerName,
     this.learnerAge,
     this.paysMonthly = false,
+    this.unpaidLine,
     this.wayLine,
   });
 
@@ -127,6 +128,10 @@ class ClassStudent {
   /// class.
   final bool paysMonthly;
 
+  /// "Not paid yet" while the card was refused and the place is owed for;
+  /// else null.
+  final String? unpaidLine;
+
   /// On the waiting list, what they picked: "Joins automatically" or "Asked to
   /// be told". Null for someone in the class.
   final String? wayLine;
@@ -139,6 +144,9 @@ class ClassStudent {
         ? jsonOptString(j, 'learner_age')
         : null,
     paysMonthly: j.containsKey('pays_monthly') && jsonBool(j, 'pays_monthly'),
+    unpaidLine: j.containsKey('unpaid_line')
+        ? jsonOptString(j, 'unpaid_line')
+        : null,
     wayLine: j.containsKey('way_line') ? jsonOptString(j, 'way_line') : null,
   );
 
