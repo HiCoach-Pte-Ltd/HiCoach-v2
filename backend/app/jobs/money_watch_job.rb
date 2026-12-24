@@ -66,12 +66,12 @@ class MoneyWatchJob < ApplicationJob
   end
 
   def tell_of_lessons_not_paid_for(now)
-    JobRun.untold("not_paid_for", Payments::WithoutCard.lessons(now: now)).each do |lesson|
+    JobRun.untold(Payments::WithoutCard::TOLD, Payments::WithoutCard.lessons(now: now)).each do |lesson|
       what = lesson.status == "cancelled" ? "was cancelled late" : "went ahead"
       Rails.error.report(LessonNotPaidFor.new("Lesson #{lesson.id} #{what} while the cards were stopped, and its payer has no card"), handled: true,
                          context: { what_it_means: "Nothing was charged, nothing is owed for it and the coach isn't paid. " \
                                                    "Open the lesson in the panel and decide by hand what to do about it" })
-      JobRun.told!("not_paid_for", [ lesson ])
+      JobRun.told!(Payments::WithoutCard::TOLD, [ lesson ])
     end
   end
 
