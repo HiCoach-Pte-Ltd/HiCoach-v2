@@ -174,7 +174,8 @@ module Payments
       raise Unavailable, "a list that can't be read" unless items.is_a?(Array)
       raise Unavailable, "more than is read at once" if items.size >= 1000
 
-      items.map { _1.fetch("id") }
+      # nil for one without an id, so that the others are still heard of.
+      items.map { _1["id"].presence if _1.is_a?(Hash) }
     end
 
     # Saves a coach's Singapore bank account with Airwallex as someone to pay out to, by instant

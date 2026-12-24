@@ -215,6 +215,27 @@ class DisputesJobTest < ActiveSupport::TestCase
     assert_equal [ "dst_1" ], reports.sole.context[:disputes]
   end
 
+  test "a dispute without an id in the list: the others are still recorded, and staff hear of it and of one refused for the same day" do
+    at_the_bank("dst_2", "CHARGEBACK", "REQUIRES_RESPONSE")
+    real = @bank.method(:dispute)
+    refusal = ->(id) { id == "dst_1" ? raise(Payments::Unavailable.new("Airwallex answered 404 (not_found)", code: "not_found", status: 404)) : real.call(id) }
+    reports = capture_error_reports do
+      @bank.stub(:disputes_changed_since, [ nil, "dst_2" ]) { @bank.stub(:dispute, refusal) { hourly(t("2026-12-12 09:39"), 30).each { |at| ask_at(at) } } }
+    end
+    assert_equal "CHARGEBACK", CardDispute.find_by!(airwallex_id: "dst_2").stage
+    assert_equal "HiCoach can't read Airwallex's list of disputes: a dispute in it has no id. " \
+                 "Airwallex refuses to say how 1 dispute stands: Airwallex answered 404 (not_found)", reports.sole.error.message
+  end
+
+  # The email of a line can fail to come: staff get one an hour at most, for all lines together (docs/deploy/live.md).
+  test "while it lasts, staff are told again after a week" do
+    from = t("2026-12-12 09:39")
+    every_6_hours = Array.new(4 * 16) { from + (_1 * 6).hours }
+    assert_equal 3, told_at(*every_6_hours).size
+    ask_at(from + 16.days)
+    assert_equal 3, told_of_the_list_at(*every_6_hours.map { _1 + 17.days }).size
+  end
+
   test "a list Airwallex can't be reached for isn't refused" do
     assert_empty told_of_the_list_at(*hourly(t("2026-12-12 09:39"), 30), refusal: Payments::OutOfReach.new("Net::ReadTimeout"))
   end
