@@ -107,11 +107,12 @@ class AdminGroupClassPagesTest < ActionDispatch::IntegrationTest
 
       place = group_class.places.find_by!(learner: learners(:priya))
       travel_to(starts + 15.minutes) { NoShows::Report.new(users(:priya), place, now: Time.current).call }
+      # Agreed, the coach didn't show up, so nobody in the class pays.
       travel_to(starts + 20.minutes) { NoShows::Answer.new(place, agree: true, now: Time.current, by: users(:daniel)).call }
       travel_to(starts + 1.hour) { ClassPaymentsJob.perform_now }
       assert_equal "Ended", state.(starts + 1.hour)
       open_page(group_class, at: starts + 1.hour)
-      assert_equal [ /Charged to the card: S\$50/, /\ANot charged: the coach didn't show up\z/, /Charged to the card: S\$50/ ].zip(rows("places").map(&:last)).map { _1.match?(_2) },
+      assert_equal [ /\ANot charged: the coach didn't show up\z/ ].cycle(3).zip(rows("places").map(&:last)).map { _1.match?(_2) },
                    [ true ] * 3
 
       group_class.update_columns(weather_stopped_at: starts + 30.minutes, weather_played_minutes: 30)
