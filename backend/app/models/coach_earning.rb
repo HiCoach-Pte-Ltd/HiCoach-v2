@@ -20,9 +20,11 @@ class CoachEarning < ApplicationRecord
 
   # When an earning counts, for the monthly figures and the yearly statement (Joshua, 23 Dec 2026): money taken as a
   # lesson or class ended (at_end?) counts from its start, so 11:00 pm to midnight on 31 December is December's, though
-  # the card is charged after midnight. Everything else counts when it happened: a cancellation's charge (by card, or
-  # with credit), a refund, a disputed payment, package money, and a lesson paid more than a day after it ended (an
-  # unpaid one, or one HiCoach decided about later). What is paid, and when, never follows from it.
+  # the card is charged after midnight. Money that comes within a day of what brought it counts then too (M173): a
+  # cancellation's charge (by card, or with credit) when the lesson or class was cancelled, and credit that ended unused
+  # on its last day. Everything else counts when it is paid: a refund, a disputed payment, a package paid upfront, and
+  # what is paid more than a day later (an unpaid lesson, or one HiCoach decided about later). What is paid, and when,
+  # never follows from it. happened_at says the same of one earning.
   # It reads the lesson and the class, so ask for them with it (counted_in, with_occasion).
   COUNTS_AT = Arel.sql(<<~SQL.squish)
     CASE
@@ -31,15 +33,26 @@ class CoachEarning < ApplicationRecord
         AND coach_earnings.earned_at < lessons.ends_at + interval '1 day' THEN lessons.starts_at
       WHEN (coach_earnings.source = 'class_month' OR (coach_earnings.source = 'class_charge' AND group_classes.status = 'open'))
         AND coach_earnings.earned_at < group_classes.ends_at + interval '1 day' THEN group_classes.starts_at
+      WHEN lessons.status = 'cancelled' AND coach_earnings.source IN ('cancellation_charge', 'package_credit_used', 'promo_code', 'promo_code_returned')
+        AND coach_earnings.earned_at < cancellations.cancelled_at + interval '1 day' THEN cancellations.cancelled_at
+      WHEN coach_earnings.source = 'class_charge' AND group_classes.status = 'cancelled'
+        AND coach_earnings.earned_at < group_classes.cancelled_at + interval '1 day' THEN group_classes.cancelled_at
+      WHEN coach_earnings.source = 'package_credit_expired' THEN
+        COALESCE((SELECT credit_batches.expires_on::timestamp AT TIME ZONE 'Asia/Singapore' AT TIME ZONE 'UTC' FROM credit_batches
+                  WHERE credit_batches.package_purchase_id = coach_earnings.package_purchase_id
+                    AND coach_earnings.earned_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Singapore' >= credit_batches.expires_on + interval '1 day'
+                    AND coach_earnings.earned_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Singapore' < credit_batches.expires_on + interval '2 days'
+                  LIMIT 1), coach_earnings.earned_at)
       ELSE coach_earnings.earned_at
     END
   SQL
   # The same in Singapore, for date_trunc.
   COUNTS_AT_LOCAL = "(#{COUNTS_AT}) AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Singapore'".freeze
-  # An earning counts within this of when it happened: a lesson or class is shorter than a day, and is paid within one.
+  # An earning counts within this of when it is paid: a lesson or class is shorter than a day, and is paid within one, as
+  # a cancellation is; credit's last day began less than two days before.
   COUNTS_WITHIN = 2.days
 
-  scope :with_occasion, -> { left_joins(:lesson, group_class_place: :group_class) }
+  scope :with_occasion, -> { left_joins(lesson: :cancellation, group_class_place: :group_class) }
 
   # range: of times, with or without a start or an end. The dates of the earnings themselves are narrowed first, so that
   # a month reads a month's rows by their index, not all the coach's.
@@ -62,6 +75,20 @@ class CoachEarning < ApplicationRecord
     when "class_charge" then group_class_place.group_class.status == "open"
     else false
     end
+  end
+
+  # When what brought this money happened, for one that isn't at_end?: the cancelling, or the last day of credit that ended
+  # unused, when it was paid within a day of it; else when it was paid. As COUNTS_AT has it.
+  def happened_at
+    if source == "package_credit_expired"
+      last_day = package_purchase&.credit_batch&.expires_on
+      return last_day && earned_at.in_time_zone.to_date == last_day + 1 ? last_day.in_time_zone : earned_at
+    end
+    cancelled_at = case source
+    when "cancellation_charge", "package_credit_used", "promo_code", "promo_code_returned" then lesson&.cancellation&.cancelled_at
+    when "class_charge" then group_class_place.group_class.cancelled_at
+    end
+    cancelled_at && earned_at < cancelled_at + 1.day ? cancelled_at : earned_at
   end
 
   belongs_to :coach_profile

@@ -10,7 +10,7 @@ this one, the panel is right: tell Joshua.
 This page is public. Never write a real person's name, number or email in it.
 
 **You and the approvers.** On the Staff page some people are marked "Approves payouts". Only they can send payouts, decide
-disagreements, send a refund again and settle a lesson that wasn't paid for. This page is written for somebody who isn't one. Where a
+disagreements, give money back, send a refund again and settle a lesson that wasn't paid for. This page is written for somebody who isn't one. Where a
 button is missing, the page in the panel says whom to ask.
 
 ## 1. The morning
@@ -28,7 +28,7 @@ Sign in to the admin panel with your @hicoach.app Google account. The links at t
 | **Coaches** | Somebody reported a coach's profile | Read the reason and open the coach's page. "Remove" deletes a photo or video for good. Then "Mark as dealt with". |
 | **Reviews** | Somebody reported a review | "Hide" with a reason, or "Leave it". |
 | **Disputes** | A student's bank took a payment back and wants our answer | Read "Answer by". Press "Evidence", then "Print or save as PDF", and give the PDF to Joshua, who sends it in Airwallex. After that day the bank decides without us. |
-| **Payouts** | Payouts to send now | Open it **every day, also without a number**. Tell an approver what is under "To send now", "Sent more than once", "Waiting too long" and "Closed and removed accounts that need you". |
+| **Payouts** | Payouts to send now, and those sent more than once | Open it **every day, also without a number**. Tell an approver what is under "To send now", "Sent more than once", "Waiting too long" and "Closed and removed accounts that need you". |
 | **Disagreements** | A refund didn't go through, or a student and a coach disagree | Read both sides. Tell an approver which lesson it is. |
 | **Unpaid** | A lesson wasn't paid for | Write to the student: the reply is [below](#my-card-was-declined). Is it under "To give back by hand" or "Money taken that paid for nothing"? Tell Joshua. |
 | **Timed work** | Something HiCoach does by itself has failed for 3 hours or more | Nothing to press. Send Joshua its name and the times the same day. |
@@ -224,7 +224,7 @@ You may write in their chat as HiCoach, from **Chats**, "Not answering". Never a
 
 A class's page has the same **Reports**. Each student reports only their own place, so look for their name.
 
-**To an approver:** the open disagreement. **To Joshua:** more than 48 hours have passed. Never say who is right.
+**To an approver:** the open disagreement, and a lesson paid by card when more than 48 hours have passed. **To Joshua:** the same for a lesson paid with credit, or a class. Never say who is right.
 
 ### Why was my lesson cancelled?
 
@@ -317,7 +317,8 @@ account. Does somebody in your family use HiCoach too?" Did they tell their bank
 
 ### I want my money back
 
-**Look:** the lesson on **Lessons**, or **Payments** on their page. The panel has no button that gives money back to one person.
+**Look:** the lesson on **Lessons**, or **Payments** on their page. Which button there is depends on when they ask:
+[section 4](staff-handbook.md#4-a-student-wants-money-back) of the handbook.
 
 | What it is about | Paste |
 |---|---|
@@ -327,7 +328,8 @@ account. Does somebody in your family use HiCoach too?" Did they tell their bank
 | Unused hours of a package | "Unused credit can't be refunded. If you need more time to use it, tell us your coach and the reason." |
 | Anything else, also a coach who left HiCoach | "Thank you. I'm passing this on to the person who decides, and we'll write to you again." |
 
-**To Joshua:** the last row, and anybody who doesn't accept one of the others. Send him who, which lesson or package, the amount and why.
+**To an approver:** a lesson paid by card that ended more than 48 hours ago, when the coach gives nothing back. They can give the money back on the lesson's
+page, and HiCoach pays it. **To Joshua:** the last row, and anybody who doesn't accept one of the others. Send him who, which lesson or package, the amount and why.
 **Never write "you'll get your money back".**
 
 ### My refund hasn't come

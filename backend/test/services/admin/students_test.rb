@@ -84,6 +84,17 @@ class AdminStudentsTest < ActiveSupport::TestCase
     assert_equal 8000 + 6000 + 75_000 - 6000, page.spent_cents
   end
 
+  test "money the bank took before the lesson counts in the year and on the day it took it" do
+    payment = CardPayment.create!(lesson: lesson("2026-01-02"), payer: @hana, payment_card: give_card(@hana), status: "held", amount_cents: 6000,
+                                  charged_cents: 6000, intent_id: "int_early", held_at: t("2025-12-30 09:00"), taken_early_at: t("2025-12-30 09:00"))
+    spent = -> { [ "2025-12-31 23:00", "2026-01-03 09:00" ].map { Admin::Students::Page.new(@hana, now: t(_1)).spent_cents } }
+    assert_equal [ 6000, 0 ], spent.call
+
+    payment.update!(status: "charged", settled_at: t("2026-01-02 11:00"))
+    assert_equal [ 6000, 0 ], spent.call
+    assert_equal t("2025-12-30 09:00"), Admin::StudentPayments.new(@hana).rows.sole.at
+  end
+
   test "a lesson credit pays only a part of says what is held on the card for the rest" do
     booked = lesson("2026-12-19", status: "confirmed")
     booked.reserved_credit_minutes = 30
