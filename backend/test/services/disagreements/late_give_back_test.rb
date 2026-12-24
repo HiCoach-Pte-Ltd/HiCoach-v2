@@ -237,5 +237,28 @@ module Disagreements
         assert_equal "The bank gave Sarah S$80 of this payment back, so the S$80 isn't sent any more.", Payments::Chargeback.why_no_refund(CardRefund.sole)
       end
     end
+
+    test "HiCoach's refund that failed, or that staff settled by hand: Daniel's lesson never says it is off his wallet" do
+      with_payments do |fake|
+        teach
+        before = wallet_cents
+        fake.refuse_refund = true
+        give_back(60)
+        CardRefundsJob.perform_now
+        note = -> { Coach::LessonDetails.new(daniel, Lesson.find(lesson.id), now: Time.current).call[:payment][:note] }
+        assert_equal "S$80 couldn't be sent back to Sarah's card.", note.call
+
+        CardRefund.sole.update!(failure_reason: "S$80 #{CardRefund::BACK_BY_HAND}")
+        assert_equal "S$80 isn't sent to Sarah's card #{CardRefund::FOR_NOW}.", note.call
+
+        CardRefund.sole.update!(settled_at: Time.current, settled_by: User.find_by!(email: "samtrue@hicoach.app"))
+        assert_equal "HiCoach settled S$80 for Sarah another way.", note.call
+        assert_equal before, wallet_cents
+
+        # Money that did come off the coach still says so.
+        lesson.disagreement.update!(side: "student")
+        assert_equal "HiCoach settled S$80 for Sarah another way. It stays off your wallet.", note.call
+      end
+    end
   end
 end

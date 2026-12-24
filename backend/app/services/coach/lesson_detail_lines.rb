@@ -136,7 +136,8 @@ module Coach
       end
     end
 
-    def self.payment_note(kind, payer:, at: nil, cents: nil)
+    # hicoach_pays: HiCoach gave the money back itself (Disagreements::LateGiveBack), so none of it came off the wallet.
+    def self.payment_note(kind, payer:, at: nil, cents: nil, hicoach_pays: false)
       case kind
       when nil then nil
       when :hold_later then "The card is held from #{Copy.day(at)}, 6 days before the lesson."
@@ -183,9 +184,9 @@ module Coach
       when :taken_early_rest_to_card then "#{payment_note(:taken_early_part_back_settled, payer: payer, cents: cents)} The #{Copy.money(cents)} goes back to #{payer}'s card."
       when :going_back then "#{Copy.money(cents)} is going back to #{payer}'s card."
       when :went_back then "#{Copy.money(cents)} went back to #{payer}'s card."
-      when :not_back then "#{Copy.money(cents)} couldn't be sent back to #{payer}'s card. It stays off your wallet, for #{payer}."
-      when :not_back_by_hand then "#{Copy.money(cents)} isn't sent to #{payer}'s card #{CardRefund::FOR_NOW}. It stays off your wallet, for #{payer}."
-      when :settled_by_hand then "HiCoach settled #{Copy.money(cents)} for #{payer} another way. It stays off your wallet."
+      when :not_back then "#{Copy.money(cents)} couldn't be sent back to #{payer}'s card.#{" It stays off your wallet, for #{payer}." unless hicoach_pays}"
+      when :not_back_by_hand then "#{Copy.money(cents)} isn't sent to #{payer}'s card #{CardRefund::FOR_NOW}.#{" It stays off your wallet, for #{payer}." unless hicoach_pays}"
+      when :settled_by_hand then "HiCoach settled #{Copy.money(cents)} for #{payer} another way.#{' It stays off your wallet.' unless hicoach_pays}"
       when :dispute_asked then "#{payer}'s bank is asking about this payment. HiCoach is answering, and nothing has come off your wallet."
       when :dispute_taken
         "#{payer} disputed this payment and the bank took it back. #{Copy.money(cents)} is off your wallet, and goes back if the dispute is won."
