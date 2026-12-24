@@ -162,6 +162,57 @@ class PaymentsPlaceMoneyBackTest < ActiveSupport::TestCase
     assert_equal "The place is cancelled. Daniel has been told.", GroupClasses::Leave.new(@class.reload, sarah, learner_id: @place.learner_id, scope: "this_class", now: Time.current).then { _1.notice(_1.call) }
   end
 
+  test "she gives up the place late: the money pays for that after the class, on a card that says no by then too, and nothing goes back" do
+    @class.places.create!(learner: learners(:marcus), payer: users(:marcus), status: "confirmed")
+    give_card(users(:marcus))
+    payment = taken
+    travel_to t("2026-12-15 20:00")
+    assert_equal "The place is cancelled. Daniel has been told.", leave
+    3.times { jobs }
+    assert_empty sent_back
+    @bank.decline_with = "card_declined"
+    travel_to t("2026-12-16 09:05")
+    3.times { jobs }
+    assert_empty sent_back
+    assert_equal [ "charged", 6000 ], payment.reload.values_at(:status, :charged_cents)
+    assert_equal [ 5684 ], CoachEarning.where(group_class_place: @place).pluck(:amount_cents)
+    assert @place.reload.unpaid_charge.paid?
+  end
+
+  test "the late cancellation was paid with another card meanwhile: it goes back, once" do
+    payment = taken
+    travel_to t("2026-12-15 20:00")
+    leave
+    @place.card_payments.create!(payer: sarah, payment_card: payment.payment_card, amount_cents: 6000, charged_cents: 6000, status: "charged", intent_id: "int_2", settled_at: Time.current)
+    assert_all_back(payment)
+  end
+
+  test "somebody still joining keeps it: the job doesn't send it back meanwhile" do
+    taken
+    @place.update!(status: "paying")
+    Payments::PlaceMoneyBack.call(now: Time.current)
+    assert_equal 0, CardRefund.count
+  end
+
+  test "rain before the class began: it goes back, once, and the class is settled" do
+    payment = taken
+    travel_to t("2026-12-16 08:05")
+    @class.update!(weather_stopped_at: @class.starts_at, weather_played_minutes: 0)
+    travel_to t("2026-12-16 09:05")
+    assert_all_back(payment)
+    assert_not_nil @class.reload.settled_at
+  end
+
+  test "Daniel didn't show up: it goes back, once, and the class is settled" do
+    payment = taken
+    travel_to t("2026-12-16 08:12")
+    NoShows::Report.new(sarah, @place, now: Time.current).call
+    NoShows::Answer.new(@place.reload, agree: true, now: Time.current, by: daniel.user).call
+    travel_to t("2026-12-16 09:05")
+    assert_all_back(payment)
+    assert_not_nil @class.reload.settled_at
+  end
+
   test "money that was owed and came twice stays with staff" do
     LeftOverPayment.record(taken.tap { LeftOverPayment.delete_all }, 6000, "another payment has already paid for it")
     leave
