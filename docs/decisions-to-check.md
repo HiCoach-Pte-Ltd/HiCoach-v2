@@ -40,7 +40,7 @@ your artifacts in Claude. Tap an answer to each, press "Copy my answers" and pas
 people's details, and small things. The rest of this file can wait. S107 isn't counted: it stands further down.
 
 **95 of the 179 are built already. Each goes in once it has your yes, was read once more and is green.** Each is a finished pull request, "Waits for Joshua": M116 (#1199),
-M122 (#1197), M126 (#1135), M127 (#1158), M128 (#1257), M129 (#979), M130 (#1118),
+M122 (#1197), M124 (#1258), M126 (#1135), M127 (#1158), M128 (#1257), M129 (#979), M130 (#1118),
 M133 (#1198), M135 with M4 (#1126), M140 (#1547), M142 (#1579), M145 (#1115), M147 (#1159), M157 part 1 (#1129), M158 parts 1 and
 2 (#1217, #1237), M159 (#1292), M163 with M164 (#1303), M168 (#1488), M170 (#1429), M171 (#1430), M172 (#1319), M214 (#1584), M179
 (#1318), P1 with M211 (#1337), P40 (#1336), P48 (#1392), P51 (#1391), P20 (#993), P21 (#1036), P22 (#1027), P23 (#1151), P24
@@ -209,6 +209,7 @@ charged in full."
 | M135, M4 | Credit that arrives after booking uses up a promo code for nothing: keep to what the booking page showed? | Yes |
 | M145 | A lesson is cancelled for weather and the student still owes for it: does the credit wait until it is paid? | Yes |
 | Q79 | Rain is reported, and then the lesson is moved. Today the old report gives the hour back an hour after the lesson was taught: does moving it close the report? | Yes |
+| M124 | May staff give a lesson's money back after the 48 hours, and who pays? | Yes, and HiCoach pays |
 | M140 | Staff send back S$80 where S$40 was meant: does HiCoach make up the S$40 to the coach? | Yes |
 | M138 | May a student close their account while HiCoach still holds money of theirs that paid for nothing? | Yes, staff send it back after |
 | M165 | Lisa has removed Tom as Chloe's parent. May she still cancel a lesson that Tom booked, late, so that Tom pays S$80? | Yes, as today |
@@ -1008,6 +1009,14 @@ M149, M150 and M156 are finished, and go in with the finished changes that wait 
   Please answer it together with M141. While the class is still ahead, the S$60 that is going back doesn't pay for the place. Without a new
   hold the student loses the place 24 hours before and gets the S$60 back.
   Today, when too few join and the class is called off, the coach reads "Nobody was charged", also when a bank did take money by this fault.
+- **M124. Giving a lesson's money back after 48 hours.** A student writes on Friday about Monday's lesson. The 48 hours for
+  disagreeing are over, the coach has been paid, and staff have no button to give the money back. Shall staff who
+  approve payouts be able to? If so, who pays: HiCoach, or the coach? Recommended: yes, and HiCoach pays, because the coach
+  was told that the money was theirs.
+  It is built and waits for your yes (#1258). Two things a yes means. When staff decide "the lesson stays as it is" within the 48 hours, that can't be
+  changed there later. And credit that the coach gave back for the lesson before is taken back whole, also when only half an hour's money
+  goes back.
+  If the coach were to pay, all S$80 of an S$80 lesson would come off, S$3.88 more than they got for it.
 - **M130. A student reports rain in a class.** You decided that students can report it, as for a lesson. A lesson gives the time not
   played back as credit, but a class has no credit. A S$50 class stops halfway. The choices:
   1. Only the student who reported it pays S$25. The others pay S$50.
