@@ -63,7 +63,7 @@ module Coach
                   lines: [ "Your profile and booking page are hidden at once. Nobody can find you or book you.",
                            "Your students can still read their chats with you. Nobody can send new messages.",
                            "Your wallet is empty, so nothing is paid out.",
-                           "Your photo, showcase video, password and calendar connection are deleted at once.",
+                           "Your photo, showcase video and password are deleted at once.",
                            "You are signed out on every phone and browser, and can't sign in again." ] },
           own_events: nil,
           kept: { title: "What HiCoach keeps",
@@ -82,6 +82,9 @@ module Coach
       assert_equal "The S$76.12 in your wallet is paid on Sun 13 Dec, as usual.", screen.dig(:does, :lines, 2)
 
       with_payments do
+        assert_equal "The S$76.12 in your wallet can't be paid until you add a bank account.", screen.dig(:does, :lines, 2)
+        assert_equal "bank_account_needed", assert_raises(::Requests::Refused) { Withdraw.new(ben, now: Time.current).call }.code
+
         bank
         assert_equal "The S$76.12 in your wallet is paid to your DBS / POSB account ending 9876 on Sun 13 Dec, as usual.", screen.dig(:does, :lines, 2)
       end
@@ -112,6 +115,13 @@ module Coach
       assert_equal "/students", address("credit")
       assert_equal %w[credit], codes
       assert_not_closed
+
+      # A package on offer is bought, or renews by itself, while the coach waits for the credit to be used.
+      package = Package.create!(coach_profile: ben, sport: sports(:tennis), hours: 5, price_cents: 37_500)
+      assert_equal "Students. To leave before the credit is used, write to hello@hicoach.app. " \
+                   "Pause your packages too (Settings, Packages), so nobody buys or renews one.", item("credit").last
+      package.update!(status: "paused")
+      assert_no_match(/Pause/, item("credit").last)
     end
 
     test "credit that is used up, past its last day or paid back as money is not outstanding" do
@@ -656,6 +666,7 @@ module Coach
       assert_equal [ false, "by_them", "Ben is no longer on HiCoach. You can still read this chat, but no new messages can be sent.", nil, nil ],
                    shown.values_at(:can_write, :blocked, :blocked_line, :whatsapp_url, :reply_line)
       assert_equal false, shown[:can_block], "nobody to block: the app's menu has no Block row"
+      assert_equal false, shown[:can_book], "and nobody to book: the chat has no Book"
 
       refused = assert_raises(::Requests::Refused) { Chat::StudentChat.send!(ben, sarah, "Are you there?") }
       assert_equal "coach_off", refused.code

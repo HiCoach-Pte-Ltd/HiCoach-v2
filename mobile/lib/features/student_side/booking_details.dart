@@ -67,6 +67,16 @@ class BookingForm {
   final promo = TextEditingController();
   String get _promoCode => promo.text.trim();
 
+  /// Whether anything was typed, on whichever step it was.
+  bool get typed => [
+    childName,
+    title,
+    note,
+    promo,
+    place.text,
+    place.detail,
+  ].any((box) => box.text.trim().isNotEmpty);
+
   /// The row open now.
   BookingRow? open;
 
@@ -419,7 +429,6 @@ class BookingDetailsStep extends StatelessWidget {
       style: HiCoachText.label.copyWith(color: context.colors.ink),
     ),
     HcRadioList(
-      label: screen.courtQuestion,
       children: [
         for (final choice in screen.courtChoices)
           HcRadioRow(
@@ -603,7 +612,7 @@ class BookingRowHead extends StatelessWidget {
       style: HiCoachText.labelStrong.copyWith(color: c.ink),
     );
     final valueStyle = HiCoachText.label.copyWith(color: set ? c.ink : c.grey);
-    return Semantics(
+    return HcTapSemantics(
       button: true,
       expanded: open,
       label: '$name, $value',

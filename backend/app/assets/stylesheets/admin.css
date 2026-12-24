@@ -48,7 +48,8 @@ body.admin { margin: 0; min-height: 100vh; background: var(--paper-2); color: va
   .admin-menu[aria-expanded="false"]:not([hidden]) ~ .admin-nav, .admin-menu[aria-expanded="false"]:not([hidden]) ~ .admin-signout { display: none; }
   .admin-bar { gap: var(--space-3); padding: var(--space-3) var(--space-4); }
   .admin-nav a, .admin-signout .admin-link-button { display: inline-flex; align-items: center; min-height: 44px; }
-  .admin-signout { flex-wrap: wrap; }
+  /* Under the links, so "Menu" stays where it was pressed. */
+  .admin-signout { flex: 1 1 100%; flex-wrap: wrap; order: 4; margin-left: 0; }
 }
 
 .admin-main { max-width: var(--container); margin: 0 auto; padding: var(--space-8) var(--space-6) var(--space-10); }
@@ -85,7 +86,7 @@ body.admin { margin: 0; min-height: 100vh; background: var(--paper-2); color: va
 .admin-list li + li { margin-top: var(--space-2); }
 /* A list stands clear of the title or form above it and the hint below it. */
 .admin-table-title + .admin-list { margin-top: var(--space-2); }
-.admin-stack-form + .admin-list { margin-top: var(--space-5); }
+.admin-stack-form + .admin-list, .admin-stack-form + .admin-hint { margin-top: var(--space-5); }
 .admin-list + .admin-hint { margin-top: var(--space-3); }
 
 .admin-tabs { display: flex; gap: var(--space-2); margin: var(--space-5) 0; border-bottom: 1px solid var(--line); }
@@ -106,7 +107,7 @@ body.admin { margin: 0; min-height: 100vh; background: var(--paper-2); color: va
 
 .admin-table { width: 100%; border-collapse: collapse; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-md); overflow: hidden; }
 .admin-table th, .admin-table td { text-align: left; padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--line); vertical-align: top; }
-.admin-table th { font-size: 14px; font-weight: 600; color: var(--grey); background: var(--paper-2); }
+.admin-table th, .admin-table thead td { font-size: 14px; font-weight: 600; color: var(--grey); background: var(--paper-2); }
 .admin-table tr:last-child td { border-bottom: 0; }
 /* The line on top of the phone apps, as the app draws it (App versions). */
 .admin-app-line {
@@ -116,13 +117,15 @@ body.admin { margin: 0; min-height: 100vh; background: var(--paper-2); color: va
 .admin-table-title { font: 600 15px var(--font-body); margin: 0; }
 .admin-table + .admin-hint, .admin-table-scroll + .admin-hint, .admin-table-scroll + form { margin-top: var(--space-3); }
 /* A second table in the same card (Phone notices: the phones, then the pushes) starts clear of the first. */
-.admin-table-scroll + .admin-table-title { margin-top: var(--space-5); }
+.admin-table-scroll + .admin-table-title, #credit-gone { margin-top: var(--space-5); }
 /* A table wider than its card on a narrow screen scrolls inside the card instead of being cut off. */
 .admin-table-scroll { overflow-x: auto; }
 /* What people wrote, or a sentence of HiCoach's, keeps a readable width in there: squeezed further, its words break in the middle. */
 .admin-table-scroll .admin-text, .admin-table-scroll .admin-words { min-width: 14rem; }
 /* A day and time in a list with many columns: two lines, not five. */
 .admin-table-scroll .admin-when { min-width: 9.5rem; }
+/* A list whose last column is an id of Airwallex's: it goes onto a second line before it goes out of sight. */
+.admin-table-scroll .admin-table-id-last td:last-child { min-width: 7rem; overflow-wrap: anywhere; }
 /* On a phone a row of a list is a block of its own, one line for each column with the column's name beside it, so what to do
    and by when is seen without scrolling sideways. The layout's script names the cells (is-stacked); without it, and on
    paper, the table scrolls as before. */
@@ -136,13 +139,15 @@ body.admin { margin: 0; min-height: 100vh; background: var(--paper-2); color: va
   .admin-table.is-stacked tr { padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--line); }
   .admin-table.is-stacked tr:last-child { border-bottom: 0; }
   .admin-table.is-stacked td { display: flow-root; padding: var(--space-1) 0; border: 0; text-align: left; overflow-wrap: anywhere; }
-  .admin-table.is-stacked td[data-label] { padding-left: 7.5rem; min-height: 32px; }
+  /* The value goes under its column's name when the two don't fit side by side, as with large text: never squeezed to nothing.
+     The widths are in em, so they grow with the text. */
+  .admin-table.is-stacked td[data-label] { display: flex; flex-wrap: wrap; column-gap: var(--space-2); min-height: 32px; }
   .admin-table.is-stacked td[data-label]::before {
-    content: attr(data-label); float: left; width: 7rem; margin-left: -7.5rem; font-size: 13px; line-height: 22px; font-weight: 600; color: var(--grey);
+    content: attr(data-label); flex: 1 0 8.6em; font-size: 13px; line-height: 1.7; font-weight: 600; color: var(--grey);
   }
+  .admin-table.is-stacked .admin-cell { flex: 999 1 8em; min-width: 0; }
   /* A form needs the row's whole width: its column's name goes above it. */
-  .admin-table.is-stacked td.has-form { padding-left: 0; }
-  .admin-table.is-stacked td.has-form::before { float: none; display: block; width: auto; margin-left: 0; }
+  .admin-table.is-stacked .has-form > .admin-cell { flex-basis: 100%; }
   .admin-table.is-stacked td.is-blank { display: none; }
   .admin-table.is-stacked .admin-text, .admin-table.is-stacked .admin-words { min-width: 0; }
 }
@@ -172,6 +177,11 @@ body.admin { margin: 0; min-height: 100vh; background: var(--paper-2); color: va
   font: 400 15px var(--font-body); color: var(--ink); background: var(--paper);
   border: 1px solid var(--grey); border-radius: var(--radius-md); padding: var(--space-2) var(--space-3); min-height: 44px; min-width: 320px;
 }
+/* The box a refusal is about, and the message, on a line of its own above it. */
+.admin-field [aria-invalid="true"], .admin-row-form [aria-invalid="true"] { border-color: var(--danger); }
+form > .admin-flash { flex: 1 1 100%; margin: 0; }
+/* What a press that takes a while says meanwhile (data-working). */
+.admin-working { margin: 0; align-self: center; font-weight: 600; }
 .admin-field ::placeholder { color: var(--grey); opacity: 1; }
 /* A file picker is wider than 320px; on a phone it stays inside the page. */
 .admin-field { max-width: 100%; }
@@ -190,7 +200,7 @@ body.admin { margin: 0; min-height: 100vh; background: var(--paper-2); color: va
 .admin-button:hover { background: var(--emerald-400); }
 .admin-button-secondary { background: var(--paper); border: 1px solid var(--line); }
 .admin-button-secondary:hover { background: var(--paper-2); }
-.admin-link-button { background: none; border: 0; padding: var(--space-2); font: 600 14px var(--font-body); color: var(--emerald-700); cursor: pointer; }
+.admin-link-button { background: none; border: 0; padding: var(--space-2); font: 600 14px var(--font-body); color: var(--emerald-700); text-align: left; cursor: pointer; }
 .admin-danger { color: var(--danger); }
 /* Pressed and on its way (the layout's script): a second press does nothing. */
 .admin-button:disabled { background: var(--paper-2); border: 1px solid var(--line); color: var(--grey); cursor: not-allowed; }
@@ -249,6 +259,7 @@ body.admin { margin: 0; min-height: 100vh; background: var(--paper-2); color: va
 .admin-stack-form { display: flex; flex-direction: column; gap: var(--space-5); align-items: flex-start; }
 .admin-stack-form .admin-inline-form { margin: 0; }
 .admin-stack-form + .admin-inline-form { margin-top: var(--space-6); }
+.admin-table-title + .admin-stack-form { margin-top: var(--space-3); }
 .admin-card summary { padding: var(--space-3) 0; cursor: pointer; font-weight: 600; }
 /* A long list or a text box stays inside the card on a phone. */
 .admin-stack-form > .admin-field { max-width: 100%; }
@@ -286,7 +297,7 @@ fieldset.admin-field label { display: flex; align-items: center; min-height: 32p
 .admin-review-words, .admin-review-reason, .admin-review-state { margin: var(--space-1) 0 0; }
 .admin-review-state + .admin-list { margin-top: var(--space-2); }
 .admin-review-hide { display: flex; flex-direction: column; gap: 2px; }
-.admin-row-form input[name="reason"] { min-width: 220px; }
+.admin-row-form input[name="reason"] { min-width: min(220px, 100%); }
 .admin-row-form input[aria-invalid="true"] { border-color: var(--danger); }
 
 /* Printing a page (the dispute evidence, saved as a PDF): the page alone, without the bar or its buttons. */

@@ -47,6 +47,7 @@ class RemindersBriefingTest < ActiveSupport::TestCase
       assert_equal [ phone.id ], fake.sent.map { _1.first.id }
       assert_equal [ "briefing", "Daily briefing", "Tomorrow: 1 lesson, at 7:00 pm", "/briefing?date=2026-12-14", true, "reminders" ],
                    words(fake.sent.sole.last)
+      assert_equal t("2026-12-14 00:00"), fake.sent.sole.last.expires_at, "after midnight it isn't tomorrow any more"
       assert_equal [ [ "briefing", true, "sent" ] ], PushMessage.where(user: daniel).pluck(:kind, :alarm, :outcome)
 
       run_at("2026-12-13 20:01")

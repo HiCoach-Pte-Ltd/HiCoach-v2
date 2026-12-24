@@ -21,10 +21,12 @@ module Admin
       "reschedule_declined" => "Lesson not moved",
       "reschedule_lapsed" => "Lesson not moved",
       "reschedule_withdrawn" => "Lesson not moved",
+      "lesson_link_sent" => "Lesson sent to accept",
       "link_confirmed" => "Lesson link accepted",
       "link_declined" => "Lesson link declined",
       "link_taken" => "Lesson link closed",
       "link_expired" => "Lesson link not accepted in time",
+      "link_money_back" => "Money taken for a lesson link came back as credit",
       "lesson_changed_by_parent" => "Lesson changed by the other parent",
       # A booked lesson.
       "lesson_cancelled_by_coach" => "Lesson cancelled",
@@ -48,8 +50,9 @@ module Admin
       "lesson_disagreement_answered" => "Disagreement",
       "lesson_disagreement_files_added" => "Disagreement",
       "lesson_disagreement_decided" => "Disagreement decided",
+      "refund_failed" => "Refund didn't go through",
       "calendar_event_restored" => "Back in the calendar",
-      "calendar_access_lost" => "Google Calendar is disconnected",
+      "calendar_access_lost" => "A calendar is disconnected",
       # Group classes.
       "class_joined" => "Class joined",
       "class_taken" => "Class closed",

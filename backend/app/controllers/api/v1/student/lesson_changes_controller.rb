@@ -23,7 +23,8 @@ module Api
         def cancel
           lessons = ::Lessons::CancelByStudent.new(current_user, @lesson, scope: params[:scope], note: text_param(:note),
                                                           shown_cost: text_param(:shown_cost), now: Time.current).call
-          done ::Student::CancelPage.done_notice(lessons, Copy.first_name(@lesson.coach_profile.user.name), scope: params[:scope])
+          done ::Student::CancelPage.done_notice(lessons, Copy.first_name(@lesson.coach_profile.user.name), scope: params[:scope],
+                                             user: current_user, now: Time.current)
         end
 
         # GET /api/v1/student/lessons/:id/move {scope, until_on}
@@ -44,15 +45,19 @@ module Api
         # of a weekly request, the whole request).
         def take_back
           series = @lesson.recurring_series
-          ::Requests::TakeBack.new(current_user, series&.status == "waiting_for_coach" ? series : @lesson, now: Time.current).call
-          done ::Student::LessonPage::TAKEN_BACK_NOTICE
+          weekly = series&.status == "waiting_for_coach"
+          ::Requests::TakeBack.new(current_user, weekly ? series : @lesson, now: Time.current).call
+          done weekly ? ::Student::LessonPage::TAKEN_BACK_NOTICE : ::Student::LessonPage::TAKEN_BACK_HERE
         end
 
         # POST /api/v1/student/lessons/:id/requests/:request_id/accept {starts_at}: the coach's request.
         def accept
           return unless (request = coach_request)
 
-          ::Reschedules::Answer.new(request, by: current_user, accept: true, now: Time.current, starts_at: time_param(params[:starts_at])).call
+          starts_at = time_param(params[:starts_at])
+          once(done: -> { sent_again.reschedule_answer?(request, accept: true, starts_at: starts_at) }) do
+            ::Reschedules::Answer.new(request, by: current_user, accept: true, now: Time.current, starts_at: starts_at).call
+          end
           done ::Student::RequestCard.accepted_notice(request, @lesson.reload)
         end
 
@@ -60,7 +65,9 @@ module Api
         def decline
           return unless (request = coach_request)
 
-          ::Reschedules::Answer.new(request, by: current_user, accept: false, now: Time.current).call
+          once(done: -> { sent_again.reschedule_answer?(request, accept: false) }) do
+            ::Reschedules::Answer.new(request, by: current_user, accept: false, now: Time.current).call
+          end
           done ::Student::RequestCard.declined_notice(@lesson.reload)
         end
 

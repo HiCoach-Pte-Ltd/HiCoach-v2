@@ -27,6 +27,13 @@ module Student
         "#{" Later ones are f#{free}" unless all}"
     end
 
+    # One lesson asked for at a time already past it. several: more than one time can be picked for it, and only the one
+    # the coach accepts counts. pays: "you pay", or "Lisa pays" to the parent who doesn't.
+    def self.late_time(window, several:, booked:, pays:)
+      which, what = several ? [ "For a time", "the lesson" ] : [ "This lesson is", "it" ]
+      "#{which} #{late_words(window)}: #{booked}, #{pays} for #{what} even if you cancel."
+    end
+
     # "24 hours before" or "8 pm the night before".
     def self.before(window)
       return "#{CancellationWindow.clock(window.cancellation_night_before_minute)} the night before" if window.cancellation_night_before_minute

@@ -24,6 +24,7 @@
 
 <section class="admin-card">
   <%= form_with url: admin_lesson_change_path(@lesson), method: :post, id: "lesson-change", class: "admin-stack-form" do %>
+    <input type="hidden" name="seen" value="<%= @seen %>">
     <% if weekly %>
       <fieldset class="admin-field">
         <legend class="admin-label">Which lessons</legend>
@@ -44,7 +45,7 @@
         <span class="admin-label">Length</span>
         <select name="minutes">
           <% Admin::ChangeLesson::LENGTHS.each do |minutes| %>
-            <option value="<%= minutes %>" <%= "selected" if minutes == @minutes %>><%= Copy.duration(minutes) %></option>
+            <option value="<%= minutes %>" <%= "selected" if minutes == @minutes.to_i %>><%= Copy.duration(minutes) %></option>
           <% end %>
         </select>
       </label>
@@ -77,8 +78,8 @@
              value="<%= params[:reason] %>">
     </label>
     <p class="admin-hint">The price is <%= Copy.money(@lesson.rate_cents) %> an hour for the new length. A new place works out the distance charge again.
-      A time <%= coach.name %> isn't free for is refused. <%= coach.name %> and <%= payer&.name || "the student" %> are told.
-      <%= @longer_line %></p>
+      A time <%= coach.name %> isn't free for is refused. <%= coach.name %> and <%= payer&.name || "the student" %> are told.</p>
+    <% if @longer_line %><p class="admin-hint"><%= @longer_line %></p><% end %>
     <button type="submit" class="admin-button">Change the lesson</button>
   <% end %>
 </section>
@@ -91,19 +92,26 @@
     (function () {
       var picked = document.getElementById("place-picked");
       var current = picked.dataset.current;
+      var input = document.getElementById("place-input");
       hicoachPlaceSearch({
         url: "<%= admin_places_path %>",
-        input: document.getElementById("place-input"), list: document.getElementById("place-list"),
+        input: input, list: document.getElementById("place-list"),
         status: document.getElementById("place-status"), credit: document.getElementById("place-credit"),
         // The place is sent with the form; its distance charge is worked out when it is saved.
         onPick: function (suggestion, session) {
+          input.setCustomValidity("");
           document.getElementById("place-ticket").value = suggestion.ticket;
           document.getElementById("place-session").value = session;
           document.getElementById("place-detail").hidden = false;
           picked.textContent = "New place: " + suggestion.name + (suggestion.address ? ", " + suggestion.address : "");
         },
-        // Typing again drops a place picked before: the lesson keeps its place unless one is picked.
-        onType: function () { document.getElementById("place-ticket").value = ""; picked.textContent = current; }
+        // Typing again drops a place picked before: the lesson keeps its place unless one is picked. Words with no place
+        // picked aren't sent (Enter in this box sends the form too): the lesson would keep its old place unnoticed.
+        onType: function () {
+          document.getElementById("place-ticket").value = "";
+          picked.textContent = current;
+          input.setCustomValidity(input.value.trim() ? "Pick a place from the list, or clear this box to keep the place." : "");
+        }
       });
     })();
   </script>

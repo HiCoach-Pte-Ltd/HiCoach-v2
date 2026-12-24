@@ -93,6 +93,26 @@ class Coach::HomeStudentsTest < ActiveSupport::TestCase
     assert_equal [ "1 package about to finish" ], students[:lines], "Sarah's is finished"
   end
 
+  # Seen in a browser, 24 Dec 2026: "Send Cara Teo a package", just after hers had renewed and left her 12 hours to book.
+  test "a package isn't about to finish while its buyer has the next one, or it renews by itself" do
+    travel_to now
+    buy_free(users(:sarah_koh), 2)
+    first = PackagePurchase.find_by!(payer: users(:sarah_koh))
+    with_payments do
+      give_card(users(:sarah_koh))
+      first.update!(auto_renew: true)
+      assert_equal [], students[:lines], "it renews by itself"
+
+      first.package.update!(status: "paused")
+      assert_equal [ "1 package about to finish" ], students[:lines], "a paused package doesn't renew"
+    end
+
+    first.update!(auto_renew: false)
+    create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-20 10:00"), ends_at: t("2026-12-20 12:00"))
+    buy_free(users(:sarah_koh), 10)
+    assert_equal [], students[:lines], "every hour of the first is booked, and the next has ten"
+  end
+
   test "a package that has expired, and credit that was never bought, are not packages about to finish" do
     travel_to now
     buy_free(users(:sarah_koh), 2)
@@ -135,19 +155,36 @@ class Coach::HomeStudentsTest < ActiveSupport::TestCase
     assert_equal [ "2 students haven't booked in 30 days" ], students[:lines]
   end
 
-  test "a student who comes to the coach's group classes has booked" do
-    past_lesson(:sarah_koh, "2026-10-20 09:00")
-    assert_equal [ "1 student hasn't booked in 30 days" ], students[:lines]
-    class_on = lambda do |starts_at|
+  # Puts Sarah in a class of the coach's at that time.
+  def class_with_sarah
+    lambda do |starts_at|
       group_class = GroupClass.create!(coach_profile: coach, sport: sports(:tennis), starts_at: t(starts_at), ends_at: t(starts_at) + 1.hour, capacity: 4,
                                        min_students: 2, location_name: "Kallang Tennis Centre", cancellation_window_hours: 24,
                                        rates: [ 2, 3, 4 ].map { { students: _1, hourly_rate_cents: 6000 } })
       GroupClassPlace.create!(group_class: group_class, learner: learners(:sarah_koh), payer: users(:sarah_koh), status: "confirmed")
     end
+  end
+
+  test "a student who comes to the coach's group classes has booked" do
+    past_lesson(:sarah_koh, "2026-10-20 09:00")
+    assert_equal [ "1 student hasn't booked in 30 days" ], students[:lines]
+    class_on = class_with_sarah
     class_on.("2026-11-01 09:00")
     assert_equal [ "1 student hasn't booked in 30 days" ], students[:lines]
     class_on.("2026-12-05 09:00")
     assert_empty students[:lines]
+  end
+
+  test "a student who only ever came to group classes gets a line too, with the day of the last class" do
+    contact = -> { Coach::StudentsToContact.new(coach, now: t("2026-12-12 08:45")).call.find { _1[:learner_id] == learners(:sarah_koh).id } }
+    class_on = class_with_sarah
+    class_on.("2026-11-01 09:00")
+    assert_equal [ "1 student hasn't booked in 30 days" ], students[:lines]
+    assert_equal "Last lesson 1 Nov", contact.()&.fetch(:line)
+    past_lesson(:sarah_koh, "2026-10-20 09:00")
+    assert_equal "Last lesson 1 Nov", contact.()[:line], "the class came after the lesson"
+    class_on.("2026-12-19 09:00")
+    assert_nil contact.(), "in a class still to come"
   end
 
   test "exactly 30 days ago is not yet more than 30 days" do

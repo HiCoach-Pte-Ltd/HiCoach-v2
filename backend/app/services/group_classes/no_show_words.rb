@@ -24,13 +24,14 @@ module GroupClasses
     def answer_by_line = "Answer by #{@report.answer_by_words}. If you don't, #{unpaid_line}."
 
     # Once it is settled, on the class's screen: "You agreed that you didn't show up, so nobody pays for this class."
-    # nil for one taken back.
+    # An adult's report about their own place names nobody twice. nil for one taken back.
     def settled_line
+      for_whom = " for #{student}" unless @report.about_own_place?
       case @report.status
       when "accepted"
         said = @report.answered_by_id ? "You agreed that you didn't show up" : "You didn't answer #{reporter}'s report in time"
         "#{said}, so #{nobody_pays}."
-      when "declined" then "#{reporter} reported that you didn't show up for #{student}. You said the class went ahead."
+      when "declined" then "#{reporter} reported that you didn't show up#{for_whom}. You said the class went ahead."
       end
     end
 

@@ -4,11 +4,11 @@ module Web
   # and Account (Joshua, 12 Dec 2026). Signed out, each tab shows the sign-in buttons; a lesson that is
   # neither the login's nor their child's (Family) is "not found", the same as one that doesn't exist.
   class HomeController < BaseController
-    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { connection }, with: -> { slow_down }
+    limit_open_pages
 
     before_action -> { ask_for_number(request.path) }
     # A coach's page opened from here goes back to Home, not to Find a coach (BookingPagesController).
-    before_action -> { session.delete(:find_from) }
+    before_action -> { [ :find_from, :packages_of ].each { session.delete(_1) } }
 
     # GET /home
     def show
@@ -65,7 +65,8 @@ module Web
 
       lessons = ::Lessons::CancelByStudent.new(current_user, lesson, scope: params[:scope], note: text_param(:note),
                                                                      shown_cost: text_param(:shown_cost), now: Time.current).call
-      flash[:notice] = ::Student::CancelPage.done_notice(lessons, Copy.first_name(lesson.coach_profile.user.name), scope: params[:scope])
+      flash[:notice] = ::Student::CancelPage.done_notice(lessons, Copy.first_name(lesson.coach_profile.user.name), scope: params[:scope],
+                                                     user: current_user, now: Time.current)
       redirect_to lesson_path(lesson)
     rescue Requests::Refused => e
       flash[:error] = e.message

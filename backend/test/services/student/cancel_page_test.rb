@@ -36,6 +36,13 @@ class StudentCancelPageTest < ActiveSupport::TestCase
     assert_equal "Nothing is charged.", cost(lesson)
   end
 
+  test "a free lesson has no time by which cancelling stops being free" do
+    free = travel_to(now) { create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-21 10:00"), ends_at: t("2026-12-21 11:00"), rate_cents: 0) }
+    lines = ->(booked) { Student::CancelPage.new(booked, scope: "this_lesson", now: now, user: sarah).intro_lines }
+    assert_equal [ "Nothing is charged." ], lines[free]
+    assert_equal 2, lines[lesson].size
+  end
+
   test "part credit: only the credit comes back, and a late cancellation takes both" do
     give_credit(sarah, 30, expires_on: Date.new(2027, 3, 1))
     booked = lesson

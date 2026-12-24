@@ -132,7 +132,12 @@ class _StudentPackageLinkScreenState
   /// approval, for the app in a browser) on hicoach.app.
   Future<void> _open(String url) async {
     setState(() => _refusal = null);
-    await openFix(GoRouter.of(context), ref.read(sharingProvider), url);
+    await openFix(
+      GoRouter.of(context),
+      ref.read(sharingProvider),
+      url,
+      messenger: ScaffoldMessenger.of(context),
+    );
     if (mounted) ref.invalidate(_provider);
   }
 
@@ -416,7 +421,6 @@ class _StudentPackageLinkScreenState
               onPressed: _sending
                   ? null
                   : () => setState(() => _approval = null),
-              style: TextButton.styleFrom(foregroundColor: c.ink),
               child: Text(step.notNowLabel),
             ),
             Semantics(
@@ -549,7 +553,10 @@ class _StudentPackageLinkScreenState
                               style: TextButton.styleFrom(
                                 foregroundColor: c.emerald700,
                               ),
-                              child: const Text('Change'),
+                              child: const Text(
+                                'Change',
+                                semanticsLabel: 'Change your card',
+                              ),
                             ),
                         ],
                       ),

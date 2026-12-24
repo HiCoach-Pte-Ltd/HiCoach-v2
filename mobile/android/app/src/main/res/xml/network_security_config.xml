@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only https, and only the certificates Android itself trusts. Airwallex's
+     package (airwallex_payment_flutter) brings a file of this name that also
+     trusts, for airwallex.com, certificates someone has added to the phone:
+     whoever holds one could read a card as it is typed. The app's own file
+     takes that one's place. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

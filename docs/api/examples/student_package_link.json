@@ -16,14 +16,14 @@
     { "label": "Use it by", "value": "11 Dec 2027" }
   ],
   "deal": null,
-  "terms": "It pays for your tennis lessons with Daniel, of any length, until it is used up. It can't be used for group classes. Credit you haven't used by 11 Dec 2027 is lost, and it can't be refunded.",
+  "terms": "It pays for your tennis lessons in person with Daniel, of any length, until it is used up. It can't be used for group classes. Credit you haven't used or booked by 11 Dec 2027 is lost, and it can't be refunded.",
   "buy": {
     "api_path": "/api/v1/student/package_links/K7QM4-XP2RD/buy",
     "blocked": null,
     "shown_cents": 95500,
     "auto_renew": {
       "label": "Renew automatically",
-      "hint": "When your last hour is booked, we buy this package again at Daniel's price then. If Daniel has raised it, we ask you first. We tell you when you have 1 hour left. You can turn this off in Your packages.",
+      "hint": "When your last hour is booked, we buy this package again, if Daniel's price is the same or lower. If it has gone up, we ask you first. We tell you when you have 1 hour left. You can turn this off in Your packages.",
       "checked": true
     },
     "promo": {

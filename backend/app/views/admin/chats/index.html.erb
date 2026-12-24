@@ -2,14 +2,14 @@
 <h1 class="admin-title">Chats</h1>
 
 <nav class="admin-tabs" aria-label="Chat lists">
-  <%= link_to admin_chats_path(view: "not_answering"), class: ("is-current" if @view == "not_answering") do %>
+  <%= link_to admin_chats_path(view: "not_answering"), open_tab(@view == "not_answering") do %>
     Not answering <span class="admin-count"><%= @not_answering_count %></span>
   <% end %>
-  <%= link_to admin_chats_path(view: "reported"), class: ("is-current" if @view == "reported") do %>
+  <%= link_to admin_chats_path(view: "reported"), open_tab(@view == "reported") do %>
     Reported <span class="admin-count"><%= @reported_count %></span>
   <% end %>
-  <%= link_to "Dealt with", admin_chats_path(view: "dealt_with"), class: ("is-current" if @view == "dealt_with") %>
-  <%= link_to "All chats", admin_chats_path(view: "all"), class: ("is-current" if @view == "all") %>
+  <%= link_to "Dealt with", admin_chats_path(view: "dealt_with"), open_tab(@view == "dealt_with") %>
+  <%= link_to "All chats", admin_chats_path(view: "all"), open_tab(@view == "all") %>
 </nav>
 
 <% case @view %>
@@ -44,7 +44,7 @@
     <% if @requests.empty? %>
       <p class="admin-empty">No coach has left a lesson request for 24 hours.</p>
     <% else %>
-      <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Lesson requests">
+      <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Lesson requests waiting">
       <table class="admin-table">
         <thead><tr><th>Coach</th><th>Student</th><th>Lesson</th><th>Asked</th><th>Waiting</th></tr></thead>
         <tbody>
@@ -73,7 +73,7 @@
   <% else %>
     <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Reported chats">
     <table class="admin-table">
-      <thead><tr><th>Chat</th><th>Reported by</th><th>Reason</th><th>When</th><th><%= @view == "reported" ? "" : "Dealt with" %></th></tr></thead>
+      <thead><tr><th>Chat</th><th>Reported by</th><th>Reason</th><th>When</th><th><%= @view == "reported" ? "Actions" : "Dealt with" %></th></tr></thead>
       <tbody>
         <% @reports.each do |report| %>
           <tr>

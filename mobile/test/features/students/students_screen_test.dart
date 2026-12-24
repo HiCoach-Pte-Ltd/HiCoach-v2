@@ -179,7 +179,7 @@ void main() {
     expect(find.text('James Wong'), findsNothing);
     await t.enterText(find.byType(TextField), 'zzz');
     await t.pumpAndSettle();
-    expect(find.text('No student called “zzz”.'), findsOneWidget);
+    expect(find.text('No student or parent with that name.'), findsOneWidget);
   });
 
   testPhone('Message opens the chat with whoever pays', (t) async {
