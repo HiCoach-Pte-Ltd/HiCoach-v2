@@ -1057,6 +1057,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_121500) do
     t.check_constraint "platform::text = ANY (ARRAY['ios'::character varying, 'android'::character varying]::text[])", name: "oldest_app_versions_platform"
   end
 
+  create_table "package_fee_changes", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "package_purchase_id", null: false
+    t.integer "amount_cents", null: false
+    t.datetime "changed_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["package_purchase_id"], name: "index_package_fee_changes_on_package_purchase_id"
+  end
+
   create_table "package_links", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.string "code", null: false
     t.uuid "coach_profile_id", null: false
@@ -1931,6 +1940,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_121500) do
   add_foreign_key "notifications", "recurring_series"
   add_foreign_key "notifications", "users"
   add_foreign_key "oldest_app_versions", "users", column: "changed_by_id"
+  add_foreign_key "package_fee_changes", "package_purchases"
   add_foreign_key "package_links", "coach_profiles"
   add_foreign_key "package_purchases", "card_payments"
   add_foreign_key "parent_invites", "learners", on_delete: :cascade
