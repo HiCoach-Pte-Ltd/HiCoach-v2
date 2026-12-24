@@ -12,7 +12,7 @@ The app, hicoach.app's student pages, the admin panel and the move from the old 
 
 Every money change that Joshua had said yes to is in. Most drafts still open wait for an answer of his, and their titles say which.
 `docs/decisions-to-check.md`, "Start here", has the 79 open questions, and which answers are in. The page where he taps his answers
-has 96: also the 14 texts to approve, the email test and two private points.
+has 96: also the 14 texts to approve, the email test and two smaller points.
 
 ## 2. What was built
 
