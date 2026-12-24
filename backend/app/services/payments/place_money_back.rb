@@ -3,8 +3,8 @@ module Payments
   # the place has nothing to pay, all of it goes back to the card (Joshua, M127). A class has no credit to give back, as a
   # lesson does (TakenEarly).
   #
-  # - The place or the class was cancelled, by anyone, or the place was given up. A place cancelled late is still
-  #   charged for, from its hold (GroupClasses::Settle), so this money was on top of it.
+  # - The place or the class was cancelled, by anyone, or the place was given up. Not a place cancelled late: this money
+  #   pays for that once the class is over (Sync), and only goes back if something else has paid.
   # - It was disputed, and what was owed for the place was paid another way meanwhile (ReleaseHold).
   # - The place was given up and taken again since, or by the child's other parent (CardPayment#left_to_staff!): it is paid
   #   for anew, and this was for the time before.
@@ -16,13 +16,13 @@ module Payments
     # Every 5 minutes (ClassPaymentsJob). CardRefundsJob sends the refunds.
     def self.call(now:)
       waiting = LeftOverPayment.open.where(why: LeftOverPayment::ONLY_HELD).joins(:card_payment).merge(CardPayment.for_classes)
-      sent = waiting.includes(card_payment: { group_class_place: %i[group_class no_show_report] }).to_a.count { give_back(_1, now) }
+      sent = waiting.includes(card_payment: { group_class_place: %i[group_class no_show_report unpaid_charge card_payments] }).to_a.count { give_back(_1, now) }
       CardRefundsJob.perform_later if sent.positive?
     end
 
     def self.give_back(left, now)
       payment = left.card_payment
-      return unless payment.status == "released" || nothing_to_pay?(payment.group_class_place)
+      return unless payment.status == "released" || nothing_to_pay?(payment.group_class_place, now)
 
       payment.with_lock do
         # Charged: once the bank had decided, it paid what was owed for the place, a late cancellation say (Sync).
@@ -34,10 +34,12 @@ module Payments
     end
     private_class_method :give_back
 
-    def self.nothing_to_pay?(place)
-      group_class = place.group_class
-      place.status == "cancelled" || group_class.status == "cancelled" ||
-        (group_class.settled_at.present? && GroupClasses::Price.place_cents(place).zero?)
+    def self.nothing_to_pay?(place, now)
+      return true if place.unpaid_charge&.paid? || place.card_payments.any? { _1.status == "charged" }
+      # Still being joined: the class it is for is ahead.
+      return false if %w[paying giving].include?(place.status) && place.group_class.status == "open"
+
+      !place.to_pay? || (place.group_class.ends_at <= now && GroupClasses::Price.place_cents(place).zero?)
     end
     private_class_method :nothing_to_pay?
 
@@ -48,9 +50,13 @@ module Payments
       left = LeftOverPayment.where(settled_at: nil, why: LeftOverPayment::ONLY_HELD,
                                    card_payments: { group_class_place_id: places.map(&:id), payer_id: user.id })
                             .includes(:card_refund, card_payment: [ :card_disputes, { group_class_place: :group_class } ])
-      cents = left.reject { _1.card_payment.with_the_bank? || before_this?(_1) }.sum(&:amount_cents)
+      cents = left.reject { _1.card_payment.with_the_bank? || before_this?(_1) || pays_late?(_1.card_payment) }.sum(&:amount_cents)
       "The #{Copy.money(cents)} already taken from your card goes back to it." if cents.positive?
     end
+
+    # Cancelled late: it pays for that at the end of the class.
+    def self.pays_late?(payment) = payment.status != "released" && payment.group_class_place.to_pay?
+    private_class_method :pays_late?
 
     def self.before_this?(left)
       place = left.card_payment.group_class_place
