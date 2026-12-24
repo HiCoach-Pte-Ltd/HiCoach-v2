@@ -7,7 +7,7 @@ module Emails
     # Not before UrgentEmailJob has had its wait and its tries, and not once the news is old.
     AFTER = 15.minutes
     UNTIL = 3.hours
-    KINDS = [ *Urgent::KINDS, *UrgentClass::KINDS, *Urgent::PACKAGE_KINDS, *Cancelled::KINDS ].freeze
+    KINDS = [ *Urgent::KINDS, *UrgentClass::KINDS, *Urgent::PACKAGE_KINDS, *Cancelled::KINDS ].freeze # Cancelled::COACH_KINDS are among Urgent's
 
     def initialize(now:)
       @now = now

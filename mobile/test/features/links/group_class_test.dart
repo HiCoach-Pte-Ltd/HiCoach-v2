@@ -997,6 +997,22 @@ void main() {
       expect(find.text('Lisa Moh pays'), findsNWidgets(2));
     });
 
+    testPhone('says beside a name that the place is not paid yet', (t) async {
+      final details = classExample();
+      (details['group_class'] as Map<String, dynamic>)['students'] = [
+        {'learner_name': 'Marcus Tan', 'payer_name': null, 'unpaid_line': null},
+        {
+          'learner_name': 'Chloe',
+          'payer_name': 'Lisa Moh',
+          'unpaid_line': 'Not paid yet',
+        },
+      ];
+      await open(t, classApp(details: details), Routes.groupClass(classId));
+      final said = t.getCenter(find.text('Not paid yet'));
+      expect(said.dy, closeTo(t.getCenter(find.text('Chloe')).dy, 2));
+      expect(said.dx, greaterThan(t.getCenter(find.text('Chloe')).dx));
+    });
+
     testPhone('Cancel class asks first, then says who was told', (t) async {
       final app = await open(
         t,
@@ -1215,6 +1231,7 @@ void main() {
       await open(t, classApp(details: details), Routes.groupClass(classId));
       expect(find.text(why), findsOneWidget);
       expect(find.text('Cancel class'), findsNothing);
+      expect(find.text('What each student pays'), findsNothing);
     });
 
     testPhone('a class that does not load can be tried again', (t) async {
@@ -1361,6 +1378,61 @@ void main() {
       // The refusal shows in the sheet, which keeps what was typed.
       expect(find.text(refused), findsOneWidget);
       expect(find.text('Save'), findsOneWidget);
+    });
+
+    testPhone('a weekly class gets another price from a date', (t) async {
+      final weekly = weeklyExample();
+      (weekly['group_class'] as Map<String, dynamic>)['change_terms'] = {
+        'rates': (weekly['group_class'] as Map<String, dynamic>)['rates'],
+        'location_name': 'Kallang Tennis Centre',
+        'place_id': null,
+        'location_detail': 'Court 3',
+        'earliest_on': '2026-12-27',
+        'starts_on': null,
+        'line': null,
+      };
+      final app = await open(
+        t,
+        classApp(
+          details: weekly,
+          reply: (o) => o.method == 'PATCH' ? jsonReply(200, weekly) : null,
+        ),
+        Routes.groupClass(classId),
+      );
+      await tapText(t, 'Edit title and description');
+      expect(
+        find.text(
+          'For another price or place, use "Change price or place". For '
+          'another time, cancel the class and make a new one. Your students '
+          'join it from its link.',
+        ),
+        findsOneWidget,
+      );
+      await t.tapAt(const Offset(10, 10));
+      await t.pumpAndSettle();
+      await tapText(t, 'Change price or place');
+      await typeIn(t, '2 students', '');
+      await tapText(t, 'Save and tell students');
+      expect(find.text('Type a rate for every class size.'), findsOneWidget);
+      await typeIn(t, '2 students', '70');
+      await tapText(t, 'Save and tell students');
+      expect(sentBody(app, 'PATCH', '$classesPath/$classId/terms'), {
+        'rates': [
+          {'students': 2, 'hourly_rate_cents': 7000},
+          {'students': 3, 'hourly_rate_cents': 5000},
+          {'students': 4, 'hourly_rate_cents': 5500},
+        ],
+        'location_name': 'Kallang Tennis Centre',
+        'location_detail': 'Court 3',
+        'starts_on': '2026-12-27',
+      });
+      expect(find.text('Save and tell students'), findsNothing);
+    });
+
+    testPhone('a one-off class has no other price or place', (t) async {
+      await open(t, classApp(), Routes.groupClass(classId));
+      expect(find.text('0 of 4 joined'), findsOneWidget);
+      expect(find.text('Change price or place'), findsNothing);
     });
 
     testPhone('a class that is over keeps its title', (t) async {

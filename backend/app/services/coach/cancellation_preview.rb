@@ -47,7 +47,7 @@ module Coach
     # as the student's page says it (Student::CancelPage).
     def stops_line
       pattern = RescheduleLines.pattern_start(@lesson)
-      "#{Copy.first_name(@lesson.learner.name)}'s weekly lesson on #{Copy.weekday_plural(pattern.to_date.cwday)} at " \
+      "#{Copy.first_name(@lesson.learner.name).upcase_first}'s weekly lesson on #{Copy.weekday_plural(pattern.to_date.cwday)} at " \
         "#{Copy.time(pattern)} stops, and you can give the time to someone else."
     end
   end

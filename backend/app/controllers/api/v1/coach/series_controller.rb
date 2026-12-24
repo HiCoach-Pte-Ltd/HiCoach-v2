@@ -34,7 +34,7 @@ module Api
         def ends_line(result)
           return unless result.ending
 
-          Copy.series_ends("#{Copy.first_name(result.series.learner.name)}'s weekly lesson", result.ending)
+          Copy.series_ends("#{Copy.first_name(result.series.learner.name).upcase_first}'s weekly lesson", result.ending)
         end
 
         def find_series

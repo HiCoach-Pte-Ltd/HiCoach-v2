@@ -22,6 +22,9 @@ class CoachProfile < ApplicationRecord
   SURCHARGE_KM = (1..100)
   SURCHARGE_CENTS = (100..50_000)
   TRIPS_START_FROM_LENGTH = 120
+  # "About you", the bio (spec, "About the coach, 23 Dec 2026"). One moved from the old app may be longer: it stays
+  # whole until the coach changes it, and never stops another setting from being saved.
+  BIO_LENGTH = 2_000
 
   belongs_to :user
   # Where the coach's trips start, picked from Google's suggestions; nil for a start that was only typed.
@@ -69,6 +72,7 @@ class CoachProfile < ApplicationRecord
   validates :weather_step_minutes, inclusion: { in: WeatherReport::STEPS }
   validates :reschedule_times_limit, inclusion: { in: RESCHEDULE_TIMES_LIMITS }, allow_nil: true
   validates :trips_start_from, length: { maximum: TRIPS_START_FROM_LENGTH }
+  validates :bio, length: { maximum: BIO_LENGTH }, if: :bio_changed?
   validate :tags_are_known
   validate :surcharge_tiers_in_order
 

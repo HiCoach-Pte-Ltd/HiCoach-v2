@@ -38,6 +38,7 @@ module Push
     include Classes
     include Money
     include People
+    include OtherParents
 
     NEVER = %w[lesson_cancelled_account_off].freeze
     COACH_ALARMS = %w[booking_requested series_requested reschedule_requested student_weather_reported no_show_reported
@@ -104,6 +105,8 @@ module Push
       title, body, address = words
       # The lesson page's words (page_intro) say it already.
       body = Payments::TakenEarly.said(body, @lesson, whose: (@lesson.payer_id == user.id ? "your" : "#{payer}'s")) if @lesson && !coach? && body.match?(Payments::TakenEarly::NOTHING_CHARGED)
+      # "New student" reads "the student" (Copy.first_name), which can open a sentence.
+      body = body.gsub(/(\A|[.?!] )the student\b/, '\1The student')
       # The words as they were sent (Notify.record keeps them): a lesson or class moved since, or a price
       # or report changed, doesn't change what an earlier notice said. Older rows have none and read as
       # what they are about is now. The address still opens what the notice is about as it is now.
@@ -142,6 +145,7 @@ module Push
     def named_time
       case @kind
       when "booking_accepted", "reschedule_accepted" then @lesson&.starts_at
+      when "child_lesson_changed" then (@lesson&.starts_at if %w[booked moved].include?(@data["change"]))
       when "lesson_card_missing" then @data["add_by"] && Time.zone.parse(@data["add_by"])
       end
     end
@@ -357,8 +361,11 @@ module Push
 
     # Only the coach's: the student's is the urgent email's words.
     def lesson_hold_lost
+      on = Copy.day_time(@lesson.starts_at)
+      what = @data["out_of_reach"] ? "HiCoach can't reach the bank to hold #{payer}'s payment for #{childs_lesson} on #{on}. Nothing is wrong with #{payer}'s card." :
+                                     "#{payer}'s card can't be held for #{childs_lesson} on #{on} any more."
       [ "Payment not held",
-        "#{payer}'s card can't be held for #{childs_lesson} on #{Copy.day_time(@lesson.starts_at)} any more. " \
+        "#{what} " \
         "#{Coach::LessonDetailLines.lost_hold_answer_by(@lesson)}",
         answer_screen(LostHold.answerable.exists?(lesson_id: @lesson.id)) ]
     end
@@ -402,7 +409,7 @@ module Push
     end
 
     def our_fault(name) = (", and nothing is wrong with #{name}'s card" if @data["out_of_reach"])
-    def third_time = "It was the third time#{" a payment couldn't be held" if @data["out_of_reach"] || @data["not_approved"]}"
+    def third_time = "It was the third time#{" a payment couldn't be held" if @data["not_approved"]}"
 
     def lesson_hold_failed
       why = @data["no_card"] && !@data["card_failed"] && !@data["not_approved"] ? "#{payer} has no card saved" : not_held(payer)
