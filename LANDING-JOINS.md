@@ -225,3 +225,4 @@ Git joins these without a word, and the result is wrong.
 | #1158 with the drafts, once more | emails/urgent_class.rb: main's `lines << again if again && !taken`; the older line comes back without a clash |
 | #1795 (landed) with the drafts | main's new lines in `why_no_refund`, with `name.upcase_first` where a name starts the sentence |
 | #1827 (landed) with the bank account that waits | "Withdrawals go to your …" in place of "Paid to your …", also in changed_account_test |
+| #1835 (landed) with the bank account that waits (Q81) | schema version: the later one, 2026_12_24_113000 |
