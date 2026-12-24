@@ -37,8 +37,8 @@ module Payments
 
     # Refuses a start whose page said another amount than is paid now. shown_cents: amount_cents as the page was drawn;
     # nil from an app build that doesn't send it, and then nothing is compared.
-    private def check_shown!(shown_cents)
-      refuse("amount_changed") if shown_cents.present? && shown_cents.to_s != amount_cents.to_s
+    private def check_shown!(shown_cents, cents = amount_cents)
+      refuse("amount_changed") if shown_cents.present? && shown_cents.to_s != cents.to_s
     end
 
     def coach_name = occasion.coach_profile.user.name

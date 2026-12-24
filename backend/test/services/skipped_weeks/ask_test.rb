@@ -161,6 +161,7 @@ module SkippedWeeks
       times = free_times(3)
       assert_equal "book_times", refusal([]).code
       assert_equal "book_times", refusal([ nil ]).code
+      assert_equal [ "Pick at least one time.", "Pick no more than 12 times." ], [ refusal([]), refusal([ t("2026-12-15 07:00") ] * 13) ].map(&:message)
       assert_equal "slot_not_offered", refusal([ t("2026-12-15 03:00") ]).code
       assert_equal "slot_not_offered", refusal([ times.first, times.first ]).code
       assert_equal "slot_not_offered", refusal([ t("2027-01-20 07:00") ]).code, "more than 4 weeks ahead"

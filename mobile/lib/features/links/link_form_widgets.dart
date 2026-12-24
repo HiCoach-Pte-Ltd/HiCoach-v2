@@ -141,7 +141,15 @@ class LinkNotice extends StatelessWidget {
           // (Joshua, 9 Dec 2026).
           if (danger) Icon(Symbols.block_rounded, size: 18, color: color),
           Expanded(
-            child: Text(text, style: HiCoachText.label.copyWith(color: color)),
+            // It comes and goes with what is picked above it.
+            child: Semantics(
+              container: true,
+              liveRegion: true,
+              child: Text(
+                text,
+                style: HiCoachText.label.copyWith(color: color),
+              ),
+            ),
           ),
         ],
       ),

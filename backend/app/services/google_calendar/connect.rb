@@ -25,7 +25,7 @@ module GoogleCalendar
 
       calendars = GoogleCalendar.client.calendars(tokens.access_token)
       lessons = leave_other_accounts(calendars.find(&:main)&.id)
-      connection = save(tokens, calendars.reject(&:hicoach), calendars.find(&:hicoach)&.id)
+      connection = save(tokens, calendars, calendars.find(&:hicoach)&.id)
       begin
         BusyTimes.new(connection, now: @now).call
       rescue Unavailable => e
@@ -64,20 +64,16 @@ module GoogleCalendar
 
     # hicoach_id: a calendar HiCoach made in this account before, used again rather than made twice.
     def save(tokens, calendars, hicoach_id)
-      main = calendars.find(&:main)
-      account = main&.id || UNNAMED
-      ids = calendars.map(&:id)
+      account = calendars.find(&:main)&.id || UNNAMED
       CalendarConnection.transaction do
         # Any other connection goes, Apple Calendar's too, and its busy times with it (the database's cascade).
         mine = @user.calendar_connections
         mine.where.not(provider: "google").or(mine.where.not(google_account: account)).destroy_all
         connection = @user.calendar_connections.find_or_initialize_by(google_account: account)
-        kept = connection.persisted? && !connection.access_lost? ? connection.blocking_ids & ids : []
+        connection.hicoach_calendar_id ||= hicoach_id
+        connection.list_calendars(calendars)
         connection.update!(access_token: tokens.access_token, token_expires_at: tokens.expires_at,
-                           refresh_token: tokens.refresh_token || connection.refresh_token,
-                           calendars: calendars.map { { "id" => _1.id, "name" => _1.name, "main" => _1.main } },
-                           blocking_ids: kept.presence || [ main&.id ].compact, access_lost_at: nil,
-                           hicoach_calendar_id: connection.hicoach_calendar_id || hicoach_id)
+                           refresh_token: tokens.refresh_token || connection.refresh_token, access_lost_at: nil)
         connection
       end
     end

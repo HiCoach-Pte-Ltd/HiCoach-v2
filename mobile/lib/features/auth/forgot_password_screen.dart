@@ -256,6 +256,20 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
         '${_withoutPassword()}',
         style: HiCoachText.label.copyWith(color: c.grey),
       ),
+      const SizedBox(height: HiCoachShape.space8),
+      // The same for every email, so it tells nobody who has an account.
+      Text(
+        'No email after a few minutes? Check the address above, or go back '
+        "and try another one you use. If you can't open that inbox, write "
+        'to hello@hicoach.app.',
+        style: HiCoachText.label.copyWith(color: c.grey),
+      ),
+      const SizedBox(height: HiCoachShape.space8),
+      Text(
+        "Closed your account? No code is sent, because it can't be opened "
+        'again.',
+        style: HiCoachText.label.copyWith(color: c.grey),
+      ),
     ];
   }
 

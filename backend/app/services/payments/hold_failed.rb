@@ -12,7 +12,8 @@ module Payments
   # (AnswerLostHold); the coach isn't told of that. Nil when HiCoach cancels it.
   # out_of_reach: Airwallex couldn't be reached to hold the money (OutOfReach). It is kept with each cancellation
   # (Cancellation::OUT_OF_REACH), so nobody is told it was the card. Kept the same way: the payer hadn't approved the
-  # payment with their bank in time (NOT_APPROVED), unless unsure: Airwallex couldn't say whether they had.
+  # payment with their bank in time (NOT_APPROVED), unless unsure: Airwallex couldn't say whether they had. Both then read
+  # that HiCoach is still checking the payment, not that nothing was charged.
   class HoldFailed
     SERIES_LIMIT = 3
 
@@ -82,7 +83,7 @@ module Payments
                learner_name: @lesson.learner.name, payer_name: @lesson.payer&.name, series_ended: series_ended,
                card_failed: @lesson.card_payments.order(:created_at).last&.status == "failed",
                no_card: @lesson.payer.present? && @lesson.payer.payment_cards.active.none?, out_of_reach: @out_of_reach,
-               not_approved: @not_approved }
+               not_approved: @not_approved, checking: @unsure }
       [ @lesson.payer, (@coach.user unless @by) ].compact.each do |user|
         Notify.record(user: user, kind: "lesson_hold_failed", lesson: @lesson, series: series, data: data)
       end

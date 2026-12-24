@@ -54,7 +54,8 @@ class HcDayStrip extends StatelessWidget {
   final int? selectedIndex;
   final ValueChanged<int> onSelected;
 
-  /// The week, for screen readers ("Sun 13 to Sat 19 Dec").
+  /// The week, for screen readers ("Sun 13 to Sat 19 Dec"), where the page
+  /// doesn't say it above the days.
   final String? label;
 
   @override
@@ -102,7 +103,7 @@ class _Day extends StatelessWidget {
       if (day.today) 'today',
       if (day.off) day.offWord.toLowerCase(),
     ];
-    return Semantics(
+    return HcTapSemantics(
       button: true,
       selected: selected,
       enabled: !day.off,
@@ -110,6 +111,7 @@ class _Day extends StatelessWidget {
       excludeSemantics: true,
       onTap: onTap,
       child: HcPressable(
+        radius: radius,
         onTap: onTap,
         builder: (context, pressed) {
           final fill = day.off
