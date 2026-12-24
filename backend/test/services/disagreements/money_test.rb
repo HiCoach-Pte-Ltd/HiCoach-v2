@@ -1037,6 +1037,19 @@ module Disagreements
       end
     end
 
+    test "a refund that isn't sent because her bank has the payment: the coach reads of the dispute, not that HiCoach sorts the refund out" do
+      with_payments do |fake|
+        teach
+        disagree
+        decide("refunded-30")
+        refund.card_payment.card_disputes.create!(airwallex_id: "dsp_1", stage: "RFI", status: "CHALLENGED", amount_cents: 8000, opened_at: Time.current)
+        CardRefundsJob.perform_now
+        assert_equal [ "failed", Payments::SendRefund::DISPUTED ], [ refund.status, refund.failure_reason ]
+        assert_empty Notification.where(kind: "student_refund_failed")
+        assert_empty fake.refunds
+      end
+    end
+
     # The refund is made, its answer is lost and Airwallex's list doesn't show it; then another no ends it.
     { "Airwallex's other no" => ->(fake, _) { fake.refuse_refund = true },
       "the student's bank asking about the payment" => ->(_, payment) { payment.card_disputes.create!(airwallex_id: "dsp_1", stage: "RFI", status: "CHALLENGED", amount_cents: 8000, opened_at: Time.current) } }.each do |what, ends|

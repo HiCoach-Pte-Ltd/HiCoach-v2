@@ -117,6 +117,9 @@ module Payments
       return if ::Packages::PayBack.says_why?(@refund)
 
       tell_once((lesson || @refund.paid).payer, "refund_failed")
+      # The bank has that payment: the coach reads of the dispute, and HiCoach doesn't send this.
+      return if @refund.failure_reason == DISPUTED
+
       coach = lesson&.coach_profile&.user
       tell_once(coach, "student_refund_failed", amount_cents: @refund.amount_cents) if coach && !Identity::Access.refused?(coach)
     end
