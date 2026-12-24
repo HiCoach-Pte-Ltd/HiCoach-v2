@@ -353,7 +353,7 @@ module Words
         end
         next unless batch && batch.credit_uses.none?(&:reserved?) && (batch.expires_on < now.to_date || batch.credit_uses.select { _1.status == "used" }.sum(&:minutes) >= batch.minutes)
         @tally2["You receive, per lesson: used up or expired, compared"] += 1
-        lie("You receive, per lesson", "#{b.id} said #{said[2]} got #{got} #{earned.map { [ _1.source, _1.amount_cents ] }}") if got != sum
+        lie("You receive, per lesson", "#{b.id} said #{said[2]} got #{got} #{earned.map { [ _1.source, _1.amount_cents ] }}; sent back #{b.paid_back_cents}, disputed #{@bank.book[b.intent_id]&.disputed}") if got + b.paid_back_cents != sum && @bank.book[b.intent_id]&.disputed.to_i.zero?
       end
     end
   end
