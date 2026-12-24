@@ -119,9 +119,12 @@ module Student
     def credit_refunds = lesson? ? @subject.disagreement&.card_refunds.to_a : []
 
     # What somebody at HiCoach had given back at Airwallex before a disagreement was decided, or for a bank's enquiry.
-    # shortcut: nobody keeps which refunds a decision was about, so one of each kind counts as the same money; add them up once that is kept (M177).
+    # A decision keeps which refunds it was about, so the two are never the same money; an older one doesn't, so there one of
+    # each counts as the same.
     def by_hand_cents
-      [ (@subject.disagreement&.by_hand_cents.to_i if lesson?).to_i, charged&.card_disputes.to_a.sum(&:newly_refunded_cents) ].max
+      decided = @subject.disagreement if lesson?
+      both = [ decided&.by_hand_cents.to_i, charged&.card_disputes.to_a.sum(&:newly_refunded_cents) ]
+      decided&.by_hand_refund_ids.present? ? both.sum : both.max
     end
 
     def lesson? = @subject.is_a?(Lesson)
