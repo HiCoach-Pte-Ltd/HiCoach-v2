@@ -383,4 +383,25 @@ class LinkPlaceAfterPaymentTest < ActionDispatch::IntegrationTest
     with_places { post "#{path}/confirm", params: { learner_name: "Sarah Koh", shown_cents: "1000" } }
     assert_equal "confirmed", lesson.status
   end
+
+  # Not decided: "What was agreed when the money was taken stays" is said of the one who paid. Here somebody else takes the lesson.
+  test "Daniel moves a link further away while Sarah's money waits for it, then Lisa accepts: she pays for the trip" do
+    make
+    paid_early
+    farrer = Place.create!(google_place_id: "ChIJfarrer02", address: "Rutland Rd, Singapore")
+    there = ActionController::Parameters.new(location_name: "Farrer Park Tennis Centre", place_id: farrer.id, scope: "this_lesson")
+    with_places do
+      with_trips do |trips|
+        trips.default = FURTHER
+        Lessons::EditDetails.new(daniel, lesson, there, now: now).call
+      end
+    end
+    lisa = users(:lisa)
+    give_card(lisa)
+    with_places { LessonLinks::Confirm.new(link, lisa, now: now, learner_name: "Lisa Moh").call }
+    finish
+
+    assert_equal 1, CreditBatch.where(payer: sarah, source: "taken_early", minutes: 60).count
+    assert_equal [ 3000, 11_000, coach_gets(11_000) ], [ lesson.surcharge_cents, CardPayment.find_by!(lesson: lesson, payer: lisa).charged_cents, earned ]
+  end
 end
