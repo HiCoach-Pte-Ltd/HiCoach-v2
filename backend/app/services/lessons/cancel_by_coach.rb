@@ -64,9 +64,10 @@ module Lessons
     # series, but not a week sent as a lesson link nobody accepted, which is only taken back.
     def self.all_later?(lesson) = lesson.recurring_series&.status == "active" && !withdraw?(lesson)
 
-    # Checks the scope and that the lesson can be cancelled now; refuses otherwise.
+    # Checks the scope and that the lesson can be cancelled now; refuses otherwise. A lesson cancelled already says so
+    # whatever the scope: its weekly lesson may have stopped with it.
     def self.check!(lesson, scope:, now:)
-      unless SCOPES.include?(scope) && (scope == "this_lesson" || all_later?(lesson))
+      unless SCOPES.include?(scope) && (scope == "this_lesson" || lesson.status == "cancelled" || all_later?(lesson))
         raise ::Requests::Refused.new("invalid_scope", Copy.refusal("cancel_scope"))
       end
       return if CANCELLABLE_STATUSES.include?(lesson.status) && lesson.starts_at > now

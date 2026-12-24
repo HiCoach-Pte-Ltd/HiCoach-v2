@@ -182,7 +182,7 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal 0, Payments::RefundedByHand.cents(payment.reload)
   end
 
-  test "HiCoach refunds S$40 for the bank's enquiry while the distance charge couldn't be sent back: S$10 of it is what HiCoach held, and S$30 comes off the coach" do
+  test "HiCoach refunds S$40 for the bank's enquiry while the distance charge couldn't be sent back: all S$40 comes off the coach" do
     lesson(surcharge_cents: 1000, surcharge_km: 12)
     payment = taken
     cancel(at: t("2026-12-17 08:00"))
@@ -199,7 +199,7 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     StaffMember.create!(email: "nina@hicoach.app", user: users(:nina), approves_payouts: true)
     travel 31.minutes
     dispute = Payments::Chargeback.new("dst_1", now: Time.current).record_refund([ made ], by: users(:nina))
-    assert_equal [ 4000, 3000 ], [ dispute.reload.refunded_cents, dispute.taken_cents ]
+    assert_equal [ 4000, 4000 ], [ dispute.reload.refunded_cents, dispute.taken_cents ]
   end
 
   # M148, for the distance charge on its way back to the card.

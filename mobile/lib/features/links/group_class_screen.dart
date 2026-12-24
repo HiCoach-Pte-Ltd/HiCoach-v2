@@ -18,8 +18,7 @@ import '../../core/widgets/not_loaded.dart';
 import '../../core/widgets/page_band.dart';
 import '../../core/widgets/whole_text.dart';
 import '../lesson/disagreement.dart';
-import '../lesson/student_report.dart'
-    show StudentReportBox, StudentReportWords;
+import '../lesson/student_report.dart' show StudentReportBox;
 import '../places/open_in_maps.dart';
 import '../rain/rain.dart';
 import 'cancel_class_sheet.dart';
@@ -354,7 +353,9 @@ class _Body extends StatelessWidget {
             ),
         if (settled.isNotEmpty)
           LinkSection(
-            title: settled.first.kind.title,
+            // Also what a student reported after the class, which can be about
+            // anything.
+            title: 'Reports',
             children: [
               for (final report in settled) ...[
                 Text(

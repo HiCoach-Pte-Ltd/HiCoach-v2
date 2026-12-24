@@ -121,8 +121,10 @@ module Payments
       follow_up
     end
 
-    # What the student owes a disputed package follows whether the money for a decided lesson reached them.
+    # What the student owes a disputed package follows whether the money for a decided lesson reached them, and what the
+    # bank took of a payment whether HiCoach still has this money.
     def follow_up
+      Chargeback.follow(@refund.card_payment, now: Time.current)
       ::Packages::PayBack.follow_up(@refund)
       ::Packages::Chargeback.follow([ @refund.package_purchase_id ], now: Time.current) if @refund.disagreement_id
     end

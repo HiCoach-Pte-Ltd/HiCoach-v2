@@ -169,8 +169,8 @@ module Disagreements
     end
 
     # What HiCoach refunded in Airwallex's web app for the bank's enquiry, of S$90 with S$10 for distance => what the coach bears.
-    { 1000 => 0, 8000 => 7000, 9000 => 8000 }.each do |refunded, borne|
-      test "the distance charge's refund failed, and #{refunded} cents are refunded for the bank's enquiry: HiCoach still holds that S$10, so it pays first and he bears #{borne}" do
+    { 8000 => 8000, 9000 => 8000 }.each do |refunded, borne|
+      test "the distance charge's refund failed, and #{refunded} cents are refunded for the bank's enquiry: it was never off Daniel's wallet, so he bears #{borne}" do
         with_payments do |fake|
           teach
           payment = lesson.card_payments.sole

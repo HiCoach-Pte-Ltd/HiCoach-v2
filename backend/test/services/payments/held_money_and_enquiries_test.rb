@@ -1,8 +1,8 @@
 require "test_helper"
 
-# M148 with an enquiry HiCoach accepted (#1546 and #1320 together): what HiCoach still holds of a payment pays first for a
-# refund made at Airwallex for the bank's enquiry too, as it does when the bank takes the money.
-class PaymentsHeldMoneyPaysEnquiryRefundTest < ActiveSupport::TestCase
+# M148 beside an enquiry HiCoach accepted: what HiCoach still holds of a payment pays first when the bank takes money, and only
+# then. A refund HiCoach makes for an enquiry comes off the coach, as it did before M148.
+class PaymentsHeldMoneyAndEnquiriesTest < ActiveSupport::TestCase
   setup do
     travel_to t("2026-12-12 08:45")
     give_card(sarah)
@@ -71,61 +71,57 @@ class PaymentsHeldMoneyPaysEnquiryRefundTest < ActiveSupport::TestCase
     travel 1.hour
   end
 
-  test "a lesson made shorter: a S$30 refund for the enquiry comes from the S$80 HiCoach holds, and nothing off the coach" do
-    had = shorter_lesson
-    dispute = refunded_for_enquiry(3000)
-    assert_equal had, coach_has
-    assert_equal 0, dispute.taken_cents
-    assert_includes note(dispute), held_words("S$30")
-    assert_no_match(/HiCoach bears/, note(dispute))
-    assert_equal 3000, LeftOverPayment.find(payment.left_over_payment.id).bank_took_cents, "staff don't give it back again from Unpaid"
+  def bank_took = LeftOverPayment.find(payment.left_over_payment.id).bank_took_cents
+
+  # What is refunded for the enquiry => what comes off the coach, with S$80 still with HiCoach.
+  { 3000 => 3000, 8000 => 8000, 10_000 => 8000 }.each do |cents, off|
+    test "a lesson made shorter: a refund of #{cents} cents for the enquiry takes #{off} off the coach, and nothing from the S$80 HiCoach holds" do
+      had = shorter_lesson
+      dispute = refunded_for_enquiry(cents)
+      assert_equal [ had - off, off, 0 ], [ coach_has, dispute.taken_cents, bank_took ]
+      assert_no_match(/HiCoach still held/, note(dispute))
+    end
   end
 
-  test "two enquiries share what HiCoach holds: S$30 and then S$70 of the S$80, so S$20 comes off the coach" do
+  test "two enquiries, S$30 and S$70: S$80 comes off the coach, and never more" do
     had = shorter_lesson
     refunded_for_enquiry(3000)
     travel 1.hour
-    second = refunded_for_enquiry(7000, id: "dst_2")
-    assert_equal had - 2000, coach_has
-    assert_equal 8000, LeftOverPayment.find(payment.left_over_payment.id).bank_took_cents
-    assert_includes note(second), held_words("S$50")
+    refunded_for_enquiry(7000, id: "dst_2")
+    assert_equal [ had - 8000, 0 ], [ coach_has, bank_took ]
   end
 
-  # The S$30 is a refund of HiCoach's own that failed, which the recorded one also stands in for: it counts once.
+  # The S$30 is a refund of HiCoach's own that failed, which the recorded one stands in for: it was never the coach's.
   { 3000 => 4720, 5000 => 2720 }.each do |cents, left|
-    test "a class: a refund of #{cents} cents for the enquiry comes from the S$30 HiCoach holds first" do
+    test "a class: a refund of #{cents} cents for the enquiry stands in for the S$30 that didn't go through first" do
       class_with_30_held(asked: cents)
-      dispute = refunded_for_enquiry(cents)
+      refunded_for_enquiry(cents)
       assert_equal left, coach_has
-      assert_includes note(dispute), held_words("S$30")
-      assert_no_match(/HiCoach bears/, note(dispute))
     end
   end
 
-  # With M178 (#1555): money the bank takes after HiCoach refunded it for the enquiry is the same money and counts once, whichever
-  # number Airwallex gives it. What HiCoach holds pays first for that one amount too.
+  # With M178: money the bank takes after HiCoach refunded it for the enquiry is the same money and counts once, whichever
+  # number Airwallex gives it.
   %w[dst_1 dst_2].each do |id|
     number = id == "dst_1" ? "the same number" : "a new number"
 
-    test "a lesson: S$30 refunded for the enquiry and then taken by the bank, #{number}: all from what HiCoach holds" do
+    test "a lesson: S$30 refunded for the enquiry and then taken by the bank, #{number}: S$30 off the coach, once" do
       had = shorter_lesson
       refunded_for_enquiry(3000)
       travel 1.hour
-      dispute = bank_says("CHARGEBACK", "LOST", 3000, id: id)
-      assert_equal had, coach_has
-      assert_includes note(dispute), "HiCoach bears S$30"
-      assert_equal 3000, LeftOverPayment.find(payment.left_over_payment.id).bank_took_cents
+      bank_says("CHARGEBACK", "LOST", 3000, id: id)
+      assert_equal [ had - 3000, 0 ], [ coach_has, bank_took ]
     end
 
-    test "a lesson: S$30 refunded for an enquiry about S$100 and then S$70 taken, #{number}: S$80 from what HiCoach holds and S$20 from the coach" do
+    test "a lesson: S$30 refunded for an enquiry about S$100 and then S$70 taken, #{number}: S$30 off the coach, and the S$70 from what HiCoach holds" do
       had = shorter_lesson
       refunded_for_enquiry(3000, asked: 10_000)
       travel 1.hour
-      bank_says("CHARGEBACK", "REQUIRES_RESPONSE", 7000, id: id)
-      assert_equal had - 2000, coach_has
-      assert_equal 8000, LeftOverPayment.find(payment.left_over_payment.id).bank_took_cents
+      dispute = bank_says("CHARGEBACK", "REQUIRES_RESPONSE", 7000, id: id)
+      assert_equal [ had - 3000, 7000 ], [ coach_has, bank_took ]
+      assert_includes note(dispute), held_words("S$70")
       bank_says("CHARGEBACK", "WON", 7000, id: id)
-      assert_equal [ had, 3000 ], [ coach_has, LeftOverPayment.find(payment.left_over_payment.id).bank_took_cents ]
+      assert_equal [ had - 3000, 0 ], [ coach_has, bank_took ]
     end
 
     test "a class: S$30 refunded for the enquiry and then taken by the bank, #{number}: the coach keeps S$47.20" do
@@ -140,23 +136,22 @@ class PaymentsHeldMoneyPaysEnquiryRefundTest < ActiveSupport::TestCase
       class_with_30_held(asked: 8000)
       refunded_for_enquiry(3000, asked: 8000)
       travel 1.hour
-      bank_says("CHARGEBACK", "REQUIRES_RESPONSE", 5000, id: id)
+      dispute = bank_says("CHARGEBACK", "REQUIRES_RESPONSE", 5000, id: id)
       assert_equal(-280, coach_has)
+      assert_no_match(/HiCoach still held/, note(dispute))
       bank_says("CHARGEBACK", "WON", 5000, id: id)
       assert_equal 4720, coach_has
     end
   end
 
-  test "a lesson: the bank has S$30 and then asks about another S$70, which is refunded: S$80 from what HiCoach holds and S$20 from the coach" do
+  test "a lesson: the bank has S$30 and then asks about another S$70, which is refunded: the S$30 is from what HiCoach holds, the S$70 off the coach" do
     had = shorter_lesson
     bank_says("CHARGEBACK", "REQUIRES_RESPONSE", 3000, id: "dst_0")
     assert_equal had, coach_has
     travel 1.hour
-    second = refunded_for_enquiry(7000)
-    assert_equal had - 2000, coach_has
-    assert_equal 8000, LeftOverPayment.find(payment.left_over_payment.id).bank_took_cents
-    assert_includes note(second), held_words("S$50")
+    refunded_for_enquiry(7000)
+    assert_equal [ had - 7000, 3000 ], [ coach_has, bank_took ]
     bank_says("CHARGEBACK", "WON", 3000, id: "dst_0")
-    assert_equal [ had, 7000 ], [ coach_has, LeftOverPayment.find(payment.left_over_payment.id).bank_took_cents ]
+    assert_equal [ had - 7000, 0 ], [ coach_has, bank_took ]
   end
 end
