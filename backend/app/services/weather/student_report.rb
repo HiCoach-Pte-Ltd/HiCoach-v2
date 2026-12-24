@@ -25,8 +25,9 @@ module Weather
       occasion = ForLessonOrClass.occasion(subject)
       now >= occasion.starts_at - MINUTES_BEFORE.minutes && now < occasion.ends_at && StudentWeatherReport.about(subject).new.going? &&
         !weather?(subject) && !StudentWeatherReport.about(subject).exists? && !NoShows.waiting?(subject) &&
-        # As for a no-show (NoShows::Report): sent in the last second, saved after someone disagreed.
-        subject.try(:disagreement).nil? && (now < occasion.starts_at || stop_times(occasion, now: now).any?)
+        # As for a no-show (NoShows::Report): sent in the last second, saved after someone disagreed, or after the coach
+        # gave credit back, which the report would give a second time.
+        subject.try(:disagreement).nil? && subject.try(:credit_refund).nil? && (now < occasion.starts_at || stop_times(occasion, now: now).any?)
     end
 
     # Weather is recorded already, or in a class another student's report of it waits.
