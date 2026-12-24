@@ -43,7 +43,7 @@ class AdminFeesTest < ActionDispatch::IntegrationTest
     assert_select "li", text: /booked before Tue 5 Jan 2027 keeps the fee it has now/
     assert_select "li", text: /3 coaches get a notice in the app and an email today/
     assert_select "form[action='/admin/fees'][method=post] input[type=hidden][name=percent][value='5']"
-    assert_select "a[href*='percent=5'][href*='starts_on=2027-01-05']", "Go back and edit"
+    assert_select "a[href*='percent=5'][href*='starts_on=2027-01-05']", text: "Go back and edit", count: 1
     assert_equal 1, Fee.count
 
     perform_enqueued_jobs { post "/admin/fees", params: TYPED }

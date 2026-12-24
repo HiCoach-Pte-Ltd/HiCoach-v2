@@ -1075,6 +1075,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_25_010000) do
     t.index ["user_id"], name: "index_notifications_on_user_id"
   end
 
+  create_table "old_app_refunds", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "lesson_id", null: false
+    t.integer "amount_cents", null: false
+    t.datetime "given_back_at", null: false
+    t.uuid "given_back_by_id", null: false
+    t.datetime "undone_at"
+    t.uuid "undone_by_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["given_back_by_id"], name: "index_old_app_refunds_on_given_back_by_id"
+    t.index ["lesson_id"], name: "index_old_app_refunds_on_lesson_id"
+    t.index ["lesson_id"], name: "index_old_app_refunds_one_standing", unique: true, where: "(undone_at IS NULL)"
+    t.index ["undone_by_id"], name: "index_old_app_refunds_on_undone_by_id"
+  end
+
   create_table "oldest_app_versions", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.string "platform", null: false
     t.string "version", null: false
@@ -1983,6 +1998,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_25_010000) do
   add_foreign_key "notifications", "lessons"
   add_foreign_key "notifications", "recurring_series"
   add_foreign_key "notifications", "users"
+  add_foreign_key "old_app_refunds", "lessons"
+  add_foreign_key "old_app_refunds", "users", column: "given_back_by_id"
+  add_foreign_key "old_app_refunds", "users", column: "undone_by_id"
   add_foreign_key "oldest_app_versions", "users", column: "changed_by_id"
   add_foreign_key "package_fee_changes", "package_purchases"
   add_foreign_key "package_links", "coach_profiles"
