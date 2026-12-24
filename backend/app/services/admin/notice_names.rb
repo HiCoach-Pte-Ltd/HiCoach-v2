@@ -28,6 +28,7 @@ module Admin
       "link_expired" => "Lesson link not accepted in time",
       "link_money_back" => "Money taken for a lesson link came back as credit",
       "lesson_changed_by_parent" => "Lesson changed by the other parent",
+      "child_lesson_changed" => "Child's lesson booked or changed, for the other parent",
       # A booked lesson.
       "lesson_cancelled_by_coach" => "Lesson cancelled",
       "lesson_cancelled_by_student" => "Lesson cancelled",
@@ -72,6 +73,7 @@ module Admin
       "class_place_missed" => "Class place went to the next in line",
       "class_place_open" => "A place is free in a class",
       "class_wait_ended" => "Waiting list closed",
+      "class_terms_changed" => "Weekly class changes price or place",
       "class_wait_passed" => "Waited for a class and got no place",
       "class_every_week_open" => "A place is free every week in a class",
       "class_needs_approval" => "Approve the payment for a class",
