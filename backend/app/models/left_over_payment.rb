@@ -9,6 +9,9 @@
 # - A payment that was only to be held, for a place in a group class; or one for something paid meanwhile (Payments::Sync).
 #
 # why: the reason, as staff read it. Nothing here moves money: settled_at says staff have dealt with it.
+#
+# by_hand_cents, by_hand_at: what staff had given the student of it, and when, by the time the bank's part of it came back
+# (list_again). Only the rest is still to settle.
 class LeftOverPayment < ApplicationRecord
   DISTANCE = "the distance charge: no trip was made, so nobody has earned it".freeze
   OTHER_PLACE = "the distance charge for an earlier place: the lesson's place was changed since".freeze
@@ -52,9 +55,17 @@ class LeftOverPayment < ApplicationRecord
   # What the student's bank took back of it (Payments::Chargeback).
   def bank_took_cents = @bank_took_cents ||= [ card_payment.card_disputes.sum { Payments::Chargeback.from_held_cents(_1) }, amount_cents ].min
 
-  # Marked as settled while the bank had all of it, so nobody gave the student any.
-  def settled_for_the_bank? = settled? && bank_took_cents == amount_cents
+  # What is still the student's, and staff's to settle.
+  def still_cents = amount_cents - by_hand_cents
 
-  # Some of that came back: a dispute can still be won after it was lost. It is the student's.
-  def list_again = (update!(settled_at: nil, settled_by: nil) if bank_took_cents < amount_cents)
+  # What of it HiCoach hadn't given back at that time (Payments::Chargeback).
+  def held_at(time)
+    if settled_at && settled_at < time then 0
+    else by_hand_at && by_hand_at < time ? still_cents : amount_cents
+    end
+  end
+
+  # Settled while the bank had some of it, so staff gave the student only the rest. That came back: it is the student's.
+  # had: what the bank had.
+  def list_again(had) = update!(by_hand_cents: amount_cents - had, by_hand_at: settled_at, settled_at: nil, settled_by: nil)
 end

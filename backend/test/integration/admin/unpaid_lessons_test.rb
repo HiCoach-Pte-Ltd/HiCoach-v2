@@ -228,6 +228,21 @@ class AdminUnpaidLessonsTest < ActionDispatch::IntegrationTest
     assert_not_nil left.reload.settled_by
   end
 
+  test "part of it came back from the bank after staff had settled the rest: only that part is listed, and marked" do
+    left = left_over
+    left.update!(settled_at: t("2026-12-11 10:00"), settled_by: users(:nina))
+    left.list_again(300)
+    sign_in_approver
+    get admin_unpaid_lessons_path
+    row = css_select("div[aria-label='Money taken that paid for nothing'] tbody tr").text.squish
+    [ "S$3", "S$90", "nobody has earned it. S$7 of it was settled by hand before the rest came back from the bank" ].each { assert_includes row, _1 }
+    assert_not_includes row, "S$10"
+    assert_includes CGI.unescapeHTML(response.body), "Mark #{lisa.name}'s S$3 as settled?"
+    post settle_admin_left_over_payment_path(left)
+    assert_equal "#{lisa.name}'s S$3 is marked as settled.", flash[:notice]
+    assert_empty LeftOverPayment.open
+  end
+
   test "a colleague who marks the same money later reads who settled it and when, not that they did" do
     left = left_over
     travel_to t("2026-12-12 08:45")

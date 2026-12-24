@@ -66,7 +66,7 @@ module Coach
           end
         elsif over && !over.settled? then charged.taken_early_at ? :taken_early_over : :taken_over
         end
-        return Money.new(state: :charged, cents: charged.charged_cents, note: note, note_cents: over&.amount_cents)
+        return Money.new(state: :charged, cents: charged.charged_cents, note: note, note_cents: over&.still_cents)
       end
 
       # A lesson has one refund. One that failed hasn't gone back, though it is off the coach's wallet.

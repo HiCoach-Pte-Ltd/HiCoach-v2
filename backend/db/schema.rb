@@ -804,6 +804,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_090000) do
     t.uuid "settled_by_id"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "by_hand_cents", default: 0, null: false
+    t.datetime "by_hand_at"
     t.index ["card_payment_id"], name: "index_left_over_payments_on_card_payment_id", unique: true
     t.index ["settled_by_id"], name: "index_left_over_payments_on_settled_by_id"
   end

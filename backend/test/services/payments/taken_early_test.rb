@@ -862,18 +862,68 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert left.call.settled?
   end
 
-  # S$50 of it was given to her by hand, so the row can't say what is hers: a known limit.
-  test "lost for S$30, the other S$50 given to her and marked as settled, and won after all: it isn't listed as S$80 again" do
+  # S$160 taken for a lesson of S$80: the bank takes S$30, staff give her the other S$50 and mark it.
+  test "lost for S$30, the other S$50 given to her, and won after all: the S$30 is on staff's list, once, and they are told" do
     lesson(minutes: 120)
     payment = taken_after(minutes: 60)
     finish
-    %w[LOST WON].each do |status|
+    left = -> { LeftOverPayment.find_by!(card_payment: payment) }
+    bank = ->(status, cents = 3000) do
       travel 1.day
-      @bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: "CHARGEBACK", status: status, amount_cents: 3000)
-      Payments::Chargeback.new("dst_1", now: Time.current).call
-      payment.reload.left_over_payment.update!(settled_at: Time.current, settled_by: users(:nina)) if status == "LOST"
+      @bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: "CHARGEBACK", status: status, amount_cents: cents)
+      capture_error_reports(Payments::Chargeback::CameBack) { Payments::Chargeback.new("dst_1", now: Time.current).call }.map { _1.error.message }
     end
-    assert LeftOverPayment.sole.settled?
+    settle = -> { left.call.update!(settled_at: Time.current, settled_by: users(:nina)) }
+    assert_empty bank.("LOST")
+    settle.call
+    assert_empty bank.("LOST")
+    assert_match(/\AS\$30 came back from the bank after staff had settled it by hand: it is the student's\./, bank.("WON").sole)
+    assert_equal [ 3000, 8000, false, 0 ], left.call.then { [ _1.still_cents, _1.amount_cents, _1.settled?, _1.bank_took_cents ] }
+    assert_empty bank.("WON")
+    assert_equal expected(8000), earnings.sum(&:last)
+
+    # They give it to her and mark it. HiCoach then holds nothing more of it.
+    settle.call
+    assert_empty bank.("WON")
+    assert left.call.settled?
+    bank.("LOST")
+    assert_equal [ expected(8000) - 3000, 0 ], [ earnings.sum(&:last), left.call.bank_took_cents ]
+  end
+
+  test "S$30 is on staff's list again, and the bank takes S$80 of the payment before they give it to her: S$30 of that is HiCoach's, S$50 the coach's" do
+    lesson(minutes: 120)
+    payment = taken_after(minutes: 60)
+    finish
+    [ [ "LOST", 3000 ], [ "WON", 3000 ], [ "LOST", 8000 ] ].each do |status, cents|
+      travel 1.day
+      @bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: "CHARGEBACK", status: status, amount_cents: cents)
+      Payments::Chargeback.new("dst_1", now: Time.current).call
+      travel 1.hour
+      payment.reload.left_over_payment.update!(settled_at: Time.current, settled_by: users(:nina)) if cents == 3000 && status == "LOST"
+    end
+    assert_equal [ expected(8000) - 5000, 3000 ], [ earnings.sum(&:last), LeftOverPayment.sole.bank_took_cents ]
+  end
+
+  test "two disputes take S$30 and S$50 of it, staff mark it, and they are won one after the other: all S$80 is hers, told in two parts" do
+    lesson(minutes: 120)
+    payment = taken_after(minutes: 60)
+    finish
+    bank = ->(id, status, cents) do
+      travel 1.day
+      @bank.dispute_becomes(id, intent_id: payment.intent_id, stage: "CHARGEBACK", status: status, amount_cents: cents)
+      capture_error_reports(Payments::Chargeback::CameBack) { Payments::Chargeback.new(id, now: Time.current).call }.size
+    end
+    bank.("dst_1", "LOST", 3000)
+    bank.("dst_2", "LOST", 5000)
+    LeftOverPayment.sole.update!(settled_at: Time.current, settled_by: users(:nina))
+    left = -> { LeftOverPayment.sole.then { [ _1.still_cents, _1.bank_took_cents, _1.settled? ] } }
+    assert_equal 1, bank.("dst_1", "WON", 3000)
+    assert_equal [ 8000, 5000, false ], left.call
+    # They give her the S$30, and the other comes back too.
+    LeftOverPayment.sole.update!(settled_at: Time.current, settled_by: users(:nina))
+    assert_equal 1, bank.("dst_2", "WON", 5000)
+    assert_equal [ 5000, 0, false ], left.call
+    assert_equal expected(8000), earnings.sum(&:last)
   end
 
   test "the bank gave the S$80 back, staff gave it to her, and the bank takes it again: the coach pays" do

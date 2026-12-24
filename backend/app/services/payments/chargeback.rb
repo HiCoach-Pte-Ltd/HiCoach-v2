@@ -11,8 +11,9 @@ module Payments
   #   zero, withdrawals asked for and not yet paid are reduced first, the latest first.
   # - Never more than was charged, with what came off the coach for a refund of the same payment: what the
   #   student gets twice is HiCoach's to bear (Joshua, 23 Dec 2026).
-  # - What HiCoach still holds of a payment, that the lesson or class didn't cost, pays first (held_cents, M148). Staff mark
-  #   it as settled when the bank has all of it; what comes back after that is on their list again (LeftOverPayment).
+  # - What HiCoach still holds of a payment, that the lesson or class didn't cost, pays first (held_cents, M148). Staff give
+  #   the student the rest of it and mark it as settled. When the bank's part comes back after that, it is on their list
+  #   again, and they are told (CameBack).
   # - When the dispute is won or dropped, the amount goes back (chargeback_returned).
   #
   # A dispute of money that paid for nothing (CardPayment#paid_for_nothing?), such as S$80 taken for a place in a class where
@@ -115,12 +116,11 @@ module Payments
     # What HiCoach still held of the payment when the bank took this dispute's money, that nobody had earned: what a lesson
     # didn't cost (LeftOverPayment), or what goes back to the card after a class (ClassCharge) and hasn't gone. What staff
     # had settled before that isn't held any more, also when the bank had only asked about the payment until then.
-    def self.held_cents(dispute)
-      payment = dispute.card_payment
-      rest = payment.group_class_place ? payment.card_refunds.select { %w[starting failed].include?(_1.status) } : []
-      [ payment.left_over_payment, *rest ].compact.reject { _1.settled_at && _1.settled_at < taken_at(dispute) }.sum(&:amount_cents)
-    end
+    def self.held_cents(dispute) = held(dispute.card_payment).sum { _1.held_at(taken_at(dispute)) }
     private_class_method :held_cents
+
+    def self.held(payment) = [ payment.left_over_payment, *(payment.card_refunds if payment.group_class_place) ].compact
+    private_class_method :held
 
     # A dispute from before taken_at was kept has only the time HiCoach first heard of it.
     def self.taken_at(dispute) = dispute.taken_at || dispute.opened_at
@@ -139,6 +139,19 @@ module Payments
         used += part
       end
       0
+    end
+
+    # What the bank has now of each of those: { the LeftOverPayment or CardRefund => cents }. What waits for staff comes
+    # first, then what they settled last: of what they settled before that, the student has all (list_again).
+    def self.bank_has(payment)
+      taken = payment.card_disputes.select(&:money_taken?)
+      since = taken.map { taken_at(_1) }.min or return {}
+      left = taken.sum { from_held_cents(_1) }
+      held(payment).sort_by { -(_1.settled_at || Time.current + 1.day).to_f }.to_h do |each|
+        part = [ each.held_at(since), left ].min
+        left -= part
+        [ each, part ]
+      end
     end
 
     # For HiCoach's staff, beside the disputed amount of a lesson or class place: what the dispute has done, that
@@ -194,7 +207,7 @@ module Payments
       return "HiCoach has no record that this money was taken, so nothing comes off the coach's wallet: look at the payment in Airwallex's web app" unless left
 
       back = dispute.card_payment.card_disputes.select(&:money_taken?).sum(&:amount_cents)
-      still = left.amount_cents - back
+      still = left.still_cents - back
       then_do = if left.settled? then "it was already marked settled on the Unpaid page: check that nobody got it twice"
       elsif !dispute.over? then "wait until the dispute is over, then settle it on the Unpaid page"
       elsif back.zero? then "settle it on the Unpaid page"
@@ -299,7 +312,7 @@ module Payments
         told = told_it_may_come_back?
         # Locked: money that pays for something just now (Sync) has either paid it before this reads it, or sees the dispute.
         payment&.lock!
-        settled_for_the_bank = LeftOverPayment.lock.find_by(card_payment: payment)&.settled_for_the_bank? if payment
+        had = self.class.bank_has(CardPayment.find(payment.id)) if payment
         dispute = record(Payments.gateway.dispute(@airwallex_id), payment || purchase || month)
         next dispute if month || dispute.nothing_bought?
 
@@ -309,16 +322,40 @@ module Payments
         else
           # The others too: one that goes back can leave more for another to take.
           [ dispute, *payment.card_disputes.where.not(id: dispute.id) ].each { settle(_1, payment, coach) }
-          LeftOverPayment.find_by!(card_payment: payment).list_again if settled_for_the_bank
+          list_again(had, self.class.bank_has(CardPayment.find(payment.id)))
         end
         tell_lost(dispute, coach) if told && dispute.over? && dispute.money_taken?
         dispute
       end
       purchase&.card_refunds&.each { ::Packages::PayBack.follow_up(_1) }
+      report_came_back(settled)
       settled
     end
 
+    # The error report, which emails staff.
+    class CameBack < StandardError; end
+
     private
+
+    # A dispute can still be won after it was lost. Staff have settled the money by then, so what the bank gives back of it
+    # would be on no list. had, has: what the bank had, and has now (bank_has).
+    def list_again(had, has)
+      @came_back = had.sum do |each, cents|
+        back = cents - has.fetch(each, 0)
+        next 0 unless back.positive? && each.lock!.settled_at
+
+        each.list_again(cents)
+        back
+      end
+    end
+
+    def report_came_back(dispute)
+      return unless @came_back&.positive?
+
+      Rails.error.report(CameBack.new("#{Copy.money(@came_back)} came back from the bank after staff had settled it by hand: it is the student's. " \
+                                      "It is on the Unpaid page, or the Disagreements page for a class, again."),
+                         handled: true, context: { came_back: "CardDispute #{dispute.id}" })
+    end
 
     # paid: the CardPayment, the PackagePurchase or the ClassMonth the dispute is of.
     def record(found, paid)

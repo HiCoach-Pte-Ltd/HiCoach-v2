@@ -146,7 +146,7 @@ module Admin
     # Not among the payer's lines: it is between HiCoach and the student.
     def left_over
       @lesson.card_payments.filter_map(&:left_over_payment).map do |left|
-        value = "#{Copy.money(left.amount_cents)}: #{left.why}"
+        value = "#{Copy.money(left.settled? ? left.amount_cents : left.still_cents)}: #{left.why}"
         next Line.new("Left over, settled", value, left.settled_at, left.settled_by&.name) if left.settled?
 
         Line.new("Left over, to settle on the Unpaid page", value, left.created_at)

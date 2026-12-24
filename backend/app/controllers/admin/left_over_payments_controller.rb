@@ -7,7 +7,7 @@ module Admin
       return redirect_to(admin_unpaid_lessons_path, alert: "Only staff named to approve payouts can mark this.") unless StaffMember.approves_payouts?(current_staff)
 
       left = LeftOverPayment.find(params[:id])
-      money = "#{left.card_payment.payer.name}'s #{Copy.money(left.amount_cents)}"
+      money = "#{left.card_payment.payer.name}'s #{Copy.money(left.still_cents)}"
       if !left.settled? && left.card_payment.card_disputes.still_open.any? { !_1.may_never_end? }
         return redirect_to(admin_unpaid_lessons_path, alert: "#{money} isn't marked as settled: the student's bank is still deciding about it. Wait until the dispute is over.")
       end
