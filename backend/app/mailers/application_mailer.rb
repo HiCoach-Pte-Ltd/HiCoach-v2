@@ -6,5 +6,11 @@ class ApplicationMailer < ActionMailer::Base
   # Asked as the email leaves too: it can wait hours for the mail server (SendEmailJob), and the account may have
   # been closed or switched off since it was queued. Nobody is emailed then (Emails.can_reach?), unless they have
   # started again with the same email since.
-  before_deliver { throw :abort if Identity::Access.shut.exists?(email: message.to) && !User.exists?(email: message.to, closed_at: nil, switched_off_at: nil) }
+  before_deliver { throw :abort if to_shut_account? }
+
+  private
+
+  def to_shut_account?
+    Identity::Access.shut.exists?(email: message.to) && !User.exists?(email: message.to, closed_at: nil, switched_off_at: nil)
+  end
 end

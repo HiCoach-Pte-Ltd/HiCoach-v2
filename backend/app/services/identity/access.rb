@@ -43,8 +43,15 @@ module Identity
     # How it was shut, for a sentence: "Ann's account is switched off".
     def self.shut_how(user) = closed?(user) ? "closed" : "switched off"
 
-    # What a shut account's own person is told.
-    def self.sentence(user) = closed?(user) ? CLOSED : SWITCHED_OFF
+    # What a shut account's own person is told. An account that was joined to their other one (Admin::OldAccounts) wasn't
+    # closed by them: they hear how that one opens, with its email in part.
+    def self.sentence(user)
+      return SWITCHED_OFF unless closed?(user)
+
+      into = AccountJoin.into(user) or return CLOSED
+      ways = [ ("Google" if into.google_uid), ("Apple" if into.apple_uid), ("your password" if into.encrypted_password.present?) ].compact
+      "Your lessons and credit are on your account with the email #{OldAccountCode.masked(into.email)} now. Sign in with #{ways.to_sentence(two_words_connector: ' or ', last_word_connector: ' or ')} there."
+    end
 
     # Every account that is shut now.
     def self.shut = SHUT_BY.map { User.where.not(_1 => nil) }.reduce(:or)
@@ -52,9 +59,13 @@ module Identity
     # Every account its own person closed.
     def self.closed = User.where.not(closed_at: nil)
 
-    # The account an email signs in to, or nil. Not a closed one: its email stays on its records, and the same person
-    # may have started again with it.
-    def self.by_email(email) = User.find_by(email: email.to_s.strip.downcase, closed_at: nil)
+    # The accounts a sign-in can find. Not a closed one: its email stays on its records, and the same person may have
+    # started again with it. But one that staff joined to its person's other account wasn't closed by them: they are told
+    # where their lessons are (sentence), and don't start again with nothing. Once they close that other account too, they can.
+    def self.found = User.where(closed_at: nil).or(User.where(id: AccountJoin.moved.where(first: User.where(closed_at: nil)).select(:second_id)))
+
+    # The account an email signs in to, or nil. An open one comes first.
+    def self.by_email(email) = found.order(User.arel_table[:closed_at].asc.nulls_first).find_by(email: email.to_s.strip.downcase)
 
     # Shuts the account by one of SHUT_BY and ends every sign-in it has, for good. Call it holding a
     # lock on the user's row. Not `update!`: an account moved from v1 that breaks some newer rule can

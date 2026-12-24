@@ -11,6 +11,9 @@
     <% off = user.switched_off_at.present? %>
     <% why = if off then "because it had been switched off for 3 years"
              elsif Identity::Inactive.closed?(user) then "because nobody had signed in for 3 years" end %>
+    <% if (joined = AccountJoin.where(second: user).where.not(moved_at: nil).last) %>
+      <p id="account-joined">This was a second, empty account. Staff joined it to <%= link_to joined.first.name, admin_student_path(joined.first) %>'s, which has its email now.</p>
+    <% end %>
     <% if user.coach_profile %>
       <p id="account-closed">Closed <%= why ? "by HiCoach" : "by the coach" %> on <%= [ closed_on, why ].compact.join(", ") %>.
         <%= user.name %> can't sign in, is signed out everywhere, and can't be found or booked.</p>
