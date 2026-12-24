@@ -498,11 +498,27 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
   123. Q84 (privacy): how long two small records are kept. Recommended: until the account closes or signs out everywhere, and 1 year.
   124. Q85: save a card for something already booked while HiCoach is closed for a short while? Recommended: yes.
   125. Q27, second part: one email to somebody who accepts a lesson link and has no app? Recommended: yes.
-  126. M133, second part: ask somebody who joined the new app and has no card, 6 days before the lesson? No recommendation yet.
+  126. M133, second part: ask somebody who joined the new app and has no card, 6 days before the lesson? Recommended: yes.
   127. The email test, step V2 in `docs/deploy/joshua-steps.md`: did both emails arrive?
   128. Q86 (privacy): staff switched somebody off, and the account is closed 3 years later: keep the id of their Google or Apple sign-in, only to refuse them? Recommended: yes.
   129. M242 (money): a bank took money early for an open lesson link, the coach moves the lesson further away, and somebody else accepts it: do they pay the new distance charge? Recommended: yes.
   130. M243: a card is replaced in the moment its package renews: is the new card asked once? Recommended: yes.
+  131. M244 (money): a student reports that the coach missed the class, nobody pays, and then the coach turns out to have been there: does only that student pay? And with rain, only for the time played? Recommended: yes to both.
+  132. M246 (money): an hour came back for 4 weeks, and then the coach leaves: money or credit, when she hasn't used it and when she has? Recommended: money in both cases.
+  133. M247 (money): the cards were stopped over a lesson's deadline, and the bank then wants an approval: until 12 hours before the lesson? Recommended: yes.
+  134. M250 (money): HiCoach still holds S$30 of a payment and refunds S$30 because the bank asks: does it come out of those S$30, and not off the coach? Recommended: yes.
+  135. M114 again, with the true words (money): a lesson that is on while the move runs, and no card came over: may HiCoach ask for the money afterwards? Recommended: yes.
+  136. M142, side question (money): the hour comes back as credit: does HiCoach's code stay used? Recommended: yes.
+  137. Q87: a parent has taken over a login: move it to an email of the parent's own? Recommended: yes.
+  138. Q88: one email about moved credit that ends soon? Recommended: yes.
+  139. Q89: a sentence for parents in the message before the move? Recommended: yes.
+  140. Q90 (money): lessons whose payment failed in the old app: does the check on the night list them, and you settle them as before? Recommended: yes.
+  141. Q91: a parent's moved lessons stay under the parent's own name: fine for the opening? Recommended: yes.
+  142. Q92 (privacy): students in a group class see the coach's WhatsApp number too: shall the words say so? Recommended: yes.
+  143. Q38: may Claude write the one file in `.github/workflows` that the check of the iPhone app needs? Recommended: yes.
+  144. Who approves payouts, who reads WhatsApp and hello@hicoach.app every day, and who makes the coaches' statements of old-app earnings, by which day? Recommended: a name for each.
+  145. The words for the terms, the privacy policy, the website and the list of what is kept: old and new are on the answer page. Also "for our tax and accounting records" in place of "because the law requires it"? Recommended: yes.
+  146. D91 to D99: nine matters of taste.
 - The booking and payment sweep (22 Dec 2026). Each is built on the cautious side or left as it was.
   1. Answered: owed. A late cancellation whose card says no. Lisa cancels a S$80 lesson 3 hours before it, nothing was
      held, and her
@@ -732,17 +748,16 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
       accepts that is not tried.
 - A student or parent closing their account: what is left for you (22 Dec 2026). The first five are privacy
   or the retention policy, which are yours alone, and nothing was decided for you. Each was left as it was:
-  1. A child's profile when the last parent closes. It is kept, with the child's lessons, and nobody can
-     open it. The retention policy has no row for a child's profile. Should it be deleted or made anonymous
-     when no parent is left, and when?
+  1. Answered (P2, 24 Dec 2026) and in (#1803): when a child's last parent closes, the child's birth year is
+     deleted, and the name stays with the lessons.
   2. The saved card's own record (brand, last 4 digits, expiry) and the customer record at Airwallex. Both
      are kept at closing, because payment records point at them and the policy's "at once" list doesn't
      name them. Should they go, and should the policy say so?
   3. "Remove the person from search and from other people's lists" (the policy, "Closed accounts", point 1).
      A closed student stays in their coaches' Students lists with their past lessons, as a switched-off
      student does. Should they leave those lists, and what does the coach then see for past lessons?
-  4. The name, email, WhatsApp number and the Google or Apple id are kept at closing, as for a coach (P1 in
-     `docs/decisions-to-check.md`).
+  4. Answered (P1, 24 Dec 2026): the WhatsApp number and the Google or Apple id go at closing. The name and
+     email stay on the lessons and money records.
   5. The words on the screen about what HiCoach keeps come from the retention policy ("for 7 years, because
      the law requires it"). They are the coach screen's words, unchanged. Please read them once as a
      student would.
