@@ -663,6 +663,25 @@ module Disagreements
       end
     end
 
+    test "the coach hears once that the student's refund failed, and that it costs them nothing more" do
+      with_payments do |fake|
+        teach
+        disagree
+        decide("refunded-60")
+        wallet = -> { Coach::Wallet.available_cents(daniel, Time.current) }
+        before = wallet.call
+        fake.refuse_refund = true
+        CardRefundsJob.perform_now
+        Payments::SendRefund.again!(refund, by: staff)
+        CardRefundsJob.perform_now
+        notice = Notification.where(kind: "student_refund_failed").sole
+        assert_equal [ daniel.user, "Refund didn't go through", "The lesson with Sarah Koh on Tue 15 Dec, 10:00 am: S$80 couldn't be sent back to Sarah's card yet. " \
+                                                                "HiCoach sorts that out. Nothing more comes off your wallet for it." ],
+                     [ notice.user, notice.title, notice.body ]
+        assert_equal before, wallet.call
+      end
+    end
+
     test "only staff named to approve payouts can send a refund again" do
       other = User.create!(email: "nina@hicoach.app", name: "Nina Staff", roles: [ "admin" ], password: "correct-horse")
       StaffMember.create!(email: other.email, user: other, approves_payouts: false)

@@ -226,6 +226,12 @@ module Push
         [ "Refund didn't go through", "#{lesson_ref.upcase_first} on #{Copy.day_time(@lesson.starts_at)}: #{said}", disagreement_screen ]
       end
 
+      # The same for the coach: what HiCoach decided is off their wallet already.
+      def student_refund_failed
+        [ "Refund didn't go through", "#{lesson_ref.upcase_first} on #{Copy.day_time(@lesson.starts_at)}: #{Copy.money(@data.fetch('amount_cents'))} couldn't be sent back to " \
+                                      "#{payer}'s card yet. HiCoach sorts that out. Nothing more comes off your wallet for it.", lesson_screen ] if @lesson
+      end
+
       def disagreement_screen = coach? ? "/lessons/#{@lesson.id}" : "/my/lessons/#{@lesson.id}/disagreement"
 
       # HiCoach's staff moved a lesson, changed its length or its place (Admin::ChangeLesson), for both sides.
