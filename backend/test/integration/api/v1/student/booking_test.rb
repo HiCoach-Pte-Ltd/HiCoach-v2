@@ -378,13 +378,35 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "with no card but credit, the card step says the credit pays first" do
-    give_credit(lisa, 120)
+  # M159: Lisa has 1 h of credit with Daniel and no card.
+  test "with credit and no card, the details ask for a card only when the request costs more than the credit" do
+    CreditBatch.create!(payer: lisa, coach_profile: daniel, sport: sports(:tennis), source: "moved", minutes: 60,
+                        added_at: 3.weeks.ago, expires_on: Date.new(2027, 12, 22))
+    line = "You add a card next. Nothing is taken when you add your card."
     with_payments do
-      send_it(times: [ SUNDAY ])
+      card = ->(json) { json.values_at("card_line", "steps") }
+      assert_equal [ nil, [ "Pick a time", "Book" ] ], card.(ask)
+      assert_equal [ nil, [ "Pick a time", "Book" ] ], card.(ask("/details", params: { times: [ SUNDAY ] }))
+      two = { times: [ SUNDAY, WEDNESDAY ] }
+      assert_equal [ line, [ "Pick a time", "Add a card", "Book" ] ], card.(ask("/details", params: two))
+      assert_equal line, ask("/details", params: { times: [ SUNDAY ], repeat: true })["card_line"]
+
+      send_it(two)
+      assert_refused :conflict, "card_needed"
+      assert_equal [ "Pick a time", "Add a card", "Book" ], response.parsed_body.dig("error", "asking", "steps")
+      sent = send_it(times: [ SUNDAY ], shown_cents: 0)
+      assert_response :ok
+      assert_equal 60, Lesson.find(sent["lesson_ids"].sole).reserved_credit_minutes
+    end
+  end
+
+  test "with no card but credit, the card step says the credit pays first" do
+    give_credit(lisa, 60)
+    with_payments do
+      send_it(times: [ SUNDAY, WEDNESDAY ])
       assert_refused :conflict, "card_needed"
       asking = response.parsed_body.dig("error", "asking")
-      assert_match(/\APaid with your credit\./, asking["money_line"])
+      assert_match(/\A1 h of your credit is used\./, asking["money_line"])
       assert_equal "Lessons are paid by card, after any credit you have with Daniel. Add yours once and it is used for every lesson you book.",
                    asking["none_line"]
 

@@ -1,6 +1,8 @@
 {
   "money_line": "S$80 is held on your card, not taken. Free to cancel until 24 hours before.",
   "promo_line": null,
+  "card_line": null,
+  "steps": ["Pick a time", "Book"],
   "shown_cents": 8000,
   "title": "Wed 16 Dec, 7:00 am",
   "line": "1 h of tennis with Daniel, S$80",
