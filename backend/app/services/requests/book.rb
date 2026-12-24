@@ -52,7 +52,8 @@ module Requests
   # Refused (Requests::Refused): promo_code (the code can't be used: the message says why), promo_class,
   # promo_no_card (credit pays for every lesson asked for), book_class_size (a size the coach has no rate for in the sport),
   # book_class_place, book_own_page, book_closed (the coach has no rate or no weekly
-  # hours yet), book_sport, text_too_long, book_court, book_who, payment_owed, card_needed,
+  # hours yet), book_sport, text_too_long, book_court, book_who, not_parent (a child on their list whom another
+  # parent removed them from), payment_owed, card_needed,
   # book_times (none, more than 12, or one that can't be read), book_length (not one of LENGTHS),
   # book_overlap (two starts picked whose lessons overlap), slot_not_offered (a start the page
   # doesn't offer now: taken, too close to a lesson for the travel time, past the 4 weeks, or sooner
@@ -168,6 +169,7 @@ module Requests
       refuse("book_closed") unless self.class.open?(@coach)
       coach_sport = coach_sport!
       refuse("text_too_long") if [ [ @location_name, PLACE_MAX ], [ @title, LessonLinks::Form::TITLE_MAX ], [ @note, NOTE_MAX ] ].any? { |text, max| text.to_s.length > max }
+      [ @title, @note ].each { BlockedWords.check!(_1, code: "text_too_long") }
       refuse("book_court") unless @court_booker.nil? || COURT_BOOKERS.include?(@court_booker)
       refuse("account_stopped") if BookingStop.stopped?(@user)
       refuse("payment_owed", "book_payment_owed") if Payments.on? && UnpaidCharge.owing_by?(@user)
@@ -405,6 +407,9 @@ module Requests
       @learner_id ? Children.acting_for(@user).find { _1.id == @learner_id } : Learner.find_by(user: @user)
     end
 
+    # For whoever is signed in, who has no learner until they first book.
+    def for_self? = @learner_id.nil?
+
     private
 
     def no_card? = Payments.on? && @user.usable_card(Credits.today(@now)).nil?
@@ -632,7 +637,13 @@ module Requests
       return Learner.find_by(user: @user) || Learner.create!(user: @user, name: @user.name) unless @learner_id
       return Children.find_or_add(@user, name: @child_name, birth_year: @child_birth_year, now: @now) if @learner_id == NEW_CHILD
 
-      Children.kept { Children.acting_for(@user).find { _1.id == @learner_id } } || refuse("book_who")
+      child = Children.kept { Children.acting_for(@user).find { _1.id == @learner_id } }
+      return child if child
+
+      # On their list, because they paid, but another parent removed them: told so. Anyone else isn't told whose child it is.
+      # Read anew: they may have taken the child off their list since the search above (Children.kept).
+      Learner.uncached { Children.of(@user).find { _1.id == @learner_id }&.then { Children.parent!(@user, _1) } }
+      refuse("book_who")
     end
 
     def minute_of_day(time) = time.hour * 60 + time.min

@@ -24,8 +24,8 @@ Before you paste:
 - **A reviewer abroad can't add a card**, because only cards issued in Singapore are taken. The notes show how to book a lesson
   without one: the sample coach has sent two, one for each store, and credit pays. So no video has to go with the app. Only if Apple asks to see a
   card being charged, record your phone's screen while you add your own card, and attach the video to your answer.
-- If your answer to Q17 is the tick for 18 and over (#959), a new account asks for it first: add `tick "I'm 18 or over"` after
-  `tap "Continue with Apple"` in the notes.
+- A new account asks for the age tick first (#959): in the "make a new account" steps below, add `tick "I'm 18 or over"` and
+  `tap "Make my account"` right after `tap "Continue with Apple"`.
 
 ## Apple: App Review Information
 

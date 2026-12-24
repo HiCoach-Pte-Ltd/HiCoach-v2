@@ -11,7 +11,7 @@
 5. The message to whoever runs the old app: Q76 in [decisions-to-check.md](../decisions-to-check.md) (5 minutes).
 6. Row 4: Google's check of the name and logo (5 minutes).
 
-Rows 1 to 12 come to about 3 hours and 20 minutes of yours in all, added up from the table. Nobody has timed them.
+Rows 1 to 12 come to about 3 hours and 25 minutes of yours in all, added up from the table. Nobody has timed them.
 
 The letter is the step's name on this page. Every other name is a page in `docs/deploy/`, unless it says otherwise.
 On a phone, tap a letter to jump to its step, and swipe the table sideways to see the rest of it.
@@ -22,16 +22,16 @@ On a phone, tap a letter to jump to its step, and swipe the table sideways to se
 | | **Today. The longest waits are first** | | | | | |
 | 1 | [**Q**](#q-move-the-saved-cards-from-stripe-to-airwallex-30-minutes-of-yours-then-about-4-weeks-of-waiting), steps 1 to 3: is Airwallex's real account approved? Then ask for the saved cards to move | The live server, and every card payment | 10 minutes, then 30 | The account: 1 to 3 working days, then 1 or 2 more for payments. **The cards: about 4 weeks.** Start at least 5 weeks before the night | Nothing. The cards need the approved account | Live, move |
 | 2 | [**J**](#j-airwallex-five-emails-15-minutes): five emails to Airwallex, number 2 first | The first real payment and payout. Number 5: Google's Data safety form | 15 minutes | Airwallex's answers. It gives no time | Nothing | Live |
-| 3 | [**V**](#v-apples-private-addresses-let-hicoachs-email-through-20-minutes-any-day-before-the-night): email that reaches everybody | Sign-in codes on the night | 20 minutes | Amazon, up to 4 days if it hasn't said yes to HiCoach | Nothing | Live, move |
+| 3 | [**V**](#v-apples-private-addresses-let-hicoachs-email-through-20-minutes-any-day-before-the-night): email that reaches everybody. Then [**V2**](#v2-does-amazon-tell-us-when-an-email-cant-be-delivered-5-minutes-on-a-computer), on a computer: hearing of a wrong address | Sign-in codes on the night | 25 minutes | Amazon, up to 4 days if it hasn't said yes to HiCoach | Nothing | Live, move |
 | 4 | [**E**](#e-google-calendar-20-minutes-then-googles-review), item 4: Google's check of the name and logo | Row 29 | 5 minutes | Google, 2 to 3 working days | Nothing | Live |
 | 5 | [**O**, "Before anything else"](#before-anything-else-is-hicoach-registered-on-android-2-minutes-any-day-best-this-week): is HiCoach registered on Android? | Installing HiCoach on Android phones, today's app too | 2 minutes | Nothing, if it says "Registered". If not: not known | Nothing | Live |
-| 6 | Answer the questions in [decisions-to-check.md, "Start here"](../decisions-to-check.md#start-here-what-needs-your-answer). Your "all as recommended" of 24 Dec settled most. Still open, and first: Q3, Q33, Live 4, Live 5, P38, P41, and Q75 and Q76 for the night. **Q76 has a message to send to whoever runs the old app: send it now** | Rows 12 to 15 and 20 | 15 minutes | Claude, who builds what you chose | Nothing | All three |
+| 6 | Answer the questions in [decisions-to-check.md, "Start here"](../decisions-to-check.md#start-here-what-needs-your-answer). Your "Put them all in" of 24 Dec settled most. Still open, and first: Q3, Q33, Live 4, Live 5, P38, P41, the email test (V2), and Q75 and Q76 for the night. **Q76 has a message to send to whoever runs the old app: send it now** | Rows 12 to 15 and 20 | 15 minutes | Claude, who builds what you chose | Nothing | All three |
 | 7 | [**Y**](#y-do-links-open-the-app-two-things-to-compare-5-minutes-before-the-store-release): do links open the app? Two values, one of them the app signing key | Row 20 | 5 minutes | Claude, only if a value is another one | Nothing | Live |
 | 8 | [**X**](#x-google-and-apple-in-the-browser-version-of-the-coach-app-10-minutes-before-the-night): Google and Apple in the browser version | Coaches with an old phone get in | 10 minutes | Google, up to a few hours, then Claude | Nothing | Move |
 | 9 | [**T**](#t-put-the-websites-repairs-on-hicoachapp-2-minutes): the website's repairs | A "Get the app" button that shows on tablets | 2 minutes | A few minutes | Nothing | Website |
 | 10 | [**C2**](#c2-six-checks-on-airwallexs-test-site-in-one-command-5-minutes-on-a-computer), then [**Z**](#z-keep-personal-links-out-of-the-test-sites-log-2-minutes-once): two pastes on the test site | Knowing that nobody is charged twice | 7 minutes | Nothing | Nothing | Live |
 | 11 | [**E**](#e-google-calendar-20-minutes-then-googles-review), items 1 and 2: Google Calendar on the test site | Trying it, also in row 12 | 20 minutes | Nothing | Nothing | Test, live |
-| 12 | [**A**](#a-a-test-build-on-your-phones-up-to-an-hour-of-waiting-then-an-hour-of-yours): the test build on your phones. "The try over the old app" comes first | You find what is wrong before Apple and Google do | 1 hour | Before it: the build, about 25 minutes, and Apple, up to 30 more | Q3: without it Apple can hold the iPhone build | Test |
+| 12 | [**A**](#a-a-test-build-on-your-phones-about-an-hour): the test build on your phones. **It is built and waiting (build 28).** "The try over the old app" comes first | You find what is wrong before Apple and Google do | 1 hour | Nothing: the build is done | Q3: without it Apple can hold the iPhone build | Test |
 | | **Once your answers are in** | | | | | |
 | 13 | [**N**](#n-crash-reports-set-up-sentry-20-minutes-once-before-launch): crash reports. Items 1 to 5 can go today | You hear when something breaks | 20 minutes | Nothing | Q23, for items 6 and 7. The live half of item 6 needs row 15 | Live |
 | 14 | [**P**](#p-ending-sign-in-with-apple-when-an-account-closes-apples-key-15-minutes-before-the-store-release): Apple's key for closed accounts | One of Apple's demands, before row 20 | 15 minutes | Nothing | Q9. The live half, at its end, needs row 15 | Live |
@@ -397,21 +397,19 @@ gives the names of the files. Only coaches' photos and intro videos are copied: 
 4. Tell Claude the two numbers. Putting the files into v2 is `docs/deploy/cutover.md`, step 9b. After it has worked, delete
    the copies: `gcloud storage rm -r gs://hicoach-live-v1-files`.
 
-### A. A test build on your phones (up to an hour of waiting, then an hour of yours)
+### A. A test build on your phones (about an hour)
 
-**Start here:** say to Claude "start the test build", in a session that runs in the Default environment. Then read "Before you start" below while it builds.
+**Start here:** the build is done, so steps 1 to 3 are behind you. Read "Before you start", then go to "The try over the old app". It sends you to steps 4 and 5 at the right moment.
 
-You tell Claude to start it, or press one button on Codemagic. It builds the app for both phones and sends the iPhone app to
-TestFlight and the Android app to Google Play's internal testing. Nothing goes to the public. Claude has no phone, so the tries are yours.
+The test app goes to you through TestFlight on the iPhone and Google Play's internal testing on Android. Nothing goes to the public. Claude has no phone, so the tries are yours.
 
-**What is known (23 Dec 2026).** Both apps built and were signed on Codemagic on 18 Dec (its builds 9 and 11). Builds 12
-and 13 sent both apps off and then turned red at **Publishing**. Apple took the iPhone app both times, so it may be in TestFlight. **Don't install it over
-today's HiCoach**: it is from 18 Dec, before the app was made safe for a phone that has the old one. Wait for the next build. Google
-Play had the Android app of build 12. No try on a phone was written down. The way both apps are handed over was mended on 24 Dec, and only
-the next build can show that it works. Since build 13 the icon, the name, the launch screen, one notice icon, Apple's privacy
-file, one small library and the iPhone's side of
-Apple Calendar (`AppDelegate.swift`) have changed.
-**The Android app of 23 Dec builds:** Claude ran Codemagic's own Android step on its machine, with a throwaway key, and the
+**The build to install (24 Dec 2026):** version **2.0.0**, build number **28**. It ended at 9:30 am, Singapore time, and holds the app as it was at 9:00 am
+(`0792a3d` on `main`), with the camera sentence (P26). Apple took the iPhone app. Google Play has the Android app as a draft in Internal testing. Both
+hand-overs were mended on 24 Dec, and this build shows that they work. **Don't install an older one over today's HiCoach:** those of 18 Dec were made before the
+app was safe for a phone that has the old one.
+**Known, and not in this build:** some buttons and prices are read out twice, or without what they are for, by the phone's screen reader (#1619), and two red buttons are still
+solid instead of outlined (#1608). Both are put right already and come with the next build. You don't have to report them.
+**What Claude could try:** on 23 Dec Claude ran Codemagic's own Android step on its machine, with a throwaway key, and the
 app opened to its sign-in page and the email sign-in on a pretend phone (Android 11). The iPhone app can't be built without a
 Mac: Claude read its files. Codemagic, App Store Connect and Play Console need your sign-in, so **the
 names of the buttons there were not checked on the screen**. TestFlight's names are from Apple's help pages, opened on 23 Dec.
@@ -427,25 +425,24 @@ Codemagic's and Google's were compared with extracts of their help pages.
   there. You need the sample people's password, the one you chose for Daniel. If you don't have it:
   <https://console.cloud.google.com> → project `hicoach-app` → search for **Secret Manager** →
   `staging-sample-coach-password` → the three dots beside the version → **View secret value**. Don't send it to anyone.
-- **The camera sentence (P26, your yes of 24 Dec) must be in `main` first.** Ask Claude. Without it Apple may turn the iPhone app
-  away after a build that is green in every step.
 - **Do the tries between 8 am and 10 pm.** At night a new request comes without the alarm, on purpose.
-- **Start when the code is resting.** Open
-  <https://github.com/HiCoach-Pte-Ltd/HiCoach-v2/actions/workflows/mobile.yml?query=branch%3Amain>. The top row should have
-  a green tick. A yellow circle is still running: wait about 15 minutes. If it has a red cross, ask Claude to mend it
-  first, because the build would stop at the same place. A grey row was cancelled by a newer one: ask Claude which to use.
 
 **The steps**
 
-Claude can do steps 1 to 3: tell it "start the test build", in a session that runs in the Default environment. Then go on with step 4.
+**Steps 1 to 3 are done for build 28.** They are here for a next build. Claude can do them: tell it "start the test build", in a session that runs in the Default environment.
+Look first whether Codemagic has minutes left (the end of this step).
 **If the phone still has the old HiCoach, read "The try over the old app" below first.** It has to be done before steps 4.4 and 5.4.
 
-1. On a computer, open <https://codemagic.io/apps> and sign in.
-2. Open **HiCoach-v2** and press **Start new build**. Choose the branch **main** and the workflow **Release candidate →
+1. (Done) On a computer, open <https://codemagic.io/apps> and sign in.
+   - **Start when the code is resting.** Open
+     <https://github.com/HiCoach-Pte-Ltd/HiCoach-v2/actions/workflows/mobile.yml?query=branch%3Amain>. The top row should have
+     a green tick. A yellow circle is still running: wait about 15 minutes. If it has a red cross, ask Claude to mend it
+     first, because the build would stop at the same place. A grey row was cancelled by a newer one: ask Claude which to use.
+2. (Done) Open **HiCoach-v2** and press **Start new build**. Choose the branch **main** and the workflow **Release candidate →
    TestFlight + Play internal testing**, then press **Start new build**.
    - What you should see: a list of steps that turn green one by one. You can close the page. Codemagic emails
      the HiCoach Google account when it ends.
-3. Wait about 25 minutes. If a step turns red, find it in "If a step turns red" below.
+3. (Done) Wait about 25 minutes. If a step turns red, find it in "If a step turns red" below.
    - **A green build doesn't yet mean that the Android app arrived.** Click the step **Send the Android app to Google Play**. Its last
      line says **ARRIVED at Google Play**, or **NOT SENT to Google Play**. With the second, go to "Two more things can happen after
      a green build" below.
@@ -459,7 +456,7 @@ Claude can do steps 1 to 3: tell it "start the test build", in a session that ru
       isn't, press **Invite Testers**, tick yourself and press **Add**. The new build should be in the group's list too. If it
       isn't, press **Add Builds**, choose it, press **Next**, type "Test build" as what to test, and press **Add**.
    4. On the iPhone, install **TestFlight** from the App Store, sign in with that same Apple Account and open it. Press
-      **Install** (or **Update**) beside HiCoach. It should say version 2.0.0 and the build's number.
+      **Install** (or **Update**) beside HiCoach. It should say version 2.0.0 and the build's number, 28.
 5. **The Android phone.**
    1. On the computer, open <https://play.google.com/console> → **HiCoach** → **Test and release → Testing → Internal
       testing**. The new build waits there as a draft. Open it with **Edit release**.
@@ -491,10 +488,20 @@ HiCoach back first ("Before you start" says how).
 5. Tap that icon.
    - You should see: "Sign in or create an account", with "Had the old HiCoach app? Sign in the same way as before." under it.
      On the iPhone, the red number is gone when you go back to the home screen.
-   - If it closes by itself, or says "Can't reach HiCoach right now" again and again, stop and tell Claude.
+   - Being signed out is right: the new app keeps nothing of the old one on the phone. Your own lessons and chats aren't in it
+     either, because it talks to the test site. They are safe in today's HiCoach.
+   - If the iPhone opens on somebody's Home instead, it had a test app before: an iPhone keeps a sign-in even when the app is
+     deleted. Sign out there (the photo at the top of Home, then the bottom of the page), and go on.
+   - If it closes by itself, or says "Can't reach HiCoach right now" again and again, stop and tell Claude. To get today's
+     HiCoach back, see "Before you start".
 6. Press **Sign in with email** and sign in as `daniel@example.sg`, with the sample people's password.
-   - You should see: Daniel's Home. If you allowed notices in the old app, HiCoach doesn't ask again. Tell Claude if it does.
-7. Swipe the app away and open it again. You are still signed in as Daniel.
+   - The first time can take half a minute. If it asks for a WhatsApp number, type your own and press **Continue**.
+   - You should see: Daniel's Home. If you allowed notices in the old app, "Turn on notifications" doesn't come again. Tell Claude if it
+     does. If you said no there, allow HiCoach's notices in the phone's own Settings now, or tries 2 and 3 can't work.
+   - Android may ask something else, once: "Show requests over the lock screen". Press **Open settings** and allow it. Try 3
+     needs it, and it doesn't come a second time.
+7. Swipe the app away and open it again. You are still signed in as Daniel. Both phones are Daniel now: the first of the tries
+   says who signs out.
 8. For the next two days, look out for a notice in the old app's words. Tapping one should open HiCoach, and nothing else. Send
    Claude a picture of any that comes.
 
@@ -512,7 +519,7 @@ see its last lines.
 
 **Anything else:** start again once, because a download or a test can fail by chance. If the same step is red again, tell
 Claude the step's name and send its last 30 lines, and every line that names `AppDelegate.swift`: that is the iPhone's side of
-Apple Calendar, which changed on 23 Dec and which only this build can check. If the red step is **Publishing**, look at both stores first (steps 4 and
+Apple Calendar, which only a build can check. If the red step is **Publishing**, look at both stores first (steps 4 and
 5): one may have the app already.
 
 **The step that checks the settings.** It runs in the first minutes, so a missing value doesn't cost you the whole wait. The
@@ -533,13 +540,13 @@ A green step can still have lines that start with "Warning": that build has no G
 Two more things can happen after a green build:
 
 - **An email from Apple with "ITMS-" and a number.** Apple found something in the iPhone app, and it won't show in
-  TestFlight. Send Claude the whole email. With **ITMS-90683** and `NSCameraUsageDescription`, it is P26 above.
+  TestFlight. Send Claude the whole email. With **ITMS-90683** and `NSCameraUsageDescription`, it is about the camera sentence, which build 28 has: say so.
 - **The step "Send the Android app to Google Play" says NOT SENT to Google Play.** The iPhone app isn't touched by it, and you don't need a new build.
   Send Claude the step's last lines first. If Claude says so: on the build's page, under **Artifacts**, download the file that ends in
   `.aab`. In step 5.1, press **Create new release** and drop the file there. Then go on with step 5.2.
 
-Each try uses about 20 of Codemagic's 250 free minutes a month. They start again on the 1st. On 24 Dec about 34 were left for December,
-so there is probably time for one try before 1 January. Claude can also start the build, and read what went wrong, in a
+Each try uses about 20 of Codemagic's 250 free minutes a month. They start again on the 1st. After build 28 about 6 are left for December,
+so there is no second build before 1 January without paying Codemagic. Claude can also start the build, and read what went wrong, in a
 session that runs in the Default environment: the Codemagic token is only there.
 
 ### T. Put the website's repairs on hicoach.app (2 minutes)
@@ -1256,6 +1263,57 @@ extracts of Amazon's help, read on 23 Dec 2026.
 
 Tell Claude how it went. The live server sends from the same address, so this is done once for both. Claude answers whether the numbers are enough. If they aren't,
 the same page is where you ask Amazon for more, so don't leave it for the night.
+
+### V2. Does Amazon tell us when an email can't be delivered? (5 minutes, on a computer)
+
+**Start here:** on a computer, open <https://shell.cloud.google.com>, signed in as the owner of `hicoach-app`. That is step 1.
+
+**Needed before:** the live server's jobs go on (row 17). HiCoach's emails now ask Amazon to report an email it couldn't deliver to hello@hicoach.app.
+If Amazon refused that address, **no email would go out at all**, sign-in codes neither. This finds out with two emails. It changes nothing.
+It is best done before #1528 is merged, which is the change that asks Amazon for this: then a refusal can't stop the test site's emails either.
+
+**Why you:** it reads the test site's mail login with your sign-in at Google, and you can open the inbox. Not run at Amazon yet (24 Dec 2026).
+
+1. In Cloud Shell paste this whole block and press Enter. It asks for your own email address. While Amazon hasn't said yes to HiCoach (V, step 3), that has to be the address you
+   verified there.
+
+   ```sh
+   (
+   read -r -p "Your own email address: " SEND_TO
+   secret() { gcloud secrets versions access latest --secret="staging-smtp-$1" --project=hicoach-app; }
+   SEND_TO=${SEND_TO//[[:space:]]/}
+   export SEND_TO SMTP_HOST="$(secret address)" SMTP_USER="$(secret username)" SMTP_PASS="$(secret password)"
+   python3 - <<'PY'
+   import os, smtplib, ssl, sys
+   from email.message import EmailMessage
+   if "@" not in os.environ["SEND_TO"]:
+       sys.exit("NOTHING SENT: that isn't an email address. Paste the block again.")
+   missing = [name for name in ("SMTP_HOST", "SMTP_USER", "SMTP_PASS") if not os.environ[name].strip()]
+   if missing:
+       sys.exit("TELL CLAUDE. Nothing sent, because Google didn't give: " + ", ".join(missing))
+   try:
+       with smtplib.SMTP(os.environ["SMTP_HOST"], 587, timeout=30) as server:
+           server.starttls(context=ssl.create_default_context())
+           server.login(os.environ["SMTP_USER"], os.environ["SMTP_PASS"])
+           for to in [os.environ["SEND_TO"], "bounce@simulator.amazonses.com"]:
+               mail = EmailMessage()
+               mail["From"], mail["To"], mail["Return-Path"] = "HiCoach <no-reply@hicoach.app>", to, "<hello@hicoach.app>"
+               mail["Subject"] = "HiCoach test: undelivered email"
+               mail.set_content("A test. Nothing to do.")
+               server.send_message(mail, from_addr="hello@hicoach.app")
+       print("AMAZON TOOK BOTH. Now look in the two inboxes.")
+   except Exception as error:
+       print(f"TELL CLAUDE. Amazon said: {error}")
+   PY
+   )
+   ```
+
+2. **What you should see:** "AMAZON TOOK BOTH". "TELL CLAUDE" instead: copy everything it printed to Claude (it holds no key) and don't switch the live server's jobs on.
+   Claude takes the address out again.
+3. Look in your own inbox: the test email is there within a few minutes. Look in spam too.
+4. Look in the inbox of hello@hicoach.app: a message from Amazon that the email to `bounce@simulator.amazonses.com` couldn't be delivered. That is an address Amazon keeps
+   for this test, and it doesn't count against HiCoach ([Amazon's page](https://docs.aws.amazon.com/ses/latest/dg/send-an-email-from-console.html), read as an extract).
+   Nothing after 15 minutes, in spam neither: tell Claude. Emails still go out, but nobody would hear of a wrong address.
 
 ### W. Switch PayNow on for hicoach.app (10 minutes, after `live.md`, step 6)
 

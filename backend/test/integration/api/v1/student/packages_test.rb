@@ -60,7 +60,7 @@ class StudentPackagesApiTest < ActionDispatch::IntegrationTest
     2.times do
       post off_path, headers: lisa_headers, as: :json
       assert_response :ok
-      assert_equal "Your 10 hours of tennis won't renew automatically.", body["notice"]
+      assert_equal [ "Your 10 hours of tennis won't renew automatically.", false ], body.values_at("notice", "renewed")
       assert_equal [ "Your 10 hours of tennis doesn't renew automatically.", "Turn on", false, on_path ],
                    packages.sole.values_at("line", "button", "auto_renew", "api_path")
     end
@@ -75,6 +75,30 @@ class StudentPackagesApiTest < ActionDispatch::IntegrationTest
       end
     end
     assert @purchase.reload.auto_renew
+  end
+
+  test "turned off on a screen read before it renewed: the answer says so, and its switch is the new package's, off" do
+    give_card(lisa)
+    with_payments do
+      perform_enqueued_jobs(only: RenewPackageJob) do
+        create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-16 10:00"), ends_at: t("2026-12-16 20:00"))
+      end
+      renewal = @purchase.reload.renewal
+      2.times do
+        post off_path, headers: lisa_headers
+        assert_response :ok
+        assert_equal "Your 10 hours of tennis won't renew again. It had already renewed on Sat 12 Dec: S$955 was charged to your card.", body["notice"]
+        assert_equal true, body["renewed"]
+        assert_equal [ [ renewal.id, false, "Your 10 hours of tennis doesn't renew automatically." ] ], packages.map { _1.values_at("id", "auto_renew", "line") }
+      end
+
+      # hicoach.app says the same.
+      renewal.update!(auto_renew: true)
+      post "/auth/password", params: { email: lisa.email, password: "correct-horse" }
+      post "/account/packages/#{@purchase.id}/auto_renew_off"
+      assert_equal [ false, "Your 10 hours of tennis won't renew again. It had already renewed on Sat 12 Dec: S$955 was charged to your card." ],
+                   [ renewal.reload.auto_renew, flash[:notice] ]
+    end
   end
 
   test "without a saved card turning it on is refused with hicoach.app's card page, and nothing changes" do

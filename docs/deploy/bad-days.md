@@ -39,9 +39,9 @@ any money, so it can stop anywhere and carry on without doing it twice. The dang
   back they all happen, once. A package that was renewing is asked about again within the hour.
 - **What you do.** Look at Airwallex's status page. If it is up, its key may have been refused: send Claude the email's line. The day
   after, open Payouts and Unpaid. Both should look like any other day.
-- **The one unfair part.** A lesson whose card must be held by a deadline is cancelled at that deadline, even when it was Airwallex's
-  fault. The student and the coach are told that HiCoach couldn't reach the bank, that nothing was charged and that nothing is
-  wrong with the card. The student can book again once Airwallex is back.
+- **If it lasts past a deadline.** A lesson whose card should be held by then isn't cancelled: HiCoach tries until 12 hours before it, and
+  then asks the coach whether to teach it. A place in a class is given up at 7 pm the night before, or 12 hours before the class.
+  Everyone is told that HiCoach couldn't reach the bank and that nothing is wrong with the card. It never ends a weekly lesson.
 
 ## The jobs stop
 
@@ -165,13 +165,16 @@ the coach.
 
 ## A release goes wrong
 
-A release first changes the database, then starts the new version, then stops the old one. For some minutes the old one runs on the new database.
+A release first stops the old jobs, then changes the database, starts the new version and stops the old one, and last starts the new jobs. For some
+minutes the old web server runs on the new database, and no jobs run at all. They catch up by themselves.
 
 **The new version doesn't start**
 
 - **What you see.** The Live run on GitHub is red. If a setting is missing, its log says "HiCoach didn't start: Not set:" and the name.
-- **What HiCoach does.** The version before keeps running, web pages and jobs. The database has already been changed, and that does it no harm.
-- **What you do.** Don't go back. Send Claude the sentence, and release again once it is put right.
+- **What HiCoach does.** The version before keeps showing its web pages. The database may have been changed already, and that does it no harm. **The
+  jobs are off** when the run's summary says so: no lesson is charged and no notice goes out.
+- **What you do.** If the jobs are off, start them within 20 hours and before the first class of the day: `releases.md`, "Red, and the jobs are off".
+  Send Claude the sentence, and release again once it is put right.
 
 **It starts, but gives errors**
 
@@ -182,6 +185,7 @@ A release first changes the database, then starts the new version, then stops th
 - **The oldest version that may be started again** on a newer database is `ced67f007` (pull request #951, 24 Dec 2026), on the test site too. The
   first live version is newer. So on the live site, never go back to before the first live release. An older one can't read what newer ones
   write, and money can go wrong:
+  - before #551, nobody can book or buy a package;
   - before #929, a refund staff settled by hand (by PayNow, say) shows as failed, and **Send again** sends it to the card as well;
   - before #907, one class no-show report that waits for its answer stops the charge for **every** lesson. Release the newer version again, and
     the lessons that waited are charged;

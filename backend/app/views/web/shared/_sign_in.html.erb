@@ -5,6 +5,14 @@
 <div class="web-sign-in">
   <h2 class="web-box-title"><%= heading %></h2>
   <p class="web-error" role="alert" id="sign-in-error" <%= "hidden" unless flash[:sign_in_error] %>><%= break_addresses(flash[:sign_in_error]) %></p>
+  <%# Shown by the script below to someone new, after Google or Apple: nothing about them is kept until they
+      tick it and continue (Identity::SocialLogin::AdultNeeded). %>
+  <form id="sign-in-adult" class="web-form" hidden>
+    <p>Only people of 18 and over have their own sign-in.</p>
+    <label class="web-check"><input type="checkbox" name="adult" required> <span>I'm 18 or over</span></label>
+    <button type="submit" class="web-button">Make my account</button>
+    <p class="web-hint">Under 18? A parent makes the account and adds you as their child.</p>
+  </form>
   <%# Names only the buttons this site shows; none while neither id is set (issue #262). %>
   <% providers = [ ("Google" if google_client_id), ("Apple" if apple_client_id) ].compact %>
   <% if providers.any? %>
@@ -85,6 +93,9 @@
       <a class="web-forgot" href="<%= forgot_password_page_path(return_to: return_to) %>">Forgot password?</a>
     <% end %>
   </details>
+  <%# The app's own sentence, word for word (sign_in_screen.dart). %>
+  <p class="web-hint" id="sign-in-terms">By continuing you agree to our <a href="<%= WebAddress.site("terms") %>" target="_blank" rel="noopener">terms</a>
+    and <a href="<%= WebAddress.site("privacy") %>" target="_blank" rel="noopener">privacy policy</a>.</p>
   <%# Sent by the script below when Google or Apple opens a moved account under another email: it
       emails a code and goes to the page that takes it (Web::SignInCodesController). %>
   <%= form_with url: "/auth/code", method: :post, id: "sign-in-code", html: { hidden: true } do %>
@@ -99,6 +110,8 @@
     var emailRow = document.querySelector(".web-sign-in .web-email"), emailForm = emailRow.querySelector("form");
     // A Google sign-in waiting for its account's password, asked once (spec, "Linking Google sign-in").
     var waiting = null;
+    // A first sign-in waiting for "I'm 18 or over": what was sent, to send again with the tick.
+    var adultForm = document.getElementById("sign-in-adult"), first = null;
     // One at a time. The last refusal stays until the answer: taking it away moves the page up, and a second
     // tap on Sign in then lands on "Forgot password?".
     var sending = false;
@@ -116,6 +129,15 @@
           if (j.ok || j.reload) { window.location.reload(); return; }
           if (j.code_needed) { document.getElementById("sign-in-code").submit(); return; }
           sending = false;
+          if (j.adult_needed) {
+            first = { path: path, body: body };
+            error.hidden = true;
+            adultForm.reset();
+            adultForm.hidden = false;
+            adultForm.elements.adult.focus();
+            return;
+          }
+          adultForm.hidden = true;
           error.textContent = j.error || "That sign-in didn't work. Try again.";
           error.hidden = false;
           if (j.password_for) {
@@ -132,6 +154,10 @@
       if (!waiting || emailForm.elements.email.value.trim().toLowerCase() !== waiting.email) return;
       event.preventDefault();
       send("/auth/google", { credential: waiting.credential, password: emailForm.elements.password.value });
+    });
+    adultForm.addEventListener("submit", function (event) {
+      event.preventDefault();
+      send(first.path, Object.assign({}, first.body, { adult: true }));
     });
     // "Forgot password?" takes the email typed here along (web/password_resets/new), kept out of the address and its logs.
     emailForm.querySelector(".web-forgot").addEventListener("click", function () {

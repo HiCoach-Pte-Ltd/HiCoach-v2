@@ -93,10 +93,12 @@ module SwitchedOff
         places: places.count, classes: classes.count }
     end
 
+    def none? = parts.empty?
+
     # For staff, before they confirm: "This cancels 3 upcoming lessons and ends 1 weekly lesson.
     # Nothing is charged."
     def line
-      return "Nothing is booked, so nothing is cancelled." if parts.empty?
+      return "Nothing is booked, so nothing is cancelled." if none?
 
       "This #{parts.map { _1.join(' ') }.to_sentence}. Nothing is charged."
     end
@@ -349,6 +351,8 @@ module SwitchedOff
                       data: { **data, line: (line if user == about.payer) }.compact)
       end
       LessonLinks::MoneyBack.tell(others)
+      child = OtherParents::Child.new(learner: about.learner, payer: about.payer, coach: about.coach_profile, times: [ starts_at ])
+      OtherParents.tell("cancelled", [ child ], lesson: (lessons.first unless series), series: series, weekly: !series.nil? || nil)
     end
 
     def leave_classes
@@ -358,7 +362,12 @@ module SwitchedOff
         one(mine.first, mine.first.group_class.coach_profile) do
           mine = mine.select { Booked::OPEN_PLACES.include?(_1.reload.status) && off?(_1) }
           mine.each { GroupClasses::LateCancel.give_up(_1, now: @now, free: true) }
-          tell_left(mine.first) if mine.any?
+          next if mine.empty?
+
+          tell_left(mine.first)
+          OtherParents.tell_of_class("cancelled", mine.first.group_class,
+                                     mine.map { OtherParents.place(_1.group_class, learner: _1.learner, payer: _1.payer) },
+                                     weekly: mine.first.group_class.weekly? || nil)
         end
       end
       @booked.months.each { stop(_1) }

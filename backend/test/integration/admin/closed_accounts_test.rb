@@ -96,6 +96,20 @@ class AdminClosedAccountsTest < ActionDispatch::IntegrationTest
     assert_select "p#account-closed", /\AClosed by HiCoach on 12 Dec 2026, because nobody had signed in for 3 years\./
   end
 
+  test "an account HiCoach closed because it had been switched off for 3 years says so, and that its reviews and chats stay hidden" do
+    travel_to(t("2026-12-12 08:45")) do
+      { users(:sarah_koh) => :admin_student_path, coach => :admin_coach_path }.each do |who, path|
+        user = who.is_a?(User) ? who : who.user
+        user.update_columns(closed_at: nil, switched_off_at: t("2023-12-01 09:00"))
+        assert Identity::CloseAccount.new(user).close_switched_off!
+        sign_in_staff
+        get public_send(path, who)
+        assert_select "p#account-closed", /\AClosed by HiCoach on 12 Dec 2026, because it had been switched off for 3 years\./
+        assert_includes page.squish, who.is_a?(User) ? "Reviews they wrote stay hidden." : "Students can't open their chats with the coach."
+      end
+    end
+  end
+
   test "a login that was a coach and a student reads what closing did to both sides, on the coach's page" do
     sign_in_staff
     get admin_coach_path(coach)
@@ -140,7 +154,9 @@ class AdminClosedAccountsTest < ActionDispatch::IntegrationTest
     assert_select "p#closed-with-credit", /\ABen Ong's account is closed, and a student has had credit with them since/
     assert_includes page, "Removing Ben Ong\n      leaves the account closed"
     assert_select "ul#not-paid-back li", "Sarah Koh: 2 h of tennis credit, weather credit."
-    assert_select "section#removal form button", "Remove coach and pay students back"
+    assert_select "section#removal form button", "Remove coach", "the credit has no price, so no money goes back"
+    assert_not_includes page, "Money sent back"
+    assert_not_includes page, "what goes back"
 
     post admin_coach_removal_path(coach), params: { reason: "Credit came back after closing" }
     assert_nil flash[:alert]

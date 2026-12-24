@@ -179,6 +179,7 @@ module Packages
       give_card(lisa)
       with_payments do |fake|
         buy("SUMMER").call
+        travel 11.minutes
         assert_equal "You've already used SUMMER.", refusal("SUMMER", fake.tap { _1.captured.clear }, link: link_for)
 
         buy("SUMMER", link: link_for, user: lisa).call
@@ -242,7 +243,7 @@ module Packages
         @code.update!(stopped_at: Time.current)
         page = PackageLinks::Page.new(@link.reload, sarah, now: Time.current, promo_code: "SUMMER")
         assert_equal [ "SUMMER", nil ], [ page.promo_code, page.promo_refusal ]
-        assert_includes page.approve_line, "S$915 is taken from your card once it has."
+        assert_includes page.approve_line, "S$915 is taken from your card once you have."
 
         setup = buy("SUMMER").start
         assert_equal [ 91_500, 1 ], [ fake.intent(setup[:intent_id]).amount_cents, uses ]
@@ -308,7 +309,7 @@ module Packages
         said = "The package's price changed, so TENPC can't be used now."
         page = PackageLinks::Page.new(@link.reload, sarah, now: Time.current, promo_code: "TENPC")
         assert_equal [ nil, said ], [ page.promo_code, page.promo_refusal ]
-        assert_includes page.approve_line, "S$2,000 is taken from your card once it has."
+        assert_includes page.approve_line, "S$2,000 is taken from your card once you have."
         error = assert_raises(Requests::Refused) { buy("TENPC").start }
         assert_equal [ "promo_code", said, 1 ], [ error.code, error.message, uses(ten) ]
 
@@ -368,6 +369,7 @@ module Packages
         # Once she has paid with it, it is used.
         fake.needs_action = false
         assert_equal "paid", buy("SUMMER").call.status
+        travel 11.minutes
         assert_equal "You've already used SUMMER.", assert_raises(Requests::Refused) { buy("SUMMER", link: link_for).call }.message
       end
     end

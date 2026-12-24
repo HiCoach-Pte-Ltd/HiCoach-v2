@@ -16,7 +16,7 @@ import '../support/word_split.dart';
 /// A small phone, and the same with the whole page in view, so everything on
 /// it is built.
 const _phone = Size(320, 568);
-const _tall = Size(320, 9000);
+const _tall = Size(320, 14000);
 
 /// The words cut short, but for a chat's last message, which Messages shows
 /// one line of at every size.
@@ -94,6 +94,16 @@ void main() {
       h.dispose();
     });
   }
+
+  // Bold text, a setting of the phone, makes every word wider.
+  testAt('coach Rates reads whole in bold', _tall, 2, (t) async {
+    await t.runAsync(loadAppFonts);
+    t.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(boldText: true);
+    addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await openCoach(t, coachApp(), Routes.settingsRates);
+    expect(brokenWords(t), isEmpty);
+  });
 
   for (final (name, route) in studentScreens) {
     testAt('student $name can be tapped', _tall, 2, (t) async {

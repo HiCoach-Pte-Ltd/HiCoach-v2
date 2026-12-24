@@ -18,6 +18,9 @@ module Payouts
   # A withdrawal can have several payouts, and one called failed can turn out to be made. Whichever one Airwallex speaks
   # of, the withdrawal follows the newest that it hasn't turned away: a late word about an old failed transfer can't undo
   # one sent since, and money that is out is never sent again.
+  #
+  # Once two of them have arrived, what came besides the newest is off the wallet too (Withdrawal#extra_cents; M212), and
+  # the coach is told. If one of them is turned back later, it isn't any more.
   class Outcome
     def initialize(payout, now:)
       @payout = payout
@@ -58,6 +61,7 @@ module Payouts
         # The newest one that Airwallex hasn't turned away decides; with none, the one just heard of.
         counts = withdrawal.reload.payouts.reject(&:failed?).max_by(&:created_at) || @payout
         as_sent(withdrawal, counts) unless counts.failed?
+        arrived_twice(withdrawal, counts)
         next if withdrawal.used_up?
 
         follow(withdrawal, counts == @payout ? withdrawal_status : counts.status, counts)
@@ -73,6 +77,21 @@ module Payouts
 
       withdrawal.update!(status: "sending", amount_cents: payout.amount_cents, reduced_cents: [ withdrawal.reduced_cents - taken, 0 ].max)
       Payments::Chargeback.recover(withdrawal.coach_profile, @now)
+    end
+
+    # shortcut: the coach isn't told when it goes back onto the wallet; tell them if a second payout is ever turned back.
+    def arrived_twice(withdrawal, counts)
+      others = counts.status == "paid" ? withdrawal.payouts.select { _1.status == "paid" && _1 != counts } : []
+      extra = others.sum(&:amount_cents)
+      more = extra - withdrawal.extra_cents
+      return if more.zero?
+
+      withdrawal.update!(extra_cents: extra, extra_at: (@now if extra.positive?), extra_dealt_at: nil, extra_dealt_by: nil)
+      return unless more.positive?
+
+      Payments::Chargeback.recover(withdrawal.coach_profile, @now)
+      Notify.record(user: withdrawal.coach_profile.user, kind: "payout_paid",
+                    data: { amount_cents: more, bank_account: others.max_by(&:created_at).bank_line, again: true })
     end
 
     def follow(withdrawal, status, payout)
@@ -93,7 +112,7 @@ module Payouts
       # What a payment that went back took off a failed one before it is sent again (recover, in follow): all of it
       # when nothing is left.
       less = status == "failed" ? @payout.amount_cents - withdrawal.reload.amount_cents : 0
-      data.merge!(less_cents: less, less_for: withdrawal.reduced_for, covers: withdrawal.reduced_for(went_back: "a payment that went back to a student")) if less.positive?
+      data.merge!(less_cents: less, less_for: withdrawal.reduced_for, covers: withdrawal.reduced_for) if less.positive?
       Notify.record(user: withdrawal.coach_profile.user, kind: "payout_#{status}", data: data)
     end
   end

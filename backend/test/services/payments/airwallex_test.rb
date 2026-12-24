@@ -274,6 +274,25 @@ class PaymentsAirwallexTest < ActiveSupport::TestCase
     assert_raises(Payments::Unavailable) { @gateway.release("int_9") }
   end
 
+  test "the disputes that changed are read from Airwallex's list, by the time in UTC" do
+    @replies.push(signed_in, reply(200, items: [ { id: "dst_1", status: "WON" }, { id: "dst_2" } ]), reply(200, items: []))
+    assert_equal %w[dst_1 dst_2], @gateway.disputes_changed_since(t("2026-12-09 08:45"))
+    assert_equal "/api/v1/pa/payment_disputes?from_updated_at=2026-12-09T00:45:00Z&size=1000", @requests.last.path
+    assert_empty @gateway.disputes_changed_since(t("2026-12-09 08:45"))
+  end
+
+  test "half a list of disputes isn't read as if the rest weren't there" do
+    full = Array.new(1000) { { id: "dst_#{_1}" } }
+    @replies.push(signed_in, reply(200, {}), reply(200, items: nil), reply(200, items: full), reply(200, items: full.drop(1)))
+    3.times { assert_raises(Payments::Unavailable) { @gateway.disputes_changed_since(t("2026-12-09 08:45")) } }
+    assert_equal 999, @gateway.disputes_changed_since(t("2026-12-09 08:45")).size
+  end
+
+  test "a dispute without an id in the list is nil, beside the others" do
+    @replies.push(signed_in, reply(200, items: [ { id: "dst_1" }, {}, { id: "" }, nil, { id: "dst_2" } ]))
+    assert_equal [ "dst_1", nil, nil, nil, "dst_2" ], @gateway.disputes_changed_since(t("2026-12-09 08:45"))
+  end
+
   test "a dispute is read with its payment, stage, amount and the date to answer by" do
     @replies.push(signed_in, reply(200, id: "dst_1", payment_intent_id: "int_1", stage: "CHARGEBACK", status: "REQUIRES_RESPONSE",
                                         amount: 80.5, currency: "SGD", due_at: "2026-12-20T02:00:00+00:00",

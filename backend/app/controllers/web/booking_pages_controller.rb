@@ -52,8 +52,6 @@ module Web
       state = page.state
       return head(:not_found) unless %i[open signed_out].include?(state)
 
-      # Several of these are on their way at once: none may put back the session cookie from before a sign-in or a booking.
-      request.session_options[:skip] = true
       render partial: "length_parts", locals: { page: page, pick: state == :open }
     end
 
@@ -279,13 +277,13 @@ module Web
       @coach = CoachProfile.find_by(slug: params[:slug])
       old = CoachProfileOldSlug.find_by(slug: params[:slug])&.coach_profile unless @coach
       # A coach whose account is switched off is not found, by any address and before any forwarding.
-      return not_found unless [ @coach, old ].compact.any? { ::Identity::Access.bookable?(_1) }
+      return no_coach_here unless [ @coach, old ].compact.any? { ::Identity::Access.bookable?(_1) }
       return if @coach
       if request.get? || request.head?
         return redirect_to("/#{old.slug}#{"/reviews" if action_name == "reviews"}", status: :moved_permanently)
       end
 
-      not_found
+      no_coach_here
     end
 
     # The starts ticked: a Time for each, nil for one that can't be read.

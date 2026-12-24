@@ -12,6 +12,7 @@ import '../../core/widgets/left_early.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/section_label.dart';
+import '../../core/widgets/told.dart';
 import 'rates_screen.dart' show SettingsPage;
 
 /// The coach's two switches (`GET /api/v1/me/notifications`): the daily
@@ -318,10 +319,12 @@ class _Switches extends ConsumerWidget {
         children: [
           HcSectionLabel(briefing ? 'Daily briefing' : 'Reviews'),
           if (state.hasError) ...[
-            Text(
-              "Couldn't load your notification settings.",
-              key: const ValueKey('briefing-failed'),
-              style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+            HcTold(
+              child: Text(
+                "Couldn't load your notification settings.",
+                key: const ValueKey('briefing-failed'),
+                style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+              ),
             ),
             Align(
               alignment: Alignment.centerLeft,
