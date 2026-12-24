@@ -22,8 +22,10 @@ module Emails
   # And, by the same rule, when a cancelled lesson is back on (question Q21): the person may not come, and pays.
   #
   #   coach_holiday_removed, coach_holiday_changed   the lessons back on because the holiday was taken away or shortened
+  #
+  # And, by the same rule, what became of something the student asked for (Emails::Answered).
   class Cancelled
-    KINDS = %w[lesson_cancelled_by_coach week_skipped coach_holiday coach_holiday_changed coach_holiday_removed class_cancelled].concat(Moved::KINDS).freeze
+    KINDS = %w[lesson_cancelled_by_coach week_skipped coach_holiday coach_holiday_changed coach_holiday_removed class_cancelled].concat(Moved::KINDS, Answered::KINDS).freeze
     COACH_KINDS = %w[lesson_hold_failed class_place_lost].freeze
     CLASS_REASONS = %w[coach weather holiday too_few starter].freeze
     # Firebase takes a push for a phone whose app was deleted for some days before it knows, so a phone that
@@ -57,6 +59,7 @@ module Emails
       when "lesson_hold_failed" then true
       # Read again as the email goes: somebody may have joined since.
       when "class_place_lost" then group_class(notification).joined.zero?
+      when *Answered::KINDS then Answered.wanted?(notification)
       else Moved.wanted?(notification)
       end
     end
@@ -83,12 +86,12 @@ module Emails
 
     # One email for what no phone was told of this cancellation; the notices a phone was told are marked as
     # left out. So is one with nothing left to say: the holiday was taken away in the meantime, or the lesson has
-    # moved again (Moved.old_news?). The email is
+    # moved again (Moved.old_news?, Answered.old_news?). The email is
     # queued first and noted after, as Urgent.deliver does.
     def self.after_push(notification)
       return unless wanted?(notification)
 
-      told, untold = together(notification).partition { reached?(_1) || Push::Words.for(_1).nil? || never_knew?(_1) || Moved.old_news?(_1) }
+      told, untold = together(notification).partition { reached?(_1) || Push::Words.for(_1).nil? || never_knew?(_1) || Moved.old_news?(_1) || Answered.old_news?(_1) }
       mark(told, :email_skipped_at)
       return if untold.empty?
 
@@ -140,6 +143,7 @@ module Emails
     # What the email says: the notices' own words, with each lesson's day and time.
     def self.message(notifications)
       return Moved.message(notifications.first) if Moved::KINDS.include?(notifications.first.kind)
+      return Answered.message(notifications.first) if Answered::KINDS.include?(notifications.first.kind)
 
       said = notifications.sort_by { _1.data["date"].to_s }.filter_map { |notice| (words = words_for(notice)) && [ notice, words ] }
       return if said.empty?
