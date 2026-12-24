@@ -297,7 +297,7 @@ module Student
 
     # Minutes that come back for 4 weeks only once the payer's bank gives their payment back (Packages::Kept).
     # shortcut: the other parent still reads them as refunded; change it once P57 says what they read about the payer's bank.
-    def kept_with_bank = yours? ? kept.sum(&:paid_back_minutes) : 0
+    def kept_with_bank = yours? ? kept.sum { Packages::Kept.bank_minutes(_1) } : 0
     def kept = @subject.credit_batches.select { _1.source == Credits::KEPT_SOURCE }
 
     def minutes_returned

@@ -205,7 +205,7 @@ class CreditsKeptWhenCoachCancelsTest < ActiveSupport::TestCase
     assert_equal [ 60, 60, 0 ], [ @lesson.reload.reserved_credit_minutes, other.reload.reserved_credit_minutes, bookable ]
   end
 
-  # What Admin::CoachRemovals pays back of a package is only what the removal itself cancelled (Packages::PayBack.booked_uses).
+  # What removing the coach leaves the coach, what counts as paid back of the package's own credit, and what went to the card. More: kept_paid_back_test.rb.
   def remove
     StaffMember.find_or_create_by!(email: "nina@hicoach.app") { |staff| staff.user = users(:nina) }.update!(approves_payouts: true)
     Admin::CoachRemovals.remove(daniel, reason: "Stopped answering students", by: users(:nina), now: Time.current)
@@ -214,10 +214,10 @@ class CreditsKeptWhenCoachCancelsTest < ActiveSupport::TestCase
     [ coach_got, @purchase.reload.paid_back_cents, @fake.refunds.values.sum { _1[:amount_cents] } ]
   end
 
-  test "HiCoach removes the coach after the coach cancelled: the hour isn't paid back, booked again or not, and the coach has it once" do
+  test "HiCoach removes the coach after the coach cancelled: the hour booked again goes back to the card once, and comes off the coach" do
     cancel(@lesson, at: "2026-12-12 13:00")
     assert_equal 60, book("2026-12-20 13:00").reserved_credit_minutes
-    assert_equal [ 40_216, 0, 0 ], remove
+    assert_equal [ 40_216 - 13_405, 0, 13_405 ], remove
   end
 
   test "on again before HiCoach removes the coach: the lesson's hour goes back to the card once, and comes off the coach once" do
@@ -280,7 +280,8 @@ class CreditsKeptWhenCoachCancelsTest < ActiveSupport::TestCase
     assert_equal "1 credit refunded, 1 left", coach_reads
   end
 
-  test "HiCoach removes the coach later: the page says that the hour can't be used" do
+  test "HiCoach removes the coach later: the page says that an hour nobody paid for can't be used" do
+    CreditUse.where(lesson: @lesson).sole.update!(credit_batch: give_credit(sarah, 60, source: "weather", expires_on: Date.new(2026, 12, 1)))
     cancel(@lesson, at: "2026-12-12 13:00")
     remove
     assert_includes student_reads, "Nothing is charged. Your 1 h of credit for the lesson can't be used: Daniel is no longer on HiCoach."

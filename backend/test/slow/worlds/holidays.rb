@@ -84,6 +84,16 @@ module LateHolidays
     s[:over] = true if (s[:rounds] -= 1).zero? || !back
   end
 
+  # HiCoach removes the coach with the most of such hours, used and not (M246). Of the lessons that used one, students disagree first.
+  def remove_a_coach
+    c = live_coaches.max_by { |x| [ came_back_with(x).sum(&:left_minutes), x.id ] } or return
+    Lesson.where(coach_profile: c, status: "completed", ends_at: (now - 47.hours)..now).joins(credit_uses: :credit_batch).where.not(credit_batches: { kept_from_id: nil })
+          .where.missing(:disagreement).distinct.order(:starts_at, :id).each { |l| call(:post, payer_of(l), "student/lessons/#{l.id}/disagreement", { text: "Nobody came." }) unless @gone[l.payer_id] }
+    staff("remove a coach") { Admin::CoachRemovals.remove(c, reason: "Asked", by: @staff, now: now); @gone[c.user_id] = :removed }
+  end
+
+  def came_back_with(coach) = CreditBatch.where(coach_profile: coach, expires_on: now.to_date..).where.not(kept_from_id: nil).includes(:credit_uses)
+
   def report
     puts "HOLIDAYS taken off after the credit's last day: #{@taken_off.to_h}; #{CreditBatch.where(source: 'coach_cancelled').count} batches for 4 weeks, #{CreditUse.joins(:credit_batch).where(credit_batches: { source: 'coach_cancelled' }).where.not(status: 'returned').count} lessons with them"
     super

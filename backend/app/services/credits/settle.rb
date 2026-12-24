@@ -89,10 +89,11 @@ module Credits
     # The credit the lesson gave when it was cancelled (keep_expired).
     def self.kept(lesson) = CreditBatch.where(lesson_id: lesson.id, source: Credits::KEPT_SOURCE).to_a
 
-    # Of still_booked, what the lesson has again: not what another lesson has taken from the credit it gave, nor what
-    # came back as credit of its own because the coach cancelled another lesson that had it since (keep_expired).
+    # Of still_booked, what the lesson has again: not what another lesson has taken from the credit it gave, or what of that went
+    # back as money, nor what came back as credit of its own because the coach cancelled another lesson that had it since
+    # (keep_expired).
     def self.back_with(uses, kept, now:)
-      taken = kept.select { _1.booked_minutes.positive? }.map(&:kept_from_id)
+      taken = kept.select { Packages::Kept.gone?(_1) }.map(&:kept_from_id)
       still_booked(uses, now: now).group_by { Packages::Kept.purchase_id(_1.credit_batch) }.except(*taken).flat_map do |purchase_id, past|
         room = past_minutes(past.first.credit_batch, purchase_id, except: kept, now: now)
         past.select { _1.minutes <= room && (room -= _1.minutes) }
@@ -225,11 +226,12 @@ module Credits
     def kept = self.class.kept(@lesson)
 
     # The lesson is on again: the credit it gave ends, and the lesson has what it was booked with. Not what another lesson
-    # has taken: this one doesn't get that a second time. One that was cancelled too no longer says it was paid with it.
+    # has taken, or what went back as money: this one doesn't get that a second time. One that was
+    # cancelled too no longer says it was paid with it.
     def take_again
       gave = kept
       self.class.back_with(uses, gave, now: @now).each { _1.update!(status: "reserved") }
-      gave.reject { _1.booked_minutes.positive? }.each do |batch|
+      gave.reject { Packages::Kept.gone?(_1) }.each do |batch|
         forget_returned(batch)
         batch.destroy!
       end
