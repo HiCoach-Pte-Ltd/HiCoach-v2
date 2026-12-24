@@ -183,7 +183,7 @@ module Payments
     end
 
     # What of money taken early the lesson doesn't cost.
-    def leave(payment, cents) = LeftOverPayment.record(payment, cents, LeftOverPayment.why(@lesson, cents))
+    def leave(payment, cents) = LeftOverPayment.record(payment, cents, LeftOverPayment.why(payment, @lesson, cents))
 
     def amount = @amount ||= Lessons::Payment.new(@lesson, now: @now).card_cents
     def hold_now = PlaceHold.new(@lesson, now: @now).call
