@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/core/widgets/empty_state_card.dart';
 import 'package:hi_coach/features/holiday/coach_holidays.dart';
 import 'package:hi_coach/features/holiday/holiday_change.dart';
 import 'package:hi_coach/features/holiday/holidays_screen.dart';
@@ -312,7 +313,7 @@ void main() {
     await t.ensureVisible(find.text('Your holidays'));
     await t.tap(find.text('Your holidays'));
     await t.pumpAndSettle();
-    expect(find.text('No holidays set'), findsOneWidget);
+    expect(find.widgetWithText(HcEmptyStateCard, 'No holidays set'), findsOneWidget);
     await t.tap(find.text('Add a holiday'));
     await t.pumpAndSettle();
     expect(find.text('Tap your first day away, then your last.'), findsOne);

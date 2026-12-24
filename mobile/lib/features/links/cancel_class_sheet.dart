@@ -170,8 +170,10 @@ class _CancelClassSheetState extends State<_CancelClassSheet> {
         spacing: HiCoachShape.space12,
         children: [
           for (final (i, choice) in _choices.indexed)
-            // The smaller change is the primary button.
-            if (_weekly && i == 0)
+            // As for a weekly lesson (Series-edit-sheet.dc.html), the smaller
+            // change is the primary button. A choice that cancels at once has
+            // the look of what can't be undone instead.
+            if (choice.reasons.isNotEmpty && i == 0)
               FilledButton(
                 onPressed: () => _pick(choice),
                 child: Text(choice.label, textAlign: TextAlign.center),
@@ -179,7 +181,7 @@ class _CancelClassSheetState extends State<_CancelClassSheet> {
             else
               OutlinedButton(
                 onPressed: () => _pick(choice),
-                style: dangerButtonStyle(c),
+                style: choice.reasons.isEmpty ? dangerButtonStyle(c) : null,
                 child: Text(choice.label, textAlign: TextAlign.center),
               ),
           const _KeepButton(),

@@ -9,6 +9,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/widgets/dialogs.dart';
+import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
@@ -114,15 +115,16 @@ class PackagesScreen extends ConsumerWidget {
             ]
           : [
               if (value.sports.isEmpty)
-                Text(
-                  'Add the sport you teach first, then its packages.',
-                  style: HiCoachText.bodyText.copyWith(color: c.ink),
+                const HcEmptyStateCard(
+                  title: 'No packages yet',
+                  text: 'Add the sport you teach first, then its packages.',
                 )
               else if (value.packages.isEmpty)
-                Text(
-                  'No packages yet. Coaches often offer 10 hours for a '
-                  'little less an hour than their rate.',
-                  style: HiCoachText.bodyText.copyWith(color: c.ink),
+                const HcEmptyStateCard(
+                  title: 'No packages yet',
+                  text:
+                      'Coaches often offer 10 hours for a little less an hour '
+                      'than their rate.',
                 )
               else
                 HcList(

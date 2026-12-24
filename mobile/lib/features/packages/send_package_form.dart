@@ -13,6 +13,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/models/short_name.dart';
+import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/radio_row.dart';
 import '../../core/widgets/refusal.dart';
@@ -241,23 +242,14 @@ class _SendPackageFormState extends ConsumerState<SendPackageForm> {
         if (!p.paused) p,
     ];
     if (onOffer.isEmpty) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: HiCoachShape.space16,
-        children: [
-          Text(
-            data.packages.isEmpty
-                ? 'You have no packages yet. Add one in Packages, then send '
-                      'it to a student.'
-                : 'Your packages are paused. Put one back on offer in '
-                      'Packages, then send it to a student.',
-            style: HiCoachText.bodyText.copyWith(color: c.ink),
-          ),
-          OutlinedButton(
-            onPressed: () => context.push(Routes.settingsPackages),
-            child: const Text('Open Packages'),
-          ),
-        ],
+      final none = data.packages.isEmpty;
+      return HcEmptyStateCard(
+        title: none ? 'No packages yet' : 'Your packages are paused',
+        text: none
+            ? 'Add one in Packages, then send it to a student.'
+            : 'Put one back on offer in Packages, then send it to a student.',
+        actionLabel: 'Open Packages',
+        onAction: () => context.push(Routes.settingsPackages),
       );
     }
     final picked =
