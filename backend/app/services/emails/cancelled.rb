@@ -11,12 +11,13 @@ module Emails
   #   class_cancelled             a class, or a weekly class from a day on, that the coach cancelled, also for
   #                               the weather or a holiday. Not one that closed by itself.
   #
-  # And, by the same rule, a lesson that gets another place or time, or that the coach asks to move (Emails::Moved).
+  # And, by the same rule, when a cancelled lesson is back on (question Q21): the person may not come, and pays.
   #
-  # shortcut: only the cancellation is emailed, not a lesson that comes back when the holiday is taken away
-  # (coach_holiday_removed), add it once Joshua says so.
+  #   coach_holiday_removed, coach_holiday_changed   the lessons back on because the holiday was taken away or shortened
+  #
+  # And a lesson that gets another place or time, or that the coach asks to move (Emails::Moved).
   class Cancelled
-    KINDS = %w[lesson_cancelled_by_coach week_skipped coach_holiday coach_holiday_changed class_cancelled].concat(Moved::KINDS).freeze
+    KINDS = %w[lesson_cancelled_by_coach week_skipped coach_holiday coach_holiday_changed coach_holiday_removed class_cancelled].concat(Moved::KINDS).freeze
     CLASS_REASONS = %w[coach weather holiday].freeze
     # Firebase takes a push for a phone whose app was deleted for some days before it knows, so a phone that
     # hasn't opened HiCoach this long doesn't count as reached: better an email too many than none.
@@ -26,19 +27,19 @@ module Emails
 
     def self.about?(notification) = KINDS.include?(notification.kind)
 
-    # Whether this notice says the coach cancelled something, or a lesson moves, to someone HiCoach can email.
+    # Whether this notice says the coach cancelled something or put it back, or a lesson moves, to someone HiCoach can email.
     def self.wanted?(notification)
-      about?(notification) && cancels?(notification) && Emails.can_reach?(notification.user)
+      about?(notification) && worth_it?(notification) && Emails.can_reach?(notification.user)
     end
 
-    def self.cancels?(notification)
+    def self.worth_it?(notification)
       data = notification.data
       case notification.kind
       # A lesson link the coach took back was never booked.
       when "lesson_cancelled_by_coach" then !data["link_withdrawn"]
       when "week_skipped" then data["reason"] == "coach"
       when "coach_holiday" then data["skipped_dates"].present?
-      when "coach_holiday_changed" then data["cancelled_dates"].present? || data["classes"].present?
+      when "coach_holiday_changed", "coach_holiday_removed" then data.values_at("cancelled_dates", "classes", "back_dates").any?(&:present?)
       when "class_cancelled" then CLASS_REASONS.include?(data["reason"])
       else Moved.wanted?(notification)
       end
@@ -71,12 +72,26 @@ module Emails
     def self.after_push(notification)
       return unless wanted?(notification)
 
-      told, untold = together(notification).partition { Push.reached?(_1, seen_since: PHONE_USED.ago) || Push::Words.for(_1).nil? || Moved.old_news?(_1) }
+      told, untold = together(notification).partition { reached?(_1) || Push::Words.for(_1).nil? || never_knew?(_1) || Moved.old_news?(_1) }
       mark(told, :email_skipped_at)
       return if untold.empty?
 
       CancelledMailer.cancelled(untold).deliver_later
       mark(untold, :emailed_at)
+    end
+
+    def self.reached?(notification) = Push.reached?(notification, seen_since: PHONE_USED.ago)
+
+    # Whether it only says that lessons are back on, to someone nobody had told that they were off: the holiday was
+    # taken away or shortened before a phone or an email had told them of it.
+    def self.never_knew?(notification)
+      data = notification.data
+      return false if data["back_dates"].blank? || data.values_at("cancelled_dates", "classes").any?(&:present?)
+
+      Notification.where(user_id: notification.user_id, kind: %w[coach_holiday coach_holiday_changed], created_at: ..notification.created_at).none? do |off|
+        off.data["coach_name"] == data["coach_name"] && data["back_dates"].intersect?(off.data.values_at("skipped_dates", "cancelled_dates").flatten) &&
+          ((off.emailed_at && off.emailed_at < notification.created_at) || reached?(off))
+      end
     end
 
     # The notices of the same cancellation that are neither emailed nor left out yet.
@@ -104,7 +119,7 @@ module Emails
     def self.not_queued(notification, error)
       Rails.logger.error("Cancellation email for notification #{notification.id} not queued: #{error.class}: #{error.message}")
     end
-    private_class_method :cancels?, :queue, :together, :act, :group_class, :mark, :not_queued
+    private_class_method :worth_it?, :queue, :reached?, :never_knew?, :together, :act, :group_class, :mark, :not_queued
 
     # What the email says: the notices' own words, with each lesson's day and time.
     def self.message(notifications)
@@ -118,8 +133,9 @@ module Emails
                   **(said.one? ? button(first, words) : LESSONS_BUTTON.call))
     end
 
-    # A holiday's as things stand when the email leaves: it can be taken away or made shorter in the meantime.
-    def self.words_for(notice) = Push::Words.new(notice).message(as_sent: notice.kind != "coach_holiday")
+    # A holiday's as things stand when the email leaves: it can be taken away or made shorter in the meantime. With the
+    # hour of each lesson that is back on.
+    def self.words_for(notice) = Push::Words.new(notice).message(as_sent: !notice.kind.start_with?("coach_holiday"), hours: true)
 
     LESSONS_BUTTON = -> { { button: "See your lessons", url: WebAddress.url("lessons") } }
 
@@ -129,6 +145,7 @@ module Emails
         # Taken away or shortened since: its title says what stays cancelled.
         return holiday.last.title.end_with?("cancelled") ? holiday.last.title : "#{holiday.last.title}, so lessons are cancelled"
       end
+      return "#{holiday.last.title}, so lessons are back on" if holiday && holiday.first.data.values_at("cancelled_dates", "classes").all?(&:blank?)
       return "#{Copy.first_name(holiday.first.data.fetch('coach_name'))} is away, so lessons are cancelled" if holiday
 
       notice, words = said.first

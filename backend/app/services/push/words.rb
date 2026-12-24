@@ -58,14 +58,15 @@ module Push
                     rain_before_lesson link_confirmed link_taken link_declined link_expired class_joined class_taken class_left
                     class_too_few lesson_cancelled_by_student lesson_charge_disputed lesson_dispute_returned lesson_dispute_lost payout_paid
                     payout_failed package_bought no_show_withdrawn review_left week_sent_as_link package_charge_disputed
-                    package_dispute_returned package_dispute_lost fee_change fee_change_cancelled].freeze
+                    package_dispute_returned package_dispute_lost fee_change fee_change_cancelled calendar_quiet].freeze
     BOTH_SIDES = %w[lesson_hold_lost lesson_hold_failed lesson_disagreed class_place_lost class_month_lost reschedule_accepted
                     reschedule_declined reschedule_lapsed no_show_accepted lesson_disagreement_answered
                     lesson_disagreement_files_added lesson_disagreement_decided lesson_changed_by_hicoach calendar_event_restored
-                    calendar_access_lost
+                    calendar_access_lost google_calendar_connected whatsapp_number_changed
                     student_holiday_set student_holiday_changed student_holiday_removed lesson_cancelled_account_off].freeze
     # Told to the coach and the family alike, and about no one lesson: the coach's own says to_coach.
-    SAYS_TO_COACH = %w[student_holiday_set student_holiday_changed student_holiday_removed calendar_access_lost].freeze
+    SAYS_TO_COACH = %w[student_holiday_set student_holiday_changed student_holiday_removed calendar_access_lost
+                       google_calendar_connected whatsapp_number_changed].freeze
 
     REQUESTS = "/schedule?show=requests".freeze
 
@@ -94,7 +95,9 @@ module Push
     end
 
     # as_sent: false gives them as they would be written now, for a page that says how things stand (Student::Home).
-    def message(as_sent: true)
+    # hours: true names the hour of each lesson a holiday gave back, for the email.
+    def message(as_sent: true, hours: false)
+      @hours = hours
       words = URGENT.include?(@kind) && !coach? ? email : send(@kind)
       return unless words
 
