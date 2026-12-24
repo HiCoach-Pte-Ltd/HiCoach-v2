@@ -303,7 +303,7 @@ class CardHoldsJobTest < ActiveJob::TestCase
         3.times { |i| travel_to(now + (i * 5).minutes) { CardHoldsJob.perform_now } }
         assert_equal "confirmed", booked.reload.status
         told = Notification.where(lesson: booked, kind: "lesson_needs_approval").sole
-        assert_equal [ sarah, nil, "Your bank wants to approve S$80 for your lesson with Daniel on Tue 15 Dec, 10:00 am. #{line}" ],
+        assert_equal [ sarah, nil, "Your bank wants you to approve S$80 for your lesson with Daniel on Tue 15 Dec, 10:00 am. #{line}" ],
                      [ told.user, told.data["approve_by"], told.body ]
 
         travel_to(now + 20.minutes) do
