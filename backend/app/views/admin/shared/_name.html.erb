@@ -6,7 +6,7 @@
     <p class="admin-hint">People change their own name in the app and on hicoach.app: "Your name". Change it here only when
       <%= user.name %> asks from their own email or WhatsApp number. The new name shows everywhere at once, on past lessons
       too. The email they sign in with<%= ", the booking link" if user.coach_profile %> and their children's names stay.
-      They aren't told: tell them in WhatsApp.</p>
+      They aren't told: <%= tell_them(user) %>.</p>
     <%= form_with url: name_admin_account_switch_path(user), method: :post, class: "admin-inline-form" do %>
       <label class="admin-field">
         <span class="admin-label">Name</span>
