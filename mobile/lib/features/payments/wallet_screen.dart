@@ -246,6 +246,9 @@ class _BalanceState extends ConsumerState<_Balance> {
       context: context,
       builder: (context) => AlertDialog(
         scrollable: true,
+        // As wide as the questions on the pages beside the menu: over the whole
+        // tab it was as wide as its longest line.
+        constraints: const BoxConstraints(minWidth: 280, maxWidth: 480),
         title: HcDialogWords('Withdraw $amount?'),
         content: HcDialogWords(
           [

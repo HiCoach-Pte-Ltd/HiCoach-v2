@@ -1275,12 +1275,13 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
             const gap = HiCoachShape.space8;
             // Room for "Chosen" or "Busy for you" under a time: three
             // to a row on a phone, as on the move screen (the drawing
-            // has four), fewer with larger text.
+            // has four), fewer with larger text. With their day, two on an
+            // iPad as well, as on the move screen.
             final least = MediaQuery.textScalerOf(context)
                 .scale(dated ? 152 : 96);
             final columns = ((box.maxWidth + gap) / (least + gap))
                 .floor()
-                .clamp(1, 4);
+                .clamp(1, dated ? 2 : 4);
             final width = (box.maxWidth - gap * (columns - 1)) / columns;
             return Wrap(
               spacing: gap,
