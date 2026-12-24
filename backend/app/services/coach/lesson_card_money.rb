@@ -36,6 +36,8 @@ module Coach
       elsif dispute.money_taken? && dispute.taken_cents.zero? then :dispute_no_more
       elsif dispute.money_taken? then dispute.over? ? :dispute_lost : :dispute_taken
       elsif returned then (:dispute_returned if charged.card_refunds.none? { _1.created_at > returned.earned_at })
+      # What HiCoach decided to give back is off the wallet, though the bank has taken nothing.
+      elsif !dispute.over? && (waits = charged.earned_refunds.select { _1.waits_for_bank? && !_1.over_class_cost? }).any? then return [ :back_waits_for_bank, waits.sum(&:amount_cents) ]
       elsif !dispute.over? then :dispute_asked
       end
       [ note, note == :dispute_returned ? returned.amount_cents : dispute.taken_cents ] if note
