@@ -100,7 +100,7 @@ module Student
       if charged
         going, gone = charged.card_refunds.reject(&:failed?).partition(&:under_way?)
         going = going.reject { _1.status == "starting" } if charged.card_disputes.any?(&:money_taken?)
-        back = by_hand_cents + gone.sum(&:amount_cents) + charged.card_disputes.sum { _1.refunded_cents + (_1.money_taken? ? _1.amount_cents : 0) }
+        back = by_hand_cents + gone.sum(&:amount_cents) + charged.card_disputes.sum { _1.stands_in_cents + (_1.money_taken? ? _1.amount_cents : 0) }
         on_its_way = going.sum(&:amount_cents)
         [ Copy.money(charged.charged_cents), ("#{Copy.money(back)} back" if back.positive?), ("#{Copy.money(on_its_way)} going back" if on_its_way.positive?) ]
       elsif unpaid.nil? then []
@@ -110,8 +110,11 @@ module Student
       end
     end
 
-    # What somebody at HiCoach had given back at Airwallex before a disagreement was decided.
-    def by_hand_cents = lesson? ? @subject.disagreement&.by_hand_cents.to_i : 0
+    # What somebody at HiCoach had given back at Airwallex before a disagreement was decided, or for a bank's enquiry.
+    # shortcut: nobody keeps which refunds a decision was about, so one of each kind counts as the same money; add them up once that is kept (M177).
+    def by_hand_cents
+      [ (@subject.disagreement&.by_hand_cents.to_i if lesson?).to_i, charged.card_disputes.sum(&:newly_refunded_cents) ].max
+    end
 
     def lesson? = @subject.is_a?(Lesson)
     def yours? = @subject.payer_id == @user.id
@@ -195,7 +198,7 @@ module Student
       failed, refunds = charged.card_refunds.partition(&:failed?)
       # What HiCoach refunded at Airwallex instead of one that failed went back too.
       instead = [ failed.reject(&:settled_by_hand?).sum(&:amount_cents), charged.card_disputes.sum(&:stands_in_cents) ].min
-      gone = by_hand_cents + instead + charged.card_disputes.sum(&:newly_refunded_cents)
+      gone = instead + by_hand_cents
       # Said together once all of it has arrived.
       arrived = refunds.all?(&:done?)
       back = refunds.sum(&:amount_cents)
