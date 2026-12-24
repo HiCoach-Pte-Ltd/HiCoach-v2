@@ -31,7 +31,7 @@ On a phone, tap a letter to jump to its step, and swipe the table sideways to se
 | 9 | [**T**](#t-put-the-websites-repairs-on-hicoachapp-2-minutes): the website's repairs | A "Get the app" button that shows on tablets | 2 minutes | A few minutes | Nothing | Website |
 | 10 | [**C2**](#c2-six-checks-on-airwallexs-test-site-in-one-command-5-minutes-on-a-computer), then [**Z**](#z-keep-personal-links-out-of-the-test-sites-log-2-minutes-once): two pastes on the test site | Knowing that nobody is charged twice | 7 minutes | Nothing | Nothing | Live |
 | 11 | [**E**](#e-google-calendar-20-minutes-then-googles-review), items 1 and 2: Google Calendar on the test site | Trying it, also in row 12 | 20 minutes | Nothing | Nothing | Test, live |
-| 12 | [**A**](#a-a-test-build-on-your-phones-up-to-an-hour-of-waiting-then-an-hour-of-yours): the test build on your phones. "The try over the old app" comes first | You find what is wrong before Apple and Google do | 1 hour | Before it: the build, about 25 minutes, and Apple, up to 30 more | Q3: without it Apple can hold the iPhone build | Test |
+| 12 | [**A**](#a-a-test-build-on-your-phones-about-an-hour): the test build on your phones. **It is built and waiting (build 28).** "The try over the old app" comes first | You find what is wrong before Apple and Google do | 1 hour | Nothing: the build is done | Q3: without it Apple can hold the iPhone build | Test |
 | | **Once your answers are in** | | | | | |
 | 13 | [**N**](#n-crash-reports-set-up-sentry-20-minutes-once-before-launch): crash reports. Items 1 to 5 can go today | You hear when something breaks | 20 minutes | Nothing | Q23, for items 6 and 7. The live half of item 6 needs row 15 | Live |
 | 14 | [**P**](#p-ending-sign-in-with-apple-when-an-account-closes-apples-key-15-minutes-before-the-store-release): Apple's key for closed accounts | One of Apple's demands, before row 20 | 15 minutes | Nothing | Q9. The live half, at its end, needs row 15 | Live |
@@ -397,21 +397,19 @@ gives the names of the files. Only coaches' photos and intro videos are copied: 
 4. Tell Claude the two numbers. Putting the files into v2 is `docs/deploy/cutover.md`, step 9b. After it has worked, delete
    the copies: `gcloud storage rm -r gs://hicoach-live-v1-files`.
 
-### A. A test build on your phones (up to an hour of waiting, then an hour of yours)
+### A. A test build on your phones (about an hour)
 
-**Start here:** say to Claude "start the test build", in a session that runs in the Default environment. Then read "Before you start" below while it builds.
+**Start here:** the build is done, so steps 1 to 3 are behind you. Read "Before you start", then go to "The try over the old app". It sends you to steps 4 and 5 at the right moment.
 
-You tell Claude to start it, or press one button on Codemagic. It builds the app for both phones and sends the iPhone app to
-TestFlight and the Android app to Google Play's internal testing. Nothing goes to the public. Claude has no phone, so the tries are yours.
+The test app goes to you through TestFlight on the iPhone and Google Play's internal testing on Android. Nothing goes to the public. Claude has no phone, so the tries are yours.
 
-**What is known (23 Dec 2026).** Both apps built and were signed on Codemagic on 18 Dec (its builds 9 and 11). Builds 12
-and 13 sent both apps off and then turned red at **Publishing**. Apple took the iPhone app both times, so it may be in TestFlight. **Don't install it over
-today's HiCoach**: it is from 18 Dec, before the app was made safe for a phone that has the old one. Wait for the next build. Google
-Play had the Android app of build 12. No try on a phone was written down. The way both apps are handed over was mended on 24 Dec, and only
-the next build can show that it works. Since build 13 the icon, the name, the launch screen, one notice icon, Apple's privacy
-file, one small library and the iPhone's side of
-Apple Calendar (`AppDelegate.swift`) have changed.
-**The Android app of 23 Dec builds:** Claude ran Codemagic's own Android step on its machine, with a throwaway key, and the
+**The build to install (24 Dec 2026):** version **2.0.0**, build number **28**. It ended at 9:30 am, Singapore time, and holds the app as it was at 9:00 am
+(`0792a3d` on `main`), with the camera sentence (P26). Apple took the iPhone app. Google Play has the Android app as a draft in Internal testing. Both
+hand-overs were mended on 24 Dec, and this build shows that they work. **Don't install an older one over today's HiCoach:** those of 18 Dec were made before the
+app was safe for a phone that has the old one.
+**Known, and not in this build:** some buttons and prices are read out twice, or without what they are for, by the phone's screen reader (#1619), and two red buttons are still
+solid instead of outlined (#1608). Both are put right already and come with the next build. You don't have to report them.
+**What Claude could try:** on 23 Dec Claude ran Codemagic's own Android step on its machine, with a throwaway key, and the
 app opened to its sign-in page and the email sign-in on a pretend phone (Android 11). The iPhone app can't be built without a
 Mac: Claude read its files. Codemagic, App Store Connect and Play Console need your sign-in, so **the
 names of the buttons there were not checked on the screen**. TestFlight's names are from Apple's help pages, opened on 23 Dec.
@@ -427,25 +425,24 @@ Codemagic's and Google's were compared with extracts of their help pages.
   there. You need the sample people's password, the one you chose for Daniel. If you don't have it:
   <https://console.cloud.google.com> → project `hicoach-app` → search for **Secret Manager** →
   `staging-sample-coach-password` → the three dots beside the version → **View secret value**. Don't send it to anyone.
-- **The camera sentence (P26, your yes of 24 Dec) must be in `main` first.** Ask Claude. Without it Apple may turn the iPhone app
-  away after a build that is green in every step.
 - **Do the tries between 8 am and 10 pm.** At night a new request comes without the alarm, on purpose.
-- **Start when the code is resting.** Open
-  <https://github.com/HiCoach-Pte-Ltd/HiCoach-v2/actions/workflows/mobile.yml?query=branch%3Amain>. The top row should have
-  a green tick. A yellow circle is still running: wait about 15 minutes. If it has a red cross, ask Claude to mend it
-  first, because the build would stop at the same place. A grey row was cancelled by a newer one: ask Claude which to use.
 
 **The steps**
 
-Claude can do steps 1 to 3: tell it "start the test build", in a session that runs in the Default environment. Then go on with step 4.
+**Steps 1 to 3 are done for build 28.** They are here for a next build. Claude can do them: tell it "start the test build", in a session that runs in the Default environment.
+Look first whether Codemagic has minutes left (the end of this step).
 **If the phone still has the old HiCoach, read "The try over the old app" below first.** It has to be done before steps 4.4 and 5.4.
 
-1. On a computer, open <https://codemagic.io/apps> and sign in.
-2. Open **HiCoach-v2** and press **Start new build**. Choose the branch **main** and the workflow **Release candidate →
+1. (Done) On a computer, open <https://codemagic.io/apps> and sign in.
+   - **Start when the code is resting.** Open
+     <https://github.com/HiCoach-Pte-Ltd/HiCoach-v2/actions/workflows/mobile.yml?query=branch%3Amain>. The top row should have
+     a green tick. A yellow circle is still running: wait about 15 minutes. If it has a red cross, ask Claude to mend it
+     first, because the build would stop at the same place. A grey row was cancelled by a newer one: ask Claude which to use.
+2. (Done) Open **HiCoach-v2** and press **Start new build**. Choose the branch **main** and the workflow **Release candidate →
    TestFlight + Play internal testing**, then press **Start new build**.
    - What you should see: a list of steps that turn green one by one. You can close the page. Codemagic emails
      the HiCoach Google account when it ends.
-3. Wait about 25 minutes. If a step turns red, find it in "If a step turns red" below.
+3. (Done) Wait about 25 minutes. If a step turns red, find it in "If a step turns red" below.
    - **A green build doesn't yet mean that the Android app arrived.** Click the step **Send the Android app to Google Play**. Its last
      line says **ARRIVED at Google Play**, or **NOT SENT to Google Play**. With the second, go to "Two more things can happen after
      a green build" below.
@@ -459,7 +456,7 @@ Claude can do steps 1 to 3: tell it "start the test build", in a session that ru
       isn't, press **Invite Testers**, tick yourself and press **Add**. The new build should be in the group's list too. If it
       isn't, press **Add Builds**, choose it, press **Next**, type "Test build" as what to test, and press **Add**.
    4. On the iPhone, install **TestFlight** from the App Store, sign in with that same Apple Account and open it. Press
-      **Install** (or **Update**) beside HiCoach. It should say version 2.0.0 and the build's number.
+      **Install** (or **Update**) beside HiCoach. It should say version 2.0.0 and the build's number, 28.
 5. **The Android phone.**
    1. On the computer, open <https://play.google.com/console> → **HiCoach** → **Test and release → Testing → Internal
       testing**. The new build waits there as a draft. Open it with **Edit release**.
@@ -512,7 +509,7 @@ see its last lines.
 
 **Anything else:** start again once, because a download or a test can fail by chance. If the same step is red again, tell
 Claude the step's name and send its last 30 lines, and every line that names `AppDelegate.swift`: that is the iPhone's side of
-Apple Calendar, which changed on 23 Dec and which only this build can check. If the red step is **Publishing**, look at both stores first (steps 4 and
+Apple Calendar, which only a build can check. If the red step is **Publishing**, look at both stores first (steps 4 and
 5): one may have the app already.
 
 **The step that checks the settings.** It runs in the first minutes, so a missing value doesn't cost you the whole wait. The
@@ -533,13 +530,13 @@ A green step can still have lines that start with "Warning": that build has no G
 Two more things can happen after a green build:
 
 - **An email from Apple with "ITMS-" and a number.** Apple found something in the iPhone app, and it won't show in
-  TestFlight. Send Claude the whole email. With **ITMS-90683** and `NSCameraUsageDescription`, it is P26 above.
+  TestFlight. Send Claude the whole email. With **ITMS-90683** and `NSCameraUsageDescription`, it is about the camera sentence, which build 28 has: say so.
 - **The step "Send the Android app to Google Play" says NOT SENT to Google Play.** The iPhone app isn't touched by it, and you don't need a new build.
   Send Claude the step's last lines first. If Claude says so: on the build's page, under **Artifacts**, download the file that ends in
   `.aab`. In step 5.1, press **Create new release** and drop the file there. Then go on with step 5.2.
 
-Each try uses about 20 of Codemagic's 250 free minutes a month. They start again on the 1st. On 24 Dec about 34 were left for December,
-so there is probably time for one try before 1 January. Claude can also start the build, and read what went wrong, in a
+Each try uses about 20 of Codemagic's 250 free minutes a month. They start again on the 1st. After build 28 about 6 are left for December,
+so there is no second build before 1 January without paying Codemagic. Claude can also start the build, and read what went wrong, in a
 session that runs in the Default environment: the Codemagic token is only there.
 
 ### T. Put the website's repairs on hicoach.app (2 minutes)
