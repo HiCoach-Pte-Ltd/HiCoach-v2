@@ -42,10 +42,11 @@ module Packages
       [ asked - Credits.balance(payer_id: payer.id, now: now, **with).minutes, 0 ].max
     end
 
-    # Nothing for a package bought by hand: what is owed is paid before it (PackageLinks::Page#owes?).
+    # Nothing for a package bought by hand: what is owed is paid before it (PackageLinks::Page#owes?). Nor for a lesson
+    # HiCoach let part of go: that stays with the card (PayOwed).
     def self.owed_minutes(package, payer, now)
       UnpaidCharge.owing.where(payer: payer, covered_at: nil).joins(:lesson).includes(:lesson)
-                  .where(lessons: { coach_profile_id: package.coach_profile_id, sport_id: package.sport_id })
+                  .where(lessons: { coach_profile_id: package.coach_profile_id, sport_id: package.sport_id, let_go_cents: 0 })
                   .sum { _1.lesson.duration_minutes - Lessons::Payment.new(_1.lesson, now: now).credit_minutes }
     end
     private_class_method :booked_minutes, :asked_weekly_minutes, :owed_minutes
