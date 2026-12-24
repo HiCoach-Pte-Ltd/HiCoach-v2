@@ -34,8 +34,8 @@ module Disagreements
       LateGiveBack.new(Lesson.find(lesson.id), minutes: minutes, words: words, by: by, now: Time.current).call
     end
 
-    def dispute(fake)
-      fake.dispute_becomes("dst_1", intent_id: lesson.card_payments.sole.intent_id, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 8000)
+    def dispute(fake, cents = 8000, status = "REQUIRES_RESPONSE")
+      fake.dispute_becomes("dst_1", intent_id: lesson.card_payments.sole.intent_id, stage: "CHARGEBACK", status: status, amount_cents: cents)
       Payments::Chargeback.new("dst_1", now: Time.current).call
     end
 
@@ -140,6 +140,41 @@ module Disagreements
         disputed = dispute(fake)
         assert_equal before - 8000, wallet_cents
         assert_match(/S\$80 of this payment was already refunded to the card, so the student gets S\$160 back/, Payments::Chargeback.note(disputed.reload))
+      end
+    end
+
+    # S$90 was taken for it, S$10 of that for an earlier place, which goes back to her card (Joshua, M126).
+    def with_distance_back(fake)
+      teach
+      payment = lesson.card_payments.sole
+      fake.captured << [ payment.intent_id, 1000 ]
+      payment.update!(charged_cents: 9000)
+      LeftOverPayment.record(payment, 1000, LeftOverPayment::OTHER_PLACE)
+      give_back(60)
+    end
+
+    test "the S$10 distance charge went back too, and the bank takes all S$90: Daniel gives back his S$80 and never the S$10" do
+      with_payments do |fake|
+        with_distance_back(fake)
+        before = wallet_cents
+        CardRefundsJob.perform_now
+        assert_equal [ 1000, 8000 ], fake.refunds.values.map { _1[:amount_cents] }.sort
+        disputed = dispute(fake, 9000)
+        assert_equal before - 8000, wallet_cents
+        assert_match(/S\$90 of this payment was already refunded to the card, so the student gets S\$180 back/, Payments::Chargeback.note(disputed.reload))
+      end
+    end
+
+    test "both refunds failed and the bank takes all S$90: only the S$80 is called HiCoach's own, and neither is sent any more" do
+      with_payments do |fake|
+        with_distance_back(fake)
+        fake.refuse_refund = true
+        CardRefundsJob.perform_now
+        assert_equal %w[failed failed], CardRefund.pluck(:status)
+        assert_equal "S$80 of it off the coach's wallet; HiCoach bears S$10; HiCoach's own refund of S$80 didn't go through: don't send it again",
+                     Payments::Chargeback.note(dispute(fake, 9000).reload)
+        dispute(fake, 9000, "LOST")
+        assert_equal [ true, true ], CardRefund.all.map { Payments::Chargeback.why_no_refund(_1).end_with?("isn't sent any more.") }
       end
     end
 
