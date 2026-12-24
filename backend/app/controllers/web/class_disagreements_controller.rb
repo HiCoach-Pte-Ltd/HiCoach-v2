@@ -1,7 +1,7 @@
 module Web
-  # The student, or a parent, disagrees about one place in a group class, once its report that the coach didn't show up is
-  # answered, or answers the coach who does: a lesson's pages and rules (DisagreementsController). Whoever can change the
-  # place can (Family); anyone else's place, and one given up, is "not found".
+  # The student, or a parent, disagrees about one place in a group class (Disagreements), or answers the coach who does:
+  # a lesson's pages and rules (DisagreementsController). Whoever can change the place can (Family);
+  # anyone else's place, and one given up, is "not found".
   class ClassDisagreementsController < DisagreementsController
     private
 
