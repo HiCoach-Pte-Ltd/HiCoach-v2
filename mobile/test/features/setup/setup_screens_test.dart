@@ -476,6 +476,70 @@ void main() {
       expect(find.text('S\$ an hour'), findsOneWidget);
     });
 
+    testPhone('opening Packages saves the rate typed first, as a package '
+        'needs it', (t) async {
+      var sports = _oneUnrated();
+      final app = setupApp(
+        replies: {
+          ('GET', '/api/v1/coach/sports'): (_) => jsonReply(200, sports),
+          ('PATCH', '/api/v1/coach/sports/$_pickleball'): (_) => jsonReply(
+            200,
+            sports = {
+              ...sports,
+              'sports': [
+                {
+                  ...((sports['sports'] as List).single as Map),
+                  'hourly_rate_cents': 7000,
+                  'rate_label': 'S\$70 an hour',
+                },
+              ],
+            },
+          ),
+        },
+      );
+      await open(t, app, Routes.setupRate);
+      final router = app.container.read(routerProvider);
+
+      // No sport has a rate: the box asks for it.
+      await t.tap(find.text('Packages'));
+      await t.pumpAndSettle();
+      expect(find.text('Type a rate up to S\$1,000.'), findsOneWidget);
+      expect(router.state.uri.path, Routes.setupRate);
+
+      await t.enterText(find.byType(TextField), '70');
+      await t.tap(find.text('Packages'));
+      await t.pumpAndSettle();
+      expect(
+        app
+            .requestsTo('PATCH', '/api/v1/coach/sports/$_pickleball')
+            .single
+            .data,
+        {'hourly_rate_cents': 7000, 'applies_to': 'new_bookings'},
+      );
+      expect(router.state.uri.path, Routes.settingsPackages);
+
+      // Back on the step the rate is set, and the path goes on from there.
+      router.pop();
+      await t.pumpAndSettle();
+      expect(find.text('S\$70 an hour'), findsOneWidget);
+      await t.tap(find.text('Continue'));
+      await t.pumpAndSettle();
+      expect(router.state.uri.path, Routes.setup);
+    });
+
+    testPhone('a sport left without a rate does not keep Packages shut when '
+        'another has one', (t) async {
+      final app = setupApp();
+      await open(t, app, Routes.setupRate);
+      await t.tap(find.text('Packages'));
+      await t.pumpAndSettle();
+      expect(
+        app.container.read(routerProvider).state.uri.path,
+        Routes.settingsPackages,
+      );
+      expect(app.adapter.requests.where((r) => r.method == 'PATCH'), isEmpty);
+    });
+
     testPhone('a rate over S\$1,000 is not sent', (t) async {
       final app = setupApp();
       await open(t, app, Routes.setupRate);
