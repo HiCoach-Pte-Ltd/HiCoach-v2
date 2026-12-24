@@ -634,7 +634,8 @@ Whoever has the phone, and can unlock it, is in HiCoach as that person. They can
 
 **"Sign out on every phone"**, under "Account" on their page, signs them out of the app and hicoach.app everywhere. Nothing is cancelled. It keeps nobody out:
 whoever can unlock the phone can sign in again with the Google or Apple account on it, or with a password it has saved. So do it after 1, and after the new
-password. HiCoach doesn't tell them: write to them that they have to sign in again.
+password. HiCoach doesn't tell them: write to them that they have to sign in again. If Apple Calendar was on, HiCoach tells them only that it is off. Ask a
+coach to turn it on again soon: until then students can book over their busy times.
 
 **3. What you can do meanwhile.**
 

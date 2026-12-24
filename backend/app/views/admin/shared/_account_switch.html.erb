@@ -66,8 +66,13 @@
       <% if user.encrypted_password.present? %>with a password the phone has saved, or with Google or Apple. Ask them to press
         "Forgot password?" and set a new one, and to lock the phone.<% else %>with the Google or Apple account on it. Ask them to
         lock or erase the phone first.<% end %></p>
+    <%# Whoever has Apple Calendar on is told that it is off (PhoneCalendars.tell_ended), and nothing else. %>
+    <% told = if !user.calendar_connections.iphone.exists? then "Nobody is told"
+       elsif user.coach_profile then "Their Apple Calendar stops until they turn it on again, so students can book over their busy times. HiCoach tells them only that"
+       else "HiCoach tells them only that Apple Calendar is off"
+       end %>
     <%= button_to "Sign out on every phone", sign_out_admin_account_switch_path(user), class: "admin-button admin-button-secondary",
-                  form_class: "admin-inline-form", form: { data: { ask: "Sign #{user.name} out on every phone and browser? They sign in again themself. Nothing is cancelled. Nobody is told: #{tell_them(user)}." } } %>
+                  form_class: "admin-inline-form", form: { data: { ask: "Sign #{user.name} out on every phone and browser? They sign in again themself. Nothing is cancelled. #{told}: #{tell_them(user)}." } } %>
     <% will = SwitchedOff::Booked.new(user, now: Time.current).line %>
     <p class="admin-hint">Switching the account off signs <%= user.name %> out everywhere and stops them signing in. Nobody can
       book them, and a coach can't send them a new lesson or package. No card of the account is held or charged while it
