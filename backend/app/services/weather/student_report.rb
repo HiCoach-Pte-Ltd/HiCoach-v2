@@ -21,7 +21,8 @@ module Weather
     def self.open?(lesson, now:)
       lesson.status == "confirmed" && now >= lesson.starts_at - MINUTES_BEFORE.minutes && now < lesson.ends_at &&
         lesson.weather_report.nil? && !StudentWeatherReport.exists?(lesson_id: lesson.id) && !NoShows.waiting?(lesson) &&
-        (now < lesson.starts_at || stop_times(lesson, now: now).any?)
+        # As for a no-show (NoShows::Report): sent in the last second, saved after someone disagreed.
+        lesson.disagreement.nil? && (now < lesson.starts_at || stop_times(lesson, now: now).any?)
     end
 
     # Before the start: none, the report asks for a weather cancellation. During the lesson: the

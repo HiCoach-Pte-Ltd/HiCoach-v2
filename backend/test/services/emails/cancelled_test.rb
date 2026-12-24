@@ -92,7 +92,7 @@ class EmailsCancelledTest < ActiveSupport::TestCase
   test "weekly lessons from a day on are one email that lists every one" do
     mails = emails { cancel(scope: "all_later") }
 
-    assert_equal [ "Your lessons from Mon 14 Dec are cancelled" ], mails.map(&:subject)
+    assert_equal [ "Your weekly lessons stop from Mon 14 Dec" ], mails.map(&:subject)
     later = Lesson.where(recurring_series: ravi_lesson.recurring_series, status: "cancelled").where("starts_at > ?", ravi_lesson.starts_at).order(:starts_at)
     assert_operator later.size, :>, 1
     assert_includes words(mails.first), "Also cancelled: #{later.map { Copy.day_time(_1.starts_at) }.join('; ')}."
@@ -150,6 +150,15 @@ class EmailsCancelledTest < ActiveSupport::TestCase
     assert_includes words(mails.first), "Back on Mon 14 Dec."
   end
 
+  test "a holiday moved: a lesson back on and a class cancelled are one email, which says what is cancelled first" do
+    make_class("2026-12-15")
+    emails { holiday("2026-12-14", "2026-12-14") }
+    mails = emails { change_holiday(starts_on: "2026-12-15", ends_on: "2026-12-15") }
+    assert_equal [ "Daniel is away, so lessons are cancelled" ], mails.map(&:subject)
+    assert_includes words(mails.first), "Back on Mon 14 Dec."
+    assert_includes words(mails.first), "Beginners' clinic is cancelled on Tue 15 Dec, 8:00 am."
+  end
+
   test "a holiday taken away before the email is due: one email, that the lesson is back on" do
     give_phone(ravi)
     with_push do |fake|
@@ -174,6 +183,18 @@ class EmailsCancelledTest < ActiveSupport::TestCase
     mails = emails { GroupClasses::Cancel.new(coach, made, scope: "this_class", reason: "other", now: Time.current).call }
     assert_equal [ "Beginners' clinic is cancelled on Wed 16 Dec" ], mails.map(&:subject)
     assert_includes words(mails.first), "See the class: #{made.url}"
+
+    # One week of a weekly class: the button names that week, so the page says it is cancelled. All of it: the class's link.
+    weekly = GroupClasses::Create.new(coach, ActionController::Parameters.new(
+      starts_at: "2026-12-18T08:00:00+08:00", duration_minutes: 60, repeats: true, location_name: "Kallang", capacity: 2, min_students: 2, rates: [ { students: 2, hourly_rate_cents: 6000 } ]
+    ), now: Time.current).call
+    payer = made.places.sole.payer
+    GroupClasses::Join.new(weekly, payer, now: Time.current, child_names: [ "Ravi" ], child_birth_years: [ "2015" ]).call
+    mails = emails { GroupClasses::Cancel.new(coach, weekly, scope: "this_class", reason: "other", now: Time.current).call }
+    assert_includes words(mails.first), "See the class: #{weekly.url}?week=2026-12-18"
+    later = weekly.group_class_series.group_classes.order(:starts_at).second
+    mails = emails { GroupClasses::Cancel.new(coach, later, scope: "all_later", reason: "other", now: Time.current).call }
+    assert_no_match(/week=/, words(mails.first))
 
     few = make_class("2026-12-17")
     assert_empty(emails { GroupClasses::Close.call([ few ], reason: "too_few", now: Time.current) })

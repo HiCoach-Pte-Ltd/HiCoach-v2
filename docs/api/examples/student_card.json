@@ -16,7 +16,7 @@
     "title": "S$80 to pay",
     "lines": [
       {
-        "line": "S$80 for your lesson on Thu 10 Dec, 10:00 am isn't paid: your bank wanted to approve the payment.",
+        "line": "S$80 for Chloe's lesson on Thu 10 Dec, 10:00 am isn't paid: your bank wanted to approve the payment.",
         "approve": {
           "kind": "lesson",
           "id": "00000000-0000-4000-8000-000000000310",
@@ -29,11 +29,17 @@
     "pay_button": "Pay S$80 now",
     "help": null
   },
+  "last_failed": {
+    "title": "Your last payment didn't go through",
+    "line": "S$80 for Chloe's lesson on Wed 16 Dec, 10:00 am was declined by your bank on Thu 10 Dec. Nothing was taken.",
+    "button": "See the lesson",
+    "address": "/my/lessons/00000000-0000-4000-8000-000000000311"
+  },
   "shown_cents": 8000,
   "add_button": "Use a different card",
   "opening_label": "Opening the card form",
   "form_failed_line": "That card couldn't be saved. Check the details and try again.",
-  "facts_line": "Your card details go straight to Airwallex, the payment company HiCoach uses. HiCoach never sees your card number. Only cards issued in Singapore are taken.",
+  "facts_line": "Your card details go straight to Airwallex, the payment company HiCoach uses. HiCoach never sees your card number. Only cards issued in Singapore are taken. To take this card off, add another in its place or close your account.",
   "browser_line": "The app can't open the card form in a browser. Add or change your card on hicoach.app.",
   "web_url": "https://hicoach.app/account/card"
 }

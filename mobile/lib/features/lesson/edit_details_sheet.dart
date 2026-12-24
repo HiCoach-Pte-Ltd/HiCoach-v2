@@ -7,6 +7,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/models/json_fields.dart';
+import '../../core/models/short_name.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/segmented_control.dart';
@@ -69,6 +70,14 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
     text: widget.details.notes.private ?? '',
   );
   late CourtBooker? _courtBooker = widget.details.courtBooker;
+
+  /// The notes as this sheet last showed them: what the boxes were filled
+  /// with, or the note there is now once a save was refused.
+  late String _forStudentShown = widget.details.notes.forStudent ?? '';
+  late String _privateShown = widget.details.notes.private ?? '';
+  bool _forStudentNewer = false;
+  bool _privateNewer = false;
+
   bool _saving = false;
   String? _error;
 
@@ -136,7 +145,7 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
   String get _student {
     final card = widget.details.card;
     final name = (card.payerName ?? card.learnerName).trim();
-    return name == 'New student' ? 'the student' : name.split(' ').first;
+    return name == 'New student' ? 'the student' : shortName(name);
   }
 
   /// [_student] at the start of a label: "The student".
@@ -159,6 +168,8 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
     final placeMoved =
         _place.name != (d.card.locationName ?? '') ||
         _place.placeId != d.place.id;
+    final forStudent = _forStudent.text.trim() != _forStudentShown.trim();
+    final private = _private.text.trim() != _privateShown.trim();
     final body = <String, dynamic>{
       'scope': widget.scope.wire,
       if (_title.text.trim() != _ownTitle) 'title': _title.text.trim(),
@@ -166,10 +177,13 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
         ..._place.toJson()
       else if (_place.detailText != (d.place.detail ?? ''))
         'location_detail': _place.detailText,
-      if (_forStudent.text.trim() != (d.notes.forStudent ?? ''))
-        'note_for_student': _forStudent.text.trim(),
-      if (_private.text.trim() != (d.notes.private ?? ''))
-        'private_note': _private.text.trim(),
+      if (forStudent) 'note_for_student': _forStudent.text.trim(),
+      if (private) 'private_note': _private.text.trim(),
+      if (forStudent || private)
+        'shown': {
+          if (forStudent) 'note_for_student': _forStudentShown,
+          if (private) 'private_note': _privateShown,
+        },
       if (_courtBooker != null && _courtBooker != d.courtBooker)
         'court_booker': _courtBooker!.wire,
     };
@@ -200,13 +214,31 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
       if (mounted) closeLessonSheet<void>(context);
     } on ApiError catch (e) {
       if (e.status == 401) return;
+      final notes = e.details['notes'];
+      if (e.code == 'note_changed' && notes is Map<String, dynamic>) {
+        // The lesson under this sheet shows the older note too.
+        container.invalidate(lessonDetailsProvider(d.card.id));
+        if (mounted) return _showNotes(notes);
+      }
       failed(e.message);
     } on FormatException {
-      failed('The server sent something the app does not understand.');
+      failed(unreadableAnswer);
     } finally {
       if (mounted) setState(() => _saving = false);
     }
   }
+
+  /// Nothing was saved: a note was rewritten on another phone since.
+  void _showNotes(Map<String, dynamic> now) => setState(() {
+    if (now.containsKey('note_for_student')) {
+      _forStudentShown = now['note_for_student'] as String? ?? '';
+      _forStudentNewer = true;
+    }
+    if (now.containsKey('private_note')) {
+      _privateShown = now['private_note'] as String? ?? '';
+      _privateNewer = true;
+    }
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -244,6 +276,7 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
               HcTextField(
                 label: 'Title',
                 controller: _title,
+                enabled: !_saving,
                 maxLength: 60,
                 textCapitalization: TextCapitalization.sentences,
               ),
@@ -251,7 +284,7 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
                 'Leave it empty for "${widget.details.sportName} lesson".',
                 style: HiCoachText.caption.copyWith(color: c.grey),
               ),
-              HcPlaceField(controller: _place),
+              HcPlaceField(controller: _place, enabled: !_saving),
               if (_asking || _chargeLine != null)
                 Semantics(
                   liveRegion: true,
@@ -289,28 +322,31 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
                     ? 'Note for $_student'
                     : 'Previous note for $_student',
                 controller: _forStudent,
+                enabled: !_saving,
                 maxLength: 300,
                 textCapitalization: TextCapitalization.sentences,
               ),
+              if (_forStudentNewer) HcNoteNow(_forStudentShown),
               HcTextField(
                 label: widget.details.notes.privateFrom == null
                     ? 'Your private note'
                     : 'Your previous note',
                 controller: _private,
+                enabled: !_saving,
                 maxLength: 300,
                 textCapitalization: TextCapitalization.sentences,
               ),
+              if (_privateNewer) HcNoteNow(_privateShown),
               if (_error != null) HcRefusal(_error!),
               FilledButton(
                 onPressed: _saving || _asking ? null : _save,
                 child: Text(_saving ? 'Saving…' : 'Save'),
               ),
               TextButton(
-                onPressed: _saving ? null : () => Navigator.of(context).pop(),
-                child: Text(
-                  'Go back',
-                  style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-                ),
+                onPressed: _saving
+                    ? null
+                    : () => Navigator.of(context).maybePop(),
+                child: const Text('Go back'),
               ),
             ],
           ),

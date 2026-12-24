@@ -57,14 +57,21 @@ void main() {
   /// there is no connection.
   late String? mark;
   late int unread;
+
+  /// The chat messages not read.
+  late int messages;
   setUp(() {
     mark = 'one';
     unread = 0;
+    messages = 2;
   });
 
   TestApp server({bool web = true}) => TestApp(
     web: web,
     token: 'saved',
+    // Just after a quarter of an hour: the app reads its open screens again just
+    // after each one (AppFrame), whatever the time a test runs.
+    now: DateTime.utc(2026, 12, 12, 1),
     reply: (o) {
       if (o.path == _unread && o.method == 'GET') {
         if (mark == null) {
@@ -76,6 +83,7 @@ void main() {
         return jsonReply(200, {
           'unread': unread,
           if (mark != '') 'news_mark': mark,
+          if (mark != '') 'unread_messages': messages,
         });
       }
       for (final (_, _, path, example) in _screens) {
@@ -87,7 +95,11 @@ void main() {
         '/api/v1/me' => jsonReply(200, {
           'user': userJson(sides: ['student']),
         }),
-        '$_api/chats/unread' => jsonReply(200, {'unread': 0}),
+        '$_api/chats/unread' => jsonReply(200, {'unread': messages}),
+        '$_api/chats' => jsonReply(200, {
+          ...readExample('student_chats')! as Map<String, dynamic>,
+          'unread': messages,
+        }),
         _ => errorReply(404, 'not_found'),
       };
     },
@@ -207,6 +219,28 @@ void main() {
     mark = 'two';
     await aMinute(t);
     expect(asked(app, '$_api/lessons/$_lesson'), screen + 1);
+  });
+
+  testWidgets('a new chat message changes the Messages number within a minute, '
+      'and reads no screen again', (t) async {
+    final app = await open(t, Routes.studentHome);
+    expect(find.bySemanticsLabel('Messages, 2 unread'), findsOneWidget);
+    messages = 3;
+    final before = app.adapter.requests.length;
+    await aMinute(t);
+    expect(find.bySemanticsLabel('Messages, 3 unread'), findsOneWidget);
+    expect(app.adapter.requests.skip(before).map((r) => r.path), [_unread]);
+  });
+
+  testWidgets('the open Messages list follows a new message', (t) async {
+    final app = await open(t, Routes.studentMessages);
+    final before = asked(app, '$_api/chats');
+    expect(before, 1);
+    await aMinute(t);
+    expect(asked(app, '$_api/chats'), before);
+    messages = 3;
+    await aMinute(t);
+    expect(asked(app, '$_api/chats'), before + 1);
   });
 
   testWidgets('news already heard of waits for a connection too', (t) async {

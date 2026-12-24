@@ -37,10 +37,19 @@ class PricesPriceEmailsTest < ActionMailer::TestCase
     assert_equal "Daniel's price for tennis is going up", mail.subject
     assert_includes words(mail), "Your weekly lesson on Mondays at 7:00 pm goes up from S$80 an hour to S$90 an hour from Sun 27 Dec."
     assert_includes words(mail), CANCEL_FREE
-    assert_includes words(mail), "See your lessons: https://hicoach.app/home"
+    assert_includes words(mail), "See your lessons: https://hicoach.app/lessons"
     assert_includes words(mail), "I no longer want to receive reminders: #{Emails.stop_url(users(:ravi_nair))}"
     assert_includes words(email(mails, :lisa)), "Chloe's weekly lesson on Saturdays at 11:00 am goes up"
     assert Notification.where(kind: "price_rise").all?(&:emailed_at)
+  end
+
+  test "an email that can't be queued: the coach's change stands, and the notice doesn't say an email went" do
+    down = ->(*) { raise ActiveJob::EnqueueError }
+    ReminderMailer.stub(:price_change, down) { assert_empty change(9000, applies_to: "all_series") }
+    assert_equal 9000, @tennis.reload.hourly_rate_cents
+    assert_not_empty @lines
+    assert Notification.where(kind: "price_rise").any?
+    assert Notification.where(kind: "price_rise").none?(&:emailed_at)
   end
 
   test "lessons already booked keep their price" do
@@ -110,6 +119,54 @@ class PricesPriceEmailsTest < ActionMailer::TestCase
     assert_includes words(email(change(9500, applies_to: "all_series"), :ravi_nair)),
                     "The rise to S$90 an hour we told you about is off. Your weekly lesson on Mondays at 7:00 pm goes up from " \
                     "S$80 an hour to S$95 an hour"
+  end
+
+  test "the same rise sent twice, as after a lost answer: everyone is told once, and the coach reads the same" do
+    first = change(9000, applies_to: "all_series")
+    assert_includes words(email(first, :ravi_nair)), "goes up from S$80 an hour to S$90 an hour from Sun 27 Dec."
+    said = @lines.second
+    assert_equal "3 weekly lessons go up to S$90 an hour from Sun 27 Dec. Their students have been told.", said
+
+    assert_no_difference [ "Notification.count", "PriceChange.count" ] do
+      assert_empty change(9000, at: "2026-12-12 08:46", applies_to: "all_series"), "nobody is emailed again"
+    end
+    assert_equal said, @lines.second
+    assert_equal [ 8000, 9000, t("2026-12-27 00:00"), PriceChange.sole.id ],
+                 ravi.reload.values_at(:rate_cents, :next_rate_cents, :next_rate_from, :price_change_id)
+    assert_equal 9000, lessons(:ravi_nair_dec_28).reload.rate_cents
+  end
+
+  test "the same rise again after another rate: it takes that one's place, and everyone is told" do
+    change(9000, applies_to: "all_series")
+    change(9500, applies_to: "all_series")
+    mails = change(9000, applies_to: "all_series")
+    assert_includes words(email(mails, :ravi_nair)), "The rise to S$95 an hour we told you about is off. Your weekly lesson on Mondays at " \
+                                                     "7:00 pm goes up from S$80 an hour to S$90 an hour from Sun 27 Dec."
+    assert_equal 9, Notification.where(kind: "price_rise").count
+  end
+
+  test "the same rise again with a weekly lesson it hasn't reached: only that one's student is told" do
+    change(9000, applies_to: "some_series", series_ids: [ ravi.id, recurring_series(:chloe_saturdays).id ])
+    mails = change(9000, at: "2026-12-12 08:46", applies_to: "all_series")
+    assert_equal [ users(:sarah_chen).email ], mails.keys
+    assert_not_includes words(email(mails, :sarah_chen)), "is off"
+    assert_equal %i[lisa ravi_nair sarah_chen].map { users(_1).id }.sort, Notification.where(kind: "price_rise").pluck(:user_id).sort
+    assert_equal "3 weekly lessons go up to S$90 an hour from Sun 27 Dec. Their students have been told.", @lines.second
+    earlier, later = PriceChange.order(:created_at).to_a
+    assert_equal [ 2, 1 ], [ earlier, later ].map { _1.waiting_series.count }
+    assert_equal t("2026-12-27 00:00"), later.rises_from
+  end
+
+  test "the same rise the next day starts a day later, so everyone is told of the new day" do
+    change(9000, applies_to: "all_series")
+    mails = change(9000, at: "2026-12-13 08:45", applies_to: "all_series")
+    assert_includes words(email(mails, :ravi_nair)), "to S$90 an hour from Mon 28 Dec."
+    assert_equal t("2026-12-28 00:00"), ravi.reload.next_rate_from
+  end
+
+  test "the same drop sent twice keeps one record" do
+    change(7000, applies_to: "all_series")
+    assert_no_difference([ "Notification.count", "PriceChange.count" ]) { change(7000, applies_to: "all_series") }
   end
 
   test "a rise that started today is the class's rate, not one to take back" do

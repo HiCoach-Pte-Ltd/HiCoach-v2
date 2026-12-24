@@ -163,9 +163,13 @@ class WeeklyHours {
     required this.days,
     required this.line,
     required this.calendarConnected,
+    this.otherDates = const [],
   });
 
   final List<HoursDay> days;
+
+  /// Dates still to come with hours of their own, from the old app.
+  final List<OtherHours> otherDates;
 
   /// "Students book lessons inside these times. Tap a day to change
   /// it, or to use its hours on other days."
@@ -176,7 +180,13 @@ class WeeklyHours {
     days: jsonList(json, 'days', HoursDay.fromJson),
     line: jsonString(json, 'line'),
     calendarConnected: jsonBool(json, 'calendar_connected'),
+    otherDates: jsonList(json, 'other_dates', OtherHours.fromJson),
   );
+
+  /// Whether [other] days have the same hours.
+  bool sameHours(List<HoursDay> other) =>
+      '${toBody()}' ==
+      '${WeeklyHours(days: other, line: line, calendarConnected: calendarConnected).toBody()}';
 
   /// The PUT body for the whole week.
   Map<String, dynamic> toBody() => {
@@ -222,6 +232,27 @@ class HoursDay {
     name: jsonString(json, 'name'),
     blocks: jsonList(json, 'blocks', HoursBlock.fromJson),
     line: jsonOptString(json, 'line'),
+  );
+}
+
+/// A date with hours of its own in place of the usual ones: "Mon 1 Feb",
+/// "9:00 am – 10:00 am".
+class OtherHours {
+  const OtherHours({
+    required this.date,
+    required this.name,
+    required this.hours,
+  });
+
+  /// "2027-02-01".
+  final String date;
+  final String name;
+  final String hours;
+
+  factory OtherHours.fromJson(Map<String, dynamic> json) => OtherHours(
+    date: jsonString(json, 'date'),
+    name: jsonString(json, 'name'),
+    hours: jsonString(json, 'hours'),
   );
 }
 

@@ -74,6 +74,28 @@ module StudentHolidays
       assert_not Notification.exists?(kind: "student_holiday_removed")
     end
 
+    # Daniel's classes are free to cancel until 48 hours before. On Mon 14 Dec at 10:00 am that has passed for Wed 16 Dec,
+    # which is still more than 24 hours away.
+    test "a place taken again during the holiday and then given up late stays given up: it was charged" do
+      with_payments do
+        give_card(lisa)
+        @weekly.group_classes.each { _1.update!(cancellation_window_hours: 48, cancellation_night_before_minute: nil) }
+        wednesday = week("2026-12-16 08:00")
+        %i[alex marcus].each { wednesday.places.create!(learner: learners(_1), payer: users(_1), status: "confirmed") }
+        holiday = set("2026-12-16", "2026-12-24")
+        GroupClasses::Join.new(wednesday.reload, lisa, now: now, child_names: [ "Chloe" ]).call
+        left = t("2026-12-14 10:00")
+        GroupClasses::Leave.new(wednesday.reload, lisa, learner_id: chloe.id, scope: "this_class", now: left).call
+        charge = places.first.late_charge_cents
+        assert_operator charge.to_i, :>, 0
+
+        review = Student::HolidayChangeReview.new(Change.new(holiday, by: lisa, now: left + 1.hour).preview, lisa, now: left + 1.hour)
+        assert_includes review.lines.map(&:detail), "Chloe's place stays given up: #{Student::HolidayChangeReview::WHY.fetch('charged')}"
+        assert_equal [ t("2026-12-23 08:00") ], remove(holiday, at: left + 1.hour).class_back.map { _1.group_class.starts_at }
+        assert_equal [ "cancelled", charge ], places.first.then { [ _1.status, _1.late_charge_cents ] }
+      end
+    end
+
     test "a week made during the holiday, which gave her no place, gets one" do
       holiday = set("2027-01-11", "2027-01-17")
       made = GroupClasses::ExtendWeekly.new(@weekly, now: t("2026-12-20 03:17")).call.sole

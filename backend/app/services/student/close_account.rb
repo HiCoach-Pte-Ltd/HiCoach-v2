@@ -50,6 +50,10 @@ module Student
       cards = PaymentCard.permitted.where(user_id: Identity::Access.closed.select(:id)).includes(user: :coach_profile).map do
         ForStaff.new(user: _1.user, line: "The saved card (#{_1.label}) isn't removed at Airwallex yet. HiCoach tries again every hour, and never charges it.")
       end
+      unasked = Payments::LostPermissions.left(Identity::Access.closed).where(card_permissions_ended_at: nil)
+                                         .where.not(id: PaymentCard.permitted.select(:user_id)).includes(:coach_profile).map do
+        ForStaff.new(user: _1, line: "Airwallex couldn't be asked yet whether it still has a card of theirs. HiCoach tries again every hour, and never charges it.")
+      end
       charges = SwitchedOff.not_charged_payers(Identity::Access.closed, now: now).includes(:coach_profile).filter_map do |user|
         cents = SwitchedOff.not_charged(user, now: now).sum { _1[:cents] }
         next if cents.zero?
@@ -57,7 +61,7 @@ module Student
         ForStaff.new(user: user, line: "#{Copy.money(cents)} for a lesson or class isn't charged, and won't be. " \
                                        "HiCoach can pay the coach: open their page, under Account.")
       end
-      (credit + cards + charges).sort_by { _1.user.name.downcase }
+      (credit + cards + unasked + charges).sort_by { _1.user.name.downcase }
     end
 
     # { the closed account => its batches of unused credit }
@@ -130,6 +134,8 @@ module Student
           card.update_columns(status: "disabled", replaced_at: card.replaced_at || @now, updated_at: @now)
         end
       end
+      # And any Airwallex has that HiCoach never heard of.
+      Identity::CloseAccount.attempt(@user, card: "permissions HiCoach doesn't know") { Payments::LostPermissions.new(@user, now: @now).end_all }
     end
 
     # --- What is outstanding ---------------------------------------------------------------------
@@ -164,7 +170,7 @@ module Student
                         .select { _1.credit_batch.expires_on >= Credits.today(@now) }
         next if uses.empty?
 
-        gone, back = uses.partition { _1.credit_batch.package_purchase&.card_disputes&.any?(&:money_taken?) }
+        gone, back = uses.partition { Credits.taken_by_bank?(_1) }
         coach = lesson.coach_profile.user.name
         kept = "is kept for the lesson you asked #{coach} for on #{Copy.day_time(lesson.starts_at)}."
         Item.new("my_kept_credit",
@@ -256,7 +262,7 @@ module Student
     # they can come to owe for what they used, and if it doesn't, credit can come back to them: both
     # need an account that is open.
     def disputes
-      open = CardDispute.where.not(status: CardDispute::OVER_STATUSES)
+      open = CardDispute.still_open
       return unless open.where(card_payment_id: CardPayment.where(payer_id: @user.id).select(:id))
                         .or(open.where(package_purchase_id: PackagePurchase.where(payer_id: @user.id).select(:id)))
                         .or(open.where(class_month_id: ClassMonth.where(payer_id: @user.id).select(:id))).exists?

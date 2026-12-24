@@ -15,15 +15,51 @@ module Disagreements
     end
 
     # "Charge it after all: S$80, from Lisa's credit first, then the card". A promo code comes off what the card
-    # pays, never off what credit pays (spec, "Promo codes", rule 3).
+    # pays, never off what credit pays (spec, "Promo codes", rule 3). Credit that is money taken early for this lesson
+    # was paid by card after the code, so it counts as that.
     def label
       return "It went ahead after all: nothing more to pay, it was paid for in the old app" if @lesson.paid_in_old_app
 
       payment = as_charged
-      cents = Lesson.price_cents_for(@lesson.rate_cents, payment.credit_minutes) + payment.card_lesson_cents + @lesson.surcharge_cents
+      cents = Lesson.price_cents_for(@lesson.rate_cents, payment.credit_minutes) + payment.lesson_part_cents -
+              payment.promo_off_in_all_cents + @lesson.surcharge_cents
       return "Charge it after all: nothing to pay, #{@lesson.promo_code.code} takes off the whole price" if cents.zero?
 
-      "Charge it after all: #{Copy.money(cents)}, from #{Copy.first_name(@lesson.payer.name)}'s credit first, then the card"
+      card = if not_charged_cents.nil? then "then the card"
+      elsif Identity::Access.closed?(@lesson.payer) then "but the card of a closed account can't be charged"
+      else "then the card once the account is on again"
+      end
+      "Charge it after all: #{Copy.money(cents)}, from #{payer_name}'s credit first, #{card}"
+    end
+
+    # What the card's part comes to while the payer's account is switched off or closed, so that it isn't charged
+    # (Identity::Access.check_payer!). Nil when it can be charged, or the card has nothing to pay. The same before and
+    # after the decision.
+    def not_charged_cents
+      return unless Payments.on? && Identity::Access.refused?(@lesson.payer) && !@lesson.paid_in_old_app
+
+      @lesson.fee.charge_cents(as_charged.card_lesson_cents + @lesson.surcharge_cents).nonzero?
+    end
+
+    # What charging it does then, for staff before they pick it; nil when the card is charged as usual.
+    def note
+      return unless open? && (cents = not_charged_cents)
+
+      shut = "#{payer_name}'s account is #{Identity::Access.shut_how(@lesson.payer)}, so"
+      if Identity::Access.closed?(@lesson.payer)
+        "#{shut} #{Copy.money(cents)} can't be charged, now or later. If you charge it after all, #{coach_name} is only paid if HiCoach pays: #{where}"
+      else
+        "#{shut} #{Copy.money(cents)} can't be charged now. If you charge it after all, the card is charged once the account is on again, " \
+          "and #{coach_name} is paid then. HiCoach can pay #{coach_name} before that: #{where}"
+      end
+    end
+
+    # The same once it is decided.
+    def not_charged_line
+      return unless (cents = not_charged_cents)
+
+      "#{Copy.money(cents)} isn't charged, because #{payer_name}'s account is #{Identity::Access.shut_how(@lesson.payer)}. " \
+        "HiCoach can pay #{coach_name}: #{where}"
     end
 
     # Call it inside CoachLock, with the disagreement locked. Raises Admin::Refused.
@@ -32,16 +68,37 @@ module Disagreements
 
       @lesson.cancellation.destroy!
       @lesson.reload.update!(status: "confirmed")
+      Payments::TakenEarly.cover(@lesson, now: @now)
     end
 
     private
 
-    # The lesson as it would be paid: booked again, with the credit there is now (Credits::Settle).
+    def payer_name = Copy.first_name(@lesson.payer.name)
+    def coach_name = Copy.first_name(@lesson.coach_profile.user.name)
+    def where = "open #{payer_name}'s page, under Account."
+
+    # The lesson as it would be paid: booked again, with what it was booked with and the credit there is now, out of the
+    # batches it would take it from (Credits::Settle). What it holds again once that is decided counts too, so this says
+    # the same before and after. None of it is in what is left of an open batch, so nothing counts twice. Of the money
+    # taken early for it, that is what is still there and comes to it again: as credit it uses, or, never used, as its
+    # payment again, which leaves other credit to pay only for the minutes beside it. When there is too little of that
+    # credit, the money is credit too and the card pays the rest (TakenEarly.cover).
+    # shortcut: a few small questions to the database for each such lesson on the Disagreements page; load them for the page when hundreds wait.
     def as_charged
-      left = Credits.balance(payer_id: @lesson.payer_id, coach_profile_id: @lesson.coach_profile_id, sport_id: @lesson.sport_id, now: @now).minutes
-      lesson = @lesson.dup
-      lesson.assign_attributes(status: "confirmed", reserved_credit_minutes: [ Credits::Settle.wanted_minutes(@lesson), left ].min)
-      Lessons::Payment.new(lesson, now: @now)
+      @as_charged ||= begin
+        uses = @lesson.credit_uses
+        kept = (uses.reject(&:returned?) + Credits::Settle.still_booked(uses, now: @now)).map { [ _1.credit_batch, _1.minutes ] }
+        open = Credits.open_batches(payer_id: @lesson.payer_id, coach_profile_id: @lesson.coach_profile_id, sport_id: @lesson.sport_id, now: @now)
+        paid = Payments::TakenEarly.comes_back(@lesson, now: @now)
+        wanted = paid ? Payments::TakenEarly.credit_beside(paid, @lesson, now: @now) : Credits::Settle.wanted_minutes(@lesson)
+        own, others = open.partition { paid && _1.package_purchase&.card_payment_id == paid.id }
+        shares = kept + Credits::Settle.shares(@lesson, others, wanted - kept.sum(&:last))
+        shares += own.map { [ _1, _1.left_minutes ] } if shares.sum(&:last) < wanted
+        early = shares.filter_map do |batch, minutes|
+          Lessons::Payment::Early.of(batch.package_purchase, minutes) if batch.package_purchase&.card_payment&.lesson_id == @lesson.id
+        end
+        Lessons::Payment.new(@lesson, now: @now, credit: shares.sum(&:last), early: early)
+      end
     end
   end
 end

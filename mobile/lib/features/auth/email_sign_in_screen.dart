@@ -9,6 +9,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/auth/session_controller.dart';
 import '../../core/widgets/hc_text_field.dart';
+import '../../core/widgets/page_band.dart';
 
 /// Email and password sign-in for people who already have a login.
 class EmailSignInScreen extends ConsumerStatefulWidget {
@@ -49,11 +50,13 @@ class _EmailSignInScreenState extends ConsumerState<EmailSignInScreen> {
           .signInWithEmail(_email.text, _password.text);
     } on ApiError catch (e) {
       error = switch (e.code) {
-        'invalid_login' => "That email and password don't match.",
-        'too_many_tries' ||
-        'account_switched_off' ||
-        'network_error' => e.message,
-        _ => 'Something went wrong. Try again.',
+        // The same for every email. Somebody who joined with Google or Apple
+        // in the old app never saw the password it made for them.
+        'invalid_login' =>
+          "That email and password don't match. If you joined with Google or "
+              'Apple, go back and sign in with that.',
+        // The server's own sentence, also for a refusal added after this app was built.
+        _ => e.message,
       };
     } on Object {
       error = 'Something went wrong. Try again.';
@@ -69,74 +72,68 @@ class _EmailSignInScreenState extends ConsumerState<EmailSignInScreen> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Scaffold(
-      appBar: AppBar(
-        leading: BackButton(
-          onPressed: () =>
-              context.canPop() ? context.pop() : context.go(Routes.signIn),
-        ),
-        title: const Text('Sign in with email'),
+    return HcInnerPage(
+      band: HcPageBand(
+        onBack: () => leavePage(context, Routes.signIn),
+        title: 'Sign in with email',
       ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(HiCoachShape.margin),
-          child: AutofillGroup(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                HcTextField(
-                  label: 'Email',
-                  controller: _email,
-                  enabled: !_submitting,
-                  keyboardType: TextInputType.emailAddress,
-                  textInputAction: TextInputAction.next,
-                  autofillHints: const [AutofillHints.email],
-                  onChanged: (_) => setState(() {}),
-                ),
-                const SizedBox(height: HiCoachShape.space16),
-                HcTextField(
-                  label: 'Password',
-                  controller: _password,
-                  enabled: !_submitting,
-                  obscureText: true,
-                  textInputAction: TextInputAction.done,
-                  autofillHints: const [AutofillHints.password],
-                  onChanged: (_) => setState(() {}),
-                  onSubmitted: (_) => _submit(),
-                ),
-                if (_error != null) ...[
-                  const SizedBox(height: HiCoachShape.space12),
-                  Semantics(
-                    liveRegion: true,
-                    child: Text(
-                      _error!,
-                      style: HiCoachText.label.copyWith(
-                        color: c.danger,
-                        fontWeight: FontWeight.w600,
-                      ),
+      children: [
+        AutofillGroup(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              HcTextField(
+                label: 'Email',
+                controller: _email,
+                enabled: !_submitting,
+                keyboardType: TextInputType.emailAddress,
+                textInputAction: TextInputAction.next,
+                autofillHints: const [AutofillHints.email],
+                onChanged: (_) => setState(() {}),
+              ),
+              const SizedBox(height: HiCoachShape.space16),
+              HcTextField(
+                label: 'Password',
+                controller: _password,
+                enabled: !_submitting,
+                obscureText: true,
+                textInputAction: TextInputAction.done,
+                autofillHints: const [AutofillHints.password],
+                onChanged: (_) => setState(() {}),
+                onSubmitted: (_) => _submit(),
+              ),
+              if (_error != null) ...[
+                const SizedBox(height: HiCoachShape.space12),
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    _error!,
+                    style: HiCoachText.label.copyWith(
+                      color: c.danger,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
-                ],
-                const SizedBox(height: HiCoachShape.space24),
-                FilledButton(
-                  onPressed: _canSubmit ? _submit : null,
-                  child: const Text('Sign in'),
-                ),
-                const SizedBox(height: HiCoachShape.space8),
-                TextButton(
-                  onPressed: _submitting
-                      ? null
-                      : () => context.push(
-                          Routes.signInForgot,
-                          extra: _email.text.trim(),
-                        ),
-                  child: const Text('Forgot password?'),
                 ),
               ],
-            ),
+              const SizedBox(height: HiCoachShape.space24),
+              FilledButton(
+                onPressed: _canSubmit ? _submit : null,
+                child: const Text('Sign in'),
+              ),
+              const SizedBox(height: HiCoachShape.space8),
+              TextButton(
+                onPressed: _submitting
+                    ? null
+                    : () => context.push(
+                        Routes.signInForgot,
+                        extra: _email.text.trim(),
+                      ),
+                child: const Text('Forgot password?'),
+              ),
+            ],
           ),
         ),
-      ),
+      ],
     );
   }
 }

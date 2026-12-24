@@ -4,39 +4,34 @@ module Web
   # anyone else's lesson, a request the student made themselves, or a request that doesn't exist is
   # "not found".
   class LessonRequestsController < BaseController
-    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { connection }, with: -> { slow_down }
+    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { visitor }, with: -> { slow_down }
 
     before_action -> { ask_for_number(lesson_path) }
     before_action :find_request
 
     # POST /home/lessons/:id/requests/:request_id/accept {starts_at}: the time picked, when several are offered.
     def accept
-      ::Reschedules::Answer.new(@request, by: current_user, accept: true, now: Time.current, starts_at: picked_param).call
+      once(done: -> { sent_again.reschedule_answer?(@request, accept: true, starts_at: picked_param) }) do
+        ::Reschedules::Answer.new(@request, by: current_user, accept: true, now: Time.current, starts_at: picked_param).call
+      end
       flash[:notice] = ::Student::RequestCard.accepted_notice(@request, @lesson.reload)
       redirect_to lesson_path
     rescue Requests::Refused => e
-      return redirect_to(lesson_path, notice: ::Student::RequestCard.accepted_notice(@request, @lesson.reload)) if answered?(e, "accepted")
-
       refused(e)
     end
 
     # POST /home/lessons/:id/requests/:request_id/decline
     def decline
-      ::Reschedules::Answer.new(@request, by: current_user, accept: false, now: Time.current).call
+      once(done: -> { sent_again.reschedule_answer?(@request, accept: false) }) do
+        ::Reschedules::Answer.new(@request, by: current_user, accept: false, now: Time.current).call
+      end
       flash[:notice] = ::Student::RequestCard.declined_notice(@lesson.reload)
       redirect_to lesson_path
     rescue Requests::Refused => e
-      return redirect_to(lesson_path, notice: ::Student::RequestCard.declined_notice(@lesson.reload)) if answered?(e, "declined")
-
       refused(e)
     end
 
     private
-
-    # Sent again by the one who gave this same answer (a double tap): it is answered as the first time.
-    def answered?(error, status)
-      error.code == "not_waiting" && @request.reload.status == status && @request.answered_by_id == current_user.id
-    end
 
     def refused(error)
       flash[:error] = error.message
@@ -48,7 +43,7 @@ module Web
 
       @lesson = ::Student::LessonPage.find(current_user, params[:id])
       @request = @lesson && @lesson.reschedule_requests.where(requested_by_id: @lesson.coach_profile.user_id).find_by(id: params[:request_id])
-      not_found unless @request
+      not_yours("request") unless @request
     end
 
     # The time picked, or nil when none was sent or it can't be read.

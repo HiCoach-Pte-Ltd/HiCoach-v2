@@ -18,7 +18,7 @@ module Api
 
         # POST /api/v1/student/group_classes/:id/no_show {learner_id}
         def create
-          ::NoShows::Report.new(current_user, @place, now: Time.current).call
+          once(done: -> { sent_again.no_show?(@place) }) { ::NoShows::Report.new(current_user, @place, now: Time.current).call }
           done ::Student::ClassNoShowPage.done_notice(@place)
         end
 
@@ -38,7 +38,7 @@ module Api
         def find_place
           @place = Family.places(current_user).confirmed.includes(:learner, group_class: { coach_profile: :user })
                          .find_by(group_class_id: params[:id], learner_id: params[:learner_id])
-          not_found unless @place
+          not_found("class_not_yours") unless @place
         end
       end
     end

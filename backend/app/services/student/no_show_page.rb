@@ -6,9 +6,9 @@ module Student
     TAKEN_BACK_NOTICE = "Your report is taken back. The lesson goes on as booked.".freeze
 
     # After the report is made.
-    def self.done_notice(lesson)
+    def self.done_notice(lesson, phone: true)
       coach = Copy.first_name(lesson.coach_profile.user.name)
-      "#{coach} has your report. You'll be told when #{coach} answers."
+      "#{coach} has your report. #{AnswerLine.words(coach, phone: phone)}"
     end
 
     # What the lesson's money does when the coach agrees or doesn't answer, on this page and on the lesson's.
@@ -37,7 +37,7 @@ module Student
     def intro_lines
       [ "#{coach_first_name} is asked whether this is right, and can answer until #{answer_by_words}. If #{coach_first_name} " \
         "agrees or doesn't answer, the lesson is cancelled and #{self.class.money(@lesson)}.",
-        ("If #{coach_first_name} says the lesson went ahead, it is charged in full." unless Lessons::Payment.new(@lesson, now: Time.current).nothing_to_pay?),
+        ("If #{coach_first_name} says the lesson went ahead, #{Copy.full_charge(@lesson, now: Time.current)}." unless Lessons::Payment.new(@lesson, now: Time.current).nothing_to_pay?),
         "If #{coach_first_name} turns out to be late, you can take this back." ].compact
     end
 

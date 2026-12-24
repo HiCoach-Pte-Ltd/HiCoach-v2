@@ -186,6 +186,10 @@ TestApp earningsApp({
     (_, '/api/v1/coach/travel') =>
       travel?.call(o) ?? jsonReply(200, travelReply(o)),
     (_, '/api/v1/coach/home') => jsonReply(200, home()),
+    (_, '/api/v1/coach/settings') => jsonReply(
+      200,
+      readExample('coach_settings'),
+    ),
     ('GET', '/api/v1/coach/requests') => jsonReply(200, {
       'requests': <Object?>[],
     }),
