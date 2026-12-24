@@ -592,6 +592,29 @@ class AtTheSameMoment < ActiveSupport::TestCase
 
   moments("a disagreement", happens: DISAGREED, at: "2027-01-05 09:00", now: "2027-01-08 09:00", ends: "2027-01-10 12:00") { ann_disagrees }
 
+  # Mia gave Ann half an hour back for that lesson (given: before the bank was asked), and Ann's bank takes the S$80: the credit
+  # goes with it, unless it was given after (M128).
+  GIVEN = [ "the coach gives credit back", "the coach changes the credit", "her bank takes it back", "her bank gives it back", "Ann books with the credit", "staff give it back", "the hourly job" ].freeze
+
+  def credit_and_her_bank(given: true, taken: false)
+    acts = ann_disagrees
+    intent = the_lesson.card_payments.sole.intent_id
+    acts.fetch("the coach changes the credit").call if given
+    says = ->(status) { @bank.dispute_becomes("dst_ann", intent_id: intent, stage: "CHARGEBACK", status: status, amount_cents: 8000) }
+    hears = -> { Payments::Chargeback.new("dst_ann", now: now).call }
+    says.("REQUIRES_RESPONSE")
+    hears.call if taken
+    says.("WON") if taken
+    acts.merge("her bank takes it back" => hears, "her bank gives it back" => hears, "the hourly job" => -> { PackageCreditsJob.perform_now })
+  end
+
+  either_order("credit given back, and her bank", happens: GIVEN - [ "her bank gives it back" ], with: [ "her bank takes it back" ],
+                                                  at: "2027-01-05 09:00", now: "2027-01-08 09:00", ends: "2027-01-10 12:00") { credit_and_her_bank }
+  either_order("no credit given yet, and her bank", happens: GIVEN - [ "her bank gives it back", "Ann books with the credit" ], with: [ "her bank takes it back" ],
+                                                    at: "2027-01-05 09:00", now: "2027-01-08 09:00", ends: "2027-01-10 12:00") { credit_and_her_bank(given: false) }
+  either_order("credit given back, and her bank gives it back", happens: GIVEN - [ "her bank takes it back" ], with: [ "her bank gives it back" ],
+                                                                at: "2027-01-05 09:00", now: "2027-01-08 09:00", ends: "2027-01-10 12:00") { credit_and_her_bank(taken: true) }
+
   # --- a disagreement, as an account closes or is switched off ---------------------------------------------------
 
   SHUT = [ "staff leave it", "staff decide for one side", "Ann closes her account", "Mia closes the account", "Ann's account is switched off", "Mia's account is switched off", "Mia is removed" ].freeze
