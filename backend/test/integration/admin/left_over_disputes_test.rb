@@ -228,6 +228,29 @@ class AdminLeftOverDisputesTest < ActionDispatch::IntegrationTest
     assert_equal [ true, true ], settle.("2027-04-11 00:00")
   end
 
+  test "an answered enquiry doesn't stop Settled once another dispute of the money is lost" do
+    payment = taken_place.card_payments.sole
+    disputed(payment, stage: "RFI", status: "CHALLENGED")
+    second = lambda do |status|
+      @bank.dispute_becomes("dst_2", intent_id: payment.intent_id, stage: "CHARGEBACK", status: status, amount_cents: 8000)
+      Payments::Chargeback.new("dst_2", now: Time.current).call
+      left.why_not_settle
+    end
+    assert_equal "The bank is still deciding about this S$80. Settle it once the dispute is over.", second.("CHALLENGED")
+    assert_match(/, or from 11 Apr 2027 /, second.("WON"))
+    assert_nil second.("LOST")
+  end
+
+  test "an enquiry that starts late stops Settled for 120 days of its own" do
+    payment = taken_place.card_payments.sole
+    travel_to t("2027-04-10 10:00")
+    disputed(payment, stage: "RFI", status: "CHALLENGED")
+    travel_to t("2027-08-07 23:59")
+    assert_equal "The bank is still deciding about this S$80. Settle it once the dispute is over, or from 8 Aug 2027 if Airwallex hasn't said by then how it ended.", left.why_not_settle
+    travel_to t("2027-08-08 00:00")
+    assert_nil left.why_not_settle
+  end
+
   # She has S$50 to pay for the class, and the bank is deciding about the S$80 taken for it.
   def disputed_and_owed
     place = taken_place
