@@ -207,7 +207,7 @@ now, it would lead visitors to join before the emptying.
 ### 6. The word list, jobs on, and what the reviewers need (25 minutes)
 
 Items 1 to 4 have to be done **before the apps are sent for review**. **From item 2 on, a real card can be charged:** go through
-part 1 of [before-anybody-pays.md](before-anybody-pays.md) first.
+part 1 of [before-anybody-pays.md](before-anybody-pays.md) first. **Never switch the jobs on while the rehearsal's people are on the live server:** they would get emails.
 
 **First tell Claude "the live server is up, start the store build".** Item 3 needs that app on your phone, and it takes up to an hour. Claude changes two values in Codemagic
 before it starts: `API_BASE_URL` becomes `https://api.hicoach.app`, and `APPLE_REDIRECT_URI` becomes `https://api.hicoach.app/api/v1/sessions/apple/callback`.
@@ -234,7 +234,7 @@ A build from before that talks to the test site for good.
    **Then see one real push, between 8 am and 10 pm:** sign in as Coach Sample again, allow notifications, and close the app. In the panel open their chat with
    Student Sample and send a line. It should show on your phone within a minute. Coach Sample's page in the panel, "Phone notices", says what happened to it. "Sent" means that
    Google took it. "Failed", or no line at all: copy that part to Claude. The test site can't show this, because there the web server sends the pushes, and here the jobs worker does.
-4. **At least one real coach in Find a coach**, or the reviewer finds it empty: Coach Sample isn't shown there. A coach shows once they have a sport with a rate and weekly hours, and
+4. **At least one real coach in Find a coach**, once part 2 of [before-anybody-pays.md](before-anybody-pays.md) is right, so after item 5 and step 7. Without one the reviewer finds it empty: Coach Sample isn't shown there. A coach shows once they have a sport with a rate and weekly hours, and
    "Show me in Find a coach" is on. Look in the app to see them: on the website that page is closed until the night.
    You can be that coach, or a coach who agreed to it. **Don't put a coach on the staff list for this**: staff can read everybody's chats. Send Claude their name. The night's emptying
    names everybody who joined, deletes this coach's page with the rest, and needs to be told that they are expected. Until then anybody who finds the page can ask them for a lesson.
@@ -301,7 +301,7 @@ After each, run the workflow again with the jobs `as they are`, because a server
 The web server does these by itself, jobs or no jobs:
 
 - it saves a card, and takes the money for a package somebody buys;
-- **it holds the price of a lesson within 6 days on the card, at the moment of booking.** The money isn't taken: a job takes it after the lesson. If the booking is
+- **it holds the price of a lesson, or of a place in a class, within 6 days on the card, at the moment of booking.** The money isn't taken: a job takes it after the lesson. If the booking is
   taken back or the coach says no, a job lets the hold go. With the jobs off neither happens, so the money stays held until the
   jobs run or the bank drops the hold, after about 7 days on most cards.
 

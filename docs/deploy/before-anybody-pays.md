@@ -15,27 +15,32 @@ reviewer or a stranger with a Singapore card can book that coach. HiCoach then c
 | 3 | The answers about costs, and about HICOACH on card statements | Joshua | Two answers by email, passed on to Claude without the account ID | The same page, 1 and 3 |
 | 4 | Nobody is charged twice when an answer from Airwallex gets lost | Joshua pastes, Claude reads | "All 6 are right. Nothing more to do." | `joshua-steps.md`, C2 |
 | 5 | The real key has its six boxes, and the real webhook's key is in | Joshua | `bash live.sh check` has no `RED`, and says "Airwallex's keys are there" and "The webhook's key is there". It can't see a forgotten box | `joshua-steps.md`, U. `live.md`, steps 1 and 4 |
-| 6 | Amazon lets HiCoach write to everybody, and takes its emails | Joshua | More than 200 emails a day, and "AMAZON TOOK BOTH" | `joshua-steps.md`, V, steps 1 to 3, and V2 |
+| 6 | The rehearsal's people are emptied from the live server. With the jobs on, they would get emails | Joshua, with Claude | "v2 is empty." | [cutover.md](cutover.md), "The rehearsal, in clicks", line 10 |
+| 7 | Amazon lets HiCoach write to everybody, and takes its emails | Joshua | More than 200 emails a day, "AMAZON TOOK BOTH", the test email in your inbox, and Amazon's message about the other one at hello@hicoach.app | `joshua-steps.md`, V, steps 1 to 3, and V2 |
 
-## 2. As soon as the jobs are on (rows 17 and 18)
+## 2. Before a stranger can find a coach (rows 17 and 18)
+
+The coach who helps joins now, and turns **Show me in Find a coach** off in the app's Settings before adding weekly hours. You book them through their own link.
 
 | | What | Who | How you see that it is right | Where |
 |---|---|---|---|---|
-| 7 | The jobs run | Joshua | <https://api.hicoach.app/up/jobs> says "Jobs are running." | `live.md`, step 6, item 2 |
-| 8 | HiCoach can ask Airwallex | Joshua | **Payouts** in the admin panel says "Airwallex has S$... available." | `joshua-steps.md`, U |
-| 9 | An email arrives | Joshua | The code after "Forgot password?" is in the inbox | `live.md`, step 6, item 5 |
-| 10 | You and a second person hear when something breaks | Joshua | `bash live.sh check` says "All six alerts are there", and one alert reached you | `live.md`, step 7 |
-| 11 | Your own card is held for a lesson and then let go | Joshua, and a coach who helps | The payment is in Airwallex's dashboard, and cancelled there within 10 minutes of taking the request back | `joshua-steps.md`, S, try 6 |
+| 8 | The jobs run | Joshua | <https://api.hicoach.app/up/jobs> says "Jobs are running." | `live.md`, step 6, item 2 |
+| 9 | HiCoach can ask Airwallex | Joshua | **Payouts** in the admin panel says "Airwallex has S$... available." | `joshua-steps.md`, U |
+| 10 | An email arrives | Joshua | The code after "Forgot password?" is in the inbox | `live.md`, step 6, item 5 |
+| 11 | You and a second person hear when something breaks | Joshua | `bash live.sh check` says "All six alerts are there", and one alert reached you | `live.md`, step 7 |
+| 12 | Your own card is held for a lesson and then let go | Joshua, and the coach who helps | The payment is in Airwallex's dashboard, and cancelled there within 10 minutes of taking the request back | `joshua-steps.md`, S, try 6 |
 
-If one of 7 to 11 isn't right, switch the jobs `off` and tell Claude. A booking still holds a card then, and buying a package still takes money
+**All of 8 to 12 right?** Then the coach turns **Show me in Find a coach** on (`live.md`, step 6, item 4).
+
+**One isn't right?** Keep that switch off, turn the jobs `off` and tell Claude. With the jobs off a booking still holds a card, and nothing lets it go
 (`live.md`, "What works while the jobs are off").
 
 ## 3. Before the first payout (rows 18 and 28)
 
 | | What | Who | How you see that it is right | Where |
 |---|---|---|---|---|
-| 12 | One real payout to the coach who helps, before the night | Joshua, who approves it | The row on **Payouts** says "Paid", and the coach sees the money | `joshua-steps.md`, S, try 7 |
-| 13 | Enough money in Airwallex by the Thursday before | Joshua | **Payouts** shows no red line about the balance | `joshua-steps.md`, "Money for the first payouts" |
+| 13 | Enough money in Airwallex. For the test payout: the test lesson ends by Tuesday, or you send the money to Airwallex on the Thursday. For the first Sunday after the night: look by the Thursday before | Joshua | **Payouts** shows no red line about the balance | `joshua-steps.md`, "Money for the first payouts" |
+| 14 | One real payout to the coach who helps, before the night | Joshua, who approves it | The row on **Payouts** says "Paid", and the coach sees the money | `joshua-steps.md`, S, try 7 |
 
 ## What can wait
 
