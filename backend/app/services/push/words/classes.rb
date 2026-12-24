@@ -120,12 +120,12 @@ module Push
       end
 
       # The class page's late line: "... after free cancellation ended, so you pay S$50 for your place. If
-      # someone else takes it, you pay nothing." Someone other than the payer gave it up (parent_name), or a holiday did.
+      # the class still fills up, you pay nothing." Someone other than the payer gave it up (parent_name), or a holiday did.
       # In a class the student started (for_everyone) nobody can take it.
       def class_late_charge
         place = "#{named(@data.fetch('learner_name'))} place in #{class_title} on #{Copy.day_time(class_starts)}"
         what = @data["parent_name"] ? "#{Copy.first_name(@data['parent_name'])} cancelled #{place}" : "#{place.upcase_first} was cancelled"
-        after = @data["for_everyone"] ? "The class is cancelled for everyone." : "If someone else takes it, you pay nothing."
+        after = @data["for_everyone"] ? "The class is cancelled for everyone." : "If the class still fills up, you pay nothing."
         [ "Class place cancelled late",
           "#{what} after free cancellation ended, so you pay #{Copy.money(@data.fetch('amount_cents'))} for it. #{after}",
           "/my/classes/#{@data.fetch('group_class_id')}" ]

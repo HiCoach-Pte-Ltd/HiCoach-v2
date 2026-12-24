@@ -85,11 +85,11 @@ module Web
       now = Time.current
       GroupClasses::WaitingList.change_way(@group_class, current_user, params[:learner_id], way: params[:way].to_s, now: now)
       GroupClasses::GivePlaces.new(@group_class, now: now).call
-      flash[:wait_notice] = GroupClasses::WaitingList::WAY_NOTICES.fetch(params[:way])
+      flash[:wait_notice] = GroupClasses::WaitingList.way_notice(@group_class, params[:way], current_user, params[:learner_id])
       redirect_to page_path
     rescue Requests::Refused => e
       given = e.code == "class_not_in_line" && params[:way] == "automatic" && GroupClasses::WaitingList.given?(@group_class, current_user, params[:learner_id])
-      given ? flash[:wait_notice] = GroupClasses::WaitingList::WAY_NOTICES.fetch("automatic") : flash[:join_error] = e.message
+      given ? flash[:wait_notice] = GroupClasses::WaitingList.way_notice(@group_class, params[:way], current_user, params[:learner_id]) : flash[:join_error] = e.message
       redirect_to page_path
     end
 
@@ -148,16 +148,20 @@ module Web
       @week = @group_class if series && @group_class != series.class_to_show(now)
     end
 
-    # Said when ?week= names a week they have no place in (an email's link, once the place was given up), as the page
-    # then shows another class. Not after giving that place up just now, which is said already, nor
+    # Said when ?week= names a week they have no place in (an email's link, once the place was given up), or one that was
+    # cancelled, as the page then shows another class. Not after giving that place up just now, which is said already, nor
     # once the whole weekly class is cancelled: so is the one shown, and it says so.
     def other_week_line
       return if flash[:left_notice] || params[:week].blank? || !current_user || !@group_class.weekly? || @group_class.status == "cancelled"
 
       week = Date.iso8601(params[:week].to_s)
       shown = @group_class.starts_at.in_time_zone.to_date
+      return if week == shown
+
       day = ->(date) { Copy.past_day(date, Time.current) }
-      "You don't have a place on #{day.(week)}, so this page shows the class on #{day.(shown)}." unless week == shown
+      series = @group_class.group_class_series
+      off = series.group_classes.exists?(starts_at: series.starts_at_on(week), status: "cancelled")
+      "#{off ? "The class on #{day.(week)} is cancelled" : "You don't have a place on #{day.(week)}"}, so this page shows the class on #{day.(shown)}."
     rescue Date::Error
       nil
     end
