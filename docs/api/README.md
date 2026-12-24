@@ -335,7 +335,7 @@ The signed-in user. The app calls this on launch to restore a saved session: `20
 
 Sets the signed-in user's WhatsApp number. Body: `{"whatsapp_number": "9123 4567"}`, as the person typed it: 8 digits are taken as a Singapore number; any other number needs its country code (`"+60 12 345 6789"`). Spaces, dashes and brackets are ignored. It is stored as `+` and 8 to 15 digits (`"+6591234567"`). `200` `{"user": {...}}` with the stored number; `422 invalid_number` when it can't be read as a number, with a message to show as it is; `401 unauthorized` without a valid token.
 
-With `{"name": "Lisa Moh"}` instead, it sets the name and `name_needed` becomes `false`. Spaces are tidied; up to 80 characters. `422 invalid_name` for an empty or longer name, with a message to show as it is.
+With `{"name": "Lisa Moh"}` instead, it sets the name and `name_needed` becomes `false`: asked of a login moved without a name, and changed from the app's "Your name" screen, on both sides. Their own learner takes the name too, so their coaches see it. Spaces are tidied; up to 80 characters. `422 invalid_name` for an empty or longer name, with a message to show as it is.
 
 ### POST /api/v1/me/password
 
