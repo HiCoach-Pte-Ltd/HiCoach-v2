@@ -101,7 +101,7 @@ module Student
         taken = charged.card_disputes.select(&:money_taken?)
         going, gone = charged.card_refunds.reject(&:failed?).partition(&:under_way?)
         going = going.reject { _1.status == "starting" } if taken.any?
-        back, on_its_way = (gone + taken).sum(&:amount_cents), going.sum(&:amount_cents)
+        back, on_its_way = by_hand_cents + (gone + taken).sum(&:amount_cents), going.sum(&:amount_cents)
         [ Copy.money(charged.charged_cents), ("#{Copy.money(back)} back" if back.positive?), ("#{Copy.money(on_its_way)} going back" if on_its_way.positive?) ]
       elsif unpaid.nil? then []
       elsif !unpaid.paid? then [ "#{Copy.money(unpaid.amount_cents)} to pay" ]
@@ -109,6 +109,9 @@ module Student
       else [ Copy.money(unpaid.amount_cents) ]
       end
     end
+
+    # What somebody at HiCoach had given back at Airwallex before a disagreement was decided.
+    def by_hand_cents = lesson? ? @subject.disagreement&.by_hand_cents.to_i : 0
 
     def lesson? = @subject.is_a?(Lesson)
     def yours? = @subject.payer_id == @user.id
@@ -201,10 +204,14 @@ module Student
       return [] unless charged
 
       failed, refunds = charged.card_refunds.partition(&:failed?)
-      back = refunds.sum(&:amount_cents)
+      # Said together once all of it has arrived.
+      arrived = refunds.all?(&:done?)
+      back, by_hand = refunds.sum(&:amount_cents), by_hand_cents
+      back, by_hand = back + by_hand, 0 if arrived
       disputed = charged.card_disputes.select(&:money_taken?).sum(&:amount_cents)
       [ "#{Copy.money(charged.charged_cents)} charged to #{yours? ? 'your' : "#{payer_name}'s"} card",
-        ("#{Copy.money(back)} #{refunds.all? { _1.status == 'done' } ? 'went' : 'is going'} back" if back.positive?),
+        ("#{Copy.money(by_hand)} went back" if by_hand.positive?),
+        ("#{Copy.money(back)} #{arrived ? 'went' : 'is going'} back" if back.positive?),
         *failed.group_by { CardRefund.not_sent([ _1 ]) }.map { |why, those| "#{Copy.money(those.sum(&:amount_cents))} #{why}" },
         ("#{Copy.money(disputed)} taken back by the bank" if disputed.positive?) ]
     end
