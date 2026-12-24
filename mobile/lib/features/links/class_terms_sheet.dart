@@ -155,7 +155,7 @@ class _ClassTermsSheetState extends ConsumerState<_ClassTermsSheet> {
                   style: HiCoachText.title2.copyWith(color: c.ink),
                 ),
               ),
-              if (planned != null) LinkNotice(text: 'Planned: $planned'),
+              if (planned != null) LinkNotice(text: planned),
               Text(
                 r'What each student pays an hour (S$), by how many have joined '
                 'when the class starts.',
@@ -178,9 +178,8 @@ class _ClassTermsSheetState extends ConsumerState<_ClassTermsSheet> {
               ),
               Text(
                 'That is at least 14 days after your students are told. A '
-                "lower price starts with the next class that hasn't been held "
-                "on anyone's card. Everyone is told, and whoever doesn't want "
-                'it can leave.',
+                'lower price starts with the next class no card is held for '
+                "yet. Everyone is told, and whoever doesn't want it can leave.",
                 style: HiCoachText.caption.copyWith(color: c.grey),
               ),
               if (_error != null) HcRefusal(_error!),

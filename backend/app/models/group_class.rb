@@ -89,6 +89,12 @@ class GroupClass < ApplicationRecord
 
   def weekly? = group_class_series_id.present?
 
+  # The weekly class's new price or place, for a week before it starts (GroupClassSeries#change_line).
+  def change_line
+    series = group_class_series
+    series.change_line if series&.next_on && starts_at.in_time_zone.to_date < series.next_on
+  end
+
   # Anyone can find it, not only people with the link.
   def anyone? = (group_class_series || self).listed
 
