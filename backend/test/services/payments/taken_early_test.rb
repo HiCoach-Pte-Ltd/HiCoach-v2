@@ -225,6 +225,7 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
       assert_no_match(/HiCoach bears|had given back/, note)
 
       travel 1.hour
+      StaffMember.create!(email: "lisa@hicoach.app", user: users(:lisa), approves_payouts: true)
       Payments::SendRefund.by_hand!(refund, note: "The bank gave it back", hicoach_paid_cents: 0, by: users(:lisa), now: Time.current)
       assert_equal [ 1, 0 ], [ bank.("WON"), CardDispute.sole.taken_cents ]
       Payments::SendRefund.again!(CardRefund.waiting_for_staff.sole, by: users(:lisa))
