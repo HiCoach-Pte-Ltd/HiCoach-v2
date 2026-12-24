@@ -18,13 +18,13 @@
     <%# The approval before this one, of the lessons asked for together. %>
     <% if flash[:notice] %><p class="web-notice" role="status"><%= flash[:notice] %></p><% end %>
     <% if flash[:pay_error] %><p class="web-error" role="alert"><%= flash[:pay_error] %></p><% end %>
-    <% if @approval.deadline_line %>
+    <% if @approval.offered? && @approval.deadline_line %>
       <div class="web-alert" role="alert"><p><%= @approval.deadline_line %></p></div>
     <% end %>
     <%= render "web/home/facts", rows: @approval.rows, notes: [], maps_url: nil %>
 
-    <% if @approval.reason.nil? %>
-      <p><%= @approval.nothing_line %></p>
+    <% unless @approval.offered? %>
+      <p><%= @approval.instead_line %></p>
       <a class="web-button" href="/home">Your lessons</a>
     <% else %>
       <%# The sentences are the approval's own (Payments::PageBand), which the app's screen reads too. %>

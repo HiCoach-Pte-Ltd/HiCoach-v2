@@ -15,6 +15,8 @@ class AdminPausesTest < ActionDispatch::IntegrationTest
 
     get "/admin/coaches"
     assert_select ".admin-flash", /HiCoach has been closed since/
+    get "/admin/pauses"
+    assert_select "dt:contains('What is shut') + dd", "Anything new, signing in"
 
     post "/admin/pauses", params: { reason: "Wrong amounts", cards_stopped: "1" }
     assert_equal [ "Wrong amounts", false, true, [] ], Pause.standing.sole.then { [ _1.reason, _1.sign_in_shut, _1.cards_stopped, _1.let_in_emails ] }
@@ -24,7 +26,7 @@ class AdminPausesTest < ActionDispatch::IntegrationTest
     assert_not Paused.on?
     get "/admin/pauses"
     assert_select "tbody tr", 2
-    assert_select "tbody td", "Nothing new, no card held or charged"
+    assert_select "tbody td", "Anything new, card holds and charges"
 
     delete "/admin/pauses/standing"
     assert_equal "HiCoach is open already.", flash[:alert]
