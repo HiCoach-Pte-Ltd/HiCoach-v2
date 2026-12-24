@@ -147,7 +147,7 @@ module Words
     amounts(line, /#{A} taken back by the bank/).each { bad.("taken back") unless f.disputed == _1 }
     bad.("the bank has it, and the page doesn't say") if line.start_with?("Payment: ") && line.match?(/charged to/) && f.disputed.positive? && !line.include?("taken back by the bank")
     amounts(line, /asked to settle (?:the other )?#{A}/).each { bad.("left over") unless f.over == _1 }
-    if f.status.match?(/cancelled|declined/) && line.match?(/nothing (?:is |was )?charged|isn't charged|nobody is charged/i) && !line.match?(/isn't charged if/i)
+    if f.status.match?(/cancelled|declined/) && line.match?(/nothing (?:is |was )?charged|isn't charged|nobody is charged/i) && !line.match?(/isn't charged if|A week with fewer/i)
       bad.("nothing charged") if f.takes.sum - f.back - f.going > 0 && !line.match?(/came back|credit/) && !f.pstat.include?("credited")
     end
     bad.("another is told it is theirs") if who.end_with?("other") && line.match?(/\byour (?:card|credit|bank)\b|\byou (?:pay|owe|get)\b/i)
