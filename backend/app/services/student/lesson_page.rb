@@ -598,11 +598,12 @@ module Student
     end
 
     # A cancellation the card should have paid for whose charge never came and no longer will: nobody could take it in
-    # 30 days, or there was no card while staff had stopped the cards (Payments::Charge.cancellations_owed).
+    # 30 days, or there was no card while staff had stopped the cards (Payments::Charge.cancellations_owed). Of one cancelled
+    # in the old app only that app knows.
     def never_charged?
       return @never_charged if defined?(@never_charged)
 
-      @never_charged = Payments.on? && !@lesson.paid_in_old_app && @lesson.unpaid_charge.nil? && CardPayment.taken(@lesson).nil? &&
+      @never_charged = Payments.on? && !@lesson.paid_in_old_app && !@lesson.cancellation.in_old_app? && @lesson.unpaid_charge.nil? && CardPayment.taken(@lesson).nil? &&
         !still_checking? && !CardPayment.taken_and_settled?(@lesson) && Lessons::Payment.new(@lesson, now: @now).card_cents.positive? &&
         Payments::Charge.still_to_charge(id: @lesson.id, now: @now).none?
     end

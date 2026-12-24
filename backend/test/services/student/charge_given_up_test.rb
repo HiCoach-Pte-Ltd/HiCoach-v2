@@ -95,6 +95,14 @@ class Student::ChargeGivenUpTest < ActiveSupport::TestCase
     [ by_credit, charged, owed, lost ].each { assert_match(/so the lesson is charged\.\z/, intro(_1)) }
   end
 
+  test "one cancelled in the old app: only that app knows whether it was paid" do
+    booked = lesson
+    cancel(booked)
+    V1Import.create!(v1_table: "bookings", v1_id: SecureRandom.uuid, v2_table: "lessons", v2_id: booked.id, created_at: 1.hour.from_now)
+    travel_to t("2027-01-14 09:00")
+    assert_no_match(/nothing was charged/, intro(booked))
+  end
+
   test "a lesson that went ahead and was never charged says so" do
     taught = lesson(status: "completed", starts_at: t("2026-12-13 10:00"), ends_at: t("2026-12-13 11:00"))
     a_month_later
