@@ -57,8 +57,8 @@ your artifacts in Claude. Tap an answer to each, press "Copy my answers" and pas
 
 ### Built before you answered
 
-A check on 24 Dec compared 528 changes that went in since 8:00 pm on 23 Dec with every open question. Some were in before you had answered. You have since said yes to all of them,
-except the four below. To take one out, reply with its number and "take it out".
+A check on 24 Dec compared 528 changes that went in since 8:00 pm on 23 Dec with every open question. Some were in before you had answered. You have since said yes to most of
+them. D14, Live 6 and M123 have nothing left to decide. The four below are still yours. To take one out, reply with its number and "take it out".
 
 | Number | What went in | How it comes out again |
 |---|---|---|
@@ -3449,7 +3449,7 @@ Six more are from looking at every screen side by side (23 Dec). Claude recommen
 - **D12. Find a coach has a dark band in the app and none on hicoach.app.** Recommended: leave it, because the website has a
   menu bar there.
 
-Six more are from a walk through both apps (23 Dec), not built. Reply with the numbers you want, for example "D14, D15".
+Six more are from a walk through both apps (23 Dec). All are settled.
 
 - **D13. "Evening, Daniel" wraps to two lines** on a phone. Make it a little smaller so that a short name stays on one line.
   **Done, nothing to answer.**
@@ -3465,7 +3465,7 @@ Six more are from a walk through both apps (23 Dec), not built. Reply with the n
 - **D18. The coach's list of banks opens over its own field,** so the field is hidden while picking. Open it under the field.
   Recommended: leave it, because Android lists open that way.
 
-One more is from the notices (23 Dec), not built:
+One more is from the notices (23 Dec):
 
 - **D19. Back above Schedule on a computer.** Opened from a notice, Schedule has a Back button on the grey just above its dark band, a little to
   the right of the title. Put it in line with the title. Recommended: yes, it is a small change.
