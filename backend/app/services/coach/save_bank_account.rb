@@ -21,8 +21,8 @@ module Coach
       @now = now
     end
 
-    # An account in place of another waits for its first payout (CoachBankAccount.pays_from), and the coach is told,
-    # also when it is the same one typed again: HiCoach keeps only the last 4 digits, so it can't know that it is the same account.
+    # An account in place of another waits for its first payout (CoachBankAccount.pays_from), and the coach is told in
+    # the app and by email, also when it is the same one typed again: HiCoach keeps only the last 4 digits, so it can't know that it is the same account.
     #
     # Returns the CoachBankAccount. Raises ::Requests::Refused (bank_unknown, bank_account_number,
     # bank_account_name, bank_account_refused, payouts_off) and Payments::Unavailable.
@@ -30,13 +30,14 @@ module Coach
       check!
       gateway = Payments.gateway
       recipient_id = create_recipient(gateway)
-      old = nil
+      old, again = nil
       account = begin
         CoachLock.with(@coach) do
           old = @coach.bank_accounts.current.first
           old&.update!(replaced_at: @now)
           saved = @coach.bank_accounts.new(recipient_id: recipient_id, bank: @bank.code, last4: @number.last(4))
-          if old && pressed_again?(old)
+          again = old && pressed_again?(old)
+          if again
             # Everything stays as the first press left it, its day too.
             saved.update!(old.slice(:pays_from, :created_at))
           else
@@ -53,7 +54,7 @@ module Coach
         remove(gateway, recipient_id)
         raise
       end
-      tell(account) if old
+      tell(account) if old && !again
       old.destroy! if old && remove(gateway, old.recipient_id)
       account
     end
@@ -86,7 +87,7 @@ module Coach
 
     # The new account already stands, so a queue that can't take the email must not turn it into an error.
     def tell(account)
-      BankAccountMailer.replaced(@coach.user, account.last4, @now).deliver_later if Emails.can_reach?(@coach.user)
+      BankAccountMailer.replaced(@coach.user, account.last4, @now, account.pays_from).deliver_later if Emails.can_reach?(@coach.user)
     rescue StandardError => e
       Rails.logger.error("SaveBankAccount: the email about a new bank account wasn't queued (#{e.class})")
     end

@@ -38,6 +38,12 @@ class PayoutsChangedAccountTest < ActiveSupport::TestCase
     e.message
   end
 
+  # The sentence of each email about a changed bank account that says where the next payout goes.
+  def emails
+    perform_enqueued_jobs(only: SendEmailJob)
+    ActionMailer::Base.deliveries.map { _1.text_part.body.to_s[/Your next payout[^.]*\./] }
+  end
+
   # What Airwallex says of the last transfer.
   def bank_says(state, time)
     @fake.payout_becomes(@fake.payouts.keys.last, state, failure_reason: ("Account closed" if state == "FAILED"))
@@ -109,6 +115,23 @@ class PayoutsChangedAccountTest < ActiveSupport::TestCase
     message = Push::Words.new(told.sole).message
     assert_equal [ "Your bank account was changed", "/wallet" ], [ message.title, message.address ]
     assert_equal "Your next payout goes to your UOB account ending 7890 on Sun 20 Dec. Wasn't you? Write to hello@hicoach.app.", message.body
+    assert_equal [ "Your next payout goes to the account ending 7890 on Sun 20 Dec." ], emails
+  end
+
+  test "a withdrawal released while the new account waits goes on, on that Sunday" do
+    withdrawal = withdraw "2026-12-09 10:00"
+    at("2026-12-10 08:00") { Payouts::Hold.new(withdrawal, by: nina, now: Time.current).hold!("Asked the coach") }
+    change "2026-12-10 09:00"
+    at("2026-12-10 10:00") { Payouts::Hold.new(withdrawal, by: nina, now: Time.current).release! }
+    message = Push::Words.new(Notification.where(user: daniel.user, kind: "payout_released").sole).message
+    assert_equal "Your withdrawal of S$1,399.56 is no longer on hold. To be paid on Sun 20 Dec.", message.body
+  end
+
+  test "the morning email doesn't ask staff to approve what waits, until its Sunday" do
+    withdraw "2026-12-09 10:00"
+    change "2026-12-10 09:00"
+    asked = ->(time) { at(time) { StaffWork.send(:to_approve, Time.current) } }
+    assert_equal [ 0, 0, 1 ], [ "2026-12-13 08:00", "2026-12-19 08:00", "2026-12-20 08:00" ].map(&asked)
   end
 
   # HiCoach keeps only the last 4 digits, so it can't know that it is the same account.
@@ -134,6 +157,7 @@ class PayoutsChangedAccountTest < ActiveSupport::TestCase
     account = mei.bank_accounts.sole
     assert_equal [ nil, t("2026-12-12 09:00") ], [ account.pays_from, account.created_at ]
     assert_empty Notification.where(kind: "bank_account_changed")
+    assert_empty emails
     at("2026-12-12 09:10") { Coach::Withdraw.new(mei, now: Time.current).call }
     assert_equal [ [ "1234567890", 5000 ] ], approve("2026-12-13 09:00")
   end
@@ -143,6 +167,7 @@ class PayoutsChangedAccountTest < ActiveSupport::TestCase
     change "2026-12-09 23:55"
     change "2026-12-10 00:04"
     assert_equal 1, told.count
+    assert_equal [ "Your next payout goes to the account ending 7890 on Sun 13 Dec." ], emails
     assert_equal [ Date.new(2026, 12, 13), Date.new(2026, 12, 9) ], daniel.bank_accounts.sole.then { [ _1.pays_from, _1.changed_on ] }
     assert_equal [ [ "1234567890", 139_956 ] ], approve("2026-12-13 09:00")
   end

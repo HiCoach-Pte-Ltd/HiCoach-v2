@@ -441,7 +441,8 @@ class WithdrawPayoutStoryTest < ActionDispatch::IntegrationTest
           assert(lately.any? { _1.include?("Failed") && _1.include?(BANK_SAYS) && _1.include?("DBS / POSB account ending 4321") })
           assert(lately.any? { _1.include?("Paid Sun 27 Dec 2026, 9:04 am") && _1.include?("UOB account ending 7890") })
         end
-        assert_empty ActionMailer::Base.deliveries, "a payout sent an email (spec: the coach gets a notification)"
+        assert_equal [ "Your HiCoach bank account was changed" ], ActionMailer::Base.deliveries.map(&:subject),
+                     "only the changed bank account is emailed (spec: the coach gets a notification about a payout)"
       end
     end
   end
