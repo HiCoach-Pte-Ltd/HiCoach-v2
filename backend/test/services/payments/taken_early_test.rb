@@ -607,6 +607,116 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_includes Student::CardPage.new(sarah, now: Time.current).line(owed), "isn't paid: your bank took back the payment for it."
   end
 
+  # A lesson of S$87 an hour with HiCoach's code for S$80 off (docs/decisions-to-check.md, M142): the card pays S$7, and as
+  # credit an hour brings the coach S$5.74 from it. HiCoach adds S$77.12, for the S$82.86 the full price brings.
+  OF_THE_MONEY = 574
+  HICOACHS = 7712
+  def credited_with_code(minutes: 60, code: { amount_off_cents: 8000 })
+    lesson(minutes: minutes, rate_cents: 8700, promo_code: PromoCode.create!(code: "HI80", **code))
+    credited(minutes: minutes)
+  end
+
+  def wallet_titles = earned.order(:earned_at, :created_at).map { Coach::Wallet.new(daniel, now: Time.current).title(_1) }
+
+  test "HiCoach's code paid most of it: when the hour is used, HiCoach adds its part, once, and the coach has what the full price brings" do
+    credited_with_code
+    used = book("2026-12-20")
+    assert_equal expected(8700), Coach::LessonCredit.for([ used.reload ], now: Time.current).fetch(used.id)[:wallet_cents]
+    assert_equal expected(8700), Coach::LessonWorth.new([ used ]).cents(used)
+    year = -> { Coach::IncomeStatement.new(daniel, year: "2026", now: t("2026-12-31 20:00")).then { [ _1.paid, _1.received ] } }
+    before = year.call
+    end_of(used)
+    3.times { jobs }
+    assert_equal [ [ OF_THE_MONEY ], [ HICOACHS ], expected(8700) ], [ paid, paid("promo_code"), earned.sum(:amount_cents) ]
+    assert_equal [ "Lesson with Sarah Koh, from credit", "HiCoach paid for HI80, Sarah Koh" ], wallet_titles
+    assert_equal({ lesson.promo_code_id => HICOACHS }, PromoCodes::HicoachPays.paid_by_code([ lesson.promo_code_id ]))
+    assert_equal [ 700 + HICOACHS, expected(8700) ], year.call.zip(before).map { _1 - _2 }, "the income statement"
+  end
+
+  test "HiCoach's code, and the hour used in parts: each part brings its share, and all of them the whole to the cent" do
+    credited_with_code
+    parts = [ "2026-12-20", "2026-12-21", "2026-12-22" ].map { book(_1, minutes: 20) }
+    says = parts.map { |part| Coach::LessonCredit.for([ part.reload ], now: Time.current).fetch(part.id)[:wallet_cents] }
+    parts.each { end_of(_1) }
+    assert_equal [ 2570, 2571, 2571 ], paid("promo_code")
+    assert_equal says, paid.zip(paid("promo_code")).map(&:sum)
+    assert_equal expected(8700), earned.sum(:amount_cents)
+  end
+
+  test "HiCoach's code, and the credit's lesson cancelled late or for weather: HiCoach adds its part, as for a lesson with the code" do
+    credited_with_code(minutes: 120, code: { percent_off: 50 })
+    late, rained = [ "2026-12-20", "2026-12-21" ].map { book(_1) }
+    cancel(at: late.starts_at - 1.hour, of: late)
+    late_brought = [ paid, paid("promo_code") ].map(&:sole)
+    travel_to rained.starts_at - 1.hour
+    Lessons::CancelByCoach.new(daniel, rained.reload, reason: "weather", scope: "this_lesson", now: Time.current, note: nil).call
+    # Half of S$174 is S$87, but HiCoach's codes take off S$80 at most: the card paid S$94.
+    whole = [ expected(9400), expected(17_400) - expected(9400) ]
+    assert_equal whole.map { _1 / 2 }, late_brought
+    assert_equal whole, [ paid, paid("promo_code") ].map(&:sum)
+  end
+
+  test "HiCoach's code, and the credit's lesson cancelled in time: nothing is paid until another lesson uses it" do
+    credited_with_code
+    cancel(of: book("2026-12-20"))
+    assert_empty earned
+    end_of(book("2026-12-21"))
+    assert_equal expected(8700), earned.sum(:amount_cents)
+  end
+
+  test "HiCoach's code, and credit that runs out: no hour was taught, so HiCoach adds nothing" do
+    credited_with_code
+    2.times { Packages::Earn.expired(now: t("2027-12-12 09:00")) }
+    assert_equal [ [ OF_THE_MONEY ], [] ], [ paid("package_credit_expired"), paid("promo_code") ]
+  end
+
+  test "HiCoach's code, and the bank takes the S$7 back: unused, nobody is paid; used, the coach keeps all of it and she owes only what the S$7 brought" do
+    purchase = credited_with_code
+    dispute(purchase)
+    assert_empty earned
+    dispute(purchase, status: "WON")
+    end_of(book("2026-12-20"))
+    dispute(purchase)
+    assert_equal expected(8700), earned.sum(:amount_cents)
+    assert_equal OF_THE_MONEY, UnpaidCharge.sole.amount_cents
+  end
+
+  test "HiCoach's code, and the coach is removed: only what the card paid goes back, and HiCoach adds nothing" do
+    credited_with_code
+    daniel.update!(removed_at: Time.current)
+    Packages::PayBack.call(daniel, now: Time.current)
+    assert_equal [ OF_THE_MONEY, 0 ], [ CardRefund.sole.amount_cents, earned.count ]
+  end
+
+  test "two of HiCoach's codes: the credit's hour and the hour the card pays each bring HiCoach's part for their own" do
+    credited_with_code
+    second = PromoCode.create!(code: "HALF50", percent_off: 50)
+    used = book("2026-12-20", minutes: 120, rate_cents: 8000, promo_code: second)
+    assert_equal expected(8700) + expected(8000), Coach::LessonWorth.new([ used.reload ]).cents(used)
+    end_of(used)
+    own = expected(8000) - expected(4000)
+    assert_equal [ own, HICOACHS ].sort, paid("promo_code").sort
+    assert_equal expected(8700) + expected(8000), earned.sum(:amount_cents)
+    assert_equal own, PromoCodes::HicoachPays.paid_cents(used)
+    assert_equal({ lesson.promo_code_id => HICOACHS, second.id => own }, PromoCodes::HicoachPays.paid_by_code([ lesson.promo_code_id, second.id ]))
+  end
+
+  test "a code of the coach's own: HiCoach adds nothing" do
+    credited_with_code(code: { amount_off_cents: 8000, coach_profile: daniel })
+    end_of(book("2026-12-20"))
+    assert_equal [ OF_THE_MONEY ], earned.pluck(:amount_cents)
+  end
+
+  test "made longer with HiCoach's code, then cancelled in time: each credited hour brings the full price's part once it is used" do
+    lesson(promo_code: PromoCode.create!(code: "HALF50", percent_off: 50))
+    taken_after(minutes: 120)
+    jobs
+    cancel
+    assert_empty earned
+    end_of(book("2026-12-20"))
+    assert_equal [ [ expected(4000) ], [ expected(8000) - expected(4000) ] ], [ paid, paid("promo_code") ]
+  end
+
   test "disputed while the lesson was ahead, then cancelled: the dispute is the credit's from there" do
     payment = taken
     dispute(payment)

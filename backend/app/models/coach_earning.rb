@@ -10,7 +10,8 @@
 # "Paid upfront" package was worth when the coach was removed (Packages::PayBack). Package money belongs to its PackagePurchase (Packages::Earn).
 # A class_charge is one student's payment for their place in a group class (GroupClassPlace), and a
 # class_month is one class's share of what a student pays monthly (GroupClasses::Subscriptions).
-# A promo_code is HiCoach's part of a lesson booked with one of HiCoach's own codes (PromoCodes::HicoachPays).
+# A promo_code is HiCoach's part of a lesson booked with one of HiCoach's own codes (PromoCodes::HicoachPays). With a
+# PackagePurchase it is for credit the lesson used, which was money taken early for a lesson booked with the code.
 # promo_code_returned is below zero: what comes off that part when a renewed package's credit pays the lesson.
 class CoachEarning < ApplicationRecord
   include ForLessonOrClass
@@ -63,6 +64,9 @@ class CoachEarning < ApplicationRecord
     else false
     end
   end
+
+  # The code a promo_code entry is for.
+  def promo_code = (package_purchase&.card_payment || self).lesson&.promo_code
 
   belongs_to :coach_profile
   belongs_to :withdrawal, optional: true

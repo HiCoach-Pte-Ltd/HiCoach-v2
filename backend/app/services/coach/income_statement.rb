@@ -110,8 +110,8 @@ module Coach
     def package_shares
       @package_shares ||= begin
         purchases = by_month.values.flatten.filter_map(&:package_purchase).uniq
-        entries = CoachEarning.where(package_purchase: purchases).order(:earned_at, :created_at, :id).group_by(&:package_purchase_id)
-        purchases.each_with_object({}) { |purchase, shares| share_out(purchase, entries.fetch(purchase.id), shares) }
+        entries = CoachEarning.where(package_purchase: purchases).where.not(source: "promo_code").order(:earned_at, :created_at, :id).group_by(&:package_purchase_id)
+        purchases.each_with_object({}) { |purchase, shares| share_out(purchase, entries.fetch(purchase.id, []), shares) }
       end
     end
 
