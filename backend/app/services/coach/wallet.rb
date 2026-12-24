@@ -130,11 +130,18 @@ module Coach
 
     private
 
-    # Why a lesson they taught lately isn't here: only package credit pays the coach (Credits::Settle).
+    # What of the old app isn't here: for 30 days after the move, what they earned there; and a lesson they taught
+    # lately on its credit, as only package credit pays the coach (Credits::Settle).
     def moved_credit_line
-      MOVED_CREDIT if CreditUse.where(status: "used").joins(:credit_batch, :lesson)
-                               .exists?(credit_batches: { source: "moved" },
-                                        lessons: { coach_profile_id: @coach.id, ends_at: (@now - MOVED_CREDIT_SAID_FOR)..@now })
+      moved_on = @coach.moved_on
+      lines = [ (MoneyPage::OLD_APP_LINE if moved_on && @now.to_date < moved_on + MOVED_CREDIT_SAID_FOR), (MOVED_CREDIT if taught_on_moved_credit?) ]
+      lines.compact.join(" ").presence
+    end
+
+    def taught_on_moved_credit?
+      CreditUse.where(status: "used").joins(:credit_batch, :lesson)
+               .exists?(credit_batches: { source: "moved" },
+                        lessons: { coach_profile_id: @coach.id, ends_at: (@now - MOVED_CREDIT_SAID_FOR)..@now })
     end
 
     # Pending until HiCoach decides, so with no day to name.

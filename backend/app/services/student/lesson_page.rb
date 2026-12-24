@@ -255,13 +255,10 @@ module Student
         return "#{"Your card was declined. " if declined}This lesson is cancelled if there is no #{"working " if declined}card by " \
                "#{Copy.day_time(by)}. Add #{declined ? 'another' : 'your'} card in Account, Your card."
       end
-      return if !Payments.on? || @lesson.status != "confirmed" || !Payments::PlaceHold.due?(@lesson, @now)
-      return if @lesson.card_payments.any?(&:held?) || !Payments::CardGrace.paid_at_once?(@lesson)
+      ask = Payments::CardGrace.goes_ahead_unpaid(@lesson, @now) or return
 
-      declined = Payments::CardGrace.declined_payment(@lesson)
-      return unless declined || Payments::PlaceHold.card_for(@lesson.payer).nil?
-
-      money = Copy.money(Lessons::Payment.new(@lesson, now: @now).card_cents)
+      declined = ask[:declined]
+      money = Copy.money(ask[:amount_cents])
       "#{declined ? 'Your card was declined, so this' : 'This'} lesson isn't paid for yet. It goes ahead. " \
         "Add #{declined ? 'another' : 'your'} card in Account, Your card, and #{money} is taken when it ends."
     end
