@@ -49,6 +49,9 @@ module Close
     puts "CLOSE seed #{SEED}: " + sums.map { |k, (a, b)| "#{k} #{a}/#{b}" }.join(", ") + ", disputed #{taken_back}, balance #{@bank.balance}"
   end
 
+  # What the Month page and its file say as a month ends. Nothing that happens later may change a cent of it (check_months).
+  def keep_month(month) = (@months ||= {})[month] = Admin::MonthFigures.new(month, now: now).to_csv
+
   # The panel's Month page (Admin::MonthFigures) for each month: its three parts agree, and what moved is what Airwallex's
   # own list has for that month, to the cent.
   def check_months
@@ -56,6 +59,10 @@ module Close
     first, last = Admin::MonthFigures.first_month, now.to_date.beginning_of_month
     (first..last).select { _1.day == 1 }.each do |month|
       figures = Admin::MonthFigures.new(month, now: now)
+      kept = @months&.fetch(month, nil)
+      if kept && kept != figures.to_csv
+        kept.lines.zip(figures.to_csv.lines).each { |was, is| wrong!("MONTH #{month} changed after it ended: #{was.strip} is now #{is.strip}") if was != is }
+      end
       theirs = lines.select { _1.at.in_time_zone.to_date.beginning_of_month == month }
       sum = ->(*types) { theirs.select { types.include?(_1.type) }.sum(&:amount_cents) }
       ours = figures.moved.to_h { [ _1.key, _1.cents ] }

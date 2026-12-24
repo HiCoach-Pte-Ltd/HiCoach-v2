@@ -566,26 +566,33 @@ class _TrendPainter extends CustomPainter {
     }
 
     // The labels under the graph: about five, spread evenly, always the
-    // first and the last, none crowding the last.
+    // first and the last, none crowding the last. A wide last one ("Jan
+    // 2027") ends where the graph does, clear of the card's edge.
     final lastIndex = points.length - 1;
     final step = math.max(1, (lastIndex / 4).ceil());
-    for (var i = 0; i < points.length; i++) {
+    var nextStart = double.infinity;
+    for (var i = lastIndex; i >= 0; i--) {
       final labelled =
           i == 0 ||
           i == lastIndex ||
           (i % step == 0 && lastIndex - i >= step / 2);
       if (!labelled) continue;
-      _text(
-        canvas,
+      final label = _label(
         points[i].label,
-        Offset(layout.x(i) - 32, plotBottom + 6),
         HiCoachText.caption.copyWith(
           color: picked == i ? c.ink : c.grey,
           fontWeight: picked == i ? FontWeight.w600 : null,
         ),
-        width: 64,
-        align: TextAlign.center,
       );
+      final start = math.min(
+        layout.x(i) - label.width / 2,
+        size.width - label.width,
+      );
+      if (start + label.width + 4 <= nextStart) {
+        label.paint(canvas, Offset(start, plotBottom + 6));
+        nextStart = start;
+      }
+      label.dispose();
     }
 
     // Everything right of the reveal is hidden while the line draws in.
@@ -731,6 +738,13 @@ String _compact(int cents) {
       : k.toStringAsFixed(1);
   return '${dollars < 0 ? '−' : ''}S\$${text.replaceFirst('-', '')}k';
 }
+
+TextPainter _label(String text, TextStyle style) => TextPainter(
+  text: TextSpan(text: text, style: style),
+  textDirection: TextDirection.ltr,
+  maxLines: 1,
+  ellipsis: '…',
+)..layout(maxWidth: 64);
 
 void _text(
   Canvas canvas,

@@ -3,6 +3,9 @@ module Admin
   # Airwallex, and what HiCoach held for others when the month ended. All of it comes from HiCoach's own records, by the
   # day the money moved in Singapore, and it asks Airwallex nothing. Integer cents.
   #
+  # A month that is over stays as it was: each amount counts on the day its own event happened, and what happens to that
+  # money later counts in the later month (MoneyMove for what can come back).
+  #
   # The three are worked out apart from each other, and then have to agree: what came in less what went out is what
   # HiCoach earned plus what it holds more for others (unexplained_cents is 0). A mistake in one of them shows there.
   #
@@ -49,10 +52,10 @@ module Admin
     def moved
       @moved ||= [
         Row.new(key: "paid_in", label: "Students paid", cents: paid_in_cents, note: "By card and by PayNow, in the app and on hicoach.app"),
-        Row.new(key: "refunded", label: "Sent back to students", cents: -left(refunds_left)),
+        Row.new(key: "refunded", label: "Sent back to students", cents: -went("refunded"), note: day_unknown("refunded")),
         Row.new(key: "by_hand", label: "Settled by hand by staff", cents: -by_hand_cents, note: "Counted as sent back in Airwallex. Look up how it was settled"),
-        Row.new(key: "disputed", label: "Taken back by students' banks", cents: -left(disputes_taken), note: "Less what they gave back"),
-        Row.new(key: "paid_out", label: "Paid to coaches", cents: -left(payouts_left), note: "Payouts sent this month, less those that came back"),
+        Row.new(key: "disputed", label: "Taken back by students' banks", cents: -went("disputed"), note: [ "Less what they gave back", day_unknown("disputed") ].compact.join(". ")),
+        Row.new(key: "paid_out", label: "Paid to coaches", cents: -went("paid_out"), note: "Payouts sent this month, less those that came back"),
         Row.new(key: "moved_cost", label: "Airwallex's cost", cents: -airwallex_cost_cents)
       ]
     end
@@ -97,7 +100,7 @@ module Admin
     def fees_cents
       charged.sum { _1.occasion.fee.fee_cents(_1.earned_from_cents) } +
         paid_outside.reject { _1.for_package? }.sum { _1.fee.fee_cents(_1.amount_cents) } +
-        purchases.sum { _1.charged_cents - _1.coach_cents } +
+        purchases.sum { _1.charged_cents - _1.coach_cents } - went("was_fee") +
         ClassMonthShare.of_paid_months.where(status: "earned", updated_at: @range).sum("class_month_shares.cents - class_month_shares.coach_cents")
     end
 
@@ -110,7 +113,7 @@ module Admin
 
     # What refunds and disputes cost HiCoach, less what came off the coaches.
     def borne_cents
-      disputed = left(disputes_taken) + dispute_earnings(@range) - (disputed_credit(@to) - disputed_credit(@from))
+      disputed = went("disputed") + dispute_earnings(@range) - went("disputed_credit")
       back_by_hand = Disagreement.where(decided_at: @range).sum(:by_hand_cents)
       from_bank = settled_refunds.sum { covered_by_bank(_1) }
       owed_for_credit = paid_outside.select(&:for_package?).sum(&:amount_cents)
@@ -168,26 +171,21 @@ module Admin
       end
     end
 
-    # What left in the month less what came back in it. moves: [cents, when it left, when it came back].
-    def left(moves) = moves.sum { |cents, out, back| (@range.cover?(out) ? cents : 0) - (back && @range.cover?(back) ? cents : 0) }
+    # What left in the month less what came back in it, each on its own day.
+    def went(kind) = moves[kind].sum { @range.cover?(_1.moved_at) ? _1.cents : 0 }
 
-    SENT_AT = Arel.sql("COALESCE(card_refunds.sent_at, CASE WHEN card_refunds.status IN ('sent', 'done') THEN card_refunds.created_at END)")
-    REFUND_BACK_AT = Arel.sql("CASE WHEN card_refunds.status = 'failed' THEN card_refunds.failed_at END")
-    TAKEN_AT = Arel.sql("COALESCE(card_disputes.taken_at, card_disputes.opened_at)")
-    private_constant :SENT_AT, :REFUND_BACK_AT, :TAKEN_AT
-
-    def refunds_left = @refunds_left ||= CardRefund.pluck(:amount_cents, SENT_AT, REFUND_BACK_AT).select(&:second)
-
-    def disputes_taken
-      @disputes_taken ||= CardDispute.all.select { _1.taken_at || _1.money_taken? }.map { [ _1.amount_cents, _1.taken_at || _1.opened_at, _1.returned_at ] }
+    # For what moved before the day was kept (MoneyMove).
+    def day_unknown(kind)
+      cents = moves[kind].sum { @range.cover?(_1.moved_at) && !_1.day_known ? _1.cents : 0 }
+      "#{Copy.money(cents)} of it counts on the day it was #{kind == "refunded" ? "decided" : "opened"}: HiCoach didn't keep the day it moved yet" if cents.positive?
     end
 
-    # Airwallex has had it when it has an id of its own.
-    def payouts_left
-      @payouts_left ||= Payout.where.not(airwallex_id: nil).pluck(:amount_cents, :created_at, Arel.sql("CASE WHEN status = 'failed' THEN failed_at END"))
-    end
+    # What was gone at that moment.
+    def gone(kind, at) = moves[kind].sum { _1.moved_at < at ? _1.cents : 0 }
 
-    # What staff said they settled themselves: a refund that didn't go, less what the student's bank had given back of it,
+    def moves = @moves ||= Hash.new { [] }.merge(MoneyMove.where(moved_at: ...@to).group_by(&:kind))
+
+    # What staff said they settled themselves: a refund that didn't go, less what the student's bank had given back of it by then,
     # what paid for nothing, and what was given back in Airwallex before a disagreement was decided.
     def by_hand_cents
       settled_refunds.sum { _1.amount_cents - covered_by_bank(_1) } + LeftOverPayment.where(settled_at: @range).sum(:amount_cents) +
@@ -197,18 +195,18 @@ module Admin
     def settled_refunds = @settled_refunds ||= CardRefund.where(settled_at: @range).includes(card_payment: { card_disputes: :coach_earnings }, package_purchase: { card_disputes: :coach_earnings }, class_month: { card_disputes: :coach_earnings }).to_a
 
     def covered_by_bank(refund)
-      given = refund.paid.card_disputes.select(&:money_taken?).sum { _1.amount_cents - _1.taken_cents - (refund.package_purchase&.upfront? ? 0 : _1.credit_cents) }
+      given = refund.paid.card_disputes.sum do |dispute|
+        by_then = ->(kind) { moves[kind].sum { _1.record_id == dispute.id && _1.moved_at <= refund.settled_at ? _1.cents : 0 } }
+        by_then.("disputed") - by_then.("disputed_credit") + dispute.coach_earnings.sum { _1.earned_at <= refund.settled_at ? _1.amount_cents : 0 }
+      end
       given.clamp(0, refund.amount_cents)
     end
 
     # --- What HiCoach holds for others at a moment ---
 
     def coaches_cents(at)
-      CoachEarning.where(earned_at: ...at).sum(:amount_cents) - gone(payouts_left, at)
+      CoachEarning.where(earned_at: ...at).sum(:amount_cents) - gone("paid_out", at)
     end
-
-    # What of these moves was gone at that moment.
-    def gone(moves, at) = moves.sum { |cents, out, back| out < at && !(back && back < at) ? cents : 0 }
 
     # What the coaches will have for credit not used yet. "Paid upfront" credit is theirs already.
     def credit_cents(at)
@@ -216,13 +214,7 @@ module Admin
       bought = bought.packages.where(paid_at: ...at).or(bought.where.not(card_payment_id: nil).where(created_at: ...at))
       ids = bought.map(&:id)
       bought.sum(&:coach_cents) - CoachEarning.where(package_purchase_id: ids, source: %w[package_credit_used package_credit_expired], earned_at: ...at).sum(:amount_cents) -
-        CardRefund.where(package_purchase_id: ids, created_at: ...at).sum(:amount_cents) - disputed_credit(at)
-    end
-
-    # Unused credit "Paid per lesson" that a dispute has taken: the coach is never paid it.
-    def disputed_credit(at)
-      CardDispute.joins(:package_purchase).where(package_purchases: { payout: "per_lesson" }).where(TAKEN_AT.lt(at)).where("returned_at IS NULL OR returned_at >= ?", at)
-                 .sum(:credit_cents)
+        CardRefund.where(package_purchase_id: ids, created_at: ...at).sum(:amount_cents) - gone("disputed_credit", at) - gone("was_credit", at)
     end
 
     def waiting_cents(at)
@@ -232,8 +224,8 @@ module Admin
       months = paid.sum(:amount_cents) - ClassMonthShare.of_paid_months.where(status: "earned", updated_at: ...at).sum(:cents) -
                CardRefund.where(class_month_id: paid.select(:id), created_at: ...at).sum(:amount_cents)
       decided = CardRefund.where(created_at: ...at)
-      to_go = decided.sum(:amount_cents) - decided.where(settled_at: ...at).sum(:amount_cents) - gone(refunds_left, at)
-      early + left_over + months + to_go
+      to_go = decided.sum(:amount_cents) - decided.where(settled_at: ...at).sum(:amount_cents) - gone("refunded", at)
+      early + left_over + months + to_go + gone("was_credit", at) + gone("was_fee", at)
     end
   end
 end

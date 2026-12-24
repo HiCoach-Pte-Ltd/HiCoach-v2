@@ -188,8 +188,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_080000) do
     t.integer "credit_minutes", default: 0, null: false
     t.integer "credit_cents", default: 0, null: false
     t.uuid "class_month_id"
-    t.datetime "taken_at"
-    t.datetime "returned_at"
     t.index ["airwallex_id"], name: "index_card_disputes_on_airwallex_id", unique: true
     t.index ["card_payment_id"], name: "index_card_disputes_on_card_payment_id"
     t.index ["class_month_id"], name: "index_card_disputes_on_class_month_id"
@@ -212,6 +210,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_080000) do
     t.datetime "updated_at", null: false
     t.uuid "group_class_place_id"
     t.datetime "taken_early_at"
+    t.integer "surcharge_cents"
     t.index ["group_class_place_id"], name: "index_card_payments_on_group_class_place_id"
     t.index ["group_class_place_id"], name: "index_card_payments_on_open_class_place", unique: true, where: "((status)::text = ANY ((ARRAY['starting'::character varying, 'held'::character varying, 'needs_action'::character varying])::text[]))"
     t.index ["intent_id"], name: "index_card_payments_on_intent_id", unique: true
@@ -239,7 +238,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_080000) do
     t.integer "by_hand_cents", default: 0, null: false
     t.string "earlier_ids", default: [], null: false, array: true
     t.datetime "failed_at"
-    t.datetime "sent_at"
     t.index ["airwallex_id"], name: "index_card_refunds_on_airwallex_id", unique: true
     t.index ["card_payment_id"], name: "index_card_refunds_on_card_payment_id"
     t.index ["class_month_id"], name: "index_card_refunds_on_class_month_id"
@@ -782,6 +780,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_080000) do
     t.datetime "finished_at", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.jsonb "details", default: {}, null: false
     t.index ["name"], name: "index_job_runs_on_name", unique: true
   end
 
@@ -938,6 +937,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_080000) do
     t.index ["conversation_id", "created_at"], name: "index_messages_on_conversation_id_and_created_at"
     t.index ["lesson_link_id"], name: "index_messages_on_lesson_link_id"
     t.index ["sender_id"], name: "index_messages_on_sender_id"
+  end
+
+  create_table "money_moves", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "record_id", null: false
+    t.string "kind", null: false
+    t.integer "cents", null: false
+    t.datetime "moved_at", null: false
+    t.boolean "day_known", default: true, null: false
+    t.index ["kind", "moved_at"], name: "index_money_moves_on_kind_and_moved_at"
+    t.index ["record_id", "kind"], name: "index_money_moves_on_record_id_and_kind"
   end
 
   create_table "no_show_reports", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|

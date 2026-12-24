@@ -31,12 +31,10 @@ class CardDispute < ApplicationRecord
   validates :amount_cents, numericality: { only_integer: true, greater_than: 0 }
   validate { errors.add(:base, "is of one payment") unless [ card_payment_id, package_purchase_id, class_month_id ].one?(&:present?) }
 
-  # When the bank took the money, and gave it back: for the month's figures (Admin::MonthFigures). One it takes again after
-  # giving it back keeps only the last time.
-  before_save do
-    if money_taken? then assign_attributes(taken_at: Time.current, returned_at: nil) if taken_at.nil? || returned_at
-    elsif taken_at then self.returned_at ||= Time.current
-    end
+  # Each time the bank took the money or gave it back, for the month's figures.
+  after_save do
+    MoneyMove.follow(self, "disputed", money_taken? ? amount_cents : 0)
+    MoneyMove.follow(self, "disputed_credit", credit_cents) if package_purchase && !package_purchase.upfront?
   end
 
   # The same as over?, for queries.

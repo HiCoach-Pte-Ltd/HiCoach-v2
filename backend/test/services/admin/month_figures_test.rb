@@ -113,20 +113,37 @@ class AdminMonthFiguresTest < ActiveSupport::TestCase
     assert_equal({ coaches: hour, credit: 35_000 - fees - hour }, read.last)
   end
 
-  test "a refund staff settled by hand counts as sent back, and one the bank had given back already doesn't" do
-    payment = taught.card_payments.sole
-    refund = payment.card_refunds.create!(amount_cents: 4000, status: "failed", failure_reason: "no")
+  # S$40 to go back to the student of a lesson of S$80, off the coach, that Airwallex didn't send.
+  def failed_refund(payment)
     CoachEarning.create!(coach_profile: daniel, lesson: payment.lesson, source: "refund", amount_cents: -4000, earned_at: Time.current)
-    travel 1.minute
-    assert_equal({ coaches: 3612, waiting: 4000 }, read.last)
+    payment.card_refunds.create!(amount_cents: 4000, status: "failed", failure_reason: "no").tap { travel 1.minute }
+  end
+
+  def settle_by_hand(refund)
     refund.update!(settled_at: Time.current, settled_by: staff, settled_note: "Sent in the web app")
     travel 1.minute
-    assert_equal [ { paid_in: 8000, by_hand: -4000, moved_cost: -314 }, { coaches: 3612 } ], read.last(2)
+  end
 
-    # The bank takes all S$80: S$40 comes off the coach, and the other S$40 is the refund that never went.
+  # The bank takes all S$80: only S$40 of it is left to come off the coach.
+  def bank_takes(payment)
     @bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: "CHARGEBACK", status: "LOST", amount_cents: 8000)
     Payments::Chargeback.new("dst_1", now: Time.current).call
     travel 1.minute
+  end
+
+  test "a refund staff settled by hand counts as sent back, and HiCoach bears it when the bank takes the payment after that" do
+    refund = failed_refund(payment = taught.card_payments.sole)
+    assert_equal({ coaches: 3612, waiting: 4000 }, read.last)
+    settle_by_hand(refund)
+    assert_equal [ { paid_in: 8000, by_hand: -4000, moved_cost: -314 }, { coaches: 3612 } ], read.last(2)
+    bank_takes(payment)
+    assert_equal [ { fees: 388, airwallex_cost: -314, borne: -4000 }, { paid_in: 8000, by_hand: -4000, disputed: -8000, moved_cost: -314 }, { coaches: -388 } ], read
+  end
+
+  test "a refund the bank had given back before staff settled it doesn't count as sent by hand" do
+    refund = failed_refund(payment = taught.card_payments.sole)
+    bank_takes(payment)
+    settle_by_hand(refund)
     assert_equal [ { fees: 388, airwallex_cost: -314 }, { paid_in: 8000, disputed: -8000, moved_cost: -314 }, { coaches: -388 } ], read
   end
 

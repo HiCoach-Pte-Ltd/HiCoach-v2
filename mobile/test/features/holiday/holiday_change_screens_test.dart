@@ -639,7 +639,12 @@ void main() {
     await t.tap(find.text('Save new dates'));
     await t.pumpAndSettle();
     final patched = app.requestsTo('PATCH', christmasPath).single;
-    expect(patched.data, {'starts_on': '2026-12-24', 'ends_on': '2026-12-31'});
+    expect(patched.data, {
+      'starts_on': '2026-12-24',
+      'ends_on': '2026-12-31',
+      'seen_starts_on': '2026-12-24',
+      'seen_ends_on': '2026-12-27',
+    });
     expect(find.text('Holiday dates changed'), findsOneWidget);
     expect(
       t.widget<Text>(find.byKey(const ValueKey('holiday-was'))).data,
@@ -709,6 +714,43 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('test message for holiday_over'), findsOneWidget);
     expect(find.text('Remove this holiday?'), findsOneWidget);
+  });
+
+  testPhone('changed on another phone since: the review is read again with '
+      'the dates now, and the next press goes by them', (t) async {
+    var changed = false;
+    final app = changeApp(
+      previewReply: (_) => jsonReply(200, {
+        ...removePreview(),
+        if (changed)
+          'holiday': {
+            ...removePreview()['holiday'] as Map<String, dynamic>,
+            'ends_on': '2026-12-28',
+          },
+      }),
+      deleteReply: (_) {
+        if (changed) return jsonReply(200, removedBody());
+        changed = true;
+        return errorReply(409, 'holiday_changed');
+      },
+    );
+    await openHoliday(t, app);
+    await t.tap(removeOnList());
+    await t.pumpAndSettle();
+    await t.ensureVisible(removeButton());
+    await t.tap(removeButton());
+    await t.pumpAndSettle();
+    expect(find.text('test message for holiday_changed'), findsOneWidget);
+    expect(find.text('Thu 24 – Mon 28 Dec'), findsOneWidget);
+
+    await t.ensureVisible(removeButton());
+    await t.tap(removeButton());
+    await t.pumpAndSettle();
+    expect(app.requestsTo('DELETE', christmasPath).map((o) => o.data), [
+      {'seen_starts_on': '2026-12-24', 'seen_ends_on': '2026-12-27'},
+      {'seen_starts_on': '2026-12-24', 'seen_ends_on': '2026-12-28'},
+    ]);
+    expect(find.text('Holiday removed'), findsOneWidget);
   });
 
   testPhone('removed with the answer lost: pressing again says it is removed', (
