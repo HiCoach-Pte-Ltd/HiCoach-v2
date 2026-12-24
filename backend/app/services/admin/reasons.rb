@@ -12,7 +12,8 @@ module Admin
       "another_booking_accepted" => "another booking took the time", "week_skipped" => "that week was skipped",
       "request_withdrawn" => "the student took the request back", "link_declined" => "the student declined the lesson link",
       "account_switched_off" => "an account was switched off",
-      "too_few" => "too few students", "starter" => "the student who started it cancelled"
+      "too_few" => "too few students", "starter" => "the student who started it cancelled",
+      "starter_card" => "the payment for the student who started it couldn't be held"
     }.freeze
 
     # Why the money couldn't be held, when it wasn't the card (Cancellation#detail).

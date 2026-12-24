@@ -348,8 +348,8 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
         CardRefundsJob.perform_now
         assert_empty @airwallex.refunds
         assert_equal [ "Sarah disputed this payment with the bank, so S$40 can't be sent now: the bank could give it back too. Airwallex may never say " \
-                       "how this one ends, so ask them. Once they say the bank won't take the money, refund it in Airwallex's web app and mark it " \
-                       "settled by hand.", false ], staff_read_of_refund
+                       "how this one ends, so ask them. Once they say the bank won't take the money, end the enquiry on the " \
+                       "Disputes page. Then you can send it here.", false ], staff_read_of_refund
         assert_equal "HiCoach looked into it. S$40 couldn't be sent back to your card.", student_lesson.dig("disagreement", "line")
         get "/admin/disputes"
         assert_select "[aria-label='Open disputes'] tbody tr", 1
@@ -358,6 +358,70 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
         assert_equal [ "The bank gave Sarah S$80 of this payment back, so the S$40 isn't sent any more.", false ], staff_read_of_refund
         books_agree(t("2026-12-17 14:00"))
       end
+    end
+  end
+
+  test "staff end an enquiry Airwallex never says the end of: the refund goes, and the bank taking the money after all costs HiCoach that part" do
+    story do
+      taught
+      decide(disagree, "refunded-30")
+      dispute(%w[RFI EXPIRED])
+      CardRefundsJob.perform_now
+      get "/admin/disputes"
+      end_it = ->(note) { post css_select("form[action$='end_enquiry']").first["action"], params: { note: note }; follow_redirect! }
+      money = -> { [ CoachEarning.sum(:amount_cents), CreditBatch.count, @airwallex.refunds.size ] }
+      before = money.call
+      end_it.call(" ")
+      assert_includes response.body, "Write what Airwallex told you."
+      end_it.call("Airwallex, 17 Dec: the bank closed it.")
+      assert_select "[aria-label='Disputes that are over'] tbody tr", /Not answered in time.*Ended by hand by #{@staff.name}, Thu 17 Dec 2026, 12:45 pm: Airwallex, 17 Dec: the bank closed it\./m
+      assert_select "form[action$='end_enquiry']", count: 0
+      assert_equal before, money.call
+      # The same message once more changes nothing.
+      dispute(%w[RFI EXPIRED])
+      assert_empty CardDispute.still_open
+
+      assert_equal [ nil, true ], staff_read_of_refund
+      Payments::SendRefund.again!(CardRefund.sole, by: @staff)
+      CardRefundsJob.perform_now
+      assert_equal [ 4000 ], @airwallex.refunds.values.map { _1[:amount_cents] }
+
+      dispute(TAKEN)
+      get "/admin/disputes"
+      assert_select "[aria-label='Open disputes'] tbody tr", /The bank has gone on since\./
+      dispute(LOST)
+      # Daniel gives back the lesson's S$80 in all, and HiCoach the S$40 Sarah has twice.
+      assert_equal fee_taken - PRICE, in_wallet(t("2026-12-17 14:00"))
+    end
+  end
+
+  test "an enquiry is ended by hand only where Airwallex says it stands without an end, and only by staff who approve payouts" do
+    story do
+      taught
+      dispute(%w[RFI EXPIRED])
+      enquiry = CardDispute.sole
+      finish = -> { Payments::Chargeback.end_enquiry!(enquiry.reload, note: "Closed", by: @staff, now: Time.current) }
+      # Airwallex's message about what came next was lost.
+      { TAKEN => "Needs HiCoach's answer", %w[RFI REQUIRES_RESPONSE] => "The bank is asking for information", WON => "Won: the money is back" }.each do |(stage, status), says|
+        @airwallex.dispute_becomes("dispute", intent_id: enquiry.card_payment.intent_id, stage: stage, status: status, amount_cents: PRICE)
+        assert_equal "This one can't be ended by hand. Airwallex says: #{says}.", assert_raises(Admin::Refused, &finish).message
+        assert_equal [ stage, status, nil ], enquiry.reload.values_at(:stage, :status, :ended_at)
+      end
+
+      dispute(%w[RFI CHALLENGED])
+      @airwallex.stub(:dispute, ->(_) { raise Payments::Unavailable, "down" }) { assert_raises(Payments::Unavailable, &finish) }
+      StaffMember.update_all(approves_payouts: false)
+      StaffMember.create!(email: "lee@hicoach.app", approves_payouts: true)
+      get "/admin/disputes"
+      assert_select "[aria-label='Open disputes'] p", "Only staff named to approve payouts can end this enquiry. Ask lee@hicoach.app."
+      assert_select "form[action$='end_enquiry']", count: 0
+      assert_raises(Admin::Refused, &finish)
+      assert_nil enquiry.reload.ended_at
+      StaffMember.update_all(approves_payouts: true)
+      finish.call
+      assert_predicate enquiry.reload, :over?
+      get "/admin/disputes"
+      assert_select "[aria-label='Disputes that are over'] tbody tr", /Answered\s+Ended by hand by/
     end
   end
 
@@ -476,6 +540,34 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
       dispute(LOST)
       get "/admin/disputes"
       assert_includes response.body, "S$40 was already settled by hand (see Disagreements): check that nobody got it twice"
+    end
+  end
+
+  test "HiCoach wins the dispute after staff opened the page: Mark as settled marks nothing, and the S$40 can be sent" do
+    story do
+      taught
+      decide(disagree, "refunded-30")
+      dispute(LOST)
+      CardRefundsJob.perform_now
+      travel 31.minutes
+      press = lambda do
+        form = css_select("form[action$='by_hand']").sole
+        hidden = form.css("input[name=seen]").to_h { [ _1["name"], _1["value"] ] }
+        -> { post form["action"], params: hidden.merge("note" => "The bank gave it back."); follow_redirect! }
+      end
+      get "/admin/disagreements"
+      assert_includes response.body, "so the S$40 isn&#39;t sent any more"
+      old_page = press.call
+
+      dispute(WON)
+      old_page.call
+      assert_not CardRefund.sole.settled_by_hand?
+      assert_match "What this page says about the S$40 has changed since you opened it, so nothing was marked. Read it again below.",
+                   css_select("[role=alert], .admin-alert").text
+      assert_select "button", "Send it again"
+
+      press.call.call
+      assert CardRefund.sole.settled_by_hand?, "pressed again on the page as it is now"
     end
   end
 
