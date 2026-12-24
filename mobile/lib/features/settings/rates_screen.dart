@@ -15,6 +15,7 @@ import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/page_band.dart';
 import '../../core/widgets/dialogs.dart';
 import '../../core/widgets/refusal.dart';
+import '../../core/widgets/told.dart';
 import '../../core/widgets/whole_text.dart';
 import '../links/group_class_models.dart' show studentsLabel;
 import '../setup/setup_controller.dart';
@@ -373,9 +374,11 @@ class _LoadingOrRetry extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: HiCoachShape.space8,
       children: [
-        Text(
-          "Couldn't load $what.",
-          style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+        HcTold(
+          child: Text(
+            "Couldn't load $what.",
+            style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+          ),
         ),
         OutlinedButton(onPressed: onRetry, child: const Text('Try again')),
       ],

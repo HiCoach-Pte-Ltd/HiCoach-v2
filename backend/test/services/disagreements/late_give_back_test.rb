@@ -180,6 +180,20 @@ module Disagreements
       end
     end
 
+    test "the bank takes the payment before HiCoach's own refund is sent: staff read that it isn't, and it is never sent" do
+      with_payments do |fake|
+        teach
+        before = wallet_cents
+        give_back(60)
+        dispute(fake)
+        assert_equal "off the coach's wallet; S$80 that HiCoach gave back isn't sent yet: look here again in 10 minutes",
+                     Payments::Chargeback.note(CardDispute.sole)
+        CardRefundsJob.perform_now
+        assert_equal [ {}, before - 8000 ], [ fake.refunds, wallet_cents ]
+        assert_equal "off the coach's wallet; HiCoach's own refund of S$80 didn't go through: don't send it again", Payments::Chargeback.note(CardDispute.sole)
+      end
+    end
+
     test "a refund HiCoach paid that failed isn't sent again once the bank has given the money back" do
       with_payments do |fake|
         teach

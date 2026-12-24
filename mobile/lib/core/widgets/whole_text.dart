@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../format/sg_format.dart';
 import '../layout/wide_layout.dart';
 
 /// [style] as a Text draws it, for measuring words: heavier, so wider, when the
@@ -32,17 +33,21 @@ class HcWholeText extends StatelessWidget {
   final TextAlign? textAlign;
 
   @override
-  Widget build(BuildContext context) => FittedBox(
-    fit: BoxFit.scaleDown,
-    alignment: alignment,
-    child: Text(
-      text,
-      style: style,
-      textAlign: textAlign,
-      maxLines: 1,
-      softWrap: false,
-    ),
-  );
+  Widget build(BuildContext context) {
+    final said = SgFormat.spoken(text);
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: alignment,
+      child: Text(
+        text,
+        semanticsLabel: said == text ? null : said,
+        style: style,
+        textAlign: textAlign,
+        maxLines: 1,
+        softWrap: false,
+      ),
+    );
+  }
 }
 
 /// Words that wrap between them, drawn smaller when one is wider than its
