@@ -16,6 +16,7 @@ import '../../core/layout/wide_layout.dart';
 import '../schedule/week_view.dart' show dayRange, sgDay;
 import 'date_range_grid.dart';
 import 'holiday_controller.dart';
+import 'holiday_done_screen.dart' show leaveOnceSent;
 import 'holiday_preview.dart';
 
 /// The top of every holiday screen: Back, off while a call is on its way
@@ -68,6 +69,7 @@ class _HolidayDatesScreenState extends ConsumerState<HolidayDatesScreen> {
   Widget build(BuildContext context) {
     final today = sgDay(ref.watch(clockProvider)());
     final draft = ref.watch(holidayControllerProvider);
+    leaveOnceSent(context, sent: draft.done != null);
     final controller = ref.read(holidayControllerProvider.notifier);
     final month = _month ?? DateTime.utc(today.year, today.month);
     final preview = draft.preview;

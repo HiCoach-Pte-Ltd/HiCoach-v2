@@ -214,6 +214,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
       }, fireImmediately: true);
     }
     _place.addListener(_placeChanged);
+    _place.text.addListener(_placeTyped);
     ref.listenManual(
       sportsProvider,
       (_, next) => _sportsRead(next),
@@ -263,6 +264,11 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
     _usualRate = null;
     _sportId = sportId;
     _runCheck();
+  }
+
+  /// "Type the place" doesn't stay beside a typed place.
+  void _placeTyped() {
+    if (_error != null && _place.name.isNotEmpty) setState(() => _error = null);
   }
 
   /// A place picked, or a picked place typed over, changes the price.

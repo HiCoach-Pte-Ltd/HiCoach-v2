@@ -36,6 +36,14 @@ module Admin
     # "Waiting for coach", "Cancelled"
     def self.state(record) = STATES.fetch(record.status) { record.status.tr("_", " ").capitalize }
 
+    # A class stays "open" in the records after it is over (GroupClasses::Settle), so its time says where it stands.
+    def self.class_state(group_class, now)
+      return state(group_class) if group_class.status != "open" || group_class.starts_at > now
+      return "Stopped by weather" if group_class.weather_stopped_at
+
+      group_class.ends_at > now ? "Under way" : "Ended"
+    end
+
     # Why a charge isn't paid: the payer's own words for it (UnpaidCharge#why), and for a card that was
     # declined Airwallex's word too, which staff can look up there.
     def self.unpaid(charge)
