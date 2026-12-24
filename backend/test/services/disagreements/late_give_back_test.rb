@@ -180,6 +180,35 @@ module Disagreements
       end
     end
 
+    test "HiCoach pays S$40 itself, S$40 more goes back for the bank's enquiry, and the bank takes that S$40 too: S$40 comes off Daniel" do
+      with_payments do |fake|
+        teach
+        before = wallet_cents
+        give_back(30)
+        CardRefundsJob.perform_now
+        CardRefund.sole.then { fake.refund_becomes(_1.airwallex_id, "ACCEPTED") }
+        travel 1.hour
+        CardRefundsJob.perform_now
+        intent = lesson.card_payments.sole.intent_id
+        bank = lambda do |id, stage, status|
+          fake.dispute_becomes(id, intent_id: intent, stage: stage, status: status, amount_cents: 4000)
+          Payments::Chargeback.new(id, now: Time.current).call
+        end
+        bank.("dst_1", "RFI", "ACCEPTED")
+        travel 1.hour
+        made = fake.refund_in_web_app(intent, 4000)
+        travel 1.hour
+        Payments::Chargeback.new("dst_1", now: Time.current).record_refund([ made ], by: User.find_by!(email: "samtrue@hicoach.app"))
+        assert_equal before - 4000, wallet_cents
+        taken = bank.("dst_2", "CHARGEBACK", "REQUIRES_RESPONSE")
+        assert_equal before - 4000, wallet_cents
+        assert_equal "nothing more off the coach's wallet; HiCoach bears S$40; HiCoach refunded S$40 for the bank's enquiry too: ask Airwallex whether the bank gives it back",
+                     Payments::Chargeback.note(taken.reload)
+        bank.("dst_2", "CHARGEBACK", "WON")
+        assert_equal before - 4000, wallet_cents
+      end
+    end
+
     test "the bank takes the payment before HiCoach's own refund is sent: staff read that it isn't, and it is never sent" do
       with_payments do |fake|
         teach

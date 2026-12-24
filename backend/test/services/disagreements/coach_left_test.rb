@@ -199,6 +199,45 @@ module Disagreements
       assert_equal 0, owed
     end
 
+    # The bank takes the S$419.26 in parts (M221), each under a number of its own.
+    def bank_part(id, cents, status = "LOST")
+      @fake.dispute_becomes(id, intent_id: @purchase.intent_id, stage: "CHARGEBACK", status: status, amount_cents: cents)
+      Payments::Chargeback.new(id, now: Time.current).call
+      Payments::Chargeback.why_no_refund(refunds.sole.reload)
+    end
+
+    def refund_fails
+      buy
+      teach
+      leave
+      @fake.refuse_refund = true
+      decide("refunded-60")
+    end
+
+    test "the refund fails, then the bank takes the package in two parts: with both Sarah owes nothing, and nothing more is sent" do
+      refund_fails
+      assert_equal "The bank gave Sarah S$200 of this payment back, so S$134.05 can't be sent from here. Settle by hand what is still Sarah's.", bank_part("dst_1", 20_000)
+      assert_equal "The bank gave Sarah S$419.26 of this payment back, which is all of it, so the S$134.05 isn't sent any more.", bank_part("dst_2", 21_926)
+      assert_equal [ 0, 0 ], [ owed, @purchase.credit_batch.reload.left_minutes ]
+    end
+
+    test "the same S$300 may have come twice: staff aren't told that the bank gave all of it back" do
+      refund_fails
+      bank_part("dst_1", 30_000)
+      assert_equal "The bank gave Sarah S$300 of this payment back, so S$134.05 can't be sent from here. Settle by hand what is still Sarah's.", bank_part("dst_2", 30_000)
+      assert_equal 0, owed
+    end
+
+    test "staff give her the S$134.05 by hand after the bank's first part, and then the bank takes the rest: she owes the hour" do
+      refund_fails
+      bank_part("dst_1", 20_000)
+      travel 1.hour
+      Payments::SendRefund.by_hand!(refunds.sole, note: "Paid by PayNow.", by: staff, now: Time.current)
+      travel 1.day
+      bank_part("dst_2", 21_926)
+      assert_equal 13_405, owed
+    end
+
     test "the bank gives the package's payment back to HiCoach: the refund that failed can be sent, and Sarah owes nothing" do
       buy
       teach
