@@ -792,7 +792,7 @@ class GroupClasses::OtherParentTest < ActiveSupport::TestCase
       add_chloe(lisa, to: week("2026-12-23"), at: t("2026-12-17 10:11"))
       give_up(lisa, week("2026-12-23"), at: t("2026-12-17 10:12"))
       line = -> { Student::PaymentLine.new(week("2026-12-23").places.find_by!(learner: chloe), lisa).call }
-      assert_equal "HiCoach is still checking the payment", line.call
+      assert_equal "The S$60 already taken from your card goes back to it", line.call
       LeftOverPayment.sole.update!(settled_at: Time.current)
       assert_nil line.call
     end

@@ -46,3 +46,89 @@ Checked: 3,293 related tests, 0 failures.
 4. Tests that meet another answer: #959's tick (`adult: true`) in #1554's and #1596's tests (`sessions_test.rb`, both `account_closure_test.rb` of the API, the web one, `closed_accounts_test.rb`, `old_accounts_test.rb`); `password_resets_test.rb` (the closed one gets #1571's email); `student/close_account_test.rb` (`last(4)`, and `AdultNeeded` in place of "closed").
 
 Checked: 3,055 related tests, 0 failures. Left out: #1270.
+
+## Later heads of A and B, and main
+
+| Goes in | Clashes with | File | Answer |
+|---|---|---|---|
+| #1142, #1180 | #1099 | | take both before #1099: then `sync.rb` doesn't clash. `session_controller.dart`: both. `left_over_disputes_test.rb`: every test stays |
+| #1108 4ee2468a9 | #1158 | `sync.rb` | the comment is ours ("goes back to the card (PlaceMoneyBack)") |
+| #1099 02465bedb | #1158 | `other_parent_test.rb` | ours: the money goes back to Lisa's card |
+| #1270 | #1554 | `access.rb` | `end_sign_ins!` is gone; `shut!` and `sign_out_everywhere!` stay |
+| main cf3490dd3 | many | `Notification::KINDS`, `notice_names`, `people.rb` | both lists |
+| main cf3490dd3 | #1158, #1066 | `coach/wallet.rb` | `taken_for` counts what was decided and what a promo code took; "a payment a student gets back" is the wording |
+| main cf3490dd3 | #1158 | `disagreements/page.rb`, `payment_line.rb` | `bank_gave_it_back(cents, refunds)` for each payment; both constants load `left_over_payment` too |
+| main 869a25110 | #1063 | `weather/student_report.rb` | `Family.member!(@user, @subject.reload)` inside the lock |
+
+## C, D and E
+
+C: #1568 #1575 #1585 #1559. D: #1544 #993 #1151 #1027 #1036 #1558 #1550 #1588 #1270 #1565 #1632 #1625.
+E: #1066 #1063 #1041 #1045 #1216 #1053 #1540 #1391 #1583 #1560 #1527 #1130 #1590 #1623 #1662 #1693 #1065 #1067 #1139 #1528 #1700.
+
+| Goes in | Clashes with | File | Answer |
+|---|---|---|---|
+| #1559, #1065, #1139, #1528 | each other | `emails.rb`, `emails/cancelled.rb` | every kind stays: `KINDS.concat(Moved::KINDS, Answered::KINDS)`, `COACH_KINDS`, `for_coach?`. In `worth_it?` the line `when *Answered::KINDS` comes before `else Moved.wanted?`. Both `message` lines |
+| #1139 | #1528 | `web/emails/show.html.erb` | one sentence that names every kind |
+| #1151 | #1624 | `Admin::Students`, account switch | `sign_out` and `name` both stay; ACTIONS and WORDS both |
+| #1027 | #1624 | `_account_switch.html.erb` | `sign_out`, `may_switch_off?` and `approver_line` all stay |
+| #1550 | #1554 | `email_changes` | `taken` asks `Identity::Access.found.where.not(id: user.id)` |
+| #1700 | #1142 | | #1142 first |
+
+## H
+
+`git merge` of session 10's claude/try-five-money-drafts (af1fd79e8), then #1555 #1258 #1129 #1257 #1566 #1547.
+
+| Goes in | Clashes with | File | Answer |
+|---|---|---|---|
+| the five | #1623 | `payments/chargeback.rb`, `packages/chargeback.rb` | ours' `settle_all` and `smaller` |
+| #1258 | the five | `payments/chargeback.rb`, note | ours, with `settled` |
+| #1129 | the five | `disputes_controller.rb`, `card_dispute.rb`, `index.html.erb` | both; the page shows `standing` and `to_record` |
+| #1129 | #1158 | `coach/removed_payout.rb` | theirs, with `.reject { _1.nothing_bought? \|\| _1.card_payment&.paid_for_nothing? }` |
+| #1129 | | `withdraw.rb` | `available_cents - @keep_cents`, and ours' `nothing_left` |
+| #1257 | the five | `payments/chargeback.rb` | `settle_all`, then `CreditGivenBack.settle`, then `dispute.reload`; the note has `hour` before `twice` |
+| #1566 | #1158 | `coach/wallet.rb`, `withdrawal.rb` | ours' `taken_for(entries, twice: false)`, with "a withdrawal that was paid twice" as the third part |
+| #1566 | #1625 | `staff-handbook.md` | the paragraph on a payout sent twice is theirs: M212 is answered in it |
+| #1547 | #1573, #1135 | `payments/chargeback.rb` | see "What git doesn't show", 9 |
+| #1547 | #1573 | `disagreements_controller.rb`, `disagreement.rb`, `schema.rb` | both |
+
+## G
+
+#1159 #979 #1303 #1318 #1609 #1118 #1135 #1158 #1319.
+
+| Goes in | Clashes with | File | Answer |
+|---|---|---|---|
+| #1118 | #979 | `class_no_show.dart` | `classNoShowSaid(kind, agree:)` with four answers; #979's words "each family is told" |
+| #1135 | #1158 | `left_over_payment.rb`, `card_payment.rb`, `chargeback.rb`, `lesson_money.rb` | both; the migration 20261223221500 once; `refund_again` once |
+| #1158 | #1180 | `place_money_back.rb` | theirs' `nothing_to_pay?(place, now)`, and #1180's guard `owed?(payment)` stays in `give_back` |
+| #1319 | #1158 | `class_hold.rb` | "It goes back to whoever paid it (Sync, PlaceMoneyBack)" |
+
+## I
+
+`git merge` of session 12's claude/m158-joined (e208ad420: #1236 #1217 #1237), then #1126 #1115 #1553 #1488 #1579 #1572 #1536, #1356 last.
+
+| Goes in | Clashes with | File | Answer |
+|---|---|---|---|
+| m158-joined | the five | `packages/chargeback.rb` | `kept = Kept.settle(...)` first, then ours, with `minutes + kept` in `tell_payer` |
+| m158-joined, #1115 | #1257 | `credits/settle.rb`, `call` | `bought` through `Kept.purchase_id`, `given_for`, `lenders`; after the change `CreditGivenBack.follow`, then the `lenders` block |
+| #1126 | #1217 | `credits/settle.rb` | `wanted_minutes(lesson, held: ...)` in `would_hold`; `reserve`: ours' `take_again`, then their `wanted` |
+| #1126 | main | `renew_test.rb` | our words, their S$65.34 |
+| #1115 | #1625 | `unpaid_charge.rb` | both callbacks |
+| #1579 | #1547 | `coach/wallet.rb` | ours, with `earning.promo_code&.code` |
+| #1572 | #1579 | `coach_earning.rb` | `promo_code` and `happened_at` |
+| #1356 | #1126 | `packages/pay_owed.rb` | their `use(...)`; `PromoCodes::Uses.settle(lesson, now: now)` is its last line |
+| #1356 | #1108, #1158 | `payments/sync.rb` | their part-payment block, then `LeftOverPayment::ONLY_HELD unless owed` |
+
+## What git doesn't show, C to I
+
+Git joins these without a word, and the result is wrong.
+1. **#1135 with the five (money):** `earned_refunds` in place of `card_refunds` also in `decide.rb` (`settle_by_hand`) and `to_stand_in_for`. Without it the sum is S$10 out when a distance charge went back. Two tests in `disagreements/money_test.rb`.
+2. **#1158 with #1180 (money):** `PlaceMoneyBack.give_back` must not send money back while its payer owes for that place (`owed?`).
+3. **#1257 with the five (money):** a payment HiCoach refunded for a bank's enquiry leaves the hour given back in the student's hands: money and credit both. `takes_all?` also counts `refunded_cents`, and `record_refund` calls `CreditGivenBack.settle`. New words: "HiCoach refunded the S$80 you paid", and for the coach's waiver. Test in `credit_given_back_test.rb`.
+4. **#1303 with #1559:** `StaffWork.unpaid_count` adds `GroupClasses::WasHeld.to_ask(...)`.
+5. **#1559 with main:** two jobs run at minute 39. Disputes move to minute 33 (`recurring.yml`, two places).
+6. **#1623 with the five:** `SendRefund#lesson` is `@refund.disagreement&.lesson || @refund.lesson`, else the notice can't name the lesson.
+7. **#1550 with #1571:** `account_mailer` says `to_shut_account? = false`.
+8. **#1547 with #1588:** `Admin::DataCopy::EARNED` needs "refund_made_up", else the page of the copy fails for that coach.
+9. **#1547 with #1573 and #1135 (money):** what the coach gave back is counted once, in `Chargeback.coach_gave_back`: earned refunds unless HiCoach paid them, and what was given back by hand. What HiCoach made up is never more than that. Both `beyond_coach` and `left_to_take` use it.
+10. **#1544 with main:** the Settings page is longer than `small_phone_test.dart` allows (14000 in place of 9000).
+11. Tests that meet another answer: `late_cancel_test` (`min_students` 1, for #1303), `other_parent_test`, `answered_test` (a moved lesson has an email of its own), `account_switches_test` (8 rows), `admin/disagreements_test` and `admin/group_classes_test` (#1158).
