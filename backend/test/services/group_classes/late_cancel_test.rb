@@ -292,6 +292,14 @@ class GroupClasses::LateCancelTest < ActiveSupport::TestCase
 
       travel_to(late) { StudentHolidays::Set.new(coach.user, **coach_holiday(:chloe, at: late)).call }
       assert_equal 5000, place_of(group_class, :chloe).late_charge_cents
+      set = StudentHoliday.find_by!(learner: learners(:chloe), starts_on: Date.new(2026, 12, 16))
+      stays = "Chloe's place in Beginners' clinic on Wed 16 Dec, 8:00 am stays given up."
+      { coach.user => [ Coach::StudentHolidayChangeReview, :rejoin_lines, "#{stays} Lisa still pays S$50 for it." ],
+        users(:lisa) => [ Student::HolidayChangeReview, :rejoins, "#{stays} You still pay S$50 for it. You can join the class again while there's a place." ] }.each do |who, (review, lines, words)|
+        change = StudentHolidays::Change.new(set, by: who, now: late)
+        asked = who == users(:lisa) ? review.new(change, who, now: late) : review.new(change, now: late)
+        assert_equal [ words ], asked.public_send(lines).map { _1.respond_to?(:line) ? _1.line : _1 }
+      end
       assert_equal [ 5000 ], told(:lisa, "class_late_charge").map { _1.data["amount_cents"] }
       assert_nil Coach::SentAgain.new(coach).student_holiday(learners(:chloe), starts_on: Date.new(2026, 12, 16), ends_on: Date.new(2026, 12, 17), waive: true, now: late),
                  "asking for the same with the charges waived is something else"
