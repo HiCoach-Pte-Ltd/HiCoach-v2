@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart'
         DecorationPosition,
         FilledButton,
         OutlinedButton,
+        Scrollable,
         Size,
         SnackBar,
         TextField,
@@ -552,7 +553,11 @@ void main() {
         },
       );
       await open(t, app, Routes.setupHours);
-      await t.scrollUntilVisible(find.text('Use usual hours'), 200);
+      await t.scrollUntilVisible(
+        find.text('Use usual hours'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.text('Mon 1 Feb'), findsOneWidget);
       expect(find.text('9:00 am – 10:00 am'), findsOneWidget);
       await t.tap(find.text('Use usual hours'));

@@ -384,11 +384,11 @@ class _DaySheetState extends State<_DaySheet> {
       // Scrolls, so a day with many stretches still reaches its button on a
       // short screen.
       child: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(
+        padding: const EdgeInsets.fromLTRB(
           HiCoachShape.space20,
           HiCoachShape.space12,
           HiCoachShape.space20,
-          HiCoachShape.space16 + MediaQuery.viewInsetsOf(context).bottom,
+          HiCoachShape.space16,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
