@@ -63,10 +63,10 @@ class NoShowsTest < ActiveSupport::TestCase
 
   test "Lisa takes it back when Daniel comes late, and can report again" do
     report
-    NoShows::TakeBack.new(lesson, now: t("2026-12-12 11:14")).call
+    NoShows::TakeBack.new(lesson, by: users(:lisa), now: t("2026-12-12 11:14")).call
     assert_equal "withdrawn", lesson.reload.no_show_report.status
     assert_equal [ [ daniel, {} ] ], told("no_show_withdrawn")
-    NoShows::TakeBack.new(lesson, now: t("2026-12-12 11:15")).call
+    NoShows::TakeBack.new(lesson, by: users(:lisa), now: t("2026-12-12 11:15")).call
     assert_equal [ 1, t("2026-12-12 11:14") ], [ told("no_show_withdrawn").size, lesson.no_show_report.reload.answered_at ]
     assert_equal("not_waiting", refusal { answer(true) })
 

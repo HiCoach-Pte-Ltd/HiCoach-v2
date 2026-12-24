@@ -30,6 +30,7 @@ module Disagreements
       arrived = files.arrived!(@file_ids)
       CoachLock.with(@lesson.coach_profile) do
         @lesson.reload
+        Family.member!(@user, @lesson) if @side == "student"
         raise Requests::Refused.new("cant_disagree", Copy.refusal("cant_disagree")) unless Disagreements.writable?(@lesson, side: @side, now: Time.current)
         raise Requests::Refused.new("disagree_text", Copy.refusal("disagree_text")) unless @text.length.between?(1, Disagreement::MAX_LENGTH)
 

@@ -43,7 +43,7 @@ module Weather
     # The StudentWeatherReport.
     def call
       CoachLock.with(@lesson.coach_profile) do
-        @lesson.reload
+        Family.member!(@user, @lesson.reload)
         raise Requests::Refused.new("not_reportable", Copy.refusal("student_not_reportable")) unless self.class.open?(@lesson, now: @now)
 
         stopped_at = stop_time
