@@ -14,8 +14,10 @@ import '../../core/widgets/avatar.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/ink_band.dart';
 import '../../core/widgets/page_band.dart';
+import '../../core/widgets/page_foot.dart';
 import '../../core/widgets/page_list.dart';
 import '../../core/widgets/phone_back.dart';
+import '../../core/widgets/whole_text.dart';
 import 'student_models.dart';
 import 'student_move_screen.dart'
     show MoveDays, MoveFooter, MoveTimesDay, chosenTimes;
@@ -209,13 +211,13 @@ class _StudentSkippedWeekScreenState
             ),
           ),
           Expanded(
-            child: MediaQuery.removePadding(
-              context: context,
-              removeTop: true,
+            child: HcPageFoot(
+              foot: screen == null ? null : _foot(context, screen, live),
               // The band scrolls away with the rest, so large text keeps
               // room for the times.
-              child: HcPageList(
+              page: (end) => HcPageList(
                 padding: EdgeInsets.zero,
+                end: end,
                 children: [
                   _Band(screen: screen, onBack: _leave),
                   Padding(
@@ -242,29 +244,29 @@ class _StudentSkippedWeekScreenState
               ),
             ),
           ),
-          if (screen != null)
-            MoveFooter(
-              keepLabel: screen.backLabel,
-              button: screen.button ?? screen.messageLabel,
-              sending: _sending,
-              chosen: chosenTimes(
-                screen.days,
-                live,
-                suggested: screen.suggested,
-              ),
-              moneyLine: screen.amountFor(live)?.line,
-              onKeep: _sending ? null : _leave,
-              onSend: _sending
-                  ? null
-                  : screen.button != null
-                  ? (live.isEmpty ? null : () => _send(screen))
-                  : () => context.push(Routes.studentChat(screen.coachSlug)),
-              refusal: _refusal?.at == _At.send ? _refusal!.message : null,
-            ),
         ],
       ),
     );
   }
+
+  Widget _foot(
+    BuildContext context,
+    SkippedWeekScreen screen,
+    List<String> live,
+  ) => MoveFooter(
+    keepLabel: screen.backLabel,
+    button: screen.button ?? screen.messageLabel,
+    sending: _sending,
+    chosen: chosenTimes(screen.days, live, suggested: screen.suggested),
+    moneyLine: screen.amountFor(live)?.line,
+    onKeep: _sending ? null : _leave,
+    onSend: _sending
+        ? null
+        : screen.button != null
+        ? (live.isEmpty ? null : () => _send(screen))
+        : () => context.push(Routes.studentChat(screen.coachSlug)),
+    refusal: _refusal?.at == _At.send ? _refusal!.message : null,
+  );
 
   List<Widget> _body(
     BuildContext context,
@@ -358,7 +360,7 @@ class _Band extends StatelessWidget {
               children: [
                 Semantics(
                   header: true,
-                  child: Text(
+                  child: HcWholeWords(
                     screen.title,
                     style: HiCoachText.title2.copyWith(color: c.paper),
                   ),

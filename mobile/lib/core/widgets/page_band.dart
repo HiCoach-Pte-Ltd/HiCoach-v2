@@ -9,6 +9,7 @@ import '../layout/wide_layout.dart';
 import 'ink_band.dart';
 import 'leave_page_stub.dart'
     if (dart.library.js_interop) 'leave_page_web.dart';
+import 'page_foot.dart';
 import 'page_list.dart';
 import 'phone_back.dart';
 import 'whole_text.dart';
@@ -338,8 +339,8 @@ class HcBandButton extends StatelessWidget {
 
 /// A coach's page opened from another: the [band], then [children], which
 /// scroll away together, and [footer] (the page's main button) fixed at the
-/// bottom. [fill] takes the rest of the page instead of [children] while there
-/// is nothing to list yet.
+/// bottom while there is room ([HcPageFoot]). [fill] takes the rest of the page
+/// instead of [children] while there is nothing to list yet.
 class HcInnerPage extends StatelessWidget {
   const HcInnerPage({
     super.key,
@@ -361,8 +362,44 @@ class HcInnerPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final footer = switch (this.footer) {
+      final footer? => Padding(
+        padding: const EdgeInsets.fromLTRB(
+          HiCoachShape.space20,
+          HiCoachShape.space8,
+          HiCoachShape.space20,
+          HiCoachShape.space16,
+        ),
+        child: FocusTraversalGroup(
+          child: SizedBox(width: double.infinity, child: footer),
+        ),
+      ),
+      null => null,
+    };
+    return Scaffold(
+      backgroundColor: c.paper2,
+      body: Column(
+        children: [
+          const HcClockStrip(),
+          Expanded(
+            child: SafeArea(
+              top: false,
+              child: HcPageFoot(
+                // Tab goes through the page before the button under it, also
+                // when the page is longer than the window.
+                page: (end) => FocusTraversalGroup(child: _page(c, end)),
+                foot: footer,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _page(HiCoachColors c, Widget? end) {
     final onRefresh = this.onRefresh;
-    Widget body = CustomScrollView(
+    final page = CustomScrollView(
       physics: onRefresh == null ? null : const AlwaysScrollableScrollPhysics(),
       slivers: [
         SliverToBoxAdapter(child: band),
@@ -384,54 +421,15 @@ class HcInnerPage extends StatelessWidget {
               ),
             ),
           ),
+        if (end != null) SliverToBoxAdapter(child: end),
       ],
     );
-    if (onRefresh != null) {
-      body = RefreshIndicator(
-        color: c.emerald700,
-        backgroundColor: c.paper,
-        onRefresh: onRefresh,
-        child: body,
-      );
-    }
-    return Scaffold(
-      backgroundColor: c.paper2,
-      body: Column(
-        children: [
-          const HcClockStrip(),
-          Expanded(
-            child: SafeArea(
-              top: false,
-              child: MediaQuery.removePadding(
-                context: context,
-                removeTop: true,
-                child: Column(
-                  children: [
-                    // Tab goes through the page before the button under it,
-                    // also when the page is longer than the window.
-                    Expanded(child: FocusTraversalGroup(child: body)),
-                    if (footer case final footer?)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                          HiCoachShape.space20,
-                          HiCoachShape.space8,
-                          HiCoachShape.space20,
-                          HiCoachShape.space16,
-                        ),
-                        child: FocusTraversalGroup(
-                          child: SizedBox(
-                            width: double.infinity,
-                            child: footer,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
+    if (onRefresh == null) return page;
+    return RefreshIndicator(
+      color: c.emerald700,
+      backgroundColor: c.paper,
+      onRefresh: onRefresh,
+      child: page,
     );
   }
 }

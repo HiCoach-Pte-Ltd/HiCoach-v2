@@ -830,6 +830,7 @@ void main() {
           -200,
           scrollable: find.byType(Scrollable).first,
         );
+        await t.pumpAndSettle();
         expect(_time('Mon 14 Dec, 7:00 am').hitTestable(), findsOneWidget);
       });
     }

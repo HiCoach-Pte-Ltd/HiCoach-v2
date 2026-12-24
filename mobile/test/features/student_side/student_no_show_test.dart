@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/semantics.dart' show SemanticsNode;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/core/widgets/page_foot.dart';
 import 'package:hi_coach/features/student_side/student_models.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -563,23 +564,26 @@ void main() {
           );
           await _tap(t, _report);
           expect(t.takeException(), isNull);
-          expect(find.text(long), findsOneWidget);
-          expect(_report.hitTestable(), findsOne);
-          // The refusal scrolls inside 15% of the height; the screen keeps
-          // more than that to scroll in (at 320 wide the two buttons' words
-          // wrap, so less than a third is left).
-          final refusal = t.getSize(find.byType(Scrollable).last).height;
-          expect(refusal, lessThanOrEqualTo(size.height * 0.15));
+          // Brought into view as it comes, and whole.
+          final refusal = find.text(long);
+          expect(refusal, findsOneWidget);
+          expect(t.getRect(refusal).top, lessThan(size.height));
+          expect(t.getRect(refusal).bottom, greaterThan(0));
+          // The screen keeps at least half of the room to scroll in: the bar
+          // is at its end instead when it would take more.
           expect(
             t.getSize(find.byType(Scrollable).first).height,
-            greaterThan(refusal * 2),
+            greaterThanOrEqualTo(t.getSize(find.byType(HcPageFoot)).height / 2),
           );
+          await t.ensureVisible(_report);
+          await t.pumpAndSettle();
+          expect(_report.hitTestable(), findsOne);
           final last = find.text(
             (_example('no_show')['intro_lines'] as List).last as String,
           );
-          // Scrolled to the end, the last line ends in view (at 320 wide it
-          // is taller than the space, so it is read by scrolling).
-          await t.drag(find.byType(Scrollable).first, const Offset(0, -3000));
+          // Scrolled to, the last line ends in view (at 320 wide it is taller
+          // than the space, so it is read by scrolling).
+          await Scrollable.ensureVisible(t.element(last), alignment: 1);
           await t.pumpAndSettle();
           final body = t.getRect(find.byType(Scrollable).first);
           expect(t.getRect(last).bottom, lessThanOrEqualTo(body.bottom));

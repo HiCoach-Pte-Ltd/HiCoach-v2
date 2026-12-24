@@ -2639,6 +2639,12 @@ void main() {
       await _tap(t, find.widgetWithText(OutlinedButton, watch));
       expect(find.text(coachVideoFailed), findsOneWidget);
       expect(t.takeException(), isNull);
+      // At the largest an iPhone has, the way back is scrolled to.
+      t.platformDispatcher.textScaleFactorTestValue = 3.1;
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+      await _tap(t, find.widgetWithText(OutlinedButton, 'Back'));
+      expect(find.text(coachVideoFailed), findsNothing);
     });
   });
 
