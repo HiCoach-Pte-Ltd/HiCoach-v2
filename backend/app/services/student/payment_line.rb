@@ -39,7 +39,7 @@ module Student
       return [ (cancelled_words.upcase_first if cancelled?), refunded ].compact.join(". ") if all_credit_back?
 
       parts = monthly? ? [ "paid monthly" ] : [ *old_app&.downcase_first ].presence || short_parts
-      cost = [ (cancelled_words if cancelled?), parts.join(", ").presence ].compact.join(credit_minutes ? ". " : ", ").upcase_first
+      cost = [ (cancelled_words if cancelled? || missed_class?), parts.join(", ").presence ].compact.join(credit_minutes ? ". " : ", ").upcase_first
       [ cost.presence, refunded ].compact.join(". ").presence
     end
 
@@ -59,6 +59,8 @@ module Student
 
     # "cancelled", or what cancelled it when no one did: "Daniel didn't show up", "your payment couldn't be held".
     def cancelled_words
+      return "#{coach_name} didn't show up" if missed_class?
+
       case (@subject.cancellation&.reason if lesson?)
       when "coach_no_show" then "#{coach_name} didn't show up"
       when "failed_hold", "series_cancelled" then not_the_card || "#{yours? ? 'your' : "#{payer_name}'s"} payment couldn't be held"
@@ -73,6 +75,7 @@ module Student
       end
     end
 
+    def missed_class? = !lesson? && @subject.missed_by_coach?
     def monthly? = !lesson? && @subject.monthly
     # A lesson paid with credit in the old app says the credit, like any other (Joshua, 23 Dec 2026).
     def old_app = (Copy.old_app_paid(@subject) if lesson? && !@subject.reserved_credit_minutes.positive?)
@@ -80,7 +83,7 @@ module Student
     def short_parts
       parts = [ (used? ? credit_used : Copy.credits(credit_minutes) if credit_minutes), *short_card, to_charge ].compact
       return parts if parts.any?
-      return [ "nothing charged" ] if !lesson? && @subject.missed_by_coach?
+      return [ "nothing charged" ] if missed_class?
       return [] unless to_pay?
 
       if free? then [ "free" ]

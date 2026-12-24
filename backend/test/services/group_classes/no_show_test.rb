@@ -47,6 +47,9 @@ class GroupClasses::NoShowTest < ActiveSupport::TestCase
       missed = "Daniel didn't show up for Beginners' clinic on Wed 16 Dec, 8:00 am, so nothing is charged for"
       assert_equal [ [ lisa, "#{missed} Chloe's place." ], [ users(:marcus), "#{missed} your place." ], [ users(:priya), "#{missed} your place." ] ].to_set,
                    words("no_show_accepted").to_set
+      # Marcus and Priya reported nothing, so theirs doesn't speak of a report.
+      titles = Notification.where(kind: "no_show_accepted").to_h { [ _1.user, _1.title ] }
+      assert_equal({ lisa => "No-show report accepted", users(:marcus) => "Daniel didn't show up", users(:priya) => "Daniel didn't show up" }, titles)
 
       run_job(at("09:00"))
       assert_empty charged
@@ -269,8 +272,10 @@ class GroupClasses::NoShowTest < ActiveSupport::TestCase
       run_job(at("09:15"))
       assert_empty charged
       assert_empty UnpaidCharge.where(group_class_place: @class.places)
-      assert_equal "Nothing charged", Student::PaymentLine.new(late.reload, users(:priya)).short.delete_prefix("Cancelled, ").upcase_first
+      assert_equal "Daniel didn't show up, nothing charged", Student::PaymentLine.new(late.reload, users(:priya)).short
       assert_equal [ "Priya cancelled late, but nobody pays for this class." ], GroupClasses::Details.call(@class.reload, now: at("09:20"))[:late_cancels].map { _1[:line] }
+      page = GroupClasses::Page.new(@class, users(:priya), now: at("09:20"))
+      assert_equal [ "Daniel didn't show up", nil, [ "Daniel didn't show up, so nothing is charged for your place." ] ], [ page.title, page.intro, page.late_lines ]
     end
   end
 
@@ -311,14 +316,21 @@ class GroupClasses::NoShowTest < ActiveSupport::TestCase
     end
   end
 
-  test "siblings: each child's place has its own button, and one report is enough" do
+  test "siblings: each child's place has its own button until one report waits, which is enough" do
     with_payments do
       everyone_joins
       travel_to(now) { GroupClasses::Join.new(@class, lisa, now: now, child_names: [ "Ethan" ], child_birth_years: [ "2016" ]).call }
+      page = ->(clock) { GroupClasses::Page.new(@class.reload, lisa, now: at(clock)) }
+      both = [ "My coach didn't show up for Chloe", "My coach didn't show up for Ethan" ]
+      assert_equal both, page.("08:11").no_show_buttons.map(&:label).sort
       report
-      page = GroupClasses::Page.new(@class.reload, lisa, now: at("08:13"))
-      assert_equal [ "My coach didn't show up for Ethan" ], page.no_show_buttons.map(&:label)
-      assert_equal [ "Take back Chloe's report" ], page.no_show_take_backs.map(&:label)
+      assert_empty page.("08:13").no_show_buttons
+      assert_equal [ "Take back Chloe's report" ], page.("08:13").no_show_take_backs.map(&:label)
+      assert_equal [ "You reported that Daniel didn't show up for Chloe. Daniel can answer until midnight. If Daniel doesn't, nobody pays for this class." ],
+                   page.("08:13").no_show_lines
+      travel_to(at("08:14")) { NoShows::TakeBack.new(place, by: lisa, now: at("08:14")).call }
+      assert_equal both, page.("08:14").no_show_buttons.map(&:label).sort
+      report(clock: "08:15")
       answer(true)
       page = GroupClasses::Page.new(@class.reload, lisa, now: at("08:21"))
       assert_empty page.no_show_buttons
