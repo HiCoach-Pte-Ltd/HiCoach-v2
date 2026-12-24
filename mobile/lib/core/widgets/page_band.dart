@@ -147,19 +147,17 @@ class _BackButton extends StatelessWidget {
 
 /// A tab's screen, which has no Back of its own. Opened over another screen, as
 /// from the list of notices, it gets Back in a row above it; as a tab it is
-/// shown as it is. [dark] says its top is the dark area, which the row then
-/// joins on a phone.
+/// shown as it is. Its top is the dark area, which the row joins on a phone.
 class HcTabPage extends StatelessWidget {
-  const HcTabPage({super.key, this.dark = true, required this.child});
+  const HcTabPage({super.key, required this.child});
 
-  final bool dark;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
     if (!(ModalRoute.canPopOf(context) ?? false)) return child;
     final c = context.colors;
-    final dark = this.dark && HcPageBand.darkOf(context);
+    final dark = HcPageBand.darkOf(context);
     final side = HcLayout.wideOf(context)
         ? HiCoachShape.space32
         : HiCoachShape.space20;

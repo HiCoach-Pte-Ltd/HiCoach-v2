@@ -12,6 +12,7 @@ import '../../core/calendar/phone_calendar.dart' show phoneCalendarProvider;
 import '../../core/help_pages.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/milestone_row.dart';
+import '../../core/widgets/page_band.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/sign_out_button.dart';
 import '../../core/widgets/tab_bar.dart';
@@ -24,45 +25,6 @@ import 'student_providers.dart';
 
 // Messages and Account, the last two tabs of a student or parent
 // (docs/requirements.md, "Student screens in the phone app").
-
-/// A screen's name, with a line under it when there is one.
-class _Title extends StatelessWidget {
-  const _Title(this.title, {this.sub});
-
-  final String title;
-  final String? sub;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final sub = this.sub;
-    return SafeArea(
-      bottom: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          HiCoachShape.space20,
-          HiCoachShape.space20,
-          HiCoachShape.space20,
-          0,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Semantics(
-              header: true,
-              child: Text(
-                title,
-                style: HiCoachText.title1.copyWith(color: c.ink),
-              ),
-            ),
-            if (sub != null)
-              Text(sub, style: HiCoachText.bodyText.copyWith(color: c.grey)),
-          ],
-        ),
-      ),
-    );
-  }
-}
 
 /// The Messages tab (design/student, Messages; spec, "The student's chat in
 /// the app"): the person's chats, the latest first, each with the coach's
@@ -91,7 +53,7 @@ class StudentMessagesScreen extends ConsumerWidget {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const _Title('Messages'),
+          const HcTabBand(title: 'Messages'),
           Expanded(
             child: StudentList(
               onRefresh: () => ref.refresh(studentChatListProvider.future),
@@ -168,7 +130,7 @@ class StudentAccountScreen extends ConsumerWidget {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _Title('Account', sub: account?.name ?? user?.name),
+          HcTabBand(title: 'Account', about: account?.name ?? user?.name),
           Expanded(
             child: StudentList(
               onRefresh: () {
