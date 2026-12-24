@@ -9,6 +9,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
+import '../../core/layout/wide_layout.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/label_and_value.dart';
 import '../../core/widgets/left_early.dart';
@@ -646,7 +647,10 @@ class _RateRow extends StatelessWidget {
           style: HiCoachText.bodyStrong.copyWith(color: c.ink),
         ),
         value: Column(
-          crossAxisAlignment: CrossAxisAlignment.end,
+          // With large text it goes under the label, in line with it.
+          crossAxisAlignment: HcLayout.largeTextOf(context)
+              ? CrossAxisAlignment.start
+              : CrossAxisAlignment.end,
           spacing: 2,
           children: [
             Text(

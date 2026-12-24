@@ -127,8 +127,12 @@ module GroupClasses
     # Someone of theirs is in this class, so whoever joins now is someone else.
     def in_it? = state == :joined && !away?
 
-    # The coach didn't show up, by this account's report or another student's.
-    def missed? = state == :joined && my_places.any? && @group_class.starts_at <= @now && @group_class.missed_by_coach?
+    # The coach didn't show up, by this account's report or another student's. Also for a place given up late, which
+    # would have been paid for.
+    def missed?
+      had_place = state == :joined ? my_places.any? : state == :started && late_places.any?
+      had_place && @group_class.starts_at <= @now && @group_class.missed_by_coach?
+    end
 
     # What each of its places cost, as History says it: "S$50 charged to your card.", or for a child
     # "Mira: S$50 charged to your card." Then why the price is for more students than were in it. Not a place the
@@ -247,10 +251,13 @@ module GroupClasses
     def no_show_lines = my_places.filter_map { NoShowWords.about(_1).student_line(@user) }
 
     # A button about one of this account's places: reporting that the coach didn't show up (from 10 minutes into the
-    # class until it ends), and taking that report back while the coach hasn't answered. path: hicoach.app's.
+    # class until it ends), and taking that report back while the coach hasn't answered. path: hicoach.app's. While one
+    # child's report waits there is no button for the other: one report is enough for the whole class.
     PlaceButton = Data.define(:learner_id, :label, :path)
 
     def no_show_buttons
+      return [] if no_show_take_backs.any?
+
       my_places.select { NoShows::Report.open?(_1, now: @now) }.map do |place|
         PlaceButton.new(learner_id: place.learner_id, path: "/home/classes/#{place.id}/no-show",
                         label: my_places.one? ? Student::LessonPage::NO_SHOW_LABEL : "My coach didn't show up for #{own?(place) ? 'me' : Copy.first_name(place.learner.name)}")

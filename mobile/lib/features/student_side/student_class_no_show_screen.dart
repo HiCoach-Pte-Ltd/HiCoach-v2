@@ -9,8 +9,8 @@ import 'student_page.dart';
 import 'student_providers.dart';
 import 'student_report_page.dart';
 
-/// Reporting that the coach of class [id] didn't show up, for [learnerId]'s
-/// place alone (spec, "Reporting a group class"), from the class's "My coach
+/// Reporting that the coach of class [id] didn't show up, from [learnerId]'s
+/// place (spec, "Reporting a group class"), from the class's "My coach
 /// didn't show up": a lesson's screen, with the class's words from the API.
 /// Once sent, the API's notice is said and the class's page shows how the
 /// report stands and the button that takes it back.
