@@ -22,7 +22,7 @@ for him.
 ## Start here: what needs your answer
 
 **Answered on 24 Dec 2026.** In the morning Joshua wrote "Yes to p26 and start the test build. All as recommended." At 12:04 pm he wrote "Put them all in". Together
-they settle every question that had a recommendation, except the 79 under "Still yours to answer". Each answer is listed under "Already answered by Joshua". His second message
+they settle every question that had a recommendation, except the 80 under "Still yours to answer". Each answer is listed under "Already answered by Joshua". His second message
 also covers the two repairs of the website (#1362 and #1354, both live) and the finished changes that waited for one yes: #1108, #1180, #1109, #1277, #1099,
 #1141, #1142, #1327, #1236, #1471, #1465 and #1581.
 
@@ -40,7 +40,7 @@ M173 (#1572), M175 (#1561), M177 (#1573), M178 (#1555), M179 (#1318), M181 (#156
 Q48 (#1737), Q49 (#1530), Q51 (#1528), Q52 (#1625), Q54 (#1554), Q55 (#1632), Q59 (#1527), Q60 (#1595), Q65 (#1575), Q66 (#1568), Q67 (#1585), Q68
 (#1623). Every change that was written after your answers is in.
 
-**Written, and waiting for your answer:** M232 (#1613), M234 (#1785), M235 (#1695), M236 (#1703), M237 (#1708), M239 (#1725), P49 (#1596), P53
+**Written, and waiting for your answer:** M232 (#1613), M234 (#1785), M235 (#1695), M236 (#1703), M237 (#1708), M239 (#1725), M239 (second part) (#1853), P49 (#1596), P53
 (#1565), P54 (#1550), Q15 (#1538), Q20 (#1558), Q27 (second part) (#1729), Q58 (#1537), Q72 (#1662), Q72 (#1693), Q74 (#1624), Q78 (#1665), Q79
 (#1658), Q81 (#1681), M241 (#1735), M242 (#1781), Q83 (#1730), Q85 (#1718), S107 (#1571), D79 to D82 (#1679).
 
@@ -49,10 +49,10 @@ An answered question that isn't in the first list has nothing to build, isn't bu
 **The easiest way to answer the rest: tap.** The same questions, each with its answers and an example, are on the page "HiCoach decisions explained", among
 your artifacts in Claude. Tap an answer to each, press "Copy my answers" and paste that into the chat. Only you can open it.
 
-- "All as recommended" now covers the 76 below that have a recommendation, and nothing else. On the page it also covers the words of texts 1 to 14. These have none, because they are facts only you know: Q3, Q33 and P41.
+- "All as recommended" now covers the 77 below that have a recommendation, and nothing else. On the page it also covers the words of texts 1 to 14. These have none, because they are facts only you know: Q3, Q33 and P41.
 - Only you can do these: Q33, P41, the email test, Q3, Live 4, Live 5, Q75, Q76, Q71 and "First morning".
 - These need a few words of yours as well: P53 and P54 (which proof staff ask for), Live 5, Q45 and "First morning" (names), and Q15 (what HiCoach may pay for students in a month).
-- New since the last list: M242 to M244, M246, M247, M250, P57, Q87 to Q92, D91 to D99, the second question about M114, M142 and Q38, and "First morning".
+- New since the last list: M242 to M244, M246, M247, M250, M251, P57, Q87 to Q92, D91 to D99, the second question about M114, M142 and Q38, and "First morning".
   M245 is part of M250 and M249 part of M246. M248 is solved by M227 (#1818).
 - Not counted: D100, nine small things that can wait, and older small questions in `docs/roadmap.md`, "Questions for Joshua". Each is built the careful way until you say otherwise.
 
@@ -107,6 +107,7 @@ them. D14, Live 6 and M123 have nothing left to decide. The four below are still
 | M241 | She buys a package, and her booked lessons already use all of it. Should "Renew automatically" start on or off for her? | Off for her |
 | M239 | You had stopped the cards, and a lesson went ahead without one. Does the student owe it? | Yes, she owes S$80 |
 | M239 (second part) | And does a student owe a lesson that was cancelled late in such a stop? | Yes, he owes S$80 |
+| M251 | And a lesson that the coach called off for the weather in such a stop: does the student owe it? | Yes, S$80, and the hour of credit waits until it is paid |
 | M247 | The cards were stopped over a lesson's deadline, and afterwards her bank wants to ask her. How long does she get? | Until 12 hours before the lesson |
 | M240 | S$80 was taken by a fault, and the lesson is then cancelled free because the coach didn't come. Where does the money go? | Back to her card |
 | M240 (second part) | And if the coach then shows that he was there: does the S$80 that was already taken pay for the lesson? | Yes, it pays for the lesson |
@@ -1458,7 +1459,14 @@ All of these are merged, except where it says "not merged yet".
   - HiCoach pays Daniel S$76.12, and Lisa pays nothing.
   Recommended: she owes it, because she had the lesson. Written (#1725). Credit pays first, as always.
   Second part: a student with no card cancels late in such a stop. Does he owe the lesson, as on any other day? Recommended: yes, for the same reason. Until you answer, nothing is owed and staff
-  get an email about it.
+  get an email about it. Written (#1853), on top of the first part. A place in a class is owed already today, whatever you answer.
+- **M251. A lesson called off for the weather while you had stopped the cards.** Lisa has no card and a booked S$80 lesson with Daniel. In the day and a half without cards Daniel calls it off for rain.
+  On any other day she is charged S$80 and gets an hour of credit back (requirements, "Charging and credits"). In such a stop nothing is charged or owed today, and she still gets the hour: a free lesson. Daniel earns
+  nothing for the one that was called off, and staff get an email.
+  - She owes S$80 once the cards are on again, and the hour of credit waits until it is paid, as for every lesson that isn't paid yet.
+  - She owes nothing, and gets no hour.
+  - As today: she owes nothing and gets the hour.
+  Recommended: she owes it, as on any other day. Rare. Not built.
 - **M240. S$80 taken by a fault for a lesson that is then cancelled free.** Lisa reports that Daniel didn't come, and he doesn't answer, so the lesson is cancelled free. But Airwallex's answer got lost before that, and
   it did take her S$80.
   - Back to her card.
