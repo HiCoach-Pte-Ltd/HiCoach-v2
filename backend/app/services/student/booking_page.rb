@@ -503,7 +503,8 @@ module Student
 
     def other_plans_line(book)
       asked = book.asked if @user
-      OtherPlans.new(@user, book.known_learner, @coach, asked.runs).line if asked
+      learner = book.known_learner || (Learner.new(user: @user, name: @user.name) if book.for_self?) if asked
+      OtherPlans.new(@user, learner, @coach, asked.runs).line if asked
     end
 
     def renewal_line(book)

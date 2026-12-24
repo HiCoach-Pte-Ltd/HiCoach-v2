@@ -26,7 +26,7 @@ module Web
 
     # POST /home/lessons/:id/no-show/take_back
     def take_back
-      ::NoShows::TakeBack.new(@lesson, now: Time.current).call
+      ::NoShows::TakeBack.new(@lesson, by: current_user, now: Time.current).call
       back_to_lesson ::Student::NoShowPage::TAKEN_BACK_NOTICE
     rescue Requests::Refused => e
       back_to_lesson e.message, :error
