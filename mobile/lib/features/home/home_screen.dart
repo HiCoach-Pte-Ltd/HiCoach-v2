@@ -1456,9 +1456,10 @@ class _MoneyBand extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.center,
                 gap: HiCoachShape.space8,
                 first: Padding(
-                  padding: EdgeInsets.only(
-                    top: large ? HiCoachShape.space12 : 0,
-                  ),
+                  // Three lines on a small phone stay clear of the edge.
+                  padding: large
+                      ? const EdgeInsets.only(top: HiCoachShape.space12)
+                      : const EdgeInsets.symmetric(vertical: 6),
                   child: Text(
                     _withdrawLine,
                     style: HiCoachText.caption.copyWith(color: c.greyOnDark),
