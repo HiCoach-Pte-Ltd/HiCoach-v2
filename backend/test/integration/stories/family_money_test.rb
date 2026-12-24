@@ -61,6 +61,7 @@ class FamilyMoneyStoryTest < ActionDispatch::IntegrationTest
     @lessons = {}
     @costs = {}
     @credit = {}
+    @why_none = {}
     @packages = Hash.new(0)
     @disputed = {}
     @read = []
@@ -260,6 +261,7 @@ class FamilyMoneyStoryTest < ActionDispatch::IntegrationTest
       disputed renewed, "REQUIRES_RESPONSE", 37_500
       @packages[2027] -= 37_500
       @credit.delete("Daniel Reyes")
+      @why_none["Daniel Reyes"] = "Your 5 h of unused credit can't be booked: your bank took back the payment for the package."
       everyone_reads spent: 47_000
       disputed renewed, "LOST", 37_500
       everyone_reads spent: 47_000
@@ -367,7 +369,8 @@ class FamilyMoneyStoryTest < ActionDispatch::IntegrationTest
     card = app_reads("card")
     assert_equal [ owed ].compact, card.dig("owed", "lines").to_a.map { _1["line"] }, "Your card"
     lines = app_reads("packages")["coaches"].to_h { [ _1["name"], _1["credit_lines"].first ] }.compact
-    assert_equal @credit, lines.transform_values { _1[/\A(.*?) of credit/, 1] }, "Your packages"
+    why, lines = lines.partition { |_, line| line.include?("your bank took back") }.map(&:to_h)
+    assert_equal [ @credit, @why_none ], [ lines.transform_values { _1[/\A(.*?) of credit/, 1] }, why ], "Your packages"
     details = @costs.keys.grep(Symbol).to_h { |name| [ name, app_reads("lessons/#{@lessons[name]}")["rows"].find { _1["label"] == "Payment" }&.fetch("value") ] }
     assert_equal @costs.slice(*details.keys).transform_values(&:second), details, "each lesson's page"
     the_web_reads(history, lines, details, owed)

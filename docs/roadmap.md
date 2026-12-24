@@ -221,8 +221,6 @@ Each line was held against the code on 24 Dec 2026.
 - A push whose job runs late can tell of something already answered. Jobs normally run within seconds.
 - A weekly lesson or class of a switched-off account that can't be closed stays open until a developer mends it. HiCoach tries
   again every minute, and no card is held or charged for it.
-- On a package whose payment the bank took back: the coach's card for a booked lesson still counts all of it ("2 of 10 hours done"),
-  and the student's Packages screen says "No credit left to book with" and not why. The notice and "Your card" do say why.
 - Nothing in the admin panel pays back or ends one student's unused credit: a question below. Money for a class place can't be given
   back there once the 48 hours are over, as a lesson's can.
 - Two findings of the student pages' design audit are matters of taste and wait for Joshua: 18 and 21
