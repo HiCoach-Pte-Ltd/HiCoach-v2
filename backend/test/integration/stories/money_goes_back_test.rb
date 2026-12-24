@@ -300,6 +300,7 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
       note = "S$50 (S$40 of it off the coach's wallet; the coach had given back S$40 for a refund that didn't go through: don't send it again. " \
              "S$30 of it is still the student's, so settle that by hand"
       assert_equal "#{note} once the dispute is over)", staff_read_of_dispute("Open disputes")
+      assert_equal "HiCoach looked into it. S$40 couldn't be sent back to your card.", student_lesson.dig("disagreement", "line"), "some is still theirs"
       dispute(LOST, 5000)
       assert_equal "#{note})", staff_read_of_dispute
       assert_equal fee + 3000, hicoach_keeps(@airwallex)
@@ -319,9 +320,16 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
       assert_equal [ why, false ], staff_read_of_refund
       assert_equal why, assert_raises(Admin::Refused) { Payments::SendRefund.again!(CardRefund.sole, by: @staff) }.message
       assert_equal "S$80 charged to your card, S$40 couldn't be sent back, S$80 taken back by the bank", student_payment
+      given = "Your bank gave you back the S$80 you paid, so the S$40 isn't sent as well."
+      assert_equal "HiCoach looked into it. #{given}", student_lesson.dig("disagreement", "line")
+      other = Disagreements::Page.new(Lesson.find(CardRefund.sole.lesson.id), side: "student", viewer: users(:lisa), now: Time.current).line
+      assert_equal "HiCoach looked into it. Sarah's bank gave them back the S$80 they paid, so the S$40 isn't sent as well.", other, "the other parent"
+      told = Notification.where(kind: "refund_failed").sole
+      assert_equal "Your lesson on Thu 17 Dec, 10:00 am: #{given}", told.body
       books_agree(t("2026-12-17 14:00"))
 
       dispute(WON)
+      assert_equal "HiCoach looked into it. S$40 couldn't be sent back to your card.", student_lesson.dig("disagreement", "line")
       assert_equal [ nil, true ], staff_read_of_refund
       Payments::SendRefund.again!(CardRefund.sole, by: @staff)
       CardRefundsJob.perform_now
@@ -1220,7 +1228,7 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
       Payouts::Sync.new(Payout.last, now: Time.current).call
       dispute(LOST)
       wallet = books_agree(t("2026-12-20 12:00"))
-      assert_equal [ -PRICE, "You owe S$80 for a payment that went back to a student. It comes off your next earnings, and you can withdraw again once it's cleared." ],
+      assert_equal [ -PRICE, "You owe S$80 for a payment a student gets back. It comes off your next earnings, and you can withdraw again once it's cleared." ],
                    wallet.values_at("available_cents", "owed_line")
       assert_raises(Requests::Refused) { Coach::Withdraw.new(coach, now: Time.current).call }
 
@@ -1256,7 +1264,7 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
       dispute(TAKEN, 4000)
       fail_payout
       assert_includes notices, "S$76.12 to your DBS / POSB account ending 4321 couldn't be paid: check your bank account, and HiCoach will send it again, " \
-                               "less S$40 for a payment that went back."
+                               "less S$40 for a payment a student gets back."
       books_agree(t("2026-12-20 12:00"))
       send_payouts(t("2026-12-20 13:00"))
       assert_equal fee_taken - 4000, @airwallex.payouts.values.last[:amount_cents]
@@ -1269,7 +1277,7 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
       withdraw_and_send
       dispute(TAKEN)
       fail_payout
-      assert_includes notices, "S$76.12 to your DBS / POSB account ending 4321 couldn't be paid. It isn't sent again, because it covers a payment that went back to a student."
+      assert_includes notices, "S$76.12 to your DBS / POSB account ending 4321 couldn't be paid. It isn't sent again, because it covers a payment a student gets back."
       assert_equal [ fee_taken - PRICE, [] ], books_agree(t("2026-12-20 12:00")).values_at("available_cents", "withdrawals")
       assert_raises(Admin::Refused) { send_payouts(t("2026-12-20 13:00")) }
       assert_equal 1, @airwallex.payouts.size

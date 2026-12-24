@@ -306,7 +306,7 @@ module Disagreements
       decide("refunded-60")
       assert_equal [ 26_811, 0 ], [ asked.reload.amount_cents, Coach::Wallet.available_cents(daniel, Time.current) ]
       assert_equal "HiCoach looked into it. S$134.05 goes back to Sarah's card and comes off your wallet.", line("coach")
-      assert_equal "Given back, Sarah Koh", Coach::Wallet.new(daniel, now: Time.current).call[:earnings].find { _1[:amount_cents] == -13_405 }[:title]
+      assert_equal "HiCoach's decision, Sarah Koh", Coach::Wallet.new(daniel, now: Time.current).call[:earnings].find { _1[:amount_cents] == -13_405 }[:title]
     end
 
     # Half an hour from the package, and half on a card that was refused: Sarah owes S$40.
