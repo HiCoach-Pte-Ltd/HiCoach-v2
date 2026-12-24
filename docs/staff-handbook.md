@@ -733,9 +733,17 @@ coaches" on that parent's page names the others, after "Also a parent".
 |---|---|
 | "The other parent cancelled my lesson" | Each parent of a child may cancel or move every lesson of that child. The lesson's History says who did it. The one who booked it pays, also for a late cancellation by the other. |
 | "Take the other parent off my child" | The parent who sent the "Add another parent" link can do it: Account, "Your children", "Remove ... as a parent". Lessons the removed parent booked stay theirs, and they still see them. |
-| The same, from the parent who joined with the link | They can't, and you have no button for it. Tell Joshua (P53). |
-| "I want to leave this child" | Account, "Your children", "Remove". Not while they pay for a lesson or class of that child, also one that is over: then tell Joshua (P53). |
+| The same, from the parent who joined with the link | They can't do it themselves. Once P53 is live (waits for Joshua's yes) you can, on the parent's page: under the child, "Remove this parent", with a reason. Only the parent link goes; lessons they booked stay theirs, and they are told. Until then, tell Joshua. |
+| "I want to leave this child" | Account, "Your children", "Remove". Once P53 is live (waits for Joshua's yes) this works as soon as they pay for nothing of that child's still to come, even if they paid for lessons that are over or have unused credit; a lesson still ahead, a weekly lesson or a class place still holds them. While anything still to come holds them, tell Joshua. |
 | "Where and when is the lesson?" | Don't tell them, also when they say it is their child. A parent who is linked to the child sees it in the app. What you may say to anybody else isn't settled (Q15). |
+
+**When you remove a parent (P53, waits for Joshua's yes).** The removed parent is told at once, so tell the person asking before you do it.
+The form on a page removes the *other* parent of that child, not the person whose page you are on. "Lessons stay theirs" means they go on
+seeing the day, time and place of everything still to come, a weekly lesson too; if that is a danger, the other parent can cancel it and book
+again. Someone who joined through the removed parent's link stays a parent and still sees everything, so look under "Also a parent" who
+else is one and take them off too if you must. A child must keep at least one
+parent who can still sign in, so you can't take off the last one, or one whose only co-parent has closed or been switched off. What proof to
+ask for first waits for Joshua.
 
 **Don't take a side,** and don't tell one parent what the other booked, wrote or asked. Don't switch an account off for it: that cancels the
 child's lessons with every coach. A court order, a threat, or a child who may be in danger: call Joshua at once.

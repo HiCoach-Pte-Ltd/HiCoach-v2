@@ -1181,6 +1181,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_121500) do
     t.index ["used_by_id"], name: "index_parent_invites_on_used_by_id"
   end
 
+  create_table "parent_removals", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "learner_id", null: false
+    t.uuid "parent_id", null: false
+    t.uuid "staff_id", null: false
+    t.text "note", null: false
+    t.datetime "created_at", null: false
+    t.index ["learner_id"], name: "index_parent_removals_on_learner_id"
+    t.index ["parent_id"], name: "index_parent_removals_on_parent_id"
+    t.index ["staff_id"], name: "index_parent_removals_on_staff_id"
+  end
+
   create_table "pauses", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.text "reason", null: false
     t.boolean "sign_in_shut", default: false, null: false
