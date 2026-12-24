@@ -170,6 +170,12 @@ module Payments
                   respond_by: time(answer["due_at"]))
     end
 
+    # shortcut: one page, of the most Airwallex gives. Read the next ones when 1,000 disputes can change in 90 days.
+    def disputes_changed_since(time)
+      found = get("/api/v1/pa/payment_disputes?from_updated_at=#{time.utc.iso8601}&size=1000")
+      Array(found.is_a?(Hash) ? found["items"] : nil).filter_map { _1["id"] }
+    end
+
     # Saves a coach's Singapore bank account with Airwallex as someone to pay out to, by instant
     # transfer (FAST) in Singapore dollars. The account number goes to Airwallex and is kept nowhere
     # in HiCoach. Airwallex asks for a person's first and last name as well as the name on the

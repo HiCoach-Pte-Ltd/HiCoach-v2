@@ -27,6 +27,7 @@
 #   find_refund(intent_id, request_id) -> Refund or nil: the one made for a request whose answer was lost
 #   refunds_of(intent_id)      -> RefundMade for each refund of a payment that Airwallex lists
 #   dispute(id)                -> Dispute: a student's dispute of a charge with their bank
+#   disputes_changed_since(time) -> the ids of the disputes that Airwallex says changed since then
 #   create_recipient(swift_code:, account_number:, account_name:)
 #                              -> Airwallex's id for a coach's bank account, saved there to pay out to.
 #                                 Raises BankAccountRefused when Airwallex won't take the details.

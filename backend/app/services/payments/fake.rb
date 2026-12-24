@@ -98,6 +98,12 @@ module Payments
                                   currency: currency, reason: reason, respond_by: respond_by)
     end
 
+    # No dispute here has a time: all of them count as changed since.
+    def disputes_changed_since(_time)
+      check!
+      @disputes.keys
+    end
+
     def dispute(id)
       check!
       @disputes.fetch(id) { raise Unavailable, "no such dispute" }

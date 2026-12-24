@@ -105,6 +105,8 @@ module Coach
         Money.new(state: :open, note: @lesson.lost_hold.waiting? ? :hold_lost : :teaching_unheld)
       elsif records.any? { _1.status == "needs_action" }
         Money.new(state: :open, note: :needs_approval, at: deadline)
+      elsif records.any? { _1.status == "failed" } && Payments::CardGrace.moved_card_failed?(@lesson)
+        Money.new(state: :open, note: :declined_for_now, at: deadline)
       elsif Payments::PlaceHold.due?(@lesson, @now)
         Money.new(state: :open, note: :not_held_yet, at: deadline)
       else

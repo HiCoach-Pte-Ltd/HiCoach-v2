@@ -277,6 +277,13 @@ class PaymentsAirwallexTest < ActiveSupport::TestCase
     assert_raises(Payments::Unavailable) { @gateway.release("int_9") }
   end
 
+  test "the disputes that changed are read from Airwallex's list, by the time in UTC" do
+    @replies.push(signed_in, reply(200, items: [ { id: "dst_1", status: "WON" }, { id: "dst_2" } ]), reply(200, items: []))
+    assert_equal %w[dst_1 dst_2], @gateway.disputes_changed_since(t("2026-12-09 08:45"))
+    assert_equal "/api/v1/pa/payment_disputes?from_updated_at=2026-12-09T00:45:00Z&size=1000", @requests.last.path
+    assert_empty @gateway.disputes_changed_since(t("2026-12-09 08:45"))
+  end
+
   test "a dispute is read with its payment, stage, amount and the date to answer by" do
     @replies.push(signed_in, reply(200, id: "dst_1", payment_intent_id: "int_1", stage: "CHARGEBACK", status: "REQUIRES_RESPONSE",
                                         amount: 80.5, currency: "SGD", due_at: "2026-12-20T02:00:00+00:00",

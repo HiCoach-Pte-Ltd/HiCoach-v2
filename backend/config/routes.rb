@@ -475,6 +475,8 @@ Rails.application.routes.draw do
           post :cover
           post :name
         end
+        # The copy of their data somebody asked for.
+        resource :data_copy, only: :create
       end
       resources :credit_batches, only: [] do
         resource :extension, only: :create, controller: "credit_extensions"
@@ -482,6 +484,8 @@ Rails.application.routes.draw do
       resources :lessons, only: %i[index show] do
         post "/", action: :search, on: :collection
         resource :change, only: %i[new create], controller: "lesson_changes"
+        # A lesson's money back after the time to report it is over (Admin::LessonGiveBacksController).
+        resource :give_back, only: :create, controller: "lesson_give_backs"
       end
       # Place search for changing a lesson's place (a POST: what was typed stays out of the address).
       post "places", to: "places#create", as: :places
