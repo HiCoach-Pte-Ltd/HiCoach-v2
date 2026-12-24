@@ -35,4 +35,7 @@ class PaymentCard < ApplicationRecord
 
   # A card works until the end of its expiry month.
   def expired?(today) = Date.new(expiry_year, expiry_month, -1) < today
+
+  # Came over from the old app (Import::V1::Cards), so nobody typed it in here.
+  def moved_from_v1? = V1Import.exists?(v2_table: "payment_cards", v2_id: id)
 end
