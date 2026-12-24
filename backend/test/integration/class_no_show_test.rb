@@ -3,7 +3,7 @@ require_relative "admin/admin_test_helper"
 
 # A student in a group class reports that the coach didn't show up, through every door: hicoach.app, the app, the
 # coach's app and the admin panel. Daniel's 1-hour class is on Wed 16 Dec at 8:00 am; Lisa has a place in it for her
-# daughter Chloe, and Marcus has one. Each report is about its own place (NoShows).
+# daughter Chloe, and Marcus has one. One accepted report means that nobody pays for the class (NoShows).
 class ClassNoShowTest < ActionDispatch::IntegrationTest
   include AdminTestHelper
 
@@ -49,8 +49,8 @@ class ClassNoShowTest < ActionDispatch::IntegrationTest
     assert_includes response.body, %(href="#{page}">#{LINK})
     get page
     assert_response :ok
-    [ "Daniel didn&#39;t show up?", "If Daniel agrees or doesn&#39;t answer, nothing is charged for Chloe&#39;s place.",
-      "If Daniel says the class went ahead, Chloe&#39;s place is charged in full.", "This is about Chloe&#39;s place only.", "Back to the class" ].each { assert_includes response.body, _1 }
+    [ "Daniel didn&#39;t show up?", "If Daniel agrees or doesn&#39;t answer, nothing is charged for Chloe&#39;s place, and nobody else in the class pays either.",
+      "If Daniel says the class went ahead, Chloe&#39;s place is charged in full.", "Back to the class" ].each { assert_includes response.body, _1 }
 
     post page
     assert_redirected_to "/g/#{@class.shared_code}"
@@ -129,6 +129,10 @@ class ClassNoShowTest < ActionDispatch::IntegrationTest
     get "/api/v1/student/group_classes/#{@class.id}", headers: auth(:lisa)
     assert_equal [ "Daniel didn't show up", [ "Beginners' clinic with Daniel Reyes.", "Daniel didn't show up for Chloe, so nothing is charged for Chloe's place." ] ],
                  body.values_at("title", "lines")
+    # Marcus reported nothing, and reads the same.
+    get "/api/v1/student/group_classes/#{@class.id}", headers: auth(:marcus)
+    assert_equal [ "Daniel didn't show up", [ "Beginners' clinic with Daniel Reyes.", "Daniel didn't show up, so nothing is charged for your place." ], [] ],
+                 body.values_at("title", "lines", "report_no_show")
     get "/api/v1/student/home", headers: auth(:lisa)
     assert_not_includes response.body, @class.id
   end

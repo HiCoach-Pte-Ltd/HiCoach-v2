@@ -445,7 +445,7 @@ module SwitchedOff
               Payments::Charge.still_to_charge(payer: user, now: now)
     # Money taken early pays for its lesson with the account off too, within minutes (Payments::Charge#keep).
     lessons.reject! { Payments::TakenEarly.waiting(_1) }
-    places = GroupClassPlace.paid_for.where(payer: user, monthly: false).includes(:group_class, :no_show_report)
+    places = GroupClassPlace.paid_for.where(payer: user, monthly: false).includes(group_class: :accepted_no_shows)
                             .where(group_class_id: GroupClass.where(status: "open", settled_at: nil, ends_at: ..now).select(:id))
                             .reject { _1.card_payments.exists?(status: "charged") || _1.unpaid_charge }
     rows = lessons.map do |lesson|
@@ -497,8 +497,12 @@ module SwitchedOff
       end
 
       # The charging job waits for it too: if the coach didn't show up, nobody is paid for it.
-      if subject.no_show_report&.waiting?
+      if NoShows.waiting?(subject)
         raise Admin::Refused, "A report that the coach didn't show up is waiting for an answer on that #{what}. HiCoach can pay the coach once it is settled."
+      end
+
+      if place && subject.group_class.waiting_weather_report
+        raise Admin::Refused, "A weather report is waiting for an answer on that class. HiCoach can pay the coach once it is settled."
       end
 
       charge = if place

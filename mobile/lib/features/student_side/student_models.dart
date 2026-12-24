@@ -754,7 +754,8 @@ class LinkPlace {
   final int detailMax;
 }
 
-/// A button about one learner's report that the coach of a class didn't show up.
+/// A button about one learner's report in a class: weather, or that the coach
+/// didn't show up.
 typedef ClassNoShowAction = ({String learnerId, String label, String apiPath});
 
 /// A group class the family is in (`GET /api/v1/student/group_classes/:id`),
@@ -794,6 +795,12 @@ class GroupClassPage {
           webUrl: jsonString(a, 'web_url'),
         ),
       ),
+      reportWeather = switch (j.containsKey('report_weather')
+          ? jsonOptMap(j, 'report_weather')
+          : null) {
+        final a? => _noShowAction(a),
+        null => null,
+      },
       reportNoShow = _noShowActions(j, 'report_no_show'),
       takeBackNoShow = _noShowActions(j, 'take_back_no_show'),
       description = jsonOptString(j, 'description'),
@@ -834,17 +841,13 @@ class GroupClassPage {
   static List<ClassNoShowAction> _noShowActions(
     Map<String, dynamic> j,
     String key,
-  ) => !j.containsKey(key)
-      ? const []
-      : jsonList(
-          j,
-          key,
-          (a) => (
-            learnerId: jsonString(a, 'learner_id'),
-            label: jsonString(a, 'label'),
-            apiPath: jsonString(a, 'api_path'),
-          ),
-        );
+  ) => !j.containsKey(key) ? const [] : jsonList(j, key, _noShowAction);
+
+  static ClassNoShowAction _noShowAction(Map<String, dynamic> a) => (
+    learnerId: jsonString(a, 'learner_id'),
+    label: jsonString(a, 'label'),
+    apiPath: jsonString(a, 'api_path'),
+  );
 
   final String id;
 
@@ -862,6 +865,10 @@ class GroupClassPage {
 
   /// A place whose payment the bank wants approved, on hicoach.app.
   final List<({String line, String button, String webUrl})> approvals;
+
+  /// "Report weather", while it can be reported for the class; it opens its own
+  /// screen.
+  final ClassNoShowAction? reportWeather;
 
   /// "My coach didn't show up", once for each of the family's places it can be
   /// reported for now; each opens its own screen.
