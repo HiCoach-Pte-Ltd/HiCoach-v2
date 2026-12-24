@@ -36,9 +36,9 @@ module Web
       render partial: "web/chats/messages", locals: { chat: chat }
     end
 
-    # POST /chat/:slug/messages {text}
+    # POST /chat/:slug/messages {text, press}
     def create
-      ::Chat::StudentChat.send!(@coach, current_user, text_param(:text))
+      ::Chat::StudentChat.send!(@coach, current_user, text_param(:text), id: text_param(:press))
       redirect_to page_path
     rescue Requests::Refused => e
       # Nothing was made. The page comes back with what was typed.
@@ -90,7 +90,7 @@ module Web
     # before any forwarding, signed in or not (Chat::StudentChat.coach).
     def find_coach
       @coach = ::Chat::StudentChat.coach(params[:slug], reader: current_user)
-      return not_found unless @coach
+      return no_coach_here unless @coach
 
       redirect_to("/chat/#{@coach.slug}", status: :moved_permanently) if @coach.slug != params[:slug]
     end

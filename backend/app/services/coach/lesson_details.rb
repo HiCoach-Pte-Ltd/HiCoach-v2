@@ -94,13 +94,15 @@ module Coach
       @payment_hash ||= begin
         money = LessonCardMoney.new(@lesson, @payment, now: @now).call
         state = money&.state || payment_state
+        earlier = Payments::TakenEarly.earlier_credit(@lesson)
         { credit_minutes: @payment.credit_minutes, card_cents: @payment.card_cents,
           # A lesson paid with credit in the old app says the credit, like any other (Joshua, 23 Dec 2026).
           line: (Copy.old_app_paid(@lesson) if @payment.credit_minutes.zero?) ||
-                LessonDetailLines.payment(@payment, state: state, card_cents: money&.cents, back_minutes: back_minutes,
-                                                    given_minutes: @lesson.credit_batches.sum(&:minutes), left: @lesson.credit_left_minutes),
+                (LessonDetailLines.payment(@payment, state: state, card_cents: money&.cents, back_minutes: back_minutes,
+                                                    given_minutes: (@lesson.credit_batches - earlier).sum(&:minutes), left: @lesson.credit_left_minutes,
+                                                    earlier: Payments::TakenEarly.earlier_line(@lesson)) unless money_in_old_app?),
           note: Copy.sentences([ LessonDetailLines.payment_note(money&.note, payer: @payment.payer_first_name, at: money&.at,
-                                                                               cents: money&.note_cents),
+                                                                               cents: money&.note_cents, hicoach_pays: @lesson.disagreement&.hicoach_pays? || false),
                                  LessonDetailLines.promo_note(@payment), moved_credit_note ].compact.join(" ").presence),
           credit_left: (credit_left unless left_said?(state)) }
       end
@@ -321,7 +323,7 @@ module Coach
       page = disagreement_page
       return unless page.any?
 
-      { title: Disagreements::Page::TITLE, line: page.line, messages: page.messages.map(&:to_h),
+      { title: page.title, line: page.line, messages: page.messages.map(&:to_h),
         add_files: (page.files_form unless page.writable?) }
     end
 
@@ -436,13 +438,17 @@ module Coach
       end
     end
 
-    # Nil when the money had been taken already and came back as credit: the payment's own line says so.
+    # Nil when the money had been taken already and came back as credit: the payment's own line says so. Nil too for a
+    # lesson cancelled in the old app (Cancellation#in_old_app?).
     def charge_words(cancellation)
       payer = @payment.payer_first_name
       return "Counts as #{payer}'s late cancellation." if cancellation.charged?
 
-      "#{payer} isn't charged." unless came_back?
+      "#{payer} isn't charged." unless came_back? || cancellation.in_old_app?
     end
+
+    # Cancelled in the old app, with no credit to say anything of.
+    def money_in_old_app? = @cancellation&.in_old_app? && @payment.credit_minutes.zero?
 
     def came_back? = Payments::TakenEarly.came_back?(@lesson)
 

@@ -191,7 +191,7 @@ class _Cell extends StatelessWidget {
     final c = context.colors;
     final off = reason != null;
     final filled = isFrom || isTo;
-    return Semantics(
+    return HcTapSemantics(
       button: true,
       enabled: !off,
       selected: inRange,

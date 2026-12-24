@@ -6,6 +6,7 @@ WORLDS = {
   "usual" => { DAYS: 21, START: "2027-01-18 00:00", COACHES: 3, STUDENTS: 30, STORM: 4, BACK: 1, EDGE: 1, FR: 0.01, RARE: 0.1 },
   "first_month" => { MOVE: 1, DAYS: 30, START: "2027-03-01 09:30", COACHES: 3, STUDENTS: 40, STORM: 2, BACK: 1, EDGE: 1, FR: 0.01, RARE: 0.1 },
   "year_end" => { YEAR2: 1, DAYS: 38, START: "2027-12-06 00:00", COACHES: 3, STUDENTS: 180, STORM: 2, BACK: 1, EDGE: 1, FR: 0.01 },
+  "real_size" => { REAL: 1, DAYS: 7, START: "2027-01-18 00:00", COACHES: 58, STUDENTS: 1500, EDGE: 1, FR: 0.0005 },
   "failing_database" => { DBF: 300, DAYS: 21, START: "2027-01-18 00:00", COACHES: 3, STUDENTS: 30, STORM: 4, BACK: 1, EDGE: 1, FR: 0.01 }
 }.freeze
 settings = WORLDS[ARGV[0]] or abort "Which world? #{WORLDS.keys.join(', ')}. Then a seed number."
@@ -114,6 +115,7 @@ end
 
 require_relative "year2" if ENV["YEAR2"]
 require_relative "move" if ENV["MOVE"]
+require_relative "real_size" if ENV["REAL"]
 
 module AdminSignIn
   def self.call(s, staff)

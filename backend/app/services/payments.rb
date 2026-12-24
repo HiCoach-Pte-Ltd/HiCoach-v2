@@ -39,6 +39,8 @@
 #   payout(id)                 -> Transfer, as it stands now
 #   find_payout(request_id)    -> Transfer or nil: the transfer made for a request whose answer was lost
 #   transactions(from:)        -> [Transaction]: what Airwallex's own list says moved in HiCoach's account since then
+#   payments_made(from:)       -> [PaymentMade]: every payment made at Airwallex since then, whatever became of it
+#   payouts_made(from:)        -> [PayoutMade]: every transfer made there since then
 #   attempt_id(intent_id)      -> Airwallex's id for the last try of a payment, or nil
 #   balance_cents              -> what HiCoach's Airwallex account has available, in Singapore dollars
 #
@@ -70,6 +72,10 @@ module Payments
   # unreadable answer, or HiCoach's key refused. So nothing is wrong with the card, which a plain Unavailable (a
   # saved card's permission that no longer works, say) can't promise.
   class OutOfReach < Unavailable; end
+
+  # Airwallex was asked to hold money on the saved card, and refused that with an error in place of a bank's no
+  # (PlaceHold). Never one about the payment itself or HiCoach's own access, which another card wouldn't help.
+  class CardRefused < Unavailable; end
 
   # Airwallex's words for "that request_id was used before", for a transfer and for a refund (its Transfers and Refunds
   # pages, 23 Dec 2026; not heard from it yet). It means that an earlier try got there, never that nothing was made.
@@ -125,6 +131,11 @@ module Payments
       new(id: id, status: status, state: state.to_s, failure_reason: failure_reason)
     end
   end
+
+  # A payment and a transfer as Airwallex lists them, for LostHours. taken_cents: what was taken of a payment.
+  PaymentMade = Data.define(:id, :status, :order_id, :customer_id, :amount_cents, :taken_cents, :at)
+  PayoutMade = Data.define(:id, :status, :request_id, :recipient_id, :amount_cents, :reference, :at)
+
   # One of a payment's refunds: how much, when, and the request_id of whoever asked for it.
   RefundMade = Data.define(:refund, :request_id, :amount_cents, :made_at)
 

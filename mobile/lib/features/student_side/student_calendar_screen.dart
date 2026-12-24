@@ -410,14 +410,17 @@ class _StudentCalendarScreenState extends ConsumerState<StudentCalendarScreen> {
       ),
       _Box(
         children: [
-          Text(
+          HcWholeWords(
             part.disconnectLine,
             style: HiCoachText.bodyText.copyWith(color: c.ink),
           ),
           OutlinedButton(
             key: const ValueKey('calendar-disconnect'),
             onPressed: _busy ? null : () => _disconnect(screen, part),
-            child: Text(part.disconnectLabel),
+            child: HcWholeWords(
+              part.disconnectLabel,
+              textAlign: TextAlign.center,
+            ),
           ),
           if (_refusal case final refusal?) StudentRefusal(refusal),
         ],
@@ -439,7 +442,7 @@ class _StudentCalendarScreenState extends ConsumerState<StudentCalendarScreen> {
           if (heading != null)
             Semantics(
               header: true,
-              child: Text(
+              child: HcWholeWords(
                 heading,
                 style: HiCoachText.title2.copyWith(color: c.ink),
               ),
@@ -447,7 +450,7 @@ class _StudentCalendarScreenState extends ConsumerState<StudentCalendarScreen> {
           FilledButton(
             key: const ValueKey('calendar-connect'),
             onPressed: _busy ? null : () => _connect(screen),
-            child: Text(part.button),
+            child: HcWholeWords(part.button, textAlign: TextAlign.center),
           ),
           if (_refusal case final refusal?) StudentRefusal(refusal),
         ],
@@ -634,7 +637,7 @@ class _Note extends StatelessWidget {
               ),
             ),
             Expanded(
-              child: Text(
+              child: HcWholeWords(
                 text,
                 style: HiCoachText.labelStrong.copyWith(color: ink),
               ),

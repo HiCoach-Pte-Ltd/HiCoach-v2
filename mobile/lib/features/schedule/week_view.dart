@@ -15,6 +15,7 @@ import '../../core/models/class_card.dart';
 import '../../core/models/lesson_card.dart';
 import '../../core/widgets/whole_text.dart';
 import '../../core/widgets/class_card.dart';
+import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/lesson_card.dart';
 import '../../core/widgets/page_list.dart';
@@ -440,7 +441,7 @@ class _Cell extends StatelessWidget {
       if (holiday) 'holiday',
       ?lessonsAndClasses(lessons, classes),
     ].join(', ');
-    return Semantics(
+    return HcTapSemantics(
       button: true,
       label: label,
       excludeSemantics: true,
@@ -554,44 +555,18 @@ class _Week extends StatelessWidget {
         HcSectionLabel(title),
         const SizedBox(height: HiCoachShape.space8),
         if (entries.isEmpty)
-          _NothingBooked(restOfWeek: from != monday)
+          HcEmptyStateCard(
+            // The week began before today, and only the days left are free.
+            title: from != monday ? 'Nothing more this week' : 'Free week',
+            text: '',
+            actionLabel: 'Send a lesson link',
+            onAction: () => context.go(Routes.lessonLinkFrom(1)),
+          )
         else
           HcList(children: [for (final e in entries) e.widget]),
       ],
     );
   }
-}
-
-/// A week with nothing on: a calm line and the next step.
-class _NothingBooked extends StatelessWidget {
-  const _NothingBooked({required this.restOfWeek});
-
-  /// The week began before today, and only the days left are free.
-  final bool restOfWeek;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    width: double.infinity,
-    child: Wrap(
-      alignment: WrapAlignment.spaceBetween,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: HiCoachShape.space12,
-      children: [
-        Text(
-          restOfWeek ? 'Nothing more this week' : 'Free week',
-          style: HiCoachText.bodyText.copyWith(color: context.colors.grey),
-        ),
-        TextButton(
-          onPressed: () => context.go(Routes.lessonLinkFrom(1)),
-          style: TextButton.styleFrom(
-            minimumSize: const Size(44, 44),
-            padding: EdgeInsets.zero,
-          ),
-          child: const Text('Send a lesson link'),
-        ),
-      ],
-    ),
-  );
 }
 
 class _DateAndTime extends StatelessWidget {
@@ -687,7 +662,7 @@ class _LessonRow extends StatelessWidget {
         ? _weekdayAndDate(day)
         : SgFormat.day(day);
     final kind = StatusChipKind.forLesson(lesson);
-    final place = lesson.placeLine;
+    final place = lesson.placeOrMissing;
     final large = HcLayout.largeTextOf(context);
     final weight = _weight(kind, day);
     final over = weight == _RowWeight.over;

@@ -129,7 +129,7 @@ module Student
     def closed_line = "#{coach_first_name} isn't taking bookings here yet. Message #{coach_first_name} to set up a lesson."
     def stopped_line = Copy.refusal("account_stopped")
     def owes_line = Copy.refusal("book_payment_owed")
-    def card_line = ("You add a card next. Nothing is taken when you add it." if card_needed?)
+    def card_line = ("You add a card next. Nothing is taken when you add your card." if card_needed?)
 
     # Before a time asked for weekly: "Every week from Wed 16 Dec, 7:30 to 8:30 pm".
     WEEKLY_FROM = "Every week from ".freeze
@@ -498,12 +498,15 @@ module Student
     def request_money_line(book)
       late = book.late_to_cancel
       free = cancel_line(late, all: late.positive? && !book.weekly? && late == book.asked.runs.size, noun: book.class? ? "class" : "lesson")
-      [ other_plans_line(book), (weekly_credit_line(book) if book.weekly?), money_line(book.held_cents, credit: book.credit_pays?, split: book.split, free: free, booked: (booked_credit_line unless book.class?)), renewal_line(book), book.least_line ].compact.join(" ")
+      # The line about a late cancellation says it already: "once Daniel accepts, you pay".
+      accept = "#{coach_first_name} has to accept first." if late.zero? && book.asked
+      [ other_plans_line(book), accept, (weekly_credit_line(book) if book.weekly?), money_line(book.held_cents, credit: book.credit_pays?, split: book.split, free: free, booked: (booked_credit_line unless book.class?)), renewal_line(book), book.least_line ].compact.join(" ")
     end
 
     def other_plans_line(book)
       asked = book.asked if @user
-      OtherPlans.new(@user, book.known_learner, @coach, asked.runs).line if asked
+      learner = book.known_learner || (Learner.new(user: @user, name: @user.name) if book.for_self?) if asked
+      OtherPlans.new(@user, learner, @coach, asked.runs).line if asked
     end
 
     def renewal_line(book)
@@ -566,7 +569,7 @@ module Student
     def self.sent(coach_profile, made, weekly:, card:, phone: true, at: "here")
       coach = Copy.first_name(coach_profile.user.name)
       what = weekly ? "weekly booking" : "booking"
-      lesson = made.many? ? "each lesson" : "the lesson"
+      lesson = "#{made.many? ? 'each' : 'the'} #{made.first.for_class? ? 'class' : 'lesson'}"
       { "title" => made.many? ? "#{made.size} #{what}s sent" : "#{what.capitalize} sent",
         "line" => "#{coach} has to accept before #{lesson} is confirmed. #{AnswerLine.words(coach, phone: phone, at: at)}",
         "steps" => steps(card: card) }

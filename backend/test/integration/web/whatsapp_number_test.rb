@@ -115,6 +115,7 @@ class WebWhatsappNumberTest < ActionDispatch::IntegrationTest
     assert_select ".web-notice", "WhatsApp number saved."
     assert_select "a[href='/account/whatsapp'] .web-row-value", "+65 9876 5432"
     assert_equal "+6598765432", users(:lisa).reload.whatsapp_number
+    assert_equal({ "to_coach" => false }, Notification.find_by!(user: users(:lisa), kind: "whatsapp_number_changed").data)
   end
 
   test "someone without a number who opens the change page is asked for it as on every page" do

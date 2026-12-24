@@ -619,6 +619,13 @@ void main() {
     );
     asked['class_lines'] = lines;
     (asked['lesson'] as Map)['money'] = null;
+    // Sarah's weekly request is for a class too.
+    (body['requests'] as List).cast<Map>().singleWhere(
+      (r) => r['kind'] == 'series',
+    )['class_lines'] = [
+      'Group class of up to 3 students.',
+    ];
+    final handle = t.ensureSemantics();
     await openRequests(
       t,
       scheduleApp(requests: body, answerReply: (_) => answered({james})),
@@ -626,6 +633,11 @@ void main() {
     for (final line in lines) {
       expect(find.text(line), findsOneWidget, reason: line);
     }
+    expect(
+      find.bySemanticsLabel(RegExp('^Weekly class request from Sarah Koh')),
+      findsOneWidget,
+    );
+    handle.dispose();
 
     await t.tap(find.widgetWithText(OutlinedButton, 'Accept').first);
     await confirmAccept(t);
@@ -814,9 +826,13 @@ void main() {
     await openRequests(t, scheduleApp());
     expect(find.bySemanticsLabel(RegExp('Coming soon')), findsNothing);
     // Priya's card is behind James's: only the front card is read out.
-    expect(semantic('Accept'), findsNWidgets(2));
-    expect(semantic('Accept every Wed'), findsOneWidget);
-    expect(semantic('Decline'), findsNWidgets(3));
+    for (final who in ['James Wu', 'Alex Tan']) {
+      expect(semantic('Accept, $who'), findsOneWidget);
+      expect(semantic('Decline, $who'), findsOneWidget);
+    }
+    expect(semantic('Accept, Priya Lim'), findsNothing);
+    expect(semantic('Accept every Wed, Sarah Koh'), findsOneWidget);
+    expect(semantic('Decline, Sarah Koh'), findsOneWidget);
     expect(semantic('Show Priya Lim'), findsOneWidget);
     // A card that opens a lesson is a button; a series request opens nothing.
     final card = find.bySemanticsLabel(

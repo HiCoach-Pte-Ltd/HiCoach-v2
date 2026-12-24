@@ -3,6 +3,7 @@ import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/features/links/class_no_show.dart';
 
 import '../../support/fake_api.dart';
+import '../../support/read_aloud.dart';
 import '../links/group_class_test.dart' show classApp, classExample, classId;
 import 'schedule_support.dart';
 
@@ -59,13 +60,20 @@ void main() {
       expect(find.text(words), findsOneWidget, reason: words);
     }
     expect(find.text('Cancelled late'), findsNothing);
+    final semantics = t.ensureSemantics();
+    await t.pump();
+    final heard = readAloud(t);
+    expect(
+      heard,
+      containsAll(['I was there, Chloe, button', 'Agree, Chloe, button']),
+    );
+    // The card is named after the student, who isn't read again.
+    expect(heard, isNot(contains(startsWith('Chloe'))));
+    semantics.dispose();
     await t.tap(find.text('I was there'));
     await t.pumpAndSettle();
     expect(app.requestsTo('POST', '$_path/decline'), hasLength(1));
-    expect(
-      find.text('Saved. The family is told you were there.'),
-      findsOneWidget,
-    );
+    expect(find.text('Saved. They are told you were there.'), findsOneWidget);
   });
 
   testPhone('Agree in the requests is sent and said', (t) async {

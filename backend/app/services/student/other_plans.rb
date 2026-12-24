@@ -7,7 +7,8 @@ module Student
   # shortcut: a weekly lesson is looked at on its first day only, and a weekly request still waiting isn't looked at,
   # until parents ask for more.
   class OtherPlans
-    # user: nil when nobody is signed in. learner: nil for a child not added yet. times: [[starts_at, ends_at]].
+    # user: nil when nobody is signed in. learner: nil for a child not added yet; not saved yet for
+    # someone's own first booking. times: [[starts_at, ends_at]].
     def initialize(user, learner, coach_profile, times)
       @user = user
       @learner = learner
@@ -45,7 +46,7 @@ module Student
     end
 
     def also_line
-      found = (lessons + requests + classes).select { |time, _| booked_over?(time) }.sort_by { |time, _| time.starts_at }
+      found = (lessons + requests + classes + taught).select { |time, _| booked_over?(time) }.sort_by { |time, _| time.starts_at }
       "#{who('also have', 'also has')} #{found.map(&:last).to_sentence}." if found.any?
     end
 
@@ -66,6 +67,17 @@ module Student
     def classes
       family(Family.places(@user)).confirmed.includes(group_class: { coach_profile: :user }).map(&:group_class)
                                   .map { [ _1, "a class with #{coach_of(_1)} on #{Copy.day_time(_1.starts_at)}" ] }
+    end
+
+    # A coach who books for themself, while they teach: "You also have a lesson with Marcus on Thu 14 Jan, 4:30 pm."
+    def taught
+      coach = @user.coach_profile if own?
+      return [] unless coach
+
+      then_on = ->(records) { records.where("starts_at < ? AND ends_at > ?", @times.map(&:last).max, @times.map(&:first).min) }
+      then_on.(Lesson.where(coach_profile: coach, status: "confirmed")).includes(:learner)
+             .map { [ _1, "a lesson with #{Copy.first_name(_1.learner.name)} on #{Copy.day_time(_1.starts_at)}" ] } +
+        then_on.(GroupClass.where(coach_profile: coach, status: "open")).map { [ _1, "a class to teach on #{Copy.day_time(_1.starts_at)}" ] }
     end
 
     def family(records) = records.where(learner: @learner)

@@ -8,7 +8,7 @@ module Web
 
     before_action -> { ask_for_number(request.path) }
     # A coach's page opened from here goes back to Home, not to Find a coach (BookingPagesController).
-    before_action -> { session.delete(:find_from) }
+    before_action -> { [ :find_from, :packages_of ].each { session.delete(_1) } }
 
     # GET /home
     def show
@@ -70,7 +70,7 @@ module Web
       redirect_to lesson_path(lesson)
     rescue Requests::Refused => e
       flash[:error] = e.message
-      return redirect_to(lesson_path(lesson)) unless e.code == "cancel_cost_changed"
+      return redirect_to(lesson_path(lesson)) unless %w[cancel_cost_changed reason_needed].include?(e.code)
 
       # The same page again, with what it costs now and the note they typed.
       flash[:note] = text_param(:note).to_s.first(::Lessons::CancelByStudent::NOTE_MAX_LENGTH).presence

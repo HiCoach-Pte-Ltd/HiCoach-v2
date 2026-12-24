@@ -18,13 +18,13 @@ module Api
 
         # POST /api/v1/student/lessons/:id/no_show
         def create
-          ::NoShows::Report.new(current_user, @lesson, now: Time.current).call
+          once(done: -> { sent_again.no_show?(@lesson) }) { ::NoShows::Report.new(current_user, @lesson, now: Time.current).call }
           done ::Student::NoShowPage.done_notice(@lesson)
         end
 
         # POST /api/v1/student/lessons/:id/no_show/take_back
         def take_back
-          ::NoShows::TakeBack.new(@lesson, now: Time.current).call
+          ::NoShows::TakeBack.new(@lesson, by: current_user, now: Time.current).call
           done ::Student::NoShowPage::TAKEN_BACK_NOTICE
         end
 

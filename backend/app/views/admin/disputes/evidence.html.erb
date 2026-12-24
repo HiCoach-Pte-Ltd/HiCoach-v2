@@ -46,7 +46,7 @@
 
 <% if @evidence.refunds.any? %>
 <section class="admin-card" id="refunds">
-  <h2 class="admin-subtitle">Already refunded to the card</h2>
+  <h2 class="admin-subtitle">Refunds sent to the card</h2>
   <dl class="admin-facts">
     <% @evidence.refunds.each do |refund| %>
       <dt><%= Copy.money(refund.amount_cents) %></dt><dd><%= render "refund", refund: refund %></dd>

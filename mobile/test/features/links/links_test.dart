@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/core/widgets/refusal.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/core/widgets/avatar.dart';
 import 'package:hi_coach/core/widgets/hc_text_field.dart';
@@ -21,9 +22,12 @@ import '../lesson/lesson_support.dart';
 
 /// Records what the app asked to copy, open or share.
 class FakeSharing implements Sharing {
-  FakeSharing({this.opens = true});
+  FakeSharing({this.opens = true, this.copies = true});
 
   final bool opens;
+
+  /// False: the browser refuses to copy.
+  final bool copies;
   final copied = <String>[];
   final opened = <Uri>[];
   final shared = <String>[];
@@ -32,7 +36,8 @@ class FakeSharing implements Sharing {
   final saved = <String, List<int>>{};
 
   @override
-  Future<void> copy(String text) async => copied.add(text);
+  Future<void> copy(String text) async =>
+      copies ? copied.add(text) : throw Exception('Clipboard.setData failed.');
 
   @override
   Future<bool> open(Uri uri) async {
@@ -604,6 +609,10 @@ void main() {
           findsOneWidget,
         );
         await typeIn(t, 'Place', 'Condo court');
+        expect(
+          find.text('Type the place, or leave it to the student.'),
+          findsNothing,
+        );
 
         // "Not now" books nothing.
         await tapText(t, 'Book as confirmed');
@@ -1321,6 +1330,21 @@ void main() {
   });
 
   group('waiting link on the lesson', () {
+    testPhone('a link that could not be copied is said', (t) async {
+      await pumpLesson(
+        t,
+        change: (j) => j['link'] = lessonWithLink()['link'],
+        overrides: [
+          sharingProvider.overrideWithValue(FakeSharing(copies: false)),
+        ],
+      );
+      await tapText(t, 'Share the link again');
+      await t.tap(find.text('Copy'));
+      await t.pumpAndSettle();
+      expect(find.text(copyRefused), findsOneWidget);
+      expect(find.text('Link copied'), findsNothing);
+    });
+
     testPhone('says who it waits for and shares again', (t) async {
       final sharing = FakeSharing(opens: false);
       await pumpLesson(
@@ -1383,6 +1407,52 @@ void main() {
         'title': 'Serve practice',
       });
       expect(find.text('Serve practice'), findsOneWidget);
+    });
+
+    testPhone('a note rewritten since on another phone is shown under what was '
+        'typed, and only then replaced', (t) async {
+      final lesson =
+          deepCopy(readExample('coach_lesson')) as Map<String, dynamic>;
+      lesson['edit'] = {
+        'scopes': ['this_lesson'],
+      };
+      (lesson['notes'] as Map<String, dynamic>)['for_student'] = 'Bring balls';
+      final app = await open(
+        t,
+        linksApp(
+          lesson: lesson,
+          reply: (o) => o.method != 'PATCH'
+              ? null
+              : ((o.data as Map)['shown'] as Map)['note_for_student'] ==
+                    'Bring water'
+              ? jsonReply(200, lesson)
+              : jsonReply(409, {
+                  'error': {
+                    'code': 'note_changed',
+                    'message': 'changed since',
+                    'notes': {'note_for_student': 'Bring water'},
+                  },
+                }),
+        ),
+        Routes.lesson(lessonId),
+      );
+      await tapText(t, 'Edit details');
+      await t.enterText(
+        find.widgetWithText(TextField, 'Bring balls'),
+        'Bring a hat',
+      );
+      await tapText(t, 'Save');
+      expect(find.text('Bring a hat'), findsOneWidget);
+      expect(find.text('Bring water'), findsOneWidget);
+      expect(find.byType(HcNoteNow), findsOneWidget);
+
+      await tapText(t, 'Save');
+      expect(
+        app.requestsTo('PATCH', '/api/v1/coach/lessons/$lessonId'),
+        hasLength(2),
+      );
+      expect(find.byType(HcNoteNow), findsNothing);
+      expect(find.text('Go back'), findsNothing);
     });
 
     // First week in the browser, 24 Dec 2026: Esc, a press beside the sheet
@@ -1500,6 +1570,7 @@ void main() {
       expect(sentBody(app, 'PATCH', '/api/v1/coach/lessons/$lessonId'), {
         'scope': 'this_lesson',
         'private_note': 'Gate code 4821',
+        'shown': {'private_note': (lesson['notes'] as Map)['private'] ?? ''},
       });
       expect(find.text('test message for not_editable'), findsOneWidget);
     });
@@ -1514,6 +1585,12 @@ void main() {
         Routes.invite,
       );
       expect(find.text('hicoach.app/daniel-reyes'), findsOneWidget);
+      expect(
+        find.text(
+          'Students see your free times here and ask you for a lesson.',
+        ),
+        findsOneWidget,
+      );
       expect(find.text('Ready to invite'), findsOneWidget);
       expect(find.text('1 student'), findsOneWidget);
       expect(find.text('Marcus Tan'), findsOneWidget);
@@ -1521,6 +1598,24 @@ void main() {
       expect(find.text('Add from contacts'), findsNothing);
       await tapText(t, 'Copy');
       expect(sharing.copied, ['https://hicoach.app/daniel-reyes']);
+    });
+
+    testPhone('a browser that refuses to copy is said, and the step stays', (
+      t,
+    ) async {
+      final app = linksApp(
+        overrides: [
+          sharingProvider.overrideWithValue(FakeSharing(copies: false)),
+        ],
+      );
+      await open(t, app, Routes.invite);
+      await tapText(t, 'Copy');
+      expect(find.text(copyRefused), findsOneWidget);
+      expect(find.text('Address copied.'), findsNothing);
+      expect(
+        app.requestsTo('POST', '/api/v1/coach/setup/invite_done'),
+        isEmpty,
+      );
     });
 
     testPhone("a page students can't book on yet says what is missing, and "

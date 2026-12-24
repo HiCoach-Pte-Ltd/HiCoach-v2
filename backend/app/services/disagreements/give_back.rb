@@ -23,17 +23,20 @@ module Disagreements
     CHANGED = "This lesson's payment changed a moment ago. Look at it again, then decide.".freeze
 
     # What it reads of a lesson, for a list of lessons to load at once.
-    READS = [ :payer, :cancellation, :unpaid_charge, :promo_code, { credit_batches: :credit_uses,
-                                                                    card_payments: %i[card_refunds card_disputes left_over_payment] } ].freeze
+    READS = [ :payer, :unpaid_charge, :promo_code, { cancellation: :moves, credit_batches: :credit_uses,
+                                                     card_payments: %i[card_refunds card_disputes left_over_payment] } ].freeze
 
+    # hicoach_pays: after the time to disagree (LateGiveBack). Only what the card paid goes back then, and nothing comes
+    # off the coach. Credit given back would have the coach teach an hour for nothing.
     # by_hand_cents: what already went back at Airwallex without HiCoach (Payments::RefundedByHand). As with credit given
     # back before, the minutes picked are the total, so it comes off what is sent. Whether the coach bears it isn't
     # decided (M177), so nothing comes off the wallet for it.
     # still_to_charge: whether a card is about to pay for the lesson (still_to_charge?), when a list has asked for all of its lessons at once.
-    def initialize(lesson, now:, still_to_charge: nil, by_hand_cents: 0)
+    def initialize(lesson, now:, hicoach_pays: false, still_to_charge: nil, by_hand_cents: 0)
       @by_hand_cents = by_hand_cents
       @lesson = lesson
       @now = now
+      @hicoach_pays = hicoach_pays
       @still_to_charge = still_to_charge
       @payment = Lessons::Payment.new(lesson, now: now)
     end
@@ -42,8 +45,13 @@ module Disagreements
     def problem
       return @problem if defined?(@problem)
 
-      @problem = if @lesson.status == "confirmed" || (charged_for? && (@lesson.card_payments.any?(&:held?) || still_to_charge?))
+      @problem = if @hicoach_pays && (why = not_late) then why
+      elsif @lesson.status == "confirmed" || (charged_for? && (@lesson.card_payments.any?(&:held?) || still_to_charge?))
         "This lesson isn't charged yet, so there is nothing to give back. Try again a few minutes after it ends."
+      elsif !charged_for? && @lesson.cancellation&.in_old_app?
+        "This lesson was cancelled in the old app, so nothing can go back from here. Look there for its payment."
+      elsif !charged_for? && (early = Payments::TakenEarly.payment(@lesson))&.status == "credited"
+        "#{Payments::TakenEarly.came_back_line(early, whose: "#{payer_name}'s")} So there is nothing to give back."
       elsif !charged_for? then "Nothing was charged for this lesson, so there is nothing to give back."
       elsif paid_outside?
         "#{payer_name} paid for this lesson outside the app, so it can't go back to a card. Give the money back yourself."
@@ -58,12 +66,22 @@ module Disagreements
 
     # Each length that can go back, all of the lesson first: [ minutes, "1 h (all of it): S$80 to Lisa's card" ].
     def choices
-      problem ? [] : steps.reverse.map { [ _1, "#{Copy.duration(_1)}#{' (all of it)' if _1 == length}: #{say(amounts(_1))}" ] }
+      problem ? [] : steps.reverse.map { [ _1, "#{Copy.duration(_1)}#{' (all of it)' if _1 == all_minutes}: #{say(amounts(_1))}" ] }
     end
 
     # What already went back at Airwallex, for staff; nil with nothing.
     def by_hand_note
       "#{Copy.money(@by_hand_cents)} of this payment already went back at Airwallex. It counts, so only the rest is sent." if @by_hand_cents.positive?
+    end
+
+    # That HiCoach paid the coach for a lesson still owed for, which comes off the wallet again when staff let it go, for
+    # staff before they pick it; nil when it didn't.
+    def cover_note
+      return if problem || !owing&.covered?
+
+      coach = Copy.first_name(@lesson.coach_profile.user.name)
+      "HiCoach paid #{coach} #{Copy.money(amounts(length).coach_cents)} for this lesson, because #{payer_name} hadn't paid. " \
+        "If #{payer_name} no longer owes it, that comes off #{coach}'s wallet again."
     end
 
     # What happens to credit given back for the lesson before, for staff; nil with none.
@@ -114,6 +132,21 @@ module Disagreements
     end
 
     def length = @lesson.duration_minutes
+    def by_card = length - @payment.credit_minutes
+    # The most that can go back.
+    def all_minutes = @hicoach_pays ? by_card : length
+
+    def not_late
+      if @lesson.disagreement then "This lesson was decided on the Disagreements page already."
+      elsif @now < Disagreements.until(@lesson)
+        "The student and the coach can still press Report, until #{Copy.day_time(Disagreements.until(@lesson))}. Decide it on the Disagreements page then."
+      elsif charged.nil? then "No card was charged for this lesson, so there is no money to give back."
+      # All of the credit given back is taken when money goes back, so the part they paid with credit would be lost.
+      elsif @payment.credit_minutes.positive? && given_batches.any?
+        "#{payer_name} paid part of this lesson with credit and got credit back for it already, so nothing more goes back from here."
+      end
+    end
+
     def payer_name = @payment.payer_first_name
     def charged = @charged ||= @lesson.card_payments.find { _1.status == "charged" }
     def unpaid = @lesson.unpaid_charge
@@ -134,7 +167,7 @@ module Disagreements
       Payments::Charge.still_to_charge(id: @lesson.id, now: @now).any?
     end
 
-    def steps = @steps ||= (owing ? [ length ] : Waivers.steps(length)).reject { amounts(_1).none? }
+    def steps = @steps ||= (owing ? [ length ] : Waivers.steps(all_minutes)).reject { amounts(_1).none? }
 
     # Credit given back for the lesson before the decision, and how much of it lessons have taken.
     # Not the credit of an earlier payment for it (Payments::TakenEarly), which was no part of what is given back.
@@ -149,7 +182,6 @@ module Disagreements
 
     def amounts(minutes)
       back = [ minutes - already_used, 0 ].max
-      by_card = length - @payment.credit_minutes
       from_card = [ back, by_card ].min
       credit = [ back - from_card, @payment.credit_minutes ].min
       return Amounts.new(card_cents: 0, owed_cents: 0, credit_minutes: 0, coach_cents: 0) if back.zero? || (owing && already_used.positive?)
@@ -158,16 +190,16 @@ module Disagreements
         return Amounts.new(card_cents: 0, owed_cents: owing.amount_cents, credit_minutes: credit, coach_cents: covered)
       end
 
-      cents = charged ? card_cents(from_card, whole: minutes == length, by_card: by_card) : 0
+      cents = charged ? card_cents(from_card, whole: minutes == all_minutes) : 0
       # Fewer minutes than what went back by hand was for aren't offered: that can't be undone.
       by_hand = cents >= @by_hand_cents ? @by_hand_cents : 0
       cents = [ cents - @by_hand_cents, 0 ].max
-      Amounts.new(card_cents: cents, owed_cents: 0, credit_minutes: credit, coach_cents: cents, by_hand_cents: by_hand)
+      Amounts.new(card_cents: cents, owed_cents: 0, credit_minutes: credit, coach_cents: @hicoach_pays ? 0 : cents, by_hand_cents: by_hand)
     end
 
     # The price of those minutes, never more than was charged. With the whole lesson, also what was
     # charged on top of its price: the distance charge. Never what nobody earned of it, which staff settle (LeftOverPayment).
-    def card_cents(minutes, whole:, by_card:)
+    def card_cents(minutes, whole:)
       # A promo code came off the card's part: each minute carries its share of what the code took off.
       off = @payment.promo_off_cents
       price = ->(part) { Lesson.price_cents_for(@lesson.rate_cents, part) - (by_card.positive? ? off * part / by_card : 0) }
@@ -188,9 +220,9 @@ module Disagreements
     # A hold or bank approval still open is let go first, so the card isn't charged after all. What is
     # owed is then read again under its lock: a card payment begun since (Payments::Unpaid.card_paying?), or
     # anything else that changes what goes back (paid, covered by HiCoach, part paid with credit), refuses,
-    # and nothing of the decision is kept.
+    # and nothing of the decision is kept. Money the student disputes with their bank stays on staff's list (LeftOverPayment).
     def let_go_of_what_is_owed(by, minutes, back)
-      @lesson.card_payments.open.find_each { Payments::ReleaseHold.new(_1, now: @now).call }
+      @lesson.card_payments.open.find_each { Payments::ReleaseHold.new(_1, now: @now, set_aside: true).call }
       unpaid.with_lock do
         fresh = amounts(minutes)
         still = [ fresh.owed_cents, fresh.coach_cents ] == [ back.owed_cents, back.coach_cents ]

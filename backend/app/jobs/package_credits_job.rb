@@ -19,6 +19,8 @@
 #
 # A step that fails is reported, and the ones after it still run.
 class PackageCreditsJob < ApplicationJob
+  include KeepsFailures
+
   queue_as :default
 
   def perform

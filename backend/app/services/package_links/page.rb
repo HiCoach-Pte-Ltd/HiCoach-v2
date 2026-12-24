@@ -11,7 +11,7 @@ module PackageLinks
   class Page
     AUTO_RENEW_LABEL = "Renew automatically".freeze
     OWES_LINE = "#{Copy::OWES} Pay it before you buy a package.".freeze
-    CARD_LINE = "Packages are paid by card. Nothing is taken when you add it.".freeze
+    CARD_LINE = "Packages are paid by card. Nothing is taken when you add your card.".freeze
     ADD_CARD_BUTTON = "Add a card to buy".freeze
     APPROVE_BUTTON = "Approve with your bank".freeze
     # In place of the bank's form once it has approved, while the money is taken and the credit given.
@@ -268,7 +268,7 @@ module PackageLinks
 
     PAYNOW_STEP = "Scan the code with your bank's app. On the phone you bank with, take a screenshot and open it from there.".freeze
     PAYNOW_AGAIN = "Get a new code".freeze
-    OR_CARD_LINE = "Or pay by card. Nothing is taken when you add it.".freeze
+    OR_CARD_LINE = "Or pay by card. Nothing is taken when you add your card.".freeze
 
     def paynow? = Payments.paynow? && charges? && quote.code.nil?
     def paynow_button = "Pay #{Copy.money(quote.due_cents)} with PayNow"
@@ -300,15 +300,16 @@ module PackageLinks
 
       tries = PackagePurchase.where(package_link: @link, payer: @user, paynow: true, status: "failed")
       failed, others = CardRefund.where(package_purchase: tries).partition(&:failed?)
-      going = others.sum(&:amount_cents)
-      [ ("The #{Copy.money(going)} you paid by PayNow is going back to the bank account you paid from. It can take a few days to show." if going.positive?),
+      gone, going = others.partition(&:done?).map { |refunds| refunds.sum(&:amount_cents) }
+      [ ("The #{Copy.money(gone)} you paid by PayNow went back to the bank account you paid from. It can take a few days to show." if gone.positive?),
+        ("The #{Copy.money(going)} you paid by PayNow is going back to the bank account you paid from. It can take a few days to show." if going.positive?),
         *failed.group_by { CardRefund.not_sent([ _1 ], to: "the bank account you paid from") }
                .map { |why, those| "The #{Copy.money(those.sum(&:amount_cents))} you paid by PayNow #{why}." } ].compact.join(" ").presence
     end
 
     # Above Airwallex's form, and in the app's step, when the bank wants to approve the payment with the student.
     def approve_line
-      "Your bank wants to approve this payment with you. #{Copy.money(quote.due_cents)} is taken from your card once it has."
+      "Your bank wants you to approve this payment. #{Copy.money(quote.due_cents)} is taken from your card once you have."
     end
 
     private
