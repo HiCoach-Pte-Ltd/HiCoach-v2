@@ -100,10 +100,10 @@ module Admin
     end
 
     # The weather, no-show and disagreement reports (LessonReports) and staff changes, oldest first. A class place has
-    # only its student's no-show report: the class's weather stop and who left are in its history.
+    # only its student's own reports: the class's weather stop and who left are in its history.
     def reports
       return [] if @purchase
-      return [ LessonReports.no_show(@place.no_show_report) ].compact unless @lesson
+      return [ LessonReports.student_weather(@place.student_weather_report), LessonReports.no_show(@place.no_show_report) ].compact.sort_by(&:at) unless @lesson
 
       changes = @lesson.lesson_changes.includes(:staff).map do |change|
         LessonReports::Row.new(at: change.created_at, what: "Changed by HiCoach (#{change.staff.name})", text: change.reason)

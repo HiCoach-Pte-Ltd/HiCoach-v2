@@ -316,7 +316,8 @@ class _RequestCard extends StatelessWidget {
     CoachRequestKind.report => request.report!.kind.title,
     CoachRequestKind.disagreement => 'Disagreement',
     CoachRequestKind.lateClassCancel => 'Cancelled late',
-    CoachRequestKind.classNoShow => StudentReportKind.noShow.title,
+    CoachRequestKind.classNoShow ||
+    CoachRequestKind.classWeather => request.groupClass!.report!.kind.title,
   };
 
   /// "Priya Lim also asked for this time. If you accept James, we'll inform
@@ -630,7 +631,7 @@ class _ClassCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final cancel = asked.cancel;
-    final noShow = asked.noShow;
+    final report = asked.report;
     final start = SgFormat.toSingapore(asked.startsAt);
     final length = SgFormat.length(asked.endsAt.difference(asked.startsAt));
     final VoidCallback? open = opens
@@ -649,7 +650,7 @@ class _ClassCard extends StatelessWidget {
         onTap: open,
         label: cancel != null
             ? 'Cancelled late, ${nameOf(asked.learnerName)}'
-            : '${StudentReportKind.noShow.title} from '
+            : '${report?.kind.title} from '
                   '${nameOf(asked.learnerName)}',
         child: Container(
           width: double.infinity,
@@ -711,8 +712,8 @@ class _ClassCard extends StatelessWidget {
                   icon: Symbols.account_balance_wallet_rounded,
                   text: cancel.line,
                 ),
-              if (noShow != null)
-                _Line(icon: StudentReportKind.noShow.icon, text: noShow.line),
+              if (report != null)
+                _Line(icon: report.kind.icon, text: report.line),
               // A tap on a button that is off must not reach the card, which
               // opens the class.
               GestureDetector(
@@ -728,7 +729,8 @@ class _ClassCard extends StatelessWidget {
                         onAnswer: onAnswer,
                       )
                     : ClassNoShowAnswer(
-                        answerByLine: noShow?.answerByLine ?? '',
+                        kind: report!.kind,
+                        answerByLine: report.answerByLine ?? '',
                         who: nameOf(asked.learnerName),
                         sending: sending,
                         onItsWay: onItsWay,
