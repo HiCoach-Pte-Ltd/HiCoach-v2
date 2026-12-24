@@ -201,6 +201,10 @@ class AdminStudentsPagesTest < ActionDispatch::IntegrationTest
     assert_match(/kim kim@example.sg None yet/, css_select("tbody").text.squish)
     assert_includes page.call, "No name typed yet: this one is the start of their email. No WhatsApp number yet: write to them by email. HiCoach asks for it"
 
+    # Moved from the old app without a name.
+    kim.update!(name: "New student")
+    assert_includes page.call, "No name typed yet. No WhatsApp number yet"
+
     kim.update!(name: "Kim Lee", name_needed: false)
     assert_includes page.call, "No WhatsApp number yet"
     assert_not_includes page.call, "No name typed yet"

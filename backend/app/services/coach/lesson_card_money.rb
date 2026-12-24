@@ -74,11 +74,12 @@ module Coach
         return Money.new(state: :charged, cents: charged.charged_cents, note: note, note_cents: over&.amount_cents)
       end
 
-      # A lesson has one refund. One that failed hasn't gone back, though it is off the coach's wallet. What somebody at
-      # HiCoach had given back at Airwallex before the decision counts once nothing else is on its way.
+      # A lesson has one refund, or two parts of it (CardRefund#list_again). One that failed hasn't gone back, though it is off
+      # the coach's wallet. What somebody at HiCoach had given back at Airwallex before the decision counts once nothing else is
+      # on its way.
       refunds = charged.card_refunds.to_a
       cents = refunds.sum(&:amount_cents)
-      note = if refunds.any?(&:settled_by_hand?) then :settled_by_hand
+      note = if refunds.any?(&:settled_by_hand?) && refunds.none? { _1.failed? && !_1.settled_by_hand? } then :settled_by_hand
       elsif refunds.any?(&:back_by_hand?) then :not_back_by_hand
       elsif refunds.any?(&:failed?) then :not_back
       elsif refunds.any?(&:under_way?) then :going_back

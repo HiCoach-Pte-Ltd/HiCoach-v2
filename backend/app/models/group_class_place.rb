@@ -28,6 +28,8 @@
 # (GroupClasses::Join). It stays so if the weekly place ends before the payment is through.
 #
 # free_until: a place from the waiting list can be given up free until then, however close the class is.
+# free_from_notice: it can be given up free until its notice has reached the payer and for an hour after that
+# (free_until is then set anew, GivePlaces.notice_reached).
 class GroupClassPlace < ApplicationRecord
   include WritesToCalendar
 
@@ -90,7 +92,14 @@ class GroupClassPlace < ApplicationRecord
   def missed_by_coach? = status == "confirmed" && (no_show_report&.accepted? || false)
 
   def late? = status != "confirmed" && !late_charge_cents.nil?
+
+  # free_from_notice while the notice can still reach them: once it can't, on a phone or by email, free_until counts.
+  def waits_for_notice? = free_from_notice && (Push.phones(payer).exists? || Emails.reminds?(payer))
+
   def counts? = status == "confirmed" || (late? && still_counts != false)
+
+  # Who gave it up, when that isn't the payer, and whether it was for a holiday: for the history, set just before it is given up.
+  attr_accessor :given_up_by, :for_holiday
 
   # The class's history (LessonEvent): a student joined, or left.
   after_create { record_step("joined") if status == "confirmed" }
@@ -123,7 +132,8 @@ class GroupClassPlace < ApplicationRecord
 
   # HiCoach, not the payer, gives up a place whose payment couldn't be held.
   def record_step(kind)
-    LessonEvent.record!(group_class, kind, user: (payer unless LOST.include?(cancelled_reason)),
-                                           data: { learner: learner_id, reason: cancelled_reason, late_charge_cents: late_charge_cents }.compact)
+    who, holiday = given_up_by, for_holiday if kind == "left"
+    LessonEvent.record!(group_class, kind, user: (who || payer unless LOST.include?(cancelled_reason)),
+                                           data: { learner: learner_id, reason: cancelled_reason, holiday: holiday, late_charge_cents: late_charge_cents }.compact)
   end
 end
