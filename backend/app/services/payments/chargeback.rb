@@ -85,11 +85,11 @@ module Payments
       end
 
       # Accepting an enquiry (RFI) means that HiCoach refunds it there.
-      if paid.card_disputes.any? { _1.accepted_enquiry? || _1.refunded_cents.positive? }
+      if disputes.any? { _1.accepted_enquiry? || _1.refunded_cents.positive? }
         whole = bought ? ::Packages::Chargeback.paid_cents(paid) : (refund.card_payment ? paid.charged_cents : paid.taken_cents)
         # Beside another dispute of the payment that the bank won.
         return "#{bank}, which is all of it, so the #{sum} isn't sent any more." if gave >= whole
-        return "#{name} already got all of this payment back, so the #{sum} isn't sent any more." if (paid.card_disputes.sum(&:refunded_cents) + gave) >= whole
+        return "#{name} already got all of this payment back, so the #{sum} isn't sent any more." if (disputes.sum(&:refunded_cents) + gave) >= whole
         return "HiCoach accepted the bank's enquiry about this payment at Airwallex, and its refund is made there, so #{sum} can't be sent from here: " \
                "#{name} could get it twice. Check in Airwallex's web app that #{name} got it, or refund it there. Then mark it settled by hand." if taken.empty?
 
