@@ -26,8 +26,9 @@ ruby test/slow/worlds/run.rb usual 1
 | World | What it is | About |
 |---|---|---|
 | `usual` | 3 weeks, 3 coaches, 30 students, with far more than usual going wrong: cards refused, disputes, rain, no-shows, two presses at once, Airwallex down, answers lost | 10 min |
-| `rain` | `usual`, with weather in many more lessons, three of one student on one day among them, and cards that say no more often | 12 min |
+| `rain` | `usual`, with weather in many more lessons, three of one student on one day among them, and cards that say no more often. Also more of what is rare: students who report rain or a missing coach in a class, lowered prices, and refunds made at Airwallex for a bank's enquiry | 12 min |
 | `meeting` | 3 weeks, 6 coaches, 60 students. Most lessons are taught, it rains a lot, coaches are removed, and the jobs that hold and take money run at the same moment as what the same people do about the same lesson: a package bought, rain, a cancellation, a debt paid (`meet.rb`) | 20 min |
+| `jobs_off` | `usual`, with the server's jobs off for about a day, every 3 days, more classes with too few students, and cards that stop working | 10 min |
 | `first_month` | The 30 days after the move. A made-up old app goes through the real import, fill forward, card list and check. One moved card in four is refused at first, and coaches ask for their money every week | 13 min |
 | `year_end` | 38 days over New Year with a second parent for many children, a fee change, a coach removed and taken back, and the yearly statements | 45 min |
 | `failing_database` | `usual`, while the database fails in the jobs | 10 min |
@@ -55,6 +56,7 @@ Each evening, and at the end after 10 quiet days with every Airwallex answer arr
 - `=== seed` counts what happened. Look at how many lessons were taught: a world that cancels them all proves little.
   Any line after it with a date is something wrong, and the run ends with an error.
 - `RAIN` counts the lessons weather stopped or called off, by whether their money came.
+- `RULES` counts how often the rarer rules were at work. A check that met nothing proves nothing: take another seed.
 - `TAUGHT` says how many lessons were taught, and how those were paid, and warns when hardly any were. `meeting` is
   the world for the charge at a lesson's end.
 - `CLOSE` has pairs, Airwallex's sum and HiCoach's: `taken 5767274/5767274`, in cents. The two must be equal.

@@ -68,14 +68,19 @@ module Year2
       loose = Hash.new(0)
       add = ->(at, what, cents) { sum[at.in_time_zone.year][what] += cents }
       earned = CoachEarning.where(coach_profile: c, source: %w[lesson_charge cancellation_charge]).pluck(:lesson_id, :earned_at).to_h
-      card = lambda do |o, starts, ends, went|
+      # The year money counts in: that of the lesson, or of the cancelling, when it was paid within a day of it (M173).
+      counts = lambda do |paid, starts, ends, went, cancelled|
+        next starts if went && paid < ends + 1.day
+        !went && cancelled && paid < cancelled + 1.day ? cancelled : paid
+      end
+      # And of credit that ended unused: its last day, when it was paid the day after.
+      ended = ->(e, b) { b.expires_on && e.earned_at.in_time_zone.to_date == b.expires_on + 1 ? b.expires_on.in_time_zone : e.earned_at }
+      card = lambda do |o, starts, ends, went, cancelled|
         o.card_payments.select { _1.status == "charged" }.each do |p|
           b = taken[p.intent_id] or next wrong!("STATEMENT #{p.intent_id} was charged and isn't in Airwallex's list")
           # Money taken before the lesson is the coach's only once the lesson is over, or is cancelled late.
-          # M173 (#1572, waits for Joshua): with a yes, a late cancellation counts when it was cancelled, if it is paid
-          # within a day of it, and credit that ends unused on its last day. Change both here then.
           paid = p.taken_early_at && earned[o.id] || b.taken_at
-          add[went && paid < ends + 1.day ? starts : paid, "lessons and classes by card", b.taken - p.left_over_payment&.amount_cents.to_i]
+          add[counts[paid, starts, ends, went, cancelled], "lessons and classes by card", b.taken - p.left_over_payment&.amount_cents.to_i]
           p.card_refunds.reject { _1.status == "failed" }.each { |r| add[r.created_at, "given back", -r.amount_cents] }
         end
         u = o.unpaid_charge
@@ -83,9 +88,9 @@ module Year2
         add[u.covered_at || u.paid_at, "paid by HiCoach or outside", u.amount_cents] if u && (u.covered_at || (u.paid_at && u.paid_to == "hicoach")) && o.card_payments.none? { _1.status == "charged" }
       end
       with = { card_payments: %i[left_over_payment card_refunds] }
-      Lesson.where(coach_profile: c).includes(:unpaid_charge, :cancellation, with).find_each { |l| card[l, l.starts_at, l.ends_at, l.status == "completed"] }
+      Lesson.where(coach_profile: c).includes(:unpaid_charge, :cancellation, with).find_each { |l| card[l, l.starts_at, l.ends_at, l.status == "completed", l.cancellation&.cancelled_at] }
       GroupClassPlace.joins(:group_class).where(group_classes: { coach_profile_id: c.id }).includes(:unpaid_charge, :group_class, with)
-                     .find_each { |p| g = p.group_class; card[p, g.starts_at, g.ends_at, g.status == "open"] }
+                     .find_each { |p| g = p.group_class; card[p, g.starts_at, g.ends_at, g.status == "open", g.cancelled_at] }
       PackagePurchase.paid.where(coach_profile: c).includes(:card_disputes, credit_batch: { credit_uses: { lesson: :cancellation } }).find_each do |p|
         cents, b = p.charged_cents, p.credit_batch
         cents = taken[p.intent_id]&.taken.to_i if p.card_payment_id.nil?
@@ -94,7 +99,11 @@ module Year2
           @odd = @odd.to_i + 1
           total = p.coach_cents
           p.coach_earnings.where("source LIKE 'package_%'").where.not(source: "package_paid_back").includes(:lesson).each do |e|
-            at = e.lesson&.status == "completed" && e.earned_at < e.lesson.ends_at + 1.day ? e.lesson.starts_at : e.earned_at
+            l = e.lesson
+            at = if e.source == "package_credit_expired" then ended[e, b]
+            elsif l then counts[e.earned_at, l.starts_at, l.ends_at, l.status == "completed", l.cancellation&.cancelled_at]
+            else e.earned_at
+            end
             add[at, "packages", total.zero? ? 0 : Rational(e.amount_cents * cents, total)]; loose[at.in_time_zone.year] += 1
           end
         elsif p.payout == "upfront" then add[p.paid_at, "packages", p.coach_cents.zero? ? 0 : cents]
@@ -104,10 +113,10 @@ module Year2
             l = u.lesson
             e = p.coach_earnings.find { _1.lesson_id == l.id }
             next if e.nil? # paid as expired before (Packages::Earn.paid_as_expired): counted with those below
-            at = l.status == "completed" && e.earned_at < l.ends_at + 1.day ? l.starts_at : e.earned_at
+            at = counts[e.earned_at, l.starts_at, l.ends_at, l.status == "completed", l.cancellation&.cancelled_at]
             add[at, "packages", Rational(cents * e.amount_cents, p.coach_cents)]; loose[at.in_time_zone.year] += 1
           end
-          p.coach_earnings.select { _1.source == "package_credit_expired" }.each { |e| add[e.earned_at, "packages", Rational(cents * e.amount_cents, p.coach_cents)]; loose[e.earned_at.in_time_zone.year] += 1 }
+          p.coach_earnings.select { _1.source == "package_credit_expired" }.each { |e| at = ended[e, b]; add[at, "packages", Rational(cents * e.amount_cents, p.coach_cents)]; loose[at.in_time_zone.year] += 1 }
         end
       end
       CoachEarning.where(coach_profile: c, source: %w[chargeback chargeback_returned package_paid_back promo_code promo_code_returned]).includes(:lesson).each do |e|
