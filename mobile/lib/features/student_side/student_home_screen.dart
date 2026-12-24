@@ -95,6 +95,13 @@ class StudentHomeScreen extends ConsumerWidget {
                       AgendaCardView(card, showStatus: false),
                   ],
                 ),
+              if (home.comingUp.isNotEmpty)
+                AgendaSection(
+                  'Coming up',
+                  cards: [
+                    for (final card in home.comingUp) AgendaCardView(card),
+                  ],
+                ),
               if (home.coaches.isNotEmpty)
                 AgendaSection(
                   home.coaches.length == 1 ? 'Your coach' : 'Your coaches',

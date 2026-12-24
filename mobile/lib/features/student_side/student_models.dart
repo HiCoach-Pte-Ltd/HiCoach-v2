@@ -149,6 +149,14 @@ class StudentHome {
         'waiting_for_coach',
         (c) => AgendaCard.fromJson(c, anotherDay: anotherDay),
       ),
+      // Nor a copy from before 24 Dec 2026 this one.
+      comingUp = j.containsKey('coming_up')
+          ? jsonList(
+              j,
+              'coming_up',
+              (c) => AgendaCard.fromJson(c, anotherDay: anotherDay),
+            )
+          : const [],
       coaches = jsonList(j, 'coaches', StudentCoach.fromJson),
       unreadMessages = jsonInt(j, 'unread_messages'),
       findCoach = switch (jsonOptMap(j, 'find_coach')) {
@@ -177,6 +185,9 @@ class StudentHome {
   final AgendaCard? nextLesson;
   final List<AgendaCard> waitingForYou;
   final List<AgendaCard> waitingForCoach;
+
+  /// The next few lessons after [nextLesson]; the Lessons tab has them all.
+  final List<AgendaCard> comingUp;
   final List<StudentCoach> coaches;
 
   /// The number on the Messages tab.
