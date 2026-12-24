@@ -270,9 +270,10 @@ module GroupClasses
     # A place this account got from the waiting list late, which can still be given up free.
     def given_lines
       closes_at = @group_class.cancellation_window_closes_at
-      my_places.select { _1.free_until && _1.free_until >= @now && @now > closes_at }.map do |place|
+      my_places.select { (_1.waits_for_notice? || (_1.free_until && _1.free_until >= @now)) && @now > closes_at }.map do |place|
+        till = place.waits_for_notice? ? "for an hour after our message about it reaches you" : "until #{Copy.day_time(place.free_until)}"
         "#{own?(place) ? 'Your' : "#{Copy.first_name(place.learner.name)}'s"} place came from the waiting list, so you can " \
-          "cancel it for free until #{Copy.day_time(place.free_until)}."
+          "cancel it for free #{till}."
       end
     end
 
@@ -379,6 +380,9 @@ module GroupClasses
         "#{row[:label]}: #{row[:price]}#{' each' if row[:students] > 1}#{rate}"
       end
     end
+
+    # A change of this weekly class's price or place that is still to come, for whoever joins or comes already, or nil.
+    def change_line = @group_class.group_class_series&.then { @group_class.change_line(_1.coming_weeks(@now)) }
 
     # The price by class size in one sentence, for the booking page's list: "Each student pays S$90
     # with 2 in the class, S$75 with 3 or S$82.50 with 4.", or with many sizes "Each student pays

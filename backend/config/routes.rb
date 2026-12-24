@@ -307,6 +307,7 @@ Rails.application.routes.draw do
             get :hiding
             put :hiding, action: :hide
             patch :words
+            patch :terms
           end
         end
         resource :booking_page, only: %i[show update], format: false
@@ -442,6 +443,7 @@ Rails.application.routes.draw do
           post :hold
           delete :hold, action: :release
           post :send_again
+          post :dealt_with
         end
       end
       resources :sports, only: %i[index update] do
