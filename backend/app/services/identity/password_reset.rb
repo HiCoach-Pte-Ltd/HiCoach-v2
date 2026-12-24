@@ -57,6 +57,9 @@ module Identity
         next unless EmailCodes.redeem(email, code, purpose: PURPOSE)
 
         user = Access.by_email(email) or next
+        found_by = user.email
+        # Staff moved the account to another email in the same moment (Admin::EmailChanges).
+        next unless user.lock!.email == found_by
         next user if Access.refused?(user)
 
         # Only the password is checked (above). A moved account that breaks some other rule can still reset.
