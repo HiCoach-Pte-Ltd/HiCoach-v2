@@ -577,8 +577,10 @@ class CardChargesJobTest < ActiveJob::TestCase
       late = lesson
       Payments::PlaceHold.new(late, now: booked_at).call
       give_credit(sarah, 60)
-      Cancellation.create!(lesson: late, reason: "student", inside_window: true, cancelled_at: t("2026-12-14 12:00"))
-      late.update!(status: "cancelled")
+      travel_to t("2026-12-14 12:00") do
+        Cancellation.create!(lesson: late, reason: "student", inside_window: true, cancelled_at: Time.current)
+        late.update!(status: "cancelled")
+      end
 
       2.times do |n|
         travel_to(t("2026-12-14 12:05") + (n * 5).minutes) { [ CardChargesJob, CardHoldsJob ].each(&:perform_now) }
