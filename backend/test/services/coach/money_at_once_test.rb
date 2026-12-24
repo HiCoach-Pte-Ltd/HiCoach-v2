@@ -35,6 +35,7 @@ module Coach
       withdrawals.delete_all
       CoachBankAccount.where(coach_profile_id: mei.id).delete_all
       StaffMember.where(user_id: @user.id).delete_all
+      JobRun.delete_all
       @learner.delete
       @user.delete
     end
