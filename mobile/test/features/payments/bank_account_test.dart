@@ -371,7 +371,10 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.text('Your next payouts go to the new account.'),
+      find.text(
+        'Your next payouts go to the new account. '
+        'The first one can go there on Sun 13 Dec.',
+      ),
       findsOneWidget,
     );
     await t.tap(find.text('Not now'));
