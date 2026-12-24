@@ -1408,6 +1408,23 @@ module Disagreements
       end
     end
 
+    # M140 with M177.
+    test "Daniel paid the S$80 given back by hand, HiCoach made up S$40 of it, and the bank takes the S$80 too: S$80 is off Daniel in all" do
+      with_payments do |fake|
+        before = wallet_cents
+        teach
+        disagree
+        by_hand(fake, 8000)
+        decide_seeing(8000, "unchanged", paid_by: "coach")
+        make_up("40")
+        assert_equal before + 7612 - 4000, wallet_cents
+        fake.dispute_becomes("dst_1", intent_id: lesson.card_payments.sole.intent_id, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 8000)
+        2.times { Payments::Chargeback.new("dst_1", now: Time.current).call }
+        assert_equal before + 7612 - 8000, wallet_cents
+        assert_equal "S$40 of it off the coach's wallet; HiCoach bears S$40", Payments::Chargeback.note(CardDispute.sole)
+      end
+    end
+
     # M126 with staff's answer on who pays, and with a bank's enquiry HiCoach accepted: the distance charge was never Daniel's.
     def distance_goes_back
       LeftOverPayment.record(lesson.card_payments.sole, 1000, LeftOverPayment::DISTANCE)
