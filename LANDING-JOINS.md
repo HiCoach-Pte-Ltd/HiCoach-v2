@@ -192,3 +192,11 @@ Git joins these without a word, and the result is wrong.
 | #1165 with the class's money that goes back (#1158) | `place_lost.rb`: our one `data` for both, then `OtherParents.tell_of_class` |
 | #1173 | lines that open with `payer_name` or `name` in `lower_price`, `late_cancel`, `book_confirmed`, the disagreements and the disputes: `.upcase_first` |
 | #1566 with Q66's new account | `pay_on`, `bank_account_changed` and `standing` stay |
+| #1672 with #1561, and #1721 with #1708 | two migrations had one number, which git doesn't show and Rails refuses: 20261224091500 and 20261224090500 are theirs now |
+| #1319 with money that goes back by itself (#1158) | main's `ReleaseHold` closes the other parent's payment: no `set_aside?` in `class_hold.rb` |
+| #1736 with refunds recorded for an enquiry | `LessonCardMoney.dispute_note` holds the longer list (`dispute_refunded`, `dispute_won_refunded`, ...), for lessons and classes both |
+| #1745 with "who paid it?" (#1561) | `by_hand!` takes `seen:` and `hicoach_paid_cents:`; the form has both, the question is on each button |
+| #1534 with the refunds of other drafts | `why_no_refund` stays the wide one: it already says "which is all of it" |
+| #1159 with money that goes back by itself | the email says "You can join again" again; the class waits until `ClassHold.last_try` when the bank is out of reach |
+| #1429 and #1318 with cards asked for however late (#1198) | main's lines about the 2 weeks (`on?(now)`) go; `add_by` says `longer` or `card_ended` |
+| #1575 and #1585 with emails about answers (#1139) | `Cancelled::KINDS` takes `Moved::KINDS` and `Answered::KINDS` |
