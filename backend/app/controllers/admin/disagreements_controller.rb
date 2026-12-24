@@ -77,7 +77,7 @@ module Admin
       refunds = if params[:refund_id] then disagreement.card_refunds.where(id: params[:refund_id])
       else CardRefund.joins(:card_payment).where(card_payments: { lesson_id: disagreement.lesson_id })
       end
-      refund = refunds.failed.first || refunds.first!
+      refund = refunds.waiting_for_staff.first || refunds.failed.first || refunds.first!
       Payments::SendRefund.again!(refund, by: current_staff)
       redirect_to admin_disagreements_path, notice: "#{Copy.money(refund.amount_cents)} is being sent back to the #{refund.goes_to} again."
     rescue Refused => e
@@ -148,7 +148,7 @@ module Admin
       return [ "Stays as it is", by_hand ].compact.join(", ") if disagreement.outcome == "unchanged"
       return "Charged after all" if disagreement.charged?
 
-      refunds = [ disagreement.lesson.card_payments.flat_map(&:card_refunds).first, *disagreement.card_refunds ].compact
+      refunds = disagreement.lesson.card_payments.flat_map(&:card_refunds) + disagreement.card_refunds
       parts = [ *refunds.map { "#{Copy.money(_1.amount_cents)} to the #{_1.goes_to} (#{_1.standing})" }, by_hand,
                 ("no longer owed" if disagreement.lesson.unpaid_charge&.paid_to == UnpaidCharge::NOBODY),
                 (Copy.credits(disagreement.refunded_credit_minutes) if disagreement.refunded_credit_minutes.positive?) ].compact

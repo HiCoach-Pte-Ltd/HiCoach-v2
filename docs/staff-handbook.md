@@ -283,6 +283,10 @@ over, and give nothing back before they say so. Did it become a dispute after yo
 already settled by hand" once the bank has taken the payment, but don't wait for that. Tell Joshua the same day: the bank must be told
 that the money went back.
 
+**It is on the list again, and says "S$40 came back from the bank after staff had marked S$40 as settled"?** HiCoach won the
+dispute after all, so the money the student had from their bank is gone again. Press "Send it again", unless you gave the
+student that sum yourself meanwhile.
+
 An answered or unanswered enquiry may never get an end from Airwallex, and the refund waits. Ask Airwallex first. Once
 they say the bank won't take the money, an approver opens **Disputes**, "End this enquiry", writes what Airwallex said,
 and presses "End the enquiry". Then the refund can be sent, the student can close their account and a removed coach can be
@@ -422,7 +426,7 @@ until 14 days after the last one. Staff can add or remove a point on the coach's
 |---|---|
 | Nobody with that email | They signed up with another one. Search their name or WhatsApp number. |
 | "No WhatsApp number yet" | They stopped halfway through signing up, or haven't opened the new app yet. Signing in again goes on from there. |
-| Two people with the same name or number | They signed up twice, often once with "Hide My Email" from Apple. Look which one has the lessons, and tell them how that one signs in. |
+| Two people with the same name or number | They signed up twice, often once with "Hide My Email" from Apple. Look which one has the lessons, and tell them how that one signs in. When a WhatsApp number is on more than one account, the person's page names the other account with a link, its email and "(closed)" if it is closed, so you can jump to it (waits for Joshua's yes to P45). Families share numbers. Only when the name and email show it is the same person, tell them about the other account. Otherwise say nothing of it: a number alone doesn't make two accounts the same person's. |
 | "Closed" beside their name | The account was closed and can't be opened again. |
 | "Switched off" beside their name | Read why on the page. See [section 12](#12-an-account-must-be-switched-off). |
 | "used Google in the old app", or Apple, also after "Signs in with nothing yet" | Press "Continue with Google", or Apple, as in the old app. They may not know of a password: the old app made one and never showed it. |
