@@ -2719,7 +2719,7 @@ Saving a card, the first piece built (Recommended details, 8 Dec 2026):
       - Moved twice, Sarah pays for the last place. Lisa keeps what she had agreed before the first move.
       - Moved nearer: Sarah pays no distance charge. Lisa's S$110 stays the price for her: "a S$30 distance charge, as it was when your card paid: the place changed since." If she declines, the S$80 is 1 h of credit and the S$30 goes back to the card.
       - When Lisa picks another place herself after that, she pays what that place costs, as above.
-      - A weekly lesson: while the link waits Mei can move one lesson at a time, not all of them. Once the first is moved the price reads "S$110 for the first lesson, then S$80 a lesson".
+      - A weekly lesson: while the link waits Mei can move one lesson at a time, not all of them. Once the first is moved the price reads "S$110 for the first lesson, then S$80 a lesson", also once it is accepted. With another one moved it reads "S$80 a lesson, S$110 on Thu 24 Dec" (Recommended: Claude's choice, 24 Dec 2026).
       - On a link sent to one person nothing changes: nobody else can accept it, so its distance charge stays.
     - She has no card any more when she accepts, because it ran out or her bank ended it (Recommended: Claude's choice, 24 Dec 2026). When the money pays for all of the lesson, she isn't asked for a card, on hicoach.app or in the app. A late cancellation is paid from the same money. She is still asked for one when something is left to pay by card (a longer lesson, a distance charge), and for a weekly lesson, whose later weeks are paid by card.
     - Before she declines: "You can't undo this, and Mei is told. The S$80 already taken from the card comes back as 1 h of credit."

@@ -570,6 +570,7 @@ class LinkPlaceAfterPaymentTest < ActionDispatch::IntegrationTest
         daniel_moves(FURTHER)
         assert_equal [ "S$110 for the first lesson, then S$80 a lesson", "S$80 a lesson" ], [ price(lisas), price(page) ]
         assert_equal :confirmed, who == "Lisa" ? lisa_accepts : accept
+        assert_equal who == "Lisa" ? "S$110 for the first lesson, then S$80 a lesson" : "S$80 a lesson", price(who == "Lisa" ? lisas : page)
         finish
         assert_equal first, CardPayment.where(lesson: lesson, status: "charged").sole.charged_cents
         later = lesson.recurring_series.lessons.where(status: "confirmed").order(:starts_at).first
@@ -577,6 +578,22 @@ class LinkPlaceAfterPaymentTest < ActionDispatch::IntegrationTest
         raise ActiveRecord::Rollback
       end
     end
+  end
+
+  test "a weekly link whose second lesson alone was moved says what that one costs" do
+    make(repeats: true)
+    give_card(lisa)
+    pick NEAR, lisa
+    second = lesson.recurring_series.lessons.order(:starts_at).second
+    with_places do
+      with_trips do |trips|
+        trips.default = FURTHER
+        Lessons::EditDetails.new(daniel, second, moved_to(farrer, "Farrer Park Tennis Centre"), now: now).call
+      end
+    end
+    assert_equal [ "S$80 a lesson, S$110 on #{Copy.day(second.starts_at)}", 8000 ], [ price(lisas), lisas.shown_cents ]
+    assert_equal :confirmed, lisa_accepts
+    assert_equal 11_000, Lessons::Payment.new(second.reload, now: now).card_cents
   end
 
   test "hicoach.app and the app say it to each of them, and the coach's lesson shows the new charge" do

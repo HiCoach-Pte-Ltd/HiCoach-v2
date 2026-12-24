@@ -410,10 +410,15 @@ module LessonLinks
     # The distance charge this login pays. A lesson that is called off keeps the one it was booked with.
     def distance_cents = payment.agreed ? payment.surcharge_cents : @lesson.surcharge_cents
 
-    # The coach can move the first lesson alone while the link waits.
+    # The coach can move one lesson alone, also while the link waits: "S$110 for the first lesson, then S$80 a lesson", or
+    # "S$80 a lesson, S$110 on Thu 24 Dec".
     def weekly_price_line(first)
-      later = Copy.money(@lesson.price_cents + @link.recurring_series.surcharge_cents)
-      state == :confirmed || first == later ? "#{first} a lesson" : "#{first} for the first lesson, then #{later} a lesson"
+      series = @link.recurring_series
+      usual = Copy.money(@lesson.price_cents + series.surcharge_cents)
+      moved = series.lessons.where(status: Lesson::OPEN_STATUSES).where.not(id: @lesson.id).order(:starts_at)
+                    .map { [ Copy.money(_1.price_cents + _1.surcharge_cents), Copy.day(_1.starts_at) ] }.reject { |money, _| money == usual }
+      line = first == usual ? "#{usual} a lesson" : "#{first} for the first lesson, then #{usual} a lesson"
+      [ line, *moved.map { |money, day| "#{money} on #{day}" } ].join(", ")
     end
 
     # The money Airwallex took early from this login's card for the lesson, when it was only to hold it
