@@ -46,7 +46,8 @@ module Packages
       minutes
     end
 
-    # Once a day: credit past its last day that nobody used or has booked with pays the coach.
+    # Once a day: credit past its last day that nobody used or has booked with pays the coach. Not what goes back to the
+    # student of a removed coach (PayBack.booked_in_time).
     def self.expired(now:)
       CreditBatch.where.not(package_purchase_id: nil).where(expires_on: ...Credits.today(now))
                  .where(package_purchase_id: PackagePurchase.paid.where(settled_at: nil).select(:id))
@@ -55,7 +56,7 @@ module Packages
         # Else it would pay again, out of the money for credit a booked lesson still holds.
         batch.package_purchase.with_lock do
           purchase = batch.reload.package_purchase
-          minutes = batch.left_minutes - purchase.expired_minutes
+          minutes = batch.left_minutes - purchase.expired_minutes - PayBack.booked_in_time(batch)
           pay(purchase, minutes, source: "package_credit_expired", lesson: nil, now: now, expired: true) if minutes.positive?
         end
       rescue StandardError => e

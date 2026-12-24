@@ -1,0 +1,219 @@
+require "test_helper"
+
+# Staff give a lesson's money back after the 48 hours to report a problem, and HiCoach pays (Joshua, M124). Sarah Koh
+# pays S$80 for her lesson with Daniel, Tue 15 Dec, 10:00 to 11:00 am; the 48 hours end on Thu 17 Dec, 11:00 am.
+module Disagreements
+  class LateGiveBackTest < ActiveJob::TestCase
+    def sarah = users(:sarah_koh)
+    def daniel = coach_profiles(:daniel)
+    def wallet_cents = Coach::Wallet.available_cents(daniel, t("2027-01-31 10:00"))
+    def line(side) = Page.new(lesson.reload, side: side, viewer: side == "coach" ? daniel.user : sarah, now: Time.current).line
+    def refused(&) = assert_raises(Admin::Refused, &).message
+    def told = Notification.where(kind: "lesson_disagreement_decided", lesson: lesson)
+
+    def staff(approves: true)
+      User.create!(email: "sam#{approves}@hicoach.app", name: "Sam Staff", roles: [ "admin" ], password: "correct-horse").tap do |user|
+        StaffMember.create!(email: user.email, user: user, approves_payouts: approves)
+      end
+    end
+
+    attr_reader :lesson
+
+    def teach(credit: 0)
+      travel_to t("2026-12-12 08:45")
+      give_card(sarah)
+      give_credit(sarah, credit) if credit.positive?
+      @lesson = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-15 10:00"), ends_at: t("2026-12-15 11:00"))
+      Payments::PlaceHold.new(lesson, now: Time.current).call if Payments::PlaceHold.due?(lesson, Time.current)
+      travel_to t("2026-12-15 11:01")
+      CardChargesJob.perform_now
+    end
+
+    def give_back(minutes, by: staff, words: "Daniel left at 10:30, and Sarah wrote to us on Friday.", at: "2026-12-18 09:00")
+      travel_to t(at)
+      LateGiveBack.new(Lesson.find(lesson.id), minutes: minutes, words: words, by: by, now: Time.current).call
+    end
+
+    def dispute(fake, cents = 8000, status = "REQUIRES_RESPONSE")
+      fake.dispute_becomes("dst_1", intent_id: lesson.card_payments.sole.intent_id, stage: "CHARGEBACK", status: status, amount_cents: cents)
+      Payments::Chargeback.new("dst_1", now: Time.current).call
+    end
+
+    test "S$80 goes back to Sarah's card once, Daniel keeps his pay, and both read who pays" do
+      with_payments do |fake|
+        teach
+        before = wallet_cents
+        given = nil
+        assert_enqueued_with(job: CardRefundsJob) { given = give_back(60) }
+        2.times { CardRefundsJob.perform_now }
+
+        assert_equal [ 8000 ], fake.refunds.values.map { _1[:amount_cents] }
+        assert_equal before, wallet_cents
+        assert_equal [ "refunded", 8000, 0 ], given.values_at(:outcome, :refunded_cents, :refunded_credit_minutes)
+        assert_equal "HiCoach looked into it. S$80 goes back to your card. The bank can take some days to show it.", line("student")
+        assert_equal "HiCoach looked into it. S$80 goes back to Sarah's card. HiCoach pays it, so nothing comes off your wallet.", line("coach")
+        assert_equal [ daniel.user_id, sarah.id ].sort, told.map(&:user_id).sort
+        assert_equal [ "Money given back" ], told.map { Push::Words.for(_1).title }.uniq
+
+        # Nobody wrote anything, so only what staff typed is shown, and nobody can answer it.
+        page = Page.new(lesson.reload, side: "coach", viewer: daniel.user, now: Time.current)
+        assert_equal [ "Daniel left at 10:30, and Sarah wrote to us on Friday." ], page.messages.map(&:text)
+        assert_not page.writable?
+
+        assert_match(/decided on the Disagreements page already/, refused { give_back(60, by: given.decided_by) })
+        assert_equal [ 1, 2 ], [ CardRefund.count, told.count ]
+      end
+    end
+
+    test "somebody gave some of it back at Airwallex by hand: nothing more is sent and nobody is told, whatever it was" do
+      with_payments do |fake|
+        teach
+        fake.refund_in_web_app(lesson.card_payments.sole.intent_id, 3000)
+        assert_equal "S$30 of this payment already went back at Airwallex, so nothing is sent from here. If more has to go back, do that at Airwallex too.",
+                     refused { give_back(60) }
+        assert_equal [ 0, 0, 0 ], [ Disagreement.count, CardRefund.count, told.count ]
+      end
+    end
+
+    test "Airwallex can't be asked: nothing is given back and nobody is told" do
+      with_payments do |fake|
+        teach
+        fake.stub(:refunds_of, ->(_) { raise Payments::Unavailable }) { assert_raises(Payments::Unavailable) { give_back(60) } }
+        assert_equal [ 0, 0, 0 ], [ Disagreement.count, CardRefund.count, told.count ]
+      end
+    end
+
+    test "part of it goes back at the lesson's rate" do
+      with_payments do
+        teach
+        assert_equal [ 4000, 30 ], give_back(30).values_at(:refunded_cents, :refunded_minutes)
+      end
+    end
+
+    test "not while either side can still report it, nor by staff who don't approve payouts, nor without a reason" do
+      with_payments do
+        teach
+        assert_match(/can still press Report, until Thu 17 Dec, 11:00 am/, refused { give_back(60, at: "2026-12-17 10:59") })
+        assert_not LateGiveBack.shown?(lesson.reload, now: Time.current)
+        assert_match(/Only staff named to approve payouts/, refused { give_back(60, by: staff(approves: false)) })
+        assert_match(/Type why/, refused { give_back(60, by: User.find_by!(email: "samtrue@hicoach.app"), words: " ") })
+        assert_match(/Pick how much/, refused { give_back(90, by: User.find_by!(email: "samtrue@hicoach.app")) })
+        assert_equal [ 0, 0, 0 ], [ Disagreement.count, CardRefund.count, told.count ]
+        assert LateGiveBack.shown?(lesson.reload, now: Time.current)
+      end
+    end
+
+    test "a lesson paid half with credit gives back the card's half only, and none when its credit went back already" do
+      with_payments do
+        teach(credit: 30)
+        assert_equal [ [ 30, "30 min (all of it): S$40 to Sarah's card" ] ], LateGiveBack.for(lesson.reload, now: t("2026-12-18 09:00")).choices.first(1)
+        CreditBatch.create!(lesson: lesson, payer: sarah, coach_profile: daniel, sport: sports(:tennis), source: "waiver", minutes: 60, added_at: Time.current,
+                            expires_on: Date.new(2027, 12, 15))
+        assert_match(/got credit back for it already/, refused { give_back(30) })
+        assert_equal 0, CardRefund.count
+      end
+    end
+
+    test "a lesson paid only with credit has no money to give back" do
+      with_payments do
+        teach(credit: 60)
+        assert_not LateGiveBack.shown?(lesson.reload, now: t("2026-12-18 09:00"))
+        assert_match(/No card was charged/, refused { give_back(60) })
+      end
+    end
+
+    test "money the student's bank has taken back is never given back a second time" do
+      with_payments do |fake|
+        teach
+        dispute(fake)
+        refused { give_back(60) }
+        assert_equal 0, CardRefund.count
+      end
+    end
+
+    test "the bank takes S$80 after HiCoach gave it back: it comes off Daniel as any dispute does, and staff see it twice" do
+      with_payments do |fake|
+        teach
+        before = wallet_cents
+        give_back(60)
+        CardRefundsJob.perform_now
+        disputed = dispute(fake)
+        assert_equal before - 8000, wallet_cents
+        assert_match(/S\$80 of this payment was already refunded to the card, so the student gets S\$160 back/, Payments::Chargeback.note(disputed.reload))
+      end
+    end
+
+    # S$90 was taken for it, S$10 of that for an earlier place, which goes back to her card (Joshua, M126).
+    def with_distance_back(fake)
+      teach
+      payment = lesson.card_payments.sole
+      fake.captured << [ payment.intent_id, 1000 ]
+      payment.update!(charged_cents: 9000)
+      LeftOverPayment.record(payment, 1000, LeftOverPayment::OTHER_PLACE)
+      give_back(60)
+    end
+
+    test "the S$10 distance charge went back too, and the bank takes all S$90: Daniel gives back his S$80 and never the S$10" do
+      with_payments do |fake|
+        with_distance_back(fake)
+        before = wallet_cents
+        CardRefundsJob.perform_now
+        assert_equal [ 1000, 8000 ], fake.refunds.values.map { _1[:amount_cents] }.sort
+        disputed = dispute(fake, 9000)
+        assert_equal before - 8000, wallet_cents
+        assert_match(/S\$90 of this payment was already refunded to the card, so the student gets S\$180 back/, Payments::Chargeback.note(disputed.reload))
+      end
+    end
+
+    test "both refunds failed and the bank takes all S$90: only the S$80 is called HiCoach's own, and neither is sent any more" do
+      with_payments do |fake|
+        with_distance_back(fake)
+        fake.refuse_refund = true
+        CardRefundsJob.perform_now
+        assert_equal %w[failed failed], CardRefund.pluck(:status)
+        assert_equal "S$80 of it off the coach's wallet; HiCoach bears S$10; HiCoach's own refund of S$80 didn't go through: don't send it again",
+                     Payments::Chargeback.note(dispute(fake, 9000).reload)
+        dispute(fake, 9000, "LOST")
+        assert_equal [ true, true ], CardRefund.all.map { Payments::Chargeback.why_no_refund(_1).end_with?("isn't sent any more.") }
+      end
+    end
+
+    test "a refund HiCoach paid that failed isn't sent again once the bank has given the money back" do
+      with_payments do |fake|
+        teach
+        fake.refuse_refund = true
+        give_back(60)
+        CardRefundsJob.perform_now
+        assert_equal "failed", CardRefund.sole.status
+        assert_equal "off the coach's wallet; HiCoach's own refund of S$80 didn't go through: don't send it again",
+                     Payments::Chargeback.note(dispute(fake).reload)
+        fake.dispute_becomes("dst_1", intent_id: lesson.card_payments.sole.intent_id, stage: "CHARGEBACK", status: "LOST", amount_cents: 8000)
+        Payments::Chargeback.new("dst_1", now: Time.current).call
+        assert_equal "The bank gave Sarah S$80 of this payment back, so the S$80 isn't sent any more.", Payments::Chargeback.why_no_refund(CardRefund.sole)
+      end
+    end
+
+    test "HiCoach's refund that failed, or that staff settled by hand: Daniel's lesson never says it is off his wallet" do
+      with_payments do |fake|
+        teach
+        before = wallet_cents
+        fake.refuse_refund = true
+        give_back(60)
+        CardRefundsJob.perform_now
+        note = -> { Coach::LessonDetails.new(daniel, Lesson.find(lesson.id), now: Time.current).call[:payment][:note] }
+        assert_equal "S$80 couldn't be sent back to Sarah's card.", note.call
+
+        CardRefund.sole.update!(failure_reason: "S$80 #{CardRefund::BACK_BY_HAND}")
+        assert_equal "S$80 isn't sent to Sarah's card #{CardRefund::FOR_NOW}.", note.call
+
+        CardRefund.sole.update!(settled_at: Time.current, settled_by: User.find_by!(email: "samtrue@hicoach.app"))
+        assert_equal "HiCoach settled S$80 for Sarah another way.", note.call
+        assert_equal before, wallet_cents
+
+        # Money that did come off the coach still says so.
+        lesson.disagreement.update!(side: "student")
+        assert_equal "HiCoach settled S$80 for Sarah another way. It stays off your wallet.", note.call
+      end
+    end
+  end
+end
