@@ -106,9 +106,13 @@ class GroupClasses::StudentWeatherTest < ActiveSupport::TestCase
     travel_to(at("10:00")) { LapseRequestsJob.perform_now }
     run_job(at("10:05"))
     assert_equal [ "waiting", {}, nil ], [ place.student_weather_report.status, charged, @class.reload.settled_at ]
-    sam = User.create!(email: "sam@hicoach.app", name: "Sam Staff", roles: [ "admin" ], password: "correct-horse")
-    StaffMember.create!(email: sam.email, user: sam, approves_payouts: true)
-    sam
+    approver
+  end
+
+  def approver
+    User.create!(email: "sam@hicoach.app", name: "Sam Staff", roles: [ "admin" ], password: "correct-horse").tap do |sam|
+      StaffMember.create!(email: sam.email, user: sam, approves_payouts: true)
+    end
   end
   def mark(sam, rained:) = travel_to(at("10:30")) { Weather::AskTheCoach.answer(place, rained: rained, by: sam, now: at("10:30")) }
 
@@ -133,6 +137,25 @@ class GroupClasses::StudentWeatherTest < ActiveSupport::TestCase
       assert_equal [ {}, 3, at("10:35") ], [ charged, fake.released.size, @class.reload.settled_at ]
       assert_empty CoachEarning.where(group_class_place: @class.places)
     end
+  end
+
+  test "asked before the class, and the coach neither answers nor comes: Lisa can say so, and pays nothing even when it is marked as played" do
+    with_payments do
+      everyone_joins
+      report(nil, clock: "07:00")
+      travel_to(at("08:15")) { NoShows::Report.new(lisa, place, now: at("08:15")).call }
+      travel_to(t("2026-12-17 00:05")) { LapseRequestsJob.perform_now }
+      assert_equal "accepted", place.no_show_report.status
+      Weather::AskTheCoach.answer(place, rained: false, by: approver, now: t("2026-12-17 09:00"))
+      run_job(t("2026-12-17 09:00"))
+      assert_equal({ "Marcus" => 5000, "Priya" => 5000 }, charged)
+    end
+  end
+
+  test "play reported as stopped during the class still waits alone: silence is a yes to that" do
+    everyone_joins
+    report
+    assert_equal "not_reportable", refusal { travel_to(at("08:40")) { NoShows::Report.new(lisa, place, now: at("08:40")).call } }
   end
 
   test "the coach can still answer in the app while staff are asking" do
