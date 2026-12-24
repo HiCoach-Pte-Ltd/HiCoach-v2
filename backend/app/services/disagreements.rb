@@ -4,8 +4,8 @@
 # Page has every sentence each side sees.
 #
 # lesson can be a student's place in a group class instead (GroupClassPlace; Joshua, 9 Dec 2026: "everything else
-# should just follow the same rules as a normal lesson"): a place whose student reported that the coach didn't show up,
-# and nothing else about it. What is decided moves the money of that place alone.
+# should just follow the same rules as a normal lesson"), also one nobody reported during the class (M227). What is
+# decided moves the money of that place alone.
 module Disagreements
   # The contest window: this long after the lesson's end time.
   HOURS = Coach::Wallet::CONTEST_HOURS
@@ -57,14 +57,16 @@ module Disagreements
     Requests::Refused.new(code, Copy.refusal(lesson.is_a?(GroupClassPlace) ? "class_#{code}" : code))
   end
 
-  # A place in a class, once its student's report is answered. The coach said they were there: either side from the
-  # class's end. The coach agreed, or never answered: the coach alone, at once, as for a cancelled lesson.
+  # A place in a class. Its student's report was answered "I was there": either side from the class's end. The coach
+  # agreed, or never answered: the coach alone, at once, as for a cancelled lesson. Nobody reported during the class,
+  # or they took it back: the student alone, from its end. The coach is paid for it and has nothing to disagree with.
   def self.place_open?(place, side, now)
     return false unless place.status == "confirmed" && place.group_class.status == "open"
 
     case place.no_show_report&.status
     when "declined" then now >= place.ends_at
     when "accepted" then side == "coach"
+    when nil, "withdrawn" then side == "student" && now >= place.ends_at
     else false
     end
   end

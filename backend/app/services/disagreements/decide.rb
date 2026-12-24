@@ -44,7 +44,10 @@ module Disagreements
         raise Admin::Refused.new("Type why, in up to 1,000 characters. The student and the coach both read it.", field: :decision)
       end
 
-      ask_what_went_back if @outcome == "refunded" && !@disagreement.decided?
+      if @outcome == "refunded" && !@disagreement.decided?
+        take_up_what_was_taken
+        ask_what_went_back
+      end
       CoachLock.with(@disagreement.subject.coach_profile) do
         @disagreement.with_lock do
           raise Admin::Refused, "That disagreement is decided already." if @disagreement.decided?
@@ -59,6 +62,18 @@ module Disagreements
     end
 
     private
+
+    # What is still owed can have been taken already, at the bank's approval before the class began or with its message
+    # lost: that money pays it (Payments::Sync), and staff choose again from what goes back then. Recorded before
+    # the decision's lock, or the refusal would undo it and staff would read the same each time.
+    def take_up_what_was_taken
+      subject = @disagreement.subject
+      owed = subject.unpaid_charge
+      return if owed.nil? || owed.paid?
+
+      subject.card_payments.open.each { Payments::Sync.new(_1, now: @now).call }
+      raise Admin::Refused.new(GiveBack.changed(subject), field: :choice) if owed.reload.paid?
+    end
 
     # Before staff's choice counts: the amounts they chose from may leave out a refund made in Airwallex's web app.
     # A paid month's payment is for more than this class, so nobody can say whether money given back there was for it: a

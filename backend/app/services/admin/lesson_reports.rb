@@ -11,6 +11,7 @@ module Admin
     # How a student's report (NoShowReport, StudentWeatherReport) was answered. One nobody answered in time is
     # accepted with no answered_by.
     def self.answer(report)
+      return "nobody did during the class" unless report
       return ANSWERS.fetch(report.status) unless report.status.in?(%w[accepted overruled])
       return "nobody answered in time, so it stood" unless report.answered_by_id
 

@@ -214,6 +214,8 @@ still fail: wait until Airwallex shows it as accepted.
 
 1. Pick one: "Leave it as it is", "Give back 1 h (all of it): S$80 to Lisa's card", or part of it in steps of
    5 minutes. If the lesson was cancelled because the coach didn't come, "Charge it after all" is there too.
+   For a place in a class, what you pick is for that student only: the class and the other students' money don't change.
+   "This class's payment changed a moment ago" means that the student's money had come in meanwhile: pick again.
 2. Type why. **Both sides read this**, so write it politely and to both.
 3. Press the button and read the question.
 

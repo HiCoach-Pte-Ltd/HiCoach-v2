@@ -3,6 +3,13 @@ module GroupClasses
   # coach and to the student or parent: a lesson's own sentences (Coach::LessonDetailLines, Student::LessonPage),
   # about the place alone. A class isn't cancelled by a report, and the other students' places don't change.
   class NoShowWords
+    # For the coach, about a place nobody reported during the class, in place of a report's line:
+    # "Lisa reported a problem with Chloe's place after the class." What they wrote is under it (Disagreements::ClassPage).
+    def self.after_class_line(place)
+      by, learner = place.disagreement.opened_by, place.learner
+      "#{Copy.first_name(by.name)} reported a problem#{" with #{Copy.first_name(learner.name)}'s place" unless learner.user_id == by.id} after the class."
+    end
+
     def initialize(report)
       @report = report
       @place = report.group_class_place

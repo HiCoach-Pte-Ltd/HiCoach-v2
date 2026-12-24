@@ -26,7 +26,8 @@ module GroupClasses
   #   listed          true when anyone can find it, on the coach's booking page; false when only people
   #                   with the link can. The same for every week of a weekly class, as hidden_from is:
   #                   the names of the students it is hidden from (Hiding)
-  #   no_show_reports  each student's report that the coach didn't show up, which is about their own place (NoShows),
+  #   no_show_reports  each student's report that the coach didn't show up, which is about their own place (NoShows), and
+  #                   each problem reported after the class about a place without one (Disagreements),
   #                   {id, learner_name, line, answer_by_line, disagreement, disagree}: id is the place's, and
   #                   answer_by_line is null once the coach has answered. disagreement and disagree are what a lesson's
   #                   details have (Coach::LessonDetails): what each side wrote about that place, and the form
@@ -124,13 +125,13 @@ module GroupClasses
 
     def self.no_show_reports(places, now)
       places.filter_map do |place|
-        report = place.no_show_report
-        next if report.nil? || report.status == "withdrawn"
+        report = place.no_show_report unless place.no_show_report&.status == "withdrawn"
+        next unless report || place.disagreement
 
-        words = NoShowWords.new(report)
-        waits = report.answerable?
+        words = NoShowWords.new(report) if report
+        waits = report&.answerable?
         page = Disagreements::Page.for(place, side: "coach", viewer: place.group_class.coach_profile.user, now: now)
-        { id: place.id, learner_name: place.learner.name, line: waits ? words.coach_line : words.settled_line, answer_by_line: (words.answer_by_line if waits),
+        { id: place.id, learner_name: place.learner.name, line: waits ? words.coach_line : (words&.settled_line || NoShowWords.after_class_line(place)), answer_by_line: (words.answer_by_line if waits),
           disagreement: page.box, disagree: page.form }
       end
     end

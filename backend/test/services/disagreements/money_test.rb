@@ -1032,6 +1032,22 @@ module Disagreements
       end
     end
 
+    test "the bank had taken the money of an unpaid lesson, unheard: it pays the lesson, and staff then give that back" do
+      with_payments do |fake|
+        before = wallet_cents
+        teach_unpaid(fake)
+        intent = Payments::Approval.new(Lesson.find(lesson.id), sarah, now: Time.current).start.fetch(:intent_id)
+        fake.intent_becomes(intent, "SUCCEEDED")
+        disagree
+        assert_equal "Give back 1 h (all of it): Sarah no longer owes S$80", choices["refunded-60"]
+        assert_equal GiveBack::CHANGED, refused { decide("refunded-60") }
+        assert lesson.reload.unpaid_charge.paid?
+        assert_equal "Give back 1 h (all of it): S$80 to Sarah's card", choices["refunded-60"]
+        decide("refunded-60")
+        assert_equal [ 8000, before + 7612 - 8000 ], [ refund.amount_cents, wallet_cents ]
+      end
+    end
+
     test "HiCoach covers Daniel for the unpaid lesson while staff decide: refused, so his pay isn't left with him" do
       with_payments do |fake|
         owed = teach_unpaid(fake)

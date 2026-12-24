@@ -22,6 +22,8 @@ module Disagreements
 
     CHANGED = "This lesson's payment changed a moment ago. Look at it again, then decide.".freeze
 
+    def self.changed(subject) = subject.is_a?(GroupClassPlace) ? CHANGED.sub("lesson", "class") : CHANGED
+
     # What it reads of a lesson, for a list of lessons to load at once.
     READS = [ :payer, :cancellation, :unpaid_charge, :promo_code, { credit_batches: :credit_uses,
                                                                     card_payments: %i[card_refunds card_disputes left_over_payment] } ].freeze
@@ -216,7 +218,7 @@ module Disagreements
       unpaid.with_lock do
         fresh = amounts(minutes)
         still = [ fresh.owed_cents, fresh.coach_cents ] == [ back.owed_cents, back.coach_cents ]
-        raise Admin::Refused, CHANGED.sub("lesson", noun) unless still && !Payments::Unpaid.card_paying?(unpaid)
+        raise Admin::Refused, self.class.changed(@lesson) unless still && !Payments::Unpaid.card_paying?(unpaid)
 
         unpaid.update!(paid_at: @now, paid_to: UnpaidCharge::NOBODY, marked_paid_by: by)
       end
