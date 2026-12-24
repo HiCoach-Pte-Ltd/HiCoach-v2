@@ -115,7 +115,11 @@ TestApp studentHolidayApp({
           'notice': "Chloe's holiday, Sat 19 – Sun 20 Dec, is set. Lisa has been told.",
         }),
         ('GET', '/api/v1/coach/student_holidays/H1/change_preview') =>
-          jsonReply(200, removePreview()),
+          jsonReply(200, {
+            ...removePreview(),
+            'seen_starts_on': '2026-12-19',
+            'seen_ends_on': '2027-01-09',
+          }),
         ('DELETE', '/api/v1/coach/student_holidays/H1') => jsonReply(200, {
           'holiday': null,
           'notice':
@@ -292,8 +296,8 @@ void main() {
     await t.tap(find.widgetWithText(FilledButton, 'Remove holiday'));
     await t.pumpAndSettle();
     expect(
-      app.requestsTo('DELETE', '/api/v1/coach/student_holidays/H1'),
-      hasLength(1),
+      app.requestsTo('DELETE', '/api/v1/coach/student_holidays/H1').single.data,
+      {'seen_starts_on': '2026-12-19', 'seen_ends_on': '2027-01-09'},
     );
     expect(find.text('Holiday removed'), findsOneWidget);
   });

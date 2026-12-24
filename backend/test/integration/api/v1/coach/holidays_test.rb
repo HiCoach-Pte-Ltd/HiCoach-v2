@@ -216,6 +216,39 @@ class CoachHolidaysApiTest < ActionDispatch::IntegrationTest
     assert_equal Date.new(2026, 12, 25), coach_holidays(:daniel_christmas).reload.ends_on
   end
 
+  test "changed on another phone since the review: no lesson or money moves; read again, it does what the review says" do
+    travel_to(now) do
+      longer = { starts_on: "2026-12-24", ends_on: "2026-12-31" }
+      read = lambda do
+        get christmas_path("/change_preview"), params: longer, headers: auth(:daniel)
+        body = response.parsed_body
+        [ { seen_starts_on: body.dig("holiday", "starts_on"), seen_ends_on: body.dig("holiday", "ends_on") },
+          body.slice("back", "cancelled") ]
+      end
+      seen, = read.call
+      # On the other phone the holiday ends a day later.
+      Holidays::Change.new(coach_holidays(:daniel_christmas), starts_on: Date.new(2026, 12, 24), ends_on: Date.new(2026, 12, 28), now: now).call
+      booked = -> { [ Lesson, Cancellation, CreditUse, CardPayment, SeriesWeek, CoachHoliday, Notification ].map { |m| m.order(:id).map(&:attributes) } }
+      assert_no_changes(booked) do
+        patch christmas_path, params: longer.merge(seen), headers: auth(:daniel), as: :json
+        assert_equal [ 409, "holiday_changed", "Nothing was done: you changed this on another phone or computer, after you opened it. The dates now: Thu 24 – Mon 28 Dec." ],
+                     [ response.status, *response.parsed_body["error"].values_at("code", "message") ]
+        delete christmas_path, params: seen, headers: auth(:daniel), as: :json
+        assert_equal "holiday_changed", error_code
+      end
+
+      seen, said = read.call
+      patch christmas_path, params: longer.merge(seen), headers: auth(:daniel), as: :json
+      assert_response :ok
+      assert_equal said, response.parsed_body.slice("back", "cancelled")
+      assert_not_empty said["cancelled"]
+      assert_equal Date.new(2026, 12, 31), coach_holidays(:daniel_christmas).reload.ends_on
+      # Its answer lost, the same press again is no change on another phone.
+      patch christmas_path, params: longer.merge(seen), headers: auth(:daniel), as: :json
+      assert_response :ok
+    end
+  end
+
   test "PATCH refuses a holiday that is over, bad dates and overlaps" do
     travel_to(now) { patch christmas_path, params: { starts_on: "2026-12-27", ends_on: "2026-12-24" }, headers: auth(:daniel), as: :json }
     assert_response :unprocessable_entity

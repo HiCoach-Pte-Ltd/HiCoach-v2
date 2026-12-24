@@ -10,6 +10,8 @@
 #   the shared threads from the card holds and charges. The order is another one each time, so that a payout Airwallex
 #   never answers about can't keep the others waiting for good.
 class PayoutsJob < ApplicationJob
+  include KeepsFailures
+
   queue_as :default
   # A run can take longer than the 5 minutes to the next. duration: a run that died keeps the others off for this long,
   # and up to 10 minutes more, until the queue next clears old locks.
@@ -43,11 +45,13 @@ class PayoutsJob < ApplicationJob
 
   def each_until_out_of_reach(payouts)
     payouts.to_a.shuffle.each do |payout|
+      take_up("Payout #{payout.id}")
       yield payout
     rescue Payments::Unavailable => e
       Rails.logger.warn("PayoutsJob: payout #{payout.id} left for the next run: #{e.message}")
       @all_done = false
-      break if e.is_a?(Payments::OutOfReach)
+      not_done("Payout #{payout.id}", e)
+      break stop_early if e.is_a?(Payments::OutOfReach)
     rescue StandardError => e
       Rails.error.report(e, handled: true, context: { payout_not_brought_up_to_date: "Payout #{payout.id}" })
       @all_done = false

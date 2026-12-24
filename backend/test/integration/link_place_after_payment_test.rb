@@ -108,6 +108,8 @@ class LinkPlaceAfterPaymentTest < ActionDispatch::IntegrationTest
 
           finish
           assert_every_cent 8000, charge
+          assert_equal [ "Coach's earning", "Coach's earning from credit", "Coach's earning in all" ],
+                       Admin::LessonMoney.new(lesson).lines.map(&:label).grep(/earning/).sort, "no package is behind this credit"
           assert_equal "1 credit used, 0 left, #{money} charged to your card", Student::LessonPage.new(lesson, sarah, now: now).payment_line
           raise ActiveRecord::Rollback
         end

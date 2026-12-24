@@ -411,7 +411,7 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
      Recommended: yes, 4 weeks at most for illness or a coach who was away; longer only Joshua.
   82. Q58: an all-day event marked "Busy" blocks the day at Google and never on the iPhone: make both the same?
      Recommended: yes, it blocks the day.
-  83. M224 (money): the place gets nearer after S$110 was held, and the lesson costs S$80: keep the larger hold?
+  83. M224 (money): the place gets nearer after S$110 was held, and the lesson costs S$80: keep the larger hold? Joshua's rule says a new hold for the new amount.
      Recommended: yes, only S$80 is taken.
   84. M225 (money): a coach sets a holiday for one student over a class place that is too late to cancel free: charge
      it, as when the student sets it? Recommended: yes, unless the coach waives it.
@@ -436,6 +436,12 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
   98. Q69: take out what is left of monthly payments for classes? Recommended: yes, after the opening.
   99. M231 (money): the whole hour went back as credit: may staff still give back the S$10 distance charge?
       Recommended: yes, staff decide.
+  100. M232 (money): the rain credit is used and the lesson was never paid: may staff let go of the part that the used credit doesn't cover?
+      Recommended: yes, staff decide.
+  101. Q71: may Claude fetch Apple's own logo for "Continue with Apple" from Apple's address? Recommended: yes.
+  102. #1245 (money): the faster hourly renewal of packages went in before the answer: keep it? Recommended: yes.
+  103. Q72: "Accept" in place of "Confirm" on a lesson card in a chat? Recommended: yes.
+  104. Q73: who may start a chat with a coach? Recommended: anyone signed in, as built.
 - The booking and payment sweep (22 Dec 2026). Each is built on the cautious side or left as it was.
   1. Answered: owed. A late cancellation whose card says no. Lisa cancels a S$80 lesson 3 hours before it, nothing was
      held, and her

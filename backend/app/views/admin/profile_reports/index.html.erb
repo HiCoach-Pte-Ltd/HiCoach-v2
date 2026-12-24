@@ -24,7 +24,7 @@
 <% else %>
   <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Reported coaches">
   <table class="admin-table">
-    <thead><tr><th>Coach</th><th>Reported by</th><th>Reason</th><th>When</th><th><%= @view == "reported" ? "" : "Dealt with" %></th></tr></thead>
+    <thead><tr><th>Coach</th><th>Reported by</th><th>Reason</th><th>When</th><th><%= @view == "reported" ? "Actions" : "Dealt with" %></th></tr></thead>
     <tbody>
       <% @reports.each do |report| %>
         <tr>
