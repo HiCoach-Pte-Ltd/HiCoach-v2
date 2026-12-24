@@ -784,6 +784,123 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal 0, LeftOverPayment.count
   end
 
+  # "Approve" pressed on a page that says shown. Returns the new screen's payment at Airwallex, or why there is none.
+  def approve_again(shown: nil)
+    Payments::Approval.new(Lesson.find(lesson.id), sarah, now: Time.current).start(shown_cents: shown).fetch(:intent_id)
+  rescue Requests::Refused => e
+    e.code
+  end
+
+  # Her bank took the S$80 of the first screen, and neither the app nor Airwallex's message said so.
+  def taken_unheard(intent)
+    @bank.approve(intent)
+    @bank.intent_becomes(intent, "SUCCEEDED")
+  end
+
+  def asked = CardPayment.where(lesson_id: lesson.id, status: "needs_action").pluck(:amount_cents)
+
+  test "made longer after S$80 was taken unheard: Approve asks for the S$80 that is left, on a page that says so, not for S$160" do
+    first = approve_again
+    Admin::ChangeLesson.call(lesson, by: users(:nina), now: Time.current, reason: "She asked", minutes: 120)
+    taken_unheard(first)
+    assert_equal "amount_changed", approve_again(shown: 16_000)
+    assert_empty asked
+    second = approve_again(shown: 8000)
+    assert_equal [ 8000 ], asked
+    @bank.approve(second)
+    hear(second)
+    finish
+    assert_equal [ [ "lesson_charge", expected(8000) ], [ "package_credit_used", expected(8000) ] ], earnings.sort
+    assert_equal [ 8000 ], @bank.captured.map(&:last)
+    assert_empty LeftOverPayment.all
+  end
+
+  test "an older app that doesn't send what its page said is asked for what is left too" do
+    first = approve_again
+    Admin::ChangeLesson.call(lesson, by: users(:nina), now: Time.current, reason: "She asked", minutes: 120)
+    taken_unheard(first)
+    approve_again
+    assert_equal [ 8000 ], asked
+  end
+
+  # The lesson is over, and S$80 is owed.
+  def owed_unheard
+    first = approve_again
+    travel_to lesson.ends_at + 1.minute
+    lesson.update!(status: "completed")
+    owed = Payments::Unpaid.record(lesson, CardPayment.find_by!(intent_id: first), now: Time.current)
+    [ first, owed ]
+  end
+
+  test "owed, and the S$80 was taken unheard: Approve pressed twice opens no second screen, and the lesson is paid once" do
+    first, owed = owed_unheard
+    taken_unheard(first)
+    assert_equal %w[nothing_to_approve nothing_to_approve], [ approve_again(shown: 8000), approve_again(shown: 8000) ]
+    assert owed.reload.paid?
+    hear(first)
+    2.times { jobs }
+    assert_equal [ [ "lesson_charge", expected(8000) ] ], earnings
+    assert_equal [ [ "charged", 8000 ] ], lesson.card_payments.pluck(:status, :charged_cents)
+    assert_empty LeftOverPayment.all
+  end
+
+  test "owed, with the screen open on two phones: the second lets the first go, and money the second took is found by a third press" do
+    first, owed = owed_unheard
+    second = approve_again
+    assert_equal [ "CANCELLED", [ 8000 ] ], [ @bank.intent(first).status, asked ]
+    taken_unheard(second)
+    assert_equal "nothing_to_approve", approve_again
+    assert owed.reload.paid?
+    assert_equal [ [ "lesson_charge", expected(8000) ] ], earnings
+  end
+
+  test "owed, and Airwallex's message says the S$80 was taken while the screen is open: the screen's end and another press ask for nothing" do
+    first, owed = owed_unheard
+    taken_unheard(first)
+    hear(first)
+    assert_equal "charged", Payments::Approval.new(Lesson.find(lesson.id), sarah, now: Time.current).finish(first).status
+    assert_equal "nothing_to_approve", approve_again
+    assert owed.reload.paid?
+    assert_equal [ [ "lesson_charge", expected(8000) ] ], earnings
+    assert_empty @bank.captured
+  end
+
+  test "owed, and Airwallex can't be asked about the earlier payment: no screen opens, and the payment stays as it was" do
+    first, owed = owed_unheard
+    taken_unheard(first)
+    @bank.down = true
+    assert_raises(Payments::Unavailable) { approve_again }
+    @bank.down = false
+    assert_equal [ [ first, "needs_action" ] ], lesson.card_payments.pluck(:intent_id, :status)
+    assert_not owed.reload.paid?
+  end
+
+  # A hold for S$80 was asked for, its answer never came, and the lesson was then made 2 hours. It is over now.
+  def held_unheard
+    @bank.stub(:confirm_hold, ->(*, **) { raise Payments::OutOfReach, "no answer" }) { lesson && CardHoldsJob.perform_now }
+    @bank.approve(lesson.card_payments.sole.intent_id)
+    Admin::ChangeLesson.call(lesson, by: users(:nina), now: Time.current, reason: "She asked", minutes: 120)
+    travel_to lesson.reload.ends_at + 1.minute
+  end
+
+  test "a hold for less than the lesson costs, found only when it ends: it is let go, and the card is asked for all of it" do
+    held_unheard
+    2.times { CardChargesJob.perform_now }
+    assert_equal [ [ "charged", 16_000 ], [ "released", nil ] ], lesson.card_payments.pluck(:status, :charged_cents).sort
+    assert_equal [ 16_000 ], @bank.captured.map(&:last)
+    assert_empty @bank.held
+    assert_equal [ [ "lesson_charge", expected(16_000) ] ], earnings
+  end
+
+  test "the same when the bank won't hold all of it: S$160 is owed, not S$80 taken and the rest forgotten" do
+    held_unheard
+    @bank.decline_with = "insufficient_funds"
+    2.times { CardChargesJob.perform_now }
+    assert_equal 16_000, lesson.reload.unpaid_charge.amount_cents
+    assert_empty @bank.captured + @bank.held
+    assert_empty earnings
+  end
+
   test "made longer and then cancelled: the credit comes back once, and the hold for the rest is let go" do
     taken_after(minutes: 120)
     jobs
