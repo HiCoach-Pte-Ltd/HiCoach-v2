@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/router.dart';
 import '../../core/api/api_error.dart';
 import 'student_page.dart';
 import 'student_providers.dart';
@@ -39,10 +40,13 @@ class _StudentNoShowScreenState extends ConsumerState<StudentNoShowScreen> {
       _refusal = null;
     });
     try {
-      await ref
-          .read(studentLessonProvider(widget.id).notifier)
-          .change('no_show', body: {});
-      if (mounted) _leave();
+      final open = await changeLesson(
+        this,
+        studentLessonProvider(widget.id),
+        Routes.studentLesson(widget.id),
+        (lesson) => lesson.change('no_show', body: {}),
+      );
+      if (open) _leave();
     } on Object catch (e) {
       if (!mounted || (e is ApiError && e.status == 401)) return;
       if (e is ApiError && e.status == 404) {

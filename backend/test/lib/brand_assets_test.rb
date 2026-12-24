@@ -25,6 +25,14 @@ class BrandAssetsTest < ActiveSupport::TestCase
     end
   end
 
+  # Brand: "Support system text scaling". A text size in px ignores the size a person sets in their browser.
+  test "the student pages are sent with their text sizes in rem and everything else in px" do
+    sent = Rails.application.assets.load_path.find("web.css").compiled_content
+    assert_includes sent, ".web-page-title { margin: var(--space-2) 0 0; font: 700 1.625rem/2.0rem var(--font-display);"
+    assert_includes sent, ".web-icon { display: block; flex: none; width: 24px; height: 24px; }"
+    assert_empty sent.scan(/(?<![\w-])(?:font|font-size|line-height):[^;}]*\dpx[^;}]*/)
+  end
+
   # Grey 2 is 2.9:1 on Paper, under the 4.5:1 text needs: placeholder and disabled text only.
   test "no page's words are Grey 2" do
     sheets = Rails.root.glob("app/assets/stylesheets/*.css").reject { |sheet| sheet.basename.to_s == "brand.css" }
@@ -33,11 +41,27 @@ class BrandAssetsTest < ActiveSupport::TestCase
     assert_empty rules.grep(/[{;\s]color:\s*var\(--grey-2\)/).grep_v(/placeholder|disabled/)
   end
 
-  # Brand: "focus ring (2px Emerald 700)". A coach's card draws the ring round the whole card, not its link; a
-  # pop-up is no control, it takes the focus only so its name is read.
+  # Brand: "focus ring (2px Emerald 700)". A coach's card draws the ring round the whole card, not its link;
+  # what Tab never reaches (tabindex -1: a pop-up, a message, a payment form) is no control, it takes the focus only
+  # so that it is read.
   test "no control on the student pages goes without the focus ring" do
     rules = Rails.root.join("app/assets/stylesheets/web.css").read.scan(/([^{}]*)\{([^{}]*)\}/)
     without = rules.select { |_, body| body.match?(/outline:\s*(none|0)\b/) }.map { |selector, _| selector.lines.last.strip }
-    assert_equal [ ".web-popover:focus-visible", ".web-explore-link:focus-visible" ], without
+    assert_equal [ "[tabindex=\"-1\"]:focus-visible", ".web-explore-link:focus-visible" ], without
+  end
+
+  # The booking page's sign-in pop-up stuck to the top edge: the page's column takes its parts' margins away.
+  test "a pop-up opens in the middle of the screen, whatever column it stands in" do
+    rules = Rails.root.join("app/assets/stylesheets/web.css").read.scan(/([^{}]*)\{([^{}]*)\}/)
+    centred = rules.select { |_, body| body.include?("margin: auto;") }.map { |selector, _| selector.lines.last.strip }
+    assert_includes centred, ".web-popover[popover]", "it has to win over a rule like .web-booking > *"
+  end
+
+  # A name of 80 letters without a space would otherwise make the page wider than the phone.
+  test "text with no space to break at goes on to the next line, on the student pages and in the admin panel" do
+    { "web.css" => "body.web", "admin.css" => "body.admin" }.each do |file, body|
+      rule = Rails.root.join("app/assets/stylesheets", file).read[/^#{Regexp.escape(body)} \{[^}]*\}/]
+      assert_includes rule, "overflow-wrap: break-word", file
+    end
   end
 end

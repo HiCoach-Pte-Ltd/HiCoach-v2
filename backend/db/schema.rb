@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_23_030000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_24_033000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -34,6 +34,27 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_030000) do
     t.datetime "updated_at", null: false
     t.index ["jti"], name: "index_allowlisted_jwts_on_jti", unique: true
     t.index ["user_id"], name: "index_allowlisted_jwts_on_user_id"
+  end
+
+  create_table "app_notices", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.string "platform", null: false
+    t.string "words", null: false
+    t.string "to_version"
+    t.uuid "written_by_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["platform"], name: "index_app_notices_on_platform", unique: true
+    t.index ["written_by_id"], name: "index_app_notices_on_written_by_id"
+    t.check_constraint "platform::text = ANY (ARRAY['ios'::character varying, 'android'::character varying]::text[])", name: "app_notices_platform"
+  end
+
+  create_table "apple_links", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "user_id", null: false
+    t.string "client_id", null: false
+    t.text "refresh_token", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["user_id", "client_id"], name: "index_apple_links_on_user_id_and_client_id", unique: true
   end
 
   create_table "banners", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -166,10 +187,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_030000) do
     t.uuid "package_purchase_id"
     t.integer "credit_minutes", default: 0, null: false
     t.integer "credit_cents", default: 0, null: false
+    t.uuid "class_month_id"
     t.index ["airwallex_id"], name: "index_card_disputes_on_airwallex_id", unique: true
     t.index ["card_payment_id"], name: "index_card_disputes_on_card_payment_id"
+    t.index ["class_month_id"], name: "index_card_disputes_on_class_month_id"
     t.index ["package_purchase_id"], name: "index_card_disputes_on_package_purchase_id"
-    t.check_constraint "(card_payment_id IS NULL) <> (package_purchase_id IS NULL)", name: "card_disputes_one_payment"
+    t.check_constraint "num_nonnulls(card_payment_id, package_purchase_id, class_month_id) = 1", name: "card_disputes_one_payment"
   end
 
   create_table "card_payments", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -186,6 +209,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_030000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.uuid "group_class_place_id"
+    t.datetime "taken_early_at"
+    t.integer "surcharge_cents"
     t.index ["group_class_place_id"], name: "index_card_payments_on_group_class_place_id"
     t.index ["group_class_place_id"], name: "index_card_payments_on_open_class_place", unique: true, where: "((status)::text = ANY ((ARRAY['starting'::character varying, 'held'::character varying, 'needs_action'::character varying])::text[]))"
     t.index ["intent_id"], name: "index_card_payments_on_intent_id", unique: true
@@ -207,11 +232,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_030000) do
     t.datetime "updated_at", null: false
     t.uuid "class_month_id"
     t.uuid "package_purchase_id"
+    t.uuid "settled_by_id"
+    t.datetime "settled_at"
+    t.string "settled_note"
+    t.integer "by_hand_cents", default: 0, null: false
+    t.string "earlier_ids", default: [], null: false, array: true
+    t.datetime "failed_at"
     t.index ["airwallex_id"], name: "index_card_refunds_on_airwallex_id", unique: true
     t.index ["card_payment_id"], name: "index_card_refunds_on_card_payment_id"
     t.index ["class_month_id"], name: "index_card_refunds_on_class_month_id"
     t.index ["package_purchase_id"], name: "index_card_refunds_on_package_purchase_id"
     t.index ["request_id"], name: "index_card_refunds_on_request_id", unique: true
+    t.index ["settled_by_id"], name: "index_card_refunds_on_settled_by_id"
     t.index ["status"], name: "index_card_refunds_on_status"
   end
 
@@ -522,11 +554,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_030000) do
     t.integer "refunded_cents", default: 0, null: false
     t.integer "refunded_credit_minutes", default: 0, null: false
     t.integer "credit_taken_back_minutes", default: 0, null: false
+    t.integer "by_hand_cents", default: 0, null: false
     t.index ["decided_at"], name: "index_disagreements_on_decided_at"
     t.index ["decided_by_id"], name: "index_disagreements_on_decided_by_id"
     t.index ["lesson_id"], name: "index_disagreements_on_lesson_id", unique: true
     t.index ["opened_by_id"], name: "index_disagreements_on_opened_by_id"
     t.index ["replied_by_id"], name: "index_disagreements_on_replied_by_id"
+  end
+
+  create_table "disposals", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.string "kind", null: false
+    t.integer "deleted", null: false
+    t.datetime "created_at", null: false
+    t.index ["created_at"], name: "index_disposals_on_created_at"
   end
 
   create_table "email_codes", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -740,6 +780,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_030000) do
     t.datetime "finished_at", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.jsonb "details", default: {}, null: false
     t.index ["name"], name: "index_job_runs_on_name", unique: true
   end
 
@@ -751,6 +792,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_030000) do
     t.string "photo_url"
     t.integer "birth_year"
     t.index ["user_id"], name: "index_learners_on_user_id"
+  end
+
+  create_table "left_over_payments", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "card_payment_id", null: false
+    t.integer "amount_cents", null: false
+    t.string "why", null: false
+    t.datetime "settled_at"
+    t.uuid "settled_by_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["card_payment_id"], name: "index_left_over_payments_on_card_payment_id", unique: true
+    t.index ["settled_by_id"], name: "index_left_over_payments_on_settled_by_id"
   end
 
   create_table "lesson_changes", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -841,6 +894,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_030000) do
     t.uuid "promo_code_id"
     t.uuid "fee_id", null: false
     t.datetime "student_no_show_at"
+    t.integer "promo_most_cents"
+    t.integer "credit_left_minutes"
     t.index ["coach_profile_id", "starts_at"], name: "index_lessons_on_coach_profile_id_and_starts_at"
     t.index ["coach_profile_id"], name: "index_lessons_on_coach_profile_id"
     t.index ["learner_id"], name: "index_lessons_on_learner_id"
@@ -885,7 +940,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_030000) do
   end
 
   create_table "no_show_reports", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.uuid "lesson_id", null: false
+    t.uuid "lesson_id"
     t.uuid "reported_by_id", null: false
     t.datetime "reported_at", null: false
     t.string "status", default: "waiting", null: false
@@ -893,10 +948,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_030000) do
     t.uuid "answered_by_id"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.uuid "group_class_place_id"
     t.index ["answered_by_id"], name: "index_no_show_reports_on_answered_by_id"
+    t.index ["group_class_place_id"], name: "index_no_show_reports_on_group_class_place_id", unique: true
     t.index ["lesson_id"], name: "index_no_show_reports_on_lesson_id", unique: true
     t.index ["reported_by_id"], name: "index_no_show_reports_on_reported_by_id"
     t.index ["status"], name: "index_no_show_reports_on_status"
+    t.check_constraint "num_nonnulls(lesson_id, group_class_place_id) = 1", name: "no_show_reports_one_subject"
   end
 
   create_table "notifications", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -917,6 +975,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_030000) do
     t.string "title"
     t.text "body"
     t.index ["coach_holiday_id"], name: "index_notifications_on_coach_holiday_id"
+    t.index ["created_at"], name: "index_notifications_on_created_at"
     t.index ["lesson_id"], name: "index_notifications_on_lesson_id"
     t.index ["recurring_series_id"], name: "index_notifications_on_recurring_series_id"
     t.index ["user_id", "created_at"], name: "index_notifications_on_user_id_and_created_at"
@@ -955,12 +1014,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_030000) do
   end
 
   create_table "package_purchases", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.uuid "package_id", null: false
+    t.uuid "package_id"
     t.uuid "package_link_id"
     t.uuid "coach_profile_id", null: false
     t.uuid "sport_id", null: false
     t.uuid "payer_id", null: false
-    t.integer "hours", null: false
+    t.integer "hours"
     t.integer "price_cents", null: false
     t.integer "expiry_weeks", null: false
     t.string "payout", null: false
@@ -984,6 +1043,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_030000) do
     t.integer "promo_off_cents", default: 0, null: false
     t.uuid "fee_id", null: false
     t.boolean "paynow", default: false, null: false
+    t.uuid "card_payment_id"
+    t.datetime "told_at"
+    t.index ["card_payment_id"], name: "index_package_purchases_on_card_payment_id", unique: true
     t.index ["coach_profile_id"], name: "index_package_purchases_on_coach_profile_id"
     t.index ["intent_id"], name: "index_package_purchases_on_intent_id", unique: true
     t.index ["package_id"], name: "index_package_purchases_on_package_id"
@@ -993,6 +1055,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_030000) do
     t.index ["promo_code_id"], name: "index_package_purchases_on_promo_code_id", where: "(promo_code_id IS NOT NULL)"
     t.index ["renewed_from_id"], name: "index_package_purchases_on_renewed_from_paid_once", unique: true, where: "((status)::text = 'paid'::text)"
     t.index ["sport_id"], name: "index_package_purchases_on_sport_id"
+    t.check_constraint "card_payment_id IS NOT NULL OR package_id IS NOT NULL AND hours IS NOT NULL", name: "package_purchases_of_a_package_or_a_payment"
     t.check_constraint "promo_off_cents >= 0 AND promo_off_cents <= price_cents AND (promo_off_cents = 0 OR promo_code_id IS NOT NULL)", name: "package_purchases_promo_off"
   end
 
@@ -1061,6 +1124,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_030000) do
     t.datetime "failed_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "sending_since"
     t.index ["airwallex_id"], name: "index_payouts_on_airwallex_id", unique: true
     t.index ["request_id"], name: "index_payouts_on_request_id", unique: true
     t.index ["staff_id"], name: "index_payouts_on_staff_id"
@@ -1111,6 +1175,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_030000) do
     t.datetime "updated_at", null: false
     t.index ["coach_profile_id"], name: "index_price_changes_on_coach_profile_id"
     t.index ["sport_id"], name: "index_price_changes_on_sport_id"
+  end
+
+  create_table "profile_reports", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "coach_profile_id", null: false
+    t.uuid "reporter_id", null: false
+    t.text "reason", null: false
+    t.datetime "dealt_with_at"
+    t.uuid "dealt_with_by_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["coach_profile_id", "reporter_id"], name: "index_profile_reports_open", unique: true, where: "(dealt_with_at IS NULL)"
+    t.index ["coach_profile_id"], name: "index_profile_reports_on_coach_profile_id"
+    t.index ["dealt_with_by_id"], name: "index_profile_reports_on_dealt_with_by_id"
+    t.index ["reporter_id"], name: "index_profile_reports_on_reporter_id"
+    t.check_constraint "char_length(reason) <= 500", name: "profile_reports_reason"
   end
 
   create_table "promo_code_uses", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -1194,7 +1273,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_030000) do
     t.index ["notification_id"], name: "index_push_messages_on_notification_id"
     t.index ["push_device_id"], name: "index_push_messages_on_push_device_id"
     t.index ["user_id", "created_at"], name: "index_push_messages_on_user_id_and_created_at"
-    t.check_constraint "outcome::text = ANY (ARRAY['sent'::character varying, 'recorded_only'::character varying, 'failed'::character varying]::text[])", name: "push_messages_outcome"
+    t.check_constraint "outcome::text = ANY (ARRAY['sent'::character varying, 'recorded_only'::character varying, 'expired'::character varying, 'failed'::character varying]::text[])", name: "push_messages_outcome"
   end
 
   create_table "recurring_series", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -1233,6 +1312,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_030000) do
     t.uuid "group_class_series_id"
     t.datetime "coach_confirmed_at"
     t.uuid "promo_code_id"
+    t.integer "promo_most_cents"
     t.index ["coach_profile_id"], name: "index_recurring_series_on_coach_profile_id"
     t.index ["learner_id"], name: "index_recurring_series_on_learner_id"
     t.index ["payer_id"], name: "index_recurring_series_on_payer_id"
@@ -1319,7 +1399,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_030000) do
     t.datetime "updated_at", null: false
     t.index ["reporter_id"], name: "index_review_reports_on_reporter_id"
     t.index ["review_id"], name: "index_review_reports_on_review_id"
-    t.index ["review_id"], name: "index_review_reports_open", unique: true, where: "(handled_at IS NULL)"
+    t.index ["review_id", "reporter_id"], name: "index_review_reports_open", unique: true, where: "(handled_at IS NULL)"
     t.check_constraint "(handled_at IS NULL) = (outcome IS NULL)", name: "review_reports_handled"
     t.check_constraint "char_length(reason) <= 300", name: "review_reports_reason"
     t.check_constraint "outcome::text = ANY (ARRAY['hidden'::character varying, 'left'::character varying]::text[])", name: "review_reports_outcome"
@@ -1386,11 +1466,31 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_030000) do
     t.index ["recurring_series_id", "usual_starts_at"], name: "index_series_weeks_on_recurring_series_id_and_usual_starts_at", unique: true
   end
 
+  create_table "single_date_hours", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "coach_profile_id", null: false
+    t.date "on", null: false
+    t.integer "start_minute", null: false
+    t.integer "end_minute", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["coach_profile_id", "on", "start_minute"], name: "idx_on_coach_profile_id_on_start_minute_1f992e40b3", unique: true
+  end
+
   create_table "sports", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.string "name", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index "lower((name)::text)", name: "index_sports_on_lower_name", unique: true
+  end
+
+  create_table "staff_actions", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "staff_id", null: false
+    t.uuid "coach_profile_id"
+    t.string "words", null: false
+    t.datetime "created_at", null: false
+    t.index ["coach_profile_id"], name: "index_staff_actions_on_coach_profile_id"
+    t.index ["created_at"], name: "index_staff_actions_on_created_at"
+    t.index ["staff_id"], name: "index_staff_actions_on_staff_id"
   end
 
   create_table "staff_members", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -1504,6 +1604,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_030000) do
     t.datetime "switched_off_at"
     t.datetime "sign_ins_ended_at"
     t.boolean "name_needed", default: false, null: false
+    t.datetime "card_permissions_ended_at"
     t.datetime "closed_at"
     t.datetime "inactive_told_at"
     t.index ["airwallex_customer_id"], name: "index_users_on_airwallex_customer_id", unique: true
@@ -1523,6 +1624,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_030000) do
     t.index ["v1_table", "v1_id", "v2_table"], name: "index_v1_imports_on_v1_table_and_v1_id_and_v2_table", unique: true
     t.index ["v1_table", "v1_id"], name: "index_v1_imports_on_v1_table_and_v1_id", unique: true, where: "(v2_table IS NULL)"
     t.index ["v2_id"], name: "index_v1_imports_on_booked_lesson", where: "(booked_for IS NOT NULL)"
+    t.index ["v2_table", "v2_id"], name: "index_v1_imports_on_v2_table_and_v2_id"
     t.check_constraint "(v2_table IS NULL) = (v2_id IS NULL) AND (v2_id IS NULL) <> (skip_reason IS NULL)", name: "v1_imports_written_or_skipped"
   end
 
@@ -1582,6 +1684,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_030000) do
   add_foreign_key "account_switches", "users"
   add_foreign_key "account_switches", "users", column: "staff_id"
   add_foreign_key "allowlisted_jwts", "users", on_delete: :cascade
+  add_foreign_key "app_notices", "users", column: "written_by_id"
+  add_foreign_key "apple_links", "users"
   add_foreign_key "banners", "users", column: "created_by_id"
   add_foreign_key "booking_page_views", "coach_profiles"
   add_foreign_key "booking_stops", "users"
@@ -1599,6 +1703,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_030000) do
   add_foreign_key "cancellations", "users", column: "cancelled_by_id"
   add_foreign_key "cancellations", "users", column: "waived_by_id"
   add_foreign_key "card_disputes", "card_payments"
+  add_foreign_key "card_disputes", "class_months"
   add_foreign_key "card_disputes", "package_purchases"
   add_foreign_key "card_payments", "group_class_places"
   add_foreign_key "card_payments", "lessons"
@@ -1607,6 +1712,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_030000) do
   add_foreign_key "card_refunds", "card_payments"
   add_foreign_key "card_refunds", "class_months"
   add_foreign_key "card_refunds", "package_purchases"
+  add_foreign_key "card_refunds", "users", column: "settled_by_id"
   add_foreign_key "chat_openings", "conversations"
   add_foreign_key "chat_openings", "users", column: "staff_id"
   add_foreign_key "chat_reports", "conversations"
@@ -1689,6 +1795,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_030000) do
   add_foreign_key "guardian_links", "users", column: "parent_id"
   add_foreign_key "invited_students", "coach_profiles"
   add_foreign_key "learners", "users"
+  add_foreign_key "left_over_payments", "card_payments"
+  add_foreign_key "left_over_payments", "users", column: "settled_by_id"
   add_foreign_key "lesson_changes", "lessons"
   add_foreign_key "lesson_changes", "users", column: "staff_id"
   add_foreign_key "lesson_events", "group_classes"
@@ -1714,6 +1822,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_030000) do
   add_foreign_key "messages", "conversations"
   add_foreign_key "messages", "lesson_links", on_delete: :nullify
   add_foreign_key "messages", "users", column: "sender_id"
+  add_foreign_key "no_show_reports", "group_class_places"
   add_foreign_key "no_show_reports", "lessons"
   add_foreign_key "no_show_reports", "users", column: "answered_by_id"
   add_foreign_key "no_show_reports", "users", column: "reported_by_id"
@@ -1723,6 +1832,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_030000) do
   add_foreign_key "notifications", "users"
   add_foreign_key "oldest_app_versions", "users", column: "changed_by_id"
   add_foreign_key "package_links", "coach_profiles"
+  add_foreign_key "package_purchases", "card_payments"
   add_foreign_key "parent_invites", "learners", on_delete: :cascade
   add_foreign_key "parent_invites", "users", column: "invited_by_id", on_delete: :cascade
   add_foreign_key "parent_invites", "users", column: "used_by_id", on_delete: :nullify
@@ -1750,6 +1860,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_030000) do
   add_foreign_key "penalty_points", "users", column: "removed_by_id"
   add_foreign_key "price_changes", "coach_profiles"
   add_foreign_key "price_changes", "sports"
+  add_foreign_key "profile_reports", "coach_profiles"
+  add_foreign_key "profile_reports", "users", column: "dealt_with_by_id"
+  add_foreign_key "profile_reports", "users", column: "reporter_id"
   add_foreign_key "promo_code_uses", "lessons"
   add_foreign_key "promo_code_uses", "package_purchases"
   add_foreign_key "promo_code_uses", "promo_codes"
@@ -1793,6 +1906,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_030000) do
   add_foreign_key "series_weeks", "coach_holidays"
   add_foreign_key "series_weeks", "lessons"
   add_foreign_key "series_weeks", "recurring_series"
+  add_foreign_key "single_date_hours", "coach_profiles", on_delete: :cascade
+  add_foreign_key "staff_actions", "coach_profiles"
+  add_foreign_key "staff_actions", "users", column: "staff_id"
   add_foreign_key "staff_members", "users"
   add_foreign_key "staff_members", "users", column: "added_by_id"
   add_foreign_key "staff_members", "users", column: "removed_by_id"

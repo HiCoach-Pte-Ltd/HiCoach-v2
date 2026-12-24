@@ -57,7 +57,7 @@ class CoachSetupApiTest < ActionDispatch::IntegrationTest
                    "9 pm the night before", "10 pm the night before" ], body.dig("choices", "cancellation").map { _1["label"] }
     assert_equal [ "No limit", "No reschedules", "1 time", "2 times", "3 times", "5 times" ], body.dig("choices", "reschedule_times").map { _1["label"] }
     assert_equal [ "15 minutes", "20 minutes", "30 minutes", "1 hour", "Whole lesson" ], body.dig("choices", "weather_step").map { _1["label"] }
-    assert_equal [ "Balls Provided", "Kid-Friendly", "Group Lessons", "Court Provided", "Court Booking Required" ],
+    assert_equal [ "Balls provided", "Kid-friendly", "Group lessons", "Court provided", "Court booking required" ],
                  body.dig("choices", "tags").map { _1["label"] }
     assert_equal "Students can cancel free until 24 hours before a lesson. Lessons already booked keep the window they were booked with.",
                  body.dig("lines", "cancellation")
@@ -230,6 +230,61 @@ class CoachSetupApiTest < ActionDispatch::IntegrationTest
     assert_equal [ 0, 0, 1, 0, 0, 0, 0 ], body["days"].map { _1["blocks"].size }
   end
 
+  test "a day changed on one phone keeps the days changed on another since it opened the week" do
+    hours = ->(from) { [ { starts: from, ends: "12:00" } ] }
+    put_hours(:new_coach, [ { weekday: 1, blocks: hours["09:00"] }, { weekday: 2, blocks: hours["09:00"] } ])
+    opened = body["days"].map { _1.slice("weekday", "blocks") }
+    put_hours(:new_coach, [ { weekday: 1, blocks: hours["07:00"] }, { weekday: 2, blocks: hours["09:00"] } ])
+
+    # The other phone still shows Monday from 9 and changes only Tuesday, to a day off.
+    opened[1]["blocks"] = []
+    put "/api/v1/coach/weekly_hours", params: { days: opened, changed: [ 2 ] }, headers: auth(:new_coach), as: :json
+    assert_response :ok
+    assert_equal [ [ "07:00" ], [] ], body["days"].first(2).map { |day| day["blocks"].map { _1["starts"] } }
+  end
+
+  # A date from the old app with hours of its own (SingleDateHours). Mon 14 Dec 2026; the usual Monday is 5 to 9 pm.
+  test "a date with its own hours is listed until it is over, stays when the week is saved, and the coach can go back to the usual hours" do
+    coach = coach_profiles(:new_coach)
+    [ [ "2026-12-14", 9, 10 ], [ "2026-12-14", 15, 17 ], [ "2026-12-07", 9, 10 ] ].each do |on, from, to|
+      SingleDateHours.create!(coach_profile: coach, on: on, start_minute: from * 60, end_minute: to * 60)
+    end
+    at_sample_time { put_hours(:new_coach, [ { weekday: 1, blocks: [ { starts: "17:00", ends: "21:00" } ] } ]) }
+    assert_matches_example "coach_weekly_hours.json", body
+    assert_equal [ { "date" => "2026-12-14", "name" => "Mon 14 Dec", "hours" => "9:00 am – 10:00 am, 3:00 pm – 5:00 pm" } ], body["other_dates"]
+
+    monday = -> { Coach::FreeSlots.new(CoachProfile.find(coach.id), date: Date.new(2026, 12, 14), length_minutes: 60, now: t("2026-12-12 08:45")) }
+    assert_equal %w[09:00 15:00 15:30 16:00], monday.call.starts_to_book.map { _1.first.strftime("%H:%M") }
+    outside = -> { Requests::CustomTime.outside_hours?(CoachProfile.find(coach.id), t("2026-12-14 17:00"), t("2026-12-14 18:00")) }
+    assert outside.call
+
+    at_sample_time { delete "/api/v1/coach/weekly_hours/other_dates/2026-12-14", headers: auth(:daniel) }
+    assert_response :ok
+    assert outside.call, "another coach changes nothing of theirs"
+
+    2.times do
+      at_sample_time { delete "/api/v1/coach/weekly_hours/other_dates/2026-12-14", headers: auth(:new_coach) }
+      assert_response :ok
+      assert_empty body["other_dates"]
+    end
+    assert_equal "17:00", monday.call.starts_to_book.first.first.strftime("%H:%M")
+    assert_not outside.call
+
+    at_sample_time { delete "/api/v1/coach/weekly_hours/other_dates/monday", headers: auth(:new_coach) }
+    assert_response :unprocessable_entity
+  end
+
+  test "hours that touch are saved as one, so a lesson across the join can be booked" do
+    put_hours(:new_coach, [ { weekday: 1, blocks: [ { starts: "12:00", ends: "15:00" }, { starts: "09:00", ends: "12:00" },
+                                                    { starts: "18:00", ends: "20:00" } ] } ])
+    assert_response :ok
+    assert_equal [ "9:00 am – 3:00 pm", "6:00 pm – 8:00 pm" ], body.dig("days", 0, "blocks").map { _1["label"] }
+
+    coach = coach_profiles(:new_coach).reload
+    slots = Coach::FreeSlots.new(coach, date: Date.new(2026, 12, 14), length_minutes: 90, now: t("2026-12-12 08:45")).call[:slots]
+    assert_includes slots.map { _1[:starts_at].to_s }, t("2026-12-14 11:00").iso8601
+  end
+
   test "weekly hours that don't fit the rules are 422 invalid_hours and the week stays" do
     put_hours(:new_coach, [ { weekday: 2, blocks: [ { starts: "09:00", ends: "12:00" } ] } ])
     [ [ { weekday: 1, blocks: [ { starts: "07:15", ends: "10:00" } ] } ],
@@ -304,6 +359,28 @@ class CoachSetupApiTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  test "a sport with a group class still to come, or a weekly class going on, can't be removed" do
+    ben = coach_profiles(:new_coach)
+    tennis = CoachSport.create!(coach_profile: ben, sport: sports(:tennis), hourly_rate_cents: 8000)
+    refused = "You have Tennis group classes still to come. Cancel them, or let them finish, first."
+    [ false, true ].each do |weekly|
+      travel_to t("2026-12-12 08:45")
+      params = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, repeats: weekly, location_name: "Kallang Tennis Centre",
+                 capacity: 2, min_students: 1, rates: [ { students: 1, hourly_rate_cents: 6000 }, { students: 2, hourly_rate_cents: 5000 } ] }
+      group_class = GroupClasses::Create.new(ben, ActionController::Parameters.new(params), now: Time.current).call
+      delete "/api/v1/coach/sports/#{tennis.id}", headers: auth(:new_coach)
+      assert_equal [ 409, "sport_in_use", refused ], [ response.status, error_code, error_message ]
+      group_class.update!(status: "cancelled", cancelled_reason: "coach") unless weekly
+    end
+
+    GroupClass.where(coach_profile: ben).update_all(status: "cancelled")
+    delete "/api/v1/coach/sports/#{tennis.id}", headers: auth(:new_coach)
+    assert_equal [ 409, "sport_in_use" ], [ response.status, error_code ]
+    GroupClassSeries.where(coach_profile: ben).update_all(status: "cancelled")
+    delete "/api/v1/coach/sports/#{tennis.id}", headers: auth(:new_coach)
+    assert_response :ok
+  end
+
   test "until students can book, the set-up path and the booking page say what is missing" do
     ben = coach_profiles(:new_coach)
     missing = lambda do
@@ -335,7 +412,7 @@ class CoachSetupApiTest < ActionDispatch::IntegrationTest
     get "/api/v1/coach/setup", headers: auth(:new_coach)
     assert_response :ok
     assert_matches_example "coach_setup.json", body
-    assert_equal [ "1 of 6 done", "sport", false ], body.values_at("label", "next_step", "complete")
+    assert_equal [ "Get set up", "1 of 6 done", "sport", false ], body.values_at("title", "label", "next_step", "complete")
     assert_equal [ "Account", "Sport", "Photo and showcase video", "Rate and packages", "Weekly hours", "Invite your students" ],
                  body["steps"].map { _1["title"] }
 
@@ -360,6 +437,29 @@ class CoachSetupApiTest < ActionDispatch::IntegrationTest
     coach_profiles(:new_coach).update!(video_key: "coaches/#{coach_profiles(:new_coach).id}/video/ben.mp4")
     get "/api/v1/coach/setup", headers: auth(:new_coach)
     assert_equal [ "6 of 6 done", nil, true ], body.values_at("label", "next_step", "complete")
+  end
+
+  test "a coach who moved from the old app is told what is still to do, their bank account too, and isn't welcomed as new" do
+    ben = coach_profiles(:new_coach)
+    travel_to(t("2026-12-12 08:45")) do
+      V1Import.create!(v1_table: "coaches", v1_id: SecureRandom.uuid, v2_table: "coach_profiles", v2_id: ben.id, created_at: Time.current)
+      CoachSport.create!(coach_profile: ben, sport: sports(:tennis), hourly_rate_cents: 8000)
+      put_hours(:new_coach, [ { weekday: 1, blocks: [ { starts: "07:00", ends: "10:00" } ] } ])
+      with_payments do
+        get "/api/v1/coach/setup", headers: auth(:new_coach)
+        assert_equal [ "Finish your move", "4 of 7 done", "bank_account" ], body.values_at("title", "label", "next_step")
+        assert_equal({ "key" => "bank_account", "title" => "Bank account", "line" => "Add your bank account to withdraw.", "done" => false },
+                     body["steps"][4])
+
+        coach_profiles(:daniel).bank_accounts.current.first.dup.update!(coach_profile: ben, recipient_id: "ben_moved")
+        get "/api/v1/coach/home", headers: auth(:new_coach)
+        assert_equal [ "5 of 7 done", "photo_video" ], body["setup"].values_at("label", "next_step")
+        assert_equal "DBS / POSB account ending 4321", body["setup"]["steps"][4]["line"]
+      end
+
+      get "/api/v1/coach/setup", headers: auth(:new_coach)
+      assert_equal "4 of 6 done", body["label"], "nothing can be paid out without Airwallex's keys, so no bank account is asked for"
+    end
   end
 
   test "a coach's reschedule limit caps the times the coach offers, and with reschedules off they offer one" do

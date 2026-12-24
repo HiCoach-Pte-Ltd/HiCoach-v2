@@ -27,10 +27,13 @@ class WebExplorePagesTest < ActionDispatch::IntegrationTest
       assert_nil response.headers["X-Robots-Tag"], path
       assert_select "meta[name=robots]", 0
       assert_select "link[rel=canonical][href=?]", plain
+      assert_select "meta[property='og:url'][content=?]", plain
+      assert_equal css_select("meta[property='og:description']").sole["content"], css_select("meta[name=description]").sole["content"]
     end
     %w[/ada-low/reviews /ada-low/packages].each do |path|
       get path
       assert closed_to_search?, path
+      assert_select "meta[name=description], meta[property='og:url']", 0
     end
 
     ada.update!(in_find_a_coach: false)
@@ -69,7 +72,7 @@ class WebExplorePagesTest < ActionDispatch::IntegrationTest
     assert_select ada, ".web-explore-verified .web-sr", "Verified coach"
     assert_select ada, ".web-explore-seal.is-outline", 0
     assert_equal [ "Pickleball, S$60 an hour", "Tennis, S$80 an hour" ], css_select(ada, ".web-explore-line").map(&:text)
-    assert_equal [ "Balls Provided", "Kid-Friendly" ], css_select(ada, ".web-explore-tags li").map(&:text)
+    assert_equal [ "Balls provided", "Kid-friendly" ], css_select(ada, ".web-explore-tags li").map(&:text)
     assert_select ada, ".web-explore-distance", 0
     assert_select cards.last, ".web-explore-verified", 0
 
@@ -279,7 +282,7 @@ class WebExplorePagesTest < ActionDispatch::IntegrationTest
     assert_operator response.body.index("explore-coaches"), :<, response.body.index("explore-classes"), "under the coaches"
 
     get "/explore?sport=pickleball"
-    assert_select "section.web-explore-classes .web-empty-text", "No group classes to join yet."
+    assert_select "section.web-explore-classes .web-empty-text", "None to join yet."
     assert_select "a[href='#explore-classes']", 0
 
     make_coach("Coach 21")
@@ -291,11 +294,51 @@ class WebExplorePagesTest < ActionDispatch::IntegrationTest
   test "too many requests from one address answer with the slow-down page" do
     store = ActiveSupport::Cache::MemoryStore.new
     ActionController::Base.cache_store.stub(:increment, ->(*args, **options) { store.increment(*args, **options) }) do
-      Web::BaseController::REQUESTS_A_MINUTE.times { get "/explore" }
+      120.times { get "/explore" }
       assert_response :ok
       get "/explore"
     end
     assert_response :too_many_requests
     assert_select "h1", "Try again in a minute"
+  end
+
+  # A phone network puts many people behind one address.
+  test "someone signed in isn't held up by the others at their address, and has a limit of their own" do
+    store = ActiveSupport::Cache::MemoryStore.new
+    users(:lisa).update!(password: "correct-horse", whatsapp_number: "+6591234567")
+    post "/auth/password", params: { email: users(:lisa).email, password: "correct-horse", return_to: "/home" }
+    assert_redirected_to "/home"
+    stranger = open_session
+    ActionController::Base.cache_store.stub(:increment, ->(*args, **options) { store.increment(*args, **options) }) do
+      121.times { stranger.get "/explore" }
+      assert_equal 429, stranger.response.status
+      Web::BaseController::REQUESTS_A_MINUTE.times { get "/explore" }
+      assert_response :ok
+      get "/explore"
+      assert_response :too_many_requests
+    end
+  end
+
+  test "forty people behind one address can open Home, the sign-in, Find a coach and coaches' links in the same minute" do
+    store = ActiveSupport::Cache::MemoryStore.new
+    ActionController::Base.cache_store.stub(:increment, ->(*args, **options) { store.increment(*args, **options) }) do
+      %w[/home /account /explore /l/none /p/none].each do |page|
+        40.times { get page }
+        assert_not_equal 429, response.status, page
+      end
+    end
+  end
+
+  test "one home's IPv6 addresses count as one, and the home next door isn't held up" do
+    store = ActiveSupport::Cache::MemoryStore.new
+    from = ->(address) { get "/explore", env: { "REMOTE_ADDR" => address } }
+    ActionController::Base.cache_store.stub(:increment, ->(*args, **options) { store.increment(*args, **options) }) do
+      120.times { from.("2001:db8:1:1::#{(_1 + 1).to_s(16)}") }
+      assert_response :ok
+      from.("2001:db8:1:1::ffff")
+      assert_response :too_many_requests
+      from.("2001:db8:1:2::1")
+      assert_response :ok
+    end
   end
 end

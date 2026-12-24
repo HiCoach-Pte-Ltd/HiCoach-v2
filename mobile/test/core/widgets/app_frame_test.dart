@@ -1,12 +1,31 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart'
+    show LogicalKeyboardKey, SystemUiOverlayStyle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/widgets/app_frame.dart';
+import 'package:hi_coach/core/widgets/ink_band.dart';
 import 'package:hi_coach/core/widgets/side_menu.dart';
 import 'package:material_ui/material_ui.dart'
-    show FilledButton, FloatingActionButton, OutlinedButton, Size, ValueKey;
+    show
+        Focus,
+        FilledButton,
+        ModalRoute,
+        Offset,
+        Text,
+        showModalBottomSheet,
+        OutlinedButton,
+        Size,
+        TextField,
+        ValueKey;
 
-import '../../features/home/home_screen_test.dart' show appWith, home;
+import '../../features/home/home_screen_test.dart'
+    show appWith, home, requestsExample;
+import '../../features/schedule/schedule_support.dart' show scheduleApp;
 import '../../support/fake_api.dart';
+import '../../support/focus_ring.dart';
+import '../../support/parse_example.dart';
 
 /// A window [width] wide, as on a computer.
 Future<void> window(WidgetTester t, double width) async {
@@ -20,7 +39,7 @@ void main() {
     testWidgets('the side menu replaces the bottom tabs', (t) async {
       final handle = t.ensureSemantics();
       await window(t, 1280);
-      await appWith(home()).pump(t);
+      await appWith(home(), requests: requestsExample()).pump(t);
       for (var i = 0; i < 5; i++) {
         expect(find.byKey(ValueKey('side-menu-$i')), findsOneWidget);
       }
@@ -68,19 +87,49 @@ void main() {
 
   testWidgets('a narrower window keeps the bottom tabs', (t) async {
     await window(t, 900);
-    await appWith(home()).pump(t);
+    await appWith(home(), requests: requestsExample()).pump(t);
     expect(find.byKey(const ValueKey('side-menu-0')), findsNothing);
     expect(find.byKey(const ValueKey('hc-tab-badge')), findsOneWidget);
-    // And the floating New lesson button.
-    expect(find.byType(FloatingActionButton), findsOneWidget);
+    // And New lesson at the top.
+    expect(find.widgetWithText(FilledButton, 'New lesson'), findsOneWidget);
   });
 
-  testWidgets('on a computer New lesson is in the menu, not floating', (
-    t,
-  ) async {
+  testWidgets('turning an iPad with words half typed keeps them', (t) async {
+    t.view.padding = const FakeViewPadding(top: 24);
+    await window(t, 820);
+    final app = TestApp(
+      token: 'tok',
+      reply: (o) => switch (o.path) {
+        '/api/v1/me' => jsonReply(200, {'user': userJson()}),
+        '/api/v1/coach/promo_codes' => jsonReply(
+          200,
+          readExample('coach_promo_codes'),
+        ),
+        _ => errorReply(404, 'not_found'),
+      },
+    );
+    await app.pump(t);
+    app.container.read(routerProvider).go(Routes.settingsPromoCodeNew);
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField).first, 'HALFTYPED');
+    await window(t, 1180);
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('side-menu-0')), findsOneWidget);
+    expect(find.text('HALFTYPED'), findsOneWidget);
+    // The clock and the battery are light, over one dark strip.
+    final clock = t.binding.renderViews.first.debugLayer!
+        .find<SystemUiOverlayStyle>(const Offset(590, 5));
+    expect(clock, lightStatusBar);
+    expect(t.getTopLeft(find.byKey(const ValueKey('wide-main'))).dy, 24);
+    await window(t, 820);
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('side-menu-0')), findsNothing);
+    expect(find.text('HALFTYPED'), findsOneWidget);
+  });
+
+  testWidgets('on a computer New lesson is in the menu alone', (t) async {
     await window(t, 1280);
     await appWith(home()).pump(t);
-    expect(find.byType(FloatingActionButton), findsNothing);
     expect(find.widgetWithText(FilledButton, 'New lesson'), findsOneWidget);
     expect(
       find.widgetWithText(OutlinedButton, 'Invite students'),
@@ -120,6 +169,22 @@ void main() {
     expect(find.byKey(const ValueKey('side-menu-0')), findsNothing);
   });
 
+  // Someone moved from the old app without a name, a student or a coach.
+  testWidgets('the questions after signing in have no menu', (t) async {
+    await window(t, 1280);
+    final user = userJson(whatsappNumber: null, nameNeeded: true);
+    final app = TestApp(
+      token: 'tok',
+      reply: (o) => o.path == '/api/v1/me'
+          ? jsonReply(200, {'user': user})
+          : errorReply(404, 'not_found'),
+    );
+    await app.pump(t);
+    expect(find.text('Your name'), findsOneWidget);
+    expect(find.byKey(const ValueKey('side-menu-0')), findsNothing);
+    expect(find.text('New lesson'), findsNothing);
+  });
+
   test('screens belong to a menu item', () {
     expect(menuIndexFor(Uri.parse(Routes.home)), 0);
     expect(menuIndexFor(Uri.parse('/lessons/abc')), 1);
@@ -129,5 +194,51 @@ void main() {
     expect(menuIndexFor(Uri.parse(Routes.student('chloe'))), 2);
     expect(menuIndexFor(Uri.parse(Routes.inviteFrom(2))), 2);
     expect(menuIndexFor(Uri.parse('/somewhere')), isNull);
+  });
+
+  // First week in the browser, 24 Dec 2026.
+  group('from the keyboard', () {
+    testWidgets('Esc closes a sheet while the focus is on the menu', (t) async {
+      await window(t, 1280);
+      await appWith(home()).pump(t);
+      final page = t.element(find.text('Morning, Daniel'));
+      unawaited(
+        showModalBottomSheet<void>(
+          context: page,
+          builder: (_) => const Text('A sheet'),
+        ),
+      );
+      await t.pumpAndSettle();
+      final menu = find.descendant(
+        of: find.byKey(const ValueKey('side-menu-1')),
+        matching: find.text('Schedule'),
+      );
+      Focus.of(t.element(menu)).requestFocus();
+      await t.pump();
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await t.pumpAndSettle();
+      expect(find.text('A sheet'), findsNothing);
+    });
+
+    // Schedule's grid gives way to a list once a page opens beside the menu.
+    testWidgets('a page opened from Schedule has the focus, not Schedule '
+        'under it', (t) async {
+      await window(t, 1280);
+      final app = scheduleApp();
+      await app.pump(t);
+      app.container.read(routerProvider).go(Routes.schedule);
+      await t.pumpAndSettle();
+      for (var i = 0; i < 80 && !focusedWords().startsWith('Sat 12'); i++) {
+        await pressTab(t);
+      }
+      expect(focusedWords(), contains('Marcus'));
+      await t.sendKeyEvent(LogicalKeyboardKey.enter);
+      await t.pumpAndSettle();
+      expect(find.byTooltip('Back'), findsOneWidget);
+      for (var i = 0; i < 3; i++) {
+        final on = await pressTab(t);
+        expect(ModalRoute.of(on.context!)?.isCurrent, isNot(false));
+      }
+    });
   });
 }

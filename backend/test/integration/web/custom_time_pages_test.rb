@@ -18,14 +18,15 @@ class WebCustomTimePagesTest < ActionDispatch::IntegrationTest
 
   def said = css_select("[data-part=said]").sole.text
 
-  test "\"Custom time\" sits under the starts for someone who can book, and opens on the first free day and the length picked" do
+  test "\"Set a custom time\" is a text link under the starts for someone who can book, and opens on the first free day and the length picked" do
     at_sample_time { get PAGE }
     assert_empty css_select("a.web-book-custom"), "signed out, the starts can't be picked yet"
 
     sign_in_as_lisa
     at_sample_time { get "#{PAGE}?length=90" }
     link = css_select("a.web-book-custom").sole
-    assert_equal [ "Custom time", "/daniel-reyes/custom?minutes=90&day=2026-12-12" ], [ link.text.strip, link["href"] ]
+    assert_equal [ "Set a custom time", "/daniel-reyes/custom?minutes=90&day=2026-12-12" ], [ link.text.strip, link["href"] ]
+    assert_not_includes link["class"], "web-button", "never taken for the button that goes on with the start picked"
 
     coach.update!(custom_times: false)
     at_sample_time { get PAGE }
@@ -65,6 +66,9 @@ class WebCustomTimePagesTest < ActionDispatch::IntegrationTest
     assert_equal "Daniel needs 24 hours' notice. Pick a later time.", said
     at_sample_time { get CUSTOM, params: { day: "2027-01-10", starts: "09:00", minutes: "60" } }
     assert_equal "Daniel takes bookings up to Sat 9 Jan. Pick an earlier day.", said
+    coach.update!(minimum_notice_hours: 0)
+    travel_to(t("2026-12-12 10:05")) { get CUSTOM, params: { day: "2026-12-12", starts: "10:00", minutes: "60" } }
+    assert_equal "That time has passed. Pick a later one.", said
   end
 
   test "with no time picked it opens at 9:00 am on the day asked for, for the length picked" do
@@ -131,7 +135,7 @@ class WebCustomTimePagesTest < ActionDispatch::IntegrationTest
     at_sample_time { follow_redirect! }
     assert_equal "That time isn't free any more. Pick another time.", css_select(".web-error").sole.text
   end
-  test "\"Custom time\" and \"Change the time\" keep what was filled in, on the day that was open" do
+  test "\"Set a custom time\" and \"Change the time\" keep what was filled in, on the day that was open" do
     sign_in_as_lisa
     filled = { learner_id: learners(:chloe).id, note: "Sore wrist", times: [ "2026-12-16T07:00:00+08:00" ] }
     at_sample_time do

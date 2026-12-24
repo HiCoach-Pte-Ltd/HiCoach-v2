@@ -12,6 +12,7 @@ module Student
       def call
         children = @page.children
         { title: @page.title, intro: @page.intro, none_line: (@page.none_line if children.empty?),
+          none_hint: (@page.none_hint if children.empty?),
           children: children.map { child(_1) }, years: @page.years, name_max: @page.name_max,
           words: { name: @page.name_label, birth_year: @page.year_label, year_prompt: @page.year_prompt, save: @page.save_label,
                    add_title: @page.add_title, new_name: @page.new_name_label, add: @page.add_label },
@@ -25,7 +26,7 @@ module Student
 
       def child(row)
         removable = row.others.index_by(&:id)
-        { id: row.id, name: row.name, birth_year: row.birth_year, age_line: row.age_line, years: row.years,
+        { id: row.id, name: row.name, birth_year: row.birth_year, age_line: row.age_line, years: row.years, editable: row.editable,
           removable: row.removable, remove_label: (@page.remove_label(row) if row.removable),
           remove_line: (@page.remove_lines(row).join(" ") if row.removable),
           kept_line: (@page.kept_line(row) unless row.removable), parents_line: row.parents_line,

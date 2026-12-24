@@ -8,20 +8,23 @@ import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
-import '../../core/layout/wide_layout.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
+import '../../core/models/line_names.dart';
+import '../../core/models/short_name.dart';
 import '../../core/push/lock_screen.dart';
+import '../../core/widgets/answer_pair.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/lesson_card.dart';
-import '../../core/widgets/new_lesson_button.dart';
 import '../../core/widgets/package_progress.dart';
+import '../../core/widgets/page_list.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/status_chip.dart';
 import '../lesson/disagreement.dart';
 import '../lesson/lesson_details.dart' show StudentReportKind;
 import '../lesson/student_report.dart';
+import '../links/class_no_show.dart';
 import '../links/late_cancel.dart';
 import '../settings/settings_controller.dart';
 import 'same_time_stack.dart';
@@ -37,13 +40,13 @@ class RequestsView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
+    return HcPageList(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(
         HiCoachShape.space20,
         HiCoachShape.space16,
         HiCoachShape.space20,
-        HiCoachShape.space16 + NewLessonButton.clearance,
+        HiCoachShape.space16,
       ),
       children: [
         if (requests.isEmpty)
@@ -92,6 +95,10 @@ class _RequestCardListState extends ConsumerState<RequestCardList> {
   /// so a double tap sends once.
   bool _sending = false;
 
+  /// The answer on its way, once nothing is left to ask the coach: its button
+  /// says so.
+  ({String request, bool accept})? _onItsWay;
+
   /// The time picked on each request that offers several, by request id.
   final Map<String, OfferedTime> _picked = {};
 
@@ -109,6 +116,7 @@ class _RequestCardListState extends ConsumerState<RequestCardList> {
     // Accepting one of several requests for a time declines the others, so
     // the coach is asked first unless they said not to (spec, Joshua, 11 Dec
     // 2026).
+    var stopAsking = false;
     if (accept &&
         request.sameTime?.confirm == true &&
         request.alsoRequestedBy.isNotEmpty) {
@@ -117,57 +125,80 @@ class _RequestCardListState extends ConsumerState<RequestCardList> {
         if (mounted) setState(() => _sending = false);
         return;
       }
-      if (answer.dontAskAgain) await _stopAsking();
-      if (!mounted) return;
+      stopAsking = answer.dontAskAgain;
     }
+    setState(() => _onItsWay = (request: request.id, accept: accept));
+    // Nothing waits for the setting, so it can't lose or hold up the answer.
+    final container = ProviderScope.containerOf(context, listen: false);
+    final stopped = stopAsking ? _stopAsking(container) : null;
     final result = await ref
         .read(requestsProvider.notifier)
         .answer(request, accept: accept, startsAt: _picked[request.id]);
     if (mounted) {
       setState(() {
         _sending = false;
+        _onItsWay = null;
         _picked.remove(request.id);
       });
+    }
+    if (accept && result.ok && request.groupClass == null) {
+      await lessonReadAgain(container, request.lesson.id);
     }
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(result.message)));
+    // The requests that came with the answer may have been read before the
+    // setting was saved: read again, the next Accept doesn't ask.
+    if (stopped != null && await stopped) {
+      container.invalidate(requestsProvider);
+    }
   }
 
-  /// "Don't ask me again": saved before the answer is sent, so the requests
-  /// it reloads already accept at once. If it can't be saved the coach is
-  /// simply asked again next time, so the answer still goes ahead.
-  Future<void> _stopAsking() async {
+  /// "Don't ask me again": whether it was saved. If not, the coach is simply
+  /// asked again next time.
+  Future<bool> _stopAsking(ProviderContainer container) async {
     try {
-      await ref
+      await container
           .read(apiClientProvider)
           .patch(
             '/api/v1/coach/settings',
             body: {'confirm_same_time_accept': false},
           );
-      ref.invalidate(settingsProvider);
+      container.invalidate(settingsProvider);
+      return true;
     } on ApiError {
-      // Asked again next time; nothing else depends on it.
+      return false;
     }
   }
 
-  Widget _card(CoachRequest request, {bool inStack = false}) {
-    if (request.classCancel case final gone?) {
-      return _ClassCancelCard(
+  Widget _card(
+    CoachRequest request,
+    String Function(String) nameOf, {
+    bool inStack = false,
+  }) {
+    final onItsWay = _onItsWay?.request == request.id
+        ? _onItsWay?.accept
+        : null;
+    if (request.groupClass case final asked?) {
+      return _ClassCard(
         key: ValueKey(request.id),
-        gone: gone,
+        asked: asked,
+        nameOf: nameOf,
         photoUrl: request.learnerPhotoUrl,
         sending: _sending,
+        onItsWay: onItsWay,
         opens: widget.openLessons,
-        onAnswer: (counts) => _answer(request, accept: counts),
+        onAnswer: (yes) => _answer(request, accept: yes),
       );
     }
     return _RequestCard(
       key: ValueKey(request.id),
       request: request,
+      nameOf: nameOf,
       inStack: inStack,
       onLesson: widget.onLesson,
       sending: _sending,
+      onItsWay: onItsWay,
       opens: widget.openLessons && !widget.onLesson,
       picked: _picked[request.id],
       onPick: (t) => setState(() => _picked[request.id] = t),
@@ -180,18 +211,31 @@ class _RequestCardListState extends ConsumerState<RequestCardList> {
     final limit = widget.limit;
     final all = sameTimeStacks(widget.requests);
     final items = limit == null ? all : all.take(limit).toList();
+    // Over the lock screen anyone can read the alarm, so it says first names
+    // (spec, Joshua, 22 Dec 2026).
+    final short = ref.watch(overLockScreenProvider)
+        ? lineNames([
+            for (final r in widget.requests) ...[
+              r.learnerName,
+              if (r.groupClass == null) ?r.lesson.payerName,
+              ...r.alsoRequestedBy,
+            ],
+          ])
+        : const <String, String>{};
+    String nameOf(String name) => short[name] ?? name;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (var i = 0; i < items.length; i++) ...[
           if (i > 0) const SizedBox(height: HiCoachShape.space12),
           if (items[i].length == 1)
-            _card(items[i].single)
+            _card(items[i].single, nameOf)
           else
             SameTimeStack(
               key: ValueKey('stack-${items[i].first.sameTime!.id}'),
               requests: items[i],
-              cardFor: (r) => _card(r, inStack: true),
+              nameOf: nameOf,
+              cardFor: (r) => _card(r, nameOf, inStack: true),
             ),
         ],
       ],
@@ -218,13 +262,13 @@ List<List<CoachRequest>> sameTimeStacks(List<CoachRequest> requests) {
   return items;
 }
 
-String _firstName(String name) => name.trim().split(RegExp(r'\s+')).first;
-
 class _RequestCard extends StatelessWidget {
   const _RequestCard({
     super.key,
     required this.request,
+    required this.nameOf,
     required this.sending,
+    required this.onItsWay,
     required this.opens,
     required this.picked,
     required this.onPick,
@@ -234,7 +278,14 @@ class _RequestCard extends StatelessWidget {
   });
 
   final CoachRequest request;
+
+  /// How a student is named here: in short over the lock screen.
+  final String Function(String name) nameOf;
   final bool sending;
+
+  /// This request's answer on its way: true for Accept, false for Decline,
+  /// null when none is.
+  final bool? onItsWay;
 
   /// See [RequestCardList.onLesson].
   final bool onLesson;
@@ -255,20 +306,22 @@ class _RequestCard extends StatelessWidget {
 
   String get _ariaKind => switch (request.kind) {
     CoachRequestKind.booking => 'Booking request',
-    CoachRequestKind.series => 'Series request',
+    CoachRequestKind.series => 'Weekly lesson request',
     CoachRequestKind.reschedule => 'Reschedule request',
     CoachRequestKind.report => request.report!.kind.title,
     CoachRequestKind.disagreement => 'Disagreement',
     CoachRequestKind.lateClassCancel => 'Cancelled late',
+    CoachRequestKind.classNoShow => StudentReportKind.noShow.title,
   };
 
   /// "Priya Lim also asked for this time. If you accept James, we'll inform
   /// Priya and show your other open times."
   String get _sameTime {
     final others = request.alsoRequestedBy;
-    final first = _firstName(request.lesson.learnerName);
-    final whom = others.length == 1 ? _firstName(others.first) : 'them';
-    return '${joinNames(others)} also asked for this time. If you accept '
+    final first = shortName(request.lesson.learnerName);
+    final whom = others.length == 1 ? shortName(others.first) : 'them';
+    return '${joinNames([for (final o in others) nameOf(o)])} also asked for '
+        'this time. If you accept '
         "$first, we'll inform $whom and show your other open times.";
   }
 
@@ -276,10 +329,15 @@ class _RequestCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final lesson = request.lesson;
+    final name = nameOf(lesson.learnerName);
+    final age = lesson.learnerAge;
+    // Who wrote the note and offered the times: a child's parent, not the
+    // child.
+    final asker =
+        request.askedBy ?? shortName(lesson.payerName ?? lesson.learnerName);
     final start = SgFormat.toSingapore(lesson.startsAt);
-    final large = HcLayout.largeTextOf(context);
     final length = SgFormat.length(lesson.duration);
-    final place = lesson.locationName;
+    final place = lesson.placeLine;
     final note = request.studentNote;
     final series = request.series;
     final report = request.report;
@@ -299,13 +357,17 @@ class _RequestCard extends StatelessWidget {
       radius: BorderRadius.circular(HiCoachShape.radiusLg),
       onTap: open,
       tapInBuilder: true,
-      builder: (context, pressed) => Semantics(
+      builder: (context, pressed) => HcTapSemantics(
+        inBuilder: true,
         container: true,
+        // The name is a heading and the times are buttons: each piece is read
+        // where it stands, not all of them before the buttons.
+        explicitChildNodes: true,
         button: request.kind != CoachRequestKind.series && !onLesson,
         onTap: open,
         label: report?.kind == StudentReportKind.lostHold
-            ? '$_ariaKind, ${lesson.learnerName}'
-            : '$_ariaKind from ${lesson.learnerName}',
+            ? '$_ariaKind, $name'
+            : '$_ariaKind from $name',
         child: Container(
           width: double.infinity,
           padding: onLesson
@@ -342,12 +404,20 @@ class _RequestCard extends StatelessWidget {
                           Semantics(
                             header: true,
                             child: Text(
-                              lesson.learnerLabel,
+                              age == null ? name : '$name, $age',
                               style: HiCoachText.bodyStrong.copyWith(
                                 color: c.ink,
                               ),
                             ),
                           ),
+                          // Which parent it is, for a child.
+                          if (lesson.payerName case final payer?)
+                            Text(
+                              'Paid by ${nameOf(payer)}',
+                              style: HiCoachText.caption.copyWith(
+                                color: c.grey,
+                              ),
+                            ),
                           if (sameTime != null)
                             Text(
                               sameTime.historyLine,
@@ -391,12 +461,16 @@ class _RequestCard extends StatelessWidget {
                 if (i == 0)
                   _Line(icon: Symbols.groups_rounded, text: line)
                 else
-                  Text(
-                    line,
-                    style: HiCoachText.caption.copyWith(color: c.grey),
-                  ),
+                  Text(line, style: HiCoachText.label.copyWith(color: c.grey)),
+              if (request.sportLine case final line? when !onLesson)
+                _Line(icon: Symbols.sports_rounded, text: line),
               if (place != null && !onLesson)
                 _Line(icon: Symbols.location_on_rounded, text: place),
+              if (request.placeLine case final line? when !onLesson)
+                if (place == null)
+                  _Line(icon: Symbols.location_on_rounded, text: line)
+                else
+                  Text(line, style: HiCoachText.label.copyWith(color: c.grey)),
               if (report != null) ...[
                 _Line(icon: report.kind.icon, text: report.line),
                 _Line(
@@ -421,9 +495,8 @@ class _RequestCard extends StatelessWidget {
                   fresh: null,
                 ),
                 Text(
-                  'Pick one of the times ${_firstName(lesson.learnerName)} '
-                  'offered · $length',
-                  style: HiCoachText.caption.copyWith(color: c.grey),
+                  'Pick one of the times $asker offered · $length',
+                  style: HiCoachText.label.copyWith(color: c.grey),
                 ),
                 for (final t in request.times!)
                   _TimeOption(
@@ -434,14 +507,13 @@ class _RequestCard extends StatelessWidget {
                   ),
                 Text(
                   'The ${SgFormat.time(start)} lesson stands unless you accept.',
-                  style: HiCoachText.caption.copyWith(color: c.grey),
+                  style: HiCoachText.label.copyWith(color: c.grey),
                 ),
               ] else if (reschedule == null && request.times != null) ...[
                 // A booking offering several times: the coach books one.
                 Text(
-                  'Pick one of the times ${_firstName(lesson.learnerName)} '
-                  'offered · $length',
-                  style: HiCoachText.caption.copyWith(color: c.grey),
+                  'Pick one of the times $asker offered · $length',
+                  style: HiCoachText.label.copyWith(color: c.grey),
                 ),
                 for (final t in request.times!)
                   _TimeOption(
@@ -462,20 +534,19 @@ class _RequestCard extends StatelessWidget {
                         '$len';
                   }(),
                 ),
+                if (request.changeLine case final line?)
+                  _Line(icon: Symbols.repeat_rounded, text: line),
                 Text(
                   'The ${SgFormat.time(start)} lesson stands unless you accept.',
-                  style: HiCoachText.caption.copyWith(color: c.grey),
+                  style: HiCoachText.label.copyWith(color: c.grey),
                 ),
               ],
               if (note != null && note.isNotEmpty)
-                _Words(
-                  label: "${_firstName(lesson.learnerName)}'s note",
-                  text: note,
-                ),
+                _Words(label: "$asker's note", text: note),
               if (request.alsoRequestedBy.isNotEmpty && !inStack)
                 Text(
                   _sameTime,
-                  style: HiCoachText.caption.copyWith(color: c.grey),
+                  style: HiCoachText.label.copyWith(color: c.grey),
                 ),
               const SizedBox(height: HiCoachShape.space4),
               if (disagreement != null)
@@ -488,44 +559,30 @@ class _RequestCard extends StatelessWidget {
                   ),
                 )
               else
-                // With large text the two go one under another, the answer that
-                // moves the lesson on top: side by side, "Decline" split.
-                Flex(
-                  direction: large ? Axis.vertical : Axis.horizontal,
-                  verticalDirection: large
-                      ? VerticalDirection.up
-                      : VerticalDirection.down,
-                  crossAxisAlignment: large
-                      ? CrossAxisAlignment.stretch
-                      : CrossAxisAlignment.center,
-                  spacing: HiCoachShape.space8,
-                  children: [
-                    Expanded(
-                      flex: large ? 0 : 10,
-                      child: _AnswerButton(
-                        label: report?.kind.declineLabel ?? 'Decline',
-                        accept: false,
-                        sending: sending,
-                        onPressed: () => onAnswer(false),
-                      ),
-                    ),
-                    Expanded(
-                      flex: large ? 0 : 16,
-                      child: _AnswerButton(
-                        sending: sending,
-                        // A request offering several times waits for a pick.
-                        onPressed: request.times != null && picked == null
-                            ? null
-                            : () => onAnswer(true),
-                        label: report != null
-                            ? report.kind.agreeLabel
-                            : series == null
-                            ? 'Accept'
-                            : 'Accept ${SgFormat.everyWeekday(series.weekday).replaceFirst('Every', 'every')}',
-                        accept: true,
-                      ),
-                    ),
-                  ],
+                HcAnswerPair(
+                  decline: _AnswerButton(
+                    label: onItsWay == false
+                        ? 'Sending…'
+                        : report?.kind.declineLabel ?? 'Decline',
+                    accept: false,
+                    sending: sending,
+                    onPressed: () => onAnswer(false),
+                  ),
+                  accept: _AnswerButton(
+                    sending: sending,
+                    // A request offering several times waits for a pick.
+                    onPressed: request.times != null && picked == null
+                        ? null
+                        : () => onAnswer(true),
+                    label: onItsWay == true
+                        ? 'Sending…'
+                        : report != null
+                        ? report.kind.agreeLabel
+                        : series == null
+                        ? 'Accept'
+                        : 'Accept ${SgFormat.everyWeekday(series.weekday).replaceFirst('Every', 'every')}',
+                    accept: true,
+                  ),
                 ),
             ],
           ),
@@ -535,42 +592,55 @@ class _RequestCard extends StatelessWidget {
   }
 }
 
-/// A student who cancelled a group class late: which class, what they pay, and
-/// what the others pay with each answer. A tap opens the class.
-class _ClassCancelCard extends StatelessWidget {
-  const _ClassCancelCard({
+/// What is asked about a group class: a student who cancelled late, with what
+/// the others pay with each answer, or one who reports that the coach didn't
+/// show up. A tap opens the class.
+class _ClassCard extends StatelessWidget {
+  const _ClassCard({
     super.key,
-    required this.gone,
+    required this.asked,
+    required this.nameOf,
     required this.photoUrl,
     required this.sending,
+    required this.onItsWay,
     required this.opens,
     required this.onAnswer,
   });
 
-  final LateClassCancel gone;
+  final ClassRequest asked;
+  final String Function(String name) nameOf;
   final String? photoUrl;
   final bool sending;
+
+  /// The answer to this one on its way, whose button says so.
+  final bool? onItsWay;
   final bool opens;
   final ValueChanged<bool> onAnswer;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final cancel = gone.cancel;
-    final start = SgFormat.toSingapore(gone.startsAt);
-    final length = SgFormat.length(gone.endsAt.difference(gone.startsAt));
+    final cancel = asked.cancel;
+    final noShow = asked.noShow;
+    final start = SgFormat.toSingapore(asked.startsAt);
+    final length = SgFormat.length(asked.endsAt.difference(asked.startsAt));
     final VoidCallback? open = opens
-        ? () => context.push(Routes.groupClass(gone.classId))
+        ? () => context.push(Routes.groupClass(asked.classId))
         : null;
     return HcPressable(
       radius: BorderRadius.circular(HiCoachShape.radiusLg),
       onTap: open,
       tapInBuilder: true,
-      builder: (context, pressed) => Semantics(
+      builder: (context, pressed) => HcTapSemantics(
+        inBuilder: true,
         container: true,
+        explicitChildNodes: true,
         button: opens,
         onTap: open,
-        label: 'Cancelled late, ${cancel.learnerName}',
+        label: cancel != null
+            ? 'Cancelled late, ${nameOf(asked.learnerName)}'
+            : '${StudentReportKind.noShow.title} from '
+                  '${nameOf(asked.learnerName)}',
         child: Container(
           width: double.infinity,
           padding: const EdgeInsets.symmetric(
@@ -588,7 +658,7 @@ class _ClassCancelCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  HcAvatar(name: cancel.learnerName, photoUrl: photoUrl),
+                  HcAvatar(name: asked.learnerName, photoUrl: photoUrl),
                   const SizedBox(width: HiCoachShape.space12),
                   Expanded(
                     child: Column(
@@ -598,41 +668,58 @@ class _ClassCancelCard extends StatelessWidget {
                         Semantics(
                           header: true,
                           child: Text(
-                            cancel.learnerName,
+                            nameOf(asked.learnerName),
                             style: HiCoachText.bodyStrong.copyWith(
                               color: c.ink,
                             ),
                           ),
                         ),
-                        const HcStatusChip(kind: StatusChipKind.cancelledLate),
+                        if (cancel != null)
+                          const HcStatusChip(
+                            kind: StatusChipKind.cancelledLate,
+                          ),
                       ],
                     ),
                   ),
                 ],
               ),
-              _Line(icon: Symbols.groups_rounded, text: gone.title),
+              _Line(icon: Symbols.groups_rounded, text: asked.title),
               _Line(
                 icon: Symbols.calendar_today_rounded,
                 text:
                     '${SgFormat.day(start)}, ${SgFormat.time(start)} · '
                     '$length',
               ),
-              _Line(icon: Symbols.location_on_rounded, text: gone.locationName),
               _Line(
-                icon: Symbols.account_balance_wallet_rounded,
-                text: cancel.line,
+                icon: Symbols.location_on_rounded,
+                text: asked.locationName,
               ),
+              if (cancel != null)
+                _Line(
+                  icon: Symbols.account_balance_wallet_rounded,
+                  text: cancel.line,
+                ),
+              if (noShow != null)
+                _Line(icon: StudentReportKind.noShow.icon, text: noShow.line),
               // A tap on a button that is off must not reach the card, which
               // opens the class.
               GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: () {},
                 excludeFromSemantics: true,
-                child: LateCancelQuestion(
-                  cancel: cancel,
-                  sending: sending,
-                  onAnswer: onAnswer,
-                ),
+                child: cancel != null
+                    ? LateCancelQuestion(
+                        cancel: cancel,
+                        sending: sending,
+                        onItsWay: onItsWay,
+                        onAnswer: onAnswer,
+                      )
+                    : ClassNoShowAnswer(
+                        answerByLine: noShow?.answerByLine ?? '',
+                        sending: sending,
+                        onItsWay: onItsWay,
+                        onAnswer: onAnswer,
+                      ),
               ),
             ],
           ),
@@ -765,7 +852,7 @@ class _TimeOption extends StatelessWidget {
         ],
       ),
     );
-    return Semantics(
+    return HcTapSemantics(
       button: free,
       selected: selected,
       enabled: free && enabled,
@@ -777,8 +864,12 @@ class _TimeOption extends StatelessWidget {
       child: GestureDetector(
         key: ValueKey('offered-${time.startsAtWire}'),
         behavior: HitTestBehavior.opaque,
-        onTap: free && enabled ? onPick : () {},
-        child: row,
+        onTap: () {},
+        child: HcPressable(
+          onTap: free && enabled ? onPick : null,
+          radius: radius,
+          builder: (_, _) => row,
+        ),
       ),
     );
   }
@@ -904,14 +995,19 @@ class _AnswerButton extends StatelessWidget {
     final live = accept && !unpicked;
     final button = OutlinedButton(
       onPressed: sending ? null : onPressed,
-      style: OutlinedButton.styleFrom(
-        padding: const EdgeInsets.symmetric(
-          horizontal: HiCoachShape.space12,
-          vertical: HiCoachShape.space12,
-        ),
-        side: BorderSide(color: live ? c.emerald700 : c.line),
-        disabledForegroundColor: live ? c.emerald800 : c.grey,
-      ),
+      style:
+          OutlinedButton.styleFrom(
+            padding: const EdgeInsets.symmetric(
+              horizontal: HiCoachShape.space12,
+              vertical: HiCoachShape.space12,
+            ),
+            disabledForegroundColor: live ? c.emerald800 : c.grey,
+          ).copyWith(
+            side: hcButtonSide(
+              c,
+              rest: BorderSide(color: live ? c.emerald700 : c.line),
+            ),
+          ),
       child: Text(label, textAlign: TextAlign.center),
     );
     // A button that is off has no tap of its own, so the tap would fall

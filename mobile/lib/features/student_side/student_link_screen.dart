@@ -12,11 +12,11 @@ import '../../core/sharing/sharing.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/lesson_action_bar.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
-import '../lesson/series_scope_sheet.dart'
-    show SheetGrabber, closeLessonSheet, showLessonSheet;
+import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
 import '../links/link_form_widgets.dart' show LinkDropdown;
 import '../places/place_field.dart';
 import '../places/place_models.dart';
+import 'follows_others.dart';
 import 'student_lesson_screen.dart'
     show StudentFact, StudentNote, StudentPageBand;
 import 'student_models.dart';
@@ -38,7 +38,8 @@ class StudentLinkScreen extends ConsumerStatefulWidget {
   ConsumerState<StudentLinkScreen> createState() => _StudentLinkScreenState();
 }
 
-class _StudentLinkScreenState extends ConsumerState<StudentLinkScreen> {
+class _StudentLinkScreenState extends ConsumerState<StudentLinkScreen>
+    with FollowsOthers {
   /// The decline sheet is open, so a second tap doesn't open another.
   bool _asking = false;
 
@@ -71,7 +72,12 @@ class _StudentLinkScreenState extends ConsumerState<StudentLinkScreen> {
   /// anything else on hicoach.app.
   Future<void> _open(String url) async {
     setState(() => _refusal = null);
-    await openFix(GoRouter.of(context), ref.read(sharingProvider), url);
+    await openFix(
+      GoRouter.of(context),
+      ref.read(sharingProvider),
+      url,
+      messenger: ScaffoldMessenger.of(context),
+    );
     if (mounted) ref.invalidate(_provider);
   }
 
@@ -102,6 +108,7 @@ class _StudentLinkScreenState extends ConsumerState<StudentLinkScreen> {
       if (p != null && place.detailText.isNotEmpty)
         'location_detail': place.detailText,
       'shown_cents': ?accept.shownCents,
+      if (p != null) 'shown_place': p.picked?.name ?? '',
     };
   }
 
@@ -112,15 +119,18 @@ class _StudentLinkScreenState extends ConsumerState<StudentLinkScreen> {
       _refusal = null;
     });
     final messenger = ScaffoldMessenger.of(context);
+    final link = ref.read(_provider.notifier);
     try {
-      final notice = await ref
-          .read(_provider.notifier)
-          .accept(_body(accept, place));
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(notice)));
-      if (mounted) setState(() => _sending = false);
+      final notice = await keepUntilDone(
+        context,
+        _provider,
+        () => link.accept(_body(accept, place)),
+      );
+      // Still here: the page's own first line now says it.
+      if (saidOnceClosed(this, messenger, notice)) return;
+      setState(() => _sending = false);
     } on Object catch (e) {
+      if (saidOnceClosed(this, messenger, e)) return;
       if (!mounted || (e is ApiError && e.status == 401)) return;
       if (e is ApiError && e.status == 404) {
         return leaveGoneLesson(context, e.message);
@@ -144,11 +154,7 @@ class _StudentLinkScreenState extends ConsumerState<StudentLinkScreen> {
   Future<String> _pickPlace(PlaceSuggestion suggestion, String session) async {
     final ticket = suggestion.ticket;
     if (ticket == null) {
-      throw const ApiError(
-        'unexpected_response',
-        'The server sent something the app does not understand.',
-        0,
-      );
+      throw const ApiError('unexpected_response', unreadableAnswer, 0);
     }
     await ref.read(_provider.notifier).place(ticket, session);
     return ticket;
@@ -175,7 +181,30 @@ class _StudentLinkScreenState extends ConsumerState<StudentLinkScreen> {
   }
 
   @override
+  bool get halfDone => _sending || _asking;
+
+  @override
+  Future<void> readAgain() async {
+    final read = await ref.read(_provider.notifier).follow();
+    if (read == null || !mounted) return;
+    final (:before, :now) = read;
+    if ((before.accept?.shownCents, now.accept?.shownCents)
+        case (final was?, final price?) when was != price) {
+      setState(
+        () => _refusal = (
+          message:
+              'What your card pays for this lesson changed. Check it before '
+              'you accept.',
+          code: null,
+          webUrl: null,
+        ),
+      );
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    followOthers();
     final c = context.colors;
     final state = ref.watch(_provider);
     final link = state.value;
@@ -211,9 +240,14 @@ class _StudentLinkScreenState extends ConsumerState<StudentLinkScreen> {
                 _askBox(link, question)
               else
                 for (final line in link.lines)
-                  Text(
-                    line,
-                    style: HiCoachText.bodyText.copyWith(color: c.ink),
+                  // Read out as it comes: it is the answer to Accept.
+                  Semantics(
+                    container: true,
+                    liveRegion: true,
+                    child: Text(
+                      line,
+                      style: HiCoachText.bodyText.copyWith(color: c.ink),
+                    ),
                   ),
               if (link.rows.isNotEmpty)
                 HcList(
@@ -228,6 +262,12 @@ class _StudentLinkScreenState extends ConsumerState<StudentLinkScreen> {
                     for (final note in link.notes)
                       StudentNote(label: note.label, text: note.text),
                   ],
+                ),
+              if (link.lesson case final lesson?)
+                FilledButton(
+                  onPressed: () =>
+                      context.push(Routes.studentLesson(lesson.id)),
+                  child: Text(lesson.label),
                 ),
               HcLessonActionBar(
                 actions: [
@@ -307,6 +347,7 @@ class _StudentLinkScreenState extends ConsumerState<StudentLinkScreen> {
         if (p.search)
           HcPlaceField(
             controller: place,
+            enabled: !_sending,
             label: p.label,
             withRecent: false,
             withDetail: false,
@@ -422,6 +463,7 @@ class _AskBox extends StatelessWidget {
     final c = context.colors;
     return Semantics(
       container: true,
+      explicitChildNodes: true,
       child: Container(
         padding: const EdgeInsets.all(HiCoachShape.space16),
         decoration: BoxDecoration(
@@ -532,15 +574,20 @@ class _DeclineSheetState extends ConsumerState<_DeclineSheet> {
     final provider = lessonLinkProvider(widget.code);
     final messenger = ScaffoldMessenger.of(context);
     final router = GoRouter.of(context);
+    final container = ProviderScope.containerOf(context);
+    final page = router.state.uri.path;
+    final link = ref.read(provider.notifier);
     try {
-      final notice = await ref.read(provider.notifier).decline();
+      final notice = await keepUntilDone(context, provider, link.decline);
       if (mounted) closeLessonSheet<String>(context);
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(notice)));
-      router.canPop() ? router.pop() : router.go(Routes.studentLessons);
+      sayNotice(messenger, notice);
+      goBackFrom(router, page);
     } on Object catch (e) {
-      if (!mounted || (e is ApiError && e.status == 401)) return;
+      if (e is ApiError && e.status == 401) return;
+      if (saidOnceClosed(this, messenger, refusalMessage(e))) {
+        return container.invalidate(provider);
+      }
+      if (!mounted) return;
       if (e is ApiError && e.status == 404) {
         return leaveGoneLesson(context, e.message, fromSheet: true);
       }
@@ -594,7 +641,6 @@ class _DeclineSheetState extends ConsumerState<_DeclineSheet> {
             ),
             TextButton(
               onPressed: _sending ? null : () => Navigator.of(context).pop(),
-              style: TextButton.styleFrom(foregroundColor: c.ink),
               child: Text(decline.keep),
             ),
           ],

@@ -23,7 +23,7 @@ module Coach
     def call
       return unless Payments.on? && @payment.card_cents.positive?
 
-      charged = records.find { _1.status == "charged" }
+      charged = CardPayment.taken(@lesson)
       return charged_money(charged) if charged
 
       case @lesson.status
@@ -41,25 +41,39 @@ module Coach
     def records = @records ||= @lesson.card_payments.to_a
 
     # Charged, with what the student's bank has done since if they disputed it (the latest dispute), or else
-    # what HiCoach has sent back to the card.
+    # what HiCoach has sent back to the card, also after the bank gave the payment back.
     def charged_money(charged)
       dispute = charged.card_disputes.max_by(&:opened_at)
+      returned = dispute&.coach_earnings&.select { _1.source == "chargeback_returned" }&.max_by(&:earned_at)
       note = if dispute.nil? then nil
+      elsif dispute.money_taken? && dispute.taken_cents.zero? then :dispute_no_more
       elsif dispute.money_taken? then dispute.over? ? :dispute_lost : :dispute_taken
-      elsif dispute.coach_earnings.any? then :dispute_returned
+      elsif returned then (:dispute_returned if charged.card_refunds.none? { _1.created_at > returned.earned_at })
       elsif !dispute.over? then :dispute_asked
       end
-      return Money.new(state: :charged, cents: charged.charged_cents, note: note, note_cents: dispute.amount_cents) if note
+      if note
+        cents = note == :dispute_returned ? returned.amount_cents : dispute.taken_cents
+        return Money.new(state: :charged, cents: charged.charged_cents, note: note, note_cents: cents)
+      end
+      # Taken before the lesson, where it was only to be held (Payments::TakenEarly).
+      if charged.taken_early_at && charged.card_refunds.none?
+        note = if charged.held? then :taken_early
+        elsif Credits::Settle.gone_back?(@lesson) then charged.left_over_payment ? :taken_early_part_back : :taken_early_back
+        end
+        return Money.new(state: :charged, cents: charged.charged_cents, note: note, note_cents: charged.left_over_payment&.amount_cents)
+      end
 
+      # A lesson has one refund. One that failed hasn't gone back, though it is off the coach's wallet.
       refunds = charged.card_refunds.to_a
-      note = refunds.all? { _1.status == "done" } ? :went_back : :going_back if refunds.any?
+      note = if refunds.any?(&:settled_by_hand?) then :settled_by_hand
+      elsif refunds.any?(&:back_by_hand?) then :not_back_by_hand
+      elsif refunds.any?(&:failed?) then :not_back
+      elsif refunds.any? then refunds.all? { _1.status == "done" } ? :went_back : :going_back
+      end
       Money.new(state: :charged, cents: charged.charged_cents, note: note, note_cents: refunds.sum(&:amount_cents))
     end
 
     def held = records.find(&:held?)
-
-    # What is held, when that is less than the price (the hold is then replaced within minutes).
-    def held_cents = [ held.amount_cents, @payment.card_cents ].min
 
     # A confirmed lesson: held, waiting for the student's bank, still to be held, or not due yet.
     # A hold for more than the card's part (the payer got credit after it was placed) is named in
@@ -71,6 +85,9 @@ module Coach
       end
       return Money.new(state: :open) unless @lesson.starts_at > @now
       return Money.new(state: :open, note: at_once_note) if @lesson.lost_hold.nil? && Payments::CardGrace.paid_at_once?(@lesson)
+      if moved_without_card?
+        return Money.new(state: :open, note: :no_card_yet, at: Payments::PlaceHold.deadline(@lesson))
+      end
       # Booked before payments were on, by someone who has never saved a card: left as it is.
       return Money.new(state: :open, note: :no_card) unless @lesson.payer&.airwallex_customer_id
 
@@ -84,6 +101,12 @@ module Coach
       else
         Money.new(state: :open, note: :hold_later, at: @lesson.starts_at - Lessons::Payment::HOLD_DAYS_BEFORE.days)
       end
+    end
+
+    # Someone moved from the old app whose card didn't move: the lesson is cancelled at the deadline without one
+    # (CardHoldsJob). Not a week that is sent to them as a lesson link then.
+    def moved_without_card?
+      @lesson.lost_hold.nil? && Payments::CardGrace.no_card?(@lesson.payer) && !Series::WeekAsLink.for?(@lesson)
     end
 
     # A lesson from the old app that goes ahead whatever its card does (Payments::CardGrace.paid_at_once).
@@ -104,7 +127,7 @@ module Coach
         note = if unpaid.covered? then :unpaid_covered
         elsif unpaid.reason == "needs_approval" then :unpaid_approval
         elsif unpaid.reason == UnpaidCharge::NO_CARD then :unpaid_no_card
-        else :unpaid_declined
+        else @lesson.status == "cancelled" ? :unpaid_declined_cancelled : :unpaid_declined
         end
         return Money.new(state: :unpaid, cents: unpaid.amount_cents, note: note)
       end
@@ -112,7 +135,10 @@ module Coach
       if unpaid&.paid_to
         return Money.new(state: unpaid.paid_to == "coach" ? :paid_to_you : :paid_to_hicoach, cents: unpaid.amount_cents)
       end
-      return Money.new(state: :charging, cents: held_cents, note: :charging) if held
+      if held
+        more = held.amount_cents > @payment.card_cents
+        return Money.new(state: :charging, cents: held.amount_cents, note: more ? :charging_part : :charging, note_cents: @payment.card_cents)
+      end
       # Cancelled late before the holds check had run: the saved card is charged by the next run (CardChargesJob).
       return Money.new(state: :open, note: :charging) if Payments::Charge.still_to_charge(id: @lesson.id, now: @now).any?
 
@@ -123,7 +149,14 @@ module Coach
       cancellation = @lesson.cancellation
       return after_the_end if cancellation&.charged?
 
-      Money.new(state: :not_charged, note: (:hold_failed if cancellation&.reason == "failed_hold"))
+      Money.new(state: :not_charged, note: (hold_failed(cancellation) if cancellation&.reason == "failed_hold"))
+    end
+
+    def hold_failed(cancellation)
+      return :out_of_reach if cancellation.out_of_reach?
+      return :not_approved if cancellation.not_approved?
+
+      Payments::HoldFailed.no_card?(@lesson) ? :hold_no_card : :hold_failed
     end
   end
 end

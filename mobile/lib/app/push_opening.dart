@@ -7,14 +7,32 @@ import '../core/auth/session_controller.dart';
 import '../core/calendar/phone_calendar_sync.dart';
 import '../core/push/push_devices.dart';
 import '../core/push/push_phone.dart';
+import '../core/widgets/typed_text.dart';
 import '../features/chat/chat_controller.dart';
+import '../features/holiday/coach_holidays.dart';
+import '../features/home/earnings_trend.dart';
 import '../features/home/home_controller.dart';
+import '../features/insights/earnings_models.dart';
+import '../features/insights/income_card.dart';
+import '../features/insights/stats_models.dart';
+import '../features/insights/students_away_models.dart';
 import '../features/lesson/lesson_controller.dart';
 import '../features/links/group_class_controller.dart' as coach_class;
 import '../features/notices/notices.dart';
+import '../features/packages/package_controller.dart';
+import '../features/payments/wallet_controller.dart';
 import '../features/schedule/schedule_controller.dart';
+import '../features/settings/coach_reviews.dart';
+import '../features/settings/notification_settings_screen.dart';
+import '../features/settings/settings_controller.dart';
+import '../features/settings/promo_codes.dart';
+import '../features/setup/setup_controller.dart' show weeklyHoursProvider;
+import '../features/student_holiday/student_holiday_controller.dart';
+import '../features/student_side/follows_others.dart';
 import '../features/student_side/student_chat_controller.dart';
 import '../features/student_side/student_providers.dart';
+import '../features/students/student_page_controller.dart';
+import '../features/students/students_controller.dart';
 import 'providers.dart';
 import 'router.dart';
 import 'web_links.dart';
@@ -22,7 +40,8 @@ import 'web_links.dart';
 /// What a push is about, for what the app loads again when one comes while
 /// it is open (spec, Notifications, "Slice 8's choices").
 enum PushFamily {
-  /// The coach's requests: the Requests list and the pop-up.
+  /// The coach's requests: the Requests list and the pop-up, and the coach's
+  /// other screens, as each is about a lesson.
   requests,
 
   /// The rain card over the coach app.
@@ -49,9 +68,13 @@ bool _studentNotice(PushNotice notice) =>
     notice.address.startsWith(Routes.studentSide) ||
     (Uri.tryParse(notice.address)?.isScheme('https') ?? false);
 
-/// Reads one side's Home, lessons, classes and "Your children" again where
-/// they are open: after a push about one, and when the app comes back from the
-/// background, as someone may have answered meanwhile. A screen keeps what it
+/// Reads one side's screens that the other side changes again, where they are
+/// open: after a push about one, and when the app comes back from the
+/// background, as someone may have answered meanwhile. For a student that is
+/// Home, lessons, classes, "Your children", "Holidays", Account and a coach's
+/// packages, and by [changedElsewhereProvider] what they book or pay on, once
+/// nothing is half done there; for a coach also their students, the balance
+/// and its figures, and packages with the links sent. A screen keeps what it
 /// shows until the answer is there, also when it can't be read.
 void readLessonsAgain(
   void Function(ProviderOrFamily) invalidate, {
@@ -66,15 +89,59 @@ void readLessonsAgain(
           groupClassProvider,
           // The other parent joins from a link, or removes this one.
           childrenProvider,
+          myHolidaysProvider,
+          studentAccountProvider,
+          coachPackagesProvider,
+          // Booking, the card, payments, packages and links a coach sent.
+          changedElsewhereProvider,
         ]
       : [
           homeControllerProvider,
+          earningsTrendProvider,
           scheduleProvider,
           requestsProvider,
+          newsProvider,
           lessonDetailsProvider,
           coach_class.groupClassProvider,
+          studentsOverviewProvider,
+          studentPageProvider,
+          studentsAwayProvider,
+          walletProvider,
+          earningsPageProvider,
+          incomeStatementProvider,
+          statsPageProvider,
+          packagesProvider,
+          // Settings changed on the coach's other phone or computer.
+          settingsProvider,
+          weeklyHoursProvider,
+          notificationSettingsProvider,
         ];
   open.forEach(invalidate);
+}
+
+/// The answer to a change was lost, and the server may have made it: the
+/// lessons on show are read again, on the coach's side as after a push, and
+/// the lists a change is made on. A student's lesson, card and payment screens
+/// read themselves again after a lost answer, and what they book or pay on
+/// must keep what was sent, so those are not read here.
+void readAfterLostAnswer(ProviderContainer app) {
+  final session = app.read(sessionControllerProvider);
+  if (session is! SignedIn) return;
+  if (session.side == Side.student) {
+    app
+      ..invalidate(studentHomeProvider)
+      ..invalidate(comingUpProvider)
+      ..invalidate(childrenProvider)
+      ..invalidate(myHolidaysProvider)
+      ..invalidate(studentAccountProvider);
+  } else {
+    readLessonsAgain(app.invalidate, student: false);
+    app
+      ..invalidate(coachHolidaysProvider)
+      ..invalidate(studentHolidaysProvider)
+      ..invalidate(promoCodesProvider)
+      ..invalidate(notificationSettingsProvider);
+  }
 }
 
 /// Pushes while the app runs (slice 8, piece 4). In front, the phone shows
@@ -178,11 +245,15 @@ class PushOpening {
 
   /// A row of the list of notices (slice 8, piece 12): its address opens as
   /// a tapped push's does, side switch included. A screen of the side in
-  /// use opens over the list, so Back returns to it.
-  void openAddress(String address) =>
+  /// use opens over the list, so Back returns to it, and that completes it.
+  Future<void> openAddress(String address) =>
       _open(PushNotice(kind: '', address: address), overList: true);
 
-  void _open(PushNotice notice, {bool waited = false, bool overList = false}) {
+  Future<void> _open(
+    PushNotice notice, {
+    bool waited = false,
+    bool overList = false,
+  }) async {
     final session = _ref.read(sessionControllerProvider);
     if (session is! SignedIn) {
       _waiting = notice;
@@ -192,10 +263,16 @@ class PushOpening {
     // Signing up isn't finished: nothing opens, and nothing is kept.
     if (session.side == null) return;
     final router = _ref.read(routerProvider);
+    if (!overList) {
+      final screens = router.routerDelegate.navigatorKey;
+      final may = TypedText.mayGo(screens.currentContext);
+      if (!(may is bool ? may : await may)) return;
+    }
     if (notice.login == null ? waited : _otherLogin(notice, session)) {
       router.go(Routes.home);
       return;
     }
+    if (notice.id != null) unawaited(_markRead(notice.id!));
     final uri = Uri.tryParse(notice.address);
     if (uri == null) {
       router.go(Routes.home);
@@ -204,7 +281,7 @@ class PushOpening {
       if (uri.hasAuthority || !notice.address.startsWith('/')) {
         router.go(Routes.home);
       } else {
-        _openScreen(
+        await _openScreen(
           notice.address,
           session,
           body: notice.body,
@@ -224,9 +301,9 @@ class PushOpening {
           : appScreenFor(after);
       if (under != null && session.user.sides.contains(Side.student)) {
         _openScreen(under, session, overList: overList);
-        router.push(card!);
+        await router.push(card!);
       } else if (screen != null) {
-        _openScreen(screen, session, overList: overList);
+        await _openScreen(screen, session, overList: overList);
       } else {
         // A page the app doesn't show.
         _ref.read(openInBrowserProvider)(uri);
@@ -234,14 +311,25 @@ class PushOpening {
     }
   }
 
+  /// A tapped push has been opened, as a row of the list is: the bell stops
+  /// counting it. If the server doesn't hear of it, it stays unread.
+  Future<void> _markRead(String id) async {
+    try {
+      await _ref.read(unreadNoticesProvider.notifier).markRead(id);
+      _ref.invalidate(noticesProvider);
+    } on Object {
+      // The list still has it, unread.
+    }
+  }
+
   /// [body], the notice's words, goes to the daily briefing, which shows them
   /// while its list can't load.
-  void _openScreen(
+  Future<void> _openScreen(
     String screen,
     SignedIn session, {
     String? body,
     bool overList = false,
-  }) {
+  }) async {
     final router = _ref.read(routerProvider);
     final uri = Uri.parse(screen);
     // An address of no screen (an older app, say) opens Home, not the
@@ -260,7 +348,7 @@ class PushOpening {
       }
       _ref.read(sessionControllerProvider.notifier).useSide(side);
     } else if (overList) {
-      router.push(screen);
+      await router.push(screen);
       return;
     }
     router.go(screen, extra: uri.path == Routes.briefing ? body : null);
@@ -279,10 +367,15 @@ class PushOpening {
       _ref.invalidate(noticesProvider);
     }
     switch (family) {
-      case PushFamily.requests || PushFamily.rain:
-        // The rain card comes with the requests.
+      case PushFamily.requests:
+        // The lesson it is about may be open, or on the schedule.
+        readLessonsAgain(_ref.invalidate, student: false);
+      case PushFamily.rain:
+        // The rain card comes with the requests, and needs no other screen
+        // read, now or at the next check.
         _ref
           ..invalidate(requestsProvider)
+          ..invalidate(newsProvider)
           ..invalidate(homeControllerProvider);
       case PushFamily.chat:
         _ref.read(unreadMessagesProvider.notifier).refresh();
@@ -294,7 +387,9 @@ class PushOpening {
         _ref.invalidate(pastLessonsProvider);
       case PushFamily.lessons:
         readLessonsAgain(_ref.invalidate, student: false);
-        _ref.invalidate(lessonListProvider);
+        _ref
+          ..invalidate(lessonListProvider)
+          ..invalidate(coachOwnReviewsProvider);
     }
   }
 

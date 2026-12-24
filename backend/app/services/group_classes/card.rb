@@ -5,20 +5,20 @@ module GroupClasses
   # which holds the coach's time whoever has joined. rain is what the card says about rain
   # (Rain::Cards), as on a lesson card but with no message to send, or nil.
   # ended is how a class that is over ended, as a lesson card's status says it: "completed", or
-  # "stopped_by_weather"; nil until then.
+  # "stopped_by_weather", which it is from the moment weather stopped it, as a lesson is; nil until then.
   module Card
     def self.call(group_class, joined, now:, rain: nil)
       { id: group_class.id, title: group_class.shown_title,
         starts_at: group_class.starts_at.in_time_zone.iso8601, ends_at: group_class.ends_at.in_time_zone.iso8601,
-        location_name: group_class.location_name, capacity: group_class.capacity, joined: joined,
+        location_name: group_class.location_name, place_line: Places.line(group_class), capacity: group_class.capacity, joined: joined,
         joined_line: group_class.joined_line(joined), weekly: group_class.weekly?,
         ended: ended(group_class, now), rain: rain }
     end
 
     def self.ended(group_class, now)
-      return if group_class.ends_at > now
+      return "stopped_by_weather" if group_class.weather_stopped_at
 
-      group_class.weather_stopped_at ? "stopped_by_weather" : "completed"
+      "completed" if group_class.ends_at <= now
     end
     private_class_method :ended
 

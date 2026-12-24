@@ -42,11 +42,12 @@ module Reschedules
     end
 
     # Who is told the answer: the side that asked. When a parent asked for a lesson another parent
-    # pays for (Family), the one who pays is told as well.
+    # pays for (Family), the one who pays is told as well; and the one who asked isn't, once they are
+    # removed as a parent.
     def self.told(request)
       lesson = request.lesson
       asker = request.requested_by
-      asker.id == lesson.coach_profile.user_id ? [ asker ] : [ asker, lesson.payer ].compact.uniq
+      asker.id == lesson.coach_profile.user_id ? [ asker ] : [ (asker if Family.member?(asker, lesson)), lesson.payer ].compact.uniq
     end
 
     # The lesson.
@@ -124,7 +125,7 @@ module Reschedules
       starts_at, ends_at = @request.new_starts_at, @request.new_ends_at
       ::Requests::TimeCheck.refuse_unless_free!(lesson.coach_profile, starts_at, ends_at, except_lesson: lesson)
 
-      lesson.move_to!(starts_at, ends_at)
+      lesson.move_to!(starts_at, ends_at, by: @by)
       record_moved_week(lesson) if lesson.recurring_series
       @request.update!(status: "accepted", answered_at: @now, answered_by: @by)
       @declined_names = ::Requests::DeclineCompeting.call(lesson.coach_profile, starts_at: starts_at, ends_at: ends_at, except: [ @request, lesson ], now: @now)
@@ -134,7 +135,7 @@ module Reschedules
     def accept_series_change(lesson)
       ::Requests::TimeCheck.refuse_unless_free!(lesson.coach_profile, @request.new_starts_at, @request.new_ends_at,
                                                 except_lesson: lesson, except_series: lesson.recurring_series)
-      result = ApplySeriesChange.call(@request, now: @now)
+      result = ApplySeriesChange.call(@request, by: @by, now: @now)
       @request.update!(status: "accepted", answered_at: @now, answered_by: @by)
       @declined_names = result.declined_names
       result.skipped_dates

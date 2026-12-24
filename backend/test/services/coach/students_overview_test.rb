@@ -36,9 +36,37 @@ class Coach::StudentsOverviewTest < ActiveSupport::TestCase
                  row(ethan).slice(:name, :learner_age, :payer_line, :payer_first_name, :payer_id))
   end
 
+  test "a cancelled lesson isn't one they were taught" do
+    student(ethan, users(:lisa))
+    lesson(ethan, "2026-12-08 10:00")
+    lesson(ethan, "2026-12-09 10:00", status: "cancelled")
+    assert_equal [ 1, "Tue 8 Dec" ], row(ethan).values_at(:lessons_taught, :last_lesson)
+  end
+
   test "a student who pays for themself has no payer line" do
     student(learners(:priya), users(:priya))
     assert_nil row(learners(:priya))[:payer_line]
+  end
+
+  test "a group class they were in counts as a lesson, and one to come is their next" do
+    student(ethan, users(:lisa))
+    place = lambda do |starts_at, **attributes|
+      group_class = GroupClass.create!(coach_profile: coach, sport: sports(:tennis), starts_at: t(starts_at), ends_at: t(starts_at) + 1.hour, capacity: 4,
+                                       min_students: 2, location_name: "Kallang Tennis Centre", cancellation_window_hours: 24,
+                                       rates: [ 2, 3, 4 ].map { { students: _1, hourly_rate_cents: 6000 } }, **attributes)
+      GroupClassPlace.create!(group_class: group_class, learner: ethan, payer: users(:lisa), status: "confirmed")
+    end
+    figures = -> { row(ethan).values_at(:lessons_taught, :last_lesson, :next_lesson) }
+    place.("2026-12-08 10:00")
+    place.("2026-12-09 10:00", status: "cancelled", cancelled_reason: "too_few")
+    missed = place.("2026-12-10 10:00")
+    NoShowReport.create!(group_class_place: missed, reported_by: users(:lisa), reported_at: t("2026-12-10 10:15"), status: "accepted")
+    place.("2026-12-15 10:00")
+    assert_equal [ 1, "Tue 8 Dec", "Tue 15 Dec, 10:00 am" ], figures.call
+
+    lesson(ethan, "2026-12-11 10:00")
+    lesson(ethan, "2026-12-14 10:00", status: "confirmed")
+    assert_equal [ 2, "Fri 11 Dec", "Mon 14 Dec, 10:00 am" ], figures.call
   end
 
   test "counts only taught lessons and their last date" do
@@ -88,6 +116,15 @@ class Coach::StudentsOverviewTest < ActiveSupport::TestCase
     assert_equal 1, rows.size
     assert_equal({ lessons_taught: 2, earned_cents: 15_256, payer_id: users(:marcus).id, payer_line: "Lisa Moh and Marcus Tan pay" },
                  rows.first.slice(:lessons_taught, :earned_cents, :payer_id, :payer_line))
+  end
+
+  test "a parent who closed their account isn't named as one who pays while the other is here" do
+    student(ethan, users(:lisa))
+    student(ethan, users(:marcus))
+    users(:marcus).update_columns(closed_at: Time.current)
+    assert_equal({ payer_line: "Lisa Moh pays", shut_line: nil }, row(ethan).slice(:payer_line, :shut_line))
+    users(:lisa).update_columns(closed_at: Time.current)
+    assert_equal "Lisa Moh and Marcus Tan pay", row(ethan)[:payer_line]
   end
 
   test "earned is after the fee, all time, and a chargeback takes its amount off" do
@@ -152,6 +189,42 @@ class Coach::StudentsOverviewTest < ActiveSupport::TestCase
     student(learners(:priya), users(:priya))
     lesson(ethan, "2026-11-07 10:00")
     assert_equal row(ethan), Coach::StudentsOverview.new(coach, now: now).row_for(ethan.id)
+  end
+
+  # Requirements, "A student or parent who leaves", point 11: the coach isn't offered what would be refused.
+  test "someone whose account is closed or switched off says so, and isn't in New lesson's list" do
+    student(learners(:priya), users(:priya))
+    student(ethan, users(:lisa))
+    assert_nil row(learners(:priya))[:shut_line]
+    listed = -> { Coach::StudentSearch.new(coach, query: "", now: now).call[:students].map { _1[:learner_name] } }
+    assert_equal %w[Ethan Priya], listed.call.map { _1.split.first }.sort
+
+    users(:priya).update_columns(closed_at: now)
+    assert_equal "Priya is no longer on HiCoach.", row(learners(:priya))[:shut_line]
+    assert_equal [ "Ethan" ], listed.call
+
+    users(:lisa).update_columns(switched_off_at: now)
+    assert_equal "Lisa's account is switched off.", row(ethan)[:shut_line]
+    assert_empty listed.call
+  end
+
+  test "a child whose other parent is still here is that parent's to write to and book for" do
+    student(ethan, users(:lisa))
+    student(ethan, users(:marcus), joined_on: Date.new(2026, 8, 1))
+    lesson(ethan, "2026-12-08 10:00")
+    users(:lisa).update_columns(closed_at: now)
+    assert_equal [ users(:marcus).id, "Marcus", nil ], row(ethan).values_at(:payer_id, :payer_first_name, :shut_line)
+  end
+
+  test "a child's card is for a parent who can still book for the child, not one who was removed" do
+    tom = User.create!(email: "tom@example.sg", name: "Tom Lee", roles: [])
+    [ users(:lisa), tom ].each { student(ethan, _1) }
+    lesson(ethan, "2026-12-08 10:00", payer: tom)
+    GuardianLink.create!(parent: users(:lisa), learner: ethan)
+    his = GuardianLink.create!(parent: tom, learner: ethan)
+    assert_equal tom.id, row(ethan)[:payer_id]
+    his.destroy!
+    assert_equal users(:lisa).id, row(ethan)[:payer_id]
   end
 
   test "row_for is nil for someone who is not the coach's student" do

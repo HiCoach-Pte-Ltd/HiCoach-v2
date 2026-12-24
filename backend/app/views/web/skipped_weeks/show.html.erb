@@ -18,18 +18,25 @@
   <% if @page.days.empty? %>
     <a class="web-button" href="<%= @page.chat_path %>"><%= @page.message_label %></a>
   <% else %>
+    <% if @page.busy_line %>
+      <p class="web-hint"><%= @page.busy_line %></p>
+    <% end %>
     <% type = @page.one_time? ? "radio" : "checkbox" %>
-    <%= form_with url: @page.path, method: :post, class: "web-sheet" do %>
+    <%= form_with url: @page.path, method: :post, class: "web-sheet", data: { keep_text: current_user.id } do %>
+      <%# What was picked before a refusal is still picked: among the suggestions if it is there, else on its day. %>
+      <% picked = Array(flash[:times]) %>
       <% if @page.suggestions.any? %>
         <%= render "web/shared/day", day: Student::SkippedWeekPage::Day.new(label: @page.suggestions_label, slots: @page.suggestions),
-              type: type, wide: true %>
+              type: type, wide: true, picked: picked %>
       <% end %>
-      <%= render "web/shared/days", days: @page.days, type: type %>
+      <%= render "web/shared/days", days: @page.days, type: type, picked: picked - @page.suggestions.map(&:value) %>
       <label class="web-field">
         <span class="web-label"><%= @page.note_label %></span>
-        <textarea name="note" rows="2" maxlength="<%= @page.note_max %>"></textarea>
+        <textarea name="note" rows="2" maxlength="<%= @page.note_max %>"><%= flash[:note] %></textarea>
       </label>
-      <button type="submit" class="web-button"><%= @page.button %></button>
+      <%= render "ask", page: @page %>
     <% end %>
   <% end %>
 </div>
+<%= render "web/shared/ticked_script" %>
+<%= render "web/shared/keep_script" %>

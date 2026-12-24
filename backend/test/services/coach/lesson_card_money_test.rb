@@ -93,6 +93,21 @@ class Coach::LessonCardMoneyTest < ActiveSupport::TestCase
     end
   end
 
+  test "cancelled late, and no trip was made: all that is held, and the part that is charged" do
+    give_card(sarah)
+    booked = lesson(surcharge_cents: 1000, surcharge_when_no_trip: false)
+    late = t("2026-12-15 08:00")
+    with_payments do
+      hold(booked)
+      Lessons::CancelByStudent.new(sarah, booked, scope: "this_lesson", now: late).call
+      assert_equal [ "S$90 held on Sarah's card", "S$80 of it is charged within a few minutes. The rest goes back to Sarah's card." ],
+                   money(booked, at: late)
+
+      Payments::Charge.new(booked, now: late).call
+      assert_equal [ "S$80 charged to Sarah's card", nil ], money(booked, at: late)
+    end
+  end
+
   test "unpaid: why, and what happens until it is paid" do
     give_card(sarah)
     declined = lesson
@@ -108,6 +123,20 @@ class Coach::LessonCardMoneyTest < ActiveSupport::TestCase
 
       Payments::Unpaid.pay(sarah, now: t("2026-12-18 09:00"))
       assert_equal [ "S$80 charged to Sarah's card", nil ], money(declined, at: t("2026-12-18 09:00"))
+    end
+  end
+
+  test "unpaid for a late cancellation: the card was declined after the cancelling, not when a lesson ended" do
+    give_card(sarah)
+    with_payments do |fake|
+      fake.decline_with = "issuer_declined"
+      late = lesson
+      Cancellation.create!(lesson: late, reason: "student", inside_window: true, cancelled_by: sarah, cancelled_at: t("2026-12-15 08:00"))
+      late.update!(status: "cancelled")
+      Payments::Unpaid.record(late, Payments::Charge.new(late, now: t("2026-12-15 08:05")).call, now: t("2026-12-15 08:05"))
+      assert_equal [ "S$80 not paid yet",
+                     "Sarah's card was declined after the lesson was cancelled. Sarah can't book again until it's paid, " \
+                     "and you're paid once the money arrives." ], money(late, at: t("2026-12-15 08:06"))
     end
   end
 
@@ -143,20 +172,34 @@ class Coach::LessonCardMoneyTest < ActiveSupport::TestCase
       payment = Payments::Charge.new(waiting, now: ended_at).call
       waiting.update!(status: "completed")
       Payments::Unpaid.record(waiting, payment, now: ended_at)
-      assert_equal [ "30 min of credit used, S$40 not paid yet",
+      assert_equal [ "0.5 credits used, S$40 not paid yet",
                      "Sarah's bank wanted Sarah to approve the payment. Sarah can't book again until it's paid, " \
                      "and you're paid once the money arrives." ], money(waiting, at: ended_at)
+
+      # Settled with nobody paying the card's part: the credit was still used.
+      waiting.unpaid_charge.update!(paid_at: ended_at, paid_to: UnpaidCharge::NOBODY)
+      assert_equal [ "0.5 credits used, nothing charged to the card", nil ], money(waiting, at: ended_at)
     end
   end
 
-  test "cancelled because the card couldn't be held" do
+  test "cancelled because the payment couldn't be held" do
     give_card(sarah)
     booked = lesson
     with_payments do |fake|
       fake.decline_with = "issuer_declined"
       hold(booked)
       Payments::HoldFailed.new(booked, now: now).call
-      assert_equal [ "Nothing charged to Sarah's card", "The lesson was cancelled because Sarah's card couldn't be held." ], money(booked)
+      assert_equal [ "Nothing charged to Sarah's card", "The lesson was cancelled because Sarah's payment couldn't be held." ], money(booked)
+    end
+  end
+
+  test "cancelled because Airwallex couldn't be reached: the card isn't blamed" do
+    give_card(sarah)
+    booked = lesson
+    with_payments do
+      Payments::HoldFailed.new(booked, now: now, out_of_reach: true).call
+      assert_equal [ "Nothing charged to Sarah's card", "The lesson was cancelled because HiCoach couldn't reach the bank to hold the payment. " \
+                                                        "Nothing is wrong with Sarah's card." ], money(booked)
     end
   end
 
@@ -214,7 +257,7 @@ class Coach::LessonCardMoneyTest < ActiveSupport::TestCase
       freed.update!(status: "cancelled")
       Cancellation.create!(lesson: freed, reason: "coach", inside_window: false)
       assert_equal [ "Nothing charged to Sarah's card", nil ], money(freed)
-      assert_equal [ "1 h of credit reserved from Sarah's package", nil ], money(credit)
+      assert_equal [ "1 h of Sarah's credit reserved", nil ], money(credit)
     end
   end
 end

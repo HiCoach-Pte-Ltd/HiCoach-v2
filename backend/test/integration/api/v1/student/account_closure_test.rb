@@ -25,7 +25,7 @@ class StudentAccountClosureApiTest < ActionDispatch::IntegrationTest
     assert_nil body["confirm"]
     assert_equal [ "Finish these first", "You can close your account once nothing is outstanding." ], body["outstanding"].values_at("title", "line")
     assert_equal %w[my_credit my_lessons my_weekly], body["outstanding"]["items"].pluck("code").first(3)
-    assert(body["outstanding"]["items"].all? { _1.keys == %w[code line where] && _1.values.all?(&:present?) })
+    assert(body["outstanding"]["items"].all? { _1.keys == %w[code line where address] && _1.values_at("code", "line", "where").all?(&:present?) })
   end
 
   test "GET matches docs/api/examples/student_account_closure_ready.json: with nothing outstanding the answer has the word to type" do

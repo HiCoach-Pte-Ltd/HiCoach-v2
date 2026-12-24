@@ -5,22 +5,23 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
-import '../../core/api/api_error.dart';
+import '../../core/widgets/dialogs.dart';
 import '../../core/widgets/hc_text_field.dart';
+import '../../core/widgets/left_early.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/section_label.dart';
 import 'setup_controller.dart';
 import 'setup_models.dart';
 
-/// Runs [call] and answers why it was refused, or null when it worked.
-Future<String?> _refusalOf(Future<void> Function() call) async {
+/// Runs [call] and answers why it was refused, for [page] to say; null when it
+/// worked, or when the coach had left and was told on the page they are on.
+Future<String?> _refusalOf(State page, Future<void> Function() call) async {
+  final messenger = ScaffoldMessenger.of(page.context);
   try {
-    await call();
+    await keepUntilDone(page.context, sportsProvider, call);
     return null;
-  } on ApiError catch (e) {
-    return e.message;
-  } on FormatException {
-    return 'The server sent something the app does not understand.';
+  } on Object catch (e) {
+    return saidOnceClosed(page, messenger, e) ? null : refusalMessage(e);
   }
 }
 
@@ -34,7 +35,8 @@ Future<bool> confirmStopTeaching(
   final sure = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
-      title: Text('Stop teaching ${sport.name}?'),
+      scrollable: true,
+      title: HcDialogTitle('Stop teaching ${sport.name}?'),
       content: Text(
         [
           'Students can no longer book ${sport.name} with you, and your '
@@ -47,19 +49,20 @@ Future<bool> confirmStopTeaching(
           onPressed: () => Navigator.of(context).pop(false),
           child: const Text('Keep it'),
         ),
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(true),
-          child: Text('Stop teaching ${sport.name}'),
-        ),
+        HcDangerAnswer('Stop teaching ${sport.name}'),
       ],
     ),
   );
   return sure ?? false;
 }
 
-/// Stops teaching [sport]. Answers why it was refused, or null.
-Future<String?> stopTeaching(WidgetRef ref, CoachSport sport) =>
-    _refusalOf(() => ref.read(sportsProvider.notifier).remove(sport.id));
+/// Stops teaching [sport]. Answers why it was refused, for [page] to say, or
+/// null.
+Future<String?> stopTeaching(ConsumerState page, CoachSport sport) =>
+    _refusalOf(
+      page,
+      () => page.ref.read(sportsProvider.notifier).remove(sport.id),
+    );
 
 /// Adding a sport (spec, "Adding a new sport"): pick from HiCoach's list, or
 /// type one that isn't there; it joins the list for everyone at once. The
@@ -90,6 +93,7 @@ class _AddSportState extends ConsumerState<AddSport> {
       _error = null;
     });
     final refusal = await _refusalOf(
+      this,
       () => ref.read(sportsProvider.notifier).add(sportId: sportId, name: name),
     );
     if (!mounted) return;

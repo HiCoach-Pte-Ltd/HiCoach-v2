@@ -25,8 +25,10 @@ module Api
         # POST /api/v1/student/lessons/:id/disagreement {text, file_ids}
         def create
           text = ::Disagreements::Page.text_sent(text_param(:text))
-          ::Disagreements::Page.check_writable!(@lesson, side: "student", now: @now)
-          ::Disagreements::Write.new(@lesson, user: current_user, side: "student", text: text, file_ids: params[:file_ids], now: @now).call
+          once(done: -> { sent_again.disagreement?(@lesson, text: text, file_ids: params[:file_ids]) }) do
+            ::Disagreements::Page.check_writable!(@lesson, side: "student", now: @now)
+            ::Disagreements::Write.new(@lesson, user: current_user, side: "student", text: text, file_ids: params[:file_ids], now: @now).call
+          end
           done page.sent_line
         end
 
@@ -37,7 +39,7 @@ module Api
 
         # PUT /api/v1/student/lessons/:id/disagreement/files {file_ids}: adds files to the words already sent.
         def add_files
-          files.add!(params[:file_ids])
+          once(done: -> { sent_again.files_added?(@lesson, params[:file_ids]) }) { files.add!(params[:file_ids]) }
           done page.files_added_line
         end
 

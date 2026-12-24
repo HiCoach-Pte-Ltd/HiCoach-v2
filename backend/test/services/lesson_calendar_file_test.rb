@@ -97,6 +97,7 @@ class LessonCalendarFileTest < ActiveSupport::TestCase
   test "commas, semicolons and backslashes are escaped; a long line folds without splitting a character" do
     assert_equal "a#{BACKSLASH},b#{BACKSLASH};c#{BACKSLASH}#{BACKSLASH}d#{BACKSLASH}ne",
                  LessonCalendarFile.escape("a,b;c#{BACKSLASH}d\ne")
+    assert_equal "a#{BACKSLASH}nb#{BACKSLASH}nc", LessonCalendarFile.escape("a\rb\r\nc"), "nothing typed ends its line"
     folded = LessonCalendarFile.fold("SUMMARY:#{'é' * 60}")
     assert(folded.split("\r\n").all? { _1.bytesize <= 75 })
     assert_equal "SUMMARY:#{'é' * 60}", folded.gsub("\r\n ", "")

@@ -47,5 +47,13 @@ module Weather
       assert_equal "not_reportable", refusal(t("2026-12-12 09:15"))
       assert_equal [ 1, 1 ], [ WeatherReport.count, Notification.where(kind: "weather_reported").count ]
     end
+
+    test "while a student's own report waits, the coach answers that one and can't make another" do
+      lesson = lessons(:marcus_today)
+      StudentReport.new(users(:marcus), lesson, stopped_at: t("2026-12-12 09:20"), now: t("2026-12-12 09:25")).call
+      error = assert_raises(Requests::Refused) { report(t("2026-12-12 09:15"), now: t("2026-12-12 09:26")) }
+      assert_equal "Your student has already reported the weather. Answer that report instead.", error.message
+      assert_equal [ 0, "waiting" ], [ WeatherReport.count, StudentWeatherReport.sole.status ]
+    end
   end
 end

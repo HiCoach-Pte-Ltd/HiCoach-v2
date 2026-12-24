@@ -6,6 +6,10 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/sharing/sharing.dart';
+import '../../core/widgets/focus_ring.dart';
+import '../../core/widgets/pressable.dart';
+import '../../core/widgets/refusal.dart';
+import '../../core/widgets/whole_text.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
 import 'link_models.dart';
 
@@ -21,27 +25,31 @@ Future<void> showShareLinkSheet(
   (_) => ShareLinkSheet(share: share, recipient: recipient),
 );
 
-class ShareLinkSheet extends ConsumerWidget {
+class ShareLinkSheet extends ConsumerStatefulWidget {
   const ShareLinkSheet({super.key, required this.share, this.recipient});
 
   final LinkShare share;
   final String? recipient;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ShareLinkSheet> createState() => _ShareLinkSheetState();
+}
+
+class _ShareLinkSheetState extends ConsumerState<ShareLinkSheet> {
+  /// The app last tapped didn't open.
+  bool _notOpened = false;
+
+  @override
+  Widget build(BuildContext context) {
     final c = context.colors;
     final sharing = ref.read(sharingProvider);
-    final messenger = ScaffoldMessenger.maybeOf(context);
+    final share = widget.share;
+    final recipient = widget.recipient;
+    final message = recipient == null ? 'Message' : 'Message to $recipient';
 
     Future<void> open(Uri uri) async {
       final opened = await sharing.open(uri);
-      if (!opened) {
-        messenger?.showSnackBar(
-          const SnackBar(
-            content: Text("Couldn't open that app. Copy the link instead."),
-          ),
-        );
-      }
+      if (mounted) setState(() => _notOpened = !opened);
     }
 
     return SafeArea(
@@ -70,9 +78,12 @@ class ShareLinkSheet extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: HiCoachShape.space8,
               children: [
-                Text(
-                  recipient == null ? 'Message' : 'Message to $recipient',
-                  style: HiCoachText.label.copyWith(color: c.grey),
+                // The name of the words below it, so it isn't read twice.
+                ExcludeSemantics(
+                  child: Text(
+                    message,
+                    style: HiCoachText.label.copyWith(color: c.grey),
+                  ),
                 ),
                 Container(
                   width: double.infinity,
@@ -81,9 +92,12 @@ class ShareLinkSheet extends ConsumerWidget {
                     border: Border.all(color: c.line),
                     borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
                   ),
-                  child: SelectableText(
-                    share.message,
-                    style: HiCoachText.bodyText.copyWith(color: c.ink),
+                  child: Semantics(
+                    label: message,
+                    child: SelectableText(
+                      share.message,
+                      style: HiCoachText.bodyText.copyWith(color: c.ink),
+                    ),
                   ),
                 ),
               ],
@@ -114,6 +128,8 @@ class ShareLinkSheet extends ConsumerWidget {
                 ),
               ],
             ),
+            if (_notOpened)
+              const HcRefusal("Couldn't open that app. Copy the link instead."),
             FilledButton(
               onPressed: () => Navigator.of(context).pop(),
               child: const Text('Done'),
@@ -126,14 +142,24 @@ class ShareLinkSheet extends ConsumerWidget {
 }
 
 /// A link's address as [shown], with Copy, which copies [url] and says so.
-class LinkAddressBox extends ConsumerWidget {
+///
+/// It says so in the box: a message at the foot of the page would be under
+/// the sheet, unseen and unread.
+class LinkAddressBox extends ConsumerStatefulWidget {
   const LinkAddressBox({super.key, required this.shown, required this.url});
 
   final String shown;
   final String url;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<LinkAddressBox> createState() => _LinkAddressBoxState();
+}
+
+class _LinkAddressBoxState extends ConsumerState<LinkAddressBox> {
+  bool _copied = false;
+
+  @override
+  Widget build(BuildContext context) {
     final c = context.colors;
     return Container(
       padding: const EdgeInsets.fromLTRB(
@@ -146,23 +172,40 @@ class LinkAddressBox extends ConsumerWidget {
         color: c.paper2,
         borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Symbols.link_rounded, size: 20, color: c.grey),
-          const SizedBox(width: HiCoachShape.space8),
-          Expanded(
-            child: Text(shown, style: HiCoachText.label.copyWith(color: c.ink)),
+          Row(
+            children: [
+              Icon(Symbols.link_rounded, size: 20, color: c.grey),
+              const SizedBox(width: HiCoachShape.space8),
+              Expanded(
+                child: Text(
+                  widget.shown,
+                  style: HiCoachText.label.copyWith(color: c.ink),
+                ),
+              ),
+              TextButton(
+                onPressed: () async {
+                  await ref.read(sharingProvider).copy(widget.url);
+                  if (mounted) setState(() => _copied = true);
+                },
+                child: const Text('Copy'),
+              ),
+            ],
           ),
-          TextButton(
-            onPressed: () async {
-              final messenger = ScaffoldMessenger.maybeOf(context);
-              await ref.read(sharingProvider).copy(url);
-              messenger?.showSnackBar(
-                const SnackBar(content: Text('Link copied')),
-              );
-            },
-            child: const Text('Copy'),
-          ),
+          if (_copied)
+            Semantics(
+              container: true,
+              liveRegion: true,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: HiCoachShape.space8),
+                child: Text(
+                  'Link copied',
+                  style: HiCoachText.label.copyWith(color: c.ink),
+                ),
+              ),
+            ),
         ],
       ),
     );
@@ -185,35 +228,38 @@ class _ShareTarget extends StatelessWidget {
     final c = context.colors;
     // Each target takes a quarter of the row, so four fit a narrow phone.
     return Expanded(
-      child: Semantics(
+      child: HcTapSemantics(
         button: true,
         label: label,
         excludeSemantics: true,
         onTap: onTap,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: HiCoachShape.space8),
-            child: Column(
-              spacing: HiCoachShape.space4,
-              children: [
-                Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: c.emerald50,
-                    shape: BoxShape.circle,
+        child: HcFocusRing(
+          radius: BorderRadius.circular(HiCoachShape.radiusMd),
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                vertical: HiCoachShape.space8,
+              ),
+              child: Column(
+                spacing: HiCoachShape.space4,
+                children: [
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: c.emerald50,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(icon, color: c.emerald800),
                   ),
-                  child: Icon(icon, color: c.emerald800),
-                ),
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: HiCoachText.caption.copyWith(color: c.ink),
-                ),
-              ],
+                  HcWholeText(
+                    label,
+                    style: HiCoachText.caption.copyWith(color: c.ink),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

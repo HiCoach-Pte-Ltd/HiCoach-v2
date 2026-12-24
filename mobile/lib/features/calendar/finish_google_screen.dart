@@ -61,7 +61,7 @@ class _FinishGoogleScreenState extends ConsumerState<FinishGoogleScreen> {
   Widget build(BuildContext context) {
     final c = context.colors;
     return Scaffold(
-      backgroundColor: c.paper,
+      backgroundColor: c.paper2,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(

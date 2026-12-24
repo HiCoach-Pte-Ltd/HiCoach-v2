@@ -126,11 +126,13 @@ class WebDisagreementPagesTest < ActionDispatch::IntegrationTest
   test "nothing typed keeps the form open and says so" do
     as_lisa("2026-12-12 12:30") { post "#{lesson_path}/disagree", params: { text: " " } }
     assert_response :unprocessable_entity
-    assert_includes response.body, "Say what happened, in up to 1,000 characters."
+    assert_select "#disagree-error[role=alert]", "Say what happened, in up to 1,000 characters."
+    assert_select "textarea[name=text][aria-invalid=true][aria-describedby=disagree-error]"
+    assert_includes response.body, "shown.focus()"
   end
 
   test "when Daniel disagrees her home asks for her side, and she sends it" do
-    Disagreements::Write.new(lesson, user: users(:daniel), side: "coach", text: "We played until 12:30.", now: t("2026-12-12 12:30")).call
+    travel_to(t("2026-12-12 12:30")) { Disagreements::Write.new(lesson, user: users(:daniel), side: "coach", text: "We played until 12:30.", now: Time.current).call }
     as_lisa("2026-12-13 09:00") do
       get "/home"
       assert_includes page_text, "Daniel disagrees. Send your side."

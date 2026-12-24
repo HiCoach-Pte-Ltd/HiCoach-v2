@@ -9,6 +9,15 @@ class WebCardPagesTest < ActionDispatch::IntegrationTest
     post "/auth/password", params: { email: lisa.email, password: "correct-horse", return_to: "/account/card" }
   end
 
+  test "signed out, the page signs in back to itself with the way back to the class" do
+    with_payments do
+      get "/account/card", params: { return_to: "/g/K7QM4-XP2RD" }
+      assert_select "form[action='/auth/password'] input[name=return_to][value=?]", "/account/card?return_to=%2Fg%2FK7QM4-XP2RD"
+      post "/auth/password", params: { email: lisa.email, password: "correct-horse", return_to: "/account/card?return_to=%2Fg%2FK7QM4-XP2RD" }
+      assert_redirected_to "/account/card?return_to=%2Fg%2FK7QM4-XP2RD"
+    end
+  end
+
   test "there is no card page while payments are off" do
     get "/account/card"
     assert_response :not_found
@@ -125,6 +134,26 @@ class WebCardPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "the lesson's own page says it isn't paid and leads here, for the one who pays and until it is paid" do
+    owed = owed_lesson
+    tom = User.create!(email: "tom@example.sg", name: "Tom Lee", roles: [], password: "correct-horse")
+    ParentLinks.accept(ParentLinks.create(lisa, learners(:chloe), now: Time.current), tom, now: Time.current)
+    page = "/home/lessons/#{owed.lesson_id}"
+    at_sample_time do
+      with_payments do
+        post "/auth/password", params: { email: lisa.email, password: "correct-horse", return_to: page }
+        get page
+        assert_select ".web-alert p", "This lesson isn't paid yet: your card was declined. Pay it on Your card."
+        assert_select ".web-alert a[href='/account/card']", "See what's owed"
+        owed.update!(paid_at: Time.current)
+        get page
+        assert_select ".web-alert", 0
+        owed.update!(paid_at: nil)
+        assert_nil Student::LessonPage.new(owed.lesson, tom, now: Time.current).owed_line
+      end
+    end
+  end
+
   test "a lesson that isn't paid for is shown, and Pay now pays it with the saved card" do
     give_card(lisa)
     owed = owed_lesson
@@ -132,7 +161,7 @@ class WebCardPagesTest < ActionDispatch::IntegrationTest
       at_sample_time do
         sign_in_lisa
         get "/account/card"
-        assert_includes response.body, "S$80 for your lesson on"
+        assert_includes response.body, "S$80 for Chloe&#39;s lesson on"
         assert_includes response.body, "Thu 10 Dec, 10:00 am isn&#39;t paid: your card was declined."
         assert_select "section.web-ask .web-hint", text: "You can't book another lesson until this is paid. Pay now with your card, " \
                                                          "or use a different card: it is taken from the card you add."
@@ -195,7 +224,7 @@ class WebCardPagesTest < ActionDispatch::IntegrationTest
       at_sample_time do
         sign_in_lisa
         get "/account/card"
-        assert_includes response.body, "S$80 for your lesson on"
+        assert_includes response.body, "S$80 for Chloe&#39;s lesson on"
         assert_includes response.body, "Thu 10 Dec, 10:00 am isn&#39;t paid: it wasn&#39;t charged at the time."
         assert_select "section.web-ask .web-hint", text: /\AYou can't book another lesson until this is paid\./
 
@@ -252,6 +281,39 @@ class WebCardPagesTest < ActionDispatch::IntegrationTest
         assert_select ".web-notice[role=status]", "Your card is saved."
         assert_equal "/daniel-reyes?length=60", add_card(fake, return_to: "/daniel-reyes?length=60")
         assert_equal "/account/card", add_card(fake, return_to: "https://elsewhere.example/")
+      end
+    end
+  end
+
+  test "back on the lesson link, package or class it was added for, the card is said to be saved, and the link that nothing is booked yet" do
+    coach = coach_profiles(:daniel)
+    params = ActionController::Parameters.new(
+      student: { learner_id: learners(:chloe).id, payer_id: lisa.id }, starts_at: "2026-12-16T08:00:00+08:00",
+      duration_minutes: 60, repeats: false, place_chosen_by: "coach", location_name: "Condo court", court_booker: "coach"
+    )
+    CoachSport.find_or_create_by!(coach_profile: coach, sport: sports(:tennis)) { _1.hourly_rate_cents = 8000 }
+    CoachStudent.find_or_create_by!(coach_profile: coach, payer: lisa, learner: learners(:chloe)) { _1.joined_on = Date.new(2026, 9, 1) }
+    link = at_sample_time { LessonLinks::Create.new(coach, params, now: Time.current).call }
+    package = Package.create!(coach_profile: coach, sport: sports(:tennis), hours: 10, price_cents: 95_500)
+    package_link = PackageLink.create!(coach_profile: coach, package: package, payer: lisa, learner: learners(:chloe))
+    group_class = at_sample_time do
+      GroupClasses::Create.new(coach, ActionController::Parameters.new(
+        starts_at: "2026-12-17T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang Tennis Centre", capacity: 2,
+        min_students: 1, title: "Clinic", rates: [ { students: 1, hourly_rate_cents: 8000 }, { students: 2, hourly_rate_cents: 5000 } ]
+      ), now: Time.current).call
+    end
+
+    with_payments do |fake|
+      at_sample_time do
+        sign_in_lisa
+        { "/l/#{link.display_code}" => "Your card is saved. Accept the lesson below to book it.",
+          "/p/#{package_link.display_code}" => "Your card is saved.",
+          "/g/#{group_class.display_code}" => "Your card is saved." }.each do |page, words|
+          get add_card(fake, return_to: page)
+          assert_select ".web-notice[role=status]", words
+          get page
+          assert_select ".web-notice[role=status]", 0
+        end
       end
     end
   end
@@ -372,6 +434,17 @@ class WebCardPagesTest < ActionDispatch::IntegrationTest
         "/p/K7QM4-XP2RD" => "Back to the package", "/home" => "Home", "/daniel-reyes?length=60" => "Back to your booking" }.each do |path, label|
         get "/account/card", params: { return_to: path }
         assert_select ".web-head-back[href=?]", path, text: label
+      end
+    end
+  end
+
+  test "where a package can be paid by PayNow too, the card page doesn't say packages are paid by card" do
+    with_paynow do
+      at_sample_time do
+        sign_in_lisa
+        get "/account/card", params: { return_to: "/p/K7QM4-XP2RD" }
+        assert_not_includes response.body, "Packages are paid by card"
+        assert_includes response.body, "Add your card once and it is used for every lesson you book, and for each package you pay for by card."
       end
     end
   end
@@ -513,7 +586,48 @@ class WebCardPagesTest < ActionDispatch::IntegrationTest
       end
     end
     assert_select "section.web-ask h2", text: "S$80 to pay"
-    assert_select "section.web-ask p", text: /S\$80 for your lesson on Thu 10 Dec, 10:00 am isn't paid: your card was declined\./
+    assert_select "section.web-ask p", text: /S\$80 for Chloe's lesson on Thu 10 Dec, 10:00 am isn't paid: your card was declined\./
     assert_select "section.web-ask form[action='/account/card/pay'] button.web-button", text: "Pay S$80 now"
+  end
+
+  test "the answer about a card was lost: opening the page again shows the card, and nothing is asked twice" do
+    with_payments do |fake|
+      at_sample_time do
+        sign_in_lisa
+        post "/account/card/setup", as: :json
+        fake.complete_setup(response.parsed_body["intent_id"])
+        get "/account/card"
+        assert_includes response.body, "Visa ending 4242"
+        assert_includes response.body, "Use a different card"
+        assert_equal 1, lisa.payment_cards.count
+      end
+    end
+  end
+
+  test "the page was still open: Add a card finds the card and opens no form" do
+    with_payments do |fake|
+      at_sample_time do
+        sign_in_lisa
+        post "/account/card/setup", as: :json
+        fake.complete_setup(response.parsed_body["intent_id"])
+        post "/account/card/setup", as: :json
+        assert_equal({ "saved" => true, "next" => nil }, response.parsed_body)
+        get "/account/card"
+        assert_includes response.body, "Your card is saved."
+      end
+    end
+  end
+
+  test "Airwallex can't be asked: the page opens as before" do
+    with_payments do |fake|
+      at_sample_time do
+        sign_in_lisa
+        post "/account/card/setup", as: :json
+        fake.down = true
+        get "/account/card"
+        assert_response :ok
+        assert_includes response.body, "Add a card"
+      end
+    end
   end
 end

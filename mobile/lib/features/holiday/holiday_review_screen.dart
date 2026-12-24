@@ -16,12 +16,13 @@ import '../../core/widgets/section_label.dart';
 import '../../core/widgets/lesson_card.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
+import '../../core/widgets/page_band.dart';
 import '../schedule/week_view.dart' show dayRange;
 import '../home/home_controller.dart';
 import '../schedule/schedule_controller.dart';
 import 'coach_holidays.dart';
 import 'holiday_controller.dart';
-import 'holiday_dates_screen.dart' show HolidayHeader;
+import 'holiday_dates_screen.dart' show holidayBand;
 import 'holiday_preview.dart';
 
 /// "Review your holiday": every lesson it would cancel and what each payer
@@ -75,6 +76,8 @@ class _HolidayReviewScreenState extends ConsumerState<HolidayReviewScreen> {
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text(e.message)));
+      // Set perhaps, its answer lost: pressing again finds out.
+      if (answerLost(e)) return;
       // The review may be stale (a holiday already set, a lesson started).
       await controller.preview().then<void>((_) {}, onError: (Object _) {});
     } finally {
@@ -92,34 +95,30 @@ class _HolidayReviewScreenState extends ConsumerState<HolidayReviewScreen> {
     // answer the Done screen shows.
     return PopScope(
       canPop: !_sending,
-      child: Scaffold(
-        backgroundColor: c.paper,
-        body: SafeArea(
-          child: Column(
-            children: [
-              HolidayHeader(enabled: !_sending),
-              Expanded(
-                child: value != null
-                    ? _Review(preview: value)
-                    : preview == null
-                    ? _NoDates(onPick: () => context.go(Routes.holiday))
-                    : preview.isLoading
-                    ? Center(
-                        child: CircularProgressIndicator(color: c.emerald700),
-                      )
-                    : _Failed(
-                        error: preview.error,
-                        onRetry: () => ref
-                            .read(holidayControllerProvider.notifier)
-                            .preview()
-                            .then<void>((_) {}, onError: (Object _) {}),
-                      ),
-              ),
-              if (value != null)
-                _Footer(preview: value, onSet: _sending ? null : _set),
-            ],
-          ),
+      child: HcInnerPage(
+        band: holidayBand(
+          context,
+          title: value == null ? null : 'Review your holiday',
+          about: value == null ? null : _about(value),
+          enabled: !_sending,
         ),
+        fill: value != null
+            ? null
+            : preview == null
+            ? _NoDates(onPick: () => context.go(Routes.holiday))
+            : preview.isLoading
+            ? CircularProgressIndicator(color: c.emerald700)
+            : _Failed(
+                error: preview.error,
+                onRetry: () => ref
+                    .read(holidayControllerProvider.notifier)
+                    .preview()
+                    .then<void>((_) {}, onError: (Object _) {}),
+              ),
+        footer: value == null
+            ? null
+            : _SetButton(preview: value, onSet: _sending ? null : _set),
+        children: [if (value != null) _Review(preview: value)],
       ),
     );
   }
@@ -129,8 +128,23 @@ class _HolidayReviewScreenState extends ConsumerState<HolidayReviewScreen> {
 /// has no lesson yet is skipped, not cancelled).
 int _cancelled(HolidayPreview p) => p.lessons.where((l) => l.isCreated).length;
 
-class _Footer extends StatelessWidget {
-  const _Footer({required this.preview, required this.onSet});
+/// The dates and how many days, and when it would be set if that decides who
+/// pays.
+String _about(HolidayPreview p) {
+  final shortNotice =
+      p.lessons.any((l) => l.within24Hours) ||
+      p.classes.any((k) => k.within24Hours);
+  final setAt = SgFormat.toSingapore(p.setAt);
+  return [
+    '${dayRange(p.startsOn, p.endsOn)} · '
+        '${p.days == 1 ? '1 day' : '${p.days} days'}',
+    if (shortNotice)
+      'If you set it now, ${SgFormat.day(setAt)}, ${SgFormat.time(setAt)}',
+  ].join('\n');
+}
+
+class _SetButton extends StatelessWidget {
+  const _SetButton({required this.preview, required this.onSet});
 
   final HolidayPreview preview;
   final VoidCallback? onSet;
@@ -140,38 +154,32 @@ class _Footer extends StatelessWidget {
     final c = context.colors;
     // Empty when the holiday cancels nothing.
     final what = lessonsAndClasses(_cancelled(preview), preview.classes.length);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        HiCoachShape.space20,
-        HiCoachShape.space8,
-        HiCoachShape.space20,
-        HiCoachShape.space16,
-      ),
-      child: SizedBox(
-        width: double.infinity,
-        // Cancelling lessons or classes is the destructive way; a holiday
-        // that cancels none is the one primary button.
-        child: what.isEmpty
-            ? FilledButton(onPressed: onSet, child: const Text('Set holiday'))
-            : OutlinedButton(
-                onPressed: onSet,
-                style: OutlinedButton.styleFrom(
+    // Cancelling lessons or classes is the destructive way; a holiday that
+    // cancels none is the one primary button.
+    return what.isEmpty
+        ? FilledButton(onPressed: onSet, child: const Text('Set holiday'))
+        : OutlinedButton(
+            onPressed: onSet,
+            style:
+                OutlinedButton.styleFrom(
                   backgroundColor: c.paper,
                   foregroundColor: c.danger,
                   disabledForegroundColor: c.grey,
                   disabledBackgroundColor: c.paper2,
-                  side: BorderSide(
-                    color: onSet == null ? c.line : c.danger,
-                    width: 1.5,
+                ).copyWith(
+                  side: hcButtonSide(
+                    c,
+                    rest: BorderSide(
+                      color: onSet == null ? c.line : c.danger,
+                      width: 1.5,
+                    ),
                   ),
                 ),
-                child: Text(
-                  'Set holiday and cancel $what',
-                  textAlign: TextAlign.center,
-                ),
-              ),
-      ),
-    );
+            child: Text(
+              'Set holiday and cancel $what',
+              textAlign: TextAlign.center,
+            ),
+          );
   }
 }
 
@@ -184,159 +192,102 @@ class _Review extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final n = _cancelled(preview);
-    final shortNotice =
-        preview.lessons.any((l) => l.within24Hours) ||
-        preview.classes.any((k) => k.within24Hours);
-    final setAt = SgFormat.toSingapore(preview.setAt);
     final whatHappens = [?preview.requests.line, ...preview.whatHappens];
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(
-        HiCoachShape.space20,
-        HiCoachShape.space8,
-        HiCoachShape.space20,
-        HiCoachShape.space16,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: HiCoachShape.space20,
-        children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: HiCoachShape.space4,
-            children: [
-              Semantics(
-                header: true,
-                child: Text(
-                  'Review your holiday',
-                  style: HiCoachText.title1.copyWith(color: c.ink),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: HiCoachShape.space20,
+      children: [
+        // A holiday longer than a month: its length, in case of a slip.
+        if (preview.warning case final warning?)
+          Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: HiCoachShape.space16,
+              vertical: HiCoachShape.space12,
+            ),
+            decoration: BoxDecoration(
+              color: c.paper,
+              border: Border.all(color: c.danger),
+              borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: HiCoachShape.space8,
+              children: [
+                ExcludeSemantics(
+                  child: Icon(Symbols.error_rounded, size: 20, color: c.danger),
                 ),
+                Expanded(
+                  child: Text(
+                    warning,
+                    style: HiCoachText.label.copyWith(color: c.ink),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        if (preview.lessons.isEmpty && preview.classes.isEmpty)
+          const HcEmptyStateCard(
+            title: 'No lessons fall in these dates.',
+            text: '',
+          ),
+        if (preview.lessons.isNotEmpty)
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: HiCoachShape.space8,
+            children: [
+              HcSectionLabel(
+                n > 0
+                    ? 'Lessons to cancel · $n'
+                    : 'Weeks skipped · ${preview.lessons.length}',
               ),
-              Row(
-                spacing: HiCoachShape.space8,
-                children: [
-                  ExcludeSemantics(
-                    child: Icon(
-                      Symbols.beach_access_rounded,
-                      size: 20,
-                      color: c.grey,
-                    ),
-                  ),
-                  Flexible(
-                    child: Text(
-                      dayRange(preview.startsOn, preview.endsOn),
-                      style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-                    ),
-                  ),
-                  Text(
-                    preview.days == 1 ? '· 1 day' : '· ${preview.days} days',
-                    style: HiCoachText.label.copyWith(color: c.grey),
-                  ),
-                ],
-              ),
-              if (shortNotice)
-                Text(
-                  'If you set it now, ${SgFormat.day(setAt)}, '
-                  '${SgFormat.time(setAt)}',
-                  style: HiCoachText.caption.copyWith(color: c.grey),
+              for (final row in preview.lessons)
+                _Row(
+                  startsAt: row.card.startsAt,
+                  within24Hours: row.within24Hours,
+                  card: HcLessonCard(lesson: row.card),
+                  outcome: row.outcome,
                 ),
             ],
           ),
-          // A holiday longer than a month: its length, in case of a slip.
-          if (preview.warning case final warning?)
-            Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: HiCoachShape.space16,
-                vertical: HiCoachShape.space12,
-              ),
-              decoration: BoxDecoration(
-                color: c.paper2,
-                border: Border.all(color: c.danger),
-                borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: HiCoachShape.space8,
+        if (preview.classes.isNotEmpty)
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: HiCoachShape.space8,
+            children: [
+              HcSectionLabel('Classes to cancel · ${preview.classes.length}'),
+              for (final row in preview.classes)
+                _Row(
+                  startsAt: row.card.startsAt,
+                  within24Hours: row.within24Hours,
+                  card: HcClassCard(groupClass: row.card),
+                  outcome: [row.outcome],
+                ),
+            ],
+          ),
+        if (preview.students.isNotEmpty)
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: HiCoachShape.space8,
+            children: [
+              const HcSectionLabel('Students who will be told'),
+              HcList(
                 children: [
-                  ExcludeSemantics(
-                    child: Icon(
-                      Symbols.error_rounded,
-                      size: 20,
-                      color: c.danger,
+                  for (final s in preview.students)
+                    HcListRow(
+                      lead: HcAvatar(name: s.name, photoUrl: null),
+                      title: s.name,
+                      sub: s.line,
                     ),
-                  ),
-                  Expanded(
-                    child: Text(
-                      warning,
-                      style: HiCoachText.label.copyWith(color: c.ink),
-                    ),
-                  ),
                 ],
               ),
-            ),
-          if (preview.lessons.isEmpty && preview.classes.isEmpty)
-            const HcEmptyStateCard(
-              title: 'No lessons fall in these dates.',
-              text: '',
-            ),
-          if (preview.lessons.isNotEmpty)
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: HiCoachShape.space8,
-              children: [
-                HcSectionLabel(
-                  n > 0
-                      ? 'Lessons to cancel · $n'
-                      : 'Weeks skipped · ${preview.lessons.length}',
-                ),
-                for (final row in preview.lessons)
-                  _Row(
-                    startsAt: row.card.startsAt,
-                    within24Hours: row.within24Hours,
-                    card: HcLessonCard(lesson: row.card),
-                    outcome: row.outcome,
-                  ),
-              ],
-            ),
-          if (preview.classes.isNotEmpty)
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: HiCoachShape.space8,
-              children: [
-                HcSectionLabel('Classes to cancel · ${preview.classes.length}'),
-                for (final row in preview.classes)
-                  _Row(
-                    startsAt: row.card.startsAt,
-                    within24Hours: row.within24Hours,
-                    card: HcClassCard(groupClass: row.card),
-                    outcome: [row.outcome],
-                  ),
-              ],
-            ),
-          if (preview.students.isNotEmpty)
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: HiCoachShape.space8,
-              children: [
-                const HcSectionLabel('Students who will be told'),
-                HcList(
-                  children: [
-                    for (final s in preview.students)
-                      HcListRow(
-                        lead: HcAvatar(name: s.name, photoUrl: null),
-                        title: s.name,
-                        sub: s.line,
-                      ),
-                  ],
-                ),
-                Text(
-                  'They get your holiday dates and when their lessons resume.',
-                  style: HiCoachText.caption.copyWith(color: c.grey),
-                ),
-              ],
-            ),
-          if (whatHappens.isNotEmpty) _WhatHappens(lines: whatHappens),
-        ],
-      ),
+              Text(
+                'They get your holiday dates and when their lessons resume.',
+                style: HiCoachText.caption.copyWith(color: c.grey),
+              ),
+            ],
+          ),
+        if (whatHappens.isNotEmpty) _WhatHappens(lines: whatHappens),
+      ],
     );
   }
 }
@@ -455,7 +406,7 @@ class _WhatHappens extends StatelessWidget {
         vertical: HiCoachShape.space12,
       ),
       decoration: BoxDecoration(
-        color: c.paper2,
+        color: c.paper,
         border: Border.all(color: c.line),
         borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
       ),

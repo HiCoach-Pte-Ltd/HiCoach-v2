@@ -5,10 +5,17 @@ import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/features/calendar/calendar_controller.dart';
 import 'package:hi_coach/features/calendar/calendar_screen.dart';
 import 'package:material_ui/material_ui.dart'
-    show AppLifecycleState, RouteInformation, Size, ValueKey;
+    show
+        AppLifecycleState,
+        Checkbox,
+        RouteInformation,
+        Size,
+        SnackBar,
+        ValueKey;
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
+import '../../support/slow_answer.dart';
 
 /// Sat 12 Dec 2026, 8:45 am Singapore time, as an instant.
 final _saturdayMorning = DateTime.utc(2026, 12, 12, 0, 45);
@@ -61,6 +68,7 @@ TestApp _app(
   Sharing? sharing,
   bool web = false,
   ResponseBody Function()? finish,
+  bool changeRefused = false,
 }) => TestApp(
   token: 'tok',
   web: web,
@@ -87,6 +95,8 @@ TestApp _app(
       'url': 'https://accounts.google.com/o/oauth2/v2/auth?state=s',
     }),
     ('POST', _finishPath) when finish != null => finish(),
+    ('PATCH' || 'DELETE', '/api/v1/coach/calendar') when changeRefused =>
+      errorReply(422, 'refused'),
     ('PATCH', '/api/v1/coach/calendar') ||
     ('DELETE', '/api/v1/coach/calendar') => jsonReply(200, after ?? calendar),
     _ => errorReply(404, 'not_found'),
@@ -217,6 +227,37 @@ void main() {
     expect(find.text('Connected as $_main'), findsOneWidget);
   });
 
+  for (final (result, line) in [
+    (
+      'connected_left',
+      'Google Calendar connected, but your coming lessons may still be in '
+          'the Google account you used before too. To remove them, delete the '
+          "calendar called HiCoach in that account's Google Calendar.",
+    ),
+    (
+      'connected_soon',
+      'Google Calendar connected. Your coming lessons are also still in the '
+          'Google account you used before. HiCoach takes them out once Google '
+          'answers.',
+    ),
+  ]) {
+    testPhone('another Google account with lessons still in the first '
+        '($result): the screen says so until the coach disconnects', (t) async {
+      final calendar = _calendar();
+      final app = _app(
+        calendar,
+        finish: () => jsonReply(200, {'result': result}),
+      );
+      await _open(t, app, '?finish_code=sealed');
+      expect(find.text(line), findsOneWidget);
+
+      calendar.addAll(_calendar(connected: false));
+      app.container.invalidate(calendarProvider);
+      await t.pumpAndSettle();
+      expect(find.text(line), findsNothing);
+    });
+  }
+
   testPhone('an answer someone else asked for connects nothing, and says so', (
     t,
   ) async {
@@ -324,6 +365,7 @@ void main() {
         app.requestsTo('PATCH', '/api/v1/coach/calendar').single.data
             as Map<String, dynamic>;
     expect(sent['blocking_ids'], [_main, _family]);
+    expect(sent['changed'], [_family]);
   });
 
   // Coach screens audit, finding 19: no heading over an empty list.
@@ -333,7 +375,13 @@ void main() {
       final calendar = _calendar()..['calendars'] = <Object?>[];
       await _open(t, _app(calendar));
       expect(find.text('Connected as $_main'), findsOneWidget);
-      expect(find.byKey(const ValueKey('calendar-none')), findsOneWidget);
+      expect(
+        find.text(
+          'This Google account has no calendars of its own, so no busy times '
+          'block lesson times.',
+        ),
+        findsOneWidget,
+      );
       expect(find.text('Calendars that block lesson times'), findsNothing);
       expect(
         find.text('Busy times are checked every 15 minutes.'),
@@ -349,11 +397,31 @@ void main() {
     await t.tap(find.byKey(const ValueKey('calendar-disconnect')));
     await t.pumpAndSettle();
     expect(find.text('Disconnect Google Calendar?'), findsOneWidget);
+    expect(
+      find.textContaining('Your coming lessons leave Google Calendar'),
+      findsOneWidget,
+    );
     await t.tap(find.byKey(const ValueKey('calendar-disconnect-sure')));
     await t.pumpAndSettle();
 
     expect(app.requestsTo('DELETE', '/api/v1/coach/calendar'), hasLength(1));
     expect(find.byKey(const ValueKey('calendar-connect')), findsOneWidget);
+    expect(find.byKey(const ValueKey('lessons-left')), findsNothing);
+  });
+
+  testPhone('disconnected with lessons still in Google Calendar, the coach is '
+      'told', (t) async {
+    const said = 'Your lessons may still be in it. Delete the calendar.';
+    final after = _calendar(connected: false)
+      ..['notice'] = said
+      ..['lessons_left'] = true;
+    await _open(t, _app(_calendar(), after: after));
+    await t.tap(find.byKey(const ValueKey('calendar-disconnect')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('calendar-disconnect-sure')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('lessons-left')), findsOneWidget);
+    expect(find.text(said), findsOneWidget);
   });
 
   testPhone('when Google stopped HiCoach\'s access, the coach is asked to '
@@ -363,6 +431,15 @@ void main() {
     expect(find.byKey(const ValueKey('calendar-access-lost')), findsOneWidget);
     expect(find.text('Connect again'), findsOneWidget);
     expect(find.byKey(const ValueKey('calendar-$_main')), findsNothing);
+
+    await t.tap(find.byKey(const ValueKey('calendar-disconnect')));
+    await t.pumpAndSettle();
+    expect(
+      find.textContaining('lessons already in this Google Calendar stay there'),
+      findsOneWidget,
+    );
+    await t.tap(find.text('Keep it'));
+    await t.pumpAndSettle();
   });
 
   testPhone('once lessons are written, the screen says where they go and '
@@ -371,10 +448,66 @@ void main() {
     final app = _app(_calendar(), sharing: sharing);
     await _open(t, app);
 
-    expect(find.textContaining('a calendar called HiCoach'), findsOneWidget);
+    expect(
+      find.text(
+        'Your lessons and group classes go into a calendar called HiCoach in '
+        'your Google Calendar. Move or cancel them here in HiCoach: a lesson '
+        'deleted or moved there is put back.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.text(
+        "Using Apple's Calendar app on an iPhone? Switch the HiCoach calendar "
+        "on once, on Google's page.",
+      ),
+      findsOneWidget,
+    );
     await t.ensureVisible(find.byKey(const ValueKey('calendar-apple')));
     await t.tap(find.byKey(const ValueKey('calendar-apple')));
     await t.pumpAndSettle();
     expect(sharing.opened.single, appleSync);
+  });
+
+  group('leaving before the answer', () {
+    testPhone('a calendar ticked but refused is told', (t) async {
+      final app = _app(_calendar(), changeRefused: true);
+      await _open(t, app);
+      await answeredAfter(
+        t,
+        app,
+        find.byType(Checkbox).first,
+        () => goTo(t, app, Routes.home),
+      );
+      expect(find.text('test message for refused'), findsOneWidget);
+    });
+
+    testPhone('Disconnect refused is told', (t) async {
+      final app = _app(_calendar(), changeRefused: true);
+      await _open(t, app);
+      await t.tap(find.byKey(const ValueKey('calendar-disconnect')));
+      await t.pumpAndSettle();
+      await answeredAfter(
+        t,
+        app,
+        find.byKey(const ValueKey('calendar-disconnect-sure')),
+        () => goTo(t, app, Routes.home),
+      );
+      expect(find.text('test message for refused'), findsOneWidget);
+    });
+
+    testPhone("Google's page doesn't open over another page", (t) async {
+      final opened = <Uri>[];
+      final app = _app(_calendar(connected: false), opened: opened);
+      await _open(t, app);
+      await answeredAfter(
+        t,
+        app,
+        find.byKey(const ValueKey('calendar-connect')),
+        () => goTo(t, app, Routes.home),
+      );
+      expect(opened, isEmpty);
+      expect(find.byType(SnackBar), findsNothing);
+    });
   });
 }

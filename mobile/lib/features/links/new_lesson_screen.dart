@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -10,20 +11,33 @@ import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/layout/wide_layout.dart';
 import '../../core/api/api_error.dart';
+import '../../core/api/send_once.dart';
 import '../../core/format/sg_format.dart';
+import '../../core/models/lesson_card.dart' show LessonStatus;
+import '../../core/models/short_name.dart';
+import '../../core/widgets/avatar.dart';
+import '../../core/widgets/dialogs.dart';
+import '../../core/widgets/empty_state_card.dart';
+import '../../core/widgets/focus_ring.dart';
 import '../../core/widgets/hc_text_field.dart';
+import '../../core/widgets/left_early.dart';
+import '../../core/widgets/page_band.dart';
 import '../../core/widgets/price_advice.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/segmented_control.dart';
+import '../../core/widgets/side_by_side.dart';
 import '../chat/chat_controller.dart';
 import '../home/home_controller.dart';
 import '../packages/send_package_form.dart';
 import '../places/place_field.dart';
 import '../schedule/schedule_controller.dart';
 import '../schedule/week_view.dart' show sgDay;
+import '../settings/settings_sheets.dart' show PickTripsStart;
 import '../setup/setup_controller.dart';
 import '../setup/setup_models.dart' show CoachSport, CoachSports;
+import '../setup/setup_steps_card.dart' show setupStepAction, setupStepRoute;
 import '../students/students_controller.dart';
 import 'book_confirmed_sheet.dart';
 import 'group_class_form.dart';
@@ -79,7 +93,8 @@ class NewLessonScreen extends ConsumerStatefulWidget {
 
   /// The sport, length, Singapore day and start (minutes into it) to begin
   /// with, from a lesson that stays cancelled after a holiday. Each is used
-  /// only when the form offers it, and the day only when it is not past.
+  /// only when the form offers it, and the day only when it is not past. A day
+  /// without a start is a free day tapped on Schedule.
   final String? sportId;
   final int? length;
   final DateTime? date;
@@ -90,6 +105,8 @@ class NewLessonScreen extends ConsumerStatefulWidget {
 }
 
 class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
+  final _once = SendOnce();
+
   final _query = TextEditingController();
   final _place = PlaceFieldController();
   final _title = TextEditingController();
@@ -103,6 +120,11 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
   /// The sport picked, for a coach of several. Null with one sport: the API
   /// then needs no telling.
   String? _sportId;
+
+  /// The set-up step a link or a class can't be made without: "sport" for a
+  /// coach who teaches none yet, "rate" when no sport has a rate. Null when
+  /// neither is missing, or the sports couldn't be read.
+  String? _stepFirst;
 
   Timer? _searchTimer;
   Timer? _rateTimer;
@@ -168,6 +190,9 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
       _date = date;
       _start = start;
       _timePicked = true;
+    } else if (date != null && start == null && date.isAfter(today)) {
+      _date = date;
+      _timePicked = true;
     }
     _startAtNextFree();
     final chatId = widget.chatId;
@@ -203,6 +228,13 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
     final had = _sportId;
     setState(() {
       _sports = sports;
+      _stepFirst = !read.hasValue
+          ? null
+          : sports.isEmpty
+          ? 'sport'
+          : sports.every((s) => s.hourlyRateCents == null)
+          ? 'rate'
+          : null;
       if (sports.length < 2) {
         _sportId = null;
       } else if (!sports.any((s) => s.sportId == had)) {
@@ -214,7 +246,8 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
             .sportId;
       }
     });
-    if (_check == null || _sportId != had) _runCheck();
+    if (_stepFirst != null) return;
+    if (_sportId != had || _check == null || _check!.hasError) _runCheck();
   }
 
   /// The next check brings the sport's own rate. A rate typed for this link
@@ -250,7 +283,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
   /// Who the messages and labels name: the payer's first name, "the student"
   /// for a new student.
   String get _who {
-    if (_chosen != null) return _chosen!.name.trim().split(' ').first;
+    if (_chosen != null) return shortName(_chosen!.name);
     return 'the student';
   }
 
@@ -285,14 +318,20 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
   }
 
   Future<void> _search(String query) async {
+    // An answer to words since typed over is dropped, a failed one too.
+    bool stale() => !mounted || _query.text.trim() != query;
     try {
-      final json = await findStudents(ref.read(apiClientProvider), query);
-      if (!mounted || _query.text.trim() != query) return;
+      final json = await findStudents(
+        ref.read(apiClientProvider),
+        query,
+        forLesson: true,
+      );
+      if (stale()) return;
       setState(() => _students = AsyncData(StudentOption.listFromJson(json)));
     } on ApiError catch (e, s) {
-      if (mounted) setState(() => _students = AsyncError(e, s));
+      if (!stale()) setState(() => _students = AsyncError(e, s));
     } on FormatException catch (e, s) {
-      if (mounted) setState(() => _students = AsyncError(e, s));
+      if (!stale()) setState(() => _students = AsyncError(e, s));
     }
   }
 
@@ -303,7 +342,10 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
     try {
       final json = await ref
           .read(apiClientProvider)
-          .get('/api/v1/coach/students', query: {'payer_id': payerId});
+          .get(
+            '/api/v1/coach/students',
+            query: {'payer_id': payerId, 'for_lesson': 'true'},
+          );
       if (!mounted) return;
       final all = StudentOption.listFromJson(json);
       final match = all
@@ -329,7 +371,10 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
     try {
       final json = await ref
           .read(apiClientProvider)
-          .get('/api/v1/coach/students', query: {'payer_id': person});
+          .get(
+            '/api/v1/coach/students',
+            query: {'payer_id': person, 'for_lesson': 'true'},
+          );
       if (!mounted) return;
       final all = StudentOption.listFromJson(json);
       final theirs = [
@@ -434,9 +479,11 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
     final today = sgDay(ref.read(clockProvider)());
     final picked = await showDatePicker(
       context: context,
+      dayBuilder: hcCalendarDay,
       initialDate: _date,
       firstDate: today,
       lastDate: today.add(const Duration(days: 365)),
+      builder: calendarThatFits,
     );
     if (picked != null) {
       _setTime(
@@ -509,7 +556,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
         ..invalidate(requestsProvider)
         ..invalidate(homeControllerProvider)
         ..invalidate(studentsOverviewProvider);
-      if (mounted) context.go(Routes.lesson(lessonId));
+      if (mounted) openSaved(context, Routes.lesson(lessonId));
       // Told wherever the coach is now: the lesson is booked all the same.
       messenger.showSnackBar(SnackBar(content: Text(notice)));
     } on ApiError catch (e) {
@@ -527,7 +574,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
   /// Says what went wrong: over the button, or in a snackbar once the coach
   /// has left this page.
   void _failed(ScaffoldMessengerState messenger, String message) {
-    if (mounted) {
+    if (stillOpen(this)) {
       setState(() => _error = message);
     } else {
       messenger.showSnackBar(SnackBar(content: Text(message)));
@@ -558,15 +605,29 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
         container
           ..invalidate(scheduleProvider)
           ..invalidate(homeControllerProvider);
-        if (mounted) {
-          context.canPop() ? context.pop() : context.go(Routes.chat(chatId));
+        if (mounted && stillOpen(this)) {
+          leaveSaved(context, Routes.chat(chatId));
         }
         return;
       }
-      final json = await container
-          .read(apiClientProvider)
-          .post('/api/v1/coach/lesson_links', body: form);
-      final lessonId = json['lesson_id'];
+      final api = container.read(apiClientProvider);
+      final lessonId = await _once(
+        jsonEncode(form),
+        before: null,
+        now: () => scheduledAt(
+          api,
+          form['starts_at'] as String,
+          (s) => [
+            for (final l in s.lessons)
+              if (l.status == LessonStatus.waitingForStudent)
+                (l.id, l.startsAt),
+          ],
+        ),
+        send: () async => (await api.post(
+          '/api/v1/coach/lesson_links',
+          body: form,
+        ))['lesson_id'],
+      );
       if (lessonId is! String) {
         throw const FormatException('lesson_id is missing');
       }
@@ -574,7 +635,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
         ..invalidate(scheduleProvider)
         ..invalidate(homeControllerProvider);
       if (mounted) {
-        context.go(Routes.lessonShare(lessonId));
+        openSaved(context, Routes.lessonShare(lessonId));
       } else {
         messenger.showSnackBar(
           const SnackBar(
@@ -599,87 +660,86 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    return Scaffold(
-      backgroundColor: c.paper,
-      body: SafeArea(
-        child: Column(
-          children: [
-            _Header(
-              onBack: () => context.canPop()
-                  ? context.pop()
-                  : context.go(
-                      widget.chatId == null
-                          ? Routes.forTab(widget.tabIndex)
-                          : Routes.chat(widget.chatId!),
-                    ),
-            ),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(
-                  HiCoachShape.space20,
-                  HiCoachShape.space8,
-                  HiCoachShape.space20,
-                  HiCoachShape.space24,
-                ),
-                children: [
-                  // A group class or a package isn't sent into a chat.
-                  if (widget.chatId == null) ...[
-                    HcSegmentedControl(
-                      segments: const [
-                        HcSegment('Lesson'),
-                        HcSegment('Group class'),
-                        HcSegment('Package'),
-                      ],
-                      selectedIndex: _package
-                          ? 2
-                          : _groupClass
-                          ? 1
-                          : 0,
-                      onChanged: (i) => setState(() {
-                        _groupClass = i == 1;
-                        _package = i == 2;
-                        _classOpened = _classOpened || _groupClass;
-                      }),
-                    ),
-                    const SizedBox(height: HiCoachShape.space20),
-                  ],
-                  // One child holding both forms, each with a key, so the
-                  // class form keeps its place (and what was typed) when the
-                  // lesson form comes and goes above it.
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (!_groupClass && !_package)
-                        KeyedSubtree(
-                          key: const ValueKey('lesson-form'),
-                          child: _lessonForm(context),
-                        ),
-                      if (_package)
-                        const SendPackageForm(
-                          key: ValueKey('package-form'),
-                          header: true,
-                        ),
-                      if (_classOpened)
-                        Visibility(
-                          key: const ValueKey('class-form'),
-                          visible: _groupClass,
-                          maintainState: true,
-                          child: GroupClassForm(
-                            sportId: _sportId,
-                            sportChoice: _sportChoice,
-                          ),
-                        ),
-                    ],
-                  ),
+    final chatId = widget.chatId;
+    return HcInnerPage(
+      band: HcPageBand(
+        onBack: () => leavePage(
+          context,
+          chatId == null ? Routes.forTab(widget.tabIndex) : Routes.chat(chatId),
+        ),
+        title: _groupClass
+            ? 'Create a group class'
+            : _package
+            ? 'Send a package link'
+            : _offer?.heading ??
+                  (chatId == null
+                      ? 'Send a lesson link'
+                      : 'Send a lesson in the chat'),
+        // A group class or a package isn't sent into a chat.
+        below: chatId != null
+            ? null
+            : HcSegmentedControl(
+                segments: const [
+                  HcSegment('Lesson'),
+                  HcSegment('Group class'),
+                  HcSegment('Package'),
                 ],
+                selectedIndex: _package
+                    ? 2
+                    : _groupClass
+                    ? 1
+                    : 0,
+                onChanged: (i) => setState(() {
+                  _groupClass = i == 1;
+                  _package = i == 2;
+                  _classOpened = _classOpened || _groupClass;
+                }),
+                onDark: HcPageBand.darkOf(context),
               ),
-            ),
+      ),
+      children: [
+        // One child holding both forms, each with a key, so the class form
+        // keeps its place (and what was typed) when the lesson form comes and
+        // goes above it.
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (_stepFirst case final step? when !_package)
+              HcEmptyStateCard(
+                icon: Symbols.sports_tennis_rounded,
+                title: step == 'sport'
+                    ? 'First, add your sport'
+                    : 'First, set your hourly rate',
+                text: 'Students see the sport and the price before they book.',
+                actionLabel: setupStepAction(step),
+                onAction: () =>
+                    context.push(Routes.fromSettings(setupStepRoute(step)!)),
+              )
+            else if (!_groupClass && !_package)
+              KeyedSubtree(
+                key: const ValueKey('lesson-form'),
+                child: _lessonForm(context),
+              ),
+            if (_package) const SendPackageForm(key: ValueKey('package-form')),
+            if (_classOpened && _stepFirst == null)
+              Visibility(
+                key: const ValueKey('class-form'),
+                visible: _groupClass,
+                maintainState: true,
+                child: GroupClassForm(
+                  sportId: _sportId,
+                  sportChoice: _sportChoice,
+                ),
+              ),
           ],
         ),
-      ),
+      ],
     );
   }
+
+  /// The offer to book it as confirmed, only for the student the check was
+  /// asked about.
+  ConfirmOffer? get _offer => _chosen == null ? null : _check?.value?.confirm;
 
   /// Which sport it is for, on both forms. Nothing for a coach of one.
   Widget? get _sportChoice => _sportId == null
@@ -695,22 +755,11 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
     final c = context.colors;
     final check = _check?.value;
     final refusal = check?.refusal;
-    // Only for the student the check was asked about.
-    final offer = _chosen == null ? null : check?.confirm;
+    final offer = _offer;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: HiCoachShape.space20,
       children: [
-        Semantics(
-          header: true,
-          child: Text(
-            offer?.heading ??
-                (widget.chatId == null
-                    ? 'Send a lesson link'
-                    : 'Send a lesson in the chat'),
-            style: HiCoachText.title1.copyWith(color: c.ink),
-          ),
-        ),
         ?_sportChoice,
         LinkSection(title: 'Student', children: [_studentPicker(context)]),
         LinkSection(title: 'When', children: _when(context)),
@@ -794,6 +843,9 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
                 : (widget.chatId != null && chosen.forChild
                       ? chosen.learnerAge
                       : chosen.detail),
+            face: widget.chatId != null && (chosen?.forChild ?? false)
+                ? chosen!.learnerName
+                : chosen?.name,
             selected: true,
             trailing: TextButton(
               onPressed: () {
@@ -834,34 +886,61 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
     final students = chatId != null && person == null
         ? const AsyncLoading<List<StudentOption>>()
         : _students;
+    final found = chatId == null && students.hasValue ? students.value : null;
+    final listLine = found == null
+        ? null
+        : studentListLine(found: found.length, name: _query.text);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: HiCoachShape.space8,
       children: [
         if (chatId == null)
-          TextField(
-            controller: _query,
-            onChanged: _onQuery,
-            decoration: const InputDecoration(
-              hintText: 'Search your students',
-              prefixIcon: Icon(Symbols.search_rounded),
+          // The box's name for a screen reader once something is typed: the
+          // example text, read until then, is gone.
+          Semantics(
+            label: _query.text.isEmpty ? null : 'Search your students',
+            child: TextField(
+              controller: _query,
+              onChanged: _onQuery,
+              decoration: const InputDecoration(
+                hintText: 'Search your students',
+                // Whole with large text, on a second line.
+                hintMaxLines: 2,
+                prefixIcon: Icon(Symbols.search_rounded),
+              ),
             ),
           ),
         if (students.isLoading)
           const LinearProgressIndicator()
         else if (students.hasError)
-          Text(
-            "Couldn't load your students.",
-            style: HiCoachText.label.copyWith(color: c.danger),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  "Couldn't load your students.",
+                  style: HiCoachText.label.copyWith(color: c.danger),
+                ),
+              ),
+              TextButton(
+                onPressed: () {
+                  setState(() => _students = const AsyncLoading());
+                  person == null
+                      ? _search(_query.text.trim())
+                      : _loadFor(person);
+                },
+                child: const Text('Try again'),
+              ),
+            ],
           )
         else
           for (final s
               in chatId == null
-                  ? students.value!.take(8)
+                  ? students.value!.take(studentsShown)
                   : students.value!.where((s) => s.payerId == person))
             _ChoiceTile(
               title: chatId != null && s.forChild ? s.learnerName : s.name,
               subtitle: chatId != null && s.forChild ? s.learnerAge : s.detail,
+              face: chatId != null && s.forChild ? s.learnerName : s.name,
               selected: false,
               onTap: () {
                 setState(() {
@@ -871,10 +950,13 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
                 _studentChanged();
               },
             ),
+        if (listLine != null)
+          Text(listLine, style: HiCoachText.caption.copyWith(color: c.grey)),
         _ChoiceTile(
           title: chatId == null ? 'New student' : 'Someone new',
           subtitle: chatId == null
-              ? 'No account yet. They add their name when they open the link.'
+              ? 'Anyone not on your list yet, even if you invited them. '
+                    'They add their name when they open the link.'
               : 'They add the name when they confirm.',
           selected: false,
           icon: Symbols.person_add_rounded,
@@ -889,7 +971,6 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
 
   List<Widget> _when(BuildContext context) {
     final c = context.colors;
-    final endLabel = clock(_start + _length);
     return [
       LinkFieldButton(
         label: 'Date',
@@ -897,32 +978,27 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
         icon: Symbols.calendar_today_rounded,
         onTap: _pickDate,
       ),
-      Row(
-        spacing: HiCoachShape.space12,
+      HcSideBySide(
         children: [
-          Expanded(
-            child: LinkDropdown<int>(
-              label: 'Start',
-              value: _start,
-              items: {for (final m in linkStartMinutes) m: clock(m)},
-              onChanged: (v) => _setTime(() => _start = v),
-            ),
+          LinkDropdown<int>(
+            label: 'Start',
+            value: _start,
+            items: {for (final m in linkStartMinutes) m: clock(m)},
+            onChanged: (v) => _setTime(() => _start = v),
           ),
-          Expanded(
-            child: LinkDropdown<int>(
-              label: 'Length',
-              value: _length,
-              items: {
-                for (final m in linkLengths)
-                  m: SgFormat.length(Duration(minutes: m)),
-              },
-              onChanged: (v) => _setTime(() => _length = v),
-            ),
+          LinkDropdown<int>(
+            label: 'Length',
+            value: _length,
+            items: {
+              for (final m in linkLengths)
+                m: SgFormat.length(Duration(minutes: m)),
+            },
+            onChanged: (v) => _setTime(() => _length = v),
           ),
         ],
       ),
       Text(
-        '${clock(_start)} to $endLabel',
+        clockTimes(_start, _length),
         style: HiCoachText.label.copyWith(color: c.grey),
       ),
       SwitchListTile(
@@ -960,7 +1036,8 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
         onChanged: (i) =>
             _setTime(() => _studentChoosesPlace = i == 1, picksTime: false),
       ),
-      if (!_studentChoosesPlace) HcPlaceField(controller: _place),
+      if (!_studentChoosesPlace)
+        HcPlaceField(controller: _place, enabled: !_sending),
       Text(
         'Who books the court',
         style: HiCoachText.label.copyWith(color: c.ink),
@@ -989,6 +1066,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
       HcTextField(
         label: 'Title',
         controller: _title,
+        enabled: !_sending,
         maxLength: 60,
         textCapitalization: TextCapitalization.sentences,
       ),
@@ -999,6 +1077,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
       HcTextField(
         label: _chosen == null ? 'Note for the student' : 'Note for $_who',
         controller: _note,
+        enabled: !_sending,
         maxLength: 300,
         textCapitalization: TextCapitalization.sentences,
       ),
@@ -1009,6 +1088,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
       HcTextField(
         label: 'Your private note',
         controller: _private,
+        enabled: !_sending,
         maxLength: 300,
         textCapitalization: TextCapitalization.sentences,
       ),
@@ -1032,6 +1112,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
           HcTextField(
             label: r'Hourly rate (S$)',
             controller: _rate,
+            enabled: !_sending,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             errorText: _rateError,
             onChanged: _onRate,
@@ -1057,19 +1138,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
       return const LinearProgressIndicator();
     }
     if (state.hasError || check == null) {
-      return Row(
-        children: [
-          Expanded(
-            child: Text(
-              state.error is ApiError
-                  ? (state.error! as ApiError).message
-                  : "Couldn't check this time.",
-              style: HiCoachText.label.copyWith(color: c.danger),
-            ),
-          ),
-          TextButton(onPressed: _runCheck, child: const Text('Try again')),
-        ],
-      );
+      return LinkCheckFailed(error: state.error, onRetry: _runCheck);
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1080,6 +1149,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
           style: HiCoachText.price.copyWith(color: c.ink),
         ),
         Text(check.priceLine, style: HiCoachText.label.copyWith(color: c.grey)),
+        if (check.pickStart) PickTripsStart(onClosed: _runCheck),
         Text(
           _chosen == null
               ? 'The student sees the price before they confirm.'
@@ -1095,45 +1165,6 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
   }
 }
 
-class _Header extends StatelessWidget {
-  const _Header({required this.onBack});
-
-  final VoidCallback onBack;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        HiCoachShape.space8,
-        HiCoachShape.space4,
-        HiCoachShape.space8,
-        0,
-      ),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 48,
-            child: IconButton(
-              tooltip: 'Back',
-              onPressed: onBack,
-              icon: Icon(Symbols.chevron_left_rounded, color: c.ink),
-            ),
-          ),
-          Expanded(
-            child: Text(
-              'New lesson',
-              textAlign: TextAlign.center,
-              style: HiCoachText.label.copyWith(color: c.grey),
-            ),
-          ),
-          const SizedBox(width: 48),
-        ],
-      ),
-    );
-  }
-}
-
 class _ChoiceTile extends StatelessWidget {
   const _ChoiceTile({
     required this.title,
@@ -1142,6 +1173,7 @@ class _ChoiceTile extends StatelessWidget {
     this.onTap,
     this.trailing,
     this.icon = Symbols.person_rounded,
+    this.face,
   });
 
   final String title;
@@ -1151,10 +1183,14 @@ class _ChoiceTile extends StatelessWidget {
   final Widget? trailing;
   final IconData icon;
 
+  /// Whose initial stands in for the icon, as on Students. The API sends no
+  /// photo here.
+  final String? face;
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Material(
+    final tile = Material(
       color: selected ? c.emerald50 : c.paper,
       shape: RoundedRectangleBorder(
         side: BorderSide(color: selected ? c.emerald700 : c.line),
@@ -1171,7 +1207,10 @@ class _ChoiceTile extends StatelessWidget {
           child: Row(
             spacing: HiCoachShape.space12,
             children: [
-              Icon(icon, color: selected ? c.emerald800 : c.grey),
+              if (face case final name?)
+                HcAvatar(name: name, photoUrl: null)
+              else
+                Icon(icon, color: selected ? c.emerald800 : c.grey),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1186,14 +1225,23 @@ class _ChoiceTile extends StatelessWidget {
                         subtitle!,
                         style: HiCoachText.caption.copyWith(color: c.grey),
                       ),
+                    // Under the words with large text, which need its room.
+                    if (HcLayout.largeTextOf(context)) ?trailing,
                   ],
                 ),
               ),
-              ?trailing,
+              if (!HcLayout.largeTextOf(context)) ?trailing,
             ],
           ),
         ),
       ),
     );
+    // A tile that takes no tap may hold a button, which has a ring of its own.
+    return onTap == null
+        ? tile
+        : HcFocusRing(
+            radius: BorderRadius.circular(HiCoachShape.radiusMd),
+            child: tile,
+          );
   }
 }

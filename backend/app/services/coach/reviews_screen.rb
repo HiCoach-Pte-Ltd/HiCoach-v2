@@ -6,7 +6,7 @@ module Coach
   # is no reply: the coach can't answer a review. Every sentence is written here; the app shows it as given.
   class ReviewsScreen
     TITLE = "Reviews".freeze
-    EMPTY_LINE = "No reviews yet. Students who have had a lesson with you can rate you from their lesson.".freeze
+    EMPTY_LINE = "Students who have had a lesson with you can rate you from their lesson.".freeze
     REPORT_LABEL = "Report".freeze
     REPORTED_LINE = "You reported this review. HiCoach will look at it.".freeze
     REPORT_TITLE = "Report this review".freeze

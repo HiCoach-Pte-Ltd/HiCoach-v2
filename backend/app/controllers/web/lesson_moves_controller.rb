@@ -4,7 +4,7 @@ module Web
   # lesson can; anyone else's lesson is "not found".
   class LessonMovesController < BaseController
     self.tab = :lessons
-    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down }
+    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { visitor }, with: -> { slow_down }
 
     before_action -> { ask_for_number(lesson_path) }
     before_action :find_lesson
@@ -13,7 +13,7 @@ module Web
     def show
       return redirect_to(lesson_path) unless ::Reschedules::Ask.open?(@lesson, now: Time.current)
 
-      @move = ::Student::MovePage.new(@lesson, scope: params[:scope], until_on: until_on_param, now: Time.current)
+      @move = ::Student::MovePage.new(@lesson, current_user, scope: params[:scope], until_on: until_on_param, now: Time.current)
       @move.days unless @move.ask_scope? || @move.ask_until?
     rescue Requests::Refused => e
       # A change to the weekly lesson that can't be asked for now (one is already waiting).
@@ -41,7 +41,7 @@ module Web
     # POST /home/lessons/:id/requests/:request_id/take_back
     def take_back
       request = @lesson.reschedule_requests.where.not(requested_by_id: @lesson.coach_profile.user_id).find_by(id: params[:request_id])
-      return not_found unless request
+      return not_yours("request") unless request
 
       ::Reschedules::TakeBack.new(request, by: current_user, now: Time.current).call
       flash[:notice] = ::Student::OwnRequestCard.taken_back_notice(@lesson, own: request.requested_by_id == current_user.id)
@@ -57,7 +57,7 @@ module Web
       return go_sign_in unless current_user
 
       @lesson = ::Student::LessonPage.find(current_user, params[:id])
-      not_found unless @lesson
+      not_yours("lesson") unless @lesson
     end
 
     # As many as the cookie the picks travel in has room for.

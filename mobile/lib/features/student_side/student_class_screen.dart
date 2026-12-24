@@ -12,8 +12,8 @@ import '../../core/sharing/sharing.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/lesson_action_bar.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
-import '../lesson/series_scope_sheet.dart'
-    show SheetGrabber, closeLessonSheet, showLessonSheet;
+import '../../core/widgets/whole_text.dart';
+import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
 import '../links/link_form_widgets.dart' show LinkDropdown;
 import '../links/share_link_sheet.dart' show showShareLinkSheet;
 import 'student_lesson_screen.dart'
@@ -59,7 +59,12 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
   /// anything else on hicoach.app.
   Future<void> _open(String url) async {
     setState(() => _refusal = null);
-    await openFix(GoRouter.of(context), ref.read(sharingProvider), url);
+    await openFix(
+      GoRouter.of(context),
+      ref.read(sharingProvider),
+      url,
+      messenger: ScaffoldMessenger.of(context),
+    );
     if (mounted) ref.invalidate(_provider);
   }
 
@@ -82,13 +87,47 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
       _sheet((_) => _LeaveSheet(classKey: widget.classKey, learner: learner));
 
   Future<void> _join(String title, ClassJoinStep step) => _sheet(
-    (_) => _JoinSheet(classKey: widget.classKey, title: title, step: step),
+    (_) => _JoinSheet(
+      classKey: widget.classKey,
+      title: title,
+      step: step,
+      onFix: (url) => _fixThenJoin(url, step),
+    ),
   );
 
-  /// hicoach.app takes a place in line back, and changes its way of waiting,
-  /// without asking, so the app does too.
-  Future<void> _changeWait(
-    Future<({String? notice, bool gone})> Function(GroupClassController) send,
+  /// The card [step] waits for, in the app, then the same sheet again: the
+  /// card alone takes no place, and the page looks as it did before.
+  Future<void> _fixThenJoin(String url, ClassJoinStep step) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final saved = await openFix(
+      GoRouter.of(context),
+      ref.read(sharingProvider),
+      url,
+    );
+    if (!mounted) return;
+    ref.invalidate(_provider);
+    if (!saved) return;
+    GroupClassPage? page;
+    try {
+      page = await ref.read(_provider.future);
+    } on Object {
+      // The page says it couldn't be read.
+    }
+    if (!mounted) return;
+    final again = page == null
+        ? null
+        : [
+            (page.joinLabel, page.join),
+            (page.waitLabel, page.wait),
+          ].where((s) => s.$2?.apiPath == step.apiPath).firstOrNull;
+    if (again case (final label?, final step?)) return _join(label, step);
+    sayNotice(messenger, cardSaved);
+  }
+
+  /// hicoach.app takes a place in line back, changes its way of waiting, and
+  /// takes a no-show report back, without asking, so the app does too.
+  Future<void> _change(
+    Future<ClassAnswer> Function(GroupClassController) send,
   ) async {
     if (_busy) return;
     setState(() {
@@ -97,10 +136,17 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
     });
     final messenger = ScaffoldMessenger.of(context);
     final router = GoRouter.of(context);
+    final page = router.state.uri.path;
+    final groupClass = ref.read(_provider.notifier);
     try {
-      final answer = await send(ref.read(_provider.notifier));
-      _answered(answer, messenger, router);
+      final answer = await keepUntilDone(
+        context,
+        _provider,
+        () => send(groupClass),
+      );
+      _answered(answer, messenger, router, page);
     } on Object catch (e) {
+      if (saidOnceClosed(this, messenger, e)) return;
       if (!mounted || (e is ApiError && e.status == 401)) return;
       if (e is ApiError && e.status == 404) {
         return leaveGoneLesson(context, e.message);
@@ -144,14 +190,24 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
               ],
               for (final line in page.lines)
                 Text(line, style: HiCoachText.bodyText.copyWith(color: c.ink)),
+              for (final report in page.takeBackNoShow)
+                OutlinedButton(
+                  onPressed: _busy
+                      ? null
+                      : () => _change(
+                          (c) =>
+                              c.answerNoShow(report.apiPath, report.learnerId),
+                        ),
+                  child: Text(report.label, textAlign: TextAlign.center),
+                ),
               for (final wait in page.waits)
                 _WaitBox(
                   wait: wait,
                   onLeave: _busy
                       ? null
-                      : () => _changeWait((c) => c.stopWaiting(wait.learnerId)),
+                      : () => _change((c) => c.stopWaiting(wait.learnerId)),
                   onOtherWay: switch (wait.otherWay) {
-                    final other? when !_busy => () => _changeWait(
+                    final other? when !_busy => () => _change(
                       (c) =>
                           c.changeWay(other.apiPath, wait.learnerId, other.way),
                     ),
@@ -211,6 +267,21 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
                       onTap: () =>
                           context.push(Routes.studentChat(page.coachSlug)),
                     ),
+                  if (page.coachPageLabel case final label?)
+                    HcLessonAction(
+                      icon: Symbols.person_rounded,
+                      label: label,
+                      onTap: () =>
+                          context.push(Routes.studentBook(page.coachSlug)),
+                    ),
+                  for (final report in page.reportNoShow)
+                    HcLessonAction(
+                      icon: Symbols.person_off_rounded,
+                      label: report.label,
+                      onTap: () => context.push(
+                        Routes.studentClassNoShow(page.id, report.learnerId),
+                      ),
+                    ),
                   for (final learner in page.learners)
                     HcLessonAction(
                       icon: Symbols.cancel_rounded,
@@ -227,20 +298,24 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
 
 typedef _Refusal = ({String message, String? webUrl});
 
-/// Says the API's notice, if any, and goes back to where the person came from
-/// when the class is no longer theirs to open.
+/// Says the API's notice, if any, and goes back from the class's [page] to
+/// where the person came from when the class is no longer theirs to open. With
+/// no notice (they joined), the page says it; to someone who left the page, how
+/// the class now stands is said over the one they are on.
 void _answered(
-  ({String? notice, bool gone}) answer,
+  ClassAnswer answer,
   ScaffoldMessengerState messenger,
   GoRouter router,
+  String page,
 ) {
+  final now = answer.now;
   if (answer.notice case final notice?) {
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(notice)));
+    sayNotice(messenger, notice);
+  } else if (now != null && router.state.uri.path != page) {
+    final more = now.approvals.firstOrNull?.line ?? now.lines.firstOrNull;
+    sayNotice(messenger, [now.title, ?more].join('\n'));
   }
-  if (!answer.gone) return;
-  router.canPop() ? router.pop() : router.go(Routes.studentLessons);
+  if (now == null) goBackFrom(router, page);
 }
 
 /// The bank wants to approve a place's payment, which its button opens in
@@ -261,6 +336,7 @@ class _ApprovalBox extends StatelessWidget {
     final c = context.colors;
     return Semantics(
       container: true,
+      explicitChildNodes: true,
       child: Container(
         padding: const EdgeInsets.all(HiCoachShape.space16),
         decoration: BoxDecoration(
@@ -352,6 +428,7 @@ class _WaitBox extends StatelessWidget {
     final c = context.colors;
     return Semantics(
       container: true,
+      explicitChildNodes: true,
       child: Container(
         padding: const EdgeInsets.all(HiCoachShape.space16),
         decoration: BoxDecoration(
@@ -414,14 +491,23 @@ class _LeaveSheetState extends ConsumerState<_LeaveSheet> {
     final provider = groupClassProvider(widget.classKey);
     final messenger = ScaffoldMessenger.of(context);
     final router = GoRouter.of(context);
+    final container = ProviderScope.containerOf(context);
+    final page = router.state.uri.path;
+    final groupClass = ref.read(provider.notifier);
     try {
-      final answer = await ref
-          .read(provider.notifier)
-          .leave(widget.learner.id, scope);
+      final answer = await keepUntilDone(
+        context,
+        provider,
+        () => groupClass.leave(widget.learner.id, scope),
+      );
       if (mounted) closeLessonSheet<_Refusal>(context);
-      _answered(answer, messenger, router);
+      _answered(answer, messenger, router, page);
     } on Object catch (e) {
-      if (!mounted || (e is ApiError && e.status == 401)) return;
+      if (e is ApiError && e.status == 401) return;
+      if (saidOnceClosed(this, messenger, refusalMessage(e))) {
+        return container.invalidate(provider);
+      }
+      if (!mounted) return;
       if (e is ApiError && e.status == 404) {
         return leaveGoneLesson(context, e.message, fromSheet: true);
       }
@@ -486,7 +572,6 @@ class _LeaveSheetState extends ConsumerState<_LeaveSheet> {
               ),
             TextButton(
               onPressed: ready ? () => Navigator.of(context).pop() : null,
-              style: TextButton.styleFrom(foregroundColor: c.ink),
               child: Text(learner.keep),
             ),
           ],
@@ -512,6 +597,7 @@ class _JoinSheet extends ConsumerStatefulWidget {
     required this.classKey,
     required this.title,
     required this.step,
+    required this.onFix,
   });
 
   final ClassKey classKey;
@@ -519,6 +605,9 @@ class _JoinSheet extends ConsumerStatefulWidget {
   /// The page's button: "Add to the class", "Join the waiting list".
   final String title;
   final ClassJoinStep step;
+
+  /// Opens the page that lifts what stops joining, once the sheet has closed.
+  final void Function(String url) onFix;
 
   @override
   ConsumerState<_JoinSheet> createState() => _JoinSheetState();
@@ -593,14 +682,23 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
     final provider = groupClassProvider(widget.classKey);
     final messenger = ScaffoldMessenger.of(context);
     final router = GoRouter.of(context);
+    final container = ProviderScope.containerOf(context);
+    final page = router.state.uri.path;
+    final groupClass = ref.read(provider.notifier);
     try {
-      final answer = await ref
-          .read(provider.notifier)
-          .join(widget.step.apiPath, _body);
+      final answer = await keepUntilDone(
+        context,
+        provider,
+        () => groupClass.join(widget.step.apiPath, _body),
+      );
       if (mounted) closeLessonSheet<_Refusal>(context);
-      _answered(answer, messenger, router);
+      _answered(answer, messenger, router, page);
     } on Object catch (e) {
-      if (!mounted || (e is ApiError && e.status == 401)) return;
+      if (e is ApiError && e.status == 401) return;
+      if (saidOnceClosed(this, messenger, refusalMessage(e))) {
+        return container.invalidate(provider);
+      }
+      if (!mounted) return;
       if (e is ApiError && e.status == 404) {
         return leaveGoneLesson(context, e.message, fromSheet: true);
       }
@@ -621,20 +719,6 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
         _refusal = refusalMessage(e);
       });
     }
-  }
-
-  /// Closes the sheet, then opens the card in the app (or hicoach.app) and
-  /// reads the class again.
-  void _open(String url) {
-    final router = GoRouter.of(context);
-    final sharing = ref.read(sharingProvider);
-    final container = ProviderScope.containerOf(context);
-    Navigator.of(context).pop();
-    openFix(
-      router,
-      sharing,
-      url,
-    ).then((_) => container.invalidate(groupClassProvider(widget.classKey)));
   }
 
   @override
@@ -679,7 +763,10 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
                 style: HiCoachText.bodyStrong.copyWith(color: c.ink),
               ),
               FilledButton(
-                onPressed: () => _open(blocked.webUrl),
+                onPressed: () {
+                  Navigator.of(context).pop();
+                  widget.onFix(blocked.webUrl);
+                },
                 child: Text(blocked.button, textAlign: TextAlign.center),
               ),
             ] else ...[
@@ -725,7 +812,7 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
               // Not changeable, but still a status mark: Grey (brand's
               // disabled text) keeps it 3:1 on the sheet; the default is less.
               fillColor: placed ? WidgetStatePropertyAll(c.grey) : null,
-              title: Text(
+              title: HcWholeWords(
                 label,
                 style: HiCoachText.bodyStrong.copyWith(color: c.ink),
               ),
@@ -834,7 +921,7 @@ class _Ways extends StatelessWidget {
                       value: option.way,
                       enabled: onPicked != null,
                       activeColor: c.emerald700,
-                      title: Text(
+                      title: HcWholeWords(
                         option.label,
                         style: HiCoachText.bodyStrong.copyWith(color: c.ink),
                       ),

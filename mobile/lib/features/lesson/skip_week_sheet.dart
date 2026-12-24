@@ -8,6 +8,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/models/json_fields.dart';
 import '../../core/widgets/radio_row.dart';
+import '../../core/widgets/left_early.dart';
 import '../home/home_controller.dart';
 import '../schedule/schedule_controller.dart';
 import 'lesson_controller.dart';
@@ -117,10 +118,7 @@ class _SkipWeekSheetState extends State<_SkipWeekSheet> {
       if (e.status == 401) return;
       _failed(messenger, e.message);
     } on FormatException {
-      _failed(
-        messenger,
-        'The server sent something the app does not understand.',
-      );
+      _failed(messenger, unreadableAnswer);
     }
   }
 
@@ -187,16 +185,16 @@ class _SkipWeekSheetState extends State<_SkipWeekSheet> {
                 ),
               ),
             ),
+            for (final d in widget.weeks)
+              if (d.penaltyLine case final line? when _chosen.contains(d))
+                Text(line, style: HiCoachText.label.copyWith(color: c.ink)),
             FilledButton(
               onPressed: count == 0 || _sending ? null : _skip,
               child: Text(button),
             ),
             TextButton(
               onPressed: _sending ? null : () => Navigator.of(context).pop(),
-              child: Text(
-                'Go back',
-                style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-              ),
+              child: const Text('Go back'),
             ),
           ],
         ),

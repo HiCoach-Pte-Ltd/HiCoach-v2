@@ -75,7 +75,7 @@ module Credits
         assert_equal [ 60, 60, 60, 60 ], reserved(weekly)
         assert_equal [ 0, 0, 0, 0 ], card_cents(weekly)
         assert_equal 60, left
-        assert_equal [ [ "1 h of credit reserved from Lisa's package", nil ] ] * 4, weekly.map { coach_reads(_1) }
+        assert_equal [ [ "1 h of Lisa's credit reserved", nil ] ] * 4, weekly.map { coach_reads(_1) }
         assert_equal [ "1 h of credit" ] * 4, weekly.map { app_price(_1) }
         assert_includes page(weekly.first).rows, [ "Price", "1 h of credit" ]
 
@@ -141,7 +141,7 @@ module Credits
 
         assert_equal "Lisa isn't charged. The S$80 hold on the card is released. 30 min of credit goes back to Lisa's credits.",
                      Coach::CancellationPreview.new(daniel, third, reason: "other", scope: "this_lesson", now: Time.current).call[:outcome].first
-        assert_equal "Lisa isn't charged. The S$80 hold on the card is released. 30 min of credit goes back to Lisa's package.",
+        assert_equal "Lisa isn't charged. The S$80 hold on the card is released. 30 min of credit goes back to Lisa's credits.",
                      Coach::HolidayLines.money(payment.(third), within_24_hours: false)
         both = [ third, fourth ].map { [ _1, Cancellations::Rules.decide(lesson: _1, kind: "coach_other", now: Time.current), payment.(_1) ] }
         assert_equal "2 lessons are cancelled. Lisa isn't charged; the S$160 hold on the card is released and 30 min of credit goes back to Lisa's credits.",
@@ -330,7 +330,7 @@ module Credits
       end
     end
 
-    test "a request removed because its card couldn't be held hands its credit to the next booked lesson" do
+    test "a request removed because its payment couldn't be held hands its credit to the next booked lesson" do
       give_credit(lisa, 30)
       request = create_request(learner: :chloe, payer: lisa, starts_at: t("2026-12-14 16:00"), ends_at: t("2026-12-14 17:00"), created_at: Time.current)
       later = book("2026-12-20 16:00")

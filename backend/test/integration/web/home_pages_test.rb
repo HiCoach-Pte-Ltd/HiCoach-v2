@@ -44,6 +44,21 @@ class WebHomePagesTest < ActionDispatch::IntegrationTest
     assert_not_includes response.body, ">Your children"
   end
 
+  test "a request Daniel declined is under Not booked, which says how long it stays" do
+    at_sample_time do
+      sign_in_as_lisa
+      get "/home"
+      assert_not_includes response.body, "Shown here for 7 days"
+
+      [ Lesson, RecurringSeries ].each { _1.update_all(created_at: 1.day.ago) } # nothing newer is booked with Daniel
+      asked = create_request(learner: :chloe, payer: users(:lisa), starts_at: t("2026-12-16 07:00"), ends_at: t("2026-12-16 08:00"), created_at: 1.minute.ago)
+      Requests::DeclineBooking.new(coach, asked, now: Time.current).call
+      get "/home"
+      assert_select "h2:contains('Not booked') + p", "Shown here for 7 days, or until you next book with the same coach."
+      assert_includes response.body, "Daniel couldn&#39;t take this time."
+    end
+  end
+
   test "Lessons leads to the lesson history, and a past lesson leads back to it" do
     get "/home/history"
     assert_includes response.body, "Sign in to see your past lessons."
@@ -75,7 +90,8 @@ class WebHomePagesTest < ActionDispatch::IntegrationTest
     end
     assert_response :ok
     assert_includes response.body, "Booked"
-    assert_includes response.body, "Chloe&#39;s backhand with Daniel Reyes"
+    assert_select ".web-head-what", "Chloe's backhand with Daniel"
+    assert_select "title", "Lesson with Daniel Reyes · HiCoach" # no child's name in what a browser shares
     assert_includes response.body, "Condo court, East Coast"
     assert_includes response.body, "You book it"
     assert_includes response.body, "Every Saturday"
@@ -86,7 +102,19 @@ class WebHomePagesTest < ActionDispatch::IntegrationTest
     assert_not_includes response.body, "tell the guard"
   end
 
-  test "a lesson's page has no Message once the coach's account is switched off" do
+  test "a lesson with no note of its own shows the one from the previous lesson, with its date" do
+    lessons(:chloe_today).update!(coach_private_note: "Only for Daniel.")
+    at_sample_time do
+      sign_in_as_lisa
+      get "/home/lessons/#{lessons(:chloe_dec_19).id}"
+    end
+    assert_response :ok
+    assert_includes response.body, "From Daniel · previous lesson, Sat 12 Dec"
+    assert_includes response.body, "Two-handed backhand today. Bring water."
+    assert_not_includes response.body, "Only for Daniel."
+  end
+
+  test "a lesson's page has no Message and no way to the coach's page once the coach's account is switched off" do
     users(:daniel).update_columns(switched_off_at: Time.current)
     at_sample_time do
       sign_in_as_lisa
@@ -94,6 +122,7 @@ class WebHomePagesTest < ActionDispatch::IntegrationTest
     end
     assert_response :ok
     assert_select "a[href^='/chat/']", count: 0
+    assert_select "a[href='/daniel-reyes']", count: 0
   end
 
   test "a lesson's page opens as the app's lesson screen: the time, the chip, whose it is, then its buttons" do
@@ -107,8 +136,12 @@ class WebHomePagesTest < ActionDispatch::IntegrationTest
     assert_select "header.web-head .web-head-about", /Tennis with Daniel\s*Chloe, 1 h/
     # Message first, the destructive one last and marked as such; together they are named.
     actions = css_select(".web-actions[role=group][aria-label='Change this lesson'] a.web-action")
-    assert_equal [ "Message Daniel", "Move lesson", "Cancel lesson" ], actions.map { _1.text.squish }
+    assert_equal [ "Message Daniel", "Daniel's page", "Move lesson", "Cancel lesson" ], actions.map { _1.text.squish }
+    assert_equal "/daniel-reyes", actions[1]["href"]
     assert_includes actions.last["class"], "web-action-danger"
+    # The app's drawings: a circled tick for booked, a circled cross to cancel.
+    assert_select ".web-chip-booked path[d='#{IconsHelper::ICONS[:check_circle]}']"
+    assert_select ".web-action-danger path[d='#{IconsHelper::ICONS[:cancel]}']"
     # The top already says when, how long and for whom, so the rows don't say it again.
     labels = css_select(".web-facts dt").map { _1.text.strip }
     assert_includes labels, "Place"
@@ -121,6 +154,9 @@ class WebHomePagesTest < ActionDispatch::IntegrationTest
       get "/home/lessons/#{lessons(:marcus_today).id}"
     end
     assert_response :not_found
+    assert_select "h1", "This lesson isn't one of yours"
+    assert_select "p", "If it was booked with another account, sign in with that one."
+    assert_select "a.web-button", text: "Go to your lessons"
   end
 
   test "signed out, a lesson's page goes to the home" do

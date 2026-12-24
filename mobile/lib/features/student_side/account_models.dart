@@ -49,7 +49,7 @@ class StudentAccount {
   /// "Chloe and Ethan"; no line without a child.
   final AccountRow children;
 
-  /// "Sat 19 Dec – Sat 2 Jan" or "No holidays set.".
+  /// "Sat 19 Dec – Sat 2 Jan" or "No holidays set".
   final AccountRow holidays;
 
   /// Null while Google Calendar is switched off on the server and Apple
@@ -163,6 +163,7 @@ class ChildrenScreen {
     : title = jsonString(j, 'title'),
       intro = jsonString(j, 'intro'),
       noneLine = jsonOptString(j, 'none_line'),
+      noneHint = jsonOptString(j, 'none_hint'),
       children = jsonList(j, 'children', ChildEntry.fromJson),
       years = _years(j),
       nameMax = jsonInt(j, 'name_max'),
@@ -171,8 +172,11 @@ class ChildrenScreen {
   final String title;
   final String intro;
 
-  /// "You haven't added a child yet.", only with no child.
+  /// "You haven't added a child yet", only with no child.
   final String? noneLine;
+
+  /// What adding one does, under [noneLine].
+  final String? noneHint;
   final List<ChildEntry> children;
 
   /// The birth years to offer a new child, this year first.
@@ -223,6 +227,7 @@ class ChildEntry {
       birthYear = jsonOptInt(j, 'birth_year'),
       ageLine = jsonString(j, 'age_line'),
       years = _years(j),
+      editable = !j.containsKey('editable') || jsonBool(j, 'editable'),
       removeLabel = jsonBool(j, 'removable')
           ? jsonString(j, 'remove_label')
           : null,
@@ -265,6 +270,10 @@ class ChildEntry {
 
   /// The years to offer when changing it, with the child's own.
   final List<int> years;
+
+  /// Whether this login may change the name and year: not once another parent
+  /// has removed them as a parent. True in an answer from before it was sent.
+  final bool editable;
 
   /// "Remove Chloe"; null when the child can't be removed.
   final String? removeLabel;

@@ -9,7 +9,7 @@
     "video_label": "Watch Daniel's video",
     "verified": true,
     "badge": { "label": "Verified Coach", "spoken": "Verified coach", "line": "HiCoach has checked this coach's ID and coaching certificate.", "seal": true },
-    "tags": ["Balls Provided", "Kid-Friendly"],
+    "tags": ["Balls provided", "Kid-friendly"],
     "favourite": false,
     "heart_label": "Add Daniel Reyes to your favourites",
     "heart": true,
@@ -19,14 +19,34 @@
   "rating": { "line": "4.8 (12 reviews)", "spoken": "Rated 4.8 out of 5 from 12 reviews", "average": "4.8", "count": 12 },
   "reviews": [
     { "id": "00000000-0000-4000-8000-000000000501", "author": "Lisa M.", "stars": 5, "stars_spoken": "5 out of 5 stars",
-      "words": "Patient with Chloe, and every lesson has a plan.", "changed": "Mon 14 Dec" },
+      "words": "Patient with Chloe, and every lesson has a plan.", "changed": "Mon 14 Dec",
+      "can_report": true, "reported_line": null },
     { "id": "00000000-0000-4000-8000-000000000502", "author": "Priya L.", "stars": 4, "stars_spoken": "4 out of 5 stars",
-      "words": null, "changed": "Sat 12 Dec" }
+      "words": null, "changed": "Sat 12 Dec",
+      "can_report": true, "reported_line": null }
   ],
   "all_reviews_count": 12,
+  "report": {
+    "review": {
+      "label": "Report",
+      "title": "Report this review",
+      "hint": "Tell HiCoach why, if you like. Up to 300 characters.",
+      "send": "Send report",
+      "reason_max": 300
+    },
+    "profile": {
+      "label": "Report this coach",
+      "title": "Report Daniel's profile",
+      "hint": "Say what is wrong, in up to 500 characters. HiCoach reads it. Daniel isn't told.",
+      "send": "Send report",
+      "reason_max": 500,
+      "reported_line": null
+    }
+  },
   "reviews_heading": "Reviews",
   "all_reviews_label": "Show all reviews",
   "price_lines": ["Tennis · S$80 an hour"],
+  "credit_lines": [],
   "classes_heading": "Group classes",
   "classes": [
     {
@@ -79,7 +99,7 @@
   "none_line": null,
   "busy_label": "Busy for you",
   "busy_line": null,
-  "custom_label": "Custom time",
+  "custom_label": "Set a custom time",
   "max_times": 12,
   "sports": [],
   "class_label": null,

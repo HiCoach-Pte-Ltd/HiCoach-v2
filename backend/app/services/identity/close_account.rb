@@ -25,9 +25,27 @@ module Identity
       "Chat messages are deleted 2 years after they were sent.",
       "Reports and blocks in your chats are deleted 2 years after your account closes."
     ].freeze
+    # The page at hicoach.app/account/close before anyone has signed in (Recommended: Claude's choice, 24 Dec 2026):
+    # the screen's own sentences (does), a coach's where theirs says more, and nothing docs/data-retention.md doesn't.
+    SIGNED_OUT = {
+      title: "Close your HiCoach account",
+      line: "For students, parents and coaches.",
+      how: { title: "How to close it",
+             lines: [ "Sign in on this page. You don't need the app.",
+                      "Finish anything the next page lists, such as a lesson still to come. A coach does that in the app.",
+                      "Type #{WORD} and press \"Close my account\". It closes at once." ] },
+      does: { title: "What closing does",
+              lines: [ "Your photo, showcase video, password and calendar connection are deleted at once.",
+                       "Your saved card is removed. The records of your payments stay.",
+                       "You are signed out on every phone and browser, and can't sign in again." ] },
+      kept: { title: "What HiCoach keeps", lines: KEPT }
+    }.freeze
 
-    # One thing still outstanding: what it is, and where the person deals with it.
-    Item = Data.define(:code, :line, :where)
+    # One thing still outstanding: what it is, and where the person deals with it. address: the app's screen
+    # that finishes it, as a notice's address is, or nil when no screen does (a wait, or HiCoach's answer).
+    Item = Data.define(:code, :line, :where, :address) do
+      def initialize(address: nil, **) = super
+    end
 
     # Every hour (PackageCreditsJob), for the accounts their own people closed. What closing couldn't
     # delete at Google, in the bucket or at Airwallex is tried again, for the accounts that still hold
@@ -45,6 +63,8 @@ module Identity
       files = CoachProfile.where.not(photo_key: nil).or(CoachProfile.where.not(video_key: nil))
       closed.where(id: CalendarConnection.select(:user_id)).or(closed.where(id: PaymentCard.permitted.select(:user_id)))
             .or(closed.where(id: files.select(:user_id)))
+            .or(closed.where(id: Payments::LostPermissions.left(closed).select(:id)))
+            .or(closed.where(id: AppleLinks.on? ? AppleLink.select(:user_id) : AppleLink.none.select(:user_id)))
     end
 
     # One part of what closing deletes outside the database, tried on its own: a failure is reported
@@ -62,10 +82,12 @@ module Identity
     end
 
     # The screen: what closing does, what is kept, and either what is outstanding or the word to type.
-    def call
+    # sign_in: the app's (an AllowlistedJwt); none in a browser.
+    def call(sign_in: nil)
       items = outstanding
       { title: "Close your account",
         does: { title: "What closing does", lines: does },
+        own_events: own_events(sign_in),
         kept: { title: "What HiCoach keeps", lines: KEPT },
         outstanding: (if items.any?
                         { title: "Finish these first",
@@ -100,14 +122,15 @@ module Identity
 
     # What closing deletes outside the database (docs/data-retention.md, "Closed accounts", point 1),
     # once the closing is saved and with no lock held: the account is closed whatever happens here,
-    # and sweep tries again what failed. HiCoach's access to the person's Google Calendar, then each
-    # side's own (a coach's photo and video, a student's saved card). The calendar's tokens are not
+    # and sweep tries again what failed. HiCoach's access to the person's Google Calendar, their Sign in
+    # with Apple (AppleLinks; nothing while it is off), then each side's own (a coach's photo and video, a student's saved card). The calendar's tokens are not
     # kept for another try: GoogleCalendar::Disconnect forgets them whatever Google answers, as the
     # policy's "at once" asks.
     def delete_outside
       self.class.attempt(@user, calendar: "Google") { GoogleCalendar::Disconnect.new(@user).call(now: @now) }
       # Whatever Google said, no calendar token is kept.
       self.class.attempt(@user, calendar: "tokens") { @user.calendar_connections.destroy_all }
+      self.class.attempt(@user, sign_in: "Apple") { AppleLinks.end_all(@user) }
       sides.each(&:delete_outside)
     end
 
@@ -116,8 +139,9 @@ module Identity
     # Shuts the login and closes what is left on it, if the block says yes. Returns whether it did.
     def shut
       # A coach's lock: a booking, a package bought or a charge that is going through with them is
-      # either seen here as outstanding, or finds the account closed. A student has no lock of their
-      # own: what they book in this very second is closed free by SwitchedOff's sweep.
+      # either seen here as outstanding, or finds the account closed. The same for a coach's answer to what
+      # a student asked for (locked). A student has no lock of their own: what they book in this very
+      # second is closed free by SwitchedOff's sweep.
       closed = locked do
         @user.lock!("FOR NO KEY UPDATE")
         # As it is now (the lock read the user again, and the profile with it): a photo changed
@@ -150,9 +174,25 @@ module Identity
     def does
       spoken = sides.select { student? || _1.is_a?(Coach::CloseAccount) }
       [ *spoken.flat_map(&:does),
-        "Your #{[ *spoken.flat_map(&:deleted), 'password', 'calendar connection' ].to_sentence(last_word_connector: ' and ')} are deleted at once.",
+        deleted_line(spoken),
         "You are signed out on every phone and browser, and can't sign in again.",
         ("You are on HiCoach's staff list: you can't open the admin panel any more either." if StaffMember.active_user?(@user)) ].compact
+    end
+
+    # Only what the login has: somebody who signs in with Google or Apple has no password. Nil with nothing to name.
+    def deleted_line(spoken)
+      deleted = [ *spoken.flat_map(&:deleted), ("password" if @user.encrypted_password.present?), ("calendar connection" if @user.calendar_connections.any?) ].compact
+      "Your #{deleted.to_sentence(last_word_connector: ' and ')} #{deleted.one? ? 'is' : 'are'} deleted at once." if deleted.any?
+    end
+
+    # Beside what closing does, with Apple Calendar on: its HiCoach calendar goes from the iPhone, and events the
+    # person added go with it. on_this_iphone: the app asks this phone whether there are any before saying so.
+    def own_events(sign_in)
+      iphone = @user.calendar_connections.iphone.order(:created_at).last
+      return unless iphone
+
+      { line: PhoneCalendars::Section::OWN_EVENTS_LINE,
+        on_this_iphone: sign_in.present? && iphone.allowlisted_jwt_id == sign_in.id }
     end
 
     # Everything outstanding, the coach's side first. A login with both sides reads which screens
@@ -163,7 +203,15 @@ module Identity
       sides.flat_map { |side| side.outstanding.map { _1.with(where: "#{side.class::SCREENS}: #{_1.where}") } }
     end
 
-    def locked(&) = @coach ? CoachLock.with(@coach, &) : ActiveRecord::Base.transaction(&)
+    # Under the lock of the coach they are, and of each coach they still have a request or link with: an Accept that
+    # is going through is seen as a lesson to come, and one after it is refused, so the coach reads one true answer.
+    # Always in the order of their ids, so two closings can't wait for each other.
+    def locked(&block)
+      booked = SwitchedOff::Booked.new(@user.id, now: @now)
+      asked = [ booked.lessons, booked.series ].flat_map { _1.where(status: SwitchedOff::Booked::WAITING).distinct.pluck(:coach_profile_id) }
+      CoachProfile.where(id: [ @coach&.id, *asked ].compact).order(id: :desc)
+                  .reduce(-> { ActiveRecord::Base.transaction(&block) }) { |inner, coach| -> { CoachLock.with(coach, &inner) } }.call
+    end
 
     def refuse(code, message) = raise(::Requests::Refused.new(code, message))
   end

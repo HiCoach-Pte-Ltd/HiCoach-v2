@@ -11,7 +11,7 @@ module Coach
   #   classes   every group class in the dates that hasn't started (a one-off class, or a week of a
   #             weekly class that is made), which would be cancelled: the holiday comes first (spec,
   #             "Leaving and cancelling a class", 8 Dec 2026). A weekly class's later weeks in the
-  #             dates are never made. A class follows the lesson rules: one with a student in it
+  #             dates have no class either, and what_happens says so (GroupClasses::ExtendWeekly). A class follows the lesson rules: one with a student in it
   #             that is less than 24 hours away gets the coach a point (within_24_hours)
   #   requests  the waiting bookings in the dates, which are declined (no point); a series request is
   #             not declined: only its weeks in the holiday are skipped, when it is accepted
@@ -204,30 +204,33 @@ module Coach
     def lesson_entry(item)
       return { lesson: not_made_card(item), within_24_hours: false, outcome: [ HolidayLines::SKIPPED_WEEK ] } unless item.lesson
 
+      # A lesson link the student hasn't accepted gives no point, however near it is.
+      point = item.decision.penalty_reason.present?
       within = item.decision.within_24_hours
-      penalty = within ? HolidayLines::POINT : (HolidayLines::NO_POINT if mixed_notice?)
-      { lesson: LessonCard.call(item.lesson), within_24_hours: within,
+      penalty = point ? HolidayLines::POINT : (HolidayLines::NO_POINT if mixed_notice? && !within)
+      { lesson: LessonCard.call(item.lesson), within_24_hours: point,
         outcome: [ HolidayLines.money(item.payment, within_24_hours: within), penalty ].compact }
     end
 
     # The card of a series week that has no lesson yet: the lesson it would be.
     def not_made_card(item)
       LessonCard.card(id: nil, starts_at: item.starts_at, ends_at: item.ends_at, learner: item.learner, payer: item.payer,
-                      location_name: item.series.location_name, private_note: nil, status: "confirmed", late_cancellation: false,
+                      location_name: item.series.location_name, location_detail: item.series.location_detail, private_note: nil, status: "confirmed", late_cancellation: false,
                       series: { weekday: Series::Occurrences.new(item.series).pattern_start(item.usual_starts_at).to_date.cwday }, reschedule: nil)
     end
 
     def made = items.select(&:lesson)
 
-    # Every hold the lines ask about, read at once (Lessons::Payment#hold_placed? reads one lesson's).
+    # Every hold and credit the lines ask about, read at once (Lessons::Payment#hold_placed? and #freed read one lesson's).
     def read_holds
       by_card = made.select { _1.payment.card_cents.positive? }.map(&:lesson)
       ActiveRecord::Associations::Preloader.new(records: by_card, associations: :card_payments).call
+      ActiveRecord::Associations::Preloader.new(records: made.map(&:lesson), associations: { credit_uses: Credits::FREED_READS }).call
     end
 
-    # Lessons on both sides of the 24-hour line.
+    # Lessons on both sides of the 24-hour line, one of which gives a point.
     def mixed_notice?
-      made.any? { _1.decision.within_24_hours } && made.any? { !_1.decision.within_24_hours }
+      made.any? { _1.decision.penalty_reason } && made.any? { !_1.decision.within_24_hours }
     end
 
     def what_happens
@@ -237,7 +240,15 @@ module Coach
       payers = payers.select { connected.include?(_1.id) }
       calendar = Copy.calendar_line(coach_connected: @coach.user.calendar_connections.exists?, plural: true,
                                     students: payers.map(&:name), google: CalendarConnection.all_google?([ @coach.user, *payers ]))
-      [ penalty, (calendar if made.any?), HolidayLines.blocked(@starts_on, @ends_on) ].compact
+      [ penalty, (calendar if made.any?), HolidayLines.blocked(@starts_on, @ends_on), *later_class_lines ].compact
+    end
+
+    # The weekly classes with a week in the dates that isn't made yet, so it isn't among the classes.
+    def later_class_lines
+      GroupClassSeries.where(coach_profile: @coach, status: "active").order(:created_at, :id).filter_map do |series|
+        days = ([ @starts_on, series.weeks_created_until&.next_day ].compact.max..@ends_on).select { series.runs_on?(_1) }
+        HolidayLines.later_classes(series.shown_title, days) if days.any?
+      end
     end
 
     def name(row)

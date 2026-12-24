@@ -43,6 +43,43 @@ class NotificationsApiTest < ActionDispatch::IntegrationTest
     assert_equal Identity::Access::CODE, response.parsed_body.dig("error", "code")
   end
 
+  # news_mark: a student's app in a browser reads its open screens again when it changes (docs/api/README.md).
+  test "the number comes with the mark of the login's news, which changes with each new notice and only then" do
+    mark = -> { ask(:get, "/api/v1/notifications/unread", as: :lisa).fetch("news_mark") }
+    before = mark.call
+    assert_match(/\A\h{32}\z/, before)
+    paid(daniel)
+    assert_equal before, mark.call, "someone else's"
+    notice = paid(lisa)
+    after = mark.call
+    assert_not_equal before, after
+    read(notice.id, as: :lisa)
+    assert_equal after, mark.call, "reading one is no news"
+    # A notice that comes while this is answered isn't missed: the next mark is another.
+    NoticeList.stub(:unread, ->(*) { paid(lisa); 1 }) { assert_equal after, mark.call }
+    assert_not_equal after, mark.call
+  end
+
+  # unread_messages: the number on the student side's Messages tab, once a minute in a browser.
+  test "the student side's unread chat messages come along, and a coach's own don't" do
+    chat = Conversation.create!(coach_profile: coach_profiles(:daniel), person: users(:lisa))
+    said = ->(by) { travel_to(now) { chat.messages.create!(sender: by == "coach" ? daniel : users(:lisa), sent_by: by, body: "Hi") } }
+    messages = ->(as) { ask(:get, "/api/v1/notifications/unread", as: as).fetch("unread_messages") }
+    before = messages.(:lisa)
+    2.times { said.("coach") }
+    said.("student")
+    assert_equal before + 2, messages.(:lisa)
+    assert_equal 0, messages.(:daniel)
+    chat.update!(person_read_at: now + 1.minute)
+    assert_equal before, messages.(:lisa)
+  end
+
+  test "a coach reads the same mark here as with the requests" do
+    paid
+    here = ask(:get, "/api/v1/notifications/unread").fetch("news_mark")
+    assert_equal ask(:get, "/api/v1/coach/requests").fetch("news_mark"), here
+  end
+
   test "each notice has its words, its address, its side and whether it is read, in the shape of the example" do
     notice = paid(at: now - 2.hours)
     body = list
@@ -223,7 +260,7 @@ class NotificationsApiTest < ActionDispatch::IntegrationTest
     booked.update!(starts_at: t("2026-12-20 10:00"), ends_at: t("2026-12-20 11:00"))
     clinic.update!(starts_at: t("2026-12-18 18:00"), ends_at: t("2026-12-18 19:00"))
 
-    assert_equal [ "Chloe asked for a lesson on Wed 16 Dec, 9:00 am." ], list["notifications"].pluck("body")
+    assert_equal [ "Lisa Moh asked for a lesson for Chloe on Wed 16 Dec, 9:00 am." ], list["notifications"].pluck("body")
     assert_equal [ "Daniel accepted Chloe's lesson on Sat 19 Dec, 9:00 am.", "Daniel accepted Chloe's class on Fri 18 Dec, 8:00 am." ].sort,
                  list(as: :lisa)["notifications"].pluck("body").sort
   end

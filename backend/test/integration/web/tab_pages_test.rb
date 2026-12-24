@@ -103,13 +103,27 @@ class WebTabPagesTest < ActionDispatch::IntegrationTest
     assert_select ".web-coach-card", 0
   end
 
-  test "Home for someone who came through a coach that closed asks for a coach's link, not to find another" do
+  test "Home for someone whose coach's account is switched off asks for a coach's link, as it can be switched on again" do
     CoachStudent.create!(coach_profile: coach, learner: Learner.create!(user: newcomer, name: "Tom"), payer: newcomer, joined_on: Date.new(2026, 12, 1))
     coach.user.update!(switched_off_at: t("2026-12-10 09:00"))
     sign_in(newcomer)
     get "/home"
     assert_select ".web-empty-text", Student::Home::NEW_LINE
     assert_select ".web-empty a", 0
+  end
+
+  test "someone whose only coach was removed reads that the coach is gone, with Find a coach on every empty tab" do
+    CoachStudent.create!(coach_profile: coach, learner: Learner.create!(user: newcomer, name: "Tom"), payer: newcomer, joined_on: Date.new(2026, 12, 1))
+    coach.user.update!(switched_off_at: t("2026-12-10 09:00"))
+    coach.update!(removed_at: t("2026-12-10 09:00"))
+    sign_in(newcomer)
+    { "/home" => "Daniel is no longer on HiCoach", "/lessons" => Student::App::ComingUp::NONE_TITLE,
+      "/messages" => Student::App::ChatList::NONE_TITLE }.each do |path, title|
+      get path
+      assert_select ".web-empty-title", title
+      assert_select ".web-empty-text", Student::Home::GONE_LINE
+      assert_select ".web-empty a.web-button[href='/explore']", "Find a coach"
+    end
   end
 
   test "Lessons: coming up, and the history of past ones" do
@@ -132,7 +146,8 @@ class WebTabPagesTest < ActionDispatch::IntegrationTest
     sign_in(newcomer)
     get "/lessons"
     assert_select ".web-empty-title", Student::App::ComingUp::NONE_TITLE
-    assert_select ".web-empty-text", Student::App::ComingUp::NONE_LINE
+    assert_select ".web-empty-text", Student::Home::FIND_LINE
+    assert_select ".web-empty a.web-button[href='/explore']", "Find a coach"
     get "/home/history"
     assert_select ".web-empty"
   end
@@ -156,8 +171,19 @@ class WebTabPagesTest < ActionDispatch::IntegrationTest
     sign_in(newcomer)
     get "/messages"
     assert_select ".web-empty-title", Student::App::ChatList::NONE_TITLE
-    assert_select ".web-empty-text", Student::App::ChatList::NONE_LINE
+    assert_select ".web-empty-text", Student::Home::FIND_LINE
+    assert_select ".web-empty a.web-button[href='/explore']", "Find a coach"
     assert_select ".web-tab-badge", 0
+  end
+
+  test "Lessons and Messages with nothing in them, for someone who has a coach, say how to start" do
+    CoachStudent.create!(coach_profile: coach, learner: Learner.create!(user: newcomer, name: "Tom"), payer: newcomer, joined_on: Date.new(2026, 12, 1))
+    sign_in(newcomer)
+    { "/lessons" => Student::App::ComingUp::NONE_LINE, "/messages" => Student::App::ChatList::NONE_LINE }.each do |path, line|
+      get path
+      assert_select ".web-empty-text", line
+      assert_select ".web-empty a", 0
+    end
   end
 
   test "Account has the rows and sign out; Google Calendar only while it is on" do
@@ -169,7 +195,7 @@ class WebTabPagesTest < ActionDispatch::IntegrationTest
       assert_select "a.web-row-link[href='/account/children'] .web-row-value", "Chloe"
       assert_select "a.web-row-link[href='/account/holidays'] .web-row-name", "Holidays"
       assert_select "a.web-row-link[href='/explore'] .web-row-name", "Find a coach"
-      assert_select "a.web-row-link[href='/account/whatsapp'] .web-row-name", "WhatsApp"
+      assert_select "a.web-row-link[href='/account/whatsapp'] .web-row-name", "WhatsApp number"
       assert_select "a.web-row-link[href='/account/calendar']", 0
       assert_select "form.web-account-signout button", "Sign out"
 

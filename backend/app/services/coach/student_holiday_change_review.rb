@@ -25,12 +25,13 @@ module Coach
       StudentHolidayReview.waive(added_reviews.flat_map(&:charged_payers).uniq)
     end
 
-    def told_line = StudentHolidayReview.told_line(StudentHolidays.told(@learner))
+    def told_line = StudentHolidayReview.told_line(@change.told_by_coach)
 
     def as_json(*)
       { id: @change.holiday.id, title: title, intro_lines: intro_lines, warning: warning, lines: lines.map(&:to_h),
         rejoin_lines: rejoin_lines, nothing_line: nothing_line, resume_lines: resume_lines, waive: waive, told_line: told_line,
-        button: button, keep_label: keep_label, starts_on: starts_on, ends_on: ends_on }
+        button: button, keep_label: keep_label, starts_on: starts_on, ends_on: ends_on,
+        seen_starts_on: was[0], seen_ends_on: was[1] }
     end
 
     # "Chloe's holiday, Sat 19 Dec – Sat 9 Jan, is set. Lisa and Tom have been told."
@@ -47,11 +48,11 @@ module Coach
       end
       back = change.back.size + change.class_back.size
       back_line = " #{back} #{back == 1 ? 'lesson is' : 'lessons are'} back on." if back.positive?
-      "#{done}#{back_line}#{have_been_told(StudentHolidays.told(change.holiday.learner))}"
+      "#{done}#{back_line}#{have_been_told(change.told_by_coach)}"
     end
 
     def self.have_been_told(people)
-      names = people.map { Copy.first_name(_1.name) }.uniq
+      names = StudentHolidayReview.told_names(people)
       " #{names.to_sentence} #{names.one? ? 'has' : 'have'} been told." if names.any?
     end
 

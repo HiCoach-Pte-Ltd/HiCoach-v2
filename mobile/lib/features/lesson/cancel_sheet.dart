@@ -8,8 +8,10 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
+import '../../core/models/short_name.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/radio_row.dart';
+import '../../core/widgets/left_early.dart';
 import '../../core/widgets/why_picker.dart';
 import '../home/home_controller.dart';
 import '../schedule/schedule_controller.dart';
@@ -154,11 +156,7 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
       if (e.status == 401) return;
       _failed(messenger, container, e.message);
     } on FormatException {
-      _failed(
-        messenger,
-        container,
-        'The server sent something the app does not understand.',
-      );
+      _failed(messenger, container, unreadableAnswer);
     }
   }
 
@@ -267,22 +265,28 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
                 // The outcome is shown above the button before it is tapped.
                 OutlinedButton(
                   onPressed: ready && !_sending ? _cancel : null,
-                  style: OutlinedButton.styleFrom(
-                    backgroundColor: c.paper,
-                    foregroundColor: c.danger,
-                    disabledForegroundColor: c.grey,
-                    disabledBackgroundColor: c.paper2,
-                    side: BorderSide(
-                      color: ready && !_sending ? c.danger : c.line,
-                      width: 1.5,
-                    ),
-                  ),
+                  style:
+                      OutlinedButton.styleFrom(
+                        backgroundColor: c.paper,
+                        foregroundColor: c.danger,
+                        disabledForegroundColor: c.grey,
+                        disabledBackgroundColor: c.paper2,
+                      ).copyWith(
+                        side: hcButtonSide(
+                          c,
+                          rest: BorderSide(
+                            color: ready && !_sending ? c.danger : c.line,
+                            width: 1.5,
+                          ),
+                        ),
+                      ),
                   child: Text(
                     _withdraw
                         ? 'Cancel lesson link'
                         : _weekly
                         ? 'Cancel weekly lesson'
                         : 'Cancel lesson',
+                    textAlign: TextAlign.center,
                   ),
                 ),
                 TextButton(
@@ -308,9 +312,8 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
 
 /// "Lisa" from "Lisa Moh". A lesson link's "New student" is a placeholder,
 /// not a name, so it reads "The student" (it opens the sentence).
-String _firstName(String name) => name == 'New student'
-    ? 'The student'
-    : name.trim().split(RegExp(r'\s+')).first;
+String _firstName(String name) =>
+    name == 'New student' ? 'The student' : shortName(name);
 
 /// The "What happens" box: the API's lines for the reason chosen.
 class _WhatHappens extends StatelessWidget {

@@ -30,7 +30,8 @@ module Coach
     test "a coach who has just started" do
       page = stats
       assert_equal [ "2026-12", "December 2026", nil, nil ], page.values_at(:period, :title, :earlier, :later)
-      assert_equal({ title: "Your open hours, December so far", line: nil, parts: [], note: "Set your weekly hours in Settings to see how full they are." },
+      assert_equal({ title: "Your open hours, December so far", line: nil, parts: [], note: "Set your weekly hours in Settings to see how full they are.",
+                     opens: "weekly_hours" },
                    page[:hours])
       assert_nil page[:rest]
       assert_nil page[:busy_hours]
@@ -91,6 +92,14 @@ module Coach
       assert_equal "Your open hours in total", stats("all")[:hours][:title]
     end
 
+    test "an afternoon ends at 5 pm in busy and empty hours, as in lost to weather" do
+      coach.weekly_availabilities.create!(weekday: 1, start_minute: 960, end_minute: 1080) # Mondays, 4 pm to 6 pm
+      lesson("2026-12-07 17:00")
+      busy = stats[:busy_hours]
+      assert_equal "Fullest on Monday evenings, emptiest on Monday afternoons.", busy[:summary]
+      assert_equal [ [ "4 pm" ], "Monday, 4 pm to 6 pm: booked 50% of the time" ], [ busy[:rows].map { _1[:label] }, busy[:rows][0][:cells][0][:line] ]
+    end
+
     test "busy and empty hours, over 12 weeks for a month" do
       open_mondays
       coach.weekly_availabilities.create!(weekday: 6, start_minute: 1020, end_minute: 1200) # Saturdays, 5 pm to 8 pm
@@ -125,6 +134,7 @@ module Coach
       cancelled("2026-12-04 17:00", "student_holiday")
       cancelled("2026-12-05 17:00", "coach", by: coach.user)
       cancelled("2026-12-06 17:00", "failed_hold")
+      cancelled("2026-12-06 18:00", "series_cancelled") # its weekly lesson ended with it: not the coach's doing
       cancelled("2026-12-07 17:00", "no_answer_from_student")
       WeatherReport.create!(lesson: lesson("2026-12-08 17:00"), reported_by: coach.user, stopped_at: t("2026-12-08 17:45"), step_minutes: 15,
                             played_minutes: 45, unplayed_minutes: 15, reported_at: t("2026-12-08 17:50"))
@@ -166,6 +176,13 @@ module Coach
       assert_equal "10 pm to 10 am doesn't count in your answer time, unless you answer at night.", page[:lessons][:note]
     end
 
+    test "credit that ends within 30 days is a reason to get in touch, credit that ends later isn't" do
+      travel_to now
+      credit(users(:priya), 60, "2027-01-11")
+      credit(users(:marcus), 60, "2027-01-12")
+      assert_equal [ [ "Priya Lim", "1 h of credit, ends 11 Jan" ] ], stats[:contacts].map { _1.values_at(:name, :line) }
+    end
+
     test "students to get in touch with, the most urgent first and each once" do
       travel_to now
       lesson("2026-11-02 17:00", learner: :priya)
@@ -185,6 +202,11 @@ module Coach
                      [ "Priya Lim", "Last lesson 2 Nov", "message" ], [ "Alex Tan", "Last lesson 2 Nov 2025", "message" ] ],
                    stats[:contacts].map { _1.values_at(:name, :line, :action) }
       assert_equal [ learners(:marcus).id, users(:marcus).id ], stats[:contacts].second.values_at(:learner_id, :payer_id)
+
+      # Nothing can be sent to someone who has left, so they are nobody to get in touch with.
+      users(:priya).update_columns(closed_at: now)
+      users(:ravi_nair).update_columns(switched_off_at: now)
+      assert_equal [ "Marcus Tan", "Alex Tan" ], stats[:contacts].map { _1[:name] }
     end
   end
 end

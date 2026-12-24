@@ -1,5 +1,6 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -8,10 +9,16 @@ import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/widgets/focus_ring.dart';
 import '../../core/api/api_error.dart';
+import '../../core/api/send_once.dart';
 import '../../core/format/sg_format.dart';
+import '../../core/widgets/dialogs.dart';
 import '../../core/widgets/hc_text_field.dart';
+import '../../core/widgets/left_early.dart';
+import '../../core/widgets/page_band.dart';
 import '../../core/widgets/refusal.dart';
+import '../../core/widgets/side_by_side.dart';
 import '../home/home_controller.dart';
 import '../places/place_field.dart';
 import '../schedule/schedule_controller.dart';
@@ -46,6 +53,8 @@ class GroupClassForm extends ConsumerStatefulWidget {
 }
 
 class _GroupClassFormState extends ConsumerState<GroupClassForm> {
+  final _once = SendOnce();
+
   final _place = PlaceFieldController();
   final _title = TextEditingController();
   final _description = TextEditingController();
@@ -176,14 +185,16 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
 
   /// What "Needs at least" means at this time.
   String _minimumLine() {
-    if (_minimum == 1) {
-      return 'The class runs with any number of students, up to $_capacity.';
-    }
+    // A class for 1 or more is checked too: with nobody in it, it is cancelled.
+    final few = _minimum == 1
+        ? 'nobody has joined'
+        : 'fewer than $_minimum have joined';
+    final free = _minimum == 1 ? '' : ' and nobody is charged';
     final check = _check?.value;
     final by = check == null ? '8 pm the night before' : check.tooFewCheck;
     if (_repeats) {
-      return 'Each week, if fewer than $_minimum have joined by 8 pm the '
-          "night before, that week's class is cancelled and nobody is charged."
+      return 'Each week, if $few by 8 pm the night before, '
+          "that week's class is cancelled$free."
           '${by == null ? " It's too late to check the first class, so it runs "
                     'with however many join.' : ''}';
     }
@@ -191,8 +202,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
       return "It's too late to check for too few students, so this class runs "
           'with however many join.';
     }
-    return 'If fewer than $_minimum have joined by $by, the class is '
-        'cancelled and nobody is charged.';
+    return 'If $few by $by, the class is cancelled$free.';
   }
 
   /// Reads what the API says about the time (a refusal, warnings).
@@ -240,9 +250,11 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
     final today = sgDay(ref.read(clockProvider)());
     final picked = await showDatePicker(
       context: context,
+      dayBuilder: hcCalendarDay,
       initialDate: _date,
       firstDate: today,
       lastDate: today.add(const Duration(days: 365)),
+      builder: calendarThatFits,
     );
     if (picked != null) {
       _setTime(() {
@@ -258,9 +270,11 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
   Future<void> _pickEndDate() async {
     final picked = await showDatePicker(
       context: context,
+      dayBuilder: hcCalendarDay,
       initialDate: _endsOn ?? _date.add(const Duration(days: 7 * 12)),
       firstDate: _date,
       lastDate: _date.add(const Duration(days: 730)),
+      builder: calendarThatFits,
     );
     if (picked != null) {
       _setTime(
@@ -293,49 +307,61 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
     });
     if (missing != null) return;
     setState(() => _sending = true);
+    final messenger = ScaffoldMessenger.of(context);
+    final container = ProviderScope.containerOf(context);
     try {
-      final json = await ref
-          .read(apiClientProvider)
-          .post(
-            '/api/v1/coach/group_classes',
-            body: {
-              'sport_id': ?widget.sportId,
-              'starts_at': sgStartsAt(_date, _start),
-              'duration_minutes': _length,
-              if (_repeats) 'repeats': true,
-              if (_repeats && _endsOn != null) 'ends_on': sgDateIso(_endsOn!),
-              ..._place.toJson(),
-              'capacity': _capacity,
-              'min_students': _minimum,
-              'rates': [
-                for (final n in _sizes)
-                  {
-                    'students': n,
-                    'hourly_rate_cents': parseRateCents(_rate(n).text),
-                  },
-              ],
-              'title': _title.text.trim(),
-              'description': _description.text.trim(),
-              'prerequisite': _prerequisite.text.trim(),
-              'listed': _listed,
-            },
-          );
-      final made = GroupClassDetails.fromJson(json);
+      final api = container.read(apiClientProvider);
+      final form = {
+        'sport_id': ?widget.sportId,
+        'starts_at': sgStartsAt(_date, _start),
+        'duration_minutes': _length,
+        if (_repeats) 'repeats': true,
+        if (_repeats && _endsOn != null) 'ends_on': sgDateIso(_endsOn!),
+        ..._place.toJson(),
+        'capacity': _capacity,
+        'min_students': _minimum,
+        'rates': [
+          for (final n in _sizes)
+            {'students': n, 'hourly_rate_cents': parseRateCents(_rate(n).text)},
+        ],
+        'title': _title.text.trim(),
+        'description': _description.text.trim(),
+        'prerequisite': _prerequisite.text.trim(),
+        'listed': _listed,
+      };
+      final id = await _once(
+        jsonEncode(form),
+        before: null,
+        now: () => scheduledAt(
+          api,
+          form['starts_at']! as String,
+          (s) => [for (final g in s.groupClasses) (g.id, g.startsAt)],
+        ),
+        send: () async => GroupClassDetails.fromJson(
+          await api.post('/api/v1/coach/group_classes', body: form),
+        ).id,
+      );
       // A weekly class takes its time at once: the requests for it are declined.
-      ref
+      container
         ..invalidate(scheduleProvider)
         ..invalidate(requestsProvider)
         ..invalidate(homeControllerProvider);
-      if (mounted) context.go(Routes.groupClassShare(made.id));
-    } on ApiError catch (e) {
-      if (mounted) setState(() => _error = e.message);
-    } on FormatException {
-      if (mounted) {
-        setState(
-          () =>
-              _error = 'The server sent something the app does not understand.',
-        );
+      if (mounted && stillOpen(this)) {
+        openSaved(context, Routes.groupClassShare(id! as String));
+      } else {
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Your class is ready. Open it on Schedule to share its link.',
+              ),
+            ),
+          );
       }
+    } on Object catch (e) {
+      if (saidOnceClosed(this, messenger, e)) return;
+      setState(() => _error = refusalMessage(e));
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -349,18 +375,11 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: HiCoachShape.space20,
       children: [
-        Semantics(
-          header: true,
-          child: Text(
-            'Create a group class',
-            style: HiCoachText.title1.copyWith(color: c.ink),
-          ),
-        ),
         ?widget.sportChoice,
         LinkSection(title: 'When', children: _when(context)),
         LinkSection(
           title: 'Place',
-          children: [HcPlaceField(controller: _place)],
+          children: [HcPlaceField(controller: _place, enabled: !_sending)],
         ),
         LinkSection(title: 'Class size', children: _size(context)),
         LinkSection(title: 'Rates', children: _rateBoxes(context)),
@@ -396,32 +415,27 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
         icon: Symbols.calendar_today_rounded,
         onTap: _pickDate,
       ),
-      Row(
-        spacing: HiCoachShape.space12,
+      HcSideBySide(
         children: [
-          Expanded(
-            child: LinkDropdown<int>(
-              label: 'Start',
-              value: _start,
-              items: {for (final m in linkStartMinutes) m: clock(m)},
-              onChanged: (v) => _setTime(() => _start = v),
-            ),
+          LinkDropdown<int>(
+            label: 'Start',
+            value: _start,
+            items: {for (final m in linkStartMinutes) m: clock(m)},
+            onChanged: (v) => _setTime(() => _start = v),
           ),
-          Expanded(
-            child: LinkDropdown<int>(
-              label: 'Length',
-              value: _length,
-              items: {
-                for (final m in linkLengths)
-                  m: SgFormat.length(Duration(minutes: m)),
-              },
-              onChanged: (v) => _setTime(() => _length = v),
-            ),
+          LinkDropdown<int>(
+            label: 'Length',
+            value: _length,
+            items: {
+              for (final m in linkLengths)
+                m: SgFormat.length(Duration(minutes: m)),
+            },
+            onChanged: (v) => _setTime(() => _length = v),
           ),
         ],
       ),
       Text(
-        '${clock(_start)} to ${clock(_start + _length)}',
+        clockTimes(_start, _length),
         style: HiCoachText.label.copyWith(color: c.grey),
       ),
       SwitchListTile(
@@ -476,19 +490,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
     }
     final check = state.value;
     if (state.hasError || check == null) {
-      return Row(
-        children: [
-          Expanded(
-            child: Text(
-              state.error is ApiError
-                  ? (state.error! as ApiError).message
-                  : "Couldn't check this time.",
-              style: HiCoachText.label.copyWith(color: c.danger),
-            ),
-          ),
-          TextButton(onPressed: _runCheck, child: const Text('Try again')),
-        ],
-      );
+      return LinkCheckFailed(error: state.error, onRetry: _runCheck);
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -513,38 +515,31 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
   List<Widget> _size(BuildContext context) {
     final c = context.colors;
     return [
-      Row(
+      HcSideBySide(
         crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: HiCoachShape.space12,
         children: [
-          Expanded(
-            child: LinkDropdown<int>(
-              // A new key when the last class's size arrives, so the box
-              // shows it.
-              key: ValueKey('most-$_capacity'),
-              label: 'Most students',
-              value: _capacity,
-              items: {
-                for (var n = minClassSize; n <= maxClassSize; n++) n: '$n',
-              },
-              onChanged: (v) => setState(() {
-                _sizePicked = true;
-                _capacity = v;
-                if (_minimum > v) _minimum = v;
-              }),
-            ),
+          LinkDropdown<int>(
+            // A new key when the last class's size arrives, so the box
+            // shows it.
+            key: ValueKey('most-$_capacity'),
+            label: 'Most students',
+            value: _capacity,
+            items: {for (var n = minClassSize; n <= maxClassSize; n++) n: '$n'},
+            onChanged: (v) => setState(() {
+              _sizePicked = true;
+              _capacity = v;
+              if (_minimum > v) _minimum = v;
+            }),
           ),
-          Expanded(
-            child: LinkDropdown<int>(
-              key: ValueKey('least-$_capacity-$_minimum'),
-              label: 'Needs at least',
-              value: _minimum,
-              items: {for (var n = 1; n <= _capacity; n++) n: '$n'},
-              onChanged: (v) => setState(() {
-                _sizePicked = true;
-                _minimum = v;
-              }),
-            ),
+          LinkDropdown<int>(
+            key: ValueKey('least-$_capacity-$_minimum'),
+            label: 'Needs at least',
+            value: _minimum,
+            items: {for (var n = 1; n <= _capacity; n++) n: '$n'},
+            onChanged: (v) => setState(() {
+              _sizePicked = true;
+              _minimum = v;
+            }),
           ),
         ],
       ),
@@ -583,6 +578,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
       HcTextField(
         label: 'Title',
         controller: _title,
+        enabled: !_sending,
         maxLength: 60,
         textCapitalization: TextCapitalization.sentences,
       ),
@@ -593,6 +589,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
       HcTextField(
         label: 'What the class covers',
         controller: _description,
+        enabled: !_sending,
         maxLength: 600,
         maxLines: 5,
         textCapitalization: TextCapitalization.sentences,
@@ -609,6 +606,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
       HcTextField(
         label: 'What students need first',
         controller: _prerequisite,
+        enabled: !_sending,
         maxLength: 300,
         maxLines: 3,
         textCapitalization: TextCapitalization.sentences,

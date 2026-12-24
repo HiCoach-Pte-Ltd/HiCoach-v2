@@ -23,8 +23,8 @@ module Reschedules
   module ApplySeriesChange
     Result = Data.define(:skipped_dates, :declined_names)
 
-    # Returns Result(skipped_dates: [Date] (usual dates, earliest first), declined_names: [String]).
-    def self.call(request, now:)
+    # by: whoever accepted the change, or the staff who made it. Returns Result(skipped_dates: [Date] (usual dates, earliest first), declined_names: [String]).
+    def self.call(request, by:, now:)
       lesson = request.lesson
       series = lesson.recurring_series
       CoachLock.with(lesson.coach_profile) do
@@ -42,9 +42,9 @@ module Reschedules
         SeriesWeek.where(recurring_series: series, usual_starts_at: usual, status: "moved").destroy_all
         series.series_periods.create!(from_on: usual.to_date, until_on: request.until_on, offset_minutes: offset, reschedule_request: request)
         series.reload
-        lesson.move_to!(request.new_starts_at, request.new_ends_at) unless lesson.starts_at == request.new_starts_at && lesson.ends_at == request.new_ends_at
+        lesson.move_to!(request.new_starts_at, request.new_ends_at, by: by) unless lesson.starts_at == request.new_starts_at && lesson.ends_at == request.new_ends_at
 
-        skipped = apply_weeks(series, taken.weeks, choices, now)
+        skipped = apply_weeks(series, taken.weeks, choices, by, now)
         declined = ::Requests::DeclineCompeting.for_series(lesson.coach_profile, series.reload, except: [ series, request ], now: now,
                                                                                                usual_dates: usual.to_date..request.until_on)
         Result.new(skipped_dates: skipped, declined_names: declined)
@@ -69,7 +69,7 @@ module Reschedules
     end
 
     # Moves, moves on their own or skips each covered week; returns the usual dates skipped.
-    def self.apply_weeks(series, weeks, choices, now)
+    def self.apply_weeks(series, weeks, choices, by, now)
       occurrences = Series::Occurrences.new(series)
       lessons = occurrences.lessons_for(weeks)
       skipped = []
@@ -84,20 +84,20 @@ module Reschedules
         when "move"
           SeriesWeek.create!(recurring_series: series, usual_starts_at: week.usual_starts_at, status: "moved", reason: "coach_choice",
                              starts_at: choice.new_starts_at, ends_at: choice.new_ends_at, lesson: week_lesson)
-          move(week_lesson, choice.new_starts_at, choice.new_ends_at)
+          move(week_lesson, choice.new_starts_at, choice.new_ends_at, by)
         else
           now_week = occurrences.for_usual(week.usual_starts_at)
-          move(week_lesson, now_week.starts_at, now_week.ends_at)
+          move(week_lesson, now_week.starts_at, now_week.ends_at, by)
         end
       end
       skipped
     end
 
-    def self.move(lesson, starts_at, ends_at)
+    def self.move(lesson, starts_at, ends_at, by)
       return unless lesson
       return if lesson.starts_at == starts_at && lesson.ends_at == ends_at
 
-      lesson.move_to!(starts_at, ends_at)
+      lesson.move_to!(starts_at, ends_at, by: by)
     end
 
     private_class_method :choices_now, :apply_weeks, :move

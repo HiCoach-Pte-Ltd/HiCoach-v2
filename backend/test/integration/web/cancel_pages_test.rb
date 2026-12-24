@@ -61,7 +61,7 @@ class WebCancelPagesTest < ActionDispatch::IntegrationTest
       get "/home/lessons/#{today.id}/cancel", params: { scope: "all_later" }
     end
     assert_includes response.body, "Cancel every lesson from Sat 12 Dec?"
-    assert_includes response.body, "Your Saturday 11:00 am lessons with Daniel stop"
+    assert_includes response.body, "Chloe&#39;s Saturday 11:00 am lessons with Daniel stop"
     assert_includes response.body, "Sat 19 Dec, 11:00 am"
     assert_includes response.body, "Sat 2 Jan, 11:00 am"
     assert_includes response.body, "Cancel these 3 lessons"
@@ -109,12 +109,12 @@ class WebCancelPagesTest < ActionDispatch::IntegrationTest
       post "/home/lessons/#{today.id}/cancel", params: { scope: "this_lesson" }
       get "/home/lessons/#{today.id}"
       assert_includes response.body, "It was a late cancellation, so the lesson is charged."
-      assert_not_includes response.body, "gave back"
+      assert_not_includes response.body, "gave credit back"
       Waivers::Set.new(coach_profiles(:daniel), today, minutes: 30, now: Time.current).call
       get "/home/lessons/#{today.id}"
     end
     assert_includes response.body, "You cancelled this lesson on Sat 12 Dec. It was a late cancellation, so the lesson is charged. " \
-                                   "Daniel gave back 30 min of credit."
+                                   "Daniel gave credit back: 0.5 credits refunded, 0.5 left."
   end
 
   test "cancelling this and all future lessons ends the weekly lesson" do
@@ -128,6 +128,17 @@ class WebCancelPagesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "You cancelled this lesson on Sat 12 Dec. It was a late cancellation, so the lesson is charged."
   end
 
+  test "ending the weekly lesson from its last lesson made says it has stopped too" do
+    last = lessons(:chloe_jan_2)
+    at_sample_time do
+      sign_in_as_lisa
+      post "/home/lessons/#{last.id}/cancel", params: { scope: "all_later" }
+      follow_redirect!
+    end
+    assert_equal "cancelled", recurring_series(:chloe_saturdays).reload.status
+    assert_includes response.body, "The lesson is cancelled, and the weekly lesson has stopped. Daniel has been told."
+  end
+
   test "a lesson that can't be cancelled any more goes back to its page with the reason" do
     at_sample_time do
       sign_in_as_lisa
@@ -137,7 +148,7 @@ class WebCancelPagesTest < ActionDispatch::IntegrationTest
       post "/home/lessons/#{dec_19.id}/cancel", params: { scope: "this_lesson" }
       follow_redirect!
     end
-    assert_includes response.body, "That lesson can&#39;t be cancelled: it has started, or it isn&#39;t booked."
+    assert_includes response.body, "This lesson is already cancelled."
     assert_equal 1, Cancellation.where(lesson: dec_19).count
   end
 
@@ -235,7 +246,7 @@ class WebCancelPagesTest < ActionDispatch::IntegrationTest
       assert_includes response.body, "Every Thursday"
       assert_not_includes response.body, "Every Saturday"
       get "/home/lessons/#{dec_19.id}/cancel", params: { scope: "all_later" }
-      assert_includes response.body, "Your Thursday 7:00 pm lessons with Daniel stop"
+      assert_includes response.body, "Chloe&#39;s Thursday 7:00 pm lessons with Daniel stop"
     end
   end
 

@@ -7,23 +7,53 @@ module Chat
     # Long enough to open the connection with; a ticket is useless after.
     TICKET_LIFE = 1.minute
 
-    # What a signed-in login opens the live connection with. It carries the sign-in it was made in
-    # (Identity::Access.stamp).
-    def self.ticket_for(user) = verifier.generate([ user.id, Identity::Access.stamp(user) ], purpose: TICKET_PURPOSE, expires_in: TICKET_LIFE)
-
-    # The login a ticket was given to; nil for one that is made up or past its time, or whose account
-    # has been switched off since (Identity::Access), even if it is switched on again by now.
-    def self.user_for(ticket)
-      id, stamp = verifier.verified(ticket.to_s, purpose: TICKET_PURPOSE)
-      user = id && User.find_by(id: id)
-      user unless user.nil? || Identity::Access.refused?(user) || Identity::Access.stamp(user) != stamp
+    # What a signed-in login opens the live connection with. It carries the sign-in it was made in:
+    # sign_in is the app's (an AllowlistedJwt). hicoach.app's is a browser cookie the server keeps no
+    # row for, and has none.
+    def self.ticket_for(user, sign_in: nil)
+      verifier.generate([ user.id, sign_in&.id, *marks(user) ], purpose: TICKET_PURPOSE, expires_in: TICKET_LIFE)
     end
 
+    # What a ticket carries; nil for one that is made up or past its time.
+    def self.sign_in_of(ticket) = verifier.verified(ticket.to_s, purpose: TICKET_PURPOSE)
+
+    # The login of a ticket's sign-in, while that sign-in stands. nil once the app signed out or its 30
+    # days ran out, the password was changed, or the account was switched off, even if it is switched on
+    # again by now.
+    def self.user_in(sign_in)
+      id, app_sign_in_id, *marks = sign_in
+      user = id && User.find_by(id: id)
+      return if user.nil? || Identity::Access.refused?(user) || marks(user) != marks
+      return if app_sign_in_id && !user.allowlisted_jwts.where("exp > ?", Time.current).exists?(id: app_sign_in_id)
+
+      user
+    end
+
+    def self.user_for(ticket) = user_in(sign_in_of(ticket))
+
+    # These change when every sign-in of the login ends (Web::BaseController#current_user looks at the
+    # same two). The ticket can be read by whoever holds it, so the password's salt goes in as a digest.
+    def self.marks(user) = [ Identity::Access.stamp(user), Digest::SHA256.hexdigest(user.authenticatable_salt.to_s) ]
+
     def self.verifier = Rails.application.message_verifier("chat_live")
+    private_class_method :marks, :verifier
 
     # Closes every live connection a login has open, when its account is switched off or its password is
     # reset. The app is told not to connect again by itself: a new ticket would be refused.
-    def self.cut(user) = ActionCable.server.remote_connections.where(current_user: user).disconnect(reconnect: false)
+    def self.cut(user) = connections(user).disconnect(reconnect: false)
+
+    # One of a login's sign-ins ended by signing out. All its live connections are closed, as they are
+    # found by the login only; the sign-ins that still stand connect again in a few seconds, with a new
+    # ticket. Signing out stands whatever happens here: an app's connection left open ends at its next
+    # check (ApplicationCable::Connection#close_if_signed_out), a page's when the page is left.
+    def self.signed_out(user)
+      connections(user).disconnect(reconnect: true)
+    rescue StandardError => e
+      Rails.error.report(e, handled: true)
+    end
+
+    def self.connections(user) = ActionCable.server.remote_connections.where(current_user: user)
+    private_class_method :connections
 
     # Its coach, or the person the coach chats with.
     def self.listener?(user, conversation)

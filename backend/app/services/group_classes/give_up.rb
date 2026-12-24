@@ -9,8 +9,9 @@ module GroupClasses
   module GiveUp
     # free: never charged. whole: the weekly class the student started, when they cancel all of it: every
     # week still to come is cancelled, those they have no place in too.
-    def self.call(places, now:, free: false, whole: nil)
-      places.each { LateCancel.give_up(_1, now: now, free: free) }
+    # by: as LateCancel.give_up has it.
+    def self.call(places, now:, free: false, whole: nil, by: nil)
+      places.each { LateCancel.give_up(_1, now: now, free: free, by: by) }
       if whole
         whole.update!(status: "cancelled")
         return cancel(whole.group_classes.where(status: "open").where("starts_at > ?", now).to_a, places, now, every_week: true)

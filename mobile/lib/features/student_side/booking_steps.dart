@@ -93,7 +93,7 @@ class BookingSentCard extends StatelessWidget {
     final still = MediaQuery.disableAnimationsOf(context);
     return Semantics(
       container: true,
-      liveRegion: true,
+      explicitChildNodes: true,
       child: Container(
         key: const ValueKey('booking-sent'),
         padding: const EdgeInsets.fromLTRB(
@@ -131,18 +131,23 @@ class BookingSentCard extends StatelessWidget {
                 child: Icon(Symbols.check_rounded, size: 44, color: c.ink),
               ),
             ),
+            // Said as they appear, the title alone as the heading.
             Semantics(
               header: true,
+              liveRegion: true,
               child: Text(
                 sent.title,
                 textAlign: TextAlign.center,
                 style: HiCoachText.title2.copyWith(color: c.ink),
               ),
             ),
-            Text(
-              sent.line,
-              textAlign: TextAlign.center,
-              style: HiCoachText.bodyText.copyWith(color: c.ink),
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                sent.line,
+                textAlign: TextAlign.center,
+                style: HiCoachText.bodyText.copyWith(color: c.ink),
+              ),
             ),
           ],
         ),

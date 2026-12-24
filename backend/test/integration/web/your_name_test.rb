@@ -23,6 +23,31 @@ class WebYourNameTest < ActionDispatch::IntegrationTest
     assert_select "h1", "Your WhatsApp number"
   end
 
+  test "their coaches see the name typed, on the page and in the app; their child keeps hers" do
+    own = Learner.create!(user: users(:lisa), name: "lisa.moh")
+    CoachStudent.create!(coach_profile: coach_profiles(:daniel), payer: users(:lisa), learner: own, joined_on: Date.new(2026, 9, 1))
+    student = -> { get "/api/v1/coach/students", headers: auth(:daniel); response.parsed_body.to_json }
+    assert_includes student.call, "lisa.moh"
+
+    post "/account/name", params: { name: "Lisa Moh", return_to: "/home" }
+    said = student.call
+    assert_includes said, "Lisa Moh"
+    assert_not_includes said, "lisa.moh"
+    assert_equal [ "Lisa Moh", "Chloe" ], [ own.reload.name, learners(:chloe).reload.name ]
+
+    patch "/api/v1/me", params: { name: "Lisa M" }, headers: auth(:lisa), as: :json
+    assert_equal "Lisa M", own.reload.name
+  end
+
+  test "invisible marks that turn text around are taken out of a name, on the page and in the app; Arabic stays" do
+    post "/account/name", params: { name: "\u202EnaT\u2067 Lisa", return_to: "/home" }
+    assert_equal "naT Lisa", users(:lisa).reload.name
+
+    patch "/api/v1/me", params: { name: "\u2066دانيال\u202B Tan" }, headers: auth(:lisa), as: :json
+    assert_response :ok
+    assert_equal "دانيال Tan", users(:lisa).reload.name
+  end
+
   test "an empty or too long name is refused with the reason, and the typed text stays" do
     [ "   ", "x" * (User::NAME_MAX + 1) ].each do |typed|
       post "/account/name", params: { name: typed, return_to: "/home" }

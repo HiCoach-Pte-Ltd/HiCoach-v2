@@ -33,8 +33,9 @@ module Api
           return unless (learners = find_learners)
 
           set = ::StudentHolidays::Set.new(current_user, learners: learners, **dates, now: Time.current)
-          set.call
-          answer(::Student::HolidaysPage.set_notice(set.plan), :created)
+          again = nil
+          once(done: -> { again = sent_again.holiday(learners, **dates, now: Time.current) }) { set.call }
+          answer(::Student::HolidaysPage.set_notice(again || set.plan), :created)
         end
 
         # GET /api/v1/student/holidays/:id/change_preview: removing it, or, with starts_on and ends_on,
@@ -54,7 +55,8 @@ module Api
         private
 
         def make_change(new_dates)
-          change = ::StudentHolidays::Change.new(@holiday, by: current_user, now: Time.current, dates: new_dates).call
+          change = ::StudentHolidays::Change.new(@holiday, by: current_user, now: Time.current, dates: new_dates,
+                                                                seen: seen_dates).call
           answer(::Student::HolidaysPage.changed_notice(change))
         rescue ActiveRecord::RecordNotFound => e
           # Removed by another request after it was found here (the same remove sent twice at once).
@@ -83,7 +85,7 @@ module Api
           holiday_not_found unless @holiday
         end
 
-        def holiday_not_found = render_error(:not_found, "not_found", Copy.refusal("holiday_not_found"))
+        def holiday_not_found = render_error(:not_found, "not_found", Copy.refusal("holiday_gone"))
 
         def screen = ::Student::App::HolidaysScreen.new(current_user, now: Time.current)
 

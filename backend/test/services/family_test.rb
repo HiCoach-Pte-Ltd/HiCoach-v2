@@ -31,12 +31,39 @@ class FamilyTest < ActiveSupport::TestCase
     assert Family.member?(tom, dec_19)
     assert_not Family.member?(tom, lessons(:alex_next_sunday))
     assert_not Family.member?(users(:alex), dec_19)
+    # Alex has a login of his own, so his lessons are his alone.
+    GuardianLink.create!(parent: tom, learner: learners(:alex))
+    assert_not Family.member?(tom, lessons(:alex_next_sunday))
     assert_equal [ lisa, nil ], [ Family.payer_for(tom, dec_19), Family.payer_for(lisa, dec_19) ]
 
     # A lesson Tom pays for is Lisa's to see as well.
     dec_19.update!(payer: tom)
     assert_includes Family.lessons(lisa), dec_19
     assert_equal tom, Family.payer_for(lisa, dec_19)
+  end
+
+  test "the parent who pays is told what a late cancellation by the other parent costs them, and why" do
+    cost = -> { told.order(:created_at).last.data["cost_line"] }
+    dec_19.update!(rate_cents: 8000, reserved_credit_minutes: 0)
+    Lessons::CancelByStudent.new(tom, dec_19, scope: "this_lesson", now: now).call
+    assert_nil cost.call, "a week before, it is free"
+
+    today.update!(rate_cents: 8000, reserved_credit_minutes: 0)
+    Lessons::CancelByStudent.new(tom, today, scope: "this_lesson", now: now, note: "Fever").call
+    assert_equal "It was less than 24 hours before the lesson, so you pay S$80 and get no credit.", cost.call
+    assert_not told.order(:created_at).last.data.key?("note"), "what Tom wrote is for the coach"
+    assert_match(/\ATom cancelled Chloe's lesson on Sat 12 Dec, 11:00 am. It was less than 24 hours before the lesson, so you pay S\$80 and get no credit.\z/,
+                 Push::Words.for(told.order(:created_at).last).body)
+    assert_not Notification.find_by!(user: daniel, kind: "lesson_cancelled_by_student", lesson: today).data.key?("cost_line")
+  end
+
+  test "two late lessons cancelled at once are named one by one: what is charged, and what a promo code paid for in full" do
+    code = PromoCode.create!(code: "FREE2", coach_profile: coach, percent_off: 100)
+    today.update!(rate_cents: 8000, reserved_credit_minutes: 0)
+    dec_19.update!(starts_at: t("2026-12-13 08:00"), ends_at: t("2026-12-13 09:00"), rate_cents: 8000, reserved_credit_minutes: 0, promo_code: code)
+    Lessons::CancelByStudent.new(tom, today, scope: "all_later", now: now).call
+    assert_equal "Tom cancelled Chloe's weekly lessons from Sat 12 Dec on. The lesson on Sat 12 Dec is a late cancellation, so it is charged. " \
+                 "The lesson on Sun 13 Dec is a late cancellation. FREE2 took off the whole price, so nothing is charged.", Push::Words.for(told.sole).body
   end
 
   test "a parent who is removed sees Chloe's lessons no more" do
@@ -47,12 +74,72 @@ class FamilyTest < ActiveSupport::TestCase
     assert_equal "confirmed", dec_19.reload.status
   end
 
+  # Tom has a lesson of his own for Chloe on Sun 20 Dec, so he stays on Daniel's Students list. Lisa removes him.
+  def tom_removed_with_a_lesson
+    sunday = create_confirmed(learner: :chloe, starts_at: t("2026-12-20 09:00"), ends_at: t("2026-12-20 10:00"), payer: tom)
+    CoachStudent.create!(coach_profile: coach, payer: tom, learner: chloe, joined_on: Date.new(2026, 12, 1))
+    ParentLinks.remove(lisa, chloe, tom.id)
+    sunday
+  end
+
+  test "a removed parent hears of their own lessons only: a no-show, a disagreement, a coach's holiday" do
+    sunday = tom_removed_with_a_lesson
+    [ today, sunday ].each do |lesson|
+      at = lesson.starts_at + 10.minutes
+      NoShows::Report.new(lesson.payer, lesson, now: at).call
+      NoShows::Answer.new(lesson, by: daniel, agree: false, now: at).call
+    end
+    heard = Notification.where(kind: "no_show_declined").map { [ _1.user, _1.lesson ] }
+    assert_equal [ [ lisa, today ], [ lisa, sunday ], [ tom, sunday ] ].to_set, heard.to_set
+    assert_equal [ [ lisa ], [ lisa, tom ].to_set ], [ StudentHolidays.told_of(today), StudentHolidays.told_of(sunday).to_set ]
+  end
+
+  test "a coach's holiday tells a removed parent who still pays only of what is theirs" do
+    tom_removed_with_a_lesson
+    plan = StudentHolidays::Set.new(daniel, learners: [ chloe ], starts_on: Date.new(2026, 12, 19), ends_on: Date.new(2026, 12, 20), now: now, coach: coach)
+    holiday = plan.call.sole
+    dates = Notification.where(kind: "student_holiday_set").to_h { |n| [ n.user, n.data["lessons"].map { _1["starts_at"].first(10) } ] }
+    assert_equal({ lisa => %w[2026-12-19 2026-12-20], tom => %w[2026-12-20] }, dates)
+
+    # Taking it away brings back Lisa's Saturday: nothing of Tom's.
+    change = StudentHolidays::Change.new(holiday, by: daniel, now: now)
+    change.call
+    assert_equal [ lisa ], Notification.where(kind: "student_holiday_removed").map(&:user)
+    assert_match "Lisa has been told.", Coach::StudentHolidayChangeReview.changed_notice(change)
+  end
+
+  test "Tom asked to move Lisa's lesson and is then removed: only Lisa hears Daniel's answer" do
+    request = ask(tom, t("2026-12-13 09:00"))
+    ParentLinks.remove(lisa, chloe, tom.id)
+    answer(request, by: daniel, accept: true)
+    assert_equal [ lisa ], Notification.where(kind: "reschedule_accepted").map(&:user)
+  end
+
+  test "a class tells a removed parent nothing of the place Chloe has in it" do
+    tom_removed_with_a_lesson
+    params = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang Tennis Centre", capacity: 4,
+               min_students: 1, rates: [ { students: 1, hourly_rate_cents: 10_000 }, { students: 2, hourly_rate_cents: 6000 },
+                                         { students: 3, hourly_rate_cents: 5000 }, { students: 4, hourly_rate_cents: 5500 } ] }
+    group_class = GroupClasses::Create.new(coach, ActionController::Parameters.new(params), now: now).call
+    GroupClasses::Join.new(group_class, lisa, now: now, child_names: [ "Chloe" ]).call
+    assert_equal [ { name: "Chloe", in: true } ], GroupClasses::Page.new(group_class, lisa, now: now).children(GroupClasses::Join)
+    assert_empty GroupClasses::Page.new(group_class, tom, now: now).children(GroupClasses::Join)
+
+    # Nor does Daniel's answer to Lisa's report about that place.
+    place = group_class.places.confirmed.sole
+    at = group_class.starts_at + 10.minutes
+    NoShows::Report.new(lisa, place, now: at).call
+    NoShows::Answer.new(place, by: daniel, agree: false, now: at).call
+    assert_equal [ lisa ], Notification.where("kind LIKE '%no_show_declined'").map(&:user)
+  end
+
   test "Tom cancels today's lesson late: it is charged to Lisa, who pays, and she is told" do
     Lessons::CancelByStudent.new(tom, today, scope: "this_lesson", now: now).call
     cancellation = today.reload.cancellation
     assert_equal [ "cancelled", lisa, tom, "student", true ],
                  [ today.status, today.payer, cancellation.cancelled_by, cancellation.reason, cancellation.charged? ]
     assert Notification.exists?(user: daniel, kind: "lesson_cancelled_by_student", lesson: today)
+    assert_equal "Tom", Coach::LessonDetails.new(coach, today, now: now).call.dig(:cancellation, :cancelled_by_name), "the coach reads who cancelled"
     note = told.sole
     assert_equal today, note.lesson
     assert_equal [ "cancelled", "Tom Lee", "Chloe", "2026-12-12T11:00:00+08:00", "this_lesson", [ true ] ],
@@ -75,6 +162,7 @@ class FamilyTest < ActiveSupport::TestCase
     request = ask(tom, t("2026-12-13 09:00"))
     assert_equal [ tom, "waiting" ], [ request.requested_by, request.status ]
     assert Notification.exists?(user: daniel, kind: "reschedule_requested", lesson: dec_19)
+    assert_equal "Tom", Coach::LessonDetails.new(coach, dec_19, now: now).call.dig(:reschedule, :requested_by_name), "the coach reads who asked"
     assert_equal [ "asked_to_move", "Tom Lee", "Chloe", "2026-12-19T11:00:00+08:00", "2026-12-13T09:00:00+08:00" ],
                  told.sole.data.values_at("change", "parent_name", "learner_name", "starts_at", "new_starts_at")
 
@@ -82,6 +170,7 @@ class FamilyTest < ActiveSupport::TestCase
 
     answer(request, by: daniel, accept: true)
     assert_equal t("2026-12-13 09:00"), dec_19.reload.starts_at
+    assert_equal daniel, LessonEvent.for(dec_19).find_by!(kind: "moved").user, "the history says who said yes"
     assert_equal [ lisa, tom ].sort_by(&:id), Notification.where(kind: "reschedule_accepted", lesson: dec_19).map(&:user).sort_by(&:id)
     assert_equal 1, told.count
   end
@@ -92,12 +181,29 @@ class FamilyTest < ActiveSupport::TestCase
     assert_equal t("2026-12-19 11:00"), dec_19.reload.starts_at
   end
 
+  test "the time Tom asked for goes to someone else: both parents hear it, and the lesson stays" do
+    request = ask(tom, t("2026-12-13 09:00"))
+    booking = create_request(learner: :marcus, starts_at: t("2026-12-13 09:00"), ends_at: t("2026-12-13 10:00"))
+    Requests::AcceptBooking.new(coach, booking, now: now).call
+    assert_equal [ "declined", t("2026-12-19 11:00") ], [ request.reload.status, dec_19.reload.starts_at ]
+    assert_equal [ lisa, tom ].sort_by(&:id), Notification.where(kind: "time_taken", lesson: dec_19).map(&:user).sort_by(&:id)
+  end
+
+  test "both parents hear what Daniel says to a weather report, whoever made it" do
+    { "weather_report_accepted" => [ today, true ], "weather_report_declined" => [ dec_19, false ] }.each do |kind, (lesson, agree)|
+      Weather::StudentReport.new(tom, lesson, stopped_at: nil, now: lesson.starts_at - 1.hour).call
+      Weather::AnswerStudentReport.new(lesson, agree: agree, now: lesson.starts_at - 50.minutes, by: daniel).call
+      assert_equal [ lisa, tom ].sort_by(&:id), Notification.where(kind: kind, lesson: lesson).map(&:user).sort_by(&:id)
+    end
+  end
+
   test "Tom answers Daniel's request to move a lesson, and Lisa is told" do
     request = propose(t("2026-12-13 09:00"))
     assert_equal request, Student::RequestCard.for(today, tom, now: now).request
     assert_nil Student::RequestCard.for(today, users(:alex), now: now)
     answer(request, by: tom, accept: true)
     assert_equal [ "accepted", tom ], [ request.reload.status, request.answered_by ]
+    assert_equal "Tom", Coach::LessonDetails.new(coach, today.reload, now: now).call.dig(:reschedule, :answered_by_name)
     assert_equal t("2026-12-13 09:00"), today.reload.starts_at
     assert Notification.exists?(user: daniel, kind: "reschedule_accepted", lesson: today)
     assert_equal [ "accepted_move", "Tom Lee", "2026-12-13T09:00:00+08:00" ], told.sole.data.values_at("change", "parent_name", "new_starts_at")

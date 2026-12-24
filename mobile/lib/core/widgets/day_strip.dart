@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../layout/wide_layout.dart';
 import 'pressable.dart';
 import 'status_chip.dart' show HcDashedBorderPainter;
 import 'whole_text.dart';
@@ -14,6 +15,7 @@ class HcDayStripDay {
     required this.date,
     required this.label,
     this.off = false,
+    this.offWord = 'Day off',
     this.today = false,
   });
 
@@ -26,8 +28,11 @@ class HcDayStripDay {
   /// The full date for screen readers, "Sun 13 Dec".
   final String label;
 
-  /// A day off: says "Day off" and can't be picked.
+  /// A day off: says [offWord] and can't be picked.
   final bool off;
+
+  /// "Day off", or "Holiday".
+  final String offWord;
 
   /// Ringed in Ink when it is not the chosen day.
   final bool today;
@@ -92,8 +97,12 @@ class _Day extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final radius = BorderRadius.circular(HiCoachShape.radiusMd);
-    final spoken = [day.label, if (day.today) 'today', if (day.off) 'day off'];
-    return Semantics(
+    final spoken = [
+      day.label,
+      if (day.today) 'today',
+      if (day.off) day.offWord.toLowerCase(),
+    ];
+    return HcTapSemantics(
       button: true,
       selected: selected,
       enabled: !day.off,
@@ -101,6 +110,7 @@ class _Day extends StatelessWidget {
       excludeSemantics: true,
       onTap: onTap,
       child: HcPressable(
+        radius: radius,
         onTap: onTap,
         builder: (context, pressed) {
           final fill = day.off
@@ -118,10 +128,14 @@ class _Day extends StatelessWidget {
               ? c.emerald500
               : day.today
               ? c.ink
-              : c.paper;
+              : c.grey;
           final picked = selected && !pressed && !day.off;
           final dayStyle = HiCoachText.caption.copyWith(
             color: picked ? c.ink : c.grey,
+          );
+          final offStyle = HiCoachText.caption.copyWith(
+            color: c.grey,
+            fontWeight: FontWeight.w600,
           );
           return CustomPaint(
             foregroundPainter: day.off
@@ -152,14 +166,21 @@ class _Day extends StatelessWidget {
                     ),
                     alignment: Alignment.center,
                   ),
+                  // Clear of the edge on one line; with large text "Day off"
+                  // takes two, each word whole.
                   if (day.off)
-                    Text(
-                      'Day off',
-                      textAlign: TextAlign.center,
-                      style: HiCoachText.caption.copyWith(
-                        color: c.grey,
-                        fontWeight: FontWeight.w600,
-                      ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 3),
+                      child: HcLayout.largeTextOf(context)
+                          ? DefaultTextStyle.merge(
+                              textAlign: TextAlign.center,
+                              child: HcWholeWords(day.offWord, style: offStyle),
+                            )
+                          : HcWholeText(
+                              day.offWord,
+                              style: offStyle,
+                              alignment: Alignment.center,
+                            ),
                     ),
                 ],
               ),

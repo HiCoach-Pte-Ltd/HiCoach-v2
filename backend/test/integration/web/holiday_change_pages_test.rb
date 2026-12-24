@@ -82,13 +82,32 @@ class WebHolidayChangePagesTest < ActionDispatch::IntegrationTest
       assert_redirected_to PATH
       follow_redirect!
       assert_includes response.body, "The holiday is removed. 3 weekly lessons are back on. Daniel has been told."
-      assert_includes response.body, "No holidays set."
+      assert_includes response.body, "No holidays set"
       assert_equal 0, StudentHoliday.count
       assert_equal %w[confirmed confirmed], [ dec_19.reload.status, jan_2.reload.status ]
       assert Notification.exists?(user: users(:daniel), kind: "student_holiday_removed")
 
       get "/home/lessons/#{dec_19.id}"
       assert_not_includes response.body, "This lesson was cancelled"
+    end
+  end
+
+  test "a question left open while the other parent changes the dates does nothing, and says the dates there are now" do
+    with_holiday do |holiday|
+      get "#{PATH}/#{holiday.id}/remove"
+      seen = css_select("input[name^=seen_]").to_h { [ _1["name"], _1["value"] ] }
+      assert_equal({ "seen_starts_on" => "2026-12-19", "seen_ends_on" => "2027-01-09" }, seen)
+      StudentHolidays::Change.new(holiday, by: users(:lisa), now: Time.current, dates: [ Date.new(2026, 12, 19), Date.new(2026, 12, 26) ]).call
+
+      assert_no_changes -> { [ holiday.reload.ends_on, dec_19.reload.status, jan_2.reload.status ] } do
+        post "#{PATH}/#{holiday.id}/remove", params: seen
+        post "#{PATH}/#{holiday.id}/change", params: { starts_on: "2026-12-20", ends_on: "2026-12-21", **seen }
+      end
+      follow_redirect!
+      assert_includes response.body, "Nothing was done: somebody changed this, after you opened it. The dates now: Sat 19 – Sat 26 Dec."
+
+      post "#{PATH}/#{holiday.id}/remove", params: { seen_starts_on: "2026-12-19", seen_ends_on: "2026-12-26" }
+      assert_not StudentHoliday.exists?(holiday.id)
     end
   end
 
@@ -171,12 +190,19 @@ class WebHolidayChangePagesTest < ActionDispatch::IntegrationTest
       post "/auth/password", params: { email: alex.email, password: "correct-horse", return_to: PATH }
       get "#{PATH}/#{holiday.id}/remove"
       assert_response :not_found
-      post "#{PATH}/#{holiday.id}/remove"
-      assert_response :not_found
+      # Removing it leads to the list, in the same words for one that never was.
+      [ holiday.id, "no-such-holiday" ].each do |id|
+        post "#{PATH}/#{id}/remove"
+        assert_redirected_to PATH
+        follow_redirect!
+        assert_select ".web-notice", "That holiday isn't on your list any more."
+      end
       post "#{PATH}/#{holiday.id}/change", params: { starts_on: "2026-12-19", ends_on: "2026-12-20" }
       assert_response :not_found
       get "#{PATH}/no-such-holiday/remove"
       assert_response :not_found
+      assert_select "h1", "This holiday isn't on your list any more"
+      assert_select "a.web-button[href='#{PATH}']", text: "Your holidays"
     end
     assert_equal [ Date.new(2026, 12, 19), Date.new(2027, 1, 9) ], [ holiday.reload.starts_on, holiday.ends_on ]
   end

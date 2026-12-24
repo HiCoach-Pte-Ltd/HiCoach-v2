@@ -60,7 +60,7 @@ class LessonPayment {
   final int creditMinutes;
   final int cardCents;
 
-  /// Ready-made by the backend ("1 h of credit reserved from Lisa's package").
+  /// Ready-made by the backend ("1 h of Lisa's credit reserved").
   final String? line;
 
   /// What is happening on the card when there is more to say than [line]
@@ -117,6 +117,7 @@ class LessonNotes {
     required this.fromStudent,
     this.privateFrom,
     this.forStudentFrom,
+    this.forStudentHidden = false,
   });
 
   /// Only the coach sees it.
@@ -134,8 +135,11 @@ class LessonNotes {
   /// The same for [forStudent].
   final String? forStudentFrom;
 
-  // The two "from" days are read only when sent, so a response from before
-  // they existed still loads.
+  /// Whether the student's page leaves that previous note out.
+  final bool forStudentHidden;
+
+  // The two "from" days and forStudentHidden are read only when sent, so a
+  // response from before they existed still loads.
   factory LessonNotes.fromJson(Map<String, dynamic> json) => LessonNotes(
     private: jsonOptString(json, 'private'),
     forStudent: jsonOptString(json, 'for_student'),
@@ -146,6 +150,9 @@ class LessonNotes {
     forStudentFrom: json.containsKey('for_student_from')
         ? jsonOptString(json, 'for_student_from')
         : null,
+    forStudentHidden:
+        json.containsKey('for_student_hidden') &&
+        jsonBool(json, 'for_student_hidden'),
   );
 }
 
@@ -170,7 +177,7 @@ class UntilChoice {
 
 /// A week of the series the coach can skip.
 class SkipChoice {
-  const SkipChoice({required this.date, required this.label});
+  const SkipChoice({required this.date, required this.label, this.penaltyLine});
 
   /// The week's usual date (midnight UTC of the Singapore date).
   final DateTime date;
@@ -178,9 +185,16 @@ class SkipChoice {
   /// "Sat 19 Dec".
   final String label;
 
+  /// What skipping it does to the coach's penalty points, or null. An older
+  /// backend doesn't send it.
+  final String? penaltyLine;
+
   factory SkipChoice.fromJson(Map<String, dynamic> json) => SkipChoice(
     date: jsonDate(json, 'date'),
     label: jsonString(json, 'label'),
+    penaltyLine: json.containsKey('penalty_line')
+        ? jsonOptString(json, 'penalty_line')
+        : null,
   );
 }
 
@@ -279,6 +293,7 @@ class RescheduleInfo {
   const RescheduleInfo({
     required this.id,
     required this.requestedBy,
+    this.requestedByName,
     required this.newStartsAt,
     required this.newEndsAt,
     required this.scope,
@@ -286,12 +301,17 @@ class RescheduleInfo {
     required this.skippedDates,
     required this.status,
     required this.answeredAt,
+    this.answeredByName,
     required this.lines,
     this.times,
   });
 
   final String id;
   final RescheduleBy requestedBy;
+
+  /// The first name of whoever asked: either parent, for a child's lesson.
+  /// Null from a backend from before it.
+  final String? requestedByName;
   final DateTime newStartsAt;
   final DateTime newEndsAt;
   final RescheduleScope scope;
@@ -301,6 +321,9 @@ class RescheduleInfo {
   final List<DateTime> skippedDates;
   final RescheduleStatus status;
   final DateTime? answeredAt;
+
+  /// The first name of whoever answered, as [requestedByName].
+  final String? answeredByName;
 
   /// What the request covers and what happens next, written by the backend.
   final List<String> lines;
@@ -312,6 +335,9 @@ class RescheduleInfo {
   factory RescheduleInfo.fromJson(Map<String, dynamic> json) => RescheduleInfo(
     id: jsonString(json, 'id'),
     requestedBy: RescheduleBy.fromWire(jsonString(json, 'requested_by')),
+    requestedByName: json.containsKey('requested_by_name')
+        ? jsonOptString(json, 'requested_by_name')
+        : null,
     newStartsAt: jsonInstant(json, 'new_starts_at'),
     newEndsAt: jsonInstant(json, 'new_ends_at'),
     scope: RescheduleScope.fromWire(jsonString(json, 'scope')),
@@ -322,6 +348,9 @@ class RescheduleInfo {
     ],
     status: RescheduleStatus.fromWire(jsonString(json, 'status')),
     answeredAt: jsonOptInstant(json, 'answered_at'),
+    answeredByName: json.containsKey('answered_by_name')
+        ? jsonOptString(json, 'answered_by_name')
+        : null,
     lines: jsonStrings(json, 'lines'),
     times: switch (json['times']) {
       null => null,
@@ -425,6 +454,7 @@ class CancellationInfo {
     this.detailLabel,
     required this.cancelledAt,
     required this.cancelledBy,
+    this.cancelledByName,
     this.reasonLine,
     required this.insideWindow,
     required this.windowHours,
@@ -448,6 +478,10 @@ class CancellationInfo {
 
   /// `student`, `coach`, or null when nobody did.
   final String? cancelledBy;
+
+  /// The first name of whoever cancelled: either parent, for a child's lesson.
+  /// Null when nobody did, and from a backend from before it.
+  final String? cancelledByName;
 
   /// When the coach cancelled because the student asked or for their own
   /// reason: whose cancellation it counts as ("Lisa asked to cancel: Feeling
@@ -473,6 +507,9 @@ class CancellationInfo {
       detailLabel: jsonOptString(json, 'detail_label'),
       cancelledAt: jsonInstant(json, 'cancelled_at'),
       cancelledBy: jsonOptString(json, 'cancelled_by'),
+      cancelledByName: json.containsKey('cancelled_by_name')
+          ? jsonOptString(json, 'cancelled_by_name')
+          : null,
       reasonLine: jsonOptString(json, 'reason_line'),
       insideWindow: jsonBool(json, 'inside_window'),
       windowHours: jsonInt(json, 'window_hours'),
@@ -577,7 +614,7 @@ class RefundInfo {
 
   final int? waivedMinutes;
 
-  /// "Given back Sat 12 Dec: Marcus gets 30 min of credit."
+  /// "Given back Sat 12 Dec: 0.5 credits refunded to Marcus."
   final String? waivedLine;
   final WaiverInfo? waiver;
 
@@ -743,6 +780,7 @@ class LessonDetails {
     this.surcharge,
     required this.notes,
     required this.originalStartsAt,
+    this.makeUpLine,
     required this.series,
     required this.reschedule,
     required this.cancellation,
@@ -783,6 +821,11 @@ class LessonDetails {
 
   /// Where the lesson was first booked, when it has moved.
   final DateTime? originalStartsAt;
+
+  /// Which skipped lesson this one is in place of ("Instead of Chloe's Sat 26
+  /// Dec lesson, which was skipped."). Null for any other lesson, and from a
+  /// server from before 23 Dec 2026.
+  final String? makeUpLine;
   final LessonSeriesInfo? series;
   final RescheduleInfo? reschedule;
   final CancellationInfo? cancellation;
@@ -896,6 +939,9 @@ class LessonDetails {
       surcharge: surcharge == null ? null : LessonSurcharge.fromJson(surcharge),
       notes: LessonNotes.fromJson(jsonMap(json, 'notes')),
       originalStartsAt: jsonOptInstant(json, 'original_starts_at'),
+      makeUpLine: json.containsKey('make_up_line')
+          ? jsonOptString(json, 'make_up_line')
+          : null,
       series: series == null ? null : LessonSeriesInfo.fromJson(series),
       reschedule: reschedule == null
           ? null

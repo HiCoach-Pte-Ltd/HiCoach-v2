@@ -15,9 +15,10 @@ module Student
 
       # A confirmed lesson, or a place in a group class.
       def booked(record)
-        return lesson(record, line: ("Stopped by weather." if record.weather_report)) if record.is_a?(Lesson)
+        line = "Stopped by weather." if Agenda.stopped?(record)
+        return lesson(record, line: line) if record.is_a?(Lesson)
 
-        group_class(record.group_class, record.learner, state: "booked")
+        group_class(record.group_class, record.learner, state: "booked", line: line)
       end
 
       # "Daniel disagrees. Send your side."
@@ -30,6 +31,11 @@ module Student
         first = link.first_lesson
         lesson(first, state: "waiting_for_you", line: "Accept this #{'weekly ' if link.recurring_series_id}lesson?")
           .merge(kind: "lesson_link", id: link.display_code, **web_path("/l/#{link.display_code}"))
+      end
+
+      # The same, sent to the child's other parent: "Waiting for Lisa".
+      def other_parents_link(link)
+        link(link).merge(state: "waiting_for_coach", line: nil, status: "Waiting for #{Copy.first_name(link.first_lesson.payer.name)}")
       end
 
       # The coach asks to move it: "Move to Mon 14 Dec, 5:00 pm?"
@@ -47,10 +53,19 @@ module Student
         record = request.record
         return lesson(record, state: "waiting_for_coach", line: request_line(record, request.series)) if record.is_a?(Lesson)
 
-        card(kind: "weekly_request", id: record.id, state: "waiting_for_coach", starts_at: request.starts_at,
-             length: Copy.duration(record.duration_minutes), title: Words.lesson(record), learner: record.learner,
-             coach: Words.coach(record), place: record.location_name, line: every(request.starts_at),
-             path: "/home/requests/#{record.id}")
+        weekly(record, request.starts_at, state: "waiting_for_coach", line: every(request.starts_at))
+      end
+
+      # Something asked for that wasn't booked, and why (Agenda#not_booked). Its page has "Pick another time".
+      def not_booked(notice, record)
+        line = case notice.kind
+        when "time_taken" then record.is_a?(Lesson) ? Payments::TakenEarly.said(LessonPage::TAKEN_LINE, record) : LessonPage::TAKEN_LINE
+        when "request_expired" then "#{Words.coach(record)} didn't answer in time."
+        else "#{Words.coach(record)} couldn't take this time."
+        end
+        return lesson(record, state: "not_booked", line: line) if record.is_a?(Lesson)
+
+        weekly(record, record.first_starts_at, state: "not_booked", line: line)
       end
 
       # A week with no lesson that another time can be picked for (SkippedWeeks::Week). In the app, api_path is
@@ -62,24 +77,33 @@ module Student
           .merge(@web ? {} : { api_path: "/api/v1/student/skipped_weeks/#{week.id}" })
       end
 
-      # A place in line for a full class (Agenda::Wait).
+      # A place in line for a full class (Agenda::Wait), or one with a place to take now, as the class's page says.
       def wait(wait)
-        group_class(wait.group_class, wait.record.learner, state: "waiting_list", line: "Full. You're on the waiting list.",
+        free = GroupClasses::Page.new(wait.group_class, @user, now: @now).place_free_for?(wait.record)
+        who = wait.record.learner.user_id == @user.id ? "You're" : "#{Copy.first_name(wait.record.learner.name)} is"
+        group_class(wait.group_class, wait.record.learner, state: "waiting_list",
+                    line: free ? "There's a place now. Open the class to take it." : "Full. #{who} on the waiting list.",
                     path: "/g/#{wait.group_class.shared_code}")
       end
 
       private
 
+      def weekly(series, starts_at, state:, line:)
+        card(kind: "weekly_request", id: series.id, state: state, starts_at: starts_at,
+             length: Copy.duration(series.duration_minutes), title: Words.lesson(series), learner: series.learner,
+             coach: Words.coach(series), place: Places.line(series), line: line, path: "/home/requests/#{series.id}")
+      end
+
       def lesson(record, state: "booked", line: nil)
         card(kind: "lesson", id: record.id, state: state, starts_at: record.starts_at,
              length: Copy.duration(record.duration_minutes), title: Words.lesson(record), learner: record.learner,
-             coach: Words.coach(record), place: record.location_name, line: line, path: "/home/lessons/#{record.id}")
+             coach: Words.coach(record), place: Places.line(record), line: line, path: "/home/lessons/#{record.id}")
       end
 
       def group_class(record, learner, state:, line: nil, path: nil)
         card(kind: "group_class", id: record.id, state: state, starts_at: record.starts_at,
              length: Copy.duration(record.duration_minutes), title: Words.group_class(record), learner: learner,
-             coach: Words.coach(record), place: record.location_name, line: line,
+             coach: Words.coach(record), place: state == "waiting_list" ? record.location_name : Places.line(record), line: line,
              path: path || (::Student::Home.class_path(record, every_week.include?([ record.group_class_series_id, learner.id ])) if @web))
       end
 
@@ -100,7 +124,7 @@ module Student
         others = lesson.times.size - 1
         [ (every(lesson.starts_at) if series),
           ("#{others} other #{'time'.pluralize(others)} offered." if others.positive?),
-          ("Instead of #{Copy.day(lesson.make_up_usual_starts_at)}." if lesson.make_up?) ].compact.join(" ").presence
+          ("Instead of #{Copy.day(SkippedWeeks.made_up_starts_at(lesson))}." if lesson.make_up?) ].compact.join(" ").presence
       end
 
       def every(starts_at) = "Every #{starts_at.in_time_zone.strftime('%A')}."

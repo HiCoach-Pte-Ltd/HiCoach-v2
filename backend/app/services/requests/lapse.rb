@@ -68,7 +68,7 @@ module Requests
         next unless Coach::Requests.waiting_bookings(lesson.coach_profile).exists?(id: lesson.id) && due?(lesson.answer_by)
 
         cancel(lesson)
-        tell(lesson.payer, lesson: lesson, starts_at: lesson.starts_at, ends_at: lesson.ends_at)
+        Family.told_of_answer(lesson).each { tell(_1, lesson: lesson, starts_at: lesson.starts_at, ends_at: lesson.ends_at) }
         lesson
       end
     end

@@ -40,6 +40,9 @@ module Identity
     # Closed by the person themself, not switched off by staff.
     def self.closed?(user) = user.closed_at.present?
 
+    # How it was shut, for a sentence: "Ann's account is switched off".
+    def self.shut_how(user) = closed?(user) ? "closed" : "switched off"
+
     # What a shut account's own person is told.
     def self.sentence(user) = closed?(user) ? CLOSED : SWITCHED_OFF
 
@@ -100,6 +103,9 @@ module Identity
 
     # The same for one of the coach's students: the learner and the person who pays.
     def self.check_student!(pair) = check_people!(pair.payer, pair.learner.user)
+
+    # Whether check_student! would refuse them.
+    def self.student_shut?(pair) = [ pair.payer, pair.learner.user ].compact.any? { refused?(_1) }
 
     # For a student about to do something new with a coach: Requests::Refused while the coach's
     # account is shut.

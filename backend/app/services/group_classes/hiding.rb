@@ -13,7 +13,7 @@ module GroupClasses
     # with a place in it always does, to see what they pay and to cancel: a parent linked to a child
     # after the class was hidden from them, say.
     def self.hidden_from?(group_class, user, now:)
-      return false unless user && from(user, group_class.coach_profile).for_class(group_class).exists?
+      return false unless user && hidden_ids(user, [ group_class.coach_profile ]).include?(group_class.group_class_series_id || group_class.id)
 
       places(group_class, now).and(GroupClassPlace.where(id: Family.places(user).select(:id))).none? &&
         members(group_class).where(id: Family.members(user).select(:id)).none?
@@ -31,15 +31,22 @@ module GroupClasses
       GroupClassMember.confirmed.where(group_class_series_id: group_class.group_class_series_id)
     end
 
-    # What hides this coach's classes from a login.
-    def self.from(user, coach_profile)
+    # The classes of these coaches hidden from a login: the ids of one-off classes and of weekly ones. Someone it
+    # pays one coach for counts for that coach's classes only.
+    def self.hidden_ids(user, coaches)
       own = Learner.where(user_id: user.id).ids + Family.child_ids(user)
-      GroupClassHiding.where(learner_id: own + CoachStudent.where(coach_profile: coach_profile, payer_id: user.id).pluck(:learner_id))
+      paid_for = CoachStudent.where(coach_profile: coaches, payer_id: user.id).pluck(:coach_profile_id, :learner_id)
+      hidings = GroupClassHiding.where(learner_id: own + paid_for.map(&:last)).includes(:group_class, :group_class_series)
+      hidings.select { own.include?(_1.learner_id) || paid_for.include?([ (_1.group_class || _1.group_class_series).coach_profile_id, _1.learner_id ]) }
+             .to_set { _1.group_class_series_id || _1.group_class_id }
     end
 
     # The students it is hidden from, by name.
-    def self.names(group_class)
-      GroupClassHiding.for_class(group_class).joins(:learner).order("learners.name").pluck("learners.name")
+    def self.names(classes)
+      weekly, single = classes.partition(&:weekly?)
+      GroupClassHiding.where(group_class_id: single.map(&:id)).or(GroupClassHiding.where(group_class_series_id: weekly.map(&:group_class_series_id)))
+                      .joins(:learner).order("learners.name").pluck(:group_class_series_id, :group_class_id, "learners.name")
+                      .group_by { |series_id, class_id, _| series_id || class_id }.transform_values { |rows| rows.map(&:last) }
     end
 
     def initialize(group_class, now:)
@@ -62,13 +69,18 @@ module GroupClasses
       end.sort_by { [ _1[:learner_name].downcase, _1[:learner_id] ] }
     end
 
-    # Hides it from these students and nobody else. Refused: class_started, class_hide_student (not one
-    # of the coach's), class_hide_place (someone with a place in it).
-    def save(learner_ids)
+    # Hides it from these students and nobody else. changed: the students the coach ticked or unticked; the
+    # others stay as they are now, as another phone may have changed them since (nil: all). Refused:
+    # class_started, class_hide_student (not one of the coach's), class_hide_place (someone with a place in it).
+    def save(learner_ids, changed: nil)
       ids = learner_ids.map(&:to_s).uniq
       CoachLock.with(@coach) do
         refuse("class_started") unless @class.reload.to_come?(@now)
 
+        if changed.is_a?(Array)
+          changed = changed.map(&:to_s)
+          ids = (hidings.pluck(:learner_id) - changed) | (ids & changed)
+        end
         fresh = ids - hidings.pluck(:learner_id)
         refuse("class_hide_student") unless (fresh - @coach.coach_students.pluck(:learner_id)).empty?
         refuse("class_hide_place") if fresh.any? { why_not(_1) }

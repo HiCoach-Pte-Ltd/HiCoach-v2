@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -14,6 +15,7 @@ import '../../core/widgets/milestone_row.dart' show HcList;
 import 'booking_steps.dart';
 import 'card_form.dart';
 import 'card_models.dart';
+import 'follows_others.dart';
 import 'student_lesson_screen.dart'
     show StudentFact, StudentNotice, StudentPageBand;
 import 'student_page.dart';
@@ -27,8 +29,17 @@ import 'student_providers.dart';
 // hicoach.app instead.
 
 /// The refusals after which the approval screen is read again: it now says
-/// there is nothing (more) to approve.
-const _approvalGone = {'nothing_to_approve', 'class_full', 'class_closed'};
+/// there is nothing (more) to approve, or another amount.
+const _approvalGone = {
+  'nothing_to_approve',
+  'class_full',
+  'class_closed',
+  'amount_changed',
+};
+
+/// The same for "Your card": some of it may have been paid, payments were
+/// switched off, or another amount is owed (a card added is saved then).
+const _cardStale = {'payment_not_taken', 'cards_off', 'amount_changed'};
 
 /// What a refusal under a button says: the API's sentence, or for Airwallex's
 /// screen its own sentence, else [failedLine].
@@ -68,7 +79,8 @@ class StudentCardScreen extends ConsumerStatefulWidget {
   ConsumerState<StudentCardScreen> createState() => _StudentCardScreenState();
 }
 
-class _StudentCardScreenState extends ConsumerState<StudentCardScreen> {
+class _StudentCardScreenState extends ConsumerState<StudentCardScreen>
+    with FollowsOthers {
   /// The button whose request is on its way; null when none is.
   _At? _busy;
 
@@ -97,22 +109,17 @@ class _StudentCardScreenState extends ConsumerState<StudentCardScreen> {
       _busy = at;
       _clear();
     });
+    final messenger = ScaffoldMessenger.of(context);
+    final failedLine = ref.read(cardScreenProvider).value?.formFailedLine;
     try {
-      await action();
+      await keepUntilDone(context, cardScreenProvider, action);
     } on Object catch (e) {
       // A 401 is a sign-out the session is already acting on.
-      if (!mounted || (e is ApiError && e.status == 401)) return;
-      final screen = ref.read(cardScreenProvider).value;
-      setState(
-        () => _refusal = (
-          at: at,
-          message: cardFailure(e, screen?.formFailedLine),
-        ),
-      );
-      // Some of it may have been paid, or payments were switched off: the
-      // screen is read again.
-      if (e is ApiError &&
-          (e.code == 'payment_not_taken' || e.code == 'cards_off')) {
+      if (e is ApiError && e.status == 401) return;
+      final message = cardFailure(e, failedLine);
+      if (saidOnceClosed(this, messenger, message)) return;
+      setState(() => _refusal = (at: at, message: message));
+      if (e is ApiError && _cardStale.contains(e.code)) {
         ref.invalidate(cardScreenProvider);
       }
     } finally {
@@ -129,22 +136,30 @@ class _StudentCardScreenState extends ConsumerState<StudentCardScreen> {
   /// Closed halfway, nothing was saved and nothing is sent.
   void _addCard(CardForm form) => _run(_At.add, () async {
     final control = ref.read(cardScreenProvider.notifier);
+    // As the screen said when the button was pressed: it can be read again
+    // under Airwallex's.
+    final shown = ref.read(cardScreenProvider).value?.shownCents;
     if (_unanswered == null) {
       final session = await control.setup();
       // Left while it was opening: no form over another screen.
-      if (!mounted) return;
-      if (await form.open(session) == CardFormEnd.closed) return;
-      _unanswered = session.intentId;
+      if (!stillOpen(this)) return;
+      if (session != null) {
+        if (await form.open(session) == CardFormEnd.closed) return;
+        _unanswered = session.intentId;
+      }
     }
-    if (mounted) setState(() => _saving = true);
-    try {
-      await control.save(_unanswered!);
-      _unanswered = null;
-    } on ApiError catch (e) {
-      if (_turnedDown(e)) _unanswered = null;
-      rethrow;
+    // Null: a card added before was found, and no form was needed.
+    if (_unanswered case final intent?) {
+      if (mounted) setState(() => _saving = true);
+      try {
+        await control.save(intent, shownCents: shown);
+        _unanswered = null;
+      } on ApiError catch (e) {
+        if (_turnedDown(e)) _unanswered = null;
+        rethrow;
+      }
     }
-    if (!mounted || !widget.closes) return;
+    if (!mounted || !stillOpen(this) || !widget.closes) return;
     if (ref.read(cardScreenProvider).value?.owed == null) context.pop(true);
   });
 
@@ -156,11 +171,43 @@ class _StudentCardScreenState extends ConsumerState<StudentCardScreen> {
     if (now.card != before) _unanswered = null;
   }
 
+  @override
+  bool get halfDone => _busy != null;
+
+  @override
+  Future<void> readAgain() async {
+    final read = await ref.read(cardScreenProvider.notifier).follow();
+    if (read == null || !mounted) return;
+    final (:before, :now) = read;
+    if (now.card != before.card) _unanswered = null;
+    final pay = (before.owed?.payButton, now.owed?.payButton);
+    if (pay case (final was?, final label?) when was != label) {
+      setState(() {
+        _clear();
+        _refusal = (
+          at: _At.pay,
+          message: 'What you owe changed. Check it before you pay.',
+        );
+      });
+    }
+  }
+
   /// "Pay S$80 now". A payment the bank wants to approve opens its screen
-  /// at once.
+  /// at once. Left meanwhile, what came of it is said over the page they are on.
   void _pay() => _run(_At.pay, () async {
-    final answer = await ref.read(cardScreenProvider.notifier).pay();
-    if (!mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final shown = ref.read(cardScreenProvider).value?.shownCents;
+    final answer = await ref
+        .read(cardScreenProvider.notifier)
+        .pay(shownCents: shown);
+    final said =
+        answer.notice ??
+        answer.screen.owed?.lines
+            .where((line) => line.approve != null)
+            .firstOrNull
+            ?.line;
+    if (said != null && saidOnceClosed(this, messenger, said)) return;
+    if (!mounted || !stillOpen(this)) return;
     setState(() => _notice = answer.notice);
     if (answer.approve?.route case final route?) await context.push(route);
   });
@@ -174,6 +221,7 @@ class _StudentCardScreenState extends ConsumerState<StudentCardScreen> {
 
   @override
   Widget build(BuildContext context) {
+    followOthers();
     final c = context.colors;
     final state = ref.watch(cardScreenProvider);
     final screen = state.value;
@@ -184,7 +232,10 @@ class _StudentCardScreenState extends ConsumerState<StudentCardScreen> {
         : null;
     return StudentBandPage(
       onRefresh: _refresh,
-      band: StudentPageBand(when: screen?.title, back: Routes.studentAccount),
+      band: StudentPageBand(
+        when: screen?.title ?? 'Your card',
+        back: Routes.studentAccount,
+      ),
       children: switch (screen) {
         null => [
           StudentNotLoaded(
@@ -208,10 +259,11 @@ class _StudentCardScreenState extends ConsumerState<StudentCardScreen> {
               onHelp: (url) => _openWeb(ref, url),
               refusal: refusalAt(_At.pay),
             ),
+          if (screen.lastFailed case final failed?) _LastFailed(failed),
           if (widget.asking case final asking?) _Asking(asking),
           if (screen.card case final card?)
             _SavedCard(card)
-          else if (screen.noneLine case final line?)
+          else if (widget.asking?.noneLine ?? screen.noneLine case final line?)
             Text(line, style: HiCoachText.bodyText.copyWith(color: c.ink)),
           // The browser build can't open Airwallex's screen: the card is
           // added on hicoach.app.
@@ -277,6 +329,7 @@ class _OwedBox extends StatelessWidget {
     final onApprove = this.onApprove;
     return Semantics(
       container: true,
+      explicitChildNodes: true,
       child: Container(
         padding: const EdgeInsets.all(HiCoachShape.space16),
         decoration: BoxDecoration(
@@ -326,6 +379,47 @@ class _OwedBox extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// The last payment tried on the card, when it didn't go through: what it was
+/// for, when and why, with the way to that lesson or class.
+class _LastFailed extends StatelessWidget {
+  const _LastFailed(this.failed);
+
+  final LastFailed failed;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return HcList(
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(HiCoachShape.space16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: HiCoachShape.space8,
+            children: [
+              Semantics(
+                header: true,
+                child: Text(
+                  failed.title,
+                  style: HiCoachText.title2.copyWith(color: c.ink),
+                ),
+              ),
+              Text(
+                failed.line,
+                style: HiCoachText.bodyText.copyWith(color: c.ink),
+              ),
+              OutlinedButton(
+                onPressed: () => context.push(failed.address),
+                child: Text(failed.button, textAlign: TextAlign.center),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -508,7 +602,8 @@ class StudentPaymentScreen extends ConsumerStatefulWidget {
       _StudentPaymentScreenState();
 }
 
-class _StudentPaymentScreenState extends ConsumerState<StudentPaymentScreen> {
+class _StudentPaymentScreenState extends ConsumerState<StudentPaymentScreen>
+    with FollowsOthers {
   bool _busy = false;
 
   /// Airwallex's screen has closed and the server is checking the hold.
@@ -531,26 +626,15 @@ class _StudentPaymentScreenState extends ConsumerState<StudentPaymentScreen> {
       _busy = true;
       _refusal = null;
     });
+    final messenger = ScaffoldMessenger.of(context);
     try {
-      final control = ref.read(_provider.notifier);
-      if (_unanswered == null) {
-        final session = await control.setup();
-        // Left while it was opening: no form over another screen.
-        if (!mounted) return;
-        if (await form.open(session) == CardFormEnd.closed) return;
-        _unanswered = session.intentId;
-      }
-      if (mounted) setState(() => _finishing = true);
-      final next = await control.finish(_unanswered!);
-      _unanswered = null;
-      // Another place joined with this one: its approval first, then back
-      // from both.
-      if (next != null && mounted) await context.push(next);
-      if (mounted) _back();
+      await keepUntilDone(context, _provider, () => _askBank(screen, form));
     } on Object catch (e) {
       if (e is ApiError && _turnedDown(e)) _unanswered = null;
-      if (!mounted || (e is ApiError && e.status == 401)) return;
-      setState(() => _refusal = cardFailure(e, screen.failedLine));
+      if (e is ApiError && e.status == 401) return;
+      final message = cardFailure(e, screen.failedLine);
+      if (saidOnceClosed(this, messenger, message)) return;
+      setState(() => _refusal = message);
       if (e is ApiError && _approvalGone.contains(e.code)) {
         ref.invalidate(_provider);
       }
@@ -564,8 +648,47 @@ class _StudentPaymentScreenState extends ConsumerState<StudentPaymentScreen> {
     }
   }
 
+  Future<void> _askBank(PaymentScreen screen, CardForm form) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final control = ref.read(_provider.notifier);
+    if (_unanswered == null) {
+      final session = await control.setup(shownCents: screen.shownCents);
+      // Left while it was opening: no form over another screen.
+      if (!stillOpen(this)) return;
+      if (await form.open(session) == CardFormEnd.closed) return;
+      _unanswered = session.intentId;
+    }
+    if (mounted) setState(() => _finishing = true);
+    final (:notice, :next) = await control.finish(_unanswered!);
+    _unanswered = null;
+    if (notice != null) sayNotice(messenger, notice);
+    // Another lesson or place waits for the bank: its approval first, then
+    // back from both.
+    if (next != null && mounted && stillOpen(this)) await context.push(next);
+    if (stillOpen(this)) _back();
+  }
+
+  @override
+  bool get halfDone => _busy;
+
+  @override
+  Future<void> readAgain() async {
+    final read = await ref.read(_provider.notifier).follow();
+    if (read == null || !mounted) return;
+    final (:before, :now) = read;
+    final same = listEquals(
+      [for (final row in before.rows) row.value],
+      [for (final row in now.rows) row.value],
+    );
+    if (same || before.button == null || now.button == null) return;
+    setState(
+      () => _refusal = 'This payment changed. Check it before you approve it.',
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    followOthers();
     final c = context.colors;
     final state = ref.watch(_provider);
     final screen = state.value;
@@ -623,7 +746,6 @@ class _StudentPaymentScreenState extends ConsumerState<StudentPaymentScreen> {
               if (screen.button != null)
                 TextButton(
                   onPressed: _busy ? null : _back,
-                  style: TextButton.styleFrom(foregroundColor: c.ink),
                   child: Text(screen.notNowLabel),
                 ),
               Text(

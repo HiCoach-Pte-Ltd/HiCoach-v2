@@ -48,6 +48,14 @@ void main() {
     expect(label(j('confirmed', resched: true)), 'Reschedule requested');
   });
 
+  test('a cancelled lesson nobody answered in time is Expired', () {
+    final json = j('cancelled')..['expired'] = true;
+    expect(
+      StatusChipKind.forLesson(LessonCard.fromJson(json)).label,
+      'Expired',
+    );
+  });
+
   test('a lesson weather stopped says so, also once it is completed', () {
     String label(Map<String, dynamic> m) =>
         StatusChipKind.forLesson(LessonCard.fromJson(m)).label;
@@ -84,9 +92,9 @@ void main() {
         // Done: outlined in green, as Cancelled is in red.
         (StatusChipKind.completed, c.emerald700, c.paper),
         (StatusChipKind.stoppedByWeather, c.line, c.paper2),
-        (StatusChipKind.requested, c.ink, c.ink),
         (StatusChipKind.cancelled, c.danger, c.paper),
         // Amber: the coach has to answer it.
+        (StatusChipKind.requested, c.amber, c.amberSoft),
         (StatusChipKind.rescheduleRequested, c.amber, c.amberSoft),
       ]) {
         await t.pumpWidget(wrap(HcStatusChip(kind: kind)));

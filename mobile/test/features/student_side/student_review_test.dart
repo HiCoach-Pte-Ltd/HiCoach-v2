@@ -65,6 +65,7 @@ Map<String, dynamic> _shownReview(int n) => {
 Map<String, dynamic> _taught(String label) => {
   ..._example('lesson'),
   'status': 'Done',
+  'tone': 'done',
   'booked': false,
   'buttons': {
     'move': null,
@@ -238,6 +239,19 @@ void main() {
       semantics.dispose();
     });
 
+    testWidgets('the five stars stay on one line on a small phone', (t) async {
+      t.view.physicalSize = const Size(320, 640);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      final app = _app();
+      await app.pump(t);
+      await _open(t, app, Routes.studentReview('daniel-reyes'));
+      final stars = find.byType(StarButton);
+      expect(stars, findsNWidgets(5));
+      expect(t.getTopLeft(stars.last).dy, t.getTopLeft(stars.first).dy);
+      expect(t.getSize(stars.last).width, greaterThanOrEqualTo(48));
+    });
+
     testPhone('saving sends the stars and words and shows the API\'s notice', (
       t,
     ) async {
@@ -254,6 +268,7 @@ void main() {
         'stars': 5,
         'words': 'Patient with Chloe.',
         'anonymous': false,
+        'changed': ['stars', 'words'],
       });
       expect(
         find.text('Thanks. Your review of Daniel is saved.'),
@@ -286,6 +301,7 @@ void main() {
         'stars': null,
         'words': 'No stars picked.',
         'anonymous': false,
+        'changed': ['words'],
       });
       expect(find.text('Pick 1 to 5 stars.'), findsOneWidget);
       expect(find.text('No stars picked.'), findsOneWidget);
@@ -372,6 +388,8 @@ void main() {
         'stars': 2,
         'words': 'Clear drills.',
         'anonymous': false,
+        // Not the name: it may have been hidden on another phone since.
+        'changed': ['stars'],
       });
       expect(find.text('Your review is changed.'), findsOneWidget);
       expect(
@@ -570,6 +588,113 @@ void main() {
     });
   });
 
+  group('Reporting to HiCoach', () {
+    const lisa = '00000000-0000-4000-8000-000000000501';
+    const reportReview = '$_reviews/$lisa/report';
+    const reportCoach = '/api/v1/student/coaches/daniel-reyes/report';
+    const reviewLine = 'You reported this review. HiCoach will look at it.';
+    const coachLine = 'You reported this coach. HiCoach will look at it.';
+    Finder button(String label) => find.widgetWithText(TextButton, label);
+
+    testPhone('a review: the reason is sent, the line shows, and the page of '
+        'all reviews says so too', (t) async {
+      final semantics = t.ensureSemantics();
+      final app = _app(
+        reply: (o) => switch ((o.method, o.path)) {
+          ('POST', reportReview) => jsonReply(200, {
+            'line': 'Thanks. HiCoach will look at this review.',
+            'reported_line': reviewLine,
+          }),
+          (_, _reviews) => jsonReply(200, {
+            ..._example('reviews'),
+            'reviews': _example('booking')['reviews'],
+          }),
+          _ => null,
+        },
+      );
+      await app.pump(t);
+      await _open(t, app, Routes.studentBook('daniel-reyes'));
+      expect(find.bySemanticsLabel('Report the review by Lisa M.'), findsOne);
+      await _tap(t, button('Report').first);
+      expect(find.text('Report this review'), findsOneWidget);
+      await t.enterText(find.byType(TextField), 'Rude words.');
+      await _tap(t, find.text('Send report'));
+
+      expect(app.requestsTo('POST', reportReview).single.data, {
+        'reason': 'Rude words.',
+      });
+      expect(find.text('Thanks. HiCoach will look at this review.'), findsOne);
+      expect(find.text(reviewLine), findsOneWidget);
+      expect(button('Report'), findsOneWidget, reason: "Priya's is left");
+
+      await _open(t, app, Routes.studentReviews('daniel-reyes'));
+      expect(find.text(reviewLine), findsOneWidget);
+      semantics.dispose();
+    });
+
+    testPhone('a coach: a refusal stays in the sheet with what was typed', (
+      t,
+    ) async {
+      var refuse = true;
+      final app = _app(
+        reply: (o) => o.path != reportCoach
+            ? null
+            : refuse
+            ? jsonReply(422, {
+                'error': {
+                  'code': 'invalid_report',
+                  'message': 'Say what happened, in up to 500 characters.',
+                },
+              })
+            : jsonReply(200, {
+                'line': 'Thanks. HiCoach will look at this profile.',
+                'reported_line': coachLine,
+              }),
+      );
+      await app.pump(t);
+      await _open(t, app, Routes.studentBook('daniel-reyes'));
+      await _tap(t, button('Report this coach'));
+      expect(find.text("Report Daniel's profile"), findsOneWidget);
+      await t.enterText(find.byType(TextField), 'Not their photo.');
+      await _tap(t, find.text('Send report'));
+      expect(
+        find.text('Say what happened, in up to 500 characters.'),
+        findsOneWidget,
+      );
+      expect(find.text('Not their photo.'), findsOneWidget);
+
+      refuse = false;
+      await _tap(t, find.text('Send report'));
+      expect(find.text('Thanks. HiCoach will look at this profile.'), findsOne);
+      expect(find.text(coachLine), findsOneWidget);
+      expect(button('Report this coach'), findsNothing);
+    });
+
+    testPhone("no Report on one's own review or profile, nor from an older "
+        'server; one already reported says so', (t) async {
+      final screen = _example('booking');
+      final reviews = screen['reviews'] as List;
+      (reviews[0] as Map)['can_report'] = false;
+      (reviews[1] as Map)
+        ..['can_report'] = false
+        ..['reported_line'] = reviewLine;
+      (screen['report'] as Map)['profile'] = null;
+      final app = _app(
+        reply: (o) => o.path == _booking ? jsonReply(200, screen) : null,
+      );
+      await app.pump(t);
+      await _open(t, app, Routes.studentBook('daniel-reyes'));
+      expect(find.text(reviewLine), findsOneWidget);
+      expect(button('Report'), findsNothing);
+      expect(button('Report this coach'), findsNothing);
+
+      final older = BookingScreen.fromJson(
+        _example('booking')..remove('report'),
+      );
+      expect([older.reportReview, older.reportCoach], [null, null]);
+    });
+  });
+
   group('All reviews', () {
     testPhone('reads 20, then the next 20 on Older reviews', (t) async {
       Map<String, dynamic> page(int n) => {
@@ -602,6 +727,16 @@ void main() {
       await t.scrollUntilVisible(find.text('Ana21 T.'), 300);
       expect(find.text('Ana21 T.'), findsOneWidget);
       expect(find.text('Older reviews'), findsNothing);
+
+      // Read again, by pulling it down: it stays as long as it was.
+      await t.scrollUntilVisible(find.text('Ana1 T.'), -300);
+      await t.drag(find.byType(Scrollable).first, const Offset(0, 1200));
+      await t.pumpAndSettle();
+      await t.drag(find.byType(Scrollable).first, const Offset(0, 500));
+      await t.pumpAndSettle();
+      expect(app.requestsTo('GET', _reviews).length, 4);
+      await t.scrollUntilVisible(find.text('Ana21 T.'), 300);
+      expect(find.text('Older reviews'), findsNothing);
     });
 
     testPhone('with none, the API\'s No reviews yet', (t) async {
@@ -624,6 +759,8 @@ void main() {
       await _open(t, app, Routes.studentReviews('daniel-reyes'));
       expect(find.text('No reviews yet'), findsOneWidget);
       expect(find.text('Older reviews'), findsNothing);
+      await _tap(t, find.text('Book a lesson'));
+      expect(_path(app), Routes.studentBook('daniel-reyes'));
     });
   });
 }

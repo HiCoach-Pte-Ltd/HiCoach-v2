@@ -9,13 +9,23 @@ class StudentPackages {
   StudentPackages.fromJson(Map<String, dynamic> j)
     : title = jsonString(j, 'title'),
       coaches = jsonList(j, 'coaches', PackageCoach.fromJson),
-      noneLine = jsonOptString(j, 'none_line');
+      noneLine = jsonOptString(j, 'none_line'),
+      next = jsonList(
+        j,
+        'next',
+        (n) =>
+            (label: jsonString(n, 'label'), address: jsonString(n, 'address')),
+      );
 
   final String title;
   final List<PackageCoach> coaches;
 
-  /// "You have no packages or credit yet.", only with no coach listed.
+  /// "No packages or credit yet", only with no coach listed.
   final String? noneLine;
+
+  /// With [noneLine], the way on: "Packages with Daniel Reyes", "Book a lesson
+  /// with Daniel" or "Find a coach", each with the app's screen it opens.
+  final List<({String label, String address})> next;
 }
 
 class PackageCoach {
@@ -186,7 +196,7 @@ class PackageOffer {
   final List<LessonFact> rows;
   final PackageDeal? deal;
 
-  /// "Buy 10 hours of tennis".
+  /// "See package".
   final String button;
 
   /// POSTed to pick it: answers the code of the link to buy it through.

@@ -16,11 +16,11 @@
   "tags_label": "Tags",
   "tags_hint": "Coaches with every tag you tick.",
   "tags": [
-    { "key": "balls_provided", "label": "Balls Provided", "picked": false },
-    { "key": "kid_friendly", "label": "Kid-Friendly", "picked": true },
-    { "key": "group_lessons", "label": "Group Lessons", "picked": false },
-    { "key": "court_provided", "label": "Court Provided", "picked": false },
-    { "key": "court_booking_required", "label": "Court Booking Required", "picked": false }
+    { "key": "balls_provided", "label": "Balls provided", "picked": false },
+    { "key": "kid_friendly", "label": "Kid-friendly", "picked": true },
+    { "key": "group_lessons", "label": "Group lessons", "picked": false },
+    { "key": "court_provided", "label": "Court provided", "picked": false },
+    { "key": "court_booking_required", "label": "Court booking required", "picked": false }
   ],
   "area_label": "Your area",
   "area_hint": "The coaches nearest your area come first.",
@@ -40,7 +40,7 @@
       "rating": { "line": "4.8 (12 reviews)", "spoken": "Rated 4.8 out of 5 from 12 reviews", "average": "4.8", "count": 12 },
       "sport_lines": ["Tennis, S$80 an hour"],
       "distance_line": "About 4 km from Tampines",
-      "tags": ["Balls Provided", "Kid-Friendly"],
+      "tags": ["Balls provided", "Kid-friendly"],
       "favourite": true,
       "heart_label": "Remove Daniel Reyes from your favourites"
     }
@@ -55,7 +55,7 @@
       "rating": { "line": "4.8 (12 reviews)", "spoken": "Rated 4.8 out of 5 from 12 reviews", "average": "4.8", "count": 12 },
       "sport_lines": ["Tennis, S$80 an hour"],
       "distance_line": "About 4 km from Tampines",
-      "tags": ["Balls Provided", "Kid-Friendly"],
+      "tags": ["Balls provided", "Kid-friendly"],
       "favourite": true,
       "heart_label": "Remove Daniel Reyes from your favourites"
     },
@@ -67,7 +67,7 @@
       "rating": { "line": "No reviews yet", "spoken": "No reviews yet", "average": null, "count": 0 },
       "sport_lines": ["Tennis, S$70 an hour"],
       "distance_line": null,
-      "tags": ["Kid-Friendly"],
+      "tags": ["Kid-friendly"],
       "favourite": false,
       "heart_label": "Add Ada Low to your favourites"
     }
@@ -90,5 +90,5 @@
       "web_url": "https://hicoach.app/g/K7QM4XP2RD"
     }
   ],
-  "classes_empty": "No group classes to join yet."
+  "classes_empty": "None to join yet."
 }

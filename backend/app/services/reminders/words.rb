@@ -16,7 +16,7 @@ module Reminders
       body = count == 1 ? "#{label(soonest, user).upcase_first}." : "The soonest: #{label(soonest, user)}."
       coach = soonest.coach?
       Push::Message.new(kind: KIND, title: title, body: body, address: coach ? Push::Words::REQUESTS : address(soonest),
-                        alarm: coach, channel: coach ? "requests" : "reminders")
+                        alarm: coach, channel: coach ? "requests" : "reminders", expires_at: soonest.runs_out_at)
     end
 
     # The words once more when the push goes (ReminderPushJob), from the things' [kind, record id]
@@ -36,10 +36,10 @@ module Reminders
       when "series" then "weekly lesson request from #{record.learner.name}, from #{Copy.day_time(record.first_starts_at)}"
       when "reschedule" then "request to move #{lesson_of(record.lesson)}"
       when "weather" then "weather report for #{lesson_of(record.lesson)}"
-      when "no_show" then "no-show report for #{lesson_of(record.lesson)}"
+      when "no_show" then "no-show report for #{record.lesson ? lesson_of(record.lesson) : place_of(record.group_class_place)}"
       when "lost_hold" then "payment not held for #{lesson_of(record.lesson)}"
       when "late_cancel"
-        "late cancellation of #{record.learner.name}'s place in #{record.group_class.shown_title} on #{Copy.day_time(record.group_class.starts_at)}"
+        "late cancellation of #{place_of(record)}"
       when "link"
         "#{coach_first(record)}'s #{'weekly ' if record.recurring_series_id}lesson to accept, #{Copy.day_time(thing.lesson_at)}"
       when "move" then "#{coach_first(record.lesson)}'s request to move #{Emails.whose(record.lesson.learner, user)} lesson on " \
@@ -53,8 +53,9 @@ module Reminders
     end
 
     def self.lesson_of(lesson) = "#{lesson.learner.name}'s lesson on #{Copy.day_time(lesson.starts_at)}"
+    def self.place_of(place) = "#{place.learner.name}'s place in #{place.group_class.shown_title} on #{Copy.day_time(place.group_class.starts_at)}"
     # The coach of a lesson or a lesson link.
     def self.coach_first(record) = Copy.first_name(record.coach_profile.user.name)
-    private_class_method :lesson_of, :coach_first
+    private_class_method :lesson_of, :place_of, :coach_first
   end
 end

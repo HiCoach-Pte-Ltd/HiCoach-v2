@@ -1,9 +1,12 @@
+require "net/smtp"
+
 # Email from HiCoach (spec, "Notifications", 9 Dec 2026). Email is used for password changes, for the
 # few reminders a student loses a lesson without (Emails::Urgent), for a coach's price rises
 # (Emails::PriceChange), for a change to HiCoach's fee, to every coach (Fees::Told; spec, "Changing the
 # fee"), to a student or parent whose unused credit is paid back because HiCoach removed the coach
 # (Packages::PayBack), and to a person whose account closes because they haven't signed in for 3 years
-# (Identity::Inactive); nothing else is emailed.
+# (Identity::Inactive), and for a lesson or class the coach cancelled when no phone was told
+# (Emails::Cancelled); nothing else is emailed. Staff get one: somebody was reported (ReportAlert).
 #
 # Mail leaves through Amazon SES once SMTP_ADDRESS, SMTP_USERNAME and SMTP_PASSWORD are set
 # (config/environments/production.rb; docs/deploy/staging.md, "Email"). Until then nothing is sent.
@@ -11,18 +14,45 @@ module Emails
   FROM = "HiCoach <no-reply@hicoach.app>".freeze
   # Where a person writes for help, at the foot of every email (Joshua, 21 Dec 2026): no-reply isn't read.
   HELP = "hello@hicoach.app".freeze
+  # The mail server is busy, or can't be reached at all: worth another try. A refusal of the address or the email isn't one of these.
+  UNREACHABLE = [ Net::SMTPServerBusy, Timeout::Error, SocketError, SystemCallError, OpenSSL::SSL::SSLError, EOFError ].freeze
+  # It refuses HiCoach's own login: every email waits until the password is put right.
+  LOGIN_REFUSED = Net::SMTPAuthenticationError
+  WAITS_FOR = [ *UNREACHABLE, LOGIN_REFUSED ].freeze
   STOP_PURPOSE = :reminder_emails
+  # ".example" is kept free by the internet's own rules, so nobody can own an address that ends so.
+  REVIEWERS = "@app-review.example".freeze
+
+  # Around whatever talks to the mail server, in a job: staff hear when it has been out of reach for a quarter of an hour, and
+  # at once when it refuses the password, which doesn't pass by itself.
+  def self.watched
+    yield.tap { %w[email email_login].each { Outage.over(_1) } }
+  rescue LOGIN_REFUSED => e
+    Outage.failed("email_login", e, what_it_means: "No email goes out: Amazon refuses HiCoach's mail password. Emails wait about 11 hours for the right one; " \
+                                                   "a code for a password has to be asked for again")
+    raise
+  rescue *UNREACHABLE => e
+    Outage.failed("email", e, after: 15.minutes, what_it_means: "No email goes out: Amazon's mail server doesn't answer. " \
+                                                               "Emails wait and go when it does; a code for a password has to be asked for again")
+    raise
+  end
 
   def self.on? = Rails.env.test? || ENV["SMTP_ADDRESS"].present?
 
   # Whether reminder and price emails go to this person: not once they stopped them.
   def self.reminds?(user)
-    on? && user.email.present? && user.reminder_emails_stopped_at.nil? && !sample?(user)
+    can_reach?(user) && user.reminder_emails_stopped_at.nil?
   end
 
-  # The test server's sample people have made-up addresses (SampleWorld). Mail to them would bounce, and
-  # Amazon pauses an account that bounces too much.
-  def self.sample?(user) = ENV["HICOACH_STAGING"] == "1" && user.email.end_with?("@example.sg")
+  # Whether HiCoach can email this person at all. Not once their account is switched off or closed: they are told
+  # nothing then (spec, "Accounts that are switched off").
+  def self.can_reach?(user) = on? && user.email.present? && !sample?(user) && !Identity::Access.refused?(user)
+
+  # The test server's sample people have made-up addresses (SampleWorld), and so do the app stores' reviewers on
+  # any server (ReviewerSignIns). Mail to them would bounce, and Amazon pauses an account that bounces too much.
+  def self.sample?(user)
+    user.email.end_with?(REVIEWERS) || (ENV["HICOACH_STAGING"] == "1" && user.email.end_with?("@example.sg"))
+  end
 
   # "your" lesson, or "Chloe's" for a parent.
   def self.whose(learner, user) = learner.name == user.name ? "your" : "#{Copy.first_name(learner.name)}'s"

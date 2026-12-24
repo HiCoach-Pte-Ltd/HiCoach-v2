@@ -131,6 +131,22 @@ void main() {
     expect(find.text('Confirmed'), findsNothing);
   });
 
+  testWidgets('beside the menu on an upright iPad the title keeps its room', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(1032, 1376);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await openSchedule(t, scheduleApp());
+    final title = t.getRect(find.text('Schedule').last);
+    final filters = t.getRect(find.byType(HcSegmentedControl).first);
+    // Beside the filters, which leave the title and the calendar's name under
+    // it more than the 108 they had.
+    expect(filters.center.dy, closeTo(title.center.dy, 24));
+    expect(filters.left - title.left, greaterThan(200));
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets('on a tablet the schedule reads at a column, not full width', (
     t,
   ) async {

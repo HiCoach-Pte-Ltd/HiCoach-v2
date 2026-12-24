@@ -84,6 +84,7 @@ class CalendarOfferCard extends StatelessWidget {
     final c = context.colors;
     return Semantics(
       container: true,
+      explicitChildNodes: true,
       child: Container(
         key: const ValueKey('calendar-offer'),
         padding: const EdgeInsets.all(HiCoachShape.space16),

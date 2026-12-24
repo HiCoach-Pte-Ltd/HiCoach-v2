@@ -98,8 +98,8 @@ class WebCoachReviewsPagesTest < ActionDispatch::IntegrationTest
   test "the reviews page with none says No reviews yet, with the way to book" do
     get REVIEWS
     assert_response :ok
-    assert_select ".web-reviews-page p.web-rating-none", "No reviews yet"
-    assert_select ".web-reviews-page a.web-button[href='#{PAGE}']", "Book a lesson"
+    assert_select ".web-reviews-page .web-empty .web-empty-title", "No reviews yet"
+    assert_select ".web-reviews-page .web-empty a.web-button[href='#{PAGE}']", "Book a lesson"
     assert_empty items
   end
 

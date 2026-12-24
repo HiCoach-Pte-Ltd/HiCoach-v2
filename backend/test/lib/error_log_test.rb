@@ -19,8 +19,13 @@ class ErrorLogTest < ActiveSupport::TestCase
     assert_includes line, '"left":["a","2"]'
   end
 
-  test "a problem nobody caught is left to Rails, which logs it itself" do
-    assert_empty logged { Rails.error.report(ArgumentError.new("boom"), handled: false) }.lines.grep(/Error report:/)
+  class BreaksJob < ApplicationJob
+    def perform = raise(ArgumentError, "boom")
+  end
+
+  test "a job that fails and nobody caught is written too" do
+    lines = logged { assert_raises(ArgumentError) { ActiveJob::Base.execute(BreaksJob.new.serialize) } }
+    assert_includes lines.lines.grep(/Error report:/).sole, "ArgumentError: boom"
   end
 
   test "a warning is written as a warning" do

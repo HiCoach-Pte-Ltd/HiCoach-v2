@@ -8,12 +8,13 @@ module Student
       def initialize(user, sport:, tags:, area:, page:, now:)
         @user = user
         @now = now
-        @sports = Explore::Sports.call(now: now)
+        @coaches = Explore::Listed.coaches(now: now)
+        @sports = Explore::Sports.call(now: now, coaches: @coaches)
         @sport = @sports.find { _1.key == sport.to_s }
         # The tags narrow only once a sport is picked (spec, "Student web app").
         @tags = @sport ? CoachProfile::TAGS.keys & Array(tags).grep(String) : []
         @area = Explore::Areas.find(area)
-        @result = Explore::Search.call(sport: @sport&.key, tags: @tags, area: @area&.key, page: page, now: now)
+        @result = Explore::Search.call(sport: @sport&.key, tags: @tags, area: @area&.key, page: page, now: now, coaches: @coaches)
       end
 
       def call
@@ -36,7 +37,7 @@ module Student
       def classes
         return [] unless @result.page == 1
 
-        Explore::Classes.call(@user, sport: @sport&.key, area: @area&.key, now: @now).map do |row|
+        Explore::Classes.call(@user, sport: @sport&.key, area: @area&.key, now: @now, coaches: @coaches).map do |row|
           row.item.row.merge(coach_line: row.coach_line, distance_line: row.distance_line)
         end
       end

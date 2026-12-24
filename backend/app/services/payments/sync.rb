@@ -18,8 +18,11 @@ module Payments
   #   browser, or its card screen in the app, took the money as the bank approved, where it should have
   #   held it (holding is theirs to ask for: auto_capture false). For a lesson or place that is owed for,
   #   that is the payment the approval was for, so it is recorded as charged with the coach's earning, as
-  #   Charge records one, and is never asked for again. For one that only needed a hold nothing is
-  #   recorded as paid and staff are told: what happens to money taken early isn't decided.
+  #   Charge records one, and is never asked for again, on a card from abroad too: sending it back can cost a
+  #   fee (spec, "Money taken early", 23 Dec 2026). For a lesson that only needed a hold it is kept as that
+  #   lesson's payment, or as credit (TakenEarly). For a place in a class that only needed a hold nothing is
+  #   recorded as paid and staff are told (LeftOverPayment): what happens to that money isn't decided.
+  #   When less is owed for the lesson by then than was taken, it pays what is owed, and staff settle the rest.
   #
   # HiCoach never takes money here, and no charge is undone.
   class Sync
@@ -33,15 +36,16 @@ module Payments
       return @payment if @payment.intent_id.blank?
 
       intent = Payments.gateway.intent(@payment.intent_id)
-      stray = false
+      stray = early = false
       @payment.with_lock do
         case intent.status
         when "REQUIRES_CAPTURE" then stray = record_held(intent)
         when "REQUIRES_CUSTOMER_ACTION" then @payment.update!(status: "needs_action") if @payment.status == "starting"
         when "CANCELLED" then @payment.update!(status: "released", settled_at: @now) if open?
-        when "SUCCEEDED" then record_taken(intent) if %w[starting needs_action].include?(@payment.status)
+        when "SUCCEEDED" then early = record_taken(intent) if waiting?
         end
       end
+      TakenEarly.follow(@payment, now: @now) if early
       Payments.gateway.release(@payment.intent_id) if stray
       @payment
     end
@@ -49,6 +53,9 @@ module Payments
     private
 
     def open? = CardPayment::OPEN_STATUSES.include?(@payment.status)
+
+    # Waiting for the money or the bank; or held, with nothing asked of it: a charge says what it takes before it does.
+    def waiting? = %w[starting needs_action].include?(@payment.status) || (@payment.held? && @payment.charged_cents.nil? && TakenEarly.for?(@payment.subject))
 
     NOT_SINGAPORE = "card_not_singapore".freeze
 
@@ -66,34 +73,46 @@ module Payments
       end
     end
 
-    # Paid only where the lesson or place is owed for, the amount taken is the amount HiCoach asked for, the
-    # card is one HiCoach takes, and nothing else has paid it meanwhile. What is owed is marked paid here,
-    # under its own lock (Airwallex's message may be all that ever arrives: the app can be closed before it
-    # says the screen finished), so staff can't cover or mark paid a lesson whose money has come, and whether
+    # Paid only where the lesson or place is owed for, the amount taken is the amount HiCoach asked for,
+    # and nothing else has paid it meanwhile. True when nothing is owed for the lesson and the money is kept
+    # for it. What is owed is marked paid here, under its own lock (Airwallex's message may be all that ever
+    # arrives: the app can be closed before it says the screen finished), so staff can't cover or mark paid a lesson whose money has come, and whether
     # HiCoach covered the coach is read under that lock too.
     def record_taken(intent)
       subject = @payment.subject
       owed = subject.unpaid_charge
+      if owed.nil? && TakenEarly.for?(subject)
+        TakenEarly.record(@payment, intent.amount_cents, now: @now)
+        return true
+      end
+
       why_not = "nothing was owed for it: the money was only to be held" unless owed
       owed&.with_lock do
         next if (why_not = not_paid_because(owed, subject, intent))
 
         @payment.update!(status: "charged", charged_cents: @payment.amount_cents, settled_at: @now)
+        # The bank's screen asked for what the lesson cost when it was opened. A place in a class goes on as before (M149).
+        due = subject.is_a?(Lesson) ? [ owed.amount_cents, @payment.amount_cents ].min : @payment.amount_cents
+        LeftOverPayment.record(@payment, @payment.amount_cents - due, LeftOverPayment::OWED_LESS)
         owed.update!(paid_at: @now)
         # HiCoach has already paid the coach for an unpaid lesson it covered: this money is HiCoach's.
-        Charge.earn(subject, @payment.amount_cents, now: @now) unless owed.covered?
+        Charge.earn(subject, due, now: @now) unless owed.covered?
       end
-      return unless why_not
+      unless why_not
+        Charge.tell_of_less(subject, intent.amount_cents, owed.amount_cents)
+        return false
+      end
 
+      LeftOverPayment.record(@payment, intent.amount_cents, why_not)
       Rails.logger.error("Payment #{@payment.id} for #{subject.class.name.underscore.humanize.downcase} #{subject.id}: Airwallex took " \
                          "#{intent.amount_cents} cents. It isn't recorded as paid (#{why_not}): staff must look at it.")
+      false
     end
 
     # Why money Airwallex took for something owed can't be recorded as its payment; nil when it can.
     def not_paid_because(owed, subject, intent)
       if owed.paid? then "what was owed is paid already"
       elsif intent.amount_cents != @payment.amount_cents then "HiCoach asked for #{@payment.amount_cents} cents"
-      elsif !card_taken?(intent) then "the card isn't one HiCoach takes: only cards issued in Singapore"
       elsif subject.card_payments.exists?(status: "charged") then "another payment has already paid for it"
       end
     end

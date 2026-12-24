@@ -32,15 +32,27 @@
   <% if flash[:class_gone] %>
     <p class="web-notice" role="status"><%= flash[:class_gone] %></p>
   <% end %>
+  <% if flash[:report_sent] %>
+    <p class="web-notice" role="status"><%= flash[:report_sent] %></p>
+  <% end %>
   <%= render "refused" unless error_at %>
+  <% if (line = @page.old_app_line) %>
+    <div class="web-box">
+      <p><%= break_addresses(line) %></p>
+      <%= form_with url: "/auth", method: :delete do %>
+        <%= hidden_field_tag :return_to, request.path, id: nil %>
+        <button type="submit" class="web-button web-button-secondary">Sign out</button>
+      <% end %>
+    </div>
+  <% end %>
 
   <% if @page.classes.any? %>
     <section class="web-section web-classes" aria-labelledby="book-classes">
       <h2 class="web-section-label" id="book-classes"><%= Student::BookingPage::CLASSES_HEADING %></h2>
       <%= render "classes", classes: @page.classes.first(Student::BookingPage::CLASSES_SHOWN) %>
       <% if @page.more_classes_label %>
-        <details class="web-more">
-          <summary><%= @page.more_classes_label %></summary>
+        <details class="web-more-days">
+          <summary><span class="web-more-shut"><%= @page.more_classes_label %></span><span class="web-more-open"><%= Student::BookingPage::FEWER_CLASSES_LABEL %></span><%= icon(:expand) %></summary>
           <%= render "classes", classes: @page.classes.drop(Student::BookingPage::CLASSES_SHOWN) %>
         </details>
       <% end %>
@@ -74,7 +86,7 @@
       <%= render "length_script" %>
     <% else %>
       <%= form_with url: @page.book_path, method: :post, class: "web-sheet web-book-form", html: { hidden: !form_shown },
-                    data: { book_form: true, max: @page.max_times, money: @page.money_path, money_general: @page.money_line,
+                    data: { book_form: true, keep: current_user.id, max: @page.max_times, money: @page.money_path, money_general: @page.money_line,
                             sending: @page.asking_sending } do %>
         <% if @custom %>
           <%= render "custom_picked", custom: @custom %>
@@ -88,6 +100,9 @@
               <label class="web-check"><input type="radio" name="sport_id" value="<%= id %>" <%= "checked" if kept.key?("sport_id") ? kept["sport_id"].to_s == id.to_s : i.zero? %>> <span><%= label %></span></label>
             <% end %>
           </fieldset>
+        <% end %>
+        <% if error_at == "book-times" %>
+          <div id="book-times"><%= render "field_error" %></div>
         <% end %>
         <% unless @custom %>
           <%= render "length_times", page: @page, pick: true, kept: Array(kept["times"]) %>
@@ -124,7 +139,7 @@
           <label class="web-field">
             <span class="web-label"><%= @page.child_name_label %></span>
             <input type="text" id="book-child-name" name="child_name" maxlength="<%= @page.child_name_max %>" autocomplete="off" value="<%= kept["child_name"] %>"<%= refused.("book-child-name") %>>
-            <span class="web-hint">Only if you chose "A new child".</span>
+            <noscript><span class="web-hint">Only if you chose "A new child".</span></noscript>
           </label>
           <%= render "field_error" if error_at == "book-child-name" %>
           <label class="web-field">
@@ -165,7 +180,7 @@
                 <p class="web-hint" id="book-place-status" role="status"></p>
                 <p class="web-hint web-place-credit" id="book-place-credit" hidden><%= Places::CREDIT %></p>
                 <div class="web-place-picked" id="book-place-picked" hidden>
-                  <div>
+                  <div role="status">
                     <p class="web-hint" id="book-place-address"></p>
                     <p class="web-place-charge" id="book-place-charge"></p>
                   </div>
@@ -177,7 +192,7 @@
               <span class="web-hint" data-place-for="lesson"><%= @page.place_hint %></span>
               <span class="web-hint" data-place-for="class" hidden><%= @page.place_class_hint %></span>
               <% if @page.place_search? && @page.place_charge_hint %>
-                <span class="web-hint"><%= @page.place_charge_hint %></span>
+                <span class="web-money"><%= @page.place_charge_hint %></span>
               <% end %>
               <label class="web-field">
                 <span class="web-label"><%= @page.detail_label %></span>
@@ -240,6 +255,8 @@
             <ul data-book-picked-list data-weekly="<%= Student::BookingPage::WEEKLY_FROM %>"><% if @custom %><li><%= @custom.span %></li><% end %></ul>
           </div>
           <%= render "money", line: @page.money_line %>
+          <%# What that line says the card pays, once it is about what is picked (_details_script). %>
+          <%= hidden_field_tag :shown_cents, nil, id: nil, autocomplete: "off" %>
           <% if @page.card_line %><p class="web-hint"><%= @page.card_line %></p><% end %>
           <%# autocomplete off: Firefox otherwise keeps the button turned off when the page is read again. %>
           <button type="submit" class="web-button" autocomplete="off"><%= @page.button %></button>
@@ -342,7 +359,9 @@
     <% end %>
     <% unless @custom %>
       <%= render "starts_script" %>
+      <%= render "web/shared/ticked_script" %>
     <% end %>
+    <%= render "web/shared/keep_script" %>
     </div>
   <% end %>
 
@@ -352,12 +371,20 @@
     <section class="web-section web-reviews" id="book-reviews" aria-labelledby="book-reviews-title">
       <h2 class="web-section-label" id="book-reviews-title"><%= Student::BookingPage::REVIEWS_HEADING %></h2>
       <ul class="web-reviews-list">
-        <%= render partial: "web/shared/review", collection: reviews %>
+        <%= render partial: "web/shared/review", collection: reviews, locals: { reports: @page.reports, coach_slug: @page.coach.slug, return_to: @page.path } %>
       </ul>
       <% if @page.more_reviews? %>
         <a class="web-button web-button-secondary web-reviews-all" href="<%= @page.reviews_path %>"><%= Student::BookingPage::ALL_REVIEWS_LABEL %></a>
       <% end %>
     </section>
+  <% end %>
+
+  <%# Last, so it is there for whoever looks for it and in nobody's way. %>
+  <% case @page.reports.profile_state %>
+  <% when :open %>
+    <a class="web-report-link" rel="nofollow" href="<%= @page.path %>/report"><%= Student::Reports::PROFILE_LABEL %></a>
+  <% when :reported %>
+    <p class="web-hint"><%= Student::Reports::PROFILE_REPORTED %></p>
   <% end %>
 
   <% unless state == :own %>

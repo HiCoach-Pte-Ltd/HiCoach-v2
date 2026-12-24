@@ -35,7 +35,7 @@
     {
       "label": "What each student pays",
       "lines": [
-        "2 students: S$60 each (S$60 an hour)",
+        "2 students: S$60 each",
         "You pay the price for the number of students in the class when it starts.",
         "This class needs at least 2 students. If fewer have joined by 8 pm the night before, it is cancelled and nobody is charged.",
         "Free to cancel until Tue 15 Dec, 8:00 am. After that you pay for your place."
@@ -60,6 +60,7 @@
     "join": "Add to the class",
     "wait": null,
     "message": "Message Daniel",
+    "coach_page": "Daniel's page",
     "booking_page": null
   },
   "invite": {
@@ -74,13 +75,15 @@
       "message": "I've booked a place in Daniel's group class, Beginners' clinic: Wed 16 Dec, 8:00 am at Kallang Tennis Centre. 3 places are left. See the details and join here: hicoach.app/g/K7QM4-XP2RD"
     }
   },
+  "report_no_show": [],
+  "take_back_no_show": [],
   "join": {
     "api_path": "/api/v1/student/group_classes/00000000-0000-4000-8000-000000000501/join",
     "one_week": [],
     "one_week_class": "00000000-0000-4000-8000-000000000501",
     "who": {
       "label": "Who is joining?",
-      "myself": { "label": "Me, Lisa Moh", "ticked": true, "in": false },
+      "myself": { "label": "Me, Lisa Moh", "ticked": false, "in": false },
       "children": [ { "name": "Chloe", "in": false } ],
       "new_child": {
         "button": "Add a child",

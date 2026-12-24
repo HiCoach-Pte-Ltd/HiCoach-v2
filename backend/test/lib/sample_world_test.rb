@@ -39,16 +39,17 @@ class SampleWorldTest < ActiveSupport::TestCase
     home = Coach::HomeSummary.new(daniel, now: t("2026-12-12 08:45")).call
     assert_equal [ 139_956, 7_612 ], home[:money].values_at(:wallet_cents, :pending_cents)
     assert_equal 4, home[:requests_waiting]
-    assert_equal({ name: "December", earned_cents: 159_852, booked_cents: 38_060, best_month_cents: 468_336 }, home[:month])
+    assert_equal({ name: "December", earned_cents: 159_852, booked_cents: 38_060, best_month_cents: 468_336, best_since_moving: false, old_app_line: nil }, home[:month])
   end
 
   test "the schedule and the requests list drawn from the seed equal the examples the app is tested against, apart from ids" do
     SampleWorld.load!(anchor_saturday: DESIGN_SATURDAY)
     now = t("2026-12-12 08:45")
     assert_equal without_ids(example("coach_schedule.json")), without_ids(as_json_text(Coach::Schedule.new(daniel, now: now).call))
-    # The endpoint adds the rain notices and the snooze of the alarm, which nobody has pressed.
-    assert_equal without_ids(example("coach_requests.json")),
-                 without_ids(as_json_text(Coach::Requests.new(daniel).call.merge(rain_notices: [], snoozed_until: nil)))
+    # The endpoint adds the rain notices, the snooze of the alarm, which nobody has pressed, the Messages
+    # number and the news mark, which is made from the login's id.
+    assert_equal without_ids(example("coach_requests.json").except("news_mark")),
+                 without_ids(as_json_text(Coach::Requests.new(daniel).call.merge(rain_notices: [], snoozed_until: nil, unread_messages: 0)))
   end
 
   test "the lesson details drawn from the seed equal the two lesson examples, apart from ids" do

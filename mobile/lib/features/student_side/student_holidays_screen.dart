@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,6 +13,7 @@ import '../../core/sharing/sharing.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
 import '../holiday/date_range_grid.dart';
+import '../lesson/reschedule_options.dart' show isoDate;
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
 import '../student_holiday/student_holiday_screens.dart'
     show HolidayNote, HolidayReviewLines;
@@ -36,10 +38,6 @@ String _field(Object error) =>
 
 /// A 401 is a sign-out the session is already acting on.
 bool _signedOut(Object error) => error is ApiError && error.status == 401;
-
-void _notice(ScaffoldMessengerState messenger, String notice) => messenger
-  ..hideCurrentSnackBar()
-  ..showSnackBar(SnackBar(content: Text(notice)));
 
 /// The days picked so far: a tap on a day is the first day, the next tap on
 /// it or later the last, and a third tap starts again. With [fixedFrom] (a
@@ -86,6 +84,13 @@ class _StudentHolidaysScreenState extends ConsumerState<StudentHolidaysScreen> {
   /// The refusal and where it belongs: [_dates], [_who] or a holiday's id.
   ({String at, String message})? _refusal;
 
+  /// The review whose button was pressed and whose answer was lost: the
+  /// holiday may be set by now.
+  MyHolidayReview? _lost;
+
+  /// The holiday whose removal was sent and whose answer was lost.
+  String? _lostRemoval;
+
   MyHolidaysController get _holidays => ref.read(myHolidaysProvider.notifier);
 
   /// Asks first with [review]; true when the person pressed its button.
@@ -110,19 +115,37 @@ class _StudentHolidaysScreenState extends ConsumerState<StudentHolidaysScreen> {
       _refusal = null;
     });
     final messenger = ScaffoldMessenger.of(context);
+    var confirmed = false;
     try {
       final asked = await review();
-      if (!mounted || !await _confirmed(asked) || !mounted) return;
-      final notice = await send(asked);
+      if (!stillOpen(this)) return;
+      // One sent before was confirmed then.
+      if (!identical(asked, _lost) && !await _confirmed(asked)) return;
       if (!mounted) return;
-      done?.call();
-      _notice(messenger, notice);
+      confirmed = true;
+      if (at == null) _lost = asked;
+      final notice = await keepUntilDone(
+        context,
+        myHolidaysProvider,
+        () => send(asked),
+      );
+      if (at == null) _lost = null;
+      sayNotice(messenger, notice);
+      if (mounted) done?.call();
     } on Object catch (e) {
+      final removedBefore = at != null && at == _lostRemoval;
+      if (confirmed && at == null && !answerLost(e)) _lost = null;
+      if (confirmed && at != null && answerLost(e)) _lostRemoval = at;
+      if (confirmed && saidOnceClosed(this, messenger, e)) return;
       if (!mounted || _signedOut(e)) return;
       // Gone already (removed on another phone): say so and read the list
-      // again, so its card does not stay.
+      // again, so its card does not stay. When this screen asked for it, that
+      // is what it did.
       if (e is ApiError && e.status == 404) {
-        _notice(messenger, refusalMessage(e));
+        sayNotice(
+          messenger,
+          removedBefore ? 'The holiday is removed.' : refusalMessage(e),
+        );
         ref.invalidate(myHolidaysProvider);
         return;
       }
@@ -134,19 +157,39 @@ class _StudentHolidaysScreenState extends ConsumerState<StudentHolidaysScreen> {
     }
   }
 
+  /// What the form asks for, reviewed. The server says what a missing day or
+  /// nobody ticked means. When the same was sent before and its answer lost,
+  /// the server refuses a new review for the holiday it set: the one sent is
+  /// sent again, and answered as the first time.
+  Future<MyHolidayReview> _reviewed(
+    MyHolidayForm form,
+    Set<String> ticked,
+  ) async {
+    final (from, to) = (_days.from, _days.to);
+    final who = [
+      for (final p in form.people)
+        if (!form.askWho || ticked.contains(p.id)) p.id,
+    ];
+    try {
+      return await _holidays.preview(from, to, form.askWho ? who : null);
+    } on ApiError catch (e) {
+      final lost = _lost;
+      if (e.code != 'holiday_overlaps' ||
+          lost == null ||
+          from == null ||
+          to == null ||
+          lost.startsOn != isoDate(from) ||
+          lost.endsOn != isoDate(to) ||
+          !setEquals(lost.learnerIds.toSet(), who.toSet())) {
+        rethrow;
+      }
+      return lost;
+    }
+  }
+
   void _add(MyHolidayForm form, Set<String> ticked) => _run(
     at: null,
-    // The server says what a missing day or nobody ticked means.
-    review: () => _holidays.preview(
-      _days.from,
-      _days.to,
-      form.askWho
-          ? [
-              for (final p in form.people)
-                if (ticked.contains(p.id)) p.id,
-            ]
-          : null,
-    ),
+    review: () => _reviewed(form, ticked),
     send: _holidays.set,
     done: () => setState(() {
       _days = (from: null, to: null);
@@ -157,7 +200,7 @@ class _StudentHolidaysScreenState extends ConsumerState<StudentHolidaysScreen> {
   void _remove(MyHoliday holiday) => _run(
     at: holiday.id,
     review: () => _holidays.removePreview(holiday.id),
-    send: (_) => _holidays.remove(holiday.id),
+    send: (review) => _holidays.remove(holiday.id, review),
   );
 
   @override
@@ -173,7 +216,7 @@ class _StudentHolidaysScreenState extends ConsumerState<StudentHolidaysScreen> {
         return ref.refresh(myHolidaysProvider.future);
       },
       band: StudentPageBand(
-        when: screen?.title,
+        when: screen?.title ?? 'Holidays',
         about: screen?.intro,
         back: Routes.studentAccount,
       ),
@@ -190,6 +233,10 @@ class _StudentHolidaysScreenState extends ConsumerState<StudentHolidaysScreen> {
                 HcEmptyStateCard(
                   title: screen.noneLine ?? '',
                   text: screen.noneHint ?? screen.nobodyLine ?? '',
+                  actionLabel: screen.nobodyLine == null
+                      ? null
+                      : 'Find a coach',
+                  onAction: () => context.push(Routes.studentFind),
                 )
               else
                 for (final holiday in screen.holidays)
@@ -454,19 +501,26 @@ class _StudentHolidayChangeScreenState
     });
     final holidays = ref.read(myHolidaysProvider.notifier);
     final messenger = ScaffoldMessenger.of(context);
-    final router = GoRouter.of(context);
+    var confirmed = false;
     try {
       final review = await holidays.changePreview(holiday.id, from, to);
-      if (!mounted) return;
+      if (!mounted || !stillOpen(this)) return;
       final sure = await showLessonSheet<bool>(
         context,
         (_) => HolidayReviewSheet(review: review),
       );
       if (sure != true || !mounted) return;
-      final notice = await holidays.change(holiday.id, review);
-      _notice(messenger, notice);
-      router.canPop() ? router.pop() : router.go(Routes.studentHolidays);
+      confirmed = true;
+      final notice = await keepUntilDone(
+        context,
+        myHolidaysProvider,
+        () => holidays.change(holiday.id, review),
+      );
+      sayNotice(messenger, notice);
+      if (!mounted || !stillOpen(this)) return;
+      context.canPop() ? context.pop() : context.go(Routes.studentHolidays);
     } on Object catch (e) {
+      if (confirmed && saidOnceClosed(this, messenger, e)) return;
       if (!mounted || _signedOut(e)) return;
       setState(() => _refusal = refusalMessage(e));
     } finally {
@@ -635,7 +689,6 @@ class HolidayReviewSheet extends ConsumerWidget {
             const SizedBox(height: HiCoachShape.space8),
             TextButton(
               onPressed: () => close(false),
-              style: TextButton.styleFrom(foregroundColor: c.ink),
               child: Text(review.keepLabel),
             ),
           ],

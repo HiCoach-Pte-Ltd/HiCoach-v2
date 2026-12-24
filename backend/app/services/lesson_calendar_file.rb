@@ -15,11 +15,14 @@ module LessonCalendarFile
   # Shown for a confirmed lesson or an open class that hasn't ended, when the coach has no calendar
   # that HiCoach keeps up to date: no Google Calendar it can write (none connected, access lost, or
   # Google Calendar off on this server) and no Apple Calendar on an iPhone (spec, slice 9's choice 14).
-  def self.offered?(record, now:)
-    return false unless on?(record) && record.ends_at > now
+  def self.offered?(record, now:) = to_come?(record, now: now) && !in_a_calendar?(record.coach_profile.user_id)
 
-    user_id = record.coach_profile.user_id
-    !(CalendarConnection.iphone.exists?(user_id: user_id) || (GoogleCalendar.on? && CalendarConnection.readable.exists?(user_id: user_id)))
+  # Confirmed or open, and not over.
+  def self.to_come?(record, now:) = on?(record) && record.ends_at > now
+
+  # Whether the coach has a calendar that HiCoach keeps up to date.
+  def self.in_a_calendar?(user_id)
+    CalendarConnection.iphone.exists?(user_id: user_id) || (GoogleCalendar.on? && CalendarConnection.readable.exists?(user_id: user_id))
   end
 
   def self.url(record)
@@ -54,8 +57,9 @@ module LessonCalendarFile
 
   def self.stamp(time) = time.utc.strftime("%Y%m%dT%H%M%SZ")
 
-  # Backslashes, semicolons and commas are escaped; a new line is written as \n.
-  def self.escape(text) = text.to_s.gsub(/[\\;,]/) { "\\#{_1}" }.gsub(/\r?\n/) { "\\n" }
+  # Backslashes, semicolons and commas are escaped; a new line, of any kind, is written as \n,
+  # so nothing typed can end the line it is on.
+  def self.escape(text) = text.to_s.gsub(/[\\;,]/) { "\\#{_1}" }.gsub(/\r\n?|\n/) { "\\n" }
 
   # A line longer than 75 octets goes on in lines that start with a space, never splitting a character.
   def self.fold(line)

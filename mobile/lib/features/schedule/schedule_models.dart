@@ -1,6 +1,7 @@
 import '../../core/models/class_card.dart';
 import '../../core/models/json_fields.dart';
 import '../../core/models/lesson_card.dart';
+import '../links/class_no_show.dart';
 import '../links/late_cancel.dart';
 import '../lesson/lesson_details.dart'
     show StudentReportInfo, StudentReportKind;
@@ -115,7 +116,11 @@ enum CoachRequestKind {
   /// A student who cancelled a group class late: whether they still count
   /// towards its size. The API lists these on their own, as
   /// `late_class_cancels`, and they have a class instead of a lesson.
-  lateClassCancel('late_class_cancel');
+  lateClassCancel('late_class_cancel'),
+
+  /// A student's report that the coach didn't show up for a group class. The
+  /// API lists these on their own, as `class_no_show_reports`.
+  classNoShow('class_no_show_report');
 
   const CoachRequestKind(this.wire);
   final String wire;
@@ -128,16 +133,19 @@ enum CoachRequestKind {
   }
 }
 
-/// The class behind a [CoachRequestKind.lateClassCancel] request, and what is
-/// asked.
-class LateClassCancel {
-  const LateClassCancel({
+/// The class behind a [CoachRequestKind.lateClassCancel] or a
+/// [CoachRequestKind.classNoShow] request, and what is asked: [cancel] or
+/// [noShow].
+class ClassRequest {
+  const ClassRequest({
     required this.classId,
     required this.title,
     required this.startsAt,
     required this.endsAt,
     required this.locationName,
-    required this.cancel,
+    required this.learnerName,
+    this.cancel,
+    this.noShow,
   });
 
   final String classId;
@@ -145,17 +153,28 @@ class LateClassCancel {
   final DateTime startsAt;
   final DateTime endsAt;
   final String locationName;
-  final LateCancel cancel;
+  final String learnerName;
+  final LateCancel? cancel;
+  final ClassNoShow? noShow;
 
-  factory LateClassCancel.fromJson(Map<String, dynamic> json) {
+  factory ClassRequest.fromJson(
+    CoachRequestKind kind,
+    Map<String, dynamic> json,
+  ) {
     final group = jsonMap(json, 'group_class');
-    return LateClassCancel(
+    return ClassRequest(
       classId: _string(group, 'id'),
       title: _string(group, 'title'),
       startsAt: _instant(group, 'starts_at'),
       endsAt: _instant(group, 'ends_at'),
       locationName: _string(group, 'location_name'),
-      cancel: LateCancel.fromJson(json),
+      learnerName: _string(json, 'learner_name'),
+      cancel: kind == CoachRequestKind.lateClassCancel
+          ? LateCancel.fromJson(json)
+          : null,
+      noShow: kind == CoachRequestKind.classNoShow
+          ? ClassNoShow.fromJson(json)
+          : null,
     );
   }
 }
@@ -175,28 +194,32 @@ class CoachRequest {
     this.times,
     this.makeUpLine,
     this.outsideHoursLine,
+    this.changeLine,
+    this.askedBy,
+    this.sportLine,
+    this.placeLine,
     this.classLines = const [],
     this.report,
     this.disagreement,
-    this.classCancel,
+    this.groupClass,
   });
 
   /// What the request is answered by: the lesson id (booking), the series id
   /// (series) or the reschedule request id (reschedule). A student's report's
-  /// own id; its lesson's id answers it. For a class cancelled late, the
+  /// own id; its lesson's id answers it. For one about a group class, the
   /// place's id; it answers with the class's id.
   final String id;
   final CoachRequestKind kind;
   final LessonCard? _lesson;
 
-  /// Every request but a [classCancel] is about a lesson.
+  /// Every request but a [groupClass] is about a lesson.
   LessonCard get lesson => _lesson!;
 
-  /// Set for a [CoachRequestKind.lateClassCancel], and only then.
-  final LateClassCancel? classCancel;
+  /// Set for a [CoachRequestKind.lateClassCancel] or a
+  /// [CoachRequestKind.classNoShow], and only then.
+  final ClassRequest? groupClass;
 
-  String get learnerName =>
-      classCancel?.cancel.learnerName ?? lesson.learnerName;
+  String get learnerName => groupClass?.learnerName ?? lesson.learnerName;
 
   final String? learnerPhotoUrl;
   final String? studentNote;
@@ -220,6 +243,22 @@ class CoachRequest {
   /// "Outside your weekly hours" for a booking at a custom time outside them
   /// (spec, "A custom time, 11 Dec 2026"); null otherwise.
   final String? outsideHoursLine;
+
+  /// For a request that moves a weekly lesson for a period or for good: "From
+  /// Sun 20 Dec, every Sun at 9:00 am.", with the weeks it skips; null for one
+  /// lesson.
+  final String? changeLine;
+
+  /// The first name of who asked to move the lesson: a child's other parent can
+  /// ask too, not only the one who pays. Null for any other request.
+  final String? askedBy;
+
+  /// The sport asked for, for a coach who teaches more than one.
+  final String? sportLine;
+
+  /// "No place agreed yet. You book the court", or only the half that needs
+  /// saying.
+  final String? placeLine;
 
   /// For a booking or a weekly request that asks for a group class: its size,
   /// what each student pays and what the coach earns; empty otherwise.
@@ -251,18 +290,20 @@ class CoachRequest {
         ),
       );
 
-  /// One entry of `late_class_cancels`.
-  factory CoachRequest.lateClassCancelFromJson(Map<String, dynamic> json) =>
-      CoachRequest(
-        id: _string(json, 'id'),
-        kind: CoachRequestKind.lateClassCancel,
-        lesson: null,
-        learnerPhotoUrl: _optString(json, 'learner_photo_url'),
-        studentNote: null,
-        series: null,
-        alsoRequestedBy: const [],
-        classCancel: LateClassCancel.fromJson(json),
-      );
+  /// One entry of `late_class_cancels` or `class_no_show_reports`.
+  factory CoachRequest.classFromJson(
+    CoachRequestKind kind,
+    Map<String, dynamic> json,
+  ) => CoachRequest(
+    id: _string(json, 'id'),
+    kind: kind,
+    lesson: null,
+    learnerPhotoUrl: _optString(json, 'learner_photo_url'),
+    studentNote: null,
+    series: null,
+    alsoRequestedBy: const [],
+    groupClass: ClassRequest.fromJson(kind, json),
+  );
 
   /// One entry of `weather_reports`, `no_show_reports` or `lost_holds`.
   factory CoachRequest.reportFromJson(
@@ -315,6 +356,21 @@ class CoachRequest {
       outsideHoursLine: json.containsKey('outside_hours_line')
           ? _optString(json, 'outside_hours_line')
           : null,
+      changeLine: switch (json['change']) {
+        final Map<String, dynamic> change => jsonString(change, 'line'),
+        _ => null,
+      },
+      // A backend from before it named who asked sends none.
+      askedBy: json.containsKey('asked_by')
+          ? _optString(json, 'asked_by')
+          : null,
+      // A backend from before 23 Dec 2026 sends neither.
+      sportLine: json.containsKey('sport_line')
+          ? _optString(json, 'sport_line')
+          : null,
+      placeLine: json.containsKey('place_line')
+          ? _optString(json, 'place_line')
+          : null,
       // A backend from before a student could start a class sends none.
       classLines: List<String>.from(
         json['class_lines'] as List? ?? const <String>[],
@@ -339,6 +395,12 @@ class CoachRequest {
   /// Disagreements last: they are about a lesson that is over.
   static List<CoachRequest> listFromJson(Map<String, dynamic> json) => [
     // Newer than the rest: a backend from before them sends none.
+    if (json.containsKey('class_no_show_reports'))
+      ..._list(
+        json,
+        'class_no_show_reports',
+        (j) => CoachRequest.classFromJson(CoachRequestKind.classNoShow, j),
+      ),
     for (final (key, kind) in const [
       ('no_show_reports', StudentReportKind.noShow),
       ('lost_holds', StudentReportKind.lostHold),
@@ -350,7 +412,7 @@ class CoachRequest {
       ..._list(
         json,
         'late_class_cancels',
-        CoachRequest.lateClassCancelFromJson,
+        (j) => CoachRequest.classFromJson(CoachRequestKind.lateClassCancel, j),
       ),
     ..._list(json, 'requests', CoachRequest.fromJson),
     if (json.containsKey('disagreements'))

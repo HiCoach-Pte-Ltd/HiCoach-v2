@@ -41,7 +41,8 @@ module StudentHolidays
     # (another time was picked for the week: SkippedWeeks).
     Staying = Struct.new(:week, :lesson, :learner, :coach, :starts_at, :ends_at, :why, keyword_init: true)
     # A week of a weekly class the learner is a member of. place: the place the holiday gave up, or
-    # nil for a week made during the holiday, which gave the member none. why: nil when the place
+    # nil for a week made during the holiday, which gave the member none, or one given up before another
+    # parent took over the weekly class (before_takeover?). why: nil when the place
     # comes back; soon or full when it stays given up.
     ClassWeek = Struct.new(:group_class, :place, :member, :why, keyword_init: true) do
       # Who pays for that week: the other parent, for one they added.
@@ -52,7 +53,9 @@ module StudentHolidays
 
     # dates: nil removes the holiday; [first day, last day] changes its dates (each a Date, or nil
     # for one that couldn't be read).
-    def initialize(holiday, by:, now:, dates: nil, waive: false)
+    # seen: [first day, last day] as the question showed them ("2026-12-19"): when somebody changed the dates since,
+    # nothing is done (holiday_changed). Without it (an older app) nothing is compared.
+    def initialize(holiday, by:, now:, dates: nil, waive: false, seen: nil)
       @holiday = holiday
       @learner = holiday.learner
       @coach = holiday.coach_profile
@@ -60,6 +63,7 @@ module StudentHolidays
       @now = now
       @new_dates = dates
       @waive = by_coach? && waive
+      @seen = Array(seen).map(&:to_s).compact_blank
     end
 
     # The coach of a coach's holiday is making the change.
@@ -92,6 +96,7 @@ module StudentHolidays
         StudentHolidays.coaches_of(@learner).each { |coach| CoachLock.with(coach) { coach } }
         @holiday.reload
         validate!
+        refuse_other_dates
         sort_out
         # Read before anything changes: what the days added cancel, and who is told.
         added_plans.each { _1.coaches && _1.resumes }
@@ -102,7 +107,8 @@ module StudentHolidays
         class_back.each { take_place_again(_1) }
         added_plans.each { Set.apply(_1, { @learner.id => @holiday }, by: @by, now: @now, waive: @waive) }
         @back.map(&:series).uniq.each { Series::Extend.new(_1, now: @now).call }
-        tell(told)
+        # The same dates again (a second press after a lost answer) change nothing: everyone has been told.
+        tell(told) unless after == was
         self
       end
     end
@@ -132,6 +138,12 @@ module StudentHolidays
       list.reject { _1.user_id == @by.id }
     end
 
+    # Who hears of a change the coach of a coach's holiday makes, as when it was set (Set.told_by_coach).
+    def told_by_coach
+      (StudentHolidays.told(@learner) + @back.map { _1.series.payer } + class_back.map(&:payer) +
+        added_plans.flat_map { Set.told_by_coach(_1) }).compact.uniq
+    end
+
     # Whether a lesson cancelled in the days added would be charged (the review's waive switch).
     def charges? = added_plans.any? { |plan| plan.items.any? { _1.lesson && _1.decision.charged } }
 
@@ -156,6 +168,13 @@ module StudentHolidays
 
       own = @learner.user_id == @by.id
       refuse("holiday_overlaps", own ? Copy.refusal("holiday_overlaps") : Copy.child_holiday_overlaps(@learner.name))
+    end
+
+    # The same change again, its answer lost, is let through: it changes nothing.
+    def refuse_other_dates
+      return if @seen.empty? || @seen == was.map(&:iso8601) || after == was
+
+      refuse("holiday_changed", "#{Copy.changed_since('somebody')} The dates now: #{Student::HolidaysPage.dates(*was)}.")
     end
 
     def refuse(code, message = Copy.refusal(code))
@@ -301,7 +320,7 @@ module StudentHolidays
     def class_weeks
       @class_weeks ||= begin
         given_up = given_up_places.select { member_of(_1.group_class) }
-                                  .map { ClassWeek.new(group_class: _1.group_class, place: _1, member: member_of(_1.group_class)) }
+                                  .map { ClassWeek.new(group_class: _1.group_class, place: (_1 unless before_takeover?(_1)), member: member_of(_1.group_class)) }
         never = GroupClass.where(group_class_series_id: memberships.keys, status: "open", **with_coach).where("starts_at > ?", @now)
                           .where.not(id: had_place.select(:group_class_id))
                           .includes(:group_class_series, :places, coach_profile: :user)
@@ -309,6 +328,13 @@ module StudentHolidays
                           .map { ClassWeek.new(group_class: _1, member: member_of(_1)) }
         (given_up + never).sort_by { _1.group_class.starts_at }.each { _1.why = _1.place&.late? ? "charged" : class_why_not(_1.group_class) }
       end
+    end
+
+    # A place another parent gave up free and then cancelled the entire series, before the one who pays for it now
+    # booked it anew: that week is theirs, on their card.
+    def before_takeover?(place)
+      member = member_of(place.group_class)
+      !place.late? && place.payer_id != member.payer_id && !member.cancelled_at.nil? && place.cancelled_at <= member.cancelled_at
     end
 
     # A place they have, or gave up. A parent's try that never went through (a declined card) isn't one.
@@ -361,7 +387,8 @@ module StudentHolidays
       if item.place
         item.place.update!(status: "confirmed", cancelled_at: nil)
       else
-        item.group_class.places.create!(learner_id: @learner.id, payer_id: item.member.payer_id, status: "confirmed")
+        payer = item.member.payer
+        item.group_class.place_for(@learner, payer).update!(payer: payer, status: "confirmed", cancelled_at: nil)
       end
       GroupClasses::TakePlaces.end_tries(item.group_class, @learner)
     end
@@ -376,11 +403,10 @@ module StudentHolidays
       payers.compact.uniq.reject { _1.id == @by.id }.each { |payer| record(payer, payer: payer) }
     end
 
-    # The coach changed a coach's holiday: everyone told when it was set hears all of it.
+    # The coach changed a coach's holiday: the family hears all of it, and someone else who pays what is theirs.
     def tell_family
-      people = StudentHolidays.told(@learner) + @back.map { _1.series.payer } + class_back.map(&:payer) +
-               added_plans.flat_map { Set.told_by_coach(_1) }
-      people.compact.uniq.each { record(_1, coach: @coach) }
+      family = StudentHolidays.told(@learner)
+      told_by_coach.each { |user| family.include?(user) ? record(user, coach: @coach) : record(user, payer: user) }
     end
 
     # The coach's own notification says to_coach (the push's words, Push::Words).
@@ -396,7 +422,7 @@ module StudentHolidays
                             back_classes: classes.map { class_data(_1.group_class) },
                             lessons: added.flat_map { _1[:lessons] }, skipped_dates: added.flat_map { _1[:skipped_dates] }.uniq.sort,
                             classes: added.flat_map { _1[:classes] } }.merge(@coach ? { waived: @waive } : {})
-                                                                      .merge(coach&.user_id == user.id ? { to_coach: true } : {}))
+                                                                      .merge(coach&.user_id == user.id ? { to_coach: true } : { back_lessons: Lesson.back_on(back).map(&:id) }))
     end
 
     def class_data(group_class)

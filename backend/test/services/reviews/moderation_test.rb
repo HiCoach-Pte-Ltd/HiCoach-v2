@@ -14,7 +14,7 @@ class Reviews::ModerationTest < ActiveSupport::TestCase
   def staff = users(:marcus)
   def review = @review ||= make_review(daniel, name: "Ben Ong", stars: 1, words: "Rude.", at: t("2026-12-12 09:00"))
   def hide(reason: "Insults the coach.", at: NOW, who: staff) = Reviews::Hide.call(review: review, staff: who, reason: reason, now: at)
-  def open_report = Reviews::Report.call(review: review, coach: daniel, reason: nil, now: NOW).report
+  def open_report = Reviews::Report.call(review: review, reporter: users(:daniel), reason: nil, now: NOW).report
   def shown = Reviews::Shown.list(daniel, now: Time.current, limit: 5)
 
   def refused(&)

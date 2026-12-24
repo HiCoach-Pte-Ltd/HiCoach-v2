@@ -444,8 +444,9 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
       post "#{weekly_path}/leave", params: { learner_id: chloe.id, scope: "this_class" }
       assert_redirected_to weekly_path
       get weekly_path
-      [ "The place is cancelled. Daniel has been told.", "Chloe has cancelled Wed 16 Dec and keeps the weeks after it.",
+      [ "The place is cancelled.", "Chloe has cancelled Wed 16 Dec and keeps the weeks after it.",
         "Cancel the entire series?", "Yes, cancel the entire series" ].each { assert_includes response.body, _1 }
+      assert_equal 1, response.body.scan("Daniel has been told.").size
       assert_equal 3, GroupClassPlace.confirmed.where(learner: chloe, group_class: series.group_classes).count
 
       post "#{weekly_path}/leave", params: { learner_id: chloe.id, scope: "every_week" }
@@ -479,6 +480,21 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
       assert_includes response.body, "The place is cancelled. Daniel has been told."
     end
     assert_equal 0, @class.joined
+  end
+
+  test "giving up one of two places says once that the coach has been told" do
+    at_sample_time do
+      sign_in_on_the_page(:lisa)
+      post "#{path}/join", params: { myself: "1", child_names: [ "Chloe" ] }
+      get path
+      assert_includes response.body, "Your places are booked"
+
+      post "#{path}/leave", params: { learner_id: learners(:chloe).id, scope: "this_class" }
+      follow_redirect!
+      assert_select "p.web-notice", text: "The place is cancelled."
+      assert_includes response.body, "Your place is booked"
+      assert_equal 1, response.body.scan("Daniel has been told.").size
+    end
   end
 
   test "joining without signing in changes nothing" do
@@ -563,6 +579,7 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
     assert_select ".web-notes .web-notes-label", text: "What each student pays"
     assert_select ".web-sign-in-box h2", text: "Sign in to join"
     assert_select ".web-actions a.web-action[href=?]", "/chat/daniel-reyes", text: "Message Daniel"
+    assert_select ".web-actions a.web-action[href=?]", "/daniel-reyes", text: "Daniel's page"
   end
 
   test "signed in, joining is one Paper box: Me as a switch, children in a part that opens, and one button" do
@@ -571,9 +588,24 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
       get path
     end
     assert_select ".web-head-back[href='/lessons']", text: "Lessons"
-    assert_select "form.web-box label.web-toggle input[type=checkbox][name=myself][checked]"
+    assert_select "form.web-box label.web-toggle input[type=checkbox][name=myself]:not([checked])"
     assert_select "form.web-box details.web-who-children:not([open]) summary", text: "Add a child"
     assert_select "form.web-box button[type=submit]", text: "Join the class", count: 1
+  end
+
+  # Seen in a browser, 24 Dec 2026: a mother ticked her two children and booked three places.
+  test "Me starts ticked for someone with no children on their login, and nobody does for a parent" do
+    ticked = -> { css_select("form.web-box input[type=checkbox][checked]").map { _1["name"] } }
+    users(:marcus).update!(password: "correct-horse")
+    at_sample_time do
+      sign_in_on_the_page(:marcus)
+      get path
+      assert_equal %w[myself], ticked.call
+
+      Children.add(users(:marcus), name: "Mei", birth_year: 2018, now: now)
+      get path
+      assert_empty ticked.call
+    end
   end
 
   test "a refused join says why first on the page, with the children's fields open" do
@@ -586,6 +618,19 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
     assert_select "details.web-who-children[open]"
   end
 
+  test "a refused join for people who were ticked leaves the fields for another child closed" do
+    BookingStop.create!(user: users(:lisa), stopped_by: users(:lisa), reason: "Card disputes", stopped_at: t("2026-12-11 10:00"))
+    at_sample_time do
+      sign_in_on_the_page(:lisa)
+      [ { myself: "1", children: [ "Chloe" ] }, { children: [ "Chloe" ] } ].each do |who|
+        post "#{path}/join", params: { child_names: [ "" ], child_birth_years: [ "" ], **who }
+        follow_redirect!
+        assert_select "p.web-error", text: Copy.refusal("account_stopped")
+        assert_select "details.web-who-children:not([open])"
+      end
+    end
+  end
+
   test "a refused join comes back as it was sent, so a parent who joins only for a child isn't ticked again" do
     at_sample_time do
       sign_in_on_the_page(:lisa)
@@ -595,9 +640,24 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
       assert_select "input[name=myself]:not([checked])"
       assert_equal [ "Mira", "Noah", nil ], css_select("input[name='child_names[]']").map { _1["value"].presence }
       assert_equal [ "2017" ], css_select("select[name='child_birth_years[]'] option[selected]").map { _1["value"] }
+    end
+  end
 
+  test "once a child has a place the form ticks the one other child who hasn't, and nobody when several are left" do
+    ticked = -> { css_select("form[action$='/join'] input[type=checkbox][checked]").map { _1["value"] } }
+    at_sample_time do
+      sign_in_on_the_page(:lisa)
+      Children.add(users(:lisa), name: "Ethan", birth_year: 2019, now: now)
       get path
-      assert_select "input[name=myself][checked]"
+      assert_empty ticked.call, "nobody has a place yet"
+
+      post "#{path}/join", params: { children: [ "Chloe" ] }
+      get path
+      assert_equal %w[Ethan], ticked.call, "only Ethan is left"
+
+      Children.add(users(:lisa), name: "Adam", birth_year: 2018, now: now)
+      get path
+      assert_empty ticked.call, "Ethan or Adam"
     end
   end
 
@@ -628,6 +688,9 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
     %i[marcus priya].each { |who| travel_to(now) { GroupClasses::Join.new(small, users(who), now: now, myself: true).call } }
     at_sample_time do
       sign_in_on_the_page(:lisa)
+      get "/g/#{small.display_code}"
+      assert_select "form[action$='/wait'] input[name=myself]"
+      assert_select "form[action$='/wait'] input[type=checkbox][checked]", 0
       post "/g/#{small.display_code}/wait", params: { way: "tell", children: [ "Chloe" ] }
       assert_equal [ learners(:chloe) ], GroupClassWait.where(group_class: small).map(&:learner)
     end
@@ -656,5 +719,39 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
     assert_select ".web-head h1", text: "Daniel cancelled this class"
     assert_select ".web-head .web-chip-cancelled", text: "Cancelled"
     assert_select "form[action$='/join']", count: 0
+  end
+
+  test "a class of an earlier year says its year on its page, in the app and on the page of one its starter cancelled" do
+    at_sample_time { GroupClasses::Join.new(@class, users(:priya), now: now, myself: true).call }
+    screen = -> { Student::App::ClassScreen.new(@class.reload, users(:priya), now: Time.current).call }
+    users(:priya).update!(password: "correct-horse", whatsapp_number: "+6591234567")
+    travel_to(t("2026-12-31 20:00")) do
+      assert_equal "Wed 16 Dec, 8:00 am", screen.call[:when]
+    end
+    travel_to(t("2027-01-02 09:00")) do
+      sign_in_on_the_page(:priya)
+      get path
+      assert_select "h1", "This class has ended"
+      assert_select "dd", "Wed 16 Dec 2026, 8:00 am"
+      assert_equal "Wed 16 Dec 2026, 8:00 am", screen.call[:when]
+      @class.update!(started_by: learners(:priya), status: "cancelled", cancelled_reason: "starter", cancelled_at: t("2026-12-14 09:00"))
+      get path
+      assert_includes css_select("main").text, "You cancelled this class on Mon 14 Dec 2026. Nobody is charged."
+    end
+  end
+
+  test "Daniel's own class page says students join here, with no form he could only be refused by" do
+    users(:daniel).update!(password: "correct-horse", whatsapp_number: "+6591234567")
+    at_sample_time do
+      sign_in_on_the_page(:daniel)
+      get path
+      assert_includes css_select("main").text, "This is your own class. Students join here."
+      assert_select "form[action$='/join']", count: 0
+    end
+    travel_to(@class.ends_at + 1.day) do
+      get path
+      assert_select "h1", "This class has started"
+      assert_no_match(/Ask Daniel/, response.body)
+    end
   end
 end

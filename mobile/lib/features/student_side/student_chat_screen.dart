@@ -1,3 +1,4 @@
+import 'package:flutter/semantics.dart' show SemanticsService;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -9,12 +10,13 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/sharing/sharing.dart';
+import '../../core/widgets/left_early.dart';
+import '../../core/widgets/not_loaded.dart';
 import '../chat/chat_models.dart';
 import '../chat/chat_parts.dart';
 import '../lesson/series_scope_sheet.dart' show showLessonSheet;
 import 'student_chat_controller.dart';
 import 'student_chat_models.dart';
-import 'student_page.dart' show refusalMessage;
 
 /// The chat with a coach (design/student, Chat; spec, "The student's chat in
 /// the app"), opened by the coach's address so it works before there is a
@@ -43,6 +45,9 @@ class _StudentChatScreenState extends ConsumerState<StudentChatScreen> {
   /// A refusal, said above the box to write in.
   String? _error;
 
+  /// A message whose answer was lost on the way.
+  ChatSending? _unsure;
+
   StudentChatController get _chat =>
       ref.read(studentChatProvider(widget.slug).notifier);
 
@@ -53,24 +58,60 @@ class _StudentChatScreenState extends ConsumerState<StudentChatScreen> {
   }
 
   Future<void> _send() async {
-    final text = _text.text.trim();
-    if (text.isEmpty || _sending) return;
+    if (_text.text.trim().isEmpty || _sending) return;
+    final sending = ChatSending(_text, _shown);
     setState(() {
       _sending = true;
       _error = null;
+      _unsure = null;
     });
+    final messenger = ScaffoldMessenger.of(context);
+    final chat = _chat;
     try {
-      await _chat.send(text);
-      if (mounted) _text.clear();
+      await keepUntilDone(
+        context,
+        studentChatProvider(widget.slug),
+        () => chat.send(sending.text),
+      );
+      if (!mounted) return;
+      sending.clear();
+      // The message showing up in the chat isn't read out by itself.
+      SemanticsService.sendAnnouncement(
+        View.of(context),
+        'Sent',
+        TextDirection.ltr,
+      );
     } on Object catch (e) {
-      if (!mounted || (e is ApiError && e.status == 401)) return;
+      if (saidOnceClosed(this, messenger, e)) return;
+      if (e is ApiError && e.status == 401) return;
       setState(() => _error = refusalMessage(e));
+      // No answer, or a broken one: the message may be in the chat already, or
+      // show up when the connection is back.
+      if (e is ApiError && (e.status == 0 || e.status >= 500)) {
+        _unsure = sending;
+        _checkUnsure();
+      }
       // Blocked, no number or the coach switched off meanwhile: show the chat
       // as it now stands. What was typed stays.
-      if (e is ApiError && e.status == 409) await _chat.reload();
+      if (e is ApiError && e.status == 409) await chat.reload();
     } finally {
       if (mounted) setState(() => _sending = false);
     }
+  }
+
+  List<ChatMessage> get _shown =>
+      ref.read(studentChatProvider(widget.slug)).value?.messages ?? const [];
+
+  /// A message that was sent although its answer never came leaves the box,
+  /// so it isn't sent twice.
+  void _checkUnsure() {
+    final unsure = _unsure;
+    if (unsure == null || !unsure.landedIn(_shown)) return;
+    unsure.clear();
+    setState(() {
+      _unsure = null;
+      _error = null;
+    });
   }
 
   Future<void> _earlier() async {
@@ -112,10 +153,12 @@ class _StudentChatScreenState extends ConsumerState<StudentChatScreen> {
   /// Runs something the API may refuse, showing its sentence above the box.
   Future<void> _try(Future<void> Function() action) async {
     setState(() => _error = null);
+    final messenger = ScaffoldMessenger.of(context);
     try {
-      await action();
+      await keepUntilDone(context, studentChatProvider(widget.slug), action);
     } on Object catch (e) {
-      if (!mounted || (e is ApiError && e.status == 401)) return;
+      if (saidOnceClosed(this, messenger, e)) return;
+      if (e is ApiError && e.status == 401) return;
       setState(() => _error = refusalMessage(e));
     }
   }
@@ -200,6 +243,7 @@ class _StudentChatScreenState extends ConsumerState<StudentChatScreen> {
     final c = context.colors;
     final provider = studentChatProvider(widget.slug);
     final state = ref.watch(provider);
+    ref.listen(provider, (_, _) => _checkUnsure());
     final chat = state.value;
     final error = state.error;
     final signedOut = error is ApiError && error.status == 401;
@@ -207,35 +251,30 @@ class _StudentChatScreenState extends ConsumerState<StudentChatScreen> {
     final Widget body;
     if (chat != null) {
       body = ChatMessageList(
+        other: chat.coach.firstName,
         messages: chat.messages,
         hasEarlier: chat.earlier != null,
         loadingEarlier: _loadingEarlier,
         onEarlier: _earlier,
         emptyLine: chat.emptyLine ?? '',
-        card: (card) =>
-            ChatCardView(card: card, action: _cardAction(chat, card)),
+        card: (card, saidBy) => ChatCardView(
+          card: card,
+          saidBy: saidBy,
+          action: _cardAction(chat, card),
+        ),
       );
     } else if (state.hasError && !signedOut) {
       body = Center(
         child: Padding(
           padding: const EdgeInsets.all(HiCoachShape.margin),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                // "That chat isn't one of yours." is the API's own.
-                error is ApiError && error.status >= 400
-                    ? error.message
-                    : "Couldn't load this chat.",
-                textAlign: TextAlign.center,
-                style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-              ),
-              const SizedBox(height: HiCoachShape.space16),
-              OutlinedButton(
-                onPressed: () => ref.invalidate(provider),
-                child: const Text('Try again'),
-              ),
-            ],
+          child: HcNotLoaded(
+            error: error,
+            failed: error is ApiError && error.status >= 400
+                ? error.message
+                : "Couldn't load this chat.",
+            onRetry: () => ref.invalidate(provider),
+            wayOnLabel: 'Go to your messages',
+            wayOn: Routes.studentMessages,
           ),
         ),
       );
@@ -251,6 +290,8 @@ class _StudentChatScreenState extends ConsumerState<StudentChatScreen> {
     return Scaffold(
       backgroundColor: c.paper2,
       body: SafeArea(
+        // The header reaches under the clock itself.
+        top: false,
         child: Column(
           children: [
             ChatHeader(
@@ -258,10 +299,12 @@ class _StudentChatScreenState extends ConsumerState<StudentChatScreen> {
               photoUrl: chat?.coach.photoUrl,
               line: chat?.replyLine,
               onBack: _back,
+              onBook: chat != null && chat.canBook
+                  ? () => context.push(Routes.studentBook(chat.coach.slug))
+                  : null,
               // Nothing to report or block until there is a chat.
               onMenu: chat?.conversationId == null ? null : () => _menu(chat!),
             ),
-            Divider(color: c.line),
             Expanded(child: body),
             if (chat != null) _bottom(chat),
           ],
