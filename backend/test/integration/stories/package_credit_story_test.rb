@@ -58,7 +58,7 @@ class PackageCreditStoryTest < ActionDispatch::IntegrationTest
         get "#{PAGE}?length=60"
         sees "1 h, S$80", "Mon 14 Dec"
         get "#{PAGE}/money", params: { length: "60", times: [ "2026-12-14T07:00:00+08:00" ] }
-        assert_equal "Paid with your credit. Free to cancel until 24 hours before.", css_select("[data-book-money-line]").sole.text
+        assert_equal "1 h of your credit is used. Free to cancel until 24 hours before.", css_select("[data-book-money-line]").sole.text
         post "#{PAGE}/book", params: { length: "60", times: [ "2026-12-14T07:00:00+08:00" ], learner_id: learners(:chloe).id,
                                        location_name: "Condo court, East Coast", court_booker: "student" }
         follow_redirect!

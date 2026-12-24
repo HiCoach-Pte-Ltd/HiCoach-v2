@@ -381,7 +381,7 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
       send_it(times: [ SUNDAY ])
       assert_refused :conflict, "card_needed"
       asking = response.parsed_body.dig("error", "asking")
-      assert_match(/\APaid with your credit\./, asking["money_line"])
+      assert_match(/\A1 h of your credit is used\./, asking["money_line"])
       assert_equal "Lessons are paid by card, after any credit you have with Daniel. Add yours once and it is used for every lesson you book.",
                    asking["none_line"]
 

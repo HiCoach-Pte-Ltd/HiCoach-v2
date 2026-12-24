@@ -78,7 +78,7 @@ module SkippedWeeks
 
     test "credit used elsewhere since: the card isn't held for what the page said credit pays" do
       batch = give_credit(lisa, 60)
-      with_payments { assert_equal "Paid with your credit.", said(SUNDAY).line }
+      with_payments { assert_equal "1 h of your credit is used.", said(SUNDAY).line }
       changed(SUNDAY, from: 0, to: 8000) { batch.update!(expires_on: Date.new(2026, 12, 1)) }
     end
 
@@ -172,7 +172,7 @@ module SkippedWeeks
       with_payments do |fake|
         without = page(tom).amounts
         bought = package_with(60)
-        assert_equal "Paid with your credit. This uses the last of your package's credit, so it renews once Daniel accepts: " \
+        assert_equal "1 h of your credit is used. This uses the last of your package's credit, so it renews once Daniel accepts: " \
                      "S$160 is then taken from your card.", said(SUNDAY).line
         assert_equal without, page(tom).amounts, "the package is Lisa's to know of"
         lesson = ask(SUNDAY, shown: 0)
@@ -185,7 +185,7 @@ module SkippedWeeks
     test "a package with an hour left after it says nothing of renewing" do
       with_payments do
         package_with(120)
-        assert_equal "Paid with your credit.", said(SUNDAY).line
+        assert_equal "1 h of your credit is used.", said(SUNDAY).line
       end
     end
 
@@ -202,12 +202,12 @@ module SkippedWeeks
         assert_equal tomorrow, page(tom).amounts.first(2).map(&:line)
         give_credit(lisa, 60)
         assert_equal tomorrow, page(tom).amounts.first(2).map(&:line), "the same with credit, which isn't theirs to know"
-        assert_equal "Paid with your credit. For a time less than 24 hours away: once Daniel accepts, you pay for the lesson even if you cancel.",
+        assert_equal "1 h of your credit is used. For a time less than 24 hours away: once Daniel accepts, you pay for the lesson even if you cancel.",
                      said("2026-12-12 14:00").line
 
         coach.update!(reschedule_times_limit: 1)
         series.update!(cancellation_night_before_minute: 1200)
-        assert_equal "Paid with your credit. This lesson is past free cancelling, 8 pm the night before: once Daniel accepts, " \
+        assert_equal "1 h of your credit is used. This lesson is past free cancelling, 8 pm the night before: once Daniel accepts, " \
                      "you pay for it even if you cancel.", said("2026-12-12 14:00").line
         series.update!(rate_cents: 0)
         assert_nil said("2026-12-12 14:00").line, "a free lesson costs nothing to cancel"

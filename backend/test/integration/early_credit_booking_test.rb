@@ -18,12 +18,12 @@ class EarlyCreditBookingTest < ActionDispatch::IntegrationTest
   test "the app and hicoach.app both price the new lesson, and it is booked with the credit" do
     get "/api/v1/student/coaches/daniel-reyes/booking/details", params: PICKED, headers: auth(:sarah_koh)
     assert_response :ok
-    assert_includes response.body, "Paid with your credit"
+    assert_includes response.body, "1 h of your credit is used"
 
     post "/auth/password", params: { email: sarah.email, password: "correct-horse", return_to: "/daniel-reyes" }
     get "/daniel-reyes/money", params: PICKED
     assert_response :ok
-    assert_includes response.body, "Paid with your credit"
+    assert_includes response.body, "1 h of your credit is used"
 
     post "/daniel-reyes/book", params: PICKED
     assert_equal 60, Lesson.where(payer: sarah, status: "waiting_for_coach").sole.reserved_credit_minutes
