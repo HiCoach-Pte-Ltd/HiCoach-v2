@@ -117,8 +117,8 @@ const _bounces = 6, _shorter = 0.73;
 
 /// How far the last shot travels: it is the winner, hit a little harder than
 /// the rally, and slows steadily to a stop 88% across. There the ball rests
-/// clear of the headline on the narrowest phones (320 wide), whose longest
-/// line, "Your business.", ends about 82% across.
+/// clear of the headline, which keeps its right-hand side free for it
+/// (sign_in_screen.dart).
 const _lastDistance = 0.88 - _left;
 
 /// Where the ball is at [t] (0 to 1 through [HcCourtRally.length]), as
