@@ -80,7 +80,9 @@ module Admin
         what = "S$10: the distance charge for an earlier place: the lesson's place was changed since"
         assert_includes lines, "Left over, to settle on the Unpaid page: #{what}"
         assert_not LessonMoney.new(lesson.reload).payer_lines.any? { _1.label.start_with?("Left over") }
-        left.update!(settled_at: Time.current, settled_by: staff)
+        left.update!(card_refund: left.card_payment.card_refunds.create!(amount_cents: 1000))
+        assert_includes lines, "Left over, goes back to the card: #{what}"
+        left.update!(card_refund: nil, settled_at: Time.current, settled_by: staff)
         line = LessonMoney.new(Lesson.find(lesson.id)).lines.find { _1.label == "Left over, settled" }
         assert_equal [ what, "Sam Staff" ], [ line.value, line.by ]
       end

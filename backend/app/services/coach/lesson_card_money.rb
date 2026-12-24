@@ -61,27 +61,32 @@ module Coach
         return Money.new(state: :charged, cents: charged.charged_cents, note: note, note_cents: cents)
       end
       # Taken before the lesson, where it was only to be held (Payments::TakenEarly), or more than was owed after it. What
-      # paid for nothing is named until staff have settled it.
-      if charged.card_refunds.none? && (charged.taken_early_at || charged.left_over_payment)
+      # paid for nothing is named until staff have settled it. A distance charge going back to the card is no money of the coach's.
+      if charged.earned_refunds.none? && (charged.taken_early_at || charged.left_over_payment)
         over = charged.left_over_payment
         note = if charged.held? then :taken_early
-        elsif Credits::Settle.gone_back?(@lesson)
-          if over.nil? then :taken_early_back
-          else over.settled? ? :taken_early_part_back_settled : :taken_early_part_back
-          end
-        elsif over && !over.settled? then charged.taken_early_at ? :taken_early_over : :taken_over
+        elsif Credits::Settle.gone_back?(@lesson) then part_back(over)
+        elsif over && !over.settled? && over.card_refund_id.nil? then charged.taken_early_at ? :taken_early_over : :taken_over
         end
         return Money.new(state: :charged, cents: charged.charged_cents, note: note, note_cents: over&.amount_cents)
       end
 
-      # A lesson has one refund. One that failed hasn't gone back, though it is off the coach's wallet.
-      refunds = charged.card_refunds.to_a
+      # A lesson has one refund of what was earned. One that failed hasn't gone back, though it is off the coach's wallet.
+      refunds = charged.earned_refunds
       note = if refunds.any?(&:settled_by_hand?) then :settled_by_hand
       elsif refunds.any?(&:back_by_hand?) then :not_back_by_hand
       elsif refunds.any?(&:failed?) then :not_back
       elsif refunds.any? then refunds.all? { _1.status == "done" } ? :went_back : :going_back
       end
       Money.new(state: :charged, cents: charged.charged_cents, note: note, note_cents: refunds.sum(&:amount_cents))
+    end
+
+    # What is left over of money that came back as credit goes to the card, or staff settle it.
+    def part_back(left)
+      if left.nil? then :taken_early_back
+      elsif left.card_refund_id then :taken_early_rest_to_card
+      else left.settled? ? :taken_early_part_back_settled : :taken_early_part_back
+      end
     end
 
     def held = records.find(&:held?)

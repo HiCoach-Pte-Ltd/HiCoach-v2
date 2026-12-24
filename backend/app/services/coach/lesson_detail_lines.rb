@@ -176,6 +176,7 @@ module Coach
       when :taken_over then "HiCoach settles the other #{Copy.money(cents)} with #{payer}."
       when :taken_early_part_back then "#{payment_note(:taken_early_part_back_settled, payer: payer, cents: cents)} HiCoach settles the #{Copy.money(cents)} with #{payer}."
       when :taken_early_part_back_settled then "It was taken before the lesson. All but #{Copy.money(cents)} came back to #{payer} as credit with you."
+      when :taken_early_rest_to_card then "#{payment_note(:taken_early_part_back_settled, payer: payer, cents: cents)} The #{Copy.money(cents)} goes back to #{payer}'s card."
       when :going_back then "#{Copy.money(cents)} is going back to #{payer}'s card."
       when :went_back then "#{Copy.money(cents)} went back to #{payer}'s card."
       when :not_back then "#{Copy.money(cents)} couldn't be sent back to #{payer}'s card. It stays off your wallet, for #{payer}."

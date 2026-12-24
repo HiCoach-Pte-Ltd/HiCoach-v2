@@ -194,8 +194,8 @@ module Packages
           "#{purchase.upfront? ? "off the coach's wallet" : 'the coach is not paid'}"
       end
       [ together, taken, *owed_notes(dispute, purchase.unpaid_charges), paid_twice_note(dispute, purchase), refunded_note(dispute, purchase),
-        (Payments::Chargeback.not_sent_note(purchase.card_refunds.select { _1.status == "starting" }) if dispute.money_taken?),
-        (Payments::Chargeback.by_hand_note(purchase.card_refunds.select(&:settled_by_hand?)) if dispute.money_taken?) ].compact.join("; ").presence
+        (Payments::Chargeback.not_sent_note(purchase.all_refunds.select { _1.status == "starting" }) if dispute.money_taken?),
+        (Payments::Chargeback.by_hand_note(purchase.all_refunds.select(&:settled_by_hand?)) if dispute.money_taken?) ].compact.join("; ").presence
     end
 
     def self.owed_notes(dispute, charges)
@@ -217,7 +217,7 @@ module Packages
     # coach): the student has it twice, and it is in nothing this settles. Not what went back for a lesson HiCoach decided
     # on (Disagreements::GiveBack): that credit counts as used, so the student owes it again once it was sent.
     def self.refunded_note(dispute, purchase)
-      refunded = purchase.card_refunds.reject { _1.failed? || _1.disagreement_id || _1.status == "starting" }.sum(&:amount_cents)
+      refunded = purchase.all_refunds.reject { _1.failed? || _1.disagreement_id || _1.status == "starting" }.sum(&:amount_cents)
       return unless dispute.money_taken? && refunded.positive?
 
       "#{Copy.money(refunded)} of this payment was already refunded to the card: it is not in what the student owes, settle it by hand"

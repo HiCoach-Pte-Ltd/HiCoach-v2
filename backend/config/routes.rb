@@ -513,6 +513,7 @@ Rails.application.routes.draw do
       # Money taken from a card that paid for nothing, listed on the Unpaid page.
       resources :left_over_payments, only: [] do
         post :settle, on: :member
+        post :refund_again, on: :member
       end
       # HiCoach's own figures for a month, and the same as a file.
       resource :month, only: :show, controller: "month"

@@ -80,6 +80,9 @@ class CardPayment < ApplicationRecord
   # What was charged, less what nobody earned of it (LeftOverPayment).
   def earned_from_cents = charged_cents - (left_over_payment&.amount_cents || 0)
 
+  # What went back of what was earned: not what nobody earned of it (LeftOverPayment), which the coach never had.
+  def earned_refunds = card_refunds.none? ? [] : card_refunds.reject { _1.id == left_over_payment&.card_refund_id }
+
   # Whether this money, if Airwallex took it, has paid for nothing: it was only to be held, or was owed no more (Payments::Sync).
   # Its status doesn't say that it was taken; its LeftOverPayment does, unless HiCoach never heard.
   def paid_for_nothing? = status != "charged" && taken_early_at.nil?
@@ -90,6 +93,6 @@ class CardPayment < ApplicationRecord
   # Whether the student's bank has this money, or may still take it. An enquiry HiCoach accepted counts: the refund is made at Airwallex.
   def with_the_bank? = card_disputes.any? { !CardDispute::RETURNED_STATUSES.include?(_1.status) }
 
-  # What HiCoach sent back to the card after a disagreement. One that failed hasn't gone back: it is still to be sent again.
+  # What HiCoach sent back to the card. One that failed hasn't gone back: it is still to be sent again.
   def refunded_cents = card_refunds.reject(&:failed?).sum(&:amount_cents)
 end

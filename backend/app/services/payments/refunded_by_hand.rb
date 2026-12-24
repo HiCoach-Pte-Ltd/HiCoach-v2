@@ -5,10 +5,12 @@ module Payments
   # isn't known yet, so the page also tells staff to look there.
   module RefundedByHand
     # paid: what the payment was for (CardRefund#paid). Money that paid for nothing (LeftOverPayment) is given back there
-    # as well, and is no part of the lesson's. Raises Unavailable when Airwallex can't be asked.
+    # as well, and is no part of the lesson's; not when HiCoach sends it back itself (its card_refund), unless staff settled
+    # that refund by hand. Raises Unavailable when Airwallex can't be asked.
     def self.cents(paid)
-      left_over = paid.is_a?(CardPayment) ? paid.left_over_payment&.amount_cents.to_i : 0
-      [ made(paid).sum(&:amount_cents) - left_over, 0 ].max
+      left = paid.left_over_payment if paid.is_a?(CardPayment)
+      left = nil if left&.card_refund && !left.card_refund.settled_by_hand?
+      [ made(paid).sum(&:amount_cents) - left&.amount_cents.to_i, 0 ].max
     end
 
     # Airwallex's ids of them.
