@@ -68,6 +68,14 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal 0, CardRefund.count
   end
 
+  test "what is left over still pays for the lesson when it gets longer again, until it goes back to the card" do
+    payment = taken
+    left = LeftOverPayment.record(payment, 2000, LeftOverPayment::CHANGED)
+    assert_not Payments::TakenEarly.too_little?(payment.reload, lesson, now: Time.current)
+    left.update!(card_refund: payment.card_refunds.create!(amount_cents: 2000))
+    assert Payments::TakenEarly.too_little?(CardPayment.find(payment.id), lesson, now: Time.current)
+  end
+
   test "the money pays for the lesson: no hold is placed, nothing more is taken, and the coach earns what a hold would have brought" do
     payment = taken
     assert_equal [ "held", 8000, Time.current ], [ payment.status, payment.charged_cents, payment.taken_early_at ]
