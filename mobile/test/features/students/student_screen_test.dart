@@ -7,6 +7,7 @@ import 'package:hi_coach/core/api/api_error.dart';
 import 'package:hi_coach/core/auth/session_controller.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/widgets/class_card.dart';
+import 'package:hi_coach/core/widgets/empty_state_card.dart';
 import 'package:hi_coach/core/widgets/lesson_card.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -315,8 +316,8 @@ void main() {
       findsOneWidget,
     );
     expect(find.textContaining('Saved'), findsNothing);
-    expect(find.text('Nothing booked'), findsOneWidget);
-    expect(find.text('No lessons yet'), findsOneWidget);
+    expect(find.widgetWithText(HcEmptyStateCard, 'Nothing booked'), findsOne);
+    expect(find.widgetWithText(HcEmptyStateCard, 'No lessons yet'), findsOne);
   });
 
   testPhone('tapping a history row opens the lesson', (t) async {

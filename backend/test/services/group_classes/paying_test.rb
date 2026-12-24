@@ -298,9 +298,30 @@ class GroupClasses::PayingTest < ActiveSupport::TestCase
 
       travel_to(now + 2.minutes) do
         approval = Payments::ClassApproval.new(place, users(:marcus), now: Time.current)
-        assert_equal "class_full", refusal { approve(fake, approval) }
+        refused = assert_raises(Requests::Refused) { approve(fake, approval) }
+        assert_equal [ "class_full", "There's no place left in this class. Nothing is taken: what your bank approved is let go within a few minutes." ],
+                     [ refused.code, refused.message ]
       end
       assert_equal [ 2, "cancelled", 2 ], [ group_class.joined, place.reload.status, fake.held.size ]
+    end
+  end
+
+  test "a class cancelled while the bank was asked says that nothing is taken" do
+    group_class = make_class
+    give_card(users(:marcus))
+    with_payments do |fake|
+      fake.needs_action = true
+      place = join(group_class, :marcus).place
+      travel_to(now + 2.minutes) do
+        approval = Payments::ClassApproval.new(place, users(:marcus), now: Time.current)
+        intent = approval.start.fetch(:intent_id)
+        GroupClasses::Cancel.new(group_class.coach_profile, group_class, scope: "this_class", now: Time.current).call
+        fake.approve(intent)
+        refused = assert_raises(Requests::Refused) { approval.finish(intent) }
+        assert_equal "This class can't be joined any more. Nothing is taken: what your bank approved is let go within a few minutes.", refused.message
+      end
+      assert_empty fake.held
+      assert_empty fake.captured
     end
   end
 

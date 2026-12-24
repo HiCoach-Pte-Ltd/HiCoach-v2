@@ -133,7 +133,7 @@ class PackageDisputePagesTest < ActionDispatch::IntegrationTest
   end
 
   test "Disputes says when part of the payment had gone back to the card already" do
-    @purchase.card_refunds.create!(amount_cents: 12_000)
+    @purchase.card_refunds.create!(amount_cents: 12_000, status: "done")
     sign_in_staff
     assert_includes page(admin_disputes_path), "the student owes S$366.04 for the credit used; S$120 of this payment was already " \
                                                "refunded to the card: it is not in what the student owes, settle it by hand)"

@@ -103,6 +103,19 @@ class MoneyWatchJobTest < ActiveSupport::TestCase
     end
   end
 
+  test "a lesson whose earlier hold was let go, with none in its place, is told of too" do
+    travel_to t("2026-12-14 12:00")
+    card = give_card(users(:sarah_koh))
+    booked = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-15 10:00"), ends_at: t("2026-12-15 11:00"))
+    CardPayment.create!(lesson: booked, payer: users(:sarah_koh), payment_card: card, amount_cents: 8000, status: "released", intent_id: "int_1",
+                        held_at: t("2026-12-10 10:00"), settled_at: t("2026-12-11 10:00"))
+    with_payments do
+      travel 45.minutes
+      report = assert_error_reported(MoneyWatchJob::LessonNotHeld) { MoneyWatchJob.perform_now }
+      assert_includes report.error.message, booked.id
+    end
+  end
+
   test "a lesson with its money held, one whose hold was lost late, and one whose payer never had a card aren't told of" do
     travel_to t("2026-12-14 12:00")
     give_card(users(:sarah_koh))

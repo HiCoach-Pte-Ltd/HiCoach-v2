@@ -4,10 +4,13 @@ module Payments
   # let go: it stays with a lesson that goes ahead, and becomes credit for one that doesn't (TakenEarly).
   class ReleaseHold
     # keep_held: leave a hold that is held as it is, and only close one still waiting.
-    def initialize(payment, now:, keep_held: false)
+    # set_aside: money the student disputes is set aside too, because somebody presses a button that pays what is owed
+    # another way, or lets it go. Never for a job: the money pays what is owed if the dispute is won.
+    def initialize(payment, now:, keep_held: false, set_aside: false)
       @payment = payment
       @now = now
       @keep_held = keep_held
+      @set_aside = set_aside
     end
 
     # The CardPayment, released. Raises Unavailable when Airwallex can't be reached; the hold stays
@@ -18,15 +21,21 @@ module Payments
       @payment
     rescue Unavailable
       # Airwallex won't cancel a payment whose money it took.
-      raise unless TakenEarly.for?(@payment.subject) && @payment.intent_id && Payments.gateway.intent(@payment.intent_id).status == "SUCCEEDED"
+      raise unless (TakenEarly.for?(@payment.subject) || disputed_and_owed?) && @payment.intent_id && Payments.gateway.intent(@payment.intent_id).status == "SUCCEEDED"
 
       Sync.new(@payment, now: @now).call
-      raise unless @payment.taken_early_at || @payment.status == "charged"
+      return @payment if @payment.taken_early_at || @payment.status == "charged"
+      raise unless disputed_and_owed?
 
+      # The student's bank has that money or may take it, so what is owed can be paid another way. Staff have it on their
+      # list (LeftOverPayment), also when the dispute is won after that. Won just now, a job can have counted it meanwhile.
+      @payment.with_lock { @payment.update!(status: "released", settled_at: @now) if CardPayment::OPEN_STATUSES.include?(@payment.status) }
       @payment
     end
 
     private
+
+    def disputed_and_owed? = @set_aside && @payment.subject.unpaid_charge && @payment.with_the_bank?
 
     def let_go
       @payment.with_lock do

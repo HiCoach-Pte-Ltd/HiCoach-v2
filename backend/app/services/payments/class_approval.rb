@@ -8,6 +8,8 @@ module Payments
   # - :hold   a place they have, within 6 days of the class, that has no hold yet;
   # - :unpaid a class that went ahead and is still unpaid, which the approval pays.
   class ClassApproval < Approval
+    LET_GO = "Nothing is taken: what your bank approved is let go within a few minutes.".freeze
+
     # The places in classes they have; one still being joined is approved on the way to joining (next_place).
     def self.waiting(user, now:)
       places = GroupClassPlace.confirmed.where(payer: user, id: CardPayment.where(status: "needs_action").select(:group_class_place_id))
@@ -35,10 +37,10 @@ module Payments
     def gone_line = ("#{Copy.first_name(learner_name)} has no place in this class any more." if @lesson.status == "cancelled")
 
     # Joins the class when this was the last payment joining waited for. Refused as joining is
-    # (class_full, class_closed) when the class filled up or closed meanwhile.
+    # (class_full, class_closed) when the class filled up or closed meanwhile; the money is let go, and it says so.
     def finish(intent_id)
       payment = super
-      GroupClasses::Join.finish(occasion, @user, now: @now) if @lesson.reload.status == "paying"
+      join(payment) if @lesson.reload.status == "paying"
       payment
     end
 
@@ -46,6 +48,15 @@ module Payments
     def next_place = occasion.places.paying.where(payer: @user).order(:created_at, :id).find { !_1.held? }
 
     private
+
+    # Money that was taken already where it was only to be held goes back another way (TakenEarly).
+    def join(payment)
+      GroupClasses::Join.finish(occasion, @user, now: @now)
+    rescue ::Requests::Refused => e
+      raise if payment.taken_early_at
+
+      raise ::Requests::Refused.new(e.code, "#{e.message} #{LET_GO}")
+    end
 
     def called_off? = occasion.reload.status == "cancelled" && !@lesson.to_pay?
     def paid_for = { group_class_place: @lesson }

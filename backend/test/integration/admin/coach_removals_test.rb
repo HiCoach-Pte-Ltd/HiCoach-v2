@@ -55,6 +55,8 @@ class AdminCoachRemovalsTest < ActionDispatch::IntegrationTest
     assert_includes page, "S$915.12 goes back to 1 student. S$915.12 of it comes off Daniel Reyes's wallet."
     assert_select "section#removal form[action='#{path}'][data-ask] input[name=reason][required]", count: 1
     assert_select "section#removal button[type=submit]", "Remove coach and pay students back"
+    assert_select "section#removal form[data-ask$=\"Money sent back can't be taken back.\"]"
+    assert_includes page, "Each student is told in the app and by email what goes back."
 
     post path, params: { reason: " " }
     assert_equal "Write why Daniel Reyes is removed.", flash[:alert]
