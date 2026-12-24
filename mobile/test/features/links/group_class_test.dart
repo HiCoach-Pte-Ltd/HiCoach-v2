@@ -1040,6 +1040,14 @@ void main() {
         Routes.groupClass(classId),
       );
       await tapText(t, 'Cancel class');
+      // Neither answer cancels anything yet: the smaller change is the main
+      // button, and the other is an ordinary one, not red.
+      final just = find.widgetWithText(
+        FilledButton,
+        'Just this class (Wed 16 Dec)',
+      );
+      expect(just, findsOneWidget);
+      expectOtherChoice(t, 'This and all future classes');
       await tapText(t, 'This and all future classes');
       expect(find.text('Why are you cancelling?'), findsOneWidget);
       expect(
@@ -1072,7 +1080,13 @@ void main() {
       await tapText(t, 'Cancel class');
       expect(find.text('Cancel which classes?'), findsOneWidget);
       expect(find.text("Beginners' clinic, every Wednesday"), findsOneWidget);
-      expect(find.text('Just this class (Wed 16 Dec)'), findsOneWidget);
+      // Nobody is in it, so either answer cancels at once and looks it.
+      for (final answer in [
+        'Just this class (Wed 16 Dec)',
+        'This and all future classes',
+      ]) {
+        expectDangerButton(t, answer);
+      }
 
       // Taller than the phone, it scrolls to every answer.
       await smallPhoneLargeText(t);

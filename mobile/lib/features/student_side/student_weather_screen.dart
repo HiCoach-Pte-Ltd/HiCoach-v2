@@ -100,8 +100,8 @@ class _StudentWeatherScreenState extends ConsumerState<StudentWeatherScreen> {
     final live = _live(screen);
     return [
       if (!screen.beforeStart)
+        // The page's heading asks the question.
         HcRadioList(
-          label: screen.title,
           children: [
             for (final choice in screen.choices)
               HcRadioRow(

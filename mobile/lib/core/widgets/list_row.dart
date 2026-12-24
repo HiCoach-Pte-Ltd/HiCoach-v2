@@ -92,6 +92,7 @@ class HcListRow extends StatelessWidget {
               Expanded(
                 child: switch (action) {
                   final action? => HcLabelAndValue(
+                    oneStop: false,
                     gap: 0,
                     label: words,
                     value: action,

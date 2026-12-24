@@ -280,6 +280,24 @@ module Packages
       end
     end
 
+    test "it renews while her bank is asked about the payment she pressed for, and the bank says no: she reads that it renewed, not that her card was declined" do
+      with_payments do |fake|
+        first = first_package(fake)
+        test, begun = self, false
+        fake.define_singleton_method(:confirm_hold) do |id, **asked|
+          next super(id, **asked) if begun # the renewal's own
+
+          begun = true
+          test.travel 1.second
+          test.take_all
+          RenewPackageJob.perform_now(first.id)
+          Payments::Hold.new(status: "declined", failure_code: "issuer_declined")
+        end
+        assert_equal Copy.refusal("package_renewed"), refusal { by_hand.call }
+        assert_paid_once(fake, first.reload.renewal)
+      end
+    end
+
     test "Airwallex won't cancel that payment either: she isn't shown it, and money that comes all the same goes back" do
       with_paynow do |fake|
         first = first_package(fake)

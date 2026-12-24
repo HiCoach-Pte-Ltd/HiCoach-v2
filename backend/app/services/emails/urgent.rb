@@ -202,6 +202,7 @@ module Emails
     def hold_failed
       return out_of_reach if @data["out_of_reach"]
       return not_approved if @data["not_approved"]
+      return still_checking if @data["checking"]
 
       # Not every failed hold is the card's fault. Or there is no card: someone moved from the old app never added one.
       why, again, button =
@@ -219,7 +220,12 @@ module Emails
     # The hold failed because Airwallex couldn't be reached, so nothing here sends them to their card.
     def out_of_reach
       not_the_card "HiCoach couldn't reach the bank to hold the payment for #{whose} lesson with #{coach} on #{day_time}, so it's cancelled. " \
-                   "Nothing was charged, and nothing is wrong with your card."
+                   "#{@data["checking"] ? CardPayment::STILL_CHECKING : "Nothing was charged, and nothing is wrong with your card."}"
+    end
+
+    # Airwallex couldn't say whether the bank had approved the payment, so the money may have been taken.
+    def still_checking
+      not_the_card "We couldn't hold the payment for #{whose} lesson with #{coach} on #{day_time}, so it's cancelled. #{CardPayment::STILL_CHECKING}"
     end
 
     # The bank asked them to approve the payment, and they hadn't by the deadline.
