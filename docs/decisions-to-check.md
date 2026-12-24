@@ -21,6 +21,18 @@ for him.
 
 ## Start here: what needs your answer
 
+**Answered on 24 Dec 2026: "all as recommended", and yes to P26.** Joshua's words are under "Already answered by Joshua". They settle the
+152 questions that had a recommendation when he was sent the list (`main` at `3e6d1bc`, the morning of 24 Dec, Singapore time). Each "Waits for
+Joshua" pull request for one of them goes in once it is finished, read once more and green. Until this section is rewritten, the counts below
+are the ones from before his answer.
+
+**What still needs him:**
+
+- The twelve that need something of his own: Q33, Q3, M146, Live 4, Live 5, P38, Q20, Q15, Q45, P53, P54 and P41.
+- Q58 and S107, which each need their own yes because they change words about privacy.
+- The five questions that were added to this list minutes after it was sent to him, so he may not have seen them: M232, "keep #1245?", Q71,
+  Q72 and Q73. And every question added after those.
+
 **The easiest way to answer: tap.** The same questions, each with its answers and an example, are on the page "HiCoach decisions explained", among
 your artifacts in Claude. Tap an answer to each, press "Copy my answers" and paste that into the chat. Only you can open it.
 
@@ -347,6 +359,7 @@ anything, look here and in `docs/requirements.md` first. A newer answer replaces
 | M110, "No Credits" on a late cancellation in the old app | 23 Dec | "yes she would have 9 after the late cancel", for a student who had 10 hours | The student lost that hour. As built |
 | What a lesson says when credit was used or given back | 23 Dec | "it shouldnt say no credits. It should say 1 credit used and the balance left after this transaction. And if a credit was refunded then it should say 1 credit refunded and the balance after" | "1 credit used, 9 left" and "1 credit refunded, 10 left". It replaces his 6 Dec choice of hours and minutes for these lines. Built |
 | Q5, a small class in a coach's expected earnings | 8 Dec | "Approved I want it", to "say if you want it counted" | Count it once the class can't be cancelled any more. Built (#900) |
+| "All as recommended": every question under "Start here" that had a recommendation on 24 Dec, and P26 | 24 Dec | "Yes to p26 and start the test build. All as recommended." | The recommended answer stands for each of the 152 questions that "all as recommended" settled when he was sent the list (`main` at `3e6d1bc`). P26: the sentence about the camera goes in (#1048), and the test build is started. Not answered by this: Q33, Q3, M146, Live 4, Live 5, P38, Q20, Q15, Q45, P53, P54 and P41, which need something of his own; Q58 and S107, which need their own yes; and M232, "keep #1245?", Q71, Q72 and Q73, which were added just after |
 
 **Claude's suggestions that he took**
 
