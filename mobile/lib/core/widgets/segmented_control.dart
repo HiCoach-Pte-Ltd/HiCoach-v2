@@ -106,13 +106,22 @@ class HcSegmentedControl extends StatelessWidget {
           }
           final used = widths.fold<double>(0, (a, w) => a + w) + rest;
           final spare = (room - used) / segments.length;
-          if (spare >= 0) {
+          final wide = [
+            for (var i = 0; i < segments.length; i++)
+              widths[i] + tight[i].rest + spare,
+          ];
+          // A short label ("1 h") keeps 44 to tap, out of what the longer ones
+          // have to spare.
+          final narrow = wide.where((w) => w < _least);
+          final lack = narrow.fold<double>(0, (a, w) => a + _least - w);
+          final give = lack == 0 ? 0.0 : lack / (wide.length - narrow.length);
+          if (spare >= give) {
             return Row(
               spacing: gap,
               children: [
                 for (var i = 0; i < segments.length; i++)
                   SizedBox(
-                    width: widths[i] + tight[i].rest + spare,
+                    width: wide[i] < _least ? _least : wide[i] - give,
                     child: segment(i, scale, compact: true),
                   ),
               ],
@@ -151,6 +160,9 @@ class HcSegmentedControl extends StatelessWidget {
     );
   }
 }
+
+/// The narrowest a segment gets: what a finger needs.
+const _least = 44.0;
 
 /// The smallest a label shrinks to: 12px, the caption size, from 14px.
 const _minScale = 12 / 14;

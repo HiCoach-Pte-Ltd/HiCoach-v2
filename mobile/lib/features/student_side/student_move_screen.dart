@@ -9,10 +9,12 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
+import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/ink_band.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
+import '../../core/widgets/page_foot.dart';
 import '../../core/widgets/page_list.dart';
 import '../../core/widgets/phone_back.dart';
 import '../../core/widgets/section_label.dart';
@@ -170,7 +172,6 @@ class _StudentMoveScreenState extends ConsumerState<StudentMoveScreen> {
     // A re-read after "no longer free" keeps the times shown, so the refusal
     // can be scrolled to; only the first read and a failed one have none.
     final sheet = state.hasError ? null : state.value;
-    final picking = sheet != null && sheet.button != null;
     return ListenableBuilder(
       listenable: _note,
       builder: (context, child) => PopScope(
@@ -195,13 +196,13 @@ class _StudentMoveScreenState extends ConsumerState<StudentMoveScreen> {
               ),
             ),
             Expanded(
-              child: MediaQuery.removePadding(
-                context: context,
-                removeTop: true,
+              child: HcPageFoot(
+                foot: sheet == null ? null : _foot(context, sheet),
                 // The band scrolls away with the rest, so large text keeps
                 // room for the times.
-                child: HcPageList(
+                page: (end) => HcPageList(
                   padding: EdgeInsets.zero,
+                  end: end,
                   children: [
                     _Band(title: sheet?.title, onBack: _back),
                     Padding(
@@ -228,26 +229,25 @@ class _StudentMoveScreenState extends ConsumerState<StudentMoveScreen> {
                 ),
               ),
             ),
-            if (sheet != null)
-              MoveFooter(
-                keepLabel: sheet.keepLabel,
-                button:
-                    sheet.button ??
-                    (sheet.coachSlug == null ? null : sheet.messageLabel),
-                sending: _sending,
-                chosen: chosenTimes(sheet.days, _live(sheet)),
-                onKeep: _sending ? null : _leave,
-                onSend: _sending
-                    ? null
-                    : picking
-                    ? (_live(sheet).isEmpty ? null : () => _send(sheet))
-                    : () => context.push(Routes.studentChat(sheet.coachSlug!)),
-              ),
           ],
         ),
       ),
     );
   }
+
+  Widget _foot(BuildContext context, MoveSheet sheet) => MoveFooter(
+    keepLabel: sheet.keepLabel,
+    button:
+        sheet.button ?? (sheet.coachSlug == null ? null : sheet.messageLabel),
+    sending: _sending,
+    chosen: chosenTimes(sheet.days, _live(sheet)),
+    onKeep: _sending ? null : _leave,
+    onSend: _sending
+        ? null
+        : sheet.button != null
+        ? (_live(sheet).isEmpty ? null : () => _send(sheet))
+        : () => context.push(Routes.studentChat(sheet.coachSlug!)),
+  );
 
   List<Widget> _steps(BuildContext context, MoveSheet sheet) {
     final c = context.colors;
@@ -604,6 +604,26 @@ class MoveFooter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final said = Padding(
+      padding: const EdgeInsets.only(bottom: HiCoachShape.space4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: HiCoachShape.space4,
+        children: [
+          if (refusal case final refusal?) StudentRefusal(refusal),
+          if (moneyLine case final line?)
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                line,
+                style: HiCoachText.label.copyWith(color: c.grey),
+              ),
+            ),
+          if (chosen case final chosen?)
+            Text(chosen, style: HiCoachText.labelStrong.copyWith(color: c.ink)),
+        ],
+      ),
+    );
     return Container(
       decoration: BoxDecoration(
         color: c.paper,
@@ -622,41 +642,21 @@ class MoveFooter extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: HiCoachShape.space4,
             children: [
+              // Large text shows them whole: a bar too tall for that goes to
+              // the end of the page (HcPageFoot).
               if (chosen != null || moneyLine != null || refusal != null)
-                // Long lines at large text scroll inside this much, so they
-                // never crowd the times out. The refusal and the money are
-                // first, so a long list of times doesn't hide them.
-                ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxHeight: MediaQuery.sizeOf(context).height * 0.15,
-                  ),
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.only(bottom: HiCoachShape.space4),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      spacing: HiCoachShape.space4,
-                      children: [
-                        if (refusal case final refusal?)
-                          StudentRefusal(refusal),
-                        if (moneyLine case final line?)
-                          Semantics(
-                            liveRegion: true,
-                            child: Text(
-                              line,
-                              style: HiCoachText.label.copyWith(color: c.grey),
-                            ),
-                          ),
-                        if (chosen case final chosen?)
-                          Text(
-                            chosen,
-                            style: HiCoachText.labelStrong.copyWith(
-                              color: c.ink,
-                            ),
-                          ),
-                      ],
+                if (HcLayout.largeTextOf(context))
+                  said
+                else
+                  // A long list scrolls inside this much, so it never crowds
+                  // the times out. The refusal and the money are first, so it
+                  // doesn't hide them.
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight: MediaQuery.sizeOf(context).height * 0.15,
                     ),
+                    child: SingleChildScrollView(child: said),
                   ),
-                ),
               if (button case final button?)
                 FilledButton(
                   onPressed: onSend,
@@ -667,7 +667,7 @@ class MoveFooter extends StatelessWidget {
               TextButton(
                 onPressed: onKeep,
                 style: TextButton.styleFrom(foregroundColor: c.ink),
-                child: Text(keepLabel),
+                child: Text(keepLabel, textAlign: TextAlign.center),
               ),
             ],
           ),

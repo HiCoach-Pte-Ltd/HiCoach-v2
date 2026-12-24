@@ -318,11 +318,15 @@ class StudentList extends StatelessWidget {
     required this.onRefresh,
     required this.padding,
     required this.children,
+    this.end,
   });
 
   final Future<void> Function() onRefresh;
   final EdgeInsets padding;
   final List<Widget> children;
+
+  /// The page's foot when it has no room to stay in place (HcPageFoot).
+  final Widget? end;
 
   @override
   Widget build(BuildContext context) => RefreshIndicator(
@@ -352,6 +356,7 @@ class StudentList extends StatelessWidget {
     child: HcPageList(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: padding,
+      end: end,
       children: children,
     ),
   );

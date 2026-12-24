@@ -45,10 +45,23 @@ class HcWholeText extends StatelessWidget {
 /// An address (an email, a link) still breaks: shrunk to one line, it would be
 /// too small to read.
 class HcWholeWords extends StatelessWidget {
-  const HcWholeWords(this.text, {super.key, required this.style, this.width});
+  const HcWholeWords(
+    this.text, {
+    super.key,
+    this.style = const TextStyle(),
+    this.width,
+    this.textAlign,
+    this.maxLines,
+  });
 
   final String text;
+
+  /// What differs from the style around it: nothing for a button's words.
   final TextStyle style;
+  final TextAlign? textAlign;
+
+  /// Where a long name stops, with "…".
+  final int? maxLines;
 
   /// The space it has, for a parent that can't measure it (an
   /// [IntrinsicHeight]).
@@ -56,7 +69,7 @@ class HcWholeWords extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!HcLayout.largeTextOf(context)) return Text(text, style: style);
+    if (!HcLayout.largeTextOf(context)) return _words(style);
     return switch (width) {
       final width? => _fitted(context, width),
       null => LayoutBuilder(builder: (c, box) => _fitted(c, box.maxWidth)),
@@ -76,8 +89,17 @@ class HcWholeWords extends StatelessWidget {
       if (widest <= width - 1) break;
       scale *= (width - 1) / widest;
     }
-    return Text(text, style: style, textScaler: TextScaler.linear(scale));
+    return _words(style, TextScaler.linear(scale));
   }
+
+  Widget _words(TextStyle style, [TextScaler? scaler]) => Text(
+    text,
+    style: style,
+    textAlign: textAlign,
+    maxLines: maxLines,
+    overflow: maxLines == null ? null : TextOverflow.ellipsis,
+    textScaler: scaler,
+  );
 
   double _widest(TextStyle style, TextScaler scaler) {
     var widest = 0.0;

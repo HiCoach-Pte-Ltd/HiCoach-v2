@@ -12,6 +12,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/ink_band.dart';
+import '../../core/widgets/page_foot.dart';
 import '../../core/widgets/phone_back.dart';
 import 'student_models.dart';
 import 'student_move_screen.dart' show MoveFooter;
@@ -135,14 +136,29 @@ class StudentReportPage<S extends LessonReportScreen> extends StatelessWidget {
             ),
           ),
           Expanded(
-            child: MediaQuery.removePadding(
-              context: context,
-              removeTop: true,
+            child: HcPageFoot(
+              foot: closed != null
+                  ? MoveFooter(
+                      keepLabel: screen?.backLabel ?? backLabel,
+                      button: null,
+                      onKeep: onBack,
+                      onSend: null,
+                    )
+                  : screen == null
+                  ? null
+                  : MoveFooter(
+                      keepLabel: screen.backLabel,
+                      button: screen.button,
+                      refusal: refusal,
+                      sending: sending,
+                      onKeep: sending ? null : onBack,
+                      onSend: onSend(screen),
+                    ),
               // The band scrolls away with the rest, so large text keeps
               // room for what is below it. Everything is built, not only
               // what is in view, so a refusal far down (beside a field) can
               // be scrolled to.
-              child: SingleChildScrollView(
+              page: (end) => SingleChildScrollView(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -190,27 +206,12 @@ class StudentReportPage<S extends LessonReportScreen> extends StatelessWidget {
                               ],
                             ),
                     ),
+                    ?end,
                   ],
                 ),
               ),
             ),
           ),
-          if (closed != null)
-            MoveFooter(
-              keepLabel: screen?.backLabel ?? backLabel,
-              button: null,
-              onKeep: onBack,
-              onSend: null,
-            )
-          else if (screen != null)
-            MoveFooter(
-              keepLabel: screen.backLabel,
-              button: screen.button,
-              refusal: refusal,
-              sending: sending,
-              onKeep: sending ? null : onBack,
-              onSend: onSend(screen),
-            ),
         ],
       ),
     );
