@@ -361,7 +361,7 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
   end
 
   { "coach" => 2000, "hicoach" => 0 }.each do |paid_by, off|
-    test "S$20 went back by hand and the #{paid_by} pays it, then the bank takes the S$50 and HiCoach wins it back: never more than S$50 comes off Daniel, and then nothing" do
+    test "S$20 went back by hand and the #{paid_by} pays it, then the bank takes the S$50 and HiCoach wins it back: never more than S$50 comes off Daniel, and then what staff said" do
       with_payments do |airwallex|
         held(agree: false)
         before = wallet_cents
@@ -379,8 +379,8 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
         end
         assert_equal before - 5000, bank.("REQUIRES_RESPONSE", "16:00")
         assert_includes Payments::Chargeback.note(CardDispute.sole), "S$20 of this payment was already refunded to the card, so the student gets S$70 back for the S$50 they paid"
-        # Whether staff's answer still stands then waits for Joshua, as for a lesson (M234): HiCoach pays it until he says.
-        assert_equal [ before, 0 ], [ bank.("WON", "17:00"), place.reload.disagreement.by_hand_coach_cents ]
+        # Staff's answer stands, as for a lesson (M234).
+        assert_equal [ before - off, off ], [ bank.("WON", "17:00"), place.reload.disagreement.by_hand_coach_cents ]
       end
     end
   end
