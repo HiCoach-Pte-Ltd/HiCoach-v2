@@ -355,10 +355,16 @@ module Payments
     def self.came_back_line(taken, whose: "your")
       lesson = taken.lesson
       minutes = PackagePurchase.find_by(card_payment_id: taken.id)&.credit_batch&.minutes.to_i
-      left_over = LeftOverPayment.open.find_by(card_payment_id: taken.id)
-      back_words("The #{Copy.money(taken.charged_cents)} already taken from #{whose} card",
-                 "came back as #{Copy.credits(minutes)} for booked or new lessons with #{Copy.first_name(lesson.coach_profile.user.name)}", minutes,
-                 left_over&.amount_cents.to_i, left_over&.why) + "."
+      left_over = LeftOverPayment.find_by(card_payment_id: taken.id)
+      if left_over&.settled?
+        # With no credit from it, the money would read as lost.
+        settled = "HiCoach has settled #{left_words(left_over.amount_cents, left_over.why)}." if minutes.zero?
+        left_over = nil
+      end
+      line = back_words("The #{Copy.money(taken.charged_cents)} already taken from #{whose} card",
+                        "came back as #{Copy.credits(minutes)} for booked or new lessons with #{Copy.first_name(lesson.coach_profile.user.name)}", minutes,
+                        left_over&.amount_cents.to_i, left_over&.why) + "."
+      [ line, settled ].compact.join(" ")
     end
   end
 end

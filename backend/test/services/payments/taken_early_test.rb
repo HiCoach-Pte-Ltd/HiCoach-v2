@@ -184,7 +184,19 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_left_over 1000, LeftOverPayment::DISTANCE
     assert_match(/The S\$10 already taken from your card doesn't come back as credit\. HiCoach is asked to settle the S\$10 distance charge in it\./, page.intro)
     LeftOverPayment.sole.update!(settled_at: Time.current)
-    assert_match(/The S\$10 already taken from your card doesn't come back as credit\. 1 credit refunded, 1 left\.\z/, page.intro)
+    assert_match(/The S\$10 already taken from your card doesn't come back as credit\. HiCoach has settled the S\$10 distance charge in it\. 1 credit refunded, 1 left\.\z/, page.intro)
+  end
+
+  test "only the distance charge was taken, one that is due without a trip too: the coach doesn't read that some of it came back" do
+    CreditBatch.create!(payer: sarah, coach_profile: daniel, sport: lesson(surcharge_cents: 1000, surcharge_km: 12, surcharge_when_no_trip: true).sport,
+                        source: "waiver", minutes: 60, added_at: Time.current, expires_on: Date.new(2027, 6, 1))
+    Credits::TopUp.call(lesson)
+    assert_equal 1000, taken(of: lesson.reload).charged_cents
+    cancel
+    assert_left_over 1000, LeftOverPayment::DISTANCE
+    assert_includes coach_reads, "It was taken before the lesson. It didn't come back to Sarah as credit. HiCoach settles the S$10 with Sarah."
+    LeftOverPayment.sole.update!(settled_at: Time.current)
+    assert_includes coach_reads, "It was taken before the lesson. It didn't come back to Sarah as credit. HiCoach has settled the S$10 with Sarah."
   end
 
   test "the coach's holiday gives the credit too, and its one notice says so in place of nothing charged" do

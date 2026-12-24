@@ -62,6 +62,7 @@ module Coach
         note = if charged.held? then :taken_early
         elsif Credits::Settle.gone_back?(@lesson)
           if over.nil? then :taken_early_back
+          elsif over.amount_cents == charged.charged_cents then over.settled? ? :taken_early_not_back_settled : :taken_early_not_back
           else over.settled? ? :taken_early_part_back_settled : :taken_early_part_back
           end
         elsif over && !over.settled? then charged.taken_early_at ? :taken_early_over : :taken_over
