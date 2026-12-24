@@ -507,6 +507,7 @@ class _MoneyRow extends StatelessWidget {
     final large = _largeText(context);
     final money = Text(
       amount,
+      semanticsLabel: SgFormat.spoken(amount),
       style: HiCoachText.price.copyWith(color: waiting ? c.grey : c.ink),
     );
     return MergeSemantics(

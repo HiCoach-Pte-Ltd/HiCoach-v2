@@ -213,6 +213,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
       }, fireImmediately: true);
     }
     _place.addListener(_placeChanged);
+    _place.text.addListener(_placeTyped);
     ref.listenManual(
       sportsProvider,
       (_, next) => _sportsRead(next),
@@ -262,6 +263,11 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
     _usualRate = null;
     _sportId = sportId;
     _runCheck();
+  }
+
+  /// "Type the place" doesn't stay beside a typed place.
+  void _placeTyped() {
+    if (_error != null && _place.name.isNotEmpty) setState(() => _error = null);
   }
 
   /// A place picked, or a picked place typed over, changes the price.
@@ -477,18 +483,15 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
 
   Future<void> _pickDate() async {
     final today = sgDay(ref.read(clockProvider)());
-    final picked = await showDatePicker(
-      context: context,
-      dayBuilder: hcCalendarDay,
-      initialDate: _date,
-      firstDate: today,
-      lastDate: today.add(const Duration(days: 365)),
-      builder: calendarThatFits,
+    final picked = await pickDay(
+      context,
+      now: ref.read(clockProvider)(),
+      initial: _date,
+      first: today,
+      last: today.add(const Duration(days: 365)),
     );
     if (picked != null) {
-      _setTime(
-        () => _date = DateTime.utc(picked.year, picked.month, picked.day),
-      );
+      _setTime(() => _date = picked);
     }
   }
 

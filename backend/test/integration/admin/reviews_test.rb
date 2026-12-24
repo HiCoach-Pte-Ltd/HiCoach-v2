@@ -30,6 +30,7 @@ class AdminReviewsTest < ActionDispatch::IntegrationTest
 
     get "/admin/reviews"
     assert_response :ok
+    assert_select "h1", "Reviews"
     assert_equal 2, rows.size, "only open reports"
     first, second = rows
     assert_select first, "a[href='/admin/coaches/#{daniel.id}#reviews']", "Daniel Reyes"

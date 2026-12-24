@@ -27,7 +27,7 @@ module Emails
   # Around whatever talks to the mail server, in a job: staff hear when it has been out of reach for a quarter of an hour, and
   # at once when it refuses the password, which doesn't pass by itself.
   def self.watched
-    yield.tap { %w[email email_login].each { Outage.over(_1) } }
+    yield
   rescue LOGIN_REFUSED => e
     Outage.failed("email_login", e, what_it_means: "No email goes out: Amazon refuses HiCoach's mail password. Emails wait about 11 hours for the right one; " \
                                                    "a code for a password has to be asked for again")
@@ -37,6 +37,9 @@ module Emails
                                                                "Emails wait and go when it does; a code for a password has to be asked for again")
     raise
   end
+
+  # The mail server took an email (config/application.rb), so it answers. An email that is left out as it leaves doesn't say so.
+  def self.delivered_email(_mail) = %w[email email_login].each { Outage.over(_1) }
 
   def self.on? = Rails.env.test? || ENV["SMTP_ADDRESS"].present?
 
