@@ -384,6 +384,7 @@ module Packages
         fake.singleton_class.remove_method(:intent)
         assert_paid_once(fake, open)
         assert_equal [ LATE_NOTICE, "Your payment of S$190 for 2 hours of tennis with Daniel went through, and you have the credit." ], waiting_told
+        assert_not told("package_bought_by_you").exists?([ "data ->> 'purchase_id' = ?", open.id.to_s ]), "she isn't told of one payment twice"
         assert_empty on_home
         assert_not_nil first.reload.renewed_at
       end

@@ -62,8 +62,8 @@ module ParentLinks
 
   def self.own?(invite, user) = user.present? && invite.invited_by_id == user.id
 
-  # The login joins as a parent of the link's child, and the parent who sent it is told
-  # (parent_joined). Someone who is a parent already changes nothing. Returns the child.
+  # The login joins as a parent of the link's child, and the child's other parents are told, who read the name on
+  # "Your children" too (parent_joined). Someone who is a parent already changes nothing. Returns the child.
   def self.accept(invite, user, now:)
     child = invite.learner
     child.with_lock do
@@ -75,7 +75,9 @@ module ParentLinks
       GuardianLink.create!(parent: user, learner: child, invited_by: invite.invited_by)
       invite.update!(used_at: now, used_by: user)
       user.update!(roles: user.roles | [ "parent" ])
-      Notify.record(user: invite.invited_by, kind: "parent_joined", data: { learner_name: child.name, parent_name: user.name })
+      (parents(child) - [ user ]).each do
+        Notify.record(user: _1, kind: "parent_joined", data: { learner_name: child.name, parent_name: user.name })
+      end
       child
     end
   end

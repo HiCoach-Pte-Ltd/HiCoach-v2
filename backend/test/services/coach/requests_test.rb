@@ -49,6 +49,46 @@ class Coach::RequestsTest < ActiveSupport::TestCase
     assert_equal t("2026-12-15 09:00"), pick.("2026-12-15 09:00").lesson.starts_at
   end
 
+  # A coach can be a student too, and a parent (one login).
+  test "a request says what the coach has on then themselves, or their child, and never what the student has" do
+    now = t("2026-12-12 08:45")
+    mei = coach_profiles(:mei)
+    line = ->(name) { Coach::Requests.new(coach).call(now: now)[:requests].find { _1.dig(:lesson, :learner_name) == name }[:outside_hours_line] }
+    marcus = create_request(learner: :marcus, starts_at: t("2026-12-14 09:00"), ends_at: t("2026-12-14 10:00"))
+    2.times { |i| marcus.booking_times.create!(starts_at: t("2026-12-14 09:00") + i.days, ends_at: t("2026-12-14 10:00") + i.days) }
+    with_mei = lambda do |learner, at, **more|
+      create_confirmed(learner: :chloe, payer: coach.user, coach_profile: mei, starts_at: t(at), ends_at: t(at) + 1.hour, **more).tap { _1.update!(learner: learner) }
+    end
+
+    # Marcus himself, and a stranger's child, have a lesson with Mei then: Daniel isn't told.
+    create_confirmed(learner: :marcus, coach_profile: mei, starts_at: t("2026-12-14 09:00"), ends_at: t("2026-12-14 10:00"))
+    create_confirmed(learner: :chloe, payer: users(:lisa), coach_profile: mei, starts_at: t("2026-12-15 09:00"), ends_at: t("2026-12-15 10:00"))
+    assert_nil line.("Marcus Tan")
+
+    own = Learner.find_by(user: coach.user) || Learner.create!(user: coach.user, name: coach.user.name)
+    ben = Children.add(coach.user, name: "Ben Reyes", birth_year: 2017, now: now)
+    with_mei.(own, "2026-12-14 10:00") # as his would end
+    with_mei.(own, "2026-12-15 08:30", status: "waiting_for_coach")
+    assert_nil line.("Marcus Tan")
+
+    mine = with_mei.(own, "2026-12-15 09:30")
+    group = GroupClass.create!(coach_profile: mei, sport: sports(:tennis), starts_at: t("2026-12-14 08:30"), ends_at: t("2026-12-14 09:30"),
+                               location_name: "Mei's court", capacity: 4, min_students: 2, rates: { "2" => 6000, "3" => 5000, "4" => 5500 })
+    group.places.create!(learner: ben, payer: coach.user, status: "confirmed")
+    # In a later week of a weekly request too.
+    with_mei.(own, "2026-12-23 19:30")
+    assert_equal [ "Your child Ben has a class with Mei on Mon 14 Dec, 8:30 am. You have a lesson with Mei on Tue 15 Dec, 9:30 am.",
+                   "You have a lesson with Mei on Wed 23 Dec, 7:30 pm." ], [ "Marcus Tan", "Sarah Koh" ].map(&line)
+
+    CalendarBusyBlock.create!(calendar_connection: calendar_connections(:daniel), starts_at: t("2026-12-15 09:00"), ends_at: t("2026-12-15 09:30"))
+    assert_equal "Your child Ben has a class with Mei on Mon 14 Dec, 8:30 am. You have a lesson with Mei on Tue 15 Dec, 9:30 am. " \
+                 "Your Google Calendar is busy on Tue 15 Dec, 9:00 am.", line.("Marcus Tan")
+
+    # It stops nothing.
+    assert_equal "confirmed", Requests::AcceptBooking.new(coach, marcus, now: now, starts_at: t("2026-12-15 09:00")).call.lesson.status
+    assert_equal "confirmed", mine.reload.status
+  end
+
   test "a request says when the coach's calendar has become busy then, and accepting still works" do
     now = t("2026-12-12 08:45")
     line = ->(name) { Coach::Requests.new(coach).call(now: now)[:requests].find { _1.dig(:lesson, :learner_name) == name }[:outside_hours_line] }
@@ -430,7 +470,8 @@ class Coach::RequestsTest < ActiveSupport::TestCase
     # 33 with whether the coach teaches several sports, asked once.
     # 36 with who asked to move a lesson, the weeks a change skips and students' weather reports in group classes: one query
     # each for the whole list.
-    assert_operator count, :<=, 36
+    # 37 with what the coach has on themselves then: the coach's own learner and children, read once.
+    assert_operator count, :<=, 37
   end
 
   test "another series request adds no query" do

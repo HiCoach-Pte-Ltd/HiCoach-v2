@@ -13,7 +13,7 @@
     <% owes = -Coach::Wallet.available_cents(coach, now) %>
     <p>Removed on <%= Copy.day_year(coach.removed_at.in_time_zone("Asia/Singapore").to_date) %>.
       <% if refunds.any? %><%= refunds.all? { _1.status == "done" } ? "Students got back" : "Students get back" %> what their unused package credit was worth, without HiCoach's fee, to the card or bank account they paid with.
-        <% if refunds.any?(&:failed?) %>Some of it didn't go through.<% elsif refunds.any? { _1.status != "done" } %>It is still being sent.<% end %><% end %></p>
+        <% if refunds.any? { _1.failed? && !_1.settled_by_hand? } %>Some of it didn't go through.<% elsif refunds.any?(&:under_way?) %>It is still being sent.<% elsif refunds.any?(&:failed?) %>What didn't go through was settled by hand.<% end %><% end %></p>
     <% if owes.positive? %>
       <p class="admin-note" id="removal-owes"><%= user.name %> owes HiCoach <%= Copy.money(owes) %>. It comes off any later earnings.</p>
     <% end %>

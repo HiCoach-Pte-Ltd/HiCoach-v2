@@ -50,6 +50,25 @@ class Push::WordsTest < ActiveSupport::TestCase
     assert_match(/booking page\.\z/, words(lisa, "booking_declined", lesson: asked, data: data).body)
   end
 
+  test "a change to the account opens the screen that shows it, on the side it was recorded for" do
+    travel_to now
+    number = [ [ daniel, true ], [ lisa, false ] ].map { |user, coach| words(user, "whatsapp_number_changed", data: { to_coach: coach }) }
+    assert_equal %w[/settings/whatsapp-number /my/account/whatsapp-number], number.map(&:address)
+    assert_equal "Coaches now reach you at the new one. Open this to check the number, or to change it.", number.last.body
+
+    first = words(daniel, "google_calendar_connected", data: { to_coach: true, another: false })
+    another = words(lisa, "google_calendar_connected", data: { to_coach: false, another: true })
+    assert_equal [ "Google Calendar is connected", "/settings/calendar" ], [ first.title, first.address ]
+    assert_equal "Your lessons go into it now, and busy times there block bookings. Open this to see which Google account it is, or to disconnect it.", first.body
+    assert_equal [ "Another Google Calendar is connected", "/my/account/calendar" ], [ another.title, another.address ]
+  end
+
+  test "a package paid for with nothing left to pay says no amount" do
+    travel_to now
+    data = { coach_name: "Daniel Reyes", hours: 10, sport_name: "Tennis", price_cents: 0, minutes_left: 600 }
+    assert_equal "You bought 10 hours of tennis with Daniel. 10 h of credit is left to book with Daniel.", words(lisa, "package_bought_by_you", data: data).body
+  end
+
   test "every kind has words, on each side it is recorded for, and every kind but lesson_cancelled_account_off is pushed" do
     travel_to now
     assert_equal Notification::KINDS - Words::NEVER, Words::KINDS

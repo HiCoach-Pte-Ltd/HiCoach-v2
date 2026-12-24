@@ -63,7 +63,10 @@ module Disagreements
 
     # "S$80 couldn't be sent back to your card.", for the notice of a refund that failed; nil when none has.
     def refund_failed_line
-      money_back.filter_map { |cents, refunds| not_sent(refunds, "your")&.then { "#{Copy.money(cents)} #{_1}" } }.join(" ").presence
+      money_back.filter_map { |cents, refunds|
+        why = not_sent(refunds, "your") or next
+        bank_gave_it_back(cents, refunds) || "#{Copy.money(cents)} #{why}"
+      }.join(" ").presence
     end
 
     # The button that opens the form, or the form's title: for disagreeing, or for answering. The button
@@ -155,7 +158,7 @@ module Disagreements
       credit, taken = @disagreement.values_at(:refunded_credit_minutes, :credit_taken_back_minutes)
       whose = yours ? "your" : "#{payer_name}'s"
       [ *money_back.map { |cents, refunds, to|
-          "#{Copy.money(cents)} #{not_sent(refunds, whose) || "#{sent_back?(refunds) ? 'went' : 'goes'} back to #{whose} #{to}. The bank can take some days to show it."}"
+          bank_gave_it_back(cents, refunds) || "#{Copy.money(cents)} #{not_sent(refunds, whose) || "#{sent_back?(refunds) ? 'went' : 'goes'} back to #{whose} #{to}. The bank can take some days to show it."}"
         },
         already_back,
         ("#{yours ? "You don't" : "#{payer_name} doesn't"} owe anything for this lesson any more." if let_go?),
@@ -207,6 +210,18 @@ module Disagreements
       card = @disagreement.refunded_cents - packages.sum(&:amount_cents)
       [ ([ card, @lesson.card_payments.flat_map(&:earned_refunds), "card" ] if card.positive?),
         *packages.map { [ _1.amount_cents, [ _1 ], _1.goes_to ] } ].compact
+    end
+
+    # The refund that wasn't sent because the payer's bank gave back all they paid, in the words of a package's
+    # (Push::Words::Money); nil for any other, and for the refund of a package.
+    def bank_gave_it_back(cents, refunds)
+      payment = refunds.first&.card_payment or return
+      bank = payment.card_disputes.select(&:money_taken?).sum(&:amount_cents)
+      failed = refunds.select(&:failed?)
+      return if failed.empty? || failed.size < refunds.size || failed.any? { _1.settled_by_hand? || _1.back_by_hand? } || bank < payment.charged_cents
+
+      who, whom = @lesson.payer_id == @viewer.id ? %w[Your you] : [ "#{payer_name}'s", "them" ]
+      "#{who} bank gave #{whom} back the #{Copy.money(bank)} #{whom == 'you' ? 'you' : 'they'} paid, so the #{Copy.money(cents)} isn't sent as well."
     end
 
     # When the refund didn't go through, or was held because their bank has the payment; nil when it did or is on its way.

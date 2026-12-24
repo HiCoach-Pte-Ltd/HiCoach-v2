@@ -588,7 +588,7 @@ class SwitchedOffTest < ActiveJob::TestCase
       Packages::Renew.sweep(now: Time.current)
       assert_nil purchase.reload.renewal
       assert_empty fake.captured
-      assert_empty Notification.where(user: sarah)
+      assert_equal %w[package_bought_by_you], Notification.where(user: sarah).pluck(:kind), "only what she bought herself, before"
 
       travel_to t("2026-12-31 03:23")
       GroupClasses::ExtendWeekly.new(series, now: Time.current).call
