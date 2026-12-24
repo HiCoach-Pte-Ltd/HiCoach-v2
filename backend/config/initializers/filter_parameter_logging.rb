@@ -12,6 +12,9 @@ Rails.application.config.filter_parameters += [
   :credential, :confirmation,
   # The live connection's ticket (wss://.../cable?ticket=...).
   :ticket,
+  # What opens something by itself: a calendar file's address (?t=), the note Google Calendar's page hands back
+  # (?state=), and the signed address of a private file a page sends the browser on to (?X-Goog-Signature=).
+  /\At\z/, /\Astate\z/, :signature,
   # A coach's bank account (it goes to Airwallex and is kept nowhere in HiCoach).
   :account_number, :account_name,
   # What someone typed to search for a place, which can be a home address, or for a person.
@@ -31,3 +34,20 @@ Rails.application.config.filter_parameters += [
 
 # The Apple callback redirects to an intent URL that repeats those values in its query.
 Rails.application.config.filter_redirect << %r{\Aintent://callback}
+
+# A link whose code is all it takes to read about a child, to join as a parent or to stop someone's reminders: a
+# lesson link (/l/CODE, and the app's lesson_links/CODE), "Add another parent" (/parent/CODE) and /emails/stop/CODE.
+# Its code is left out wherever a request's lines have it: the address, what a page says to come back to
+# (return_to), and where the browser is sent. A package's (/p/) and a class's (/g/) code stays: neither says
+# anything about a person.
+module LinkCodesOutOfLogs
+  LINK = %r{((?:/|%2F)(?:l|lesson_links|parent|emails(?:/|%2F)stop)(?:/|%2F))[^/?&%#"\s]+}i
+
+  def self.hide(text) = text.gsub(LINK, '\1[FILTERED]')
+
+  def filtered_path = LinkCodesOutOfLogs.hide(super)
+end
+
+ActionDispatch::Request.prepend(LinkCodesOutOfLogs)
+Rails.application.config.filter_parameters << ->(_key, value) { value.replace(LinkCodesOutOfLogs.hide(value)) if value.is_a?(String) }
+Rails.application.config.filter_redirect << LinkCodesOutOfLogs::LINK

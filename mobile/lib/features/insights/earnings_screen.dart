@@ -140,9 +140,9 @@ class _Money extends StatelessWidget {
         _Band(page: p, card: wide),
         Padding(
           padding: EdgeInsets.fromLTRB(
-            wide ? 0 : HiCoachShape.space16,
+            wide ? 0 : HiCoachShape.margin,
             HiCoachShape.space16,
-            wide ? 0 : HiCoachShape.space16,
+            wide ? 0 : HiCoachShape.margin,
             HiCoachShape.space32,
           ),
           child: CardStack([
@@ -391,15 +391,25 @@ class _MonthsCard extends StatelessWidget {
                 for (final row in a.rows)
                   TableRow(
                     children: [
+                      // Said with each of its figures instead.
                       cell(
-                        Text(
-                          row.label,
-                          style: HiCoachText.label.copyWith(color: c.ink),
+                        ExcludeSemantics(
+                          child: Text(
+                            row.label,
+                            style: HiCoachText.label.copyWith(color: c.ink),
+                          ),
                         ),
                         first: true,
                       ),
-                      for (final value in row.values)
-                        cell(EarningsNumber(value)),
+                      for (final (i, value) in row.values.indexed)
+                        cell(
+                          Semantics(
+                            container: true,
+                            label: '${row.label}, ${a.columns[i]}: $value',
+                            excludeSemantics: true,
+                            child: EarningsNumber(value),
+                          ),
+                        ),
                     ],
                   ),
               ],

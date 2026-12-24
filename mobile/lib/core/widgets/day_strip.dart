@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../layout/wide_layout.dart';
 import 'pressable.dart';
 import 'status_chip.dart' show HcDashedBorderPainter;
 import 'whole_text.dart';
@@ -53,7 +54,8 @@ class HcDayStrip extends StatelessWidget {
   final int? selectedIndex;
   final ValueChanged<int> onSelected;
 
-  /// The week, for screen readers ("Sun 13 to Sat 19 Dec").
+  /// The week, for screen readers ("Sun 13 to Sat 19 Dec"), where the page
+  /// doesn't say it above the days.
   final String? label;
 
   @override
@@ -101,7 +103,7 @@ class _Day extends StatelessWidget {
       if (day.today) 'today',
       if (day.off) day.offWord.toLowerCase(),
     ];
-    return Semantics(
+    return HcTapSemantics(
       button: true,
       selected: selected,
       enabled: !day.off,
@@ -109,6 +111,7 @@ class _Day extends StatelessWidget {
       excludeSemantics: true,
       onTap: onTap,
       child: HcPressable(
+        radius: radius,
         onTap: onTap,
         builder: (context, pressed) {
           final fill = day.off
@@ -164,22 +167,22 @@ class _Day extends StatelessWidget {
                     ),
                     alignment: Alignment.center,
                   ),
-                  // "Day off" can take two lines; one word is kept whole.
+                  // Clear of the edge on one line; with large text "Day off"
+                  // takes two, each word whole.
                   if (day.off)
-                    day.offWord.contains(' ')
-                        ? Text(
-                            day.offWord,
-                            textAlign: TextAlign.center,
-                            style: offStyle,
-                          )
-                        : Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 3),
-                            child: HcWholeText(
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 3),
+                      child: HcLayout.largeTextOf(context)
+                          ? DefaultTextStyle.merge(
+                              textAlign: TextAlign.center,
+                              child: HcWholeWords(day.offWord, style: offStyle),
+                            )
+                          : HcWholeText(
                               day.offWord,
                               style: offStyle,
                               alignment: Alignment.center,
                             ),
-                          ),
+                    ),
                 ],
               ),
             ),

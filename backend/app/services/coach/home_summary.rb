@@ -11,9 +11,9 @@ module Coach
 
     def call
       {
-        coach: { first_name: @coach.user.name.split.first, photo_url: @coach.photo_link },
+        coach: { first_name: Copy.first_name(@coach.user.name), photo_url: @coach.photo_link },
         today: { date: today.iso8601, lessons: LessonCard.for_list(todays_lessons.to_a, now: @now),
-                 group_classes: GroupClasses::Card.between(@coach, day_start, day_start + 1.day, now: @now),
+                 group_classes: GroupClasses::Card.between(@coach, today_from, day_start + 1.day, now: @now),
                  next_lesson: next_lesson_card, next_class: next_class_card },
         money: money,
         month: month,
@@ -56,7 +56,9 @@ module Coach
         booked_cents: booked_cents,
         best_month_cents: best_month_cents,
         # Their months in the old app aren't in it, and the app says so.
-        best_since_moving: !@coach.moved_on.nil?
+        best_since_moving: !moved_on.nil?,
+        # In the month of the move: "Month to date" is only what they earned since.
+        old_app_line: (MoneyPage::OLD_APP_LINE if moved_on && month_start.to_date < moved_on)
       }
     end
 
@@ -78,6 +80,8 @@ module Coach
             .sum(:amount_cents).values.max
     end
 
+    def moved_on = defined?(@moved_on) ? @moved_on : @moved_on = @coach.moved_on
+
     def month_start
       @now.beginning_of_month
     end
@@ -86,9 +90,17 @@ module Coach
       @now.beginning_of_day
     end
 
+    # Where today's list starts: midnight, or the start of what is still going from the evening before (11:30 pm to
+    # 12:30 am), so the lesson being taught doesn't leave Home at midnight.
+    def today_from
+      @today_from ||= [ Lesson.where(coach_profile: @coach, status: "confirmed"), @coach.group_classes.with_students ]
+                      .filter_map { _1.where(starts_at: (day_start - 1.day)...day_start).where("ends_at > ?", @now).minimum(:starts_at) }
+                      .min || day_start
+    end
+
     def todays_lessons
       Lesson.where(coach_profile: @coach, status: TODAY_STATUSES)
-            .between(@now.beginning_of_day, @now.beginning_of_day + 1.day)
+            .between(today_from, day_start + 1.day)
             .includes(:learner, :payer, :recurring_series, :cancellation, :weather_report, :reschedule_requests)
             .order(:starts_at)
     end

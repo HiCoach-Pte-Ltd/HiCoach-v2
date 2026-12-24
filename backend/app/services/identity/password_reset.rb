@@ -10,7 +10,7 @@ module Identity
   # either, and can't set a password.
   module PasswordReset
     PURPOSE = "password_reset".freeze
-    WRONG_CODE = "That code is not right or has run out. Ask for a new one.".freeze
+    WRONG_CODE = EmailCodes::WRONG
     # For a new password only. A password set before, or moved from v1, works as it is.
     PASSWORD_MIN = 8
     PASSWORD_MAX_BYTES = 72 # bcrypt reads no further
@@ -51,8 +51,7 @@ module Identity
     # raises Access::Refused: the code is spent and the password stays as it was. place: where it was done, for the
     # security log (SecurityEvent::PLACES).
     def self.finish(email:, code:, password:, place:)
-      raise Refused.new("invalid_password", "Use a password of #{PASSWORD_MIN} characters or more.") if password.length < PASSWORD_MIN
-      raise Refused.new("invalid_password", "That password is too long. Use a shorter one.") if password.bytesize > PASSWORD_MAX_BYTES
+      check_new!(password)
 
       user = User.transaction do
         next unless EmailCodes.redeem(email, code, purpose: PURPOSE)
@@ -63,7 +62,7 @@ module Identity
         # Only the password is checked (above). A moved account that breaks some other rule can still reset.
         user.password = password
         user.save!(validate: false)
-        user.allowlisted_jwts.delete_all
+        user.allowlisted_jwts.end_all
         SecurityEvent.create!(user: user, kind: "password_changed", way: "password_reset", place: place)
         user
       end
@@ -75,6 +74,12 @@ module Identity
       user
     end
 
+    # Refused for a new password that is too short or too long.
+    def self.check_new!(password)
+      raise Refused.new("invalid_password", "Use a password of #{PASSWORD_MIN} characters or more.") if password.length < PASSWORD_MIN
+      raise Refused.new("invalid_password", "That password is too long. Use a shorter one.") if password.bytesize > PASSWORD_MAX_BYTES
+    end
+
     # Closes the chats open in the sign-ins that just ended. The reset already stands, so one that can't be
     # closed is reported and stops nothing.
     def self.cut_live(user)
@@ -83,13 +88,13 @@ module Identity
       Rails.error.report(e, handled: true)
     end
 
-    # The "password was changed" email. The reset already stands, so a queue that can't take the
-    # email must not turn it into an error: the person is signed in, and the failure is logged.
-    def self.tell(user)
-      CodeMailer.password_changed(user).deliver_later if Emails.on? && !Emails.sample?(user)
+    # The "password was changed" email. with_code: false when the old password was typed (ChangePassword). The new
+    # password already stands, so a queue that can't take the email must not turn it into an error: the failure is logged.
+    def self.tell(user, with_code: true)
+      CodeMailer.password_changed(user, with_code: with_code).deliver_later if Emails.on? && !Emails.sample?(user)
     rescue StandardError => e
       Rails.logger.error("PasswordReset: the password-changed email wasn't queued (#{e.class})")
     end
-    private_class_method :resettable?, :cut_live, :tell
+    private_class_method :resettable?, :cut_live
   end
 end

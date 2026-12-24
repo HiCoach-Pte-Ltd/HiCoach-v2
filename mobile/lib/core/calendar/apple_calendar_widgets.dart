@@ -10,6 +10,7 @@ import '../../features/lesson/series_scope_sheet.dart'
     show SheetGrabber, showLessonSheet;
 import 'apple_calendar_part.dart';
 import 'phone_calendar.dart';
+import 'phone_calendar_sync.dart';
 
 // What the coach's and the student's calendar screens share for Apple
 // Calendar on an iPhone (slice 9, pieces 5 and 6; spec, "Slice 9's
@@ -43,26 +44,50 @@ Future<bool> askFirst(
     ) ==
     true;
 
+/// [askFirst] before Apple Calendar goes off, and its HiCoach calendar with it:
+/// says so too when events the person added go, or when this phone can't tell
+/// (it is on another iPhone).
+Future<bool> askBeforeAppleGoes(
+  BuildContext context,
+  AppleCalendarPart apple,
+  CalendarSheetWords words, {
+  bool danger = false,
+}) async {
+  final sync = ProviderScope.containerOf(context)
+      .read(phoneCalendarSyncProvider);
+  final own = !apple.onThisIphone || await sync.ownEventsGo();
+  if (!context.mounted) return false;
+  final line = apple.ownEventsLine;
+  return askFirst(
+    context,
+    own && line != null ? words.and(line) : words,
+    danger: danger,
+  );
+}
+
 /// "Use Apple Calendar" (or "Use this iPhone", [replace]): asks first in the
 /// `replace_google` sheet when Google Calendar is connected
-/// ([googleConnected]), then iOS's question when iOS hasn't asked yet
+/// ([googleConnected]), or in the other iPhone's before it leaves that one,
+/// then iOS's question when iOS hasn't asked yet
 /// ([asking] is told while it shows), and calls [turnOn] with full access
 /// only, also when the person has left the screen meanwhile. Refused or "Add
 /// events only" stops there, for the screen to say so (it reads
-/// [appleAccessProvider] again).
-Future<void> useAppleCalendar(
+/// [appleAccessProvider] again). Gives [turnOn]'s notice.
+Future<String?> useAppleCalendar(
   BuildContext context, {
   required AppleCalendarPart apple,
   required bool googleConnected,
   required bool replace,
   required void Function(bool asking) asking,
-  required Future<void> Function({required bool replace}) turnOn,
+  required Future<String?> Function({required bool replace}) turnOn,
 }) async {
   final container = ProviderScope.containerOf(context);
   var replacing = replace;
   if (googleConnected && !replacing) {
-    if (!await askFirst(context, apple.replaceGoogle)) return;
+    if (!await askFirst(context, apple.replaceGoogle)) return null;
     replacing = true;
+  } else if (apple.otherIphone?.replace case final words? when replacing) {
+    if (!await askBeforeAppleGoes(context, apple, words)) return null;
   }
   final phone = container.read(phoneCalendarProvider);
   var access = await phone.access();
@@ -75,8 +100,8 @@ Future<void> useAppleCalendar(
     }
   }
   container.invalidate(appleAccessProvider);
-  if (access != CalendarAccess.full) return;
-  await turnOn(replace: replacing);
+  if (access != CalendarAccess.full) return null;
+  return turnOn(replace: replacing);
 }
 
 /// "Use Apple Calendar"; while iOS's question shows, it waits, with a
@@ -151,24 +176,23 @@ class CalendarAskSheet extends StatelessWidget {
               words.line,
               style: HiCoachText.bodyText.copyWith(color: c.grey),
             ),
-            FilledButton(
-              key: const ValueKey('calendar-sheet-confirm'),
-              style: danger
-                  ? FilledButton.styleFrom(
-                      backgroundColor: c.danger,
-                      foregroundColor: c.paper,
-                    )
-                  : null,
-              onPressed: () => Navigator.of(context).pop(true),
-              child: Text(words.confirmLabel),
-            ),
+            if (danger)
+              OutlinedButton(
+                key: const ValueKey('calendar-sheet-confirm'),
+                style: dangerButtonStyle(c),
+                onPressed: () => Navigator.of(context).pop(true),
+                child: Text(words.confirmLabel),
+              )
+            else
+              FilledButton(
+                key: const ValueKey('calendar-sheet-confirm'),
+                onPressed: () => Navigator.of(context).pop(true),
+                child: Text(words.confirmLabel),
+              ),
             TextButton(
               key: const ValueKey('calendar-sheet-keep'),
               onPressed: () => Navigator.of(context).pop(false),
-              child: Text(
-                words.keepLabel,
-                style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-              ),
+              child: Text(words.keepLabel),
             ),
           ],
         ),

@@ -8,11 +8,12 @@ import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
-import '../../core/layout/wide_layout.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/models/lesson_card.dart' show LessonStatus;
+import '../../core/models/short_name.dart';
 import '../../core/sharing/sharing.dart';
+import '../../core/widgets/answer_pair.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/lesson_action_bar.dart';
@@ -119,9 +120,8 @@ bool _isSignOut(Object? error) => error is ApiError && error.status == 401;
 /// "Lisa" from "Lisa Moh". A lesson link's "New student" is a placeholder,
 /// not a name: it reads "the student" (issue #258), so a line that starts
 /// with it goes through [_sentence].
-String _firstName(String name) => name == 'New student'
-    ? 'the student'
-    : name.trim().split(RegExp(r'\s+')).first;
+String _firstName(String name) =>
+    name == 'New student' ? 'the student' : shortName(name);
 
 /// [text] with a capital first letter: "the student books the court" reads
 /// "The student books the court".
@@ -137,14 +137,16 @@ String? _recipient(LessonDetails details) {
   return learner == 'New student' ? null : _firstName(learner);
 }
 
-/// "Sat 12 Dec, 9:00 to 10:00 am"; past midnight it says the day it ends.
-String _range(DateTime start, DateTime end) {
+/// "Sat 12 Dec, 9:00 to 10:00 am"; past midnight it says the day it ends. With
+/// [now], a lesson of an earlier year says its year.
+String _range(DateTime start, DateTime end, {DateTime? now}) {
   final s = SgFormat.toSingapore(start);
   final e = SgFormat.toSingapore(end);
   final sameDay = s.year == e.year && s.month == e.month && s.day == e.day;
+  final day = now == null ? SgFormat.day(s) : SgFormat.pastDay(s, now);
   return sameDay
-      ? '${SgFormat.day(s)}, ${SgFormat.times(s, e)}'
-      : '${SgFormat.day(s)}, ${SgFormat.time(s)} to '
+      ? '$day, ${SgFormat.times(s, e)}'
+      : '$day, ${SgFormat.time(s)} to '
             '${SgFormat.day(e)}, ${SgFormat.time(e)}';
 }
 
@@ -223,6 +225,16 @@ class _Body extends ConsumerWidget {
       ],
     );
 
+    // Nothing to show takes no room: an empty child would double the gap.
+    final hasActions = actions.actions.isNotEmpty;
+    final notes = _Notes(
+      notes: details.notes,
+      student: student,
+      onRequest:
+          card.status == LessonStatus.waitingForCoach &&
+          _bookingRequests(ref.watch(requestsProvider), card.id).isNotEmpty,
+    );
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: HiCoachShape.space16,
@@ -245,7 +257,7 @@ class _Body extends ConsumerWidget {
             disagreement: disagreement,
             form: details.disagree,
           ),
-        if (!waiting) actions,
+        if (!waiting && hasActions) actions,
         if (card.status == LessonStatus.waitingForCoach)
           _AnswerBooking(lessonId: card.id),
         if (waiting)
@@ -289,14 +301,8 @@ class _Body extends ConsumerWidget {
             reschedule.status == RescheduleStatus.accepted &&
             reschedule.lines.isNotEmpty)
           _WhatChanged(lines: reschedule.lines),
-        if (waiting) actions,
-        _Notes(
-          notes: details.notes,
-          student: student,
-          onRequest:
-              card.status == LessonStatus.waitingForCoach &&
-              _bookingRequests(ref.watch(requestsProvider), card.id).isNotEmpty,
-        ),
+        if (waiting && hasActions) actions,
+        if (notes.isNotEmpty) notes,
         if (details.edit != null)
           Align(
             alignment: Alignment.centerLeft,
@@ -613,18 +619,44 @@ List<CoachRequest> _bookingRequests(
 
 /// Accept or Decline for a booking still waiting, as on the Requests tab. A
 /// request that isn't on that list (a weekly one, or just answered) shows
-/// nothing.
-class _AnswerBooking extends ConsumerWidget {
+/// nothing. The requests pop-up keeps the list all day, so it can be older than
+/// this booking: it is read again as the lesson opens.
+class _AnswerBooking extends ConsumerStatefulWidget {
   const _AnswerBooking({required this.lessonId});
 
   final String lessonId;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_AnswerBooking> createState() => _AnswerBookingState();
+}
+
+class _AnswerBookingState extends ConsumerState<_AnswerBooking> {
+  bool _askedAgain = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      // One already on its way is new enough.
+      if (!ref.read(requestsProvider).isLoading) {
+        ref.invalidate(requestsProvider);
+      }
+      setState(() => _askedAgain = true);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final requests = ref.watch(requestsProvider);
-    final found = _bookingRequests(requests, lessonId);
+    final found = _bookingRequests(requests, widget.lessonId);
     if (found.isNotEmpty) {
       return RequestCardList(requests: found, onLesson: true);
+    }
+    if (!_askedAgain || requests.isLoading) {
+      return Center(
+        child: CircularProgressIndicator(color: context.colors.emerald700),
+      );
     }
     if (!requests.hasError || _isSignOut(requests.error)) {
       return const SizedBox.shrink();
@@ -710,7 +742,7 @@ class _AnswerRescheduleState extends ConsumerState<_AnswerReschedule> {
       if (e.status == 401) return;
       message = e.message;
     } on FormatException {
-      message = 'The server sent something the app does not understand.';
+      message = unreadableAnswer;
     }
     // Answered or refused, the lesson as it now stands comes from the API.
     container
@@ -730,7 +762,6 @@ class _AnswerRescheduleState extends ConsumerState<_AnswerReschedule> {
     final c = context.colors;
     final times = widget.reschedule.times;
     final waitsForPick = times != null && _picked == null;
-    final large = HcLayout.largeTextOf(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: HiCoachShape.space8,
@@ -754,35 +785,20 @@ class _AnswerRescheduleState extends ConsumerState<_AnswerReschedule> {
             ],
           ),
         ],
-        // With large text the two go one under another, the answer that
-        // moves the lesson on top: side by side, "Decline" split.
-        Flex(
-          direction: large ? Axis.vertical : Axis.horizontal,
-          verticalDirection: large
-              ? VerticalDirection.up
-              : VerticalDirection.down,
-          crossAxisAlignment: large
-              ? CrossAxisAlignment.stretch
-              : CrossAxisAlignment.center,
-          spacing: HiCoachShape.space8,
-          children: [
-            Expanded(
-              flex: large ? 0 : 10,
-              child: OutlinedButton(
-                onPressed: _sending ? null : () => _answer(accept: false),
-                child: const Text('Decline'),
-              ),
+        HcAnswerPair(
+          decline: OutlinedButton(
+            onPressed: _sending ? null : () => _answer(accept: false),
+            style: OutlinedButton.styleFrom(
+              padding: const EdgeInsets.all(HiCoachShape.space12),
             ),
-            Expanded(
-              flex: large ? 0 : 16,
-              child: FilledButton(
-                onPressed: _sending || waitsForPick
-                    ? null
-                    : () => _answer(accept: true),
-                child: Text(_sending ? 'Sending…' : 'Accept new time'),
-              ),
-            ),
-          ],
+            child: const Text('Decline'),
+          ),
+          accept: FilledButton(
+            onPressed: _sending || waitsForPick
+                ? null
+                : () => _answer(accept: true),
+            child: Text(_sending ? 'Sending…' : 'Accept new time'),
+          ),
         ),
         Text(
           'If you decline, ${widget.student} is told and the lesson stays as '
@@ -859,7 +875,7 @@ class _Facts extends StatelessWidget {
     final who = switch (c.cancelledBy) {
       'student' => _sentence('${c.cancelledByName ?? student} cancelled'),
       'coach' => 'You cancelled',
-      _ => 'Cancelled',
+      _ => details.card.expired ? 'Expired' : 'Cancelled',
     };
     return '$who at ${SgFormat.time(at)} $when';
   }
@@ -898,13 +914,13 @@ class _Facts extends StatelessWidget {
         HcListRow(
           icon: Symbols.calendar_today_rounded,
           caption: waiting ? 'Booked time' : 'When',
-          title: _range(card.startsAt, card.endsAt),
+          title: _range(card.startsAt, card.endsAt, now: now),
           sub: whenLines.isEmpty ? null : whenLines.join('\n'),
         ),
         HcListRow(
           lead: HcAvatar(name: card.learnerName, photoUrl: null),
           caption: 'Student',
-          title: card.whoLabel,
+          title: card.nameLabel,
           sub: card.learnerAge,
         ),
         // Until the lesson is over, a place still to agree is said, with who
@@ -950,8 +966,10 @@ class _Facts extends StatelessWidget {
           ),
         if (cancellation != null)
           HcListRow(
-            icon: Symbols.cancel_rounded,
-            caption: 'Cancelled',
+            icon: card.expired
+                ? Symbols.timer_off_rounded
+                : Symbols.cancel_rounded,
+            caption: card.expired ? 'Expired' : 'Cancelled',
             title: _cancelledLine(cancellation),
             sub: _cancelledSub(cancellation),
           ),
@@ -1000,14 +1018,17 @@ class _Facts extends StatelessWidget {
             caption: 'Credit given back',
             title: waived,
             // No label for it comes from the API: "Change" while it is allowed.
-            trailing:
+            action:
                 onChangeWaiver != null &&
                     (cancellation?.waiver ?? weather?.waiver ?? refund?.waiver)
                             ?.currentMinutes !=
                         null
                 ? TextButton(
                     onPressed: onChangeWaiver,
-                    child: const Text('Change'),
+                    child: const Text(
+                      'Change',
+                      semanticsLabel: 'Change credit given back',
+                    ),
                   )
                 : null,
           ),
@@ -1053,6 +1074,11 @@ class _Notes extends StatelessWidget {
   /// student's note on it.
   final bool onRequest;
 
+  bool get isNotEmpty =>
+      notes.private != null ||
+      notes.forStudent != null ||
+      (notes.fromStudent != null && !onRequest);
+
   @override
   Widget build(BuildContext context) {
     final rows = <Widget>[
@@ -1075,7 +1101,8 @@ class _Notes extends StatelessWidget {
               : 'Previous note for $student',
           who2: notes.forStudentFrom == null
               ? _sentence('$student sees this')
-              : '${notes.forStudentFrom} · $student sees this',
+              : '${notes.forStudentFrom} · $student '
+                    "${notes.forStudentHidden ? "doesn't see" : 'sees'} this",
           text: notes.forStudent!,
         ),
       if (notes.fromStudent != null && !onRequest)
@@ -1086,7 +1113,6 @@ class _Notes extends StatelessWidget {
           text: notes.fromStudent!,
         ),
     ];
-    if (rows.isEmpty) return const SizedBox.shrink();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: HiCoachShape.space8,

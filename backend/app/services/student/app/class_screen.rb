@@ -33,6 +33,7 @@ module Student
 
       def initialize(group_class, user, now:)
         @class = group_class
+        @now = now
         @user = user
         @series = group_class.group_class_series
         @week = !@series.nil? && group_class != @series.class_to_show(now)
@@ -41,7 +42,7 @@ module Student
 
       def call
         coach = @page.coach
-        { id: @class.id, state: @page.state.to_s, weekly: @class.weekly?, title: @page.title, when: Copy.day_time(@class.starts_at),
+        { id: @class.id, state: @page.state.to_s, weekly: @class.weekly?, title: @page.title, when: Copy.past_day_time(@class.starts_at, @now),
           coach: { id: coach.id, slug: coach.slug, name: @page.coach_name, first_name: @page.coach_first_name, photo_url: @page.coach_photo_url },
           lines: [ class_line, @page.intro, @page.weather_line, *@page.no_show_lines, *@page.given_lines, *@page.late_lines ].compact,
           waits: @page.my_wait_rows.map { wait_row(_1) },
@@ -63,12 +64,10 @@ module Student
       # Which class it is, where neither the title nor the sentences under it say ("This class is full").
       def class_line = ("#{@class.shown_title} with #{@page.coach_name}." if @page.attended? || %i[open joined].exclude?(@page.state))
 
-      # A payment for a place the bank wants approved: hicoach.app's page for it, which the app opens as its own
-      # approval screen (piece A5).
+      # A payment for a place the bank wants approved, or one that isn't paid: hicoach.app's page for it, which the app
+      # opens as its own screen (piece A5).
       def approvals
-        return [] unless Payments.on?
-
-        @page.places_to_approve.map { { line: _1.line, button: _1.button, web_url: WebAddress.url(_1.path.delete_prefix("/")) } }
+        @page.payments_waiting.map { { line: _1.line, button: _1.button, web_url: WebAddress.url(_1.path.delete_prefix("/")) } }
       end
 
       def rows

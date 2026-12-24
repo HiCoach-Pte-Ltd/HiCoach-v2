@@ -73,7 +73,7 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
       taught
       decide(disagree, "refunded-30")
       CardRefundsJob.perform_now
-      assert_equal "S$80 charged, S$40 given back", paid_as_staff_read
+      assert_equal "S$80 charged, S$40 being sent back", paid_as_staff_read
       @airwallex.refund_becomes(@airwallex.refunds.keys.sole, "FAILED", failure_reason: "Card closed")
       CardRefundsJob.perform_now
       assert_equal "S$80 charged", paid_as_staff_read
@@ -81,9 +81,14 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
       assert_equal 0, Admin::Students::Page.new(sarah, now: Time.current).spent_cents
       Payments::SendRefund.again!(CardRefund.sole, by: @staff)
       CardRefundsJob.perform_now
-      assert_equal "S$80 charged, S$40 given back", paid_as_staff_read
+      assert_equal "S$80 charged, S$40 being sent back", paid_as_staff_read
       books_agree(t("2027-01-05 10:00"))
       assert_equal(-4000, Admin::Students::Page.new(sarah, now: Time.current).spent_cents)
+      @airwallex.refund_becomes(@airwallex.refunds.keys.last, "ACCEPTED")
+      CardRefundsJob.perform_now
+      assert_equal "S$80 charged, S$40 given back", paid_as_staff_read
+      assert_equal "HiCoach looked into it. S$40 went back to your card. The bank can take some days to show it.", student_lesson.dig("disagreement", "line")
+      assert_equal "HiCoach looked into it. S$40 went back to Sarah's card and came off your wallet.", coach_lesson.dig("disagreement", "line")
     end
   end
 
@@ -111,8 +116,8 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
       before = books_agree(t("2026-12-17 12:30"))["pending_cents"]
       decide(disagree, "refunded-60")
       assert_equal before, books_agree(t("2026-12-17 13:00"))["pending_cents"]
-      assert_equal "HiCoach looked into it. 1 credit refunded to book with Daniel.", student_lesson.dig("disagreement", "line")
-      assert_equal "HiCoach looked into it. 1 credit refunded to Sarah to book with you. You keep what you were paid for it, " \
+      assert_equal "HiCoach looked into it. 1 credit refunded for booked or new lessons with Daniel.", student_lesson.dig("disagreement", "line")
+      assert_equal "HiCoach looked into it. 1 credit refunded to Sarah for booked or new lessons with you. You keep what you were paid for it, " \
                    "so the new lesson pays nothing more.", coach_lesson.dig("disagreement", "line")
       teach_another(t("2026-12-22 10:00"))
       books_agree(t("2026-12-22 12:00"))
@@ -206,7 +211,9 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
       disagreement = disagree
       assert_equal [ "unchanged" ], Disagreements::Decide.choices(disagreement, now: Time.current).map(&:last), "nothing is refunded while the bank has it"
       dispute(WON)
+      assert_equal "Sarah disputed this payment and the bank gave it back. S$80 is back in your wallet.", coach_lesson.dig("payment", "note")
       decide(disagreement, "refunded-30")
+      assert_equal "S$40 is going back to Sarah's card.", coach_lesson.dig("payment", "note")
       CardRefundsJob.perform_now
       assert_equal fee_taken - 4000, in_wallet(t("2026-12-17 14:00"))
       dispute(%w[PRE_ARBITRATION PENDING_DECISION])
@@ -283,6 +290,248 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
       dispute(LOST, 5000)
       assert_equal "#{note})", staff_read_of_dispute
       assert_equal fee + 3000, hicoach_keeps(@airwallex)
+    end
+  end
+
+  test "a refund decided and not sent yet when the bank takes the payment: it isn't sent until the dispute is won" do
+    story do
+      taught
+      decide(disagree, "refunded-30")
+      dispute(TAKEN)
+      2.times { CardRefundsJob.perform_now }
+      assert_empty @airwallex.refunds
+      assert_predicate CardRefund.sole, :failed?
+      why = "Sarah disputed this payment with the bank, so S$40 can't be sent now: the bank could give it back too. " \
+            "Wait until the dispute is over. If it is won or dropped, send it then. If it is lost, this page says what to do."
+      assert_equal [ why, false ], staff_read_of_refund
+      assert_equal why, assert_raises(Admin::Refused) { Payments::SendRefund.again!(CardRefund.sole, by: @staff) }.message
+      assert_equal "S$80 charged to your card, S$40 couldn't be sent back, S$80 taken back by the bank", student_payment
+      books_agree(t("2026-12-17 14:00"))
+
+      dispute(WON)
+      assert_equal [ nil, true ], staff_read_of_refund
+      Payments::SendRefund.again!(CardRefund.sole, by: @staff)
+      CardRefundsJob.perform_now
+      assert_equal [ 4000 ], @airwallex.refunds.values.map { _1[:amount_cents] }
+      assert_equal fee_taken - 4000, in_wallet(t("2026-12-17 15:00"))
+      assert_equal fee, hicoach_keeps(@airwallex)
+    end
+  end
+
+  [ %w[RFI EXPIRED], %w[PRE_CHARGEBACK EXPIRED], %w[RFI CHALLENGED] ].each do |enquiry|
+    test "a refund decided while the bank's enquiry stands at #{enquiry.join(" ")}: it isn't sent, so the bank's S$80 is all Sarah gets" do
+      story do
+        taught
+        decide(disagree, "refunded-30")
+        dispute(enquiry)
+        CardRefundsJob.perform_now
+        assert_empty @airwallex.refunds
+        assert_equal [ "Sarah disputed this payment with the bank, so S$40 can't be sent now: the bank could give it back too. Airwallex may never say " \
+                       "how this one ends, so ask them. Once they say the bank won't take the money, refund it in Airwallex's web app and mark it " \
+                       "settled by hand.", false ], staff_read_of_refund
+        assert_equal "HiCoach looked into it. S$40 couldn't be sent back to your card.", student_lesson.dig("disagreement", "line")
+        get "/admin/disputes"
+        assert_select "[aria-label='Open disputes'] tbody tr", 1
+
+        dispute(LOST)
+        assert_equal [ "The bank gave Sarah S$80 of this payment back, so the S$40 isn't sent any more.", false ], staff_read_of_refund
+        books_agree(t("2026-12-17 14:00"))
+      end
+    end
+  end
+
+  test "an old enquiry of the bank's beside a dispute it won: staff read that the bank gave the money back, and nothing is sent" do
+    story do
+      taught
+      decide(disagree, "refunded-30")
+      dispute(%w[RFI EXPIRED])
+      CardRefundsJob.perform_now
+      CardDispute.sole.update!(airwallex_id: "dst_old")
+      dispute(LOST)
+      assert_equal 2, CardDispute.count
+      assert_equal [ "The bank gave Sarah S$80 of this payment back, and another enquiry about it is still open, so S$40 can't be sent from here. " \
+                     "Ask Airwallex whether the bank can take more, then settle by hand what is still Sarah's.", false ], staff_read_of_refund
+      assert_empty @airwallex.refunds
+    end
+  end
+
+  test "a refund of a payment whose enquiry HiCoach accepted is made at Airwallex: it isn't sent from here too, and staff settle it by hand" do
+    story do
+      taught
+      decide(disagree, "refunded-30")
+      dispute(%w[RFI EXPIRED])
+      CardRefundsJob.perform_now
+      dispute(%w[RFI ACCEPTED])
+      why = "HiCoach accepted the bank's enquiry about this payment at Airwallex, and its refund is made there, so S$40 can't be sent from here: Sarah could " \
+            "get it twice. Check in Airwallex's web app that Sarah got it, or refund it there. Then mark it settled by hand."
+      assert_equal [ why, false ], staff_read_of_refund
+      assert_equal why, assert_raises(Admin::Refused) { Payments::SendRefund.again!(CardRefund.sole, by: @staff) }.message
+      # Airwallex never gave us this refund, so it is asked once more, half an hour after it failed.
+      travel 30.minutes
+      Payments::SendRefund.by_hand!(CardRefund.sole, note: "Refunded S$40 in Airwallex's web app, 17 Dec.", by: @staff, now: Time.current)
+      assert_empty @airwallex.refunds
+      books_agree(t("2026-12-17 14:00"))
+    end
+  end
+
+  { PRICE => "The bank gave Sarah S$80 of this payment back, which is all of it, so the S$40 isn't sent any more.",
+    4000 => "The bank gave Sarah S$40 of this payment back, and HiCoach accepted an enquiry about it too, so S$40 can't be sent from here. " \
+            "Check in Airwallex's web app what Sarah got, then settle by hand what is still Sarah's." }.each do |cents, why|
+    test "an enquiry HiCoach accepted beside a dispute of S$#{cents / 100} the bank won: staff aren't told to refund what Sarah has" do
+      story do
+        taught
+        decide(disagree, "refunded-30")
+        dispute(%w[RFI ACCEPTED])
+        CardRefundsJob.perform_now
+        CardDispute.sole.update!(airwallex_id: "dst_accepted")
+        dispute(LOST, cents)
+        assert_equal 2, CardDispute.count
+        assert_equal [ why, false ], staff_read_of_refund
+        assert_equal why, assert_raises(Admin::Refused) { Payments::SendRefund.again!(CardRefund.sole, by: @staff) }.message
+        assert_empty @airwallex.refunds
+      end
+    end
+  end
+
+  test "a refund decided after HiCoach accepted the enquiry isn't sent from here either" do
+    story do
+      taught
+      report = disagree
+      dispute(%w[RFI ACCEPTED])
+      decide(report, "refunded-30")
+      CardRefundsJob.perform_now
+      assert_empty @airwallex.refunds
+      assert_match(/its refund is made there/, staff_read_of_refund.first)
+    end
+  end
+
+  test "an enquiry HiCoach accepted: staff are told to check the refund at Airwallex, and only the bank's own money is said to be kept" do
+    story do
+      taught
+      dispute(%w[RFI ACCEPTED])
+      assert_equal "Accepted: check at Airwallex that the student was refunded", CardDispute.sole.standing
+      assert_equal fee_taken, in_wallet(t("2026-12-17 14:00"))
+      dispute(%w[CHARGEBACK ACCEPTED])
+      assert_equal "Accepted: the student keeps the money", CardDispute.sole.standing
+    end
+  end
+
+  test "staff settle a refund by hand: it says who, when and what they checked, moves no money, is never sent, and leaves the count" do
+    story do
+      taught
+      decide(disagree, "refunded-30")
+      dispute(%w[CHARGEBACK REQUIRES_RESPONSE])
+      CardRefundsJob.perform_now
+      refund = CardRefund.sole
+      by_hand = ->(note) { post "/admin/disagreements/refunds/#{refund.id}/by_hand", params: { note: note }; follow_redirect! }
+      get "/admin/disagreements"
+      assert_select "form[action$='by_hand']", count: 0
+      by_hand.call("Refunded there.")
+      assert_match(/Wait until the dispute is over/, css_select("[role=alert], .admin-alert").text)
+      assert_not refund.reload.settled_by_hand?
+
+      dispute(%w[RFI CHALLENGED])
+      travel 31.minutes
+      money = -> { [ CoachEarning.sum(:amount_cents), CreditBatch.count, @airwallex.refunds.size ] }
+      before = money.call
+      by_hand.call(" ")
+      assert_not refund.reload.settled_by_hand?
+      get "/admin/disagreements"
+      assert_includes response.body, "Disagreements (1)"
+      by_hand.call("Airwallex says it is closed. Refunded in its web app, 17 Dec.")
+      assert_equal [ @staff, "failed" ], [ refund.reload.settled_by, refund.status ]
+      assert_no_match "Disagreements (", response.body
+      assert_select "[aria-label='Refunds settled by hand'] tr", /S\$40.*Sarah Koh.*Refunded in its web app, 17 Dec\..*Thu 17 Dec 2026, 1:16 pm, #{@staff.name}/m
+      assert_equal before, money.call
+      assert_equal "S$80 charged to your card, S$40 was settled another way", student_payment
+      assert_equal "HiCoach looked into it. S$40 was settled another way.", student_lesson.dig("disagreement", "line")
+
+      dispute(WON)
+      assert_raises(Admin::Refused) { Payments::SendRefund.again!(refund, by: @staff) }
+      assert_raises(Admin::Refused) { Payments::SendRefund.by_hand!(refund, note: "Again", by: @staff, now: Time.current) }
+      CardRefundsJob.perform_now
+      assert_equal before, money.call
+
+      dispute(LOST)
+      get "/admin/disputes"
+      assert_includes response.body, "S$40 was already settled by hand (see Disagreements): check that nobody got it twice"
+    end
+  end
+
+  test "only staff named to approve payouts can mark a refund as settled by hand" do
+    story do
+      taught
+      decide(disagree, "refunded-30")
+      CardRefund.sole.update!(status: "failed", failure_reason: "Card closed", airwallex_id: "rfd_1")
+      StaffMember.update_all(approves_payouts: false)
+      get "/admin/disagreements"
+      assert_select "form[action$='by_hand']", count: 0
+      assert_raises(Admin::Refused) { Payments::SendRefund.by_hand!(CardRefund.sole, note: "Paid", by: @staff, now: Time.current) }
+      assert_not CardRefund.sole.settled_by_hand?
+
+      StaffMember.update_all(approves_payouts: true)
+      Payments::SendRefund.by_hand!(CardRefund.sole, note: "Paid by PayNow", by: @staff, now: Time.current)
+      assert_equal "HiCoach settled S$40 for Sarah another way. It stays off your wallet.", coach_lesson.dig("payment", "note")
+    end
+  end
+
+  { LOST => "The bank gave Sarah S$955 of this payment back, so the S$955 isn't sent any more.", WON => nil }.each do |ended, why|
+    test "a package payment that never became a purchase, #{ended.last.downcase} at the bank: S$955 goes back once" do
+      story do
+        travel_to t("2026-12-17 12:00")
+        package = Package.create!(coach_profile: coach, sport: sports(:tennis), hours: 10, price_cents: 95_500)
+        failed = PackagePurchase.create!(package: package, coach_profile: coach, sport: sports(:tennis), payer: sarah, hours: 10, price_cents: 95_500,
+                                         expiry_weeks: 52, payout: "per_lesson", status: "failed", failure_code: "abandoned", intent_id: "int_failed")
+        @airwallex.captured << [ failed.intent_id, 95_500 ]
+        dispute(TAKEN)
+        failed.card_refunds.create!(amount_cents: 95_500)
+        CardRefundsJob.perform_now
+        assert_empty @airwallex.refunds
+        get "/admin/disputes"
+        assert_select "[aria-label='Open disputes'] tbody tr", /not bought: the payment failed.*S\$955 \(nothing was bought with this payment, so nothing comes off the coach's wallet; S\$955 to give back isn't sent while the bank has it: see Disagreements\)/m
+        assert_select "a", text: "Evidence", count: 0
+        get "/admin/disputes/#{CardDispute.sole.id}/evidence"
+        assert_response :not_found
+
+        dispute(ended)
+        assert_equal [ why, why.nil? ], staff_read_of_refund
+        next if why
+
+        Payments::SendRefund.again!(CardRefund.sole, by: @staff)
+        CardRefundsJob.perform_now
+        assert_equal [ 95_500 ], @airwallex.refunds.values.map { _1[:amount_cents] }
+        get "/admin/disputes"
+        assert_includes response.body, "S$955 was already sent back, so say that in the answer at Airwallex"
+      end
+    end
+  end
+
+  # The coach gave S$40 back for the refund, and the dispute takes at most the other S$40 off them.
+  { 4000 => nil, 5000 => "The bank gave Sarah S$50 of this payment back. S$30 of the S$40 is still Sarah's, so settle that by hand.",
+    8000 => "The bank gave Sarah S$80 of this payment back, so the S$40 isn't sent any more." }.each do |cents, why|
+    test "a refund the card refused, then a dispute of #{Copy.money(cents)} that is lost: #{why ? "it isn't sent again" : "all of it is still the student's, so it is"}" do
+      story do
+        taught
+        decide(disagree, "refunded-30")
+        CardRefundsJob.perform_now
+        @airwallex.refund_becomes(@airwallex.refunds.keys.sole, "FAILED", failure_reason: "Card closed")
+        CardRefundsJob.perform_now
+        assert_equal "S$80 charged to your card, S$40 couldn't be sent back", student_payment
+        assert_equal "S$40 couldn't be sent back to Sarah's card. It stays off your wallet, for Sarah.", coach_lesson.dig("payment", "note")
+
+        dispute(%w[RFI REQUIRES_RESPONSE], cents)
+        assert_match(/can't be sent now/, staff_read_of_refund.first)
+        dispute(LOST, cents)
+        assert_equal [ why, why.nil? ], staff_read_of_refund
+        again = -> { Payments::SendRefund.again!(CardRefund.sole, by: @staff) }
+        if why then assert_equal why, assert_raises(Admin::Refused, &again).message
+        else
+          again.call
+          CardRefundsJob.perform_now
+          assert_equal [ "FAILED", "RECEIVED" ], @airwallex.refunds.values.map { _1[:state] }
+          assert_equal fee, hicoach_keeps(@airwallex)
+        end
+      end
     end
   end
 
@@ -582,6 +831,13 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
   def staff_read_of_dispute(table = "Disputes that are over")
     get "/admin/disputes"
     css_select("[aria-label='#{table}'] td").map { _1.text.squish }.find { _1.start_with?("S$") }
+  end
+
+  # What Disagreements says of the refund that didn't go through, and whether it has the button.
+  def staff_read_of_refund
+    get "/admin/disagreements"
+    card = css_select(".admin-card").find { _1.text.include?("to Sarah Koh's card") }
+    [ card.at_css(".admin-note")&.text&.squish, card.css("button").any? { _1.text == "Send it again" } ]
   end
 
   # What Daniel gets for the S$80 lesson, as recorded, and what HiCoach keeps of it.

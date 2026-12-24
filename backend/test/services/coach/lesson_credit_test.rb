@@ -68,6 +68,21 @@ class CoachLessonCreditTest < ActiveSupport::TestCase
     assert_equal 91_512, said.sum { _1[:wallet_cents] }
   end
 
+  test "the student's bank took the unused hours: the last lesson booked says the cents left over too, as the wallet gets them" do
+    purchase = buy
+    lessons = (14..17).map { book("2026-12-#{_1} 10:00") }
+    travel_to t("2026-12-03 10:00")
+    CardDispute.create!(airwallex_id: "dst_1", package_purchase: purchase, amount_cents: 95_500, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE",
+                        opened_at: Time.current)
+    Packages::Chargeback.settle(purchase.reload, now: Time.current)
+    assert_equal 360, purchase.credit_batch.reload.paid_back_minutes
+
+    said = cards(lessons).map { _1[:wallet_cents] }
+    assert_equal [ 9151, 9151, 9151, 9153 ], said
+    lessons.each { finish(_1) }
+    assert_equal said, lessons.map { |lesson| daniel.coach_earnings.where(lesson: lesson).sum(:amount_cents) }
+  end
+
   test "with 2 hours or less left the card says it is a good time to offer the next package, and to whom" do
     buy
     said = cards((14..23).map { book("2026-12-#{_1} 10:00") })
@@ -75,6 +90,13 @@ class CoachLessonCreditTest < ActiveSupport::TestCase
     assert_equal [ nil ] * 7 + [ NEXT ] * 3, said.map { _1[:offer_line] }
     to_sarah = { learner_id: learners(:sarah_koh).id, payer_id: sarah.id }
     assert_equal [ nil ] * 7 + [ to_sarah ] * 3, said.map { _1[:offer] }
+  end
+
+  test "with 2 hours and a quarter left it isn't the time to offer the next package yet" do
+    buy
+    said = cards((14..20).map { book("2026-12-#{_1} 10:00") } + [ book("2026-12-21 10:00", minutes: 45) ])
+
+    assert_equal [ "2 h 15 min left after this lesson", nil, nil ], said.last.values_at(:line, :offer_line, :offer)
   end
 
   test "a student who already has the next package isn't offered another" do
@@ -85,6 +107,26 @@ class CoachLessonCreditTest < ActiveSupport::TestCase
     assert_equal [ nil ], said.map { _1[:offer_line] }.uniq
     assert_equal [ nil ], said.map { _1[:offer] }.uniq
     assert_equal "Last lesson of Sarah's 10-hour package", said.last[:line]
+  end
+
+  # Seen in a browser, 23 Dec 2026: "A good time to offer Mei the next package", which Mei's was about to buy by itself.
+  test "a student whose package renews by itself isn't offered the next one, and is once that is off" do
+    buy
+    lessons = (14..23).map { book("2026-12-#{_1} 10:00") }
+    purchase = PackagePurchase.find_by!(payer: sarah)
+    give_card(sarah)
+    with_payments do
+      purchase.update!(auto_renew: true)
+      assert_equal [ [ nil, nil ] ], cards(lessons).map { _1.values_at(:offer_line, :offer) }.uniq
+      assert_equal "Last lesson of Sarah's 10-hour package", card(lessons.last)[:line]
+
+      purchase.update!(auto_renew: false)
+      assert_equal NEXT, card(lessons.last)[:offer_line]
+
+      purchase.update!(auto_renew: true)
+      purchase.package.update!(status: "paused")
+      assert_equal NEXT, card(lessons.last)[:offer_line], "a paused package doesn't renew"
+    end
   end
 
   test "the lesson that finishes a coach's first package says it unlocks Paid upfront, until they can offer it" do
@@ -128,6 +170,7 @@ class CoachLessonCreditTest < ActiveSupport::TestCase
     assert_equal 91_512, said.sum { _1[:wallet_cents] }
     # The seventh lesson has an hour of credit; its last half hour is on Sarah's card.
     assert_equal "You earn S$37.56", Coach::LessonMoney.for(lessons.last.reload)[:line]
+    assert_equal [ nil ] * 6 + [ "Paid with 1 h of credit, then by card" ], said.map { _1[:part_line] }
   end
 
   test "a Paid upfront package says so: nothing more comes for its lessons" do
@@ -167,12 +210,20 @@ class CoachLessonCreditTest < ActiveSupport::TestCase
     assert_equal "Paid with 1 h of credit", card(book("2026-12-14 10:00"))[:line]
   end
 
+  test "credit from no package that covers part of the lesson, or all but the distance charge, says what a card pays" do
+    part = book("2026-12-14 10:00")
+    part.update!(reserved_credit_minutes: 30)
+    assert_equal [ "Paid with 30 min of credit, then by card", nil ], card(part).values_at(:line, :part_line)
+    part.update!(reserved_credit_minutes: 60, surcharge_cents: 3000, surcharge_km: 5)
+    assert_equal "Paid with 1 h of credit, and the distance charge by card", card(part)[:line]
+  end
+
   test "credit that came from no package has no bar" do
     travel_to t("2026-12-02 10:00")
     give_credit(sarah, 60, source: "weather")
     said = card(book("2026-12-14 10:00"))
 
-    assert_equal({ line: "Paid with 1 h of credit", done_minutes: nil, total_minutes: nil, wallet_cents: 0, wallet_line: nil,
+    assert_equal({ line: "Paid with 1 h of credit", done_minutes: nil, total_minutes: nil, part_line: nil, wallet_cents: 0, wallet_line: nil,
                    offer_line: nil, unlock_line: nil, offer: nil }, said)
     # Credit written straight onto a lesson, as the sample lessons have it, reads the same.
     assert_equal "Paid with 1 h of credit", card(lessons(:chloe_today))[:line]

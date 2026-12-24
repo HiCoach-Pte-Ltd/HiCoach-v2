@@ -46,6 +46,19 @@ class AdminLessonChangesTest < ActionDispatch::IntegrationTest
     assert_select "#staff-changes li", text: /#{Regexp.escape(changed)}/
   end
 
+  test "a lesson paid by someone with no student page goes back to the lesson" do
+    StaffMember.create!(email: "lisa@hicoach.app", user: lisa)
+    sign_in_staff
+    at_sample_time { get new_admin_lesson_change_path(lesson) }
+    assert_select ".admin-back a[href='#{admin_lesson_path(lesson)}']", "← Lesson"
+
+    at_sample_time { post admin_lesson_change_path(lesson), params: { scope: "this_lesson", date: "2026-12-18", time: "11:00", reason: "Agreed" } }
+    assert_redirected_to admin_lesson_path(lesson)
+    follow_redirect!
+    assert_response :ok
+    assert_includes page, "The lesson is changed. Daniel Reyes and Lisa Moh are told."
+  end
+
   test "the form says which requests to move wait and that a new time closes them, before anything is saved" do
     sign_in_staff
     at_sample_time { get new_admin_lesson_change_path(lesson) }
@@ -71,6 +84,13 @@ class AdminLessonChangesTest < ActionDispatch::IntegrationTest
     lesson.update!(reserved_credit_minutes: 0)
     with_payments { at_sample_time { get new_admin_lesson_change_path(lesson) } }
     assert_select "#lesson-change .admin-hint", text: /A longer lesson needs a bigger hold on Lisa Moh's card. #{words}/
+  end
+
+  test "the form says what can't be held when credit pays and there is no card" do
+    sign_in_staff
+    lisa.update!(airwallex_customer_id: "cus_lisa")
+    with_payments { at_sample_time { get new_admin_lesson_change_path(lesson) } }
+    assert_select "#lesson-change .admin-hint", text: /Lisa Moh has no card, so the card's part of a longer lesson can't be held: .* unless they add a card before\./
   end
 
   test "a refusal says why and keeps what was typed, and nothing changes" do
@@ -108,6 +128,28 @@ class AdminLessonChangesTest < ActionDispatch::IntegrationTest
       assert_select "#place-picked", text: /New place/, count: 0
       assert_select "input[name=place_ticket][value='made-up']", 0
     end
+  end
+
+  # The form's own boxes, as the browser sends them, with what staff typed over them.
+  def send_form(**typed)
+    boxes = css_select("#lesson-change input[name], #lesson-change select").reject { _1["type"] == "radio" && !_1["checked"] }
+    sent = boxes.to_h { |box| [ box["name"], box.name == "select" ? box.at_css("[selected]")["value"] : box["value"] ] }
+    post admin_lesson_change_path(lesson), params: sent.merge(typed.stringify_keys)
+  end
+
+  test "a page from before somebody moved the lesson puts nothing back: it says what the lesson is now, and keeps what was typed" do
+    sign_in_staff
+    travel_to t("2026-12-12 08:45")
+    get new_admin_lesson_change_path(lesson)
+    lesson.move_to!(t("2026-12-19 15:00"), t("2026-12-19 16:00"), by: users(:daniel))
+
+    assert_no_difference("LessonChange.count") { send_form(minutes: "90", reason: "Agreed") }
+    assert_equal "This lesson was changed while the page was open. It is now on Sat 19 Dec, 3:00 pm, 1 h long. " \
+                 "Your change wasn't made: check the page, then send it again.", css_select("[data-refused]").text
+    assert_equal t("2026-12-19 15:00"), lesson.reload.starts_at
+
+    send_form
+    assert_equal [ t("2026-12-19 15:00"), t("2026-12-19 16:30") ], [ lesson.reload.starts_at, lesson.ends_at ]
   end
 
   test "a new place with its distance charge, or only a new court, is said in words" do

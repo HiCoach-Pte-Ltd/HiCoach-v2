@@ -26,7 +26,8 @@ module Emails
     end
 
     # The email first and the note that it went after it, as Urgent.deliver does.
-    # shortcut: one that couldn't be queued is only reported, send it later as Missed does if that ever happens.
+    # shortcut: one that couldn't be queued is only reported. Missed doesn't send it later: the coach can have changed the
+    # price again by then, so it would first have to be checked against that. Do both if this is ever reported.
     def self.queue(coach_profile, sport, notices)
       ReminderMailer.price_change(coach_profile, sport, notices).deliver_later
       Notification.where(id: notices.map(&:id)).update_all(emailed_at: Time.current)
@@ -47,7 +48,7 @@ module Emails
 
     def message
       Message.new(subject: subject, lines: [ new_bookings, *@notices.map { line(_1) }, cancel_free ].compact,
-                  button: "See your lessons", url: WebAddress.url("home"))
+                  button: "See your lessons", url: WebAddress.url("lessons"))
     end
 
     private

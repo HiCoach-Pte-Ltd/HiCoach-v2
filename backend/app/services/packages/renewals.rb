@@ -4,18 +4,20 @@ module Packages
   # are taken in that order.
   #
   # With one package the payments are known. They often aren't when two packages renew, or when a weekly lesson's
-  # payer has other credit that lasts longer than the package bought next: which credit a lesson then takes depends on
-  # when the coach accepts, on which day each week's lesson is made, and on which renewal is paid first. The page then
-  # says the most it can be.
+  # payer has other credit that lasts longer than the package bought next, and its first weeks may not all be made at
+  # once: which credit a lesson then takes depends on when the coach accepts, on which day each week's lesson is made,
+  # and on which renewal is paid first. The page then says the most it can be.
   class Renewals
     Batch = Data.define(:left, :expires_on, :price_cents, :minutes, :lasts_days)
 
     # taken_until: the last day the lessons take their credit (a weekly lesson's first weeks are made by its first day);
-    # nil when they all take it at once, as they are asked for.
-    def initialize(batches, minutes, now:, taken_until: nil)
+    # nil when they take it as they are asked for. at_once: they all take it in the same moment, so a package bought
+    # meanwhile never goes before what is left of the credit there is now.
+    def initialize(batches, minutes, now:, taken_until: nil, at_once: taken_until.nil?)
       @minutes = minutes
       @today = Credits.today(now)
       @taken_until = taken_until
+      @at_once = at_once
       @batches = Payments.on? ? batches.map { read(_1, now) } : []
     end
 
@@ -39,7 +41,7 @@ module Packages
       return false if lapsing.positive? || most_cents != each_cents.sum
 
       # Of two packages, which one renews again isn't known, only that each does once its credit now is used up.
-      renewing.size < 2 || each_cents.size < 2 || (@taken_until.nil? && each_cents.size <= renewing.size)
+      renewing.size < 2 || each_cents.size < 2 || (@at_once && each_cents.size <= renewing.size)
     end
 
     # Whether more than one package renews.
@@ -80,7 +82,7 @@ module Packages
       most
     end
 
-    def goes_before?(renewed, later) = @taken_until.present? && @today + renewed.lasts_days < later.expires_on
+    def goes_before?(renewed, later) = !@at_once && @today + renewed.lasts_days < later.expires_on
 
     # The most that buying any of these packages again can cost while lessons use up `minutes` more.
     def most_again(renewing, minutes, known)

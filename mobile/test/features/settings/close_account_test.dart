@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/app/theme/hicoach_colors.dart';
 import 'package:hi_coach/core/auth/session_controller.dart';
+import 'package:hi_coach/core/calendar/phone_calendar.dart';
 import 'package:hi_coach/features/settings/close_account_models.dart';
 import 'package:hi_coach/core/widgets/page_band.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -13,6 +14,7 @@ import 'package:material_ui/material_ui.dart'
     show FilledButton, Text, TextField, ValueKey;
 
 import '../../support/fake_api.dart';
+import '../../support/fake_phone_calendar.dart';
 import '../../support/parse_example.dart';
 import '../home/large_text_test.dart' show testAt;
 import 'settings_screen_test.dart'
@@ -45,11 +47,15 @@ ResponseBody _refused(int status, String code, String message) =>
 TestApp _app({
   required ResponseBody Function() screen,
   FutureOr<ResponseBody> Function(RequestOptions)? post,
+  FakePhoneCalendar? phone,
 }) {
   final base = settingsApp();
   return TestApp(
     token: 'tok',
     now: DateTime.utc(2026, 12, 12, 0, 45),
+    overrides: [
+      if (phone != null) phoneCalendarProvider.overrideWithValue(phone),
+    ],
     reply: (o) => switch ((o.method, o.path)) {
       ('GET', _path) => screen(),
       ('POST', _path) => post == null ? errorReply(500, 'unused') : post(o),
@@ -271,6 +277,39 @@ void main() {
     expect(app.requestsTo('POST', _path), hasLength(1));
   });
 
+  const ownEvents =
+      'Any events you added to the HiCoach calendar yourself are deleted too.';
+  for (final (here, own, says) in [
+    (true, true, true),
+    (true, null, true),
+    (true, false, false),
+    // Another iPhone's calendar, which this one can't look into.
+    (false, false, true),
+  ]) {
+    testPhone('Apple Calendar on ${here ? 'this' : 'another'} iPhone, which '
+        'answers $own: the screen ${says ? 'says' : "doesn't say"} the '
+        "person's own events go", (t) async {
+      final phone = FakePhoneCalendar()..ownEvents = own;
+      await _open(
+        t,
+        _app(
+          phone: phone,
+          screen: () => jsonReply(200, {
+            ..._ready(),
+            'own_events': {'line': ownEvents, 'on_this_iphone': here},
+          }),
+        ),
+      );
+      expect(find.text(ownEvents), says ? findsOneWidget : findsNothing);
+      expect(find.text('Close my account'), findsOneWidget);
+    });
+  }
+
+  testPhone('without Apple Calendar the screen says nothing of it', (t) async {
+    await _open(t, _app(screen: () => jsonReply(200, _ready())));
+    expect(find.text(ownEvents), findsNothing);
+  });
+
   testPhone('a word the API refuses is said under the field, and nothing is '
       'closed', (t) async {
     final app = _app(
@@ -291,6 +330,24 @@ void main() {
     await t.enterText(_word, 'CLOSE');
     await t.pump();
     expect(find.text('Type CLOSE to close your account.'), findsNothing);
+  });
+
+  testPhone('pressed with no word typed, the box and what is wrong come into '
+      'view', (t) async {
+    t.view.physicalSize = const Size(390, 640);
+    final app = _app(
+      screen: () => jsonReply(200, _ready()),
+      post: (_) =>
+          _refused(422, 'close_word', 'Type CLOSE to close your account.'),
+    );
+    await _open(t, app);
+    await t.tap(find.byKey(_button));
+    await t.pumpAndSettle();
+    final said = find.text('Type CLOSE to close your account.');
+    expect(
+      t.getBottomLeft(said).dy,
+      lessThan(t.getTopLeft(find.byKey(_button)).dy),
+    );
   });
 
   testPhone('a booking that arrived meanwhile: the API refuses, the screen '

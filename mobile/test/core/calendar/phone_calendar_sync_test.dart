@@ -4,7 +4,9 @@ import 'dart:ui' show AppLifecycleState, Size;
 import 'package:dio/dio.dart' show RequestOptions, ResponseBody;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show Scrollable;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/auth/session_controller.dart';
 import 'package:hi_coach/core/auth/token_store.dart';
 import 'package:hi_coach/core/calendar/phone_calendar.dart';
@@ -35,6 +37,9 @@ class _Server {
   bool onHere;
   bool onElsewhere;
 
+  /// The server's clock; null is a server from before it said the time.
+  DateTime? time = _now;
+
   /// What `POST /api/v1/calendar/phone/sync` answers, in turn; then nothing
   /// to do.
   final answers = <Map<String, dynamic>>[];
@@ -63,6 +68,7 @@ class _Server {
             ...apple,
             'on': onHere || onElsewhere,
             'on_this_iphone': onHere,
+            'server_time': time?.toIso8601String(),
           },
         });
       case ('PUT', '/api/v1/calendar/phone/busy'):
@@ -295,6 +301,34 @@ void main() {
       await app.pump(t);
       expect(_busy(app).single['spans'], isEmpty);
     });
+  });
+
+  group("the phone's clock set wrong by hand", () {
+    for (final (name, behind, spans) in [
+      ('hours ahead: the times in those hours are still sent', true, 1),
+      ("and a server that doesn't say the time: from the phone's", false, 0),
+    ]) {
+      testPhone(name, (t) async {
+        final phone = _Phone(
+          calendar: FakePhoneCalendar(
+            events: [
+              PhoneEvent(
+                calendarId: 'home',
+                startsAt: _now.subtract(const Duration(hours: 6)),
+                endsAt: _now.subtract(const Duration(hours: 5)),
+              ),
+            ],
+          ),
+        );
+        final app = _app(
+          _Server()
+            ..time = behind ? _now.subtract(const Duration(hours: 8)) : null,
+          phone,
+        );
+        await app.pump(t);
+        expect(_busy(app).single['spans'], hasLength(spans));
+      });
+    }
   });
 
   group('long and cancelled events', () {
@@ -636,6 +670,44 @@ void main() {
   });
 
   group('signing out and in again', () {
+    testPhone("the button asks first only when the person's own events go", (
+      t,
+    ) async {
+      final phone = _Phone(
+        calendar: FakePhoneCalendar(hicoach: {'k1': _event('k1', 14, 9)})
+          ..ownEvents = true,
+      );
+      final app = _app(_Server(), phone);
+      await app.pump(t);
+      Future<void> tapSignOut() async {
+        app.container.read(routerProvider).go(Routes.settings);
+        await t.pumpAndSettle();
+        final button = find.byKey(const ValueKey('settings-sign-out'));
+        await t.scrollUntilVisible(
+          button,
+          300,
+          scrollable: find.byType(Scrollable).last,
+        );
+        await t.tap(button);
+        await t.pumpAndSettle();
+      }
+
+      await tapSignOut();
+      expect(
+        find.textContaining('Any events you added to it yourself are deleted'),
+        findsOneWidget,
+      );
+      await t.tap(find.text('Stay signed in'));
+      await t.pumpAndSettle();
+      expect(app.requestsTo('DELETE', '/api/v1/session'), isEmpty);
+      expect(phone.calendar.hicoach, isNotNull);
+
+      phone.calendar.ownEvents = false;
+      await tapSignOut();
+      expect(app.requestsTo('DELETE', '/api/v1/session'), hasLength(1));
+      expect(phone.calendar.hicoach, isNull);
+    });
+
     testPhone('signing out takes the HiCoach calendar off the phone, and '
         'signing in again finds Apple Calendar off', (t) async {
       final phone = _Phone();

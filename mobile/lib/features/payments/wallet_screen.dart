@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -10,6 +12,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/layout/wide_layout.dart';
+import '../../core/widgets/dialogs.dart';
 import '../../core/widgets/whole_text.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/list_row.dart';
@@ -74,8 +77,6 @@ class WalletScreen extends ConsumerWidget {
 bool _largeText(BuildContext context) =>
     MediaQuery.textScalerOf(context).scale(1) > 1.2;
 
-/// SGD from cents, with a minus sign when the amount is below zero (a wallet
-/// can go below zero once chargebacks exist).
 class _WalletBody extends StatelessWidget {
   const _WalletBody({required this.wallet, required this.wide});
 
@@ -152,11 +153,8 @@ class _WalletBody extends StatelessWidget {
                 ),
                 const SizedBox(height: HiCoachShape.space12),
               ],
-              if (w.notice != null)
-                Text(
-                  w.notice!,
-                  style: HiCoachText.caption.copyWith(color: c.grey),
-                ),
+              for (final line in [?w.movedCreditLine, ?w.notice])
+                Text(line, style: HiCoachText.caption.copyWith(color: c.grey)),
               if (w.withdrawals.isNotEmpty) ...[
                 const SizedBox(height: HiCoachShape.space24),
                 const HcSectionLabel('Withdrawals'),
@@ -247,7 +245,8 @@ class _BalanceState extends ConsumerState<_Balance> {
     final sure = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('Withdraw $amount?'),
+        scrollable: true,
+        title: HcDialogTitle('Withdraw $amount?'),
         content: Text(
           [
             'To be paid on ${SgFormat.day(w.withdraw.paidOn)}. A '
@@ -318,27 +317,37 @@ class _BalanceState extends ConsumerState<_Balance> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // With large text, what is pending goes under what is available.
-          SizedBox(
-            width: double.infinity,
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              spacing: HiCoachShape.space16,
-              runSpacing: HiCoachShape.space12,
-              children: [
-                _Figure(
-                  label: 'Available',
-                  amount: SgFormat.signedMoney(w.availableCents),
-                  big: true,
-                ),
-                if (w.pendingCents != 0)
-                  _Figure(
-                    label: 'Pending',
-                    amount: SgFormat.signedMoney(w.pendingCents),
-                    alignEnd: !_largeText(context),
-                  ),
-              ],
-            ),
+          // When both don't fit side by side (large text, a very big amount),
+          // what is pending goes under what is available, from the same edge.
+          LayoutBuilder(
+            builder: (context, space) {
+              final available = _Figure(
+                label: 'Available',
+                amount: SgFormat.signedMoney(w.availableCents),
+                big: true,
+              );
+              if (w.pendingCents == 0) return available;
+              _Figure pending({required bool alignEnd}) => _Figure(
+                label: 'Pending',
+                amount: SgFormat.signedMoney(w.pendingCents),
+                alignEnd: alignEnd,
+              );
+              final beside =
+                  available.widthIn(context) +
+                      HiCoachShape.space16 +
+                      pending(alignEnd: true).widthIn(context) <=
+                  space.maxWidth;
+              return Flex(
+                direction: beside ? Axis.horizontal : Axis.vertical,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                spacing: beside ? 0 : HiCoachShape.space12,
+                children: [
+                  available,
+                  pending(alignEnd: beside),
+                ],
+              );
+            },
           ),
           if (w.pending.isNotEmpty ||
               w.disagreedLine != null ||
@@ -431,6 +440,25 @@ class _Figure extends StatelessWidget {
   final bool big;
   final bool alignEnd;
 
+  TextStyle get _amountStyle =>
+      big ? HiCoachText.displayLarge : HiCoachText.price;
+
+  /// How much room its widest line takes.
+  double widthIn(BuildContext context) => [
+    for (final (words, style) in [
+      (label, HiCoachText.label),
+      (amount, _amountStyle),
+    ])
+      TextPainter.computeWidth(
+        text: TextSpan(
+          text: words,
+          style: DefaultTextStyle.of(context).style.merge(style),
+        ),
+        textDirection: TextDirection.ltr,
+        textScaler: MediaQuery.textScalerOf(context),
+      ),
+  ].reduce(math.max);
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -448,9 +476,7 @@ class _Figure extends StatelessWidget {
             alignment: alignEnd
                 ? AlignmentDirectional.centerEnd
                 : AlignmentDirectional.centerStart,
-            style: big
-                ? HiCoachText.displayLarge.copyWith(color: c.emerald400)
-                : HiCoachText.price.copyWith(color: c.paper),
+            style: _amountStyle.copyWith(color: big ? c.emerald400 : c.paper),
           ),
         ],
       ),
@@ -529,9 +555,12 @@ class _BankAccountRow extends StatelessWidget {
         icon: Symbols.account_balance_rounded,
         title: 'Bank account',
         sub: bank.line,
-        trailing: TextButton(
+        action: TextButton(
           onPressed: () => context.push(Routes.settingsBankAccount),
-          child: Text(bank.needed ? 'Add' : 'Change'),
+          child: Text(
+            bank.needed ? 'Add' : 'Change',
+            semanticsLabel: '${bank.needed ? 'Add' : 'Change'} bank account',
+          ),
         ),
       ),
     ],

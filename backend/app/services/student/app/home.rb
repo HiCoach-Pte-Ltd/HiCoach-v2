@@ -24,7 +24,7 @@ module Student
 
       # "No lessons yet" or "Daniel is no longer on HiCoach", with the "Find a coach" button; nil for someone with a
       # coach, who finds it under Account.
-      def find_coach = Student::Home.find_coach(@user)
+      def find_coach = Student::Home.find_coach(@user, now: @now)
 
       private
 
@@ -60,7 +60,7 @@ module Student
         found.map do |coach|
           name = coach.user.name
           { id: coach.id, slug: coach.slug, name: name, first_name: Copy.first_name(name), photo_url: coach.photo_link,
-            credit_lines: @agenda.credit_lines(coach), packages: packages(coach), closed_line: (Copy.refusal("coach_off") unless ::Identity::Access.bookable?(coach)),
+            credit_lines: @agenda.coach_credit_lines(coach), packages: packages(coach), closed_line: (Copy.refusal("coach_off") unless ::Identity::Access.bookable?(coach)),
             review: self.class.review(reviews[coach.id], coach) }
         end
       end

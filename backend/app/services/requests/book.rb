@@ -8,7 +8,7 @@ module Requests
   # Each lesson asked for waits for the coach (waiting_for_coach, created_via student_booking), who
   # accepts or declines each on its own (AcceptBooking, DeclineBooking). With "Repeat every week"
   # each becomes a weekly series request instead (AcceptSeries), which has no lesson until the
-  # coach accepts. A request doesn't hold its time: others can ask for it until the coach accepts
+  # coach accepts; starts at the same time of the week are one request (once_a_week). A request doesn't hold its time: others can ask for it until the coach accepts
   # one. The coach is told once for each (booking_requested, series_requested).
   #
   # The rate is the coach's hourly rate for the sport, and the coach's settings are kept as they
@@ -60,7 +60,8 @@ module Requests
   # read, isn't in 15-minute steps of 30 minutes to 2 hours, or is sent with starts or weekly),
   # book_asked_already (a request of theirs already waits for that time; with again, unless it is
   # this same request; or the child's other parent asked for it for the same child),
-  # card_declined, card_hold_unavailable (Airwallex couldn't be reached; nothing is booked),
+  # card_declined, card_still_checked (a second press whose wait for the first's card was stopped: BookingHolds.wait_for),
+  # card_hold_unavailable (Airwallex couldn't be reached; nothing is booked),
   # place_pick, detail_needs_place, place_not_found, places_unavailable, link_distance_unmeasured, book_charge_changed,
   # book_price_changed.
   class Book
@@ -83,6 +84,10 @@ module Requests
 
     # The earliest start that can be asked for: the coach's minimum notice from now.
     def self.earliest(coach_profile, now) = now + coach_profile.minimum_notice_hours.hours
+
+    # Of starts picked at the same time of the week (two Wednesdays, 7:00 am), the earliest: a weekly lesson from it
+    # is on the later dates too, and the coach could accept only one of two. runs: [[starts_at, anything]], earliest first.
+    def self.once_a_week(runs) = runs.uniq { |starts_at, _| starts_at.in_time_zone.strftime("%u %H:%M") }
 
     # What a list of coaches loads first, so that open? and coach_sports read nothing more for each coach.
     PRELOAD = [ :weekly_availabilities, { coach_sports: :sport } ].freeze
@@ -173,6 +178,11 @@ module Requests
       # So is reading the coach's Google Calendar again: a time they made busy a minute ago is refused.
       GoogleCalendar::BusyNow.read(@coach.user, now: @now)
 
+      BookingHolds.while_asking { |keep| ask(coach_sport, keep) }
+    end
+
+    # Makes what is asked for and holds its cards, or answers with what an earlier press made. keep: BookingHolds.while_asking.
+    private def ask(coach_sport, keep)
       waiting = nil
       made = CoachLock.with(@coach) do
         runs = runs!
@@ -190,11 +200,18 @@ module Requests
         coach_sport = coach_sport!
         @class_rates = class_rates!(coach_sport)
         code = promo_code!(coach_sport, runs)
+        lesson_for_code(code, planned) if code && !@repeat
         # Last, so whoever is sent to add a card has a request that can go out once it is saved.
         refuse("card_needed", "book_card_needed") if Payments.on? && @user.usable_card(@now.in_time_zone("Asia/Singapore").to_date).nil?
-        refuse("book_price_changed") if Payments.on? && @shown && @shown != shown_cents.to_s
+        compare = Payments.on? && @shown
+        refuse("book_price_changed") if compare && @shown != shown_cents.to_s
+        credit = planned.map(&:reserved_credit_minutes) if compare && !@repeat
         records = runs.map { |starts_at, ends_at| @repeat ? make_series(coach_sport, learner, starts_at, ends_at) : make_lesson(coach_sport, learner, starts_at, ends_at) }
         use_code!(code, records) if code
+        # A lesson takes its credit as it is saved (Credits::Settle). By then the credit's last day can be over, or
+        # another lesson have it: the card would pay what the page said credit pays.
+        refuse("book_price_changed") if credit && credit != records.map(&:reserved_credit_minutes)
+        keep.call(records) unless @repeat
         records
       end
       return made_already(waiting) if waiting
@@ -236,12 +253,12 @@ module Requests
     # Credit pays for every lesson asked for, and the card for none of it, for the money line. Not said of a
     # weekly request, whose later lessons the card may pay for, or beside a promo code: promo_line says it.
     def credit_pays?
-      return false if @repeat || @promo
-
-      planned.all? { _1.reserved_credit_minutes.positive? && Lessons::Payment.new(_1, now: @now).card_cents.zero? }
-    rescue Refused
-      false
+      !@repeat && credit_covers?
     end
+
+    # The same for the lessons a weekly request starts with; the card pays for a later one once the credit runs out.
+    # Never while payments are off, when no card pays.
+    def credit_pays_first? = Payments.on? && !class? && credit_covers?
 
     # credit_minutes: the credit the lessons asked for would use; card_cents: what the card pays for the rest of them.
     Split = Data.define(:credit_minutes, :card_cents)
@@ -284,12 +301,16 @@ module Requests
     # all at once when the coach accepts just before the first, so a small package can renew more than once for them:
     # [ how many lessons, what the card pays (Packages::Renewals) ]. Only the weeks accepting would really make a lesson
     # for: not one in a holiday or already taken, nor any after a weekly class ends it, and none of a weekly time the
-    # coach can't accept (AcceptSeries#first_weeks).
+    # coach can't accept (AcceptSeries#first_weeks). They take it at once, whichever day the coach accepts, when even
+    # the last of them would be made today; several weekly times are accepted one by one.
     def first_weeks_renewals
-      weeks = apart_each_week(first_weeks(planned))
+      lessons = self.class.once_a_week(planned.map { [ _1.starts_at, _1 ] }).map(&:last)
+      weeks = apart_each_week(first_weeks(lessons))
       minutes = weeks.sum { |lesson, made| Credits::Settle.wanted_minutes(lesson) * made.size }
       last_first = weeks.map { |lesson, _| lesson.starts_at.in_time_zone.to_date }.max
-      [ weeks.sum { |_, made| made.size }, renewals_for(minutes, taken_until: last_first) ]
+      made_today = (@now.in_time_zone.to_date + Series::Extend::AHEAD_DAYS).in_time_zone
+      at_once = lessons.one? && weeks.flat_map(&:last).all? { _1.starts_at < made_today }
+      [ weeks.sum { |_, made| made.size }, renewals_for(minutes, taken_until: last_first, at_once: at_once) ]
     rescue Refused
       [ 0, renewals_for(0) ]
     end
@@ -378,6 +399,14 @@ module Requests
 
     private
 
+    def credit_covers?
+      return false if @promo
+
+      planned.all? { _1.reserved_credit_minutes.positive? && Lessons::Payment.new(_1, now: @now).card_cents.zero? }
+    rescue Refused
+      false
+    end
+
     # Each lesson asked for, with the weeks a weekly request from it makes first once the coach accepts it; without
     # those the coach can't accept, because something else weekly has the time.
     def first_weeks(lessons)
@@ -399,7 +428,7 @@ module Requests
       end
     end
 
-    def renewals_for(minutes, taken_until: nil) = Packages::Renewals.new(credit_batches, minutes, now: @now, taken_until: taken_until)
+    def renewals_for(minutes, **taken) = Packages::Renewals.new(credit_batches, minutes, now: @now, **taken)
 
     # The credit the request would take, in the order it is taken.
     def credit_batches
@@ -449,9 +478,17 @@ module Requests
 
     # Counts the use and puts the code on the record that takes it.
     def use_code!(code, records)
-      on = @repeat ? records.first : takes_code(records) || refuse("promo_no_card")
-      PromoCodes::Find.check_time!(code, on.starts_at) unless @repeat
-      PromoCodes::Uses.count!(code, payer: @user, on: on)
+      on = @repeat ? records.first : lesson_for_code(code, records)
+      PromoCodes::Uses.count!(code, payer: @user, on: on, now: @now)
+    rescue PromoCodes::Refused => e
+      raise Refused.new("promo_code", e.message)
+    end
+
+    # The one of these lessons the code comes off; refuses when credit pays for them all, or the code isn't for its time.
+    def lesson_for_code(code, lessons)
+      on = takes_code(lessons) || refuse("promo_no_card")
+      PromoCodes::Find.check_time!(code, on.starts_at)
+      on
     rescue PromoCodes::Refused => e
       raise Refused.new("promo_code", e.message)
     end
@@ -479,10 +516,11 @@ module Requests
     end
 
     # The same request sent again: what the first made, with the lesson whose hold the bank still
-    # wants to approve.
+    # wants to approve. Refuses when the first's card stopped it meanwhile (BookingHolds.wait_for).
     def made_already(records)
       return Result.new(lessons: [], series: records, approve: nil) if @repeat
 
+      BookingHolds.wait_for(records)
       Result.new(lessons: records, series: [], approve: records.find { _1.card_payments.exists?(status: "needs_action") })
     end
 
@@ -536,12 +574,13 @@ module Requests
       return custom_run! if @custom
 
       length = LENGTHS.find { _1.to_s == @length } || refuse("book_length")
-      refuse("book_times") if @times.empty? || @times.size > MAX_TIMES || @times.any?(&:nil?)
+      refuse("book_times", "book_times_most") if @times.size > MAX_TIMES
+      refuse("book_times") if @times.empty? || @times.any?(&:nil?)
 
       runs = @times.map(&:in_time_zone).uniq.sort.map { [ _1, _1 + length.minutes ] }
       refuse("book_overlap") if runs.each_cons(2).any? { |(_, ends_at), (next_at, _)| next_at < ends_at }
       refuse("slot_not_offered") unless runs.all? { |starts_at, _| offered?(starts_at, length) }
-      runs
+      @repeat ? self.class.once_a_week(runs) : runs
     end
 
     # [[starts_at, ends_at]] of the one lesson a custom time asks for, while the coach takes custom

@@ -18,7 +18,7 @@ module Coach
       page = BookingPage.new(coach).call
       assert_equal "daniel-reyes", page[:slug]
       assert_equal "https://hicoach.app/daniel-reyes", page[:url]
-      assert_equal "Hi, I've moved my bookings to HiCoach. Book your next lesson with me here: hicoach.app/daniel-reyes", page[:message]
+      assert_equal "Hi, you can now book lessons with me on HiCoach. Pick a time here: hicoach.app/daniel-reyes", page[:message]
     end
 
     test "changing the address keeps the old one for this coach only" do
@@ -53,7 +53,7 @@ module Coach
       marcus = list.add!(name: " Marcus  Tan ", mobile: "9123 4567")
       assert_equal "Marcus Tan", marcus[:name]
       assert_equal "+6591234567", marcus[:mobile]
-      assert_equal "Hi Marcus, I've moved my bookings to HiCoach. Book your next lesson with me here: hicoach.app/daniel-reyes",
+      assert_equal "Hi Marcus, you can now book lessons with me on HiCoach. Pick a time here: hicoach.app/daniel-reyes",
                    marcus[:message]
       assert marcus[:whatsapp_url].start_with?("https://wa.me/6591234567?text=Hi%20Marcus%2C")
       assert_not marcus[:sent]

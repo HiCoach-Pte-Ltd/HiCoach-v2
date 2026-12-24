@@ -20,7 +20,7 @@
       <% if card.nil? %>
         <p class="web-msg-bubble">
           <% if message.from %><span class="web-msg-from"><%= message.from %></span><% else %><span class="web-sr"><%= chat.said_by(message) %>: </span><% end %>
-          <span class="web-msg-text"><%= message.text %></span>
+          <span class="web-msg-text"><%= message.parts ? message_with_links(message.parts) : message.text %></span>
         </p>
       <% else %>
         <div class="web-msg-card">

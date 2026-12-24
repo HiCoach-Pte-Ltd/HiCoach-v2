@@ -78,7 +78,7 @@ class PromoCodesTest < ActiveSupport::TestCase
   end
 
   test "only the staff who approve payouts make or stop a HiCoach code" do
-    words = "Only the staff who approve payouts can make or stop a HiCoach code."
+    words = "Only staff named to approve payouts can make or stop a HiCoach code."
     code = make
     StaffMember.find_by!(user: sam).update!(approves_payouts: false)
     assert_equal words, assert_raises(Admin::Refused) { make(code: "OTHER10") }.message
@@ -149,6 +149,16 @@ class PromoCodesTest < ActiveSupport::TestCase
     use.update!(given_back_at: Time.current)
     assert_equal code, find
     assert code.uses.create!(user: lisa), "a use given back frees the code for that login"
+  end
+
+  test "two students book with a code's last use, both told it works: the second to be counted is refused" do
+    code = make(max_uses: "1")
+    first, second = [ [ "10:00", "11:00" ], [ "12:00", "13:00" ] ].map do |from, to|
+      create_confirmed(learner: :marcus, starts_at: t("2026-12-16 #{from}"), ends_at: t("2026-12-16 #{to}"))
+    end
+    PromoCodes::Uses.count!(code, payer: users(:marcus), on: first)
+    error = assert_raises(PromoCodes::Refused) { PromoCodes::Uses.count!(code, payer: users(:alex), on: second) }
+    assert_equal [ "SUMMER10 has been used as many times as it allows.", 1, nil ], [ error.message, code.uses.count, second.reload.promo_code ]
   end
 
   test "a coach's code for new students refuses someone already on the coach's Students list" do

@@ -127,6 +127,9 @@ class WebPackageLinkPromoCodeTest < ActionDispatch::IntegrationTest
       assert_select "#package-promo[value=SUMMER]"
       assert_select "#package-promo-error", count: 0
       assert_equal "This package is S$915 (S$40 off with SUMMER). S$915 is taken from your card now.", money_line
+      # The new price takes the focus, so a screen reader says it.
+      assert_select "#buy p.web-money[data-answer]", text: money_line
+      assert css_select("body > script").any? { _1.text.include?("shown.focus()") }
       assert_select "#buy button[type=submit]:not([formaction])", text: "Pay S$915"
       assert_select "#buy input[type=checkbox][name=auto_renew]:not([checked])"
       # Open money point 3: a renewal is at the package's own price, said before paying.
@@ -147,7 +150,7 @@ class WebPackageLinkPromoCodeTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "a code that can't be used says why before paying, is taken out of the field, and the price stays as it was" do
+  test "a code that can't be used says why before paying, stays in its box to be put right, and the price stays as it was" do
     code("LESSONS", packages: false)
     code("NINETY", percent_off: 90)
     code
@@ -159,7 +162,9 @@ class WebPackageLinkPromoCodeTest < ActionDispatch::IntegrationTest
         "nope" => "NOPE isn't a code we know. Check the spelling." }.each do |typed, sentence|
         apply(typed)
         assert_select "details.web-pick[open] #package-promo-error[role=alert]", text: sentence
-        assert_select "#package-promo[aria-describedby='package-promo-error package-promo-hint'][value='']"
+        assert_select "#package-promo[aria-invalid=true][aria-describedby='package-promo-error package-promo-hint'][value='#{typed}']"
+        assert_includes response.body, "shown.focus()"
+        assert_select "#buy input[type=hidden][name=promo_code]:not([value])"
         assert_equal "S$50 is taken from your card now.", money_line
         assert_select "#buy button[type=submit]:not([formaction])", text: "Pay S$50"
       end
