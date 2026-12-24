@@ -567,6 +567,7 @@ Twenty people have booked and paid, and then a fault shows. The old app is no wa
 3. **Approve no payout** until the fault is understood. Money that has reached a coach's bank is hard to get back.
 4. **When the fix is out, switch the jobs `on`.** They catch up by themselves.
 5. **Never put back an older copy of the database.** It loses the bookings and not the payments. A copy may be made beside the live one, to read from.
+   If the data is gone, or wrong nearly everywhere: `bad-days.md`, "The data is gone or wrong", with Claude.
 6. The rest, and what never to do by hand in Airwallex: `bad-days.md`.
 
 **Tried on 23 Dec 2026 on Claude's machine**, with a stand-in for Airwallex. The jobs came on at 1:45 am, and between 10 am and 3 pm 20 moved
