@@ -1149,18 +1149,27 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
         _group(screen, name, starts, dated: true),
       if (screen.noneLine case final none?)
         Text(none, style: HiCoachText.bodyStrong.copyWith(color: c.ink)),
-      // Seven days to a row, as on hicoach.app. A short last
-      // row keeps the days the width of the others.
+      // Seven days to a row, as on hicoach.app, or fewer where "2 Jan" would
+      // be drawn too small to read. A short last row keeps the days the width
+      // of the others.
       if (days.isNotEmpty)
         LayoutBuilder(
-          builder: (context, box) => Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: HiCoachShape.space8,
-            children: [
-              for (var from = 0; from < days.length; from += 7)
-                _week(screen, days, from, shown, box.maxWidth),
-            ],
-          ),
+          builder: (context, box) {
+            const gap = HiCoachShape.space4;
+            final least = MediaQuery.textScalerOf(context).scale(40);
+            final row = ((box.maxWidth + gap) / (least + gap)).floor().clamp(
+              1,
+              7,
+            );
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: HiCoachShape.space8,
+              children: [
+                for (var from = 0; from < days.length; from += row)
+                  _week(screen, days, from, row, shown, box.maxWidth),
+              ],
+            );
+          },
         ),
       if (shown != null)
         ..._starts(screen, days[shown])
@@ -1205,12 +1214,13 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
     BookingScreen screen,
     List<BookingDay> days,
     int from,
+    int row,
     int? shown,
     double width,
   ) {
     const gap = HiCoachShape.space4;
-    final count = (days.length - from).clamp(1, 7);
-    final day = (width - gap * 6) / 7;
+    final count = (days.length - from).clamp(1, row);
+    final day = (width - gap * (row - 1)) / row;
     final last = days[from + count - 1];
     return SizedBox(
       width: day * count + gap * (count - 1),
@@ -1219,7 +1229,7 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
             ? days[from].label
             : '${days[from].label} to ${last.label}',
         days: [
-          for (final (i, d) in days.indexed.skip(from).take(7))
+          for (final (i, d) in days.indexed.skip(from).take(row))
             HcDayStripDay(
               name: d.name,
               date: d.number,
@@ -1229,7 +1239,7 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
                   HcDayStripDay.monthChanges(days[i - 1].label, d.label),
             ),
         ],
-        selectedIndex: shown != null && shown >= from && shown < from + 7
+        selectedIndex: shown != null && shown >= from && shown < from + row
             ? shown - from
             : null,
         onSelected: (i) => setState(() {
@@ -1275,12 +1285,13 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
             const gap = HiCoachShape.space8;
             // Room for "Chosen" or "Busy for you" under a time: three
             // to a row on a phone, as on the move screen (the drawing
-            // has four), fewer with larger text.
+            // has four), fewer with larger text. With their day, two on an
+            // iPad as well, as on the move screen.
             final least = MediaQuery.textScalerOf(context)
                 .scale(dated ? 152 : 96);
             final columns = ((box.maxWidth + gap) / (least + gap))
                 .floor()
-                .clamp(1, 4);
+                .clamp(1, dated ? 2 : 4);
             final width = (box.maxWidth - gap * (columns - 1)) / columns;
             return Wrap(
               spacing: gap,

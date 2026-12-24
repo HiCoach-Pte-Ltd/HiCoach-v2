@@ -79,7 +79,7 @@ class ClassNoShowAnswer extends StatelessWidget {
   const ClassNoShowAnswer({
     super.key,
     required this.kind,
-    required this.answerByLine,
+    this.answerByLine,
     required this.who,
     required this.sending,
     this.onItsWay,
@@ -87,7 +87,9 @@ class ClassNoShowAnswer extends StatelessWidget {
   });
 
   final StudentReportKind kind;
-  final String answerByLine;
+
+  /// Null where the box above the buttons says it.
+  final String? answerByLine;
 
   /// The student, said with each answer by a screen reader.
   final String who;
@@ -107,13 +109,14 @@ class ClassNoShowAnswer extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: HiCoachShape.space8,
       children: [
-        Text(
-          answerByLine,
-          style: HiCoachText.label.copyWith(
-            color: context.colors.ink,
-            fontWeight: FontWeight.w600,
+        if (answerByLine case final line?)
+          Text(
+            line,
+            style: HiCoachText.label.copyWith(
+              color: context.colors.ink,
+              fontWeight: FontWeight.w600,
+            ),
           ),
-        ),
         Flex(
           direction: large ? Axis.vertical : Axis.horizontal,
           crossAxisAlignment: large
@@ -129,6 +132,11 @@ class ClassNoShowAnswer extends StatelessWidget {
                 flex: large ? 0 : 1,
                 child: OutlinedButton(
                   onPressed: sending ? null : () => onAnswer(agree),
+                  // As on a request's card: "I was there" stays on one line
+                  // on a small phone.
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.all(HiCoachShape.space12),
+                  ),
                   child: Text(
                     onItsWay == agree ? 'Sending…' : label,
                     semanticsLabel:
