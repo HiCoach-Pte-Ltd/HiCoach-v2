@@ -72,9 +72,10 @@ module Student
 
       # Not what went back to the card as money (Packages::PayBack), which paid_back_minutes counts too.
       def taken_minutes(batch)
-        return 0 unless batch.from_package? || batch.kept_from
+        purchase = batch.package_purchase || batch.kept_from
+        return 0 unless purchase&.package?
 
-        disputes = (batch.package_purchase || batch.kept_from).card_disputes.select { ::Packages::Chargeback.taking?(_1) }
+        disputes = purchase.card_disputes.select { ::Packages::Chargeback.taking?(_1) }
         return 0 if disputes.empty?
 
         batch.kept_from ? batch.paid_back_minutes : disputes.sum(&:credit_minutes)

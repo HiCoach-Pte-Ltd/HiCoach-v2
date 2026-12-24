@@ -88,6 +88,12 @@ class StudentPackagesApiTest < ActionDispatch::IntegrationTest
     Packages::Chargeback.settle(@purchase.reload, now: Time.current)
     get PACKAGES, headers: lisa_headers
     assert_equal [ "Your 11 h of unused credit can't be booked: your bank took back the payment for the package." ], body["coaches"].sole["credit_lines"]
+
+    # Credit from money taken early for a lesson was never a package.
+    lesson = create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-20 10:00"), ends_at: t("2026-12-20 11:00"))
+    @purchase.update!(card_payment: CardPayment.create!(lesson: lesson, payer: lisa, payment_card: give_card(lisa), amount_cents: 95_500, charged_cents: 95_500, status: "credited"))
+    get PACKAGES, headers: lisa_headers
+    assert_no_match "can't be booked", response.body
   end
 
   test "Lisa turns it off and on again; each sent twice answers the same and changes nothing more" do
