@@ -168,24 +168,6 @@ module Payments
       dispute
     end
 
-    # Staff end an enquiry Airwallex never says the end of, once Airwallex has told them the bank won't take the money: the
-    # student can close their account, a removed coach's wallet is paid out and a refund can be sent. Moves no money.
-    # Airwallex is asked first where it stands. Raises Admin::Refused, or Unavailable when Airwallex can't be asked.
-    def self.end_enquiry!(dispute, note:, by:, now:)
-      raise Admin::Refused, "Only staff named to approve payouts can end an enquiry." unless StaffMember.approves_payouts?(by)
-      raise Admin::Refused, "Write what Airwallex told you." if note.blank?
-      raise Admin::Refused, "Keep it to #{SendRefund::NOTE_LENGTH} characters." if note.length > SendRefund::NOTE_LENGTH
-
-      new(dispute.airwallex_id, now: now).call
-      CoachLock.with(dispute.coach_profile) do
-        dispute.reload
-        raise Admin::Refused, "This one can't be ended by hand. Airwallex says: #{dispute.standing}." unless dispute.may_never_end?
-
-        dispute.update!(ended_by: by, ended_at: now, ended_note: note, ended_as: dispute.state)
-      end
-      dispute
-    end
-
     # What the bank gave back of a lesson's or place's payment without it coming off the coach for the dispute.
     def self.beyond_coach(paid, taken = paid.card_disputes.select(&:money_taken?))
       off = taken.sum(&:taken_cents)
