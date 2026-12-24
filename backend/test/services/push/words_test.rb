@@ -119,7 +119,8 @@ class Push::WordsTest < ActiveSupport::TestCase
       author_name: "Lisa Moh", stars: 5, sent_on: "2026-12-09"
     }
     # Kinds that read a key in a shape of their own.
-    only = { "distance_charge_changed" => { lessons: 1, old_cents: 0, new_cents: 1000 }, "lesson_place_changed" => { lessons: 1 }, "class_place_missed" => { reason: "declined" },
+    only = { "child_lesson_changed" => { children: [ { name: "Chloe", coach: "Daniel Reyes", times: [ at.("2026-12-19 09:00") ] } ] },
+             "distance_charge_changed" => { lessons: 1, old_cents: 0, new_cents: 1000 }, "lesson_place_changed" => { lessons: 1 }, "class_place_missed" => { reason: "declined" },
              "owed_marked_paid" => { paid_to: "coach", noun: "lesson" },
              "class_month_unpaid" => { class_month_id: month.id, month: "2027-01-01" }, "class_month_lost" => { class_month_id: month.id, month: "2027-01-01" } }
     rules = { rule: "4% + S$1", package_rule: "4% + S$0.50 + S$0.50 an hour", now_rule: "3.6% + S$1", now_package_rule: "3.6% + S$0.50 + S$0.50 an hour" }
@@ -178,6 +179,8 @@ class Push::WordsTest < ActiveSupport::TestCase
       assert_equal t("2026-12-12 09:00"), until_of.(marcus, kind, lesson: today, data: at.(today)), "#{kind}: it starts in 15 minutes"
       assert_equal now + 24.hours, until_of.(lisa, kind, lesson: lesson, data: at.(lesson)), "#{kind}: it starts next week"
     end
+    booked = { change: "booked", children: [ { name: "Chloe", coach: "Daniel Reyes", times: [ today.starts_at.iso8601 ] } ] }
+    assert_equal t("2026-12-12 09:00"), until_of.(lisa, "child_lesson_changed", lesson: today, data: booked)
     assert_equal t("2026-12-12 18:00"), until_of.(lisa, "lesson_card_missing", lesson: lesson, data: { add_by: "2026-12-12T18:00:00+08:00" })
     assert_equal now + 24.hours, until_of.(lisa, "lesson_card_missing", lesson: lesson, data: { add_by: "2026-12-18T09:00:00+08:00" })
     assert_equal now + 24.hours, until_of.(lisa, "lesson_card_missing", lesson: lesson, data: { pay_now: true, amount_cents: 8000 })

@@ -400,7 +400,12 @@ module StudentHolidays
       return tell_family if by_coach?
 
       payers = @back.map { _1.series.payer } + class_back.map(&:payer) + added_plans.flat_map { Set.other_payers(_1, @by) }
-      payers.compact.uniq.reject { _1.id == @by.id }.each { |payer| record(payer, payer: payer) }
+      payers = payers.compact.uniq.reject { _1.id == @by.id }
+      payers.each { |payer| record(payer, payer: payer) }
+      back = @back.map { OtherParents::Child.new(learner: @learner, payer: _1.series.payer, coach: _1.series.coach_profile, times: [ _1.starts_at ]) }
+      back += class_back.map { OtherParents.place(_1.group_class, learner: @learner, payer: _1.payer) }
+      OtherParents.tell("back", back, by: @by, told: payers)
+      OtherParents.tell("cancelled", added_plans.flat_map { Set.children(_1) }, by: @by, told: payers)
     end
 
     # The coach changed a coach's holiday: the family hears all of it, and someone else who pays what is theirs.
