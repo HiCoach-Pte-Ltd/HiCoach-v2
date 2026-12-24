@@ -11,8 +11,8 @@
 # accepted: HiCoach's staff ask the coach, and nobody is charged until they mark the answer (Weather::AskTheCoach).
 #
 # Statuses: waiting; accepted (answered_by empty when no answer came); declined (the coach said no);
-# closed (the lesson was cancelled another way first, or the coach didn't show up for the class, so the report changes
-# nothing).
+# closed (the lesson was moved or cancelled another way first, or the coach didn't show up for the class, so the report
+# changes nothing; after a move rain can be reported again for the new time).
 class StudentWeatherReport < ApplicationRecord
   STATUSES = %w[waiting accepted declined closed].freeze
   # The coach can answer until this long after the lesson's end (Joshua, 10 Dec 2026).
