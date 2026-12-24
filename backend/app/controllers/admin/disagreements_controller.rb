@@ -87,8 +87,8 @@ module Admin
     def refund_again
       disagreement = Disagreement.find(params[:id])
       refunds = if params[:refund_id] then disagreement.card_refunds.where(id: params[:refund_id])
-      # Not a distance charge's (CardPayment#earned_refunds): that one has a row of its own.
-      else CardRefund.where.missing(:left_over_payment).joins(:card_payment).merge(CardPayment.about(disagreement.subject))
+      # Not a distance charge's, or what a class didn't cost: those have a row of their own.
+      else CardRefund.where(id: disagreement.refunds.map(&:id))
       end
       refund = refunds.waiting_for_staff.first || refunds.failed.first || refunds.first!
       Payments::SendRefund.again!(refund, by: current_staff)
@@ -100,6 +100,16 @@ module Admin
     # POST /disagreements/months/:refund_id/refund_again: the same for a class the coach cancelled, paid monthly.
     def month_refund_again
       refund = CardRefund.where.not(class_month_id: nil).find(params[:refund_id])
+      Payments::SendRefund.again!(refund, by: current_staff)
+      redirect_to admin_disagreements_path, notice: "#{Copy.money(refund.amount_cents)} is being sent back to the card again."
+    rescue Refused => e
+      redirect_to admin_disagreements_path, **refusal(e)
+    end
+
+    # POST /disagreements/places/:refund_id/refund_again: the same for what a place in a class didn't cost of money taken
+    # early (Payments::ClassCharge).
+    def place_refund_again
+      refund = CardRefund.joins(:card_payment).merge(CardPayment.for_classes).find(params[:refund_id])
       Payments::SendRefund.again!(refund, by: current_staff)
       redirect_to admin_disagreements_path, notice: "#{Copy.money(refund.amount_cents)} is being sent back to the card again."
     rescue Refused => e
@@ -190,7 +200,7 @@ module Admin
       return [ "Stays as it is", by_hand ].compact.join(", ") if disagreement.outcome == "unchanged"
       return "Charged after all" if disagreement.charged?
 
-      refunds = disagreement.subject.card_payments.flat_map(&:earned_refunds)
+      refunds = disagreement.subject.card_payments.flat_map(&:earned_refunds).reject(&:over_class_cost?)
       refunds = [ disagreement.failed_refund ].compact if refunds.empty?
       refunds += disagreement.card_refunds
       # A month's refund isn't tied to its class, so where it stands is said only when one didn't go through.

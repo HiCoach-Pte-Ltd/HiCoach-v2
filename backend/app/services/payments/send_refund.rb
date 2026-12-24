@@ -133,7 +133,7 @@ module Payments
     # fails too. A lesson's opens its disagreement, so without a decided one there is nothing to say. A removed coach's
     # package that their bank stops has its own notice (Packages::PayBack.follow_up).
     def tell_payer
-      return if @refund.card_payment && !about&.disagreement&.decided?
+      return if @refund.card_payment && (@refund.over_class_cost? || !about&.disagreement&.decided?)
       return if ::Packages::PayBack.says_why?(@refund)
 
       tell_once((about || @refund.paid).payer, "refund_failed")

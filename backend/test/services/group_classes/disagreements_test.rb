@@ -685,40 +685,112 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
     payment.card_disputes.create!(airwallex_id: "dst_1", stage: "RFI", status: "REQUIRES_RESPONSE", amount_cents: cents, opened_at: at("12:00"))
   end
 
-  # Lisa approved S$60 just before the class, disputes it, and S$50 is owed.
-  { "nobody paid" => false, "HiCoach paid" => true }.each do |whom, covered|
-    %w[WON LOST].each do |result|
-      test "staff decide for Lisa while her bank decides about the S$60 taken, #{whom} Daniel, then #{result}: nothing is owed, and the S$60 #{result == 'WON' ? 'goes back once' : 'is staff\'s'}" do
-        with_payments do |airwallex|
-          before = wallet_cents
-          everyone_joins
-          CardPayment.where(group_class_place: place).update_all(status: "released", settled_at: at("07:30"))
-          intent = travel_to(at("07:40")) { Payments::ClassApproval.new(place, lisa, now: Time.current).start.fetch(:intent_id) }
-          airwallex.intent_becomes(intent, "SUCCEEDED")
-          bank = lambda do |status, time|
-            airwallex.dispute_becomes("dst_1", intent_id: intent, stage: "CHARGEBACK", status: status, amount_cents: 6000)
-            travel_to(time) { Payments::Chargeback.new("dst_1", now: Time.current).call }
-          end
-          bank.("REQUIRES_RESPONSE", at("07:50"))
-          report
-          answer(false)
-          run_job(at("09:01"))
-          assert_equal [ 5000, false ], place.unpaid_charge.then { [ _1.amount_cents, _1.paid? ] }
-          travel_to(at("09:30")) { Payments::Unpaid.cover(place.unpaid_charge, by: staff, now: Time.current) } if covered
-          write("student")
-          decide("refunded-60")
+  # Lisa approved S$60 just before the class and her bank took it at once, so it pays for the place (Payments::TakenEarly): S$50 when
+  # the class ends, and S$10 goes back. The intent's id.
+  def taken_early(airwallex, agree: false)
+    everyone_joins
+    CardPayment.where(group_class_place: place).update_all(status: "released", settled_at: at("07:30"))
+    intent = travel_to(at("07:40")) { Payments::ClassApproval.new(place, lisa, now: Time.current).start.fetch(:intent_id) }
+    airwallex.intent_becomes(intent, "SUCCEEDED")
+    airwallex.captured << [ intent, 6000 ]
+    travel_to(at("07:45")) { Payments::Sync.new(CardPayment.find_by!(intent_id: intent), now: Time.current).call }
+    report
+    answer(agree)
+    run_job(at("09:01"))
+    intent
+  end
 
-          assert_equal "HiCoach's decision on a class", Coach::Wallet.taken_for(coach.coach_earnings) if covered
+  test "S$60 was taken before a S$50 class: the S$10 goes back by itself, staff give back the S$50, and each that fails is said and sent for itself" do
+    with_payments do |airwallex|
+      before = wallet_cents
+      taken_early(airwallex)
+      airwallex.refuse_refund = true
+      travel_to(at("09:05")) { CardRefundsJob.perform_now }
+      rest = CardRefund.sole
+      assert_equal [ 1000, "failed", true ], [ rest.amount_cents, rest.status, rest.over_class_cost? ]
+      assert_equal before + (3 * 4720), wallet_cents
 
-          bank.(result, at("16:00"))
-          [ "16:05", "16:10" ].each { run_job(at(_1)) }
-          assert_equal [ before + (2 * 4720), 0, UnpaidCharge::NOBODY ],
-                       [ wallet_cents, CoachEarning.where(group_class_place: place).sum(:amount_cents), place.unpaid_charge.paid_to ]
-          assert_equal [ [ 6000, nil ] ], LeftOverPayment.pluck(:amount_cents, :settled_at)
-          # Won: nothing is owed, so all of it goes back to her card (M127). Lost: the bank gave it back already.
-          assert_equal result == "WON" ? [ "returned", [ 6000 ] ] : [ "released", [] ], [ CardPayment.find_by!(intent_id: intent).status, CardRefund.pluck(:amount_cents) ]
+      write("student")
+      assert_equal "Give back 1 h (all of it): S$50 to Lisa's card", choices["refunded-60"]
+      airwallex.refuse_refund = false
+      decide("refunded-60")
+      assert_equal before + (3 * 4720) - 5000, wallet_cents
+      # Only the S$50 is the decision's: the S$10 that failed isn't said to be part of it, to Daniel or to Lisa.
+      assert_equal [ 5000 ], place.disagreement.refunds.map(&:amount_cents)
+      assert_equal "HiCoach looked into it. S$50 goes back to Lisa's card and comes off your wallet.", page("coach").line
+      travel_to(at("15:06")) { CardRefundsJob.perform_now }
+      assert_equal "HiCoach looked into it. S$50 goes back to your card. The bank can take some days to show it.", page("student").line
+      assert_empty told("student_refund_failed")
+      Payments::SendRefund.again!(rest.reload, by: staff)
+      travel_to(at("15:10")) { CardRefundsJob.perform_now }
+      assert_equal [ 1000, 5000 ], airwallex.refunds.values.map { _1[:amount_cents] }.sort
+      assert_equal before + (3 * 4720) - 5000, wallet_cents
+    end
+  end
+
+  test "S$60 was taken before the class, the no-show was agreed to and it went back, then Daniel was right after all: Lisa pays S$50 once, and he is paid once" do
+    with_payments do |airwallex|
+      before = wallet_cents
+      taken_early(airwallex, agree: true)
+      2.times { run_job(at("09:05")) }
+      travel_to(at("09:06")) { CardRefundsJob.perform_now }
+      assert_equal [ [ 6000 ], before ], [ airwallex.refunds.values.map { _1[:amount_cents] }, wallet_cents ]
+      write("coach")
+      decide("charged")
+      2.times { run_job(at("15:05")) }
+      travel_to(at("15:06")) { CardRefundsJob.perform_now }
+      assert_equal 5000, charged["Chloe"]
+      assert_equal [ before + 4720, 6000 ], [ wallet_cents, airwallex.refunds.values.sum { _1[:amount_cents] } ]
+      assert_equal 5000, airwallex.captured.sum(&:last) - 6000
+    end
+  end
+
+  %w[WON LOST].each do |result|
+    test "her bank decides about the S$60 taken before a S$50 class, then #{result}: staff wait for it, and nobody has the money twice" do
+      with_payments do |airwallex|
+        before = wallet_cents
+        intent = taken_early(airwallex)
+        bank = lambda do |status, clock|
+          airwallex.dispute_becomes("dst_1", intent_id: intent, stage: "CHARGEBACK", status: status, amount_cents: 6000)
+          travel_to(at(clock)) { Payments::Chargeback.new("dst_1", now: Time.current).call }
         end
+        bank.("REQUIRES_RESPONSE", "09:03")
+        travel_to(at("09:05")) { CardRefundsJob.perform_now }
+        write("student")
+        assert_equal [ "unchanged" ], choices.keys
+        assert_equal before + (2 * 4720) - 5000, wallet_cents, "his pay for her place waits for the decision"
+
+        bank.(result, "14:00")
+        if result == "WON"
+          decide("refunded-60")
+          Payments::SendRefund.again!(CardRefund.find_by!(amount_cents: 1000), by: staff)
+          travel_to(at("15:10")) { CardRefundsJob.perform_now }
+          assert_equal [ 1000, 5000 ], airwallex.refunds.values.map { _1[:amount_cents] }.sort
+        else
+          assert_equal [ "unchanged" ], choices.keys
+          assert_empty airwallex.refunds
+          decide("unchanged")
+        end
+        assert_equal before + (2 * 4720) + 4720 - 5000, wallet_cents
       end
+    end
+  end
+
+  test "Lisa's card said no and HiCoach paid Daniel, then staff give it all back: she owes nothing, and what he was paid comes off his wallet" do
+    with_payments do |airwallex|
+      before = wallet_cents
+      everyone_joins
+      CardPayment.where(group_class_place: place).update_all(status: "released", settled_at: at("07:30"))
+      lisa.payment_cards.update_all(status: "replaced")
+      report
+      answer(false)
+      run_job(at("09:01"))
+      travel_to(at("09:30")) { Payments::Unpaid.cover(place.unpaid_charge, by: staff, now: Time.current) }
+      write("student")
+      decide("refunded-60")
+      assert_equal "HiCoach's decision on a class", Coach::Wallet.taken_for(coach.coach_earnings)
+      assert_equal [ before + (2 * 4720), UnpaidCharge::NOBODY ], [ wallet_cents, place.unpaid_charge.paid_to ]
+      assert_empty airwallex.refunds
     end
   end
 

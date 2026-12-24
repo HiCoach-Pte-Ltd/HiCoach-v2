@@ -36,6 +36,10 @@
         <% occasion = refund.card_payment.occasion %>
         <p><strong><%= Copy.money(refund.amount_cents) %> to <%= refund.card_payment.payer.name %>'s card</strong>, taken before the <%= refund.card_payment.noun %> with
           <%= occasion.coach_profile.user.name %> on <%= sg_time(occasion.starts_at) %> (<%= left.why %>). The coach was never paid it.</p>
+      <% elsif refund.over_class_cost? && (place = refund.card_payment.group_class_place) %>
+        <p><strong><%= Copy.money(refund.amount_cents) %> to <%= place.payer.name %>'s card</strong>, for the class with
+          <%= place.group_class.coach_profile.user.name %> on <%= sg_time(place.group_class.starts_at) %>. It is what the class didn't cost of money the bank
+          took before it. The coach was never paid for it.</p>
       <% else %>
         <% subject = refund.card_payment.subject %>
         <p><strong><%= Copy.money(refund.amount_cents) %> to <%= subject.payer.name %>'s card</strong>, for the <%= refund.card_payment.noun %> with
@@ -50,12 +54,13 @@
       <% elsif (late = Admin::CoachRemovals.too_late_note(refund)) %>
         <p class="admin-note"><%= late %></p>
       <% end %>
-      <% if !why && @approver && (month || purchase || left || subject.disagreement) %>
-        <% payer = (month || purchase || (left ? refund.card_payment : subject)).payer %>
+      <% if !why && @approver && (month || purchase || left || place || subject.disagreement) %>
+        <% payer = refund.paid.payer %>
         <% ask = "Send #{Copy.money(refund.amount_cents)} back to #{payer.name}'s #{refund.package_purchase&.paynow? ? 'bank account' : 'card'} again? It can't be taken back." %>
         <%= button_to "Send it again", if month then month_refund_again_admin_disagreements_path(refund.id)
                                        elsif decided then refund_again_admin_disagreement_path(decided, refund_id: refund.id)
                                        elsif purchase then refund_again_admin_coach_removal_path(purchase.coach_profile_id, refund.id)
+                                       elsif place then place_refund_again_admin_disagreements_path(refund.id)
                                        elsif left then refund_again_admin_left_over_payment_path(left)
                                        else refund_again_admin_disagreement_path(subject.disagreement)
                                        end, class: "admin-button", form: { data: { ask: ask } } %>

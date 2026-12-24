@@ -583,7 +583,7 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
 
   # The money can't count as the place's payment yet (spec, "Money taken early", M127). Until staff have settled it, whoever
   # paid is told so, and isn't asked again for a payment that can't be started.
-  test "a place in a class whose money was taken at the approval: every page says so, and none asks to approve again" do
+  test "a place in a class given up while the bank's screen was open, whose money was then taken: every page says so, and none asks to approve again" do
     travel_to t("2026-12-08 08:45")
     give_card(lisa)
     CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
@@ -597,6 +597,7 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
       session = start(place_path(place), headers)
       get "/api/v1/student/home", headers: headers
       assert_includes response.body, place_path(place)
+      place.update!(status: "cancelled", cancelled_at: Time.current)
       fake.intent_becomes(session["intent_id"], "SUCCEEDED")
 
       finish(place_path(place), headers, session["intent_id"])
@@ -608,36 +609,17 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
       get "/api/v1/student/home", headers: headers
       assert_not_includes response.body, place_path(place)
 
+      # Taken again, it is paid for anew: her card is held.
+      place.update!(status: "confirmed", cancelled_reason: nil, cancelled_at: nil)
       ClassPaymentsJob.perform_now
       assert_empty Notification.where(user: lisa, kind: "class_needs_approval")
       travel_to Payments::ClassHold.deadline(group_class) + 1.minute
       ClassPaymentsJob.perform_now
-      assert_equal "cancelled", place.reload.status
+      assert_equal [ "confirmed", 1 ], [ place.reload.status, fake.held.size ]
       get place_path(place), headers: headers
-      # The S$70 goes back by itself (Payments::PlaceMoneyBack): the page has nothing to say of it.
-      gone = "Chloe has no place in this class any more. There is nothing to approve for this class."
-      assert_equal gone, body["nothing_line"]
-      assert_equal [ 7000 ], CardRefund.pluck(:amount_cents)
-      lost = Notification.where(kind: "class_place_lost")
-      assert_equal [ nil, nil ], lost.map { _1.data["taken_cents"] }
-      # The payment still waits for the bank as HiCoach has it, but they did approve it: neither reads that they didn't.
-      assert_equal [ "card", [ false, false ] ], [ place.cancelled_reason, lost.map { _1.data["not_approved"] } ]
-      assert_empty fake.captured
-
-      # Settled by staff before the place is given up: the email still can't say that nothing was charged.
-      LeftOverPayment.sole.update!(settled_at: Time.current, card_refund: nil)
-      place.card_payments.sole.then { _1.update_columns(status: "needs_action", charged_cents: nil, settled_at: nil, updated_at: _1.created_at) }
-      get place_path(place), headers: headers
-      assert_equal gone, body["nothing_line"]
-      Notification.where(kind: "class_place_lost").delete_all
-      place.update_columns(status: "confirmed", cancelled_reason: nil, cancelled_at: nil)
-      ClassPaymentsJob.perform_now
-      assert_equal [ true, nil ], lost.find_by!(user: lisa).data.values_at("taken_settled", "taken_cents")
-
-      # In the class again after that: the card is held as for anybody.
-      place.reload.update!(status: "confirmed", cancelled_reason: nil, cancelled_at: nil)
-      ClassPaymentsJob.perform_now
-      assert_equal %w[confirmed held], [ place.reload.status, place.card_payments.order(:created_at).last.status ]
+      assert_equal "There is nothing to approve for this class.", body["nothing_line"]
+      # The first S$70 goes back by itself (Payments::PlaceMoneyBack).
+      assert_equal [ [ 7000 ], 0 ], [ CardRefund.pluck(:amount_cents), LeftOverPayment.open.count ]
     end
   end
 

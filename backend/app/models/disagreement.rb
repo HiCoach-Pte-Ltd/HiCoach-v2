@@ -65,7 +65,7 @@ class Disagreement < ApplicationRecord
   # shortcut: a month's refund isn't tied to its class, so this is any of that parent's months in the class since the decision; tie them if months return.
   def refunds
     month = group_class_place.paid_month_share&.class_month if group_class_place&.monthly
-    return subject.card_payments.flat_map(&:earned_refunds) unless month
+    return subject.card_payments.flat_map(&:earned_refunds).reject(&:over_class_cost?) unless month
 
     CardRefund.where(class_month: ClassMonth.where(month.slice(:group_class_series_id, :learner_id, :payer_id)), created_at: decided_at..).order(:created_at)
   end

@@ -343,6 +343,27 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
     assert_not_waiting month_refund_again_admin_disagreements_path(refund.id)
   end
 
+  # M141: S$81.07 taken early for a class that cost S$50.
+  test "a refund that failed of money taken early for a class says so, and is sent again from the same page" do
+    CoachSport.create!(coach_profile: coach_profiles(:daniel), sport: sports(:tennis), hourly_rate_cents: 8000)
+    params = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang Tennis Centre", capacity: 2,
+               rates: (1..2).map { { students: _1, hourly_rate_cents: 5000 } } }
+    group_class = GroupClasses::Create.new(coach_profiles(:daniel), ActionController::Parameters.new(params), now: t("2026-12-12 08:45")).call
+    place = group_class.places.create!(learner: learners(:chloe), payer: users(:lisa), status: "confirmed")
+    paid = place.card_payments.create!(payer: users(:lisa), payment_card: give_card(users(:lisa)), status: "charged", amount_cents: 5000, charged_cents: 8107,
+                                       taken_early_at: t("2026-12-12 09:00"), settled_at: t("2026-12-16 09:00"), intent_id: "int_class")
+    refund = paid.card_refunds.create!(amount_cents: 3107, status: "failed", failure_reason: "Card closed")
+    sign_in_approver
+    text = page
+    [ "S$31.07 to Lisa Moh's card</strong>, for the class with Daniel Reyes on", "The coach was never paid for it.", "Card closed" ].each { assert_includes text.squish, _1 }
+    assert_asks place_refund_again_admin_disagreements_path(refund.id), "Send S$31.07 back to Lisa Moh's card again? It can't be taken back."
+    post place_refund_again_admin_disagreements_path(refund.id)
+    follow_redirect!
+    assert_includes CGI.unescapeHTML(response.body), "S$31.07 is being sent back to the card again."
+    assert_equal "starting", refund.reload.status
+    assert_not_waiting place_refund_again_admin_disagreements_path(refund.id)
+  end
+
   test "a distance charge that couldn't go back to the card is listed, and an approver sends it again" do
     lesson = create_confirmed(learner: :chloe, payer: users(:lisa), status: "completed", starts_at: t("2026-12-10 10:00"), ends_at: t("2026-12-10 11:00"))
     payment = CardPayment.create!(lesson: lesson, payer: users(:lisa), payment_card: give_card(users(:lisa)), status: "charged", amount_cents: 9000,
@@ -411,16 +432,18 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
     disagreed = place.("2026-12-15")
     NoShowReport.create!(group_class_place: disagreed, status: "declined", reported_by: lisa, reported_at: t("2026-12-15 08:12"),
                          answered_by: coach.user, answered_at: t("2026-12-15 08:20"))
-    Disagreement.create!(group_class_place: disagreed, side: "student", opened_by: lisa, opened_at: t("2026-12-15 09:30"), reason: "Nobody came.")
+    Disagreement.create!(group_class_place: disagreed, side: "student", opened_by: lisa, opened_at: t("2026-12-15 09:30"), reason: "Nobody came.",
+                         outcome: "refunded", refunded_minutes: 60, decision: "The camera shows it.", decided_at: t("2026-12-15 18:00"), decided_by: users(:nina))
 
-    with_button = { "the lesson with Daniel Reyes" => charged.(lesson), "the class with Daniel Reyes" => charged.(disagreed),
+    with_button = { "the lesson with Daniel Reyes" => charged.(lesson), "8:00 am. It is already off the coach's wallet." => charged.(disagreed),
+                    "It is what the class didn't cost" => charged.(place.("2026-12-16")),
                     "missed or cancelled in December" => month.("paid", Date.new(2026, 12, 1)), "that was given up" => month.("failed", Date.new(2027, 1, 1)),
                     "card, for unused package credit" => bought.call, "bank account, for unused package credit" => bought.(paynow: true),
                     "card, for a payment for a package" => bought.(status: "failed"),
                     "bank account, for a payment for a package" => bought.(status: "failed", paynow: true),
                     # Credit of a payment taken early (Payments::TakenEarly): no package and no hours.
                     "for unused package credit with Daniel Reyes" => bought.(card_payment: charged.(lessons(:chloe_jan_2)), package: nil, hours: nil) }
-    without = { "the lesson with Daniel Reyes" => charged.(lessons(:chloe_dec_19)), "the class with Daniel Reyes" => charged.(place.("2026-12-16")) }
+    without = { "the lesson with Daniel Reyes" => charged.(lessons(:chloe_dec_19)) }
     kinds = with_button.to_a + without.to_a
     kinds.each_with_index { |(_, paid), i| travel_to(t("2026-12-20 10:00") + i.minutes) { paid.card_refunds.create!(amount_cents: 100 * (i + 1), status: "failed", failure_reason: "Card closed") } }
 

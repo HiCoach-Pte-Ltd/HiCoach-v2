@@ -41,9 +41,9 @@ module Payments
     def open_payment
       payment = super
       return payment if payment.nil? || payment.payer_id == @payer.id
-      return payment.left_to_staff!(now: @now) && nil if payment.left_over_payment
 
-      ReleaseHold.new(payment, now: @now).call
+      ReleaseHold.new(payment, now: @now).call unless payment.left_over_payment
+      payment.left_to_staff!(now: @now) if payment.reload.left_over_payment
       nil
     end
   end
