@@ -631,7 +631,10 @@ void main() {
         'new_students_only': false,
         'max_uses': 'lots',
       });
-      expect(find.textContaining('Pick a whole percentage from 1 to 100'), findsOne);
+      expect(
+        find.textContaining('Pick a whole percentage from 1 to 100'),
+        findsOne,
+      );
     });
 
     testPhone('Save is off while the code is on its way, and an answer the '
