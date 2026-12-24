@@ -129,13 +129,30 @@ class RetentionTest < ActiveSupport::TestCase
     assert_equal [ kept.id ], StaffAction.where(id: [ old, kept ]).pluck(:id)
   end
 
+  test "the record of a changed sign-in email stays until Joshua says how long, and then goes after that" do
+    old, kept = [ 3.years, 1.year ].map { |ago| EmailChange.create!(user: lisa, staff: daniel, from_email: "a@example.sg", to_email: "b@example.sg", note: "Seen.", created_at: now - ago) }
+    assert_equal 0, Retention.clear_old!(now:).email_changes
+    with_kept_for(2.years) { assert_equal 1, Retention.clear_old!(now:).email_changes }
+    assert_equal [ kept.id ], EmailChange.where(id: [ old, kept ]).pluck(:id)
+  end
+
+  def with_kept_for(time)
+    was = EmailChange::KEPT_FOR
+    EmailChange.send(:remove_const, :KEPT_FOR)
+    EmailChange.const_set(:KEPT_FOR, time)
+    yield
+  ensure
+    EmailChange.send(:remove_const, :KEPT_FOR)
+    EmailChange.const_set(:KEPT_FOR, was)
+  end
+
   test "the job runs it, and each run is logged with what went" do
     notice(Time.current - 100.days)
     lines = []
     logger = Rails.logger
     Rails.logger = ActiveSupport::Logger.new(StringIO.new).tap { |l| l.formatter = ->(_, _, _, msg) { lines << msg } }
     ClearOldRecordsJob.perform_now
-    assert_equal [ "Retention: deleted 1 notices, 0 pushes, 0 messages, 0 chat_reports, 0 chat_blocks, 0 other_reports, 0 sign_ins, 0 staff_actions, 0 page_visits",
+    assert_equal [ "Retention: deleted 1 notices, 0 pushes, 0 messages, 0 chat_reports, 0 chat_blocks, 0 other_reports, 0 sign_ins, 0 staff_actions, 0 page_visits, 0 email_changes",
                    "Retention: emailed 0 inactive accounts and closed 0" ], lines.grep(/Retention/)
   ensure
     Rails.logger = logger

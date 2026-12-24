@@ -185,6 +185,43 @@ class Admin::EmailChangesTest < ActiveSupport::TestCase
     assert_raises(Admin::Refused) { change }
   end
 
+  # Its old email and Google account would be free again, and the person staff shut out would start a new account with them.
+  test "an account staff switched off is refused" do
+    student.update!(switched_off_at: Time.current)
+    e = assert_raises(Admin::Refused) { change }
+    assert_equal "Lisa Moh's account is switched off, so its email can't be changed.", e.message
+    assert_not_equal "new@example.sg", student.reload.email
+  end
+
+  # What a sign-in or a reset found by the old email just before the change was saved.
+  def found_just_before(&)
+    before = User.find(student.id)
+    change
+    Identity::Access.stub(:by_email, before, &)
+  end
+
+  test "the lost Google account signing in at the same moment isn't linked again" do
+    lost = { uid: "lost-google-uid", email: "lisa.moh@gmail.com", name: "Lisa Moh", hd: nil }
+    student.update!(email: lost[:email])
+    found_just_before { assert_raises(Identity::InvalidToken) { Identity::SocialLogin.google(lost) } }
+    assert_nil student.reload.google_uid
+  end
+
+  test "a password reset at the old address in the same moment opens nothing" do
+    old = student.email
+    found_just_before do
+      EmailCodes.stub(:redeem, true) do
+        assert_raises(Identity::PasswordReset::Refused) { Identity::PasswordReset.finish(email: old, code: "12345678", password: "a-new-password", place: "app") }
+      end
+    end
+    assert_not student.reload.valid_password?("a-new-password")
+  end
+
+  test "a live chat that can't be cut stops nothing" do
+    Chat::Live.stub(:cut, ->(_) { raise "no connection" }) { change }
+    assert_equal "new@example.sg", student.reload.email
+  end
+
   # The lost account's Google Calendar would otherwise go on receiving this account's lessons, with
   # the day, time and place, in the wrong person's calendar.
   test "a Google Calendar on the old address is disconnected when the email changes" do

@@ -38,6 +38,17 @@ class AdminEmailChangesTest < ActionDispatch::IntegrationTest
     assert_not_equal "moved@example.sg", lisa.reload.email
   end
 
+  test "a shut account's page doesn't say that it signs in with its email" do
+    sign_in_approver
+    { closed_at: "closed", switched_off_at: "switched off" }.each do |by, how|
+      lisa.update_columns(closed_at: nil, switched_off_at: nil, by => Time.current)
+      get admin_student_path(lisa)
+      assert_select "#email", { text: /The account signs in with/, count: 0 }
+      assert_select "#email", /This account is #{how}, so nobody can sign in to it/
+      assert_select "#email form", false
+    end
+  end
+
   test "signed out, the change is refused" do
     post admin_account_email_path(lisa), params: { email: "moved@example.sg", reason: "x" }
     assert_redirected_to admin_sign_in_path

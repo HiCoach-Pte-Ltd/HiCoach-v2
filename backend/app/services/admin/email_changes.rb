@@ -44,7 +44,8 @@ module Admin
       raise Refused, "HiCoach can't send email right now, so a sign-in email can't be changed." unless Emails.on?
 
       user.with_lock do
-        raise Refused, "#{user.name}'s account is closed, so its email can't be changed." if Identity::Access.closed?(user)
+        # Nor that of one staff switched off: its old email and Google account would be free to start again with.
+        raise Refused, "#{user.name}'s account is #{Identity::Access.shut_how(user)}, so its email can't be changed." if Identity::Access.refused?(user)
         from = user.email
         raise Refused.new("That is already the account's email.", field: :email) if to.casecmp?(from)
         # The email of an account its own person closed is free, as for someone who starts again with it (Q54). Not one
@@ -60,7 +61,6 @@ module Admin
         # Only the email is checked (above): an account moved from v1 that breaks some other rule can still be handed over.
         user.save!(validate: false)
         Identity::Access.sign_out_everywhere!(user, now: now)
-        Chat::Live.cut(user)
 
         EmailChange.create!(user: user, staff: by, from_email: from, to_email: user.email, note: reason, created_at: now)
         AccountMailer.email_changed(from, user.name).deliver_later unless sample
@@ -72,9 +72,10 @@ module Admin
       raise Refused.new("Another account already uses that email.", field: :email)
     end
 
-    # What the lost Google or Apple account still has outside HiCoach's sign-in. The change is saved, so one that fails is
-    # reported and stops nothing; what is left at Apple is tried again when the account closes.
+    # The live chat still open, and what the lost Google or Apple account has outside HiCoach's sign-in. The change is saved,
+    # so one that fails is reported and stops nothing; what is left at Apple is tried again when the account closes.
     def self.let_go(user, to)
+      report(user) { Chat::Live.cut(user) }
       # The calendar as "Disconnect" does it: the lessons still to come leave, and no more are written. One connected
       # under the new address is the owner's own, so it is kept.
       stale = user.calendar_connections.google.where.not("lower(google_account) = lower(?)", to)
