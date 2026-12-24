@@ -70,7 +70,8 @@
     <p class="admin-hint">Removing <%= user.name %>
       <% if closed %>leaves the account closed<% else %>switches the account off<% if user.switched_off_at %> (it is already off)<% end %><% end %>
       and pays the students back for package credit they haven't used: each hour's value without HiCoach's fee, to the card
-      or bank account they paid with. Money for "Paid upfront" packages comes off the coach's wallet. If the wallet has less, HiCoach pays
+      or bank account they paid with. Money the coach already has for that credit comes off their wallet:
+      "Paid upfront" packages, and an hour of any package paid out as expired whose lesson is still booked. If the wallet has less, HiCoach pays
       the rest and the coach owes it.
       <% unless closed %>What is left in the wallet is paid out 14 days later, once no student has a dispute open.<% end %></p>
     <% if plan.rows.any? %>
