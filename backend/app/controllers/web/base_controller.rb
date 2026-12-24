@@ -70,6 +70,7 @@ module Web
     # The session is in a cookie, so an answer that writes it writes all of it, as it was when that request was sent.
     # One that changes nothing leaves the cookie alone: a page asks for several things at once, and one answered late
     # would put back the session from before a sign-in or a booking.
+    # shortcut: an answer to a refused request (rescue_from) still writes it, add it there if one is found to come late.
     def leave_unchanged_session
       before = session.to_hash.deep_dup
       yield
