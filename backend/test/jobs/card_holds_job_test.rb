@@ -168,31 +168,30 @@ class CardHoldsJobTest < ActiveJob::TestCase
   end
 
   # Opening the approval starts a new payment, after the deadline, in the minutes before the lesson is cancelled.
-  test "asked before the deadline, and the approval is opened again just after it, also with a new card: the old time stays" do
-    [ false, true ].each do |new_card|
-      ActiveRecord::Base.transaction do
-        booked = lesson
-        with_payments do |fake|
-          fake.needs_action = true
-          run_job
-          travel_to(day_before + 2.minutes) do
-            if new_card
-              sarah.payment_cards.active.update_all(status: "replaced", replaced_at: Time.current)
-              give_card(sarah)
-            end
-            Payments::Approval.new(booked.reload, sarah, now: Time.current).start
-            assert_equal day_before, Payments::Approval.new(booked.reload, sarah, now: Time.current).approve_by
+  [ false, true ].each do |new_card|
+    test "asked before the deadline, and the approval is opened again just after it#{', with a new card' if new_card}: the old time stays" do
+      give_card(sarah)
+      booked = lesson
+      with_payments do |fake|
+        fake.needs_action = true
+        run_job
+        travel_to(day_before + 2.minutes) do
+          if new_card
+            sarah.payment_cards.active.update_all(status: "replaced", replaced_at: Time.current)
+            give_card(sarah)
           end
-          travel_to(day_before + 5.minutes) { CardHoldsJob.perform_now }
-          assert_equal [ "cancelled", "not_approved" ], [ booked.reload.status, booked.cancellation.detail ]
-          assert_equal 1, Notification.where(lesson: booked, kind: "lesson_needs_approval").count
+          Payments::Approval.new(booked.reload, sarah, now: Time.current).start
+          assert_equal day_before, Payments::Approval.new(booked.reload, sarah, now: Time.current).approve_by
         end
-        raise ActiveRecord::Rollback
+        travel_to(day_before + 5.minutes) { CardHoldsJob.perform_now }
+        assert_equal [ "cancelled", "not_approved" ], [ booked.reload.status, booked.cancellation.detail ]
+        assert_equal 1, Notification.where(lesson: booked, kind: "lesson_needs_approval").count
       end
     end
   end
 
   test "asked about one card, and the next one couldn't be asked about before the deadline: until 12 hours before" do
+    give_card(sarah)
     booked = lesson
     with_payments do |fake|
       fake.needs_action = true
@@ -293,33 +292,30 @@ class CardHoldsJobTest < ActiveJob::TestCase
     end
   end
 
-  test "the bank wants to approve it once the coach was asked: the student is told once, and it is held when they do" do
-    { nil => "Approve it now: until it's held, Daniel can call the lesson off.",
-      true => "Daniel is still teaching it. Approve it now, or your card is tried again when the lesson ends." }.each do |teach, line|
-      ActiveRecord::Base.transaction do
-        unreached(at: day_before + 12.hours) do |booked, fake|
-          travel_to(day_before + 12.hours + 30.minutes) { Payments::AnswerLostHold.new(booked, teach: true, by: booked.coach_profile.user, now: Time.current).call } if teach
-          fake.down = false
-          fake.needs_action = true
-          now = day_before + 13.hours
-          3.times { |i| travel_to(now + (i * 5).minutes) { CardHoldsJob.perform_now } }
-          assert_equal "confirmed", booked.reload.status
-          told = Notification.where(lesson: booked, kind: "lesson_needs_approval").sole
-          assert_equal [ sarah, nil, "Your bank wants to approve S$80 for your lesson with Daniel on Tue 15 Dec, 10:00 am. #{line}" ],
-                       [ told.user, told.data["approve_by"], told.body ]
+  { nil => "Approve it now: until it's held, Daniel can call the lesson off.",
+    true => "Daniel is still teaching it. Approve it now, or your card is tried again when the lesson ends." }.each do |teach, line|
+    test "the bank wants to approve it once the coach #{teach ? 'said they teach it' : 'was asked'}: the student is told once, and it is held when they do" do
+      unreached(at: day_before + 12.hours) do |booked, fake|
+        travel_to(day_before + 12.hours + 30.minutes) { Payments::AnswerLostHold.new(booked, teach: true, by: booked.coach_profile.user, now: Time.current).call } if teach
+        fake.down = false
+        fake.needs_action = true
+        now = day_before + 13.hours
+        3.times { |i| travel_to(now + (i * 5).minutes) { CardHoldsJob.perform_now } }
+        assert_equal "confirmed", booked.reload.status
+        told = Notification.where(lesson: booked, kind: "lesson_needs_approval").sole
+        assert_equal [ sarah, nil, "Your bank wants to approve S$80 for your lesson with Daniel on Tue 15 Dec, 10:00 am. #{line}" ],
+                     [ told.user, told.data["approve_by"], told.body ]
 
-          travel_to(now + 20.minutes) do
-            approval = Payments::Approval.new(booked.reload, sarah, now: Time.current)
-            intent = approval.start.fetch(:intent_id)
-            CardHoldsJob.perform_now
-            assert_equal 1, Notification.where(lesson: booked, kind: "lesson_needs_approval").count
-            fake.approve(intent)
-            approval.finish(intent)
-            CardHoldsJob.perform_now
-          end
-          assert_equal [ 1, "confirmed" ], [ booked.reload.card_payments.count(&:held?), booked.status ]
+        travel_to(now + 20.minutes) do
+          approval = Payments::Approval.new(booked.reload, sarah, now: Time.current)
+          intent = approval.start.fetch(:intent_id)
+          CardHoldsJob.perform_now
+          assert_equal 1, Notification.where(lesson: booked, kind: "lesson_needs_approval").count
+          fake.approve(intent)
+          approval.finish(intent)
+          CardHoldsJob.perform_now
         end
-        raise ActiveRecord::Rollback
+        assert_equal [ 1, "confirmed" ], [ booked.reload.card_payments.count(&:held?), booked.status ]
       end
     end
   end
