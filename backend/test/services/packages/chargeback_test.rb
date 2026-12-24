@@ -102,6 +102,28 @@ module Packages
       assert_equal({ "December 2026" => [ 18_304, 0, 18_304 ] }, statement)
     end
 
+    test "credit runs out just after the bank took the payment: HiCoach has no fee on it, until the dispute is won" do
+      @purchase = buy(expiry_weeks: 4)
+      play("2026-12-02 13:00")
+      others = [ buy(expiry_weeks: 4, price_cents: 50_000, at: "2026-12-01 20:00"), buy(expiry_weeks: 4, price_cents: 60_000, at: "2026-12-01 20:00") ]
+      # The day after the last day, before the daily run: nothing is left to take from Sarah, and Daniel isn't paid for it yet.
+      dispute(@purchase, "CHARGEBACK", "REQUIRES_RESPONSE", at: t("2026-12-30 00:10"))
+      before = wallet
+      notices = Notification.count
+      2.times { Earn.expired(now: t("2026-12-30 01:00")) }
+
+      assert_equal 91_512, CoachEarning.where(package_purchase: @purchase).sum(:amount_cents)
+      assert_equal before + 82_361 + others.sum(&:coach_cents), wallet
+      assert_equal [ 9_151, notices ], [ owed(@purchase), Notification.count ]
+      assert_equal -3_988, PackageFeeChange.where(package_purchase: @purchase).sum(:amount_cents)
+      assert_empty PackageFeeChange.where(package_purchase: others)
+
+      travel_to t("2026-12-30 02:00")
+      assert_equal({ "December 2026" => [ 91_512, 0, 91_512 ] }, statement)
+      dispute(@purchase, "CHARGEBACK", "WON", at: t("2027-01-20 10:00"))
+      assert_equal({ "December 2026" => [ 91_512, 0, 91_512 ], "January 2027" => [ 3_988, 3_988, 0 ] }, statement)
+    end
+
     test "the bank only asking is recorded against the purchase, and nothing moves" do
       purchase = buy(payout: "upfront")
       play("2026-12-02 13:00")
