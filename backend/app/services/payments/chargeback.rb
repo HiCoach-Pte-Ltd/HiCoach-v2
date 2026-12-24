@@ -554,12 +554,10 @@ module Payments
         told = purchase ? ::Packages::Chargeback.may_come_back(purchase) : told_it_may_come_back?
         # Locked: money that pays for something just now (Sync) has either paid it before this reads it, or sees the dispute.
         payment&.lock!
-        had_money = CardDispute.find_by(airwallex_id: @airwallex_id)&.money_taken?
         paid = payment || purchase || month
         had = bank_has(paid)
         dispute = record(Payments.gateway.dispute(@airwallex_id), paid)
         if payment
-          hicoach_pays_by_hand(payment, coach) if had_money && !dispute.money_taken?
           moved = settle_all(payment, coach, first: dispute)
           CreditGivenBack.settle(payment, now: @now)
           dispute.reload
@@ -756,19 +754,6 @@ module Payments
       last_taken = moved.keys.reverse.find { moved[_1].negative? }
       # What one gives back and another takes at once changes nothing for the coach.
       moved.each { |each, change| tell(each, payment, coach, change, (smaller if each == last_taken)) } unless moved.values.sum.zero?
-    end
-
-    # HiCoach won back what the bank had taken. What staff said the coach pays of a refund made by hand is then HiCoach's, as
-    # before staff could say it: whether their answer stands isn't decided (M234). What HiCoach made up of it stays with the coach.
-    def hicoach_pays_by_hand(payment, coach)
-      decided = payment.subject&.disagreement
-      return unless decided&.by_hand_coach_cents&.positive?
-
-      gave = -> { self.class.coach_gave_back(payment) - self.class.made_up(payment) }
-      before = gave.call
-      decided.update!(by_hand_coach_cents: 0)
-      back = before - gave.call
-      CoachEarning.about(payment.subject).create!(coach_profile: coach, source: "refund", amount_cents: back, earned_at: @now) if back.positive?
     end
 
     # Read afresh. A credit's purchase can be gone by now: record says so.
