@@ -159,4 +159,12 @@ Git joins these without a word, and the result is wrong.
 | #1529 | #1199 | `cutover.md` | one bullet: nobody is asked for a card before 8:00 am unless it is too late by then; about a day is left for a lesson early on the third day |
 | #1334, #1538 | main | `joshua-steps.md`, `staff-handbook.md` | both; rows 29 and 31 are guesses |
 
+**Main 01102896a in the finished tree** (whoever lands meets the same between his own drafts and main):
+
+| File | Answer |
+|---|---|
+| `student/payment_line.rb`, `short_card` | main's "S$X going back" until it has arrived (#1680), also for the money of a package's credit (session 10's five) and with what HiCoach refunded for an enquiry. `CardPayment#refunded_cents` goes |
+| `left_over_payment.rb` | both: `settle`, `bank_note` and main's `why_not_settle` (#1704); the page asks `why_not_settle` |
+| `student_card_screen.dart` | `_save` keeps its own frame (#1292), with main's `leaveSaved` |
+
 What git doesn't show: #1197 and #1584 each define `moved_card` and `refusing` in `card_grace_test.rb`, and Ruby takes the second one. One of each, with `step:`, `status:` and `error:`.
