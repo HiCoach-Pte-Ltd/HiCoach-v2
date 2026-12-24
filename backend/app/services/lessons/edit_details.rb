@@ -76,7 +76,6 @@ module Lessons
           tell_place(lessons - repriced.map(&:first), changes)
         end
         lessons.zip(charges) { |lesson, charge| lesson.update!(changes.merge(charge)) }
-        LowerPrice.new(@lesson, now: @now).call(@params[:hourly_rate_cents]) if @params.key?(:hourly_rate_cents)
         series&.update!(changes.slice(*SERIES_FIELDS).merge(series_charge))
         tell_other_parents(series) if %i[location_name place_id location_detail].any? { @lesson.saved_change_to_attribute?(_1) }
         # Last: it saves the lesson again, which would hide the new place from the line above.

@@ -16,8 +16,6 @@
 # - ended_by, ended_at, ended_note, ended_as: staff ended an enquiry Airwallex never says the end of, what they checked, and
 #   the stage and status it had then (Payments::Chargeback.end_enquiry!). When the bank goes on after all, it is open again.
 # - taken_at: since when the bank has the money (money_taken?), as far as HiCoach was told. Empty when it hasn't.
-# - ended_by, ended_at, ended_note, ended_as: staff ended an enquiry Airwallex never says the end of, what they checked, and
-#   the stage and status it had then (Payments::Chargeback.end_enquiry!). When the bank goes on after all, it is open again.
 #
 # It is of a lesson's or class place's card payment, or of a package purchase (spec, "Chargebacks",
 # Joshua, 21 Dec 2026; Packages::Chargeback). While the bank has a package's money the dispute holds
