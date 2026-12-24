@@ -77,6 +77,7 @@ module Disagreements
 
       CoachLock.with(@lesson.coach_profile) do
         @lesson.reload
+        Family.member!(@user, @lesson) if @side == "student"
         cant_add! unless Disagreements.files_addable?(@lesson, side: @side)
         @lesson.disagreement.with_lock do
           cant_add! if @lesson.disagreement.decided?

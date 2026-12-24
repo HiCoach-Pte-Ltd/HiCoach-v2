@@ -676,7 +676,7 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
     with_payments do |airwallex|
       place = month_reported(agree: false)
       run_job(t("2026-12-17 09:05"))
-      write("student", on: place, time: t("2026-12-17 10:00"))
+      write("student", on: place, by: users(:marcus), time: t("2026-12-17 10:00"))
       airwallex.refund_in_web_app(ClassMonth.paid.sole.intent_id, 3600)
       decide("refunded-60", on: place, time: t("2026-12-17 11:00"))
       2.times { travel_to(t("2026-12-17 11:05")) { CardRefundsJob.perform_now } }
