@@ -12,14 +12,16 @@
 #   never at the closing itself: a person who was reported could close their account to erase the report.
 # - A report of a review or of a coach's profile by the same rule: 2 years after the first of the two accounts
 #   closes, the reporter's and the review's author's or the coach's.
+# - Visits to a coach's booking page after 2 years (Q49).
 module Retention
   NOTICES_FOR = 90.days
   CHAT_FOR = 2.years
+  PAGE_VISITS_FOR = 2.years
   REPORTS_AFTER_CLOSING = 2.years
   SECURITY_LOG_FOR = 1.year
   BATCH = 1000
 
-  Cleared = Data.define(:notices, :pushes, :messages, :chat_reports, :chat_blocks, :other_reports, :sign_ins, :staff_actions)
+  Cleared = Data.define(:notices, :pushes, :messages, :chat_reports, :chat_blocks, :other_reports, :sign_ins, :staff_actions, :page_visits)
 
   def self.clear_old!(now: Time.current)
     pushes = in_batches(PushMessage.where(created_at: ...now - NOTICES_FOR))
@@ -32,7 +34,9 @@ module Retention
     others = in_batches(long_closed_review_reports(now)) + in_batches(long_closed_profile_reports(now))
     sign_ins = in_batches(SecurityEvent.where(created_at: ...now - SECURITY_LOG_FOR))
     staff_actions = [ StaffAction, AccountJoin.where(moved_at: nil) ].sum { |kept| in_batches(kept.where(created_at: ...now - SECURITY_LOG_FOR)) }
-    Cleared.new(notices:, pushes:, messages:, chat_reports: reports, chat_blocks: blocks, other_reports: others, sign_ins:, staff_actions:).tap do |cleared|
+    page_visits = in_batches(BookingPageView.where(viewed_at: ...now - PAGE_VISITS_FOR))
+    Cleared.new(notices:, pushes:, messages:, chat_reports: reports, chat_blocks: blocks, other_reports: others, sign_ins:, staff_actions:,
+                page_visits:).tap do |cleared|
       # The policy asks for a line for each run: what kind, how many (DPTM's proof that disposal happens).
       Rails.logger.info("Retention: deleted #{cleared.to_h.map { |kind, count| "#{count} #{kind}" }.join(', ')}")
     end

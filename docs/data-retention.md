@@ -44,6 +44,7 @@ reading history (Home's summary is to move to SQL totals before v1 data arrives;
 | Chat reports and blocks | 2 years after the account of either person in the chat closes (Joshua, 22 Dec 2026; it was 2 years from the chat's last message) | Deleted daily (`ClearOldRecordsJob`) | Not deleted at the closing itself: a person who was reported could then close their account to erase the report. While both accounts are open, a block stops the blocked person writing again, and a report is what staff judge a later one against. Neither holds the chat's messages, which still go after 2 years |
 | Chat photos and videos | None. v2 chat stores none (spec, Chat, 8 Dec 2026), and v1's are not carried over (decision 20, 11 Dec 2026) | Nothing to delete | The largest growing cost, so none is kept |
 | Coach profile picture and showcase video | While the account is open; a replaced file is deleted at once | Deleted | Only the current one is shown |
+| Visits to a coach's booking page: when, and a made-up number for the browser, never who it was | 2 years from the visit | Deleted daily (`ClearOldRecordsJob`) | The coach's Stats: how often the page was opened, and by how many people |
 | Notifications (in-app list, push and email records: `notifications`, `push_messages`) | 90 days | Deleted daily (`ClearOldRecordsJob`, with every push record, a chat message's too; built 20 Dec 2026) | Only recent ones are shown: the app's list of notices shows the last 90 days |
 | When each thing waiting on an answer was last reminded, each lesson reminder went and each coach was last briefed (`reminders`) | 7 days after the reminder's time | Deleted (by the reminder run, every minute) | Only needed while the thing waits (anything waiting is reminded at least daily), until the lesson (its reminder goes at most about 4 days before), or for one evening |
 | Sign-in tokens | Until they expire or the person signs out | Deleted daily | Security; housekeeping |
@@ -103,7 +104,7 @@ off, or a coach they removed, is closed the same way once it has been off for 3 
   to the security log for each run (what kind, how many). DPTM expects proof that disposal happens. (Built
   23 Dec 2026: `Disposal`, one line a day for each kind, 0 when nothing was due, kept 1 year like the rest of
   that log. It counts notices, push records, chat text, chat and other reports, blocks, the sign-in log, ended
-  sign-ins, emailed codes, files of a disagreement, the Invite list and busy times from calendars. No page
+  sign-ins, emailed codes, files of a disagreement, the Invite list, busy times from calendars and visits to a coach's booking page. No page
   shows it: a developer reads it out for an audit. Making old records anonymous isn't built.)
 - Cloud Storage lifecycle rules delete chat media after 1 year without any app code.
 - Retention settings on Google Cloud (Cloud SQL backups, Cloud Logging), Firebase and Sentry are set as
