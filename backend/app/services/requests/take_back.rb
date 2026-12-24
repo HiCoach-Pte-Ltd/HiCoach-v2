@@ -7,7 +7,7 @@ module Requests
   #
   # A booking is cancelled with the reason request_withdrawn; a weekly request is cancelled whole,
   # with any lesson waiting as part of it.
-  # A second call by the same person for a booking (a double tap) answers as the first and changes nothing.
+  # A second call by the same person (a double tap, or an answer lost) answers as the first and changes nothing.
   # Refused: not_waiting (answered, lapsed, or taken back already by someone else).
   class TakeBack
     KIND = "request_withdrawn".freeze
@@ -28,10 +28,8 @@ module Requests
 
     # The record, taken back.
     def call
-      raise ArgumentError, "only the family that asked takes a request back" unless Family.member?(@user, @record)
-
       CoachLock.with(@coach) do
-        @record.reload
+        Family.member!(@user, @record.reload)
         next @record if taken_back_already?
 
         @record.is_a?(RecurringSeries) ? take_back_series : take_back_booking
@@ -42,11 +40,25 @@ module Requests
 
     private
 
-    # A booking this person took back before. A weekly request keeps no record of who did, so its second call is refused.
+    # What this person took back before.
     def taken_back_already?
-      return false if @record.is_a?(RecurringSeries)
+      return series_taken_back_already? if @record.is_a?(RecurringSeries)
 
-      @record.cancellation&.reason == KIND && @record.cancellation.cancelled_by_id == @user.id
+      taken_back?(@record)
+    end
+
+    def taken_back?(lesson) = lesson.cancellation&.reason == KIND && lesson.cancellation.cancelled_by_id == @user.id
+
+    # A weekly request keeps no record of who took it back, so it is read from what the one who pays was told: of
+    # every other way it ends (nobody answered, an account switched off), and of another parent taking it back. Only
+    # soon after, while those notices are there (they go after 90 days). Lessons it once had were cancelled another way.
+    def series_taken_back_already?
+      return false unless @record.status == "cancelled" && @record.updated_at > @now - 1.day && @record.lessons.all? { taken_back?(_1) }
+
+      told = Notification.where(recurring_series: @record, user: @record.payer)
+      return told.none? if @record.payer_id == @user.id
+
+      told.where(kind: "lesson_changed_by_parent").exists?([ "data->>'change' = 'took_back' AND data->>'parent_name' = ?", @user.name ])
     end
 
     def take_back_booking

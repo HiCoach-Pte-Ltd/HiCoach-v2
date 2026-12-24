@@ -120,6 +120,7 @@ class LinkCheck {
     required this.priceLine,
     required this.hourlyRateCents,
     required this.usualHourlyRateCents,
+    this.pickStart = false,
     this.confirm,
   });
 
@@ -130,6 +131,9 @@ class LinkCheck {
   /// "S$80".
   final String price;
   final String priceLine;
+
+  /// [priceLine] sends the coach to pick where their trips start.
+  final bool pickStart;
 
   /// The rate [price] is at: the one sent for this link, or the coach's.
   final int hourlyRateCents;
@@ -148,6 +152,7 @@ class LinkCheck {
       warnings: jsonStrings(j, 'warnings'),
       price: jsonString(j, 'price'),
       priceLine: jsonString(j, 'price_line'),
+      pickStart: j['price_line_opens'] == 'trips_start',
       hourlyRateCents: jsonInt(j, 'hourly_rate_cents'),
       usualHourlyRateCents: jsonInt(j, 'usual_hourly_rate_cents'),
       // Read only when sent, so a response from before it existed still loads.

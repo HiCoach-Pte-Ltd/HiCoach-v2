@@ -25,7 +25,7 @@ module Waivers
       CoachLock.with(@coach) do
         @lesson.reload
         waivable = [ @lesson.cancellation, @lesson.weather_report, CreditRefund.for(@lesson, now: @now) ].compact.find { _1.waivable?(now: @now) }
-        raise Requests::Refused.new("not_waivable", Copy.refusal("not_waivable")) unless waivable
+        raise Requests::Refused.new("not_waivable", Copy.refusal(why_not)) unless waivable
         raise Requests::Refused.new("invalid_amount", Copy.refusal("invalid_amount")) unless waivable.waiver_steps.include?(@minutes)
         refuse_less_than_taken!(waivable)
 
@@ -40,6 +40,14 @@ module Waivers
     end
 
     private
+
+    # A report that waits for the coach comes first (CreditRefund.for).
+    def why_not
+      if Weather.student_report_waiting?(@lesson) then "answer_weather_first"
+      elsif NoShows.waiting?(@lesson) then "answer_no_show_first"
+      else "not_waivable"
+      end
+    end
 
     def refuse_less_than_taken!(waivable)
       return if waivable.waiver_choices.include?(@minutes)

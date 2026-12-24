@@ -86,7 +86,7 @@ body.admin { margin: 0; min-height: 100vh; background: var(--paper-2); color: va
 .admin-list li + li { margin-top: var(--space-2); }
 /* A list stands clear of the title or form above it and the hint below it. */
 .admin-table-title + .admin-list { margin-top: var(--space-2); }
-.admin-stack-form + .admin-list { margin-top: var(--space-5); }
+.admin-stack-form + .admin-list, .admin-stack-form + .admin-hint { margin-top: var(--space-5); }
 .admin-list + .admin-hint { margin-top: var(--space-3); }
 
 .admin-tabs { display: flex; gap: var(--space-2); margin: var(--space-5) 0; border-bottom: 1px solid var(--line); }
@@ -107,7 +107,7 @@ body.admin { margin: 0; min-height: 100vh; background: var(--paper-2); color: va
 
 .admin-table { width: 100%; border-collapse: collapse; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-md); overflow: hidden; }
 .admin-table th, .admin-table td { text-align: left; padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--line); vertical-align: top; }
-.admin-table th { font-size: 14px; font-weight: 600; color: var(--grey); background: var(--paper-2); }
+.admin-table th, .admin-table thead td { font-size: 14px; font-weight: 600; color: var(--grey); background: var(--paper-2); }
 .admin-table tr:last-child td { border-bottom: 0; }
 /* The line on top of the phone apps, as the app draws it (App versions). */
 .admin-app-line {
@@ -200,7 +200,7 @@ form > .admin-flash { flex: 1 1 100%; margin: 0; }
 .admin-button:hover { background: var(--emerald-400); }
 .admin-button-secondary { background: var(--paper); border: 1px solid var(--line); }
 .admin-button-secondary:hover { background: var(--paper-2); }
-.admin-link-button { background: none; border: 0; padding: var(--space-2); font: 600 14px var(--font-body); color: var(--emerald-700); cursor: pointer; }
+.admin-link-button { background: none; border: 0; padding: var(--space-2); font: 600 14px var(--font-body); color: var(--emerald-700); text-align: left; cursor: pointer; }
 .admin-danger { color: var(--danger); }
 /* Pressed and on its way (the layout's script): a second press does nothing. */
 .admin-button:disabled { background: var(--paper-2); border: 1px solid var(--line); color: var(--grey); cursor: not-allowed; }
@@ -244,6 +244,10 @@ form > .admin-flash { flex: 1 1 100%; margin: 0; }
   .admin-row-form input:not([type="checkbox"]):not([type="radio"]), .admin-row-form select, .admin-link-button { min-height: 44px; }
   .admin-link-button { padding-left: 0; }
   fieldset.admin-field label { min-height: 44px; }
+  /* A link that is the row's next step. */
+  .admin-press { display: inline-flex; align-items: center; min-height: 44px; }
+  /* An iPhone zooms in on a box with smaller words when it is typed in, and stays zoomed: the page then scrolls sideways. */
+  body.admin :is(input, select, textarea) { font-size: 16px; }
 }
 
 /* Two listings side by side */
@@ -259,6 +263,7 @@ form > .admin-flash { flex: 1 1 100%; margin: 0; }
 .admin-stack-form { display: flex; flex-direction: column; gap: var(--space-5); align-items: flex-start; }
 .admin-stack-form .admin-inline-form { margin: 0; }
 .admin-stack-form + .admin-inline-form { margin-top: var(--space-6); }
+.admin-table-title + .admin-stack-form { margin-top: var(--space-3); }
 .admin-card summary { padding: var(--space-3) 0; cursor: pointer; font-weight: 600; }
 /* A long list or a text box stays inside the card on a phone. */
 .admin-stack-form > .admin-field { max-width: 100%; }

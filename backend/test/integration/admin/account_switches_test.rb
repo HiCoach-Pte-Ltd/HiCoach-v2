@@ -20,6 +20,24 @@ class AdminAccountSwitchesTest < ActionDispatch::IntegrationTest
     assert_not off?(lisa)
   end
 
+  test "someone the app doesn't tell is told in WhatsApp, or by email while HiCoach has no number of theirs" do
+    sign_in_approver
+    read = lambda do |number|
+      [ lisa, daniel ].each { _1.update!(whatsapp_number: number) }
+      [ admin_student_path(lisa), admin_coach_path(daniel.coach_profile) ].sum("") { |path| get(path); page.squish }
+    end
+    # Each page's Account section, Lisa's Booking and Daniel's "Remove this coach".
+    [ [ "+6591234567", "in WhatsApp", "by email" ], [ nil, "by email", "in WhatsApp" ] ].each do |number, how, not_how|
+      words = read.call(number)
+      assert_equal 4, words.scan("tell them #{how}.").size, how
+      assert_not_includes words, "tell them #{not_how}"
+    end
+    BookingStop.create!(user: lisa, stopped_by: users(:daniel), reason: "Two card disputes", stopped_at: Time.current)
+    post admin_account_switch_path(lisa), params: { reason: "Asked to be shut out" }
+    get admin_student_path(lisa)
+    assert_equal 2, page.scan("Nobody is told: tell them by email.").size
+  end
+
   test "staff switch Lisa's account off with a reason, her page says since when, and switching on lets her in again" do
     sam = sign_in_staff
     get admin_student_path(lisa)
@@ -210,8 +228,10 @@ class AdminAccountSwitchesTest < ActionDispatch::IntegrationTest
     assert_select "section#account #switch-off-does", "This cancels 3 upcoming lessons and ends 1 weekly lesson. Nothing is charged."
     assert_select "section#account form[data-ask*='This cancels 3 upcoming lessons and ends 1 weekly lesson. Nothing is charged.']", count: 1
     assert_not_includes page, "charged as usual"
+    assert_includes page, "Anyone on the other side of a cancelled lesson is told in the app."
     get admin_student_path(users(:james_wong))
     assert_select "section#account #switch-off-does", "Nothing is booked, so nothing is cancelled."
+    assert_not_includes page, "Anyone on the other side"
 
     post admin_account_switch_path(lisa), params: { reason: "Card fraud reported by her bank" }
     assert_equal [ "cancelled" ], Lesson.where(payer: lisa).where("starts_at > ?", Time.current).pluck(:status).uniq

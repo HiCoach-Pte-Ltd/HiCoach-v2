@@ -34,8 +34,8 @@ class NoShowsTest < ActiveSupport::TestCase
 
   test "a lesson that ends near midnight leaves an hour to answer" do
     late = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-12 22:45"), ends_at: t("2026-12-12 23:45"))
-    r = NoShowReport.new(lesson: late)
-    assert_equal [ t("2026-12-13 00:45"), "12:45 am" ], [ r.answer_by, r.answer_by_words ]
+    r = NoShowReport.new(lesson: late, reported_at: t("2026-12-12 23:00"))
+    assert_equal [ t("2026-12-13 00:45"), "Sun 13 Dec, 12:45 am" ], [ r.answer_by, r.answer_by_words ]
     assert_equal [ t("2026-12-13 00:00"), "midnight" ], [ NoShowReport.new(lesson: lesson).answer_by, NoShowReport.new(lesson: lesson).answer_by_words ]
   end
 
@@ -63,10 +63,11 @@ class NoShowsTest < ActiveSupport::TestCase
 
   test "Lisa takes it back when Daniel comes late, and can report again" do
     report
-    NoShows::TakeBack.new(lesson, now: t("2026-12-12 11:14")).call
+    NoShows::TakeBack.new(lesson, by: users(:lisa), now: t("2026-12-12 11:14")).call
     assert_equal "withdrawn", lesson.reload.no_show_report.status
     assert_equal [ [ daniel, {} ] ], told("no_show_withdrawn")
-    assert_equal("not_waiting", refusal { NoShows::TakeBack.new(lesson, now: t("2026-12-12 11:15")).call })
+    NoShows::TakeBack.new(lesson, by: users(:lisa), now: t("2026-12-12 11:15")).call
+    assert_equal [ 1, t("2026-12-12 11:14") ], [ told("no_show_withdrawn").size, lesson.no_show_report.reload.answered_at ]
     assert_equal("not_waiting", refusal { answer(true) })
 
     again = report(at: "2026-12-12 11:30")
@@ -118,9 +119,37 @@ class NoShowsTest < ActiveSupport::TestCase
     refused = assert_raises(Requests::Refused) { Weather.check_open!(lesson, now: t("2026-12-12 11:20")) }
     assert_equal [ "not_reportable", "Your student reported that you didn't show up. Answer that report first." ], [ refused.code, refused.message ]
     assert_nil CreditRefund.for(lesson, now: t("2026-12-12 12:30"))
+    refused = assert_raises(Requests::Refused) { Waivers::Set.new(coach_profiles(:daniel), lesson, minutes: 60, now: t("2026-12-12 12:30")).call }
+    assert_equal [ "not_waivable", "Your student reported that you didn't show up. Answer that report first." ], [ refused.code, refused.message ]
     answer(false)
     assert Weather::StudentReport.open?(lesson.reload, now: t("2026-12-12 11:20"))
     assert CreditRefund.for(lesson, now: t("2026-12-12 12:30"))
+  end
+
+  # Credit given on top of a report that is then accepted came to more than the lesson: 1 hour from Daniel and 1 hour for the rain.
+  test "while a report of rain waits Daniel can't give credit back either, so the lesson never gives back more than it lasted" do
+    Weather::StudentReport.new(users(:lisa), lesson, stopped_at: nil, now: t("2026-12-12 10:00")).call
+    after = t("2026-12-12 12:30")
+    refused = assert_raises(Requests::Refused) { Waivers::Set.new(coach_profiles(:daniel), lesson, minutes: 60, now: after).call }
+    assert_equal [ "not_waivable", "Your student has already reported the weather. Answer that report instead." ], [ refused.code, refused.message ]
+    Weather::AnswerStudentReport.new(lesson, agree: true, now: after, by: daniel).call
+    assert_equal lesson.duration_minutes, CreditBatch.where(lesson: lesson).sum(:minutes)
+  end
+
+  # Sent in the lesson's last second, and it waited for Daniel's lock while he gave the credit.
+  test "once Daniel gave credit back, a report sent before the end is refused, of rain and of a no-show" do
+    lesson.update!(ends_at: t("2026-12-12 12:00"))
+    Waivers::Set.new(coach_profiles(:daniel), lesson, minutes: 60, now: t("2026-12-12 12:00")).call
+    sent = t("2026-12-12 11:59:59")
+    assert_equal "not_reportable", refusal { Weather::StudentReport.new(users(:lisa), lesson, stopped_at: t("2026-12-12 11:10"), now: sent).call }
+    assert_equal "not_reportable", refusal { NoShows::Report.new(users(:lisa), lesson, now: sent).call }
+    assert_equal 60, CreditBatch.where(lesson: lesson).sum(:minutes)
+  end
+
+  test "once Daniel said no to a report of rain, he can give credit back" do
+    Weather::StudentReport.new(users(:lisa), lesson, stopped_at: nil, now: t("2026-12-12 10:00")).call
+    Weather::AnswerStudentReport.new(lesson, agree: false, now: t("2026-12-12 12:30"), by: daniel).call
+    assert CreditRefund.for(lesson.reload, now: t("2026-12-12 12:31"))
   end
 
   test "not while weather waits or stopped the lesson, but yes after Daniel said no to weather" do
