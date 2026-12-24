@@ -660,6 +660,26 @@ module Disagreements
         CardRefundsJob.perform_now
         assert_equal [ "sent", 2 ], [ refund.status, fake.refunds.size ]
         assert_raises(Admin::Refused) { Payments::SendRefund.again!(refund, by: staff) }
+        assert_empty Notification.where(kind: "refund_sent"), "it can still fail, so nobody reads yet that it went back"
+
+        fake.refund_becomes(refund.airwallex_id, "SETTLED")
+        2.times { CardRefundsJob.perform_now }
+        assert_equal "done", refund.status
+        assert_equal [ [ sarah, "Refund sent", "Your lesson on Tue 15 Dec, 10:00 am: S$80 was sent back to your card after all. It can take a few days to show." ] ],
+                     Notification.where(kind: "refund_sent").map { [ _1.user, _1.title, _1.body ] }
+      end
+    end
+
+    test "a refund that went back at once has no notice of its own" do
+      with_payments do |fake|
+        teach
+        disagree
+        decide("refunded-60")
+        CardRefundsJob.perform_now
+        fake.refund_becomes(refund.airwallex_id, "SETTLED")
+        CardRefundsJob.perform_now
+        assert_equal "done", refund.status
+        assert_empty Notification.where(kind: "refund_sent"), "the decision said that it goes back"
       end
     end
 

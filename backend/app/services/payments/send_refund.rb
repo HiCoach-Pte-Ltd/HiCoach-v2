@@ -90,6 +90,7 @@ module Payments
         # One that waits because money went back by hand: the student has money on their card already, so this would only
         # worry them. Staff look at it.
         tell_payer if @refund.failed? && !@refund.back_by_hand?
+        tell_sent if @refund.done?
       end
       ::Packages::PayBack.follow_up(@refund)
       @refund
@@ -116,8 +117,16 @@ module Payments
       tell_once(coach, "student_refund_failed", amount_cents: @refund.amount_cents) if coach && !Identity::Access.refused?(coach)
     end
 
+    # Who read that it couldn't be sent hears that it went back after all, once it can't fail any more ("done").
+    def tell_sent
+      payer = @refund.lesson&.payer || @refund.paid.payer
+      tell_once(payer, "refund_sent", amount_cents: @refund.amount_cents) if !@refund.class_month && told?(payer, "refund_failed")
+    end
+
+    def told?(user, kind) = Notification.where(user: user, kind: kind).exists?([ "data->>'refund_id' = ?", @refund.id ])
+
     def tell_once(user, kind, **data)
-      return if Notification.where(user: user, kind: kind).exists?([ "data->>'refund_id' = ?", @refund.id ])
+      return if told?(user, kind)
 
       Notify.record(user: user, kind: kind, lesson: @refund.lesson, data: { refund_id: @refund.id, **data })
     end
