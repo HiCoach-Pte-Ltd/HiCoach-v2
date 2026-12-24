@@ -67,7 +67,7 @@ module Credits
 
       free = Credits.open_batches(payer_id: lesson.payer_id, coach_profile_id: lesson.coach_profile_id, sport_id: lesson.sport_id, now: now)
                     .reject { _1.lesson_id == lesson.id }.sum(&:left_minutes)
-      [ wanted_minutes(lesson, held: uses.sum(&:minutes)), (uses.reject(&:returned?) + back_with(uses, kept(lesson), now: now)).sum(&:minutes) + free ].min
+      [ wanted_minutes(lesson, held: uses.sum(&:minutes)), uses.reject(&:returned?).sum(&:minutes) + back_with(uses, kept(lesson), now: now).sum(&:last) + free ].min
     end
 
     # Whether the credit the lesson held went back to its batches: cancelled free, or declined. The lesson keeps its
@@ -76,14 +76,13 @@ module Credits
       lesson.status == "declined" || (lesson.status == "cancelled" && !lesson.cancellation&.charged?)
     end
 
-    # The credit past its last day that the lesson was booked with in time and gets back when it is booked again: a
-    # holiday that cancelled it was removed. Not what is no longer in its batch. A dispute at the payer's bank takes no
-    # credit past its last day, so it doesn't matter here: once used, the hour is owed (Packages::Chargeback).
+    # The credit past its last day that the lesson was booked with in time and gets back when it is booked again (a
+    # holiday that cancelled it was removed), as [ [ CreditUse, minutes ] ]: what is left of it, when another lesson took
+    # part while it was free. A dispute at the payer's bank takes no credit past its last day, so it doesn't matter here:
+    # once used, the hour is owed (Packages::Chargeback).
     def self.still_booked(uses, now:)
-      uses.select do |use|
-        batch = use.credit_batch
-        use.returned? && batch.expires_on < Credits.today(now) && batch.left_minutes >= use.minutes
-      end
+      past = uses.select { _1.returned? && _1.credit_batch.expires_on < Credits.today(now) }
+      past.map { [ _1, [ _1.minutes, _1.credit_batch.left_minutes ].min ] }.select { |_, minutes| minutes.positive? }
     end
 
     # The credit the lesson gave when it was cancelled (keep_expired).
@@ -93,9 +92,13 @@ module Credits
     # came back as credit of its own because the coach cancelled another lesson that had it since (keep_expired).
     def self.back_with(uses, kept, now:)
       taken = kept.select { _1.booked_minutes.positive? }.map(&:kept_from_id)
-      still_booked(uses, now: now).group_by { Packages::Kept.purchase_id(_1.credit_batch) }.except(*taken).flat_map do |purchase_id, past|
-        room = past_minutes(past.first.credit_batch, purchase_id, except: kept, now: now)
-        past.select { _1.minutes <= room && (room -= _1.minutes) }
+      still_booked(uses, now: now).group_by { |use, _| Packages::Kept.purchase_id(use.credit_batch) }.except(*taken).flat_map do |purchase_id, past|
+        room = past_minutes(past.first.first.credit_batch, purchase_id, except: kept, now: now)
+        past.filter_map do |use, minutes|
+          part = minutes.clamp(0, [ room, 0 ].max)
+          room -= part
+          [ use, part ] if part.positive?
+        end
       end
     end
 
@@ -228,7 +231,7 @@ module Credits
     # has taken: this one doesn't get that a second time. One that was cancelled too no longer says it was paid with it.
     def take_again
       gave = kept
-      self.class.back_with(uses, gave, now: @now).each { _1.update!(status: "reserved") }
+      self.class.back_with(uses, gave, now: @now).each { |use, minutes| use.update!(status: "reserved", minutes: minutes) }
       gave.reject { _1.booked_minutes.positive? }.each do |batch|
         forget_returned(batch)
         batch.destroy!
@@ -240,8 +243,10 @@ module Credits
       return if uses.empty? && @lesson.reserved_credit_minutes.positive?
 
       # Credit that went back while the lesson was cancelled is reserved afresh, if it is still there.
+      # What it had is read first, as in would_hold: take_again can leave it less, and a promo code can pay the rest of that.
+      had = uses.sum(&:minutes)
       take_again
-      wanted = self.class.wanted_minutes(@lesson, held: uses.sum(&:minutes))
+      wanted = self.class.wanted_minutes(@lesson, held: had)
       uses.select(&:returned?).each(&:destroy!)
       uses.reject!(&:destroyed?)
       held = uses.sum(&:minutes)
