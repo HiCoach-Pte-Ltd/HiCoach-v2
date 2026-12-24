@@ -1,0 +1,42 @@
+<% content_for :title, "Month" %>
+<% unless @approver %>
+  <h1 class="admin-title">Month</h1>
+  <p class="admin-hint">Only staff named to approve payouts can read HiCoach's figures.<%= ask_an_approver %></p>
+<% else %>
+<h1 class="admin-title"><%= @figures.title %></h1>
+<p class="admin-hint">HiCoach's own figures for the month, for the bookkeeper. All of it is by the day the money moved, in
+  Singapore time, from HiCoach's records. Airwallex's statement is the one that counts for its cost.
+  A refund, dispute or payout that HiCoach couldn't count as it moved counts on the next morning, so one from the last day of a month can be in the next month's figures.
+  <% unless @figures.over? %>The month isn't over: this is so far.<% end %></p>
+<p>
+  <% if @earlier %><%= link_to "← #{@earlier.strftime("%B %Y")}", admin_month_path(month: @earlier.strftime("%Y-%m")) %><% end %>
+  <% if @later %><%= link_to "#{@later.strftime("%B %Y")} →", admin_month_path(month: @later.strftime("%Y-%m")) %><% end %>
+</p>
+<% @figures.warnings.each do |line| %>
+  <p class="admin-flash admin-flash-error" role="alert"><%= line %></p>
+<% end %>
+<p><%= link_to "Download the file (CSV)", admin_month_path(format: :csv, month: @figures.month.strftime("%Y-%m")), class: "admin-button admin-button-secondary admin-press" %></p>
+
+<% totals = [ [ "Left for HiCoach", @figures.own_cents ], [ "More or less at Airwallex", @figures.moved_cents ], [ "Held for others in all", @figures.held_cents ] ] %>
+<% @figures.parts.each.with_index do |(part, rows), index| %>
+  <h2 class="admin-subtitle" id="part-<%= index %>"><%= part %></h2>
+  <div class="admin-table-scroll" role="region" tabindex="0" aria-labelledby="part-<%= index %>">
+  <table class="admin-table">
+    <thead><tr><th>Figure</th><th class="admin-actions">S$</th><th>What it is</th></tr></thead>
+    <tbody>
+      <% rows.select(&:shown).each do |row| %>
+        <tr><td><%= row.label %></td><td class="admin-actions"><%= number_with_delimiter(format("%.2f", row.cents / 100.0)) %></td><td class="admin-text"><%= row.note %></td></tr>
+      <% end %>
+      <tr><td><strong><%= totals[index].first %></strong></td><td class="admin-actions"><strong><%= number_with_delimiter(format("%.2f", totals[index].last / 100.0)) %></strong></td><td></td></tr>
+    </tbody>
+  </table>
+  </div>
+<% end %>
+
+<% if @figures.outside_cents.positive? %>
+  <p class="admin-hint">Students also paid HiCoach <%= Copy.money(@figures.outside_cents) %> outside Airwallex, as staff marked it.</p>
+<% end %>
+<% if @figures.right? %>
+  <p class="admin-hint">The three parts agree to the cent.</p>
+<% end %>
+<% end %>

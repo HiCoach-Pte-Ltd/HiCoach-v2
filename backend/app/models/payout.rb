@@ -15,9 +15,14 @@ class Payout < ApplicationRecord
   belongs_to :withdrawal
   belongs_to :staff, class_name: "User"
 
+  # Each time the money left Airwallex or came back, for the month's figures. Airwallex has it when it has an id of its own.
+  after_save { MoneyMove.keep(self) }
+
   scope :open, -> { where(status: OPEN) }
 
   def failed? = status == "failed"
+
+  def keep_money_lines(**) = MoneyMove.follow(self, "paid_out", airwallex_id && !failed? ? amount_cents : 0)
 
   # Failed, and HiCoach never heard of a transfer for it.
   def never_confirmed? = failed? && airwallex_id.nil?
