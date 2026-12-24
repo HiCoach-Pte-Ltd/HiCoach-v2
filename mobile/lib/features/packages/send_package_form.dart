@@ -271,7 +271,6 @@ class _SendPackageFormState extends ConsumerState<SendPackageForm> {
           title: 'Package',
           children: [
             HcRadioList(
-              label: 'Package',
               children: [
                 for (final p in onOffer)
                   HcRadioRow(
@@ -350,7 +349,6 @@ class _SendPackageFormState extends ConsumerState<SendPackageForm> {
       if (listLine != null)
         Text(listLine, style: HiCoachText.caption.copyWith(color: c.grey)),
       HcRadioList(
-        label: 'Student',
         children: [
           if (chosenAbove) _studentRow(chosen, selected: true),
           for (final s in shown) _studentRow(s, selected: _isChosen(s)),

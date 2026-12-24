@@ -1025,7 +1025,10 @@ class _Facts extends StatelessWidget {
                         null
                 ? TextButton(
                     onPressed: onChangeWaiver,
-                    child: const Text('Change'),
+                    child: const Text(
+                      'Change',
+                      semanticsLabel: 'Change credit given back',
+                    ),
                   )
                 : null,
           ),
