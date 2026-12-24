@@ -7,7 +7,7 @@
 # - What such money and the card's rest of the lesson, made longer meanwhile, come to more than it costs.
 # - What was taken for a lesson or a class that is owed for, more than is owed by then (Payments::Sync).
 # - A payment that was only to be held, for a place in a group class; or one for something paid meanwhile (Payments::Sync).
-# - A payment HiCoach charged without hearing back, for a lesson or a place that had nothing to pay by then (Payments::ReleaseHold).
+# - A payment HiCoach charged without hearing back, for a lesson that had nothing to pay by then (Payments::ReleaseHold).
 #
 # why: the reason, as staff read it. Nothing here moves money: settled_at says staff have dealt with it.
 class LeftOverPayment < ApplicationRecord

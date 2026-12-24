@@ -54,7 +54,7 @@ module Payments
       @payment.with_lock do
         next unless CardPayment::OPEN_STATUSES.include?(@payment.status)
 
-        why = @payment.asked_for? ? LeftOverPayment::ASKED_FOR : LeftOverPayment::ONLY_HELD
+        why = @payment.lesson_id ? LeftOverPayment::ASKED_FOR : LeftOverPayment::ONLY_HELD
         LeftOverPayment.record(@payment, @payment.charged_cents || intent.amount_cents, why)
         @payment.left_to_staff!(now: @now)
         Rails.logger.error("Payment #{@payment.id}: Airwallex took money for a lesson or a place in a class that has nothing to pay: staff must look at it.")
