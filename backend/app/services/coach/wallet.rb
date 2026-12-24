@@ -110,6 +110,21 @@ module Coach
       }
     end
 
+    # Where a withdrawal stands, for the coach.
+    def standing(withdrawal)
+      case withdrawal.status
+      when "paid" then "Paid on #{Copy.day(withdrawal.paid_on)}"
+      when "sending" then "On its way to your bank"
+      when "failed"
+        new_account?(withdrawal) ? "Couldn't be paid. HiCoach will send it again, to your new bank account" : BANK_FAILED
+      else
+        if withdrawal.held? then "On hold while HiCoach checks it"
+        elsif withdrawal.paid_on < @now.to_date then "Waiting for HiCoach's approval"
+        else "To be paid on #{Copy.day(withdrawal.paid_on)}"
+        end
+      end
+    end
+
     private
 
     # Why a lesson they taught lately isn't here: only package credit pays the coach (Credits::Settle).
@@ -244,21 +259,6 @@ module Coach
       end
     end
 
-    # Where a withdrawal stands, for the coach.
-    def standing(withdrawal)
-      case withdrawal.status
-      when "paid" then "Paid on #{Copy.day(withdrawal.paid_on)}"
-      when "sending" then "On its way to your bank"
-      when "failed"
-        new_account?(withdrawal) ? "Couldn't be paid. HiCoach will send it again, to your new bank account" : BANK_FAILED
-      else
-        if withdrawal.held? then "On hold while HiCoach checks it"
-        elsif withdrawal.paid_on < @now.to_date then "Waiting for HiCoach's approval"
-        else "To be paid on #{Copy.day(withdrawal.paid_on)}"
-        end
-      end
-    end
-
     # ", less S$80 for a payment a student gets back" for a withdrawal a chargeback or a refund came off.
     def reduced(withdrawal)
       ", less #{Copy.money(withdrawal.reduced_cents)} for #{withdrawal.reduced_for}" if withdrawal.reduced_cents.positive?
@@ -343,6 +343,7 @@ module Coach
       when "chargeback_returned" then name ? "Disputed payment returned, #{name}" : "Disputed payment returned"
       # It comes off with the decision, before the refund is sent, and also when that fails.
       when "refund" then name ? "HiCoach's decision, #{name}" : "HiCoach's decision"
+      when "refund_made_up" then name ? "Paid by HiCoach, too much was given back, #{name}" : "Paid by HiCoach, too much was given back"
       when "promo_code" then [ "HiCoach paid for #{earning.promo_code&.code || 'a promo code'}", name ].compact.join(", ")
       when "promo_code_returned" then [ "Taken back for #{earning.lesson&.promo_code&.code || 'a promo code'}, credit paid the lesson", name ].compact.join(", ")
       when "package_credit_expired" then buyer(earning, "#{earning.package_purchase&.package? == false ? 'Credit' : 'Package credit'} that expired unused")

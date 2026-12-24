@@ -15,6 +15,7 @@ module Admin
       "lesson_charge" => "Coach's earning", "cancellation_charge" => "Coach's earning for the late cancellation",
       "package_credit_used" => "Coach's earning from the package", "class_charge" => "Coach's earning",
       "class_month" => "Coach's earning from the month's payment", "refund" => "Off the coach after HiCoach's decision",
+      "refund_made_up" => "Paid to the coach by HiCoach: too much went back",
       "chargeback" => "Taken from the coach for a disputed payment", "chargeback_returned" => "Returned to the coach after a dispute",
       "promo_code" => "Paid to the coach by HiCoach for its promo code",
       "promo_code_returned" => "Taken back from the coach for the promo code: credit paid the lesson"

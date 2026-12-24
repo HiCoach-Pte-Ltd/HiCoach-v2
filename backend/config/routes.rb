@@ -529,6 +529,7 @@ Rails.application.routes.draw do
       resources :disagreements, only: :index do
         member do
           post :decide
+          post :make_up
           post :refund_again
         end
         get "files/:file_id", on: :collection, action: :file, as: :file
