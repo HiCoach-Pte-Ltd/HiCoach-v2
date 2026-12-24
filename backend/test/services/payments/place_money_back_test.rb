@@ -29,6 +29,14 @@ class PaymentsPlaceMoneyBackTest < ActiveSupport::TestCase
 
   def leave = GroupClasses::Leave.new(@class, sarah, learner_id: @place.learner_id, scope: "this_class", now: Time.current).then { _1.notice(_1.call) }
 
+  # Below the page's own sentence, on hicoach.app and in the app.
+  def said_on_page(user = sarah)
+    line = GroupClasses::Page.new(GroupClass.find(@class.id), user, now: Time.current).money_back_line
+    lines = Student::App::ClassScreen.new(GroupClass.find(@class.id), user, now: Time.current).call.fetch(:lines)
+    assert_equal line ? 1 : 0, lines.join(" ").scan("already taken from your card").size
+    line
+  end
+
   def jobs
     ClassPaymentsJob.perform_now
     CardRefundsJob.perform_now
@@ -49,13 +57,20 @@ class PaymentsPlaceMoneyBackTest < ActiveSupport::TestCase
     payment = taken
     jobs
     assert_empty sent_back, "the place is still hers"
-    assert_equal "The place is cancelled. Daniel has been told. The S$60 already taken from your card goes back to it.", leave
+    assert_equal "The place is cancelled. Daniel has been told.", leave, "the page under it says the rest"
+    assert_equal "The S$60 already taken from your card goes back to it.", said_on_page
     assert_equal "The S$60 already taken from your card goes back to it", Student::PaymentLine.new(GroupClassPlace.find(@place.id), sarah).call
     spent = -> { Admin::Students::Page.new(User.find(sarah.id), now: Time.current).spent_cents }
     before = spent.call
     assert_all_back(payment)
     assert_equal "S$60 charged to your card, S$60 is going back", Student::PaymentLine.new(@place.reload, sarah).call
     assert_equal before, spent.call, "it was never spent"
+    @bank.refund_becomes(CardRefund.last.airwallex_id, "SETTLED")
+    CardRefundsJob.perform_now
+    assert_equal "The S$60 already taken from your card went back to it.", said_on_page
+    travel_to t("2026-12-17 08:00")
+    assert_equal "The S$60 already taken from your card went back to it.", said_on_page, "after the class too"
+    assert_nil said_on_page(users(:marcus))
     assert_includes Admin::ClassPlaceMoney.new(GroupClassPlace.find(@place.id)).lines.map(&:label), "Left over, goes back to the card"
   end
 
@@ -73,6 +88,25 @@ class PaymentsPlaceMoneyBackTest < ActiveSupport::TestCase
     GroupClasses::Cancel.new(daniel, @class, reason: "other", scope: "this_class", now: Time.current, note: "Court closed").call
     assert_match(/Nobody is charged\..*The S\$60 already taken from your card goes back to it\.\z/, GroupClasses::Page.new(@class.reload, sarah, now: Time.current).intro)
     assert_all_back(payment)
+  end
+
+  test "she gives it up and then the coach cancels the class: the page still says it, once" do
+    taken
+    leave
+    GroupClasses::Cancel.new(daniel, @class, reason: "other", scope: "this_class", now: Time.current, note: "Court closed").call
+    page = GroupClasses::Page.new(@class.reload, sarah, now: Time.current)
+    assert_includes page.intro, "The S$60 already taken from your card goes back to it."
+    assert_nil page.money_back_line
+  end
+
+  test "the refund didn't go through and staff settled it another way: nothing more is promised" do
+    taken
+    leave
+    jobs
+    CardRefund.last.update!(status: "failed", failure_reason: "refused")
+    assert_equal "The S$60 already taken from your card goes back to it.", said_on_page, "staff send it again"
+    CardRefund.last.update!(settled_at: Time.current, settled_by: users(:marcus), settled_note: "Paid by PayNow")
+    assert_nil said_on_page
   end
 
   test "the place is given up because it has no hold: it goes back, and the email doesn't say that nothing was charged" do

@@ -105,7 +105,7 @@ module GroupClasses
         started: [ "It's too late to join this one.", ("Ask #{coach_first_name} if another class is coming up." unless @user&.id == @coach.user_id) ].compact.join(" "),
         taken: "Someone booked this time with #{coach_first_name} before anyone joined the class. Ask " \
                "#{coach_first_name} for a new class, or pick a time on their booking page.",
-        cancelled: [ cancelled_intro, (Payments::PlaceMoneyBack.line(my_places, @user) if state == :cancelled && @user) ].compact.join(" ")
+        cancelled: [ cancelled_intro, (Payments::PlaceMoneyBack.line(my_places + given_up, @user) if state == :cancelled && @user) ].compact.join(" ")
       }[state]
     end
 
@@ -199,6 +199,10 @@ module GroupClasses
         @group_class.to_come?(@now) ? "#{line} If someone else takes it, #{pays} nothing." : line
       end
     end
+
+    # Money taken early for a place this account gave up: "The S$80 already taken from your card goes back to it." Once
+    # the class is cancelled, intro says it.
+    def money_back_line = (Payments::PlaceMoneyBack.line(given_up, @user) if @user && state != :cancelled)
 
     # What weather stopping the class partway means for this account's places, or nil. Not for one the coach didn't
     # show up for: nothing is paid for it.
@@ -986,6 +990,8 @@ module GroupClasses
 
       @my_places ||= @reads.places(@group_class).sort_by { [ _1.learner.user_id == @user.id ? 0 : 1, _1.learner.name ] }
     end
+
+    def given_up = GroupClassPlace.where(group_class: @group_class, payer: @user, status: "cancelled").to_a
 
     # The account's members of a weekly class, its own first: they have a place every week, whether
     # or not they are in this week's class.
