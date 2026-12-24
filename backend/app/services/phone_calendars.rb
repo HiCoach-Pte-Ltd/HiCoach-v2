@@ -125,9 +125,11 @@ module PhoneCalendars
   # Tells each person whose iPhone's connection goes with these sign-ins, once (calendar_access_lost, as when Google stops
   # HiCoach's access): the times they're busy no longer count, and nothing else would say so.
   def self.tell_ended(sign_ins)
-    CalendarConnection.iphone.where(allowlisted_jwt_id: sign_ins.select(:id)).includes(user: :coach_profile).find_each do |connection|
-      Notify.record(user: connection.user, kind: "calendar_access_lost", data: { to_coach: connection.user.coach_profile.present?, iphone: true })
-    end
+    CalendarConnection.iphone.where(allowlisted_jwt_id: sign_ins.select(:id)).includes(user: :coach_profile).find_each { tell_off(_1.user) }
+  end
+
+  def self.tell_off(user)
+    Notify.record(user: user, kind: "calendar_access_lost", data: { to_coach: user.coach_profile.present?, iphone: true })
   end
 
   # Every morning (config/recurring.yml): tells a coach once when their iPhone last sent its busy times 3 days ago or more,

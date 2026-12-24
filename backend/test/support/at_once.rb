@@ -43,7 +43,7 @@ module AtOnce
     on_its_own_connection do
       yield
       @answers << :done
-    rescue Requests::Refused, Admin::Refused => e
+    rescue Requests::Refused, Admin::Refused, Family::NotTheirs => e
       @answers << e.message
     end
   end
