@@ -769,6 +769,34 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_includes page.intro, "The S$160 already taken from your card came back as 1 h of credit for booked or new lessons with Daniel, and HiCoach is asked to settle the other S$80."
   end
 
+  test "made shorter, cancelled and booked again: the lesson has its money back, and staff have nothing left to settle until it is over" do
+    lesson(minutes: 120)
+    taken_after(minutes: 60)
+    cancel
+    assert_left_over 8000, LeftOverPayment::CHANGED
+    book_again
+    assert_equal 0, LeftOverPayment.count
+    finish
+    assert_equal [ [ "lesson_charge", expected(8000) ] ], earnings
+    assert_left_over 8000, LeftOverPayment::CHANGED
+  end
+
+  test "charged from two places at once, the money taken early pays the coach once" do
+    payment = taken
+    travel_to lesson.ends_at + 5.minutes
+    other = Lesson.find(lesson.id)
+    charge = Payments::Charge.new(lesson, now: Time.current)
+    first = true
+    charge.define_singleton_method(:keep) do |early|
+      Payments::Charge.new(other, now: Time.current).call if first
+      first = false
+      super(early)
+    end
+    charge.call
+    assert_equal "charged", payment.reload.status
+    assert_equal [ [ "lesson_charge", expected(8000) ] ], earnings
+  end
+
   test "made longer while her bank's screen was open: as a hold that no longer covers it, the money is let go, pays its part as credit, and the card is held for the rest" do
     payment = taken_after(minutes: 120)
     assert_equal [ "credited", 60 ], [ payment.reload.status, lesson.reserved_credit_minutes ]
@@ -1333,6 +1361,56 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     taken
     charge_after_all(says: "S$160")
     assert_equal [ [ 16_000, 2 * expected(8000) ], [], 0 ], [ paid_and_earned, @bank.captured, CreditBatch.where(payer: sarah).sum(&:left_minutes) ]
+  end
+
+  def account_off = Admin::AccountSwitches.off(sarah, reason: "Asked to be shut out", by: users(:nina), now: Time.current)
+  def not_charged = SwitchedOff.not_charged(sarah, now: Time.current).map { _1[:cents] }
+
+  # Daniel doesn't show up, and later her account is switched off. The block is what comes in between.
+  def no_show_then_account_off
+    travel_to lesson.starts_at + 30.minutes
+    NoShows::Report.new(sarah, lesson, now: Time.current).call
+    NoShows::Answer.new(lesson.reload, agree: true, now: Time.current).call
+    jobs
+    yield if block_given?
+    account_off
+    travel_to lesson.ends_at + 2.days
+  end
+
+  def after_all = Disagreements::ChargeAfterAll.new(Lesson.find(lesson.id), now: Time.current)
+
+  test "her account is off when staff charge it after all: the money taken early pays, so nothing waits and HiCoach needn't pay Daniel" do
+    taken
+    no_show_then_account_off
+    assert_equal [ "Charge it after all: S$80, from Sarah's credit first, then the card", nil ], [ after_all.label, after_all.note ]
+    CoachLock.with(daniel) { after_all.call }
+    assert_equal [ nil, [], "confirmed" ], [ after_all.not_charged_line, not_charged, lesson.reload.status ]
+    jobs
+    assert_equal [ [ 8000, expected(8000) ], "completed" ], [ paid_and_earned, lesson.reload.status ]
+    assert_nothing_more_asked
+  end
+
+  test "her account is off and the money taken early pays only half: staff read that the other S$40 waits" do
+    half_by_credit
+    no_show_then_account_off do
+      other = create_confirmed(learner: :sarah_koh, starts_at: lesson.starts_at + 1.day, ends_at: lesson.starts_at + 1.day + 30.minutes)
+      travel_to other.ends_at + 5.minutes
+      jobs
+    end
+    assert_match "so S$40 can't be charged now", after_all.note
+    CoachLock.with(daniel) { after_all.call }
+    jobs
+    assert_match "S$40 isn't charged, because Sarah's account is switched off. HiCoach can pay Daniel", after_all.not_charged_line
+    assert_equal [ [ 4000 ], "confirmed" ], [ not_charged, lesson.reload.status ]
+  end
+
+  test "taught, and her account switched off before the money pays for it: it isn't listed as not charged" do
+    taken
+    travel_to lesson.ends_at + 1.minute
+    account_off
+    assert_empty not_charged
+    jobs
+    assert_equal [ 8000, expected(8000) ], paid_and_earned
   end
 
   # Half of S$80 an hour with the code. Her 30 min of credit end on the day of the lesson, a day before HiCoach decides.
