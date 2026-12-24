@@ -290,7 +290,7 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
      lesson.
   2. P4 (privacy): a sentence about crash reports in the privacy policy, before they are switched on.
   3. Answered: yes. P20: may Lisa remove a parent that Tom added, once she has removed Tom? Recommended: yes.
-  4. Answered: yes. P21: should the admin panel's searches stay out of the web address? Recommended: yes.
+  4. P21: should the admin panel's searches stay out of the web address? Recommended: yes.
   5. Answered: yes. P22: should only someone who approves payouts be able to switch off another? Recommended: yes.
   6. P23: may people change their own name? Recommended: yes.
   7. Answered: yes. P24 (legal): the app's terms sentence on hicoach.app's sign-in box too? Recommended: yes.

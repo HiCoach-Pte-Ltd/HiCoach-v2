@@ -135,7 +135,6 @@ module Admin
       render :index, status: :unprocessable_entity
     end
 
-
     # A list opened in full comes this many rows at a time: ?page=2 is the next ones (AdminListsHelper#page_links).
     # Its order must end in the id, so that no row is on two pages.
     ROWS_A_PAGE = 100
