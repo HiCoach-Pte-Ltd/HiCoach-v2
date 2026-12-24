@@ -15,10 +15,17 @@ module Payments
         Lesson.where(status: "completed", starts_at: during).or(Lesson.where(status: "cancelled", id: late.select(:lesson_id)))
               .where.not(payer_id: nil).where.missing(:unpaid_charge)
               .where.not(id: CardPayment.for_lessons.where(status: "charged").select(:lesson_id))
-              .where.not(id: Charge.cancellations_owed.select(:id))
+              .where.not(id: Charge.cancellations_owed.select(:id)).where.not(id: over_in_old_app.select(:id))
               .includes(:payer, :cancellation).select { nobody_pays?(_1, now) }
       end.uniq
     end
+
+    # Those that came from the old app when they were over already: they were that app's to be paid for.
+    def self.over_in_old_app
+      moved = V1Import.where(v2_table: "lessons").where("v1_imports.v2_id = lessons.id")
+      Lesson.left_outer_joins(:cancellation).where(moved.where("v1_imports.created_at > COALESCE(cancellations.cancelled_at, lessons.starts_at)").arel.exists)
+    end
+    private_class_method :over_in_old_app
 
     # Not one paid by credit, or a payer who was never set up to pay by card: the jobs leave those alone at any time.
     def self.nobody_pays?(lesson, now)

@@ -114,6 +114,8 @@ class MoneyWatchJobTest < ActiveSupport::TestCase
       Lessons::CancelByStudent.new(sarah, called_off, scope: "this_lesson", now: Time.current).call
       travel_to t("2026-12-15 16:00")
       pause.update!(ended_at: Time.current)
+      over = create_confirmed(learner: :sarah_koh, status: "completed", starts_at: t("2026-12-15 08:00"), ends_at: t("2026-12-15 09:00"))
+      V1Import.create!(v1_table: "bookings", v1_id: SecureRandom.uuid, v2_table: "lessons", v2_id: over.id)
       [ CardHoldsJob, CardChargesJob ].each(&:perform_now)
       assert_equal %w[completed completed cancelled], [ taught, by_credit, called_off ].map { _1.reload.status }
 
