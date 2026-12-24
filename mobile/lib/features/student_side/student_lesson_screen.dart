@@ -396,7 +396,7 @@ const _decline = 'decline';
 /// A button's words, with the spinner while it is the one that was pressed.
 Widget _words(String label, {required bool sending}) => sending
     ? StudentSending(label: label)
-    : Text(label, textAlign: TextAlign.center);
+    : HcWholeWords(label, textAlign: TextAlign.center);
 
 /// What the API said about the change just made (also the rate screen's).
 class StudentNotice extends StatelessWidget {
@@ -694,6 +694,10 @@ class _Alert extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final button = this.button;
+    final label = HcWholeWords(
+      button?.label ?? '',
+      textAlign: TextAlign.center,
+    );
     return Semantics(
       container: true,
       explicitChildNodes: true,
@@ -711,14 +715,11 @@ class _Alert extends StatelessWidget {
             Text(text, style: HiCoachText.label.copyWith(color: c.amberDeep)),
             if (button != null)
               primary
-                  ? FilledButton(
-                      onPressed: () => onTap(button),
-                      child: Text(button.label, textAlign: TextAlign.center),
-                    )
+                  ? FilledButton(onPressed: () => onTap(button), child: label)
                   : OutlinedButton(
                       onPressed: () => onTap(button),
                       style: OutlinedButton.styleFrom(backgroundColor: c.paper),
-                      child: Text(button.label, textAlign: TextAlign.center),
+                      child: label,
                     ),
           ],
         ),

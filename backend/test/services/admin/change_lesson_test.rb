@@ -230,6 +230,22 @@ class AdminChangeLessonTest < ActiveSupport::TestCase
     end
   end
 
+  test "with no card saved, another length says that a card is missing, not that it is charged" do
+    said = -> { Push::Words.for(Notification.where(lesson: one_off, user: lisa).order(:created_at).last).body }
+    none = "You have no card saved: add one in Account, Your card."
+    with_payments do
+      change(one_off, minutes: 90)
+      assert_equal "HiCoach changed Chloe's lesson on Wed 16 Dec, 10:00 am: it is now 1 h 30 min long. S$120 is to be paid by card. #{none}", said.()
+
+      travel_to(t(NOW)) { give_credit(lisa, 60) }
+      change(one_off, minutes: 120)
+      assert_includes said.(), "Your 1 h of credit pays for part of it, and S$80 is to be paid by card. #{none}"
+
+      change(one_off, minutes: 60)
+      assert_equal "Your 1 h of credit pays for it.", said.().split("long. ").last
+    end
+  end
+
   test "a new place, or a change that is refused, leaves a waiting request as it is" do
     request = ask(one_off, "2026-12-17 10:00")
     with_places { change(one_off, place_ticket: Places::Ticket.for(Places.suggest("kallang tennis").first), place_session: "typing-1") }

@@ -25,6 +25,9 @@ module Identity
       "Chat messages are deleted 2 years after they were sent.",
       "Reports and blocks in your chats are deleted 2 years after your account closes."
     ].freeze
+    # What the person can and can't do afterwards.
+    AFTER = [ "You are signed out on every phone and browser. This account can't be opened again.",
+              "To come back later, sign in with Google or Apple and the same email: you start a new account with nothing in it." ].freeze
     # The page at hicoach.app/account/close before anyone has signed in (Recommended: Claude's choice, 24 Dec 2026):
     # the screen's own sentences (does), a coach's where theirs says more, and nothing docs/data-retention.md doesn't.
     SIGNED_OUT = {
@@ -37,7 +40,7 @@ module Identity
       does: { title: "What closing does",
               lines: [ "Your photo, showcase video, password and calendar connection are deleted at once.",
                        "Your saved card is removed. The records of your payments stay.",
-                       "You are signed out on every phone and browser, and can't sign in again." ] },
+                       *AFTER ] },
       kept: { title: "What HiCoach keeps", lines: KEPT }
     }.freeze
 
@@ -118,6 +121,12 @@ module Identity
     # now or something has become outstanding. Returns whether it closed.
     def close_inactive! = shut { !Access.refused?(@user) && Inactive.told?(@user) && clear? }
 
+    # Closes an account staff switched off long ago (Inactive), unless it was switched on again meanwhile. Money in a
+    # coach's wallet leaves it alone, as the retention policy says: closing would pay it out.
+    def close_switched_off!
+      shut { @user.switched_off_at.present? && !Access.closed?(@user) && clear? && !(@coach && ::Coach::Wallet.available_cents(@coach, @now).positive?) }
+    end
+
     def clear? = outstanding.none?
 
     # What closing deletes outside the database (docs/data-retention.md, "Closed accounts", point 1),
@@ -138,10 +147,10 @@ module Identity
 
     # Shuts the login and closes what is left on it, if the block says yes. Returns whether it did.
     def shut
-      # A coach's lock: a booking, a package bought or a charge that is going through with them is
-      # either seen here as outstanding, or finds the account closed. The same for a coach's answer to what
-      # a student asked for (locked). A student has no lock of their own: what they book in this very
-      # second is closed free by SwitchedOff's sweep.
+      # The coaches' locks: a booking, a package bought, credit given back or a charge that is going through with one
+      # of them is either seen here as outstanding, or finds the account closed (locked). A student has no lock of
+      # their own: what they book in this very second with a coach they had nothing with is closed free by
+      # SwitchedOff's sweep.
       closed = locked do
         @user.lock!("FOR NO KEY UPDATE")
         # As it is now (the lock read the user again, and the profile with it): a photo changed
@@ -175,8 +184,8 @@ module Identity
       spoken = sides.select { student? || _1.is_a?(Coach::CloseAccount) }
       [ *spoken.flat_map(&:does),
         deleted_line(spoken),
-        "You are signed out on every phone and browser, and can't sign in again.",
-        ("You are on HiCoach's staff list: you can't open the admin panel any more either." if StaffMember.active_user?(@user)) ].compact
+        *AFTER,
+        ("You are on HiCoach's staff list: signing in to the admin panel starts a new account too." if StaffMember.active_user?(@user)) ].compact
     end
 
     # Only what the login has: somebody who signs in with Google or Apple has no password. Nil with nothing to name.
@@ -203,14 +212,23 @@ module Identity
       sides.flat_map { |side| side.outstanding.map { _1.with(where: "#{side.class::SCREENS}: #{_1.where}") } }
     end
 
-    # Under the lock of the coach they are, and of each coach they still have a request or link with: an Accept that
-    # is going through is seen as a lesson to come, and one after it is refused, so the coach reads one true answer.
-    # Always in the order of their ids, so two closings can't wait for each other.
-    def locked(&block)
-      booked = SwitchedOff::Booked.new(@user.id, now: @now)
-      asked = [ booked.lessons, booked.series ].flat_map { _1.where(status: SwitchedOff::Booked::WAITING).distinct.pluck(:coach_profile_id) }
-      CoachProfile.where(id: [ @coach&.id, *asked ].compact).order(id: :desc)
-                  .reduce(-> { ActiveRecord::Base.transaction(&block) }) { |inner, coach| -> { CoachLock.with(coach, &inner) } }.call
+    # Under the lock of the coach they are, and of every coach they have booked, bought from or paid by card (for a lesson
+    # link they never confirmed, too), or whose lessons their own learner takes. What is outstanding is read one thing
+    # at a time, and what gives credit or makes a charge is done under its coach's lock: it is either seen here, or finds
+    # the account closed. So an hour of credit or an unpaid lesson can't come between two of the readings. Always in the
+    # order of their ids, so two closings can't wait for each other.
+    def locked
+      own = Learner.where(user_id: @user.id).select(:id)
+      booked, weekly, places = [ Lesson, RecurringSeries, GroupClassPlace ].map { _1.where(payer_id: @user.id).or(_1.where(learner_id: own)) }
+      bought, credit = [ PackagePurchase, CreditBatch ].map { _1.where(payer_id: @user.id) }
+      classes = GroupClass.where(id: places.select(:group_class_id))
+      paid = Lesson.where(id: CardPayment.where(payer_id: @user.id).select(:lesson_id))
+      ids = [ booked, weekly, classes, bought, credit, paid ].flat_map { _1.distinct.pluck(:coach_profile_id) }
+      ActiveRecord::Base.transaction do
+        # Transaction-level locks: each is held until the closing is saved.
+        CoachProfile.where(id: [ @coach&.id, *ids ]).order(:id).each { |coach| CoachLock.with(coach) { coach } }
+        yield
+      end
     end
 
     def refuse(code, message) = raise(::Requests::Refused.new(code, message))

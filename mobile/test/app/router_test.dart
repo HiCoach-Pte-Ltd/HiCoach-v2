@@ -2,11 +2,11 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/widgets.dart' show RouteInformation, Size, SizedBox;
-import 'package:flutter/services.dart' show SystemChannels;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/auth/session_controller.dart';
 
+import '../support/browser_history.dart';
 import '../support/fake_api.dart';
 
 ResponseBody _meAs(RequestOptions o, List<String> sides) =>
@@ -50,29 +50,6 @@ void main() {
       );
     }
   });
-
-  // What the browser is told of each move: the address, and whether it takes
-  // the place of the entry before it.
-  List<(String, bool)> browserHistory(WidgetTester t) {
-    final told = <(String, bool)>[];
-    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      SystemChannels.navigation,
-      (call) async {
-        if (call.method == 'routeInformationUpdated') {
-          final args = call.arguments as Map<Object?, Object?>;
-          told.add((args['uri']! as String, args['replace']! as bool));
-        }
-        return null;
-      },
-    );
-    addTearDown(
-      () => t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        SystemChannels.navigation,
-        null,
-      ),
-    );
-    return told;
-  }
 
   testWidgets(
     "a refresh adds nothing to the browser's history, so Back goes to "

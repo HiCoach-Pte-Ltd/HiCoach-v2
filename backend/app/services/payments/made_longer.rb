@@ -6,7 +6,7 @@ module Payments
   # - Made longer before the time its hold is needed by (PlaceHold.deadline): held like any lesson. With no card saved
   #   the payer is asked for one (CardGrace.add_by), and without one the lesson is cancelled at that time.
   # - Made longer after it (late?): never cancelled for that. It is taught, and what isn't paid is owed (CardGrace.paid_at_once?).
-  #   Recommended: Claude's choice, 24 Dec 2026, until Joshua answers M179.
+  #   Decided, Joshua, M179.
   module MadeLonger
     # The changes that did it to a lesson. "This and later lessons" is kept on its first week only, and counts for each
     # week after it, made by then or not, also when credit still paid for that first week.

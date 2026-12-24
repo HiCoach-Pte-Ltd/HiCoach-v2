@@ -1,7 +1,7 @@
 <% user = @coach.user %>
 <% points = @coach.penalty_points_now(@now) %>
 <% content_for :title, user.name %>
-<p class="admin-back"><%= link_to "← Coaches", admin_coaches_path(list_as_left("coaches")) %></p>
+<p class="admin-back"><%= link_to "← Coaches", admin_coaches_path(as_left: 1) %></p>
 <h1 class="admin-title"><%= user.name %>
   <% if @coach.removed_at %><span class="admin-pill admin-pill-danger">Removed</span>
   <% elsif Identity::Access.closed?(user) %><span class="admin-pill admin-pill-danger">Closed</span>
@@ -13,15 +13,17 @@
 <p class="admin-hint"><%= user.email %><% if user.whatsapp_number %> · <%= user.whatsapp_number %><% end %> ·
   <%# The address is hicoach.app plus the coach's checked name (CoachProfile::SLUG_FORMAT). A shut account's page is shut too. %>
   <% unless Identity::Access.refused?(user) %><a href="<%= WebAddress.url(@coach.slug) %>" target="_blank" rel="noopener">Booking page</a> ·<% end %>
-  <%= link_to "Their lessons", admin_lessons_path(q: user.email) %> ·
-  <%= link_to "Their chats", admin_chats_path(view: "all", q: user.email) %> ·
+  <%= link_to "Their lessons", admin_lessons_path(person: user.id) %> ·
+  <%= link_to "Their chats", admin_chats_path(view: "all", person: user.id) %> ·
   <% if (ways = Admin::SignIns.ways_line(user)) %><%= ways %> · <% end %>Joined <%= sg_time(@coach.created_at) %></p>
+<%= render "admin/shared/shared_whatsapp", user: user %>
 <% if (unanswered = Admin::SignIns.unanswered_line(user)) %><p class="admin-hint"><%= unanswered %></p><% end %>
 <% bank_account = @coach.bank_accounts.current.first %>
 <p class="admin-hint">Payouts go to: <%= bank_account ? "#{bank_account.line} (added #{sg_time(bank_account.created_at)})" : "no bank account yet" %>.
   The account number is with Airwallex only.</p>
 
 <%= render "admin/shared/account_switch", user: user %>
+<%= render "admin/shared/name", user: user %>
 <%# A coach who closed their own account had no credit outstanding: there is nobody to remove, unless
     credit has reached a student since (Admin::CoachRemovals.nobody_to_remove?). %>
 <%= render "removal", coach: @coach, now: @now unless Admin::CoachRemovals.nobody_to_remove?(@coach, now: @now) %>
@@ -77,6 +79,14 @@
   <% end %>
   <p class="admin-hint">Why one failed or is held back, and the buttons for it, are on <%= link_to "Payouts", admin_payouts_path %>.</p>
 </section>
+
+<% if @coach.bio.present? %>
+  <section class="admin-card" id="about">
+    <h2 class="admin-subtitle">About</h2>
+    <p class="admin-text"><%= @coach.bio %></p>
+    <p class="admin-hint">Anyone who opens the booking page reads this. The coach changes it in the coach app.</p>
+  </section>
+<% end %>
 
 <section class="admin-card" id="badge">
   <h2 class="admin-subtitle">Badge</h2>
@@ -296,3 +306,5 @@
 <%= render "admin/shared/phone_notices", user: user %>
 
 <%= render "admin/shared/sign_ins", user: user %>
+
+<%= render "admin/shared/data_copy", user: user %>

@@ -55,22 +55,32 @@ module Coach
         cents = note == :dispute_returned ? returned.amount_cents : dispute.taken_cents
         return Money.new(state: :charged, cents: charged.charged_cents, note: note, note_cents: cents)
       end
-      # Taken before the lesson, where it was only to be held (Payments::TakenEarly).
-      if charged.taken_early_at && charged.card_refunds.none?
+      # Taken before the lesson, where it was only to be held (Payments::TakenEarly), or more than was owed after it. What
+      # paid for nothing is named until staff have settled it.
+      if charged.card_refunds.none? && (charged.taken_early_at || charged.left_over_payment)
+        over = charged.left_over_payment
         note = if charged.held? then :taken_early
-        elsif Credits::Settle.gone_back?(@lesson) then charged.left_over_payment ? :taken_early_part_back : :taken_early_back
+        elsif Credits::Settle.gone_back?(@lesson)
+          if over.nil? then :taken_early_back
+          else over.settled? ? :taken_early_part_back_settled : :taken_early_part_back
+          end
+        elsif over && !over.settled? then charged.taken_early_at ? :taken_early_over : :taken_over
         end
-        return Money.new(state: :charged, cents: charged.charged_cents, note: note, note_cents: charged.left_over_payment&.amount_cents)
+        return Money.new(state: :charged, cents: charged.charged_cents, note: note, note_cents: over&.amount_cents)
       end
 
-      # A lesson has one refund. One that failed hasn't gone back, though it is off the coach's wallet.
+      # A lesson has one refund, or two parts of it (CardRefund#list_again). One that failed hasn't gone back, though it is off
+      # the coach's wallet. What somebody at HiCoach had given back at Airwallex before the decision counts once nothing else is
+      # on its way.
       refunds = charged.card_refunds.to_a
-      note = if refunds.any?(&:settled_by_hand?) then :settled_by_hand
+      cents = refunds.sum(&:amount_cents)
+      note = if refunds.any?(&:settled_by_hand?) && refunds.none? { _1.failed? && !_1.settled_by_hand? } then :settled_by_hand
       elsif refunds.any?(&:back_by_hand?) then :not_back_by_hand
       elsif refunds.any?(&:failed?) then :not_back
-      elsif refunds.any? then refunds.all? { _1.status == "done" } ? :went_back : :going_back
+      elsif refunds.any?(&:under_way?) then :going_back
+      elsif (cents += @lesson.disagreement&.by_hand_cents.to_i).positive? then :went_back
       end
-      Money.new(state: :charged, cents: charged.charged_cents, note: note, note_cents: refunds.sum(&:amount_cents))
+      Money.new(state: :charged, cents: charged.charged_cents, note: note, note_cents: cents)
     end
 
     def held = records.find(&:held?)
@@ -93,9 +103,14 @@ module Coach
 
       deadline = Payments::PlaceHold.deadline(@lesson)
       if @lesson.lost_hold
-        Money.new(state: :open, note: @lesson.lost_hold.waiting? ? :hold_lost : :teaching_unheld)
-      elsif records.any? { _1.status == "needs_action" }
-        Money.new(state: :open, note: :needs_approval, at: deadline)
+        out_of_reach = @lesson.lost_hold.out_of_reach?
+        Money.new(state: :open, note: @lesson.lost_hold.waiting? ? (out_of_reach ? :bank_not_reached : :hold_lost) : :teaching_unheld)
+      elsif (approval = records.find { _1.status == "needs_action" })
+        Money.new(state: :open, note: :needs_approval, at: Payments::PlaceHold.approve_by(@lesson, approval))
+      elsif @now >= deadline && records.any? { _1.status == "starting" }
+        Money.new(state: :open, note: :bank_still_tried, at: Payments::PlaceHold.last_try(@lesson))
+      elsif records.any? { _1.status == "failed" } && Payments::CardGrace.moved_card_failed?(@lesson)
+        Money.new(state: :open, note: :declined_for_now, at: deadline)
       elsif Payments::PlaceHold.due?(@lesson, @now)
         Money.new(state: :open, note: :not_held_yet, at: deadline)
       else

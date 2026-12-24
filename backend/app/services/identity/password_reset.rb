@@ -3,7 +3,9 @@ module Identity
   # and that code with a new password sets it and signs the person in.
   #
   # Only an account that already has a password is sent a code. One made with Google or Apple gets
-  # nothing, so a reset can't add a second way in to it. Asking, and trying a code, look the same
+  # nothing, so a reset can't add a second way in to it. The exception is an account moved from v1 without its
+  # password and with no Google or Apple linked: it has no way in yet, so a code may give it one (Q37). Asking,
+  # and trying a code, look the same
   # for every email, with an account or without. A switched-off account (Access) is sent nothing
   # either, and can't set a password.
   module PasswordReset
@@ -31,12 +33,16 @@ module Identity
 
     # The job's work. The test server's sample people have made-up addresses (Emails.sample?).
     def self.send_code(email)
-      user = User.find_by(email: EmailCodes.normal(email))
-      if user&.encrypted_password.present? && !Access.refused?(user) && !Emails.sample?(user)
-        EmailCodes.send_to(user.email, purpose: PURPOSE, name: Copy.first_name(user.name))
+      user = Access.by_email(email)
+      if user && resettable?(user) && !Access.refused?(user) && !Emails.sample?(user)
+        EmailCodes.send_to(user.email, purpose: PURPOSE, name: user.name)
       else
         EmailCodes.decoy(email, purpose: PURPOSE)
       end
+    end
+
+    def self.resettable?(user)
+      user.encrypted_password.present? || (user.google_uid.nil? && user.apple_uid.nil? && user.moved_from_v1?)
     end
 
     # Sets the password and returns the user, or raises Refused. Every token the person had stops
@@ -50,7 +56,7 @@ module Identity
       user = User.transaction do
         next unless EmailCodes.redeem(email, code, purpose: PURPOSE)
 
-        user = User.find_by(email: EmailCodes.normal(email)) or next
+        user = Access.by_email(email) or next
         next user if Access.refused?(user)
 
         # Only the password is checked (above). A moved account that breaks some other rule can still reset.
@@ -89,6 +95,6 @@ module Identity
     rescue StandardError => e
       Rails.logger.error("PasswordReset: the password-changed email wasn't queued (#{e.class})")
     end
-    private_class_method :cut_live
+    private_class_method :resettable?, :cut_live
   end
 end

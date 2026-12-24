@@ -200,8 +200,8 @@ module Books
     coaches.flat_map do |coach|
       wallet = Coach::Wallet.new(coach, now: now).call
       earned = earnings.where(coach_profile: coach).sum(:amount_cents)
-      asked = coach.withdrawals.sum(:amount_cents)
-      paid = coach.withdrawals.where(status: "paid").sum(:amount_cents)
+      asked = coach.withdrawals.sum("amount_cents + extra_cents")
+      paid = coach.withdrawals.where(status: "paid").sum("amount_cents + extra_cents")
       sent = Payout.where(withdrawal: coach.withdrawals, status: "paid").sum(:amount_cents)
       wrong = []
       wrong << "#{coach.user.name}: #{wallet[:available_cents]} available + #{wallet[:pending_cents]} pending + #{asked} withdrawn is not the #{earned} earned" if wallet[:available_cents] + wallet[:pending_cents] + asked != earned
@@ -219,10 +219,11 @@ module Books
     # A package bought again, or a payout of the same amount, has the same words: one notice for each.
     bought = PackagePurchase.paid.where(coach_profile: coaches)
     wrong = { "package_bought" => bought.count, "package_renewed" => bought.where.not(renewed_from_id: nil).count,
+              "package_bought_by_you" => bought.where(renewed_from_id: nil).count,
               "payout_paid" => Payout.where(status: "paid").count }
             .reject { |kind, times| Notification.where(kind: kind).count == times }.map { |kind, times| "#{kind} was told #{Notification.where(kind: kind).count} times, not #{times}" }
     # Credit a dispute takes is told each time: an hour now, and the same again when a lesson gives an hour up.
-    wrong + Notification.where.not(kind: %w[package_bought package_renewed payout_paid package_charge_disputed]).group(:user_id, :kind, :lesson_id, :recurring_series_id, :data).having("COUNT(*) > 1").count.map do |(user, kind, lesson, _, data), times|
+    wrong + Notification.where.not(kind: %w[package_bought package_renewed package_bought_by_you payout_paid package_charge_disputed]).group(:user_id, :kind, :lesson_id, :recurring_series_id, :data).having("COUNT(*) > 1").count.map do |(user, kind, lesson, _, data), times|
       "#{User.find(user).name} was told #{kind} #{times} times#{" about #{title(Lesson.find(lesson))}" if lesson}: #{data}"
     end
   end

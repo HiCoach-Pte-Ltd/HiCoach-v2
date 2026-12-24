@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_24_033000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_24_093000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -21,6 +21,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_033000) do
     t.string "action", null: false
     t.text "note"
     t.datetime "created_at", null: false
+    t.boolean "apple_calendar_was_on", default: false, null: false
     t.index ["staff_id"], name: "index_account_switches_on_staff_id"
     t.index ["user_id"], name: "index_account_switches_on_user_id"
   end
@@ -188,6 +189,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_033000) do
     t.integer "credit_minutes", default: 0, null: false
     t.integer "credit_cents", default: 0, null: false
     t.uuid "class_month_id"
+    t.datetime "taken_at"
     t.index ["airwallex_id"], name: "index_card_disputes_on_airwallex_id", unique: true
     t.index ["card_payment_id"], name: "index_card_disputes_on_card_payment_id"
     t.index ["class_month_id"], name: "index_card_disputes_on_class_month_id"
@@ -512,6 +514,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_033000) do
     t.string "status", default: "reserved", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "paid_back_at"
     t.index ["credit_batch_id", "lesson_id"], name: "index_credit_uses_on_batch_and_lesson", unique: true
     t.index ["credit_batch_id"], name: "index_credit_uses_on_credit_batch_id"
     t.index ["lesson_id"], name: "index_credit_uses_on_lesson_id"
@@ -577,6 +580,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_033000) do
     t.integer "wrong_tries", default: 0, null: false
     t.index ["expires_at"], name: "index_email_codes_on_expires_at"
     t.index ["purpose", "email"], name: "index_email_codes_on_purpose_and_email", unique: true
+  end
+
+  create_table "ended_web_sign_ins", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "user_id", null: false
+    t.string "sign_in", null: false
+    t.datetime "created_at", null: false
+    t.index ["sign_in"], name: "index_ended_web_sign_ins_on_sign_in", unique: true
   end
 
   create_table "favourites", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -1609,7 +1619,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_033000) do
     t.datetime "inactive_told_at"
     t.index ["airwallex_customer_id"], name: "index_users_on_airwallex_customer_id", unique: true
     t.index ["apple_uid"], name: "index_users_on_apple_uid", unique: true
-    t.index ["email"], name: "index_users_on_email", unique: true
+    t.index ["email"], name: "index_users_on_open_email", unique: true, where: "(closed_at IS NULL)"
     t.index ["google_uid"], name: "index_users_on_google_uid", unique: true
   end
 
@@ -1677,7 +1687,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_033000) do
     t.datetime "held_at"
     t.string "held_reason"
     t.uuid "held_by_id"
+    t.integer "extra_cents", default: 0, null: false
+    t.datetime "extra_at"
+    t.datetime "extra_dealt_at"
+    t.uuid "extra_dealt_by_id"
     t.index ["coach_profile_id"], name: "index_withdrawals_on_coach_profile_id"
+    t.index ["extra_dealt_by_id"], name: "index_withdrawals_on_extra_dealt_by_id"
     t.index ["held_by_id"], name: "index_withdrawals_on_held_by_id"
   end
 
@@ -1934,5 +1949,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_033000) do
   add_foreign_key "weather_reports", "users", column: "waived_by_id"
   add_foreign_key "weekly_availabilities", "coach_profiles"
   add_foreign_key "withdrawals", "coach_profiles"
+  add_foreign_key "withdrawals", "users", column: "extra_dealt_by_id"
   add_foreign_key "withdrawals", "users", column: "held_by_id"
 end

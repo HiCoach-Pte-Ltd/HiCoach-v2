@@ -122,7 +122,7 @@ this page only links to it. What to reply once you have looked in the panel is i
 
 ### 14. It's raining. What happens to my lesson?
 
-> Please message your coach first, because the coach decides whether the lesson goes ahead. If your coach cancels it for the weather, the lesson is charged and you get its full time back as credit with that coach. If rain stops the lesson halfway, open the lesson while it is still on and tap "Report weather". The lesson is charged, and the time you didn't play comes back as credit.
+> Please message your coach first, because the coach decides whether the lesson goes ahead. If your coach cancels it for the weather, the lesson is charged and you get its full time back as credit with that coach. From 1.5 hours before the lesson you can also open it and tap "Report weather", to ask your coach to cancel. If rain stops the lesson halfway, open the lesson while it is still on and tap "Report weather". The lesson is charged, and the time you didn't play comes back as credit.
 
 - **They tap:** Home, today's lesson, Message or Report weather.
 - **You look first:** the lesson on **Lessons**, "Reports". It says who reported weather and whether the other side agreed.
@@ -140,16 +140,17 @@ this page only links to it. What to reply once you have looked in the panel is i
 
 - **They tap:** Lessons, History, the lesson, Report. A coach has the same button on the lesson.
 - **You look first:** **Disagreements**, then [section 5](../staff-handbook.md#5-the-two-disagree-about-a-lesson).
-- **Waits for Joshua:** anything later than 48 hours. The coach can still give credit back until 2 weeks after the lesson, if they choose to.
+- **Later than 48 hours:** the coach can still give credit back until 2 weeks after the lesson, if they choose to. For a lesson paid by card, an approver can
+  also give money back on the lesson's page, and HiCoach pays it. Don't promise either. For credit or a class, ask Joshua.
 
 ## Money, cards and packages
 
 ### 17. Why was I charged?
 
-> A lesson paid by card is charged when it ends. A lesson cancelled too late is charged too, and so is a package when you buy it or when it renews. To see which one it is, open Lessons, then History, and look at the payment line of each lesson. If you don't recognise it, tell us the day and the amount on your statement.
+> A lesson paid by card is charged when it ends. A lesson cancelled too late is charged too, and so is a package when you buy it or when it renews. To see which one it is, open Lessons, then History, and look at the payment line of each lesson. If you don't recognise it, or it is from the old app, tell us the day and the amount on your statement.
 
 - **They tap:** Lessons, History, the lesson.
-- **You look first:** "Payments" on their page: every line has the time, the lesson or package, the amount and the card. The other parent may have booked it from their own login.
+- **You look first:** "Payments" on their page: every line has the time, the lesson or package, the amount and the card. The other parent may have booked it from their own login. A charge from before the move is never there: send it to Joshua.
 
 ### 18. I was charged twice.
 
@@ -194,7 +195,7 @@ this page only links to it. What to reply once you have looked in the panel is i
 > Your credit's last day is on Home, under your coach's name. Please book your lessons for before that day if you can. The app says before you buy that credit not used by then is lost and can't be refunded. If you can't use it in time, tell us your coach and the reason before the last day, and we'll look at it.
 
 - **They tap:** Home, Book.
-- **You look first:** "Credit and cards" on their page. "Extend" gives more time, and can't be undone. It doesn't work once the credit has ended.
+- **You look first:** "Credit and cards" on their page. "Extend" gives more time, up to 4 weeks for illness or a coach who was away. More than that, or another reason, is Joshua's to give. It can't be undone, and doesn't work once the credit has ended.
 - **Waits for Joshua:** money back for unused hours, and a warning before credit ends: today nobody is warned.
 
 ### 24. Why was my lesson cancelled?
@@ -254,7 +255,8 @@ this page only links to it. What to reply once you have looked in the panel is i
 
 ## Not on this page
 
-- Changing a name or an email address, or a copy of their data: [section 17](../staff-handbook.md#17-someone-asks-for-a-copy-of-their-data). Neither is settled.
+- Changing a name or an email address, or a copy of their data: [section 17](../staff-handbook.md#17-someone-asks-for-a-copy-of-their-data). An email address
+  can't be changed yet: ask Joshua.
 - A report about a person or a chat: [section 8](../staff-handbook.md#8-someone-reports-a-chat-a-profile-or-a-review). It comes before every other message. How fast staff act on one **waits for Joshua**, so don't name a time.
 
 ## How this was checked
