@@ -254,7 +254,7 @@ class EmailsCancelledTest < ActiveSupport::TestCase
     assert_empty(emails { holiday("2026-12-16", "2026-12-16") })
   end
 
-  test "a class the coach cancelled is emailed; one that closed because too few joined is not" do
+  test "a class the coach cancelled is emailed" do
     made = make_class("2026-12-16")
     mails = emails { GroupClasses::Cancel.new(coach, made, scope: "this_class", reason: "other", now: Time.current).call }
     assert_equal [ "Beginners' clinic is cancelled on Wed 16 Dec" ], mails.map(&:subject)
@@ -271,9 +271,24 @@ class EmailsCancelledTest < ActiveSupport::TestCase
     later = weekly.group_class_series.group_classes.order(:starts_at).second
     mails = emails { GroupClasses::Cancel.new(coach, later, scope: "all_later", reason: "other", now: Time.current).call }
     assert_no_match(/week=/, words(mails.first))
+  end
 
-    few = make_class("2026-12-17")
-    assert_empty(emails { GroupClasses::Close.call([ few ], reason: "too_few", now: Time.current) })
+  test "a class that closed because too few joined, or because the student who started it left, is emailed; one HiCoach closed isn't" do
+    few = make_class("2026-12-16")
+    few.update!(min_students: 2)
+    mails = emails { GroupClasses::Close.call([ few ], reason: "too_few", now: Time.current) }
+    assert_equal [ "Beginners' clinic is cancelled on Wed 16 Dec" ], mails.map(&:subject)
+    assert_includes words(mails.first), "so it was cancelled. Nobody is charged."
+    assert_includes words(mails.first), "See the class: #{few.url}"
+
+    started = make_class("2026-12-17")
+    started.update!(started_by: learners(:marcus))
+    mails = emails { GroupClasses::Close.call([ started ], reason: "starter", now: Time.current) }
+    assert_equal [ "Beginners' clinic is cancelled on Thu 17 Dec" ], mails.map(&:subject)
+    assert_includes words(mails.first), "Marcus, who started the class, cancelled it. You pay nothing."
+
+    closed = make_class("2026-12-18")
+    assert_empty(emails { GroupClasses::Close.call([ closed ], reason: SwitchedOff::REASON, now: Time.current) })
   end
 
   test "an email that never reached the queue goes later, once" do
