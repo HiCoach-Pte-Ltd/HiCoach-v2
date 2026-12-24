@@ -365,6 +365,37 @@ class Api::V1::CalendarPhoneTest < ActionDispatch::IntegrationTest
     assert_equal "Apple Calendar is off", told_off(:new_coach).second
   end
 
+  test "\"Change password\" on another phone or on hicoach.app ends it, and they are told; on this iPhone it stays on" do
+    changes = {
+      "this iPhone" => ->(iphone, **typed) { post "/api/v1/me/password", params: typed, headers: bearer(iphone), as: :json },
+      "another phone" => ->(_, **typed) { post "/api/v1/me/password", params: typed, headers: bearer(sign_in(:new_coach, password: typed[:current_password])), as: :json },
+      "hicoach.app" => lambda do |_, **typed|
+        post "/auth/password", params: { email: users(:new_coach).email, password: typed[:current_password], return_to: "/account" }
+        post "/account/password", params: typed
+      end
+    }
+    old = "correct-horse"
+    changes.each_with_index do |(where, change), i|
+      Notification.where(user: users(:new_coach)).delete_all
+      iphone = sign_in(:new_coach, password: old)
+      turn_on(iphone)
+      assert_response :ok
+      send_busy(iphone, [ span("2026-12-14 10:00", "2026-12-14 11:00") ])
+
+      change.call(iphone, current_password: old, password: "new-horse-battery-#{i}")
+      assert users(:new_coach).reload.valid_password?(old = "new-horse-battery-#{i}"), where
+
+      if where == "this iPhone"
+        assert_equal 1, busy_of(:new_coach).size
+        assert_empty Notification.where(user: users(:new_coach), kind: "calendar_access_lost")
+      else
+        assert_empty users(:new_coach).calendar_connections, where
+        assert_empty busy_of(:new_coach), where
+        assert_equal [ "Apple Calendar is off" ], Notification.where(user: users(:new_coach), kind: "calendar_access_lost").map(&:title), where
+      end
+    end
+  end
+
   test "signing out ends it even when it has events in its HiCoach calendar" do
     token = sign_in(:new_coach)
     turn_on(token)
