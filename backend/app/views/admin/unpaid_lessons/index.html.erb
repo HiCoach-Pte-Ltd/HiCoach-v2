@@ -130,7 +130,7 @@
           <td><%= person_link occasion.coach_profile.user %></td>
           <td><%= Copy.money(left.amount_cents) %></td>
           <td><%= Copy.money(payment.charged_cents || left.amount_cents) %></td>
-          <td class="admin-text"><%= left.why.upcase_first %>
+          <td class="admin-text"><%= left.bank_note || left.why.upcase_first %>
             <% if payment.card_disputes.any? %><br><%= link_to "Disputed with their bank", admin_disputes_path %>: look there before you give anything back<% end %></td>
           <td><%= payment.intent_id %></td>
           <td><%= sg_time(left.created_at) %></td>

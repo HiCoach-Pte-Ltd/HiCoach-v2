@@ -106,7 +106,8 @@ module Push
       title, body, address = words
       # The lesson page's words (page_intro) say it already.
       body = Payments::TakenEarly.said(body, @lesson, whose: (@lesson.payer_id == user.id ? "your" : "#{payer}'s")) if @lesson && !coach? && body.match?(Payments::TakenEarly::NOTHING_CHARGED)
-      # "New student" reads "the student" (Copy.first_name), which can open a sentence.
+      # "New student" reads "the student" (Copy.first_name), which can open a title or a sentence.
+      title = title.sub(/\Athe student\b/, "The student")
       body = body.gsub(/(\A|[.?!] )the student\b/, '\1The student')
       # The words as they were sent (Notify.record keeps them): a lesson or class moved since, or a price
       # or report changed, doesn't change what an earlier notice said. Older rows have none and read as
