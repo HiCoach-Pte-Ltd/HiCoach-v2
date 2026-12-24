@@ -45,9 +45,8 @@ module GroupClasses
     def give_up(place, reason) = place.update!(status: "cancelled", cancelled_reason: reason, cancelled_at: @now)
 
     # The money their card paid for the place where it was only to be held, the one staff haven't settled first.
-    def money_taken
-      LeftOverPayment.joins(:card_payment).merge(CardPayment.about(@place).where(payer_id: @place.payer_id)).order(settled_at: :desc).first
-    end
+    def money_taken = left_over.order(settled_at: :desc).first
+    def left_over = LeftOverPayment.joins(:card_payment).merge(CardPayment.about(@place).where(payer_id: @place.payer_id))
 
     def member
       @member ||= @class.group_class_series&.members&.confirmed&.find_by(learner_id: @place.learner_id)
@@ -71,7 +70,7 @@ module GroupClasses
                                                    keeps_other_weeks: member.present? && !weekly_ended, out_of_reach: @out_of_reach, not_approved: @not_approved,
                                                    checking: @taken ? !@taken.settled? : @unsure, taken_settled: @taken&.settled? || false,
                                                    joined: @class.joined, capacity: @class.capacity)
-      money = @taken && !@taken.settled? ? { taken_cents: @taken.amount_cents } : {}
+      money = @taken && !@taken.settled? ? { taken_cents: left_over.open.sum(:amount_cents) } : {}
       Notify.record(user: @place.payer, kind: "class_place_lost", data: { **data, **money })
       Notify.record(user: @coach.user, kind: "class_place_lost", data: data)
     end
