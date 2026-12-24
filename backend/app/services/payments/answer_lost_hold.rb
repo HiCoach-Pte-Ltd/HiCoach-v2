@@ -24,7 +24,8 @@ module Payments
 
         out_of_reach = record.out_of_reach?
         record.update!(status: @teach ? "teaching" : "called_off", answered_at: @now, answered_by: @by)
-        HoldFailed.new(@lesson, now: @now, by: @by, out_of_reach: out_of_reach).call unless @teach
+        # The payer may have approved a payment since, which HiCoach hasn't heard of.
+        HoldFailed.new(@lesson, now: @now, by: @by, out_of_reach: out_of_reach, unsure: CardPayment.still_checking?(@lesson.reload)).call unless @teach
         record
       end
     end

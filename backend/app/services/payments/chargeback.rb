@@ -13,6 +13,9 @@ module Payments
   #   student gets twice is HiCoach's to bear (Joshua, 23 Dec 2026).
   # - When the dispute is won or dropped, the amount goes back (chargeback_returned).
   #
+  # A dispute of money that paid for nothing (CardPayment#paid_for_nothing?), such as S$80 taken for a place in a class where
+  # it was only to be held, is recorded too, for staff to answer in time. Nobody earned that money, so no wallet moves.
+  #
   # The coach is told each time money moves. A dispute of a payment HiCoach doesn't know is left
   # alone.
   #
@@ -108,6 +111,7 @@ module Payments
     # Nil when nothing.
     def self.note(dispute)
       return nothing_bought_note(dispute) if dispute.nothing_bought?
+      return for_nothing_note(dispute) if dispute.card_payment&.paid_for_nothing?
       return unless dispute.money_taken?
 
       paid = dispute.paid
@@ -143,9 +147,29 @@ module Payments
     end
     private_class_method :nothing_bought_note
 
-    # Money taken before a lesson (TakenEarly) that the coach has been paid nothing for: nothing comes off their wallet.
+    # The money is on the Unpaid page as well (LeftOverPayment): what staff do there, so that nobody has it twice.
+    def self.for_nothing_note(dispute)
+      left = dispute.card_payment.left_over_payment
+      return "HiCoach has no record that this money was taken, so nothing comes off the coach's wallet: look at the payment in Airwallex's web app" unless left
+
+      back = dispute.card_payment.card_disputes.select(&:money_taken?).sum(&:amount_cents)
+      still = left.amount_cents - back
+      then_do = if left.settled? then "it was already marked settled on the Unpaid page: check that nobody got it twice"
+      elsif !dispute.over? then "wait until the dispute is over, then settle it on the Unpaid page"
+      elsif back.zero? then "settle it on the Unpaid page"
+      elsif still.positive? then "the bank gave #{Copy.money(back)} of it back, so settle the other #{Copy.money(still)} on the Unpaid page"
+      else "the bank gave all of it back, so mark it settled on the Unpaid page"
+      end
+      "this money paid for nothing, so nothing comes off the coach's wallet; #{then_do}"
+    end
+    private_class_method :for_nothing_note
+
+    # Money the coach has been paid nothing for: it paid for nothing, or was taken before a lesson (TakenEarly). Nothing comes
+    # off their wallet.
     def self.unearned?(dispute)
       payment = dispute.card_payment
+      return true if payment&.paid_for_nothing?
+
       payment&.taken_early_at.present? && dispute.coach_earnings.none? &&
         (payment.status == "credited" || CoachEarning.where(lesson_id: payment.lesson_id, source: %w[lesson_charge cancellation_charge]).none?)
     end
@@ -217,7 +241,8 @@ module Payments
       # Money taken early that became credit has both: the dispute is of the credit (TakenEarly). One that failed too:
       # Airwallex can have taken its money, which then goes back to the card (nothing_bought?).
       purchase = PackagePurchase.where(status: %w[paid failed]).find_by(intent_id: found.intent_id)
-      payment = CardPayment.where(status: "charged").or(CardPayment.where.not(taken_early_at: nil)).find_by(intent_id: found.intent_id) unless purchase
+      # Whatever HiCoach has it as: a bank disputes only money that was taken.
+      payment = CardPayment.find_by(intent_id: found.intent_id) unless purchase
       month = ClassMonth.where(status: %w[paid failed]).find_by(intent_id: found.intent_id) unless payment || purchase
       return unless payment || purchase || month
 
@@ -259,7 +284,7 @@ module Payments
     # amount in Singapore dollars.
     def amount(found, payment)
       paid = payment.try(:card_payment) || payment
-      charged = paid.is_a?(CardPayment) ? paid.charged_cents : paid.taken_cents
+      charged = paid.taken_cents
       found.currency == CURRENCY && found.amount_cents.positive? ? [ found.amount_cents, charged ].min : charged
     end
 

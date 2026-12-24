@@ -72,8 +72,30 @@ class CardPayment < ApplicationRecord
   # The one the money of a lesson or a place was taken with, of its payments as they are loaded: at the end, or early.
   def self.taken(subject) = subject.card_payments.find { _1.status == "charged" } || Payments::TakenEarly.payment(subject)
 
+  STILL_CHECKING = "HiCoach is still checking the payment.".freeze
+
+  # Whether it isn't known, or not settled yet, what became of money asked for a lesson or place that is given up: the
+  # bank may have let Airwallex take it (Payments::AskApprovals), or did, and staff still have to look at it
+  # (LeftOverPayment). Nobody then reads that nothing was charged. Read from its payments as they are loaded.
+  def self.still_checking?(subject) = unfinished(subject).any? { !_1.left_over_payment&.settled? }
+
+  # Money was taken for it, paid for nothing, and staff have settled it since.
+  def self.taken_and_settled?(subject) = unfinished(subject).any? { _1.left_over_payment&.settled? }
+
+  def self.unfinished(subject)
+    subject.card_payments.select { _1.status == "needs_action" && _1.intent_id && _1.payer_id == subject.payer_id }
+  end
+  private_class_method :unfinished
+
   # What was charged, less what nobody earned of it (LeftOverPayment).
   def earned_from_cents = charged_cents - (left_over_payment&.amount_cents || 0)
+
+  # Whether this money, if Airwallex took it, has paid for nothing: it was only to be held, or was owed no more (Payments::Sync).
+  # Its status doesn't say that it was taken; its LeftOverPayment does, unless HiCoach never heard.
+  def paid_for_nothing? = status != "charged" && taken_early_at.nil?
+
+  # What Airwallex took. Ask it only of a payment whose money was taken.
+  def taken_cents = charged_cents || left_over_payment&.amount_cents || amount_cents
 
   # What HiCoach sent back to the card after a disagreement. One that failed hasn't gone back: it is still to be sent again.
   def refunded_cents = card_refunds.reject(&:failed?).sum(&:amount_cents)

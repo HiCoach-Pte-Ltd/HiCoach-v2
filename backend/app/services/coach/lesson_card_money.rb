@@ -6,7 +6,7 @@ module Coach
   # call gives nil while payments are off or nothing is paid by card (the screen then keeps its
   # projection), else:
   # - state: a LessonDetailLines.payment state (:waiting, :open, :held, :charging, :charged, :unpaid,
-  #   :paid_to_hicoach, :paid_to_you, :not_charged).
+  #   :paid_to_hicoach, :paid_to_you, :not_charged, :checking).
   # - cents: the amount the line names; nil for a line that names the lesson's price or no amount.
   # - note: a LessonDetailLines.payment_note kind, with at for the ones that name a time and
   #   note_cents for the ones that name an amount of their own; or nil.
@@ -152,7 +152,10 @@ module Coach
       cancellation = @lesson.cancellation
       return after_the_end if cancellation&.charged?
 
-      Money.new(state: :not_charged, note: (hold_failed(cancellation) if cancellation&.reason == "failed_hold"))
+      return Money.new(state: :not_charged) unless cancellation&.reason == "failed_hold"
+
+      note = hold_failed(cancellation)
+      Money.new(state: note != :not_approved && CardPayment.still_checking?(@lesson) ? :checking : :not_charged, note: note)
     end
 
     def hold_failed(cancellation)

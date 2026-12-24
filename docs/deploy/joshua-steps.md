@@ -2,7 +2,17 @@
 
 ## The order, in one table
 
-You said yes to P26 and to the test build on 24 Dec. Start with row 1: the cards take the longest of all.
+**Only an hour today?** Do these six, in this order. Other companies answer them, so each day you wait moves the opening. None of them needs a terminal.
+
+1. Row 1: is Airwallex's real account approved? (10 minutes) If it is, ask for the saved cards to move (30 minutes). It is the longest wait of all, about 4 weeks.
+2. Row 2: email 2 to Airwallex, the written yes (5 minutes). The other four emails can wait a day.
+3. Row 3: only V, steps 1 to 3, how much email Amazon lets HiCoach send (5 minutes).
+4. Row 5: is HiCoach registered on Android? (2 minutes)
+5. The message to whoever runs the old app: Q76 in [decisions-to-check.md](../decisions-to-check.md) (5 minutes).
+6. Row 4: Google's check of the name and logo (5 minutes).
+
+Rows 1 to 12 come to about 3 hours and 20 minutes of yours in all, added up from the table. Nobody has timed them.
+
 The letter is the step's name on this page. Every other name is a page in `docs/deploy/`, unless it says otherwise.
 On a phone, tap a letter to jump to its step, and swipe the table sideways to see the rest of it.
 **For** says what the step is for: the first **test** build, going **live**, or the **move** of the old app's people and data.
@@ -108,6 +118,11 @@ the step. Cover every key, password, address, phone number and account number fi
 
 - **Cloud Shell.** Open <https://shell.cloud.google.com>, signed in as the owner of `hicoach-app`. Wait for a line that ends in `$`.
   Copy a whole grey block, paste it and press Enter. If a box says **Authorize**, press it.
+  - It is a black window in your browser where you give Google's computer an order in words. It runs at Google, not on your computer. Click once in the black part, then paste
+    with Ctrl and V (on a Mac: Cmd and V). Don't type anything of your own unless the step says so.
+  - Nothing moves? It is still working until the line that ends in `$` is back. If it asks for a key or a password, what you paste may not show. That is normal: press Enter.
+  - It says something in red, or something the step doesn't name? Stop, and copy what it printed to Claude, but leave out any key or password.
+  - The window closed? Open the page again. What was already done stays done. Ask Claude before you paste the same block a second time.
 - **The script `rehearsal.sh`.** Before a step that starts with `bash rehearsal.sh`, get the newest one. It prints nothing when it
   worked. If it says 404, the repository is private by now: open `deploy/rehearsal/setup.sh` on GitHub, press **Download raw file**, then in
   Cloud Shell the three dots → **Upload**, and paste `mv setup.sh rehearsal.sh`.
