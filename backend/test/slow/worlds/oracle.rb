@@ -107,7 +107,8 @@ module Oracle
     lp = l.card_payments.find { _1.status == "charged" }
     refunds = l.card_payments.flat_map(&:card_refunds)
     back = refunds.reject { _1.status == "failed" }.sum(&:amount_cents)
-    asked_back = refunds.sum(&:amount_cents)
+    by_hand = by_hand_cents(l.id)
+    asked_back = refunds.sum(&:amount_cents) + (coach_pays_by_hand?(l) ? by_hand : 0)
     hic = code && code.coach_profile_id.nil? ? fee.coach(part + trip) - fee.coach(part - offc + trip) : 0
     by = earned.group_by(&:source).transform_values { |e| e.sum(&:amount_cents) }
     main = by.values_at("lesson_charge", "cancellation_charge").compact.sum
@@ -130,7 +131,7 @@ module Oracle
     low = [ should, paid - asked_back ].min
     wrong!("#{who}: the bank took #{should} of #{paid}, #{asked_back} was refunded, and the coach lost #{-taken_by_bank}, not #{low}") if -taken_by_bank != low && !(l.card_payments.any? { |p| p.card_disputes.any? { _1.stood_in_cents.positive? } })
     d = l.disagreement
-    if d&.outcome == "refunded" && d.refunded_minutes.to_i == l.duration_minutes && paid.positive? && asked_back != paid
+    if d&.outcome == "refunded" && d.refunded_minutes.to_i == l.duration_minutes && paid.positive? && refunds.sum(&:amount_cents) + (@facts[:by_hand].dig(l.id, :pays) ? by_hand : 0) != paid
       wrong!("#{who}: the whole lesson was given back, #{paid} was paid and #{asked_back} went back (used credit #{d.credit_taken_back_minutes})") unless CreditBatch.where(lesson_id: l.id).exists?
     end
   end
@@ -158,6 +159,12 @@ module Oracle
     rows = CoachEarning.where(source: "refund", package_purchase_id: back.map(&:package_purchase_id), earned_at: d.decided_at).sum(:amount_cents)
     wrong!("#{who}: #{got} went back for its credit, and #{-rows} came off the coach") if -rows != got
     back.reject { _1.package_purchase.payout == "upfront" }.sum(&:amount_cents)
+  end
+
+  # Staff said that the coach pays what was given back by hand (M177). When HiCoach wins a dispute after that, HiCoach does.
+  def coach_pays_by_hand?(l)
+    f = @facts[:by_hand][l.id] or return false
+    f[:pays] == "coach" && !@facts[:won][f[:intent]]&.>=(f[:at])
   end
 
   def settled?(l) = !@bank.just_lost?(now) && l.updated_at < now - 40.minutes && @outage_ends < now - 1.hour && (l.cancellation.nil? || l.cancellation.cancelled_at < now - 40.minutes)
@@ -400,7 +407,7 @@ module Oracle
     ours = CardRefund.where.not(status: "failed").where.not(airwallex_id: nil).sum(:amount_cents)
     theirs = @bank.refunds.except(*@bank.web_refunds.keys).values.reject { _1[:state] == "FAILED" }.sum { _1[:amount_cents] }
     recorded = CardDispute.sum(:refunded_cents)
-    web = @bank.web_refunds.except(*@bank.unrecorded.keys).values.sum { _1[:amount_cents] }
+    web = @bank.web_refunds.except(*@bank.unrecorded.keys, *@bank.by_hand).values.sum { _1[:amount_cents] }
     wrong!("Staff recorded #{recorded} of refunds for enquiries, and those are #{web} at Airwallex") if recorded != web
     failing = CardRefund.where(status: "sent").any?
     wrong!("Airwallex gave #{theirs} back, HiCoach says #{ours}") if quiet && theirs != ours && !failing && CardRefund.where(status: "starting").none?

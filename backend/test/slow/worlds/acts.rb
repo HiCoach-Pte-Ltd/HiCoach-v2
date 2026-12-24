@@ -373,13 +373,35 @@ module Acts
 
   def do_decide
     d = someone(Disagreement.undecided.order(:created_at, :id)) or return
-    choices = @bank.quietly { Disagreements::Decide.choices(d, now: now) }.map(&:last)
+    p = d.lesson.card_payments.find_by(status: "charged")
+    return refund_by_hand(d, p) if p && chance(0.25) && !@facts[:by_hand].key?(d.lesson_id)
+    return if p && @bank.unrecorded.any? { |_, r| r[:intent_id] == p.intent_id } # staff record an enquiry's refund first
+    back = by_hand_cents(d.lesson_id)
+    choices = @bank.quietly { Disagreements::Decide.choices(d, now: now, back: Disagreements::GiveBack.new(d.lesson, now: now, by_hand_cents: back)) }.map(&:last)
     c = pick(choices)
     c = "charged" if choices.include?("charged") && chance(0.7)
     @facts[:nobody_books][d.id] = true if @gone[coach_of(d.lesson).user_id]
-    staff("decide #{c[/\A[a-z]+/]}") { Disagreements::Decide.new(d, choice: c, decision: "Looked into it.", by: @staff, now: now).call }
+    pays = pick(%w[coach hicoach]) if back.positive?
+    staff("decide #{c[/\A[a-z]+/]}") do
+      Disagreements::Decide.new(d, choice: c, decision: "Looked into it.", by: @staff, now: now, by_hand_cents: back, by_hand_paid_by: pays).call
+      @facts[:by_hand][d.lesson_id].merge!(pays: pays, at: now) if pays
+    end
     note("disagreement on #{d.lesson_id}: #{c}")
   end
+
+  # Somebody gives money back in Airwallex's web app because of the report, before staff decide it in HiCoach (M177).
+  def refund_by_hand(d, p)
+    left = @bank.book[p.intent_id].taken - @bank.refunded(p.intent_id)
+    return if left < 2 || p.card_refunds.any?
+    cents = chance(0.4) ? left : (left * 0.5).round
+    known = @bank.refunds.keys
+    @bank.web_refund(p.intent_id, cents)
+    id = (@bank.refunds.keys - known).sole
+    @bank.by_hand << id
+    @facts[:by_hand][d.lesson_id] = { id: id, intent: p.intent_id }
+    note("#{cents} of #{p.intent_id} is refunded by hand at Airwallex, for the report about #{d.lesson_id}")
+  end
+  def by_hand_cents(lesson_id) = @bank.web_refunds[@facts[:by_hand].dig(lesson_id, :id)]&.fetch(:amount_cents).to_i
 
   # --- cards ------------------------------------------------------------------------------------------
 
@@ -698,6 +720,8 @@ module Acts
 
   def move_dispute(d)
     d[:moved] = Time.current.to_i
+    had, d[:has] = d[:has], (d[:stage] == "CHARGEBACK" && %w[WON REVERSED].exclude?(d[:status])) || (d[:stage] == "PRE_CHARGEBACK" && d[:status] == "ACCEPTED")
+    @facts[:won][d[:intent]] = now if had && !d[:has]
     @bank.dispute_moves(d[:id], intent_id: d[:intent], stage: d[:stage], status: d[:status], amount_cents: d[:amount])
     note("dispute #{d}")
     m = @bank.messages.pop
