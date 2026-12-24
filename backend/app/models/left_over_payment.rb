@@ -51,4 +51,10 @@ class LeftOverPayment < ApplicationRecord
 
   # What the student's bank took back of it (Payments::Chargeback).
   def bank_took_cents = @bank_took_cents ||= [ card_payment.card_disputes.sum { Payments::Chargeback.from_held_cents(_1) }, amount_cents ].min
+
+  # Marked as settled while the bank had all of it, so nobody gave the student any.
+  def settled_for_the_bank? = settled? && bank_took_cents == amount_cents
+
+  # Some of that came back: a dispute can still be won after it was lost. It is the student's.
+  def list_again = (update!(settled_at: nil, settled_by: nil) if bank_took_cents < amount_cents)
 end

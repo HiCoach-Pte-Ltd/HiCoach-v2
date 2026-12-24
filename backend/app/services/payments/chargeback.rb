@@ -11,7 +11,8 @@ module Payments
   #   zero, withdrawals asked for and not yet paid are reduced first, the latest first.
   # - Never more than was charged, with what came off the coach for a refund of the same payment: what the
   #   student gets twice is HiCoach's to bear (Joshua, 23 Dec 2026).
-  # - What HiCoach still holds of a payment, that the lesson or class didn't cost, pays first (held_cents, M148).
+  # - What HiCoach still holds of a payment, that the lesson or class didn't cost, pays first (held_cents, M148). Staff mark
+  #   it as settled when the bank has all of it; what comes back after that is on their list again (LeftOverPayment).
   # - When the dispute is won or dropped, the amount goes back (chargeback_returned).
   #
   # A dispute of money that paid for nothing (CardPayment#paid_for_nothing?), such as S$80 taken for a place in a class where
@@ -290,6 +291,7 @@ module Payments
         # Asked again under the lock: the first answer only said whose lock to take. Of two messages
         # about one dispute, whichever writes last then writes what Airwallex said last, not an older answer.
         told = told_it_may_come_back?
+        settled_for_the_bank = LeftOverPayment.lock.find_by(card_payment: payment)&.settled_for_the_bank? if payment
         dispute = record(Payments.gateway.dispute(@airwallex_id), payment || purchase || month)
         next dispute if month || dispute.nothing_bought?
 
@@ -299,6 +301,7 @@ module Payments
         else
           # The others too: one that goes back can leave more for another to take.
           [ dispute, *payment.card_disputes.where.not(id: dispute.id) ].each { settle(_1, payment, coach) }
+          LeftOverPayment.find_by!(card_payment: payment).list_again if settled_for_the_bank
         end
         tell_lost(dispute, coach) if told && dispute.over? && dispute.money_taken?
         dispute

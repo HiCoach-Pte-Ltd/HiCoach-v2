@@ -779,8 +779,10 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     left_over.update!(settled_at: Time.current, settled_by: users(:nina))
     bank.("dst_2", 5000, "LOST")
     assert_equal(-2000, off.call)
+    # Won after all: S$30 of the S$80 is hers again, so it is on staff's list, until they have given it to her.
     bank.("dst_1", 5000, "WON")
-    assert_equal 0, off.call
+    assert_equal [ 0, 5000, false ], [ off.call, *LeftOverPayment.find(left_over.id).then { [ _1.bank_took_cents, _1.settled? ] } ]
+    left_over.reload.update!(settled_at: Time.current, settled_by: users(:nina))
 
     travel 1.hour
     bank.("dst_3", 5000)
@@ -821,6 +823,43 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     left_over.update!(settled_at: Time.current, settled_by: users(:nina))
     bank.("CHARGEBACK", "REQUIRES_RESPONSE")
     assert_equal [ expected(8000) - 8000, 0 ], [ earnings.sum(&:last), LeftOverPayment.find(left_over.id).bank_took_cents ]
+  end
+
+  test "lost, marked as settled, and won after all: the S$80 is on staff's list again, once, and what they settle then stays settled" do
+    lesson(minutes: 120)
+    payment = taken_after(minutes: 60)
+    finish
+    left = -> { LeftOverPayment.find_by!(card_payment: payment) }
+    bank = ->(stage, status, cents = 16_000) do
+      travel 1.day
+      @bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: stage, status: status, amount_cents: cents)
+      Payments::Chargeback.new("dst_1", now: Time.current).call
+    end
+    bank.("CHARGEBACK", "LOST")
+    left.call.update!(settled_at: Time.current, settled_by: users(:nina))
+    bank.("CHARGEBACK", "LOST")
+    assert left.call.settled?
+    bank.("PRE_ARBITRATION", "WON")
+    assert_equal [ nil, nil, 0, expected(8000) ], [ left.call.settled_at, left.call.settled_by, left.call.bank_took_cents, earnings.sum(&:last) ]
+
+    # They give it to her and mark it.
+    left.call.update!(settled_at: Time.current, settled_by: users(:nina))
+    bank.("PRE_ARBITRATION", "WON")
+    assert left.call.settled?
+  end
+
+  # S$50 of it was given to her by hand, so the row can't say what is hers: a known limit.
+  test "lost for S$30, the other S$50 given to her and marked as settled, and won after all: it isn't listed as S$80 again" do
+    lesson(minutes: 120)
+    payment = taken_after(minutes: 60)
+    finish
+    %w[LOST WON].each do |status|
+      travel 1.day
+      @bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: "CHARGEBACK", status: status, amount_cents: 3000)
+      Payments::Chargeback.new("dst_1", now: Time.current).call
+      payment.reload.left_over_payment.update!(settled_at: Time.current, settled_by: users(:nina)) if status == "LOST"
+    end
+    assert LeftOverPayment.sole.settled?
   end
 
   test "the bank gave the S$80 back, staff gave it to her, and the bank takes it again: the coach pays" do
