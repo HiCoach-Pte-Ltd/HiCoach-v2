@@ -185,9 +185,12 @@ module Admin
         charges = CardPayment.where(payer: user, status: "charged", taken_early_at: nil, settled_at: range)
                              .or(CardPayment.where(payer: user, status: %w[held charged credited], taken_early_at: range)).sum(:charged_cents)
         packages = PackagePurchase.packages.where(payer: user, status: "paid", paid_at: range).sum(:charged_cents)
-        taken = CardDispute.left_joins(:card_payment, :package_purchase, :class_month).where(opened_at: range)
+        # On the days "Payments" has them (Student::PaymentHistory): when the bank took the money, and when staff recorded a refund for its question.
+        taken = CardDispute.left_joins(:card_payment, :package_purchase, :class_month)
                            .where("card_payments.payer_id = :id OR package_purchases.payer_id = :id OR class_months.payer_id = :id", id: user.id)
-                           .reject { _1.nothing_bought? || _1.card_payment&.paid_for_nothing? }.sum { _1.refunded_cents + (_1.money_taken? ? _1.amount_cents : 0) }
+                           .reject { _1.nothing_bought? || _1.card_payment&.paid_for_nothing? }
+                           .sum { |dispute| (range.cover?(dispute.refund_recorded_at || dispute.opened_at) ? dispute.refunded_cents : 0) +
+                                            (dispute.money_taken? && range.cover?(dispute.taken_at || dispute.opened_at) ? dispute.amount_cents : 0) }
         months = ClassMonth.paid.where(payer: user, paid_at: range).sum(:amount_cents)
         back = CardRefund.where.not(status: "failed").left_joins(:card_payment, :class_month, :package_purchase).where(updated_at: range)
                          .where("card_payments.payer_id = :id OR class_months.payer_id = :id OR " \
