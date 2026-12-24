@@ -5,8 +5,12 @@ require "integration/admin/admin_test_helper"
 # Lisa stands for the student here; her lessons with Daniel, credit and card are the fixtures'.
 class ParentTakesOverTest < ActionDispatch::IntegrationTest
   include AdminTestHelper
+  include ActiveJob::TestHelper
+
+  MAY = "may.moh@example.sg".freeze
 
   setup do
+    ActionMailer::Base.deliveries.clear
     users(:lisa).update!(parent_needed: true, whatsapp_number: "+6591234567")
     travel_to(t("2026-12-12 08:45"))
   end
@@ -19,21 +23,45 @@ class ParentTakesOverTest < ActionDispatch::IntegrationTest
     post "/auth/password", params: { email: lisa.email, password: "correct-horse", return_to: "/home" }
   end
 
+  # The code emailed to an address, asked for on hicoach.app or in the app.
+  def code_to(email = MAY, phone: nil)
+    perform_enqueued_jobs do
+      if phone then post "/api/v1/me/parent/code", params: { email: email }, headers: phone, as: :json
+      else post "/account/parent/code", params: { email: email, return_to: "/home" }
+      end
+    end
+    ActionMailer::Base.deliveries.reverse.find { _1.to == [ email.strip.downcase ] }&.text_part&.body.to_s[/^\d{8}$/]
+  end
+
+  def answer(code, **sent) = post("/account/parent", params: { code: code, name: "May Moh", adult: "1", password: "tennis-on-sunday", return_to: "/home", **sent })
+
+  def answer_in_the_app(code, phone, email: MAY, **sent)
+    post "/api/v1/me/parent", params: { email: email, code: code, name: "May Moh", adult: true, password: "tennis-on-sunday", **sent }, headers: phone, as: :json
+  end
+
+  def mails_to(email) = ActionMailer::Base.deliveries.select { _1.to == [ email ] }.map(&:subject)
+
   test "hicoach.app asks for a parent before the page, and the student becomes a child under the login" do
     child = own_learner
     sign_in_on_the_web
     get "/home"
     assert_select "h1", "This becomes a parent's account"
+    assert_select "input[type=email][name=email][autocomplete=email][required]"
+    assert_select "#email-rule", "The parent's own, not the child's. HiCoach emails a code to it, and from then on you sign in with it."
+    code = code_to(" May.Moh@Example.sg ")
+    assert_redirected_to "/home"
+    follow_redirect!
+    assert_select "p[role=status]", /HiCoach emails a code to may.moh@example.sg.\s+Each code lasts 15 minutes./
     assert_select "label", "I'm Lisa Moh's parent, and I'm 18 or over"
     assert_select "a[href='#{WhatsappNumber.hicoach_url}']", "Message HiCoach"
 
     money = -> { [ Lesson, CreditBatch, PaymentCard, CoachStudent, Conversation ].map { |model| model.order(:id).map(&:attributes) } }
     before = money.call
-    post "/account/parent", params: { name: " May  Moh ", adult: "1", password: "tennis-on-sunday", return_to: "/home" }
+    answer(code, name: " May  Moh ")
     assert_redirected_to "/home"
     assert_equal before, money.call, "lessons, credit, the card and the chats stay as they are"
 
-    assert_equal [ "May Moh", false ], lisa.reload.slice(:name, :parent_needed).values
+    assert_equal [ "May Moh", MAY, false ], lisa.reload.slice(:name, :email, :parent_needed).values
     assert_includes lisa.roles, "parent"
     assert_not_includes lisa.roles, "student"
     assert_equal [ nil, "Lisa Moh", [ lisa ] ], [ child.reload.user_id, child.name, ParentLinks.parents(child) ]
@@ -41,7 +69,7 @@ class ParentTakesOverTest < ActionDispatch::IntegrationTest
 
     # Signed out here too, and told how to go on.
     follow_redirect!
-    assert_select ".web-notice", "This is May Moh's account now, and everyone is signed out. Sign in with the new password to go on."
+    assert_select ".web-notice", "This is May Moh's account now, and everyone is signed out. Sign in with may.moh@example.sg and the new password to go on."
     assert_select ".web-sign-in"
     post "/auth/password", params: { email: lisa.email, password: "tennis-on-sunday", return_to: "/home" }
     get "/home"
@@ -49,51 +77,186 @@ class ParentTakesOverTest < ActionDispatch::IntegrationTest
     assert_select "h1", { text: "This becomes a parent's account", count: 0 }
   end
 
-  test "the child's old password and open sign-ins stop working at that moment" do
+  test "nothing of the child's opens the login from that moment" do
+    childs = lisa.email
+    lisa.update_columns(google_uid: "g-lisa", apple_uid: "a-lisa", v1_google_uid: "g-old", v1_apple_uid: "a-old", inactive_told_at: 1.day.ago)
     sign_in_on_the_web
     childs_phone = auth(:lisa)
     childs_browser = open_session
-    childs_browser.post "/auth/password", params: { email: lisa.email, password: "correct-horse", return_to: "/home" }
-
-    assert_enqueued_email_with CodeMailer, :password_changed, args: [ lisa, { with_code: false } ] do
-      post "/account/parent", params: { name: "May Moh", adult: "1", password: "tennis-on-sunday", return_to: "/home" }
-    end
+    childs_browser.post "/auth/password", params: { email: childs, password: "correct-horse", return_to: "/home" }
+    code = code_to
+    perform_enqueued_jobs { answer(code) }
 
     get "/api/v1/me", headers: childs_phone
     assert_response :unauthorized
     childs_browser.get "/home"
     assert_includes childs_browser.response.body, "web-sign-in"
-    post "/api/v1/sessions", params: { email: lisa.email, password: "correct-horse" }, as: :json
-    assert_response :unauthorized
-    post "/api/v1/sessions", params: { email: lisa.email, password: "tennis-on-sunday" }, as: :json
+    [ [ childs, "correct-horse" ], [ childs, "tennis-on-sunday" ], [ MAY, "correct-horse" ] ].each do |email, password|
+      post "/api/v1/sessions", params: { email: email, password: password }, as: :json
+      assert_response :unauthorized
+    end
+    assert_equal [ nil ] * 5, lisa.reload.slice(:google_uid, :apple_uid, :v1_google_uid, :v1_apple_uid, :inactive_told_at).values
+    # Their Google account is somebody new's now, who has to be 18.
+    assert_raises(Identity::SocialLogin::AdultNeeded) { Identity::SocialLogin.google({ uid: "g-lisa", email: childs, name: "Lisa" }) }
+
+    ActionMailer::Base.deliveries.clear
+    [ childs, MAY ].each { |email| perform_enqueued_jobs { post "/auth/forgot", params: { email: email } } }
+    assert_equal [ [], [ "Your code to set a new HiCoach password" ] ], [ mails_to(childs), mails_to(MAY) ]
+    post "/api/v1/sessions", params: { email: MAY, password: "tennis-on-sunday" }, as: :json
     assert_response :created
     assert_equal "parent", SecurityEvent.find_by!(user: lisa, kind: "password_changed").way
   end
 
-  test "a login with only Google or Apple is asked for no password, and is signed out all the same" do
+  test "the address the login had is told once, without the parent's own" do
+    childs = lisa.email
+    sign_in_on_the_web
+    code = code_to
+    perform_enqueued_jobs { answer(code) }
+    assert_equal [ "A parent took over your HiCoach account" ], mails_to(childs)
+    text = ActionMailer::Base.deliveries.last.text_part.body.to_s
+    assert_match(/\AHi Lisa,/, text)
+    assert_not_includes text, MAY
+  end
+
+  test "a parent who made the login with the child's birthday keeps their own address" do
+    sign_in_on_the_web
+    code = code_to(lisa.email)
+    perform_enqueued_jobs { answer(code) }
+    assert_equal [ "May Moh", "lisa.moh@example.sg", false ], lisa.reload.slice(:name, :email, :parent_needed).values
+    assert_equal [ "Your code to take over your child's HiCoach account" ], mails_to("lisa.moh@example.sg")
+  end
+
+  test "a login with only Google or Apple gets a password, and the parent's own Google account opens it" do
     phone = auth(:lisa)
     lisa.update_columns(encrypted_password: "", google_uid: "g-lisa")
     get "/api/v1/me", headers: phone
-    assert_nil response.parsed_body.dig("user", "parent_question", "new_password")
+    assert_equal "8 characters or more.", response.parsed_body.dig("user", "parent_question", "new_password")
 
-    assert_no_enqueued_emails { post "/api/v1/me/parent", params: { name: "May Moh", adult: true }, headers: phone, as: :json }
-    assert_equal "This is May Moh's account now, and everyone is signed out. Sign in again to go on.", response.parsed_body["notice"]
-    assert_equal "", lisa.reload.encrypted_password
+    answer_in_the_app(code_to("may.moh@gmail.com", phone: phone), phone, email: "may.moh@gmail.com")
+    assert_equal "This is May Moh's account now, and everyone is signed out. Sign in with may.moh@gmail.com and the new password to go on.",
+                 response.parsed_body["notice"]
     get "/api/v1/me", headers: phone
     assert_response :unauthorized
+    assert_equal lisa, Identity::SocialLogin.google({ uid: "g-may", email: "may.moh@gmail.com", name: "May" })
   end
 
-  test "without the tick, a name or a new password nothing changes, and the page says why" do
+  test "a wrong code changes nothing, and five of them burn the right one" do
     sign_in_on_the_web
-    { { name: "May Moh" } => "Tick that you're the parent and 18 or over.", { name: " ", adult: "1" } => User::NAME_ASK,
-      { name: "May Moh", adult: "1", password: "short" } => "Use a password of 8 characters or more.",
-      { name: "May Moh", adult: "1", password: "correct-horse" } => "Choose a password that isn't the old one." }.each do |sent, why|
-      post "/account/parent", params: { **sent, return_to: "/home" }
+    code = code_to
+    wrong = code == "12345678" ? "87654321" : "12345678"
+    5.times do
+      answer(wrong)
       follow_redirect!
-      assert_select "#parent-error", why
+      assert_select "#parent-error", EmailCodes::WRONG
+      assert_select "input[name=code][value]:not([value=''])", 0
+    end
+    answer(code)
+    assert lisa.reload.parent_needed
+    assert_equal "lisa.moh@example.sg", lisa.email
+  end
+
+  test "a code for one address isn't one for another, nor is a forgotten-password code" do
+    phone = auth(:lisa)
+    code = code_to(phone: phone)
+    answer_in_the_app(code, phone, email: "someone.else@example.sg")
+    assert_equal "invalid_code", response.parsed_body.dig("error", "code")
+    perform_enqueued_jobs { post "/api/v1/password_resets", params: { email: lisa.email }, as: :json }
+    answer_in_the_app(ActionMailer::Base.deliveries.last.text_part.body.to_s[/^\d{8}$/], phone, email: lisa.email)
+    assert_equal "invalid_code", response.parsed_body.dig("error", "code")
+    assert lisa.reload.parent_needed
+  end
+
+  test "an email that has an account is said to only after its code, and another one can be typed" do
+    priya = users(:priya)
+    sign_in_on_the_web
+    code = code_to(priya.email)
+    follow_redirect!
+    assert_select "#parent-error", 0
+    answer(code)
+    follow_redirect!
+    assert_select "#parent-error", "There is already a HiCoach account with that email. Use another email of yours, or message HiCoach."
+    assert_select "input[type=email][name=email]"
+    assert_equal [ true, "Priya Lim" ], [ lisa.reload.parent_needed, priya.reload.name ]
+
+    # Nobody is emailed about an account they closed, so no code goes there.
+    ActionMailer::Base.deliveries.clear
+    priya.update_columns(closed_at: Time.current)
+    assert_nil code_to(priya.email)
+  end
+
+  test "the email can be changed or asked for again, and what isn't one is refused" do
+    sign_in_on_the_web
+    [ "", "may", "may@moh" ].each do |typed|
+      assert_no_enqueued_jobs(only: ParentEmailCodeJob) { post "/account/parent/code", params: { email: typed, return_to: "/home" } }
+      follow_redirect!
+      assert_select "#parent-error", "Type your own email address, like may@example.com."
+      assert_select "input[name=email][value=?]", typed
+    end
+    first = code_to
+    post "/account/parent/code", params: { email: MAY, again: "1", return_to: "/lessons" }
+    assert_redirected_to "/lessons"
+    follow_redirect!
+    assert_select ".web-notice", "A new code is on its way. Only the newest code works."
+    perform_enqueued_jobs
+    answer(first)
+    assert lisa.reload.parent_needed
+
+    delete "/account/parent/code", params: { return_to: "/home" }
+    follow_redirect!
+    assert_select "input[name=email]"
+    assert_select "input[name=code]", 0
+  end
+
+  test "an address nobody can reach gets no email, and email that is off says so" do
+    phone = auth(:lisa)
+    assert_nil code_to("ann@app-review.example", phone: phone)
+    assert_response :accepted
+    Emails.stub(:on?, false) do
+      assert_no_enqueued_jobs(only: ParentEmailCodeJob) { post "/api/v1/me/parent/code", params: { email: MAY }, headers: phone, as: :json }
+    end
+    assert_equal [ "email_off", Identity::ParentTakesOver::NO_EMAIL ], response.parsed_body["error"].values_at("code", "message")
+  end
+
+  test "one login gets ten codes a day, whatever addresses it types" do
+    phone = auth(:lisa)
+    store = ActiveSupport::Cache::MemoryStore.new
+    ActionController::Base.cache_store.stub(:increment, ->(*args, **options) { store.increment(*args, **options) }) do
+      10.times do |n|
+        post "/api/v1/me/parent/code", params: { email: "may#{n}@example.sg" }, headers: phone, as: :json
+        assert_response :accepted
+      end
+      assert_no_enqueued_jobs(only: ParentEmailCodeJob) { post "/api/v1/me/parent/code", params: { email: MAY }, headers: phone, as: :json }
+    end
+    assert_equal [ 429, "too_many_tries", EmailCodeLimits::FOR_LOGIN ], [ response.status, *response.parsed_body["error"].values_at("code", "message") ]
+  end
+
+  test "without the tick, a name or a new password nothing changes, the page says why, and the code still works" do
+    sign_in_on_the_web
+    code = code_to
+    { { adult: nil } => "Tick that you're the parent and 18 or over.", { name: " " } => User::NAME_ASK,
+      { password: "short" } => "Use a password of 8 characters or more.",
+      { password: "correct-horse" } => "Choose a password that isn't the old one." }.each do |sent, said|
+      answer(code, **sent)
+      assert_redirected_to "/home"
+      follow_redirect!
+      assert_select "#parent-error", said
+      assert_select "input[name=code][value=?]", code
       assert lisa.reload.parent_needed
       assert_equal "Lisa Moh", lisa.name
     end
+    answer(code)
+    assert_not lisa.reload.parent_needed
+  end
+
+  test "a Google Calendar of the child's is let go, and one under the parent's email stays" do
+    child, parent = [ "lisa.moh@example.sg", MAY.upcase ].map do |account|
+      CalendarConnection.create!(user: lisa, provider: "google", google_account: account, access_token: "t", refresh_token: "r-#{account}",
+                                 token_expires_at: 1.hour.from_now)
+    end
+    phone = auth(:lisa)
+    answer_in_the_app(code_to(phone: phone), phone)
+    assert_equal [ parent ], lisa.reload.calendar_connections.to_a
+    assert_not CalendarConnection.exists?(child.id)
   end
 
   test "the app reads the question with the person and sends the answer" do
@@ -107,15 +270,17 @@ class ParentTakesOverTest < ActionDispatch::IntegrationTest
 
     { { adult: "yes", password: "tennis-on-sunday" } => "parent_tick", { adult: true } => "invalid_password",
       { adult: true, password: "correct-horse" } => "invalid_password" }.each do |sent, code|
-      post "/api/v1/me/parent", params: { name: "May Moh", **sent }, headers: phone, as: :json
+      post "/api/v1/me/parent", params: { email: MAY, code: "12345678", name: "May Moh", **sent }, headers: phone, as: :json
       assert_equal code, response.parsed_body.dig("error", "code")
       assert_equal lisa.id, child.reload.user_id
     end
 
-    send_it = -> { post "/api/v1/me/parent", params: { name: "May Moh", adult: true, password: "tennis-on-sunday" }, headers: phone, as: :json }
+    code = code_to(phone: phone)
+    assert_equal({ "sent_to" => MAY, "code_digits" => 8, "code_lasts_minutes" => 15 }, response.parsed_body)
+    send_it = -> { answer_in_the_app(code, phone) }
     send_it.call
     assert_response :ok
-    assert_equal "This is May Moh's account now, and everyone is signed out. Sign in with the new password to go on.", response.parsed_body["notice"]
+    assert_equal "This is May Moh's account now, and everyone is signed out. Sign in with may.moh@example.sg and the new password to go on.", response.parsed_body["notice"]
     assert_nil response.parsed_body.dig("user", "parent_question")
     assert_equal [ "student" ], response.parsed_body.dig("user", "sides")
     # Sent twice, as from a slow phone: the second is signed out already.
@@ -132,7 +297,7 @@ class ParentTakesOverTest < ActionDispatch::IntegrationTest
       get page
       assert_response :ok, page
       assert_select "h1", { text: "This becomes a parent's account" }, page
-      assert_select "form[action='/account/parent'] input[name=return_to][value='#{page}']", 1, page
+      assert_select "form[action='/account/parent/code'] input[name=return_to][value='#{page}']", 1, page
     end
 
     before = lisa.reload.attributes.except("last_seen_at", "updated_at")
@@ -174,7 +339,7 @@ class ParentTakesOverTest < ActionDispatch::IntegrationTest
     question = response.parsed_body.dig("user", "parent_question")
     assert_equal "I'm the student's parent, and I'm 18 or over", question["tick"]
     assert_not_includes question.to_s, "lisa.moh"
-    post "/api/v1/me/parent", params: { name: "May Moh", adult: true, password: "tennis-on-sunday" }, headers: phone, as: :json
+    answer_in_the_app(code_to(phone: phone), phone)
     assert_includes response.parsed_body["notice"], 'Then give your child their name, under "Your children".'
   end
 
@@ -182,7 +347,8 @@ class ParentTakesOverTest < ActionDispatch::IntegrationTest
     lisa.update!(parent_needed: false)
     child = own_learner
     phone = auth(:lisa)
-    post "/api/v1/me/parent", params: { name: "May Moh", adult: true, password: "tennis-on-sunday" }, headers: phone, as: :json
+    assert_nil code_to(phone: phone)
+    answer_in_the_app("12345678", phone)
     assert_nil response.parsed_body["notice"]
     assert_equal [ "Lisa Moh", lisa.id ], [ lisa.reload.name, child.reload.user_id ]
     assert lisa.valid_password?("correct-horse")

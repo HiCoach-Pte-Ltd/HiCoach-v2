@@ -22,4 +22,10 @@ class CodeMailer < ApplicationMailer
     @calendar = user.calendar_connections.readable.order(:created_at).last&.google_account
     mail(to: user.email, subject: "Your HiCoach password was changed")
   end
+
+  # To the address a student's login had, once a parent has taken it over with their own (Identity::ParentTakesOver).
+  def parent_took_over(email, name)
+    @hi = Copy.hi(name)
+    mail(to: email, subject: "A parent took over your HiCoach account")
+  end
 end
