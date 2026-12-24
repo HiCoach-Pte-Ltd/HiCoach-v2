@@ -71,6 +71,9 @@ module Student
       @favourite = @user.present? && Favourite.exists?(user_id: @user.id, coach_profile_id: @coach.id)
     end
 
+    # Whether nothing was ever booked with this coach, for them or a child of theirs.
+    def first_time? = !HasCoach.booked_with?(@user, @coach)
+
     def heart? = @coach.user_id != @user&.id && (favourite? || Favourites.addable?(@coach, @user))
 
     # The heading in the band, as the app's booking screen has it; the coach's own page keeps the name.

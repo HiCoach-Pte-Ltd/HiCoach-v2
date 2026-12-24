@@ -485,6 +485,20 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
     assert_equal [ false, "You've already asked for that time. It is on Home, under \"Waiting for your coach\"." ], start.values_at("free", "taken_line")
   end
 
+  test "the weekly question says when it is the first booking with this coach, until a request waits for the coach" do
+    ben = User.create!(email: "ben@example.sg", name: "Ben Lim", roles: %w[student], password: "correct-horse")
+    post "/api/v1/sessions", params: { email: ben.email, password: "correct-horse" }, as: :json
+    headers = bearer(response.parsed_body.fetch("token"))
+    first_time = lambda do
+      get "#{BOOKING}/details", params: { times: [ WEDNESDAY ] }, headers: headers
+      response.parsed_body.dig("weekly", "first_time")
+    end
+    assert_equal true, first_time.call
+    send_it({ times: [ SUNDAY ] }, headers: headers)
+    assert_response :created
+    assert_equal false, first_time.call
+  end
+
   test "the details step: the money line, the heading, and the weekly question while Repeat every week is off" do
     with_payments do
       give_card(lisa)
@@ -495,7 +509,7 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
                    details.values_at("money_line", "title", "line")
       assert_equal({ "question" => "Make this a weekly lesson?",
                      "lines" => [ "Every Wednesday, 7:00 to 8:00 am, with Daniel, at S$80 a lesson.", "Each lesson is free to cancel until 24 hours before." ],
-                     "yes_label" => "Repeat every week", "no_label" => "Just this lesson", "shown_cents" => 8000 }, details["weekly"])
+                     "yes_label" => "Repeat every week", "no_label" => "Just this lesson", "shown_cents" => 8000, "first_time" => false }, details["weekly"])
 
       two = ask("/details", params: { times: [ SUNDAY, WEDNESDAY ], length: 30 })
       assert_equal [ "Daniel has to accept first. S$80 is held on your card, not taken. #{FREE}", "2 lessons", "30 min of tennis with Daniel, S$40 each" ],
