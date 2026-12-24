@@ -212,6 +212,14 @@ module Payments
     end
     private_class_method :use_up
 
+    # Makes what each dispute of a lesson's payment takes fit what the coach gave back another way since
+    # (Disagreements::Decide). The coach isn't told: the decision says it. Call it inside CoachLock.
+    def self.settle_again(payment, now:) = new(nil, now: now).settle_again(payment)
+
+    def settle_again(payment)
+      payment.card_disputes.each { settle(_1, payment, payment.occasion.coach_profile, tell: false) }
+    end
+
     # The CardDispute, or nil. Raises Unavailable when Airwallex can't be asked.
     def call
       found = Payments.gateway.dispute(@airwallex_id)
@@ -288,7 +296,7 @@ module Payments
 
     # Makes the wallet's entries for this dispute add up to what it takes now.
     # Not for money taken early that has earned the coach nothing: a later message about the dispute finds it if it has.
-    def settle(dispute, payment, coach)
+    def settle(dispute, payment, coach, tell: true)
       return if self.class.unearned?(dispute)
 
       change = (dispute.money_taken? ? -[ dispute.amount_cents, left_to_take(dispute, payment) ].min : 0) - dispute.coach_earnings.sum(:amount_cents)
@@ -299,16 +307,20 @@ module Payments
                            card_dispute: dispute, earned_at: @now,
                            source: taken ? "chargeback" : "chargeback_returned", amount_cents: change)
       self.class.recover(coach, @now) if taken
+      return unless tell
+
       Notify.record(user: coach.user, kind: taken ? "lesson_charge_disputed" : "lesson_dispute_returned", lesson: payment.lesson,
                     data: lesson_data(payment, change.abs).merge(over: dispute.over?))
     end
 
     # What of the charge the coach hasn't given back yet, for a refund or another dispute. A refund came off the wallet
-    # when it was decided (Disagreements::GiveBack), so one that failed counts too. What nobody earned of money taken early
+    # when it was decided (Disagreements::GiveBack), so one that failed counts too, and so does one made at Airwallex by hand
+    # that staff said the coach pays. What nobody earned of money taken early
     # (LeftOverPayment) is never the coach's to give back.
     def left_to_take(dispute, payment)
       others = CoachEarning.where(card_dispute: payment.card_disputes.where.not(id: dispute.id)).sum(:amount_cents)
-      [ payment.earned_from_cents - payment.card_refunds.sum(:amount_cents) + others, 0 ].max
+      by_hand = payment.lesson&.disagreement&.by_hand_coach_cents.to_i
+      [ payment.earned_from_cents - payment.card_refunds.sum(:amount_cents) - by_hand + others, 0 ].max
     end
   end
 end

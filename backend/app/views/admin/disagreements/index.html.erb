@@ -117,6 +117,13 @@
         <% [ Disagreements::ChargeAfterAll.new(lesson, now: @now).note, back.by_hand_note, back.problem || back.credit_note, back.no_booking_note ].compact.each do |note| %>
           <p class="admin-muted"><%= note %></p>
         <% end %>
+        <% if by_hand_cents.positive? %>
+          <fieldset class="admin-field">
+            <legend class="admin-label">Who pays the <%= Copy.money(by_hand_cents) %> that already went back at Airwallex?</legend>
+            <label><input type="radio" name="by_hand_paid_by" value="coach" required <%= "checked" if typed[:by_hand_paid_by] == "coach" %>> <%= coach %>: it comes off the wallet</label>
+            <label><input type="radio" name="by_hand_paid_by" value="hicoach" required <%= "checked" if typed[:by_hand_paid_by] == "hicoach" %>> HiCoach: nothing comes off the wallet</label>
+          </fieldset>
+        <% end %>
         <label class="admin-field">
           <span class="admin-label">Why? Both sides read this.</span>
           <textarea name="decision" rows="3" required maxlength="<%= Disagreement::MAX_LENGTH %>"><%= typed[:decision] %></textarea>
