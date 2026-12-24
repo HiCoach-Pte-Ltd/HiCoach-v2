@@ -63,8 +63,10 @@ module Disagreements
 
     # "S$80 couldn't be sent back to your card.", for the notice of a refund that failed; nil when none has.
     def refund_failed_line
-      why = not_sent("your")
-      bank_gave_it_back || "#{Copy.money(@disagreement.refunded_cents)} #{why}" if why
+      money_back.filter_map do |cents, refunds|
+        why = not_sent(refunds, "your")
+        bank_gave_it_back(cents, refunds) || "#{Copy.money(cents)} #{why}" if why
+      end.join(" ").presence
     end
 
     # The button that opens the form, or the form's title: for disagreeing, or for answering. The button
@@ -133,15 +135,31 @@ module Disagreements
     # What somebody at HiCoach had given back at Airwallex before the decision.
     def already_back
       cents = @disagreement.by_hand_cents
-      "#{Copy.money(cents)} already went back to #{@lesson.payer_id == @viewer.id ? 'your' : "#{payer_name}'s"} card." if cents.positive?
+      return unless cents.positive?
+
+      [ "#{Copy.money(cents)} already went back to #{@lesson.payer_id == @viewer.id ? 'your' : "#{payer_name}'s"} card.",
+        (who_pays_by_hand(cents, @disagreement.by_hand_coach_cents) if @side == "coach") ].compact.join(" ")
+    end
+
+    # Nil for a decision from before staff said who pays.
+    def who_pays_by_hand(cents, off)
+      if off.nil? then nil
+      elsif off.zero? then "HiCoach pays it, so nothing comes off your wallet for it."
+      elsif off < cents then "#{Copy.money(off)} of it comes off your wallet."
+      elsif @lesson.card_payments.flat_map(&:card_disputes).any?(&:money_taken?)
+        "You pay it. With what the bank took back, never more than the payment comes off your wallet."
+      else "It comes off your wallet."
+      end
     end
 
     # "S$80 goes back to your card. The bank can take some days to show it."; "went back" once it has.
     def given_back_for_student
       yours = @lesson.payer_id == @viewer.id
-      cents, credit, taken = @disagreement.values_at(:refunded_cents, :refunded_credit_minutes, :credit_taken_back_minutes)
+      credit, taken = @disagreement.values_at(:refunded_credit_minutes, :credit_taken_back_minutes)
       whose = yours ? "your" : "#{payer_name}'s"
-      [ (bank_gave_it_back || "#{Copy.money(cents)} #{not_sent(whose) || "#{sent_back? ? 'went' : 'goes'} back to #{whose} card. The bank can take some days to show it."}" if cents.positive?),
+      [ *money_back.map { |cents, refunds, to|
+          bank_gave_it_back(cents, refunds) || "#{Copy.money(cents)} #{not_sent(refunds, whose) || "#{sent_back?(refunds) ? 'went' : 'goes'} back to #{whose} #{to}. The bank can take some days to show it."}"
+        },
         already_back,
         ("#{yours ? "You don't" : "#{payer_name} doesn't"} owe anything for this lesson any more." if let_go?),
         ("#{Credits::Said.refunded(credit, whose: (payer_name unless yours))}#{for_lessons_with}" if credit.positive?),
@@ -160,10 +178,12 @@ module Disagreements
 
     # "S$80 goes back to Lisa's card and comes off your wallet."
     def given_back_for_coach
-      cents, credit, taken = @disagreement.values_at(:refunded_cents, :refunded_credit_minutes, :credit_taken_back_minutes)
-      goes, comes = sent_back? ? %w[went came] : %w[goes comes]
-      from = @disagreement.hicoach_pays? ? ". HiCoach pays it, so nothing #{comes} off your wallet." : " and #{comes} off your wallet."
-      [ ("#{Copy.money(cents)} #{not_sent("#{payer_name}'s") || "#{goes} back to #{payer_name}'s card#{from}"}" if cents.positive?),
+      credit, taken = @disagreement.values_at(:refunded_credit_minutes, :credit_taken_back_minutes)
+      [ *money_back.map { |cents, refunds, to|
+          goes, comes = sent_back?(refunds) ? %w[went came] : %w[goes comes]
+          from = @disagreement.hicoach_pays? ? ". HiCoach pays it, so nothing #{comes} off your wallet." : " and #{comes} off your wallet."
+          "#{Copy.money(cents)} #{not_sent(refunds, "#{payer_name}'s") || "#{goes} back to #{payer_name}'s #{to}#{from}"}"
+        },
         already_back,
         (let_go_for_coach if let_go?),
         (credit_for_coach(credit) if credit.positive?),
@@ -180,30 +200,39 @@ module Disagreements
 
     # The card has all of what HiCoach gave back (CardRefund, done), or HiCoach refunded one that failed at Airwallex (not_sent).
     # A distance charge sent back by itself isn't that.
-    def sent_back? = refunds.any? && refunds.all? { _1.done? || _1.failed? }
+    def sent_back?(refunds) = refunds.any? && refunds.all? { _1.done? || _1.failed? }
 
-    def refunds = @lesson.card_payments.flat_map(&:earned_refunds)
+    # [[ cents, their CardRefunds, "card" ]]: of the lesson's own card payment, then of each package its credit was
+    # bought in, for a coach who has left.
+    def money_back
+      packages = @disagreement.card_refunds.sort_by(&:created_at)
+      card = @disagreement.refunded_cents - packages.sum(&:amount_cents)
+      [ ([ card, @lesson.card_payments.flat_map(&:earned_refunds), "card" ] if card.positive?),
+        *packages.map { [ _1.amount_cents, [ _1 ], _1.goes_to ] } ].compact
+    end
 
     # The refund that wasn't sent because the payer's bank gave back all they paid, in the words of a package's
-    # (Push::Words::Money); nil for any other.
-    def bank_gave_it_back
+    # (Push::Words::Money); nil for any other. cents, refunds: as money_back has them.
+    def bank_gave_it_back(cents, refunds)
+      return unless refunds.all?(&:card_payment_id)
+
       payment = @lesson.card_payments.find(&:charged_cents) or return
       bank = payment.card_disputes.select(&:money_taken?).sum(&:amount_cents)
       failed = refunds.select(&:failed?)
       return if failed.empty? || failed.size < refunds.size || failed.any? { _1.settled_by_hand? || _1.back_by_hand? } || bank < payment.charged_cents
 
       who, whom = @lesson.payer_id == @viewer.id ? %w[Your you] : [ "#{payer_name}'s", "them" ]
-      "#{who} bank gave #{whom} back the #{Copy.money(bank)} #{whom == 'you' ? 'you' : 'they'} paid, so the #{Copy.money(@disagreement.refunded_cents)} isn't sent as well."
+      "#{who} bank gave #{whom} back the #{Copy.money(bank)} #{whom == 'you' ? 'you' : 'they'} paid, so the #{Copy.money(cents)} isn't sent as well."
     end
 
     # When the refund didn't go through, or was held because their bank has the payment; nil when it did or is on its way.
-    def not_sent(whose)
-      why = CardRefund.not_sent(refunds, to: "#{whose} card") or return
+    def not_sent(refunds, whose)
+      why = CardRefund.not_sent(refunds, to: "#{whose} #{refunds.first&.goes_to}") or return
 
       # What HiCoach refunded at Airwallex instead of one that failed went back too, all of it or a part.
       waiting = refunds.select { _1.failed? && !_1.settled_by_hand? }
       stuck = waiting.sum(&:amount_cents)
-      left = stuck - waiting.flat_map { _1.card_payment.card_disputes }.uniq.sum(&:stands_in_cents)
+      left = stuck - waiting.filter_map(&:card_payment).flat_map(&:card_disputes).uniq.sum(&:stands_in_cents)
       return if waiting.any? && !left.positive?
       return "didn't all go back to #{whose} card: #{Copy.money(left)} #{CardRefund.not_sent(waiting)}." if left < stuck
 
@@ -214,7 +243,7 @@ module Disagreements
     def let_go? = @lesson.unpaid_charge&.paid_to == UnpaidCharge::NOBODY
 
     def let_go_for_coach
-      off = -CoachEarning.where(lesson_id: @lesson.id, source: "refund").sum(:amount_cents)
+      off = -CoachEarning.where(lesson_id: @lesson.id, source: "refund", package_purchase_id: nil).sum(:amount_cents)
       owed = "#{payer_name} no longer owes #{Copy.money(@lesson.unpaid_charge.amount_cents)} for this lesson, so you aren't paid that."
       off.positive? ? "#{owed} The #{Copy.money(off)} HiCoach paid you comes off your wallet." : owed
     end

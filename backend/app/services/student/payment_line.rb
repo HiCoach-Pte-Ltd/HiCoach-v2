@@ -7,8 +7,8 @@ module Student
   # still pays: "30 min of credit reserved, S$40 not charged yet".
   class PaymentLine
     # The records call reads, to load with a list of lessons or places.
-    LESSON_RECORDS = [ :payer, :cancellation, :unpaid_charge, :credit_batches, :lost_hold, :disagreement,
-                       { card_payments: %i[card_refunds card_disputes left_over_payment], credit_uses: Credits::FREED_READS } ].freeze
+    LESSON_RECORDS = [ :payer, :cancellation, :unpaid_charge, :credit_batches, :lost_hold,
+                       { disagreement: :card_refunds, card_payments: %i[card_refunds card_disputes left_over_payment], credit_uses: Credits::FREED_READS } ].freeze
     PLACE_RECORDS = [ :payer, :unpaid_charge, { month_share: { class_month: :card_refunds } }, { card_payments: %i[card_refunds card_disputes left_over_payment] } ].freeze
 
     # subject: a Lesson or a GroupClassPlace.
@@ -97,16 +97,14 @@ module Student
 
     # What the card paid and what went back to it or is on its way, or what is owed. One that isn't sent yet when the bank
     # has the money may never go, so it isn't said.
-    def short_card = [ *short_charged, *short_owed ]
-
-    def short_charged
-      return [] unless charged
-
-      going, gone = charged.card_refunds.reject(&:failed?).partition(&:under_way?)
-      going = going.reject { _1.status == "starting" } if charged.card_disputes.any?(&:money_taken?)
-      back = by_hand_cents + gone.sum(&:amount_cents) + charged.card_disputes.sum { _1.stands_in_cents + (_1.money_taken? ? _1.amount_cents : 0) }
+    def short_card
+      refunds = charged&.card_refunds.to_a + credit_refunds
+      going, gone = refunds.reject(&:failed?).partition(&:under_way?)
+      going = going.reject { _1.status == "starting" && _1.paid.card_disputes.any?(&:money_taken?) }
+      back = by_hand_cents + gone.sum(&:amount_cents) + charged&.card_disputes.to_a.sum { _1.stands_in_cents + (_1.money_taken? ? _1.amount_cents : 0) }
       on_its_way = going.sum(&:amount_cents)
-      [ Copy.money(charged.charged_cents), ("#{Copy.money(back)} back" if back.positive?), ("#{Copy.money(on_its_way)} going back" if on_its_way.positive?) ]
+      went = [ ("#{Copy.money(back)} back" if back.positive?), ("#{Copy.money(on_its_way)} going back" if on_its_way.positive?) ].compact
+      charged ? [ Copy.money(charged.charged_cents), *went, *short_owed ] : [ *short_owed, *went ]
     end
 
     def short_owed
@@ -117,10 +115,16 @@ module Student
       end
     end
 
+    # Money for the credit the lesson used, because its coach has left (Disagreements::GiveBack).
+    def credit_refunds = lesson? ? @subject.disagreement&.card_refunds.to_a : []
+
     # What somebody at HiCoach had given back at Airwallex before a disagreement was decided, or for a bank's enquiry.
-    # shortcut: nobody keeps which refunds a decision was about, so one of each kind counts as the same money; add them up once that is kept (M177).
+    # A decision keeps which refunds it was about, so the two are never the same money; an older one doesn't, so there one of
+    # each counts as the same.
     def by_hand_cents
-      [ (@subject.disagreement&.by_hand_cents.to_i if lesson?).to_i, charged.card_disputes.sum(&:newly_refunded_cents) ].max
+      decided = @subject.disagreement if lesson?
+      both = [ decided&.by_hand_cents.to_i, charged&.card_disputes.to_a.sum(&:newly_refunded_cents) ]
+      decided&.by_hand_refund_ids.present? ? both.sum : both.max
     end
 
     def lesson? = @subject.is_a?(Lesson)
@@ -200,22 +204,26 @@ module Student
     # What was charged, then what went back: sent by HiCoach, or taken back by the payer's bank. A refund that failed
     # hasn't gone back.
     def card
-      return [] unless charged
+      return went_back(credit_refunds) unless charged
 
-      failed, refunds = charged.card_refunds.partition(&:failed?)
+      failed = charged.card_refunds.select(&:failed?)
       # What HiCoach refunded at Airwallex instead of one that failed went back too.
       instead = [ failed.reject(&:settled_by_hand?).sum(&:amount_cents), charged.card_disputes.sum(&:stands_in_cents) ].min
-      gone = instead + by_hand_cents
-      # Said together once all of it has arrived.
-      arrived = refunds.all?(&:done?)
-      back = refunds.sum(&:amount_cents)
-      back, gone = back + gone, 0 if arrived
       disputed = charged.card_disputes.select(&:money_taken?).sum(&:amount_cents)
       [ "#{Copy.money(charged.charged_cents)} charged to #{yours? ? 'your' : "#{payer_name}'s"} card",
-        ("#{Copy.money(gone)} went back" if gone.positive?),
-        ("#{Copy.money(back)} #{arrived ? 'went' : 'is going'} back" if back.positive?),
-        *not_sent(failed, instead),
+        *went_back(charged.card_refunds + credit_refunds, instead: instead, more: by_hand_cents),
         ("#{Copy.money(disputed)} taken back by the bank" if disputed.positive?) ]
+    end
+
+    # The lesson's own refunds come first in all: instead stands in for those that failed. more: what else went back. Said
+    # together once all of it has arrived.
+    def went_back(all, instead: 0, more: 0)
+      failed, refunds = all.partition(&:failed?)
+      arrived = refunds.all?(&:done?)
+      back, gone = refunds.sum(&:amount_cents), instead + more
+      back, gone = back + gone, 0 if arrived
+      [ ("#{Copy.money(gone)} went back" if gone.positive?),
+        ("#{Copy.money(back)} #{arrived ? 'went' : 'is going'} back" if back.positive?), *not_sent(failed, instead) ]
     end
 
     # What paid for nothing of the money taken, until staff settle it: "HiCoach is asked to settle the other S$20", after

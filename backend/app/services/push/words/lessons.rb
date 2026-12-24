@@ -265,7 +265,7 @@ module Push
       def refund_sent
         shows = "It can take a few days to show."
         if @lesson
-          return [ "Refund sent", "#{lesson_ref.upcase_first} on #{Copy.day_time(@lesson.starts_at)}: #{Copy.money(@data.fetch('amount_cents'))} was sent back to your card " \
+          return [ "Refund sent", "#{lesson_ref.upcase_first} on #{Copy.day_time(@lesson.starts_at)}: #{Copy.money(@data.fetch('amount_cents'))} was sent back to your #{refund_goes_to} " \
                                   "after all. #{shows}", disagreement_screen ]
         end
 
@@ -276,8 +276,10 @@ module Push
       # refund_failed for the coach: what HiCoach decided is off their wallet already.
       def student_refund_failed
         [ "Refund didn't go through", "#{lesson_ref.upcase_first} on #{Copy.day_time(@lesson.starts_at)}: #{Copy.money(@data.fetch('amount_cents'))} couldn't be sent back to " \
-                                      "#{payer}'s card yet. HiCoach sorts that out. Nothing more comes off your wallet for it.", lesson_screen ] if @lesson
+                                      "#{payer}'s #{refund_goes_to} yet. HiCoach sorts that out. Nothing more comes off your wallet for it.", lesson_screen ] if @lesson
       end
+
+      def refund_goes_to = CardRefund.find_by(id: @data["refund_id"])&.goes_to || "card"
 
       def disagreement_screen = coach? ? "/lessons/#{@lesson.id}" : "/my/lessons/#{@lesson.id}/disagreement"
 
