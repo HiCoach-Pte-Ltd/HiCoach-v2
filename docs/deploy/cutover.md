@@ -210,7 +210,15 @@ money: a private folder, never this repository.
 3. Compare one coach's total with Stripe before any is sent. Then Joshua sends each coach their own.
 4. One made before the night misses the last lessons. Make them again from the final copy, or send them only then.
 
-Not built: a step in `rehearsal.sh` that runs it on Google Cloud and puts the PDFs in a private place.
+**Not built: Joshua can't run this yet.** The two commands above need the app's code and a way into the copy of v1's database. On Google Cloud that is
+`rehearsal.sh`'s work, and it has no step for this one. So before the night, ask Claude to build it. What Joshua would then do, in Cloud Shell as for the import:
+
+1. Run the first command's step. It prints counts and writes nothing.
+2. Look up in Stripe what it lists under 1 and 2 above.
+3. After the night, run the second command's step on the final copy. It puts the PDFs in a private place that only he can open.
+4. Compare one with Stripe (3 above), and send each coach their own.
+
+The night doesn't wait for it.
 
 Three things on the live server can be switched on before the night or on any later day. None of them stops it:
 
