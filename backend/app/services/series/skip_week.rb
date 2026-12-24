@@ -9,8 +9,8 @@ module Series
     # coach holiday's week too. The one exception is tell: false, which Holidays::Set passes because it
     # tells each payer once itself. A cancelled lesson's waiting reschedule
     # request lapses. A cancellation that gives the coach a penalty point (a coach holiday less than 24
-    # hours before the lesson) records it. Skipping a week already skipped changes nothing.
-    def self.call(series, usual_starts_at:, reason:, holiday: nil, student_holiday: nil, by: nil, tell: true, now:)
+    # hours before the lesson) records it, but not with points: false (staff closed the day: Admin::CoachDays). Skipping a week already skipped changes nothing.
+    def self.call(series, usual_starts_at:, reason:, holiday: nil, student_holiday: nil, by: nil, tell: true, points: true, now:)
       CoachLock.with(series.coach_profile) do
         occurrences = Occurrences.new(series)
         occurrence = occurrences.for_usual(usual_starts_at)
@@ -21,7 +21,7 @@ module Series
 
         lesson = occurrences.lesson_for(occurrence)
         lesson = nil unless lesson && Lesson::OPEN_STATUSES.include?(lesson.status)
-        cancel(lesson, holiday: holiday, student_holiday: student_holiday, by: by, now: now) if lesson
+        cancel(lesson, holiday: holiday, student_holiday: student_holiday, by: by, points: points, now: now) if lesson
 
         week.update!(status: "skipped", reason: reason, starts_at: nil, ends_at: nil,
                      lesson: lesson || week.lesson, coach_holiday: holiday)
@@ -42,7 +42,7 @@ module Series
     # point): the cancellation, the lesson's status, its waiting reschedules and the
     # penalty point. Holidays::Set uses it for a lesson that belongs to no series too. Run it inside the
     # coach's lock.
-    def self.cancel(lesson, holiday:, now:, student_holiday: nil, by: nil)
+    def self.cancel(lesson, holiday:, now:, student_holiday: nil, by: nil, points: true)
       kind = if holiday then "coach_holiday"
       elsif student_holiday then "student_holiday"
       else "week_skipped"
@@ -53,7 +53,7 @@ module Series
                            cancelled_by: holiday ? lesson.coach_profile.user : by)
       lesson.update!(status: "cancelled")
       Reschedules::LapseWaiting.for_lesson(lesson, now: now)
-      return unless decision.penalty_reason
+      return unless points && decision.penalty_reason
 
       PenaltyPoint.create!(coach_profile: lesson.coach_profile, lesson: lesson, reason: decision.penalty_reason, given_at: now)
     end
