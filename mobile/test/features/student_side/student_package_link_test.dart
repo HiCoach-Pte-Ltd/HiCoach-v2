@@ -319,7 +319,7 @@ void main() {
       ),
       (
         'card_needs_approval',
-        'Your bank wants to approve this payment with you.',
+        'Your bank wants you to approve this payment.',
         'https://hicoach.app/p/K7QM4-XP2RD?approve=1&auto_renew=1',
         openOnTheWebsite,
       ),

@@ -116,10 +116,11 @@ class Push::WordsTest < ActiveSupport::TestCase
       rate_cents: 9000, previous_rate_cents: 8000, new_booking_rate_cents: 9000, previous_new_booking_rate_cents: 8000,
       starts_on: "2026-12-24", ends_on: "2026-12-27", was_starts_on: "2026-12-21", was_ends_on: "2026-12-27", reason: "coach",
       lessons: [ { lesson_id: lesson.id, starts_at: at.("2026-12-19 09:00"), charged: false } ],
-      author_name: "Lisa Moh", stars: 5
+      author_name: "Lisa Moh", stars: 5, sent_on: "2026-12-09"
     }
     # Kinds that read a key in a shape of their own.
     only = { "distance_charge_changed" => { lessons: 1, old_cents: 0, new_cents: 1000 }, "lesson_place_changed" => { lessons: 1 }, "class_place_missed" => { reason: "declined" },
+             "owed_marked_paid" => { paid_to: "coach", noun: "lesson" },
              "class_month_unpaid" => { class_month_id: month.id, month: "2027-01-01" }, "class_month_lost" => { class_month_id: month.id, month: "2027-01-01" } }
     rules = { rule: "4% + S$1", package_rule: "4% + S$0.50 + S$0.50 an hour", now_rule: "3.6% + S$1", now_package_rule: "3.6% + S$0.50 + S$0.50 an hour" }
     only.merge!("fee_change" => rules, "fee_change_cancelled" => rules)
