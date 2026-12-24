@@ -33,17 +33,18 @@
             <% refunds.each do |refund| %>
               <% purchase = refund.package_purchase %>
               <tr>
-                <td><%= link_to purchase.payer.name, admin_student_path(purchase.payer) %></td>
+                <td><%= person_link purchase.payer %></td>
                 <td><%= purchase.title %>, <%= purchase.package? ? (purchase.upfront? ? "paid upfront" : "paid per lesson") : "paid before a cancelled lesson" %></td>
                 <td><%= Copy.money(refund.amount_cents) %></td>
                 <td><span class="admin-text"><%= refund.standing.upcase_first %></span>
+                  <% if (late = Admin::CoachRemovals.too_late_note(refund)) && !Payments::Chargeback.why_no_refund(refund) %><br><%= late %><% end %>
                   <% if refund.settled_by_hand? %>
                   <% elsif refund.failed? && (why = Payments::Chargeback.why_no_refund(refund)) %>
                     <br><%= why %>
                   <% elsif refund.failed? && approver %>
                     <%= button_to "Send it again", refund_again_admin_coach_removal_path(coach, refund.id),
                                   class: "admin-button admin-button-secondary", form_class: "admin-row-form",
-                                  form: { onsubmit: "return confirm('#{j "Send #{Copy.money(refund.amount_cents)} back to #{purchase.payer.name}'s card again? It can't be taken back."}')" } %>
+                                  form: { data: { ask: "Send #{Copy.money(refund.amount_cents)} back to #{purchase.payer.name}'s #{purchase.paynow? ? "bank account" : "card"} again? It can't be taken back." } } %>
                   <% end %>
                 </td>
               </tr>
@@ -51,8 +52,9 @@
           </tbody>
         </table>
       </div>
+      <% if !approver && refunds.any?(&:failed?) %><p class="admin-hint">Only staff named to approve payouts can send one again.<%= ask_an_approver %></p><% end %>
     <% else %>
-      <p class="admin-hint">No student had unused package credit to pay back.</p>
+      <p class="admin-hint"><%= plan.left_line ? "No money went back." : "No student had unused package credit to pay back." %></p>
     <% end %>
     <p class="admin-hint">Credit that comes back later, from a lesson that couldn't be cancelled at once, is paid back by itself
       within a few minutes.
@@ -78,7 +80,7 @@
           <tbody>
             <% plan.rows.each do |row| %>
               <tr>
-                <td><%= link_to row.payer.name, admin_student_path(row.payer) %></td>
+                <td><%= person_link row.payer %></td>
                 <td><%= row.purchase.title %> for <%= Copy.money(row.purchase.charged_cents) %>,
                   <%= row.purchase.package? ? (row.purchase.upfront? ? "paid upfront" : "paid per lesson") : "paid before a cancelled lesson" %></td>
                 <td><%= Copy.duration(row.minutes) %></td>
@@ -91,33 +93,35 @@
       <p class="admin-note" id="pay-back-total"><%= Copy.money(plan.cents) %> goes back to <%= plan.payers == 1 ? "1 student" : "#{plan.payers} students" %>.
         <% if plan.wallet_cents.positive? %><%= Copy.money(plan.wallet_cents) %> of it comes off <%= user.name %>'s wallet<% if plan.short_cents.positive? %>,
           which is <%= Copy.money(plan.short_cents) %> short: HiCoach pays that, and <%= user.name %> owes it<% end %>.<% end %>
-        <% if plan.cents > plan.wallet_cents %><%= Copy.money(plan.cents - plan.wallet_cents) %> is money HiCoach still holds for credit that isn't used yet.<% end %></p>
+        <% if plan.cents > plan.wallet_cents %><%= Copy.money(plan.cents - plan.wallet_cents) %> is money HiCoach still holds for credit that isn't used yet.<% end %>
+        <%= Admin::CoachRemovals.too_late_line(plan.rows) %></p>
     <% else %>
-      <p class="admin-note" id="pay-back-total">No student has unused package credit, so nothing would be paid back.</p>
+      <p class="admin-note" id="pay-back-total"><%= plan.left_line ? "No money would go back." : "No student has unused package credit, so nothing would be paid back." %></p>
     <% end %>
     <% if user == current_staff %>
       <p class="admin-hint">This is your own account. Another staff member can remove it, not you.</p>
     <% elsif approver %>
-      <% will = [ ("#{Copy.money(plan.cents)} goes back to students." if plan.cents.positive?),
+      <% will = [ ("#{Copy.money(plan.cents)} goes back to students." if plan.cents.positive?), plan.left_line,
                   (SwitchedOff::Booked.new(user, now: now).line unless Identity::Access.refused?(user)) ].compact.join(" ") %>
       <%= form_with url: admin_coach_removal_path(coach), method: :post, class: "admin-inline-form",
-                    html: { onsubmit: "return confirm('#{j "Remove #{user.name}? #{will} Money sent back can't be taken back."}')" } do %>
+                    data: { ask: "Remove #{user.name}? #{will} Money sent back can't be taken back." } do %>
+        <input type="hidden" name="cents" value="<%= plan.cents %>">
         <label class="admin-field">
           <span class="admin-label">Why remove this coach?</span>
           <input type="text" name="reason" required maxlength="<%= AccountSwitch::NOTE_MAX %>">
         </label>
         <button type="submit" class="admin-button admin-button-secondary">Remove coach and pay students back</button>
       <% end %>
-      <p class="admin-hint"><%= user.name %> isn't told: tell them in WhatsApp. Each student is told in the app and by email what goes back.</p>
+      <p class="admin-hint"><%= user.name %> isn't told: <%= tell_them(user) %>. Each student is told in the app and by email what goes back.</p>
     <% else %>
-      <p class="admin-hint">Only staff named to approve payouts can remove a coach.</p>
+      <p class="admin-hint">Only staff named to approve payouts can remove a coach.<%= ask_an_approver %></p>
     <% end %>
   <% end %>
   <% if plan.left_out.any? %>
     <h3 class="admin-table-title" id="not-paid-back-title">Credit that is not paid back</h3>
     <ul class="admin-list" id="not-paid-back" aria-labelledby="not-paid-back-title">
       <% plan.left_out.each do |batch, minutes| %>
-        <li><%= link_to batch.payer.name, admin_student_path(batch.payer) %>: <%= Copy.duration(minutes) %> of <%= batch.sport.name.downcase %> credit,
+        <li><%= person_link batch.payer %>: <%= Copy.duration(minutes) %> of <%= batch.sport.name.downcase %> credit,
           <%= batch.source == "package" ? "from a package with no payment on record" : Admin::Students::ORIGINS.fetch(batch.source, batch.source).downcase_first %>.</li>
       <% end %>
     </ul>

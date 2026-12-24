@@ -316,7 +316,8 @@ class WithdrawPayoutStoryTest < ActionDispatch::IntegrationTest
         assert_equal [ 0, 1 ], [ before["available_cents"], before["withdrawals"].count { _1["id"] == id } ]
         withdraw(daniel_headers)
         assert_response :conflict
-        assert_equal [ "nothing_to_withdraw", refused ], response.parsed_body["error"].values_at("code", "message")
+        assert_equal [ "nothing_to_withdraw", "#{Copy.money(receives_cents)} is to be paid on Sun 20 Dec." ],
+                     response.parsed_body["error"].values_at("code", "message")
         assert_equal before, wallet(daniel_headers), "a second withdrawal changed Daniel's wallet"
         assert_equal 1, Withdrawal.where(coach_profile: daniel, status: "requested").count, "Daniel's money was asked for twice"
       end

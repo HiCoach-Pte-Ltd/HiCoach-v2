@@ -32,8 +32,9 @@ module LessonLinks
     # birth_year: for a link marked for a child, the child's (Children.year); a new child needs it.
     # location_detail: the optional "Court or meeting point" line for a place the student chooses.
     # shown_cents: Page#shown_cents as the page was drawn; nil from an app build that doesn't send it, and then nothing
-    # is compared.
-    def initialize(link, user, now:, learner_name: nil, birth_year: nil, location_name: nil, location_detail: nil, shown_cents: nil)
+    # is compared. shown_place: the picked place's name as it was drawn, "" for none yet, compared the same way.
+    def initialize(link, user, now:, learner_name: nil, birth_year: nil, location_name: nil, location_detail: nil, shown_cents: nil,
+                   shown_place: nil)
       @link = link
       @user = user
       @now = now
@@ -42,6 +43,7 @@ module LessonLinks
       @location_name = location_name.to_s.strip.presence
       @location_detail = location_detail.to_s.squish.presence
       @shown = shown_cents.to_s.strip.presence
+      @shown_place = shown_place
       @coach = link.coach_profile
     end
 
@@ -79,10 +81,14 @@ module LessonLinks
 
       # Not let_go: when one can't be let go, nothing is confirmed.
       leftovers(lesson).find_each do |payment|
+        # Money taken from this login, for less than the lesson costs now: it pays its part, and the hold is for the rest.
+        next Payments::TakenEarly.accept(payment, now: @now) if payment.taken_early_at && payment.payer_id == @user.id
+
         Payments::ReleaseHold.new(payment, now: @now).call
         MoneyBack.tell([ payment ]) unless payment.payer_id == @user.id
       end
-      return unless due
+      # Money let go just now can be credit that pays for all of it.
+      return unless Payments::PlaceHold.due?(lesson.reload, @now, confirming: @user)
 
       payment = Payments::PlaceHold.new(lesson, now: @now, payer: @user).call
       # No payment: the login isn't a customer at Airwallex yet, which adding a card makes it.
@@ -100,9 +106,13 @@ module LessonLinks
 
     # Holds from an earlier try that this confirmation must not use: another login's (a new student's link can be
     # opened by anyone, and that person's card would pay for this lesson), or for an amount the card no longer pays.
+    # Not money taken early from this login that covers the lesson, whatever credit they have since: it pays for it.
     def leftovers(lesson)
-      cents = Lessons::Payment.new(lesson, now: @now, confirming: @user).card_cents
-      lesson.card_payments.open.where.not(payer: @user, amount_cents: cents)
+      own = Payments::TakenEarly.paid_by(@user, lesson)
+      open = lesson.card_payments.open
+      return Payments::TakenEarly.too_little?(own, lesson, now: @now) ? open : open.where.not(id: own.id) if own&.held?
+
+      open.where.not(payer: @user, amount_cents: Lessons::Payment.new(lesson, now: @now, confirming: @user).card_cents)
     end
 
     def let_go(payment)
@@ -119,11 +129,23 @@ module LessonLinks
       refuse("coach_off") unless Identity::Access.bookable?(@coach)
       refuse("account_stopped") if BookingStop.stopped?(@user)
       refuse("payment_owed") if Payments.on? && UnpaidCharge.owing_by?(@user)
-      refuse("card_needed") if Page.card_needed?(lesson, @now, @user) && @user.usable_card(@now.in_time_zone("Asia/Singapore").to_date).nil?
+      page = Page.new(@link, @user, now: @now)
+      refuse("card_needed") if page.card_missing?
       # A parent another parent removed since. A week of a weekly lesson they already have stays theirs (Series::WeekAsLink).
       Children.parent!(@user, lesson.learner) unless lesson.recurring_series_id && @link.recurring_series_id.nil?
       read_inputs(lesson)
-      refuse("link_price_changed") if Payments.on? && @shown && @shown != Lessons::Payment.new(lesson, now: @now, confirming: @user).card_cents.to_s
+      refuse_other_price(page.shown_cents)
+    end
+
+    def refuse_other_price(cents)
+      refuse("link_price_changed") if Payments.on? && @shown && @shown != cents.to_s
+    end
+
+    # Picked in another window since, at the same price or it is refused as another price.
+    def refuse_other_place(lesson)
+      return if !@shown_place.is_a?(String) || lesson.place_id.nil? || lesson.location_name == @shown_place
+
+      raise Requests::Refused.new("link_place_changed", "#{Copy.changed_since('somebody')} The place now: #{lesson.location_name}.")
     end
 
     def confirm(payment)
@@ -140,6 +162,9 @@ module LessonLinks
         CoachStudent.find_or_create_by!(coach_profile: @coach, payer: @user, learner: lesson.reload.learner) do |pair|
           pair.joined_on = @now.in_time_zone.to_date
         end
+        # The credit is taken as the lesson is confirmed: by then its last day can be over, or another lesson have it.
+        # Money the card paid already (TakenEarly) pays for the lesson whatever credit it takes.
+        refuse_other_price(Lessons::Payment.new(lesson, now: @now).card_cents) unless Payments::TakenEarly.waiting(lesson)
         tell_coach(lesson)
         Chat::Live.card(@link)
         Result.new(status: :confirmed, skipped_dates: skipped, ending: ending)
@@ -158,6 +183,7 @@ module LessonLinks
       return unless @link.place_chosen_by == "student"
 
       refuse("text_too_long") if @location_detail && @location_detail.length > Places::Choice::DETAIL_MAX
+      refuse_other_place(lesson)
       return if lesson.place_id # picked on the page, with its distance charge (ChoosePlace)
 
       refuse("place_pick") if @place_search

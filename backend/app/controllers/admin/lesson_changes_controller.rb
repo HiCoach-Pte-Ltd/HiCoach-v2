@@ -6,12 +6,12 @@ module Admin
     # GET /lessons/:lesson_id/change
     def new = show_form
 
-    # POST /lessons/:lesson_id/change {date, time, minutes, scope, place_ticket, place_session, location_detail, reason}
+    # POST /lessons/:lesson_id/change {date, time, minutes, scope, place_ticket, place_session, location_detail, reason, seen}
     def create
       ChangeLesson.call(lesson, by: current_staff, now: Time.current, reason: text_param(:reason), scope: params[:scope],
                                 starts_at: new_start, minutes: params[:minutes].presence&.to_i,
                                 place_ticket: params[:place_ticket], place_session: params[:place_session],
-                                location_detail: text_param(:location_detail))
+                                location_detail: text_param(:location_detail), seen: text_param(:seen))
       redirect_to student_page || admin_lesson_path(lesson), notice: "The lesson is changed. #{told}"
     rescue Refused, ::Requests::Refused => e
       # The form comes back as it was typed: a time that is taken is one box to change, not five.
@@ -29,12 +29,19 @@ module Admin
       weekly = @lesson.recurring_series&.status == "active"
       @closing = ChangeLesson.closing(@lesson, scope: weekly ? "all_later" : "this_lesson").includes(:requested_by, :lesson, :reschedule_request_times).to_a
       @longer_line = ChangeLesson.longer_line(@lesson, now: Time.current)
-      starts_at = @lesson.starts_at.in_time_zone
-      @date = text_param(:date).presence || starts_at.to_date.iso8601
-      @time = text_param(:time).presence || starts_at.strftime("%H:%M")
-      @minutes = params[:minutes].presence&.to_i || @lesson.duration_minutes
+      @seen = ChangeLesson.shown(@lesson)
+      @date, @time, @minutes = boxes
       @place = Places::Ticket.read(params[:place_ticket])
       render :new, status: status
+    end
+
+    # What staff typed in the day, start and length; a box they left as it was says what the lesson is now.
+    def boxes
+      was = text_param(:seen).presence || @seen
+      %i[date time minutes].zip(was.split, @seen.split).map do |box, before, now|
+        typed = text_param(box).presence
+        typed == before ? now : typed || now
+      end
     end
 
     def lesson = @found ||= Lesson.includes(:learner, :sport, :payer, :recurring_series, coach_profile: :user).find(params[:lesson_id])

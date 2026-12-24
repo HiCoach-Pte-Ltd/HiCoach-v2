@@ -30,6 +30,11 @@
 threads_count = ENV.fetch("RAILS_MAX_THREADS", ENV["SOLID_QUEUE_IN_PUMA"] ? 3 : 12)
 threads threads_count, threads_count
 
+# The most one request may hold: 2 MB. Anything bigger is refused (413) before the app reads it. HiCoach's own requests
+# are words and times (the largest is an iPhone's calendar, PhoneCalendars); photos and videos go straight to Google's
+# storage. config/initializers/json_requests.rb limits how much a small one may hold.
+http_content_length_limit 2 * 1024 * 1024
+
 # Specifies the `port` that Puma will listen on to receive requests; default is 3000.
 port ENV.fetch("PORT", 3000)
 

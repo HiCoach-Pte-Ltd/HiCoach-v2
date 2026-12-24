@@ -91,7 +91,7 @@ module Payments
         else
           "It is charged when the lesson ends."
         end
-        "Your bank wants to approve this payment with you. #{money} is held on your card, not taken. #{rest}"
+        "Your bank wants to approve this payment with you. Once it has, #{money} is held on your card, not taken. #{rest}"
       end
     end
 
@@ -101,11 +101,13 @@ module Payments
       "Approve it by #{Copy.day_time(approve_by)}, or the #{noun == "class" ? "place is given up" : "lesson is cancelled"}."
     end
 
+    def gone_line = ("This lesson is cancelled." if @lesson.status == "cancelled")
+
     # For Home: which payment waits for the bank, and until when; or whose hold was lost, and what can happen.
     def home_line
       return lost_home_line if hold_lost?
 
-      money = "Your bank wants to approve the payment for your #{noun} on #{when_line}."
+      money = "Your bank wants to approve the payment for #{whose} #{noun} on #{when_line}."
       return "#{money} #{deadline_line}" if deadline_line
       return "#{money} Approve it now, so the lesson can go ahead when #{Copy.first_name(coach_name)} accepts." if reason == :booking
 
@@ -117,7 +119,8 @@ module Payments
     def paid_cents(payment) = (payment.reload.charged_cents if @lesson.unpaid_charge&.reload&.paid?)
 
     # After the bank approved a hold: "Payment for Sun 27 Dec, 9:00 am approved. S$80 is held on your card, not taken."
-    # Taken where it was only to be held, it says that.
+    # Taken where it was only to be held, it says that. Cancelled or declined while the form was open, the hold is let go
+    # (CardHoldsJob, ClassPaymentsJob), and so is one for a lesson that moved more than 6 days ahead meanwhile.
     def approved_line(payment)
       if payment.reload.taken_early_at && payment.held? && @lesson.reload.status == "waiting_for_student"
         return "Payment for #{when_line} approved. #{TakenEarly.taken_line(payment)} It pays for this lesson once you accept."
@@ -125,7 +128,14 @@ module Payments
       return "Payment for #{when_line} approved. #{TakenEarly.paid_line(@lesson)}" if payment.taken_early_at && payment.held?
       return "Payment for #{when_line} approved. #{TakenEarly.credited_line(payment)}" if payment.status == "credited"
 
-      "Payment for #{when_line} approved. #{Copy.money(payment.amount_cents)} is held on your card, not taken."
+      money = Copy.money(payment.amount_cents)
+      return "#{whose.upcase_first} #{noun} on #{when_line} isn't going ahead, so the #{money} your bank approved isn't taken. The hold on your card is let go within a few minutes." if called_off?
+      if (held_again_at = occasion.starts_at - Lessons::Payment::HOLD_DAYS_BEFORE.days) > @now
+        return "#{whose.upcase_first} #{noun} moved to #{when_line}, so the #{money} your bank approved isn't taken now. " \
+          "The hold on your card is let go within a few minutes, and the payment is held again on #{Copy.day(held_again_at)}."
+      end
+
+      "Payment for #{when_line} approved. #{money} is held on your card, not taken."
     end
 
     # Another lesson of theirs the bank wants to approve as well: lessons asked for together each have a payment
@@ -135,7 +145,8 @@ module Payments
     end
 
     # What Airwallex's form in the browser needs. An earlier payment for the lesson that is still
-    # waiting is let go first, so the price is never asked for twice. Raises Requests::Refused
+    # waiting is let go first, so the price is never asked for twice. When its money was taken and nobody has told HiCoach
+    # yet, only what is left to pay is asked for, and nothing when nothing is left. Raises Requests::Refused
     # (nothing_to_approve, amount_changed, card_needed, card_hold_unavailable) or Unavailable.
     def start(shown_cents: nil)
       refuse("nothing_to_approve") unless reason
@@ -144,9 +155,12 @@ module Payments
       refuse("card_needed") unless card && @user.airwallex_customer_id
 
       @lesson.card_payments.open.find_each { ReleaseHold.new(_1, now: @now, keep_held: true).call }
-      refuse("nothing_to_approve") if @lesson.card_payments.exists?(status: "held")
-      payment = CardPayment.create!(payer: @user, payment_card: card, status: "needs_action", amount_cents: amount_cents, **paid_for)
-      setup = Payments.gateway.start_payment(customer_id: @user.airwallex_customer_id, amount_cents: amount_cents,
+      # One that couldn't be let go had its money taken (ReleaseHold), so there can be less to pay by now, or nothing.
+      again = self.class.new(@lesson.reload, @user, now: @now)
+      refuse("nothing_to_approve") unless again.reason
+      check_shown!(shown_cents, cents = again.amount_cents)
+      payment = CardPayment.create!(payer: @user, payment_card: card, status: "needs_action", amount_cents: cents, **paid_for)
+      setup = Payments.gateway.start_payment(customer_id: @user.airwallex_customer_id, amount_cents: cents,
                                              order_id: "#{noun}-#{payment.id}")
       payment.update!(intent_id: setup.intent_id)
       { intent_id: setup.intent_id, client_secret: setup.client_secret, currency: CURRENCY, env: Payments.gateway.env,
@@ -173,12 +187,19 @@ module Payments
 
     private
 
+    # "your", or "Chloe's" when it is a child's.
+    def whose = Emails.whose(@lesson.learner, @user)
+
     def lost_home_line
-      "We can't hold the payment for your #{noun} on #{when_line} any more. #{@lesson.lost_hold.next_step(Copy.first_name(coach_name))}"
+      "We can't hold the payment for #{whose} #{noun} on #{when_line} any more. #{@lesson.lost_hold.next_step(Copy.first_name(coach_name))}"
     end
 
+    # "your", or "Chloe's" for a child, as the notices say it.
+    def whose = @lesson.learner.user_id == @user.id ? "your" : "#{Copy.first_name(@lesson.learner.name)}'s"
+
+    def called_off? = %w[cancelled declined].include?(@lesson.reload.status) && !@lesson.cancellation&.charged?
     def mine? = @lesson.payer_id == @user.id
-    def paid_for = { lesson: @lesson }
+    def paid_for = { lesson: @lesson, surcharge_cents: Lessons::Payment.new(@lesson, now: @now).surcharge_cents }
 
     # The lesson link this login may confirm, when this is the lesson it books.
     def link

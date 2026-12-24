@@ -65,6 +65,11 @@ module Coach
       assert_equal [ [ "0.5", "hours taught" ], [ "1", "lesson given" ] ], figures.call
     end
 
+    test "a thousand hours or more has a comma" do
+      assert_equal [ "999", "1,000", "1,250.5" ], [ 999, 1000, 1250.5 ].map { TaughtTime.hours(_1 * 60) }
+      assert_equal "1,250 h 30 min", Copy.duration(1250 * 60 + 30)
+    end
+
     test "this month: earned, expected, hours and lessons, and the way to the month before" do
       taught("2026-11-10 17:00")
       taught("2026-12-01 17:00")
@@ -151,13 +156,19 @@ module Coach
       lost = money[:lost]
       assert_equal "Lost this month: S$361.57", lost[:title]
       assert_equal [ [ "Weather", "S$95.15" ], [ "Student cancelled in time", "S$76.12" ], [ "You cancelled or were away", "S$76.12" ],
-                     [ "Card couldn't be held", "S$76.12" ], [ "Late cancellation you waived", "S$38.06" ] ],
+                     [ "Payment couldn't be held", "S$76.12" ], [ "Late cancellation you waived", "S$38.06" ] ],
                    lost[:reasons].map { _1.values_at(:label, :line) }
       assert_equal [ { label: "Nov", long_label: "November 2026", cents: LESSON, by_reason: { "weather" => LESSON } },
                      { label: "Dec", long_label: "December 2026", cents: 36_157,
                        by_reason: { "weather" => 9_515, "student" => LESSON, "coach" => LESSON, "card" => LESSON, "waived" => 3_806 } } ], lost[:months]
       assert_equal 6, lost[:lessons].size
       assert_equal({ lesson_id: stopped.id, when: "Tue 8 Dec, 5:00 pm", learner_name: "Marcus Tan", reason: "Weather", line: "S$19.03" }, lost[:lessons].first)
+    end
+
+    test "a lost lesson is worth its price and its distance charge, after HiCoach's fee" do
+      taught("2026-12-01 17:00")
+      lost = cancelled("2026-12-02 17:00", "student", surcharge_cents: 1_000)
+      assert_equal "Lost this month: #{Copy.money(lost.fee.coach_receives_cents(9_000))}", money[:lost][:title]
     end
 
     test "a lesson cancelled in the old app isn't lost, and one moved while still to come is" do
@@ -202,6 +213,17 @@ module Coach
       booked.update!(status: "cancelled")
       # The spec's example: S$1,000 for 10 hours is S$95.85 an hour after the fee, so 90 minutes is S$143.77.
       assert_equal "Lost this month: S$143.77", money[:lost][:title]
+    end
+
+    test "credit given back for an earlier lesson is worth what an hour of that lesson paid" do
+      dearer = taught("2026-12-01 17:00", rate_cents: 10_000)
+      travel_to now
+      give_credit(users(:marcus), 60, coach_profile: coach, source: "waiver", lesson: dearer)
+      booked = lesson("2026-12-22 17:00", status: "confirmed")
+      assert_equal 60, booked.reload.reserved_credit_minutes
+      Cancellation.create!(lesson: booked, reason: "student", inside_window: false, cancelled_at: now)
+      booked.update!(status: "cancelled")
+      assert_equal "Lost this month: #{Copy.money(dearer.fee.coach_receives_cents(10_000))}", money[:lost][:title]
     end
 
     test "the top students by earnings, with everyone else and whole-number shares" do
