@@ -6,7 +6,8 @@
 # is a member, with a place in every week's class. listed: anyone can find it (GroupClass#anyone?).
 # monthly_price_cents: what a student who pays monthly pays for a month of it (GroupClasses::Monthly);
 # nil when every student pays for each class. started_by and the distance charge are as a class's own
-# (GroupClass), copied to each week.
+# (GroupClass), copied to each week. next_on: from when next_rates and the next place count, a change the students were
+# told of that hasn't started (GroupClasses::ChangeTerms).
 class GroupClassSeries < ApplicationRecord
   include LinkCode
   include CancellationWindow
@@ -43,6 +44,37 @@ class GroupClassSeries < ApplicationRecord
   def shown_title = title.presence || "#{sport.name} group class"
 
   def rate_card = GroupClasses::Rates.new(rates)
+
+  # The price and place of its class on that date: those of a change that has started by then.
+  def terms_on(date)
+    terms = { rates: rates, location_name: location_name, place_id: place_id, location_detail: location_detail }
+    return terms unless next_on && date >= next_on
+
+    terms[:rates] = next_rates if next_rates
+    terms.merge!(location_name: next_location_name, place_id: next_place_id, location_detail: next_location_detail) if next_location_name
+    terms
+  end
+
+  # The first class that a change from that date is for.
+  def first_class_from(date) = (date..(date + 6)).find { _1.cwday == weekday }
+
+  # "From Wed 13 Jan each student pays S$45. Until then each student pays S$40. From Wed 13 Jan the class is at ...": the
+  # change that hasn't started, or nil.
+  def change_line
+    return unless next_on
+
+    first = first_class_from(next_on)
+    [ (Copy.class_price_line(first, self, next_rates, rates) if next_rates),
+      ("From #{Copy.day(first)} the class is at #{next_location_name}. Until then it's at #{location_name}." if next_location_name) ].compact.join(" ")
+  end
+
+  # A change that has started is the class's own price and place from now on.
+  def settle_terms!(now)
+    today = now.in_time_zone.to_date
+    return unless next_on && next_on <= today
+
+    update!(**terms_on(today), next_on: nil, next_rates: nil, next_location_name: nil, next_place_id: nil, next_location_detail: nil)
+  end
 
   # "Wednesday".
   def weekday_name = Copy::WEEKDAY_NAMES.fetch(weekday - 1)

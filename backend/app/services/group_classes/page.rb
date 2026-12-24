@@ -339,6 +339,12 @@ module GroupClasses
       end
     end
 
+    # "From Sat 9 Jan each student pays S$45. Until then ...": a change of this weekly class's price or place that comes
+    # after the class shown, for whoever joins or comes already. Nil without one.
+    def change_line
+      @series&.change_line if @series&.next_on && @group_class.starts_at.in_time_zone.to_date < @series.next_on
+    end
+
     # The price by class size in one sentence, for the booking page's list: "Each student pays S$90
     # with 2 in the class, S$75 with 3 or S$82.50 with 4.", or with many sizes "Each student pays
     # S$40 to S$90, by how many are in the class.".

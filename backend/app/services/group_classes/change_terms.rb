@@ -1,0 +1,143 @@
+module GroupClasses
+  # The coach gives a weekly class another price or another place (waits for Joshua, M222, answer 1), as they give a weekly
+  # lesson another rate (Prices::Change):
+  #
+  # - A higher price, at any class size, and another place start on a day at least 14 days after the students are told: the
+  #   earliest one, or a later one the coach picks (starts_on).
+  # - A lower price is for the next class nobody's money is held for yet, and every later one. A class with a hold keeps
+  #   the price it was held at.
+  #
+  # Everyone who comes every week, and everyone with a place or in line for a class it changes, is told once
+  # (class_terms_changed). Leaving costs nothing more than on any other day: free
+  # until the cancellation window of a class. rates and the place are what the coach wants from now on; one that isn't sent
+  # stays as it is today. So a change planned before and not started is replaced, and with today's price and place it is
+  # called off, and the students are told that too. The same change sent twice tells them once.
+  #
+  # Not for a class a student started: its price holds the distance to the place the student asked for.
+  class ChangeTerms
+    PLACE = %i[location_name place_id location_detail].freeze
+
+    def self.open?(group_class, now:)
+      series = group_class.group_class_series
+      series&.status == "active" && series.started_by_id.nil? && group_class.status == "open" && group_class.ends_at > now
+    end
+
+    def initialize(group_class, params, now:)
+      @series = group_class.group_class_series
+      @group_class = group_class
+      @params = params
+      @now = now
+    end
+
+    def call
+      CoachLock.with(@group_class.coach_profile) do
+        refuse("class_over") unless self.class.open?(@group_class.reload, now: @now)
+        @series.reload.settle_terms!(@now)
+        rates, place = read_rates, read_place
+        higher = rates && higher?(rates)
+        later = { next_rates: (rates.to_h if higher), **(place || {}).transform_keys { :"next_#{_1}" } }.compact
+        later[:next_on] = read_day if later.any?
+        next if later.any? && !(rates && !higher) && planned == later
+
+        change(later, lower: (rates unless higher))
+      end
+      @group_class.reload
+    end
+
+    private
+
+    # later: what starts on a day of its own. lower: rates that start at once.
+    def change(later, lower:)
+      return if later.empty? && lower.nil? && planned.empty?
+
+      before = @series.rates
+      off = planned[:next_on]
+      @series.update!(next_on: nil, next_rates: nil, next_location_name: nil, next_place_id: nil, next_location_detail: nil,
+                      **later, **(lower ? { rates: lower.to_h } : {}))
+      changed = weeks.select { set(_1) }
+      from = changed.first&.starts_at || @series.next_unmade_week(@now) if lower
+      tell(lines(off, before, from), changed)
+    end
+
+    # The weeks made already. Those made later take the class's own (ExtendWeekly).
+    def weeks
+      @series.group_classes.where(status: "open").where("starts_at > ?", @now).order(:starts_at).to_a
+    end
+
+    # Whether the week changes.
+    def set(week)
+      terms = @series.terms_on(week.starts_at.in_time_zone.to_date)
+      week.assign_attributes(money_held?(week) ? terms.except(:rates) : terms)
+      week.changed?.tap { week.save! }
+    end
+
+    def money_held?(week)
+      CardPayment.open.joins(:group_class_place).exists?(group_class_places: { group_class_id: week.id }) || week.places.late.exists?
+    end
+
+    # What everyone reads. lower_from: the first class at a lower price, or nil.
+    def lines(off, before, lower_from)
+      new = [ (Copy.class_price_line(lower_from, @series, @series.rates, before) if lower_from), @series.change_line ].compact
+      new = [ "Nothing changes: the price and the place stay as they are." ] if new.empty?
+      old = "The change from #{Copy.day(@series.first_class_from(off))} we told you about is off." if off
+      [ old, *new ].compact
+    end
+
+    # Once each, whoever pays, however many children they have in it.
+    def tell(lines, changed)
+      members = @series.members.confirmed.where(leaves_on: nil).includes(:payer).to_a
+      places = GroupClassPlace.confirmed.where(group_class: changed).includes(:payer).to_a
+      waits = GroupClassWait.where(group_class: changed, status: "waiting").includes(:payer).to_a
+      about = { group_class_id: @group_class.id, title: @series.shown_title, coach_name: @series.coach_profile.user.name,
+                lines: lines, next_on: @series.next_on&.iso8601 }
+      (members + places + waits).uniq(&:payer_id).each do |who|
+        id = { GroupClassMember => :member_id, GroupClassPlace => :place_id, GroupClassWait => :wait_id }.fetch(who.class)
+        Notify.record(user: who.payer, kind: "class_terms_changed", data: about.merge(id => who.id))
+      end
+    end
+
+    def planned
+      %i[next_on next_rates next_location_name next_place_id next_location_detail].index_with { @series.public_send(_1) }.compact
+    end
+
+    # nil when the price stays, at every size the class can run at.
+    def read_rates
+      return if @params[:rates].blank?
+
+      rates = Rates.read(@params[:rates])
+      rates.refuse_unless_set!(from: @series.min_students, up_to: @series.capacity)
+      rates unless sizes.all? { rates.for(_1) == @series.rate_card.for(_1) }
+    end
+
+    def sizes = @series.min_students..@series.capacity
+    def higher?(rates) = sizes.any? { rates.for(_1) > @series.rate_card.for(_1) }
+
+    # nil when the place stays.
+    def read_place
+      name = @params[:location_name]
+      return if name.blank?
+
+      name = name.to_s.strip
+      refuse("class_text") if name.length > LessonLinks::Form::PLACE_MAX
+      moved = name != @series.location_name
+      picked = Places::Choice.read(@params, named: true, pick_needed: moved)
+      place = { location_name: name, place_id: picked[:place]&.id, location_detail: picked[:location_detail] }
+      place.compact unless place == PLACE.index_with { @series.public_send(_1) }
+    end
+
+    def read_day
+      earliest = PriceChange.earliest_rise_on(@now)
+      date = @params[:starts_on].blank? ? earliest : Date.iso8601(@params[:starts_on].to_s)
+      raise Date::Error if date < earliest
+
+      refuse("class_change_too_late") if @series.last_class_on && @series.first_class_from(date) > @series.last_class_on
+      date
+    rescue Date::Error
+      raise Requests::Refused.new("rise_date", Copy.rise_date(earliest))
+    end
+
+    def refuse(code)
+      raise Requests::Refused.new(code, Copy.refusal(code))
+    end
+  end
+end

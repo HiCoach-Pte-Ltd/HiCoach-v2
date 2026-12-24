@@ -2,15 +2,15 @@ module Emails
   # The emailed reminders about a student's place in a group class (Urgent says who gets them).
   class UrgentClass
     KINDS = %w[class_needs_approval class_place_lost class_unpaid class_place_given class_place_missed
-               class_place_open class_month_unpaid class_month_lost].freeze
+               class_place_open class_terms_changed class_month_unpaid class_month_lost].freeze
 
     # The place it is about, or the month of a weekly class (ClassMonth); or the place in line, for
-    # someone the waiting list passed over or told of a place. Each names who learns and pays.
+    # someone the waiting list passed over or told of a place; or that they come every week. Each names who learns and pays.
     def self.place(notification)
       data = notification.data
       return ClassMonth.find_by(id: data["class_month_id"]) if data["class_month_id"]
 
-      GroupClassPlace.find_by(id: data["place_id"]) || GroupClassWait.find_by(id: data["wait_id"])
+      GroupClassPlace.find_by(id: data["place_id"]) || GroupClassWait.find_by(id: data["wait_id"]) || GroupClassMember.find_by(id: data["member_id"])
     end
 
     # Urgent.settled? for these: place is a GroupClassPlace, a ClassMonth or, for a place that is free, the place in line.
@@ -46,6 +46,7 @@ module Emails
       when "class_place_given" then place_given
       when "class_place_missed" then place_missed
       when "class_place_open" then place_open
+      when "class_terms_changed" then terms_changed
       when "class_month_unpaid" then month_unpaid
       when "class_month_lost" then month_lost
       end
@@ -138,6 +139,13 @@ module Emails
       Message.new(subject: "A place is free in the class on #{day}",
                   lines: [ "A place is free in #{title} on #{day_time}.",
                            "It isn't kept for you: the first to join the class gets it." ],
+                  button: "See the class", url: WebAddress.url("g/#{@class.shared_code}"))
+    end
+
+    # A weekly class has another price or place from a date (GroupClasses::ChangeTerms).
+    def terms_changed
+      leave = "If that doesn't suit you, you can cancel the entire series on the class's page. Only a class you cancel after free cancellation has ended is still paid for."
+      Message.new(subject: "#{title} #{@data['next_on'] ? 'changes' : 'has changed'}", lines: [ *@data.fetch("lines"), leave ],
                   button: "See the class", url: WebAddress.url("g/#{@class.shared_code}"))
     end
 

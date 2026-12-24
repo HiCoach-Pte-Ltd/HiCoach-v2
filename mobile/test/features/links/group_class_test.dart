@@ -1255,6 +1255,50 @@ void main() {
       expect(find.text('Save'), findsOneWidget);
     });
 
+    testPhone('a weekly class gets another price from a date', (t) async {
+      final weekly = weeklyExample();
+      (weekly['group_class'] as Map<String, dynamic>)['change_terms'] = {
+        'rates': (weekly['group_class'] as Map<String, dynamic>)['rates'],
+        'location_name': 'Kallang Tennis Centre',
+        'place_id': null,
+        'location_detail': 'Court 3',
+        'earliest_on': '2026-12-27',
+        'starts_on': null,
+        'line': null,
+      };
+      final app = await open(
+        t,
+        classApp(
+          details: weekly,
+          reply: (o) => o.method == 'PATCH' ? jsonReply(200, weekly) : null,
+        ),
+        Routes.groupClass(classId),
+      );
+      await tapText(t, 'Change price or place');
+      await typeIn(t, '2 students', '');
+      await tapText(t, 'Save and tell students');
+      expect(find.text('Type a rate for every class size.'), findsOneWidget);
+      await typeIn(t, '2 students', '70');
+      await tapText(t, 'Save and tell students');
+      expect(sentBody(app, 'PATCH', '$classesPath/$classId/terms'), {
+        'rates': [
+          {'students': 2, 'hourly_rate_cents': 7000},
+          {'students': 3, 'hourly_rate_cents': 5000},
+          {'students': 4, 'hourly_rate_cents': 5500},
+        ],
+        'location_name': 'Kallang Tennis Centre',
+        'location_detail': 'Court 3',
+        'starts_on': '2026-12-27',
+      });
+      expect(find.text('Save and tell students'), findsNothing);
+    });
+
+    testPhone('a one-off class has no other price or place', (t) async {
+      await open(t, classApp(), Routes.groupClass(classId));
+      expect(find.text('0 of 4 joined'), findsOneWidget);
+      expect(find.text('Change price or place'), findsNothing);
+    });
+
     testPhone('a class that is over keeps its title', (t) async {
       final over = classExample();
       (over['group_class'] as Map<String, dynamic>)['edit_choices'] =
