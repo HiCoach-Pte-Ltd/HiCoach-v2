@@ -107,7 +107,9 @@ module Student
       refund(paid, 2000, "2026-12-10 09:00", status: "failed", failure_reason: "closed")
       refund(paid, 500, "2026-12-11 09:00", status: "failed", settled_at: t("2026-12-12 09:00"), settled_by: users(:sarah_koh), settled_note: "PayNow")
       other = charge(lesson("2026-12-07 09:00"), 6000, "2026-12-07 10:00")
-      dispute = CardDispute.create!(card_payment: other, airwallex_id: "dst_1", stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 6000, opened_at: t("2026-12-13 09:00"))
+      dispute = CardDispute.create!(card_payment: other, airwallex_id: "dst_1", stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 6000,
+                                    opened_at: t("2026-12-13 09:00"), taken_at: t("2026-12-15 09:00"))
+      assert_equal "Tue 15 Dec", rows.first.day, "the day the bank took it, not the day it first asked"
       assert_equal [ [ "Taken back by your bank", "-S$60" ], [ "S$5 was settled another way", "S$0" ], [ "S$20 couldn't be sent back", "S$0" ],
                      [ "On its way back", "-S$10" ], [ "Visa ending 4242", "S$80" ], [ "Visa ending 4242", "S$60" ] ], rows.map { [ _1.lines.last, _1.amount ] }
       assert_equal "Total S$70", page.months.sole.total_line

@@ -116,6 +116,7 @@ module Admin
         assert_equal [ "Charged to the card: S$80", "Given back at Airwallex: S$50, before HiCoach's decision",
                        "Given back at Airwallex: S$30, for the bank's enquiry" ], payer
         assert_equal payer, lines.first(3)
+        assert_equal "S$80 charged, S$80 given back", Students::Page.new(sarah, now: Time.current).paid_line(Lesson.find(lesson.id))
       end
     end
 
