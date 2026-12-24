@@ -155,6 +155,31 @@ class EmailsCancelledTest < ActiveSupport::TestCase
     assert_no_match(/Mon 14 Dec/, words(mail))
   end
 
+  test "a holiday made shorter while the email waited: a week whose lesson isn't made yet and is back on isn't told as cancelled" do
+    shorten = ->(to) { Holidays::Change.new(coach.coach_holidays.find_by!(starts_on: "2027-02-01"), starts_on: Date.new(2027, 2, 1), ends_on: Date.iso8601(to), now: Time.current).call }
+    holiday("2027-02-01", "2027-02-16")
+    assert_empty Lesson.where(payer: ravi, starts_at: t("2027-02-01 00:00")..)
+    in_the_app = "Daniel is away Mon 1 – Tue 16 Feb. Cancelled Mon 1 Feb, Mon 8 Feb, and Mon 15 Feb. Nothing is charged. Lessons resume Mon 22 Feb."
+    assert_equal in_the_app, Notification.find_by!(user: ravi, kind: "coach_holiday").body
+    shorten["2027-02-09"]
+    text = words(emails { perform_enqueued_jobs(only: SendEmailJob) }.sole)
+    assert_includes text, "Your lessons on Mon 1 Feb and Mon 8 Feb are cancelled. Nothing is charged."
+    assert_no_match(/15 Feb/, text)
+  end
+
+  test "a holiday that starts later while the email waited: the lessons made are back on, and the weeks not made yet that stay off are told" do
+    CoachHoliday.where(coach_profile: coach).find_each { Holidays::Change.new(_1, now: Time.current).call }
+    holiday("2026-12-21", "2027-01-26")
+    off = Lesson.where(payer: ravi, status: "cancelled")
+    assert off.exists?
+    assert_empty off.where(starts_at: t("2027-01-18 00:00")..), "these weeks have no lesson yet"
+    Holidays::Change.new(coach.coach_holidays.find_by!(starts_on: "2026-12-21"), starts_on: Date.new(2027, 1, 16), ends_on: Date.new(2027, 1, 26), now: Time.current).call
+    assert_not off.reload.exists?
+    mail = emails { perform_enqueued_jobs(only: SendEmailJob) }.sole
+    assert_equal "Lessons with Daniel are cancelled", mail.subject
+    assert_includes words(mail), "Hi Ravi, Your lessons on Mon 18 Jan and Mon 25 Jan are cancelled. Nothing is charged. See your lessons"
+  end
+
   test "a class a holiday took is still told when the holiday was taken away while the email waited" do
     make_class("2026-12-15")
     holiday("2026-12-14", "2026-12-15")
