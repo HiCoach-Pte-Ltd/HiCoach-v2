@@ -281,6 +281,54 @@ class BooksJobTest < ActiveSupport::TestCase
     [ "a refund of S$5.00", "a payout of S$25.00", "a deposit of S$1000.00" ].each { assert_includes said, "Airwallex has #{_1} that HiCoach doesn't have" }
   end
 
+  # Sarah's payment for a place in a class of Daniel's that ended at 11 am on Tue 15 Dec, S$50.
+  def class_payment
+    group_class = GroupClass.create!(coach_profile: coach_profiles(:daniel), sport: sports(:tennis), title: "Clinic", capacity: 4, min_students: 1,
+                                     starts_at: t("2026-12-15 10:00"), ends_at: t("2026-12-15 11:00"), location_name: "Kallang")
+    place = group_class.places.create!(learner: learners(:sarah_koh), payer: sarah, status: "confirmed")
+    intent = @bank.create_payment(customer_id: sarah.airwallex_customer_id, amount_cents: 5000, order_id: "class-1")
+    @bank.approve(intent)
+    @bank.capture(intent, 5000)
+    CardPayment.create!(group_class_place: place, payer: sarah, payment_card: @payment.payment_card, amount_cents: 5000,
+                        charged_cents: 5000, status: "charged", settled_at: Time.current, intent_id: intent)
+  end
+
+  # Staff leave the charge as it is, and say HiCoach pays what somebody gave back at Airwallex by hand.
+  def settle_by_hand(payment, cents)
+    paid_for = payment.lesson ? { lesson: payment.lesson } : { group_class_place: payment.group_class_place }
+    disagreement = Disagreement.create!(**paid_for, side: "student", opened_by: sarah, opened_at: Time.current, reason: "It ended early.")
+    staff = User.create!(email: "sam@hicoach.app", name: "Sam Staff", roles: [ "admin" ], password: "correct-horse")
+    StaffMember.create!(email: staff.email, user: staff, approves_payouts: true)
+    Disagreements::Decide.new(disagreement, choice: "unchanged", decision: "The photos show it.", by: staff, now: Time.current,
+                              by_hand_cents: cents, by_hand_paid_by: "hicoach").call
+  end
+
+  { "a lesson" => :itself, "a class place" => :class_payment }.each do |name, which|
+    test "a refund made by hand for #{name} is told while nobody has decided who pays it, and not once staff have; another one still is" do
+      payment = which == :itself ? @payment : class_payment
+      lines = [ line, (line(payment.intent_id, cents: 5000) unless payment == @payment) ].compact
+      refund = @bank.refund_in_web_app(payment.intent_id, 2000)
+      theirs = line(refund, type: "REFUND", cents: -2000, fee: 0)
+      unknown = "Airwallex has a refund of S$20.00 that HiCoach doesn't have like that"
+      morning = lambda do |*more|
+        JobRun.finished!(BooksJob::DAYS, at: t("2026-12-15 00:00"))
+        airwallex_has(*lines, theirs, *more)
+        on 17
+      end
+
+      morning.call
+      assert_equal "#{unknown} (#{refund})", told
+
+      travel_to t("2026-12-15 15:00")
+      settle_by_hand(payment, 2000)
+      morning.call
+      quiet
+
+      morning.call(line("rfd_other", type: "REFUND", cents: -2000, fee: 0))
+      assert_equal "#{unknown} (rfd_other)", told
+    end
+  end
+
   test "a payout that came back weeks later is told, unless HiCoach knows it failed" do
     payout
     airwallex_has line, line("tfr_1", type: "PAYOUT", cents: -10_000), line("tfr_1", type: "PAYOUT_FAILURE", cents: 10_000, at: t("2026-12-28 12:00"))
