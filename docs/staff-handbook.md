@@ -362,7 +362,7 @@ fewer students than it needs, and HiCoach couldn't cancel it in time. Ask the co
 Nothing is taken until then. It can't be undone. A disagreement about the class can be decided only after it.
 
 **To give back by hand.** Sometimes this list is first on the page. The old app took the money for these lessons, and
-the coach didn't come. The student is told that HiCoach gives it back. Joshua refunds the payment in Stripe, and checks the amount
+then they were cancelled without a charge: "Why" says how, for example "Cancelled by the coach". The student is told that HiCoach gives it back. Joshua refunds the payment in Stripe, and checks the amount
 there: send him the name, the lesson's day and the amount. The lesson stays on the list after that, because HiCoach can't see Stripe.
 
 **Money taken that paid for nothing.** Sometimes this list is on the same page. Airwallex took money from a card and

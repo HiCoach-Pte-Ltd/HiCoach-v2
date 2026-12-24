@@ -102,6 +102,8 @@ module Student
     # be booked with again (spec, "Buying a package"). The other parent reads whose credit it is and no dates.
     # Money taken early (Payments::TakenEarly) comes back as credit too.
     def free_line(lesson, freed)
+      return Copy.old_app_money_back if lesson.paid_in_old_app
+
       back, expired = freed.back, freed.expired_minutes
       whose = @payer_name ? "#{@payer_name}'s" : "your"
       why = @payer_name ? "it has expired" : "it expired on #{Credits.expiry_day(freed.expired_on, @now)}" if expired.positive?
@@ -134,6 +136,8 @@ module Student
 
     # What a late cancellation takes: the card, the credit reserved for the lesson, both, or nothing (a promo code paid).
     def pay_clause(lesson)
+      return "what #{@payer_name || 'you'} paid for it in the old app doesn't come back" if lesson.paid_in_old_app
+
       payment = Lessons::Payment.new(lesson, now: @now)
       credit = Copy.credits(payment.credit_minutes) if payment.credit_minutes.positive?
       card = Copy.money(payment.no_trip_card_cents) if payment.no_trip_card_cents.positive?
