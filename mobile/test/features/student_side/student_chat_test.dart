@@ -654,7 +654,7 @@ void main() {
       await _openDaniel(t, app);
       await _menu(t, 'menu-block');
       expect(find.text('Block Daniel?'), findsOneWidget);
-      await t.tap(find.widgetWithText(FilledButton, 'Block Daniel'));
+      await t.tap(find.widgetWithText(OutlinedButton, 'Block Daniel'));
       await t.pumpAndSettle();
       expect(_sent(app, 'POST', '$_daniel/block'), hasLength(1));
       expect(

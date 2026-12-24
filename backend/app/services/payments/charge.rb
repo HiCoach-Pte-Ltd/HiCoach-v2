@@ -146,7 +146,10 @@ module Payments
       lost = @lesson.card_payments.find_by(status: "held")
       return @taken || lost if lost && covers?(lost) && take(lost)
 
-      payment = hold_now || lost || dropped
+      payment = hold_now
+      # An earlier try for less, whose answer never came, can turn out to be held: it is let go as well.
+      payment = hold_now if payment&.held? && payment.taken_early_at.nil? && !covers?(payment)
+      payment ||= lost || dropped
       return keep(payment) if payment&.held? && payment.taken_early_at
 
       take(payment) if payment&.held?

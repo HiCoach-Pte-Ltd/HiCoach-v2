@@ -11,8 +11,13 @@ side on the same database. These rules keep that safe. They come from trying it 
    being null. What is new gets a new name. `backend/test/lib/released_app_test.rb` stops the rest.
 2. **A new word goes under a new key** when the app knows only some words of the old one: status, state, kind, scope,
    blocked, sent_by. An older app that meets a word it doesn't know there can't open the whole screen.
+   No test stops this one. The first app refuses an unknown word in a lesson's `status` and `court_booker`, a move's
+   `status`, `requested_by` and `scope`, the `state` of a time in the coach's picker, a request's `kind`, and the `state` of
+   a card on the student's Home and Lessons. A new kind of request for the coach goes in a list of its own, as `class_no_show_reports`
+   does. An older app doesn't show it, so whatever waits there must also end by itself.
 3. **The server never starts demanding something new in a request.** Without it, the server does what it did before, or
    refuses with a sentence the person can act on. The app shows the server's own sentence.
+   A check of what the person was shown (`shown`, `seen_starts_on`, `shown_place`) runs only when the app sends it.
 4. **A migration only adds.** Taking away, renaming or demanding a column takes two releases: first the code stops using
    it, then it goes. `backend/test/db/release_safe_migrations_test.rb` stops the rest.
 5. **A job's name and arguments keep working for one release,** and a new argument has a default. The old worker runs for
@@ -20,7 +25,8 @@ side on the same database. These rules keep that safe. They come from trying it 
    So a job that moves money must be safe to run twice. Each one was made to fail at every line it passes and run again
    (2,797 failures, 23 Dec 2026, against test payments): nothing was taken, held, sent, refunded or earned twice.
 6. **The server is released before the app.** An app never needs a server that isn't live yet.
-7. **Each store release raises the version name** (below).
+7. **Each build handed to people raises the version name** (below), a test build too. The first test build is 2.0.0 and the one
+   after it is 2.0.1, so that "Oldest version allowed" can move the test phones to it.
 
 ## Each store release
 
@@ -33,6 +39,19 @@ side on the same database. These rules keep that safe. They come from trying it 
 4. In the first release after the first three months, take the line "Had the old HiCoach app? Sign in the same way as before."
    off the sign-in screen (`mobile/lib/features/auth/sign_in_screen.dart`).
 5. Raise "Oldest version allowed" (`joshua-steps.md`, K) only once the new version is in that store for everyone.
+
+## Trying an app that is out against a newer server
+
+Claude does this in a copy of the code, before a release that changes many answers:
+
+1. **What the app asks.** Take `backend/test` from the commit the app was built from, and run `test/integration/api` against
+   the new server. Read each failure. Changed words and a second press that now answers as the first are fine. A refusal
+   where there was none, or a key that is gone, isn't.
+2. **What the app reads.** Keep every answer the new server's own tests get, and read each with the older app's models.
+
+Done on 24 Dec 2026 with the app of 1cc4c5111 and the server of f05a56d21, about an hour of merges later: 1,244 tests of the
+app's requests, 19 that read differently, none that harms. The app read all of about 5,600 answers. Some small answers (a link
+to open, "done") were only compared by reading the code. Not tried on a phone.
 
 ## Before a release that changes money
 
@@ -95,10 +114,10 @@ The times come from where the last column says. Those marked "not checked" are n
 | 5 min | Any staff member | **App versions → The line on top of the app**, iPhones, up to version 2.0.0: "Chat isn't working on iPhones. For now, students use hicoach.app and coaches use coach.hicoach.app." It shows the next time each phone opens HiCoach | Tried in a browser |
 | At once | Claude | Is it the server's answer that the app trips over? Then the server can be repaired alone, and no phone needs an update | |
 | 1 to 2 hours | Claude, then Joshua | A repair on the server: the change and its checks (25 to 35 min), then **Actions → Live** (9 to 30 min on the test site, GitHub's queue included) | Measured on 23 Dec |
-| 2 to 3 hours | Claude, then Joshua | A repair in the app: the change with a new version name (2.0.1), its checks (22 to 32 min), a build on Codemagic (about 45 min), and a try on a real phone from TestFlight | Measured, but the try |
+| 2 to 3 hours | Claude, then Joshua | A repair in the app: the change with a new version name (2.0.1), its checks (22 to 32 min), a build on Codemagic (17 to 22 min in December, then up to 30 at Apple), and a try on a real phone from TestFlight | Measured, but the try |
 | The same day | Joshua | Send it to Apple and to Google. **Apple:** also ask for an expedited review, with the steps that show the fault. **Google:** no such request is known (not checked) | |
 | 1 to 2 days | Apple | Half of all apps are reviewed in under 24 hours, 9 in 10 in under 48 | Apple's review page, 23 Dec |
-| Hours to some days | Google | Its review time was not confirmed | Not checked |
+| Up to 7 days, sometimes longer | Google | Its review | An extract of Google's help, 23 Dec |
 | Then | Joshua | Release to everyone at once, not in steps. On Apple that means no **Phased Release**, which takes 7 days | Apple's help |
 | When it is in the store | Any staff member | Change the line: "Chat works again. Update HiCoach." Phones that update by themselves follow over days; how many was not measured | |
 | Only if the old version does harm | Any staff member | Raise **Oldest version allowed** to 2.0.1 (`joshua-steps.md`, K), once it is in that store for everyone. Then take the line down | |

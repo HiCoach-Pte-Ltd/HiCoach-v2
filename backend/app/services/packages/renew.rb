@@ -100,6 +100,7 @@ module Packages
         new(purchase, now: now).call
       rescue Payments::Unavailable => e
         Rails.logger.warn("Package renewal #{purchase.id}: #{e.message}")
+        KeepsFailures.not_done("PackagePurchase #{purchase.id}", e)
       rescue StandardError => e
         # Whatever is wrong with one package, the rest still renew.
         Rails.error.report(e, handled: true, context: { package_not_renewed: purchase.id })
@@ -130,6 +131,7 @@ module Packages
         new(renewal.renewed_from, now: now).cut_short(renewal)
       rescue Payments::Unavailable => e
         Rails.logger.warn("Package renewal #{renewal.id}: #{e.message}")
+        KeepsFailures.not_done("PackagePurchase #{renewal.id}", e)
         if renewal.created_at < now - LIMIT
           Rails.error.report(e, handled: true, context: { package_purchase: renewal.id })
           new(renewal.renewed_from, now: now).tell_waiting

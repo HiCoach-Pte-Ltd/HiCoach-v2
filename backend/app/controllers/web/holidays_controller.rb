@@ -11,6 +11,10 @@ module Web
     before_action -> { ask_for_number(PATH) }
     before_action -> { redirect_to(PATH) unless current_user }, except: :index
     before_action :find_holiday, only: %i[remove_review remove change_review change]
+    # The holiday, or the child, was removed by another request after it was found here.
+    rescue_from(ActiveRecord::RecordNotFound) do |e|
+      redirect_to PATH, notice: Copy.refusal(e.model == "Learner" ? "child_not_found" : "holiday_gone")
+    end
 
     # GET /account/holidays
     def index
@@ -82,7 +86,8 @@ module Web
     end
 
     def make_change(dates)
-      change = ::StudentHolidays::Change.new(@holiday, by: current_user, now: Time.current, dates: dates).call
+      change = ::StudentHolidays::Change.new(@holiday, by: current_user, now: Time.current, dates: dates,
+                                                       seen: params.values_at(:seen_starts_on, :seen_ends_on)).call
       flash[:notice] = ::Student::HolidaysPage.changed_notice(change)
       redirect_to PATH
     rescue Requests::Refused => e
