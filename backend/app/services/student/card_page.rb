@@ -35,6 +35,8 @@ module Student
     BROWSER = "The app can't open the card form in a browser. Add or change your card on hicoach.app.".freeze
     WEB_PATH = "account/card".freeze
     BLOCKED = "You can't book another lesson until this is paid.".freeze
+    # In place of Pay now while staff have stopped the cards (Paused).
+    PAY_LATER = "You can pay it once HiCoach is open again.".freeze
     # On Home, which says that something is owed and leads here (Recommended: Claude's choice, 22 Dec 2026).
     OWED_BUTTON = "See what's owed".freeze
 
@@ -205,11 +207,12 @@ module Student
     # What Pay now, or a card added here, takes, in cents: the page sends it back with either. 0 with nothing owed.
     def shown_cents = @by_card.sum(&:amount_cents)
 
-    # Only with a card to try, and something a card can pay.
-    def pay_button = ("Pay #{Copy.money(shown_cents)} now" if usable? && @by_card.any?)
+    # Only with a card to try, something a card can pay, and the cards not stopped.
+    def pay_button = ("Pay #{Copy.money(shown_cents)} now" if usable? && @by_card.any? && !paying_stopped?)
 
     def owed_hint
       return BLOCKED if @by_card.empty?
+      return "#{BLOCKED} #{PAY_LATER}" if paying_stopped?
 
       "#{BLOCKED} " \
         "#{usable? ? 'Pay now with your card, or use a different card: it is taken from the card you add.' : 'It is taken from the card you add.'}"
@@ -273,6 +276,8 @@ module Student
     end
 
     private
+
+    def paying_stopped? = Paused.stops_paying?(@user)
 
     # Lessons they pay for by card, and places in classes, still to come and with no hold yet.
     def lessons_to_hold?

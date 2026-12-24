@@ -243,7 +243,12 @@ class PausedTest < ActionDispatch::IntegrationTest
     with_payments do |fake|
       web_sign_in(sarah)
       pause = close(cards_stopped: true)
+      get "/account/card"
+      assert_no_match "taken from the card you add", response.body
       save_card(fake)
+      get "/account/card"
+      assert_select "#card-owed ~ .web-hint", "You can't book another lesson until this is paid. You can pay it once HiCoach is open again."
+      assert_select "form[action='/account/card/pay']", 0
       travel_to t("2026-12-14 12:00")
       [ CardHoldsJob, CardChargesJob ].each(&:perform_now)
       assert_equal [ "confirmed", false, [], [] ], [ lesson.reload.status, owed.reload.paid?, fake.held, fake.captured ].map { _1.respond_to?(:to_a) ? _1.to_a : _1 }
@@ -252,6 +257,8 @@ class PausedTest < ActionDispatch::IntegrationTest
       2.times { CardHoldsJob.perform_now }
       assert_equal [ "confirmed", [ "held" ] ], [ lesson.reload.status, lesson.card_payments.pluck(:status) ]
       assert_not owed.reload.paid?, "it is paid by Pay now, as always"
+      get "/account/card"
+      assert_select "form[action='/account/card/pay'] button", "Pay S$80 now"
     end
   end
 
