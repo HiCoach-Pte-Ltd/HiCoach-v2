@@ -23,7 +23,8 @@ module Admin
     def self.unanswered_line(user)
       return if ::Identity::Access.refused?(user)
 
-      line = [ ("No name typed yet: this one is the start of their email." if user.name_needed),
+      made_up = ": this one is the start of their email" unless user.name == LessonLinks::Create::NEW_STUDENT
+      line = [ ("No name typed yet#{made_up}." if user.name_needed),
                ("No WhatsApp number yet: write to them by email." if user.whatsapp_number.blank?) ].compact.join(" ")
       "#{line} HiCoach asks for it when they next sign in." if line.present?
     end

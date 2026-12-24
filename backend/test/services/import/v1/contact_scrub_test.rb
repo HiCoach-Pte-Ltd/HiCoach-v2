@@ -82,10 +82,12 @@ class Import::V1::ContactScrubTest < ActiveSupport::TestCase
   end
 
   test "a login that was named after its email is named after its made-up one" do
+    marcus = users(:marcus)
+    marcus.update!(name: marcus.email.split("@").first)
     import
 
-    tom = moved(:tom)
-    assert_equal "user-#{tom.id}", tom.name
+    assert_equal "user-#{marcus.id}", marcus.reload.name
+    assert_equal "New student", moved(:tom).name
     assert_equal "Daniel Reyes", moved(:daniel).name
   end
 
