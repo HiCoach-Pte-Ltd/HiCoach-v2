@@ -122,6 +122,49 @@ class ParentTakesOverTest < ActionDispatch::IntegrationTest
     assert_equal 1, GuardianLink.where(learner: child).count
   end
 
+  test "every signed-in page of hicoach.app asks for the parent first, and nothing pressed there is done" do
+    sign_in_on_the_web
+    pages = %w[/home /lessons /account /account/close /account/password /account/name /account/calendar /account/children
+               /account/payments /explore /messages /daniel-reyes]
+    pages.each do |page|
+      get page
+      assert_response :ok, page
+      assert_select "h1", { text: "This becomes a parent's account" }, page
+      assert_select "form[action='/account/parent'] input[name=return_to][value='#{page}']", 1, page
+    end
+
+    before = lisa.reload.attributes.except("last_seen_at", "updated_at")
+    { "/account/close" => { confirm: "CLOSE" }, "/account/password" => { current_password: "correct-horse", password: "tennis-on-sunday" },
+      "/account/name" => { name: "Somebody Else" }, "/account/whatsapp" => { whatsapp_number: "9999 1234" } }.each do |path, sent|
+      post path, params: sent
+      assert_redirected_to "/home", path
+    end
+    assert_equal before, lisa.reload.attributes.except("last_seen_at", "updated_at")
+
+    delete "/auth", params: { return_to: "/home" }
+    get "/home"
+    assert_select ".web-sign-in"
+  end
+
+  test "the app's API refuses everything else until a parent has answered, and signing out works" do
+    phone = auth(:lisa)
+    asked = [ -> { get "/api/v1/student/home", headers: phone }, -> { get "/api/v1/student/account_closure", headers: phone },
+              -> { post "/api/v1/student/account_closure", params: { confirm: "CLOSE" }, headers: phone, as: :json },
+              -> { post "/api/v1/me/password", params: { current_password: "correct-horse", password: "tennis-on-sunday" }, headers: phone, as: :json },
+              -> { patch "/api/v1/me", params: { name: "Somebody Else" }, headers: phone, as: :json },
+              -> { post "/api/v1/coach/profile", params: {}, headers: phone, as: :json }, -> { post "/api/v1/live_ticket", headers: phone } ]
+    asked.each do |ask|
+      ask.call
+      assert_equal [ 403, "parent_needed", Identity::ParentTakesOver::FIRST ], [ response.status, *response.parsed_body["error"].values_at("code", "message") ]
+    end
+    assert_equal [ "Lisa Moh", nil, true ], [ lisa.reload.name, lisa.closed_at, lisa.valid_password?("correct-horse") ]
+
+    delete "/api/v1/sessions", headers: phone
+    assert_response :success
+    get "/api/v1/me", headers: phone
+    assert_response :unauthorized
+  end
+
   test "a student moved without a name is called the student" do
     lisa.update!(name: "lisa.moh", name_needed: true)
     phone = auth(:lisa)
@@ -148,6 +191,7 @@ class ParentTakesOverTest < ActionDispatch::IntegrationTest
   test "staff stop the question for someone who is 18 or over" do
     sign_in_staff
     get "/admin/students/#{lisa.id}"
+    assert_select "section#parent form[data-ask^='Is Lisa Moh 18 or over?']"
     assert_select "#parent h2", "Under 18 in the old app"
     # Pressed twice, it is kept once.
     2.times { delete "/admin/students/#{lisa.id}/parent_question" }

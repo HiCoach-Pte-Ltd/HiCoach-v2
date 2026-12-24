@@ -59,8 +59,8 @@ class GroupClassPlace < ApplicationRecord
   scope :late, -> { where.not(status: "confirmed").where.not(late_charge_cents: nil) }
   # The places that are paid for, and those that set the class size (GroupClasses::Price).
   scope :paid_for, -> { confirmed.or(late) }
-  # Not those whose student reported that the coach didn't show up, once that is accepted (NoShows).
-  scope :not_missed, -> { where.not(id: NoShowReport.for_classes.where(status: "accepted").select(:group_class_place_id)) }
+  # Not those in a class the coach didn't show up for (GroupClass#missed_by_coach?).
+  scope :not_missed, -> { where.not(group_class_id: NoShowReport.where(status: "accepted").joins(:group_class_place).select("group_class_places.group_class_id")) }
   scope :counted, -> { confirmed.or(late.where(still_counts: [ true, nil ])) }
 
   # The money for it is held on the payer's card.
@@ -87,9 +87,9 @@ class GroupClassPlace < ApplicationRecord
   # The card was refused at the end of the class and nobody has paid the coach since, HiCoach neither.
   def owed_to_coach? = !unpaid_charge.nil? && !unpaid_charge.paid? && !unpaid_charge.covered?
 
-  # The coach didn't show up, by the student's own report, so it isn't paid for. It still counts towards the class
-  # size: another student's report changes nothing for the others.
-  def missed_by_coach? = status == "confirmed" && (no_show_report&.accepted? || false)
+  # The coach didn't show up, by this student's report or another's, so no place in the class is paid for, one
+  # cancelled late included.
+  delegate :missed_by_coach?, to: :group_class
 
   def late? = status != "confirmed" && !late_charge_cents.nil?
 

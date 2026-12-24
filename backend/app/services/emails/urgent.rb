@@ -9,6 +9,7 @@ module Emails
   #   lesson_unpaid          the lesson went ahead and isn't paid for
   #   lesson_card_missing    a card that didn't move from the old app, or was declined after it: add one, or the lesson is
   #                          cancelled (Payments::CardGrace); emailed even when the push reached a phone
+  #   card_stopped           HiCoach can't charge the saved card any more: add one, or what is booked is lost (UrgentCard)
   #   class_needs_approval, class_place_lost, class_unpaid   the same for a place in a group class
   #                          (UrgentClass)
   #   class_place_given, class_place_missed   a class's waiting list gave them a place, which they pay
@@ -31,7 +32,7 @@ module Emails
   # app", and so do the sign-in code, password reset code and password changed emails (CodeMailer), which
   # are no notices.
   class Urgent
-    KINDS = %w[lesson_needs_approval lesson_hold_failed lesson_hold_lost lesson_unpaid lesson_card_missing].freeze
+    KINDS = %w[lesson_needs_approval lesson_hold_failed lesson_hold_lost lesson_unpaid lesson_card_missing card_stopped].freeze
     # Emailed at once even to someone whose phone the push reaches: "Cards that don't transfer" asks
     # for a push and an email both (spec, "Slice 8's choices").
     BOTH = %w[lesson_card_missing].freeze
@@ -89,6 +90,7 @@ module Emails
 
     def self.wanted?(notification)
       return package_wanted?(notification) if PACKAGE_KINDS.include?(notification.kind)
+      return Emails.reminds?(notification.user) if notification.kind == Payments::CardStopped::KIND
 
       about = UrgentClass::KINDS.include?(notification.kind) ? UrgentClass.place(notification) : notification.lesson
       user = notification.user
@@ -111,6 +113,7 @@ module Emails
       when "lesson_card_missing"
         Lesson.where(id: notification.data["lessons"]&.pluck("id") || notification.lesson_id).none? { needs_money?(_1, now) }
       when "lesson_unpaid" then notification.lesson&.unpaid_charge&.paid? || false
+      when Payments::CardStopped::KIND then UrgentCard.settled?(notification, now)
       when *UrgentClass::KINDS then UrgentClass.settled?(notification, now)
       when *PACKAGE_KINDS then bought_since?(notification)
       else false
@@ -137,6 +140,8 @@ module Emails
         owed = Student::CardPage.owed_before_buying(notification.user)
         return owed ? owed_first(about, owed, notification.data) : about
       end
+
+      return UrgentCard.new(notification).message if notification.kind == Payments::CardStopped::KIND
 
       (UrgentClass::KINDS.include?(notification.kind) ? UrgentClass : self).new(notification).message
     end
@@ -282,7 +287,7 @@ module Emails
 
       why, card, button = why_card
       Message.new(subject: "Add #{card} to keep #{whose} lesson on #{day}",
-                  lines: [ "#{why}, so the payment for #{whose} lesson with #{coach} on #{day_time} can't be held yet.",
+                  lines: [ @data["longer"] && !@data["declined"] ? longer : "#{why}, so the payment for #{whose} lesson with #{coach} on #{day_time} can't be held yet.",
                            "Add #{card} #{passed?(@data) ? 'now' : "by #{Copy.day_time(add_by(@data))}"}, or the lesson is cancelled." ],
                   button: button, url: WebAddress.url("account/card"))
     end
@@ -290,7 +295,7 @@ module Emails
     # What is wrong with the card, what to add, and the button's words.
     def why_card
       @data["declined"] ? [ "Your card was declined", "another card", "Add a new card" ] :
-                          [ "Your card didn't move over from the old HiCoach app", "your card", "Add your card" ]
+                          [ no_card, "your card", "Add your card" ]
     end
 
     # The same for several lessons at once: each with the time it needs the card by, or what is taken for it. One that
@@ -304,6 +309,16 @@ module Emails
                   lines: [ "#{why}. #{one ? 'This lesson needs' : 'These lessons need'} #{@data['declined'] ? 'another one' : 'one'}:",
                            *asks.filter_map { |ask| (lesson = lessons[ask["id"]]) && lesson_needs_card(lesson, ask) } ],
                   button: button, url: WebAddress.url("account/card"))
+    end
+
+    def no_card
+      @data["lessons"].to_a.any? { _1["longer"] } ? "You have no card saved" : "Your card didn't move over from the old HiCoach app"
+    end
+
+    # Payments::MadeLonger. What was changed is in the notice before this one (lesson_changed_by_hicoach).
+    def longer
+      "Since HiCoach changed #{whose} lesson with #{coach} on #{day_time}, #{Copy.money(@data.fetch('amount_cents'))} of it " \
+        "isn't paid for yet, and you have no card saved."
     end
 
     def lesson_needs_card(lesson, ask)
@@ -323,7 +338,7 @@ module Emails
     def pay_now
       why, card, button = why_card
       Message.new(subject: "Add #{card} to pay for #{whose} lesson on #{day}",
-                  lines: [ "#{why}, so #{whose} lesson with #{coach} on #{day_time} isn't paid for yet.",
+                  lines: [ @data["longer"] && !@data["declined"] ? longer : "#{why}, so #{whose} lesson with #{coach} on #{day_time} isn't paid for yet.",
                            "The lesson goes ahead. Add #{card} now, and #{Copy.money(@data.fetch('amount_cents'))} is taken when it ends." ],
                   button: button, url: WebAddress.url("account/card"))
     end

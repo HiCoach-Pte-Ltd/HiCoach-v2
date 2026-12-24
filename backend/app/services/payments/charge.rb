@@ -68,7 +68,8 @@ module Payments
     #   30 days: it was cancelled in the minutes after it was booked or moved closer, before the holds check ran.
     #   A card saved only later is not charged for it, nor are the cancellations moved from the old app;
     # - the hold was lost close to the lesson's time (LostHold);
-    # - it never had one, because it came from the old app less than a day before its start (CardGrace.paid_at_once).
+    # - it never had one, because it came from the old app less than a day before its start (CardGrace.paid_at_once);
+    # - it needed none until staff made it longer than its credit (MadeLonger).
     # So a charge that was cut short is always taken up again. One recorded as unpaid is left out: its
     # card is never tried again by itself (Payments::Unpaid).
     # One that credit pays for in full is left out: a card pays nothing for it (PAID_BY_CREDIT). It is worked
@@ -86,7 +87,7 @@ module Payments
       owed = Lesson.where(id: payments.where(status: CardPayment::OPEN_STATUSES).select(:lesson_id))
                    .or(Lesson.where(id: let_go.select(:lesson_id))).or(Lesson.where(id: LostHold.select(:lesson_id)))
                    .or(Lesson.where(id: CardGrace.paid_at_once.select(:id)))
-                   .or(Lesson.where(id: never_held.select(:lesson_id)))
+                   .or(Lesson.where(id: never_held.select(:lesson_id))).or(Lesson.where(id: MadeLonger.lessons.select(:id)))
       taken_early = payments.where(status: "held").where.not(taken_early_at: nil)
       Lesson.where(status: "cancelled").where.missing(:unpaid_charge)
             .where(id: Cancellations::Rules.chargeable.select(:lesson_id))
@@ -264,8 +265,9 @@ module Payments
         # Credit another run gave the lesson since pays for part of it: the next run asks for the rest (credit_first).
         raise Unavailable, "credit came for it at the same moment" unless taken_before? || cents == [ amount_now, payment.amount_cents ].min
 
-        Payments.gateway.capture(payment.intent_id, cents)
-        payment.update!(status: "charged", charged_cents: cents, settled_at: @now)
+        over = more_taken(cents, Payments.gateway.capture(payment.intent_id, cents))
+        payment.update!(status: "charged", charged_cents: cents + over, settled_at: @now)
+        LeftOverPayment.record(payment, over, LeftOverPayment.why(payment, @lesson, over, held: true)) if over.positive?
         earn(cents)
       end
       # Not with the payment's row held: money taken early becomes credit under the coach's lock (TakenEarly.let_go).
@@ -278,6 +280,10 @@ module Payments
 
       false
     end
+
+    # Airwallex had taken all that was held for the lesson before HiCoach asked for its price, which is less by now: how
+    # much more. Staff settle that part, as of any money taken early (keep).
+    def more_taken(cents, taken) = [ taken.to_i - cents, 0 ].max
 
     # Once the money is taken: the coach's earning, and what was owed marked paid.
     def earn(cents)
