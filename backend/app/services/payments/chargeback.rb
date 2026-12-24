@@ -172,7 +172,7 @@ module Payments
     def self.note(dispute)
       return nothing_bought_note(dispute) if dispute.nothing_bought?
       return for_nothing_note(dispute) if dispute.card_payment&.paid_for_nothing?
-      return (wallet_note(dispute) if dispute.refunded_cents.positive?) unless dispute.money_taken?
+      return [ (wallet_note(dispute) if dispute.refunded_cents.positive?), cover_gone_note(dispute) ].compact.join("; ").presence unless dispute.money_taken?
 
       paid = dispute.paid
       by_hand, others = paid.card_refunds.partition(&:settled_by_hand?)
@@ -204,6 +204,15 @@ module Payments
       [ ("#{Copy.money(paid)} was already settled by hand, and HiCoach paid it (see Disagreements): check that nobody got it twice" if paid.positive?),
         ("#{Copy.money(covered)} was already settled by hand, because the bank's money covers it (see Disagreements): check that the bank gave it to them" if covered.positive?)
       ].compact.join("; ").presence
+    end
+
+    # Staff settled a refund because the bank's money covered it, and then HiCoach won that money back: nobody has paid it.
+    def self.cover_gone_note(dispute)
+      paid = dispute.paid
+      return unless dispute.over? && CardDispute::TAKEN_STAGES.include?(dispute.stage) && paid.card_disputes.none?(&:money_taken?)
+
+      cents = paid.card_refunds.select(&:settled_by_hand?).sum { _1.amount_cents - (_1.hicoach_paid_cents || _1.amount_cents) }
+      "#{Copy.money(cents)} was settled because the bank's money covered it, and the bank gave that back: pay #{Copy.first_name(paid.payer.name)}" if cents.positive?
     end
 
     # Refunds Airwallex doesn't have yet. The bank has the payment, so the next run (CardRefundsJob) doesn't send them.
