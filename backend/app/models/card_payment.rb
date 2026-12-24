@@ -55,6 +55,19 @@ class CardPayment < ApplicationRecord
             .where(created_at: payments.where.not(held_at: nil).maximum(:created_at)..).order(:created_at, :id).pick(:id) || id
   end
 
+  # Whether the payer was told before then that the bank wants to approve it. A card replaced after that time changes
+  # nothing: what they were told about the card before it counts. One replaced sooner counts from when it was asked.
+  # shortcut: someone who opened the approval page themselves in the last 5 minutes before that time, with no run of the
+  # job in between to tell them, isn't seen here and gets the later time. Keep when a payment was first asked about if it matters.
+  def told_before?(time)
+    payments = subject.card_payments
+    told = Notification.where(user: subject.payer, kind: "#{noun}_needs_approval", created_at: ...time)
+    return told.exists?([ "data->>'payment_id' = ?", first_asked_id ]) if payments.exists?(id: first_asked_id, created_at: ...time)
+
+    told = told.where(created_at: payments.maximum(:held_at)..)
+    (lesson ? told.where(lesson: lesson) : told.where("data->>'place_id' = ?", group_class_place_id)).exists?
+  end
+
   # Whether the bank had asked the payer of this lesson or place to approve its payment before now, and it still waits for
   # them. One the bank asks about only now is nobody's fault: they weren't told yet.
   def self.waited_for_approval?(subject, now:)

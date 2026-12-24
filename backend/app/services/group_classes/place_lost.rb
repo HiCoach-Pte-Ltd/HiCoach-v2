@@ -8,10 +8,13 @@ module GroupClasses
   # time, they leave the weekly class, as a weekly lesson stops after 3 (Payments::HoldFailed). Only the
   # weeks of the parent who pays for the weekly class count: a week the other parent added is their own.
   #
+  # When the student who started the class loses their place, there is no class, as when they cancel it (GiveUp): that
+  # week is cancelled for everyone, and the third time the entire weekly class. Nobody pays.
+  #
   # The payer and the coach are each told (class_place_lost). The payer's email also names money that was taken
   # for it all the same, until staff have settled it (taken_cents).
   #
-  # out_of_reach: Airwallex couldn't be reached to hold the money, so nobody is told it was the card.
+  # out_of_reach: Airwallex couldn't be reached to hold the money, so nobody is told it was the card, and it isn't one of the 3.
   # unsure: Airwallex couldn't say whether the payer had approved it, so nobody is told that they hadn't, or that nothing
   # was charged. Nor when Airwallex took the money it was only to hold (LeftOverPayment): both read that HiCoach is still
   # checking the payment, and nothing about money once staff have settled it.
@@ -36,6 +39,7 @@ module GroupClasses
         give_up(@place, if @out_of_reach then "out_of_reach" elsif @not_approved then "not_approved" else "card" end)
         ended = member.present? && times_lost >= Payments::HoldFailed::SERIES_LIMIT
         leave_weekly_class if ended
+        close(ended) if @place.starter?
         tell(ended)
       end
     end
@@ -54,7 +58,7 @@ module GroupClasses
 
     # Since they last joined the weekly class: the member's row changes only then.
     def times_lost
-      GroupClassPlace.where(learner_id: @place.learner_id, payer_id: member.payer_id, cancelled_reason: GroupClassPlace::LOST, cancelled_at: member.updated_at..)
+      GroupClassPlace.where(learner_id: @place.learner_id, payer_id: member.payer_id, cancelled_reason: %w[card not_approved], cancelled_at: member.updated_at..)
                      .joins(:group_class).where(group_classes: { group_class_series_id: member.group_class_series_id }).count
     end
 
@@ -65,11 +69,18 @@ module GroupClasses
                      .where("group_classes.starts_at > ?", @now).to_a.each { give_up(_1, nil) }
     end
 
+    def close(whole)
+      series = @class.group_class_series if whole
+      series&.update!(status: "cancelled")
+      classes = series ? series.group_classes.where(status: "open").where("starts_at > ?", @now).to_a : [ @class ]
+      Close.call(classes, reason: "starter_card", now: @now, every_week: whole)
+    end
+
     def tell(weekly_ended)
       data = GroupClasses.place_data(@place).merge(payer_name: @place.payer.name, coach_name: @coach.user.name, weekly_ended: weekly_ended,
                                                    keeps_other_weeks: member.present? && !weekly_ended, out_of_reach: @out_of_reach, not_approved: @not_approved,
                                                    checking: @taken ? !@taken.settled? : @unsure, taken_settled: @taken&.settled? || false,
-                                                   joined: @class.joined, capacity: @class.capacity)
+                                                   joined: @class.joined, capacity: @class.capacity, for_everyone: (true if @place.starter?))
       money = @taken && !@taken.settled? ? { taken_cents: left_over.open.sum(:amount_cents) } : {}
       Notify.record(user: @place.payer, kind: "class_place_lost", data: { **data, **money })
       Notify.record(user: @coach.user, kind: "class_place_lost", data: data)

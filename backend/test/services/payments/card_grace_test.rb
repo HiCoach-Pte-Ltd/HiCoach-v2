@@ -353,23 +353,26 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
     end
   end
 
-  test "Airwallex can't be reached at the deadline: who had a card declined is told to check it, who added a new one isn't" do
+  test "Airwallex can't be reached at the deadline: who had a card declined is told to check it, who added a new one waits" do
     moved_card
     booked
     other = lesson_on(16)
-    failed = ->(lesson) { Notification.find_by!(user: sarah, lesson: lesson, kind: "lesson_hold_failed").body }
+    told = ->(lesson, kind) { Notification.find_by!(user: sarah, lesson: lesson, kind: kind).body }
     with_payments do |fake|
       fake.decline_with = "insufficient_funds"
       run_at(now)
       fake.down = true
       run_at(t("2026-12-14 10:00"))
       assert_equal "We couldn't hold the payment, so your lesson with Daniel on Tue 15 Dec, 10:00 am is cancelled. Nothing was charged. " \
-                   "Check your card, then book again.", failed.(booked)
+                   "Check your card, then book again.", told.(booked, "lesson_hold_failed")
 
       PaymentCard.where(user: sarah).update_all(status: "replaced")
       give_card(sarah)
       run_at(other.starts_at - 1.day)
-      assert_match(/couldn't reach the bank .* nothing is wrong with your card/, failed.(other))
+      assert_equal [ "confirmed", nil ], [ other.reload.status, other.lost_hold ]
+      run_at(other.starts_at - 12.hours)
+      assert_equal [ "confirmed", "waiting" ], [ other.reload.status, other.lost_hold.status ]
+      assert_match(/can't reach the bank .* Nothing is wrong with your card/, told.(other, "lesson_hold_lost"))
     end
   end
 

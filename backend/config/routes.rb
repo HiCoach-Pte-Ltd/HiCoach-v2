@@ -41,6 +41,8 @@ Rails.application.routes.draw do
         post :password, to: "passwords#create"
         # The notification settings screen (slice 8, piece 10): the coach's daily briefing switch.
         resource :notifications, only: %i[show update], controller: "notification_settings", format: false
+        # A parent takes over the login of one of the old app's students under 18 (Identity::ParentTakesOver).
+        post :parent
       end
       resource :live_ticket, only: :create, format: false
       # The token goes in the body (POST and DELETE), never in the address, which is logged.
@@ -156,6 +158,8 @@ Rails.application.routes.draw do
           post :setup
           post :pay
         end
+        # "Payments" as on hicoach.app/account/payments (Student::PaymentHistory).
+        get "payments", to: "payment_histories#show", format: false
         # Approving a payment with the bank, as on hicoach.app/account/pay/<lesson> and /account/pay/class/<place>
         # (Api::V1::Student::PaymentsController).
         scope "payments/:kind/:id", controller: "payments", constraints: { kind: /lessons|class_places/ } do
@@ -307,6 +311,7 @@ Rails.application.routes.draw do
             get :hiding
             put :hiding, action: :hide
             patch :words
+            patch :terms
           end
         end
         resource :booking_page, only: %i[show update], format: false
@@ -468,6 +473,8 @@ Rails.application.routes.draw do
       resources :students, only: %i[index show] do
         post "/", action: :search, on: :collection
         resource :booking_stop, only: %i[create destroy]
+        # Don't ask for a parent at the next sign-in: the old app's birth date was wrong.
+        delete :parent_question, on: :member
       end
       # Switching a whole account off and on again, from a coach's or a student's page.
       resources :accounts, only: [] do
@@ -503,6 +510,8 @@ Rails.application.routes.draw do
       resources :disputes, only: :index do
         # A disputed lesson's, class place's or package's evidence in one page (Admin::DisputeEvidence).
         get :evidence, on: :member
+        # An enquiry of the bank that Airwallex never says the end of.
+        post :end_enquiry, on: :member
       end
       # The dispute log: lessons a student or coach disagrees about.
       resources :disagreements, only: :index do
@@ -585,6 +594,7 @@ Rails.application.routes.draw do
     # "Your name": asked of a login moved without one, and changed later from Account.
     get "account/name", to: "accounts#edit_name"
     post "account/name", to: "accounts#name"
+    post "account/parent", to: "accounts#parent"
     get "account/password", to: "passwords#edit", as: :change_password_page
     post "account/password", to: "passwords#update"
     # The link at the foot of a reminder email: stop the reminders, or turn them back on.
@@ -670,6 +680,8 @@ Rails.application.routes.draw do
     post "account/close", to: "account_closures#create"
     # The card a student or parent pays with (only while payments are on).
     get "account/card", to: "cards#show", as: :card_page
+    # What the login paid and what came back, by the day (Student::PaymentHistory).
+    get "account/payments", to: "home#payments", as: :student_payments_page
     post "account/card/setup", to: "cards#setup"
     post "account/card", to: "cards#create"
     post "account/card/pay", to: "cards#pay"
