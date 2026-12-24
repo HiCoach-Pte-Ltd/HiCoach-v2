@@ -550,7 +550,7 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
       assert_equal "Airwallex may still have made HiCoach's own refund of S$40. Try again from 1:15 pm: HiCoach asks Airwallex again then.", record_refund
       travel 30.minutes
       record_refund
-      Payments::SendRefund.by_hand!(CardRefund.sole, note: "Refunded S$40 in Airwallex's web app.", by: @staff, now: Time.current)
+      Payments::SendRefund.by_hand!(CardRefund.sole, note: "Refunded S$40 in Airwallex's web app.", hicoach_paid_cents: CardRefund.sole.amount_cents, by: @staff, now: Time.current)
       assert_equal fee_taken - 4000, in_wallet(t("2026-12-17 14:00"))
       assert_equal "S$80 charged to your card, S$40 was settled another way", student_payment
       assert_match(/its refund is made there/, Payments::Chargeback.why_no_refund(CardRefund.sole))
@@ -828,7 +828,7 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
       CardRefundsJob.perform_now
       @airwallex.refund_becomes(@airwallex.refunds.keys.sole, "FAILED")
       CardRefundsJob.perform_now
-      Payments::SendRefund.by_hand!(CardRefund.sole, note: "Paid by PayNow", by: @staff, now: Time.current)
+      Payments::SendRefund.by_hand!(CardRefund.sole, note: "Paid by PayNow", hicoach_paid_cents: CardRefund.sole.amount_cents, by: @staff, now: Time.current)
       dispute(%w[RFI ACCEPTED])
       refund_in_web_app(4000)
       get "/admin/disputes/#{CardDispute.sole.id}/refunds"
@@ -847,7 +847,7 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
       travel 30.minutes
       enquiry = refund_in_web_app(4000)
       refund_in_web_app(4000)
-      Payments::SendRefund.by_hand!(CardRefund.sole, note: "Refunded S$40 at Airwallex", by: @staff, now: Time.current)
+      Payments::SendRefund.by_hand!(CardRefund.sole, note: "Refunded S$40 at Airwallex", hicoach_paid_cents: CardRefund.sole.amount_cents, by: @staff, now: Time.current)
       record_refund(tick: [ enquiry ])
       assert_equal [ fee_taken - PRICE, fee ], [ in_wallet(t("2026-12-17 14:00")), hicoach_keeps(@airwallex) ]
     end

@@ -85,7 +85,9 @@ module Disagreements
       return if problem || !owing&.covered?
 
       coach = Copy.first_name(@lesson.coach_profile.user.name)
-      "HiCoach paid #{coach} #{Copy.money(amounts(length).coach_cents)} for this lesson, because #{payer_name} hadn't paid. " \
+      back = amounts(length)
+      # Without what a package's credit pays back: HiCoach covered only what was owed.
+      "HiCoach paid #{coach} #{Copy.money(back.coach_cents - back.bought.sum(&:last))} for this lesson, because #{payer_name} hadn't paid. " \
         "If #{payer_name} no longer owes it, that comes off #{coach}'s wallet again."
     end
 

@@ -57,12 +57,16 @@ module Disagreements
         raise Admin::Refused.new("#{Copy.money(off)} came off #{coach}'s wallet for this lesson. Type that much or less.", field: :amount)
       end
 
-      payments = lesson.card_payments.includes(:card_refunds, :card_disputes)
+      # The lesson's own card payment, and the packages its credit was bought in, for a coach who has left (GiveBack).
+      refunds = @disagreement.card_refunds.includes(package_purchase: :card_disputes).to_a
+      payments = lesson.card_payments.includes(:card_refunds, :card_disputes).to_a
+      refunds += payments.flat_map(&:card_refunds)
+      disputes = (payments + refunds.filter_map(&:package_purchase)).flat_map(&:card_disputes)
       # Sent again, it would send all of it; settled by hand, staff know what went.
-      if payments.flat_map(&:card_refunds).any? { _1.failed? && !_1.settled_by_hand? }
+      if refunds.any? { _1.failed? && !_1.settled_by_hand? }
         raise Admin::Refused, "That money didn't go back to the card. Settle the refund first, at the top of this page."
       end
-      if payments.flat_map(&:card_disputes).any? { _1.money_taken? || !_1.over? }
+      if disputes.any? { _1.money_taken? || !_1.over? }
         raise Admin::Refused, "The student's bank is looking at this payment, or has taken it back. See Disputes, and settle this by hand."
       end
     end

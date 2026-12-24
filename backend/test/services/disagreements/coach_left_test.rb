@@ -86,7 +86,8 @@ module Disagreements
       decide("refunded-60")
       assert_equal "HiCoach looked into it. S$134.05 goes back to your card. The bank can take some days to show it.", line("student")
       assert_equal "HiCoach looked into it. S$134.05 goes back to Sarah's card and comes off your wallet.", line("coach")
-      assert_equal [ "1 credit used, 2 left, S$134.05 is going back", "1 credit used, 2 left, S$134.05 back" ], [ paid_line, paid_line(short: true) ]
+      assert_equal [ "1 credit used, 2 left, S$134.05 is going back", "1 credit used, 2 left, S$134.05 going back" ], [ paid_line, paid_line(short: true) ]
+      assert_empty Coach::Wallet.new(daniel, now: Time.current).call[:pending].map { _1[:line] }.grep(/S\$0 /)
       refunds.sole.update!(status: "done")
       assert_equal "HiCoach looked into it. S$134.05 went back to Sarah's card and came off your wallet.", line("coach")
       assert_equal "1 credit used, 2 left, S$134.05 went back", paid_line
@@ -146,7 +147,7 @@ module Disagreements
       # Paid S$37.56 and S$67.02 for it, less S$107.02.
       assert_equal before + 3756 + 6702 - 10_702, wallet
       assert_equal "HiCoach looked into it. S$40 goes back to Sarah's card and comes off your wallet. S$67.02 goes back to Sarah's card and comes off your wallet.", line("coach")
-      assert_equal "S$40, S$107.02 back", paid_line(short: true).split(", ").last(2).join(", ")
+      assert_equal "S$40, S$107.02 going back", paid_line(short: true).split(", ").last(2).join(", ")
     end
 
     test "while the bank has the package's money, or is asked about it, nothing goes back as money" do
@@ -248,6 +249,82 @@ module Disagreements
                       "S$50 was already settled by hand, because the bank's money covers it (see Disagreements): check that the bank gave it to them"
     end
 
+    # The bank takes the S$419.26 in parts (M221), each under a number of its own.
+    def bank_part(id, cents, status = "LOST")
+      @fake.dispute_becomes(id, intent_id: @purchase.intent_id, stage: "CHARGEBACK", status: status, amount_cents: cents)
+      Payments::Chargeback.new(id, now: Time.current).call
+      Payments::Chargeback.why_no_refund(refunds.sole.reload)
+    end
+
+    def refund_fails
+      buy
+      teach
+      leave
+      @fake.refuse_refund = true
+      decide("refunded-60")
+    end
+
+    test "the refund fails, then the bank takes the package in two parts: with both Sarah owes nothing, and nothing more is sent" do
+      refund_fails
+      assert_equal "The bank gave Sarah S$200 of this payment back, so S$134.05 can't be sent from here. Settle by hand what is still Sarah's.", bank_part("dst_1", 20_000)
+      assert_equal "The bank gave Sarah S$419.26 of this payment back, which is all of it, so the S$134.05 isn't sent any more.", bank_part("dst_2", 21_926)
+      assert_equal [ 0, 0 ], [ owed, @purchase.credit_batch.reload.left_minutes ]
+    end
+
+    test "the same S$300 may have come twice: staff aren't told that the bank gave all of it back" do
+      refund_fails
+      bank_part("dst_1", 30_000)
+      assert_equal "The bank gave Sarah S$300 of this payment back, so S$134.05 can't be sent from here. Settle by hand what is still Sarah's.", bank_part("dst_2", 30_000)
+      assert_equal 0, owed
+    end
+
+    test "staff give her the S$134.05 by hand after the bank's first part, and then the bank takes the rest: she owes the hour" do
+      refund_fails
+      bank_part("dst_1", 20_000)
+      travel 1.hour
+      Payments::SendRefund.by_hand!(refunds.sole, note: "Paid by PayNow.", hicoach_paid_cents: refunds.sole.amount_cents, by: staff, now: Time.current)
+      travel 1.day
+      bank_part("dst_2", 21_926)
+      assert_equal 13_405, owed
+    end
+
+    test "the bank gives S$50, HiCoach pays the other S$84.05 by hand, and then the bank takes everything: she owes the S$84.05 she has twice" do
+      refund_fails
+      bank_part("dst_1", 5_000)
+      travel 1.hour
+      assert_equal 8_405, Payments::Chargeback.still_theirs_cents(refunds.sole), "what the page fills in"
+      Payments::SendRefund.by_hand!(refunds.sole, note: "Paid by PayNow.", hicoach_paid_cents: 8_405, by: staff, now: Time.current)
+      assert_equal 0, owed
+      travel 1.day
+      bank_part("dst_2", 36_926)
+      assert_equal 8_405, owed
+    end
+
+    test "staff see that the bank's first part covers it and pay nothing, and then the bank takes the rest: she owes nothing" do
+      refund_fails
+      bank_part("dst_1", 20_000)
+      travel 1.hour
+      Payments::SendRefund.by_hand!(refunds.sole, note: "The bank's S$200 covers it.", hicoach_paid_cents: 0, by: staff, now: Time.current)
+      travel 1.day
+      bank_part("dst_2", 21_926)
+      assert_equal 0, owed
+    end
+
+    test "one of the bank's two parts is won, staff give her the S$134.05 by hand, and the bank takes that part again: she owes the hour" do
+      refund_fails
+      bank_part("dst_1", 20_000)
+      travel 1.minute
+      bank_part("dst_2", 21_926)
+      bank_part("dst_2", 21_926, "WON")
+      travel 1.hour
+      Payments::SendRefund.by_hand!(refunds.sole, note: "Paid by PayNow.", hicoach_paid_cents: refunds.sole.amount_cents, by: staff, now: Time.current)
+      assert_equal 0, owed
+      travel 1.day
+      @fake.dispute_becomes("dst_2", intent_id: @purchase.intent_id, stage: "ARBITRATION", status: "LOST", amount_cents: 21_926)
+      Payments::Chargeback.new("dst_2", now: Time.current).call
+      assert_equal 13_405, owed
+    end
+
     test "the bank gives the package's payment back to HiCoach: the refund that failed can be sent, and Sarah owes nothing" do
       buy
       teach
@@ -315,7 +392,7 @@ module Disagreements
       decide("refunded-60")
       assert_equal [ 26_811, 0 ], [ asked.reload.amount_cents, Coach::Wallet.available_cents(daniel, Time.current) ]
       assert_equal "HiCoach looked into it. S$134.05 goes back to Sarah's card and comes off your wallet.", line("coach")
-      assert_equal "Given back, Sarah Koh", Coach::Wallet.new(daniel, now: Time.current).call[:earnings].find { _1[:amount_cents] == -13_405 }[:title]
+      assert_equal "HiCoach's decision, Sarah Koh", Coach::Wallet.new(daniel, now: Time.current).call[:earnings].find { _1[:amount_cents] == -13_405 }[:title]
     end
 
     # Half an hour from the package, and half on a card that was refused: Sarah owes S$40.
@@ -338,6 +415,8 @@ module Disagreements
         half_owed
         Payments::Unpaid.cover(lesson.unpaid_charge, by: staff, now: Time.current) if covered
         leave
+        paid = "HiCoach paid Daniel S$37.56 for this lesson, because Sarah hadn't paid. If Sarah no longer owes it, that comes off Daniel's wallet again."
+        assert_equal [ (paid if covered) ], [ GiveBack.new(lesson.reload, now: Time.current).cover_note ]
         before = statement
         decide("refunded-60")
         assert_equal taken, CoachEarning.where(lesson: lesson, source: "refund").pluck(:amount_cents).map(&:-@).sort
@@ -346,6 +425,27 @@ module Disagreements
         off = " The S$37.56 HiCoach paid you comes off your wallet." if covered
         assert_includes line("coach"), "Sarah no longer owes S$40 for this lesson, so it pays you nothing.#{off}"
       end
+    end
+
+    # M140 with M175.
+    test "too much went back for the package's hour: HiCoach pays Daniel the half once the refund has gone, not while it failed or the bank asks" do
+      before = wallet
+      buy
+      teach
+      leave
+      @fake.refuse_refund = true
+      decide("refunded-60")
+      make_up = -> { MakeUp.new(@disagreement.reload, by: staff, now: Time.current).call(amount: "67.02", reason: "Half was meant.") }
+      assert_includes assert_raises(Admin::Refused, &make_up).message, "That money didn't go back to the card."
+      @fake.refuse_refund = false
+      Payments::SendRefund.again!(refunds.sole, by: staff)
+      2.times { CardRefundsJob.perform_now }
+      dispute = @purchase.card_disputes.create!(airwallex_id: "dst_1", stage: "RFI", status: "REQUIRES_RESPONSE", amount_cents: 41_926, opened_at: Time.current, reason: "x")
+      assert_includes assert_raises(Admin::Refused, &make_up).message, "The student's bank is looking at this payment"
+      dispute.destroy!
+      make_up.call
+      assert_equal before + 6702, wallet
+      assert_equal 13_405, @fake.refunds.values.sum { _1[:amount_cents] }
     end
 
     test "a page opened before the coach was switched off, or before the bank asked about the package, is refused, and nothing is decided" do

@@ -136,11 +136,17 @@ module Payments
       taken = paid.card_disputes.select(&:money_taken?)
       off = taken.sum(&:taken_cents)
       # Of the refund, HiCoach made up a part to the coach (Disagreements::MakeUp), and the bank then took that from the coach.
-      made_up = paid.is_a?(CardPayment) ? paid.lesson&.disagreement&.made_up_cents.to_i : 0
-      again = made_up.positive? ? (off + paid.card_refunds.sum(&:amount_cents) - paid.earned_from_cents).clamp(0, made_up) : 0
+      made_up = paid.is_a?(CardPayment) ? made_up(paid) : 0
+      again = made_up.positive? ? (off + coach_gave_back(paid) - paid.earned_from_cents).clamp(0, made_up) : 0
       taken.sum(&:amount_cents) - off + again
     end
     private_class_method :beyond_coach
+
+    # What of a lesson's or place's payment went back to the card, and came off the coach for it.
+    def self.coach_gave_back(payment) = hicoach_paid?(payment) ? 0 : payment.card_refunds.sum(:amount_cents)
+
+    # What of that HiCoach made up to the coach. What a package gave back (Disagreements::GiveBack) isn't this payment's.
+    def self.made_up(payment) = [ payment.lesson&.disagreement&.made_up_cents.to_i, coach_gave_back(payment) ].min
 
     # For HiCoach's staff, beside the disputed amount of a lesson or class place: what the dispute has done, that
     # the student gets more back than they paid when a refund had gone to the card too, and what of it HiCoach bears.
@@ -167,7 +173,9 @@ module Payments
       end
       return [ settle, ("#{twice}: look at it by hand" if twice), hand ].compact.join("; ") if settle
 
-      [ wallet_note(dispute), twice, *shared_note(dispute, failed, (by_hand + waiting).sum(&:amount_cents)), (late_note(dispute, late) if late), hand ].compact.join("; ")
+      # One HiCoach pays itself never came off the coach.
+      settled = by_hand + (hicoach_paid?(paid) ? [] : waiting)
+      [ wallet_note(dispute), twice, *shared_note(dispute, failed, settled.sum(&:amount_cents)), (late_note(dispute, late) if late), hand ].compact.join("; ")
     end
 
     # Refunds staff had settled by hand. When HiCoach paid one, the student can have it twice with the bank's money. When
@@ -573,9 +581,7 @@ module Payments
     # a refund that was too much is with the coach again (Disagreements::MakeUp).
     def left_to_take(dispute, payment)
       others = CoachEarning.where(card_dispute: payment.card_disputes.where.not(id: dispute.id)).sum(:amount_cents)
-      refunded = self.class.hicoach_paid?(payment) ? 0 : payment.card_refunds.sum(:amount_cents)
-      made_up = payment.lesson&.disagreement&.made_up_cents.to_i
-      [ payment.earned_from_cents - refunded + made_up + others, 0 ].max
+      [ payment.earned_from_cents - self.class.coach_gave_back(payment) + self.class.made_up(payment) + others, 0 ].max
     end
   end
 end
