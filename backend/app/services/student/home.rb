@@ -41,10 +41,9 @@ module Student
       { title: "#{who} no longer on HiCoach", line: GONE_LINE, button: Explore::Words::TITLE }
     end
 
-    # A weekly class's week opens a page of its own for someone who doesn't come every week, and for everyone once it
-    # has started: the class's own link shows the next one then.
-    def self.class_path(group_class, every_week)
-      group_class.weekly? && (!every_week || group_class.starts_at <= Time.current) ? GroupClasses::Page.week_path(group_class) : "/g/#{group_class.shared_code}"
+    # A weekly class's card opens its own week, as in the app: the class's own link always shows the next one.
+    def self.class_path(group_class)
+      group_class.weekly? ? GroupClasses::Page.week_path(group_class) : "/g/#{group_class.shared_code}"
     end
     # One of the student's coaches: where to book and to message them, and the credit the student
     # has with them ("3 h of credit until 1 Oct"; Agenda#coach_credit_lines).

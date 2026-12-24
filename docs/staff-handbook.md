@@ -234,7 +234,7 @@ they never get to.
 **Who may decide:** an approver.
 
 Before you give money back, look in Airwallex's web app whether somebody already did it there. HiCoach asks Airwallex too,
-but may not see it. A refund made by hand in Airwallex isn't in the student's History. If HiCoach sees it, it says how much and offers only the rest: choose again. If what went back is already right, pick the choice
+but may not see it. If HiCoach sees it, it says how much and offers only the rest: choose again. Only a refund HiCoach saw when you decided is in the student's History. If what went back is already right, pick the choice
 that says "nothing more to send": both sides then read how much went back. "Airwallex is still sending" means that it can
 still fail: wait until Airwallex shows it as accepted.
 
@@ -312,7 +312,7 @@ there: send him the name, the lesson's day and the amount. The lesson stays on t
 **Money taken that paid for nothing.** Sometimes this list is on the same page. Airwallex took money from a card and
 nobody has earned it or got credit for it: a distance charge when no trip was made, or for an earlier place when the
 place was changed since, the part that a lesson made shorter no longer costs, what the two payments of a lesson made
-longer come to above its price, what was taken for a lesson above what was still owed for it, or a place in a class that
+longer come to above its price, what was taken for a lesson or class above what was still owed for it, or a place in a class that
 was only to be held. "Why" says which. Ask Joshua what to do with it (M126, M127), settle it with the student, and only then press
 "Settled". The button moves no money.
 
