@@ -191,6 +191,7 @@ class ParentTakesOverTest < ActionDispatch::IntegrationTest
   test "staff stop the question for someone who is 18 or over" do
     sign_in_staff
     get "/admin/students/#{lisa.id}"
+    assert_select "section#parent form[data-ask^='Is Lisa Moh 18 or over?']"
     assert_select "#parent h2", "Under 18 in the old app"
     # Pressed twice, it is kept once.
     2.times { delete "/admin/students/#{lisa.id}/parent_question" }

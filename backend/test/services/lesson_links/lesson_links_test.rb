@@ -309,7 +309,7 @@ module LessonLinks
                      "If the new student hasn't confirmed by the end of the lesson, 9:00 am on Wed 16 Dec, the link closes." ],
                    details[:link][:lines]
       assert_equal "hicoach.app/l/#{link.display_code}", details[:link][:shown]
-      assert_equal({ scopes: [ "this_lesson" ] }, details[:edit])
+      assert_equal({ scopes: [ "this_lesson" ], price: nil }, details[:edit])
       assert_nil Coach::LessonDetails.new(coach, lessons(:marcus_today), now: now).call[:link]
     end
   end

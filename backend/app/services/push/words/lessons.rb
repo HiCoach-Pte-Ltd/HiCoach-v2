@@ -188,12 +188,14 @@ module Push
 
       # The same for a place in a group class: the class's screen has the same words (GroupClasses::NoShowWords).
       def class_no_show_accepted
-        report = class_place&.no_show_report or return
-        words = GroupClasses::NoShowWords.new(report)
+        return unless class_place
+
+        words = GroupClasses::NoShowWords.about(class_place)
         if coach?
-          said = "You didn't answer #{no_show_by}'s report in time, so #{words.unpaid_line} in #{class_title} on #{Copy.day_time(class_starts)}."
+          said = "You didn't answer #{no_show_by}'s report in time, so #{words.unpaid_line("#{class_title} on #{Copy.day_time(class_starts)}")}."
         else
-          late = "#{coach_first} didn't answer in time. " unless @data["answered"]
+          # Not to someone who reported nothing.
+          late = "#{coach_first} didn't answer in time. " if !@data["answered"] && class_place.no_show_report&.accepted?
           said = "#{late}#{coach_first} didn't show up for #{class_title} on #{Copy.day_time(class_starts)}, so #{words.nothing_charged(user)}."
         end
         [ "No-show report accepted", said, class_screen ]
