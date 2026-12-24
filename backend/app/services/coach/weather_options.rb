@@ -54,7 +54,7 @@ module Coach
       return "#{played} The lesson is free, so no credit comes back." if free?
       return "The whole lesson counts as played, so no credit comes back." if stop[:unplayed_minutes].zero?
 
-      "#{played} #{@payer} gets #{Copy.credits(stop[:unplayed_minutes])} for booked or new lessons with you."
+      "#{played} #{@payer} gets #{Copy.credits(stop[:unplayed_minutes])} for booked or new lessons with you#{Credits::AfterPayment.once_paid(@lesson, now: @now)}."
     end
 
     def free? = Cancellations::Rules.free?(@lesson)
