@@ -50,6 +50,7 @@ class UnpaidCharge < ApplicationRecord
 
   # Credit for weather waits until the lesson is paid (Credits::AfterPayment).
   after_save { Credits::AfterPayment.follow(lesson_id) if saved_change_to_id? || saved_change_to_paid_at? }
+  after_update_commit { Payments::Unpaid.tell_coach_paid(self) }
 
   scope :owing, -> { where(paid_at: nil) }
   # What a card can pay, from "Your card": a lesson or a place in a class.

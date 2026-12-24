@@ -172,6 +172,10 @@ module Disagreements
       Payments::SendRefund.again!(refunds.sole, by: staff)
       CardRefundsJob.perform_now
       assert_equal [ 13_405 ], @fake.refunds.values.map { _1[:amount_cents] }
+      @fake.refund_becomes(refunds.sole.airwallex_id, "ACCEPTED")
+      CardRefundsJob.perform_now
+      sent = Notification.where(kind: "refund_sent").sole
+      assert_equal [ sarah, "Your lesson on Tue 15 Dec, 10:00 am: S$134.05 was sent back to your card after all. It can take a few days to show." ], [ sent.user, sent.body ]
     end
 
     # The bank's dispute of the whole S$419.26, or how it ended.
