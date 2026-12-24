@@ -1,5 +1,5 @@
 <% content_for :title, "Group class" %>
-<p class="admin-back"><%= link_to "← Lessons", admin_lessons_path(list_as_left("lessons")) %></p>
+<p class="admin-back"><%= link_to "← Lessons", admin_lessons_path(as_left: 1) %></p>
 <h1 class="admin-title"><%= @group_class.shown_title %> with <%= @group_class.coach_profile.user.name %></h1>
 <p class="admin-hint"><%= sg_time(@group_class.starts_at) %> to <%= Copy.time(@group_class.ends_at) %> · <%= Places.line(@group_class) %> · <%= Admin::Reasons.class_state(@group_class, Time.current) %> · Coach: <%= person_link @group_class.coach_profile.user %></p>
 <% if @group_class.said_held_at %>
