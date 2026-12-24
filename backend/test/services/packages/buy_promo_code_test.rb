@@ -179,6 +179,7 @@ module Packages
       give_card(lisa)
       with_payments do |fake|
         buy("SUMMER").call
+        travel 11.minutes
         assert_equal "You've already used SUMMER.", refusal("SUMMER", fake.tap { _1.captured.clear }, link: link_for)
 
         buy("SUMMER", link: link_for, user: lisa).call
@@ -368,6 +369,7 @@ module Packages
         # Once she has paid with it, it is used.
         fake.needs_action = false
         assert_equal "paid", buy("SUMMER").call.status
+        travel 11.minutes
         assert_equal "You've already used SUMMER.", assert_raises(Requests::Refused) { buy("SUMMER", link: link_for).call }.message
       end
     end

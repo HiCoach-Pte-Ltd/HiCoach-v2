@@ -303,7 +303,7 @@ class AtTheSameMomentTest < ActiveSupport::TestCase
   def anns_package_is_used_up
     @package = package(2, 19_000)
     @first = buy(@ann, @package, renew: true)
-    travel 1.minute
+    travel 11.minutes
     @bank.captured.clear
     @link = PackageLink.create!(coach_profile: @mia, package: @package)
     @open = PackagePurchase.find_by!(intent_id: Packages::Buy.new(@link, @ann, now: now).start[:intent_id]) if yield
@@ -349,7 +349,7 @@ class AtTheSameMomentTest < ActiveSupport::TestCase
     @first = buy(@ann, @package, renew: true)
     @bank.captured.clear
     @link = PackageLink.create!(coach_profile: @mia, package: @package)
-    travel 1.minute
+    travel 11.minutes
     last_hours = lambda do
       travel 1.second
       book_for(@ann, "2027-01-07 10:00")
@@ -369,7 +369,7 @@ class AtTheSameMomentTest < ActiveSupport::TestCase
     @first = buy(@ann, @package, renew: true)
     @bank.captured.clear
     @link = PackageLink.create!(coach_profile: @mia, package: @package)
-    travel 1.minute
+    travel 11.minutes
     book_for(@ann, "2027-01-08 10:00")
     ask(@ann, "2027-01-07 10:00")
     accept = lambda do
