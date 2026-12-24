@@ -281,6 +281,12 @@ module Coach
       "#{payer}'s lessons already use #{Copy.duration(minutes)} of it, so you can't give back less."
     end
 
+    def self.waiver_with_the_bank(payer:, refunded: false)
+      return "HiCoach refunded #{payer}'s payment for this lesson, so you can't change the credit you gave back." if refunded
+
+      "#{payer}'s bank took back the payment for this lesson. While the bank has it, you can't change the credit you gave back."
+    end
+
     # "Waived Sat 12 Dec: 1 credit refunded to James." (the date of the latest change).
     def self.waived(waived_at, minutes, payer:)
       "Waived #{Copy.day(waived_at)}: #{Credits::Said.refunded(minutes)} to #{payer}."
