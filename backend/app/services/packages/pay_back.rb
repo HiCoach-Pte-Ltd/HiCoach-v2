@@ -188,7 +188,7 @@ module Packages
       return { stands: "bank_open" } unless disputes.all?(&:over?)
 
       taken = disputes.select(&:money_taken?)
-      { stands: Chargeback.whole?(refund.package_purchase, taken) ? "bank_paid" : "to_settle", bank_cents: taken.sum(&:amount_cents) }
+      { stands: Chargeback.whole?(refund.package_purchase, taken) ? "bank_paid" : "to_settle", bank_cents: Chargeback.bank_cents(refund.package_purchase, taken) }
     end
 
     def self.tell(row, refund, held)

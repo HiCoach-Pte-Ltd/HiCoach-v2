@@ -405,6 +405,36 @@ module Packages
       assert_empty Notification.where(kind: %w[package_charge_disputed package_payment_taken_back])
     end
 
+    test "two disputes that may be the same money under two numbers take nothing, and staff are sent to look" do
+      # What the bank's disputes are of, of S$955, and what they come to.
+      [ [ [ 50_000, 50_000 ], "S$1,000" ], [ [ 47_750, 47_750 ], "S$955" ], [ [ 50_000, 60_000 ], "S$1,100" ] ].each do |amounts, sum|
+        ActiveRecord::Base.transaction do
+          purchase = buy(payout: "upfront")
+          first = dispute(purchase, "CHARGEBACK", "LOST", id: "dst_a", amount_cents: amounts.first)
+          second = dispute(purchase, "PRE_ARBITRATION", "REQUIRES_RESPONSE", id: "dst_b", amount_cents: amounts.last, at: now + 1.hour)
+          assert_equal [ nil, 600, 0 ], taken_of(purchase)
+          assert_empty Notification.where(kind: %w[package_charge_disputed package_payment_taken_back])
+          look = "the bank's disputes of this payment come to #{sum}, and S$955 was paid, so two of them may be the same money: " \
+                 "nothing is taken. Look them up in Airwallex, then settle it by hand"
+          assert_equal [ look, "#{look} once the dispute is over" ], [ first, second ].map { Chargeback.note(CardDispute.find(_1.id)) }
+          raise ActiveRecord::Rollback
+        end
+      end
+    end
+
+    test "a part that comes again under another number changes nothing, whichever of the two goes back" do
+      purchase = buy(payout: "upfront")
+      PARTS.each_key { |id| part(purchase, id, "LOST", at: now) }
+      assert_equal [ nil, 0, -91_512 ], taken_of(purchase)
+      again = -> { dispute(purchase, "PRE_ARBITRATION", _1, id: "dst_c", amount_cents: 50_000, at: now + 1.hour) }
+      again.call("REQUIRES_RESPONSE")
+      assert_equal [ nil, 0, -91_512 ], taken_of(purchase)
+      part(purchase, "dst_a", "WON", at: now + 2.hours)
+      assert_equal [ nil, 0, -91_512 ], taken_of(purchase)
+      again.call("WON")
+      assert_equal [ nil, 600, 0 ], taken_of(purchase)
+    end
+
     test "two parts: the coach reads that it doesn't come back once both are lost, and not before" do
       purchase = buy(payout: "upfront")
       PARTS.each_key { |id| part(purchase, id, "REQUIRES_RESPONSE", at: now) }

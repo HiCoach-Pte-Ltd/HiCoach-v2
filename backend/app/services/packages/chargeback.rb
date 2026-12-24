@@ -35,7 +35,8 @@ module Packages
   #   the student isn't asked for it.
   # - A dispute of only part of the payment takes nothing: staff settle it by hand. Once the parts the bank has make up the
   #   whole payment they count together, as if it had been taken at once (M221): the first of them holds what is taken, and
-  #   it all goes back when one part does.
+  #   it all goes back when one part does. Airwallex doesn't say whether a dispute keeps its number when the bank takes it
+  #   further, so two of the same amount can be the same money: then nothing is taken, and staff look (whole?, note).
   # - Money already refunded to the card (PayBack, a removed coach) is in nothing here: staff are told
   #   on the Disputes page (note) and settle it by hand.
   # - The package doesn't renew while the bank has its money (Renew).
@@ -70,7 +71,24 @@ module Packages
     end
 
     # Whether these disputes of a purchase are of its whole payment, alone or together. Part of one is left to staff.
-    def self.whole?(purchase, disputes) = disputes.sum(&:amount_cents) >= purchase.charged_cents
+    # Together only when parts of different amounts make it up to the cent: the bank can't take more than was paid, so any
+    # other sum means that some of it is counted twice.
+    def self.whole?(purchase, disputes)
+      amounts = disputes.map(&:amount_cents).uniq
+      amounts.any? { _1 >= purchase.charged_cents } ||
+        (2..amounts.size).any? { |parts| amounts.combination(parts).any? { _1.sum == purchase.charged_cents } }
+    end
+
+    # Whether these disputes come to the whole payment or more, but may be the same money under two numbers.
+    def self.maybe_twice?(purchase, disputes) = !whole?(purchase, disputes) && disputes.sum(&:amount_cents) >= purchase.charged_cents
+
+    # What the bank has of the payment, as far as is known: never more than was paid, nor what may be the same money twice.
+    def self.bank_cents(purchase, disputes)
+      return purchase.charged_cents if whole?(purchase, disputes)
+
+      amounts = disputes.map(&:amount_cents)
+      maybe_twice?(purchase, disputes) ? amounts.max : amounts.sum
+    end
 
     # Whether the package's credit and money are taken for this dispute now: it has the money, and with the others that have
     # it that is the whole payment.
@@ -133,7 +151,13 @@ module Packages
       once = " once the dispute is over" unless dispute.over?
       purchase = dispute.package_purchase
       unless whole?(purchase, [ dispute ])
-        return "part of the payment: nothing is taken, settle it by hand#{once}" unless taking?(dispute)
+        unless taking?(dispute)
+          having = purchase.card_disputes.select(&:money_taken?)
+          return "part of the payment: nothing is taken, settle it by hand#{once}" unless dispute.money_taken? && maybe_twice?(purchase, having)
+
+          return "the bank's disputes of this payment come to #{Copy.money(having.sum(&:amount_cents))}, and #{Copy.money(purchase.charged_cents)} was paid, " \
+                 "so two of them may be the same money: nothing is taken. Look them up in Airwallex, then settle it by hand#{once}"
+        end
 
         together = "counted with the bank's other disputes of this payment, which make up all of it"
       end

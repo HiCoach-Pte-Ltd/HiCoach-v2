@@ -296,6 +296,16 @@ module Packages
       assert_empty sent
     end
 
+    # Airwallex can have the S$500 under two numbers.
+    test "her bank's S$500 comes twice, under two numbers: she isn't told that all S$955 is back, and owes nothing for it" do
+      purchase = removed_while_disputed(stage: "CHARGEBACK", status: "LOST", cents: 50_000)
+      later
+      bank(purchase, "PRE_ARBITRATION", "LOST", 50_000, id: "dst_2")
+      assert_match(/Your bank gave you S\$500 of this payment back, so HiCoach first checks what is still due to you\. We tell you then\.\z/, heard.sole)
+      assert_empty UnpaidCharge.where(package_purchase: purchase)
+      assert_empty sent
+    end
+
     test "an enquiry that never ends: she is told once staff have settled it by hand" do
       purchase = removed_while_disputed
       later
