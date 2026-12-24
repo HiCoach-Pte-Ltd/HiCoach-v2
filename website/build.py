@@ -11,6 +11,7 @@ import re
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, 'public')
+SITE = 'https://hicoach.app'
 APP_STORE = 'https://apps.apple.com/sg/app/hicoach/id6743620828'
 PLAY = 'https://play.google.com/store/apps/details?id=com.app.hiCoach'
 EMAIL = 'hello@hicoach.app'
@@ -40,8 +41,19 @@ SCRIPTS = '''<script type="module" src="/assets/kit/system.js"></script>
 <script src="/assets/js/nav.js" defer></script>'''
 
 
+# The pages search engines should list, for sitemap.xml: every page made here but the 404.
+LISTED = ['']
+
+
 def page(path, title, desc, body, current=None):
     header = HEADER
+    if path == '404.html':
+        address = '<meta name="robots" content="noindex">'
+    else:
+        name = path.removesuffix('.html')
+        LISTED.append(name)
+        address = f'''<meta property="og:url" content="{SITE}/{name}">
+<link rel="canonical" href="{SITE}/{name}">'''
     if current:
         header = header.replace(f'<a href="{current}">', f'<a href="{current}" aria-current="page">', 1)
     html = f"""<!doctype html>
@@ -54,7 +66,11 @@ def page(path, title, desc, body, current=None):
 <meta property="og:type" content="website">
 <meta property="og:title" content="{title}">
 <meta property="og:description" content="{desc}">
-<meta property="og:image" content="/share.jpg">
+{address}
+<meta property="og:site_name" content="HiCoach">
+<meta property="og:image" content="{SITE}/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
 <meta name="theme-color" content="#F6FAF8">
@@ -139,7 +155,7 @@ about = '\n'.join([
         ('Professional', 'A tool coaches are proud to run their business on.', ''),
         ('Smart', 'It tells you what is coming before you have to ask.', ''),
         ('Trustworthy', 'Clear about money and data: coaches and parents always know where they stand.', ''),
-        ('Verified', 'Every coach is real, checked and proven.', ''),
+        ('Verified', 'A coach who shows HiCoach their ID and coaching certificate gets the “Verified Coach” badge.', ''),
         ('Coach-first, student-friendly', 'Built around the coach’s business, welcoming for every student.', ''),
     ])),
     block('HiCoach Pte. Ltd.', rows([
@@ -197,7 +213,7 @@ support = '\n'.join([
          f'Email us at <a class="link" href="mailto:{EMAIL}">{EMAIL}</a>. Include the email on your HiCoach '
          'account and, for a booking, the coach and the lesson date.'),
     block('Common questions', rows([
-        ('Bookings and cancellations', 'Each coach sets their own cancellation window. Reschedule or cancel from the lesson in the app.', ''),
+        ('Bookings and cancellations', 'Each coach sets their own cancellation window. Reschedule or cancel from the lesson’s page, in the app or on hicoach.app.', ''),
         ('Payments and credits', 'Cards are checked at booking and charged after the lesson. Package credits are used before your card.', ''),
         ('Account and privacy', 'Read how we handle your data in our <a class="link" href="/privacy">privacy policy</a>.', ''),
     ])),
@@ -325,6 +341,10 @@ page('sign-in.html', 'Sign in to HiCoach: coaches, students and parents',
 notfound = head('That page isn’t here',
                 'It may have moved. <a class="link" href="/">Go to the home page</a> or <a class="link" href="/explore">find a coach</a>.')
 page('404.html', 'Page not found: HiCoach', 'This page could not be found.', notfound)
+
+with open(os.path.join(OUT, 'sitemap.xml'), 'w', encoding='utf-8') as f:
+    f.write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+            + ''.join(f'  <url><loc>{SITE}/{name}</loc></url>\n' for name in LISTED) + '</urlset>\n')
 
 print('built', sorted(f for f in os.listdir(OUT) if f.endswith('.html')))
 

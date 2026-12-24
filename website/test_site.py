@@ -43,6 +43,24 @@ class SiteTest(unittest.TestCase):
             self.assertRegex(html, r'<meta name="description" content="[^"]+">', name)
             self.assertEqual(len(re.findall(r'<h1[ >]', html)), 1, name)
 
+    def test_a_shared_link_has_a_whole_preview(self):
+        # WhatsApp and the others fetch the picture by its full address: "/share.jpg" shows no picture
+        for name in PAGES:
+            html = read(name)
+            self.assertIn('<meta property="og:image" content="https://hicoach.app/share.jpg">', html, name)
+            if name == '404.html':
+                self.assertIn('<meta name="robots" content="noindex">', html)
+                continue
+            address = 'https://hicoach.app/' + name.removesuffix('.html').removesuffix('index')
+            self.assertIn(f'<meta property="og:url" content="{address}">', html, name)
+            self.assertIn(f'<link rel="canonical" href="{address}">', html, name)
+        self.assertTrue(os.path.exists(os.path.join(PUBLIC, 'share.jpg')))
+
+    def test_the_sitemap_lists_every_page(self):
+        listed = re.findall(r'<loc>https://hicoach.app/([^<]*)</loc>', read('sitemap.xml'))
+        self.assertEqual(sorted(f'{name or "index"}.html' for name in listed), [p for p in PAGES if p != '404.html'])
+        self.assertIn('Sitemap: https://hicoach.app/sitemap.xml', read('robots.txt'))
+
     def test_internal_links_resolve(self):
         rewrites = ('/explore',)  # served by the Rails app through a firebase.json rewrite once the backend is live
         for name in PAGES:
@@ -197,6 +215,9 @@ class SiteTest(unittest.TestCase):
             'Find better coaches. Train smarter.', 'The smarter way to book sports coaching.',
             'Where great coaches meet serious students.', 'Coaching, booked better.',
             'first session free', 'first lesson free', 'paid on booking',
+            # cancelling in time is free, weather gives back the time not played, not every coach is verified,
+            # and a card is charged when the lesson ends (docs/requirements.md)
+            'they get the lesson back as credits', 'gets one credit', 'every coach is real', 'paid, waiting for the coach',
         ]
         for name in PAGES:
             text = read(name).lower()
