@@ -1,5 +1,5 @@
 <% content_for :title, "Lesson" %>
-<p class="admin-back"><%= link_to "← Lessons", admin_lessons_path(list_as_left("lessons")) %></p>
+<p class="admin-back"><%= link_to "← Lessons", admin_lessons_path(as_left: 1) %></p>
 <h1 class="admin-title"><%= @lesson.learner.name %> with <%= @lesson.coach_profile.user.name %></h1>
 <p class="admin-hint"><%= [ "#{sg_time(@lesson.starts_at)} to #{Copy.time(@lesson.ends_at)}", Places.line(@lesson), Admin::Reasons.state(@lesson) ].compact.join(" · ") %><% if @lesson.payer %> · paid by <%= person_link @lesson.payer %><% end %> · Coach: <%= person_link @lesson.coach_profile.user %></p>
 <% if @lesson.status == "confirmed" && @lesson.starts_at.future? %>

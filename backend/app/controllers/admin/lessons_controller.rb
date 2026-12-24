@@ -4,9 +4,9 @@ module Admin
   class LessonsController < BaseController
     SHOWN = 50
 
-    before_action :keep_list, only: :index
+    include SearchedList
 
-    # GET /lessons?q=&day=: the lessons and classes whose coach or student matches, on that day in Singapore
+    # GET /lessons, searched by {q, day}: the lessons and classes whose coach or student (or who pays) matches, on that day in Singapore
     # (in time order) or, with no day, the latest made. A day alone lists everyone's.
     # GET /lessons?view=out_of_reach: those the line at the top of every page counts (Admin::OutOfReach).
     def index
@@ -17,7 +17,7 @@ module Admin
       return @lessons = @classes = [] if @query.empty? && @day.nil?
 
       @lessons = listed(@query.empty? ? Lesson.all : lessons_of(@query)).includes(:learner)
-      @classes = listed(@query.empty? ? GroupClass.all : GroupClass.where(coach_profile_id: coaches(@query)))
+      @classes = listed(@query.empty? ? GroupClass.all : classes_of(@query))
     end
 
     # GET /lessons/:id
@@ -46,9 +46,19 @@ module Admin
 
     def coaches(query) = CoachProfile.where(user_id: People.search(query).select(:id)).select(:id)
 
-    def lessons_of(query)
+    def lessons_of(query) = Lesson.where(coach_profile_id: coaches(query)).or(theirs(Lesson, query))
+
+    # A student's classes are those they have or had a place in, or waited for.
+    def classes_of(query)
+      GroupClass.where(coach_profile_id: coaches(query))
+                .or(GroupClass.where(id: theirs(GroupClassPlace, query).select(:group_class_id)))
+                .or(GroupClass.where(id: theirs(GroupClassWait, query).select(:group_class_id)))
+    end
+
+    # The lessons, places or waits of the students found, or paid for by the people found.
+    def theirs(model, query)
       learners = Learner.where("name ILIKE ?", "%#{Learner.sanitize_sql_like(query)}%").select(:id)
-      Lesson.where(coach_profile_id: coaches(query)).or(Lesson.where(payer_id: People.search(query).select(:id))).or(Lesson.where(learner_id: learners))
+      model.where(payer_id: People.search(query).select(:id)).or(model.where(learner_id: learners))
     end
 
     def listed(found)

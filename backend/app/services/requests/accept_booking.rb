@@ -54,7 +54,6 @@ module Requests
         tell_other_parents(made&.made)
         next Result.new(lesson: @lesson, declined_names: made.declined_names) if made
 
-
         declined = DeclineCompeting.call(@coach, starts_at: @lesson.starts_at, ends_at: @lesson.ends_at, except: @lesson, now: @now)
         Result.new(lesson: @lesson, declined_names: declined)
       end
