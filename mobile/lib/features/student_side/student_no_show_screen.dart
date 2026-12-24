@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/router.dart';
 import '../../core/api/api_error.dart';
+import '../../core/widgets/page_band.dart';
 import 'student_page.dart';
 import 'student_providers.dart';
 import 'student_report_page.dart';
@@ -46,7 +47,9 @@ class _StudentNoShowScreenState extends ConsumerState<StudentNoShowScreen> {
         Routes.studentLesson(widget.id),
         (lesson) => lesson.change('no_show', body: {}),
       );
-      if (open) _leave();
+      if (open && mounted) {
+        leaveSaved(context, Routes.studentLesson(widget.id));
+      }
     } on Object catch (e) {
       if (!mounted || (e is ApiError && e.status == 401)) return;
       if (e is ApiError && e.status == 404) {
