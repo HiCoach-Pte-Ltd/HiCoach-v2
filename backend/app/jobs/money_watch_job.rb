@@ -65,7 +65,7 @@ class MoneyWatchJob < ApplicationJob
   def not_held?(lesson, now)
     by = lesson.card_payments.open.exists? ? Payments::PlaceHold.last_try(lesson) : Payments::PlaceHold.deadline(lesson)
     now >= [ by, lesson.updated_at ].max + NOT_HELD_AFTER && Payments::PlaceHold.due?(lesson, now) &&
-      (lesson.payer.airwallex_customer_id || lesson.payer.moved_from_v1?) && !Payments::CardGrace.paid_at_once?(lesson) &&
+      !Payments::PlaceHold.left_alone?(lesson) && !Payments::CardGrace.paid_at_once?(lesson) &&
       !LostHold.payment_for(lesson) && !Identity::Access.refused?(lesson.payer)
   end
 
