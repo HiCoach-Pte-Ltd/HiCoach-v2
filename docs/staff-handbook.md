@@ -630,7 +630,7 @@ Whoever has the phone, and can unlock it, is in HiCoach as that person. They can
 | It says | What they do |
 |---|---|
 | password | On another phone or at hicoach.app they press "Forgot password?" and set a new one. A coach does it in the HiCoach app or at coach.hicoach.app. Every phone that was signed in is then signed out. |
-| Google or Apple, and no password | HiCoach can't sign out one phone. Locking or erasing it is what helps. By itself the app is signed out 30 days after they last signed in on it. |
+| Google or Apple, and no password | On another phone or at hicoach.app they sign in and press "Sign out on all phones", near the bottom of Account. A coach finds it in Settings, in the HiCoach app or at coach.hicoach.app. That signs out every phone, also the one in their hand. Is the lost phone still signed in to that Google or Apple account? They remove it there too, or HiCoach can be opened on it again. |
 
 **3. What you can do meanwhile.**
 
