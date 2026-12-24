@@ -204,7 +204,7 @@ module Oracle
       left = p.card_payments.sum { _1.left_over_payment&.amount_cents.to_i }
       # Of money taken before the class, what the class doesn't cost goes back to the card (M141), unless the bank has it all.
       early = p.card_payments.select { _1.status == "charged" && _1.taken_early_at }
-      rest = early.flat_map(&:card_refunds).select(&:over_class_cost?).sum(&:amount_cents)
+      rest = p.card_payments.select { _1.status == "charged" }.flat_map(&:card_refunds).select(&:over_class_cost?).sum(&:amount_cents)
       @paid_early[p.id] = rest if early.any?
       taken = books.sum(&:taken) - left - rest
       after_all = p.no_show_report&.status == "overruled"
@@ -559,8 +559,13 @@ module Oracle
       # Money given back or disputed counts in the year that happens, also for a payment of last year. Here that is this year.
       # One made by hand counts once staff have decided the report about the lesson.
       unknown = @bank.unrecorded.keys + @facts[:by_hand].values.reject { _1[:pays] }.map { _1[:id] }
+      # Only their own refunds on their way or turned down make it wait: with many refunds, some student's always is.
+      own = mine.map(&:id)
+      calm = CardRefund.where(status: %w[starting failed]).none? { |x| own.include?(x.card_payment&.intent_id || x.package_purchase&.intent_id) }
+      shown = Student::PaymentHistory.new(User.find(s.id)).months.sum(&:cents)
+      wrong!("#{s.name}: their Payments page adds up to S$#{shown / 100.0}, staff read S$#{year / 100.0}") if shown != year && calm && now.month < 7 && now.year == @start.year
       spent = mine.sum { |b| (b.taken_at.in_time_zone.year == now.year ? b.taken : 0) - @bank.refunds.except(*unknown).values.select { |r| r[:intent_id] == b.id && r[:state] != "FAILED" }.sum { |r| r[:amount_cents] } - b.disputed }
-      wrong!("#{s.name}: staff read S$#{year / 100.0} spent this year, the bank #{spent / 100.0}") if year != spent && CardRefund.where(status: %w[starting failed]).none? && now.month < 7 && now.year == @start.year
+      wrong!("#{s.name}: staff read S$#{year / 100.0} spent this year, the bank #{spent / 100.0}") if year != spent && calm && now.month < 7 && now.year == @start.year
     end
   end
 
