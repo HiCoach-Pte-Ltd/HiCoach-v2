@@ -276,7 +276,7 @@ module Coach
     # says in place of that day: on the day itself the time, and for one that waits for HiCoach's decision that.
     def earnings
       limit = @now - CONTEST_HOURS.hours
-      @coach.coach_earnings.includes(lesson: %i[learner disagreement cancellation promo_code], package_purchase: :payer,
+      @coach.coach_earnings.includes(lesson: %i[learner disagreement cancellation promo_code], package_purchase: %i[payer credit_batch],
                                      group_class_place: [ :learner, { group_class: :sport } ])
             .order(earned_at: :desc, id: :desc).limit(EARNINGS_SHOWN * 2).group_by { one_row(_1) }.values.first(EARNINGS_SHOWN).map do |parts|
         earning = parts.first
@@ -299,10 +299,10 @@ module Coach
     end
 
     # The day a row shows. Money taken when a lesson or class ends shows that lesson's day (Singapore), not the
-    # charge's, which can be after midnight (issue #254). Everything else (a cancellation charge, a chargeback, a
-    # refund, package money) shows the day it happened, so the dates follow the list's order.
+    # charge's, which can be after midnight (issue #254). A cancellation charge shows the day of the cancelling, and credit
+    # that ended unused its last day (M173). Everything else (a chargeback, a refund) shows the day it happened.
     def dated_on(earning)
-      at = earning.at_end? && earning.occasion ? earning.occasion.starts_at : earning.earned_at
+      at = earning.at_end? && earning.occasion ? earning.occasion.starts_at : earning.happened_at
       at.in_time_zone.to_date
     end
 
