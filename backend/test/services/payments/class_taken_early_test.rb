@@ -242,6 +242,8 @@ class PaymentsClassTakenEarlyTest < ActiveSupport::TestCase
     refund = payment.card_refunds.sole
     assert_equal [ 3000, "failed" ], [ refund.amount_cents, refund.status ]
     assert_equal "The bank gave Sarah S$80 of this payment back, so the S$30 isn't sent any more.", Payments::Chargeback.why_no_refund(refund)
+    assert_equal "S$50 of it off the coach's wallet; S$30 that the class didn't cost hasn't gone back to the card: don't send it again",
+                 Payments::Chargeback.note(CardDispute.sole)
   end
 
   test "the dispute is won after the class: the coach has his money again, and staff can send the S$30" do

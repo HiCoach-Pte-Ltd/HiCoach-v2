@@ -347,7 +347,11 @@ module Payments
     def self.shared_note(dispute, failed, by_hand)
       less = dispute.amount_cents - dispute.taken_cents
       borne = less - failed - by_hand + dispute.refunded_cents
-      [ ("the coach had given back #{Copy.money(failed)} for a refund that didn't go through: don't send it again#{owed_note(dispute, failed)}" if less.positive? && failed.positive?),
+      # What a class didn't cost of money taken early (ClassCharge) was never the coach's.
+      undone = if dispute.card_payment&.group_class_place then "#{Copy.money(failed)} that the class didn't cost hasn't gone back to the card"
+      else "the coach had given back #{Copy.money(failed)} for a refund that didn't go through"
+      end
+      [ ("#{undone}: don't send it again#{owed_note(dispute, failed)}" if less.positive? && failed.positive?),
         ("HiCoach bears #{Copy.money(borne)}" if borne.positive?), (also_refunded(dispute) if borne.positive?) ]
     end
     private_class_method :shared_note
