@@ -12,6 +12,7 @@ Made 01:08 UTC, 24 Dec 2026, on main `551c12314`, by lane 16. Made by `land/pair
 - "Needs a reader": nobody is named in the notes for it. It may have been read without a note.
 - An owner marked "who lands it" isn't named in the notes.
 - A clash with no code conflict can still be wrong. The known ones are in `ORDER-WHEN-YES.md`, "Pairs that go wrong together", and in `give_back_join.md`.
+- The dry run joined these for real: `LANDING-JOINS.md` on the branch `claude/try-the-landing` says how each clash was settled, group by group, and what git joins without a word though it is wrong.
 
 ## Who can land at the same time
 
@@ -245,7 +246,7 @@ Nobody merges these. Joshua says so by name, one at a time.
 - #1554 with #1596: session 12 keeps a tested diff for whichever goes second.
 - #1613, #1561, #1258: `give_back_join.md`. With #1258 in, `card_cents` takes no `by_card:` any more, and #1613 still passes it.
 - #1537 (Q58): its own yes, and a sentence on the privacy page in the same hour.
-- **#1546 and #1625 have the same migration number, `20261224090000`** (two different files). Whichever goes second takes a new one. #1546 and #1558 both add `taken_at` to disputes: the second one leaves its migration out.
+- **Before each merge, and after each join:** `ls backend/db/migrate | cut -d_ -f1 | sort | uniq -d` must print nothing. Two database steps with one number: whichever goes second takes a new one (#1625 has 20261224094500 since f967dabab; #1546 keeps 20261224090000). #1546 and #1558 both add `taken_at` to disputes: the second one leaves its migration out.
 - #1141 before #1590.
 
 ## Not covered by "all as recommended"
