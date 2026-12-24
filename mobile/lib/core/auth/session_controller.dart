@@ -21,6 +21,7 @@ class User {
     required this.sides,
     this.whatsappNumber,
     this.nameNeeded = false,
+    this.parentQuestion,
     this.hasPassword = false,
   });
 
@@ -33,6 +34,10 @@ class User {
     ],
     whatsappNumber: json['whatsapp_number'] as String?,
     nameNeeded: json['name_needed'] == true,
+    parentQuestion: switch (json['parent_question']) {
+      final Map<String, dynamic> ask => ParentQuestion.fromJson(ask),
+      _ => null,
+    },
     hasPassword: json['has_password'] == true,
   );
 
@@ -53,12 +58,57 @@ class User {
   /// server that doesn't send it asks nothing.
   final bool nameNeeded;
 
+  /// Asked first of one of the old app's students under 18: a parent takes
+  /// the login over. Null when there is nothing to ask.
+  final ParentQuestion? parentQuestion;
+
   /// False for a login with Google or Apple only, which has no password to
   /// change.
   final bool hasPassword;
 
   /// "Lisa" for "Lisa Moh", to greet them with.
   String get firstName => shortName(name);
+}
+
+/// The question that hands the login of a student under 18 to a parent, in
+/// the server's words (docs/requirements.md, "Sign-in").
+class ParentQuestion {
+  const ParentQuestion({
+    required this.title,
+    required this.lines,
+    required this.newPassword,
+    required this.tick,
+    required this.helpLine,
+    required this.helpLabel,
+    required this.helpUrl,
+  });
+
+  factory ParentQuestion.fromJson(Map<String, dynamic> json) {
+    final help = json['help'] as Map<String, dynamic>;
+    return ParentQuestion(
+      title: json['title'] as String,
+      lines: (json['lines'] as List).cast<String>(),
+      newPassword: json['new_password'] as String?,
+      tick: json['tick'] as String,
+      helpLine: help['line'] as String,
+      helpLabel: help['label'] as String,
+      helpUrl: Uri.parse(help['url'] as String),
+    );
+  }
+
+  final String title;
+  final List<String> lines;
+
+  /// Under the new password; null for a login that has no password.
+  final String? newPassword;
+
+  /// Beside the box to tick.
+  final String tick;
+
+  /// The way to HiCoach's staff, on WhatsApp.
+  final String helpLine;
+  final String helpLabel;
+  final Uri helpUrl;
 }
 
 /// Google sign-in found an existing HiCoach login with this email that Google
@@ -569,6 +619,26 @@ class SessionController extends Notifier<SessionState> {
     final answer = await ref
         .read(apiClientProvider)
         .patch('/api/v1/me', body: {'name': typed.trim()}, asks: true);
+    await _changed(answer);
+  }
+
+  /// A parent, by the name [typed], takes over the login of a student under
+  /// 18, having ticked that they are 18 or over ([User.parentQuestion]). The
+  /// API ends every sign-in, so this phone goes to Sign in with its words.
+  /// [password] is the parent's new one, for a login that has a password.
+  /// Throws [ApiError] (`invalid_name`, `invalid_password`).
+  Future<void> takeOverAsParent(String typed, {String? password}) async {
+    final answer = await ref
+        .read(apiClientProvider)
+        .post(
+          '/api/v1/me/parent',
+          body: {'name': typed.trim(), 'adult': true, 'password': ?password},
+        );
+    if (answer['notice'] case final String notice) return closed(notice);
+    await _changed(answer);
+  }
+
+  Future<void> _changed(Map<String, dynamic> answer) async {
     final user = await _keepLogin(answer);
     final now = state;
     if (now is SignedIn) state = SignedIn(user, last: now.side);
@@ -632,9 +702,9 @@ class SessionController extends Notifier<SessionState> {
 
   static const _ranOut = 'sign_in_ran_out';
 
-  /// The person closed their account (`POST /api/v1/coach/account_closure`) or
-  /// signed out on all phones: the API has ended every sign-in, so this phone
-  /// forgets its token and the sign-in screen says the API's [notice].
+  /// The API has ended every sign-in (the account was closed, a parent took it
+  /// over, or the person signed out on all phones), so this phone forgets its
+  /// token and the sign-in screen says the API's [notice].
   Future<void> closed(String notice) async {
     try {
       await ref.read(tokenStoreProvider).clear();
