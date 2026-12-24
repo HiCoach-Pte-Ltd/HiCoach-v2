@@ -36,6 +36,13 @@ class Coach::StudentsOverviewTest < ActiveSupport::TestCase
                  row(ethan).slice(:name, :learner_age, :payer_line, :payer_first_name, :payer_id))
   end
 
+  test "a cancelled lesson isn't one they were taught" do
+    student(ethan, users(:lisa))
+    lesson(ethan, "2026-12-08 10:00")
+    lesson(ethan, "2026-12-09 10:00", status: "cancelled")
+    assert_equal [ 1, "Tue 8 Dec" ], row(ethan).values_at(:lessons_taught, :last_lesson)
+  end
+
   test "a student who pays for themself has no payer line" do
     student(learners(:priya), users(:priya))
     assert_nil row(learners(:priya))[:payer_line]

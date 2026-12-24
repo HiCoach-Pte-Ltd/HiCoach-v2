@@ -133,7 +133,11 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     final next = calendar.blocks
         ? ids.where((id) => id != calendar.id).toList()
         : [...ids, calendar.id];
-    return _run((c) => c.read(calendarProvider.notifier).setBlocking(next));
+    return _run(
+      (c) => c
+          .read(calendarProvider.notifier)
+          .setBlocking(next, changed: calendar.id),
+    );
   }
 
   Future<void> _disconnect({required bool accessLost}) async {
@@ -155,10 +159,9 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
             onPressed: () => Navigator.of(context).pop(false),
             child: const Text('Keep it'),
           ),
-          TextButton(
-            key: const ValueKey('calendar-disconnect-sure'),
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Disconnect'),
+          const HcDangerAnswer(
+            'Disconnect',
+            key: ValueKey('calendar-disconnect-sure'),
           ),
         ],
       ),

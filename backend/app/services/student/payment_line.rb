@@ -26,6 +26,7 @@ module Student
       # Credit came back at once, and the charge comes a few minutes later: rain, say.
       parts << "not charged yet" if parts.empty? && refunded && charge_to_come?
       parts << refunded if refunded
+      parts << left_over if left_over
       parts.any? ? parts.join(", ").upcase_first : nothing_recorded
     end
 
@@ -55,11 +56,11 @@ module Student
 
     private
 
-    # "cancelled", or what cancelled it when no one did: "Daniel didn't show up", "your card couldn't be held".
+    # "cancelled", or what cancelled it when no one did: "Daniel didn't show up", "your payment couldn't be held".
     def cancelled_words
       case (@subject.cancellation&.reason if lesson?)
       when "coach_no_show" then "#{coach_name} didn't show up"
-      when "failed_hold", "series_cancelled" then not_the_card || "#{yours? ? 'your' : "#{payer_name}'s"} card couldn't be held"
+      when "failed_hold", "series_cancelled" then not_the_card || "#{yours? ? 'your' : "#{payer_name}'s"} payment couldn't be held"
       else "cancelled"
       end
     end
@@ -119,8 +120,7 @@ module Student
 
       went = if share.taken_off_id then "came off a later month"
       # Said of each class of the month that went back (ClassMonth#back_words).
-      elsif share.refunded_at && (failed = share.class_month.card_refunds.select(&:failed?)).any?
-        failed.all?(&:settled_by_hand?) ? "was settled another way" : "couldn't be sent back"
+      elsif share.refunded_at && (why = CardRefund.not_sent(share.class_month.card_refunds)) then why
       elsif share.refunded_at then "went back to #{yours? ? 'your' : "#{payer_name}'s"} card"
       else "comes off a later month"
       end
@@ -185,18 +185,36 @@ module Student
       return [] unless charged
 
       failed, refunds = charged.card_refunds.partition(&:failed?)
-      settled, failed = failed.partition(&:settled_by_hand?)
-      back, stuck, by_hand = [ refunds, failed, settled ].map { _1.sum(&:amount_cents) }
       # What HiCoach refunded at Airwallex instead of one that failed went back too.
-      instead = [ stuck, charged.card_disputes.sum(&:stands_in_cents) ].min
-      back += instead + charged.card_disputes.sum(&:newly_refunded_cents)
-      stuck -= instead
+      instead = [ failed.reject(&:settled_by_hand?).sum(&:amount_cents), charged.card_disputes.sum(&:stands_in_cents) ].min
+      back = refunds.sum(&:amount_cents) + instead + charged.card_disputes.sum(&:newly_refunded_cents)
       disputed = charged.card_disputes.select(&:money_taken?).sum(&:amount_cents)
       [ "#{Copy.money(charged.charged_cents)} charged to #{yours? ? 'your' : "#{payer_name}'s"} card",
         ("#{Copy.money(back)} #{refunds.all? { _1.status == 'done' } ? 'went' : 'is going'} back" if back.positive?),
-        ("#{Copy.money(stuck)} couldn't be sent back" if stuck.positive?),
-        ("#{Copy.money(by_hand)} was settled another way" if by_hand.positive?),
+        *not_sent(failed, instead),
         ("#{Copy.money(disputed)} taken back by the bank" if disputed.positive?) ]
+    end
+
+    # Of money taken before the lesson (Payments::TakenEarly), what paid for nothing and staff haven't settled yet. A
+    # lesson that isn't charged says it in its own words (LessonPage#intro).
+    def left_over
+      return unless lesson? && to_pay?
+
+      @left_over ||= LeftOverPayment.open.where(card_payment: @subject.card_payments.select { _1.taken_early_at && _1.payer_id == @subject.payer_id })
+                                    .sum(:amount_cents).then { "HiCoach is asked to settle #{Copy.money(_1)} taken before the lesson" if _1.positive? }
+    end
+
+    # "S$40 couldn't be sent back", for each reason, less what stands in for those still waiting.
+    def not_sent(failed, instead)
+      failed.group_by { CardRefund.not_sent([ _1 ]) }.filter_map do |why, those|
+        sum = those.sum(&:amount_cents)
+        unless those.first.settled_by_hand?
+          covered = [ sum, instead ].min
+          sum -= covered
+          instead -= covered
+        end
+        "#{Copy.money(sum)} #{why}" if sum.positive?
+      end
     end
 
     def owed

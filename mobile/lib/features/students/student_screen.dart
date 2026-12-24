@@ -11,6 +11,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
+import '../../core/widgets/refusal.dart';
 import '../../core/widgets/class_card.dart';
 import '../../core/widgets/leave_unsaved.dart';
 import '../../core/widgets/lesson_card.dart';
@@ -195,6 +196,16 @@ class _NoteBoxState extends ConsumerState<_NoteBox>
   String get _saved => (widget.note?.text ?? '').trim();
   bool get _changed => _text.text.trim() != _saved;
 
+  /// The note the box was filled from. With words typed since, another one on
+  /// the page came from another phone: it is shown under them.
+  late String _from;
+
+  @override
+  void initState() {
+    super.initState();
+    _from = _saved;
+  }
+
   @override
   void didUpdateWidget(_NoteBox old) {
     super.didUpdateWidget(old);
@@ -203,6 +214,9 @@ class _NoteBoxState extends ConsumerState<_NoteBox>
     final before = (old.note?.text ?? '').trim();
     if (_saved != before && _text.text.trim() == before) {
       _text.text = _saved;
+      _from = _saved;
+    } else if (!_changed || _saved == _saving) {
+      _from = _saved;
     }
   }
 
@@ -219,11 +233,13 @@ class _NoteBoxState extends ConsumerState<_NoteBox>
     try {
       await ref
           .read(studentPageProvider(widget.learnerId).notifier)
-          .saveNote(text);
+          .saveNote(text, shown: _saved);
       // Anything typed since Save stays, to be saved next.
       if (mounted && _text.text.trim() == text) _text.text = text;
     } on ApiError catch (e) {
-      if (e.status != 401) {
+      // Said under the box, with the note there is now.
+      final said = mounted && e.code == noteChanged;
+      if (e.status != 401 && !said) {
         _notSaved(
           messenger,
           e.message,
@@ -294,6 +310,26 @@ class _NoteBoxState extends ConsumerState<_NoteBox>
               ),
             ),
           ),
+          if (_changed && _saved != _from) ...[
+            const SizedBox(height: HiCoachShape.space8),
+            HcRefusal(
+              'You changed this on another phone or computer, after you '
+              'opened it. ${note == null ? 'There is no note now.' : 'The note now:'}',
+            ),
+            if (note != null)
+              SelectableText(
+                note.text,
+                style: HiCoachText.bodyText.copyWith(color: c.ink),
+              ),
+            const SizedBox(height: HiCoachShape.space4),
+            Text(
+              note == null
+                  ? 'What you typed is still in the box. Save keeps it.'
+                  : 'What you typed is still in the box. Save puts it in place '
+                        'of this one.',
+              style: HiCoachText.caption.copyWith(color: c.grey),
+            ),
+          ],
           const SizedBox(height: HiCoachShape.space8),
           Row(
             children: [

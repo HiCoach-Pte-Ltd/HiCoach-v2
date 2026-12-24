@@ -8,7 +8,7 @@ module Web
     # Not one of the four tabs: none is marked.
     self.tab = nil
     # So the list can't be read in bulk.
-    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { visitor }, with: -> { slow_down }
+    limit_open_pages
 
     helper_method :explore_path
 
