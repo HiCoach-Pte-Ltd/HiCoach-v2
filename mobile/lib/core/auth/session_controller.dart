@@ -560,7 +560,8 @@ class SessionController extends Notifier<SessionState> {
   }
 
   /// Deletes the login and screens kept for no signal, the words of a class
-  /// not made yet and hours not saved, so the next person on this phone never sees them.
+  /// not made yet and hours not saved, so the next person on this phone never
+  /// sees them.
   Future<void> _forgetKeptScreens() async {
     for (final store in [
       ref.read(lastLoginStoreProvider),
