@@ -1,6 +1,7 @@
 # HiCoach v2 roadmap
 
-What is built, what is left before launch, and what waits on Joshua. Brought up to date on 23 Dec 2026.
+What is built, what is left before launch, and what waits on Joshua. Brought up to date on 23 Dec 2026,
+and "Where things stand" and "Known gaps" on 24 Dec.
 
 Everything older is in `docs/roadmap-history.md`: which piece was built when, every feature by slice, each bug that was
 found and fixed, the decisions made for Joshua, and the full account of what was tried and how.
@@ -15,9 +16,10 @@ as an update on the same App Store and Google Play listings (`docs/deploy/cutove
 
 Decided 7 Dec 2026: everything in the spec is built before cutover, except what is under "After launch" on this page.
 
-## Where things stand (23 Dec 2026)
+## Where things stand (24 Dec 2026)
 
-**In short.** Nearly everything in the spec is built and tested. No one uses v2 yet, and no try of the app on a real
+**In short.** Nearly everything in the spec is built and tested, and every change written after Joshua's answers of 24 Dec is in.
+The newest hand-over is `docs/handover/2026-12-24-build-loop-handover.md`. No one uses v2 yet, and no try of the app on a real
 phone is recorded. What is left is mostly trying it for real, the live server, the move from the old app, and Joshua's
 answers.
 
@@ -32,25 +34,19 @@ answers.
 | Notifications (slice 8) | Built. Hand-over: `docs/handover/2026-12-13-slice-8-handover.md` | A push has never reached a phone |
 | Calendars (slice 9) | Built. Hand-over: `docs/handover/2026-12-14-slice-9-handover.md` | Neither calendar has met a real account. Google's approval |
 | Chat (slice 10) | Built | Nothing |
-| Find a coach, reviews, favourites, promo codes, banners (slice 11) | Built | hicoach.app reaches it once the live server is up |
+| Find a coach, reviews, favourites, promo codes, banners (slice 11) | Built | hicoach.app shows it once Joshua opens it on the night |
 | Coach insights (slice 12) | Built | Nothing |
-| Admin panel (slice 13) | Built. How staff use it: `docs/staff-handbook.md` | Nothing |
-| Group classes (slice 14) | Built, paid class by class | Deleting the old monthly payment code and its tables, when Joshua says |
+| Admin panel (slice 13) | Built, with "Close HiCoach" (#1148). How staff use it: `docs/staff-handbook.md` | Nothing |
+| Group classes (slice 14) | Built, paid class by class, with rain (#1118) and disagreements (#937) | Deleting the old monthly payment code and its tables, when Joshua says |
 | The move from v1 (slice 15) | People, credit, lessons, chats and coaches' photos and videos are built. A rehearsal on a real copy on 21 and 22 Dec passed every number (`docs/deploy/cutover.md`) | Moving saved cards from Stripe, the 2-year archive, and a rehearsal of the whole night |
-| The live server | Written as a draft: `docs/deploy/live.md` | Joshua's answers there, then making it |
+| The live server | Its script is written, and has run only against a stand-in for Google Cloud: `docs/deploy/live.md` | Joshua's answers there, then making it |
 | Crash reports | Built, switched off | A sentence in the privacy policy, then `docs/deploy/joshua-steps.md`, section N |
 
-## Decided on 23 Dec 2026, being built now
+## Decided on 23 Dec 2026
 
-The rules are in `docs/requirements.md`. Before you start one, look for an open pull request or a branch with its name, so
-that nobody builds it twice. Take a row out when it merges.
-
-| Piece | Branch |
-| --- | --- |
-| A list of offensive words (Q1) | Built and off. Waits for Joshua to approve the list |
-| After "I was there", a student in a class can open a disagreement | `claude/class-disagreements` |
-| A student reports rain in a class | Waits for M130 |
-| 18 as the youngest age for having your own sign-in (Q2) | Waits: how to ask for the age, and the old app's students under 18 |
+The youngest age (#1707, #964), rain in a class (#1118) and disagreements about a class place (#937) are built. One is left: the list of
+offensive words (Q1) is built and off, until Joshua has approved the list. Drafts that wait for an answer of his are open pull requests
+with the question in their title.
 
 ## Next, in order
 
@@ -216,31 +212,32 @@ book are on Mon 28 Dec. That is right, not a fault.
 
 ## Known gaps, left as they are
 
+Each line was held against the code on 24 Dec 2026.
+
 - A video filmed on an iPhone may not play in Chrome on Android or Windows. The fix may cost money, so it is Joshua's call.
-- "Find a coach" on hicoach.app says the page isn't there, until the live server is up.
-- Nobody under 18 is to have their own sign-in (Decided, Joshua, 23 Dec 2026), and nothing checks it yet. The old app has 120
-  students under 18, and the import moves those with their own login like anyone else. How they come under a parent's
-  account has to be chosen and built before the move: `docs/requirements.md`, "The youngest age".
+- "Find a coach" on hicoach.app says the page isn't there until Joshua opens it on the night (`docs/deploy/live.md`, "Step 10").
+- If the server stops between recording that a refund failed and working out the bank disputes of that payment, what the student is due and
+  what comes off the coach are put right only when the next message about such a dispute comes (#1846).
 - A push whose job runs late can tell of something already answered. Jobs normally run within seconds.
-- A weekly lesson or class of a switched-off account that can't be closed stays open until a developer mends it. No card
-  is held or charged for it.
-- On a disputed package: the coach's card for a booked lesson still shows the package's credit, the student's Packages
-  screen doesn't mention the dispute, and an amount owed after a later give-back can be too high, for staff to put right.
-- Nothing in the admin panel gives one student's lesson money back after 48 hours, or pays back or ends one student's
-  unused credit. The second is a question below.
-- The student pages' design audit has 17 findings Joshua hasn't picked from
-  (`docs/reviews/2026-12-09-student-pages-design-audit.md`). Later work may have fixed some.
+- A weekly lesson or class of a switched-off account that can't be closed stays open until a developer mends it. HiCoach tries
+  again every minute, and no card is held or charged for it.
+- On a package whose payment the bank took back: the coach's card for a booked lesson still counts all of it ("2 of 10 hours done"),
+  and the student's Packages screen says "No credit left to book with" and not why. The notice and "Your card" do say why.
+- Nothing in the admin panel pays back or ends one student's unused credit: a question below. Money for a class place can't be given
+  back there once the 48 hours are over, as a lesson's can.
+- Two findings of the student pages' design audit are matters of taste and wait for Joshua: 18 and 21
+  (`docs/reviews/2026-12-09-student-pages-design-audit.md`).
 - Firebase Analytics isn't built.
 - New code can't be put on the rehearsal site from GitHub yet.
-- While Airwallex is down, the checks of payouts and refunds stop at the first one it gives no answer about. Four others
+- While Airwallex is down, the checks of payouts, refunds and disputes stop at the first one it gives no answer about. Four others
   still ask about every one, each up to 25 seconds, or 50 for a question asked twice: card holds, lesson charges and
   class payments (every 5 minutes), and package renewals and purchases (every hour). They share 10 threads. Read in the
-  code on 24 Dec 2026, not measured. None is as small: a missing answer at a deadline decides whether a lesson or a
-  place goes on, and staff and the student are told of each purchase that waits too long. #1148 and #1318 changed
-  the first three and are in.
+  code, not measured. None is a small change: a missing answer at a deadline decides whether a lesson or a place goes on, and staff
+  and the student are told of each purchase that waits too long.
 - The issues still open on GitHub (#247, #249, #252, #255, #260, #263, #265 and the list #266) are fixed or couldn't be
-  made to happen again. Look at each once on the test site, then close it. Looked at on 23 Dec 2026 and fixed: #247
-  (Withdraw with no bank account opens the Bank account screen), #255 (a search result opens the chat), and the fee in
+  made to happen again. Look at each once on the test site, then close it. Fixed, as read in the code: #247
+  (Withdraw with no bank account opens the Bank account screen), #249 (Home has no Withdraw line with nothing to withdraw), #255 (a
+  search result opens the chat), #260 (no button floats over the page), the missing message in #252, and the fee in
   #265 (a S$80 lesson pays S$76.12). The links in #265 still show the test server's own address.
 
 ### The eight stories
