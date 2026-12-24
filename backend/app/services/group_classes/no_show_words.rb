@@ -96,7 +96,13 @@ module GroupClasses
     def nobody_pays(which = "this class")
       return "nothing is charged for #{which}" if free?
 
-      "nobody pays for #{which}#{', what a month paid for it goes back to the card' if @class.places.confirmed.exists?(monthly: true)}"
+      "nobody pays for #{which}#{', what a month paid for it goes back to the card' if month_paid?}"
+    end
+
+    # Of the places already read, where a screen has them (GroupClass#joined).
+    def month_paid?
+      shown = @class.shown_places
+      shown.loaded? ? shown.any? { _1.status == "confirmed" && _1.monthly } : @class.places.confirmed.exists?(monthly: true)
     end
   end
 end
