@@ -96,7 +96,7 @@ module Payments
         whole = bought ? ::Packages::Chargeback.paid_cents(bought) : (refund.card_payment ? paid.charged_cents : paid.taken_cents)
         # Beside another dispute of the payment that the bank won.
         return "#{bank}, which is all of it, so the #{sum} isn't sent any more." if gave >= whole
-        return "#{name} already got all of this payment back, so the #{sum} isn't sent any more." if (disputes.sum(&:refunded_cents) + gave) >= whole
+        return "#{name.upcase_first} already got all of this payment back, so the #{sum} isn't sent any more." if (disputes.sum(&:refunded_cents) + gave) >= whole
         return "HiCoach accepted the bank's enquiry about this payment at Airwallex, and its refund is made there, so #{sum} can't be sent from here: " \
                "#{name} could get it twice. Check in Airwallex's web app that #{name} got it, or refund it there. Then mark it settled by hand." if taken.empty?
 
@@ -449,7 +449,7 @@ module Payments
       lesson = dispute.card_payment.occasion
       "#{Copy.money(dispute.card_payment.charged_cents)} was taken before the lesson, and #{Copy.first_name(dispute.coach_profile.user.name)} hasn't earned it yet. " \
         "Record the refund once the lesson on #{Copy.day_time(lesson.starts_at)} is over and charged. If it is cancelled, " \
-        "#{Copy.first_name(dispute.payer.name)} can get credit as well as the refund: settle that by hand."
+        "#{Copy.first_name(dispute.payer.name).upcase_first} can get credit as well as the refund: settle that by hand."
     end
 
     # What a refund of the payment made at Airwallex can stand in for: HiCoach's own refund that failed, and so is off the

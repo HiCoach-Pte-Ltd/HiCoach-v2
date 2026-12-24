@@ -1074,7 +1074,7 @@ module GroupClasses
     def starter_card_intro
       name = Copy.first_name(@group_class.started_by.name)
       mine = @user && Family.places(@user).exists?(group_class: @group_class, learner_id: @group_class.started_by_id)
-      return "#{name}, who started the class, lost their place in it." unless mine
+      return "#{name.upcase_first}, who started the class, lost their place in it." unless mine
 
       "The payment couldn't be held, and #{@group_class.started_by.user_id == @user.id ? 'you' : name} started the class, so it's cancelled for everyone."
     end

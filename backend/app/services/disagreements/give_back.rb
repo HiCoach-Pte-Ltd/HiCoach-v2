@@ -294,7 +294,7 @@ module Disagreements
 
       [ ("#{Copy.money(back.card_cents)} to #{payer_name}'s card" if back.card_cents.positive?),
         *back.bought.map { |purchase, cents| "#{Copy.money(cents)} to #{payer_name}'s #{purchase.paynow? ? 'bank account' : 'card'} for the credit used" },
-        ("#{payer_name} no longer owes #{Copy.money(back.owed_cents)}#{" and still owes #{Copy.money(back.still_owed_cents)}" if back.still_owed_cents.positive?}" if back.owed_cents.positive?),
+        ("#{payer_name.upcase_first} no longer owes #{Copy.money(back.owed_cents)}#{" and still owes #{Copy.money(back.still_owed_cents)}" if back.still_owed_cents.positive?}" if back.owed_cents.positive?),
         ("#{Copy.credits(back.credit_minutes)} for #{payer_name}" if back.credit_minutes.positive?) ].compact.join(", and ")
     end
 

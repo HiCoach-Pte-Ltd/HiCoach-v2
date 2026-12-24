@@ -89,7 +89,7 @@ class LeftOverPayment < ApplicationRecord
     taken = card_payment.card_disputes.select(&:money_taken?).sum(&:amount_cents)
     name = Copy.first_name(card_payment.payer.name)
     if with_the_bank?
-      "#{name} disputed this payment with the bank (see Disputes). Wait until the dispute is over: if HiCoach wins, the money can still go back to the card by itself"
+      "#{name.upcase_first} disputed this payment with the bank (see Disputes). Wait until the dispute is over: if HiCoach wins, the money can still go back to the card by itself"
     elsif taken >= amount_cents then "The bank gave #{name} #{Copy.money(taken)} of this payment back (see Disputes), so nothing is left to give back. Mark it settled"
     elsif taken.positive?
       "The bank gave #{name} #{Copy.money(taken)} of this payment back (see Disputes). #{Copy.money(amount_cents - taken)} is still #{name}'s, so settle that by hand"

@@ -130,7 +130,7 @@ module GroupClasses
 
     def self.paid_line(place)
       name = Copy.first_name(place.learner.name)
-      return "#{name} cancelled late, but nobody pays for this class." if place.missed_by_coach?
+      return "#{name.upcase_first} cancelled late, but nobody pays for this class." if place.missed_by_coach?
 
       money = Copy.money(Price.place_cents(place))
       return "#{name.upcase_first} cancelled late and pays #{money}." if place.learner.user_id == place.payer_id

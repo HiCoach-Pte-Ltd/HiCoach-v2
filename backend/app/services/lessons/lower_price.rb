@@ -28,7 +28,7 @@ module Lessons
 
       payer = Copy.first_name(@lesson.payer.name)
       { hourly_rate_cents: @lesson.rate_cents,
-        hint: "For this lesson only. You can lower it, to #{Copy.money(lowest_cents)} or more. #{payer} is told and pays the new price." }
+        hint: "For this lesson only. You can lower it, to #{Copy.money(lowest_cents)} or more. #{payer.upcase_first} is told and pays the new price." }
     end
 
     # Lowers it to cents an hour. The same price changes nothing.
