@@ -60,11 +60,14 @@ module GroupClasses
       "#{coach} says the class went ahead#{", so #{after}" if after}."
     end
 
-    # What that means for the place, or nil when the class is free.
+    # What that means for the place, or nil when the class is free. Weather may have stopped it too: then only the time
+    # played is paid for (Price.due_cents).
     def if_went_ahead(user)
       return if free?
 
-      @place.monthly ? "nothing comes back for #{whose(user)} place" : "#{whose(user)} place is charged in full"
+      return "nothing comes back for #{whose(user)} place" if @place.monthly
+
+      "#{whose(user)} place is charged #{(@class.weather_played_minutes || @class.duration_minutes) < @class.duration_minutes ? 'for the time played' : 'in full'}"
     end
 
     # "nothing is charged for your place", or for one a paid month covers "the money for this class goes back to your

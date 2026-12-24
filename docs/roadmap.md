@@ -526,7 +526,7 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
      8:45 am", as the coach's do, or "leave it". Recommended: keep a copy, after launch.
 - Small gaps found when the spec was read against the code (22 Dec 2026). Nothing is built for these until you
   answer.
-  1. Answered: build it, as for a lesson, and one report the coach accepts means that nobody pays. A group class
+  1. Answered: build it, as for a lesson. Whether one report gives money back to everyone is still open. A group class
      where the coach doesn't turn up. A student can report this for a lesson, but not for a class. The
      class charges each student when it ends. Example: 4 students paid S$25 each, and Daniel never came. Today they
      can only write to HiCoach, and staff give the money back by hand. Reply "build it" for the same button as on a

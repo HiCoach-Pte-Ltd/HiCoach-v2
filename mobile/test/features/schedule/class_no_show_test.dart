@@ -74,10 +74,7 @@ void main() {
     await t.tap(find.text('I was there'));
     await t.pumpAndSettle();
     expect(app.requestsTo('POST', '$_path/decline'), hasLength(1));
-    expect(
-      find.text('Saved. The family is told you were there.'),
-      findsOneWidget,
-    );
+    expect(find.text('Saved. They are told you were there.'), findsOneWidget);
   });
 
   testPhone('Agree in the requests is sent and said', (t) async {
@@ -92,7 +89,7 @@ void main() {
     await t.pumpAndSettle();
     expect(app.requestsTo('POST', '$_path/agree'), hasLength(1));
     expect(
-      find.text('Saved. Nobody pays for this class, and each family is told.'),
+      find.text('Saved. Nobody pays for this class, and everyone in it is told.'),
       findsOneWidget,
     );
   });

@@ -668,6 +668,7 @@ void main() {
       await tapText(t, 'Create class link');
       expect(find.text('Type the place.'), findsOneWidget);
       await typeIn(t, 'Place', 'Kallang Tennis Centre');
+      expect(find.text('Type the place.'), findsNothing);
       await tapText(t, 'Create class link');
       expect(find.text('Type a rate for every class size.'), findsOneWidget);
       expect(find.text(rateHint), findsNWidgets(3));
@@ -939,6 +940,7 @@ void main() {
       (ended['group_class'] as Map<String, dynamic>)
         ..['can_share'] = false
         ..['joined_line'] = '2 of 4 joined'
+        ..['rates'] = <Object>[]
         ..['lines'] = [r'This class has ended. Each student pays S$50.'];
       await open(t, classApp(details: ended), Routes.groupClass(classId));
       expect(find.text('2 of 4 joined'), findsOneWidget);
@@ -947,6 +949,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Share the link'), findsNothing);
+      expect(find.text('What each student pays'), findsNothing);
     });
 
     testPhone('a class of an earlier year says its year', (t) async {

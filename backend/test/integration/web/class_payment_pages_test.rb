@@ -476,7 +476,7 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
         post "#{path}/leave", params: { learner_id: Learner.find_by!(user: lisa).id, scope: "this_class" }
         follow_redirect!
         assert_includes shown, "The place is cancelled. Daniel has been told."
-        assert_includes shown, "You cancelled after free cancellation ended, so you pay S$60 for your place. If someone else takes it, you pay nothing."
+        assert_includes shown, "You cancelled after free cancellation ended, so you pay S$60 for your place. If the class still fills up, you pay nothing."
         assert_includes shown, "It's less than 24 hours before the class, so if you join and then cancel, you pay for your place."
       end
     end
