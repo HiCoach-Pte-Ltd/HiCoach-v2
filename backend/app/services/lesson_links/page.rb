@@ -207,7 +207,7 @@ module LessonLinks
 
     def court_line
       case @lesson.court_booker
-      when "student" then "You book it"
+      when "student" then other_parent ? "#{other_parent} books it" : "You book it"
       when "coach" then "#{coach_first_name} books it"
       end
     end
