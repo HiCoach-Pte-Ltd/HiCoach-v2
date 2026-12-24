@@ -27,7 +27,7 @@ module Identity
     ].freeze
     # What the person can and can't do afterwards.
     AFTER = [ "You are signed out on every phone and browser. This account can't be opened again.",
-              "If you sign in with the same email later, you start a new account with nothing in it." ].freeze
+              "To come back later, sign in with Google or Apple and the same email: you start a new account with nothing in it." ].freeze
     # The page at hicoach.app/account/close before anyone has signed in (Recommended: Claude's choice, 24 Dec 2026):
     # the screen's own sentences (does), a coach's where theirs says more, and nothing docs/data-retention.md doesn't.
     SIGNED_OUT = {

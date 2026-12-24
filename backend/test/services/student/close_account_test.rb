@@ -77,7 +77,7 @@ module Student
                            "Requests still waiting for an answer, links sent to you and waiting-list places are cancelled. Nothing is charged.",
                            "Your WhatsApp number is deleted at once.",
                            "You are signed out on every phone and browser. This account can't be opened again.",
-                           "If you sign in with the same email later, you start a new account with nothing in it." ] },
+                           "To come back later, sign in with Google or Apple and the same email: you start a new account with nothing in it." ] },
           own_events: nil,
           kept: { title: "What HiCoach keeps",
                   lines: [ "Your name and email stay on your lessons and money records for 7 years, because the law requires it. " \
