@@ -577,6 +577,24 @@ class GroupClasses::MonthlyTest < ActiveSupport::TestCase
     end
   end
 
+  test "money for a cancelled class of a paid month goes back until it is there, for the payer and for staff" do
+    with_payments do
+      paid_december
+      cancel(week("2026-12-23"))
+      run_job(t("2026-12-17 10:05"))
+      said = lambda do
+        place = GroupClassPlace.find(week("2026-12-23").places.find_by!(payer: users(:marcus)).id)
+        [ Student::PaymentLine.new(place, users(:marcus)).call, Admin::ClassPlaceMoney.new(place).lines.sole.value ]
+      end
+      %w[starting sent].each do |status|
+        CardRefund.sole.update!(status: status)
+        assert_equal [ "Paid monthly, S$36 goes back to your card", "S$36 of December's payment, goes back to the card" ], said.call, status
+      end
+      CardRefund.sole.update!(status: "done")
+      assert_equal [ "Paid monthly, S$36 went back to your card", "S$36 of December's payment, went back to the card" ], said.call
+    end
+  end
+
   test "the payer hears once that the money for a class of the paid month didn't go back" do
     with_payments do |fake|
       paid = paid_december
