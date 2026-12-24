@@ -198,8 +198,11 @@ class _Tab extends StatelessWidget {
     final painter = TextPainter(
       text: TextSpan(
         text: label,
-        style: DefaultTextStyle.of(context).style
-            .merge(HiCoachText.caption.copyWith(fontWeight: FontWeight.w600)),
+        style: drawnStyle(
+          context,
+          DefaultTextStyle.of(context).style
+              .merge(HiCoachText.caption.copyWith(fontWeight: FontWeight.w600)),
+        ),
       ),
       maxLines: 1,
       textDirection: Directionality.of(context),

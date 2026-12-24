@@ -208,6 +208,26 @@ class AtTheSameMomentTest < ActiveSupport::TestCase
     assert_books("2027-01-07 16:00")
   end
 
+  # Ann disagreed about her S$80 lesson. Staff give all of it back, as Mia gives her the hour as credit.
+  { "Mia gives credit back, then staff give the money back" => %i[credit money], "staff give the money back, then Mia credit" => %i[money credit] }.each do |what, order|
+    test "#{what}: Ann gets S$80 once, and no credit is left" do
+      ask(@ann, "2027-01-05 13:00")
+      accept(@ann, "2027-01-05 13:00")
+      travel_to t("2027-01-05 14:05")
+      CardChargesJob.perform_now
+      id = anns.id
+      Disagreements::Write.new(anns, user: ann, side: "student", text: "We played for 20 minutes.", now: now).call
+      acts = {
+        credit: -> { Waivers::Set.new(mia, Lesson.find(id), minutes: 60, now: now).call },
+        money: -> { Disagreements::Decide.new(Disagreement.sole, choice: "refunded-60", decision: "Half was played.", by: staff, now: now).call }
+      }
+      expected = order == %i[credit money] ? [ :done, :done ] : [ :done, Copy.refusal("not_waivable") ]
+      assert_equal expected.tally, at_once(*acts.values_at(*order)).tally
+      assert_books("2027-01-08 12:00")
+      assert_equal [ [ 8000 ], [ -8000, 7612 ], 0 ], [ @bank.refunds.values.map { _1[:amount_cents] }, earnings.pluck(:amount_cents).sort, CreditBatch.all.sum(&:left_minutes) ]
+    end
+  end
+
   test "one parent cancels a lesson as the other cancels it and accepts its new time: it is cancelled once and isn't moved" do
     chloe = Learner.create!(name: "Chloe Tan")
     [ @ann, @ben ].each { GuardianLink.create!(parent: _1, learner: chloe) }
@@ -223,6 +243,32 @@ class AtTheSameMomentTest < ActiveSupport::TestCase
     assert_not_includes %w[waiting accepted], move.reload.status
     assert_books("2027-01-07 17:00")
     assert_empty @bank.captured
+  end
+
+  # Ann's S$80 lesson at 10 am tomorrow, past free cancellation and less than 24 hours away. Whoever is first decides:
+  # Mia gets a penalty point and nothing is charged, or Ann pays and Mia gets S$76.12.
+  GONE = "This lesson is already cancelled."
+  { "the coach cancels, then the student" => [ %i[mia_cancels ann_cancels], GONE, "coach", 1, "lesson_cancelled_by_coach", [] ],
+    "the student cancels late, then the coach" => [ %i[ann_cancels mia_cancels], GONE, "student", 0, "lesson_cancelled_by_student", [ 7612 ] ],
+    "the coach goes on holiday, then the student cancels" => [ %i[mia_is_away ann_cancels], GONE, "coach_holiday", 1, "coach_holiday", [] ],
+    "the student cancels late, then the coach goes on holiday" => [ %i[ann_cancels mia_is_away], :done, "student", 0, "lesson_cancelled_by_student", [ 7612 ] ]
+  }.each do |what, (acts, second, reason, points, told, earned)|
+    test "#{what}, at the same moment: the first decides who pays, and one side is told, once" do
+      ask(@ann, "2027-01-06 10:00")
+      accept(@ann, "2027-01-06 10:00")
+      travel_to t("2027-01-05 12:00")
+      Notification.delete_all
+      id = anns.id
+      sides = {
+        ann_cancels: -> { Lessons::CancelByStudent.new(ann, Lesson.find(id), scope: "this_lesson", now: now).call },
+        mia_cancels: -> { Lessons::CancelByCoach.new(mia, Lesson.find(id), reason: "other", scope: "this_lesson", now: now).call },
+        mia_is_away: -> { Holidays::Set.new(mia, starts_on: Date.new(2027, 1, 6), ends_on: Date.new(2027, 1, 6), now: now).call }
+      }
+      assert_equal [ :done, second ].tally, at_once(*sides.values_at(*acts)).tally
+      assert_equal [ reason, points, [ told ] ], [ anns.cancellation.reason, PenaltyPoint.count, Notification.pluck(:kind) ]
+      assert_books("2027-01-06 12:00")
+      assert_equal earned, earnings.pluck(:amount_cents)
+    end
   end
 
   test "a student books as the coach closes the account: nothing stays booked, and no card is held" do

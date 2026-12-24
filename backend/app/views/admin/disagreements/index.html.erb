@@ -70,11 +70,12 @@
   <% lesson = disagreement.lesson %>
   <% coach = lesson.coach_profile.user.name %>
   <% charged = lesson.card_payments.select { _1.status == "charged" }.sum(&:charged_cents) %>
+  <% early = Payments::TakenEarly.payment(lesson) %>
   <section class="admin-card" id="disagreement-<%= disagreement.id %>">
     <h2 class="admin-subtitle"><%= lesson.learner.name %> with <%= coach %>, <%= sg_time(lesson.starts_at) %></h2>
     <p class="admin-muted">
       <%= lesson.cancellation ? "Cancelled (#{Admin::Reasons.cancelled(lesson.cancellation.reason)})" : Admin::Reasons.state(lesson) %> ·
-      <%= charged.positive? ? "#{Copy.money(charged)} charged to #{lesson.payer.name}'s card" : Copy.old_app_paid(lesson)&.downcase_first || (lesson.cancellation&.in_old_app? ? "look in the old app for its payment" : "nothing charged to a card") %> ·
+      <%= charged.positive? ? "#{Copy.money(charged)} charged to #{lesson.payer.name}'s card" : Copy.old_app_paid(lesson)&.downcase_first || (lesson.cancellation&.in_old_app? ? "look in the old app for its payment" : early&.status == "credited" ? Payments::TakenEarly.came_back_line(early, whose: "#{lesson.payer.name}'s").downcase_first.chomp(".") : "nothing charged to a card") %> ·
       <%= "#{Copy.credits(lesson.reserved_credit_minutes)} used · " if lesson.reserved_credit_minutes.positive? && lesson.cancellation&.charged? != false %>
       <%= (pay = @earned[lesson.id].to_i).positive? ? "#{Copy.money(pay)} waits for #{coach}" : "no pay waits for #{coach}" %>
     </p>
@@ -103,12 +104,13 @@
         <% by_hand_cents = typed.present? ? @by_hand_cents.to_i : 0 %>
         <% back = Disagreements::GiveBack.new(lesson, now: @now, still_to_charge: @still_to_charge.include?(lesson.id), by_hand_cents: by_hand_cents) %>
         <input type="hidden" name="by_hand_cents" value="<%= by_hand_cents %>">
+        <input type="hidden" name="sent" value="<%= disagreement.sent %>">
         <label class="admin-field">
           <span class="admin-label">Decision</span>
           <%= select_tag :choice, options_for_select(Disagreements::Decide.choices(disagreement, now: @now, back: back), typed[:choice]),
                          prompt: "Pick one", required: true, id: "choice-#{disagreement.id}" %>
         </label>
-        <% [ Disagreements::ChargeAfterAll.new(lesson, now: @now).note, back.by_hand_note, back.problem || back.credit_note, back.no_booking_note ].compact.each do |note| %>
+        <% [ Disagreements::ChargeAfterAll.new(lesson, now: @now).note, back.by_hand_note, back.cover_note, back.problem || back.credit_note, back.no_booking_note ].compact.each do |note| %>
           <p class="admin-muted"><%= note %></p>
         <% end %>
         <label class="admin-field">
