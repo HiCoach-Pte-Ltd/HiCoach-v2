@@ -643,7 +643,10 @@ module GroupClasses
     def owes_for?(place) = Payments.on? && place.payer_id == @user.id && !place.unpaid_charge.nil? && !place.unpaid_charge.paid?
     private :owes_for?
 
+    # None while staff have stopped the cards (Paused).
     def places_to_approve
+      return [] if Paused.stops_paying?(@user)
+
       my_places.filter_map do |place|
         by = Payments::ClassApproval.new(place, @user, now: @now).approve_by
         next unless by

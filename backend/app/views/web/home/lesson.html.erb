@@ -40,9 +40,10 @@
     <a class="web-button" href="<%= Student::SkippedWeekPage.path(@page.skipped_week) %>"><%= Student::BookingPage::OTHER_TIMES_LABEL %></a>
   <% end %>
 
-  <% [ [ @page.approve_line, Student::LessonPage::APPROVE_LABEL ], [ @page.lost_hold_line, Student::LessonPage::FIX_LABEL ],
+  <% approve, fix = [ Student::LessonPage::APPROVE_LABEL, Student::LessonPage::FIX_LABEL ] if @page.may_pay? %>
+  <% [ [ @page.approve_line, approve ], [ @page.lost_hold_line, fix ],
        [ @page.add_card_line, nil ], [ @page.out_of_reach_alert, nil ],
-       [ @page.approve_booking_line, (Student::LessonPage::APPROVE_LABEL unless @page.other_payer) ],
+       [ @page.approve_booking_line, (approve unless @page.other_payer) ],
        [ @page.owed_line, Student::CardPage::OWED_BUTTON, "/#{Student::CardPage::WEB_PATH}" ] ].each do |line, label, path| %>
     <% next unless line %>
     <div class="web-alert">
