@@ -660,7 +660,7 @@ class Push::WordsTest < ActiveSupport::TestCase
                  said(words(daniel, "student_holiday_set", data: set.merge(to_coach: true)))
     assert_equal [ "Holiday set", "Tom set a holiday for Chloe, Mon 21 – Sun 27 Dec. Cancelled Sat 26 Dec.", "/my/account/holidays", false ],
                  said(words(lisa, "student_holiday_set", data: set.merge(set_by_name: "Tom Moh")))
-    assert_equal "Daniel set a holiday for Chloe, Mon 21 – Sun 27 Dec. Cancelled Sat 26 Dec. Each late cancellation comes back as credit for booked or new lessons with Daniel.",
+    assert_equal "Daniel set a holiday for Chloe, Mon 21 – Sun 27 Dec. Cancelled Sat 26 Dec. Each lesson cancelled late comes back as credit for booked or new lessons with Daniel.",
                  words(lisa, "student_holiday_set", data: set.merge(set_by_name: "Daniel Reyes", waived: true,
                                                                    lessons: [ set[:lessons].first.merge(charged: true) ])).body
     late = set.merge(lessons: [ set[:lessons].first.merge(charged: true), { starts_at: "2026-12-27T09:00:00+08:00", learner_name: "Chloe", charged: false } ])

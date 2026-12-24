@@ -61,7 +61,7 @@ module Student
       @rejoins ||= @change.places_to_rejoin.map do |place|
         group_class = place.group_class
         Rejoin.new(line: "#{whose(place.learner)} place in #{group_class.shown_title} on #{Copy.day_time(group_class.starts_at)} " \
-                         "stays given up. You can join the class again while there's a place.",
+                         "stays given up.#{still_paid(place)} You can join the class again while there's a place.",
                    path: URI(group_class.url).path, url: group_class.url)
       end
     end
@@ -127,12 +127,19 @@ module Student
       (@change.class_back + @change.class_staying).map do |item|
         group_class = item.group_class
         detail = if item.why
-          "#{whose(item.member.learner)} place stays given up: #{why_text(item.why) || why_line(item.why, group_class.coach_profile, item.member.learner)}"
+          "#{whose(item.member.learner)} place stays given up: #{why_text(item.why) || why_line(item.why, group_class.coach_profile, item.member.learner)}#{still_paid(item.place)}"
         else
           "#{whose(item.member.learner)} place is back."
         end
         [ group_class.starts_at, Line.new(title: "#{group_class.shown_title}, #{Copy.day_time(group_class.starts_at)}", detail: detail, charged: false) ]
       end
+    end
+
+    # " Lisa still pays S$60 for it.", for a class place given up too late to cancel free, or nil.
+    def still_paid(place)
+      return unless place&.late?
+
+      " #{place.payer_id == @user.id ? 'You still pay' : "#{Copy.first_name(place.payer.name)} still pays"} #{Copy.money(place.late_charge_cents)} for it."
     end
 
     def why_line(why, coach, learner)
