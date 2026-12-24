@@ -62,8 +62,8 @@ module Push
         cents = @data.fetch("amount_cents")
         less = @data["less_cents"].to_i
         what = if less < cents
-          ": check your bank account, and HiCoach will send it again#{", less #{Copy.money(less)} for #{@data.fetch('less_for', 'a payment that went back')}" if less.positive?}."
-        else ". It isn't sent again, because it covers #{@data.fetch('covers', 'a payment that went back to a student')}."
+          ": check your bank account, and HiCoach will send it again#{", less #{Copy.money(less)} for #{@data.fetch('less_for', 'a payment a student gets back')}" if less.positive?}."
+        else ". It isn't sent again, because it covers #{@data.fetch('covers', 'a payment a student gets back')}."
         end
         [ "Withdrawal not paid", "#{Copy.money(cents)} to your #{@data.fetch('bank_account')} couldn't be paid#{what}", "/wallet" ]
       end
