@@ -8,6 +8,8 @@ module Api
       class ChildrenController < StudentController
         before_action :find_child, except: %i[index create]
         rescue_from(::Requests::Refused) { |e| render_error e.http_status, e.code, e.message }
+        # Removed by another request after find_child.
+        rescue_from(ActiveRecord::RecordNotFound) { not_found }
 
         # GET /api/v1/student/children
         def index

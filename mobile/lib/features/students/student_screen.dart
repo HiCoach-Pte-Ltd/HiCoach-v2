@@ -13,6 +13,7 @@ import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/class_card.dart';
+import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/leave_unsaved.dart';
 import '../../core/widgets/lesson_card.dart';
 import '../../core/widgets/not_loaded.dart';
@@ -73,7 +74,6 @@ class StudentScreen extends ConsumerWidget {
     DateTime now,
   ) {
     final c = context.colors;
-    final empty = HiCoachText.label.copyWith(color: c.grey);
     // The lesson or class may be changed there (moved, cancelled, its charge
     // waived), so the page is read again on the way back.
     Future<void> open(String route) async {
@@ -109,7 +109,8 @@ class StudentScreen extends ConsumerWidget {
       const SizedBox(height: HiCoachShape.space24),
       const HcSectionLabel('Coming up'),
       const SizedBox(height: HiCoachShape.space8),
-      if (comingUp.isEmpty) Text('Nothing booked', style: empty),
+      if (comingUp.isEmpty)
+        const HcEmptyStateCard(title: 'Nothing booked', text: ''),
       // A card shows the time, not the day, so the day goes above.
       for (final (startsAt, card) in comingUp) ...[
         Padding(
@@ -128,7 +129,7 @@ class StudentScreen extends ConsumerWidget {
       const HcSectionLabel('History'),
       const SizedBox(height: HiCoachShape.space8),
       if (page.history.isEmpty)
-        Text('No lessons yet', style: empty)
+        const HcEmptyStateCard(title: 'No lessons yet', text: '')
       else
         _History(
           rows: page.history,
