@@ -211,11 +211,12 @@ module Coach
       return Money.new(state: :not_charged) unless cancellation&.reason == "failed_hold"
 
       note = hold_failed(cancellation)
-      Money.new(state: note != :not_approved && CardPayment.still_checking?(@lesson) ? :checking : :not_charged, note: note)
+      Money.new(state: !%i[not_approved approval_shut].include?(note) && CardPayment.still_checking?(@lesson) ? :checking : :not_charged, note: note)
     end
 
     def hold_failed(cancellation)
       return :out_of_reach if cancellation.out_of_reach?
+      return :approval_shut if cancellation.approval_shut?
       return :not_approved if cancellation.not_approved?
 
       Payments::HoldFailed.no_card?(@lesson) ? :hold_no_card : :hold_failed

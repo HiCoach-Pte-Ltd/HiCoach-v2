@@ -88,7 +88,8 @@ module Emails
       elsif !@data["taken_settled"] then "Nothing was charged#{", and nothing is wrong with your card" if @data["out_of_reach"]}."
       end
       place = "the payment for #{whose} place in #{title} on #{day_time}"
-      why = if @data["not_approved"] then "You didn't approve #{place} in time, so it's given up."
+      why = if @data["approval_shut"] then "#{place.upcase_first} couldn't be approved while HiCoach was closed, so the place is given up."
+      elsif @data["not_approved"] then "You didn't approve #{place} in time, so it's given up."
       elsif @data["out_of_reach"] then "HiCoach couldn't reach the bank to hold #{place}, so it's given up."
       else "We couldn't hold #{place}, so the place is given up."
       end
