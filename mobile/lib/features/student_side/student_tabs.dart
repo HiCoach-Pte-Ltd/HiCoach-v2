@@ -256,6 +256,13 @@ class StudentAccountScreen extends ConsumerWidget {
                           },
                         ),
                       _Row(
+                        key: const ValueKey('account-name'),
+                        icon: Symbols.person_rounded,
+                        name: 'Your name',
+                        value: account.name,
+                        onTap: () => context.push(Routes.studentName),
+                      ),
+                      _Row(
                         key: const ValueKey('account-whatsapp'),
                         icon: Symbols.call_rounded,
                         name: account.whatsapp.label,
@@ -326,6 +333,7 @@ class StudentAccountScreen extends ConsumerWidget {
                   icon: true,
                   style: OutlinedButton.styleFrom(backgroundColor: c.paper),
                 ),
+                const SignOutEverywhereButton(),
               ],
             ),
           ),
