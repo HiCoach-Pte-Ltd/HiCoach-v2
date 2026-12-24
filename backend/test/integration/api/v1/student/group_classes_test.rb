@@ -244,6 +244,14 @@ class StudentGroupClassesApiTest < ActionDispatch::IntegrationTest
     assert_equal 2, class_left.count
   end
 
+  test "opening the page of a place from the waiting list starts the hour to give it up free" do
+    group_class = make_class
+    join(group_class)
+    place = group_class.places.sole.tap { _1.update!(free_from_notice: true) }
+    get path(group_class), headers: auth(:lisa)
+    assert_equal [ false, Time.current + 1.hour ], [ place.reload.free_from_notice, place.free_until ]
+  end
+
   test "the waiting list: where Chloe stands, leaving it once, and the one ahead stays in line" do
     group_class = make_class(capacity: 2)
     %i[marcus priya].each { join(group_class, _1, myself: true) }

@@ -260,9 +260,10 @@ module GroupClasses
     # A place this account got from the waiting list late, which can still be given up free.
     def given_lines
       closes_at = @group_class.cancellation_window_closes_at
-      my_places.select { _1.free_until && _1.free_until >= @now && @now > closes_at }.map do |place|
+      my_places.select { (_1.waits_for_notice? || (_1.free_until && _1.free_until >= @now)) && @now > closes_at }.map do |place|
+        till = place.waits_for_notice? ? "for an hour after our message about it reaches you" : "until #{Copy.day_time(place.free_until)}"
         "#{own?(place) ? 'Your' : "#{Copy.first_name(place.learner.name)}'s"} place came from the waiting list, so you can " \
-          "cancel it for free until #{Copy.day_time(place.free_until)}."
+          "cancel it for free #{till}."
       end
     end
 
