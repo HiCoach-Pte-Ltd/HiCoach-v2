@@ -9,11 +9,11 @@ Before you paste:
   `joshua-steps.md`).
 - **"Coming from the old app?"** The line under it is true only once the move on cutover night has gone well. The texts go
   live with the release, so check it before you press release.
+  It is not true for everybody: a few people's credit, or a weekly lesson, stays behind (`cutover.md`, "Before the night").
+  You write to each of them yourself. Is that enough, or should the line leave the credit out?
 - **Sports in the keywords.** Keep one only if a coach on HiCoach teaches it on the day.
-- **The age of 18 is in the texts** (#959). Because a new account asks for the 18-or-over tick, the last line of both
-  descriptions reads: "You need an account to use the app. It is for people aged 18 and over; children take lessons
-  through a parent's account." Keep that line while #959 is in; if #959 is not in the release, put back "Parents book
-  lessons for their children."
+- **The age of 18 is in the texts**, because a new account asks for the 18-or-over tick. The last line of both descriptions
+  says so.
 - Apple doesn't want prices in these texts, or the names of other phone systems (guidelines 2.3.7 and 2.3.10).
 
 ## Both stores
