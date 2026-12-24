@@ -2853,7 +2853,8 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 - **S326. Staff are emailed when somebody is reported** (#1280), at most every 15 minutes and without names. It goes to hello@hicoach.app, so
   somebody must read that mailbox. See P38.
 - **S327. A coach who didn't come, and an hour of credit that ran out** (#1281). The notice ends at "the lesson is cancelled." and no longer says that
-  the coach isn't paid, because such an hour pays the coach. Whether it should is M158, part 4.
+  the coach isn't paid, because such an hour pays the coach. Answered since (M158, part 4,
+  #1237): the hour comes back to the student for 4 weeks, and the coach keeps that money and is paid nothing more for it.
 - **S328. Money already taken for a lesson link** (#1284). The student reads "S$80 was already taken from your card. It pays for this lesson once you
   accept." When the link closes, one notice says that it came back as 1 h of credit. It can't be used for another lesson before that.
 - **S329. A student with no card yet, as the coach reads it** (#1306). "Grace has no card saved yet. Without one by Fri 5 Mar, 5:00 pm, the
@@ -3448,6 +3449,10 @@ The next ones (S200 to S494) come from 23 and 24 Dec 2026, when many agents work
 - **S530. Back on an Android phone** (#1790). While the pop-up of waiting requests is open, Back closes the pop-up and never the page behind it. On "Unlock your phone to use HiCoach.", Back leaves the app.
 - **S531. How the apps look on Android** (#1790). The layouts for large text come on at the same setting on every phone; from Android 14 they never came on. From Android 15 the phone's own Back, Home and Recents buttons are dark
   on the light bar. When no app can open what was tapped, such as Mail on a tablet, the screen says so.
+- **S532. A second person on the same phone** (#1808). Signing out now clears everything the app kept for the last person, also the area they picked on Find a coach, HiCoach's notices in the phone's list and, on Android, their sign-in
+  on hicoach.app's pages inside the app. Before, the area stayed on purpose. A message from HiCoach that they had closed shows again for the next person.
+- **S533. A photo picked while Android closed the app** (#1808). Back on the same page within 10 minutes, the person reads "The photo you picked is still here." and can add it or leave it out. Later, or for anybody else, it is thrown away.
+- **S534. A link opened before signing in** (#1808) is kept on the phone for an hour, so it still opens if the phone closes HiCoach while the person reads the code in their email.
 
 ## Design findings
 

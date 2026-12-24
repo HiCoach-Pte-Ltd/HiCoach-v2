@@ -63,7 +63,7 @@ module Student
 
     # A lesson and a place in a class, with what their words read.
     LESSON = [ :sport, :learner, { coach_profile: :user } ].freeze
-    SUBJECT = { lesson: [ *LESSON, :disagreement ], group_class_place: [ :learner, { group_class: [ :sport, :group_class_series, { coach_profile: :user } ] } ] }.freeze
+    SUBJECT = { lesson: [ *LESSON, :disagreement ], group_class_place: [ :learner, :disagreement, { group_class: [ :sport, :group_class_series, { coach_profile: :user } ] } ] }.freeze
     BACK = %i[card_refunds card_disputes].freeze
 
     # Money a card paid for a lesson or a class. Taken early, it left the card then and not at the lesson's end
@@ -75,14 +75,15 @@ module Student
 
         about = subject(payment.subject)
         how = payment.payment_card.label
-        how += ", taken before the lesson" if payment.taken_early_at
+        how += ", taken before the #{payment.noun}" if payment.taken_early_at
         [ row(at, about, [ about[:when], how ], cents, :card), *back(payment, about, :card), *by_hand(payment, about) ]
       end
     end
 
-    # What somebody at HiCoach gave back at Airwallex, known since staff decided the lesson's disagreement (Disagreements::Decide).
+    # What somebody at HiCoach gave back at Airwallex, known since staff decided the disagreement
+    # about the lesson or class (Disagreements::Decide).
     def by_hand(payment, about)
-      decided = payment.lesson&.disagreement if payment.status == "charged"
+      decided = payment.subject&.disagreement if payment.status == "charged"
       return [] unless decided&.by_hand_cents&.positive?
 
       [ row(decided.decided_at, about, [ about[:when], "Sent back" ], -decided.by_hand_cents, :card, "Refund: ") ]
@@ -131,7 +132,8 @@ module Student
         row(refund.updated_at, about, [ about[:when], said ], refund.failed? ? 0 : -refund.amount_cents, way, "Refund: ")
       end
       disputes = paid.card_disputes.select(&:money_taken?).map do |dispute|
-        row(dispute.opened_at, about, [ about[:when], "Taken back by your bank" ], -dispute.amount_cents, way, "Refund: ")
+        # The day the bank took it: the dispute can have opened days before, with a question.
+        row(dispute.taken_at || dispute.opened_at, about, [ about[:when], "Taken back by your bank" ], -dispute.amount_cents, way, "Refund: ")
       end
       # Refunded at Airwallex for an enquiry of the bank, once staff can record that (#1320 adds the two columns).
       asked = paid.card_disputes.select { _1.try(:refunded_cents).to_i.positive? }.map do |dispute|

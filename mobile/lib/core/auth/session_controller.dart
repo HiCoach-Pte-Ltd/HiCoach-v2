@@ -670,8 +670,8 @@ class SessionController extends Notifier<SessionState> {
   }
 
   /// Deletes the login and screens kept for no signal, the words of a class
-  /// not made yet and hours not saved, so the next person on this phone never
-  /// sees them.
+  /// not made yet, hours not saved, the page a photo was being picked on, a link that
+  /// waited and the area Find a coach was set to, so the next person on this phone never sees them.
   Future<void> _forgetKeptScreens() async {
     for (final store in [
       ref.read(lastLoginStoreProvider),
@@ -680,6 +680,9 @@ class SessionController extends Notifier<SessionState> {
       ref.read(lastStudentHomeStoreProvider),
       ref.read(classWordsStoreProvider),
       ref.read(changedHoursStoreProvider),
+      ref.read(pickingStoreProvider),
+      ref.read(waitingLinkStoreProvider),
+      ref.read(lastAreaStoreProvider),
     ]) {
       try {
         await store.clear();

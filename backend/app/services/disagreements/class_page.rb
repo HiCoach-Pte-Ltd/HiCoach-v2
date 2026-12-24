@@ -19,7 +19,7 @@ module Disagreements
 
     # "so your place is charged in full.", or for one a paid month covers "so nothing comes back for Chloe's place."
     def charged_line
-      went = GroupClasses::NoShowWords.new(@lesson.no_show_report).if_went_ahead(@viewer)
+      went = GroupClasses::NoShowWords.about(@lesson).if_went_ahead(@viewer)
       went ? ", so #{went}." : ". There is nothing to pay for it."
     end
 

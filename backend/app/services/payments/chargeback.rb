@@ -97,6 +97,13 @@ module Payments
         # Beside another dispute of the payment that the bank won.
         return "#{bank}, which is all of it, so the #{sum} isn't sent any more." if gave >= whole
         return "#{name} already got all of this payment back, so the #{sum} isn't sent any more." if (disputes.sum(&:refunded_cents) + gave) >= whole
+        # What is recorded for the enquiry and stands in for this refund, as the student reads it (Student::PaymentLine). Never for a
+        # distance charge's own refund, nor beside another refund that hasn't gone back: what is recorded stands in for both.
+        alone = refund.card_payment && !refund.left_over_payment && paid.earned_refunds.all? { _1 == refund || _1.done? }
+        got = disputes.sum(&:stands_in_cents)
+        return "HiCoach accepted the bank's enquiry about this payment at Airwallex, and #{Copy.money(got)} is recorded as refunded there, so #{sum} can't be sent from " \
+               "here: #{Copy.money(refund.amount_cents - got)} of it is still #{name}'s. Refund only that at Airwallex, or settle it another way. Then mark " \
+               "it settled by hand." if taken.empty? && alone && got.positive? && got < refund.amount_cents
         return "HiCoach accepted the bank's enquiry about this payment at Airwallex, and its refund is made there, so #{sum} can't be sent from here: " \
                "#{name} could get it twice. Check in Airwallex's web app that #{name} got it, or refund it there. Then mark it settled by hand." if taken.empty?
 
@@ -221,7 +228,8 @@ module Payments
       failed &= paid.earned_refunds if dispute.card_payment
       failed, sent = [ failed, sent ].map { |refunds| refunds.sum(&:amount_cents) }
       late, failed = failed, 0 if failed.positive? && hicoach_paid?(paid)
-      sent += dispute.refunded_cents
+      # Also what had gone back at Airwallex before staff decided a disagreement about the lesson or class.
+      sent += dispute.refunded_cents + paid.try(:subject)&.disagreement&.by_hand_cents.to_i
       back = sent + dispute.amount_cents
       if sent.positive? && back > paid.charged_cents
         twice = "#{Copy.money(sent)} of this payment was already refunded to the card, so the student gets #{Copy.money(back)} back " \
@@ -288,7 +296,7 @@ module Payments
 
       back = dispute.card_payment.card_disputes.select(&:money_taken?).sum(&:amount_cents)
       still = left.amount_cents - back
-      if_there = " if it is still there" if left.why == LeftOverPayment::ONLY_HELD
+      if_there = " if it is still there" if left.place_money?
       then_do = if left.settled? then "it was already marked settled on the Unpaid page: check that nobody got it twice"
       elsif !dispute.over? then "wait until the dispute is over, then settle it on the Unpaid page#{if_there}"
       elsif back.zero? then "settle it on the Unpaid page#{if_there}"

@@ -5,6 +5,7 @@
 WORLDS = {
   "usual" => { DAYS: 21, START: "2027-01-18 00:00", COACHES: 3, STUDENTS: 30, STORM: 4, BACK: 1, EDGE: 1, FR: 0.01, RARE: 0.1 },
   "rain" => { RAIN: 1, DAYS: 21, START: "2027-01-18 00:00", COACHES: 3, STUDENTS: 30, STORM: 4, BACK: 1, EDGE: 1, FR: 0.01, RARE: 0.1 },
+  "classes" => { CLASSES: 1, DAYS: 21, START: "2027-01-18 00:00", COACHES: 3, STUDENTS: 30, STORM: 2, BACK: 1, EDGE: 1, FR: 0.01, RARE: 0.1 },
   "meeting" => { MEET: 1, DAYS: 21, START: "2027-01-18 00:00", COACHES: 6, STUDENTS: 60, FR: 0.01, RARE: 0.1 },
   "jobs_off" => { JOBS_OFF: 1, DAYS: 21, START: "2027-01-18 00:00", COACHES: 3, STUDENTS: 30, STORM: 4, BACK: 1, EDGE: 1, FR: 0.01, RARE: 0.1 },
   "first_month" => { MOVE: 1, DAYS: 30, START: "2027-03-01 09:30", COACHES: 3, STUDENTS: 40, STORM: 2, BACK: 1, EDGE: 1, FR: 0.01, RARE: 0.1 },
@@ -31,8 +32,8 @@ class Sim
     @days, @start, @faults = days, t(start), faults
     @scale = students / 100.0
     @counts, @tries = Hash.new(0), Hash.new(0)
-    @wrong, @seen, @gone, @facts, @disputes, @approving, @held_messages = [], {}, {}, { late: {}, covered: {}, off: {}, lowered: {}, class_rain: {} }, [], [], []
-    @recipients, @classes, @taught_without_card = {}, {}, Set.new
+    @wrong, @seen, @gone, @facts, @disputes, @approving, @held_messages = [], {}, {}, { late: {}, covered: {}, off: {}, lowered: {}, class_rain: {}, nobody_books: {}, by_hand: {}, won: {}, has_at: {} }, [], [], []
+    @recipients, @classes, @taught_without_card, @credit_as_money, @bank_took_credit, @paid_early, @class_decided = {}, {}, Set.new, Set.new, Set.new, {}, {}
     @outage_ends = Time.at(0)
     out = ENV.fetch("OUT", "#{APP}/tmp/worlds")
     FileUtils.mkdir_p(out)
