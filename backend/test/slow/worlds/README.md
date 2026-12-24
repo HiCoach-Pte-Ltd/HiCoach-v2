@@ -39,6 +39,8 @@ Two at the same time need two databases: `DATABASE_URL=postgresql:///hicoach_sim
 in front of the line, for example `DAYS=183 COACHES=10 STUDENTS=100 STORM=0` for half a year (hours).
 `EARLY=1` has the bank take card money for classes before they are held. With `REFUND_FAILS=0.6` as well, the bank turns down 6 of 10
 refunds, and more students dispute a payment that HiCoach still holds a part of. Run both with `classes` for a change to disputes or refunds.
+`REFUND_LATE=1` beside `REFUND_FAILS` lets refunds fail days later, gives some payments a second dispute, and has staff settle by hand what didn't
+go back. `CARDS_STOPPED=1` closes HiCoach from 10 am to 10 pm halfway and stops every card. `meeting` has the most lessons waiting then.
 
 ## What it compares
 
