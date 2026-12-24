@@ -40,6 +40,23 @@ class ParentLinksTest < ActiveSupport::TestCase
     assert_equal({ "learner_name" => "Chloe", "parent_name" => "Tom Lee" }, note.data)
   end
 
+  test "every other parent of the child is told of the one who joins, whoever sent the link" do
+    travel_to now   # each link below is made after the one before
+    join
+    travel 1.second
+    ana = User.create!(email: "ana@example.sg", name: "Ana Lee", roles: [])
+    ParentLinks.accept(ParentLinks.create(tom, chloe, now: Time.current), ana, now: Time.current)
+    told = ->(user) { Notification.where(user: user, kind: "parent_joined").order(:created_at).map { _1.data["parent_name"] } }
+    assert_equal [ [ "Tom Lee", "Ana Lee" ], [ "Ana Lee" ], [] ], [ lisa, tom, ana ].map(&told)
+
+    # A parent whose account is switched off isn't shown on the child's page, and hears nothing.
+    travel 1.second
+    tom.update_columns(switched_off_at: Time.current)
+    ParentLinks.accept(ParentLinks.create(lisa, chloe, now: Time.current), User.create!(email: "ben@example.sg", name: "Ben Lee", roles: []),
+                       now: Time.current)
+    assert_equal [ [ "Tom Lee", "Ana Lee", "Ben Lee" ], [ "Ana Lee" ], [ "Ben Lee" ] ], [ lisa, tom, ana ].map(&told)
+  end
+
   test "a link works once" do
     join
     assert_equal [ :already, :used, :used ], [ tom, users(:marcus), nil ].map { ParentLinks.state(invite, _1, now: now) }
@@ -179,7 +196,7 @@ class ParentLinksTest < ActiveSupport::TestCase
     book = lambda do |user|
       Requests::Book.new(user, coach_profiles(:daniel), times: [ starts_at ], now: now, learner_id: chloe.id, location_name: "Kallang").call
     end
-    assert_no_difference("Lesson.count") { assert_equal "book_who", refusal { book.(tom) }.code }
+    assert_no_difference("Lesson.count") { assert_equal [ "not_parent", NO_LONGER ], refusal { book.(tom) }.then { [ _1.code, _1.message ] } }
     assert_difference("Lesson.count", 1) { book.(lisa) }
 
     page = Student::ChildrenPage.new(tom, now: now).children.sole

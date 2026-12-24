@@ -768,6 +768,18 @@ class GroupClasses::OtherParentTest < ActiveSupport::TestCase
     give_up(lisa, week("2026-12-23"), at: t("2026-12-17 10:10"))
   end
 
+  test "money taken from Lisa too early: once she took the place again and gave it up again, her page doesn't say nothing was charged" do
+    with_payments do |fake|
+      taken_from_lisa_then_given_up(fake)
+      add_chloe(lisa, to: week("2026-12-23"), at: t("2026-12-17 10:11"))
+      give_up(lisa, week("2026-12-23"), at: t("2026-12-17 10:12"))
+      line = -> { Student::PaymentLine.new(week("2026-12-23").places.find_by!(learner: chloe), lisa).call }
+      assert_equal "HiCoach is still checking the payment", line.call
+      LeftOverPayment.sole.update!(settled_at: Time.current)
+      assert_nil line.call
+    end
+  end
+
   { "Tom" => -> { @tom }, "Lisa" => -> { lisa } }.each do |name, parent|
     test "money taken from Lisa too early doesn't cost #{name} the place when they take it after she gave it up" do
       user = instance_exec(&parent)
