@@ -26,6 +26,7 @@ class AdminUnpaidLessonsTest < ActionDispatch::IntegrationTest
     NoShows::Answer.new(lesson, agree: true, now: t("2026-12-10 10:30"), by: users(:daniel)).call
     get admin_unpaid_lessons_path
     assert_includes response.body, "Unpaid (1)"
+    assert_select "h1", "Unpaid"
     assert_select "[aria-label='To give back by hand'] tbody tr", 1 do
       [ lisa.name, lisa.email, "Daniel Reyes", "S$80", "Thu 10 Dec 2026, 10:00 am" ].each { |text| assert_select "td", /#{Regexp.escape(text)}/ }
       assert_select "a[href=?]", admin_lesson_path(lesson)
