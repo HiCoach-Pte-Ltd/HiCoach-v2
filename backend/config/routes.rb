@@ -510,6 +510,8 @@ Rails.application.routes.draw do
       resources :disputes, only: :index do
         # A disputed lesson's, class place's or package's evidence in one page (Admin::DisputeEvidence).
         get :evidence, on: :member
+        # An enquiry of the bank that Airwallex never says the end of.
+        post :end_enquiry, on: :member
       end
       # The dispute log: lessons a student or coach disagrees about.
       resources :disagreements, only: :index do
