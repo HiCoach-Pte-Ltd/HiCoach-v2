@@ -279,19 +279,24 @@ void main() {
     await _reach(t, find.text('Go back'));
   });
 
-  // The example text names the box until something is typed, and then goes.
+  // The example text names the box until something is typed, and then goes. It
+  // is still the same box: with a screen reader on, a browser made a new empty
+  // one at each letter.
   for (final (name, route, box) in [
     ('Search by name', Routes.students, find.byType(TextField)),
     ('Search your students', Routes.lessonLink, find.byType(TextField).first),
     ('Message', Routes.chat('c1'), find.byKey(const ValueKey('chat-text'))),
+    ('Your note about Chloe', Routes.student('l1'), find.byType(TextField)),
   ]) {
     testAt('"$name" is said once something is typed', _tall, 1, (t) async {
       final h = t.ensureSemantics();
       await openCoach(t, coachApp(), route);
+      final before = t.getSemantics(box).id;
       await t.enterText(box, 'Li');
       await t.pump(const Duration(milliseconds: 400));
       await t.pumpAndSettle();
       expect(t.getSemantics(box), isSemantics(label: name, value: 'Li'));
+      expect(t.getSemantics(box).id, before);
       h.dispose();
     });
   }

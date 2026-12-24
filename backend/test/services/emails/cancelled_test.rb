@@ -234,6 +234,32 @@ class EmailsCancelledTest < ActiveSupport::TestCase
     end
   end
 
+  test "that somebody else was told of the holiday doesn't count for them" do
+    give_phone(ravi)
+    with_push do |fake|
+      fake.answer(Push::Result.failed("400 INVALID_ARGUMENT"))
+      holiday("2026-12-14", "2026-12-14")
+      own = Notification.find_by!(user: ravi, kind: "coach_holiday")
+      Notification.create!(user: users(:lisa), kind: "coach_holiday", data: own.data, created_at: own.created_at, emailed_at: Time.current)
+      travel 1.minute
+      change_holiday
+      after_the_pushes
+      assert_no_enqueued_emails
+    end
+  end
+
+  test "of two lessons back on, one that is cancelled before the email leaves isn't said to be on" do
+    emails { holiday("2026-12-14", "2026-12-22") }
+    travel 1.minute
+    change_holiday
+    later = Lesson.find_by!(payer: ravi, starts_at: t("2026-12-21 19:00"))
+    assert_equal "confirmed", later.status
+    later.update_columns(status: "cancelled")
+    text = words(emails { perform_enqueued_jobs(only: SendEmailJob) }.sole)
+    assert_includes text, "Your lesson on Mon 14 Dec, 7:00 pm is back on."
+    assert_no_match(/21 Dec/, text)
+  end
+
   # The night trial of 24 Dec 2026: a student without the app wasn't told by anyone that the lesson is cancelled.
   test "a holiday taken away while the email waited: a lesson that stays cancelled is still told, one that is back isn't" do
     once = Lesson.create!(coach_profile: coach, sport: sports(:tennis), learner: lessons(:ravi_nair_dec_14).learner, payer: ravi, status: "confirmed",

@@ -1,11 +1,14 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/features/lesson/lesson_details.dart';
+import 'package:hi_coach/features/lesson/student_report.dart';
 import 'package:hi_coach/features/links/class_no_show.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_api.dart';
 import '../../support/read_aloud.dart';
 import '../links/group_class_test.dart' show classApp, classExample, classId;
+import '../students/students_screen_test.dart' show loadAppFonts;
 import 'schedule_support.dart';
 
 // A student's report that the coach didn't show up for a group class, as the
@@ -79,6 +82,20 @@ void main() {
     expect(find.text('Saved. They are told you were there.'), findsOneWidget);
   });
 
+  // Looked at with a real report, 24 Dec 2026: "I was / there" made one button
+  // taller than the other.
+  testPhone('the two answers are the same height on a small phone', (t) async {
+    await t.runAsync(loadAppFonts);
+    t.view.physicalSize = const Size(320, 1300);
+    final app = scheduleApp(requests: _requests());
+    await app.pump(t);
+    app.container.read(routerProvider).go(Routes.scheduleRequests);
+    await t.pumpAndSettle();
+    Size button(String words) =>
+        t.getSize(find.widgetWithText(OutlinedButton, words));
+    expect(button('I was there'), button('Agree'));
+  });
+
   testPhone('Agree in the requests is sent and said', (t) async {
     final app = scheduleApp(
       requests: _requests(),
@@ -110,12 +127,23 @@ void main() {
     await app.pump(t);
     app.container.read(routerProvider).go(Routes.groupClass(classId));
     await t.pumpAndSettle();
-    expect(find.text(_line), findsOneWidget);
+    // In the amber box a lesson's report has.
+    for (final words in ['No-show report', _line, _by]) {
+      expect(
+        find.descendant(
+          of: find.byType(StudentReportBox),
+          matching: find.text(words),
+        ),
+        findsOneWidget,
+        reason: words,
+      );
+    }
     await t.ensureVisible(find.text('Agree'));
     await t.tap(find.text('Agree'));
     await t.pumpAndSettle();
     expect(app.requestsTo('POST', '$_path/agree'), hasLength(1));
     expect(find.text(_settled), findsOneWidget);
+    expect(find.byType(StudentReportBox), findsNothing);
     expect(find.text('I was there'), findsNothing);
   });
 

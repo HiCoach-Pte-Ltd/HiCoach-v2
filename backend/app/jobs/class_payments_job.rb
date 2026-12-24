@@ -14,7 +14,8 @@
 # - Months paid before monthly payments were taken out run to their end (GroupClasses::Subscriptions):
 #   a place a paid month covers is never held or charged for, and every other place is. The payer is
 #   told before the first of those holds (class_month_ending), so that goes before the holds here.
-# - Holds left on places given up in time, and on classes that aren't happening, are let go.
+# - Holds left on places given up in time, and on classes that aren't happening, are let go. Where Airwallex had taken the
+#   money in place of holding it, it goes back to the card (Payments::PlaceMoneyBack).
 #
 # Before any of it, Airwallex is asked about each payment that waits for the student's bank (Payments::AskApprovals).
 #
@@ -37,6 +38,7 @@ class ClassPaymentsJob < ApplicationJob
     hold(now, subscriptions)
     finish_joining(now)
     subscriptions.call
+    Payments::PlaceMoneyBack.call(now: now)
     release(now)
   end
 
@@ -138,9 +140,11 @@ class ClassPaymentsJob < ApplicationJob
 
   def release(now)
     # Not money Airwallex has taken: it can't be let go, and staff have it on their list (LeftOverPayment).
+    # Money taken early for a place that is another payer's by now never pays for it, or that payer's own card isn't held.
     given_up = CardPayment.open.where.missing(:left_over_payment).joins(group_class_place: :group_class)
                           .where("(group_class_places.status = 'cancelled' AND group_class_places.late_charge_cents IS NULL) " \
-                                 "OR group_class_places.monthly OR (group_classes.status <> 'open' AND " \
+                                 "OR group_class_places.monthly OR (card_payments.taken_early_at IS NOT NULL AND card_payments.payer_id <> group_class_places.payer_id) " \
+                                 "OR (group_classes.status <> 'open' AND " \
                                  "(group_classes.cancelled_reason IS DISTINCT FROM 'starter' OR group_class_places.late_charge_cents IS NULL))")
     given_up.find_each do |payment|
       trying("hold #{payment.id} not released") { Payments::ReleaseHold.new(payment, now: now).call }

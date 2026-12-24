@@ -193,6 +193,24 @@ module Disagreements
       end
     end
 
+    test "all S$80 is refunded for an enquiry about S$50, and the bank takes the S$50 too: Daniel gives back S$80, not less" do
+      with_payments do |fake|
+        teach
+        payment = lesson.card_payments.sole
+        before = wallet_cents
+        fake.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: "RFI", status: "ACCEPTED", amount_cents: 5000)
+        Payments::Chargeback.new("dst_1", now: Time.current).call
+        travel 2.hours
+        made = fake.refund_in_web_app(payment.intent_id, 8000)
+        Payments::Chargeback.new("dst_1", now: Time.current).record_refund([ made ], by: staff)
+        refunded = before - wallet_cents
+        travel 1.day
+        fake.dispute_becomes("dst_2", intent_id: payment.intent_id, stage: "CHARGEBACK", status: "LOST", amount_cents: 5000)
+        Payments::Chargeback.new("dst_2", now: Time.current).call
+        assert_equal [ 8000, 8000 ], [ refunded, before - wallet_cents ]
+      end
+    end
+
     test "the S$10 distance charge went back too, and the bank takes all S$90: Daniel gives back his S$80 and never the S$10" do
       with_payments do |fake|
         with_distance_back(fake)
@@ -257,12 +275,26 @@ module Disagreements
         travel 1.hour
         dispute(fake, 1000, "LOST")
         travel 1.hour
-        Payments::SendRefund.by_hand!(CardRefund.find_by!(amount_cents: 8000), note: "S$70 by PayNow", by: User.find_by!(email: "samtrue@hicoach.app"), now: Time.current)
+        Payments::SendRefund.by_hand!(CardRefund.find_by!(amount_cents: 8000), note: "S$70 by PayNow", hicoach_paid_cents: 7000, by: User.find_by!(email: "samtrue@hicoach.app"), now: Time.current)
         assert_equal [ 1000 ], CardRefund.waiting_for_staff.pluck(:amount_cents)
         travel 1.hour
         assert_equal 1, capture_error_reports(Payments::Chargeback::CameBack) { dispute(fake, 1000, "WON") }.size
         assert_equal [ 1000, 1000 ], CardRefund.waiting_for_staff.pluck(:amount_cents)
         assert_equal 9000, CardRefund.sum(:amount_cents)
+      end
+    end
+
+    test "staff gave Sarah all of the S$80, and then the bank takes S$40: that covers the distance charge, which isn't sent too" do
+      with_payments do |fake|
+        with_distance_back(fake)
+        fake.refuse_refund = true
+        CardRefundsJob.perform_now
+        earned, distance = CardRefund.order(amount_cents: :desc).to_a
+        travel 1.hour
+        Payments::SendRefund.by_hand!(earned, note: "S$80 by PayNow", hicoach_paid_cents: 8000, by: User.find_by!(email: "samtrue@hicoach.app"), now: Time.current)
+        travel 1.hour
+        dispute(fake, 4000, "LOST")
+        assert_equal "The bank gave Sarah S$40 of this payment back, so the S$10 isn't sent any more.", Payments::Chargeback.why_no_refund(distance.reload)
       end
     end
 
@@ -275,7 +307,9 @@ module Disagreements
         dispute(fake, 8400, "LOST")
         travel 1.hour
         staff = User.find_by!(email: "samtrue@hicoach.app")
-        CardRefund.order(:amount_cents).each { |refund| Payments::SendRefund.by_hand!(refund, note: "The rest by PayNow", by: staff, now: Time.current) }
+        CardRefund.order(:amount_cents).zip([ 600, 0 ]).each do |refund, paid|
+          Payments::SendRefund.by_hand!(refund, note: "The rest by PayNow", hicoach_paid_cents: paid, by: staff, now: Time.current)
+        end
         travel 1.hour
         assert_equal 1, capture_error_reports(Payments::Chargeback::CameBack) { dispute(fake, 8400, "WON") }.size
         assert_equal [ 400, 8000 ], CardRefund.waiting_for_staff.pluck(:amount_cents).sort
@@ -307,7 +341,7 @@ module Disagreements
           end
           assert_equal 0, bank.("LOST")
           travel 1.hour
-          Payments::SendRefund.by_hand!(refund, note: "The bank gave it back", by: User.find_by!(email: "samtrue@hicoach.app"), now: Time.current)
+          Payments::SendRefund.by_hand!(refund, note: "The bank gave it back", hicoach_paid_cents: (minutes * 8000 / 60) - had, by: User.find_by!(email: "samtrue@hicoach.app"), now: Time.current)
           assert_empty CardRefund.waiting_for_staff
 
           assert_equal [ 1, 0 ], [ bank.("WON"), bank.("WON") ]

@@ -658,7 +658,6 @@ class _RequestsState extends ConsumerState<_Requests> {
     final count = requests.length;
     final title = count == 1 ? 'Request waiting' : 'Requests waiting';
     final names = _names(requests);
-    final large = HcLayout.crowdedOf(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: HiCoachShape.space24),
       child: Column(
@@ -726,8 +725,6 @@ class _RequestsState extends ConsumerState<_Requests> {
                             const SizedBox(height: 2),
                             Text(
                               names,
-                              maxLines: large ? null : 1,
-                              overflow: large ? null : TextOverflow.ellipsis,
                               style: HiCoachText.label.copyWith(
                                 color: c.emerald800,
                               ),
@@ -1456,9 +1453,10 @@ class _MoneyBand extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.center,
                 gap: HiCoachShape.space8,
                 first: Padding(
-                  padding: EdgeInsets.only(
-                    top: large ? HiCoachShape.space12 : 0,
-                  ),
+                  // Three lines on a small phone stay clear of the edge.
+                  padding: large
+                      ? const EdgeInsets.only(top: HiCoachShape.space12)
+                      : const EdgeInsets.symmetric(vertical: 6),
                   child: Text(
                     _withdrawLine,
                     style: HiCoachText.caption.copyWith(color: c.greyOnDark),

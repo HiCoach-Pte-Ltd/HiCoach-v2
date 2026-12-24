@@ -6,6 +6,7 @@ class Admin::SharedNumbersTest < ActiveSupport::TestCase
   test "no number means no other accounts" do
     user = users(:lisa)
     user.update!(whatsapp_number: nil)
+    User.create!(name: "No Number", email: "none@example.sg")
     assert_empty Admin::SharedNumbers.others(user)
   end
 

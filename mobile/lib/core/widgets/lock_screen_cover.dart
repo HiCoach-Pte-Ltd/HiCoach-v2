@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart' show SystemNavigator;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,6 +7,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../push/lock_screen.dart';
+import 'phone_back.dart';
 
 /// Hides the app while it is on the screen over the lock screen (the coach's
 /// alarm opened it, slice 8, piece 8): the alarm pop-up shows above this,
@@ -42,6 +44,18 @@ class _LockScreenCoverState extends ConsumerState<LockScreenCover>
     }
   }
 
+  /// Android's Back on the cover leaves the app, for the phone's lock screen.
+  /// It would turn back a page the coach can't see. The alarm over the cover
+  /// is asked first.
+  @override
+  Future<bool> didPopRoute() async {
+    if (!_over(ref.read(overLockScreenProvider))) return false;
+    await SystemNavigator.pop();
+    return true;
+  }
+
+  bool _over(bool locked) => locked && !widget.alarm;
+
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
@@ -50,13 +64,21 @@ class _LockScreenCoverState extends ConsumerState<LockScreenCover>
 
   @override
   Widget build(BuildContext context) {
-    final over = ref.watch(overLockScreenProvider) && !widget.alarm;
+    final over = _over(ref.watch(overLockScreenProvider));
     final c = context.colors;
     return Stack(
       fit: StackFit.expand,
       children: [
         // Kept, so nothing is lost, but not drawn, tapped or read out.
-        Offstage(offstage: over, child: widget.child),
+        Offstage(
+          offstage: over,
+          child: Theme(
+            data: over
+                ? withoutSwipeBack(Theme.of(context))
+                : Theme.of(context),
+            child: widget.child,
+          ),
+        ),
         if (over)
           ColoredBox(
             color: c.paper,

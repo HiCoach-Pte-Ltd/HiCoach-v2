@@ -304,12 +304,18 @@ class TestApp {
     ],
   );
 
-  Future<void> pump(WidgetTester t) async {
+  /// [around] puts the app inside something, such as Android's own text sizes
+  /// (android_text.dart).
+  Future<void> pump(
+    WidgetTester t, {
+    Widget Function(Widget app)? around,
+  }) async {
     addTearDown(container.dispose);
+    const app = HiCoachApp();
     await t.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const HiCoachApp(),
+        child: around?.call(app) ?? app,
       ),
     );
     await t.pumpAndSettle();

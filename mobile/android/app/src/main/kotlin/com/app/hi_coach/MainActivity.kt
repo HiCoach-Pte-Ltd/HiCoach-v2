@@ -5,6 +5,7 @@ import android.app.NotificationManager
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -21,6 +22,20 @@ class MainActivity : FlutterFragmentActivity() {
     override fun onNewIntent(intent: Intent) {
         overLockScreen(intent)
         super.onNewIntent(intent)
+    }
+
+    // From Android 15 the bar with the phone's own Back, Home and Recents
+    // buttons takes the window's colour (Paper, NormalTheme) and keeps the
+    // buttons white unless told otherwise. Said here and not in the theme,
+    // because Flutter resets the window's flags as the app comes back.
+    override fun onPostResume() {
+        super.onPostResume()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            window.insetsController?.setSystemBarsAppearance(
+                APPEARANCE_LIGHT_NAVIGATION_BARS,
+                APPEARANCE_LIGHT_NAVIGATION_BARS,
+            )
+        }
     }
 
     // Leaving the screen (it went off, or another app came up) ends it, so

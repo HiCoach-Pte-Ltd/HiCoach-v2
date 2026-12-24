@@ -88,6 +88,14 @@ class GroupClassPlace < ApplicationRecord
   # The card was refused at the end of the class and nobody has paid the coach since, HiCoach neither.
   def owed_to_coach? = !unpaid_charge.nil? && !unpaid_charge.paid? && !unpaid_charge.covered?
 
+  # Whether money Airwallex took for it is staff's to settle: it is owed nothing, now or when the class ends
+  # (Payments::ReleaseHold, TakenEarly.keeps?). Not one that is still being joined or given: the class it is for is ahead.
+  def nothing_to_pay?
+    return false if unpaid_charge || (%w[paying giving].include?(status) && group_class.status == "open")
+
+    monthly || !to_pay? || GroupClasses::Price.place_cents(self).zero?
+  end
+
   # The coach didn't show up, by this student's report or another's, so no place in the class is paid for, one
   # cancelled late included.
   delegate :missed_by_coach?, to: :group_class
@@ -110,10 +118,11 @@ class GroupClassPlace < ApplicationRecord
     elsif before == "confirmed" then record_step("left")
     end
   end
-  # Taken again after it was given up: it is paid for anew, and what Airwallex took too early for it before is staff's.
+  # Taken again after it was given up: it is paid for anew, and what Airwallex took too early for it before goes back. One
+  # given up late was still paid for, so its money pays for it now, as its hold does.
   after_update do
     if status_before_last_save == "cancelled" && saved_change_to_status?
-      card_payments.open.where.associated(:left_over_payment).find_each { _1.left_to_staff!(now: Time.current) }
+      Payments::TakenEarly.taken_again(self, free: late_charge_cents_before_last_save.nil?)
     end
   end
   # The first on the class's waiting list gets it.

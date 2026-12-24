@@ -22,6 +22,7 @@ module Student
 
     def back_path = self.class.class_path(@place)
     def path = "/home/classes/#{@place.id}/no-show"
+    def line = "#{App::Words.group_class(@place.group_class)}, #{Copy.day_time(@place.group_class.starts_at)}"
 
     def intro_lines
       went_ahead = @words.if_went_ahead(@user)

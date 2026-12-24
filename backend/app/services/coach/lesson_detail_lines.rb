@@ -169,6 +169,8 @@ module Coach
         "#{payer}'s bank wanted #{payer} to approve the payment. #{payer} can't book again until it's paid, and you're paid once the money arrives."
       when :unpaid_no_card
         "#{payer} had no card to charge. #{payer} can't book again until it's paid, and you're paid once the money arrives."
+      when :unpaid_rest
+        "#{payer} paid for part of the lesson before it was made longer. #{payer} can't book again until the rest is paid, and you're paid for it once the money arrives."
       when :unpaid_covered then "#{payer} hasn't paid for this lesson yet. HiCoach has paid you for it."
       when :hold_failed then "The lesson was cancelled because #{payer}'s payment couldn't be held."
       when :out_of_reach
@@ -183,6 +185,11 @@ module Coach
       when :taken_early_part_back then "#{payment_note(:taken_early_part_back_settled, payer: payer, cents: cents)} HiCoach settles the #{Copy.money(cents)} with #{payer}."
       when :taken_early_part_back_settled then "It was taken before the lesson. All but #{Copy.money(cents)} came back to #{payer} as credit with you."
       when :taken_early_rest_to_card then "#{payment_note(:taken_early_part_back_settled, payer: payer, cents: cents)} The #{Copy.money(cents)} goes back to #{payer}'s card."
+      when :taken_early_not_back
+        "It was taken before the lesson. It didn't come back to #{payer} as credit. HiCoach settles the #{Copy.money(cents)} with #{payer}."
+      when :taken_early_not_back_settled
+        "It was taken before the lesson. It didn't come back to #{payer} as credit. HiCoach has settled the #{Copy.money(cents)} with #{payer}."
+      when :taken_early_to_card then "It was taken before the lesson. It goes back to #{payer}'s card."
       when :going_back then "#{Copy.money(cents)} is going back to #{payer}'s card."
       when :went_back then "#{Copy.money(cents)} went back to #{payer}'s card."
       when :not_back then "#{Copy.money(cents)} couldn't be sent back to #{payer}'s card.#{" It stays off your wallet, for #{payer}." unless hicoach_pays}"
@@ -285,6 +292,12 @@ module Coach
     # "Alex's lessons already use 45 min of it, so you can't give back less."
     def self.waiver_taken(minutes, payer:)
       Copy.sentences("#{payer}'s lessons already use #{Copy.duration(minutes)} of it, so you can't give back less.")
+    end
+
+    def self.waiver_with_the_bank(payer:, refunded: false)
+      return "HiCoach refunded #{payer}'s payment for this lesson, so you can't change the credit you gave back." if refunded
+
+      "#{payer}'s bank took back the payment for this lesson. While the bank has it, you can't change the credit you gave back."
     end
 
     # "Waived Sat 12 Dec: 1 credit refunded to James." (the date of the latest change).

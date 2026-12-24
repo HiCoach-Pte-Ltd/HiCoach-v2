@@ -20,8 +20,9 @@ module Payments
   #   that is the payment the approval was for, so it is recorded as charged with the coach's earning, as
   #   Charge records one, and is never asked for again, on a card from abroad too: sending it back can cost a
   #   fee (spec, "Money taken early", 23 Dec 2026). For a lesson that only needed a hold it is kept as that
-  #   lesson's payment, or as credit (TakenEarly). For a place in a class that only needed a hold nothing is
-  #   recorded as paid and staff are told (LeftOverPayment): what happens to that money isn't decided.
+  #   lesson's payment, or as credit (TakenEarly), and for a place in a class still ahead as that place's. For a place
+  #   that has nothing to pay it isn't recorded as paid but as money that paid for nothing (LeftOverPayment), and it goes
+  #   back to the card (PlaceMoneyBack).
   #   Money the student disputes pays for nothing that is owed until the bank has decided: it stays owed (CardPayment#with_the_bank?).
   #   When less is owed for the lesson or class by then than was taken, it pays what is owed, and staff settle the rest.
   #
@@ -93,10 +94,22 @@ module Payments
     def record_taken(intent)
       subject = @payment.subject
       owed = subject.unpaid_charge
-      if owed.nil? && TakenEarly.for?(subject)
+      if owed.nil? && TakenEarly.keeps?(@payment)
         TakenEarly.record(@payment, intent.amount_cents, now: @now)
-        return true
+        return TakenEarly.for?(subject)
       end
+
+      # Less than is owed: the lesson was made longer while the bank's screen was open. It pays its part (TakenEarly.pay_part).
+      # HiCoach has covered the coach for all of a covered one, so its money is HiCoach's and goes on as before.
+      # Heard of while the student disputed it, all of it was left over, as below.
+      part = owed && TakenEarly.for?(subject) && owed.with_lock do
+        next if intent.amount_cents >= owed.amount_cents || owed.covered? || not_paid_because(owed, subject, intent)
+
+        LeftOverPayment.open.where(card_payment: @payment).destroy_all
+        TakenEarly.record(@payment, intent.amount_cents, now: @now)
+        true
+      end
+      return true if part
 
       why_not = LeftOverPayment::ONLY_HELD unless owed
       owed&.with_lock do

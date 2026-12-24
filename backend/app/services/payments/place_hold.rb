@@ -195,7 +195,7 @@ module Payments
       when "REQUIRES_CAPTURE" then return Hold.new(status: "held", failure_code: nil)
       when "REQUIRES_CUSTOMER_ACTION" then return Hold.new(status: "needs_action", failure_code: nil)
       when "SUCCEEDED"
-        if TakenEarly.for?(@lesson)
+        if TakenEarly.keeps?(payment)
           TakenEarly.record(payment, intent.amount_cents, now: @now)
           return
         end

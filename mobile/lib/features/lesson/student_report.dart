@@ -132,7 +132,6 @@ class _StudentReportSectionState extends ConsumerState<StudentReportSection> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final agreeText = HcWholeWords(
       _sending ? 'Sending…' : widget.report.kind.agreeLabel,
     );
@@ -151,46 +150,10 @@ class _StudentReportSectionState extends ConsumerState<StudentReportSection> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: HiCoachShape.space8,
       children: [
-        Container(
-          padding: const EdgeInsets.all(HiCoachShape.space16),
-          decoration: BoxDecoration(
-            color: c.amberSoft,
-            border: Border.all(color: c.amber),
-            borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: HiCoachShape.space8,
-            children: [
-              HcSectionLabel(widget.report.kind.title),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: HiCoachShape.space8,
-                children: [
-                  ExcludeSemantics(
-                    child: Icon(
-                      widget.report.kind.icon,
-                      size: 20,
-                      color: c.amberDeep,
-                    ),
-                  ),
-                  Expanded(
-                    child: Text(
-                      widget.report.line,
-                      style: HiCoachText.label.copyWith(color: c.ink),
-                    ),
-                  ),
-                ],
-              ),
-              Text(
-                widget.report.answerByLine,
-                style: HiCoachText.label.copyWith(
-                  color: c.ink,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
+        StudentReportBox(
+          kind: widget.report.kind,
+          line: widget.report.line,
+          answerByLine: widget.report.answerByLine,
         ),
         // One under the other with large text, as on Requests.
         if (HcLayout.largeTextOf(context)) ...[
@@ -205,6 +168,63 @@ class _StudentReportSectionState extends ConsumerState<StudentReportSection> {
             ],
           ),
       ],
+    );
+  }
+}
+
+/// What a student reported and until when to answer, in amber because it waits
+/// for the coach: on a lesson and on a group class.
+class StudentReportBox extends StatelessWidget {
+  const StudentReportBox({
+    super.key,
+    required this.kind,
+    required this.line,
+    required this.answerByLine,
+  });
+
+  final StudentReportKind kind;
+  final String line;
+  final String answerByLine;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      padding: const EdgeInsets.all(HiCoachShape.space16),
+      decoration: BoxDecoration(
+        color: c.amberSoft,
+        border: Border.all(color: c.amber),
+        borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: HiCoachShape.space8,
+        children: [
+          HcSectionLabel(kind.title),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: HiCoachShape.space8,
+            children: [
+              ExcludeSemantics(
+                child: Icon(kind.icon, size: 20, color: c.amberDeep),
+              ),
+              Expanded(
+                child: Text(
+                  line,
+                  style: HiCoachText.label.copyWith(color: c.ink),
+                ),
+              ),
+            ],
+          ),
+          Text(
+            answerByLine,
+            style: HiCoachText.label.copyWith(
+              color: c.ink,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
