@@ -7,6 +7,7 @@ module Web
     NAME_PATH = "/account/name".freeze
 
     limit_open_pages
+    skip_before_action :ask_parent_first, only: :parent
 
     # POST /account/whatsapp_number {whatsapp_number, return_to}
     def whatsapp_number
