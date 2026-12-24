@@ -13,6 +13,7 @@ import 'package:hi_coach/features/home/home_screen.dart';
 import 'package:hi_coach/features/home/ranked_avatar.dart';
 import 'package:hi_coach/features/schedule/requests_view.dart';
 import 'package:material_symbols_icons/symbols.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:material_ui/material_ui.dart'
     show
         BoxDecoration,
@@ -32,6 +33,7 @@ import 'package:material_ui/material_ui.dart'
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
 import '../schedule/schedule_support.dart' show classCard;
+import '../students/students_screen_test.dart' show loadAppFonts;
 
 /// Sat 12 Dec 2026, 8:45 am Singapore time, as an instant.
 final saturdayMorning = DateTime.utc(2026, 12, 12, 0, 45);
@@ -343,6 +345,19 @@ void main() {
     );
     expect(find.bySemanticsLabel('Messages'), findsOneWidget);
     handle.dispose();
+  });
+
+  // "Chloe, James Wu and 3 …" cut the last word at 320px.
+  testPhone('who asked is never cut on a small phone', (t) async {
+    await t.runAsync(loadAppFonts);
+    t.view.physicalSize = const Size(320, 1300);
+    final requests = readExample('coach_requests') as Map<String, dynamic>;
+    await appWith(home(), requests: requests).pump(t);
+    final names = t.renderObject<RenderParagraph>(
+      find.text('James Wu, Sarah Koh and 2 more'),
+    );
+    expect(names.didExceedMaxLines, isFalse);
+    expect(names.size.height, greaterThan(30), reason: 'on two lines');
   });
 
   testPhone('requests on Home are one closed row with the count', (t) async {
