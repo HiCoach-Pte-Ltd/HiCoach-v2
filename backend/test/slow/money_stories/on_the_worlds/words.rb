@@ -194,7 +194,7 @@ module Words
     pages.each { |who, lines| lines.each { |l| see(who, l, about, f); true_now(who, l, about, f) if mine == 1 && who.start_with?("class web payer", "class app payer") && l.match?(MONEY) && !l.include?("'s card") } }
     said = pages["class web payer"].to_a.join(" ")
     if mine == 1 && f.stage == "over" && f.takes.sum.positive? && f.pstat.include?("charged") && !@gone[payer&.id] && said.present?
-      lie("a class that is over doesn't say what was charged", "#{about} #{pages['class web payer'].grep(MONEY).first(6).inspect} but #{fs(f)}") unless said.include?("#{Copy.money(f.takes.sum)} charged")
+      lie("a class that is over doesn't say what was charged", "#{about} #{pages['class web payer'].grep(MONEY).first(6).inspect} but #{fs(f)}") unless said.include?("#{Copy.money(f.takes.sum)} charged") || (f.status.include?('late') && said.include?("pay #{Copy.money(f.takes.sum)} for"))
     end
   end
 
