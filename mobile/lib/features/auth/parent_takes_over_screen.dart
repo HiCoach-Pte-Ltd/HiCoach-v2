@@ -67,10 +67,7 @@ class _ParentTakesOverScreenState extends ConsumerState<ParentTakesOverScreen> {
       }
     } on FormatException {
       if (mounted) {
-        setState(
-          () =>
-              _error = 'The server sent something the app does not understand.',
-        );
+        setState(() => _error = unreadableAnswer);
       }
     } finally {
       if (mounted) setState(() => _sending = false);
