@@ -96,15 +96,17 @@ class Import::V1::ChecksTest < ActiveSupport::TestCase
     Lesson.where(status: "confirmed").update_all(status: "declined")
     assert_match "asked: 0 at the first run of the jobs, and 0 more in the day after the import if the jobs aren't running", line(check, words)
 
-    # Starting 27 hours after the import; 49 hours after it; and 40 hours after it with v1's free cancellation of 48 hours.
-    ids = V1Import.where(v2_table: "lessons").where.not(booked_for: nil).where(v2_id: Lesson.where(paid_in_old_app: nil)).limit(3).pluck(:v2_id)
-    assert_equal 3, ids.size
+    # Starting 27 and 48 hours after the import, both kept whatever the free cancellation is; then 50 hours after it with a
+    # free cancellation of 48 hours, and 49 hours after it with one of 72.
+    ids = V1Import.where(v2_table: "lessons").where.not(booked_for: nil).where(v2_id: Lesson.where(paid_in_old_app: nil)).limit(4).pluck(:v2_id)
+    assert_equal 4, ids.size
     CreditUse.where(lesson_id: ids).delete_all
-    { 27 => 24, 49 => 24, 40 => 48 }.zip(ids).each do |(hours, window), id|
+    { 27 => 24, 48 => 72, 50 => 48, 49 => 72 }.zip(ids).each do |(hours, window), id|
       Lesson.where(id: id).update_all(status: "confirmed", starts_at: NOW + hours.hours, ends_at: NOW + (hours + 1).hours,
                                       reserved_credit_minutes: 0, cancellation_window_hours: window)
+      V1Import.where(v2_id: id).update_all(booked_for: NOW + hours.hours)
     end
-    assert_match(/asked: 1 at the first run of the jobs, and 1 more in the day after the import if the jobs aren't running well before Mon 1 Mar, 3:00 pm\z/,
+    assert_match(/asked: 1 at the first run of the jobs, and 1 more in the day after the import if the jobs aren't running well before Mon 1 Mar, 2:00 pm\z/,
                  line(check, words))
   end
 

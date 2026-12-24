@@ -185,6 +185,7 @@ module Disagreements
     end
 
     # The card has all of what HiCoach gave back (CardRefund, done), or HiCoach refunded one that failed at Airwallex (not_sent).
+    # A distance charge sent back by itself isn't that.
     def sent_back?(refunds) = refunds.any? && refunds.all? { _1.done? || _1.failed? }
 
     # [[ cents, their CardRefunds, "card" ]]: of the lesson's own card payment, then of each package its credit was
@@ -192,7 +193,7 @@ module Disagreements
     def money_back
       packages = @disagreement.card_refunds.sort_by(&:created_at)
       card = @disagreement.refunded_cents - packages.sum(&:amount_cents)
-      [ ([ card, @lesson.card_payments.flat_map(&:card_refunds), "card" ] if card.positive?),
+      [ ([ card, @lesson.card_payments.flat_map(&:earned_refunds), "card" ] if card.positive?),
         *packages.map { [ _1.amount_cents, [ _1 ], _1.goes_to ] } ].compact
     end
 

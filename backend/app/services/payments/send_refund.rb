@@ -40,7 +40,7 @@ module Payments
       end
 
       to_settle(refund, by, seen) do
-        unless hicoach_paid_cents == refund.amount_cents || refund.paid.card_disputes.any?(&:money_taken?)
+        unless hicoach_paid_cents == refund.amount_cents || Chargeback.disputes_of(refund.paid).any?(&:money_taken?)
           raise Admin::Refused, "The bank gave nothing of this payment back, so its money can't cover any of this. Nothing was marked."
         end
       end
