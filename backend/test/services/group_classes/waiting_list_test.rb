@@ -252,6 +252,17 @@ class GroupClasses::WaitingListTest < ActiveSupport::TestCase
     assert_equal [ "Kallang Tennis Centre · Court 5", "Kallang Tennis Centre", "Kallang Tennis Centre" ], [ place.(:marcus), place.(:lisa), place.(nil) ]
   end
 
+  test "what changing the way says speaks to the student, and names a child" do
+    group_class = full_class
+    queue_up(group_class, :nina, at: now)
+    GuardianLink.create!(parent: users(:lisa), learner: learners(:chloe))
+    said = ->(way, user, learner) { GroupClasses::WaitingList.way_notice(group_class, way, users(user), learner.id) }
+    assert_equal [ "You'll join automatically when a place opens and you're first in line.", "We'll tell you when there's a place. You won't join automatically." ],
+                 %w[automatic tell].map { said.(_1, :nina, own(:nina)) }
+    assert_equal [ "Chloe joins automatically when a place opens and it's their turn.", "We'll tell you when there's a place for Chloe. Chloe won't join automatically." ],
+                 %w[automatic tell].map { said.(_1, :lisa, learners(:chloe)) }
+  end
+
   test "the last moment of automatic joining is 3 hours before the class" do
     with_payments do
       group_class = full_class
