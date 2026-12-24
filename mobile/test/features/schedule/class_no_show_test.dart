@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/features/lesson/lesson_details.dart';
+import 'package:hi_coach/features/lesson/student_report.dart';
 import 'package:hi_coach/features/links/class_no_show.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -126,12 +127,23 @@ void main() {
     await app.pump(t);
     app.container.read(routerProvider).go(Routes.groupClass(classId));
     await t.pumpAndSettle();
-    expect(find.text(_line), findsOneWidget);
+    // In the amber box a lesson's report has.
+    for (final words in ['No-show report', _line, _by]) {
+      expect(
+        find.descendant(
+          of: find.byType(StudentReportBox),
+          matching: find.text(words),
+        ),
+        findsOneWidget,
+        reason: words,
+      );
+    }
     await t.ensureVisible(find.text('Agree'));
     await t.tap(find.text('Agree'));
     await t.pumpAndSettle();
     expect(app.requestsTo('POST', '$_path/agree'), hasLength(1));
     expect(find.text(_settled), findsOneWidget);
+    expect(find.byType(StudentReportBox), findsNothing);
     expect(find.text('I was there'), findsNothing);
   });
 
