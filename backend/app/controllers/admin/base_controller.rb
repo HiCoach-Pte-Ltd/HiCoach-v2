@@ -39,7 +39,7 @@ module Admin
     def current_staff
       return @current_staff if defined?(@current_staff)
 
-      user = session[:staff_user_id] && User.find_by(id: session[:staff_user_id])
+      user = session[:staff_user_id] && EndedWebSignIn.person(session[:staff_user_id], session)
       @current_staff = StaffMember.active_user?(user) && !::Identity::Access.refused?(user) && current_sign_in?(user) ? user : nil
     end
 
@@ -72,6 +72,7 @@ module Admin
 
     def sign_in_staff(user)
       SecurityEvent.signed_in(user, way: "google", place: "admin")
+      EndedWebSignIn.add(session)
       reset_session
       session[:staff_user_id] = user.id
       session[:staff_access_stamp] = ::Identity::Access.stamp(user)
@@ -79,6 +80,7 @@ module Admin
     end
 
     def sign_out_staff
+      EndedWebSignIn.add(session)
       reset_session
       @current_staff = nil
     end
@@ -132,7 +134,6 @@ module Admin
       index
       render :index, status: :unprocessable_entity
     end
-
 
     # A list opened in full comes this many rows at a time: ?page=2 is the next ones (AdminListsHelper#page_links).
     # Its order must end in the id, so that no row is on two pages.
