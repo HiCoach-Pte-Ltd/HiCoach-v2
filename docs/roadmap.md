@@ -216,8 +216,6 @@ Each line was held against the code on 24 Dec 2026.
 
 - A video filmed on an iPhone may not play in Chrome on Android or Windows. The fix may cost money, so it is Joshua's call.
 - "Find a coach" on hicoach.app says the page isn't there until Joshua opens it on the night (`docs/deploy/live.md`, "Step 10").
-- If the server stops between recording that a refund failed and working out the bank disputes of that payment, what the student is due and
-  what comes off the coach are put right only when the next message about such a dispute comes (#1846).
 - A push whose job runs late can tell of something already answered. Jobs normally run within seconds.
 - A weekly lesson or class of a switched-off account that can't be closed stays open until a developer mends it. HiCoach tries
   again every minute, and no card is held or charged for it.

@@ -8,11 +8,13 @@ module Payments
     # keep_held: leave a hold that is held as it is, and only close one still waiting.
     # set_aside: money the student disputes is set aside too, because somebody presses a button that pays what is owed
     # another way, or lets it go. Never for a job: the money pays what is owed if the dispute is won.
-    def initialize(payment, now:, keep_held: false, set_aside: false)
+    # unless_booked: leave it as it is when its lesson is booked by now, read with the payment locked (LessonLinks::Confirm).
+    def initialize(payment, now:, keep_held: false, set_aside: false, unless_booked: false)
       @payment = payment
       @now = now
       @keep_held = keep_held
       @set_aside = set_aside
+      @unless_booked = unless_booked
     end
 
     # The CardPayment, released. Raises Unavailable when Airwallex can't be reached; the hold stays
@@ -79,6 +81,7 @@ module Payments
       @payment.with_lock do
         next unless CardPayment::OPEN_STATUSES.include?(@payment.status) && @payment.taken_early_at.nil?
         next if @keep_held && @payment.held?
+        next if @unless_booked && @payment.lesson.reload.status == "confirmed"
 
         Payments.gateway.release(@payment.intent_id) if @payment.intent_id
         @payment.update!(status: "released", settled_at: @now)

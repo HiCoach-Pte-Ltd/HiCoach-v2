@@ -1164,6 +1164,33 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal 8000, Coach::IncomeStatement.new(daniel).send(:paid_for, daniel.coach_earnings.find_by(lesson: lesson, source: "lesson_charge"))
   end
 
+  test "S$80 of the S$160 is HiCoach's to settle: the coach still reads so beside a refund or the bank's question, and not once the bank has some of it" do
+    lesson(minutes: 120)
+    payment = taken_after(minutes: 60)
+    finish
+    settles = "HiCoach settles the other S$80 with Sarah."
+    note = -> { Coach::LessonDetails.new(daniel, Lesson.find(lesson.id), now: Time.current).call[:payment][:note] }
+    bank = ->(stage, status, cents) do
+      @bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: stage, status: status, amount_cents: cents)
+      Payments::Chargeback.new("dst_1", now: Time.current).call
+    end
+
+    bank.("RFI", "REQUIRES_RESPONSE", 16_000)
+    assert_equal "Sarah's bank is asking about this payment. HiCoach is answering, and nothing has come off your wallet for it. #{settles}", note.call
+    bank.("CHARGEBACK", "REQUIRES_RESPONSE", 16_000)
+    assert_equal "Sarah disputed this payment and the bank took it back. S$80 is off your wallet, and goes back if the dispute is won.", note.call
+    bank.("CHARGEBACK", "WON", 16_000)
+    assert_equal "Sarah disputed this payment and the bank gave it back. S$80 is back in your wallet. #{settles}", note.call
+
+    travel 1.hour
+    StaffMember.create!(email: "nina@hicoach.app", user: users(:nina), approves_payouts: true)
+    disagreement = Disagreements::Write.new(Lesson.find(lesson.id), user: sarah, side: "student", text: "It rained.", now: Time.current).call
+    Disagreements::Decide.new(disagreement, choice: "refunded-30", decision: "It did.", by: users(:nina), now: Time.current).call
+    assert_equal "S$40 is going back to Sarah's card. #{settles}", note.call
+    LeftOverPayment.sole.update!(settled_at: Time.current)
+    assert_equal "S$40 is going back to Sarah's card.", note.call
+  end
+
   test "made shorter, so S$80 of the S$160 is still with HiCoach: that pays the bank first, for two disputes together, and not once staff had settled it" do
     lesson(minutes: 120)
     payment = taken_after(minutes: 60)

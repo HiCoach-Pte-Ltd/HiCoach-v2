@@ -3553,7 +3553,8 @@ The next ones (S200 to S494) come from 23 and 24 Dec 2026, when many agents work
   Schedule's weeks a holiday's dashed block has no word on it; the line under the weeks says what it is.
 - **S527. A phone that is turned on its side** (#1753) starts Schedule, Students and the other tabs from the first row again. What was typed in a search stays.
 - **S528. "Your card was declined", only when a bank said no** (24 Dec 2026). Two people accept one lesson link at the same
-  moment: the one who misses it reads that the link has closed. Somebody changes their card in another tab while they pay
+  moment: the one who misses it reads that the link has closed. If the other isn't
+  booked yet at that moment, they are told to try again in a minute. Somebody changes their card in another tab while they pay
   for a package: nothing is bought, and they read that their card changed and to try again. What is charged is the same.
 - **S529. The apps on an iPad** (#1774). The iPad's own share sheet opens from the button that was tapped. Suggested times stay two to a row, as on a phone. The question before a withdrawal is no wider than the app's other questions.
 - **S530. Back on an Android phone** (#1790). While the pop-up of waiting requests is open, Back closes the pop-up and never the page behind it. On "Unlock your phone to use HiCoach.", Back leaves the app.
@@ -3618,6 +3619,8 @@ The next ones (S200 to S494) come from 23 and 24 Dec 2026, when many agents work
 - **S582. A coach who opens Packages while setting up** (#1834). The rate they typed is saved first. With no rate typed, the page asks for one, and "Continue" goes on once it is set.
 - **S583. Places found while typing** (#1834). The page scrolls until they show, everywhere in the app.
 - **S584. An hour of credit with a coach whom HiCoach removed** (#1833). The lesson's page says "can't be used: Daniel is no longer on HiCoach", and no longer until when to book with it. Whether she gets money for it is M246.
+- **S585. Two people on one lesson link, as the first one's bank screen opens.** If the second gets the lesson in that moment, the first
+  one's screen no longer opens, and they are told to try again in a minute. Before, their bank could take the money for nothing.
 
 ### Seen on 24 Dec, and left for now
 

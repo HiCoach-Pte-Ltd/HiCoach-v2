@@ -46,7 +46,7 @@ module Student
         { payments_on: true, title: CardPage::TITLE, off_line: nil, card: card(page), none_line: page.none_line, owed: owed(page), last_failed: last_failed(page),
           shown_cents: page.shown_cents,
           add_button: page.add_button, opening_label: CardPage::OPENING, form_failed_line: CardPage::FORM_FAILED,
-          facts_line: page.facts_line, browser_line: CardPage::BROWSER, web_url: self.class.web_url }
+          facts_line: page.facts_line, browser_line: (CardPage::BROWSER if page.add_button), web_url: self.class.web_url }
       end
 
       private
