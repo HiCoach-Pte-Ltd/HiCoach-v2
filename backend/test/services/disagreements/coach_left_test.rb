@@ -87,6 +87,7 @@ module Disagreements
       assert_equal "HiCoach looked into it. S$134.05 goes back to your card. The bank can take some days to show it.", line("student")
       assert_equal "HiCoach looked into it. S$134.05 goes back to Sarah's card and comes off your wallet.", line("coach")
       assert_equal [ "1 credit used, 2 left, S$134.05 is going back", "1 credit used, 2 left, S$134.05 back" ], [ paid_line, paid_line(short: true) ]
+      assert_empty Coach::Wallet.new(daniel, now: Time.current).call[:pending].map { _1[:line] }.grep(/S\$0 /)
       refunds.sole.update!(status: "done")
       assert_equal "HiCoach looked into it. S$134.05 went back to Sarah's card and came off your wallet.", line("coach")
       assert_equal "1 credit used, 2 left, S$134.05 went back", paid_line

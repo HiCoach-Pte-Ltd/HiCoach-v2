@@ -731,6 +731,7 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
       taught
       dispute(%w[RFI ACCEPTED], 4000)
       refund_in_web_app(4000)
+      travel 1.minute
       dispute(TAKEN, 4000, id: "another")
       assert_equal fee_taken - 4000, in_wallet(t("2026-12-17 13:00"))
       record_refund
@@ -738,6 +739,7 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
       said = notices
       dispute(WON, 4000, id: "another")
       assert_equal [ fee_taken - 4000, said ], [ in_wallet(t("2026-12-17 15:00")), notices ], "nothing changes for Daniel, so he isn't told"
+      assert_equal "Sarah disputed this payment, so HiCoach gave money back. S$40 is off your wallet.", coach_lesson.dig("payment", "note")
     end
   end
 
