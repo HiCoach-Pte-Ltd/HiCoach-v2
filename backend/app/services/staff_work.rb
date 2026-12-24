@@ -25,7 +25,7 @@ module StaffWork
     disagreements = Disagreement.undecided.count
     to_ask = Weather::AskTheCoach.to_ask(now).count
     due, refunds = CardRefund.waiting_for_staff.partition(&:due_after_bank?).map(&:size)
-    payouts, unpaid = Payouts::List.due_count(now), unpaid_count
+    payouts, unpaid = to_approve(now), unpaid_count
     lines = [
       ([ disputes_said(disputes), :admin_disputes_path ] if disputes.any?),
       ([ said(to_record, "refund of a bank's enquiry waits to be recorded", "refunds of banks' enquiries wait to be recorded"), :admin_disputes_path ] if to_record.positive?),
@@ -39,6 +39,9 @@ module StaffWork
     ].compact
     send_email("HiCoach: work is waiting", lines) if lines.any?
   end
+
+  # Without those to a bank account that was just changed: nobody can approve one before its Sunday.
+  def self.to_approve(now) = Payouts::List.new(now: now).due.count { !_1.bank_account&.waits?(now) }
 
   # The numbers beside "Disputes", "Disagreements" and "Unpaid" in the menu. Each counts what its page asks staff to do, and
   # so does the morning's email.
@@ -69,5 +72,5 @@ module StaffWork
   end
 
   def self.said(count, one, many) = "#{count} #{count == 1 ? one : many}"
-  private_class_method :on?, :send_email, :disputes_said, :said
+  private_class_method :on?, :to_approve, :send_email, :disputes_said, :said
 end
