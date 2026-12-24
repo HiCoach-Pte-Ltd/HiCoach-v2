@@ -43,6 +43,12 @@ class AdminOldAccountsTest < ActionDispatch::IntegrationTest
     join = AccountJoin.sole
     get admin_student_path(@lisa)
     assert_select "#old-account form[data-ask] button", "Move"
+    # One name on both: the email, the day and the sign-in still tell staff which is which.
+    @new.update!(name: @lisa.name, created_at: Time.zone.parse("2026-12-20 09:00"))
+    get admin_student_path(@lisa)
+    lines = css_select("#both-accounts li").map { _1.text.squish }
+    assert_match(/\AThis account: #{@lisa.name}, #{old_email}\. Joined .+\. Signs in with /, lines.first)
+    assert_equal "The empty one: #{@lisa.name}, lisa.new@example.sg. Joined Sun 20 Dec 2026, 9:00 am. Signs in with password.", lines.last
     assert_select "#old-account a[href='#{admin_student_path(@new)}']", @new.name
     patch path, params: { join_id: join.id }
     assert_match "signs in with lisa.new@example.sg now", flash[:notice]

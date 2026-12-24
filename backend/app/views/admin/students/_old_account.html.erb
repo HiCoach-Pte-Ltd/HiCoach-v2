@@ -9,7 +9,14 @@
       <% else %>Waiting for the code sent to <%= user.email %>. The student signs in with <%= waiting.second.email %> and types it on
         <%= WebAddress.shown(WebAddress.url("account/earlier")) %>. It ends by itself after 7 days.<% end %></p>
     <% if waiting.code_ok_at %>
-      <p>Look at both names first. Is <%= waiting.second.name %> the same person as <%= user.name %>? If you aren't sure, ask Joshua.</p>
+      <p>Do these two belong to the same person? If you aren't sure, ask Joshua.</p>
+      <%# Two accounts of one person often have the same name: the email, the day and the sign-in tell them apart. %>
+      <ul class="admin-list" id="both-accounts">
+        <% { "This account" => user, "The empty one" => waiting.second }.each do |which, account| %>
+          <li><%= which %>: <strong><%= account.name %></strong>, <%= account.email %>. Joined <%= sg_time(account.created_at) %>.
+            <%= Admin::SignIns.ways_line(account) %>.</li>
+        <% end %>
+      </ul>
       <p class="admin-hint">This account keeps its lessons, credit, card, children and what is owed. No money moves. Only the way they sign in
         changes. The new email <%= Admin::SignIns.ways_line(waiting.second).to_s.downcase_first %>. The earlier email, password, Google and Apple sign-in no longer open it.
         The empty account is closed, and a card saved on it is removed. They are signed out everywhere, and both addresses get an email.<% if user.calendar_connections.google.any? %>

@@ -702,7 +702,7 @@ They get an email about it, and another each day.
    student signs in with the new email on hicoach.app/account/earlier and types the code from the old inbox. Then press
    **Move**, and tell them. The account keeps its lessons, credit and card, and the empty one is closed. It can't be
    undone. If HiCoach says the second account isn't empty, ask Joshua.
-   Never ask them to tell you the code, and look at both names before you press **Move**.
+   Never ask them to tell you the code, and compare the two accounts on the page (name, email, day they joined, sign-in) before you press **Move**.
    **Somebody writes "I didn't ask for this" from the old email?** Take it seriously: somebody else may have the account.
    Open its page, press **Stop booking** so no credit is used, and tell Joshua at once. He decides whether it is switched
    off, because that cancels every booked lesson for good ([section 12](#12-an-account-must-be-switched-off)).
