@@ -269,12 +269,16 @@ module Payments
     end
 
     def taken_line
-      taken = LeftOverPayment.open.taken_for(@lesson) or return
+      taken = LeftOverPayment.open.taken_for(@lesson)
+      return if taken.nil? || owed_beside?(taken)
 
       # What is owed was to be paid, and had been paid another way by then.
       [ "#{Copy.money(taken.amount_cents)} was taken from your card for this #{noun}.", ("It was only meant to be held." unless @lesson.unpaid_charge),
         "HiCoach is sorting it out, so there is nothing to approve here." ].compact.join(" ")
     end
+
+    # Money the student disputes with their bank doesn't pay what is owed (Sync), so that is still theirs to approve.
+    def owed_beside?(taken) = @lesson.unpaid_charge && !@lesson.unpaid_charge.paid? && taken.card_payment.with_the_bank?
 
     def refuse(code)
       raise ::Requests::Refused.new(code, Copy.refusal(code))
