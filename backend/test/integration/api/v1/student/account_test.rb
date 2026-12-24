@@ -25,8 +25,8 @@ class StudentAccountApiTest < ActionDispatch::IntegrationTest
     end
     assert_response :ok
     assert_matches_example "student_account.json", body
-    assert_equal %w[name card payments children holidays google_calendar whatsapp], body.keys
-    assert_equal "Lisa Moh", body["name"]
+    assert_equal %w[name email_line card payments children holidays google_calendar whatsapp], body.keys
+    assert_equal [ "Lisa Moh", "lisa.moh@example.sg" ], body.values_at("name", "email_line")
     assert_equal({ "label" => "Your card", "line" => "Visa ending 4242", "api_path" => "/api/v1/student/card",
                    "browser_line" => "The app can't open the card form in a browser. Add or change your card on hicoach.app.",
                    "web_url" => "https://hicoach.app/account/card" }, body["card"])
@@ -37,6 +37,12 @@ class StudentAccountApiTest < ActionDispatch::IntegrationTest
     assert_equal({ "label" => "Google Calendar", "state" => "connected", "line" => "Connected to lisa.moh@gmail.example",
                    "calendar_label" => "Google Calendar connected", "api_path" => "/api/v1/student/calendar", "web_url" => "https://hicoach.app/account/calendar" }, body["google_calendar"])
     assert_equal({ "label" => "WhatsApp number", "line" => "+65 9123 0006" }, body["whatsapp"])
+  end
+
+  test "an address Apple made to hide theirs isn't shown" do
+    lisa.update!(email: "x7k2p9@privaterelay.appleid.com")
+    get ACCOUNT, headers: auth(:lisa)
+    assert_equal "Signed in with Apple", body["email_line"]
   end
 
   test "the next holiday's dates, as hicoach.app's holidays page writes them" do

@@ -602,6 +602,7 @@ What the app's Account tab shows (piece A9; drawing `design/student/project/Acco
 `200` with:
 
 - `name`: "Lisa Moh".
+- `email_line`: the email of the login, or "Signed in with Apple" for an address Apple made to hide theirs. From 24 Dec 2026.
 - `card`: `label` "Your card", `line` (the login's saved card, "Visa ending 4242"; `null` before one is saved), `api_path` (`/api/v1/student/card`, which the app's own card screen reads) and, for the app opened in a browser, where Airwallex's card screen can't be shown, `browser_line` ("The app can't open the card form in a browser. Add or change your card on hicoach.app.") and `web_url` (hicoach.app's card page). `null` while payments are off on the server (no Airwallex keys): leave the row out.
 - `payments`: `label` "Payments", `line` `null` and `api_path` (`/api/v1/student/payments`). `null` while payments are off on the server: leave the row out.
 - `children`: `label` "Your children", `line` (the names, "Chloe" or "Chloe and Ethan"; `null` with none), `count`, and `children` (`id`, `name`, `age_line` "9 this year" or "Birth year not given yet", as "Your children" says it beside the name).
