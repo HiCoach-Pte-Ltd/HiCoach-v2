@@ -111,6 +111,21 @@ class PaymentsLostHoldTest < ActiveJob::TestCase
     end
   end
 
+  test "called off while the bank may have let the money be taken: the payer reads that it is still checked, as on the page" do
+    with_payments do |fake|
+      lose_hold(fake)
+      fake.decline_with = nil
+      intent = travel_to(t("2026-12-14 15:30")) { Payments::Approval.new(booked.reload, sarah, now: Time.current).start.fetch(:intent_id) }
+      fake.intent_becomes(intent, "SUCCEEDED")
+      answer(false)
+      note = Notification.where(kind: "lesson_hold_failed", lesson: booked).sole
+      assert_equal "We couldn't hold the payment for your lesson with Daniel on Tue 15 Dec, 10:00 am, so it's cancelled. " \
+                   "HiCoach is still checking the payment. You can book it again.", note.body
+      assert_equal "This lesson was cancelled because the payment for it couldn't be held. HiCoach is still checking the payment.",
+                   Student::LessonPage.new(Lesson.find(booked.id), sarah, now: t("2026-12-14 16:01")).intro
+    end
+  end
+
   test "taught: the card is tried again at the end and the coach is paid" do
     with_payments do |fake|
       lose_hold(fake)
