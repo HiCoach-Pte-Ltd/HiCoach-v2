@@ -25,9 +25,8 @@ module Admin
         recent = PenaltyPoint.standing.where(given_at: (@now - PenaltyPoint::RESET_AFTER)..@now).select(:coach_profile_id)
         scope = scope.where(id: recent)
       end
-      coaches = scope.order(created_at: :desc).limit(@view == "hidden" ? nil : LIST_SIZE).to_a
-      coaches = coaches.select { _1.hidden_from_search?(@now) } if @view == "hidden"
-      @coaches = coaches
+      @coaches = scope.order(created_at: :desc)
+      @coaches = @view == "hidden" ? @coaches.select { _1.hidden_from_search?(@now) } : @coaches.limit(LIST_SIZE).load
     end
 
     # GET /coaches/:id
@@ -36,7 +35,10 @@ module Admin
       @now = Time.current
       @points = @coach.penalty_points.includes(:lesson, :group_class, :added_by, :removed_by).order(given_at: :desc)
       @verifications = @coach.verifications.includes(:staff).order(created_at: :desc)
-      @wallet = Coach::Wallet.new(@coach, now: @now).call
+      @all_withdrawals = params[:withdrawals] == "all"
+      @wallet = Coach::Wallet.new(@coach, now: @now).call(every_withdrawal: @all_withdrawals)
+      @withdrawals_count = @coach.withdrawals.where.not(status: "used_up").count
+      @earnings_count = @coach.coach_earnings.count
       @other_sports = Sport.order(Arel.sql("lower(name)"))
       reviews = @coach.reviews.includes({ author: :coach_profile }, :hidden_by, { reports: { reporter: :coach_profile } }, moderations: :staff).order(updated_at: :desc, id: :desc)
       @reviews_count = @coach.reviews.count

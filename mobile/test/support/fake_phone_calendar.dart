@@ -148,10 +148,22 @@ class FakePhoneCalendar implements PhoneCalendar {
     answer.remove.forEach(hicoach!.remove);
   });
 
+  /// The HiCoach calendar holds an event the person added; null: it can't tell.
+  bool? ownEvents = false;
+
   @override
-  Future<void> removeHiCoachCalendar() => _call('removeHiCoachCalendar', () {
-    if (removeFails) throw StateError('EventKit refused');
-    if (hicoach != null) removed++;
-    hicoach = null;
-  });
+  Future<bool?> holdsOwnEvents() => _call('holdsOwnEvents', () => ownEvents);
+
+  /// The HiCoach calendar here was made by another iPhone and came through
+  /// iCloud: this one knows it only by its title.
+  bool fromOtherIphone = false;
+
+  @override
+  Future<void> removeHiCoachCalendar({bool keptOnly = false}) =>
+      _call('removeHiCoachCalendar', () {
+        if (removeFails) throw StateError('EventKit refused');
+        if (keptOnly && fromOtherIphone) return;
+        if (hicoach != null) removed++;
+        hicoach = null;
+      });
 }

@@ -25,6 +25,8 @@
     "use_label": "Use Apple Calendar",
     "row_label": "Calendar",
     "blocks_label": null,
+    "own_events_line": "Any events you added to the HiCoach calendar yourself are deleted too.",
+    "server_time": "2026-12-12T08:45:00+08:00",
     "on": false,
     "on_this_iphone": false,
     "busy_read_at": null,

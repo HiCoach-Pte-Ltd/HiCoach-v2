@@ -48,6 +48,12 @@ class FeesTest < ActiveSupport::TestCase
     assert_equal [ 870, 19_130 ], package_rule(20_000, 2)
   end
 
+  test "a month of a weekly class: part of an hour costs that part of S$0.50, rounded up to the cent" do
+    # S$100 for 50 minutes: 3.6% is S$3.60, plus S$0.50, plus 41.67 cents.
+    assert_equal [ 452, 9_548 ], [ fee.monthly_fee_cents(10_000, 50), fee.monthly_coach_receives_cents(10_000, 50) ]
+    assert_equal 460, fee.monthly_fee_cents(10_000, 60)
+  end
+
   test "a package nothing was paid for has no fee" do
     assert_equal [ 0, 0 ], package_rule(0, 10)
   end
@@ -73,6 +79,8 @@ class FeesTest < ActiveSupport::TestCase
     assert_equal 78_400, fee.package_price_to_receive_cents(75_000, 10)
     assert_equal 75_027, fee.package_coach_receives_cents(78_400, 10)
     assert_operator fee.package_coach_receives_cents(78_300, 10), :<, 75_000
+    # Exactly what a price brings is asked for: that price, not the next one.
+    assert_equal 78_400, fee.package_price_to_receive_cents(75_027, 10)
   end
 
   test "a negative amount, or hours that aren't a whole number from 1, raises" do

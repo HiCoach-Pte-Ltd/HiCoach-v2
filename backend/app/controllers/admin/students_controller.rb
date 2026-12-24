@@ -10,7 +10,8 @@ module Admin
       @view = Students::VIEWS.include?(params[:view]) ? params[:view] : "all"
       @query = params[:q].to_s.strip
       today = Time.current.to_date
-      @rows = Students.rows(Students.list(view: @view, query: @query, today: today).to_a, today: today)
+      @students = Students.list(view: @view, query: @query, today: today).load
+      @rows = Students.rows(@students, today: today)
     end
 
     # GET /students/:id

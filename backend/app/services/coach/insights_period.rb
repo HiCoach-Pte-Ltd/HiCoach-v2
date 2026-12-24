@@ -10,7 +10,7 @@ module Coach
 
     # The period asked for, from the coach's first earning or lesson.
     def self.for(coach_profile, key, taught:, now:)
-      first_earned_on = coach_profile.coach_earnings.minimum(:earned_at)&.in_time_zone&.to_date
+      first_earned_on = coach_profile.coach_earnings.first_counted_on
       new(key, first_on: [ first_earned_on, taught.first_on ].compact.min, today: now.to_date)
     end
 

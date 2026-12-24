@@ -169,15 +169,13 @@ class EmailsUrgentAfterPushTest < ActiveSupport::TestCase
     end
   end
 
-  test "an account switched off during the wait: the email goes, as before" do
+  test "an account switched off during the wait: no email, as its person is told nothing" do
     give_phone(marcus)
     with_push do
       unpaid
       perform_enqueued_jobs(only: PushJob)
       Admin::AccountSwitches.off(marcus, reason: "Asked to be shut out", by: users(:nina), now: Time.current)
-      wait_and_email
-
-      assert_enqueued_emails 1
+      assert_no_enqueued_emails { wait_and_email }
     end
   end
 

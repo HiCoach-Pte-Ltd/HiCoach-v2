@@ -1,5 +1,3 @@
-require "googleauth"
-
 module MediaStore
   # The Cloud Storage bucket, through its JSON API and V4 signed links
   # (https://cloud.google.com/storage/docs/access-control/signing-urls-manually). Links are signed by
@@ -79,7 +77,7 @@ module MediaStore
 
     def sign(text)
       uri = URI("https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/#{@signer}:signBlob")
-      response = api(Net::HTTP::Post, uri, { payload: Base64.strict_encode64(text) }.to_json)
+      response = api(Net::HTTP::Post, uri, { payload: Base64.strict_encode64(text) }.to_json, read_timeout: 5)
       check!(response)
       Base64.decode64(JSON.parse(response.body).fetch("signedBlob"))
     end
@@ -88,16 +86,16 @@ module MediaStore
       URI("https://#{HOST}/storage/v1/b/#{escape(@bucket)}/o/#{escape(key)}")
     end
 
-    def api(request_class, uri, body = nil, content_type: "application/json", headers: {})
+    def api(request_class, uri, body = nil, content_type: "application/json", headers: {}, read_timeout: 15)
       request = request_class.new(uri)
-      request["Authorization"] = credentials.apply({})[:authorization]
+      request["Authorization"] = authorization
       headers.each { |name, value| request[name] = value }
       if body
         request["Content-Type"] = content_type
         request.body = body
       end
-      Net::HTTP.start(uri.host, uri.port, use_ssl: true, open_timeout: 5, read_timeout: 15) { _1.request(request) }
-    rescue SocketError, SystemCallError, Timeout::Error, OpenSSL::SSL::SSLError, Signet::AuthorizationError => e
+      Net::HTTP.start(uri.host, uri.port, use_ssl: true, open_timeout: 3, read_timeout: read_timeout, max_retries: 0) { _1.request(request) }
+    rescue SocketError, SystemCallError, Timeout::Error, OpenSSL::SSL::SSLError => e
       raise Unavailable, "#{e.class}: #{e.message}"
     end
 
@@ -105,8 +103,15 @@ module MediaStore
       raise Unavailable, "#{response.code} #{response.body.to_s.first(200)}" unless response.is_a?(Net::HTTPSuccess)
     end
 
+    # Whatever keeps Google from giving the login, only the photos and files are missing, not the page they are on.
+    def authorization
+      credentials.apply({})[:authorization]
+    rescue StandardError => e
+      raise Unavailable, "Couldn't sign in to Google (#{e.class})"
+    end
+
     def credentials
-      @credentials ||= Google::Auth.get_application_default([ SCOPE ])
+      @credentials ||= GoogleLogin.credentials(SCOPE)
     end
   end
 end

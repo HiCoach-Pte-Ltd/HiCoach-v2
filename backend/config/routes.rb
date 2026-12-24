@@ -36,6 +36,7 @@ Rails.application.routes.draw do
         post :finish, on: :collection
       end
       resource :me, only: %i[show update], controller: "me", format: false do
+        post :password, to: "passwords#create"
         # The notification settings screen (slice 8, piece 10): the coach's daily briefing switch.
         resource :notifications, only: %i[show update], controller: "notification_settings", format: false
       end
@@ -208,7 +209,9 @@ Rails.application.routes.draw do
           post :invite_done
         end
         resource :settings, only: %i[show update], format: false
-        resource :weekly_hours, only: %i[show update], format: false
+        resource :weekly_hours, only: %i[show update], format: false do
+          delete "other_dates/:date", action: :use_usual, on: :collection
+        end
         resource :media, only: :show, controller: "media", format: false do
           post :uploads
           put ":kind", action: :attach, as: :attach
@@ -397,6 +400,8 @@ Rails.application.routes.draw do
       resources :chat_openings, only: :index
       resources :group_classes, only: :show
       get "response_times", to: "response_times#index", as: :response_times
+      # What the last runs of the money jobs couldn't do (Admin::TimedWork).
+      get "timed_work", to: "timed_work#index", as: :timed_work
       resources :chat_reports, only: [] do
         post :dealt_with, on: :member
       end
@@ -451,7 +456,12 @@ Rails.application.routes.draw do
       # HiCoach's fee (Admin::FeesController); new is the page that asks staff to confirm, destroy cancels a change.
       resources :fees, only: %i[index new create destroy]
       # The oldest app version allowed, for iPhone and Android (Admin::AppVersionsController); :id is the platform.
-      resources :app_versions, only: %i[index update]
+      resources :app_versions, only: %i[index update] do
+        member do
+          put :notice, action: :write_notice
+          delete :notice, action: :remove_notice
+        end
+      end
       resources :students, only: %i[index show] do
         post "/", action: :search, on: :collection
         resource :booking_stop, only: %i[create destroy]
@@ -494,12 +504,25 @@ Rails.application.routes.draw do
         end
         get "files/:file_id", on: :collection, action: :file, as: :file
         post "months/:refund_id/refund_again", on: :collection, action: :month_refund_again, as: :month_refund_again
+        post "refunds/:refund_id/by_hand", on: :collection, action: :by_hand, as: :refund_by_hand
       end
     end
   end
 
   # Airwallex's messages to HiCoach (webhooks): app/controllers/webhooks.
   post "webhooks/airwallex", to: "webhooks/airwallex#create", format: false
+
+  # The live server also answers on admin.hicoach.app and api.hicoach.app (ADMIN_HOST, above). The student pages are
+  # on hicoach.app alone: anything else asked of the panel's host goes to the panel's start, and a page asked of the
+  # API's host to the same page on hicoach.app.
+  if ENV["ADMIN_HOST"].present?
+    elsewhere = lambda do |request|
+      request.host != URI(WebAddress.base).host && !request.path.start_with?("/api/", "/rails/")
+    end
+    match "(*page)", via: :all, format: false, constraints: elsewhere, to: redirect(status: 302) { |_, request|
+      request.host == ENV["ADMIN_HOST"] ? "/" : "#{WebAddress.base}#{request.fullpath}"
+    }
+  end
 
   # The pages students open in a browser (app/controllers/web): lesson links, group class links and signing in.
   scope module: :web, format: false do
@@ -552,6 +575,8 @@ Rails.application.routes.draw do
     get "account/whatsapp", to: "accounts#edit_whatsapp"
     post "account/whatsapp", to: "accounts#update_whatsapp"
     post "account/name", to: "accounts#name"
+    get "account/password", to: "passwords#edit", as: :change_password_page
+    post "account/password", to: "passwords#update"
     # The link at the foot of a reminder email: stop the reminders, or turn them back on.
     get "emails/stop/:token", to: "emails#show", as: :stop_emails_page
     post "emails/stop/:token", to: "emails#stop"
@@ -660,6 +685,9 @@ Rails.application.routes.draw do
     end
   end
 
+  # An address of one word typed with capitals (hicoach.app/Daniel-Reyes, on a name card): the same in small letters.
+  get ":slug", to: redirect { |params, request| [ "/#{params[:slug].downcase}", request.query_string.presence ].compact.join("?") },
+               format: false, constraints: { slug: /[A-Za-z0-9-]*[A-Z][A-Za-z0-9-]*/ }
   # A coach's booking page, hicoach.app/daniel-reyes; last, so every other address wins.
   get ":slug", to: "web/booking_pages#show", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }, as: :booking_page
   get ":slug/book", to: "web/booking_pages#book", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }

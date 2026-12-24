@@ -16,6 +16,21 @@ module Student
       assert_equal "/home/lessons/#{lessons(:chloe_today).id}", item[:path]
     end
 
+    test "a card names the court, and a class's only to those with a place, not to someone waiting for one" do
+      travel_to now
+      lessons(:chloe_today).update!(location_detail: "Court 2")
+      joined, full = %w[Court\ 3 Court\ 5].map do |court|
+        GroupClass.create!(coach_profile: coach, sport: sports(:tennis), starts_at: now + 1.day, ends_at: now + 25.hours, location_name: "Kallang Tennis Centre",
+                           location_detail: court, capacity: 6, rates: [ { students: 1, hourly_rate_cents: 6000 } ])
+      end
+      GroupClassPlace.create!(group_class: joined, learner: learners(:chloe), payer: users(:lisa))
+      wait = GroupClassWait.create!(group_class: full, learner: learners(:chloe), payer: users(:lisa))
+      assert_equal "Condo court, East Coast · Court 2", home(:lisa).next_lesson[:place]
+      cards = App::Cards.new(users(:lisa), now: now)
+      assert_equal "Kallang Tennis Centre · Court 3", cards.booked(joined.places.sole)[:place]
+      assert_equal "Kallang Tennis Centre", cards.wait(Agenda.new(users(:lisa), now: now).waits.find { _1.record == wait })[:place]
+    end
+
     test "the lessons after it reach 4 weeks ahead, soonest first" do
       days = home(:lisa).later_lessons.map { _1[:day] }
       assert_includes days, "Sat 19 Dec"
@@ -39,6 +54,38 @@ module Student
       agenda = Agenda.new(users(:lisa), now: now)
       assert_equal names.sort, agenda.upcoming.grep(GroupClassPlace).map { _1.learner.name }
       assert_equal names.sort, agenda.waits.map { _1.record.learner.name }
+    end
+
+    test "someone whose credit is all on lessons to come reads so, in the app too, until some is free again" do
+      lines = lambda do
+        web = home(:sarah_koh).coaches.sole.credit_lines
+        assert_equal web, App::Home.new(users(:sarah_koh), now: now).call[:coaches].sole[:credit_lines]
+        web
+      end
+      give_credit(users(:sarah_koh), 60)
+      assert_equal [ "1 h of credit until 1 Jan 2030" ], lines.call
+
+      lesson = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-15 10:00"), ends_at: t("2026-12-15 11:00"))
+      travel_to(now) { Credits::Settle.new(lesson, now: now).call }
+      assert_equal [ "Your 1 h of credit is on lessons you've booked." ], lines.call
+      lesson.update!(status: "waiting_for_coach")
+      assert_equal [ "Your 1 h of credit is on lessons you've booked or asked for." ], lines.call
+
+      give_credit(users(:sarah_koh), 30)
+      assert_equal [ "30 min of credit until 1 Jan 2030" ], lines.call
+
+      CreditUse.update_all(status: "used")
+      CreditBatch.where(minutes: 30).destroy_all
+      assert_empty lines.call
+    end
+
+    test "for 8 weeks after the move, anyone with no coach reads what to do if they used the old app" do
+      find = ->(at) { App::Home.new(User.create!(email: "#{SecureRandom.hex(4)}@example.sg", name: "Tom Ng"), now: at).find_coach[:line] }
+      assert_equal Home::FIND_LINE, find.call(now)
+
+      V1Import.create!(v1_table: "users", v1_id: SecureRandom.uuid, skip_reason: "never_confirmed", created_at: now)
+      assert_equal "#{Home::FIND_LINE} #{Home::OLD_APP_LINE}", find.call(now + 55.days)
+      assert_equal Home::FIND_LINE, find.call(now + 56.days)
     end
 
     test "a class weather stopped says so, and the lesson after it is the next one" do
@@ -140,6 +187,57 @@ module Student
       assert_equal [ "3 h of credit until 1 Oct 2027" ], home(:lisa).coaches.sole.credit_lines
     end
 
+    # The website has no notices, so Home says what became of a request.
+    test "a request that wasn't booked says why for a week, or until something newer is asked for" do
+      # Fixtures are made at the real time of the test, after its own.
+      Lesson.update_all(created_at: now - 1.day)
+      RecurringSeries.update_all(created_at: now - 1.day)
+      at = t("2026-12-16 08:00")
+      asked = 3.times.map { |n| create_request(learner: :marcus, starts_at: at + n.hours, ends_at: at + (n + 1).hours) }
+      told = [ "booking_declined", "time_taken", "request_expired" ].zip(asked, %w[declined declined cancelled])
+      told.each do |kind, lesson, status|
+        lesson.update!(status: status)
+        Notification.create!(user: users(:marcus), kind: kind, lesson: lesson, created_at: now, data: { starts_at: lesson.starts_at.iso8601 })
+      end
+      cards = home(:marcus).not_booked
+      assert_equal [ "Daniel couldn't take this time.", "This time was taken first. Nothing is charged.", "Daniel didn't answer in time." ],
+                   cards.map { _1[:line] }
+      assert_equal asked.map { "/home/lessons/#{_1.id}" }, cards.map { _1[:path] }
+      assert_empty Home.new(users(:marcus), now: now + 8.days).not_booked
+
+      create_request(learner: :marcus, starts_at: at + 5.hours, ends_at: at + 6.hours, created_at: now + 1.minute)
+      assert_empty home(:marcus).not_booked
+    end
+
+    test "a weekly request that wasn't booked opens its own page, and a new student's Home isn't empty" do
+      series = recurring_series(:sarah_koh_wednesdays)
+      RecurringSeries.update_all(created_at: now - 1.day)
+      Requests::DeclineSeries.new(coach, series, now: now).call
+      Notification.where(kind: "series_declined").update_all(created_at: now)
+      page = Home.new(series.payer, now: now)
+      assert_equal [ [ "weekly_request", "/home/requests/#{series.id}", "Daniel couldn't take this time." ] ],
+                   page.not_booked.map { _1.values_at(:kind, :path, :line) }
+      assert_not page.empty?
+    end
+
+    test "a weekly request's page says who had the time, or that the coach didn't answer, with the way to another time" do
+      CoachSport.create!(coach_profile: coach, sport: sports(:tennis), hourly_rate_cents: 8000)
+      series = recurring_series(:sarah_koh_wednesdays)
+      { "time_taken" => [ "declined", LessonPage::TAKEN_LINE ],
+        "request_expired" => [ "cancelled", "Daniel didn't answer in time. Nothing is charged." ] }.each do |kind, (status, line)|
+        series.update!(status: status)
+        notice = Notification.create!(user: series.payer, kind: kind, recurring_series: series, data: { starts_at: series.first_starts_at.iso8601 })
+        page = WeeklyRequestPage.new(series, series.payer)
+        assert_equal line, page.intro
+        assert page.other_times_query
+        notice.destroy!
+      end
+      # Taken back: nobody was told, and there is nothing to pick again.
+      page = WeeklyRequestPage.new(series, series.payer)
+      assert_equal "This request is no longer waiting.", page.intro
+      assert_nil page.other_times_query
+    end
+
     # Someone with only the website gets no notice of a renewal, so the coach's card says it.
     def renewing_package(left_minutes:, **attributes)
       package = Package.create!(coach_profile: coach, sport: sports(:tennis), hours: 10, price_cents: 95_500)
@@ -161,13 +259,29 @@ module Student
         renewed = "Your 10 hours of tennis renews automatically. It last renewed on Thu 10 Dec for S$955."
         assert_equal [ renewed ], renewal_lines
         purchase.credit_batch.update!(minutes: 60)
-        assert_equal [ "#{renewed} It is down to its last hour: once that is booked, S$955 is taken from your card." ], renewal_lines
+        assert_equal [ "#{renewed} It is down to its last hour: once that is booked, S$955 is taken from your card. " \
+                       "Your weekly lesson can book it by itself, as soon as Sun 13 Dec." ], renewal_lines
 
         purchase.package.update!(price_cents: 99_000)
         assert_equal [ "#{renewed} Daniel has changed it since, so you are asked before anything is bought." ], renewal_lines
         purchase.package.update!(price_cents: 95_500)
         users(:lisa).payment_cards.each { _1.update!(expiry_year: 2025) }
         assert_equal [ "#{renewed} It needs a saved card to renew." ], renewal_lines
+      end
+    end
+
+    test "a package's last hour says when the weekly lesson can book it by itself" do
+      give_card(users(:lisa))
+      renewing_package(left_minutes: 60)
+      line = "It is down to its last hour: once that is booked, S$955 is taken from your card."
+      with_payments do
+        # Chloe's Saturday lessons are made up to Fri 8 Jan. The one of Sat 9 Jan is made 27 days before it.
+        assert renewal_lines.sole.end_with?("#{line} Your weekly lesson can book it by itself, as soon as Sun 13 Dec."), renewal_lines.sole
+        chloe = RecurringSeries.find_by!(payer: users(:lisa), status: "active")
+        chloe.update!(ends_on: Date.new(2027, 1, 8))
+        assert renewal_lines.sole.end_with?(line), "no week is left to book"
+        chloe.update!(ends_on: nil, status: "cancelled")
+        assert renewal_lines.sole.end_with?(line)
       end
     end
 

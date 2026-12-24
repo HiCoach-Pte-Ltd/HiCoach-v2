@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:hi_coach/app/providers.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/app/app.dart';
 import 'package:hi_coach/app/theme/hicoach_colors.dart';
@@ -82,7 +81,7 @@ TestApp appWith(
 }) => TestApp(
   token: 'tok',
   now: clock == null ? now ?? saturdayMorning : null,
-  overrides: [if (clock != null) clockProvider.overrideWithValue(clock)],
+  clock: clock,
   reply: (o) => switch ((o.method, o.path)) {
     (_, '/api/v1/me') => jsonReply(200, {'user': userJson()}),
     (_, '/api/v1/coach/home') =>
@@ -195,16 +194,22 @@ void main() {
     await t.pump(const Duration(minutes: 2));
     await t.pumpAndSettle();
     final afterStart = loads;
+    // Only with the other open screens, on each quarter of an hour.
     await t.pump(const Duration(minutes: 30));
-    expect(loads, afterStart);
+    await t.pumpAndSettle();
+    expect(loads, lessThanOrEqualTo(afterStart + 2));
   });
 
   testPhone('Home opened earlier loads again when the hour before the lesson '
       'begins', (t) async {
+    final start = t.binding.clock.now();
     var loads = 0;
     final app = appWith(
       null,
-      now: saturdayMorning.subtract(const Duration(minutes: 75)), // 7:30 am
+      clock: () =>
+          saturdayMorning // From 7:30 am.
+              .subtract(const Duration(minutes: 75))
+              .add(t.binding.clock.now().difference(start)),
       homeReply: (_) {
         loads++;
         return jsonReply(200, homeWithRain());
@@ -212,10 +217,11 @@ void main() {
       requests: requestsExample(),
     );
     await app.pump(t);
+    // Counted without the reading on each quarter of an hour.
     await t.pump(const Duration(minutes: 29));
-    expect(loads, 1);
+    final before = loads;
     await t.pump(const Duration(minutes: 1));
-    expect(loads, 2);
+    expect(loads, before + 1);
   });
 
   testPhone('Home draws the example', (t) async {
@@ -526,6 +532,23 @@ void main() {
     expect(find.text('Wallet'), findsOneWidget); // the tab only
   });
 
+  testPhone('a wallet and a month below zero show on Home', (t) async {
+    await appWith(
+      home({
+        'money.wallet_cents': -180000,
+        'money.pending_cents': -400,
+        'money.can_withdraw': false,
+        'month.earned_cents': -8000,
+      }),
+    ).pump(t);
+    expect(find.text(r'-S$1,800'), findsOneWidget);
+    expect(find.text(r'-S$4 pending'), findsOneWidget);
+    expect(find.text(r'-S$80'), findsOneWidget);
+    // No bar towards the best month from below zero.
+    expect(find.textContaining('of your best month'), findsNothing);
+    expect(find.text("Couldn't load your day."), findsNothing);
+  });
+
   testPhone('Invite on the day-one money card opens Invite', (t) async {
     await appWith(
       home({
@@ -715,6 +738,39 @@ void main() {
         findsOneWidget,
       );
       expect(find.textContaining('of your best month'), findsNothing);
+    });
+
+    testPhone('a coach moved from the old app reads which months it means', (
+      t,
+    ) async {
+      await appWith(home({'month.best_since_moving': true})).pump(t);
+      expect(
+        find.text('S\$1,598.52 of your best month in the new app, S\$4,683.36'),
+        findsOneWidget,
+      );
+      await appWith(
+        home({
+          'month.best_since_moving': true,
+          'month.best_month_cents': 100000,
+        }),
+      ).pump(t);
+      expect(
+        find.text(
+          'Your best month in the new app so far. The best before it was '
+          'S\$1,000',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testPhone('in the month of the move, what the month leaves out is said', (
+      t,
+    ) async {
+      const line = "What you earned in the old app isn't counted here.";
+      await appWith(home()).pump(t);
+      expect(find.text(line), findsNothing);
+      await appWith(home({'month.old_app_line': line})).pump(t);
+      expect(find.text(line), findsOneWidget);
     });
 
     testPhone('no best month: no milestone', (t) async {
@@ -941,6 +997,28 @@ void main() {
         ),
         findsOneWidget,
       );
+    });
+
+    testPhone('what is over sits under Earlier today, below what is on', (
+      t,
+    ) async {
+      final json = home({
+        'today.group_classes': [classCard()],
+      });
+      double y(String text) => t.getTopLeft(find.text(text)).dy;
+
+      // 10:30 am: the 9 am lesson is over, the 11 am one and the class aren't.
+      final app = appWith(json, now: DateTime.utc(2026, 12, 12, 2, 30));
+      await app.pump(t);
+      expect(y('11:00 am'), lessThan(y("Beginners' clinic")));
+      expect(y("Beginners' clinic"), lessThan(y('Earlier today')));
+      expect(y('Earlier today'), lessThan(y('9:00 am')));
+    });
+
+    testPhone('with everything over, the day has no Earlier today', (t) async {
+      await appWith(home(), now: DateTime.utc(2026, 12, 12, 12)).pump(t);
+      expect(find.text('9:00 am'), findsOneWidget);
+      expect(find.text('Earlier today'), findsNothing);
     });
 
     testPhone('once the lessons are over, the 3 pm class is Next', (t) async {
@@ -1235,7 +1313,6 @@ void main() {
         app.container.read(routerProvider).state.uri.path,
         Routes.students,
       );
-      expect(find.text('Students is coming in a later update.'), findsNothing);
       expect(find.text('Home'), findsOneWidget, reason: 'tab bar on Students');
     });
 

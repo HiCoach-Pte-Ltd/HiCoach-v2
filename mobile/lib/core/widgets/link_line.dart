@@ -22,10 +22,11 @@ class HcLinkLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Semantics(
+    return HcTapSemantics(
       link: true,
       label: label,
       excludeSemantics: true,
+      onTap: onTap,
       child: HcPressable(
         onTap: onTap,
         builder: (context, pressed) => ConstrainedBox(

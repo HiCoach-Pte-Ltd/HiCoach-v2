@@ -8,7 +8,10 @@ module Admin
 
     # GET /lessons, searched by {q, day}: the lessons and classes whose coach or student matches, on that day in Singapore
     # (in time order) or, with no day, the latest made. A day alone lists everyone's.
+    # GET /lessons?view=out_of_reach: those the line at the top of every page counts (Admin::OutOfReach).
     def index
+      return list_out_of_reach if params[:view] == "out_of_reach"
+
       @query = params[:q].to_s.strip
       @day = day_typed
       return @lessons = @classes = [] if @query.empty? && @day.nil?
@@ -20,7 +23,7 @@ module Admin
     # GET /lessons/:id
     def show
       @lesson = Lesson.includes(:learner, :payer, :unpaid_charge, :credit_refund, :cancellation, :weather_report,
-                                { card_payments: :card_refunds }, coach_profile: :user).find(params[:id])
+                                { card_payments: [ :card_refunds, :card_disputes ] }, coach_profile: :user).find(params[:id])
       @money = LessonMoney.new(@lesson).lines
       @rows = LessonTimeline.new(@lesson).rows
       @reports = LessonReports.new(@lesson).rows
@@ -28,6 +31,12 @@ module Admin
     end
 
     private
+
+    def list_out_of_reach
+      @only_out_of_reach = true
+      @lessons = out_of_reach.lessons.includes(:learner, coach_profile: :user)
+      @classes = out_of_reach.classes.includes(coach_profile: :user)
+    end
 
     def day_typed
       Date.iso8601(params[:day].to_s)

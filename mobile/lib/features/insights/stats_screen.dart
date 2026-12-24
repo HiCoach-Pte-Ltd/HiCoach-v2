@@ -89,9 +89,9 @@ class _Stats extends StatelessWidget {
         _Band(page: page, card: wide),
         Padding(
           padding: EdgeInsets.fromLTRB(
-            wide ? 0 : HiCoachShape.space16,
+            wide ? 0 : HiCoachShape.margin,
             HiCoachShape.space16,
-            wide ? 0 : HiCoachShape.space16,
+            wide ? 0 : HiCoachShape.margin,
             HiCoachShape.space32,
           ),
           child: CardStack([
@@ -109,7 +109,7 @@ class _Stats extends StatelessWidget {
 }
 
 /// The dark area: how the open hours were used, and the rest of this month.
-class _Band extends StatelessWidget {
+class _Band extends ConsumerWidget {
   const _Band({required this.page, required this.card});
 
   final StatsPage page;
@@ -118,7 +118,7 @@ class _Band extends StatelessWidget {
   final bool card;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final hours = page.hours;
     final title = HiCoachText.labelStrong.copyWith(color: c.paper);
@@ -156,6 +156,21 @@ class _Band extends StatelessWidget {
               style: HiCoachText.label.copyWith(color: c.greyOnDark),
             ),
           ],
+          if (hours.setHours)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                style: TextButton.styleFrom(
+                  foregroundColor: c.emerald400,
+                  padding: EdgeInsets.zero,
+                ),
+                onPressed: () async {
+                  await context.push(Routes.fromSettings(Routes.setupHours));
+                  ref.invalidate(statsPageProvider);
+                },
+                child: const Text('Set your weekly hours'),
+              ),
+            ),
           if (page.rest case final rest?) ...[
             Container(
               height: 1,
@@ -330,7 +345,7 @@ class _ContactsCardState extends ConsumerState<_ContactsCard> {
     } on ApiError catch (e) {
       _say(e.message);
     } on FormatException {
-      _say('The server sent something the app does not understand.');
+      _say(unreadableAnswer);
     } finally {
       _opening = false;
     }

@@ -3,7 +3,7 @@
 <!-- What this app itself collects and which of Apple's listed APIs its own code
      uses (AppDelegate.swift: UserDefaults, for the calendars it made). Each
      package brings its own file. The same facts, in words, are the table in
-     docs/deploy/joshua-steps.md, section O, "The data table": change both together. -->
+     docs/deploy/store/privacy-forms.md: change both together. -->
 <plist version="1.0">
 <dict>
 	<key>NSPrivacyTracking</key>

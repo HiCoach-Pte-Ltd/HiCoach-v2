@@ -1,0 +1,9 @@
+<%# With a time ticked the button stays at the foot of the screen (.web-book-ask, .web-move-ask), and could come up over
+    the time itself: then the page moves just enough to show it. On the document, so after the page's own scripts have
+    shown the bar. %>
+<script>
+  document.addEventListener("change", function (event) {
+    var time = event.target.checked && event.target.closest(".web-time");
+    if (time) time.scrollIntoView({ block: "nearest", inline: "nearest" });
+  });
+</script>
