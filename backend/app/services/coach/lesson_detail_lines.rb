@@ -36,6 +36,7 @@ module Coach
     # "1 credit used, 0.5 credits refunded, 9.5 left". left: lesson.credit_left_minutes (Credits::Said).
     # back_minutes: nil when the lesson used its credit. With :charged it didn't go ahead, and the money, taken before it,
     # came back as credit too (Payments::TakenEarly): "S$40 charged to Ravi's card, 1 credit refunded, 1 left".
+    # earlier: Payments::TakenEarly.earlier_line, said last.
     # While payments are on, the card's part says what has really happened (LessonCardMoney), with
     # three more states, and card_cents is the amount really held, charged or owed:
     # - held:        "S$80 held on James's card", "1 h of credit reserved, S$40 held on Ravi's card"
@@ -46,7 +47,7 @@ module Coach
     # and two for an unpaid lesson staff marked as paid outside the app:
     # - paid_to_hicoach: "S$80 paid to HiCoach"
     # - paid_to_you:     "S$80 paid to you directly"
-    def self.payment(payment, state:, card_cents: nil, back_minutes: nil, given_minutes: 0, left: nil)
+    def self.payment(payment, state:, card_cents: nil, back_minutes: nil, given_minutes: 0, left: nil, earlier: nil)
       payer = payment.payer_first_name
       given_minutes += back_minutes if back_minutes && state == :charged
       given = (Credits::Said.refunded(given_minutes, left: left) if given_minutes.positive?)
@@ -63,7 +64,7 @@ module Coach
       when :unpaid then paid_line(used, ("#{card} not paid yet" if card), given)
       when :paid_to_hicoach then paid_line(used, ("#{card} paid to HiCoach" if card), given)
       when :paid_to_you then paid_line(used, ("#{card} paid to you directly" if card), given)
-      when :charged then paid_line(used, ("#{card} charged to #{payer}'s card" if card), given)
+      when :charged then paid_line(used, ("#{card} charged to #{payer}'s card" if card), given, earlier)
       when :not_charged
         if used then paid_line(used, ("nothing charged to the card" if card), given)
         elsif credits
@@ -95,7 +96,7 @@ module Coach
         note: (Copy.surcharge_no_trip_line(lesson, late: "the student cancels late") unless %w[completed cancelled].include?(lesson.status)) }
     end
 
-    def self.paid_line(used, card_part, given) = [ used, card_part, given ].compact.join(", ")
+    def self.paid_line(used, card_part, given, earlier = nil) = [ used, card_part, given, earlier ].compact.join(", ")
     private_class_method :paid_line
 
     def self.reserved_line(credits, card_part, card, payer, minutes)

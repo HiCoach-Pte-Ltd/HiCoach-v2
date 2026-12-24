@@ -1203,6 +1203,20 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     taken
   end
 
+  test "money taken early whose credit is in another lesson since, charged after all: the card pays, and each payment is said for what it is" do
+    taken
+    page = -> { Disagreements::GiveBack.new(Lesson.find(lesson.id), now: Time.current).problem }
+    charge_after_all(says: "S$80") do
+      assert_equal "The S$80 already taken from Sarah's card came back as 1 h of credit for booked or new lessons with Daniel. So there is nothing to give back.", page.()
+      create_confirmed(learner: :sarah_koh, starts_at: lesson.starts_at + 3.days, ends_at: lesson.ends_at + 3.days)
+    end
+    assert_equal [ 8000 ], @bank.captured.map(&:last)
+    theirs = Student::PaymentLine.new(Lesson.find(lesson.id), sarah)
+    assert_equal [ "S$80 charged to your card, S$80 taken before the lesson came back as 1 h of credit", "S$80" ], [ theirs.call, theirs.short ]
+    assert_equal "S$80 charged to Sarah's card, S$80 taken before the lesson came back as 1 h of credit",
+                 Coach::LessonDetails.new(daniel, Lesson.find(lesson.id), now: Time.current).call.dig(:payment, :line)
+  end
+
   test "money taken early beside credit that is in another lesson since, charged after all: the money pays its half, and the card the other" do
     half_by_credit
     charge_after_all(says: "S$80") do
