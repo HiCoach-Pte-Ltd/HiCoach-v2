@@ -85,11 +85,7 @@ module Year2
           p.card_refunds.reject { _1.status == "failed" || _1.id == p.left_over_payment&.card_refund_id }.each { |r| add[r.created_at, "given back", -r.amount_cents] }
         end
         # Given back by hand at Airwallex, when staff said that the coach pays (M177), and credit given back as money (M175).
-        # Won later, the coach has it again from that day (seed 7301).
-        if (f = @facts[:by_hand][o.id]) && f[:pays] == "coach"
-          add[f[:at], "given back", -by_hand_cents(o.id)]
-          add[@facts[:won][f[:intent]], "given back", by_hand_cents(o.id)] unless coach_pays_by_hand?(o)
-        end
+        add[@facts[:by_hand][o.id][:at], "given back", -by_hand_cents(o.id)] if coach_pays_by_hand?(o)
         CardRefund.where.not(package_purchase_id: nil).where(disagreement_id: o.disagreement).where.not(status: "failed").each { |r| add[r.created_at, "given back", -r.amount_cents] } if o.disagreement
         u = o.unpaid_charge
         add[u.paid_at, "let go", -u.amount_cents] if u&.covered_at && u.paid_to == "nobody"
