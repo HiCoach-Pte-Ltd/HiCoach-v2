@@ -37,6 +37,14 @@ module Push
       def lesson_charge_disputed = dispute(@data["over"] ? :dispute_lost : :dispute_taken, "disputed")
       def lesson_dispute_returned = dispute(:dispute_returned, "back")
 
+      # What the bank took came off withdrawals not yet sent (Payments::Chargeback.recover).
+      def withdrawals_smaller
+        Array(@data["withdrawals"]).map do |withdrawal|
+          was, cents = withdrawal.values_at("was_cents", "cents")
+          "Your withdrawal of #{Copy.money(was)} #{cents.positive? ? "is now #{Copy.money(cents)}" : "isn't paid: all of it goes to this"}."
+        end.join(" ").presence
+      end
+
       # A dispute the coach read of while it was open, over and not won: what it took stays off.
       def lesson_dispute_lost
         [ "Payment for #{Copy.day(at('starts_at'))} isn't coming back",
@@ -49,7 +57,7 @@ module Push
       def dispute(note, said)
         payer_name = @lesson&.payer&.name || @data.fetch("student_name")
         [ "Payment for #{Copy.day(at('starts_at'))} #{said}",
-          Coach::LessonDetailLines.payment_note(note, payer: Copy.first_name(payer_name), cents: @data.fetch("amount_cents")),
+          [ Coach::LessonDetailLines.payment_note(note, payer: Copy.first_name(payer_name), cents: @data.fetch("amount_cents")), withdrawals_smaller ].compact.join(" "),
           @lesson ? "/lessons/#{@lesson.id}" : "/wallet" ]
       end
 
@@ -251,7 +259,7 @@ module Push
         what = if cents.positive? then "#{Copy.money(cents)} is off your wallet for the #{credit} not used#{', and goes back if the dispute is won' unless over}."
         else "The #{credit} not used can't be booked, and pays you nothing#{' unless the dispute is won' unless over}."
         end
-        [ "#{package_payment} disputed", "#{package_disputed} and the bank took it back. #{what}", "/wallet" ]
+        [ "#{package_payment} disputed", [ "#{package_disputed} and the bank took it back. #{what}", withdrawals_smaller ].compact.join(" "), "/wallet" ]
       end
 
       def package_dispute_returned

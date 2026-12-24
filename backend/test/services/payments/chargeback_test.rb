@@ -157,6 +157,7 @@ class PaymentsChargebackTest < ActiveSupport::TestCase
       assert_equal 0, available
       shown = wallet
       assert_equal "To be paid on Sun 13 Dec, less S$80 for a payment that went back", shown[:withdrawals].first[:line]
+      assert_match(/S\$80 .*off your wallet.* Your withdrawal of S\$1,475\.68 is now S\$1,395\.68\.\z/, told("lesson_charge_disputed").sole.body)
       assert_equal 139_568, shown.dig(:on_the_way, :amount_cents)
       assert_nil shown[:owed_line]
     end
@@ -174,6 +175,17 @@ class PaymentsChargebackTest < ActiveSupport::TestCase
     end
   end
 
+  test "the coach reads which withdrawal is smaller and which isn't paid at all" do
+    with_payments do |fake|
+      payment = charged_payment
+      Coach::Withdraw.new(daniel, now: now).call.update!(amount_cents: 142_568)
+      daniel.withdrawals.create!(amount_cents: 5000, requested_at: now + 1.minute, paid_on: Date.new(2026, 12, 13), status: "requested")
+      dispute(fake, payment, "CHARGEBACK", "REQUIRES_RESPONSE")
+      assert_equal [ 139_568 ], daniel.withdrawals.to_send.pluck(:amount_cents)
+      assert_match(/ Your withdrawal of S\$50 isn't paid: all of it goes to this\. Your withdrawal of S\$1,425\.68 is now S\$1,395\.68\.\z/, told("lesson_charge_disputed").sole.body)
+    end
+  end
+
   test "one Airwallex is sending is left alone, and the wallet goes below zero" do
     with_payments do |fake|
       payment = charged_payment
@@ -181,6 +193,7 @@ class PaymentsChargebackTest < ActiveSupport::TestCase
       asked.update!(status: "sending")
       dispute(fake, payment, "CHARGEBACK", "REQUIRES_RESPONSE")
       assert_equal [ 147_568, 0, -8000 ], [ asked.reload.amount_cents, asked.reduced_cents, available ]
+      assert_not_includes told("lesson_charge_disputed").sole.body, "withdrawal"
     end
   end
 
