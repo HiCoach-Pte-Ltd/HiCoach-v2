@@ -295,7 +295,8 @@ module Oracle
   end
 
   # A lesson booked in time, cancelled free and on again has the credit it was booked with, also past its last day.
-  # Not when the payer's other lessons took all of it while it was free: it pays for those.
+  # Not when the payer's other lessons took it while it was free, or took the credit the coach's cancelling gave in its
+  # place (M158): it pays for those.
   def check_on_again
     @gone_back ||= {}
     CreditUse.where(status: "returned").joins(:lesson, :credit_batch).where(lessons: { status: "cancelled", starts_at: now.. })
@@ -304,6 +305,7 @@ module Oracle
       b, m = @gone_back.delete(l.id)
       @on_again = @on_again.to_i + 1
       batch = CreditBatch.find(b)
+      next if CreditUse.where(credit_batch_id: CreditBatch.where(lesson_id: l.id, source: "coach_cancelled").select(:id)).where.not(status: "returned").exists?
       has = CreditUse.where(lesson_id: l.id).where.not(status: "returned").sum(:minutes)
       wrong!("#{name_of(l)} is on again without the #{m} min of credit it was booked with (it has #{has}; #{batch.left_minutes} left past the last day)") if has < [ m, l.duration_minutes ].min && batch.left_minutes.positive? && batch.paid_back_minutes.zero?
     end
@@ -317,9 +319,12 @@ module Oracle
       out = b.credit_uses.reject { _1.status == "returned" }.sum(&:minutes)
       wrong!("credit #{b.id} (#{@by_id[b.payer_id]&.name}, #{b.source}, #{b.minutes} min): #{out} used or reserved and #{b.paid_back_minutes} paid back") if out + b.paid_back_minutes > b.minutes
       next unless b.lesson_id
+      # What the coach's cancelling gave is as long as the lesson was then: one that is on again can be made shorter.
+      next if b.source == "coach_cancelled" && b.lesson.status != "cancelled"
       wrong!("credit #{b.id} (#{b.source}) is #{b.minutes} min, and its lesson was #{b.lesson.duration_minutes}") if b.minutes > b.lesson.duration_minutes
     end
-    CreditBatch.where.not(lesson_id: nil).group(:lesson_id).having("SUM(minutes - paid_back_minutes) > 0").sum("minutes - paid_back_minutes").each do |id, m|
+    on_again = CreditBatch.where(source: "coach_cancelled", lesson_id: Lesson.where.not(status: "cancelled").select(:id))
+    CreditBatch.where.not(lesson_id: nil).where.not(id: on_again.select(:id)).group(:lesson_id).having("SUM(minutes - paid_back_minutes) > 0").sum("minutes - paid_back_minutes").each do |id, m|
       l = Lesson.find(id)
       wrong!("#{name_of(l)} gave back #{m} min in all, more than it lasted: #{CreditBatch.where(lesson_id: id).pluck(:source, :minutes, :paid_back_minutes)}") if m > l.duration_minutes
     end
@@ -503,7 +508,7 @@ module Oracle
     @errors.all.reject! { |e| defined?(DbFault) && !DbFault.off && e.inspect.match?(/StuckMoneyJob::Stuck|MoneyWatchJob::LessonNotHeld/) }
     # The jobs run here once in a gap of up to an hour, or not at all while they are off, so staff can be told of a lesson
     # that the next run puts right.
-    @errors.all.reject! { |e| (id = e.inspect[/LessonNotHeld: Lesson (\S+) is on/, 1]) && (Lesson.find(id).status != "confirmed" || CardPayment.exists?(lesson_id: id, status: "held") || @jobs_off) }
+    @errors.all.reject! { |e| (id = e.inspect[/LessonNotHeld: Lesson (\S+) is on/, 1]) && (Lesson.find(id).status != "confirmed" || CardPayment.exists?(lesson_id: id, status: "held") || Lesson.find(id).then { _1.reserved_credit_minutes >= _1.duration_minutes } || @jobs_off) }
     @errors.all.reject! { |e| @jobs_off && e.inspect.include?("StuckMoneyJob::Stuck") }
     # A refund made at Airwallex that nobody has recorded yet is told to staff every morning.
     @errors.all.reject! { |e| e.inspect.include?("BooksJob::Differ") && @bank.refunds.any? { |id, r| r[:request_id].nil? && e.inspect.include?(id) } }

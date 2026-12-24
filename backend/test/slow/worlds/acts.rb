@@ -859,6 +859,7 @@ module Acts
   end
 
   def run_quiet(job)
+    return if @jobs_off
     defined?(DbFault) ? DbFault.in_job { job.perform_now } : job.perform_now
   rescue Payments::Unavailable
     nil
