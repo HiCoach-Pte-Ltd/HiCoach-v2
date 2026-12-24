@@ -97,7 +97,8 @@
           <td><%= person_link occasion.coach_profile.user %></td>
           <td><%= Copy.money(left.amount_cents) %></td>
           <td><%= Copy.money(payment.charged_cents || left.amount_cents) %></td>
-          <td class="admin-text"><%= left.why.upcase_first %><%= ". The bank took #{Copy.money(left.bank_took_cents)} of it back: don't give that to the student again" if left.bank_took_cents.positive? %></td>
+          <td class="admin-text"><%= left.why.upcase_first %><%= ". The bank took #{Copy.money(left.bank_took_cents)} of it back: don't give that to the student again" if left.bank_took_cents.positive? %>
+            <% if payment.card_disputes.any? %><br><%= link_to "Disputed with their bank", admin_disputes_path %>: look there before you give anything back<% end %></td>
           <td><%= payment.intent_id %></td>
           <td><%= sg_time(left.created_at) %></td>
           <td class="admin-actions">

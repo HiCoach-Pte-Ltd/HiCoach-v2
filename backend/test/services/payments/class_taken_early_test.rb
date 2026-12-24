@@ -94,6 +94,48 @@ class PaymentsClassTakenEarlyTest < ActiveSupport::TestCase
     assert_empty earnings
   end
 
+  { "at once" => false, "once the job has given the money to staff" => true }.each do |when_, job_ran|
+    test "given up in time and taken again #{when_}: it is paid for anew, and the first S$80 is staff's" do
+      taken
+      @place.update!(status: "cancelled", cancelled_at: Time.current)
+      jobs if job_ran
+      # As joining does (GroupClasses::Join).
+      @place.update!(status: "paying")
+      assert_equal "held", Payments::ClassHold.new(@place, now: Time.current).call.status
+      @place.update!(status: "confirmed")
+      jobs
+      assert_equal [ [ "held", nil ], [ "released", 8000 ] ], @place.card_payments.map { [ _1.status, _1.left_over_payment&.amount_cents ] }.sort_by(&:first)
+      finish
+      assert_equal [ [ "class_charge", 7612 ] ], earnings
+      assert_equal [ 8000, 8000 ], @bank.captured.map(&:last)
+      assert_empty CardRefund.all
+      assert_equal [ 8000 ], LeftOverPayment.open.pluck(:amount_cents)
+    end
+  end
+
+  test "given up late and taken again: the S$80 it was still to be paid from pays for the place" do
+    chloe_comes
+    taken
+    @place.update!(status: "cancelled", cancelled_at: Time.current, late_charge_cents: 5000)
+    @place.update!(status: "paying")
+    @place.update!(status: "confirmed")
+    finish
+    assert_equal [ [ "class_charge", 4720 ] ], earnings
+    assert_equal [ 8000, [ 3000 ] ], [ @bank.captured.sum(&:last), payment.card_refunds.pluck(:amount_cents) ]
+    assert_empty LeftOverPayment.all
+  end
+
+  test "the place becomes another payer's, whose card works: their own card is held at the first run, and the place stays" do
+    taken
+    give_card(users(:lisa))
+    @place.update!(payer: users(:lisa))
+    assert_equal "held", Payments::ClassHold.new(@place, now: Time.current).call.status
+    travel_to Payments::ClassHold.deadline(@class) + 1.minute
+    jobs
+    assert_equal [ "confirmed", 1 ], [ @place.reload.status, @bank.held.size ]
+    assert_equal [ [ sarah, 8000 ] ], LeftOverPayment.open.map { [ _1.card_payment.payer, _1.amount_cents ] }
+  end
+
   test "a class weather stopped before it began costs nothing: the money is on staff's list too" do
     taken
     @class.update!(weather_played_minutes: 0)

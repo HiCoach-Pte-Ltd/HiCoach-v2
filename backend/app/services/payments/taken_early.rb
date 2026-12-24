@@ -33,7 +33,8 @@ module Payments
   # go ahead nothing is decided: the money is staff's to settle (LeftOverPayment). So is that of a booking that asks for a class.
   module TakenEarly
     SOURCE = "taken_early".freeze
-    NOTHING_CHARGED = /Nothing (is|was) charged\./
+    # With what comes after it when Airwallex couldn't be reached to hold the payment (Payments::OutOfReach).
+    NOTHING_CHARGED = /Nothing (is|was) charged(, and nothing is wrong with [^.]+ card)?\./
 
     def self.for?(subject) = subject.is_a?(Lesson) && !subject.for_class?
 
@@ -116,6 +117,15 @@ module Payments
       end
     end
     private_class_method :to_staff
+
+    # A place that was given up is taken again: money taken for it before doesn't stand in the way of its new payment.
+    # free: giving it up cost nothing.
+    def self.taken_again(place, free:)
+      place.card_payments.open.find_each do |payment|
+        to_staff(payment) if free && payment.taken_early_at
+        payment.left_to_staff!(now: Time.current) if payment.left_over_payment
+      end
+    end
 
     # Whether a booked lesson still ahead costs the card more than was taken: it changed while the bank's screen was open.
     def self.short?(payment, lesson, now:)
@@ -354,6 +364,20 @@ module Payments
     # Whether the lesson's money had been taken and is credit now. The coach and staff read that beside the payment, so
     # what they read about the cancellation leaves out that nothing is charged.
     def self.came_back?(lesson) = payment(lesson)&.status == "credited"
+
+    # The credit that money taken early came back as, once another payment is the lesson's: charged after all
+    # (Disagreements::ChargeAfterAll) while that credit was in another lesson. No part of the lesson's own payment went back.
+    def self.earlier_credit(lesson)
+      lesson.card_payments.any? { _1.status == "charged" } ? lesson.credit_batches.select { _1.source == SOURCE } : []
+    end
+
+    # "S$80 taken before the lesson came back as 1 h of credit", beside the lesson's own payment; nil with none.
+    def self.earlier_line(lesson)
+      batches = earlier_credit(lesson)
+      return if batches.empty?
+
+      "#{Copy.money(batches.sum { _1.package_purchase.price_cents })} taken before the lesson came back as #{Copy.credits(batches.sum(&:minutes))}"
+    end
 
     # line in place of "Nothing is charged.", or after the words.
     def self.in_place(words, line) = words.sub(NOTHING_CHARGED, line).then { _1 == words ? "#{words} #{line}" : _1 }

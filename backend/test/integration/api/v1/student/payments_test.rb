@@ -593,29 +593,16 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
       get "/api/v1/student/home", headers: headers
       assert_not_includes response.body, place_path(place)
 
-      # A place that is still theirs and couldn't be paid from it.
+      # Taken again, it is paid for anew: her card is held, and the first S$70 stays with staff.
       place.update!(status: "confirmed", cancelled_reason: nil, cancelled_at: nil)
       ClassPaymentsJob.perform_now
       assert_empty Notification.where(user: lisa, kind: "class_needs_approval")
       travel_to Payments::ClassHold.deadline(group_class) + 1.minute
       ClassPaymentsJob.perform_now
-      assert_equal "cancelled", place.reload.status
+      assert_equal [ "confirmed", 1 ], [ place.reload.status, fake.held.size ]
       get place_path(place), headers: headers
-      assert_equal taken, body["nothing_line"]
-      lost = Notification.where(kind: "class_place_lost")
-      assert_equal 7000, lost.find_by!(user: lisa).data["taken_cents"]
-      assert_nil lost.find_by!(user: daniel.user).data["taken_cents"]
-      assert_empty fake.captured
-
-      LeftOverPayment.sole.update!(settled_at: Time.current)
-      get place_path(place), headers: headers
-      assert_equal "Chloe has no place in this class any more. There is nothing to approve for this class.", body["nothing_line"]
-
-      # Settled before the place is given up: the email still can't say that nothing was charged.
-      Notification.where(kind: "class_place_lost").delete_all
-      place.update!(status: "confirmed", cancelled_reason: nil, cancelled_at: nil)
-      ClassPaymentsJob.perform_now
-      assert_equal [ true, nil ], lost.find_by!(user: lisa).data.values_at("taken_settled", "taken_cents")
+      assert_equal "There is nothing to approve for this class.", body["nothing_line"]
+      assert_equal [ 7000 ], LeftOverPayment.open.pluck(:amount_cents)
     end
   end
 

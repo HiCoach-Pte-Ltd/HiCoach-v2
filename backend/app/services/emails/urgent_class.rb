@@ -73,25 +73,25 @@ module Emails
     end
 
     def place_lost
-      taken = @data["taken_cents"]
-      not_the_card = @data["out_of_reach"] || @data["not_approved"]
-      lines = [ "We couldn't hold the payment for #{whose} place in #{title} on #{day_time}, so the place is given up. Nothing was charged." ]
-      # Money was taken for it all the same, so why it wasn't held says nothing.
-      if taken || @data["taken_settled"]
-        not_the_card = false
-        lines = [ "We couldn't hold the payment for #{whose} place in #{title} on #{day_time}, so the place is given up." ]
-        lines[0] += " But #{Copy.money(taken)} was taken from your card for it. HiCoach is sorting it out." if taken
-      elsif @data["not_approved"]
-        lines = [ "You didn't approve the payment for #{whose} place in #{title} on #{day_time} in time, so it's given up. Nothing was charged." ]
-      elsif @data["out_of_reach"]
-        lines = [ "HiCoach couldn't reach the bank to hold the payment for #{whose} place in #{title} on #{day_time}, so it's given up. " \
-                  "Nothing was charged, and nothing is wrong with your card." ]
+      # Money was taken, or may have been: then it isn't said that nothing was charged (GroupClasses::PlaceLost).
+      taken = @data["checking"] || @data["taken_settled"]
+      not_the_card = @data["out_of_reach"] || @data["not_approved"] || taken
+      nothing = "Nothing was charged#{", and nothing is wrong with your card" if @data["out_of_reach"]}."
+      money = if @data["taken_cents"] then "But #{Copy.money(@data["taken_cents"])} was taken from your card for it. HiCoach is sorting it out."
+      elsif taken then (CardPayment::STILL_CHECKING if @data["checking"])
+      else nothing
       end
+      place = "the payment for #{whose} place in #{title} on #{day_time}"
+      why = if @data["not_approved"] then "You didn't approve #{place} in time, so it's given up."
+      elsif @data["out_of_reach"] then "HiCoach couldn't reach the bank to hold #{place}, so it's given up."
+      else "We couldn't hold #{place}, so the place is given up."
+      end
+      lines = [ [ why, money ].compact.join(" ") ]
       if @data["weekly_ended"]
         lines << "It was the third time#{" a payment couldn't be held" if not_the_card}, so the later weeks are given up too."
       end
       lines << "#{whose == "your" ? "You keep" : "#{Copy.first_name(@place.learner.name)} keeps"} the other weeks." if @data["keeps_other_weeks"]
-      lines << (not_the_card ? "You can join again if there is still space." : "Check your card, then join again if there is still space.") unless taken
+      lines << (not_the_card ? "You can join again if there is still space." : "Check your card, then join again if there is still space.")
       button, path = not_the_card ? [ "See the class", "g/#{@class.shared_code}" ] : [ "Check your card", "account/card?return_to=/g/#{@class.shared_code}" ]
       Message.new(subject: "#{whose.upcase_first} place in the class on #{day} is given up", lines: lines, button: button, url: WebAddress.url(path))
     end
