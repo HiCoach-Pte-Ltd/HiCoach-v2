@@ -30,7 +30,7 @@ const _notice =
 const _cardUrl = 'https://hicoach.app/account/card?return_to=/p/K7QM4-XP2RD';
 const _hint =
     "When your last hour is booked, we buy this package again, if Daniel's "
-    'price is the same or lower. If it has gone up, we ask you first. We tell you when '
+    'price is the same or lower. If it has gone up, or the credit then lasts shorter, we ask you first. We tell you when '
     'you have 1 hour left. You can turn this off '
     'in Your packages.';
 
@@ -163,10 +163,8 @@ void main() {
   testPhone("shows what Daniel sent, in the API's words", (t) async {
     await _open(t, _app());
     for (final text in [
-      '10 hours of tennis with Daniel Reyes',
-      'Daniel Reyes',
-      'Package',
       '10 hours of tennis',
+      'Daniel Reyes',
       r'S$955 · S$95.50 an hour',
       'Use it by',
       '11 Dec 2027',
@@ -175,7 +173,7 @@ void main() {
           "or booked by 11 Dec 2027 is lost, and it can't be refunded.",
       'Renew automatically',
       _hint,
-      r'S$955 is taken from your card now.',
+      r'S$955 is taken from your card now for 10 hours of tennis with Daniel.',
       'Paying with Visa ending 4242',
     ]) {
       expect(find.text(text), findsWidgets, reason: text);
@@ -550,7 +548,7 @@ void main() {
     const taken = r'S$915 is taken from your card now.';
     const renewal =
         "When your last hour is booked, we buy this package again, if Daniel's "
-        'price is the same or lower. If it has gone up, we ask you first. SUMMER comes off this purchase only, so a renewal costs '
+        'price is the same or lower. If it has gone up, or the credit then lasts shorter, we ask you first. SUMMER comes off this purchase only, so a renewal costs '
         r'the full price, S$955 today. We tell you when you have 1 hour left. '
         'You can turn this off in Your packages.';
     const lessonsOnly = 'SUMMER10 is for lessons, not packages.';
@@ -687,7 +685,12 @@ void main() {
         app.requestsTo('GET', _path).last.queryParameters,
         isNot(contains('promo_code')),
       );
-      expect(find.text(r'S$955 is taken from your card now.'), findsOneWidget);
+      expect(
+        find.text(
+          r'S$955 is taken from your card now for 10 hours of tennis with Daniel.',
+        ),
+        findsOneWidget,
+      );
       await _tap(t, _pay);
       expect(_sent(app), {'auto_renew': true, 'shown_cents': 95500});
     });
@@ -698,7 +701,12 @@ void main() {
       await typeCode(t, 'summer10');
       await pause(t);
       expect(find.text(lessonsOnly), findsOneWidget);
-      expect(find.text(r'S$955 is taken from your card now.'), findsOneWidget);
+      expect(
+        find.text(
+          r'S$955 is taken from your card now for 10 hours of tennis with Daniel.',
+        ),
+        findsOneWidget,
+      );
       expect(canPay(t, r'Pay S$955'), isTrue);
     });
 
@@ -782,7 +790,12 @@ void main() {
       await typeCode(t, 'summer');
       await pause(t);
       expect(find.text("Couldn't load the price."), findsOneWidget);
-      expect(find.text(r'S$955 is taken from your card now.'), findsNothing);
+      expect(
+        find.text(
+          r'S$955 is taken from your card now for 10 hours of tennis with Daniel.',
+        ),
+        findsNothing,
+      );
       expect(canPay(t, r'Pay S$955'), isFalse);
       fail = false;
       await _tap(t, find.widgetWithText(TextButton, 'Try again'));
@@ -922,11 +935,8 @@ void main() {
     final handle = t.ensureSemantics();
     await _open(t, _app());
     expect(
-      t.getSemantics(find.text('10 hours of tennis with Daniel Reyes')),
-      matchesSemantics(
-        label: '10 hours of tennis with Daniel Reyes',
-        isHeader: true,
-      ),
+      t.getSemantics(find.text('10 hours of tennis')),
+      matchesSemantics(label: '10 hours of tennis', isHeader: true),
     );
     // The words and the tick are one node.
     expect(

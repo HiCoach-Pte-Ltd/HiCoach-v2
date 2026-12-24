@@ -1040,6 +1040,7 @@ ol.web-lines { margin: 0; padding-left: var(--space-5); }
 }
 .web-book-verified[data-quiet] + .web-book-verified-line { display: none; }
 .web-book-tags { margin-top: var(--space-2); }
+.web-about-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* The showcase video: a button until it is pressed, then the player at the video's own shape (--ratio, set
    from the file once it is read; 16:9 until then), as wide as the box allows and no taller than most of the
