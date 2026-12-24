@@ -115,15 +115,18 @@ class ClassPaymentsJob < ApplicationJob
     end
   end
 
-  # Told once for each payment that needs them, also by two runs at once (as CardHoldsJob#ask_to_approve).
+  # Told once for each payment that needs them, also by two runs at once (as CardHoldsJob#ask_to_approve), and again when
+  # they get longer, because staff had stopped the cards as their time ended (PlaceHold.approve_by).
   def ask_to_approve(place, payment)
     place.with_lock("FOR NO KEY UPDATE") do
-      next if Notification.where(user: place.payer, kind: "class_needs_approval").exists?([ "data->>'payment_id' = ?", payment.first_asked_id ])
+      by = Payments::ClassHold.approve_by(place.group_class, payment).in_time_zone.iso8601
+      next if Notification.where(user: place.payer, kind: "class_needs_approval")
+                          .exists?([ "data->>'payment_id' = ? AND data->>'approve_by' = ?", payment.first_asked_id, by ])
 
       Notify.record(user: place.payer, kind: "class_needs_approval",
                     data: GroupClasses.place_data(place).merge(
                       payment_id: payment.first_asked_id, amount_cents: payment.amount_cents, coach_name: place.group_class.coach_profile.user.name,
-                      approve_by: Payments::ClassHold.approve_by(place.group_class, payment).in_time_zone.iso8601
+                      approve_by: by
                     ))
     end
   end
