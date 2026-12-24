@@ -9,7 +9,6 @@ require "net/smtp"
 # (Emails::Cancelled), and to the coach for one HiCoach cancelled over its payment, likewise,
 # and to the student for one that gets another place or time (Emails::Moved),
 # and what became of a request or a lesson the coach booked (Emails::Answered),
-# and to whoever accepts a lesson link (Emails::LinkAccepted),
 # and to both addresses of an account that opens with another email now (Admin::OldAccounts),
 # and to a coach whose bank account was replaced (Coach::SaveBankAccount); nothing else is emailed. Staff get two kinds: somebody was reported
 # (ReportAlert), and work waits for them in the panel (StaffWork).

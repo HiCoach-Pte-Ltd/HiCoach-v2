@@ -22,8 +22,7 @@ module LessonLinks
   # - The page and the app send back what they said the card pays (shown_cents). When that has changed since, because
   #   the student's credit was used or ran out, or another place was picked, nothing is held or confirmed
   #   (link_price_changed) and the page shows it as it is now.
-  # - The student joins the coach's students; the coach is told (link_confirmed). Whoever accepted
-  #   is emailed the lesson (Emails::LinkAccepted).
+  # - The student joins the coach's students; the coach is told (link_confirmed).
   class Confirm
     NAME_MAX = 80
 
@@ -167,7 +166,6 @@ module LessonLinks
         # Money the card paid already (TakenEarly) pays for the lesson whatever credit it takes.
         refuse_other_price(Lessons::Payment.new(lesson, now: @now).card_cents) unless Payments::TakenEarly.waiting(lesson)
         tell_coach(lesson)
-        Emails::LinkAccepted.send_for(@link, @user)
         Chat::Live.card(@link)
         Result.new(status: :confirmed, skipped_dates: skipped, ending: ending)
       end

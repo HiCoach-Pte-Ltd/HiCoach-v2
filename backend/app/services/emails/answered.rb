@@ -1,6 +1,6 @@
 module Emails
   # What became of something a student asked a coach for, emailed by the rule of Emails::Cancelled when no notice
-  # reached their phone (question Q27, waits for Joshua): someone who only uses hicoach.app otherwise doesn't know
+  # reached their phone (question Q27): someone who only uses hicoach.app otherwise doesn't know
   # whether to turn up. One email for each request; a weekly lesson is one request. To whoever the notice is for:
   # the one who pays, and the other parent when they asked.
   #
@@ -18,7 +18,7 @@ module Emails
     TIMES_NOW = %w[booking_accepted lesson_booked_by_coach].freeze
 
     # Not the coach's own notice (a student answered their request), nor one about a lesson nobody asked for: the
-    # coach sent it as a link, and accepting that is emailed by itself (LinkAccepted). A lesson the coach booked as
+    # coach sent it as a link, whose page says it is booked when the student accepts. A lesson the coach booked as
     # confirmed is told by lesson_booked_by_coach alone, a weekly one too.
     def self.wanted?(notification)
       lesson, series = notification.lesson, notification.recurring_series
