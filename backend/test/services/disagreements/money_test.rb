@@ -864,6 +864,23 @@ module Disagreements
       end
     end
 
+    test "charged after all, when another lesson took half of that credit before its last day: the other half pays, and the card the rest" do
+      with_payments do |fake|
+        batch = give_credit(sarah, 60, expires_on: Date.new(2026, 12, 16))
+        miss_with_credit
+        other = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-20 13:00"), ends_at: t("2026-12-20 13:30")).reload
+        assert_equal [ 30, 30 ], [ other.reserved_credit_minutes, batch.reload.left_minutes ]
+        assert_equal "Charge it after all: S$80, from Sarah's credit first, then the card", choices["charged"]
+        travel_to t("2026-12-17 10:00")
+        sarah.update!(switched_off_at: Time.current)
+        assert_equal 4000, Disagreements::ChargeAfterAll.new(Lesson.find(lesson.id), now: Time.current).not_charged_cents
+        sarah.update!(switched_off_at: nil)
+        decide("charged", at: "2026-12-17 10:00")
+        CardChargesJob.perform_now
+        assert_equal [ 30, [ "used" ], [ 4000 ] ], [ lesson.reload.reserved_credit_minutes, lesson.credit_uses.map(&:status), fake.captured.map(&:last) ]
+      end
+    end
+
     test "with a code for the whole price there is nothing to pay, and everyone reads that" do
       with_payments do |fake|
         miss
