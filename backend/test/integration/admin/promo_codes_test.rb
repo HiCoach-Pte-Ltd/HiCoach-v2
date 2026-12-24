@@ -35,6 +35,13 @@ class AdminPromoCodesTest < ActionDispatch::IntegrationTest
     get "/admin/promo_codes"
     assert_select "tr", text: /SUMMER10.*S\$19\.28/m
 
+    # Its last day still has "Stop"; the day after there is nothing to stop.
+    travel_to(t("2027-01-31 23:00")) { get "/admin/promo_codes" }
+    assert_select "tr button", "Stop"
+    travel_to(t("2027-02-01 00:30")) { get "/admin/promo_codes" }
+    assert_select "tr", text: /SUMMER10.*Ended/m
+    assert_select "tr button", count: 0
+
     delete "/admin/promo_codes/#{code.id}"
     assert_equal "SUMMER10 is stopped.", flash[:notice]
     get "/admin/promo_codes"

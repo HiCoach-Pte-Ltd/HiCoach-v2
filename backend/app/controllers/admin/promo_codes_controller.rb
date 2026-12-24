@@ -3,7 +3,7 @@ module Admin
   # approve payouts make and stop them; everyone on staff can read the list. A coach's own codes are the
   # coach's, in the app.
   class PromoCodesController < BaseController
-    helper_method :limits, :state
+    helper_method :limits, :state, :over?
 
     # GET /promo_codes
     def index
@@ -41,10 +41,13 @@ module Admin
 
     def state(code)
       return "Stopped #{sg_day(code.stopped_at)}" if code.stopped?
-      return "Ended" if code.ends_on && code.ends_on < @today
+      return "Ended" if over?(code)
 
       "Can be used"
     end
+
+    # Stopped, or past its last day: nobody can type it, so there is nothing to stop.
+    def over?(code) = code.stopped? || (code.ends_on.present? && code.ends_on < @today)
 
     # What the code is limited to, a line for each limit; none is "Every coach, sport, day and time".
     def limits(code)
