@@ -96,7 +96,9 @@ module Push
     end
 
     # as_sent: false gives them as they would be written now, for a page that says how things stand (Student::Home).
-    def message(as_sent: true)
+    # hours: true names the hour of each lesson a holiday gave back, for the email.
+    def message(as_sent: true, hours: false)
+      @hours = hours
       words = URGENT.include?(@kind) && !coach? ? email : send(@kind)
       return unless words
 

@@ -90,9 +90,16 @@ module Push
       # "Back on Thu 24 Dec. Cancelled Thu 31 Dec." for someone's own lessons. With a child's among them, whose each is:
       # "Chloe's lesson on Thu 24 Dec is back on. Max's lessons on Thu 31 Dec and Fri 1 Jan are cancelled."
       def holiday_dates_line(cancelled: "cancelled_dates")
-        return Coach::HolidayLines.changed(back: dates("back_dates"), cancelled: dates(cancelled)) unless holiday_children?
+        lessons = @hours ? Lesson.where(id: Array(@data["back_lessons"])).includes(:learner).order(:starts_at).to_a : []
+        told = lessons.map { [ _1.learner.name, _1.starts_at.in_time_zone.to_date.iso8601 ] }
+        back = lessons.select { _1.status == "confirmed" }
+                      .map { "#{named(_1.learner.name).upcase_first} lesson on #{Copy.day_time(_1.starts_at)} is back on." }
+        unless holiday_children?
+          return [ *back, Coach::HolidayLines.changed(back: dates("back_dates") - told.map { |_, day| Date.iso8601(day) }, cancelled: dates(cancelled)) ].compact_blank.join(" ")
+        end
 
-        @data["learners"].flat_map { [ lessons_line(_1, "back", "back on"), lessons_line(_1, "cancelled", "cancelled") ] }.compact.join(" ")
+        days = @data["learners"].map { |learner| learner.merge("back" => Array(learner["back"]).reject { |day| told.include?([ learner["name"], day ]) }) }
+        [ *back, *days.flat_map { [ lessons_line(_1, "back", "back on"), lessons_line(_1, "cancelled", "cancelled") ] } ].compact.join(" ")
       end
 
       def lessons_line(learner, key, now)
