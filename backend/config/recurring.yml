@@ -120,6 +120,9 @@ development:
   clear_ended_sign_ins:
     command: "AllowlistedJwt.sweep"
     schedule: "11 3 * * * Asia/Singapore"
+  tell_quiet_iphones:
+    command: "PhoneCalendars.tell_quiet"
+    schedule: "23 10 * * * Asia/Singapore"
   clear_old_records:
     class: ClearOldRecordsJob
     queue: default
@@ -232,6 +235,9 @@ production:
   clear_ended_sign_ins:
     command: "AllowlistedJwt.sweep"
     schedule: "11 3 * * * Asia/Singapore"
+  tell_quiet_iphones:
+    command: "PhoneCalendars.tell_quiet"
+    schedule: "23 10 * * * Asia/Singapore"
   clear_old_records:
     class: ClearOldRecordsJob
     queue: default
