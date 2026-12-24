@@ -1,6 +1,6 @@
 module Coach
   # The Students tab (docs/superpowers/specs/2026-12-09-students-tab-design.md): one row for each
-  # learner the coach has, with the lessons taught, what the coach earned from them after HiCoach's
+  # learner the coach has, with the lessons taught (a group class counts as one, StudentClasses), what the coach earned from them after HiCoach's
   # fee, the last lesson, the next one, and the credit left to book with. Every figure is worked out here; the app
   # only shows it.
   class StudentsOverview
@@ -13,7 +13,7 @@ module Coach
       pairs = read(@coach.coach_students)
       rows = pairs.map { |learner_id, learner_pairs| row(learner_id, learner_pairs) }
       { count_line: rows.one? ? "1 student" : "#{rows.size} students",
-        packages_on_offer: @coach.packages.where(status: "active").exists?,
+        invited_line: invited_line, packages_on_offer: @coach.packages.where(status: "active").exists?,
         students: rows.sort_by { order(_1) }.map { _1.except(:joined_on) } }
     end
 
@@ -27,6 +27,19 @@ module Coach
     end
 
     private
+
+    NAMES_SHOWN = 3
+    private_constant :NAMES_SHOWN
+
+    # "Mr Ong, Aaron Lee, Mrs Goh and 2 more", under "Invited, not joined yet" in the app: those the coach sent their booking page
+    # (InviteList). An invitation goes when that person joins. nil for none.
+    def invited_line
+      names = @coach.invited_students.current(@now).where.not(sent_at: nil).order(:created_at, :id).pluck(:name)
+      return if names.empty?
+
+      names = [ *names.first(NAMES_SHOWN), "#{names.size - NAMES_SHOWN} more" ] if names.size > NAMES_SHOWN
+      names.to_sentence(last_word_connector: " and ")
+    end
 
     # The coach's students in scope, by learner, with everything their rows need read once.
     def read(coach_students)
@@ -54,7 +67,7 @@ module Coach
       count = taught&.first.to_i
       earned = @earned.fetch(learner_id, 0)
       { learner_id: learner_id, payer_id: payer.id, name: learner.name, learner_age: Copy.learner_age(learner, @now),
-        payer_line: payer_line(learner, payers), payer_first_name: Copy.first_name(payer.name),
+        payer_line: payer_line(learner, still_here ? payers & still_here.map(&:payer) : payers), payer_first_name: Copy.first_name(payer.name),
         lessons_taught: count, earned_cents: earned, earned: (Copy.money(earned) if earned.positive?),
         last_lesson_on: taught&.last&.in_time_zone&.to_date&.iso8601, last_lesson: (day(taught.last) if count.positive?),
         next_lesson: @next[learner_id]&.then { Copy.day_time(_1.in_time_zone) },
@@ -77,11 +90,13 @@ module Coach
       Identity::Access.closed?(person) ? "#{name} is no longer on HiCoach." : "#{name}'s account is switched off."
     end
 
-    # { learner id => [completed lessons, latest completed start] }
+    # { learner id => [completed lessons and classes, latest start of them] }
     def taught_by_learner(learner_ids)
-      Lesson.where(coach_profile: @coach, learner_id: learner_ids, status: "completed")
-            .group(:learner_id).pluck(:learner_id, Arel.sql("COUNT(*)"), Arel.sql("MAX(starts_at)"))
-            .to_h { |id, count, latest| [ id, [ count, latest ] ] }
+      lessons = Lesson.where(coach_profile: @coach, learner_id: learner_ids, status: "completed")
+                      .group(:learner_id).pluck(:learner_id, Arel.sql("COUNT(*)"), Arel.sql("MAX(starts_at)"))
+      classes = StudentClasses.taught(@coach, learner_ids, @now)
+                              .group(:learner_id).pluck(:learner_id, Arel.sql("COUNT(*)"), Arel.sql("MAX(group_classes.starts_at)"))
+      (lessons + classes).group_by(&:first).transform_values { |rows| [ rows.sum { _1[1] }, rows.map(&:last).max ] }
     end
 
     # { learner id => the payer of their latest lesson with the coach, whatever became of it }
@@ -90,10 +105,13 @@ module Coach
             .order(:starts_at, :created_at).pluck(:learner_id, :payer_id).to_h
     end
 
-    # { learner id => the start of their earliest lesson still to come, waiting or confirmed }
+    # { learner id => the start of their earliest lesson still to come, waiting or confirmed, or group class }
     def next_by_learner(learner_ids)
-      Lesson.where(coach_profile: @coach, learner_id: learner_ids, status: Lesson::OPEN_STATUSES)
-            .where("starts_at > ?", @now).group(:learner_id).minimum(:starts_at)
+      lessons = Lesson.where(coach_profile: @coach, learner_id: learner_ids, status: Lesson::OPEN_STATUSES)
+                      .where("starts_at > ?", @now).group(:learner_id).minimum(:starts_at)
+      classes = StudentClasses.ahead(@coach, learner_ids, @now).where("group_classes.starts_at > ?", @now)
+                              .group(:learner_id).minimum("group_classes.starts_at")
+      lessons.merge(classes) { |_id, lesson, group_class| [ lesson, group_class ].min }
     end
 
     # { [payer id, sport id] => their batches with something left, as Credits.open_batches }, read once.

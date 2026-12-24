@@ -96,11 +96,7 @@ module Push
       def class_too_few
         return unless group_class
 
-        minimum = @data.fetch("min_students")
-        fewer = "fewer than #{minimum == 1 ? '1 student' : "#{minimum} students"}"
-        why = if @data["check"] == "window" then "#{fewer} were in it when your cancellation window closed"
-        else "#{fewer} had joined by #{GroupClasses::Details::MINIMUM_CHECK} the night before"
-        end
+        why = GroupClasses::Details.too_few(@data.fetch("min_students"), window: @data["check"] == "window")
         [ "Class cancelled", "#{class_title} on #{Copy.day_time(class_starts)} is cancelled: #{why}. Nobody was charged.",
           "/classes/#{group_class.id}" ]
       end
@@ -159,6 +155,17 @@ module Push
           "on its own. We hold #{Copy.money(@data.fetch('amount_cents'))} on your card #{held}. When the class ends you pay the price for the " \
           "number of students in it, and the rest goes back to your card.",
           "/my/classes/#{@data.fetch('group_class_id')}" ]
+      end
+
+      # "S$36 of what you paid for Chloe's place in Saturday beginners in December couldn't be sent back to your card.", in
+      # the class page's words (ClassMonth#back_words). It opens the last class of the month whose money came back.
+      def month_not_sent(refund)
+        month = refund.class_month
+        cents = Copy.money(refund.amount_cents)
+        paid = refund.amount_cents < month.amount_cents ? "#{cents} of what you paid" : "The #{cents} you paid"
+        back = month.shares.where(status: "back").includes(:group_class).map(&:group_class).max_by(&:starts_at)
+        [ "#{paid} for #{named(month.learner.name)} place in #{month.group_class_series.shown_title} in #{month.name} #{month.back_words}.",
+          back ? "/my/classes/#{back.id}" : "/my/home" ]
       end
 
       def class_wait_ended

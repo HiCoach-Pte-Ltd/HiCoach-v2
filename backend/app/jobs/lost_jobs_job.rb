@@ -1,4 +1,4 @@
-# Every ten minutes: jobs that a machine dying cut short are run once more (LostJobs).
+# Every ten minutes: jobs lost to a machine dying or to a release are run once more (LostJobs).
 class LostJobsJob < ApplicationJob
   queue_as :default
 

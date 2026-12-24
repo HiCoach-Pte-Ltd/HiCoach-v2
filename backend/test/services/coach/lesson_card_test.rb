@@ -7,6 +7,15 @@ class Coach::LessonCardTest < ActiveSupport::TestCase
     assert_equal "cancelled", card[:status]
   end
 
+  test "a request or a link nobody answered in time has expired, and no other cancelled lesson has" do
+    expired = %w[no_answer_from_coach no_answer_from_student another_booking_accepted coach].map do |reason|
+      cancellations(:james_wong_late).update!(reason: reason)
+      Coach::LessonCard.call(lessons(:james_wong_cancelled).reload)[:expired]
+    end
+    assert_equal [ true, true, false, false ], expired
+    assert_not Coach::LessonCard.call(lessons(:marcus_today))[:expired]
+  end
+
   test "a weather cancellation inside the window is charged, but is not a late cancellation" do
     cancellations(:james_wong_late).update!(reason: "weather")
     assert_not Coach::LessonCard.call(lessons(:james_wong_cancelled))[:late_cancellation]
@@ -69,5 +78,11 @@ class Coach::LessonCardTest < ActiveSupport::TestCase
     assert_equal [ nil, nil ], cards(:chloe_dec_19, at: t("2026-12-19 13:00")).first.values_at(:private_note, :private_note_from)
     list = %i[chloe_dec_19 chloe_jan_2 priya_next_sunday alex_next_sunday].map { lessons(_1) }
     assert_queries_count(1) { Coach::PreviousNotes.private_for(list, now: now) }
+  end
+
+  test "in a list, one student's private note is never on another student's lesson" do
+    chloe, priya = cards(:chloe_dec_19, :priya_next_sunday)
+    assert_equal "Unit #12-04, tell the guard it's the tennis coach", chloe[:private_note]
+    assert_nil priya[:private_note]
   end
 end

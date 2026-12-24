@@ -32,7 +32,7 @@ module Admin
       @example_cents = EXAMPLE_CENTS
       @example_package = EXAMPLE_PACKAGE
     rescue Refused => e
-      redirect_to admin_fees_path(typed.compact), alert: e.message
+      redirect_to admin_fees_path(typed.compact), **refusal(e)
     end
 
     # POST /fees
@@ -40,7 +40,7 @@ module Admin
       fee = ::Fees::Change.enter!(staff: current_staff, **typed)
       redirect_to admin_fees_path, notice: "Saved. The fee changes on #{sg_day(fee.starts_at)}. Every coach is being told now."
     rescue Refused => e
-      redirect_to admin_fees_path(typed.compact), alert: e.message
+      redirect_to admin_fees_path(typed.compact), **refusal(e)
     end
 
     # DELETE /fees/:id: calls off a change that hasn't started. Its row stays in the list.
@@ -48,7 +48,7 @@ module Admin
       fee = ::Fees::Change.cancel!(Fee.find(params[:id]), staff: current_staff)
       redirect_to admin_fees_path, notice: "The change for #{sg_day(fee.starts_at)} is cancelled. Every coach is being told now."
     rescue Refused => e
-      redirect_to admin_fees_path, alert: e.message
+      redirect_to admin_fees_path, **refusal(e)
     end
 
     private

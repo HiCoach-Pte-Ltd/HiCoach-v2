@@ -43,6 +43,14 @@ class StudentLessonLinksApiTest < ActionDispatch::IntegrationTest
     assert_equal "https://hicoach.app/chat/daniel-reyes", body["chat_url"]
   end
 
+  test "it says when Chloe has a lesson with another coach then" do
+    GuardianLink.create!(parent: users(:lisa), learner: learners(:chloe))
+    create_confirmed(learner: :chloe, coach_profile: coach_profiles(:mei), payer: users(:lisa), starts_at: t("2026-12-16 08:30"), ends_at: t("2026-12-16 09:30"))
+    get path, headers: auth(:lisa)
+    assert_equal [ "Chloe also has a lesson with Mei on Wed 16 Dec, 8:30 am.", "Others can still book this time until you accept." ],
+                 response.parsed_body["lines"]
+  end
+
   test "the code reads in lower case without the hyphen; an unknown one is not found; signed out is refused" do
     get "/api/v1/student/lesson_links/#{@link.code.downcase}", headers: auth(:lisa)
     assert_response :ok

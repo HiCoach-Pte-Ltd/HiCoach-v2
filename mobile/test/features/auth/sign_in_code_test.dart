@@ -7,6 +7,7 @@ import 'package:hi_coach/core/auth/session_controller.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_api.dart';
+import '../../support/page_band.dart';
 
 const _google = '/api/v1/sessions/google';
 const _apple = '/api/v1/sessions/apple';
@@ -79,7 +80,7 @@ void main() {
     expect(
       find.text(
         'Your Google account is linked to a HiCoach account under another '
-        'email address. A code is on its way to t•••@o•••.example. The code '
+        'email address. HiCoach emails a code to t•••@o•••.example. Each code '
         'lasts 15 minutes.',
       ),
       findsOneWidget,
@@ -88,7 +89,7 @@ void main() {
       find.text(
         'You do this once. After that, Google signs you in straight away. '
         "Can't open that inbox? Go back and sign in with your email and "
-        'password.',
+        'password, or write to hello@hicoach.app.',
       ),
       findsOneWidget,
     );
@@ -101,7 +102,13 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Code from the email'), findsOneWidget);
-    expect(find.text('8 digits.'), findsOneWidget);
+    expect(
+      find.text(
+        '8 digits. The email can take a few minutes. Look in your spam folder '
+        'too.',
+      ),
+      findsOneWidget,
+    );
     expect(_signIn(t).onPressed, isNull, reason: 'no code yet');
     expect(await app.tokens.read(), isNull);
     expect(app.container.read(sessionControllerProvider), isA<SignedOut>());
@@ -156,27 +163,33 @@ void main() {
     });
   }
 
-  _onIos('a lost connection says so, and other errors say to try again', (
-    t,
-  ) async {
-    final answers = [offline, (RequestOptions _) => errorReply(500, 'boom')];
-    final app = TestApp(reply: _api(finish: (o) => answers.removeAt(0)(o)));
-    await _open(t, app);
-    await _type(t, '12345678');
-    await t.tap(find.text('Sign in'));
-    await t.pumpAndSettle();
-    expect(
-      find.text(
-        'Could not reach HiCoach. Check your connection and try again.',
-      ),
-      findsOneWidget,
-    );
+  _onIos(
+    'a lost connection says so, and a refusal the app doesn\'t know is said in the server\'s words',
+    (t) async {
+      final answers = [
+        offline,
+        (RequestOptions _) => errorReply(429, 'new_code'),
+      ];
+      final app = TestApp(reply: _api(finish: (o) => answers.removeAt(0)(o)));
+      await _open(t, app);
+      await _type(t, '12345678');
+      await t.tap(find.text('Sign in'));
+      await t.pumpAndSettle();
+      expect(
+        find.text(
+          'Could not reach HiCoach. Check your connection and try again.',
+        ),
+        findsOneWidget,
+      );
 
-    await t.tap(find.text('Sign in'));
-    await t.pumpAndSettle();
-    expect(find.text('Something went wrong. Try again.'), findsOneWidget);
-    expect(find.text('Enter your code'), findsOneWidget);
-  });
+      await t.ensureVisible(find.text('Sign in'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Sign in'));
+      await t.pumpAndSettle();
+      expect(find.text('test message for new_code'), findsOneWidget);
+      expect(find.text('Enter your code', skipOffstage: false), findsOneWidget);
+    },
+  );
 
   _onIos('Sign in waits while the code is sent, and a second tap sends '
       'nothing', (t) async {
@@ -205,6 +218,8 @@ void main() {
     final app = TestApp(reply: _api());
     await _open(t, app);
     await _type(t, '123');
+    await t.ensureVisible(find.text('Send a new code'));
+    await t.pumpAndSettle();
     await t.tap(find.text('Send a new code'));
     await t.pumpAndSettle();
 
@@ -249,7 +264,8 @@ void main() {
   _onIos('back returns to Sign in', (t) async {
     final app = TestApp(reply: _api());
     await _open(t, app);
-    await t.tap(find.byType(BackButton));
+    expectPageBand('Enter your code');
+    await t.tap(find.byTooltip('Back'));
     await t.pumpAndSettle();
 
     expect(find.text('Continue with Google'), findsOneWidget);
@@ -272,7 +288,7 @@ void main() {
           : api(o),
     );
     await _open(t, app);
-    await t.tap(find.byType(BackButton));
+    await t.tap(find.byTooltip('Back'));
     await t.pumpAndSettle();
     await t.tap(find.text('Continue with Google'));
     await t.pumpAndSettle();

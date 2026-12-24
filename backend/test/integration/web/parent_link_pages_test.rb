@@ -123,8 +123,19 @@ class WebParentLinkPagesTest < ActionDispatch::IntegrationTest
       get CHILDREN
     end
     assert_select "div[popover] h2", "Remove Tom Lee as a parent?"
-    assert_select "div[popover] p", "Tom Lee can no longer book for Chloe or see the lessons others book for Chloe."
-    assert_select "div[popover] p", "Lessons Tom booked stay with Tom, who still sees them and pays for them. Tom is told."
+    assert_select "div[popover] p", "Tom Lee can no longer book for Chloe or see the lessons and classes others book for Chloe."
+    assert_select "div[popover] p", "Lessons and class places Tom booked stay with Tom, who still sees them and pays for them. Tom is told."
+  end
+
+  test "a removed parent who paid for a lesson keeps the child on the list, with the reason and no form to change them" do
+    GuardianLink.find_or_create_by!(parent: lisa, learner: chloe)
+    lessons(:chloe_jan_2).update_columns(payer_id: tom.id)
+    at_sample_time do
+      sign_in(tom, CHILDREN)
+      get CHILDREN
+    end
+    assert_select "#row-#{chloe.id} .web-hint", /You're no longer Chloe's parent on HiCoach/
+    assert_select "#row-#{chloe.id} form", 0
   end
 
   test "the link's page has no way back when signed out, and goes back Home when signed in" do
@@ -157,6 +168,7 @@ class WebParentLinkPagesTest < ActionDispatch::IntegrationTest
       sign_in(users(:marcus), page)
       get page
       assert_includes response.body, "This link has already been used. Ask Lisa for a new one."
+      assert_select "main a.web-button[href='/home']", "Your lessons"
       assert_no_difference("GuardianLink.count") { post "#{page}/join" }
       assert_redirected_to page
     end

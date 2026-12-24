@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
 import '../../core/api/api_error.dart';
+import '../../core/app_in_view.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/models/json_fields.dart';
 import '../../core/offline/last_loaded.dart';
@@ -33,7 +34,10 @@ final scheduleProvider = FutureProvider.autoDispose<ScheduleData>((ref) async {
   );
   final data = ScheduleData.fromJson(json);
   if (ref.mounted && ref.read(scheduleOfflineSinceProvider) != null) {
-    final again = Timer(const Duration(minutes: 2), ref.invalidateSelf);
+    // Coming back from the background reads Schedule by itself.
+    final again = Timer(const Duration(minutes: 2), () {
+      if (appInView) ref.invalidateSelf();
+    });
     ref.onDispose(again.cancel);
     return data;
   }
@@ -48,6 +52,27 @@ final requestsProvider =
     AsyncNotifierProvider.autoDispose<ScheduleController, List<CoachRequest>>(
       ScheduleController.new,
     );
+
+/// Waits until the open screens have read [lessonId] again after an answer, so
+/// "Lesson moved." isn't said over the old time. 5 seconds at most: a read that
+/// is slow or fails must not keep what happened from the coach.
+Future<void> lessonReadAgain(
+  ProviderContainer container,
+  String lessonId,
+) async {
+  final page = lessonDetailsProvider(lessonId);
+  try {
+    await Future.wait<Object?>([
+      if (container.read(scheduleProvider.exists))
+        container.read(scheduleProvider.future),
+      if (container.read(homeControllerProvider.exists))
+        container.read(homeControllerProvider.future),
+      if (container.read(page.exists)) container.read(page.future),
+    ]).timeout(const Duration(seconds: 5));
+  } on Object {
+    // The screen says itself that it couldn't be read.
+  }
+}
 
 /// How an accept or decline ended: [message] is what to tell the coach. On a
 /// failure ([ok] false) it is the API's own message, and the list was read
@@ -82,8 +107,14 @@ class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
     final mark = json.containsKey('news_mark')
         ? jsonOptString(json, 'news_mark')
         : null;
+    final messages = json.containsKey('unread_messages')
+        ? jsonInt(json, 'unread_messages')
+        : null;
     final rain = RainNotice.listFromJson(json);
     if (ref.mounted) {
+      if (messages != null) {
+        ref.read(unreadMessagesProvider.notifier).set(messages);
+      }
       ref.read(requestsSnoozeProvider.notifier).set(snoozed);
       ref.read(rainNoticesProvider.notifier).set(rain);
       ref.read(newsProvider.notifier).came(mark);
@@ -149,9 +180,7 @@ class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
       return AnswerResult.failed(e.message);
     } on FormatException {
       if (ref.mounted) ref.invalidateSelf();
-      return const AnswerResult.failed(
-        'The server sent something the app does not understand.',
-      );
+      return const AnswerResult.failed(unreadableAnswer);
     }
   }
 
@@ -188,9 +217,7 @@ class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
       return AnswerResult.failed(e.message);
     } on FormatException {
       if (ref.mounted) ref.invalidateSelf();
-      return const AnswerResult.failed(
-        'The server sent something the app does not understand.',
-      );
+      return const AnswerResult.failed(unreadableAnswer);
     }
   }
 

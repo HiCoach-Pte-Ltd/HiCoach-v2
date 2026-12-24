@@ -8,6 +8,7 @@ import 'package:hi_coach/app/theme/hicoach_theme.dart';
 import 'package:hi_coach/core/format/sg_format.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/core/widgets/ink_band.dart';
+import 'package:hi_coach/core/widgets/last_updated_strip.dart';
 import 'package:hi_coach/core/widgets/status_chip.dart';
 import 'package:hi_coach/features/student_side/agenda_card.dart';
 import 'package:hi_coach/features/student_side/student_models.dart';
@@ -272,15 +273,12 @@ void main() {
         find.text("Couldn't refresh this page. Try again in a minute."),
         findsOneWidget,
       );
+      // With no signal the strip says how old it is.
       down = true;
       await t.fling(find.text('Next lesson'), const Offset(0, 500), 1500);
       await t.pumpAndSettle();
-      expect(
-        find.text(
-          "Couldn't refresh this page. Check your connection and try again.",
-        ),
-        findsOneWidget,
-      );
+      expect(find.text('Daniel Reyes'), findsOneWidget);
+      expect(find.byType(LastUpdatedStrip), findsOneWidget);
     });
 
     testPhone('keeps the clock readable once the dark band has scrolled away', (
@@ -737,6 +735,26 @@ void main() {
         findsOneWidget,
       );
       expect(find.textContaining('hicoach.app'), findsNothing);
+    });
+
+    testPhone('a lesson still owed for has the button to "Your card"', (
+      t,
+    ) async {
+      final app = _app(
+        reply: _only('$_lessonsPath/owed', {
+          ..._example('lesson'),
+          'alerts': ["This lesson isn't paid yet: your card was declined."],
+          'approve': {
+            'label': "See what's owed",
+            'api_path': '/api/v1/student/card',
+          },
+        }),
+      );
+      await app.pump(t);
+      await _open(t, app, Routes.studentLesson('owed'));
+      await t.tap(find.text("See what's owed"));
+      await t.pumpAndSettle();
+      expect(_path(app), Routes.studentCard);
     });
 
     testPhone("beside the coach's request, the payment's button is on Paper: "

@@ -3,6 +3,8 @@ module Api
     module Coach
       # Base for the coach endpoints: coach role required, and a coach login with no profile yet gets 404.
       class CoachController < BaseController
+        include SentAgainOnce
+
         # Starts of uploads, messages to students and reports of a chat: as many a minute from one login as a student's.
         def self.limit_sends(only:)
           rate_limit to: ::Web::BaseController::REQUESTS_A_MINUTE, within: 1.minute, by: -> { current_user.id },
@@ -25,6 +27,8 @@ module Api
             requests_waiting: ::Coach::Requests.waiting_count(coach_profile), declined_names: declined_names, **extra
           )
         end
+
+        def sent_again = @sent_again ||= ::Coach::SentAgain.new(coach_profile)
 
         def require_coach_profile!
           @coach_profile = current_user.coach_profile

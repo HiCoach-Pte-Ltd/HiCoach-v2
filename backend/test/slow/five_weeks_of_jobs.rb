@@ -12,7 +12,8 @@ require "support/books"
 #   STEP=15 bin/rails test test/slow/five_weeks_of_jobs.rb    # the clock moves 15 minutes at a time, not 30
 #   TELL=1 bin/rails test test/slow/five_weeks_of_jobs.rb     # prints what each person is told
 #
-# The jobs that run at 3 am run once a day; the others run at every step. A job added to config/recurring.yml runs
+# The two tasks that need the job runner's own tables, which the test database doesn't have, are left out
+# (LostJobsTest has the second). The jobs that run at 3 am run once a day; the others run at every step. A job added to config/recurring.yml runs
 # here too. With STEP=1 the clock stops at every minute and each job runs at its own, as the real clock has it
 # (about an hour).
 class FiveWeeksOfJobs < ActiveSupport::TestCase
@@ -75,7 +76,7 @@ class FiveWeeksOfJobs < ActiveSupport::TestCase
   # --- the clock ---------------------------------------------------------------------------------
 
   def tasks
-    @tasks ||= YAML.load_file(Rails.root.join("config/recurring.yml")).fetch("production").except("clear_solid_queue_finished_jobs").values
+    @tasks ||= YAML.load_file(Rails.root.join("config/recurring.yml")).fetch("production").except("clear_solid_queue_finished_jobs", "lost_jobs").values
   end
 
   def run_jobs(clock)
@@ -206,7 +207,8 @@ class FiveWeeksOfJobs < ActiveSupport::TestCase
 
   def check
     now = Time.current
-    wrong = [ *@errors.all.map { "an error was reported: #{_1}" }, *wrong_money, *wrong_lessons(now), *wrong_credit, *wrong_wallets(now), *wrong_notices, *stuck(now) ]
+    # MoneyWatchJob rightly reports the hours Airwallex is down for.
+    wrong = [ *@errors.all.grep_v(/Payments::Unavailable: down/).map { "an error was reported: #{_1}" }, *wrong_money, *wrong_lessons(now), *wrong_credit, *wrong_wallets(now), *wrong_notices, *stuck(now) ]
     @wrong += (wrong - @wrong.map(&:last)).map { [ now.in_time_zone.strftime("%a %-d %b"), _1 ] }
   end
 

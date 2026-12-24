@@ -157,12 +157,30 @@ class Import::V1::CoachesTest < ActiveSupport::TestCase
     assert_equal where("specific_date_availabilities", "date-jan_4").v2_id, where("specific_date_availabilities", "date-jan_5").v2_id
   end
 
-  test "special hours on one date have no place in v2 and are left out with their slots" do
+  # Daniel's usual Monday is 7 to 9 am.
+  test "a date with other hours than usual keeps them, and students are offered those alone" do
     report = import
 
-    assert_equal "special_hours_no_place_in_v2", where("specific_date_availabilities", "date-special").skip_reason
-    assert_equal "special_hours_no_place_in_v2", where("specific_date_availability_slots", "slot-special").skip_reason
-    assert_equal({ "special_hours_no_place_in_v2" => 1 }, report.tables["specific_date_availability_slots"].skipped)
+    daniel = profile(:daniel)
+    assert_equal [ [ Date.new(2027, 2, 1), 9 * 60, 10 * 60 ], [ Date.new(2027, 3, 8), 9 * 60, 11 * 60 ], [ Date.new(2027, 3, 15), 7 * 60, 9 * 60 ] ],
+                 daniel.single_date_hours.order(:on).pluck(:on, :start_minute, :end_minute)
+    offered = ->(day) { Coach::FreeSlots.new(daniel, date: Date.new(2027, 2, day), length_minutes: 60, now: t("2027-01-30 08:00")).starts_to_book.map { _1.first.strftime("%H:%M") } }
+    assert_equal [ [ "09:00" ], %w[07:00 07:30 08:00] ], [ offered.(1), offered.(8) ]
+
+    assert_equal daniel.id, where("specific_date_availabilities", "date-special").v2_id
+    assert_equal daniel.id, where("specific_date_availability_slots", "slot-special").v2_id
+    assert_equal 3, report.tables["specific_date_availabilities"].notes["other_hours_on_one_date"]
+    assert_equal 5, report.tables["specific_date_availability_slots"].written
+  end
+
+  test "other hours that can't be told for sure are left for a person: none given, past midnight, no date, or no coach" do
+    report = import
+
+    %w[date-special_unknown date-special_late date-special_no_date].each do |row|
+      assert_equal "special_hours_to_settle_by_hand", where("specific_date_availabilities", row).skip_reason
+    end
+    assert_equal "schedule_left_out", where("specific_date_availabilities", "date-special_nora").skip_reason
+    assert_equal({ "special_hours_to_settle_by_hand" => 2 }, report.tables["specific_date_availability_slots"].skipped)
   end
 
   test "an imported coach's hours and booking page read as any coach's" do

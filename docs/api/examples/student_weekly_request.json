@@ -4,7 +4,7 @@
   "tone": "waiting",
   "booked": false,
   "when": "Wednesdays at 7:00 am",
-  "title": "Tennis lesson with Daniel Reyes",
+  "title": "Tennis with Daniel",
   "who": "Chloe, 1 h",
   "coach": {
     "id": "00000000-0000-4000-8000-000000000020",
@@ -15,7 +15,7 @@
   },
   "alerts": [],
   "lines": [
-    "If someone else is confirmed for this time first, you'll be told and can pick another time."
+    "Daniel has until Wed 16 Dec, 6:00 am to answer. If someone else is confirmed for this time first, you'll be told and can pick another time."
   ],
   "rows": [
     { "label": "First lesson", "value": "Wed 16 Dec", "maps_url": null },
