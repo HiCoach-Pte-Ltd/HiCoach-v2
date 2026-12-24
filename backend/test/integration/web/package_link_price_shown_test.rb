@@ -46,7 +46,7 @@ class WebPackageLinkPriceShownTest < ActionDispatch::IntegrationTest
       @package.update!(price_cents: 150_000)
 
       post "#{path}/buy", params: stale
-      assert_redirected_to path
+      assert_redirected_to "#{path}?auto_renew=1"
       assert_empty fake.held
       assert_empty fake.captured
       assert_empty purchases

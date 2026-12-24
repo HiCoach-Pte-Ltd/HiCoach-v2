@@ -186,8 +186,17 @@ module PackageLinks
     # once that is booked: in its last hour in Home's words (Packages::Renew#last_hour_line). One with all of its credit booked or
     # asked for doesn't: this purchase takes its place (Packages::Buy.stands_in_for_renewal).
     def renews_too_line
-      again = Packages::RenewsAgain.words(@package, @user, now: @now) if @user && state == :open
-      [ already_have_line, ("With \"#{AUTO_RENEW_LABEL}\" on, #{again}" if again) ].compact.join(" ").presence
+      [ already_have_line, ("With \"#{AUTO_RENEW_LABEL}\" on, #{renews_again}" if renews_again) ].compact.join(" ").presence
+    end
+
+    # "Renew automatically" starts ticked (Joshua, 11 Dec 2026), but not when their booked lessons use all of the package:
+    # it would renew in the same minute, for money the button doesn't name (M241).
+    def auto_renew_starts_on? = renews_again.nil?
+
+    private def renews_again
+      return @renews_again if defined?(@renews_again)
+
+      @renews_again = (Packages::RenewsAgain.words(@package, @user, now: @now) if @user && state == :open)
     end
 
     private def already_have_line
