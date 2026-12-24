@@ -10,11 +10,11 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
-import '../../core/layout/wide_layout.dart';
 import '../../core/media/bucket_upload.dart';
 import '../../core/media/media_picker.dart';
 import '../../core/models/json_fields.dart';
 import '../../core/sharing/sharing.dart';
+import '../../core/widgets/side_by_side.dart';
 import '../../core/widgets/whole_text.dart';
 import 'lesson_details.dart';
 
@@ -161,7 +161,6 @@ class _AddFilesFieldState extends ConsumerState<AddFilesField> {
     final c = context.colors;
     final full = _files.length >= widget.form.left;
     final open = widget.enabled && _uploading == null && !full;
-    final large = HcLayout.largeTextOf(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: HiCoachShape.space8,
@@ -211,31 +210,23 @@ class _AddFilesFieldState extends ConsumerState<AddFilesField> {
             ),
           ),
         if (!full)
-          // One above the other with large text.
-          Flex(
-            direction: large ? Axis.vertical : Axis.horizontal,
-            crossAxisAlignment: large
-                ? CrossAxisAlignment.stretch
-                : CrossAxisAlignment.center,
+          HcSideBySide(
             spacing: HiCoachShape.space8,
             children: [
-              for (final button in [
-                OutlinedButton(
-                  onPressed: open ? _addPhoto : null,
-                  child: const HcWholeWords(
-                    'Add a photo',
-                    textAlign: TextAlign.center,
-                  ),
+              OutlinedButton(
+                onPressed: open ? _addPhoto : null,
+                child: const HcWholeWords(
+                  'Add a photo',
+                  textAlign: TextAlign.center,
                 ),
-                OutlinedButton(
-                  onPressed: open ? _addPdf : null,
-                  child: const HcWholeWords(
-                    'Add a PDF',
-                    textAlign: TextAlign.center,
-                  ),
+              ),
+              OutlinedButton(
+                onPressed: open ? _addPdf : null,
+                child: const HcWholeWords(
+                  'Add a PDF',
+                  textAlign: TextAlign.center,
                 ),
-              ])
-                large ? button : Expanded(child: button),
+              ),
             ],
           ),
       ],
