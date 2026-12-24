@@ -280,6 +280,11 @@ class GroupClasses::LateCancelTest < ActiveSupport::TestCase
     Coach::StudentHolidayReview.new(StudentHolidays::Plan.new(coach.user, **coach_holiday(learner, at: at)), now: at)
   end
 
+  # Whether the same holiday, sent again an hour later, is answered as done.
+  def sent_again?(learner, waive:)
+    Coach::SentAgain.new(coach).student_holiday(learners(learner), starts_on: Date.new(2026, 12, 16), ends_on: Date.new(2026, 12, 17), waive: waive, now: late + 1.hour).present?
+  end
+
   test "a holiday the coach sets for a student late charges the place as it charges a lesson, and the coach reads it first" do
     with_payments do
       group_class = make_class
@@ -301,9 +306,7 @@ class GroupClasses::LateCancelTest < ActiveSupport::TestCase
         assert_equal [ words ], asked.public_send(lines).map { _1.respond_to?(:line) ? _1.line : _1 }
       end
       assert_equal [ 5000 ], told(:lisa, "class_late_charge").map { _1.data["amount_cents"] }
-      assert_nil Coach::SentAgain.new(coach).student_holiday(learners(:chloe), starts_on: Date.new(2026, 12, 16), ends_on: Date.new(2026, 12, 17), waive: true, now: late),
-                 "asking for the same with the charges waived is something else"
-
+      assert_equal [ true, false ], [ false, true ].map { sent_again?(:chloe, waive: _1) }, "asking for the same with the charges waived is something else"
       run_job(late)
       run_job(t("2026-12-16 09:00"))
       assert_equal 5000, charged(group_class)["Chloe"]
@@ -320,6 +323,8 @@ class GroupClasses::LateCancelTest < ActiveSupport::TestCase
       assert_equal "Marcus's place is given up. Nothing is charged.", coach_review(:marcus, at: early).lines.sole.detail
       travel_to(early) { StudentHolidays::Set.new(coach.user, **coach_holiday(:marcus, at: early)).call }
       travel_to(late) { StudentHolidays::Set.new(coach.user, **coach_holiday(:priya, at: late, waive: true)).call }
+      assert_equal [ true, false ], [ true, false ].map { sent_again?(:priya, waive: _1) }, "asking for the same with the charges kept is something else"
+      assert_equal [ true, true ], [ true, false ].map { sent_again?(:marcus, waive: _1) }, "his was free all the same"
       run_job(late)
       run_job(t("2026-12-16 09:00"))
       assert_equal({ "Marcus Tan" => 0, "Priya Lim" => 0, "Sarah Koh" => 6000 }, charged(group_class))
