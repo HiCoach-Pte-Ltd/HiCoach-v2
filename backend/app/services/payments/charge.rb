@@ -214,7 +214,8 @@ module Payments
       end
 
       # Saved before Airwallex is asked, so a try whose answer never arrives is known to have been made (taken_before?).
-      cents = taken_before? ? payment.charged_cents : [ amount, payment.amount_cents ].min
+      # Read again: another call can have made that try after this one read the payment.
+      cents = taken_before? ? payment.reload.charged_cents : [ amount, payment.amount_cents ].min
       CardPayment.where(id: payment.id, status: "held").update_all(charged_cents: cents)
       payment.with_lock do
         next unless payment.held?
