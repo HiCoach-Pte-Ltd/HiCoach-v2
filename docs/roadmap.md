@@ -439,6 +439,9 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
   100. M232 (money): the rain credit is used and the lesson was never paid: may staff let go of the part that the used credit doesn't cover?
       Recommended: yes, staff decide.
   101. Q71: may Claude fetch Apple's own logo for "Continue with Apple" from Apple's address? Recommended: yes.
+  102. #1245 (money): the faster hourly renewal of packages went in before the answer: keep it? Recommended: yes.
+  103. Q72: "Accept" in place of "Confirm" on a lesson card in a chat? Recommended: yes.
+  104. Q73: who may start a chat with a coach? Recommended: anyone signed in, as built.
 - The booking and payment sweep (22 Dec 2026). Each is built on the cautious side or left as it was.
   1. Answered: owed. A late cancellation whose card says no. Lisa cancels a S$80 lesson 3 hours before it, nothing was
      held, and her
