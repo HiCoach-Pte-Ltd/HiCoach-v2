@@ -721,7 +721,10 @@ class ChatComposer extends StatelessWidget {
               Expanded(
                 // The box's name for a screen reader once something is typed:
                 // the example text, read until then, is gone.
+                // A container, so the box stays the same one when the name
+                // comes: a browser would empty it at each letter.
                 child: Semantics(
+                  container: true,
                   label: controller.text.isEmpty ? null : 'Message',
                   child: TextField(
                     key: const ValueKey('chat-text'),
