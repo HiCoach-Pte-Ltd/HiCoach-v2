@@ -27,7 +27,8 @@ module Web
       # of Api::V1::Student::PackageLinksController#buy): it can't set this page's flash.
       @page = PackageLinks::Page.new(@link, current_user, now: Time.current, promo_code: flash[:package_promo_code] || text_param(:promo_code))
       @approve = flash[:package_approve].present? || params[:approve] == "1"
-      @auto_renew = (flash[:package_auto_renew] || params[:auto_renew]) != "0"
+      chosen = flash[:package_auto_renew] || text_param(:auto_renew).presence
+      @auto_renew = chosen ? chosen != "0" : @page.auto_renew_starts_on?
       # Pay was pressed with credit of the package left, just after buying it, or on a page older than their last purchase: the buy box asks "Buy another?".
       @asking = flash[:package_another].present? && @page.ask_another?
       # For the bank's approval step, as Pay was sent it.
@@ -158,9 +159,9 @@ module Web
       path if code == @link.code
     end
 
-    # The page with this promo code read (none when nil) and an unticked "Renew automatically" kept.
-    def page_with(promo, auto_renew: auto_renew?)
-      kept = { promo_code: promo.to_s.strip.first(PromoCodes::MAX_TYPED).presence, auto_renew: ("0" unless auto_renew) }.compact
+    # The page with this promo code read (none when nil) and "Renew automatically" kept as it was left, once it was sent.
+    def page_with(promo, auto_renew: (auto_renew? if params.key?(:auto_renew)))
+      kept = { promo_code: promo.to_s.strip.first(PromoCodes::MAX_TYPED).presence, auto_renew: { true => "1", false => "0" }[auto_renew] }.compact
       kept.empty? ? page_path : "#{page_path}?#{kept.to_query}"
     end
 
