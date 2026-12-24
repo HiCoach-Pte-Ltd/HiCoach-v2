@@ -553,6 +553,8 @@ class GroupClasses::CancelLeaveTest < ActiveSupport::TestCase
     late = travel_to(evening) { make_class(min_students: 1) }
     assert_empty details(late, at: evening)[:lines].grep(/fewer than/i)
     assert_nil GroupClasses::Page.new(late, nil, now: evening).minimum_line
+    weekly = travel_to(evening) { make_class(min_students: 1, repeats: true, starts_at: "2026-12-16T14:00:00+08:00") }
+    assert_empty details(weekly, at: evening)[:lines].compact.grep(/fewer than/i)
   end
 
   test "a class made between its two checks names the second one, and says it runs once that has passed" do
@@ -656,9 +658,34 @@ class GroupClasses::CancelLeaveTest < ActiveSupport::TestCase
     away = page(first, :marcus)
     assert_equal :joined, away.state
     assert_equal "Daniel has been told. You're in Beginners' clinic every Wednesday, 8:00 am. " \
-                 "Marcus Tan has cancelled Wed 16 Dec and keeps the weeks after it.", away.intro
+                 "You have cancelled Wed 16 Dec and keep the other weeks.", away.intro
     assert_equal [ "Cancel the entire series?", "You have already cancelled Wed 16 Dec.", [ [ "every_week", "Yes, cancel the entire series" ] ] ],
                  away.my_learners.sole.then { [ _1.question, _1.note, _1.choices ] }
     assert_empty GroupClasses::Page.new(first.reload, users(:marcus), now: t("2026-12-16 08:00")).my_learners, "not once it has started"
+  end
+
+  test "a later week's page doesn't call it the next class, and says who isn't coming and why" do
+    first = make_class(repeats: true)
+    join(first, :marcus)
+    third = first.group_class_series.group_classes.order(:starts_at).third
+    intro = -> { GroupClasses::Page.new(third.reload, users(:marcus), now: now, one_week: true).intro }
+    assert_equal "Daniel has been told. You're in Beginners' clinic every Wednesday, 8:00 am.", intro.call
+
+    leave(third, :marcus, marcus)
+    assert_equal "Daniel has been told. You're in Beginners' clinic every Wednesday, 8:00 am. You have cancelled Wed 30 Dec and keep the other weeks.", intro.call
+
+    travel_to(now) { StudentHoliday.create!(learner: marcus, set_by: users(:marcus), starts_on: "2026-12-29", ends_on: "2026-12-31") }
+    assert_includes intro.call, "You are away on Wed 30 Dec and keep the other weeks."
+  end
+
+  test "Bring a friend counts the places there are every week, when this week has more" do
+    first = make_class(repeats: true)
+    %i[marcus priya].each { join(first, _1) }
+    assert_match(/\A2 places are left\. /, page(first, :marcus).invite.line)
+
+    leave(first, :priya, learners(:priya))
+    invite = page(first, :marcus).invite
+    assert_match(/\A2 places are left every week\. /, invite.line)
+    assert_includes invite.message, "2 places are left every week."
   end
 end

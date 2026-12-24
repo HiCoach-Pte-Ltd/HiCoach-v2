@@ -9,6 +9,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/page_band.dart';
+import '../../core/widgets/told.dart';
 import '../lesson/series_scope_sheet.dart' show showLessonSheet;
 import '../student_side/report_widgets.dart' show ReportSheet;
 import '../student_side/review_widgets.dart';
@@ -161,11 +162,13 @@ class _ReviewsScreenState extends ConsumerState<ReviewsScreen> {
         error is ApiError && (error.status == 403 || error.status == 404);
     return [
       const SizedBox(height: HiCoachShape.space40),
-      Text(
-        refused ? error.message : "Couldn't load your reviews.",
-        key: const ValueKey('reviews-failed'),
-        textAlign: TextAlign.center,
-        style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+      HcTold(
+        child: Text(
+          refused ? error.message : "Couldn't load your reviews.",
+          key: const ValueKey('reviews-failed'),
+          textAlign: TextAlign.center,
+          style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+        ),
       ),
       if (!refused) ...[
         const SizedBox(height: HiCoachShape.space16),
