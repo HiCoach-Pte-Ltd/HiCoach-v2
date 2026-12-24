@@ -184,6 +184,8 @@ module Lessons
       return unless @lesson.payer
 
       Notify.record(user: @lesson.payer, kind: "lesson_cancelled_by_coach", lesson: @lesson, series: @lesson.recurring_series, data: data)
+      # A link no parent has accepted was never a booked lesson.
+      OtherParents.tell_of("cancelled", @lesson, weekly: @scope == "all_later" || nil) unless data[:link_withdrawn]
     end
   end
 end

@@ -666,6 +666,14 @@ module Copy
     rest.zero? ? "#{hours}-hour" : "#{minutes}-minute"
   end
 
+  # The same package pressed again within minutes of paying for it (Packages::Buy::AGAIN_AFTER). The time to press again is
+  # the next whole minute, so it is never a few seconds too early. credit_left: lessons booked already can take all of it.
+  def self.package_just_bought(paid_at, again_at:, credit_left:)
+    where = credit_left ? "the credit is in your account" : "lessons you have booked use all of its credit"
+    "You have it already: you bought this package at #{time(paid_at)}, and #{where}. Nothing more is taken. " \
+      "If you want it a second time, press again from #{time(again_at + 1.minute)}."
+  end
+
   # "9:20 am", Singapore time.
   def self.time(time)
     time.in_time_zone.strftime("%-l:%M %P")
