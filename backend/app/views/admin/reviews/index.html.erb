@@ -31,8 +31,12 @@
           <td><%= link_to review.coach_profile.user.name, admin_coach_path(review.coach_profile, anchor: "reviews"), class: "admin-review-author" %></td>
           <td class="admin-review"><%= render "admin/reviews/review", review: review %></td>
           <td>
-            <%= sg_time(report.created_at) %>, by <%= person_link report.reporter, class: "admin-review-author" %>
-            <p class="admin-text admin-review-reason"><%= report.reason || "No reason given" %></p>
+            <% @together.fetch(report).each do |one| %>
+              <div class="admin-review-report">
+                <%= sg_time(one.created_at) %>, by <%= person_link one.reporter, class: "admin-review-author" %>
+                <p class="admin-text admin-review-reason"><%= one.reason || "No reason given" %></p>
+              </div>
+            <% end %>
           </td>
           <td>
             <% if report.handled_at %>

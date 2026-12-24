@@ -1,6 +1,6 @@
 module Admin
   # Find a coach's banners (spec, "Find a coach, 14 Dec 2026", choice 13): put one up with its image, the words for
-  # screen readers, an optional page on hicoach.app and its days, or take one down (Banners).
+  # screen readers, an optional page on hicoach.app and its days, or take one down, which for a past one is deleting it (Banners).
   class BannersController < BaseController
     helper_method :shows
 
@@ -25,8 +25,9 @@ module Admin
     def destroy
       banner = Banner.find(params[:id])
       ::Banners.remove!(banner)
-      keep_action("Took down the banner \"#{banner.alt_text}\"")
-      redirect_to admin_banners_path, notice: "The banner is taken down."
+      past = banner.ends_on < Time.current.in_time_zone("Asia/Singapore").to_date
+      keep_action("#{past ? 'Deleted the past' : 'Took down the'} banner \"#{banner.alt_text}\"")
+      redirect_to admin_banners_path, notice: past ? "The banner is deleted." : "The banner is taken down."
     end
 
     private
