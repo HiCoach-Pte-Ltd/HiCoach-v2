@@ -122,6 +122,7 @@ module Copy
     "class_hide_place" => "Someone you picked has a place in this class, or their family does, so it can't be hidden from them.",
     "class_started" => "This class has started or been cancelled, so it can't be changed now.",
     "class_over" => "This class is over or was cancelled, so it can't be changed now.",
+    "class_change_too_late" => "The class ends before then, so no class would have the new price or place.",
     "class_no_place" => "You don't have a place in this class.",
     "class_scope" => "Choose just this class, or every week.",
     # invalid_reason, for a group class the coach cancels
@@ -671,6 +672,14 @@ module Copy
   def self.lesson_length(minutes)
     hours, rest = minutes.divmod(60)
     rest.zero? ? "#{hours}-hour" : "#{minutes}-minute"
+  end
+
+  # The same package pressed again within minutes of paying for it (Packages::Buy::AGAIN_AFTER). The time to press again is
+  # the next whole minute, so it is never a few seconds too early. credit_left: lessons booked already can take all of it.
+  def self.package_just_bought(paid_at, again_at:, credit_left:)
+    where = credit_left ? "the credit is in your account" : "lessons you have booked use all of its credit"
+    "You have it already: you bought this package at #{time(paid_at)}, and #{where}. Nothing more is taken. " \
+      "If you want it a second time, press again from #{time(again_at + 1.minute)}."
   end
 
   # "9:20 am", Singapore time.
