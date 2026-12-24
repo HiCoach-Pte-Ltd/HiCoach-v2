@@ -139,3 +139,24 @@ Git joins these without a word, and the result is wrong.
 14. **The draft that refuses the same package again within 10 minutes, with main's #1647:** `renew_test.rb` buys the second one 11 minutes later.
 15. **Database steps:** no two files in `db/migrate` may share a number. After every join: `ls backend/db/migrate | cut -d_ -f1 | sort | uniq -d` must print nothing.
 16. Tests that meet another answer: `late_cancel_test` (`min_students` 1, for #1303), `other_parent_test`, `answered_test` (a moved lesson has an email of its own), `account_switches_test` (8 rows), `admin/disagreements_test` and `admin/group_classes_test` (#1158).
+
+## J, and the last ones
+
+#1292 #1197 #1198 #1199 #1584 #1539 #1429 #1430 #1529 #1592 #1334, then #1538 #1537. (#1198 after #1197, #1199 after both.)
+
+| Goes in | Clashes with | File | Answer |
+|---|---|---|---|
+| #1197 | #1318 | `card_grace.rb`, `add_by(lesson, now)` | a moved card that was declined first (`declined`), then `waits_for_card?` with #1318's `longer` |
+| #1197 | #1318 | `emails/urgent.rb` | one `why_card`: "declined", else `no_card`; `longer` keeps its own first line |
+| #1197, #1584 | each other | `place_hold.rb`, `what_it_means` | `about_card?(error, payment)` |
+| #1198 | #1197 | `card_grace.rb` | put `DAYS`, `ends_at` and `on?` back: #1197 asks them, and git takes them out without a word. The `select` in `remind_if_due` goes, `never_asked` too. `card_ended` stands beside `add_by`, not with `longer` |
+| #1198 | #1197 | `card_grace_test.rb` | "after the 2 weeks a lesson not yet reminded gets none" goes, #1197's tests stay |
+| #1199 | #1198, #1318 | `card_grace.rb`, `card_holds_job.rb`, `charge.rb` | 48 hours in all three; #1318's lines on lessons made longer stay |
+| #1539 | main (#1686) | `import/v1/upcoming_lessons.rb` | main's count of lessons not started, then their line with `free?(row)` |
+| #1429, #1529 | #1198 | `card_grace.rb`, `remind_if_due` | `told` reads both kinds; no `select`; `return if waits_for_morning?(asks, now)` |
+| #1430 | #1625 | `payments/unpaid.rb` | ours, and their `tell_paid` with `private_class_method :tell_paid` |
+| #1429, #1430, #1592 | each other | `Notification::KINDS`, `notice_names`, `words_test.rb` | every kind |
+| #1529 | #1199 | `cutover.md` | one bullet: nobody is asked for a card before 8:00 am unless it is too late by then; about a day is left for a lesson early on the third day |
+| #1334, #1538 | main | `joshua-steps.md`, `staff-handbook.md` | both; rows 29 and 31 are guesses |
+
+What git doesn't show: #1197 and #1584 each define `moved_card` and `refusing` in `card_grace_test.rb`, and Ruby takes the second one. One of each, with `step:`, `status:` and `error:`.
