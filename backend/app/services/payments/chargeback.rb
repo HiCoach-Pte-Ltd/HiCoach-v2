@@ -90,7 +90,7 @@ module Payments
       return if taken.empty?
 
       # HiCoach's own refund (LateGiveBack) never came off the coach, so all that the bank gave back covers it.
-      if taken.first.card_payment 
+      if taken.first.card_payment
         covered = hicoach_paid?(paid) ? taken.sum(&:amount_cents) : beyond_coach(paid)
         # It counts once: for what was earned first, and then for the distance charge.
         covered = [ covered - paid.earned_refunds.select(&:failed?).sum(&:amount_cents), 0 ].max if refund.left_over_payment
