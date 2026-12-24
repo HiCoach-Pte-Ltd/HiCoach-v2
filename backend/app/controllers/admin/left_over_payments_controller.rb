@@ -7,8 +7,15 @@ module Admin
       return redirect_to(admin_unpaid_lessons_path, alert: "Only staff named to approve payouts can mark this.") unless StaffMember.approves_payouts?(current_staff)
 
       left = LeftOverPayment.find(params[:id])
-      left.with_lock { left.update!(settled_at: Time.current, settled_by: current_staff) unless left.settled? }
-      redirect_to admin_unpaid_lessons_path, notice: "#{left.card_payment.payer.name}'s #{Copy.money(left.amount_cents)} is marked as settled."
+      money = "#{left.card_payment.payer.name}'s #{Copy.money(left.amount_cents)}"
+      if !left.settled? && (why_not = left.why_not_settle)
+        return redirect_to(admin_unpaid_lessons_path, alert: why_not)
+      end
+
+      settled = left.with_lock { left.update!(settled_at: Time.current, settled_by: current_staff) unless left.settled? }
+      return redirect_to(admin_unpaid_lessons_path, notice: "#{money} is marked as settled.") if settled
+
+      redirect_to admin_unpaid_lessons_path, notice: "#{money}: already settled by #{left.settled_by&.name || 'someone'} on #{sg_time(left.settled_at)}."
     end
   end
 end

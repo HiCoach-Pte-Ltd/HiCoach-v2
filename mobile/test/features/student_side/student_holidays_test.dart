@@ -8,6 +8,7 @@ import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/browser_history.dart';
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
 
@@ -622,10 +623,14 @@ void main() {
     app.container.read(routerProvider).pop();
     await t.pumpAndSettle();
 
+    final told = browserHistory(t);
     await _tap(t, _inSheet(find.widgetWithText(FilledButton, 'Change dates')));
+    expect(told.single.$2, isTrue, reason: "takes the form's place");
     expect(app.requestsTo('PATCH', '$_path/$_id').single.data, {
       'starts_on': '2026-12-19',
       'ends_on': '2026-12-26',
+      'seen_starts_on': '2026-12-19',
+      'seen_ends_on': '2027-01-09',
     });
     expect(_at(app), Routes.studentHolidays);
     expect(
@@ -718,7 +723,10 @@ void main() {
       t,
       _inSheet(find.widgetWithText(OutlinedButton, 'Remove holiday')),
     );
-    expect(app.requestsTo('DELETE', '$_path/$_id'), hasLength(1));
+    expect(app.requestsTo('DELETE', '$_path/$_id').single.data, {
+      'seen_starts_on': '2026-12-19',
+      'seen_ends_on': '2027-01-09',
+    });
     expect(
       find.text(
         'The holiday is removed. 3 weekly lessons are back on. Daniel has '

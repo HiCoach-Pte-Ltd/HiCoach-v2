@@ -86,7 +86,7 @@ class HcLessonCard extends StatelessWidget {
     final note = lesson.privateNote?.split('\n').first.trim();
     // The note from the student's previous lesson, when this one has none.
     final previous = lesson.privateNoteFrom != null;
-    final place = lesson.placeLine;
+    final place = lesson.placeOrMissing;
     final rain = lesson.rain;
     final ask = onAskAboutRain == null ? null : rain?.check?.ask;
     // A lesson weather stopped is still confirmed until its end time, but play
@@ -111,7 +111,8 @@ class HcLessonCard extends StatelessWidget {
       onTap: onTap,
       tapInBuilder: true,
       radius: BorderRadius.circular(HiCoachShape.radiusLg),
-      builder: (context, pressed) => Semantics(
+      builder: (context, pressed) => HcTapSemantics(
+        inBuilder: true,
         container: true,
         button: onTap != null,
         onTap: onTap,
@@ -255,7 +256,7 @@ class _AskButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Semantics(
+    return HcTapSemantics(
       button: true,
       label: label,
       excludeSemantics: true,

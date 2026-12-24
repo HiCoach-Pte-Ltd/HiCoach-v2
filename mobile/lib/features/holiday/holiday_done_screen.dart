@@ -9,29 +9,43 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
+import '../../core/widgets/page_band.dart';
 import '../schedule/week_view.dart' show dayRange;
 import 'holiday_controller.dart';
 
 /// Leaves the holiday screens, back to Schedule exactly as it was left (its
 /// Week view and sub-tab stay). An address typed or kept as a bookmark has no
-/// Schedule behind it, so that opens Schedule.
-void backToSchedule(BuildContext context) {
+/// Schedule behind it, so that opens Schedule. They leave the browser's
+/// history with it.
+Future<void> backToSchedule(BuildContext context) => moveOn(context, () {
   var onHoliday = false;
   Navigator.of(context).popUntil((route) {
-    onHoliday = route.settings.name?.startsWith('/holiday') == true;
+    onHoliday = _isHoliday(route.settings.name);
     return !onHoliday || route.isFirst;
   });
   if (onHoliday) GoRouter.of(context).go(Routes.schedule);
-}
+}, over: _isHoliday);
+
+bool _isHoliday(String? page) => page?.startsWith('/holiday') == true;
 
 /// Leaves the holiday screens for "Your holidays", over Schedule. It opens
 /// once the screens have gone, so Back from it is Schedule.
-void seeYourHolidays(BuildContext context) {
+Future<void> seeYourHolidays(BuildContext context) async {
   final router = GoRouter.of(context);
-  backToSchedule(context);
-  WidgetsBinding.instance.addPostFrameCallback(
-    (_) => router.push(Routes.holidays),
-  );
+  final gone = backToSchedule(context);
+  await WidgetsBinding.instance.endOfFrame;
+  await gone;
+  router.push(Routes.holidays).ignore();
+}
+
+/// For the page the dates were picked on: once the holiday is [sent], a
+/// browser's Back from the done page comes here, where it could be sent again,
+/// so this goes on to Schedule.
+void leaveOnceSent(BuildContext context, {required bool sent}) {
+  if (!sent || ModalRoute.isCurrentOf(context) != true) return;
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (context.mounted) backToSchedule(context);
+  });
 }
 
 /// "Holiday set": what was cancelled, who was told, when series resume

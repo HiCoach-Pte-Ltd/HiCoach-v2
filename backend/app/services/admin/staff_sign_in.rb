@@ -28,7 +28,7 @@ module Admin
       staff = StaffMember.active.find_by(email: email)
       raise Refused, "#{email} isn't on HiCoach's staff list. Ask another staff member to add you." unless staff
 
-      user = Identity::SocialLogin.google(@claims)
+      user = Identity::SocialLogin.google(@claims, adult: true) # staff aren't asked
       StaffMember.transaction do
         user.update!(roles: user.roles | %w[admin]) unless user.has_role?("admin")
         staff.update!(user: user, last_signed_in_at: @now)

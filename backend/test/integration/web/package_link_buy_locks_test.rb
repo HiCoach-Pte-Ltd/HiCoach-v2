@@ -78,7 +78,7 @@ class WebPackageLinkBuyLocksTest < ActionDispatch::IntegrationTest
         on_its_own_connection do
           session.post "#{path}/buy", params: { auto_renew: "1" }
           session.follow_redirect!
-          pages << [ session.response.body.include?("Your package is bought"), session.response.body.include?("web-error") ]
+          pages << [ session.response.body.include?("Your package is bought"), session.response.body.include?(%(class="web-error)) ]
         end
       end
       assert in_bank.pop(timeout: 5), "the first click never reached the bank"
@@ -144,7 +144,7 @@ class WebPackageLinkBuyLocksTest < ActionDispatch::IntegrationTest
       assert_equal [ [ "paid", intent_id ] ], PackagePurchase.where(package_link_id: @link.id).pluck(:status, :intent_id)
       assert_empty fake.released
       assert_includes tabs.last.response.body, "Your package is bought"
-      assert_not_includes tabs.last.response.body, "web-error"
+      assert_not_includes tabs.last.response.body, %(class="web-error)
     end
   end
 end

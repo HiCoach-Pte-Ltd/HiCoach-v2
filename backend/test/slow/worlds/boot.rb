@@ -14,6 +14,7 @@ require "nokogiri"
 Rails.logger.level = :fatal
 ActiveRecord::Base.logger = nil
 raise "not a sim database" unless ActiveRecord::Base.connection.current_database.start_with?("hicoach_sim")
+abort "This database is older than the app: load it again (README)." if ActiveRecord::Base.connection_pool.migration_context.needs_migration?
 R = Random.new(SEED)
 Srand = srand(SEED)
 

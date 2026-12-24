@@ -40,8 +40,8 @@ module StudentHolidays
         # A transaction-level lock: each is held until the holiday is set.
         first.coaches.each { |coach| CoachLock.with(coach) { coach } }
         # The learners too, so two requests for the same person take turns even with no coach to lock
-        # (nothing booked in the dates), and the second is refused below.
-        Learner.where(id: @learners.map(&:id)).order(:id).lock.load
+        # (nothing booked in the dates), and the second is refused below. A child removed since isn't found.
+        Learner.order(:id).lock.find(@learners.map(&:id))
 
         @plan = build_plan
         # Again inside the locks: a holiday set meanwhile by the same request sent twice shares these days.
@@ -87,7 +87,8 @@ module StudentHolidays
     def self.waive_all(plan, by:, now:)
       plan.items.select { _1.lesson && _1.decision.charged }.each do |item|
         cancellation = Cancellation.find_by(lesson_id: item.lesson.id)
-        next unless cancellation&.waivable?(now: now)
+        # Also when the card's money is already lost: the notification says it is waived.
+        next unless cancellation&.waivable_max_minutes&.positive?
 
         cancellation.update!(waived_minutes: cancellation.waiver_steps.max, waived_at: now, waived_by: by)
       end

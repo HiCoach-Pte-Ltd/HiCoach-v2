@@ -91,7 +91,7 @@ class _Link extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final color = context.colors.emerald800;
     void open() => openChatLink(context, ref, address);
-    return Semantics(
+    return HcTapSemantics(
       // Its own node: beside the words it would otherwise merge with them.
       container: true,
       link: true,

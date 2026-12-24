@@ -32,6 +32,7 @@ import '../features/student_side/student_review_screen.dart';
 import '../features/student_side/student_skipped_week_screen.dart';
 import '../features/student_side/student_tabs.dart';
 import '../features/student_side/student_weather_screen.dart';
+import '../features/auth/adult_screen.dart';
 import '../features/auth/change_password_screen.dart';
 import '../features/auth/email_sign_in_screen.dart';
 import '../features/briefing/briefing_screen.dart';
@@ -106,6 +107,9 @@ abstract final class Routes {
 
   /// Takes an [EmailCodeNeeded] as `extra`.
   static const signInCode = '/sign-in/code';
+
+  /// Takes an [AdultNeeded] as `extra`.
+  static const signInAdult = '/sign-in/adult';
 
   /// Makes the login a coach as it opens, so it opens only from a tap on
   /// "I'm a coach" or "Start coaching on HiCoach", which pass `extra: true`:
@@ -204,9 +208,10 @@ abstract final class Routes {
   static String studentChat(String slug) => '/my/chat/$slug';
   static const studentAccount = '/my/account';
 
-  /// "Your children" and changing the WhatsApp number, from Account. Open
+  /// "Your children" and changing the name or WhatsApp number, from Account. Open
   /// them with `push`, so Back returns to Account.
   static const studentChildren = '/my/account/children';
+  static const studentName = '/my/account/name';
   static const studentNumber = '/my/account/whatsapp-number';
 
   /// "Change password", from Account. Open it with `push`.
@@ -271,7 +276,8 @@ abstract final class Routes {
   /// Open them with `push`; the price sheet pops with what changed.
   static const settingsRates = '/settings/rates';
 
-  /// Changing the WhatsApp number from Settings. Open it with `push`.
+  /// Changing the name or WhatsApp number from Settings. Open them with `push`.
+  static const settingsName = '/settings/name';
   static const settingsNumber = '/settings/whatsapp-number';
 
   /// "Change password", from Settings. Open it with `push`.
@@ -471,6 +477,7 @@ const _beforeHome = {
   Routes.signInForgot,
   Routes.signInGooglePassword,
   Routes.signInCode,
+  Routes.signInAdult,
   Routes.yourName,
   Routes.yourNumber,
   Routes.welcome,
@@ -759,6 +766,16 @@ GoRouter buildRouter({
           _ => const SignInScreen(),
         },
       ),
+      GoRoute(
+        path: Routes.signInAdult,
+        // As the code screen: nothing to make without the pending sign-in.
+        redirect: (_, state) =>
+            state.extra is AdultNeeded ? null : Routes.signIn,
+        builder: (_, state) => switch (state.extra) {
+          final AdultNeeded pending => AdultScreen(pending: pending),
+          _ => const SignInScreen(),
+        },
+      ),
       GoRoute(path: Routes.welcome, builder: (_, _) => const WelcomeScreen()),
       GoRoute(
         path: Routes.holding,
@@ -928,6 +945,11 @@ GoRouter buildRouter({
         ),
       ),
       GoRoute(
+        path: Routes.studentName,
+        builder: (_, _) =>
+            const YourNameScreen(edit: true, back: Routes.studentAccount),
+      ),
+      GoRoute(
         path: Routes.studentNumber,
         builder: (_, _) =>
             const WhatsappNumberScreen(edit: true, back: Routes.studentAccount),
@@ -969,6 +991,10 @@ GoRouter buildRouter({
       GoRoute(
         path: Routes.yourNumber,
         builder: (_, _) => const WhatsappNumberScreen(),
+      ),
+      GoRoute(
+        path: Routes.settingsName,
+        builder: (_, _) => const YourNameScreen(edit: true),
       ),
       GoRoute(
         path: Routes.settingsNumber,
@@ -1321,7 +1347,8 @@ String? _redirect(
               path == Routes.signInEmail ||
               path == Routes.signInForgot ||
               path == Routes.signInGooglePassword ||
-              path == Routes.signInCode
+              path == Routes.signInCode ||
+              path == Routes.signInAdult
           ? null
           : Routes.signIn,
     // A login moved from the old app without a name gives one first.

@@ -1,0 +1,26 @@
+<%# A lesson's money back once the time to report a problem is over (Disagreements::LateGiveBack). lesson, now, approver %>
+<% back = Disagreements::LateGiveBack.for(lesson, now: now) %>
+<section class="admin-card" id="give-back">
+  <h2 class="admin-subtitle">Give money back</h2>
+  <p class="admin-hint">The <%= Disagreements::HOURS %> hours to report a problem with this lesson are over. What you give back is HiCoach's money:
+    <%= lesson.coach_profile.user.name %> keeps the pay for it. It can be done once.</p>
+  <% if back.problem %>
+    <p class="admin-muted"><%= back.problem %></p>
+  <% elsif !approver %>
+    <p class="admin-muted">Only staff named to approve payouts can give money back.</p>
+  <% else %>
+    <%= form_with url: admin_lesson_give_back_path(lesson), method: :post, class: "admin-stack-form",
+                  data: { ask: "{minutes}? HiCoach pays it, it is final, and both sides are told." } do %>
+      <label class="admin-field">
+        <span class="admin-label">How much</span>
+        <%= select_tag :minutes, options_for_select(back.choices.map(&:reverse)), prompt: "Pick one", required: true %>
+      </label>
+      <% if back.credit_note %><p class="admin-muted"><%= back.credit_note %></p><% end %>
+      <label class="admin-field">
+        <span class="admin-label">Why? Both sides read this.</span>
+        <textarea name="words" rows="3" required maxlength="<%= Disagreement::MAX_LENGTH %>"></textarea>
+      </label>
+      <button type="submit" class="admin-button">Give it back</button>
+    <% end %>
+  <% end %>
+</section>
