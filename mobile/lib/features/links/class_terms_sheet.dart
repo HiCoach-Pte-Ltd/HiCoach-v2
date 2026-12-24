@@ -2,12 +2,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/providers.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/widgets/dialogs.dart';
-import '../../core/widgets/focus_ring.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/refusal.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
@@ -68,18 +68,15 @@ class _ClassTermsSheetState extends ConsumerState<_ClassTermsSheet> {
   }
 
   Future<void> _pickStart() async {
-    final picked = await showDatePicker(
-      context: context,
-      dayBuilder: hcCalendarDay,
-      initialDate: _startsOn,
-      firstDate: widget.terms.earliestOn,
-      lastDate: widget.terms.earliestOn.add(const Duration(days: 365)),
-      builder: calendarThatFits,
+    final picked = await pickDay(
+      context,
+      now: ref.read(clockProvider)(),
+      initial: _startsOn,
+      first: widget.terms.earliestOn,
+      last: widget.terms.earliestOn.add(const Duration(days: 365)),
     );
     if (picked == null || !mounted) return;
-    setState(
-      () => _startsOn = DateTime.utc(picked.year, picked.month, picked.day),
-    );
+    setState(() => _startsOn = picked);
   }
 
   Future<void> _save() async {
