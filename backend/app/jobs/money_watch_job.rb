@@ -63,14 +63,9 @@ class MoneyWatchJob < ApplicationJob
   # updated_at: one accepted or moved in its last day is past its deadline already.
   # One whose payment is still open may be waiting for Airwallex or the student's bank until the last try.
   def not_held?(lesson, now)
-<<<<<<< HEAD
-    now >= [ Payments::PlaceHold.deadline(lesson), lesson.updated_at ].max + NOT_HELD_AFTER && Payments::PlaceHold.due?(lesson, now) &&
-      !Payments::PlaceHold.left_alone?(lesson) && !Payments::CardGrace.paid_at_once?(lesson) &&
-=======
     by = lesson.card_payments.open.exists? ? Payments::PlaceHold.last_try(lesson) : Payments::PlaceHold.deadline(lesson)
     now >= [ by, lesson.updated_at ].max + NOT_HELD_AFTER && Payments::PlaceHold.due?(lesson, now) &&
-      (lesson.payer.airwallex_customer_id || lesson.payer.moved_from_v1?) && !Payments::CardGrace.paid_at_once?(lesson) &&
->>>>>>> 4d9d20721
+      !Payments::PlaceHold.left_alone?(lesson) && !Payments::CardGrace.paid_at_once?(lesson) &&
       !LostHold.payment_for(lesson) && !Identity::Access.refused?(lesson.payer)
   end
 
