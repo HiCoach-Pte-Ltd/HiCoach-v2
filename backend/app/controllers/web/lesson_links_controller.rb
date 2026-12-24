@@ -36,14 +36,14 @@ module Web
                                         learner_name: text_param(:learner_name), birth_year: params[:birth_year],
                                         location_name: text_param(:location_name),
                                         location_detail: text_param(:location_detail),
-                                        shown_cents: params[:shown_cents]).call
+                                        shown_cents: params[:shown_cents], shown_place: params[:shown_place]).call
       if result.status == :confirmed
         current_user.update!(roles: current_user.roles | [ @link.for_child ? "parent" : "student" ])
       end
       redirect_to page_path
     rescue Requests::Refused => e
-      # Sent again by the one it is booked for (a double tap): the page says it is booked, as the first time.
-      return redirect_to(page_path) if e.code == "link_closed" && page_now.state == :confirmed
+      # Sent again (a double tap): the page says it is booked, or that the time was taken, as the first time.
+      return redirect_to(page_path) if e.code == "link_closed" && %i[confirmed taken].include?(page_now.state)
 
       flash[:confirm_error] = e.message
       keep_typed

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_24_041730) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_24_093000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -21,6 +21,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_041730) do
     t.string "action", null: false
     t.text "note"
     t.datetime "created_at", null: false
+    t.boolean "apple_calendar_was_on", default: false, null: false
     t.index ["staff_id"], name: "index_account_switches_on_staff_id"
     t.index ["user_id"], name: "index_account_switches_on_user_id"
   end
@@ -579,6 +580,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_041730) do
     t.index ["purpose", "email"], name: "index_email_codes_on_purpose_and_email", unique: true
   end
 
+  create_table "ended_web_sign_ins", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "user_id", null: false
+    t.string "sign_in", null: false
+    t.datetime "created_at", null: false
+    t.index ["sign_in"], name: "index_ended_web_sign_ins_on_sign_in", unique: true
+  end
+
   create_table "favourites", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "user_id", null: false
     t.uuid "coach_profile_id", null: false
@@ -780,6 +788,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_041730) do
     t.datetime "finished_at", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.jsonb "details", default: {}, null: false
     t.index ["name"], name: "index_job_runs_on_name", unique: true
   end
 

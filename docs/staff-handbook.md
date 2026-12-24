@@ -10,6 +10,9 @@ Written 23 Dec 2026. Each job was pressed through on sample data, with a stand-i
 bank or card has been part of it yet. If a page says something else than this handbook, the page is right:
 tell Joshua, so this can be corrected.
 
+Where this page says "ask Joshua", the letter and number in brackets, such as (Q15), is his open question about it. Name it when
+you ask him.
+
 **What happened?**
 
 1. [A coach says they weren't paid](#1-a-coach-says-they-werent-paid)
@@ -31,6 +34,8 @@ tell Joshua, so this can be corrected.
 17. [Someone asks for a copy of their data](#17-someone-asks-for-a-copy-of-their-data)
 18. [The other pages](#18-the-other-pages)
 19. [The first week after the move](#19-the-first-week-after-the-move)
+20. [Two parents disagree about a child](#20-two-parents-disagree-about-a-child)
+21. [Somebody lost their phone](#21-somebody-lost-their-phone)
 
 ## Before you start
 
@@ -46,17 +51,28 @@ can sign in until Google is back. Whoever is signed in already can go on: don't 
 2. **Disputes**: after its "Answer by" day the bank decides without us. The nearest day is on top
    ([section 7](#7-the-bank-took-a-payment-back)).
 3. **Payouts**. Open it every day, also without a number: "Sent more than once", "Waiting too long" and "Closed and removed
-   accounts that need you" have none. The number is only what is to be sent now ([section 2](#2-it-is-sunday-the-payouts)
+   accounts that need you" have none. The number is only what is to be sent now, with what somebody held back ([section 2](#2-it-is-sunday-the-payouts)
    and [section 3](#3-a-payout-failed)).
 4. **Disagreements**: first the refunds that didn't go through, then what is to be decided
    ([section 5](#5-the-two-disagree-about-a-lesson)).
 5. **Unpaid**: the student can't book until it is settled ([section 6](#6-a-lesson-wasnt-paid-for)).
+6. **Chats**, "Not answering", with time left: students who wait for a coach's reply. It never has a number ([section 18](#18-the-other-pages)).
 
-A case leaves the number once it is dealt with, a dispute once Airwallex has your answer. Only the old app's lessons
-under "To give back by hand" stay in it for 14 days, whatever you did.
+A case leaves the number once it is dealt with, a dispute once Airwallex has your answer. Three kinds stay, whatever you did: the old
+app's lessons under "To give back by hand" for 14 days, a lesson that HiCoach paid the coach for until the student pays too, and a dispute
+that says "Too late" until the bank decides.
 
-**A red line at the top about card holds** ("Card holds last checked 4 h ago: lessons may go unheld.") means
+**A red line at the top about card holds** ("Card holds last checked 4 h ago: lessons may go unheld.", or "Card holds haven't been checked yet") means
 HiCoach's timed work has stopped. Tell Joshua at once. You can't fix it from the panel.
+
+**A number behind "Timed work"** means something has failed for 3 hours or more: a lesson that couldn't be held or
+charged, a refund or a payout that couldn't be sent. Open the page and send Joshua its name and the times the same day.
+"Why" says whether it was Airwallex or HiCoach. A failure on that page without a number is usually over by itself.
+
+**A line at the top about Airwallex** ("6 lessons were cancelled in the last 24 hours because Airwallex couldn't be reached.")
+means the money for them couldn't be held in time, and it wasn't the students' cards. **See which** lists them, the
+soonest first, with the classes where a student lost the place. The student and the coach have been told, and nothing was charged. There is
+nothing to press: help anyone who writes to book again. The line goes by itself after a day.
 
 **Two kinds of staff.** Some people are marked "Approves payouts" on the Staff page. This handbook calls them
 approvers. A few buttons are only for them, and other staff see the page without the buttons, with the names of
@@ -73,8 +89,8 @@ the people to ask.
 | Name another approver | Add or remove staff, write in a chat as HiCoach |
 | | Change App versions, Banners and Sports: read [the other pages](#18-the-other-pages) first |
 
-**Finding a person.** Coaches and Students each have a search by name, email or WhatsApp number. **Lessons**
-finds a lesson by either person. A lesson's page shows every step with its time and who did it. Read it before
+**Finding a person.** Coaches and Students each have a search by name, email or WhatsApp number. A child has no page:
+**Students** finds the parent by the child's name. **Lessons** finds a lesson by either person, and "paid by" on its page names the parent. A lesson's page shows every step with its time and who did it. Read it before
 you answer anybody.
 
 **A group class** is in the Lessons list too. Its page shows each student with a place, who pays, whether the place
@@ -86,6 +102,11 @@ while their page says there is no number yet.
 
 **Chats are private.** Open one only when a job needs it. Each opening is kept in the **Chat log** with your name
 and the time.
+
+**Somebody angry on the phone.** Ask for the name and the day of the lesson, and say that you will look and write in WhatsApp. Don't read them
+anything from the panel: a voice on the phone can be anybody. Write to the WhatsApp number on their page, which shows that it is them. Then find
+their case in the list above. Promise no money and no day, and don't say who is right. [A day at the desk](staff-day.md#2-what-people-ask) has
+replies to paste.
 
 **Two of you on one case.** Nothing happens twice: whoever presses second reads that it is done already, and so do you if
 you press a button twice. A page doesn't refresh by itself, so open it again before you act on what it says.
@@ -106,7 +127,9 @@ that question before you press OK.
 | It says | What to do |
 |---|---|
 | No withdrawal, and money is available | Tell the coach to press "Withdraw" by Saturday 11:59 pm. It is paid on Sunday. |
-| To be paid on Sun 27 Dec | Nothing. Tell them the day. |
+| To be paid on Sun 27 Dec | Nothing. Tell them the day. On Payouts it is under "For a later Sunday". |
+| The same, with ", less S$54.28 for a payment a student gets back" | After they asked, a refund or a dispute took that much off their wallet. The rows with a minus in Earnings say for which student. The amount beside it is what they still get. |
+| The same, and they want it today | HiCoach pays on Sundays, and no button sends one earlier. Say so kindly. Never pay them another way: the Sunday payout goes out as well, and they would have the money twice. |
 | Waiting for HiCoach's approval | Its Sunday has passed and nobody approved it. Open **Payouts** and deal with it: see [the payouts](#2-it-is-sunday-the-payouts). |
 | On its way to your bank | Open **Payouts** and press "Check with Airwallex now". The bank can take some days. |
 | Couldn't be paid | See [A payout failed](#3-a-payout-failed). |
@@ -119,7 +142,7 @@ on **Unpaid**: see [A lesson wasn't paid for](#6-a-lesson-wasnt-paid-for).
 **"I taught 8 lessons and my wallet says S$0."** Open one of those lessons on **Lessons**. If it says
 "Paid with credit: 1 h, from the old app", that is why: credit from the old app adds nothing to the wallet. Tell the coach
 so. If they say they were never paid for those hours, don't argue and don't promise anything: note the student and the
-hours, and ask Joshua.
+hours, and ask Joshua (M154).
 
 **What the coach hears.** They get a notice when a withdrawal is paid or fails. A hold gives no notice.
 
@@ -133,7 +156,8 @@ hours, and ask Joshua.
 2. If something looks wrong, type why and press "Hold back". The coach's wallet then says "On hold while HiCoach
    checks it". Nobody is told, so write to the coach. "Release" puts it back on the list.
 3. Compare the total with "Airwallex has S$… available". If Airwallex has less, the list can't be sent. Tell
-   Joshua, who adds money to Airwallex.
+   Joshua, who adds money to Airwallex. If the page says that paying the list leaves less than the S$500 kept for refunds, it
+   can be sent, but tell Joshua that day too.
 4. Press "Approve and send S$… in … payouts", read the question and press OK.
 5. Come back later the same day. Each row moves from "Being sent" to "Paid" or "Failed". "Not with Airwallex yet"
    means that Airwallex hasn't confirmed it: HiCoach tries again by itself, and never sends it twice.
@@ -148,7 +172,7 @@ page, and press again only for what is still under "To send now".
 
 **"Closed and removed accounts that need you"** at the top is money or credit left with somebody who can't sign in
 any more. Do what its line says. How to pay a closed coach whose bank account doesn't work **is Joshua's decision
-and not settled**: ask him.
+and not settled** (M43): ask him.
 
 ## 3. A payout failed
 
@@ -160,7 +184,9 @@ is safe: it stays on this list, not in the coach's wallet.
 - If the row says **"The coach hasn't changed their bank account since, so it may fail again."**, write to them in
   WhatsApp. They correct it in the app, Settings, "Bank account". The account number is with Airwallex, and you can't see
   or change it. Never ask for it in a chat.
-- When that line is gone, an approver presses "Send again now", or leaves it for Sunday's list. The question names
+- While that line is there, "Approve and send" sends this one again too, with the rest of the list. "Hold back" keeps it out until
+  the account is corrected.
+- When that line is gone, an approver presses "Release" if it was held, then "Send again now", or leaves it for Sunday's list. The question names
   the new account.
 - If the row says **"Can be sent again from 4:35 pm"**, wait until then. HiCoach first makes sure that Airwallex didn't
   make the payout after all. If Airwallex did, "Nothing was sent" names the coach, and the page then shows that
@@ -170,7 +196,7 @@ is safe: it stays on this list, not in the coach's wallet.
 
 **"Sent more than once"** at the top of the page means that Airwallex made a payout after all that was called failed,
 and another was sent for the same withdrawal. It names the coach, both amounts and when each was approved. Nothing is
-taken back by itself, and what happens with the second payout **is Joshua's decision and not settled**: tell him, and
+taken back by itself, and what happens with the second payout **is Joshua's decision and not settled** (M212): tell him, and
 don't promise or ask the coach anything before. It goes from the page when one of the two comes back.
 
 **Can't be undone:** a payout sent again to the wrong account. Wait for the new one.
@@ -190,11 +216,10 @@ HiCoach has no button for "refund this person". What works depends on when they 
 | A place in a group class | Nothing in the panel does it by hand. |
 
 **Don't promise money** for the last three. When HiCoach gives money back there **is Joshua's decision and not
-settled**. Write down who, which lesson or package, the amount and why, and ask him.
+settled** (M124 for a lesson). Write down who, which lesson or package, the amount and why, and ask him.
 
-**Making credit last longer.** On the student's page, press "Extend" beside the credit, pick the day and type why.
-The latest day is one year from
-today. It can't be made shorter again, and credit that has expired can't be extended. The student is told.
+**Making credit last longer.** For illness, or a coach who was away, any staff may give up to 4 weeks after the last day it has now. Longer, or for any other
+reason, is only Joshua's to give (Q57, answered 24 Dec 2026). The panel doesn't stop you: it takes any day up to one year from today. On the student's page, press "Extend" beside the credit, pick the day and type why. It can't be made shorter again, and credit that has expired can't be extended. The student is told.
 
 ## 5. The two disagree about a lesson
 
@@ -209,7 +234,7 @@ they never get to.
 **Who may decide:** an approver.
 
 Before you give money back, look in Airwallex's web app whether somebody already did it there. HiCoach asks Airwallex too,
-but may not see it. If it does, it says how much and offers only the rest: choose again. If what went back is already right, pick the choice
+but may not see it. If HiCoach sees it, it says how much and offers only the rest: choose again. Only a refund HiCoach saw when you decided is in the student's History. If what went back is already right, pick the choice
 that says "nothing more to send": both sides then read how much went back. "Airwallex is still sending" means that it can
 still fail: wait until Airwallex shows it as accepted.
 
@@ -233,6 +258,9 @@ try to even it out with another button. Write down the lesson, what was sent and
 **A refund that didn't go through** is at the top of the same page with the reason. An approver presses "Send it
 again", then opens the page again after a few minutes. Still there? Read the new reason, and don't press it over and over. Give
 Joshua the student's name, the amount and the reason, and tell the student that it isn't forgotten.
+**Paid by PayNow more than 90 days ago?** Airwallex doesn't send that back as a rule, but HiCoach asks. Wait until the
+page says "Airwallex refused this": before that the student could get the money twice. Then tell Joshua: how it is sent
+isn't decided yet (Q15). The student has read that HiCoach is finding out.
 There is no button while the student's bank has the payment, because the student could get the money twice.
 The page says why, and what to do once the dispute is over. **While a dispute is open, wait. Don't pay it by hand.**
 
@@ -240,12 +268,17 @@ If you did give the money back another way (in Airwallex's web app, or by PayNow
 way?" under the refund, writes what they checked at Airwallex, and presses "Mark as settled by hand". It leaves the list,
 and HiCoach never sends it. **Can't be undone.** An answered or unanswered enquiry may never get an end from Airwallex:
 the page then says to ask them first.
+**The student can still get the money twice here.** HiCoach can't see what you gave back by hand. If the enquiry becomes a
+dispute after that and the bank takes the payment, a student who paid S$80 has S$160. So ask Airwallex first whether the enquiry is
+over, and give nothing back before they say so. Did it become a dispute after you gave the money back? **Disputes** then says "S$80 was
+already settled by hand" once the bank has taken the payment, but don't wait for that. Tell Joshua the same day: the bank must be told
+that the money went back.
 
 **If it says "Airwallex may still have made this refund"**, wait until the time it names before you pay the student
 another way: they could get the money twice. If it then says that Airwallex made the refund after all, there is nothing
 left to do.
 
-**Not settled:** how to judge a case, for example how many minutes late is worth how much. That is Joshua's.
+**Not settled:** how to judge a case, for example how many minutes late is worth how much, and how long to wait for the other side (Q15). That is Joshua's.
 Until he writes a rule, look at how the last ones were decided, further down the page.
 
 ## 6. A lesson wasn't paid for
@@ -263,19 +296,24 @@ first. The rest is for an approver, one button for each thing that really happen
 
 **What they hear:** nobody is told. Tell both in WhatsApp.
 
+**After "HiCoach pays the coach"** the lesson stays on the page and in the number, because the student still owes it. When they pay later,
+an approver presses "Paid to HiCoach" on the same line. The coach isn't paid twice.
+Tell the student to pay HiCoach now, and not the coach. Did they give the coach the money all the same? Then the coach has it twice: ask
+the coach to pass it on to HiCoach, and press "Paid to HiCoach" once it is in the bank account.
+
 **Can't be undone:** any of the three.
 
-**Not settled:** when HiCoach pays for a student who doesn't. Ask Joshua each time.
+**Not settled:** when HiCoach pays for a student who doesn't (Q15). Ask Joshua each time.
 
 **To give back by hand.** Sometimes this list is first on the page. The old app took the money for these lessons, and
-the coach didn't come. The student is told that HiCoach gives it back. Refund the payment in Stripe, and check the amount
-there. The lesson stays on the list after that, because HiCoach can't see Stripe.
+the coach didn't come. The student is told that HiCoach gives it back. Joshua refunds the payment in Stripe, and checks the amount
+there: send him the name, the lesson's day and the amount. The lesson stays on the list after that, because HiCoach can't see Stripe.
 
 **Money taken that paid for nothing.** Sometimes this list is on the same page. Airwallex took money from a card and
 nobody has earned it or got credit for it: a distance charge when no trip was made, or for an earlier place when the
 place was changed since, the part that a lesson made shorter no longer costs, what the two payments of a lesson made
-longer come to above its price, what was taken for a lesson above what was still owed for it, or a place in a class that
-was only to be held. "Why" says which. Ask Joshua what to do with it, settle it with the student, and only then press
+longer come to above its price, what was taken for a lesson or class above what was still owed for it, or a place in a class that
+was only to be held. "Why" says which. Ask Joshua what to do with it (M126, M127), settle it with the student, and only then press
 "Settled". The button moves no money.
 
 ## 7. The bank took a payment back
@@ -284,25 +322,43 @@ A student told their bank they don't recognise a charge, or don't agree with it.
 takes the money while it decides.
 
 **Look first.** Open **Disputes** and read **Answer by**. The nearest day is on top and says "Tomorrow" or "Today" in red
-when it is that near. After that day the bank decides without us.
+when it is that near. After that day the bank decides without us. "The bank is asking for information" is an enquiry: the bank hasn't
+taken the money yet. It has a last day too, and you answer it with the same steps.
 
 1. Press "Evidence". It puts together the booking, the charge, the lesson's steps, the chat and any reports. Opening
    it is kept in the Chat log.
 2. Press "Print or save as PDF".
 3. Open the dispute in Airwallex's own web app, by the "Airwallex's id" on its row, and send the PDF there. The
-   panel can't answer for you.
+   panel can't answer for you. **You have no sign-in for Airwallex?** Send Joshua the PDF, the "Airwallex's id" and the "Answer by" time at
+   once. If that is today or tomorrow, call him too: a message he reads tomorrow is too late.
 4. Write to the student. Some people press "dispute" because they didn't recognise the name on their statement, and
    can ask their bank to drop it.
 
+**A payment from the old app isn't on this page.** Its dispute is in Stripe, and that has a last day too. Does somebody write that they asked their bank for
+money from before the move? Tell Joshua the same day.
+
+**It says "Too late"?** The time to answer is over and the bank decides without HiCoach. Tell Joshua the same day. There is nothing to press.
+The line stays in the number until Airwallex says how it ended.
+
 **What happens by itself.** For a lesson, the money comes off the coach's wallet, and goes back if we win. The
 coach never gives back more than the student was charged: if part was refunded before, HiCoach pays the rest. For a
-package, the unused hours are taken from the student, and they owe HiCoach for the hours used, on **Unpaid**. The page
+package, the unused hours are taken from the student, and they owe HiCoach for the hours used, on **Unpaid**. For a month of a weekly class that
+was paid in one payment, nothing is taken and the coach is still paid: wait until the dispute is over, then tell Joshua. The page
 follows Airwallex by itself.
+
+**"Isn't sent yet: look here again in 10 minutes."** HiCoach gave money back just before the bank took the payment. Settle nothing
+yet: the page says soon whether that money left.
+
+**"This money paid for nothing."** The disputed money is on **Unpaid** as well. Answer the bank by its day all the same. Don't
+give the money back while the dispute is open, or the student can get it twice: **Unpaid** has no "Settled" button for it until the dispute is over, and says so. An
+enquiry counts as well. Airwallex may never say how one ends, so for one that was answered or ran out of time the button is back after
+120 days (from the enquiry, if that came later than the money), and the page names the day. Ask Airwallex first. The
+button is back at once when the bank has taken the money in another dispute that is over. Once it is over, the page says what is left to settle.
 
 **Who may do it:** any staff in the panel. Answering needs a sign-in for Airwallex.
 
-**Not settled, ask Joshua:** who pays the bank's dispute fee, a dispute about part of a package's payment, and one we win after
-the student has already paid.
+**Not settled, ask Joshua:** who pays the bank's dispute fee (M31), a dispute about part of a package's payment (M25), and one we win after
+the student has already paid (M27).
 
 ## 8. Someone reports a chat, a profile or a review
 
@@ -329,7 +385,7 @@ until 14 days after the last one. Staff can add or remove a point on the coach's
 
 **Somebody may be in danger, or a child is involved:** don't only mark it. Tell Joshua at once.
 
-**Not settled:** what earns a warning and what gets an account switched off. Ask Joshua.
+**Not settled:** what earns a warning and what gets an account switched off (Q15). Ask Joshua.
 
 ## 9. Someone can't sign in
 
@@ -342,7 +398,7 @@ until 14 days after the last one. Staff can add or remove a point on the coach's
 | Two people with the same name or number | They signed up twice, often once with "Hide My Email" from Apple. Look which one has the lessons, and tell them how that one signs in. |
 | "Closed" beside their name | The account was closed and can't be opened again. |
 | "Switched off" beside their name | Read why on the page. See [section 12](#12-an-account-must-be-switched-off). |
-| "used Google in the old app", or Apple | Press "Continue with Google", or Apple, as in the old app. They may not know of a password: the old app made one and never showed it. |
+| "used Google in the old app", or Apple, also after "Signs in with nothing yet" | Press "Continue with Google", or Apple, as in the old app. They may not know of a password: the old app made one and never showed it. |
 | "Signs in with Google" | Press "Continue with Google" and pick that same address. There is no password. |
 | "Signs in with Apple" | The same with "Continue with Apple". |
 | "Signs in with password" | Press "Forgot password?". A code comes by email and works for 15 minutes. Look in spam too. |
@@ -356,7 +412,7 @@ until 14 days after the last one. Staff can add or remove a point on the coach's
 **Sign-ins**, at the bottom of their page, shows the last 10 that worked. If the newest is from today, they got in.
 
 You can't set a password for anybody, and nobody should ever tell you theirs or a code from an email. Someone who
-asks you to change an email address may not be the owner: ask Joshua.
+asks you to change an email address may not be the owner: ask Joshua (P54).
 
 ## 10. Someone asks us to delete their account
 
@@ -374,7 +430,7 @@ the law asks. How long for each is in [the retention policy](data-retention.md).
 **Can't be undone.** A closed account can't be opened again, by them or by you.
 
 **Not settled:** unused credit stops an account closing, and you can't take credit away or pay it back for one
-student. If somebody insists, ask Joshua. If they can't sign in to do it, start with
+student (M60). If somebody insists, ask Joshua. If they can't sign in to do it, start with
 [section 9](#9-someone-cant-sign-in).
 
 ## 11. A coach wants to be verified
@@ -394,7 +450,7 @@ packages that are paid upfront.
 
 **Undo:** "Take away the badge", with a reason.
 
-**Not settled, ask Joshua:** what to do with a copy of an ID that somebody sends you anyway, and whether coaches who
+**Not settled, ask Joshua:** what to do with a copy of an ID that somebody sends you anyway (Q15), and whether coaches who
 were "verified" in the old app must be checked again. They keep the mark until he decides.
 
 ## 12. An account must be switched off
@@ -412,7 +468,8 @@ were "verified" in the old app must be checked again. They keep the mark until h
 
 1. Open the person's page. **Read how many lessons will be cancelled.**
 2. Type why. Only staff read it.
-3. Press the button and read the question. For "Remove this coach" it says "Remove coach and pay students back".
+3. Press the button and read the question. For "Remove this coach" it says "Remove coach and pay students back", or only
+   "Remove coach" when no money goes back.
 
 **What they hear.** The person isn't told by any of the three: write to them in WhatsApp. The people whose lessons
 are cancelled are told in the app. When a coach is removed, each student is also emailed what goes back.
@@ -421,12 +478,15 @@ are cancelled are told in the app. When a coach is removed, each student is also
 to keep a student from booking, use "Stop booking". If you want to keep a payout back, use "Hold back" on Payouts.
 
 **"Credit that is not paid back"** on the coach's page names the students who keep hours that nobody pays back: hours
-that were bought in the old app, or given for free. Read it before you press "Remove coach and pay students back". They
-aren't told by HiCoach, and can't book with the hours any more. What they get **is Joshua's decision and not settled**:
+that were bought in the old app, or given for free. Read it before you press the button. They
+aren't told by HiCoach, and can't book with the hours any more. What they get **is Joshua's decision and not settled** (M88):
 send him the names and the hours first.
 
 **A lesson that was taught just before** may be listed on the page as not charged. An approver can press "HiCoach pays
 …" there. Ask Joshua first, as it is HiCoach's money.
+
+**Before you press "Switch on again",** read the list "Taught, or cancelled late, and not charged". HiCoach charges those lessons to the card by
+itself within a few minutes of the press, so tell the person first.
 
 ## 13. A lesson must be moved for them
 
@@ -489,7 +549,7 @@ digits of the card on their statement, and find those lines.
 | "Taken before the lesson, and became credit" | The lesson was cancelled, or was made longer, so this payment is credit with that coach | Tell them it is in "Credit and cards" on the same page, or already used. |
 | "Taken, and it paid for nothing", or "left over" | Money came in that wasn't owed | Follow the link to **Unpaid**, and ask Joshua what to do with it. |
 | Two lines "Taken" for the same lesson, and nothing given back under them | Something went wrong | Give Joshua both of "Airwallex's id". |
-| Only one of the two | The other was paid from somebody else's login, or in the old app | Ask who else pays, and look at that person's page. |
+| Only one of the two | The other was paid from somebody else's login, or in the old app | After the move: ask who else pays, and look at that person's page. Before the move: give Joshua the day, the amount and the last 4 digits. He looks in Stripe. |
 
 **A lesson paid by card although they have a package:** the credit was used up, is with another coach or for another
 sport, or the card paid only the distance charge. "Credit and cards" on the same page shows what is left.
@@ -508,18 +568,19 @@ The panel has no button that makes a copy. The privacy policy sends such questio
 **What they can do themselves.** They change their WhatsApp number and their password under Account, or Settings for a coach. A name or an
 email address can't be changed by them or by you, so tell Joshua. To have their account deleted, they close it: see [section 10](#10-someone-asks-us-to-delete-their-account).
 
-**Not settled, ask Joshua:** what a copy holds, who makes it, and by when.
+**Not settled, ask Joshua:** what a copy holds, who makes it, and by when (P31).
 
 ## 18. The other pages
 
 | Page | What it is for | Take care |
 |---|---|---|
-| **Chats**, "Not answering" | Coaches who left a student without a reply for 24 hours or more. Open the chat and write in it as HiCoach. | Both sides read what you write. The chat stays on the list until the coach replies. |
+| **Chats**, "Not answering" | Coaches who left a student without a reply for 24 hours or more. Under "Messages", open the chat and write in it as HiCoach. Under "Lesson requests" are lessons the coach hasn't accepted or declined: write to the coach in WhatsApp. | Both sides read what you write in a chat. A line stays until the coach answers. The link at the top has no number for this list. |
 | **Response times** | How fast coaches answer. Read only. | The night isn't counted. |
-| **Sports** | Coaches type their own sports. "Rename" corrects a misspelling, and "Merge" puts a double one into the right one. | A merge can't be undone. If a coach has both, the page asks which of the two to keep. |
+| **Sports** | Coaches type their own sports. "Rename" corrects a misspelling, and "Merge" puts a double one into the right one. "Move" on a coach's page does it for that coach alone. | A merge can't be undone. If a coach has both, the page asks which of the two to keep. |
 | **Banners** | The picture at the top of Find a coach, with its first and last day. | Everybody sees it from the first day. Agree it with Joshua first. |
 | **App versions** | The oldest version of the app that still works. | Older phones can't use HiCoach until they update. Only when Joshua asks for it. It asks before it saves, and the Staff page keeps who changed it. |
 | **App versions**, "The line on top of the app" | A sentence on every screen of the app, to say that something isn't working and what to do instead. iPhones and Android phones each have their own. "Put it up" shows it. | Everybody with the app reads it. Say only what you are sure of, and press "Take it down" when it works again. hicoach.app doesn't show it. |
+| **Timed work** | What HiCoach holds, charges and pays by itself, and what failed in the last run. | Read only. Tell Joshua about anything under "Failing for 3 hours or more". |
 | **Staff** | Who can sign in. Add a new colleague by their @hicoach.app address. An approver makes them an approver too with "Let them approve", and ends it with "Take away". | An approver can send money, so agree it with Joshua first. Press "Remove" the day somebody leaves: it signs them out at their next click. Only an approver can remove an approver. |
 
 ## 19. The first week after the move
@@ -563,3 +624,49 @@ parent's name.
 
 **A coach on hicoach.app sees no lessons.** That is the students' side. Coaches use the HiCoach app, or
 coach.hicoach.app on a computer.
+
+## 20. Two parents disagree about a child
+
+Up to 4 parents can share one child. They write to HiCoach when they separate, and each may ask you to act against the other.
+
+**Look first.** Find the child's lessons on **Lessons**. "Paid by" on a lesson's page says which parent booked it. "Children and
+coaches" on that parent's page names the others, after "Also a parent".
+
+| What they ask | What is true |
+|---|---|
+| "The other parent cancelled my lesson" | Each parent of a child may cancel or move every lesson of that child. The lesson's History says who did it. The one who booked it pays, also for a late cancellation by the other. |
+| "Take the other parent off my child" | The parent who sent the "Add another parent" link can do it: Account, "Your children", "Remove ... as a parent". Lessons the removed parent booked stay theirs, and they still see them. |
+| The same, from the parent who joined with the link | They can't, and you have no button for it. Tell Joshua (P53). |
+| "I want to leave this child" | Account, "Your children", "Remove". Not while they pay for a lesson or class of that child, also one that is over: then tell Joshua (P53). |
+| "Where and when is the lesson?" | Don't tell them, also when they say it is their child. A parent who is linked to the child sees it in the app. What you may say to anybody else isn't settled (Q15). |
+
+**Don't take a side,** and don't tell one parent what the other booked, wrote or asked. Don't switch an account off for it: that cancels the
+child's lessons with every coach. A court order, a threat, or a child who may be in danger: call Joshua at once.
+
+## 21. Somebody lost their phone
+
+Whoever has the phone, and can unlock it, is in HiCoach as that person. They can book with the saved card, but the full card number isn't in the app.
+
+**1. They lock the phone.** Tell them to do that first, from another phone or a computer: "Find My" for an iPhone, "Find Hub" for an Android phone.
+
+**2. They sign the lost phone out of HiCoach.** "Signs in with" under the name on their page says how.
+
+| It says | What they do |
+|---|---|
+| password | On another phone or at hicoach.app they press "Forgot password?" and set a new one. A coach does it in the HiCoach app or at coach.hicoach.app. Every phone that was signed in is then signed out. |
+| Google or Apple, and no password | HiCoach can't sign out one phone. Locking or erasing it is what helps. By itself the app is signed out 30 days after they last signed in on it. |
+
+**3. What you can do meanwhile.**
+
+- **A student or parent:** "Stop booking" on their page, so that nobody books with their card. Booked lessons stay. Press "Let them book again" when
+  they have a new phone.
+- **A coach:** look at "Payouts go to" on their page. It says which account, and when it was added. If the coach didn't add that one, "Hold back" the payout on
+  **Payouts**, with the reason, and tell Joshua. The coach gets no message when the account is changed (Q66).
+- **"Switch off the account"** signs every phone out at once, but it cancels every lesson they have booked. Only when somebody is using the phone, and
+  after asking Joshua.
+
+Before 2 and 3, be sure who is writing: they have lost the phone with the WhatsApp number on their page. Ask them to write to hello@hicoach.app from the email on
+that page. Never tell them that email.
+
+**A colleague's phone or computer, signed in to this panel.** Press "Remove" beside them on **Staff**: they are signed out at the next click. Only an approver can
+remove an approver. Then add them again: the lost phone or computer stays signed out. An approver has to press "Let them approve" once more for somebody who was one.

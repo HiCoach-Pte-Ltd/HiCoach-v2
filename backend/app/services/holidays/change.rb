@@ -24,11 +24,14 @@ module Holidays
     # A series week that comes back. lesson: its cancelled lesson, booked again; nil when none was made.
     Back = Struct.new(:week, :lesson, :series, :starts_at, :ends_at, keyword_init: true)
 
-    def initialize(holiday, now:, starts_on: nil, ends_on: nil)
+    # seen: [first day, last day] as the review showed them ("2026-12-24"): changed on another phone since, nothing is
+    # done (holiday_changed). Without it (an older app) nothing is compared.
+    def initialize(holiday, now:, starts_on: nil, ends_on: nil, seen: nil)
       @holiday = holiday
       @coach = holiday.coach_profile
       @now = now
       @new_dates = starts_on.nil? && ends_on.nil? ? nil : [ starts_on, ends_on ]
+      @seen = Array(seen).map(&:to_s).compact_blank
     end
 
     # The review, changing nothing.
@@ -42,6 +45,7 @@ module Holidays
       CoachLock.with(@coach) do
         @holiday.reload
         validate!
+        refuse_other_dates
         result = review
         apply!
         result.merge(done: done)
@@ -74,6 +78,15 @@ module Holidays
       refuse("invalid_date", "holiday_too_long") if Holidays.too_long?(first, last)
       others = CoachHoliday.where(coach_profile: @coach).where.not(id: @holiday.id).where("starts_on <= ? AND ends_on >= ?", last, first)
       refuse("holiday_overlaps") if others.exists?
+    end
+
+    # The same change again, its answer lost, is let through: it changes nothing.
+    def refuse_other_dates
+      was = [ @holiday.starts_on, @holiday.ends_on ]
+      return if @seen.empty? || @seen == was.map(&:iso8601) || after == was
+
+      raise ::Requests::Refused.new("holiday_changed", "#{Copy.changed_since('you', 'on another phone or computer')} " \
+                                                       "The dates now: #{Coach::HolidayLines.range(*was)}.")
     end
 
     def refuse(code, copy = code)

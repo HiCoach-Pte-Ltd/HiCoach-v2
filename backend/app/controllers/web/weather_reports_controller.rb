@@ -19,7 +19,9 @@ module Web
     # POST /home/lessons/:id/weather {stopped_at: ISO 8601, during the lesson}
     def create
       stopped_at = ::Student::WeatherPage.stopped_at_sent(params[:stopped_at])
-      ::Weather::StudentReport.new(current_user, @lesson, stopped_at: stopped_at, now: Time.current).call
+      once(done: -> { sent_again.weather?(@lesson, stopped_at: stopped_at) }) do
+        ::Weather::StudentReport.new(current_user, @lesson, stopped_at: stopped_at, now: Time.current).call
+      end
       flash[:notice] = ::Student::WeatherPage.done_notice(@lesson, phone: told_on_phone?)
       redirect_to lesson_path
     rescue Requests::Refused => e
