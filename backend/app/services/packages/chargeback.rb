@@ -70,26 +70,34 @@ module Packages
       used_minutes >= purchase.minutes ? purchase.coach_cents : purchase.hour_cents * used_minutes / 60
     end
 
-    # Whether these disputes of a purchase are of its whole payment, alone or together. Part of one is left to staff.
-    # Together only when parts of different amounts make it up to the cent: the bank can't take more than was paid, so any
-    # other sum means that some of it is counted twice.
+    # A purchase has two amounts. They are the same for a package, and can differ for money taken early that became credit:
+    # - what the card paid (paid_cents), S$90 with a S$10 distance charge in it. The bank's disputes are parts of this, so
+    #   they are added up and compared with this one only.
+    # - what the credit was worth (charged_cents), S$80. Only this is the coach's and the student's to give back. One dispute
+    #   of at least this much takes the credit, as it is all of the credit's money.
+    def self.paid_cents(purchase) = (purchase.card_payment || purchase).charged_cents
+
+    # Whether these disputes are of the whole payment, alone or together. Part of one is left to staff.
+    # Together only when parts of different amounts make up what the card paid to the cent: the bank can't take more than
+    # was paid, so a sum above it means that some of it is counted twice.
     def self.whole?(purchase, disputes)
-      amounts = disputes.map(&:amount_cents).uniq
-      amounts.any? { _1 >= purchase.charged_cents } ||
-        (2..amounts.size).any? { |parts| amounts.combination(parts).any? { _1.sum == purchase.charged_cents } }
+      disputes.any? { _1.amount_cents >= purchase.charged_cents } || bank_cents(purchase, disputes) == paid_cents(purchase)
     end
 
-    # Whether these disputes come to the whole payment or more, but may be the same money under two numbers.
-    def self.maybe_twice?(purchase, disputes) = !whole?(purchase, disputes) && disputes.sum(&:amount_cents) >= purchase.charged_cents
+    # Whether these disputes come to what the card paid or more, but may be the same money under two numbers.
+    def self.maybe_twice?(purchase, disputes) = !whole?(purchase, disputes) && disputes.sum(&:amount_cents) >= paid_cents(purchase)
 
-    # What the bank has of the payment, as far as is known: never more than was paid. When its disputes may be the same money
-    # twice, the largest sum of them below what was paid, so one more dispute never makes this less.
+    # What the bank has of the payment, as far as is known: never more than the card paid. All of it when parts of different
+    # amounts make it up. Else the largest sum of parts below it, so one more dispute never makes this less.
     def self.bank_cents(purchase, disputes)
-      return purchase.charged_cents if whole?(purchase, disputes)
-
-      sums = disputes.map(&:amount_cents).inject([ 0 ]) { |found, cents| (found + found.map { _1 + cents }).uniq }
-      sums.select { _1 < purchase.charged_cents }.max
+      paid = paid_cents(purchase)
+      amounts = disputes.map(&:amount_cents)
+      sums(amounts.uniq).include?(paid) ? paid : sums(amounts).select { _1 < paid }.max
     end
+
+    # Every sum that some of these amounts can make, 0 too.
+    def self.sums(amounts) = amounts.inject([ 0 ]) { |found, cents| (found + found.map { _1 + cents }).uniq }
+    private_class_method :sums
 
     # Whether the package's credit and money are taken for this dispute now: it has the money, and with the others that have
     # it that is the whole payment.
@@ -161,7 +169,7 @@ module Packages
           paid = owed_notes(dispute, purchase.unpaid_charges).compact
           return [ "part of the payment: nothing is taken, settle it by hand#{once}", *paid ].join("; ") unless dispute.money_taken? && maybe_twice?(purchase, having)
 
-          return [ "the bank's disputes of this payment come to #{Copy.money(having.sum(&:amount_cents))}, and #{Copy.money(purchase.charged_cents)} was paid, " \
+          return [ "the bank's disputes of this payment come to #{Copy.money(having.sum(&:amount_cents))}, and #{Copy.money(paid_cents(purchase))} was paid, " \
                  "so two of them may be the same money: nothing is taken. Look them up in Airwallex, then settle it by hand#{once}", *paid ].join("; ")
         end
 
@@ -271,7 +279,7 @@ module Packages
 
     def self.package_data(purchase)
       { purchase_id: purchase.id, hours: purchase.hours, credit_title: (purchase.title unless purchase.package?), sport_name: purchase.sport.name,
-        price_cents: (purchase.card_payment || purchase).charged_cents }.compact
+        price_cents: paid_cents(purchase) }.compact
     end
     private_class_method :owed_notes, :refunded_note, :take, :give_back, :move_wallet, :owe, :tell_coach, :tell_payer, :package_data
   end
