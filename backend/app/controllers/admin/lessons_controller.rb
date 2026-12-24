@@ -1,6 +1,7 @@
 module Admin
   # Lessons in the admin panel (Joshua, 9 Dec 2026): find a coach's or student's lessons and group
-  # classes, and see each one's history with its times (Admin::LessonTimeline). Read only.
+  # classes, and see each one's history with its times (Admin::LessonTimeline). Read only;
+  # giving money back is Admin::LessonGiveBacksController.
   class LessonsController < BaseController
     SHOWN = 50
 
@@ -28,6 +29,8 @@ module Admin
       @rows = LessonTimeline.new(@lesson).rows
       @reports = LessonReports.new(@lesson).rows
       @changes = LessonChange.where(lesson: @lesson).includes(:staff).order(created_at: :desc)
+      @now = Time.current
+      @approver = StaffMember.approves_payouts?(current_staff)
     end
 
     private
