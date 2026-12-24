@@ -485,22 +485,65 @@ class GroupClasses::PayingTest < ActiveSupport::TestCase
     end
   end
 
-  test "a place given up at its deadline because Airwallex couldn't be reached: nobody reads that it was the card, and it counts as before" do
+  # M155. The class is at 8 am, so 7 pm the day before (an hour before the check for too few students) comes first.
+  test "Airwallex out of reach at a place's deadline: it waits until an hour before the 8 pm check, and is never one of the 3" do
     series = make_class(repeats: true).group_class_series
     weeks = series.group_classes.order(:starts_at).to_a
     give_card(users(:marcus))
     with_payments do |fake|
       join(weeks.first, :marcus)
       fake.down = true
-      weeks[1..3].each { run_job(Payments::ClassHold.deadline(_1)) }
-      assert_equal [ "out_of_reach" ] * 3, weeks[1..3].map { place_of(_1, :marcus).cancelled_reason }
+      deadline, last = Payments::ClassHold.deadline(weeks[1]), Payments::ClassHold.last_try(weeks[1])
+      assert_equal [ weeks[1].starts_at - 24.hours, weeks[1].starts_at - 13.hours ], [ deadline, last ]
+      run_job(deadline)
+      run_job(last - 5.minutes)
+      assert_equal "confirmed", place_of(weeks[1], :marcus).status
 
-      student, coach = %i[marcus daniel].map { |name| told(name, "class_place_lost").order(:created_at).map(&:body) }
-      assert_match(/\AHiCoach couldn't reach the bank to hold the payment for your place in .+, so it's given up\. Nothing was charged, and nothing is wrong with your card\. You keep the other weeks\. You can join again if there is still space\.\z/, student.first)
-      assert_match(/\AHiCoach couldn't reach the bank to hold Marcus's payment, so Marcus's place in .+ is given up\. Nothing was charged, and nothing is wrong with Marcus's card\. Marcus keeps the other weeks\.\z/, coach.first)
-      assert_match "It was the third time a payment couldn't be held, so the later weeks are given up too.", student.last
-      assert_match "It was the third time a payment couldn't be held, so Marcus is out of the weekly class.", coach.last
-      assert_not series.members.confirmed.exists?(learner: learners(:marcus))
+      weeks[1..3].each { run_job(Payments::ClassHold.last_try(_1)) }
+      assert_equal [ "out_of_reach" ] * 3, weeks[1..3].map { place_of(_1, :marcus).cancelled_reason }
+      assert series.members.confirmed.exists?(learner: learners(:marcus)), "still in the weekly class"
+
+      student, coach = %i[marcus daniel].map { |name| told(name, "class_place_lost").order(:created_at).last.body }
+      assert_match(/\AHiCoach couldn't reach the bank to hold the payment for your place in .+, so it's given up\. Nothing was charged, and nothing is wrong with your card\. You keep the other weeks\. You can join again if there is still space\.\z/, student)
+      assert_match(/\AHiCoach couldn't reach the bank to hold Marcus's payment, so Marcus's place in .+ is given up\. Nothing was charged, and nothing is wrong with Marcus's card\. Marcus keeps the other weeks\.\z/, coach)
+    end
+  end
+
+  test "Airwallex back in time, and the bank wants to approve a place: the student has until the last try" do
+    group_class = make_class(starts_at: "2026-12-23T08:00:00+08:00")
+    give_card(users(:marcus))
+    with_payments do |fake|
+      join(group_class, :marcus)
+      fake.down = true
+      deadline, last = Payments::ClassHold.deadline(group_class), Payments::ClassHold.last_try(group_class)
+      [ t("2026-12-17 08:00"), deadline ].each { run_job(_1) }
+      fake.down = false
+      fake.needs_action = true
+      run_job(deadline + 1.hour)
+      run_job(last - 5.minutes)
+      assert_equal "confirmed", place_of(group_class, :marcus).status
+      assert_equal last, Time.zone.parse(told(:marcus, "class_needs_approval").sole.data["approve_by"])
+      assert_equal last, Payments::ClassApproval.new(place_of(group_class, :marcus), users(:marcus), now: last - 5.minutes).approve_by
+      run_job(last)
+      assert_equal "cancelled", place_of(group_class, :marcus).status
+    end
+  end
+
+  test "asked before a place's deadline, and the approval is opened again just after it: the old time stays" do
+    group_class = make_class(starts_at: "2026-12-23T08:00:00+08:00")
+    give_card(users(:marcus))
+    with_payments do |fake|
+      join(group_class, :marcus)
+      fake.needs_action = true
+      run_job(t("2026-12-17 08:00"))
+      deadline = Payments::ClassHold.deadline(group_class)
+      travel_to(deadline + 2.minutes) do
+        approval = -> { Payments::ClassApproval.new(place_of(group_class, :marcus), users(:marcus), now: Time.current) }
+        approval.call.start
+        assert_equal deadline, approval.call.approve_by
+      end
+      run_job(deadline + 5.minutes)
+      assert_equal "cancelled", place_of(group_class, :marcus).status
     end
   end
 
@@ -634,12 +677,18 @@ class GroupClasses::PayingTest < ActiveSupport::TestCase
       assert_equal [ 6000, "issuer_declined", nil ], [ owed.amount_cents, owed.reason, owed.paid_at ]
       assert_equal 1, told(:marcus, "class_unpaid").count
       assert_equal [ place_of(group_class, :priya) ], earned(group_class).map(&:group_class_place)
+      coach_reads = -> { GroupClasses::Details.call(group_class.reload, now: t("2026-12-16 10:00"))[:students].to_h { _1.values_at(:learner_name, :unpaid_line) } }
+      assert_equal({ "Marcus Tan" => "Not paid yet", "Priya Lim" => nil }, coach_reads.call)
+      owed.update!(covered_at: t("2026-12-16 10:00"))
+      assert_nil coach_reads.call["Marcus Tan"], "HiCoach has paid the coach for it"
+      owed.update!(covered_at: nil)
       later = make_class(starts_at: "2026-12-30T08:00:00+08:00")
       assert_equal "payment_owed", refusal { join(later, :marcus, at: t("2026-12-16 10:00")) }
 
       fake.decline_with = nil
       travel_to(t("2026-12-16 10:05")) { Payments::Unpaid.pay(users(:marcus), now: Time.current) }
       assert owed.reload.paid?
+      assert_nil coach_reads.call["Marcus Tan"]
       assert_equal [ 5684, 5684 ], earned(group_class).map(&:amount_cents)
     end
   end

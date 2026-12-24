@@ -150,9 +150,22 @@ and `v1:check` fails while v1 still owes a refund.
 6. **Weekly lessons the import sets aside** (the report's reasons `next_time_in_the_past`,
    `crosses_8am_singapore`, `slots_not_back_to_back`, `slots_not_readable`, `latest_booking_off_pattern`): check each with its coach. They do not move; the coach books them
    again in v2.
-7. **Tables the import could not read** (`v1_columns_not_as_expected`, for reviews, favourites and coach tags):
+7. **Coaches with no name.** Their page and its address on hicoach.app would be made from the start of their email.
+   `v1:check` counts them and prints their v1 coach ids ("coaches moved without a name"): give each a name in v1. It
+   also counts everyone else without a name. They need nothing: they read "New student" until they give one in v2.
+8. **Tables the import could not read** (`v1_columns_not_as_expected`, for reviews, favourites and coach tags):
    none of that table moves. Ask Claude to add v1's column name (the import plan, piece 14) and run it again. The coaches'
    line can say `hidden_from_search_v1_columns_not_as_expected`: the coaches move, but every hidden one would show in Find a coach.
+8. **The names of v1's columns for the coaches' experience texts.** They are a guess: no file here names them. Do this on the
+   rehearsal, at least a week before the night. Load a fresh copy and run the dry run (`docs/deploy/rehearsal.md`).
+   - A wrong guess stops the whole import, in the dry run and in the real one, and nothing is written. It says: "The v1 import
+     stopped and nothing was written. v1's table experiences isn't as expected: not found: ... It has: ...". Send Claude that
+     message. It names columns only, never a person.
+   - If it doesn't stop, read the lines under `experiences:`. "written" plus "left out" is the number v1 holds (182 on 12 Dec
+     2026). `kind_not_playing_or_coaching` should not be there: if it is, v1 calls the two kinds something else, and those texts
+     would come under "Experience:". A high `no_text` means the wrong column was read. Send Claude the lines in both cases.
+   - After the real run on the rehearsal, `v1:check` has a line for these texts that must say `ok`. Then open the page of
+     one coach who had such a text and read "About".
 
 A dry run of the import on a fresh copy (`docs/deploy/rehearsal.md`) prints all of these counts.
 
