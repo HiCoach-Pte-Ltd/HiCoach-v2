@@ -637,6 +637,7 @@ class ChatComposer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final large = HcLayout.largeTextOf(context);
     final canSend = !sending && controller.text.trim().isNotEmpty;
     final student = side == ChatSide.student;
     return Container(
@@ -700,9 +701,17 @@ class ChatComposer extends StatelessWidget {
                     style: HiCoachText.bodyText.copyWith(color: c.ink),
                     cursorColor: c.emerald700,
                     onChanged: (_) => onChanged(),
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       isDense: true,
-                      hintText: 'Message',
+                      hintText: large ? null : 'Message',
+                      hint: large
+                          ? HcWholeWords(
+                              'Message',
+                              style: HiCoachText.bodyText.copyWith(
+                                color: c.grey,
+                              ),
+                            )
+                          : null,
                     ),
                   ),
                 ),

@@ -133,6 +133,13 @@ void main() {
         await t.runAsync(loadAppFonts);
         await openStudent(t, _chat(over), Routes.studentChat('daniel-reyes'));
         expect(brokenWords(t), isEmpty);
+        // The box has its name for a screen reader.
+        if (find.byType(TextField).evaluate().isNotEmpty) {
+          expect(
+            t.getSemantics(find.byType(EditableText)).label,
+            contains('Message'),
+          );
+        }
         final button = find.text(last);
         await t.ensureVisible(button);
         await t.pumpAndSettle();

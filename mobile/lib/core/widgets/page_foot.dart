@@ -62,23 +62,24 @@ class _HcPageFootState extends State<HcPageFoot> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(child: widget.page(_atEnd ? foot : null)),
-            // Never taller than the room, before it is measured too.
-            ConstrainedBox(
-              constraints: BoxConstraints(maxHeight: box.maxHeight),
-              child: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (widget.kept case final kept?)
-                      KeyedSubtree(
-                        key: _kept,
-                        child: kept(foot != null && !_atEnd),
-                      ),
-                    if (!_atEnd) ?foot,
-                  ],
+            if (widget.kept != null || (foot != null && !_atEnd))
+              // Never taller than the room, before it is measured too.
+              ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: box.maxHeight),
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (widget.kept case final kept?)
+                        KeyedSubtree(
+                          key: _kept,
+                          child: kept(foot != null && !_atEnd),
+                        ),
+                      if (!_atEnd) ?foot,
+                    ],
+                  ),
                 ),
               ),
-            ),
           ],
         ),
       );
