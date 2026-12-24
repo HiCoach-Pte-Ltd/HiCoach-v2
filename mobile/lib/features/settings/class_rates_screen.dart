@@ -88,9 +88,9 @@ class _ClassRatesScreenState extends ConsumerState<ClassRatesScreen> {
   }
 
   Future<void> _remove() async {
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
+    final sure = await showHcDialog<bool>(
+      context,
+      (context) => AlertDialog(
         scrollable: true,
         title: const HcDialogWords('Remove these rates?'),
         content: const HcDialogWords(

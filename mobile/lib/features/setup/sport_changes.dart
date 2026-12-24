@@ -34,9 +34,9 @@ Future<bool> confirmStopTeaching(
   CoachSport sport, {
   required bool only,
 }) async {
-  final sure = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
+  final sure = await showHcDialog<bool>(
+    context,
+    (context) => AlertDialog(
       scrollable: true,
       title: HcDialogWords('Stop teaching ${sport.name}?'),
       content: HcDialogWords(
