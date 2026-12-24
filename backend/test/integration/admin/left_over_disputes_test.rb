@@ -500,6 +500,26 @@ class AdminLeftOverDisputesTest < ActionDispatch::IntegrationTest
                  [ payment.reload.status, owed.reload.paid?, CoachEarning.where(lesson: lesson).pluck(:amount_cents), LeftOverPayment.count, @bank.captured ]
   end
 
+  test "money taken while staff have stopped the cards is still seen, and no job tries to let it go" do
+    lesson = create_confirmed(learner: :sarah_koh, status: "completed", starts_at: t("2026-12-10 10:00"), ends_at: t("2026-12-10 11:00"))
+    owed = UnpaidCharge.create!(lesson: lesson, payer: sarah, amount_cents: 8000, reason: "needs_approval")
+    intent = Payments::Approval.new(lesson, sarah, now: Time.current).start.fetch(:intent_id)
+    pause = Pause.create!(reason: "Wrong amounts", cards_stopped: true, started_at: Time.current)
+    @bank.intent_becomes(intent, "SUCCEEDED")
+    payment = lesson.card_payments.sole
+    disputed(payment)
+    Payments::Sync.new(payment, now: Time.current).call
+    assert_equal [ 8000, "the student disputes it with their bank" ], [ left.amount_cents, left.why ]
+    travel 40.minutes
+    @bank.stub(:release, ->(*) { flunk "asked to let go money that was taken" }) { [ CardHoldsJob, CardChargesJob ].each(&:perform_now) }
+    assert_equal [ "needs_action", false ], [ payment.reload.status, owed.reload.paid? ]
+
+    pause.update!(ended_at: Time.current)
+    disputed(payment, status: "WON")
+    [ CardHoldsJob, CardChargesJob ].each(&:perform_now)
+    assert_equal [ "charged", true, [] ], [ payment.reload.status, owed.reload.paid?, @bank.captured ]
+  end
+
   { "nobody paid" => false, "HiCoach paid" => true }.each do |whom, covered|
     test "staff decide a disagreement for her while her bank decides, and #{whom} the coach: nothing is owed, and the S$80 is staff's, also when HiCoach wins" do
       lesson = create_confirmed(learner: :sarah_koh, status: "completed", starts_at: t("2026-12-11 10:00"), ends_at: t("2026-12-11 11:00"))

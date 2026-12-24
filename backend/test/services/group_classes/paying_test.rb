@@ -60,6 +60,33 @@ class GroupClasses::PayingTest < ActiveSupport::TestCase
     end
   end
 
+  test "while staff have stopped the cards a class that ends isn't charged, and once they let it go on it is, once" do
+    group_class = make_class
+    give_card(users(:priya))
+    with_payments do |fake|
+      join(group_class, :priya)
+      pause = Pause.create!(reason: "Wrong amounts", cards_stopped: true, started_at: now)
+      run_job(t("2026-12-16 09:00"))
+      assert_empty fake.captured
+
+      pause.update!(ended_at: t("2026-12-16 20:00"))
+      2.times { run_job(t("2026-12-16 20:05")) }
+      assert_equal [ 1, 1 ], [ fake.captured.size, earned(group_class).count ]
+    end
+  end
+
+  test "while staff have stopped the cards the hold of a class that was called off is let go" do
+    group_class = make_class
+    give_card(users(:priya))
+    with_payments do
+      join(group_class, :priya)
+      Pause.create!(reason: "Wrong amounts", cards_stopped: true, started_at: now)
+      group_class.update!(status: "cancelled", cancelled_reason: "coach")
+      run_job(now + 5.minutes)
+      assert_equal "released", place_of(group_class, :priya).card_payments.sole.status
+    end
+  end
+
   test "once the class is over, the page of someone in it says that a late canceller still counted" do
     group_class = make_class
     %i[marcus priya sarah_koh].each { give_card(users(_1)) }

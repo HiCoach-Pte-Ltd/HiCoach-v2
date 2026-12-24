@@ -43,7 +43,10 @@ namespace :v1 do
       Integer(ENV.fetch(name, "0"), 10, exception: false) || abort("#{name} is a number. Nothing was deleted.")
     end
     Import::V1::Emptying.new(money_rows: rows, people: people, settled: ENV.fetch("SETTLED", "").split(",")).check!
+    # HiCoach closed for a short while stays closed: hicoach.app is open to everybody.
+    closed = Paused.standing&.slice(:reason, :sign_in_shut, :cards_stopped, :let_in_emails, :started_at)
     Import::V1::Emptying.empty!
+    Pause.create!(closed) if closed
     puts "v2 is empty. Put the staff list back next: bash live.sh staff (on another server: bin/rails admin:payout_approver EMAIL=...)."
   rescue Import::V1::Emptying::Refused => error
     abort error.message
