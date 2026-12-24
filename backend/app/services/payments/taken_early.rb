@@ -54,6 +54,25 @@ module Payments
       last if last&.taken_early_at && !split?(last)
     end
 
+    # What was agreed when the money was taken stays for the one who paid (spec, "Money taken early"). A lesson link nobody has
+    # accepted is open to others too, and they pay for the place there is now (waits for Joshua, M242). So when the coach moves
+    # it, the lesson gets the new charge, and the money that waits for it keeps the one its payer had: the first time it is
+    # moved, as another move changes nothing for them. Called before the new charge is saved.
+    def self.keep_agreed(lesson)
+      CardPayment.where.not(taken_early_at: nil).where(lesson: lesson, status: "held", agreed_surcharge_cents: nil)
+                 .update_all(agreed_surcharge_cents: lesson.surcharge_cents, agreed_surcharge_km: lesson.surcharge_km)
+    end
+
+    # That payment of this login's, or nil: also once the money is credit and the link still open, because the card said no to
+    # the rest.
+    def self.agreed(user, lesson)
+      return unless user && open_to_all?(lesson)
+
+      CardPayment.where(lesson_id: lesson.id, payer_id: user.id).where.not(agreed_surcharge_cents: nil).order(:created_at).last
+    end
+
+    def self.open_to_all?(lesson) = lesson.status == "waiting_for_student" && lesson.payer_id.nil?
+
     def self.split?(payment) = payment.status == "credited" && split_uses(payment.lesson_id).exists?(package_purchases: { card_payment_id: payment.id })
 
     # What the lesson uses, or used, of credit that is money taken early for this same lesson.
@@ -120,7 +139,7 @@ module Payments
       pays = Lessons::Payment.new(lesson, now: now, confirming: payment.payer)
       return pays unless lesson.status == "waiting_for_student"
 
-      Lessons::Payment.new(lesson, now: now, credit: [ pays.credit_minutes, credit_beside(payment, lesson, now: now) ].min)
+      Lessons::Payment.new(lesson, now: now, confirming: payment.payer, credit: [ pays.credit_minutes, credit_beside(payment, lesson, now: now) ].min)
     end
 
     # The same money for a lesson link the one who paid is accepting, which costs more since: they picked a place further
@@ -133,7 +152,7 @@ module Payments
       minutes, left = paid_part(payment, lesson, now: now)
       credit = Lessons::Payment.new(lesson, now: now, confirming: payment.payer).credit_minutes + minutes
       Toward.new(minutes: minutes, left_cents: left, spare: credit > lesson.duration_minutes,
-                 rest: Lessons::Payment.new(lesson, now: now, credit: [ credit, lesson.duration_minutes ].min))
+                 rest: Lessons::Payment.new(lesson, now: now, confirming: payment.payer, credit: [ credit, lesson.duration_minutes ].min))
     end
 
     # The credit pays its part once the lesson is booked, as any credit of theirs does; the card is held for the rest first.
@@ -281,7 +300,7 @@ module Payments
       whole = beside_credit(payment, lesson, now: now)
       minutes = lesson.duration_minutes - [ credit_beside(payment, lesson, now: now, trip: false), whole.credit_minutes ].max
       part = Lessons::Payment::Early.new(minutes: minutes, cents: cents, paid_minutes: minutes) if minutes.positive?
-      rest = Lessons::Payment.new(lesson, now: now, credit: whole.credit_minutes + minutes, early: [ *whole.early, *part ])
+      rest = Lessons::Payment.new(lesson, now: now, confirming: payment.payer, credit: whole.credit_minutes + minutes, early: [ *whole.early, *part ])
       [ minutes, (cents + rest.card_cents - whole.card_cents).clamp(0, cents) ]
     end
     private_class_method :paid_part

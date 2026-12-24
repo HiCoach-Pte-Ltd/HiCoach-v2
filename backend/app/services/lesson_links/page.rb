@@ -226,8 +226,8 @@ module LessonLinks
     # What the student pays for a lesson, the distance charge included. A booked lesson that uses credit says so, as
     # its own page does: "1 h of credit", or "30 min of credit, S$40".
     def price_line
-      price = Copy.money(@lesson.price_cents + @lesson.surcharge_cents)
-      return "#{price} a lesson" if @link.recurring_series
+      price = Copy.money(@lesson.price_cents + distance_cents)
+      return weekly_price_line(price) if @link.recurring_series
       return price unless state == :confirmed && payment.credit_minutes.positive?
 
       [ Copy.credits(payment.credit_minutes), (Copy.money(payment.card_cents) if payment.card_cents.positive?) ].compact.join(", ")
@@ -238,10 +238,10 @@ module LessonLinks
     # the lesson and a S$30 distance charge, because the place is 5 km or more from where Daniel's
     # trips start. It isn't charged if the lesson is cancelled."
     def surcharge_line
-      return unless @lesson.surcharge_cents.positive? && whose?
+      return unless distance_cents.positive? && whose?
 
-      "The price is #{Copy.money(@lesson.price_cents)} for the lesson and a #{Copy.money(@lesson.surcharge_cents)} distance charge, " \
-        "because the place is #{Copy.surcharge_band(@lesson.surcharge_km, "#{coach_first_name}'s")}. " +
+      why = payment.agreed ? "as it was when your card paid: the place changed since" : "because the place is #{Copy.surcharge_band(@lesson.surcharge_km, "#{coach_first_name}'s")}"
+      "The price is #{Copy.money(@lesson.price_cents)} for the lesson and a #{Copy.money(distance_cents)} distance charge, #{why}. " +
         Copy.surcharge_no_trip_line(@lesson, late: "you cancel late")
     end
 
@@ -406,6 +406,15 @@ module LessonLinks
     private
 
     def payment = @payment ||= Lessons::Payment.new(@lesson, now: @now, confirming: @user)
+
+    # The distance charge this login pays. A lesson that is called off keeps the one it was booked with.
+    def distance_cents = payment.agreed ? payment.surcharge_cents : @lesson.surcharge_cents
+
+    # The coach can move the first lesson alone while the link waits.
+    def weekly_price_line(first)
+      later = Copy.money(@lesson.price_cents + @link.recurring_series.surcharge_cents)
+      state == :confirmed || first == later ? "#{first} a lesson" : "#{first} for the first lesson, then #{later} a lesson"
+    end
 
     # The money Airwallex took early from this login's card for the lesson, when it was only to hold it
     # (Payments::TakenEarly); nil for none.
