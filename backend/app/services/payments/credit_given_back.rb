@@ -47,7 +47,8 @@ module Payments
     # Whether the payer's bank has all the card paid for the lesson.
     def self.bank_has?(lesson) = lesson.card_payments.includes(:card_disputes).any? { |payment| payment.card_disputes.any? { takes_all?(_1, payment) } }
 
-    def self.takes_all?(dispute, payment) = dispute.money_taken? && dispute.amount_cents >= payment.charged_cents
+    # Never money that paid for nothing: the lesson, and the credit given back for it, were paid another way.
+    def self.takes_all?(dispute, payment) = !payment.paid_for_nothing? && dispute.money_taken? && dispute.amount_cents >= payment.charged_cents
 
     # Up to what was given back for the card's part of the lesson, of what can still be booked with.
     def self.take(batches, lesson, dispute, now)

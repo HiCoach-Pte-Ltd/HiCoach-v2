@@ -39,6 +39,16 @@ class PaymentsCreditGivenBackTest < ActiveSupport::TestCase
 
   def book(at) = create_confirmed(learner: :sarah_koh, starts_at: t(at), ends_at: t(at) + 1.hour).tap { Credits::Settle.new(_1, now: Time.current).call }
 
+  test "her bank takes back a second payment, which paid for nothing: the hour stays hers, as the first one paid for the lesson" do
+    charge
+    give(60)
+    @payment = @lesson.card_payments.create!(payer: sarah, payment_card: @payment.payment_card, amount_cents: 8000, status: "released", intent_id: "int_twice")
+    LeftOverPayment.record(@payment, 8000, "what was owed is paid already")
+    dispute = takes_it
+    assert_equal [ 60, 0, 0 ], [ left, dispute.credit_minutes, off_the_wallet ]
+    assert_empty told
+  end
+
   test "the unused hour is taken once while the bank has the money, and is hers again when the dispute is won" do
     charge
     give(60)
