@@ -232,6 +232,9 @@ class TestApp {
 
   /// What was written about a class not made yet, as the phone keeps it.
   final TokenStore classWords = InMemoryTokenStore();
+
+  /// The weekly hours changed and not saved, as the phone keeps them.
+  final TokenStore changedHours = InMemoryTokenStore();
   final FakeAdapter adapter;
   final SocialSignIn social;
 
@@ -279,6 +282,7 @@ class TestApp {
       lastScheduleStoreProvider.overrideWithValue(lastSchedule),
       lastStudentHomeStoreProvider.overrideWithValue(lastStudentHome),
       classWordsStoreProvider.overrideWithValue(classWords),
+      changedHoursStoreProvider.overrideWithValue(changedHours),
       socialSignInProvider.overrideWithValue(social),
       dioProvider.overrideWithValue(Dio()..httpClientAdapter = adapter),
       clockProvider.overrideWithValue(

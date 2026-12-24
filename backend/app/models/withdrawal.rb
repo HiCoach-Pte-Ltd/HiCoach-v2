@@ -33,7 +33,7 @@ class Withdrawal < ApplicationRecord
   validates :held_reason, length: { maximum: HELD_REASON_MAX }
 
   # Why reduced_cents came off, in words: what came off the wallet since the coach asked for this.
-  def reduced_for(**words) = Coach::Wallet.taken_for(coach_profile.coach_earnings.where(earned_at: requested_at..updated_at), **words)
+  def reduced_for = Coach::Wallet.taken_for(coach_profile.coach_earnings.where(earned_at: requested_at..updated_at))
 
   def used_up? = status == "used_up"
   def held? = held_at.present?

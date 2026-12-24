@@ -17,6 +17,17 @@ module Payments
   class Approval
     include PageBand
 
+    # start found that the bank had approved the earlier payment already: nothing is left to approve, and the message says
+    # what was held or paid. payment: the one that is used.
+    class Approved < ::Requests::Refused
+      attr_reader :payment
+
+      def initialize(payment, message)
+        super("nothing_to_approve", message)
+        @payment = payment
+      end
+    end
+
     attr_reader :lesson
 
     # The Approvals for what this login has booked, or asked for, whose hold their bank wants to approve now,
@@ -148,12 +159,14 @@ module Payments
     end
 
     # What Airwallex's form in the browser needs. An earlier payment for the lesson that is still
-    # waiting is let go first, so the price is never asked for twice. When its money was taken and nobody has told HiCoach
+    # waiting is let go first, so the price is never asked for twice. Airwallex is asked about it before that: one the
+    # bank has approved, though its message hasn't come yet, is used (Approved). When its money was taken and nobody has told HiCoach
     # yet, only what is left to pay is asked for, and nothing when nothing is left. Raises Requests::Refused
     # (nothing_to_approve, amount_changed, card_needed, card_hold_unavailable) or Unavailable.
     def start(shown_cents: nil)
       not_waiting("nothing_to_approve") unless reason
       check_shown!(shown_cents)
+      use_approved
       card = @user.payment_cards.active.first
       refuse("card_needed") unless card && @user.airwallex_customer_id
 
@@ -189,6 +202,22 @@ module Payments
     end
 
     private
+
+    # Let go, an approved payment would leave nothing held once the student closed the new form. One whose money pays for
+    # only part of the lesson leaves the rest to approve. A hold for less than the lesson costs by now can't pay for it,
+    # and their card would be asked for the new price without them: it is let go, and they approve that price.
+    def use_approved
+      @lesson.card_payments.open.where(payer: @user).find_each do |payment|
+        next if payment.amount_cents < amount_cents
+
+        Sync.new(payment, now: @now).call
+        next unless %w[held charged credited].include?(payment.status) && self.class.new(@lesson.reload, @user, now: @now).reason.nil?
+
+        finish(payment.intent_id)
+        paid = paid_cents(payment)
+        raise Approved.new(payment, paid ? ::Student::CardPage.paid_line(paid) : approved_line(payment))
+      end
+    end
 
     # "your", or "Chloe's" when it is a child's.
     def whose = Emails.whose(@lesson.learner, @user)
@@ -234,12 +263,16 @@ module Payments
     end
 
     def taken_line
-      taken = LeftOverPayment.open.taken_for(@lesson) or return
+      taken = LeftOverPayment.open.taken_for(@lesson)
+      return if taken.nil? || owed_beside?(taken)
 
       # What is owed was to be paid, and had been paid another way by then.
       [ "#{Copy.money(taken.amount_cents)} was taken from your card for this #{noun}.", ("It was only meant to be held." unless @lesson.unpaid_charge),
         "HiCoach is sorting it out, so there is nothing to approve here." ].compact.join(" ")
     end
+
+    # Money the student disputes with their bank doesn't pay what is owed (Sync), so that is still theirs to approve.
+    def owed_beside?(taken) = @lesson.unpaid_charge && !@lesson.unpaid_charge.paid? && taken.card_payment.with_the_bank?
 
     def refuse(code)
       raise ::Requests::Refused.new(code, Copy.refusal(code))

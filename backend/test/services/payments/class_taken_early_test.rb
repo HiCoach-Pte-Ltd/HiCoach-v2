@@ -64,6 +64,17 @@ class PaymentsClassTakenEarlyTest < ActiveSupport::TestCase
     assert_nil UnpaidCharge.find_by(group_class_place: @place)
   end
 
+  test "Approve pressed again before HiCoach has heard of the S$80: no second screen opens, and it pays for the place" do
+    @bank.intent_becomes(approval.start.fetch(:intent_id), "SUCCEEDED")
+    told = assert_raises(Payments::Approval::Approved) { approval.start(shown_cents: 8000) }
+    assert_equal [ payment, "held", 8000 ], [ told.payment, payment.status, payment.charged_cents ]
+    assert_equal "S$80 was already taken from your card. It pays for this class. When the class ends, what the class doesn't cost goes back to your card.",
+                 told.message
+    finish
+    assert_equal [ [ "class_charge", 7612 ] ], earnings
+    assert_empty LeftOverPayment.all
+  end
+
   test "S$80 taken and nobody else comes: all of it is the price, the coach gets S$76.12 and nothing goes back" do
     taken
     finish
