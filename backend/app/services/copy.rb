@@ -55,6 +55,7 @@ module Copy
     "invalid_time" => "Weather can't be reported at that time. Pick one of the times shown.",
     # not_reportable, for a student's report (Weather::StudentReport)
     "student_not_reportable" => "Weather can be reported once for a lesson, from 1.5 hours before it starts until it ends.",
+    "student_class_not_reportable" => "Weather can be reported once for a class, from 1.5 hours before it starts until it ends.",
     # not_waiting, for the coach's answer to a student's weather report
     "weather_answered" => "That weather report has already been answered.",
     # not_reportable and not_waiting, for a report that the coach didn't show up (NoShows)

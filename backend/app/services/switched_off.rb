@@ -508,6 +508,10 @@ module SwitchedOff
         raise Admin::Refused, "A report that the coach didn't show up is waiting for an answer on that #{what}. HiCoach can pay the coach once it is settled."
       end
 
+      if place && subject.group_class.waiting_weather_report
+        raise Admin::Refused, "A weather report is waiting for an answer on that class. HiCoach can pay the coach once it is settled."
+      end
+
       charge = if place
         Payments::Unpaid.record_class(subject, nil, now: now, reason: REASON)
       else

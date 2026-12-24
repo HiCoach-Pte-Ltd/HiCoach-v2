@@ -2046,4 +2046,79 @@ void main() {
       expect(find.text(tile), findsNothing);
     });
   });
+
+  group('reporting weather on a class', () {
+    const weather = '$_path/weather';
+    final open = _class({
+      'report_weather': {
+        'learner_id': _chloe,
+        'label': 'Report weather',
+        'api_path': weather,
+      },
+    });
+    const said =
+        "Daniel has your weather report. You'll be told when Daniel answers.";
+
+    testPhone('asks when it stopped play, and sends the time picked', (
+      t,
+    ) async {
+      final phone = await _open(
+        t,
+        _app(
+          reply: (o) => switch ((o.path, o.method)) {
+            (weather, 'GET') => jsonReply(200, _example('class_weather')),
+            (weather, _) => jsonReply(200, {
+              'notice': said,
+              'group_class': _class(),
+            }),
+            (_path, _) => jsonReply(200, open),
+            _ => null,
+          },
+        ),
+      );
+      await _tap(t, find.text('Report weather'));
+      expect(_at(phone), Routes.studentClassWeather(_id, _chloe));
+      expect(find.text('When did weather stop play?'), findsOneWidget);
+      // Nothing is picked yet, so nothing is sent.
+      await _tap(t, find.text('Report weather'));
+      expect(phone.requestsTo('POST', weather), isEmpty);
+      await _tap(t, find.text('8:30 am · 30 min counts as played'));
+      await _tap(t, find.text('Report weather'));
+      expect(phone.requestsTo('POST', weather).single.data, {
+        'learner_id': _chloe,
+        'stopped_at': '2026-12-16T08:30:00+08:00',
+      });
+      expect(_at(phone), Routes.studentClass(_id));
+      expect(find.text(said), findsOneWidget);
+    });
+
+    testPhone('before the class it asks the coach to cancel, with no time', (
+      t,
+    ) async {
+      final before = _example('class_weather')
+        ..['before_start'] = true
+        ..['choices'] = <Object>[]
+        ..['title'] = 'Ask Daniel to cancel for the weather?'
+        ..['button'] = 'Ask to cancel';
+      final phone = await _open(
+        t,
+        _app(
+          reply: (o) => switch ((o.path, o.method)) {
+            (weather, 'GET') => jsonReply(200, before),
+            (weather, _) => jsonReply(200, {
+              'notice': said,
+              'group_class': _class(),
+            }),
+            (_path, _) => jsonReply(200, open),
+            _ => null,
+          },
+        ),
+      );
+      await _tap(t, find.text('Report weather'));
+      await _tap(t, find.text('Ask to cancel'));
+      expect(phone.requestsTo('POST', weather).single.data, {
+        'learner_id': _chloe,
+      });
+    });
+  });
 }

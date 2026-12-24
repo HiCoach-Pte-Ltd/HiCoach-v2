@@ -52,6 +52,7 @@ module Student
                      coach_page: (@page.coach_page_label if @page.coach_page_path && coach.user_id != @user.id),
                      booking_page: (@page.booking_page_button if @page.state == :taken) },
           invite: invite,
+          report_weather: no_shows([ @page.weather_button ].compact, "weather").first,
           report_no_show: no_shows(@page.no_show_buttons, "no_show"), take_back_no_show: no_shows(@page.no_show_take_backs, "no_show/take_back"),
           join: (join_step if @page.join_form?), wait: (wait_step if wait_button),
           web_url: web_url, chat_url: WebAddress.url("chat/#{coach.slug}") }
@@ -96,7 +97,7 @@ module Student
         end
       end
 
-      # For each of the family's places, from 10 minutes into the class: reporting that the coach didn't show up, and
+      # For each of the family's places (report_weather: the one it is sent for), from 10 minutes into the class: reporting that the coach didn't show up, and
       # taking the report back while it waits. learner_id is sent with either.
       def no_shows(buttons, path)
         buttons.map { { learner_id: _1.learner_id, label: _1.label, api_path: "#{api_path}/#{path}" } }

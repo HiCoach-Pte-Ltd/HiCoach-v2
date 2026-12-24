@@ -125,12 +125,21 @@ module Push
       end
 
       def weather_report_declined
-        return unless @lesson
+        return class_weather_report_declined unless @lesson
 
         outcome = Student::LessonPage.new(@lesson, user, now: Time.current).declined_outcome
         later = " #{Disagreements::Page.later_line}" unless Time.current < @lesson.starts_at
         [ "Weather report not accepted", "#{coach_first} said no to the weather report for #{whose} lesson on #{Copy.day(@lesson.starts_at)}, " \
                                          "so #{outcome}.#{later}", "/my/lessons/#{@lesson.id}" ]
+      end
+
+      # The same in a group class. A yes is told to everybody in it, as the class's own notice (Weather::AnswerStudentReport).
+      def class_weather_report_declined
+        report = class_place&.student_weather_report or return
+        outcome = GroupClasses::StudentWeatherWords.new(report, now: Time.current).declined_outcome
+        wrong = " #{GroupClasses::NoShowWords.wrong_line}" unless Time.current < class_starts
+        [ "Weather report not accepted", "#{coach_first} said no to the weather report for #{class_title} on #{Copy.day(class_starts)}, " \
+                                         "so #{outcome}.#{wrong}", class_screen ]
       end
 
       # A report that the coach didn't show up.

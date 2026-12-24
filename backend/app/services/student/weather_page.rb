@@ -30,9 +30,7 @@ module Student
     # The times to pick from, during the lesson; none before it starts.
     def choices
       Weather::StudentReport.stop_times(@lesson, now: @now).map do |stop|
-        back = credit_back(stop[:unplayed_minutes])
-        Choice.new(value: stop[:stopped_at].in_time_zone.iso8601, time: Copy.time(stop[:stopped_at]),
-                   back: ("#{Copy.duration(back)} back" if back.positive?))
+        Choice.new(value: stop[:stopped_at].in_time_zone.iso8601, time: Copy.time(stop[:stopped_at]), back: note_for(stop))
       end
     end
 
@@ -73,7 +71,10 @@ module Student
     def nothing_to_pay? = Lessons::Payment.new(@lesson, now: @now).nothing_to_pay?
     def whole_lesson? = Weather.step_minutes_for(@lesson) == WeatherReport::WHOLE_LESSON
 
-    def credit_back(unplayed_minutes) = free? ? 0 : unplayed_minutes
+    def note_for(stop)
+      back = free? ? 0 : stop[:unplayed_minutes]
+      "#{Copy.duration(back)} back" if back.positive?
+    end
 
     def what_happens
       if before_start?
@@ -91,7 +92,9 @@ module Student
     def answer_line
       answer_by = @lesson.ends_at + StudentWeatherReport::ANSWER_HOURS.hours
       "#{coach_first_name} can agree or say no until #{self.class.at(answer_by, now: @now)}. " \
-        "If #{coach_first_name} doesn't answer by then, your report is accepted."
+        "If #{coach_first_name} doesn't answer by then, #{silence}."
     end
+
+    def silence = "your report is accepted"
   end
 end

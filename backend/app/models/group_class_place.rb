@@ -46,6 +46,7 @@ class GroupClassPlace < ApplicationRecord
   has_one :unpaid_charge, dependent: :destroy
   has_one :month_share, class_name: "ClassMonthShare", dependent: :nullify
   has_one :no_show_report, dependent: :destroy
+  has_one :student_weather_report, dependent: :destroy
 
   validates :status, inclusion: { in: STATUSES }
   validates :cancelled_reason, inclusion: { in: CANCEL_REASONS }, allow_nil: true

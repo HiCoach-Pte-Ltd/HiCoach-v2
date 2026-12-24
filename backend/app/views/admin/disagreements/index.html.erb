@@ -66,6 +66,26 @@
   <% end %>
 <% end %>
 
+<% if @to_ask.any? %>
+  <h2 class="admin-subtitle" id="ask">Ask the coach: did the weather stop this class?</h2>
+  <p class="admin-hint">Before these classes a student asked to cancel for the weather, and the coach never answered. Nobody is charged
+    until you mark what the coach says, or the coach answers in the app.
+    <% unless @approver %>Only staff named to approve payouts can mark it.<%= ask_an_approver %><% end %></p>
+  <% @to_ask.each do |report| %>
+    <% group_class, coach = report.occasion, report.occasion.coach_profile.user %>
+    <section class="admin-card">
+      <p><strong><%= link_to group_class.shown_title, admin_group_class_path(group_class) %></strong>, <%= sg_time(group_class.starts_at) %>.
+        Coach: <%= person_link coach %>. Asked by <%= person_link report.reported_by %>, <%= sg_time(report.reported_at) %>.</p>
+      <% if @approver %>
+        <%= button_to "It was played", admin_class_weather_answers_path, params: { place_id: report.group_class_place_id, rained: "no" }, class: "admin-button",
+                      form: { data: { ask: "#{coach.name} says the class was played? Its students are charged the full price, and #{coach.name} is paid as usual." } } %>
+        <%= button_to "The weather stopped it", admin_class_weather_answers_path, params: { place_id: report.group_class_place_id, rained: "yes" }, class: "admin-button admin-button-secondary",
+                      form: { data: { ask: "#{coach.name} says the weather stopped it before it began? Nobody is charged, and #{coach.name} isn't paid for it." } } %>
+      <% end %>
+    </section>
+  <% end %>
+<% end %>
+
 <% if @open.empty? %>
   <p class="admin-empty">No open disagreements.</p>
 <% elsif @approver %>

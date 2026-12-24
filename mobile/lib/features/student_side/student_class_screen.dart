@@ -301,6 +301,14 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
                       onTap: () =>
                           context.push(Routes.studentBook(page.coachSlug)),
                     ),
+                  if (page.reportWeather case final report?)
+                    HcLessonAction(
+                      icon: Symbols.cloud_rounded,
+                      label: report.label,
+                      onTap: () => context.push(
+                        Routes.studentClassWeather(page.id, report.learnerId),
+                      ),
+                    ),
                   for (final report in page.reportNoShow)
                     HcLessonAction(
                       icon: Symbols.person_off_rounded,

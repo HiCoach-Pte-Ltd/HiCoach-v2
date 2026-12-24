@@ -21,9 +21,8 @@ module NoShows
 
     # The coach reported weather, so they were there; or the student's own weather report waits.
     def self.weather?(subject)
-      return subject.group_class.weather_stopped_at.present? if subject.is_a?(GroupClassPlace)
-
-      subject.weather_report.present? || Weather.student_report_waiting?(subject)
+      stopped = subject.is_a?(GroupClassPlace) ? subject.group_class.weather_stopped_at : subject.weather_report
+      stopped.present? || Weather.student_report_waiting?(subject)
     end
 
     # Another student's report was accepted, so nobody pays for the class already.

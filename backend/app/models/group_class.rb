@@ -158,6 +158,14 @@ class GroupClass < ApplicationRecord
   # How many set what each student pays: those in it, and those who cancelled late and still count.
   def counted = shown_places.loaded? ? shown_places.count(&:counts?) : places.counted.count
 
+  # The student's weather report the coach is asked to answer, or nil. Until then nobody is charged (Settle) and the
+  # coach answers it instead of reporting the weather (WeatherStop).
+  def waiting_weather_report
+    return shown_places.filter_map(&:student_weather_report).find(&:answerable?) if shown_places.loaded?
+
+    StudentWeatherReport.answerable.find_by(group_class_places: { group_class_id: id })
+  end
+
   # "2 of 4 joined".
   def joined_line(count = joined) = "#{count} of #{capacity} joined"
 

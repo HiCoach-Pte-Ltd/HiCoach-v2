@@ -428,8 +428,9 @@ class Coach::RequestsTest < ActiveSupport::TestCase
     # once for the process (Fees.find). 30 with students' no-show reports about group classes: one more.
     # 32 with the times the coach's calendar is busy: the coach's login and those times, read once.
     # 33 with whether the coach teaches several sports, asked once.
-    # 35 with who asked to move a lesson and the weeks a change skips: one query each for the whole list.
-    assert_operator count, :<=, 35
+    # 36 with who asked to move a lesson, the weeks a change skips and students' weather reports in group classes: one query
+    # each for the whole list.
+    assert_operator count, :<=, 36
   end
 
   test "another series request adds no query" do
