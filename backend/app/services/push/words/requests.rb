@@ -24,7 +24,9 @@ module Push
       def lesson_booked_by_coach
         return unless @lesson
 
-        free = "Free to cancel until #{Copy.day_time(at('free_until'))}."
+        # Moved before this was sent: free to cancel until another time.
+        until_when = @lesson.starts_at == at("starts_at") ? at("free_until") : @lesson.free_to_cancel_until
+        free = "Free to cancel until #{Copy.day_time(until_when)}."
         if series
           return [ "#{whose.upcase_first} weekly lesson is booked",
                    "#{coach_first} booked #{whose} weekly lesson, #{Prices::Lines.series_when(series)} from #{Copy.day(@lesson.starts_at)}. " \

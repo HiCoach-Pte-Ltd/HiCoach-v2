@@ -87,6 +87,91 @@ class EmailsAnsweredTest < ActiveSupport::TestCase
     assert Notification.exists?(kind: "reschedule_accepted", user: users(:daniel))
   end
 
+  # A phone that didn't take the notice leaves 5 minutes in which things can change.
+  def after_the_push(user, happens)
+    with_push do
+      give_phone(user)
+      yield
+      happens.call
+      travel Emails::Urgent::PUSH_WAIT
+      perform_enqueued_jobs(only: UrgentEmailJob)
+      return emails(to: user) { nil } + emails(to: user) { perform_enqueued_jobs(only: SendEmailJob) }
+    end
+  end
+
+  def marcus = users(:marcus)
+  def lesson = @lesson ||= create_confirmed(learner: :marcus, starts_at: t("2026-12-18 10:00"), ends_at: t("2026-12-18 11:00"))
+
+  def answer(day, accept: true, by: marcus)
+    request = lesson.reload.reschedule_requests.create!(requested_by: by, scope: "this_lesson", status: "waiting",
+                                                        new_starts_at: t("#{day} 10:00"), new_ends_at: t("#{day} 11:00"))
+    Reschedules::Answer.new(request, by: by == marcus ? users(:daniel) : marcus, accept: accept, now: Time.current).call
+  end
+
+  def staff_move(day)
+    Admin::ChangeLesson.call(lesson.reload, by: User.create!(email: "sam@hicoach.app", name: "Sam Staff", roles: []), now: Time.current,
+                                            reason: "Both agreed", starts_at: t("#{day} 10:00"))
+  end
+
+  test "an accepted move isn't emailed once the lesson has moved again or is cancelled" do
+    assert_empty after_the_push(marcus, -> { staff_move("2026-12-22") }) { answer("2026-12-21") }
+    assert Notification.find_by!(user: marcus, kind: "reschedule_accepted").email_skipped_at
+  end
+
+  test "an accepted move is emailed when nothing changed since, and a second one alone" do
+    assert_equal [ "Lesson moved" ], after_the_push(marcus, -> { }) { answer("2026-12-21") }.map(&:subject)
+    mails = after_the_push(marcus, -> { travel(1.minute); answer("2026-12-23") }) { answer("2026-12-22") }
+    assert_equal 1, mails.size
+    assert_includes words(mails.first), "Wed 23 Dec, 10:00 am"
+  end
+
+  test "a lesson that stays isn't emailed once it is cancelled or has moved after all" do
+    cancel = -> { lesson.reload.update!(status: "cancelled") }
+    assert_empty after_the_push(marcus, cancel) { answer("2026-12-21", accept: false) }
+    lesson.update!(status: "confirmed")
+    Notification.where(user: marcus).delete_all
+    assert_empty after_the_push(marcus, -> { answer("2026-12-22") && Notification.where(kind: "reschedule_accepted").delete_all }) { answer("2026-12-21", accept: false) }
+    lesson.reload
+    assert_match(/stays on Tue 22 Dec, 10:00 am/, words(after_the_push(marcus, -> { }) { answer("2026-12-23", accept: false) }.sole))
+  end
+
+  test "a weekly lesson moved from a day on is still told when only its first lesson has moved again" do
+    lisa = users(:lisa)
+    first = lessons(:chloe_dec_19)
+    @lesson = first
+    moved = lambda do
+      request = Reschedules::Propose.new(coach, first, now: Time.current, starts_at: t("2026-12-17 17:00"), scope: "all_later").call
+      request.update!(requested_by: lisa)
+      Reschedules::Answer.new(request, by: users(:daniel), accept: true, now: Time.current).call
+    end
+    said = words(after_the_push(lisa, -> { staff_move("2026-12-22") }, &moved).sole)
+    assert_includes said, "Thu 17 Dec, 5:00 pm, and every later lesson with it."
+    assert_includes said, "This has changed again: Chloe's first lesson is now on Tue 22 Dec, 10:00 am."
+  end
+
+  test "an ended weekly lesson isn't emailed as accepted" do
+    sarah = users(:sarah_koh)
+    series = recurring_series(:sarah_koh_wednesdays)
+    assert_empty after_the_push(sarah, -> { series.reload.update!(status: "cancelled") }) {
+      Requests::AcceptSeries.new(coach, series, now: Time.current).call }
+  end
+
+  test "a lesson the coach booked that has moved since says until when it is free to cancel now" do
+    tell = lambda do
+      Notify.record(user: marcus, kind: "lesson_booked_by_coach", lesson: lesson,
+                    data: { starts_at: lesson.starts_at.iso8601, ends_at: lesson.ends_at.iso8601, free_until: lesson.free_to_cancel_until.iso8601 })
+    end
+    said = words(after_the_push(marcus, -> { staff_move("2026-12-22") }, &tell).sole)
+    assert_includes said, "Tue 22 Dec, 10:00 am, paid with your credit. Free to cancel until Mon 21 Dec, 10:00 am."
+  end
+
+  test "an accepted move isn't emailed either when the lesson moves after the email is queued" do
+    answer("2026-12-21")
+    staff_move("2026-12-22")
+    perform_enqueued_jobs(only: SendEmailJob)
+    assert_empty ActionMailer::Base.deliveries.select { _1.to == [ marcus.email ] }
+  end
+
   test "a lesson the coach books as confirmed, once or weekly, is one email" do
     lisa, chloe, tennis = users(:lisa), learners(:chloe), sports(:tennis)
     CoachSport.create!(coach_profile: coach, sport: tennis, hourly_rate_cents: 8000)
