@@ -1374,6 +1374,8 @@ module Disagreements
         assert_equal "HiCoach looked into it. S$40 already went back to your card.", read("student")
         assert_equal "HiCoach looked into it. S$40 already went back to Sarah's card. HiCoach pays it, so nothing comes off your wallet for it.", read("coach")
         assert_equal [ "S$80 charged to your card, S$40 went back", "S$80, S$40 back", "S$40 went back to Sarah's card." ], lines
+        month = Student::PaymentHistory.new(sarah).months.sole
+        assert_equal [ "Total S$40", "Sent back", -4000 ], [ month.total_line, *month.rows.min_by(&:cents).then { [ _1.lines.last, _1.cents ] } ]
       end
     end
 
@@ -1393,6 +1395,7 @@ module Disagreements
           assert_equal fake.refunds.keys.first(1), @disagreement.by_hand_refund_ids
           assert_operator read("coach"), :end_with?, "#{rest}S$15 already went back to Sarah's card. It comes off your wallet."
           assert_no_match(/wallet/, read("student"))
+          assert_equal [ 8000 - off ] * 2, [ Admin::Students::Page.new(sarah, now: Time.current).spent_cents, Student::PaymentHistory.new(sarah).months.sole.cents ]
         end
       end
     end
