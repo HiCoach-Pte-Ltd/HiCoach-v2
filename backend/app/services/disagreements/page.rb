@@ -175,10 +175,10 @@ module Disagreements
       "#{given} for booked or new lessons with you. You keep what you were paid for it, so the new lesson pays nothing more."
     end
 
-    # The card has all of what HiCoach gave back (CardRefund, done).
+    # The card has all of what HiCoach gave back (CardRefund, done). A distance charge sent back by itself isn't that.
     def sent_back? = refunds.any? && refunds.all?(&:done?)
 
-    def refunds = @lesson.card_payments.flat_map(&:card_refunds)
+    def refunds = @lesson.card_payments.flat_map(&:earned_refunds)
 
     # The refund that wasn't sent because the payer's bank gave back all they paid, in the words of a package's
     # (Push::Words::Money); nil for any other.

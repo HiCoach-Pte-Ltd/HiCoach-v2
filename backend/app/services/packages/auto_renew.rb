@@ -53,11 +53,14 @@ module Packages
     # S$750 was charged to your card."
     def self.notice(purchase, buying_cents: nil)
       latest = with_renewals(purchase).last
-      return renewed_notice(latest) if latest != purchase && !latest.auto_renew
+      return renewed_notice(latest) if off_after_renewing?(purchase)
 
       [ "Your #{latest.title} #{latest.auto_renew ? 'renews' : "won't renew"} automatically.",
         ("The next package is being bought now for #{Copy.money(buying_cents)}." if buying_cents) ].compact.join(" ")
     end
+
+    # Whether the notice tells of money taken: turned off on a page read before it renewed.
+    def self.off_after_renewing?(purchase) = with_renewals(purchase).last.then { _1 != purchase && !_1.auto_renew }
 
     def self.renewed_notice(renewal)
       return "Your #{renewal.title} is renewing now: #{Copy.money(renewal.due_cents)} is taken if your card is accepted. It won't renew again after that." unless renewal.paid?

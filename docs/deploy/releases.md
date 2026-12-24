@@ -1,8 +1,8 @@
 # Releases and the phones that haven't updated
 
 The server changes at once. A phone changes days later, when its owner updates the app. So for a while each new server
-answers old apps, and for some minutes during a release the old and the new server, and the old jobs worker, run side by
-side on the same database. These rules keep that safe. They come from trying it on 23 Dec 2026: the apps and servers of
+answers old apps, and for some minutes during a release the old and the new server run side by side on the same database.
+These rules keep that safe. They come from trying it on 23 Dec 2026: the apps and servers of
 16, 22 and 23 Dec against each other, on Claude's machine, in a browser. Nothing here was tried on a phone or on the live server.
 
 ## Seven rules for a change
@@ -20,13 +20,34 @@ side on the same database. These rules keep that safe. They come from trying it 
    A check of what the person was shown (`shown`, `seen_starts_on`, `shown_place`) runs only when the app sends it.
 4. **A migration only adds.** Taking away, renaming or demanding a column takes two releases: first the code stops using
    it, then it goes. `backend/test/db/release_safe_migrations_test.rb` stops the rest.
-5. **A job's name and arguments keep working for one release,** and a new argument has a default. The old worker runs for
-   some minutes after the new server starts. A job it doesn't know fails, and `LostJobs` runs it once more on the new worker.
+5. **A job's name and arguments keep working for one release,** and a new argument has a default. A job the old server asked for
+   may run on the new worker. On the test site the jobs run inside the old server too, for some minutes. A job it doesn't know
+   fails, and `LostJobs` runs it once more on the new one.
    So a job that moves money must be safe to run twice. Each one was made to fail at every line it passes and run again
    (2,797 failures, 23 Dec 2026, against test payments): nothing was taken, held, sent, refunded or earned twice.
 6. **The server is released before the app.** An app never needs a server that isn't live yet.
 7. **Each build handed to people raises the version name** (below), a test build too. The first test build is 2.0.0 and the one
    after it is 2.0.1, so that "Oldest version allowed" can move the test phones to it.
+
+### Why the old jobs stop first
+
+Tried on 23 Dec 2026: the server of 16 Dec beside the one of 23 Dec, on one database, with test payments and clocks 30 seconds apart.
+Nothing was held, charged, refunded or paid out twice. But the older one didn't know what the newer one had begun to keep:
+
+| What the older one did | What came of it |
+|---|---|
+| Its jobs renewed a package | It couldn't save the new one, had already marked the old one as renewed, and nobody tried again or told the student |
+| Its jobs held and charged a lesson with a promo code | S$80 taken, not S$72 |
+| Its jobs charged a lesson with a promo code that the newer one held | The student paid S$72, and the coach got S$68.40, not S$76.12 |
+| It used credit that had been paid back | An hour was used again, and the coach was paid S$76.37 for it |
+| Its web server was told of a dispute of a package | It answered Airwallex and kept nothing: a dispute of S$160 that HiCoach never heard of |
+| Its web server was asked for a booking or a package | An error, and nothing was taken |
+
+Every live version is newer than all of these, so none can happen there again as it did here. The next new thing can. Stopping the old jobs
+first ends the first three for good. The old web server still answers for some minutes, so:
+
+**After each release, look for a dispute HiCoach doesn't show.** In Airwallex, open the disputes, and compare those of today with **Disputes** in the
+admin panel **(the clicks in Airwallex aren't checked)**. One is missing? Send Claude its id, not the student's name.
 
 ## Each store release
 
@@ -63,8 +84,11 @@ on Claude's machine and touches nothing outside it.
 
 **For a wrong charge, when each minute counts:** the first lines of `bad-days.md`.
 
-**Actions → Live** goes in this order: with the jobs `off` they are taken away first of all, then it prepares the database, changes the web server, and changes
-the jobs. One run at a time: a second press waits until the first is over.
+**Actions → Live** goes in this order: with the jobs `off` they are taken away first of all, else the old jobs stop first ("Why the old jobs stop first"). Then it prepares the
+database, changes the web server, and starts the new jobs if there were any or you asked for `on`. One run at a time: a second press waits until the first is over.
+
+**An email saying that HiCoach's jobs don't run is expected during a release.** The jobs are away for some minutes, and that alert looks every minute. It
+matters only if the run is red, or if it hasn't cleared some minutes after a green run.
 
 **Which version**, the box:
 
@@ -82,8 +106,18 @@ the jobs. One run at a time: a second press waits until the first is over.
 | Green, "Jobs: on, and running." | Everything runs the version in the summary | Compare the 40 letters with your paper |
 | "Skipped" | Nothing happened | The two words `RELEASE LIVE` or the branch weren't right. Press again |
 | Red, or you stopped it, with the jobs `off` | Its summary says which: "the jobs were switched off before it stopped", or "**THE JOBS MAY STILL BE ON**". With the second, cards may still be charged | Look at `https://api.hicoach.app/up/jobs`. If they are on, press again. `import empty` and the import refuse while they are |
+| Red, and the summary says "THE JOBS ARE OFF" | The old jobs were stopped, or were being stopped, and the new ones didn't start. No lesson is charged and no notice goes out. The site itself works | Below, "Red, and the jobs are off" |
 | Red at "The jobs worker", with the jobs `on` | The jobs count as on but don't answer | Press again. If it is red twice, copy the red line to Claude |
+| Red: "There is no version …" | Nothing was changed, and the jobs still run if they did. With the jobs `off` they are off already | A letter is wrong. Copy all 40 from the summary of the last green run |
 | Red: "No version to release", or "Couldn't see which version is live" | No code was changed. With the jobs `off` they are off already | Type all 40. For the very first release type `newest`, and if the test site is being released just then, wait and press again |
+
+**Red, and the jobs are off.** Who sees it: whoever pressed the button, in the run's summary; and the `/up/jobs` alert emails staff within about
+10 minutes. Press **Live** again with the same version and the jobs **`on`**. Not `as they are`: there are none to keep, so they would stay off.
+**Don't press "Re-run"**, GitHub's own button on the red run: it repeats what was asked the first time, so after `as they are` the run turns green and the
+jobs stay off.
+If the run stopped at "The old jobs stop", the old jobs may still be running and charging: `https://api.hicoach.app/up/jobs` says so.
+If it is red again, press it with the version before, the jobs `on`, and send Claude the red line. Nothing is harmed within 20 hours, if
+they are back before the first class of the day (`bad-days.md`, "The jobs stop"). Until then nobody gets the email that sets a new password.
 
 **Nothing on this button can only be done once.** Pressed again with the same version, each stop came out as if it had never happened. What can't be
 taken back on the night is in `cutover.md`, "Going back": the emails once the jobs are on, a payout, and the release in the stores.

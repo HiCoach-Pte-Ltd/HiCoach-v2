@@ -207,7 +207,7 @@ module LessonLinks
 
     def court_line
       case @lesson.court_booker
-      when "student" then "You book it"
+      when "student" then other_parent ? "#{other_parent} books it" : "You book it"
       when "coach" then "#{coach_first_name} books it"
       end
     end
@@ -546,8 +546,9 @@ module LessonLinks
       pays = toward.spare ? "becomes credit with #{coach_first_name}" : "pays for part of #{@link.recurring_series ? 'the first lesson' : 'this lesson'}"
       return "It #{pays} once you accept." unless toward.left_cents.positive?
 
-      "#{Copy.money(paid_early.charged_cents - toward.left_cents)} of it #{pays} once you accept, and HiCoach is asked to settle " \
-        "#{Payments::TakenEarly.left_words(toward.left_cents, LeftOverPayment.why(paid_early, @lesson, toward.left_cents))}."
+      why = LeftOverPayment.why(paid_early, @lesson, toward.left_cents)
+      "#{Copy.money(paid_early.charged_cents - toward.left_cents)} of it #{pays} once you accept, and " \
+        "#{Payments::TakenEarly.left_clause(toward.left_cents, why, to_card: LeftOverPayment.goes_back?(paid_early, why))}."
     end
 
     def asked_of_card

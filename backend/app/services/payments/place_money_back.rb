@@ -10,8 +10,9 @@ module Payments
   #   for anew, and this was for the time before.
   # - The class is over and the place costs nothing: the coach didn't show up, or weather stopped it before it began.
   #
-  # Not while the student's bank is dealing with the payment, or once it took it back: it could go back twice. Staff
-  # have it on the Unpaid page until then.
+  # Not while the student's bank is dealing with the payment, or once it took it back: it could go back twice. Nor while its
+  # payer still owes for that place: the money pays that (Sync), and only what is over is left. Staff have it on the Unpaid
+  # page until then.
   module PlaceMoneyBack
     # Every 5 minutes (ClassPaymentsJob). CardRefundsJob sends the refunds.
     def self.call(now:)
@@ -26,13 +27,16 @@ module Payments
 
       payment.with_lock do
         # Charged: once the bank had decided, it paid what was owed for the place, a late cancellation say (Sync).
-        next if payment.status == "charged" || left.lock!.settled? || left.card_refund_id || payment.with_the_bank?
+        next if payment.status == "charged" || left.lock!.settled? || left.card_refund_id || payment.with_the_bank? || owed?(payment)
 
         left.update!(card_refund: payment.card_refunds.create!(amount_cents: left.amount_cents))
         payment.update!(status: "returned", charged_cents: left.amount_cents, settled_at: now)
       end
     end
     private_class_method :give_back
+
+    def self.owed?(payment) = UnpaidCharge.owing.exists?(group_class_place_id: payment.group_class_place_id, payer_id: payment.payer_id)
+    private_class_method :owed?
 
     def self.nothing_to_pay?(place, now)
       return true if place.unpaid_charge&.paid? || place.card_payments.any? { _1.status == "charged" }

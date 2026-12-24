@@ -199,13 +199,13 @@ class AdminUnpaidLessonsTest < ActionDispatch::IntegrationTest
     assert_not owed.reload.paid?
   end
 
-  # Money taken from a card that paid for nothing (LeftOverPayment): S$10 of the S$90 taken early for Lisa's lesson with a
-  # distance charge, cancelled with no trip made.
+  # Money taken from a card that paid for nothing (LeftOverPayment): S$10 of the S$90 taken early for Lisa's lesson, made
+  # shorter while she was paying.
   def left_over
     lesson = create_confirmed(learner: :chloe, payer: lisa, status: "completed", starts_at: t("2026-12-10 10:00"), ends_at: t("2026-12-10 11:00"))
     payment = CardPayment.create!(lesson: lesson, payer: lisa, payment_card: give_card(lisa), status: "charged", amount_cents: 9000,
                                   charged_cents: 9000, intent_id: "int_left", settled_at: Time.current)
-    LeftOverPayment.record(payment, 1000, LeftOverPayment::DISTANCE)
+    LeftOverPayment.record(payment, 1000, LeftOverPayment::CHANGED)
     LeftOverPayment.sole
   end
 
@@ -215,7 +215,7 @@ class AdminUnpaidLessonsTest < ActionDispatch::IntegrationTest
     get admin_unpaid_lessons_path
     assert_includes response.body, "Unpaid (1)"
     row = css_select("div[aria-label='Money taken that paid for nothing'] tbody tr").text.squish
-    [ lisa.name, lisa.email, "Daniel Reyes", "S$10", "S$90", "The distance charge: no trip was made, so nobody has earned it", "int_left" ].each { assert_includes row, _1 }
+    [ lisa.name, lisa.email, "Daniel Reyes", "S$10", "S$90", "The lesson costs less than was taken: it was changed while the student was paying", "int_left" ].each { assert_includes row, _1 }
 
     assert_no_difference([ "CoachEarning.count", "CardRefund.count" ]) { post settle_admin_left_over_payment_path(left) }
     follow_redirect!
@@ -246,6 +246,16 @@ class AdminUnpaidLessonsTest < ActionDispatch::IntegrationTest
     post settle_admin_left_over_payment_path(left)
     assert_equal "#{lisa.name}'s S$10 goes back to the card by itself, so there is nothing to settle.", flash[:alert]
     assert_not left.reload.settled?
+  end
+
+  test "while the lesson is still owed for, the question at Settled says so" do
+    left = left_over
+    owed = UnpaidCharge.create!(lesson: left.card_payment.lesson, payer: lisa, amount_cents: 8000, reason: "needs_approval")
+    sign_in_approver
+    question = -> { page; css_select("form[action='#{settle_admin_left_over_payment_path(left)}']").attr("data-ask").value }
+    assert_includes question.call, "S$80 is still owed for this lesson. If this money paid it, press Cancel and mark that paid to HiCoach first, or the student is asked for it again."
+    owed.update!(paid_at: Time.current)
+    assert_not_includes question.call, "still owed"
   end
 
   test "a colleague who marks the same money later reads who settled it and when, not that they did" do

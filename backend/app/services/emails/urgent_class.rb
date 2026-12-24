@@ -74,10 +74,14 @@ module Emails
 
     def place_lost
       # Money was taken, or may have been: then it isn't said that nothing was charged (GroupClasses::PlaceLost).
-      taken = @data["checking"] || @data["taken_settled"]
-      not_the_card = @data["out_of_reach"] || @data["not_approved"] || taken
-      nothing = "Nothing was charged#{", and nothing is wrong with your card" if @data["out_of_reach"]}."
-      money = Payments::PlaceMoneyBack.line([ @place ], @place.payer) || (taken ? (CardPayment::STILL_CHECKING if @data["checking"]) : nothing)
+      goes_back = Payments::PlaceMoneyBack.line([ @place ], @place.payer)
+      taken = @data["taken_cents"] unless goes_back
+      not_the_card = @data["out_of_reach"] || @data["not_approved"] || @data["checking"] || @data["taken_settled"]
+      money = if goes_back then goes_back
+      elsif taken then "But #{Copy.money(taken)} was taken from your card for it. HiCoach is sorting it out."
+      elsif @data["checking"] then CardPayment::STILL_CHECKING
+      elsif !@data["taken_settled"] then "Nothing was charged#{", and nothing is wrong with your card" if @data["out_of_reach"]}."
+      end
       place = "the payment for #{whose} place in #{title} on #{day_time}"
       why = if @data["not_approved"] then "You didn't approve #{place} in time, so it's given up."
       elsif @data["out_of_reach"] then "HiCoach couldn't reach the bank to hold #{place}, so it's given up."
@@ -88,7 +92,7 @@ module Emails
         lines << "It was the third time#{" a payment couldn't be held" if not_the_card}, so the later weeks are given up too."
       end
       lines << "#{whose == "your" ? "You keep" : "#{Copy.first_name(@place.learner.name)} keeps"} the other weeks." if @data["keeps_other_weeks"]
-      lines << (not_the_card ? "You can join again if there is still space." : "Check your card, then join again if there is still space.")
+      lines << (not_the_card ? "You can join again if there is still space." : "Check your card, then join again if there is still space.") unless taken
       button, path = not_the_card ? [ "See the class", "g/#{@class.shared_code}" ] : [ "Check your card", "account/card?return_to=/g/#{@class.shared_code}" ]
       Message.new(subject: "#{whose.upcase_first} place in the class on #{day} is given up", lines: lines, button: button, url: WebAddress.url(path))
     end
@@ -120,7 +124,7 @@ module Emails
     # An hour after they got it, or when free cancellation ends if that is later.
     def free_until = [ Time.zone.parse(@data.fetch("free_until")), @class.cancellation_window_closes_at ].max
 
-    # Why a place that opened went to the next in line, by the notice's reason.
+    # Why they didn't get the place that opened, by the notice's reason.
     MISSED = {
       "declined" => "Your card was declined",
       "no_card" => "There's no card on your account that can be charged",
@@ -130,9 +134,10 @@ module Emails
 
     def place_missed
       why = MISSED.fetch(@data.fetch("reason"))
-      Message.new(subject: "#{whose.upcase_first} place in the class on #{day} went to the next in line",
-                  lines: [ "A place opened in #{title} on #{day_time}. #{why}, so it went to the next in line. Nothing was charged.",
-                           "#{who_is.upcase_first} off the waiting list now. Check your card, then join the list again." ],
+      who = whose == "your" ? "You" : Copy.first_name(@place.learner.name)
+      Message.new(subject: "#{who} didn't get the place in the class on #{day}",
+                  lines: [ "A place opened in #{title} on #{day_time}. #{why}, so #{whose == "your" ? "you" : who} didn't get it. Nothing was charged.",
+                           "#{who_is.upcase_first} off the waiting list now. Check your card, then join the class or its waiting list again." ],
                   button: "Check your card", url: WebAddress.url("account/card?return_to=/g/#{@class.shared_code}"))
     end
 

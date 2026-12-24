@@ -40,7 +40,7 @@ your artifacts in Claude. Tap an answer to each, press "Copy my answers" and pas
 people's details, and small things. The rest of this file can wait. S107 isn't counted: it stands further down.
 
 **95 of the 179 are built already. Each goes in once it has your yes, was read once more and is green.** Each is a finished pull request, "Waits for Joshua": M116 (#1199),
-M122 (#1197), M124 (#1258), M126 (#1135), M128 (#1257), M129 (#979), M130 (#1118),
+M122 (#1197), M124 (#1258), M126 (#1135), M127 (#1158), M128 (#1257), M129 (#979), M130 (#1118),
 M133 (#1198), M135 with M4 (#1126), M140 (#1547), M142 (#1579), M145 (#1115), M147 (#1159), M157 part 1 (#1129), M158 parts 1 and
 2 (#1217, #1237), M159 (#1292), M163 with M164 (#1303), M168 (#1488), M170 (#1429), M171 (#1430), M172 (#1319), M214 (#1584), M179
 (#1318), P1 with M211 (#1337), P40 (#1336), P48 (#1392), P51 (#1391), P20 (#993), P21 (#1036), P22 (#1027), P23 (#1151), P24
@@ -174,6 +174,7 @@ charged in full."
 | Number | The question | Recommended |
 |---|---|---|
 | M126 | It included a S$10 distance charge that wasn't due: give the S$10 back? | Yes |
+| M127 | It was for a place in a class, which is then cancelled: what does the student get? | A refund to the card |
 | M141 | It was for a place in a class that is still ahead: does it pay for that place? | Yes, and the rest goes back |
 | M226 | A class cost S$50 and S$80 was taken. The S$30 goes back by itself only when it was taken before the class: also when the student approved it after? | Yes |
 | M172 | It was Sarah's money for Chloe's class, and the class is Lisa's to pay now: may HiCoach hold Lisa's card too, while Sarah's money waits with staff? | Yes |
@@ -952,7 +953,7 @@ M149, M150 and M156 are finished, and go in with the finished changes that wait 
   counts as the renewal: S$190.
 - **M149. A bank takes class money too early, and more than the class costs** (#1108, not merged yet). S$80 is taken and the class costs S$50. The
   S$50 pays for the class, the coach gets S$47.20, and the other S$30 stands on staff's Unpaid page. What becomes of the S$30
-  is M141.
+  is M127 and M141.
 - **M150. Disputes are asked about at Airwallex** (#1109, not merged yet), every hour while they are open, in case a message got lost. Those that
   ended in the last 90 days are asked about once a night, because American Express can open one again. A dispute that
   HiCoach was never told about is found too: the list of the last 3 days is read every hour, and that of the last 90 days once a night (#1277,
@@ -1000,6 +1001,14 @@ M149, M150 and M156 are finished, and go in with the finished changes that wait 
   credit. Both times the S$10 is left over, and normally she would never have paid it. Built (#899): it stays with HiCoach
   until you answer, and staff see it on the Unpaid page under "Money taken that paid for nothing". The choices: send the
   S$10 back to her card, which may cost HiCoach a small fee, or keep it. Recommended: send it back, because it isn't owed.
+- **M127. Money taken too early for a place in a class.** You decided credit for a cancelled lesson. A class has no credit
+  to give back. Built (#899): staff see the money on the same list, and the place is later given up as unpaid. The choices: send the money
+  back to the card if the place is cancelled, which may cost a fee; give credit for a one-to-one lesson with that coach
+  worth the same; or money towards the next class with that coach, which would be new to build. Recommended: send it
+  back. It should be rare, and an hour of lesson isn't worth the same as a place in a class.
+  Please answer it together with M141. While the class is still ahead, the S$60 that is going back doesn't pay for the place. Without a new
+  hold the student loses the place 24 hours before and gets the S$60 back.
+  Today, when too few join and the class is called off, the coach reads "Nobody was charged", also when a bank did take money by this fault.
 - **M124. Giving a lesson's money back after 48 hours.** A student writes on Friday about Monday's lesson. The 48 hours for
   disagreeing are over, the coach has been paid, and staff have no button to give the money back. Shall staff who
   approve payouts be able to? If so, who pays: HiCoach, or the coach? Recommended: yes, and HiCoach pays, because the coach
@@ -1097,9 +1106,10 @@ M149, M150 and M156 are finished, and go in with the finished changes that wait 
   Today the student has paid, is still asked to approve, and loses the place the day before the class unless staff act.
   The choices: the money pays for that place, S$50 is kept at the end and S$31.07 goes back; all of it goes back at once and
   the student approves again; or staff settle it, as now. Recommended: it pays for the place, as you decided for a lesson.
-  When the place is cancelled, all of it goes back to the card (M127).
-  Good to know: sending the rest back is a refund, and Airwallex may charge for one. How much is not known yet. A student who
-  gives the place up and takes it again pays for it anew, and the first money goes back to the card (M127). Here the
+  M127 is about the same money when the place is cancelled.
+  Good to know: sending the rest back is a refund, and Airwallex may charge for one. How much is not known yet. A place that is
+  cancelled sends nothing back by itself (M127). A student who gives the place up and takes it again
+  pays for it anew, and staff settle the first money. (Until #1626, on 24 Dec, that student lost the place at the deadline.) Here the
   class's own page says only "Your place is booked", and the payment page says that the money was taken. It is written and is being checked (#1134). Given up in time and taken again: the first S$80
   stays with staff and a second S$80 is held, until staff give the first back.
   Until you answer, somebody whose money was taken early for such a class reads that there is nothing to approve, and still loses the place at the deadline without a warning.

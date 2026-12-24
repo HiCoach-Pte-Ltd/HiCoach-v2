@@ -8,7 +8,8 @@ module GroupClasses
   # time, they leave the weekly class, as a weekly lesson stops after 3 (Payments::HoldFailed). Only the
   # weeks of the parent who pays for the weekly class count: a week the other parent added is their own.
   #
-  # The payer and the coach are each told (class_place_lost).
+  # The payer and the coach are each told (class_place_lost). The payer's email also names money that was taken
+  # for it all the same, until staff have settled it (taken_cents).
   #
   # out_of_reach: Airwallex couldn't be reached to hold the money, so nobody is told it was the card.
   # unsure: Airwallex couldn't say whether the payer had approved it, so nobody is told that they hadn't, or that nothing
@@ -46,10 +47,8 @@ module GroupClasses
 
     # The money their card paid for the place where it was only to be held, the one staff haven't settled first. Not what
     # went back already, from when they had the place before.
-    def money_taken
-      LeftOverPayment.where(card_refund_id: nil).joins(:card_payment).merge(CardPayment.about(@place).where(payer_id: @place.payer_id))
-                     .order(settled_at: :desc).first
-    end
+    def money_taken = left_over.order(settled_at: :desc).first
+    def left_over = LeftOverPayment.where(card_refund_id: nil).joins(:card_payment).merge(CardPayment.about(@place).where(payer_id: @place.payer_id))
 
     def member
       @member ||= @class.group_class_series&.members&.confirmed&.find_by(learner_id: @place.learner_id)
@@ -74,7 +73,10 @@ module GroupClasses
                                                    keeps_other_weeks: member.present? && !weekly_ended, out_of_reach: @out_of_reach, not_approved: @not_approved,
                                                    checking: @taken ? !known : @unsure, taken_settled: known || false,
                                                    joined: @class.joined, capacity: @class.capacity)
-      [ @place.payer, @coach.user ].each { Notify.record(user: _1, kind: "class_place_lost", data: data) }
+      # It doesn't go back by itself: the student's bank is dealing with it.
+      money = @taken && !known ? { taken_cents: left_over.open.sum(:amount_cents) } : {}
+      Notify.record(user: @place.payer, kind: "class_place_lost", data: { **data, **money })
+      Notify.record(user: @coach.user, kind: "class_place_lost", data: data)
     end
   end
 end

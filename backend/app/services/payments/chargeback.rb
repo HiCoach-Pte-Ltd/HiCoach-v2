@@ -58,10 +58,11 @@ module Payments
     # coach gave the bank's money back besides it; else what is left of it is settled by hand, as owed_note says.
     def self.why_no_refund(refund)
       paid = refund.paid
+      disputes = disputes_of(paid)
       name = Copy.first_name(paid.payer.name)
       sum = Copy.money(refund.amount_cents)
-      open = paid.card_disputes.reject(&:over?)
-      taken = paid.card_disputes.select(&:money_taken?)
+      open = disputes.reject(&:over?)
+      taken = disputes.select(&:money_taken?)
       bank = "The bank gave #{name} #{Copy.money(taken.sum(&:amount_cents))} of this payment back"
       if open.any?
         # An old enquiry beside a dispute that is lost.
@@ -87,9 +88,11 @@ module Payments
       end
       return if taken.empty?
 
-      if refund.card_payment then covered = beyond_coach(paid)
+      if taken.first.card_payment then covered = beyond_coach(paid)
       # All of it was the student's, so what the bank gave back is part of the refund.
       elsif taken.first.nothing_bought? then covered = taken.sum(&:amount_cents)
+      # The distance charge of a payment that became credit (TakenEarly): it went back with the rest.
+      elsif paid.is_a?(CardPayment) && taken.sum(&:amount_cents) >= paid.charged_cents then covered = refund.amount_cents
       else return "#{bank}, so #{sum} can't be sent from here. Settle by hand what is still #{name}'s."
       end
       return if covered.zero?
@@ -100,7 +103,12 @@ module Payments
 
     # Whether staff can mark it settled by hand (SendRefund.by_hand!): not while a dispute that will end is open, when the
     # bank could still give the same money back.
-    def self.can_settle?(refund) = refund.paid.card_disputes.all? { _1.over? || _1.may_never_end? }
+    def self.can_settle?(refund) = disputes_of(refund.paid).all? { _1.over? || _1.may_never_end? }
+
+    # Once money taken before a lesson has become credit, the bank's disputes of it are the credit's (call).
+    def self.disputes_of(paid)
+      paid.is_a?(CardPayment) ? paid.card_disputes + PackagePurchase.where(card_payment: paid).flat_map(&:card_disputes) : paid.card_disputes
+    end
 
     # What the bank gave back of a lesson's or place's payment without it coming off the coach for the dispute.
     def self.beyond_coach(paid) = paid.card_disputes.select(&:money_taken?).sum { _1.amount_cents - _1.taken_cents }
@@ -117,7 +125,9 @@ module Payments
       paid = dispute.paid
       by_hand, others = paid.card_refunds.partition(&:settled_by_hand?)
       waiting, others = others.partition { _1.status == "starting" }
-      failed, sent = others.partition(&:failed?).map { |refunds| refunds.sum(&:amount_cents) }
+      failed, sent = others.partition(&:failed?)
+      failed &= paid.earned_refunds if dispute.card_payment
+      failed, sent = [ failed, sent ].map { |refunds| refunds.sum(&:amount_cents) }
       back = sent + dispute.amount_cents
       if sent.positive? && back > paid.charged_cents
         twice = "#{Copy.money(sent)} of this payment was already refunded to the card, so the student gets #{Copy.money(back)} back " \
@@ -187,9 +197,15 @@ module Payments
         (payment.status == "credited" || CoachEarning.where(lesson_id: payment.lesson_id, source: %w[lesson_charge cancellation_charge]).none?)
     end
 
+    # While the lesson is ahead nothing is settled by hand: once it is charged, the next look at the dispute (DisputesJob)
+    # takes the money off the coach.
     def self.taken_early_note(dispute)
-      now = dispute.card_payment.held? ? "the lesson hasn't been charged yet, and the coach earns for it as usual" : "the lesson didn't go ahead"
-      "#{settle_words(dispute)}. It was taken before the lesson: #{now}. Nothing is off the coach's wallet"
+      if dispute.card_payment.held?
+        return "it was taken before the lesson, which hasn't been charged yet. Nothing is off the coach's wallet yet: " \
+               "once the lesson is charged it comes off by itself, so don't settle it by hand"
+      end
+
+      "#{settle_words(dispute)}. It was taken before the lesson: the lesson didn't go ahead. Nothing is off the coach's wallet"
     end
 
     def self.wallet_note(dispute)
@@ -345,7 +361,7 @@ module Payments
     # (LeftOverPayment) is never the coach's to give back.
     def left_to_take(dispute, payment)
       others = CoachEarning.where(card_dispute: payment.card_disputes.where.not(id: dispute.id)).sum(:amount_cents)
-      [ payment.earned_from_cents - payment.card_refunds.sum(:amount_cents) + others, 0 ].max
+      [ payment.earned_from_cents - payment.earned_refunds.sum(&:amount_cents) + others, 0 ].max
     end
   end
 end

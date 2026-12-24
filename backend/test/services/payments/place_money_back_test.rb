@@ -85,6 +85,29 @@ class PaymentsPlaceMoneyBackTest < ActiveSupport::TestCase
     assert_all_back(payment)
   end
 
+  test "the place is given up while her bank has the money: nothing goes back by itself, so the email names it" do
+    payment = taken
+    @bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 6000)
+    Payments::Chargeback.new("dst_1", now: Time.current).call
+    travel_to t("2026-12-15 08:00")
+    GroupClasses::PlaceLost.new(@place, now: Time.current).call
+    told = Notification.find_by!(user: sarah, kind: "class_place_lost")
+    assert_match(/But S\$60 was taken from your card for it\. HiCoach is sorting it out\.\z/, Emails::UrgentClass.new(told).message.lines.first)
+    3.times { jobs }
+    assert_empty sent_back
+  end
+
+  test "its record is closed while she still owes for the place: it stays with staff, as it can pay that, and goes back once that is paid another way" do
+    payment = taken
+    owed = UnpaidCharge.create!(group_class_place: @place, payer: sarah, amount_cents: 6000, reason: "declined")
+    payment.update!(status: "released", settled_at: Time.current)
+    3.times { jobs }
+    assert_empty sent_back
+    assert_equal 1, LeftOverPayment.open.count
+    owed.update!(paid_at: Time.current)
+    assert_all_back(payment)
+  end
+
   test "somebody gave it back at Airwallex by hand first: HiCoach doesn't send it a second time, and staff look at it" do
     payment = taken
     @bank.refund_in_web_app(payment.intent_id, 6000)
@@ -113,7 +136,7 @@ class PaymentsPlaceMoneyBackTest < ActiveSupport::TestCase
     jobs
     assert_empty sent_back
     left = LeftOverPayment.open.sole
-    assert left.with_the_bank?
+    assert left.why_not_settle
     assert_match(/\ASarah disputed this payment with the bank \(see Disputes\)\. Wait until the dispute is over/, left.bank_note)
 
     @bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: "CHARGEBACK", status: "WON", amount_cents: 6000)
@@ -131,7 +154,7 @@ class PaymentsPlaceMoneyBackTest < ActiveSupport::TestCase
       jobs
       assert_empty sent_back
       left = LeftOverPayment.open.sole
-      assert_equal [ note, false ], [ left.bank_note, left.with_the_bank? ]
+      assert_equal [ note, nil ], [ left.bank_note, left.why_not_settle ]
     end
   end
 

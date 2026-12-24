@@ -62,7 +62,8 @@ module Admin
     # POST /disagreements/:id/refund_again: a refund that didn't go through. One sent or settled since the page was
     # opened is found too, here and below: SendRefund then says that it isn't waiting any more.
     def refund_again
-      refunds = CardRefund.joins(:card_payment).where(card_payments: { lesson_id: Disagreement.find(params[:id]).lesson_id })
+      # Not a distance charge's (CardPayment#earned_refunds): that one has a row of its own.
+      refunds = CardRefund.where.missing(:left_over_payment).joins(:card_payment).where(card_payments: { lesson_id: Disagreement.find(params[:id]).lesson_id })
       refund = refunds.failed.first || refunds.first!
       Payments::SendRefund.again!(refund, by: current_staff)
       redirect_to admin_disagreements_path, notice: "#{Copy.money(refund.amount_cents)} is being sent back to the card again."
@@ -113,7 +114,7 @@ module Admin
       return [ "Stays as it is", by_hand ].compact.join(", ") if disagreement.outcome == "unchanged"
       return "Charged after all" if disagreement.charged?
 
-      refund = disagreement.lesson.card_payments.flat_map(&:card_refunds).first
+      refund = disagreement.lesson.card_payments.flat_map(&:earned_refunds).first
       parts = [ ("#{Copy.money(refund.amount_cents)} to the card (#{refund.standing})" if refund), by_hand,
                 ("no longer owed" if disagreement.lesson.unpaid_charge&.paid_to == UnpaidCharge::NOBODY),
                 (Copy.credits(disagreement.refunded_credit_minutes) if disagreement.refunded_credit_minutes.positive?) ].compact

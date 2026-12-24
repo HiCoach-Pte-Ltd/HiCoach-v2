@@ -271,6 +271,22 @@ class AskApprovalsTest < ActiveJob::TestCase
     end
   end
 
+  test "money taken twice for a place, and staff have settled neither: all of it goes back, and the email says so" do
+    with_payments do |fake|
+      place, intent = place_form(fake)
+      fake.intent_becomes(intent, "SUCCEEDED")
+      jobs(t("2026-12-12 10:10"))
+      first = LeftOverPayment.sole
+      again = first.card_payment.dup
+      first.card_payment.update!(status: "released") # a place has one payment under way
+      again.update!(intent_id: "int_again")
+      LeftOverPayment.record(again, 6000, first.why)
+      GroupClasses::PlaceLost.new(place, now: Payments::ClassHold.deadline(place.group_class)).call
+
+      assert_includes said("class_place_lost").first, "The S$120 already taken from your card goes back to it."
+    end
+  end
+
   test "money taken twice for a place, and staff have settled one of them: the other goes back" do
     with_payments do |fake|
       place, intent = place_form(fake)
