@@ -94,6 +94,16 @@ class OtherParentsTest < ActiveSupport::TestCase
     end
   end
 
+  test "another place and a lower price saved together: Tom is told of the place, and not of the price" do
+    lesson = asked(status: "confirmed")
+    edit = Lessons::EditDetails.new(coach, lesson, ActionController::Parameters.new(location_name: "Bishan", hourly_rate_cents: 6000), now: now)
+    Places.stub(:working?, false) do
+      assert_equal([ [ "New place for Chloe's lesson", "Chloe's lesson with Daniel on Thu 17 Dec, 8:00 am is now at Bishan." ] ], told { edit.call })
+    end
+    assert_equal [ "Bishan", 6000 ], [ lesson.reload.location_name, lesson.rate_cents ]
+    assert_equal %w[lesson_place_changed lesson_price_lowered], Notification.where(user: lisa, lesson: lesson).pluck(:kind).sort
+  end
+
   test "a payment that fails cancels it: Tom reads that it is off, not why" do
     assert_equal([ [ "Chloe's lesson is cancelled", "Chloe's lesson with Daniel on Sat 19 Dec, 11:00 am is cancelled." ] ],
                  told { Payments::HoldFailed.new(dec_19, now: now).call })
