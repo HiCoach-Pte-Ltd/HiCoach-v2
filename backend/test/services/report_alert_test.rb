@@ -30,7 +30,7 @@ class ReportAlertTest < ActiveSupport::TestCase
 
     mail = ActionMailer::Base.deliveries.last
     assert_equal [ [ "alerts@hicoach.app" ], "HiCoach: a new report is waiting" ], [ mail.to, mail.subject ]
-    assert_includes mail.text_part.to_s, "2 chats were reported. Open the reports: #{WebAddress.base}/admin/chats?view=reported"
+    assert_includes mail.text_part.to_s, "2 chats were reported. Open the list: #{WebAddress.base}/admin/chats?view=reported"
     assert_includes mail.text_part.to_s, "1 coach's profile was reported."
     [ "Rude", "Not him", "Lisa", "Daniel" ].each { assert_no_match(/#{_1}/i, mail.to_s) }
   end
