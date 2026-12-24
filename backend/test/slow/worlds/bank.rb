@@ -113,7 +113,7 @@ class SimBank < Payments::Fake
     end
     @refunds.each do |id, r|
       next unless r[:state] == "RECEIVED" && random.rand < 0.3
-      refund_becomes(id, random.rand < 0.1 ? "FAILED" : "SETTLED")
+      refund_becomes(id, random.rand < (ENV["REFUND_FAILS"] || 0.1).to_f ? "FAILED" : "SETTLED")
     end
   end
 

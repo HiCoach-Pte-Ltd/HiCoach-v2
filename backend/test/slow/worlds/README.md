@@ -37,6 +37,8 @@ ruby test/slow/worlds/run.rb usual 1
 
 Two at the same time need two databases: `DATABASE_URL=postgresql:///hicoach_sim_2 ruby ...`. Any setting can be changed
 in front of the line, for example `DAYS=183 COACHES=10 STUDENTS=100 STORM=0` for half a year (hours).
+`EARLY=1` has the bank take card money for classes before they are held. With `REFUND_FAILS=0.6` as well, the bank turns down 6 of 10
+refunds, and more students dispute a payment that HiCoach still holds a part of. Run both with `classes` for a change to disputes or refunds.
 
 ## What it compares
 
