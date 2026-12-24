@@ -67,13 +67,16 @@ module Holidays
       assert_includes result[:what_happens], Coach::HolidayLines::NOTICE_STAYS
     end
 
+    # Chloe's Saturdays at 11:00 am become Fridays for good.
+    def chloe_to_fridays(**more)
+      Admin::ChangeLesson.call(lessons(:chloe_dec_19), by: users(:daniel), now: Time.current, reason: "Both agreed",
+                                                       starts_at: t("2026-12-18 11:00"), scope: "all_later", **more)
+    end
+
     test "a weekly lesson that moved to another day meanwhile comes back on its new day, unless something else has that time" do
       jan_2 = lessons(:chloe_jan_2)
       holiday = travel_to(now) { set("2027-01-02", "2027-01-03") }
-      travel_to(now + 1.hour) do
-        Admin::ChangeLesson.call(lessons(:chloe_dec_19), by: users(:daniel), now: Time.current, reason: "Both agreed",
-                                                         starts_at: t("2026-12-18 11:00"), scope: "all_later")
-      end
+      travel_to(now + 1.hour) { chloe_to_fridays }
       new_day = t("2027-01-01 11:00")
       booked = create_confirmed(learner: :marcus, payer: users(:marcus), starts_at: new_day, ends_at: new_day + 1.hour)
       review = change(holiday, now: now + 2.hours).preview
@@ -83,6 +86,45 @@ module Holidays
       travel_to(now + 2.hours) { change(holiday, now: Time.current).call }
       assert_equal [ "confirmed", new_day ], jan_2.reload.values_at(:status, :starts_at)
       refute SeriesWeek.exists?(usual_starts_at: t("2027-01-02 11:00"))
+    end
+
+    test "its new day is in another holiday of the coach's: it stays cancelled, and comes back once that one goes" do
+      jan_2 = lessons(:chloe_jan_2)
+      holiday = travel_to(now) { set("2027-01-02", "2027-01-03") }
+      travel_to(now + 1.hour) { chloe_to_fridays }
+      new_year = travel_to(now + 2.hours) { set("2027-01-01", "2027-01-01") }
+      review = travel_to(now + 3.hours) { change(holiday, now: Time.current).call }
+      assert_equal [ [], [ jan_2.id ] ], [ review[:back], review[:staying].map { _1[:id] } ]
+      assert_equal [ "cancelled", new_year ], [ jan_2.reload.status, SeriesWeek.find_by!(usual_starts_at: t("2027-01-02 11:00")).coach_holiday ]
+
+      travel_to(now + 4.hours) { change(new_year.reload, now: Time.current).call }
+      assert_equal [ "confirmed", t("2027-01-01 11:00") ], jan_2.reload.values_at(:status, :starts_at)
+    end
+
+    test "moved and made longer meanwhile, it comes back as long as it was, so it costs what it did" do
+      jan_2 = lessons(:chloe_jan_2)
+      holiday = travel_to(now) { set("2027-01-02", "2027-01-03") }
+      travel_to(now + 1.hour) { chloe_to_fridays(minutes: 90) }
+      travel_to(now + 2.hours) { change(holiday, now: Time.current).call }
+      assert_equal [ "confirmed", t("2027-01-01 11:00"), t("2027-01-01 12:00") ], jan_2.reload.values_at(:status, :starts_at, :ends_at)
+    end
+
+    test "a lesson link waiting for its student at the new time keeps it" do
+      holiday = travel_to(now) { set("2027-01-02", "2027-01-03") }
+      travel_to(now + 1.hour) { chloe_to_fridays }
+      link = create_confirmed(learner: :marcus, payer: users(:marcus), starts_at: t("2027-01-01 11:00"), ends_at: t("2027-01-01 12:00"),
+                              status: "waiting_for_student")
+      travel_to(now + 2.hours) { change(holiday, now: Time.current).call }
+      assert_equal [ "cancelled", "waiting_for_student" ], [ lessons(:chloe_jan_2).reload.status, link.reload.status ]
+    end
+
+    test "a week too far ahead to have a lesson is on again on its new day too" do
+      holiday = travel_to(now) { set("2027-01-16", "2027-01-17") }
+      travel_to(now + 1.hour) { chloe_to_fridays }
+      assert SeriesWeek.exists?(usual_starts_at: t("2027-01-16 11:00"), status: "skipped")
+      review = travel_to(now + 2.hours) { change(holiday, now: Time.current).call }
+      assert_equal [ "2027-01-15T11:00:00+08:00" ], review[:back].map { _1[:starts_at] }
+      refute SeriesWeek.exists?(usual_starts_at: t("2027-01-16 11:00"))
     end
 
     test "a week the student is away for too stays skipped, and comes back once the student's holiday goes" do

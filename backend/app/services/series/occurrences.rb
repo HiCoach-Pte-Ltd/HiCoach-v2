@@ -83,15 +83,26 @@ module Series
     end
 
     # When a skipped week (a SeriesWeek) is on again: its cancelled lesson's own time, or, when the weekly lesson changed
-    # its time since that was cancelled, the week's new one. The week's time when no lesson was made for it; nil when the
-    # weekly lesson has no such week any more. A lesson that was charged stays cancelled, at its own time.
+    # its time since that was cancelled, the week's new one, as long as the lesson was. The week's time when no lesson was made
+    # for it; nil when the weekly lesson has no such week any more. A lesson that was charged stays cancelled, at its own time.
     def time_back(week)
       lesson = week.lesson
       own = [ lesson.starts_at, lesson.ends_at ] if lesson
       return own if lesson && (lesson.cancellation.nil? || lesson.cancellation.charged? || !changed_since?(lesson, week.usual_starts_at))
 
       occurrence = for_usual(week.usual_starts_at)
-      occurrence ? [ occurrence.starts_at, occurrence.ends_at ] : own
+      return own unless occurrence
+
+      [ occurrence.starts_at, lesson ? occurrence.starts_at + (lesson.ends_at - lesson.starts_at) : occurrence.ends_at ]
+    end
+
+    # When a skipped week (a SeriesWeek) was on before it was skipped: its cancelled lesson's time or, with none made, the
+    # weekly lesson's time that week as it was then.
+    def time_before(week)
+      return [ week.lesson.starts_at, week.lesson.ends_at ] if week.lesson
+
+      starts_at = week.usual_starts_at.in_time_zone + offset_at(week.usual_starts_at, week.created_at).minutes
+      [ starts_at, starts_at + @series.duration_minutes.minutes ]
     end
 
     # A start with the weekday and time the weekly lesson has once every change for a period is over: "Sundays at
@@ -140,9 +151,13 @@ module Series
     # that keeps its time, as an accepted change leaves such a week alone.
     def changed_since?(lesson, usual_starts_at)
       date = usual_starts_at.in_time_zone.to_date
-      before = period_on(date, periods.select { _1.created_at && _1.created_at <= lesson.cancellation.cancelled_at })
-      period_on(date) != before && lesson.starts_at == usual_starts_at + (before&.offset_minutes || 0).minutes
+      at = lesson.cancellation.cancelled_at
+      period_on(date) != period_on(date, periods_at(at)) && lesson.starts_at == usual_starts_at + offset_at(usual_starts_at, at).minutes
     end
+
+    # The changes there were by a moment, and what they made of the week.
+    def periods_at(at) = periods.select { _1.created_at && _1.created_at <= at }
+    def offset_at(usual_starts_at, at) = period_on(usual_starts_at.in_time_zone.to_date, periods_at(at))&.offset_minutes || 0
 
     # The first usual date: starts_on, or the first of the series' weekday after it.
     def first_usual_date
