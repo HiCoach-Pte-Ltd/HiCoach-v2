@@ -170,6 +170,11 @@ class AdminCoachRemovalsTest < ActionDispatch::IntegrationTest
     assert_equal "failed", refund.status
     get admin_coach_path(coach)
     assert_includes page.squish, "Students get back what their unused package credit was worth, without HiCoach's fee, to the card or bank account they paid with. Some of it didn't go through."
+    refund.update!(settled_by: users(:nina), settled_at: Time.current, settled_note: "PayNow")
+    get admin_coach_path(coach)
+    assert_includes page.squish, "What didn't go through was settled by hand."
+    assert_not_includes page.squish, "Some of it didn't go through."
+    refund.update!(settled_by: nil, settled_at: nil, settled_note: nil)
 
     get admin_disagreements_path
     assert_select "section.admin-card p", /S\$915\.12 to Sarah Koh's card, for unused package credit\s+with Daniel Reyes, who was removed\./

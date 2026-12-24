@@ -54,6 +54,8 @@ module Admin
       "calendar_event_restored" => "Back in the calendar",
       "calendar_access_lost" => "A calendar is disconnected",
       "calendar_quiet" => "The iPhone has sent no busy times for 3 days",
+      "google_calendar_connected" => "Google Calendar connected",
+      "whatsapp_number_changed" => "WhatsApp number changed",
       # Group classes.
       "class_joined" => "Class joined",
       "class_taken" => "Class closed",
@@ -96,6 +98,7 @@ module Admin
       "fee_change_cancelled" => "HiCoach's fee isn't changing",
       # Packages and credit.
       "package_bought" => "Package bought",
+      "package_bought_by_you" => "Package bought",
       "package_not_bought" => "Package not bought",
       "package_renews_soon" => "Package renews soon",
       "package_renewed" => "Package renewed",
