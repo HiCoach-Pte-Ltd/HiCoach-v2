@@ -71,7 +71,8 @@ module Student
 
     # A payment that wasn't held through no fault of the card.
     def not_the_card
-      if @subject.cancellation.not_approved? then "#{yours? ? 'you' : payer_name} didn't approve the payment"
+      if @subject.cancellation.approval_shut? then "the payment couldn't be approved while HiCoach was closed"
+      elsif @subject.cancellation.not_approved? then "#{yours? ? 'you' : payer_name} didn't approve the payment"
       elsif @subject.cancellation.out_of_reach? then "HiCoach couldn't reach the bank"
       end
     end
