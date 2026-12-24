@@ -182,9 +182,12 @@ minutes the old web server runs on the new database, and no jobs run at all. The
   the admin panel yourself after every release.
 - **What you do.** If one thing fails and the rest works, send Claude the line and wait for a fix. If people can't open pages, book or pay, go
   back a version (`live.md`, "Going back to the version before"). The database stays as it is.
-- **The oldest version that may be started again** on a newer database is `a838d57809` (pull request #1555, 24 Dec 2026), on the test site too. The
+- **The oldest version that may be started again** on a newer database is `638d58713c` (pull request #1237, 24 Dec 2026), on the test site too. The
   first live version is newer. So on the live site, never go back to before the first live release. An older one can't read what newer ones
   write, or brings back a fault that is repaired, and money can go wrong:
+  - before #1237, an hour that came back when a coach cancelled isn't seen as part of its package when the bank takes that payment back;
+  - before #1135, a distance charge that went back to the card counts as if it came off the coach's lesson;
+  - before #1303, a class whose check for too few students never ran is charged while staff still have to ask the coach;
   - before #1555, money that HiCoach refunded for a bank's enquiry, and that the bank then takes too, comes off the coach twice;
   - before #1118, a class is charged while a student's report of rain still waits for the coach's answer;
   - before #1320, a refund that staff recorded for a bank's enquiry doesn't stay off the coach's wallet;

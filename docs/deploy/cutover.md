@@ -626,10 +626,10 @@ a payout and a card that began to say no.
 
 1. **A hold runs out.** The stand-in let each go after 7 days, as most cards do. So for six lessons and two classes nothing was held any more, and
    the card was asked afresh. Two said no: S$140 is owed, and those two coaches wait for it.
-2. **A lesson with no card isn't cancelled a day before.** It is taught, and HiCoach then says nothing is owed. This needs only 24 hours off. The repair is pull
-   request #1303 (M163), which isn't in yet.
-3. **A class with too few students isn't cancelled** when the jobs were off from 8 pm the evening before until it started. The one student in it
-   was charged. Ask the coach whether the class was held. The repair is in #1303 too (M164).
+2. **A lesson with no card isn't cancelled a day before.** In that week it was taught, and HiCoach said nothing was owed. This needs only 24 hours
+   off. Since #1303 (M163) the student owes it and is told, and the coach is paid once they pay. Both may have stayed at home: ask the coach.
+3. **A class with too few students isn't cancelled** when the jobs were off from 8 pm the evening before until it started. In that week the one
+   student in it was charged. Since #1303 (M164) nobody pays until staff mark on the **Unpaid** page whether the class was held: ask the coach.
 4. **Whoever asks for a code by email gets none** while the jobs are off, so they can't set a new password. They ask again when the jobs are back.
 
 **How long the jobs may be off at most: 20 hours, and never from 8 pm until the first class of the next day starts.** Longer than that, something
