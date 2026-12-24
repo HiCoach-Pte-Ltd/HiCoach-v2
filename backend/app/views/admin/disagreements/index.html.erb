@@ -53,6 +53,8 @@
         <p class="admin-note"><%= why %></p>
       <% elsif (late = Admin::CoachRemovals.too_late_note(refund)) %>
         <p class="admin-note"><%= late %></p>
+      <% elsif refund.due_after_bank? %>
+        <p class="admin-note"><strong>The bank has finished, and the <%= Copy.money(refund.amount_cents) %> is still <%= Copy.first_name(refund.paid.payer.name) %>'s. Send it now.</strong></p>
       <% end %>
       <% if !why && @approver && (month || purchase || left || place || subject.disagreement) %>
         <% payer = refund.paid.payer %>
@@ -176,7 +178,7 @@
           <%= select_tag :choice, options_for_select(Disagreements::Decide.choices(disagreement, now: @now, back: back), typed[:choice]),
                          prompt: "Pick one", required: true, id: "choice-#{disagreement.id}" %>
         </label>
-        <% [ Disagreements::ChargeAfterAll.for(lesson, now: @now).note, back.by_hand_note, back.cover_note, back.problem || back.credit_note, back.no_booking_note ].compact.each do |note| %>
+        <% [ Disagreements::ChargeAfterAll.for(lesson, now: @now).note, back.by_hand_note, back.bank_note, back.cover_note, back.problem || back.credit_note, back.no_booking_note ].compact.each do |note| %>
           <p class="admin-muted"><%= note %></p>
         <% end %>
         <% if by_hand_cents.positive? %>

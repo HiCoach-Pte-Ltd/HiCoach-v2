@@ -270,7 +270,8 @@ module Disagreements
       return if waiting.any? && !left.positive?
       return "didn't all go back to #{whose} card: #{Copy.money(left)} #{CardRefund.not_sent(waiting)}." if left < stuck
 
-      "#{why}.#{" HiCoach checks what is still due#{" to you" if whose == "your"}." if refunds.any?(&:back_by_hand?)}"
+      off = " It is off your wallet already." if @side == "coach" && !@disagreement.hicoach_pays? && refunds.any?(&:waits_for_bank?)
+      "#{why}.#{off}#{" HiCoach checks what is still due#{" to you" if whose == "your"}." if refunds.any?(&:back_by_hand?)}"
     end
 
     # An unpaid lesson HiCoach let go.
