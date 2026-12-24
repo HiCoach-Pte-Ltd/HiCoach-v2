@@ -49,7 +49,8 @@ module Oracle
     left = l.card_payments.reject { _1.status == "credited" }.sum { _1.left_over_payment&.amount_cents.to_i }
     off = @gone[l.payer_id] || @facts[:off].key?(l.payer_id) || @gone[coach_of(l).user_id] || @facts[:off].key?(coach_of(l).user_id)
     can = l.cancellation
-    late = can && @facts[:late].key?(l.id) && @facts[:late][l.id]
+    # Weather is always charged, also for a lesson that a holiday had cancelled in time and that was on again (seed 3301).
+    late = can && @facts[:late].key?(l.id) && (can.reason == "weather" || @facts[:late][l.id])
     free_price = price(l.rate_cents, l.duration_minutes).zero?
     # The coach lowered the price of this lesson (M169): it never goes up again.
     wrong!("#{who} was lowered to #{@facts[:lowered][l.id]} an hour and costs #{l.rate_cents}") if @facts[:lowered].key?(l.id) && l.rate_cents > @facts[:lowered][l.id]
@@ -145,20 +146,28 @@ module Oracle
 
     uses = CreditUse.where(lesson_id: l.id, status: "used").includes(credit_batch: { package_purchase: :card_disputes }).order(:created_at, :id)
     # Credit given back for it before was taken back, but for what was used by then: that comes off.
-    left = [ d.refunded_minutes - CreditBatch.where(lesson_id: l.id).sum(:minutes) - (l.duration_minutes - uses.sum(&:minutes)), 0 ].max
-    due = uses.filter_map do |use|
-      minutes = [ left, use.minutes ].min
-      left -= minutes
-      pack = use.credit_batch.package_purchase
-      Rational(pack.coach_cents * minutes, use.credit_batch.minutes) if @facts[:nobody_books][d.id] && pack&.status == "paid" && pack.intent_id && minutes.positive?
-    end
+    left = [ d.refunded_minutes - CreditBatch.where(lesson_id: l.id).where.not(source: "decision").sum(:minutes) - (l.duration_minutes - uses.sum(&:minutes)), 0 ].max
     got = back.sum(&:amount_cents)
-    asked = uses.any? { _1.credit_batch.package_purchase&.card_disputes&.any? } # with the bank's question it comes back as credit
-    wrong!("#{who}: credit worth #{due.sum.to_f.round} was given back with a coach who is switched off, and #{got} went back as money") if (got - due.sum).abs > 2 * uses.size && !(asked && got < due.sum)
+    # A package that the bank asks about, or has the money of, is passed over: its minutes come back as credit (seed 3303).
+    asked = uses.select { _1.credit_batch.package_purchase&.card_disputes&.any? }
+    due = [ uses, uses - asked ].map { worth_to_coach(_1, left, d) }
+    wrong!("#{who}: credit worth #{due.uniq.map(&:to_f)} was given back with a coach who is switched off, and #{got} went back as money") if due.none? { (got - _1).abs <= 2 * uses.size }
     @credit_as_money << d.id if got.positive?
     rows = CoachEarning.where(source: "refund", package_purchase_id: back.map(&:package_purchase_id), earned_at: d.decided_at).sum(:amount_cents)
     wrong!("#{who}: #{got} went back for its credit, and #{-rows} came off the coach") if -rows != got
     back.reject { _1.package_purchase.payout == "upfront" }.sum(&:amount_cents)
+  end
+
+  # What the coach got for the first `left` minutes of these uses of bought credit.
+  def worth_to_coach(uses, left, d)
+    uses.sum do |use|
+      pack = use.credit_batch.package_purchase
+      next 0 unless @facts[:nobody_books][d.id] && pack&.status == "paid" && pack.intent_id
+
+      minutes = [ left, use.minutes ].min
+      left -= minutes
+      Rational(pack.coach_cents * minutes, use.credit_batch.minutes)
+    end
   end
 
   # Staff said that the coach pays what was given back by hand (M177). When HiCoach wins a dispute after that, HiCoach does.
