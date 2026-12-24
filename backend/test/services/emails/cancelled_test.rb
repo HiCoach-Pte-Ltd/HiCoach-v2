@@ -126,9 +126,10 @@ class EmailsCancelledTest < ActiveSupport::TestCase
 
   test "a holiday taken away: the lesson that is back on is emailed by the same rule" do
     emails { holiday("2026-12-14", "2026-12-14") }
+    travel 1.minute
     mails = emails { change_holiday }
     assert_equal [ "Daniel's holiday is off, so lessons are back on" ], mails.map(&:subject)
-    assert_includes words(mails.first), "Daniel removed the holiday from Mon 14 Dec. Back on Mon 14 Dec."
+    assert_includes words(mails.first), "Daniel removed the holiday from Mon 14 Dec. Your lesson on Mon 14 Dec, 7:00 pm is back on."
     assert_includes words(mails.first), "See your lessons: https://hicoach.app/lessons"
     assert Notification.find_by!(user: ravi, kind: "coach_holiday_removed").emailed_at
 
@@ -145,31 +146,63 @@ class EmailsCancelledTest < ActiveSupport::TestCase
 
   test "a holiday made shorter: the lesson back on is emailed" do
     emails { holiday("2026-12-14", "2026-12-22") }
+    travel 1.minute
     mails = emails { change_holiday(starts_on: "2026-12-16", ends_on: "2026-12-22") }
     assert_equal [ "Daniel's holiday dates changed, so lessons are back on" ], mails.map(&:subject)
-    assert_includes words(mails.first), "Back on Mon 14 Dec."
+    assert_includes words(mails.first), "Your lesson on Mon 14 Dec, 7:00 pm is back on."
   end
 
   test "a holiday moved: a lesson back on and a class cancelled are one email, which says what is cancelled first" do
     make_class("2026-12-15")
     emails { holiday("2026-12-14", "2026-12-14") }
+    travel 1.minute
     mails = emails { change_holiday(starts_on: "2026-12-15", ends_on: "2026-12-15") }
     assert_equal [ "Daniel is away, so lessons are cancelled" ], mails.map(&:subject)
-    assert_includes words(mails.first), "Back on Mon 14 Dec."
+    assert_includes words(mails.first), "Your lesson on Mon 14 Dec, 7:00 pm is back on."
     assert_includes words(mails.first), "Beginners' clinic is cancelled on Tue 15 Dec, 8:00 am."
   end
 
-  test "a holiday taken away before the email is due: one email, that the lesson is back on" do
+  test "a holiday taken away before anything told them of it: no email that the lesson is back on" do
     give_phone(ravi)
     with_push do |fake|
       fake.answer(Push::Result.failed("400 INVALID_ARGUMENT"))
       holiday("2026-12-14", "2026-12-14")
       change_holiday
       after_the_pushes
-      assert_enqueued_emails 1
-      perform_enqueued_jobs(only: SendEmailJob)
-      assert_equal "Daniel's holiday is off, so lessons are back on", ActionMailer::Base.deliveries.last.subject
+      assert_no_enqueued_emails
     end
+  end
+
+  # The night trial of 24 Dec 2026: a student without the app wasn't told by anyone that the lesson is cancelled.
+  test "a holiday taken away while the email waited: a lesson that stays cancelled is still told, one that is back isn't" do
+    once = Lesson.create!(coach_profile: coach, sport: sports(:tennis), learner: lessons(:ravi_nair_dec_14).learner, payer: ravi, status: "confirmed",
+                          starts_at: t("2026-12-15 09:00"), ends_at: t("2026-12-15 10:00"), created_via: "student_booking", rate_cents: 8000, cancellation_window_hours: 24)
+    holiday("2026-12-14", "2026-12-15")
+    Holidays::Change.new(coach.coach_holidays.find_by!(starts_on: "2026-12-14"), now: Time.current).call
+    assert_equal %w[cancelled confirmed], [ once, lessons(:ravi_nair_dec_14) ].map { _1.reload.status }
+
+    mail = emails { perform_enqueued_jobs(only: SendEmailJob) }.sole
+    assert_equal "A lesson with Daniel is cancelled", mail.subject
+    assert_includes words(mail), "Your lesson on Tue 15 Dec, 9:00 am is cancelled. Nothing is charged."
+    assert_no_match(/Mon 14 Dec|away/, words(mail))
+  end
+
+  test "a holiday made shorter while the email waited: only the lessons that stay cancelled are told" do
+    once = Lesson.create!(coach_profile: coach, sport: sports(:tennis), learner: lessons(:ravi_nair_dec_14).learner, payer: ravi, status: "confirmed",
+                          starts_at: t("2026-12-15 09:00"), ends_at: t("2026-12-15 10:00"), created_via: "student_booking", rate_cents: 8000, cancellation_window_hours: 24)
+    holiday("2026-12-14", "2026-12-15")
+    Holidays::Change.new(coach.coach_holidays.find_by!(starts_on: "2026-12-14"), starts_on: Date.new(2026, 12, 15), ends_on: Date.new(2026, 12, 15), now: Time.current).call
+    assert_equal %w[cancelled confirmed], [ once, lessons(:ravi_nair_dec_14) ].map { _1.reload.status }
+    mail = emails { perform_enqueued_jobs(only: SendEmailJob) }.sole
+    assert_includes words(mail), "Your lesson on Tue 15 Dec, 9:00 am is cancelled."
+    assert_no_match(/Mon 14 Dec/, words(mail))
+  end
+
+  test "a class a holiday took is still told when the holiday was taken away while the email waited" do
+    make_class("2026-12-15")
+    holiday("2026-12-14", "2026-12-15")
+    Holidays::Change.new(coach.coach_holidays.find_by!(starts_on: "2026-12-14"), now: Time.current).call
+    assert_includes words(emails { perform_enqueued_jobs(only: SendEmailJob) }.sole), "Beginners' clinic is cancelled on Tue 15 Dec, 8:00 am."
   end
 
   test "a holiday that takes none of someone's lessons, and weeks skipped for another reason, send nothing" do

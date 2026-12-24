@@ -68,12 +68,26 @@ module Emails
     def self.after_push(notification)
       return unless wanted?(notification)
 
-      told, untold = together(notification).partition { Push.reached?(_1, seen_since: PHONE_USED.ago) || Push::Words.for(_1).nil? }
+      told, untold = together(notification).partition { reached?(_1) || Push::Words.for(_1).nil? || never_knew?(_1) }
       mark(told, :email_skipped_at)
       return if untold.empty?
 
       CancelledMailer.cancelled(untold).deliver_later
       mark(untold, :emailed_at)
+    end
+
+    def self.reached?(notification) = Push.reached?(notification, seen_since: PHONE_USED.ago)
+
+    # Whether it only says that lessons are back on, to someone nobody had told that they were off: the holiday was
+    # taken away or shortened before a phone or an email had told them of it.
+    def self.never_knew?(notification)
+      data = notification.data
+      return false if data["back_dates"].blank? || data.values_at("cancelled_dates", "classes").any?(&:present?)
+
+      Notification.where(user_id: notification.user_id, kind: %w[coach_holiday coach_holiday_changed], created_at: ..notification.created_at).none? do |off|
+        off.data["coach_name"] == data["coach_name"] && data["back_dates"].intersect?(off.data.values_at("skipped_dates", "cancelled_dates").flatten) &&
+          ((off.emailed_at && off.emailed_at < notification.created_at) || reached?(off))
+      end
     end
 
     # The notices of the same cancellation that are neither emailed nor left out yet.
@@ -101,11 +115,11 @@ module Emails
     def self.not_queued(notification, error)
       Rails.logger.error("Cancellation email for notification #{notification.id} not queued: #{error.class}: #{error.message}")
     end
-    private_class_method :worth_it?, :queue, :together, :act, :group_class, :mark, :not_queued
+    private_class_method :worth_it?, :queue, :reached?, :never_knew?, :together, :act, :group_class, :mark, :not_queued
 
     # What the email says: the notices' own words, with each lesson's day and time.
     def self.message(notifications)
-      said = notifications.sort_by { _1.data["date"].to_s }.filter_map { |notice| (words = Push::Words.for(notice)) && [ notice, words ] }
+      said = notifications.sort_by { _1.data["date"].to_s }.filter_map { |notice| (words = words_for(notice)) && [ notice, words ] }
       return if said.empty?
 
       first, words = said.first
@@ -113,11 +127,18 @@ module Emails
                   **(said.one? ? button(first, words) : LESSONS_BUTTON.call))
     end
 
+    # A holiday's as things stand when the email leaves: it can be taken away or made shorter in the meantime. With the
+    # hour of each lesson that is back on.
+    def self.words_for(notice) = Push::Words.new(notice).message(as_sent: !notice.kind.start_with?("coach_holiday"), hours: true)
+
     LESSONS_BUTTON = -> { { button: "See your lessons", url: WebAddress.url("lessons") } }
 
     def self.subject(said)
       holiday = said.find { |notice, _| notice.kind.start_with?("coach_holiday") }
-      return "#{holiday.last.title}, so lessons are cancelled" if holiday && holiday.first.kind == "coach_holiday"
+      if holiday && holiday.first.kind == "coach_holiday"
+        # Taken away or shortened since: its title says what stays cancelled.
+        return holiday.last.title.end_with?("cancelled") ? holiday.last.title : "#{holiday.last.title}, so lessons are cancelled"
+      end
       return "#{holiday.last.title}, so lessons are back on" if holiday && holiday.first.data.values_at("cancelled_dates", "classes").all?(&:blank?)
       return "#{Copy.first_name(holiday.first.data.fetch('coach_name'))} is away, so lessons are cancelled" if holiday
 
@@ -156,6 +177,6 @@ module Emails
       one_week = group_class.weekly? && !notice.data["every_week"]
       one_week ? WebAddress.url(GroupClasses::Page.week_path(group_class).delete_prefix("/")) : group_class.url
     end
-    private_class_method :subject, :lines, :button, :class_url
+    private_class_method :words_for, :subject, :lines, :button, :class_url
   end
 end

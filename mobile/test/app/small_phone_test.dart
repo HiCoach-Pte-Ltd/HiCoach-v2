@@ -95,6 +95,16 @@ void main() {
     });
   }
 
+  // Bold text, a setting of the phone, makes every word wider.
+  testAt('coach Rates reads whole in bold', _tall, 2, (t) async {
+    await t.runAsync(loadAppFonts);
+    t.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(boldText: true);
+    addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await openCoach(t, coachApp(), Routes.settingsRates);
+    expect(brokenWords(t), isEmpty);
+  });
+
   for (final (name, route) in studentScreens) {
     testAt('student $name can be tapped', _tall, 2, (t) async {
       final h = t.ensureSemantics();
