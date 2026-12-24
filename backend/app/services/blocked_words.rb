@@ -1,5 +1,5 @@
 # The offensive words nobody can write in a chat, a review, their profile, the title of a lesson or the words of
-# a class, or a note the other side reads (spec, "Offensive words";
+# a class, or a note on a booking or a move. A cancellation's note isn't read (spec, "Offensive words";
 # Joshua, 23 Dec 2026; Apple asks for a filter where people write to each other). The list is the server's
 # setting BLOCKED_WORDS, one word or phrase on each line or between commas, and never this public repository.
 # Without it nothing is checked.
