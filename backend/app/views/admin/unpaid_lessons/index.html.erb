@@ -35,12 +35,12 @@
 <% end %>
 <% if @to_give_back.any? %>
   <h2 class="admin-subtitle" id="give-back">To give back by hand</h2>
-  <p class="admin-hint">The old app took the money for these lessons, and the coach didn't show up. The student is told that HiCoach
-    gives it back. Refund the payment in Stripe, and check the amount there. HiCoach can't see Stripe, so a lesson stays on this
+  <p class="admin-hint">The old app took the money for these lessons, and then they were cancelled without a charge. The student is
+    told that HiCoach gives it back. Refund the payment in Stripe, and check the amount there. HiCoach can't see Stripe, so a lesson stays on this
     list after you refund it.</p>
   <div class="admin-table-scroll" role="region" tabindex="0" aria-label="To give back by hand">
   <table class="admin-table">
-    <thead><tr><th>Lesson</th><th>Give back to</th><th>Coach</th><th>Amount</th><th>Cancelled</th></tr></thead>
+    <thead><tr><th>Lesson</th><th>Give back to</th><th>Coach</th><th>Amount</th><th>Why</th><th>Cancelled</th></tr></thead>
     <tbody>
       <% @to_give_back.each do |lesson| %>
         <tr>
@@ -48,7 +48,8 @@
           <td><%= person_link lesson.payer %><br><%= lesson.payer.email %></td>
           <td><%= person_link lesson.coach_profile.user %></td>
           <td><%= Copy.money(lesson.price_cents) %></td>
-          <td><%= sg_time(lesson.cancellation.cancelled_at) %></td>
+          <td><%= Admin::Reasons.called_off(lesson).upcase_first %></td>
+          <td><%= sg_time(lesson.cancellation&.cancelled_at || lesson.updated_at) %></td>
         </tr>
       <% end %>
     </tbody>
