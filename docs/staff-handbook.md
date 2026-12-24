@@ -450,7 +450,8 @@ were "verified" in the old app must be checked again. They keep the mark until h
 
 1. Open the person's page. **Read how many lessons will be cancelled.**
 2. Type why. Only staff read it.
-3. Press the button and read the question. For "Remove this coach" it says "Remove coach and pay students back".
+3. Press the button and read the question. For "Remove this coach" it says "Remove coach and pay students back", or only
+   "Remove coach" when no money goes back.
 
 **What they hear.** The person isn't told by any of the three: write to them in WhatsApp. The people whose lessons
 are cancelled are told in the app. When a coach is removed, each student is also emailed what goes back.
@@ -459,7 +460,7 @@ are cancelled are told in the app. When a coach is removed, each student is also
 to keep a student from booking, use "Stop booking". If you want to keep a payout back, use "Hold back" on Payouts.
 
 **"Credit that is not paid back"** on the coach's page names the students who keep hours that nobody pays back: hours
-that were bought in the old app, or given for free. Read it before you press "Remove coach and pay students back". They
+that were bought in the old app, or given for free. Read it before you press the button. They
 aren't told by HiCoach, and can't book with the hours any more. What they get **is Joshua's decision and not settled** (M88):
 send him the names and the hours first.
 
