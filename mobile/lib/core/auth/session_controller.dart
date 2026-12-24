@@ -376,7 +376,8 @@ class SessionController extends Notifier<SessionState> {
         answer ?? await ref.read(socialSignInProvider).googleIdToken();
     if (idToken == null) return false;
     const path = '/api/v1/sessions/google';
-    final body = {'id_token': idToken};
+    // `adult`: this app can ask someone new if they are 18 or over.
+    final body = {'id_token': idToken, 'adult': false};
     try {
       await _signIn(path, body);
     } on ApiError catch (e) {
@@ -447,6 +448,7 @@ class SessionController extends Notifier<SessionState> {
       _signIn('/api/v1/sessions/google', {
         'id_token': idToken,
         'password': password,
+        'adult': false,
       });
 
   /// Returns false when the person cancelled the Apple sheet. Throws
@@ -460,6 +462,7 @@ class SessionController extends Notifier<SessionState> {
       'name': ?result.name,
       'authorization_code': ?result.authorizationCode,
       'redirect_uri': ?result.redirectUri,
+      'adult': false,
     };
     try {
       await _signIn(path, body);

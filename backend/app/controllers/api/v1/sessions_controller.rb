@@ -38,12 +38,12 @@ module Api
       end
 
       def google
-        render_signed_in Identity::SocialLogin.google(google_claims, password: params[:password], adult: params[:adult] == true), way: "google"
+        render_signed_in Identity::SocialLogin.google(google_claims, password: params[:password], adult: adult?), way: "google"
       end
 
       def apple
         claims = Identity::AppleToken.verify(params.require(:identity_token))
-        user = Identity::SocialLogin.apple(claims, name: params[:name], adult: params[:adult] == true)
+        user = Identity::SocialLogin.apple(claims, name: params[:name], adult: adult?)
         Identity::AppleLinks.keep_soon(user, claims, code: params[:authorization_code], redirect_uri: params[:redirect_uri])
         render_signed_in user, way: "apple"
       end
@@ -63,6 +63,11 @@ module Api
       end
 
       private
+
+      # An app that can ask sends `adult` with every try, false until it is ticked. The test build 2.0.0 (28) can't
+      # and never sends it, so nobody is asked there (docs/deploy/releases.md, "The first store release").
+      # shortcut: no `adult` counts as ticked, take that away with the first store release.
+      def adult? = !params.key?(:adult) || params[:adult] == true
 
       def google_claims = @google_claims ||= Identity::GoogleToken.verify(params.require(:id_token))
 
