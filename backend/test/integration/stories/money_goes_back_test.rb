@@ -459,6 +459,21 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "S$10 of the S$40 is recorded as refunded for the enquiry HiCoach accepted: staff are told to refund only the S$30 that is still Sarah's" do
+    story do
+      taught
+      decide(disagree, "refunded-30")
+      dispute(%w[RFI ACCEPTED])
+      CardRefundsJob.perform_now
+      travel 1.hour
+      refund_in_web_app(1000)
+      assert_equal "S$10 is recorded as refunded for the bank's enquiry.", record_refund
+      assert_equal [ "HiCoach accepted the bank's enquiry about this payment at Airwallex, and S$10 is recorded as refunded there, so S$40 can't be sent from here: " \
+                     "S$30 of it is still Sarah's. Refund only that at Airwallex, or settle it another way. Then mark it settled by hand.", false ], staff_read_of_refund
+      assert_match(/S\$10 went back, S\$30 couldn't be sent back/, student_payment)
+    end
+  end
+
   { PRICE => "The bank gave Sarah S$80 of this payment back, which is all of it, so the S$40 isn't sent any more.",
     4000 => "The bank gave Sarah S$40 of this payment back, and HiCoach accepted an enquiry about it too, so S$40 can't be sent from here. " \
             "Check in Airwallex's web app what Sarah got, then settle by hand what is still Sarah's." }.each do |cents, why|
@@ -529,7 +544,7 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
 
       # Pressed again by someone whose page is old, and Airwallex's message once more.
       get "/admin/disputes"
-      assert_select "[aria-label='Disputes that are over'] td", /Recorded by #{@staff.name}, Thu 17 Dec 2026/
+      assert_select "[aria-label='Disputes that are over'] td", / recorded as refunded at Airwallex by #{@staff.name}, Thu 17 Dec 2026/
       assert_select "a[href$='/refunds']", count: 0
       assert_equal "There is no refund to record for this one.", record_refund
       dispute(%w[RFI ACCEPTED])

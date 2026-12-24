@@ -39,7 +39,17 @@ module Admin
 
     # Only what the payer paid, owes and got back: for a page the bank reads, where the coach's wallet has no place.
     def payer_lines
-      [ *old_app, *promo, *to_give_back, *owed, *waiting, *held, *hold_lost, *charged, *credit, *refunds, *credit_back ]
+      [ *old_app, *promo, *to_give_back, *owed, *waiting, *held, *hold_lost, *charged, *credit, *at_airwallex, *refunds, *credit_back ]
+    end
+
+    # What somebody at HiCoach gave back in Airwallex's web app, which no CardRefund says: before staff decided a
+    # disagreement, and for a bank's enquiry that HiCoach accepted.
+    def at_airwallex
+      # A class place has no disagreement.
+      before = @lesson.disagreement&.by_hand_cents.to_i if @lesson.is_a?(Lesson)
+      asked = @lesson.card_payments.flat_map(&:card_disputes).select { _1.refunded_cents.positive? }.sort_by { _1.refund_recorded_at.to_i }
+      [ (Line.new("Given back at Airwallex", "#{Copy.money(before)}, before HiCoach's decision") if before.to_i.positive?),
+        *asked.map { Line.new(label: "Given back at Airwallex", value: "#{Copy.money(_1.refunded_cents)}, for the bank's enquiry", at: _1.refund_recorded_at, word: "recorded") } ].compact
     end
 
     private
@@ -171,6 +181,8 @@ module Admin
     def earning_label(earning)
       source = earning.source
       return "Coach's earning for the lesson cancelled for weather" if source == "cancellation_charge" && @lesson.cancellation&.reason == "weather"
+      # HiCoach won back what the bank had taken, and pays itself what went back at Airwallex (Payments::Chargeback).
+      return "Back to the coach: HiCoach pays it" if source == "refund" && earning.amount_cents.positive?
       return "Coach's earning from credit" if source == "package_credit_used" && earning.package_purchase&.package? == false
 
       EARNING_LABELS.fetch(source, source.tr("_", " ").capitalize)

@@ -1570,7 +1570,8 @@ module Disagreements
         fake.dispute_becomes("dst_1", intent_id: lesson.card_payments.sole.intent_id, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 8000)
         2.times { Payments::Chargeback.new("dst_1", now: Time.current).call }
         assert_equal before + 7612 - 8000, wallet_cents
-        assert_equal "S$40 of it off the coach's wallet; HiCoach bears S$40", Payments::Chargeback.note(CardDispute.sole)
+        assert_equal "S$40 of it off the coach's wallet; S$80 of this payment was already refunded to the card, so the student gets S$160 back for the " \
+                     "S$80 they paid; HiCoach bears S$40", Payments::Chargeback.note(CardDispute.sole)
         # Won: what Daniel paid of it comes back, and the S$40 HiCoach made up isn't paid to him twice.
         fake.dispute_becomes("dst_1", intent_id: lesson.card_payments.sole.intent_id, stage: "CHARGEBACK", status: "WON", amount_cents: 8000)
         2.times { Payments::Chargeback.new("dst_1", now: Time.current).call }

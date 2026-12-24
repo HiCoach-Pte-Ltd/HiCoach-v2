@@ -11,7 +11,7 @@ module Admin
     end
 
     def lines
-      [ *month, *owed, *waiting, *held, *charged, *late, *refunds, *left_over, *disputes, *earnings ]
+      [ *month, *owed, *waiting, *held, *charged, *late, *at_airwallex, *refunds, *left_over, *disputes, *earnings ]
     end
 
     private
