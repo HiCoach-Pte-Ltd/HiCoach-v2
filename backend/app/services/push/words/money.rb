@@ -105,6 +105,18 @@ module Push
                                      "#{Copy.day_time(at('starts_at'))}#{later_lessons(count)}#{to}, so #{charge}.#{was}", "/my/lessons/#{@lesson.id}" ]
       end
 
+      # The coach lowered the price of one booked lesson: "Daniel lowered the price of your lesson on Sat 12 Dec, 10:00 am
+      # from S$80 to S$60. S$60 is charged to your card when it ends."
+      def lesson_price_lowered
+        return unless @lesson
+
+        extra = @data["surcharge_cents"].to_i
+        with = "With the #{Copy.money(extra)} distance charge, " if extra.positive?
+        [ "Your lesson costs less", "#{Copy.first_name(@data.fetch('coach_name'))} lowered the price of #{whose} lesson on #{Copy.day_time(at('starts_at'))} " \
+                                    "from #{Copy.money(@data.fetch('old_cents'))} to #{Copy.money(@data.fetch('new_cents'))}. " \
+                                    "#{with}#{Copy.money(@data.fetch('card_cents'))} is charged to your card when it ends.", "/my/lessons/#{@lesson.id}" ]
+      end
+
       # With the coach's own promo code: "Lisa bought 10 hours of tennis for S$915. Lisa used your code SUMMER10: S$40 off."
       def package_bought
         used = Copy.promo_used(@data.fetch("payer_name"), @data["promo_code"], @data["promo_off_cents"].to_i) if @data["promo_code"]
