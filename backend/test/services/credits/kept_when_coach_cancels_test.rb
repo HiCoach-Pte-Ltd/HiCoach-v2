@@ -131,6 +131,25 @@ class CreditsKeptWhenCoachCancelsTest < ActiveSupport::TestCase
     assert_equal [ 0, 60, 0 ], [ @lesson.reload.reserved_credit_minutes, other.reload.reserved_credit_minutes, bookable ]
   end
 
+  # Four hours booked with three paid for: Daniel has S$402.16 for three, and S$80 less its fee for the fourth.
+  test "a lesson that had all three hours is cancelled after their last day, then the first is on again: no hour is there twice" do
+    travel_to t("2026-11-25 10:00")
+    Holidays::Set.new(daniel, starts_on: Date.new(2026, 12, 14), ends_on: Date.new(2026, 12, 14), now: Time.current).call
+    long = ->(at) { create_confirmed(learner: :sarah_koh, starts_at: t(at), ends_at: t(at) + 3.hours).reload.tap { mine << _1.id } }
+    second = long.("2026-12-20 13:00")
+    assert_equal 180, second.reserved_credit_minutes
+    cancel(second, at: "2026-12-12 08:45")
+    assert_equal 180, bookable
+    @lesson.reload.cancellation.destroy!
+    @lesson.reload.update!(status: "confirmed")
+    assert_equal [ 60, 120 ], [ @lesson.reload.reserved_credit_minutes, bookable ]
+    third = long.("2026-12-28 13:00")
+    assert_equal [ 120, 0 ], [ third.reserved_credit_minutes, bookable ]
+    [ @lesson, third ].each { teach(_1) }
+    assert_equal [ [ third.id, "charged", 8000 ] ], CardPayment.where(lesson_id: mine).pluck(:lesson_id, :status, :charged_cents)
+    assert_equal 40_216 + 7612, coach_got
+  end
+
   test "on again with other credit, then the student cancels: that credit comes back, and the hour of before isn't said again" do
     travel_to t("2026-12-12 08:45")
     day = Date.new(2026, 12, 14)
@@ -339,6 +358,17 @@ class CreditsKeptWhenCoachCancelsTest < ActiveSupport::TestCase
     assert_equal 40_216 + 3_756, coach_got
   end
 
+  test "another lesson has the hour since: staff read that S$80 can't be charged, and that is what the card pays after all" do
+    no_show
+    book("2027-01-05 13:00")
+    after_all = -> { Disagreements::ChargeAfterAll.new(Lesson.find(@lesson.id), now: Time.current) }
+    sarah.update!(switched_off_at: Time.current)
+    assert_equal 8000, after_all.call.not_charged_cents
+    sarah.update!(switched_off_at: nil)
+    after_all.call.call
+    assert_equal 8000, Lessons::Payment.new(Lesson.find(@lesson.id), now: Time.current).card_cents
+  end
+
   def dispute(status = "REQUIRES_RESPONSE")
     @fake.dispute_becomes("dst_1", intent_id: @purchase.intent_id, stage: "CHARGEBACK", status: status, amount_cents: 41_926)
     Payments::Chargeback.new("dst_1", now: Time.current).call
@@ -387,6 +417,17 @@ class CreditsKeptWhenCoachCancelsTest < ActiveSupport::TestCase
     assert_equal [ 60, Date.new(2027, 1, 9) ], [ bookable, kept.expires_on ]
     jobs
     assert_equal 40_216, coach_got
+  end
+
+  test "her bank has the money when the coach cancels: who paid reads no hour refunded until HiCoach wins, and the other parent what they read before" do
+    travel_to t("2026-12-12 08:45")
+    dispute
+    cancel(@lesson, at: "2026-12-12 13:00")
+    says = ->(user) { Student::PaymentLine.new(Lesson.find(@lesson.id), user).then { [ _1.call, _1.short ] } }
+    others = [ "1 of Sarah's credits refunded", "Cancelled. 1 of Sarah's credits refunded" ]
+    assert_equal [ [ "Nothing charged", "Cancelled" ], others ], [ says.(sarah), says.(users(:priya)) ]
+    dispute("WON")
+    assert_equal [ [ "1 credit refunded", "Cancelled. 1 credit refunded" ], others ], [ says.(sarah), says.(users(:priya)) ]
   end
 
   test "on again while her bank has the money: the lesson has its hour, and not a second one" do

@@ -158,9 +158,9 @@ class _PhotoStepScreenState extends ConsumerState<PhotoStepScreen>
 
   /// Asks first, then removes the [what] ('photo' or 'video').
   Future<void> _remove(String what) async {
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
+    final sure = await showHcDialog<bool>(
+      context,
+      (context) => AlertDialog(
         scrollable: true,
         title: HcDialogWords('Remove your $what?'),
         content: const HcDialogWords(

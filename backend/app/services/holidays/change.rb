@@ -68,7 +68,12 @@ module Holidays
     end
 
     def validate!
-      refuse("holiday_over") if @holiday.ends_on < today
+      if @holiday.ends_on < today
+        # Removed already (a second press after a lost answer): gone, as one that hadn't started is.
+        raise ActiveRecord::RecordNotFound if removing? && @holiday.removed?
+
+        refuse("holiday_over")
+      end
       return if removing?
 
       first, last = @new_dates

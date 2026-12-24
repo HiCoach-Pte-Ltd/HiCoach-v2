@@ -77,10 +77,28 @@ class CoachLessonCreditTest < ActiveSupport::TestCase
     Packages::Chargeback.settle(purchase.reload, now: Time.current)
     assert_equal 360, purchase.credit_batch.reload.paid_back_minutes
 
-    said = cards(lessons).map { _1[:wallet_cents] }
+    found = cards(lessons)
+    # The rest of the package can't be booked, so the card has no bar, and says why.
+    assert_equal [ [ "Paid with 1 h of credit. Sarah's bank took back the payment for the package.", nil, nil, nil, nil, nil ] ],
+                 found.map { _1.values_at(:line, :done_minutes, :total_minutes, :part_line, :offer_line, :offer) }.uniq
+    assert_equal "S$91.51 to your wallet", found.first[:wallet_line]
+    said = found.map { _1[:wallet_cents] }
     assert_equal [ 9151, 9151, 9151, 9153 ], said
     lessons.each { finish(_1) }
     assert_equal said, lessons.map { |lesson| daniel.coach_earnings.where(lesson: lesson).sum(:amount_cents) }
+  end
+
+  test "the bank gave the payment back, or has only part of it: the card says how far the package is" do
+    purchase = buy
+    lesson = book("2026-12-14 10:00")
+    dispute = CardDispute.create!(airwallex_id: "dst_1", package_purchase: purchase, amount_cents: 40_000, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE",
+                                  opened_at: Time.current)
+    assert_equal [ "First lesson of Sarah's 10-hour package", 60, 600 ], card(lesson).values_at(:line, :done_minutes, :total_minutes)
+
+    dispute.update!(amount_cents: 95_500)
+    assert_nil card(lesson)[:done_minutes]
+    dispute.update!(status: "WON")
+    assert_equal [ "First lesson of Sarah's 10-hour package", 60, 600 ], card(lesson).values_at(:line, :done_minutes, :total_minutes)
   end
 
   test "with 2 hours or less left the card says it is a good time to offer the next package, and to whom" do

@@ -83,6 +83,12 @@ module Paused
     !lets_in?(pause, yield&.email)
   end
 
+  # What this person would be refused now, so that no page or screen offers it: paying or approving something booked or
+  # owed, saving a card, and buying a package.
+  def self.stops_paying?(user) = refuses?("web/cards", "pay") { user }
+  def self.stops_saving?(user) = refuses?("web/cards", "setup") { user }
+  def self.stops_buying?(user) = refuses?("web/package_links", "buy") { user }
+
   # Before anybody is signed in.
   def self.check_sign_in!(user)
     pause = standing
