@@ -167,6 +167,7 @@ module Requests
       refuse("book_closed") unless self.class.open?(@coach)
       coach_sport = coach_sport!
       refuse("text_too_long") if [ [ @location_name, PLACE_MAX ], [ @title, LessonLinks::Form::TITLE_MAX ], [ @note, NOTE_MAX ] ].any? { |text, max| text.to_s.length > max }
+      [ @title, @note ].each { BlockedWords.check!(_1, code: "text_too_long") }
       refuse("book_court") unless @court_booker.nil? || COURT_BOOKERS.include?(@court_booker)
       refuse("account_stopped") if BookingStop.stopped?(@user)
       refuse("payment_owed", "book_payment_owed") if Payments.on? && UnpaidCharge.owing_by?(@user)

@@ -70,7 +70,7 @@ module Web
       redirect_to lesson_path(lesson)
     rescue Requests::Refused => e
       flash[:error] = e.message
-      return redirect_to(lesson_path(lesson)) unless e.code == "cancel_cost_changed"
+      return redirect_to(lesson_path(lesson)) unless %w[cancel_cost_changed reason_needed].include?(e.code)
 
       # The same page again, with what it costs now and the note they typed.
       flash[:note] = text_param(:note).to_s.first(::Lessons::CancelByStudent::NOTE_MAX_LENGTH).presence
