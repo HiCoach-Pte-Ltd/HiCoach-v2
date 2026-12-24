@@ -49,5 +49,11 @@
   "hours_choices": [5, 10, 20],
   "expiry_weeks": 52,
   "upfront_allowed": false,
-  "upfront_line": "Paid upfront opens once HiCoach has verified you, or once a student has used every hour of a package."
+  "upfront_line": "Paid upfront opens once HiCoach has verified you, or once a student has used every hour of a package.",
+  "get_checked": {
+    "title": "Get the Verified Coach mark",
+    "line": "Message us on WhatsApp. We look at your ID and coaching certificate on a short video call. Please don't send pictures of your ID.",
+    "button": "Message HiCoach",
+    "url": "https://wa.me/6597375966?text=Hi%20HiCoach%2C%20I%27d%20like%20to%20get%20the%20Verified%20Coach%20mark.%20My%20name%20on%20HiCoach%20is%20Daniel%20Reyes.%20When%20can%20we%20have%20a%20short%20video%20call%3F"
+  }
 }

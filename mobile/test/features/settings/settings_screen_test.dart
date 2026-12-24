@@ -133,6 +133,42 @@ void main() {
     expect(selectedLabel(night.cancellation), '8 pm the night before');
   });
 
+  testPhone('until they are verified, a coach reads how to get the mark, and '
+      'it opens a WhatsApp chat with HiCoach', (t) async {
+    final sharing = FakeSharing();
+    await openSettings(t, settingsApp(sharing: sharing));
+    final row = find.byKey(const ValueKey('settings-get-checked'));
+    await t.ensureVisible(row);
+    await t.pumpAndSettle();
+    expect(find.text('Get the Verified Coach mark'), findsOneWidget);
+    expect(
+      find.textContaining("Please don't send pictures of your ID."),
+      findsOneWidget,
+    );
+    await t.tap(row);
+    await t.pumpAndSettle();
+    final uri = sharing.opened.single;
+    expect((uri.host, uri.path), ('wa.me', '/6597375966'));
+    expect(
+      uri.queryParameters['text'],
+      startsWith("Hi HiCoach, I'd like to get the Verified Coach mark."),
+    );
+  });
+
+  testPhone('a verified coach has no row about the mark', (t) async {
+    await openSettings(
+      t,
+      settingsApp(
+        replies: {
+          ('GET', '/api/v1/coach/settings'): (_) =>
+              jsonReply(200, settingsWith()..['get_checked'] = null),
+        },
+      ),
+    );
+    expect(find.byKey(const ValueKey('settings-reviews')), findsOneWidget);
+    expect(find.byKey(const ValueKey('settings-get-checked')), findsNothing);
+  });
+
   testPhone('help, the terms and the privacy policy open on hicoach.app', (
     t,
   ) async {
