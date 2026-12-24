@@ -12,7 +12,7 @@
     <% why = if off then "because it had been switched off for 3 years"
              elsif Identity::Inactive.closed?(user) then "because nobody had signed in for 3 years" end %>
     <% if (joined = AccountJoin.where(second: user).where.not(moved_at: nil).last) %>
-      <p id="account-joined">This was a second, empty account. Staff joined it to <%= link_to joined.first.name, admin_student_path(joined.first) %>'s, which has its email now.</p>
+      <p id="account-joined">This was a second, empty account. Staff joined it to <%= link_to joined.first.name, admin_student_path(joined.first) %>'s, which took over its email.</p>
     <% end %>
     <% if user.coach_profile %>
       <p id="account-closed">Closed <%= why ? "by HiCoach" : "by the coach" %> on <%= [ closed_on, why ].compact.join(", ") %>.
@@ -42,7 +42,7 @@
       <p class="admin-note" id="not-cancelled-yet"><%= left %></p>
     <% end %>
     <%= render "admin/shared/not_charged", user: user %>
-    <p class="admin-hint">A closed account can't be switched on again here. <%= off ? "Nobody can start again with its email." : "Signing in with Google or Apple and the same email starts a new, empty account." %></p>
+    <p class="admin-hint">A closed account can't be switched on again here. <%= off || AccountJoin.pointing.exists?(second: user) ? "Nobody can start again with its email." : "Signing in with Google or Apple and the same email starts a new, empty account." %></p>
   <% elsif user.switched_off_at %>
     <p>Switched off since <%= Copy.day_year(user.switched_off_at.in_time_zone("Asia/Singapore").to_date) %>.
       <%= user.name %> can't sign in, is signed out everywhere, and can't book or be booked.</p>

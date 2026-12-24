@@ -261,6 +261,28 @@ class Admin::OldAccountsTest < ActiveSupport::TestCase
                  Identity::Access.sentence(@new.reload)
   end
 
+  test "with a password on that account, the old sign-in reads how to get a new one" do
+    move(ready)
+    @lisa.reload.update!(password: "correct-horse")
+    assert_match(/Sign in with Google or your password there\. Press "Forgot password\?" if you don't know it\.\z/, Identity::Access.sentence(@new.reload))
+  end
+
+  test "a name staff corrected leaves the second account empty, and a time it was switched off doesn't" do
+    Admin::Names.correct(@new, name: "Lisa Moh", reason: "Asked", by: @sam, now: Time.current)
+    join = ready
+    switched = AccountSwitch.create!(user: @new, staff: @sam, action: "switched_off", created_at: 1.day.ago)
+    assert_match "a time it was switched off", refused { move(join) }.message
+    switched.destroy!
+    move(join)
+    assert_equal "lisa.new@example.sg", @lisa.reload.email
+  end
+
+  test "the warning that an unused account closes counts no more: it went to the old email" do
+    @lisa.update_columns(last_seen_at: 4.years.ago, inactive_told_at: 29.days.ago)
+    move(ready)
+    assert_not Identity::Inactive.told?(@lisa.reload)
+  end
+
   test "the open account is found, not a closed one with the same email" do
     @new.update_columns(closed_at: 1.day.ago)
     fresh = User.create!(email: @new.email, name: "Lisa")

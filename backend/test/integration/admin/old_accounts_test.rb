@@ -51,6 +51,7 @@ class AdminOldAccountsTest < ActionDispatch::IntegrationTest
     assert_includes page, "The earlier email was #{old_email}."
     get admin_student_path(@new)
     assert_select "#account-joined a[href='#{admin_student_path(@lisa)}']"
+    assert_includes page, "Nobody can start again with its email."
 
     # Signed out of the empty account; the new email's password opens the first one.
     student.get "/account"

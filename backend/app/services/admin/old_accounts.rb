@@ -27,12 +27,13 @@ module Admin
       "a coach or a chat" => %w[coach_students.payer_id coach_students.learner_id student_notes.learner_id conversations.person_id messages.sender_id],
       "a review or a report" => %w[reviews.author_id review_moderations.author_id review_reports.reporter_id chat_reports.reporter_id profile_reports.reporter_id],
       "a holiday" => %w[student_holidays.learner_id],
-      "a stop on booking, or a time it was switched off" => %w[booking_stops.user_id account_switches.user_id]
+      "a stop on booking" => %w[booking_stops.user_id]
     }.freeze
+    SWITCHED_OFF = "a time it was switched off".freeze
     # What it may have, and what becomes of it: closing ends it, or it goes with the account's own record.
     LEFT = %w[allowlisted_jwts.user_id push_devices.user_id push_messages.user_id notifications.user_id reminders.user_id security_events.user_id
               apple_links.user_id payment_cards.user_id favourites.user_id calendar_connections.user_id calendar_busy_blocks.user_id
-              group_class_hidings.learner_id learners.user_id account_joins.first_id account_joins.second_id].freeze
+              account_switches.user_id group_class_hidings.learner_id learners.user_id account_joins.first_id account_joins.second_id].freeze
 
     def self.start!(first, email:, by:, now:)
       approver!(by)
@@ -102,12 +103,15 @@ module Admin
 
     def self.own_things(user)
       learners = user.learners.ids
-      OWN.filter_map do |what, columns|
+      own = OWN.filter_map do |what, columns|
         what if columns.any? do |column|
           table, name = column.split(".")
           table.classify.constantize.exists?(name => name == "learner_id" ? learners : user.id)
         end
       end
+      # Not a corrected name, say, which is on the same list.
+      own << SWITCHED_OFF if user.account_switches.exists?(action: %w[switched_off removed])
+      own
     end
 
     # The first account opens with the second one's email and ways in, and with nothing else: a Google or Apple sign-in or a
@@ -124,7 +128,8 @@ module Admin
       [ [ theirs, first ], [ old, second ] ].each { |links, user| links.each { AppleLink.insert!(_1.merge("user_id" => user.id)) } }
       # Out of the way first: no two accounts may hold one email or one Google or Apple sign-in, not even for a moment.
       second.update_columns(email: "#{second.id}@moving.invalid", encrypted_password: nil, google_uid: nil, apple_uid: nil)
-      first.update_columns(email: new_email, **ways, v1_google_uid: nil, v1_apple_uid: nil, whatsapp_number: number, sign_ins_ended_at: now, updated_at: now)
+      first.update_columns(email: new_email, **ways, v1_google_uid: nil, v1_apple_uid: nil, whatsapp_number: number, sign_ins_ended_at: now, updated_at: now,
+                           inactive_told_at: nil) # That warning went to the old email (Identity::Inactive).
       first.allowlisted_jwts.delete_all
       second.update_columns(email: old_email, **earlier)
       ::Identity::Access.shut!(second, :closed_at, now: now)
