@@ -16,8 +16,8 @@ module StudentHolidays
   # A coach sets a holiday for one student (coach:, spec "A coach's holiday for one student", Joshua,
   # 9 Dec 2026) by the same rules, for what is with that coach only. With waive: true each lesson
   # cancelled inside the coach's window is waived as the Waive button does (charged, and the whole
-  # lesson back as credit). The student's login, or every parent of a child, is told
-  # (student_holiday_set, with waived), and so is a parent who pays and is neither.
+  # lesson back as credit), and a class place given up late is free. The student's login, or every
+  # parent of a child, is told (student_holiday_set, with waived), and so is a parent who pays and is neither.
   class Set
     # The plan that was applied, for what the page says afterwards.
     attr_reader :plan
@@ -65,7 +65,8 @@ module StudentHolidays
 
     # Does what a plan (read before anything changes) plans. holidays: the StudentHoliday of each
     # learner, by learner id. Tells no one: the caller does. Change uses it for the days a change of
-    # dates adds. Run it with the plan's coaches locked. waive: waive each charged cancellation.
+    # dates adds. Run it with the plan's coaches locked. waive: waive each charged cancellation; a class
+    # place given up late is then free, as a class gives no credit.
     def self.apply(plan, holidays, by:, now:, waive: false)
       plan.items.each do |item|
         holiday = holidays.fetch(item.learner.id)
@@ -80,8 +81,7 @@ module StudentHolidays
       end
       plan.bookings.each { ::Requests::TakeBack.new(by, _1, now: now).call }
       plan.places.each { _1.assign_attributes(given_up_by: by, for_holiday: true) }
-      # A holiday the coach sets never charges for a class.
-      GroupClasses::GiveUp.call(plan.places, now: now, free: plan.coach.present?)
+      GroupClasses::GiveUp.call(plan.places, now: now, free: waive)
       waive_all(plan, by: by, now: now) if waive
     end
 
