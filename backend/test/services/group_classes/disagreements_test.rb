@@ -509,6 +509,103 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
     end
   end
 
+  # Marcus reports that rain stopped the class at 8:30, and Lisa then that Daniel didn't come.
+  def rain_and_missed
+    everyone_joins
+    travel_to(at("08:32")) { Weather::StudentReport.new(users(:marcus), place(:marcus), stopped_at: at("08:30"), now: Time.current).call }
+    report(time: at("08:35"))
+  end
+
+  test "rain stopped the class half way, and Daniel agreed that he missed it before he answered that: he is right after all, and only the 30 min played are charged, to Lisa alone (M244)" do
+    with_payments do
+      rain_and_missed
+      answer(true, time: at("08:40"))
+      run_job(at("09:01"))
+      write("coach")
+      assert_equal "Charge it after all: S$25 to Lisa's card, for the 30 min played before the rain", choices["charged"]
+      before = wallet_cents
+      decide("charged")
+      2.times { |n| run_job(at("15:0#{n + 1}")) }
+      assert_equal({ "Chloe" => 2500 }, charged)
+      assert_equal 2310, wallet_cents - before
+      assert_equal [ 2500, 0, 0 ], %i[chloe marcus priya].map { GroupClasses::Price.place_cents(place(_1)) }
+      said = "HiCoach looked into it and decided the class went ahead, so Chloe's place is charged for the time played."
+      assert_equal [ said, said ], [ page("coach").line, page("student").line ]
+      assert_empty told("class_weather_stopped"), "Marcus and Priya were told that they pay nothing, and that stands"
+      lines = GroupClasses::Page.new(GroupClass.find(@class.id), users(:marcus), now: at("15:05")).no_show_lines
+      assert_equal [ "Daniel didn't show up, so nothing is charged for your place." ], lines
+    end
+  end
+
+  test "nobody answered either: the rain counted an hour after the class, and only the time played is charged" do
+    with_payments do
+      rain_and_missed
+      run_job(at("09:01"))
+      travel_to(at("10:00")) { Weather::AcceptUnanswered.new(now: Time.current).call }
+      travel_to(t("2026-12-17 00:00")) { NoShows::AcceptUnanswered.new(now: Time.current).call }
+      run_job(t("2026-12-17 00:05"))
+      assert_empty charged
+      write("coach", time: t("2026-12-17 08:00"))
+      time = t("2026-12-17 10:00")
+      assert_equal "Charge it after all: S$25 to Lisa's card", choices(time: time)["charged"]
+      decide("charged", time: time)
+      run_job(time + 5.minutes)
+      assert_equal({ "Chloe" => 2500 }, charged)
+    end
+  end
+
+  test "decided about two places, each pays for the time played, once" do
+    with_payments do
+      rain_and_missed
+      report(place(:priya), by: users(:priya), time: at("08:36"))
+      answer(true, time: at("08:40"))
+      write("coach")
+      write("coach", on: place(:priya))
+      decide("charged")
+      assert_equal "Charge it after all: S$25 to Priya's card", choices(place(:priya))["charged"]
+      decide("charged", on: place(:priya))
+      2.times { |n| run_job(at("15:0#{n + 1}")) }
+      assert_equal({ "Chloe" => 2500, "Priya" => 2500 }, charged)
+    end
+  end
+
+  test "Daniel said no to the rain before the class counted as missed: the whole price" do
+    with_payments do
+      everyone_joins
+      travel_to(at("08:16")) { Weather::StudentReport.new(users(:marcus), place(:marcus), stopped_at: at("08:15"), now: Time.current).call }
+      travel_to(at("08:17")) { Weather::AnswerStudentReport.new(place(:marcus), agree: false, now: Time.current, by: daniel).call }
+      report(time: at("08:18"))
+      answer(true)
+      write("coach")
+      assert_equal "Charge it after all: S$50 to Lisa's card", choices["charged"]
+    end
+  end
+
+  test "rain only asked about before the class says nothing of when it stopped: the whole price, and staff read of it" do
+    with_payments do
+      everyone_joins
+      travel_to(at("07:30")) { Weather::StudentReport.new(users(:marcus), place(:marcus), stopped_at: nil, now: Time.current).call }
+      report
+      answer(true)
+      write("coach")
+      assert_equal "Charge it after all: S$50 to Lisa's card", choices["charged"]
+    end
+  end
+
+  test "a month paid ahead gives nothing back for rain, so the place keeps its whole share" do
+    with_payments do
+      place = month_reported(agree: true)
+      StudentWeatherReport.create!(group_class_place: place, reported_by: users(:marcus), stopped_at: t("2026-12-17 08:30"), reported_at: t("2026-12-17 08:15"), status: "closed")
+      run_job(t("2026-12-17 09:05"))
+      write("coach", on: place, time: t("2026-12-17 10:00"))
+      time = t("2026-12-17 11:00")
+      assert_equal "Charge it after all: S$36 to Marcus's card", choices(place, time: time)["charged"]
+      decide("charged", on: place, time: time)
+      run_job(time + 5.minutes)
+      assert_equal [ 3600 ], CardPayment.where(group_class_place: place, status: "charged").map(&:charged_cents)
+    end
+  end
+
   test "two reports accepted and HiCoach decides for Daniel about Lisa's: Marcus's stands, until that is decided too" do
     with_payments do
       everyone_joins
