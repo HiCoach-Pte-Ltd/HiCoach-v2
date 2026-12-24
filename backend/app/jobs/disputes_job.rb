@@ -11,13 +11,19 @@
 #
 # Last, Airwallex's list of the disputes that changed lately is read, for one HiCoach never heard of because its first
 # message was lost: every hour those of the last 3 days, and in the run after 4 am those of the last 90. Also when one of
-# the others gave no answer, or one Airwallex never answers about would keep a new one from being found.
+# the others gave no answer, or one Airwallex never answers about would keep a new one from being found. When Airwallex
+# refuses for a day to give the list, staff are told of that once too.
+#
+# shortcut: a list that can't be read only for the 90 days (1,000 disputes, a full page) is a line in the log, as the next
+# hour's shorter list comes. Read more than one page when that happens.
 class DisputesJob < ApplicationJob
   OVER_AT_HOUR = 4
   OVER_FOR = 90.days
   # Refused for this long: about 24 tries, or two nights for one that is over.
   REFUSED_FOR = 23.hours
   LATELY = 3.days
+  # The list, among the ids of the disputes that are refused.
+  LIST = "list"
 
   class Refused < StandardError; end
 
@@ -29,7 +35,7 @@ class DisputesJob < ApplicationJob
     @refused = {}
     ask_about(to_ask_about.pluck(:airwallex_id))
     ask_about(never_heard_of)
-    tell_of_refused(@refused, Time.current)
+    tell_of_refused(Time.current)
   end
 
   private
@@ -37,7 +43,7 @@ class DisputesJob < ApplicationJob
   def ask_about(ids)
     ids.shuffle.each do |id|
       Payments::Chargeback.new(id, now: Time.current).call
-      JobRun.where(name: [ since(id), told(id) ]).delete_all
+      answered(id)
     rescue Payments::Unavailable => e
       Rails.logger.warn("DisputesJob: dispute #{id} left for the next run: #{e.message}")
       break if e.is_a?(Payments::OutOfReach)
@@ -51,19 +57,29 @@ class DisputesJob < ApplicationJob
 
   def nightly? = Time.current.hour == OVER_AT_HOUR
 
-  # Since when Airwallex refuses to say anything about it, and when staff were told, by name (JobRun).
+  # Since when Airwallex refuses to say anything about it (or to give the LIST), and when staff were told, by name (JobRun).
   def since(id) = "dispute_refused_#{id}"
   def told(id) = "told_dispute_refused_#{id}"
 
-  def tell_of_refused(refused, now)
-    refused.each_key { JobRun.finished!(since(_1), at: now) unless JobRun.finished_at(since(_1)) }
-    ids = refused.keys.select { JobRun.finished_at(since(_1)) <= now - REFUSED_FOR && !JobRun.finished_at(told(_1)) }.sort
-    return if ids.empty?
+  def answered(id) = JobRun.where(name: [ since(id), told(id) ]).delete_all
 
-    Rails.error.report(Refused.new("Airwallex refuses to say how #{ids.size} #{"dispute".pluralize(ids.size)} #{ids.one? ? "stands" : "stand"}: #{refused[ids.first].message}"),
-                       handled: true, context: { disputes: ids, what_it_means: WHAT_IT_MEANS })
-    ids.each { JobRun.finished!(told(_1), at: now) }
+  def tell_of_refused(now)
+    @refused.each_key { JobRun.finished!(since(_1), at: now) unless JobRun.finished_at(since(_1)) }
+    due = @refused.keys.select { JobRun.finished_at(since(_1)) <= now - REFUSED_FOR && !JobRun.finished_at(told(_1)) }.sort
+    return if due.empty?
+
+    # In one line, as staff are emailed about one an hour.
+    ids = due - [ LIST ]
+    said = []
+    said << [ "HiCoach can't read Airwallex's list of disputes: #{@refused[LIST].message}", LIST_MEANS ] if due.include?(LIST)
+    said << [ "Airwallex refuses to say how #{ids.size} #{"dispute".pluralize(ids.size)} #{ids.one? ? "stands" : "stand"}: #{@refused[ids.first].message}", WHAT_IT_MEANS ] if ids.any?
+    line, meaning = said.transpose.map { _1.join(". ") }
+    Rails.error.report(Refused.new(line), handled: true, context: { disputes: ids, what_it_means: meaning })
+    due.each { JobRun.finished!(told(_1), at: now) }
   end
+
+  LIST_MEANS = "HiCoach reads it for disputes whose first message from Airwallex got lost, and finds none of those until it can. Compare the disputes in " \
+               "Airwallex's web app with Disputes in the panel, and send this line to Claude with the id of any that is missing there. You are told once".freeze
 
   WHAT_IT_MEANS = "HiCoach doesn't know whether the bank took the money, gave it back or waits for an answer. The coach's wallet stays as it was at " \
                   "Airwallex's last answer. Look the dispute up by its id in Airwallex's web app and compare it with Disputes in the panel. If the bank " \
@@ -79,9 +95,11 @@ class DisputesJob < ApplicationJob
 
   def never_heard_of
     ids = Payments.gateway.disputes_changed_since((nightly? ? OVER_FOR : LATELY).ago)
+    answered(LIST)
     ids - CardDispute.where(airwallex_id: ids).pluck(:airwallex_id)
   rescue Payments::Unavailable => e
     Rails.logger.warn("DisputesJob: Airwallex's list of disputes not read: #{e.message}")
+    @refused[LIST] = e unless e.is_a?(Payments::OutOfReach)
     []
   end
 end

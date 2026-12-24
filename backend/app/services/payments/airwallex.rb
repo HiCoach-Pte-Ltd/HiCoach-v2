@@ -167,9 +167,14 @@ module Payments
     end
 
     # shortcut: one page, of the most Airwallex gives. Read the next ones when 1,000 disputes can change in 90 days.
+    # Half a list is Unavailable, as in listed: it would read as if the rest weren't there.
     def disputes_changed_since(time)
       found = get("/api/v1/pa/payment_disputes?from_updated_at=#{time.utc.iso8601}&size=1000")
-      Array(found.is_a?(Hash) ? found["items"] : nil).filter_map { _1["id"] }
+      items = found["items"] if found.is_a?(Hash)
+      raise Unavailable, "a list that can't be read" unless items.is_a?(Array)
+      raise Unavailable, "more than is read at once" if items.size >= 1000
+
+      items.map { _1.fetch("id") }
     end
 
     # Saves a coach's Singapore bank account with Airwallex as someone to pay out to, by instant

@@ -178,6 +178,47 @@ class DisputesJobTest < ActiveSupport::TestCase
     assert_equal "CHARGEBACK", CardDispute.find_by!(airwallex_id: "dst_2").stage
   end
 
+  # What staff are told while Airwallex refuses to give its list of disputes, at each of these times.
+  def told_of_the_list_at(*times, refusal: Payments::Unavailable.new("Airwallex answered 403 (forbidden)", code: "forbidden", status: 403))
+    capture_error_reports(DisputesJob::Refused) do
+      @bank.stub(:disputes_changed_since, ->(_) { raise refusal }) { times.each { |at| ask_at(at) } }
+    end
+  end
+
+  test "staff are told once when Airwallex refuses for a day to give its list of disputes, and the known ones are still asked about" do
+    from = t("2026-12-12 09:39")
+    assert_empty told_of_the_list_at(*hourly(from, 23))
+    at_the_bank("dst_1", "CHARGEBACK", "REQUIRES_RESPONSE")
+    report = told_of_the_list_at(*hourly(from + 23.hours, 48)).sole
+    assert_equal "HiCoach can't read Airwallex's list of disputes: Airwallex answered 403 (forbidden)", report.error.message
+    assert_includes report.context[:what_it_means], "Compare the disputes in Airwallex's web app with Disputes in the panel"
+    assert_equal(-8000, off_the_wallet)
+  end
+
+  test "a list that comes in between starts the day anew, and a later refusal is told again" do
+    from = t("2026-12-12 09:39")
+    told_of_the_list_at(*hourly(from, 20))
+    ask_at(from + 20.hours)
+    assert_empty told_of_the_list_at(*hourly(from + 21.hours, 23))
+    assert_equal 1, told_of_the_list_at(from + 44.hours).size
+    ask_at(from + 45.hours)
+    assert_equal 1, told_of_the_list_at(*hourly(from + 46.hours, 30)).size
+  end
+
+  test "the list and a dispute refused for the same day are told in one line" do
+    refusal = ->(_) { raise Payments::Unavailable.new("Airwallex answered 403 (forbidden)", code: "forbidden", status: 403) }
+    reports = capture_error_reports(DisputesJob::Refused) do
+      @bank.stub(:disputes_changed_since, refusal) { @bank.stub(:dispute, refusal) { hourly(t("2026-12-12 09:39"), 30).each { |at| ask_at(at) } } }
+    end
+    assert_equal "HiCoach can't read Airwallex's list of disputes: Airwallex answered 403 (forbidden). " \
+                 "Airwallex refuses to say how 1 dispute stands: Airwallex answered 403 (forbidden)", reports.sole.error.message
+    assert_equal [ "dst_1" ], reports.sole.context[:disputes]
+  end
+
+  test "a list Airwallex can't be reached for isn't refused" do
+    assert_empty told_of_the_list_at(*hourly(t("2026-12-12 09:39"), 30), refusal: Payments::OutOfReach.new("Net::ReadTimeout"))
+  end
+
   test "it runs every hour, on the live server and in development" do
     config = YAML.load_file(Rails.root.join("config/recurring.yml"))
     %w[production development].each do |env|

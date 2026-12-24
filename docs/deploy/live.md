@@ -330,6 +330,7 @@ What that means between the first release and the night:
 | Less was taken than a lesson costs, because it was made longer while the bank was approving the payment | "HiCoach: something failed", once for each lesson ("was taken and ... was to be paid") | A minute, then hourly at most |
 | Airwallex's messages are refused, for example because its webhook's secret changed | "HiCoach: something failed" ("Airwallex's messages are refused") | An hour |
 | Airwallex refuses for a day to say anything about a dispute it told HiCoach of | "HiCoach: something failed", once for each dispute ("Airwallex refuses to say how") | A day; two nights for one that is over |
+| Airwallex refuses for a day to give its list of disputes, which HiCoach reads for one whose first message got lost | "HiCoach: something failed", once ("HiCoach can't read Airwallex's list of disputes") | A day |
 | Somebody reports a chat, a coach or a review | An email to hello@hicoach.app, with a link (`docs/staff-handbook.md`, section 8) | 15 minutes |
 | Airwallex moved other money than HiCoach has, also one cent | "HiCoach: something failed" ("Airwallex and HiCoach differ"), at most one a day | Two mornings later, 9:43 am |
 | The app or a page crashes | Sentry, once it is on (`joshua-steps.md`, N) | A minute |
