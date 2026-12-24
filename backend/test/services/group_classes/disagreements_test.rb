@@ -528,6 +528,7 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
       2.times { |n| run_job(at("15:0#{n + 1}")) }
       assert_equal({ "Chloe" => 2500 }, charged)
       assert_equal 2310, wallet_cents - before
+      @class.reload
       assert_equal [ 2500, 0, 0 ], %i[chloe marcus priya].map { GroupClasses::Price.place_cents(place(_1)) }
       said = "HiCoach looked into it and decided the class went ahead, so Chloe's place is charged for the time played."
       assert_equal [ said, said ], [ page("coach").line, page("student").line ]
