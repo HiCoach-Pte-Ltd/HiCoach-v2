@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
-import 'package:hi_coach/features/links/class_no_show.dart';
 
 import '../../support/fake_api.dart';
 import '../../support/read_aloud.dart';
@@ -11,11 +10,13 @@ import 'schedule_support.dart';
 // coach answers it: in the requests and on the class itself.
 
 const _line =
-    "Lisa reported at 8:12 am that you didn't show up. If you agree, Lisa "
-    "isn't charged for Chloe's place.";
-const _by = "Answer by midnight. If you don't, Lisa isn't charged.";
+    "Lisa reported at 8:12 am that you didn't show up. If you agree, nobody "
+    'pays for this class. You get no penalty point.';
+const _by =
+    "Answer by midnight. If you don't, nobody pays for this class and you "
+    "aren't paid for it.";
 const _settled =
-    "You agreed that you didn't show up for Chloe, so Lisa isn't charged.";
+    "You agreed that you didn't show up, so nobody pays for this class.";
 const _report = {
   'id': 'place-1',
   'learner_name': 'Chloe',
@@ -90,7 +91,10 @@ void main() {
     await t.tap(find.text('Agree'));
     await t.pumpAndSettle();
     expect(app.requestsTo('POST', '$_path/agree'), hasLength(1));
-    expect(find.text(classNoShowSaid(agree: true)), findsOneWidget);
+    expect(
+      find.text('Saved. Nobody pays for this class, and each family is told.'),
+      findsOneWidget,
+    );
   });
 
   testPhone('is answered on the class too, which then says how it was '

@@ -49,13 +49,14 @@ Future<Map<String, dynamic>> sendClassNoShowAnswer(
   '${agree ? 'agree' : 'decline'}',
 );
 
-/// What the coach is told once the answer is in.
+/// What the coach is told once the answer is in. A yes is for the whole class:
+/// nobody pays, and everyone with a place is told.
 String classNoShowSaid({required bool agree}) => agree
-    ? "Saved. That place isn't charged, and the family is told."
+    ? 'Saved. Nobody pays for this class, and each family is told.'
     : 'Saved. The family is told you were there.';
 
 /// Until when, and a lesson's two answers. Either can cost the coach the
-/// place's pay, so neither stands out.
+/// class's pay, so neither stands out.
 class ClassNoShowAnswer extends StatelessWidget {
   const ClassNoShowAnswer({
     super.key,
