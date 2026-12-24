@@ -435,6 +435,113 @@ void main() {
     });
   });
 
+  group('About you', () {
+    const words = 'Junior squads since 2012.\n\nI play on clay.';
+    Finder box() => find.descendant(
+      of: find.byKey(const ValueKey('about-words')),
+      matching: find.byType(TextField),
+    );
+    Future<TestApp> open(
+      WidgetTester t, {
+      String? about,
+      ResponseBody Function(RequestOptions)? patch,
+    }) async {
+      final app = settingsApp(
+        replies: {
+          ('GET', '/api/v1/coach/settings'): (_) =>
+              jsonReply(200, settingsWith(settings: {'about': about})),
+          ('PATCH', '/api/v1/coach/settings'):
+              patch ??
+              (o) => jsonReply(
+                200,
+                settingsWith(settings: {'about': (o.data as Map)['about']}),
+              ),
+        },
+      );
+      await openSettings(t, app);
+      await t.tap(find.byKey(const ValueKey('settings-about')));
+      await t.pumpAndSettle();
+      return app;
+    }
+
+    testPhone('a coach with none writes it, and the row then says so', (
+      t,
+    ) async {
+      final app = await open(t);
+      expect(find.text('Not written yet'), findsOneWidget);
+      await t.enterText(box(), words);
+      await t.tap(find.text('Save'));
+      await t.pumpAndSettle();
+      expect(patchSent(app), {'about': words});
+      expect(find.text('About you saved.'), findsOneWidget);
+      expect(box(), findsNothing);
+      expect(find.text('What your booking page says about you'), findsOne);
+    });
+
+    testPhone('a coach who has one reads it there and can empty it', (t) async {
+      final app = await open(t, about: words);
+      expect(t.widget<TextField>(box()).controller!.text, words);
+      await t.enterText(box(), '');
+      await t.tap(find.text('Save'));
+      await t.pumpAndSettle();
+      expect(patchSent(app), {'about': ''});
+    });
+
+    testPhone('a refusal shows in the sheet, and the words stay', (t) async {
+      await open(t, patch: (_) => errorReply(422, 'invalid_setting'));
+      await t.enterText(box(), words);
+      await t.tap(find.text('Save'));
+      await t.pumpAndSettle();
+      expect(find.text('test message for invalid_setting'), findsOneWidget);
+      expect(t.widget<TextField>(box()).controller!.text, words);
+    });
+
+    testPhone('Go back with something typed asks first', (t) async {
+      await open(t);
+      await t.enterText(box(), words);
+      await t.pumpAndSettle();
+      await t.ensureVisible(find.text('Go back'));
+      await t.tap(find.text('Go back'));
+      await t.pumpAndSettle();
+      expect(find.text('Leave without saving?'), findsOneWidget);
+      await t.tap(find.text('Keep writing'));
+      await t.pumpAndSettle();
+      expect(t.widget<TextField>(box()).controller!.text, words);
+    });
+
+    testPhone('typing stops at the limit', (t) async {
+      await open(t);
+      await t.enterText(box(), 'a' * 2001);
+      expect(t.widget<TextField>(box()).controller!.text.length, 2000);
+    });
+
+    testPhone('one moved from the old app that is over the limit keeps its '
+        'end when it is changed', (t) async {
+      final long = '${'a' * 2100} the end';
+      final app = await open(t, about: long);
+      await t.enterText(box(), 'Hi. $long');
+      await t.tap(find.text('Save'));
+      await t.pumpAndSettle();
+      expect(patchSent(app), {'about': 'Hi. $long'});
+    });
+
+    testPhone('is not shown by a backend from before it', (t) async {
+      final body = settingsWith();
+      (body['settings'] as Map).remove('about');
+      body.remove('about_max');
+      await openSettings(
+        t,
+        settingsApp(
+          replies: {
+            ('GET', '/api/v1/coach/settings'): (_) => jsonReply(200, body),
+          },
+        ),
+      );
+      expect(find.text('24 hours before'), findsOneWidget);
+      expect(find.text('About you'), findsNothing);
+    });
+  });
+
   group('asking before accepting one of several same-time requests', () {
     const off =
         'When students ask for the same time, Accept answers at once and '

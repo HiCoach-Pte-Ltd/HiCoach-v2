@@ -77,15 +77,15 @@ class StudentAccountClosureApiTest < ActionDispatch::IntegrationTest
     # The password went with the account, so it opens nothing and says nothing.
     post "/api/v1/sessions", params: { email: sarah.email, password: "correct-horse" }, as: :json
     assert_equal [ 401, "invalid_login" ], [ response.status, error["code"] ]
-    # A sign-in Google or Apple has checked is told the account is closed: no new account is made.
+    # A sign-in Google or Apple has checked starts a new account with nothing in it.
     sarah.update_columns(google_uid: "g-sarah")
-    assert_no_difference -> { User.count } do
+    assert_difference -> { User.count } do
       Identity::GoogleToken.stub(:verify, { uid: "g-sarah", email: sarah.email, name: "Sarah Koh", hd: nil }) do
         post "/api/v1/sessions/google", params: { id_token: "x" }, as: :json
       end
     end
-    assert_response :forbidden
-    assert_equal({ "code" => "account_switched_off", "message" => CLOSED }, error)
+    assert_equal [ 201, [] ], [ response.status, response.parsed_body.dig("user", "roles") ]
+    assert_not_equal sarah.id, response.parsed_body.dig("user", "id")
   end
 
   test "a login that is a coach and a student closes from either side: both doors answer the same screen" do
