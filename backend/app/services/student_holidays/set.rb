@@ -55,7 +55,9 @@ module StudentHolidays
           Set.told_by_coach(@plan).each { |user| family.include?(user) ? tell(user, coach: @coach) : tell(user, payer: user) }
         else
           coaches.each { |coach| tell(coach.user, coach: coach) }
-          Set.other_payers(@plan, @user).each { |payer| tell(payer, payer: payer) }
+          payers = Set.other_payers(@plan, @user)
+          payers.each { |payer| tell(payer, payer: payer) }
+          OtherParents.tell("cancelled", Set.children(@plan), by: @user, told: payers)
         end
         holidays.values
       end
@@ -99,6 +101,12 @@ module StudentHolidays
     # child, and a parent who pays for something it cancels and is neither, who hears only of that.
     def self.told_by_coach(plan)
       (family(plan) + plan.items.map(&:payer) + plan.places.map(&:payer)).compact.uniq
+    end
+
+    # The lessons, weeks and class places a plan cancels, for the children's other parents.
+    def self.children(plan)
+      plan.items.map { OtherParents::Child.new(learner: _1.learner, payer: _1.payer, coach: _1.coach, times: [ _1.starts_at ]) } +
+        plan.places.map { OtherParents.place(_1.group_class, learner: _1.learner, payer: _1.payer) }
     end
 
     def self.family(plan) = plan.learners.flat_map { StudentHolidays.told(_1) }

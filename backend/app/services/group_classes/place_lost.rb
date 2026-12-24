@@ -86,6 +86,7 @@ module GroupClasses
                                                    checking: @taken ? !known : @unsure, taken_settled: known || false,
                                                    joined: @class.joined, capacity: @class.capacity, for_everyone: (true if @place.starter?))
       [ @place.payer, @coach.user ].each { Notify.record(user: _1, kind: "class_place_lost", data: data) }
+      OtherParents.tell_of_class("cancelled", @class, [ OtherParents.place(@class, learner: @place.learner, payer: @place.payer) ], weekly: weekly_ended || nil)
     end
   end
 end

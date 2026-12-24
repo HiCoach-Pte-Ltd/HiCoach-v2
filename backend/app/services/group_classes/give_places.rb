@@ -166,6 +166,7 @@ module GroupClasses
                     data: about(wait).except(:learner_name, :coach_name, :wait_id)
                                      .merge(learner_names: [ wait.learner.name ], payer_name: wait.payer.name, waiting_list: true,
                                             joined: @class.joined, capacity: @class.capacity))
+      OtherParents.tell_of_class("booked", @class, [ OtherParents.place(@class, learner: wait.learner, payer: wait.payer) ])
       :given
     end
 
