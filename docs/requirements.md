@@ -63,7 +63,7 @@ Leaving a page or sheet of the app with something typed (Recommended: Claude's c
 
 ### Google Cloud setup (Decided)
 
-Run the backend on Cloud Run, the database on Cloud SQL, and drop Redis by moving jobs, cache and chat updates onto PostgreSQL. Only the database and one background worker run all the time; everything else is billed per use and scales with traffic.
+Run the backend on Cloud Run, the database on Cloud SQL, and drop Redis by moving jobs, cache and chat updates onto PostgreSQL. On the live server the database, one background worker and one web server run all the time (Decided, 7 Dec 2026: the web server is always on, so nobody waits for it to start); everything else is billed per use and scales with traffic.
 
 | Part | Service | Why | Google list price (USD) |
 | --- | --- | --- | --- |
@@ -2427,7 +2427,7 @@ Joshua's answers to the slice 10 questions (plan `docs/superpowers/plans/2026-12
   - Its address is `hicoach.app/chat/` plus the coach's booking page name, for example `hicoach.app/chat/daniel-reyes`: one page for each coach. "Message Daniel" on a lesson link and on the booking page opens it. A coach who opens their own is told to answer in the coach app.
   - Anyone signed in, with their WhatsApp number given, can write to the coach there. The chat starts with their first message, so a coach's Messages list never holds an empty chat.
   - It shows the coach's name and "Usually replies within 1 hour" (once there is a figure), the messages by day with "Seen" under the student's last message once the coach has read it, HiCoach's messages by name, and the cards.
-  - A lesson card's "Confirm" opens the lesson link page, which shows the full details and what will be paid; the student confirms there. Afterwards the card reads "Confirmed" with "See the lesson", "Cancelled" once that lesson is cancelled, or "No longer open". A booking page card has "Open booking page".
+  - A lesson card's "Confirm" opens the lesson link page, which shows the full details and what will be paid; the student confirms there. Afterwards the card reads "Confirmed" with "See the lesson", "Declined" when the student declined it, "Cancelled" once a confirmed lesson is cancelled, or "No longer open". A booking page card has "Open booking page".
   - "Send a photo or video on WhatsApp" opens the coach's WhatsApp chat. It shows only to someone who has a chat, a lesson or a lesson link with the coach, since a coach's number is for those people.
   - "Report or block" is a button at the top of the chat, as in the app, once there is a chat (Recommended: Claude's choice, 12 Dec 2026; it sat under the messages before the pages' new look). It opens the same Report (what happened, up to 500 characters) and Block as in the coach's app.
   - The page updates by itself while it is open: a new message, "Seen", a block and a lesson card that was confirmed, declined or closed show without reloading, here and in the app on both sides (the card: Recommended: Claude's choice, 23 Dec 2026). A screen reader hears a message from the other person or HiCoach once as it arrives, after what it was reading ("Lisa: See you at 11."), and who wrote each message in the chat (Recommended: Claude's choice, 23 Dec 2026). If the live connection can't be made, it checks every 20 seconds instead.
