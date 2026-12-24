@@ -328,33 +328,26 @@ class _LoadFailed extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return LayoutBuilder(
-      builder: (context, box) => SingleChildScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: box.maxHeight),
-          child: Padding(
-            padding: const EdgeInsets.all(HiCoachShape.margin),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                HcTold(
-                  child: Text(
-                    "Couldn't load your day.",
-                    textAlign: TextAlign.center,
-                    style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-                  ),
-                ),
-                const SizedBox(height: HiCoachShape.space16),
-                OutlinedButton(
-                  onPressed: onRetry,
-                  child: const Text('Try again'),
-                ),
-              ],
-            ),
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.all(HiCoachShape.margin),
+      children: [
+        const SizedBox(height: HiCoachShape.space40),
+        HcTold(
+          child: Text(
+            "Couldn't load your day.",
+            textAlign: TextAlign.center,
+            style: HiCoachText.bodyStrong.copyWith(color: c.ink),
           ),
         ),
-      ),
+        const SizedBox(height: HiCoachShape.space16),
+        Center(
+          child: OutlinedButton(
+            onPressed: onRetry,
+            child: const Text('Try again'),
+          ),
+        ),
+      ],
     );
   }
 }
