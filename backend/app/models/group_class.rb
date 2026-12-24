@@ -57,6 +57,7 @@ class GroupClass < ApplicationRecord
   # The reports that the coach didn't show up that the coach agreed to or left unanswered (NoShows), one HiCoach overruled
   # since included.
   has_many :accepted_no_shows, -> { where(status: NoShowReport::MISSED) }, through: :places, source: :no_show_report
+  has_many :waiting_no_shows, -> { where(status: "waiting") }, through: :places, source: :no_show_report
   has_one :penalty_point, dependent: :destroy
 
   # Open classes with at least one student in.

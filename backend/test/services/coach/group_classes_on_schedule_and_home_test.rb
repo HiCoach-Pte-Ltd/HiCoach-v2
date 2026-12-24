@@ -32,6 +32,11 @@ class Coach::GroupClassesOnScheduleAndHomeTest < ActiveSupport::TestCase
     end
     assert_nil ended.(t("2026-12-12 09:29"))
     assert_equal "completed", ended.(t("2026-12-12 09:30"))
+    report = NoShowReport.create!(group_class_place: group_class.places.last, reported_by: users(:lisa), reported_at: t("2026-12-12 08:15"), status: "waiting")
+    assert_nil ended.(t("2026-12-12 09:29"))
+    assert_equal "waiting_for_answer", ended.(t("2026-12-12 09:30")), "the coach's answer decides whether anybody pays"
+    report.update!(status: "withdrawn")
+    assert_equal "completed", ended.(t("2026-12-12 09:30"))
     group_class.update!(weather_stopped_at: t("2026-12-12 08:20"), weather_played_minutes: 30)
     assert_equal "stopped_by_weather", ended.(t("2026-12-12 09:30"))
     assert_equal "stopped_by_weather", ended.(t("2026-12-12 08:40")), "from the moment it was stopped, as a lesson says it"

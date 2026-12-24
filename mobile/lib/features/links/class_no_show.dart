@@ -6,7 +6,8 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_client.dart';
 import '../../core/layout/wide_layout.dart';
 import '../../core/models/json_fields.dart';
-import '../lesson/lesson_details.dart' show StudentReportKind;
+import '../lesson/lesson_details.dart'
+    show DisagreeForm, DisagreementInfo, StudentReportKind;
 import '../lesson/student_report.dart' show StudentReportWords;
 
 /// A student's report in a group class: that the coach didn't show up, or
@@ -19,6 +20,8 @@ class ClassNoShow {
     required this.learnerName,
     required this.line,
     required this.answerByLine,
+    this.disagreement,
+    this.disagree,
   });
 
   /// [StudentReportKind.noShow] or [StudentReportKind.weather].
@@ -34,6 +37,13 @@ class ClassNoShow {
   /// Until when, and what no answer means. Null once it is settled.
   final String? answerByLine;
 
+  /// What each side wrote about how it was settled, as on a lesson; null while
+  /// nobody has.
+  final DisagreementInfo? disagreement;
+
+  /// The form, while the coach can disagree or answer the student who did.
+  final DisagreeForm? disagree;
+
   factory ClassNoShow.fromJson(
     Map<String, dynamic> json, {
     StudentReportKind kind = StudentReportKind.noShow,
@@ -43,6 +53,15 @@ class ClassNoShow {
     learnerName: jsonString(json, 'learner_name'),
     line: jsonString(json, 'line'),
     answerByLine: jsonOptString(json, 'answer_by_line'),
+    // Requests lists reports that still wait, without these two.
+    disagreement: switch (json['disagreement']) {
+      null => null,
+      _ => DisagreementInfo.fromJson(jsonMap(json, 'disagreement')),
+    },
+    disagree: switch (json['disagree']) {
+      null => null,
+      _ => DisagreeForm.fromJson(jsonMap(json, 'disagree')),
+    },
   );
 }
 
@@ -79,7 +98,7 @@ class ClassNoShowAnswer extends StatelessWidget {
   const ClassNoShowAnswer({
     super.key,
     required this.kind,
-    required this.answerByLine,
+    this.answerByLine,
     required this.who,
     required this.sending,
     this.onItsWay,
@@ -87,7 +106,9 @@ class ClassNoShowAnswer extends StatelessWidget {
   });
 
   final StudentReportKind kind;
-  final String answerByLine;
+
+  /// Null where the box above the buttons says it.
+  final String? answerByLine;
 
   /// The student, said with each answer by a screen reader.
   final String who;
@@ -107,13 +128,14 @@ class ClassNoShowAnswer extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: HiCoachShape.space8,
       children: [
-        Text(
-          answerByLine,
-          style: HiCoachText.label.copyWith(
-            color: context.colors.ink,
-            fontWeight: FontWeight.w600,
+        if (answerByLine case final line?)
+          Text(
+            line,
+            style: HiCoachText.label.copyWith(
+              color: context.colors.ink,
+              fontWeight: FontWeight.w600,
+            ),
           ),
-        ),
         Flex(
           direction: large ? Axis.vertical : Axis.horizontal,
           crossAxisAlignment: large
