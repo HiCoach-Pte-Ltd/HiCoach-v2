@@ -201,6 +201,10 @@ class AdminStudentsPagesTest < ActionDispatch::IntegrationTest
     assert_match(/kim kim@example.sg None yet/, css_select("tbody").text.squish)
     assert_includes page.call, "No name typed yet: this one is the start of their email. No WhatsApp number yet: write to them by email. HiCoach asks for it"
 
+    # Moved from the old app without a name.
+    kim.update!(name: "New student")
+    assert_includes page.call, "No name typed yet. No WhatsApp number yet"
+
     kim.update!(name: "Kim Lee", name_needed: false)
     assert_includes page.call, "No WhatsApp number yet"
     assert_not_includes page.call, "No name typed yet"
@@ -272,5 +276,23 @@ class AdminStudentsPagesTest < ActionDispatch::IntegrationTest
       assert_select "summary", "Older credit (2)"
       assert_select "tbody tr", 2
     end
+  end
+
+  # P45: a WhatsApp number on a second account shows staff a line to it.
+  test "staff see a line when the WhatsApp number is also on another account, with a link to it" do
+    lisa.update!(whatsapp_number: "+6591237777")
+    sign_in_staff
+    get admin_student_path(lisa)
+    assert_select "#shared-whatsapp", false, "no line when the number is on one account alone"
+
+    other = User.create!(name: "Lisa Second", email: "lisa.second@example.sg", whatsapp_number: "+6591237777")
+    shut = User.create!(name: "Lisa Third", email: "lisa.third@example.sg", whatsapp_number: "+6591237777", closed_at: Time.current)
+    get admin_student_path(lisa)
+    assert_select "#shared-whatsapp" do
+      assert_select "a[href=?]", admin_student_path(other), text: "Lisa Second"
+    end
+    # The email after each name (already on its own page) and "(closed)" tell two same-named people apart.
+    assert_select "#shared-whatsapp", text: /Lisa Second \(lisa\.second@example\.sg\)/
+    assert_select "#shared-whatsapp", text: /Lisa Third \(lisa\.third@example\.sg\) \(closed\)/
   end
 end

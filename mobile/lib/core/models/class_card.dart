@@ -43,8 +43,8 @@ class ClassCard {
   /// One week of a class that repeats every week.
   final bool weekly;
 
-  /// How a class that is over ended, "completed" or "stopped_by_weather"; null
-  /// until then.
+  /// How a class that is over ended, "completed", "stopped_by_weather",
+  /// "missed_by_coach" or "cancelled"; null until then.
   final String? ended;
 
   /// The chance of rain and the rain check, as on a lesson card but with no

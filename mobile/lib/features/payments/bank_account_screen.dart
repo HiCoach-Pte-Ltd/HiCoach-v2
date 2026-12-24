@@ -75,12 +75,14 @@ class _BankAccountScreenState extends ConsumerState<BankAccountScreen> {
 
     final current = page.currentLine;
     if (current != null) {
-      final sure = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
+      final sure = await showHcDialog<bool>(
+        context,
+        (context) => AlertDialog(
           scrollable: true,
-          title: HcDialogTitle('Replace your $current?'),
-          content: const Text('Your next payouts go to the new account.'),
+          title: HcDialogWords('Replace your $current?'),
+          content: const HcDialogWords(
+            'Your next payouts go to the new account.',
+          ),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(false),
@@ -213,6 +215,7 @@ class _BankAccountScreenState extends ConsumerState<BankAccountScreen> {
             hint: const Text('Choose your bank'),
             decoration: InputDecoration(
               errorText: _bankError,
+              errorMaxLines: 10,
               errorStyle: HiCoachText.caption.copyWith(
                 color: c.danger,
                 fontWeight: FontWeight.w600,

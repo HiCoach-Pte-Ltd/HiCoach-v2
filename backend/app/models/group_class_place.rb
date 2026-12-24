@@ -28,6 +28,8 @@
 # (GroupClasses::Join). It stays so if the weekly place ends before the payment is through.
 #
 # free_until: a place from the waiting list can be given up free until then, however close the class is.
+# free_from_notice: it can be given up free until its notice has reached the payer and for an hour after that
+# (free_until is then set anew, GivePlaces.notice_reached).
 class GroupClassPlace < ApplicationRecord
   include WritesToCalendar
 
@@ -38,7 +40,8 @@ class GroupClassPlace < ApplicationRecord
   CANCEL_REASONS = LOST
 
   belongs_to :group_class
-  delegate :fee, to: :group_class
+  # A lesson has these itself, so what takes either can ask it (Disagreements).
+  delegate :fee, :coach_profile, :starts_at, :ends_at, to: :group_class
   belongs_to :learner
   belongs_to :payer, class_name: "User"
   has_many :card_payments, dependent: :destroy
@@ -46,6 +49,9 @@ class GroupClassPlace < ApplicationRecord
   has_one :unpaid_charge, dependent: :destroy
   has_one :month_share, class_name: "ClassMonthShare", dependent: :nullify
   has_one :no_show_report, dependent: :destroy
+  has_one :disagreement, dependent: :destroy
+  has_many :disagreement_files, dependent: :destroy
+  has_one :student_weather_report, dependent: :destroy
 
   validates :status, inclusion: { in: STATUSES }
   validates :cancelled_reason, inclusion: { in: CANCEL_REASONS }, allow_nil: true
@@ -57,8 +63,20 @@ class GroupClassPlace < ApplicationRecord
   scope :late, -> { where.not(status: "confirmed").where.not(late_charge_cents: nil) }
   # The places that are paid for, and those that set the class size (GroupClasses::Price).
   scope :paid_for, -> { confirmed.or(late) }
-  # Not those whose student reported that the coach didn't show up, once that is accepted (NoShows).
-  scope :not_missed, -> { where.not(id: NoShowReport.for_classes.where(status: "accepted").select(:group_class_place_id)) }
+  # Not those the coach didn't show up for (missed_by_coach?).
+  scope :not_missed, lambda {
+    reports = NoShowReport.for_classes
+    missed = reports.where(status: NoShowReport::MISSED).joins(:group_class_place).select("group_class_places.group_class_id")
+    where.not(group_class_id: missed).or(where(id: reports.where(status: "overruled").select(:group_class_place_id)))
+  }
+  # Those HiCoach decided are charged after all (charged_after_all?) once their class was settled, and that nothing has been
+  # taken or is owed for yet.
+  scope :to_charge_after_all, lambda {
+    confirmed.where(monthly: false, id: NoShowReport.for_classes.where(status: "overruled").select(:group_class_place_id),
+                    group_class_id: GroupClass.where(status: "open").where.not(settled_at: nil).select(:id))
+             .where.not(id: CardPayment.for_classes.where(status: "charged").select(:group_class_place_id))
+             .where.not(id: UnpaidCharge.where.not(group_class_place_id: nil).select(:group_class_place_id))
+  }
   scope :counted, -> { confirmed.or(late.where(still_counts: [ true, nil ])) }
 
   # The money for it is held on the payer's card.
@@ -66,8 +84,11 @@ class GroupClassPlace < ApplicationRecord
 
   # Who paid the month that covers it (monthly): not always the payer, since the other parent can take the
   # place back in a week the student gave up.
-  def month_payer
-    ClassMonthShare.of_paid_months.includes(class_month: :payer).find_by(group_class_id: group_class_id, class_months: { learner_id: learner_id })&.class_month&.payer
+  def month_payer = paid_month_share&.class_month&.payer
+
+  # The part of that month that is for this class.
+  def paid_month_share
+    ClassMonthShare.of_paid_months.includes(class_month: :payer).find_by(group_class_id: group_class_id, class_months: { learner_id: learner_id })
   end
 
   # The place of the student who started the class.
@@ -82,12 +103,33 @@ class GroupClassPlace < ApplicationRecord
     group_class.status == "open" && (status == "confirmed" || late?)
   end
 
-  # The coach didn't show up, by the student's own report, so it isn't paid for. It still counts towards the class
-  # size: another student's report changes nothing for the others.
-  def missed_by_coach? = status == "confirmed" && (no_show_report&.accepted? || false)
+  # The card was refused at the end of the class and nobody has paid the coach since, HiCoach neither.
+  def owed_to_coach? = !unpaid_charge.nil? && !unpaid_charge.paid? && !unpaid_charge.covered?
+
+  # Whether money Airwallex took for it is staff's to settle: it is owed nothing, now or when the class ends
+  # (Payments::ReleaseHold, TakenEarly.keeps?). Not one that is still being joined or given: the class it is for is ahead.
+  def nothing_to_pay?
+    return false if unpaid_charge || (%w[paying giving].include?(status) && group_class.status == "open")
+
+    monthly || !to_pay? || GroupClasses::Price.place_cents(self).zero?
+  end
+
+  # The coach didn't show up, by this student's report or another's, so no place in the class is paid for, one
+  # cancelled late included. Only the one HiCoach decided is charged after all.
+  def missed_by_coach? = group_class.missed_by_coach? && !charged_after_all?
+
+  # HiCoach decided for the coach about a report that was accepted (Disagreements::ChargeAfterAll).
+  def charged_after_all? = status == "confirmed" && (no_show_report&.overruled? || false)
 
   def late? = status != "confirmed" && !late_charge_cents.nil?
+
+  # free_from_notice while the notice can still reach them: once it can't, on a phone or by email, free_until counts.
+  def waits_for_notice? = free_from_notice && (Push.phones(payer).exists? || Emails.reminds?(payer))
+
   def counts? = status == "confirmed" || (late? && still_counts != false)
+
+  # Who gave it up, when that isn't the payer, and whether it was for a holiday: for the history, set just before it is given up.
+  attr_accessor :given_up_by, :for_holiday
 
   # The class's history (LessonEvent): a student joined, or left.
   after_create { record_step("joined") if status == "confirmed" }
@@ -97,10 +139,11 @@ class GroupClassPlace < ApplicationRecord
     elsif before == "confirmed" then record_step("left")
     end
   end
-  # Taken again after it was given up: it is paid for anew, and what Airwallex took too early for it before is staff's.
+  # Taken again after it was given up: it is paid for anew, and what Airwallex took too early for it before goes back. One
+  # given up late was still paid for, so its money pays for it now, as its hold does.
   after_update do
     if status_before_last_save == "cancelled" && saved_change_to_status?
-      card_payments.open.where.associated(:left_over_payment).find_each { _1.left_to_staff!(now: Time.current) }
+      Payments::TakenEarly.taken_again(self, free: late_charge_cents_before_last_save.nil?)
     end
   end
   # The first on the class's waiting list gets it.
@@ -109,7 +152,7 @@ class GroupClassPlace < ApplicationRecord
     self.cancelled_reason = nil unless status == "cancelled"
     # Joined again: what leaving late cost is gone.
     self.late_charge_cents = self.still_counts = nil if status == "confirmed"
-    self.monthly = paid_monthly? if status == "confirmed"
+    self.monthly = paid_monthly? && !charged_apart? if status == "confirmed"
   end
 
   private
@@ -118,9 +161,14 @@ class GroupClassPlace < ApplicationRecord
     ClassMonthShare.of_paid_months.exists?(group_class_id: group_class_id, class_months: { learner_id: learner_id })
   end
 
+  # The month's money for it went back, and HiCoach then decided that the class is paid after all: it is charged on its
+  # own (Disagreements::ClassChargeAfterAll).
+  def charged_apart? = charged_after_all? && !disagreement&.charge_cents.nil?
+
   # HiCoach, not the payer, gives up a place whose payment couldn't be held.
   def record_step(kind)
-    LessonEvent.record!(group_class, kind, user: (payer unless LOST.include?(cancelled_reason)),
-                                           data: { learner: learner_id, reason: cancelled_reason, late_charge_cents: late_charge_cents }.compact)
+    who, holiday = given_up_by, for_holiday if kind == "left"
+    LessonEvent.record!(group_class, kind, user: (who || payer unless LOST.include?(cancelled_reason)),
+                                           data: { learner: learner_id, reason: cancelled_reason, holiday: holiday, late_charge_cents: late_charge_cents }.compact)
   end
 end

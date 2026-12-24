@@ -20,7 +20,7 @@ class HcAnswerPair extends StatelessWidget {
     builder: (context, box) {
       final stacked =
           HcLayout.largeTextOf(context) ||
-          box.maxWidth < MediaQuery.textScalerOf(context).scale(_sideBySide);
+          box.maxWidth < _sideBySide * HcLayout.textSizeOf(context);
       return Flex(
         direction: stacked ? Axis.vertical : Axis.horizontal,
         verticalDirection: stacked

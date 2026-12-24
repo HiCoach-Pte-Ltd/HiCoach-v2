@@ -113,7 +113,7 @@ class Import::V1::RunTest < ActiveSupport::TestCase
     twice = step { User.insert_all!([ { email: "lisa.moh@example.sg", name: "Lisa Moh" } ]) }
 
     error = assert_raises(Run::Stopped) { Run.call(write: true, steps: [ Import::V1::People.new, twice ]) }
-    assert_match "index_users_on_email", error.message
+    assert_match "index_users_on_open_email", error.message
     assert_no_match(/lisa|moh/i, error.message)
     assert_nil error.cause
     assert_equal before, v2_state

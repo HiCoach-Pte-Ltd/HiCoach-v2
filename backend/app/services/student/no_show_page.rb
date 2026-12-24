@@ -34,6 +34,9 @@ module Student
     def path = "#{back_path}/no-show"
     def title = "#{coach_first_name} didn't show up?"
 
+    # Which lesson, under the title: "Tennis lesson with Daniel, Sat 12 Dec, 11:00 am".
+    def line = "#{App::Words.lesson(@lesson)}, #{Copy.day_time(@lesson.starts_at)}"
+
     def intro_lines
       [ "#{coach_first_name} is asked whether this is right, and can answer until #{answer_by_words}. If #{coach_first_name} " \
         "agrees or doesn't answer, the lesson is cancelled and #{self.class.money(@lesson)}.",

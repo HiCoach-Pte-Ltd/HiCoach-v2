@@ -61,6 +61,7 @@ class FamilyMoneyStoryTest < ActionDispatch::IntegrationTest
     @lessons = {}
     @costs = {}
     @credit = {}
+    @why_none = {}
     @packages = Hash.new(0)
     @disputed = {}
     @read = []
@@ -85,7 +86,7 @@ class FamilyMoneyStoryTest < ActionDispatch::IntegrationTest
       perform_enqueued_jobs { Disagreements::Decide.new(report, choice: "refunded-30", decision: "Half.", by: staff, now: Time.current).call }
       told "S$40 goes back to your card."
       jobs
-      @costs[:chloe_1] = [ "S$80, S$40 back", "S$80 charged to your card, S$40 is going back", "S$80 charged, S$40 being sent back" ]
+      @costs[:chloe_1] = [ "S$80, S$40 going back", "S$80 charged to your card, S$40 is going back", "S$80 charged, S$40 being sent back" ]
       everyone_reads spent: 4000
       @bank.refund_becomes(@bank.refunds.keys.sole, "ACCEPTED")
       travel_to t("2026-12-16 09:00")
@@ -260,6 +261,7 @@ class FamilyMoneyStoryTest < ActionDispatch::IntegrationTest
       disputed renewed, "REQUIRES_RESPONSE", 37_500
       @packages[2027] -= 37_500
       @credit.delete("Daniel Reyes")
+      @why_none["Daniel Reyes"] = "Your 5 h of unused credit can't be booked: your bank took back the payment for the package."
       everyone_reads spent: 47_000
       disputed renewed, "LOST", 37_500
       everyone_reads spent: 47_000
@@ -367,7 +369,8 @@ class FamilyMoneyStoryTest < ActionDispatch::IntegrationTest
     card = app_reads("card")
     assert_equal [ owed ].compact, card.dig("owed", "lines").to_a.map { _1["line"] }, "Your card"
     lines = app_reads("packages")["coaches"].to_h { [ _1["name"], _1["credit_lines"].first ] }.compact
-    assert_equal @credit, lines.transform_values { _1[/\A(.*?) of credit/, 1] }, "Your packages"
+    why, lines = lines.partition { |_, line| line.include?("your bank took back") }.map(&:to_h)
+    assert_equal [ @credit, @why_none ], [ lines.transform_values { _1[/\A(.*?) of credit/, 1] }, why ], "Your packages"
     details = @costs.keys.grep(Symbol).to_h { |name| [ name, app_reads("lessons/#{@lessons[name]}")["rows"].find { _1["label"] == "Payment" }&.fetch("value") ] }
     assert_equal @costs.slice(*details.keys).transform_values(&:second), details, "each lesson's page"
     the_web_reads(history, lines, details, owed)
@@ -383,11 +386,11 @@ class FamilyMoneyStoryTest < ActionDispatch::IntegrationTest
     end.to_h
   end
 
-  # What a cost in History says was taken, less what went back: "S$80, S$40 back" is 4000.
+  # What a cost in History says was taken, less what went back or is going back: "S$80, S$40 back" is 4000.
   def cents_in(cost)
     return 0 if cost.end_with?("to pay")
 
-    cost.scan(/S\$([\d,.]*\d)( back)?/).sum { |amount, back| (amount.delete(",").to_r * 100).to_i * (back ? -1 : 1) }
+    cost.scan(/S\$([\d,.]*\d)( going)?( back)?/).sum { |amount, _, back| (amount.delete(",").to_r * 100).to_i * (back ? -1 : 1) }
   end
 
   def the_web_reads(history, credit, details, owed)
@@ -419,8 +422,8 @@ class FamilyMoneyStoryTest < ActionDispatch::IntegrationTest
     sees "Spent: #{Copy.money(spent)}."
     rows = css_select("#payments tbody tr").map { |row| row.css("td").map { _1.text.squish } }
     of_year = rows.select { _1.first.include?(Time.current.in_time_zone.year.to_s) }
-    taken = of_year.select { |row| TAKEN.include?(row[3][/\A(.*?)(?: Giv(?:ing|en) back| S\$[\d.]+ disputed|\z)/, 1]) }
-    back = of_year.sum { |row| row[3].scan(/Giv(?:ing|en) back S\$([\d.]+)/).sum { |(amount)| (amount.to_r * 100).to_i } }
+    taken = of_year.select { |row| TAKEN.include?(row[3][/\A(.*?)(?: Refund of| S\$[\d.]+ disputed|\z)/, 1]) }
+    back = of_year.sum { |row| row[3].scan(/Refund of S\$([\d.]+)/).sum { |(amount)| (amount.to_r * 100).to_i } }
     assert_equal spent, taken.sum { cents_in(_1[2]) } - back - @disputed.values.sum, "staff's list of payments"
     @disputed.each { |id, cents| assert_includes rows.find { _1.last == id }[3], "#{Copy.money(cents)} disputed with their bank" }
     assert_equal held, rows.select { _1[3] == "Held, not taken" }.sum { cents_in(_1[2]) }, "what staff read as held"

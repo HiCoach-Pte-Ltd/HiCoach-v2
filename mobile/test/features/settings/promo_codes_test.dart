@@ -558,7 +558,7 @@ void main() {
     testPhone('nothing is asked or shown for what isn\'t a number, and a '
         'number the server refuses shows its sentence', (t) async {
       const range =
-          r'Pick a percentage from 1 to 100, or an amount off from S$1 to '
+          r'Pick a whole percentage from 1 to 100, or an amount off from S$1 to '
           r'S$1,000.';
       final app = _app(
         replies: {
@@ -614,7 +614,7 @@ void main() {
           ('POST', _path): (_) => _refused(
             422,
             'promo_discount',
-            r'Pick a percentage from 1 to 100, or an amount off from S$1 to '
+            r'Pick a whole percentage from 1 to 100, or an amount off from S$1 to '
                 r'S$1,000.',
           ),
         },
@@ -631,7 +631,10 @@ void main() {
         'new_students_only': false,
         'max_uses': 'lots',
       });
-      expect(find.textContaining('Pick a percentage from 1 to 100'), findsOne);
+      expect(
+        find.textContaining('Pick a whole percentage from 1 to 100'),
+        findsOne,
+      );
     });
 
     testPhone('Save is off while the code is on its way, and an answer the '

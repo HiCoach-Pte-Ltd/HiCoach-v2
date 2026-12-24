@@ -21,6 +21,28 @@ module Children
     Learner.where(id: ids, user_id: nil).order(:name, :created_at).to_a
   end
 
+  # Deletes the birth year of each child of these closed accounts who has no parent left with an account that isn't
+  # closed; the name stays with the lessons (Joshua, P2). A parent is who acting_for has it. One whose account is switched
+  # off still counts: it can be switched on again. Inside a closing, call it before anything else that a new parent's
+  # link could wait for (ParentLinks.accept has the child's lock first).
+  def self.forget_birth_years(closed)
+    listed = [ GuardianLink.where(parent_id: closed.select(:id)), *paid_for_by(closed) ].flat_map { _1.distinct.pluck(:learner_id) }
+    known = Learner.where(id: listed, user_id: nil).where.not(birth_year: nil)
+    # Locked before the parents are read: with both closing at once, the second one sees that the first has gone.
+    ids = known.order(:id).lock("FOR NO KEY UPDATE").pluck(:id)
+    return if ids.empty?
+
+    here = User.where(closed_at: nil)
+    links = GuardianLink.where(learner_id: ids)
+    unlinked = ids - links.pluck(:learner_id)
+    kept = links.where(parent_id: here.select(:id)).pluck(:learner_id) |
+           paid_for_by(here).flat_map { _1.where(learner_id: unlinked).distinct.pluck(:learner_id) }
+    Learner.where(id: ids - kept).update_all(birth_year: nil)
+  end
+
+  def self.paid_for_by(users) = [ CoachStudent, Lesson ].map { _1.where(payer_id: users.select(:id)) }
+  private_class_method :paid_for_by
+
   # The children the login acts for: books for, changes, sets holidays for. A parent another parent
   # removed (ParentLinks.remove) may still have the child on their list, because they paid for a
   # lesson, but no longer acts for them. Whoever pays acts for a child nobody is linked to yet.
@@ -130,18 +152,17 @@ module Children
   SERIES_RUNNING = %w[waiting_for_coach waiting_for_student active].freeze
 
   # Whether the login pays for a lesson or class of the child's that is still to come: an open lesson
-  # not yet ended, a running weekly series, a confirmed place in a class still to come or a weekly
-  # class, or being a coach's student for the child (the ongoing relationship, which holds any credit
-  # they still have). A lesson they paid for that is already over does not count (question P53, waits
-  # for Joshua: the page's recommended answer, "A parent may leave once they pay for nothing still to
-  # come"; before, anything they had ever paid for kept the child).
+  # not yet ended, a running weekly series, a confirmed place in a class still to come, or a running
+  # weekly class. A lesson they paid for that is already over does not count, nor does unused credit,
+  # nor being the coach's student for the child, which every booking makes and nothing ends (question
+  # P53, waits for Joshua; before, anything they had ever paid for kept the child).
   def self.owes_ahead?(user, child, now)
     Lesson.where(learner_id: child.id, payer_id: user.id, status: Lesson::OPEN_STATUSES).where("ends_at > ?", now).exists? ||
       RecurringSeries.where(learner_id: child.id, payer_id: user.id, status: SERIES_RUNNING).exists? ||
       GroupClassPlace.confirmed.where(learner_id: child.id, payer_id: user.id)
                      .where(group_class_id: GroupClass.where.not(status: "cancelled").where("ends_at > ?", now)).exists? ||
-      GroupClassMember.confirmed.where(learner_id: child.id, payer_id: user.id).exists? ||
-      CoachStudent.exists?(learner_id: child.id, payer_id: user.id)
+      GroupClassMember.confirmed.where(learner_id: child.id, payer_id: user.id)
+                      .joins(:group_class_series).exists?(group_class_series: { status: "active" })
   end
 
   # Another parent who can still act: a shut account (closed or switched off) is left out, so a child
@@ -154,7 +175,7 @@ module Children
   # Another parent whose account isn't closed for good: a switched-off one counts here, because they
   # may be switched on again (question P53, waits for Joshua). Used when taking a child off a list to
   # decide whether the child stays for someone else: a switched-off co-parent keeps the child (only
-  # this parent's link goes), where a closed one, who can never come back, lets an unused child go.
+  # this parent's link goes), where a closed one, which never opens again, lets an unused child go.
   def self.other_parents_not_closed?(user, child)
     child.guardian_links.where.not(parent_id: user.id).where.not(parent_id: Identity::Access.closed.select(:id)).exists?
   end

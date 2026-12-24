@@ -106,6 +106,18 @@ class WebPressedAgainPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a holiday that had started, removed" do
+    holiday = StudentHoliday.create!(learner: chloe, starts_on: Date.new(2026, 12, 10), ends_on: Date.new(2026, 12, 20), set_by: lisa)
+    as_lisa do
+      path = "/account/holidays/#{holiday.id}/remove"
+      post path
+      rows = every_row
+      post path
+      assert_refuses "That holiday isn't on your list any more."
+      assert_equal rows, every_row
+    end
+  end
+
   test "a child added, and removed; a second parent removed" do
     tom = User.create!(email: "tom@example.sg", name: "Tom Lee", roles: [], password: "correct-horse")
     ParentLinks.accept(ParentLinks.create(lisa, chloe, now: t("2026-12-12 08:00")), tom, now: t("2026-12-12 08:00"))
@@ -145,7 +157,7 @@ class WebPressedAgainPagesTest < ActionDispatch::IntegrationTest
       me = Learner.find_by!(user: lisa)
       assert_says(GroupClasses::WaitingList::LEFT_NOTICE) { post "#{path}/stop_waiting", params: { learner_id: me.id } }
       place.update!(status: "cancelled", cancelled_at: Time.current)
-      assert_says(GroupClasses::WaitingList::WAY_NOTICES["automatic"]) { post "#{path}/wait_way", params: { learner_id: chloe.id, way: "automatic" } }
+      assert_says("Chloe is in Clinic on Wed 16 Dec") { post "#{path}/wait_way", params: { learner_id: chloe.id, way: "automatic" } }
       assert_includes group_class.places.confirmed.pluck(:learner_id), chloe.id
     end
   end

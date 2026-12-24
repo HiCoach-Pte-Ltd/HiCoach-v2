@@ -40,6 +40,23 @@ class ParentLinksTest < ActiveSupport::TestCase
     assert_equal({ "learner_name" => "Chloe", "parent_name" => "Tom Lee" }, note.data)
   end
 
+  test "every other parent of the child is told of the one who joins, whoever sent the link" do
+    travel_to now   # each link below is made after the one before
+    join
+    travel 1.second
+    ana = User.create!(email: "ana@example.sg", name: "Ana Lee", roles: [])
+    ParentLinks.accept(ParentLinks.create(tom, chloe, now: Time.current), ana, now: Time.current)
+    told = ->(user) { Notification.where(user: user, kind: "parent_joined").order(:created_at).map { _1.data["parent_name"] } }
+    assert_equal [ [ "Tom Lee", "Ana Lee" ], [ "Ana Lee" ], [] ], [ lisa, tom, ana ].map(&told)
+
+    # A parent whose account is switched off isn't shown on the child's page, and hears nothing.
+    travel 1.second
+    tom.update_columns(switched_off_at: Time.current)
+    ParentLinks.accept(ParentLinks.create(lisa, chloe, now: Time.current), User.create!(email: "ben@example.sg", name: "Ben Lee", roles: []),
+                       now: Time.current)
+    assert_equal [ [ "Tom Lee", "Ana Lee", "Ben Lee" ], [ "Ana Lee" ], [ "Ben Lee" ] ], [ lisa, tom, ana ].map(&told)
+  end
+
   test "a link works once" do
     join
     assert_equal [ :already, :used, :used ], [ tom, users(:marcus), nil ].map { ParentLinks.state(invite, _1, now: now) }
@@ -142,8 +159,6 @@ class ParentLinksTest < ActiveSupport::TestCase
   test "a second parent who has booked for the child keeps the child on their list" do
     join
     CoachStudent.create!(coach_profile: coach_profiles(:daniel), payer: tom, learner: chloe, joined_on: Date.new(2026, 12, 12))
-    assert_not Children.removable?(tom, chloe)
-    assert_equal "child_in_use", refusal { Children.remove(tom, chloe) }.code
     # Removed by Lisa, he still sees the child he pays a coach for.
     ParentLinks.remove(lisa, chloe, tom.id)
     assert_equal [ chloe ], Children.of(tom)
@@ -155,6 +170,8 @@ class ParentLinksTest < ActiveSupport::TestCase
     lesson = travel_to(now) do
       create_confirmed(learner: :chloe, payer: tom, starts_at: now + 2.days, ends_at: now + 2.days + 1.hour)
     end
+    # As every booking does (LessonLinks::Confirm). It stays for good, and doesn't hold him.
+    CoachStudent.create!(coach_profile: lesson.coach_profile, payer: tom, learner: chloe, joined_on: now.to_date)
     assert_not Children.removable?(tom, chloe, now: now), "an upcoming lesson he pays for holds him"
 
     lesson.update_columns(starts_at: now - 2.days, ends_at: now - 2.days + 1.hour, status: "completed")
@@ -163,6 +180,17 @@ class ParentLinksTest < ActiveSupport::TestCase
     assert_equal [ lisa ], ParentLinks.parents(chloe)
     # He paid for the (now past) lesson, so Chloe still shows on his list, as a removed parent's does.
     assert_equal [ chloe ], Children.of(tom)
+  end
+
+  test "a weekly class holds a co-parent while it runs, not once it has ended" do
+    join
+    daniel = coach_profiles(:daniel)
+    series = GroupClassSeries.create!(coach_profile: daniel, sport: sports(:tennis), title: "Clinic", weekday: 3, start_minute: 480, duration_minutes: 60,
+                                      starts_on: Date.new(2026, 12, 16), location_name: "Kallang Tennis Centre", capacity: 4, min_students: 1)
+    GroupClassMember.create!(learner: chloe, payer: tom, group_class_series: series)
+    assert_not Children.removable?(tom, chloe, now: now)
+    series.update_columns(status: "ended")
+    assert Children.removable?(tom, chloe, now: now)
   end
 
   # P53 (waits for Joshua): a shut co-parent doesn't count, so a parent leaving by themselves can't
@@ -233,7 +261,7 @@ class ParentLinksTest < ActiveSupport::TestCase
     book = lambda do |user|
       Requests::Book.new(user, coach_profiles(:daniel), times: [ starts_at ], now: now, learner_id: chloe.id, location_name: "Kallang").call
     end
-    assert_no_difference("Lesson.count") { assert_equal "book_who", refusal { book.(tom) }.code }
+    assert_no_difference("Lesson.count") { assert_equal [ "not_parent", NO_LONGER ], refusal { book.(tom) }.then { [ _1.code, _1.message ] } }
     assert_difference("Lesson.count", 1) { book.(lisa) }
 
     page = Student::ChildrenPage.new(tom, now: now).children.sole
@@ -247,6 +275,25 @@ class ParentLinksTest < ActiveSupport::TestCase
     ParentLinks.remove(lisa, chloe, tom.id)
     assert_equal "not_parent", refusal { ParentLinks.remove(tom, chloe, users(:marcus).id) }.code
     assert_equal [ lisa, users(:marcus) ], ParentLinks.parents(chloe)
+  end
+
+  test "a parent added by a parent Lisa removed stays, and Lisa can remove them too" do
+    marcus = users(:marcus)
+    join
+    GuardianLink.create!(parent: marcus, learner: chloe, invited_by: tom)
+    other = Learner.create!(name: "Ella")
+    GuardianLink.create!(parent: marcus, learner: other, invited_by: tom)
+    assert_equal [ tom ], ParentLinks.removable_by(lisa, chloe)
+    assert_equal "parent_remove", refusal { ParentLinks.remove(lisa, chloe, marcus.id) }.code
+
+    ParentLinks.remove(lisa, chloe, tom.id)
+    assert_equal [ lisa, marcus ], ParentLinks.parents(chloe)
+    assert_equal [ marcus ], ParentLinks.removable_by(lisa, chloe)
+    assert_empty ParentLinks.removable_by(marcus, chloe)
+    assert_equal tom, GuardianLink.find_by!(parent: marcus, learner: other).invited_by, "another child's parents aren't Lisa's to remove"
+
+    ParentLinks.remove(lisa, chloe, marcus.id)
+    assert_equal [ lisa ], ParentLinks.parents(chloe)
   end
 
   test "a link a parent made is closed once they are no longer the child's parent" do

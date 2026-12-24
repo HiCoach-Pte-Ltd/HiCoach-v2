@@ -18,6 +18,7 @@ import '../../core/widgets/page_band.dart';
 import '../../core/widgets/price_advice.dart';
 import '../../core/widgets/radio_row.dart';
 import '../../core/widgets/refusal.dart';
+import '../../core/widgets/whole_text.dart';
 import '../settings/rates_screen.dart' show SettingsPage;
 import '../setup/setup_scaffold.dart' show SetupLoading;
 import 'package_controller.dart';
@@ -305,12 +306,12 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
   }
 
   Future<void> _delete(CoachPackage package) async {
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
+    final sure = await showHcDialog<bool>(
+      context,
+      (context) => AlertDialog(
         scrollable: true,
-        title: const HcDialogTitle('Delete this package?'),
-        content: Text(
+        title: const HcDialogWords('Delete this package?'),
+        content: HcDialogWords(
           'No one can buy ${package.title} again, and it stops renewing by '
           'itself. Students who already bought it keep their credit.',
         ),
@@ -364,9 +365,9 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
       line: package == null
           ? 'Hours of one sport for one price.'
           : 'A change is for students who buy from now on, and for packages '
-                'that renew by themselves. If the price goes up, those '
-                'students are asked first. Credit already bought stays as it '
-                'is.',
+                'that renew by themselves. If the price goes up or the credit '
+                'lasts shorter, those students are asked first. Credit '
+                'already bought stays as it is.',
       action: preview == null
           ? FilledButton(
               onPressed: _busy ? null : () => _check(package),
@@ -421,7 +422,7 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
           onChanged: (_) => _edited(),
         ),
         const SizedBox(height: HiCoachShape.space8),
-        Text(
+        HcWholeWords(
           'Counted from the day a student buys. 52 weeks is recommended.',
           style: HiCoachText.label.copyWith(color: c.grey),
         ),

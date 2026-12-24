@@ -67,6 +67,17 @@ class CoachStudentHolidaysApiTest < ActionDispatch::IntegrationTest
     assert_equal "confirmed", lessons(:chloe_dec_19).reload.status
   end
 
+  test "one that had started, removed again: gone, as one that hadn't" do
+    as_coach(:post, PATH, dates)
+    id = body.dig("holiday", "id")
+    travel_to(t("2026-12-21 09:00")) { delete "#{PATH}/#{id}", headers: auth(:daniel), as: :json }
+    assert_equal "The holiday has ended. 2 lessons are back on. Lisa has been told.", body["notice"]
+    travel_to(t("2026-12-21 09:01")) { delete "#{PATH}/#{id}", headers: auth(:daniel), as: :json }
+    assert_response :not_found
+    assert_equal "not_found", body.dig("error", "code")
+    assert_equal Date.new(2026, 12, 20), StudentHoliday.sole.ends_on
+  end
+
   test "changing the dates asks first, then changes them" do
     as_coach(:post, PATH, dates)
     id = body.dig("holiday", "id")

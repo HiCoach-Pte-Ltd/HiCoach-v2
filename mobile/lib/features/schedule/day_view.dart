@@ -21,6 +21,7 @@ import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/page_list.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/whole_text.dart';
+import '../../core/widgets/label_and_value.dart';
 import '../rain/rain.dart';
 import '../links/link_times.dart' show sgDateIso;
 import 'schedule_models.dart';
@@ -117,16 +118,19 @@ class DayView extends StatelessWidget {
           onPick: onPickDay,
         ),
         const SizedBox(height: HiCoachShape.space16),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.baseline,
-          textBaseline: TextBaseline.alphabetic,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Flexible(child: HcSectionLabel(title)),
-            if (count != null)
-              Text(count, style: HiCoachText.caption.copyWith(color: c.grey)),
-          ],
-        ),
+        if (count == null)
+          HcSectionLabel(title)
+        else
+          HcLabelAndValue(
+            oneStop: false,
+            gap: 0,
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            label: HcSectionLabel(title),
+            value: Text(
+              count,
+              style: HiCoachText.caption.copyWith(color: c.grey),
+            ),
+          ),
         const SizedBox(height: HiCoachShape.space8),
         if (holiday != null || busy.isNotEmpty) ...[
           HcList(
