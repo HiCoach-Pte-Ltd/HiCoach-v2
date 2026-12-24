@@ -95,6 +95,7 @@ the people to ask.
 | Mark whether a class was held | |
 | Record the refund for a bank's enquiry, or end the enquiry | Read disputes and their evidence |
 | Close HiCoach, and open it again | |
+| Read **Month**, HiCoach's own figures, and download them for the bookkeeper | |
 | Switch off another approver's account | |
 | Name another approver | Add or remove staff, write in a chat as HiCoach |
 | Make a copy of somebody's data | |

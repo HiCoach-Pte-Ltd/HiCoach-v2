@@ -46,6 +46,9 @@ class CardDispute < ApplicationRecord
 
   before_save { self.taken_at = (taken_at || Time.current if money_taken?) }
 
+  # Each time the bank took the money or gave it back, for the month's figures.
+  after_save { MoneyMove.keep(self) }
+
   # The same as over?, for queries.
   scope :over, -> { where(status: ENDED_STATUSES).or(where(status: "EXPIRED", stage: TAKEN_STAGES)).or(where("card_disputes.ended_as = card_disputes.stage || ' ' || card_disputes.status")) }
   scope :still_open, -> { where.not(id: over.select(:id)) }
@@ -55,6 +58,12 @@ class CardDispute < ApplicationRecord
       .where("COALESCE(lessons.coach_profile_id, group_classes.coach_profile_id, package_purchases.coach_profile_id, group_class_series.coach_profile_id) = ?", coach.id)
   }
   scope :needing_answer, -> { where(status: "REQUIRES_RESPONSE") }
+
+  def keep_money_lines(**)
+    MoneyMove.follow(self, "disputed", money_taken? ? amount_cents : 0)
+    MoneyMove.follow(self, "recorded", refunded_cents)
+    MoneyMove.follow(self, "disputed_credit", credit_cents) if package_purchase && !package_purchase.upfront?
+  end
 
   # Whether the student's bank has the money now, so it is off the coach's wallet.
   def money_taken?

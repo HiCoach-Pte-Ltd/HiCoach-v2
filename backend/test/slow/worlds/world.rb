@@ -160,6 +160,10 @@ module World
     @counts[[ "staff #{what}", e.is_a?(Payments::Unavailable) ? "unavailable" : e.message[0, 60] ]] += 1
     note("staff refused: #{what}: #{e.message}")
     nil
+  rescue ActiveRecord::ActiveRecordError => e
+    raise unless defined?(DbFault) && DbFault.mine?(e)
+
+    note("staff #{what}: the database failed") # They read an error page, and can press again.
   end
 
   def drain
