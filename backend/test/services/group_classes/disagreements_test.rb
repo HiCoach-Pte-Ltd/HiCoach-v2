@@ -1341,11 +1341,11 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
     end
   end
 
-  test "reported after the class with a dispute open at the bank, before or after she wrote: nothing goes back from here" do
-    with_payments do
+  test "reported after the class: nothing goes back from here once the bank has the money, and while it only asks the refund waits" do
+    with_payments do |airwallex|
       unreported
       before = wallet_cents
-      dispute(place.card_payments.find_by!(status: "charged"), 5000)
+      dispute(place.card_payments.find_by!(status: "charged"), 5000).update!(stage: "CHARGEBACK")
       write("student", time: at("12:30"))
       assert_equal [ "unchanged" ], choices.keys
       assert_match(/disputed/, refused { decide("refunded-60") })
@@ -1353,10 +1353,12 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
       assert_includes choices(place(:priya)).keys, "refunded-60"
       place(:priya).card_payments.find_by!(status: "charged").card_disputes
                    .create!(airwallex_id: "dst_2", stage: "RFI", status: "REQUIRES_RESPONSE", amount_cents: 5000, opened_at: at("14:00"))
-      assert_match(/disputed/, refused { decide("refunded-60", on: place(:priya)) })
-      assert_empty CardRefund.all
-      [ place, place(:priya) ].each { decide("unchanged", on: _1) }
-      assert_equal before, wallet_cents
+      decide("refunded-60", on: place(:priya))
+      decide("unchanged")
+      travel_to(at("16:00")) { CardRefundsJob.perform_now }
+      assert_equal [ [ 5000, true ] ], CardRefund.all.map { [ _1.amount_cents, _1.waits_for_bank? ] }
+      assert_empty airwallex.refunds
+      assert_equal before - 5000, wallet_cents
     end
   end
 
