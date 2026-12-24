@@ -78,7 +78,11 @@ module Identity
         was = { email: user.email, name: user.name_needed ? LessonLinks::Create::NEW_STUDENT : user.name, sample: Emails.sample?(user) }
         user.assign_attributes(email: email, password: password, google_uid: nil, apple_uid: nil, v1_google_uid: nil, v1_apple_uid: nil,
                                # The warning that an unused account closes went to the old address (Inactive).
-                               inactive_told_at: nil)
+                               inactive_told_at: nil,
+                               # The student stopped the reminder emails, not the parent.
+                               reminder_emails_stopped_at: nil)
+        # A "Forgot password?" code sent before is the student's, also when the address stays.
+        EmailCode.where(email: EmailCodes.normal(was[:email])).delete_all
         SecurityEvent.create!(user: user, kind: "password_changed", way: "parent", place: place)
         if (child = Learner.find_by(user: user))
           child.update!(user: nil)
@@ -95,7 +99,9 @@ module Identity
       notice
     rescue PasswordReset::Refused => e
       raise Requests::Refused.new(e.code, e.message)
-    rescue ActiveRecord::RecordNotUnique
+    rescue ActiveRecord::RecordNotUnique, ActiveRecord::RecordInvalid => e
+      raise if e.is_a?(ActiveRecord::RecordInvalid) && !user.errors.of_kind?(:email, :taken)
+
       # Somebody signed up with it in the same moment.
       raise Requests::Refused.new("email_taken", TAKEN)
     end

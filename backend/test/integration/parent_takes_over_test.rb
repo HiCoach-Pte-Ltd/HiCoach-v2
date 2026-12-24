@@ -79,7 +79,8 @@ class ParentTakesOverTest < ActionDispatch::IntegrationTest
 
   test "nothing of the child's opens the login from that moment" do
     childs = lisa.email
-    lisa.update_columns(google_uid: "g-lisa", apple_uid: "a-lisa", v1_google_uid: "g-old", v1_apple_uid: "a-old", inactive_told_at: 1.day.ago)
+    lisa.update_columns(google_uid: "g-lisa", apple_uid: "a-lisa", v1_google_uid: "g-old", v1_apple_uid: "a-old", inactive_told_at: 1.day.ago,
+                        reminder_emails_stopped_at: 1.day.ago)
     sign_in_on_the_web
     childs_phone = auth(:lisa)
     childs_browser = open_session
@@ -95,7 +96,7 @@ class ParentTakesOverTest < ActionDispatch::IntegrationTest
       post "/api/v1/sessions", params: { email: email, password: password }, as: :json
       assert_response :unauthorized
     end
-    assert_equal [ nil ] * 5, lisa.reload.slice(:google_uid, :apple_uid, :v1_google_uid, :v1_apple_uid, :inactive_told_at).values
+    assert_equal [ nil ] * 6, lisa.reload.slice(:google_uid, :apple_uid, :v1_google_uid, :v1_apple_uid, :inactive_told_at, :reminder_emails_stopped_at).values
     # Their Google account is somebody new's now, who has to be 18.
     assert_raises(Identity::SocialLogin::AdultNeeded) { Identity::SocialLogin.google({ uid: "g-lisa", email: childs, name: "Lisa" }) }
 
@@ -120,10 +121,25 @@ class ParentTakesOverTest < ActionDispatch::IntegrationTest
 
   test "a parent who made the login with the child's birthday keeps their own address" do
     sign_in_on_the_web
+    perform_enqueued_jobs { post "/api/v1/password_resets", params: { email: lisa.email }, as: :json }
+    forgotten = ActionMailer::Base.deliveries.last.text_part.body.to_s[/^\d{8}$/]
     code = code_to(lisa.email)
     perform_enqueued_jobs { answer(code) }
     assert_equal [ "May Moh", "lisa.moh@example.sg", false ], lisa.reload.slice(:name, :email, :parent_needed).values
-    assert_equal [ "Your code to take over your child's HiCoach account" ], mails_to("lisa.moh@example.sg")
+    assert_equal [ "Your code to set a new HiCoach password", "Your code to take over your child's HiCoach account" ], mails_to("lisa.moh@example.sg")
+    # A code the child asked for before opens nothing.
+    post "/api/v1/password_resets/finish", params: { email: lisa.email, code: forgotten, password: "childs-new-one" }, as: :json
+    assert_equal "invalid_code", response.parsed_body.dig("error", "code")
+  end
+
+  test "somebody who signs up with the parent's email in the same moment has it" do
+    phone = auth(:lisa)
+    code = code_to(phone: phone)
+    User.create!(email: MAY, name: "May", roles: [])
+    # The look for an account came just before.
+    Identity::Access.stub(:found, User.none) { answer_in_the_app(code, phone) }
+    assert_equal "email_taken", response.parsed_body.dig("error", "code")
+    assert lisa.reload.parent_needed
   end
 
   test "a login with only Google or Apple gets a password, and the parent's own Google account opens it" do

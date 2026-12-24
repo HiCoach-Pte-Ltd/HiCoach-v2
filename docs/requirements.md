@@ -1311,7 +1311,7 @@ The old app's students under 18 who have their own login (question Q16): the log
 - The login moves to the parent's own email (question Q87, waits for Joshua's answer). How it works is Recommended: Claude's choice, 25 Dec 2026:
   - The code comes first: "Email me a code", then the rest. It lasts 15 minutes and works once, like the one for a forgotten password. One login can ask for 10 a day, whatever addresses are typed.
   - From then on nothing of the child's opens the login: not their email, not "Forgot password?", not their Google or Apple account. The parent signs in with their email and the new password, or with their own Google account under that email.
-  - The email the login had is told once: "A parent took over your HiCoach account". The parent's address isn't in it. A Google Calendar under another address is disconnected.
+  - The email the login had is told once: "A parent took over your HiCoach account". The parent's address isn't in it. A Google Calendar under another address is disconnected. Reminder emails that the child had stopped go out again, to the parent.
   - An email that already has a HiCoach account is refused, and only after its code was typed, so nobody finds out who has an account. A parent who has their own account, or who takes over the logins of two children, uses another email or asks HiCoach. Two accounts aren't put together.
   - A parent who made the old login themselves with the child's birthday may type the email it has. They confirm it with a code too, and sign in with the new password.
   - No code goes to the address of an account that was closed or switched off, as for every email.
