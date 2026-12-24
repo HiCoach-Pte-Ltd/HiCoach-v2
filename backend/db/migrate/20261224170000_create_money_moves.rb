@@ -32,7 +32,7 @@ class CreateMoneyMoves < ActiveRecord::Migration[8.1]
       SELECT id, 'refunded', amount_cents, created_at, false FROM card_refunds WHERE status IN ('sent', 'done')
       UNION ALL
       SELECT p.id, 'taken', COALESCE(CASE WHEN p.status IN ('charged', 'credited') OR p.taken_early_at IS NOT NULL THEN p.charged_cents END, l.amount_cents),
-             COALESCE(p.taken_early_at, l.taken_at, CASE WHEN p.status IN ('charged', 'credited') THEN p.settled_at END, l.created_at), true
+             COALESCE(p.taken_early_at, l.taken_at, CASE WHEN p.status IN ('charged', 'credited') THEN p.settled_at END, l.created_at, p.created_at), true
       FROM card_payments p LEFT JOIN left_over_payments l ON l.card_payment_id = p.id
       WHERE p.status IN ('charged', 'credited') OR p.taken_early_at IS NOT NULL OR l.id IS NOT NULL
       UNION ALL

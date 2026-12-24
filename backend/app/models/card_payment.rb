@@ -38,7 +38,7 @@ class CardPayment < ApplicationRecord
   validate :for_one_thing
 
   # The day the card paid, for the month's figures.
-  after_save { MoneyMove.took(self, charged_cents, taken_early_at || settled_at) if charged_cents && (taken_early_at || %w[charged credited].include?(status)) }
+  after_save { MoneyMove.took(self, charged_cents, taken_early_at || settled_at || Time.current) if charged_cents && (taken_early_at || %w[charged credited].include?(status)) }
   # Credit for weather waits until the lesson's money is there (Credits::AfterPayment).
   after_save { Credits::AfterPayment.follow(lesson_id) if saved_change_to_status? && %w[held charged].include?(status) }
 
