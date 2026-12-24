@@ -85,7 +85,4 @@ class CardPayment < ApplicationRecord
 
   # What Airwallex took. Ask it only of a payment whose money was taken.
   def taken_cents = charged_cents || left_over_payment&.amount_cents || amount_cents
-
-  # What HiCoach sent back to the card after a disagreement. One that failed hasn't gone back: it is still to be sent again.
-  def refunded_cents = card_refunds.reject(&:failed?).sum(&:amount_cents)
 end
