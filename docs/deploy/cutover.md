@@ -398,7 +398,7 @@ and `live.md`, "The night", has each one to paste.
    person had in v1 and won't see in v2. Nothing in v2 tells that person. Each of these people should have been written to
    already ("Before the night"). More than you wrote to? `bash rehearsal.sh live import credit` lists them. `expired_in_v1`
    needs nothing: v1 had ended that credit too.
-   **Copy out the ids of the lessons staff settle by hand:** those under way at the move that say "nobody pays", those v1 never finished, and
+   **Copy out the ids of the lessons staff look at:** those under way at the move that say "no card", those v1 never finished, and
    those whose payment can't be told ("What the check's lines mean", below). They can wait until the morning.
    **Look at the note "lessons with no card that are cancelled with nobody asked" before "Go".** It gives how
    many would be cancelled at the first run of the jobs, how many more in the day after the import, and the
@@ -801,14 +801,16 @@ Five more notes, best read on the rehearsal's check, a week before the night:
 - **"card lessons to come with no price in v1":** each one moves as free: nobody is charged and the coach earns nothing. If one was
   meant to be paid, the coach and the student agree on it before the lesson: cancel it, which costs nothing, and book it again at the coach's price.
 
-**Three lists that staff settle by hand** (Joshua, 24 Dec 2026, M114 and M115). Each gives ids and prices, no names. A v2 lesson id
+**Three lists for staff** (Joshua, 24 Dec 2026, M114 and M115). Each gives ids and prices, no names. A v2 lesson id
 goes in the admin panel's address, `/admin/lessons/` and then the id. Copy the lists out of the check on the night, before "Go".
 
 - **"lessons under way at the move":** each one says who pays. "paid in the old app", "credit pays" and "the card that moved pays"
-  need nothing. **"nobody pays: settle it by hand"** means the student isn't charged and the coach earns nothing, unless the student
-  adds a card before the lesson ends. Agree with both how it is paid: v2 doesn't charge for it afterwards. With the move at night there may be none.
+  need nothing. **"no card: the student owes it after the lesson"** means HiCoach asks the student to pay once it is over. They can't book until
+  they have, and the coach is paid once the money is in. If they pay another way, mark it on **Unpaid** in the admin panel ("Paid to HiCoach" or "Paid the coach
+  directly"), or HiCoach asks them again. With the move at night there may be none.
 - **"left out for a person to settle, still_open_after_its_end":** gives v1's booking ids, because these lessons aren't in v2. One that ended between the old app's
-  last minute and the import is here. Look in v1's record whether it was charged, and settle it the same way.
+  last minute and the import is here, and so is a request the coach never answered. HiCoach charges nobody for these. Look in v1's record whether the lesson was
+  taught and charged. If it was taught and not charged, agree with both how it is paid.
 - **"moved lessons whose payment in v1 can't be told":** for example one the old app refunded. For 2 weeks after the lesson its coach can still
   give credit back for it in v2, also when the student already has the money back. The ids are the ones where that is still possible. Look each one up
   in v1's record and in Stripe. If the student already got the money, tell the coach not to give credit for it.

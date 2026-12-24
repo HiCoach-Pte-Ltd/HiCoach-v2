@@ -22,7 +22,7 @@ module Import
     # Under the bookings, the reasons of those left out. After the lines come notes that fail nothing: what the import left
     # for a person to settle by hand, the coaches with other hours on a date to come (ChangedHours), the credit it left
     # behind, what v1 had taken for lessons it left behind, credit below zero, WhatsApp numbers to ask about, coaches with
-    # two lessons at once, card lessons v1 had no price for, and the lessons whose money staff settle by hand: under way at
+    # two lessons at once, card lessons v1 had no price for, and the lessons whose money staff look at: under way at
     # the move, or with no telling whether v1 was paid (Joshua, 24 Dec 2026, M114 and M115), by id and price.
     #
     # The other lines of the go or no-go check (signing in, a test card, a test payout) are done by a
@@ -54,8 +54,8 @@ module Import
         SELECT id FROM bookings WHERE lesson_package_id IS NULL AND deleted_at IS NULL AND (is_refund OR wait_refund
           OR (status = 'cancelled' AND payment_type <> 'card' AND btrim(coalesce(refund_amount, '')) !~* '^no credits$|hour|minute'))
       SQL
-      # Lessons that v1 never finished.
-      STILL_OPEN = "SELECT id, round(coalesce(sub_total, 0) * 100)::bigint AS cents FROM bookings WHERE status IN ('upcoming', 'cancellation_pending') ORDER BY start_at, id".freeze
+      # Lessons that v1 never finished, and requests that the coach never answered.
+      STILL_OPEN = "SELECT id, round(coalesce(sub_total, 0) * 100)::bigint AS cents FROM bookings WHERE status IN ('waiting_for_confirmation', 'upcoming', 'cancellation_pending') ORDER BY start_at, id".freeze
       # Left out by the import for a person to settle (findings 9.19; plan, pieces 7 and 8).
       BY_HAND = %w[cancellation_pending_in_v1 hot_slot_open weather_request_open still_open_after_its_end credit_lesson_with_no_usable_wallet].freeze
 
@@ -298,13 +298,14 @@ module Import
         @lines << "    v2 lesson ids: #{lessons.map { "#{_1.id} (#{Copy.money(_1.price_cents)}, #{who_pays(_1)})" }.join(', ')}" if lessons.any?
       end
 
+      # What CardChargesJob will do once it is over. With no card it is recorded as owed (its missed_by_holds_check?).
       def who_pays(lesson)
         payment = Lessons::Payment.new(lesson, now: @now)
         if lesson.paid_in_old_app then "paid in the old app"
         elsif payment.nothing_to_pay? then "nothing to pay"
         elsif payment.card_cents.zero? then "credit pays"
         elsif Payments::PlaceHold.card_for(lesson.payer) then "the card that moved pays"
-        else "nobody pays: settle it by hand"
+        else "no card: the student owes it after the lesson"
         end
       end
 
