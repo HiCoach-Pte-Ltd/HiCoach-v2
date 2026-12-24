@@ -187,9 +187,15 @@ minutes the old web server runs on the new database, and no jobs run at all. The
   the admin panel yourself after every release.
 - **What you do.** If one thing fails and the rest works, send Claude the line and wait for a fix. If people can't open pages, book or pay, go
   back a version (`live.md`, "Going back to the version before"). The database stays as it is.
-- **The oldest version that may be started again** on a newer database is `b9dac1e22c` (pull request #1257, 24 Dec 2026), on the test site too. The
+- **The oldest version that may be started again** on a newer database is `d1dfa05ef3` (pull request #1148, 24 Dec 2026), on the test site too. The
   first live version is newer. So on the live site, never go back to before the first live release. An older one can't read what newer ones
   write, or brings back a fault that is repaired, and money can go wrong:
+  - before #1148, HiCoach opens again although staff closed it, and nobody is told: people can book and buy, and cards that staff had
+    stopped are held and charged;
+  - before #1546, money that the bank takes back comes off the coach, also what HiCoach still held of that payment;
+  - before #1818, one report about a class place that nobody reported during the class breaks staff's Disagreements page for everybody;
+  - before #937, one report about a class place breaks that page too, and the coach can withdraw the money it is about before staff decide;
+  - before #1134, money taken early for a class place is kept whole: S$80 for a class that cost S$50, and all of it for a place given up in time;
   - before #1257, an hour given back for a lesson, and taken while the student's bank had the money, never comes back when HiCoach wins the dispute;
   - before #1573, money that staff sent back at Airwallex, and said the coach pays, comes off the coach again when the bank takes the payment back;
   - before #1561, a refund for a credit lesson with a coach who has left, which never arrived, is owed by the student when the bank takes the package's payment back;
