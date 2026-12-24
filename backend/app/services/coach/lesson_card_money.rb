@@ -23,9 +23,16 @@ module Coach
     # What the student's bank has done with a charged payment since they disputed it (the latest dispute): the note's kind and
     # the amount it names; nil with no dispute, or none that matters any more. Of a lesson, or of a place in a class.
     def self.dispute_note(charged)
-      dispute = charged.card_disputes.max_by(&:opened_at)
+      disputes = charged.card_disputes.sort_by(&:opened_at)
+      return [ :dispute_won_refunded, disputes.sum(&:taken_cents) ] if disputes.any?(&:stays_off_though_won?)
+
+      # One the bank gave up that took nothing says nothing about what HiCoach refunded for an enquiry before it.
+      dispute = disputes.reverse.find { !_1.over? || _1.money_taken? || _1.refunded_cents.positive? || _1.coach_earnings.any? } || disputes.last
       returned = dispute&.coach_earnings&.select { _1.source == "chargeback_returned" }&.max_by(&:earned_at)
       note = if dispute.nil? then nil
+      # Refunded in Airwallex's web app: that doesn't come back, also when the bank's own dispute is won.
+      elsif dispute.refunded_by_hicoach? then dispute.taken_cents.zero? ? :dispute_refunded_no_more : :dispute_refunded
+      elsif dispute.refunded_cents.positive? then dispute.taken_cents.zero? ? :dispute_no_more : :dispute_lost
       elsif dispute.money_taken? && dispute.taken_cents.zero? then :dispute_no_more
       elsif dispute.money_taken? then dispute.over? ? :dispute_lost : :dispute_taken
       elsif returned then (:dispute_returned if charged.card_refunds.none? { _1.created_at > returned.earned_at })
@@ -61,23 +68,20 @@ module Coach
       return Money.new(state: :charged, cents: charged.charged_cents, note: note, note_cents: cents) if note
 
       # Taken before the lesson, where it was only to be held (Payments::TakenEarly), or more than was owed after it. What
-      # paid for nothing is named until staff have settled it.
-      if charged.card_refunds.none? && (charged.taken_early_at || charged.left_over_payment)
+      # paid for nothing is named until staff have settled it. A distance charge going back to the card is no money of the coach's.
+      if charged.earned_refunds.none? && (charged.taken_early_at || charged.left_over_payment)
         over = charged.left_over_payment
         note = if charged.held? then :taken_early
-        elsif Credits::Settle.gone_back?(@lesson)
-          if over.nil? then :taken_early_back
-          else over.settled? ? :taken_early_part_back_settled : :taken_early_part_back
-          end
-        elsif over && !over.settled? then charged.taken_early_at ? :taken_early_over : :taken_over
+        elsif Credits::Settle.gone_back?(@lesson) then part_back(over)
+        elsif over && !over.settled? && over.card_refund_id.nil? then charged.taken_early_at ? :taken_early_over : :taken_over
         end
         return Money.new(state: :charged, cents: charged.charged_cents, note: note, note_cents: over&.amount_cents)
       end
 
-      # A lesson has one refund, or two parts of it (CardRefund#list_again). One that failed hasn't gone back, though it is off
-      # the coach's wallet. What somebody at HiCoach had given back at Airwallex before the decision counts once nothing else is
-      # on its way.
-      refunds = charged.card_refunds.to_a
+      # A lesson has one refund of what was earned, or two parts of it (CardRefund#list_again). One that failed hasn't gone
+      # back, though it is off the coach's wallet. What somebody at HiCoach had given back at Airwallex before the decision
+      # counts once nothing else is on its way.
+      refunds = charged.earned_refunds
       cents = refunds.sum(&:amount_cents)
       note = if refunds.any?(&:settled_by_hand?) && refunds.none? { _1.failed? && !_1.settled_by_hand? } then :settled_by_hand
       elsif refunds.any?(&:back_by_hand?) then :not_back_by_hand
@@ -86,6 +90,14 @@ module Coach
       elsif (cents += @lesson.disagreement&.by_hand_cents.to_i).positive? then :went_back
       end
       Money.new(state: :charged, cents: charged.charged_cents, note: note, note_cents: cents)
+    end
+
+    # What is left over of money that came back as credit goes to the card, or staff settle it.
+    def part_back(left)
+      if left.nil? then :taken_early_back
+      elsif left.card_refund_id then :taken_early_rest_to_card
+      else left.settled? ? :taken_early_part_back_settled : :taken_early_part_back
+      end
     end
 
     def held = records.find(&:held?)

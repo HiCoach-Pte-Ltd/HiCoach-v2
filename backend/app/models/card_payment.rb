@@ -119,6 +119,9 @@ class CardPayment < ApplicationRecord
   # What was charged, less what nobody earned of it (LeftOverPayment).
   def earned_from_cents = charged_cents - (left_over_payment&.amount_cents || 0)
 
+  # What went back of what was earned: not what nobody earned of it (LeftOverPayment), which the coach never had.
+  def earned_refunds = card_refunds.none? ? [] : card_refunds.reject { _1.id == left_over_payment&.card_refund_id }
+
   # Whether this money, if Airwallex took it, has paid for nothing: it was only to be held, or was owed no more (Payments::Sync).
   # Its status doesn't say that it was taken; its LeftOverPayment does, unless HiCoach never heard.
   def paid_for_nothing? = status != "charged" && taken_early_at.nil?

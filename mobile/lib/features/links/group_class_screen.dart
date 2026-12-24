@@ -15,7 +15,7 @@ import '../../core/widgets/left_early.dart';
 import '../../core/widgets/link_line.dart';
 import '../../core/widgets/not_loaded.dart';
 import '../../core/widgets/page_band.dart';
-import '../lesson/lesson_details.dart' show StudentReportKind;
+import '../../core/widgets/whole_text.dart';
 import '../lesson/student_report.dart' show StudentReportWords;
 import '../places/open_in_maps.dart';
 import '../rain/rain.dart';
@@ -86,11 +86,11 @@ class _GroupClassScreenState extends ConsumerState<GroupClassScreen> {
         return 'Saved.';
       });
 
-  /// The answer to a student's report that the coach didn't show up.
+  /// The answer to a student's report: weather, or the coach not showing up.
   Future<void> _answerNoShow(ClassNoShow report, bool agree) =>
       _answer(report.id, agree, (it) async {
-        await it.answerNoShow(report.id, agree: agree);
-        return classNoShowSaid(agree: agree);
+        await it.answerNoShow(report, agree: agree);
+        return classNoShowSaid(report.kind, agree: agree);
       });
 
   Future<void> _answer(
@@ -295,14 +295,14 @@ class _Body extends StatelessWidget {
                 // In line with the rows above it.
                 style: TextButton.styleFrom(padding: EdgeInsets.zero),
                 icon: const Icon(Symbols.edit_rounded, size: 18),
-                label: const Text('Edit title and description'),
+                label: const HcWholeWords('Edit title and description'),
               ),
             if (details.changeTerms != null)
               TextButton.icon(
                 onPressed: () => showClassTermsSheet(context, details),
                 style: TextButton.styleFrom(padding: EdgeInsets.zero),
                 icon: const Icon(Symbols.edit_calendar_rounded, size: 18),
-                label: const Text('Change price or place'),
+                label: const HcWholeWords('Change price or place'),
               ),
           ],
         ),
@@ -322,28 +322,33 @@ class _Body extends StatelessWidget {
             ),
           ),
         // First of what is asked: it is about the class that is on now.
-        if (details.noShowReports.isNotEmpty)
-          LinkSection(
-            title: StudentReportKind.noShow.title,
-            children: [
-              for (final report in details.noShowReports) ...[
-                Text(
-                  report.line,
-                  style: HiCoachText.bodyText.copyWith(color: c.ink),
-                ),
-                if (report.answerByLine case final line?)
-                  ClassNoShowAnswer(
-                    answerByLine: line,
-                    who: report.learnerName,
-                    sending: sending,
-                    onItsWay: onItsWay?.place == report.id
-                        ? onItsWay?.yes
-                        : null,
-                    onAnswer: (agree) => onAnswerNoShow(report, agree),
+        for (final reports in [
+          [?details.studentWeather],
+          details.noShowReports,
+        ])
+          if (reports.isNotEmpty)
+            LinkSection(
+              title: reports.first.kind.title,
+              children: [
+                for (final report in reports) ...[
+                  Text(
+                    report.line,
+                    style: HiCoachText.bodyText.copyWith(color: c.ink),
                   ),
+                  if (report.answerByLine case final line?)
+                    ClassNoShowAnswer(
+                      kind: report.kind,
+                      answerByLine: line,
+                      who: report.learnerName,
+                      sending: sending,
+                      onItsWay: onItsWay?.place == report.id
+                          ? onItsWay?.yes
+                          : null,
+                      onAnswer: (agree) => onAnswerNoShow(report, agree),
+                    ),
+                ],
               ],
-            ],
-          ),
+            ),
         if (details.weatherLine case final line?) LinkNotice(text: line),
         if (details.canReportWeather)
           OutlinedButton(
@@ -481,7 +486,10 @@ class _Fact extends StatelessWidget {
           child: Icon(icon, size: 18, color: c.grey),
         ),
         Expanded(
-          child: Text(text, style: HiCoachText.bodyText.copyWith(color: c.ink)),
+          child: HcWholeWords(
+            text,
+            style: HiCoachText.bodyText.copyWith(color: c.ink),
+          ),
         ),
       ],
     );

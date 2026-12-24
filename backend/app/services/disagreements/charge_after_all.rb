@@ -111,9 +111,12 @@ module Disagreements
       @as_charged ||= begin
         uses = @lesson.credit_uses
         kept = (uses.reject(&:returned?) + Credits::Settle.still_booked(uses, now: @now)).map { [ _1.credit_batch, _1.minutes ] }
-        open = Credits.open_batches(payer_id: @lesson.payer_id, coach_profile_id: @lesson.coach_profile_id, sport_id: @lesson.sport_id, now: @now)
+        open = Credits.open_batches(payer_id: @lesson.payer_id, coach_profile_id: @lesson.coach_profile_id, sport_id: @lesson.sport_id, now: @now).to_a
         paid = Payments::TakenEarly.comes_back(@lesson, now: @now)
         wanted = paid ? Payments::TakenEarly.credit_beside(paid, @lesson, now: @now) : Credits::Settle.wanted_minutes(@lesson)
+        # Freed for this lesson once it is booked again (TakenEarly.take_back). Here only as it is read, never saved.
+        freed = Payments::TakenEarly.credit_instead(@lesson, now: @now)
+        open.each { _1.lesson_id = nil if _1 == freed }
         own, others = open.partition { paid && _1.package_purchase&.card_payment_id == paid.id }
         shares = kept + Credits::Settle.shares(@lesson, others, wanted - kept.sum(&:last))
         @its_payment = paid if shares.sum(&:last) >= wanted
