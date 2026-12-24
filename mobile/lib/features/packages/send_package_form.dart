@@ -205,10 +205,7 @@ class _SendPackageFormState extends ConsumerState<SendPackageForm> {
     } on ApiError catch (e) {
       if (e.status != 401) _failed(messenger, e.message);
     } on FormatException {
-      _failed(
-        messenger,
-        'The server sent something the app does not understand.',
-      );
+      _failed(messenger, unreadableAnswer);
     } finally {
       if (mounted) setState(() => _sending = false);
     }
