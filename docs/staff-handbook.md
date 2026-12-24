@@ -88,7 +88,8 @@ the people to ask.
 | Name another approver | Add or remove staff, write in a chat as HiCoach |
 | | Change App versions, Banners and Sports: read [the other pages](#18-the-other-pages) first |
 
-**Finding a person.** Coaches and Students each have a search by name, email or WhatsApp number. **Lessons**
+**Finding a person.** Coaches and Students each have a search by name, email or WhatsApp number. Students also finds a
+parent by their child's name. **Lessons**
 finds a lesson by either person. A child has no page: a parent on the phone who gives only the child's name is found with **Lessons**, and
 "paid by" on the lesson's page names the parent. A lesson's page shows every step with its time and who did it. Read it before
 you answer anybody.
