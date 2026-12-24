@@ -157,7 +157,7 @@ module Payments
       card = @user.payment_cards.active.first
       refuse("card_needed") unless card && @user.airwallex_customer_id
 
-      @lesson.card_payments.open.find_each { ReleaseHold.new(_1, now: @now, keep_held: true).call }
+      @lesson.card_payments.open.find_each { ReleaseHold.new(_1, now: @now, keep_held: true, set_aside: true).call }
       # One that couldn't be let go had its money taken (ReleaseHold), so there can be less to pay by now, or nothing.
       again = self.class.new(@lesson.reload, @user, now: @now)
       refuse("nothing_to_approve") unless again.reason

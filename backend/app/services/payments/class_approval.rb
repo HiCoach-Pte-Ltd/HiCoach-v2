@@ -74,8 +74,10 @@ module Payments
       return nil if @lesson.card_payments.exists?(status: %w[held charged])
 
       taken = LeftOverPayment.taken_for(@lesson)
-      return nil if taken && !taken.settled?
-      return :unpaid if @lesson.unpaid_charge && !@lesson.unpaid_charge.paid?
+      owed = @lesson.unpaid_charge && !@lesson.unpaid_charge.paid?
+      # Money the student disputes doesn't pay what is owed, so that can be paid meanwhile.
+      return nil if taken && !taken.settled? && !(owed && taken.card_payment.with_the_bank?)
+      return :unpaid if owed
       return nil if taken
       return nil unless ClassHold.due?(occasion, @now) && occasion.status == "open" && !@lesson.monthly
 
