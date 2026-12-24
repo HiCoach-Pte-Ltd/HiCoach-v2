@@ -8,6 +8,9 @@
 #   PENDING_DECISION, EXPIRED, WON, LOST, REVERSED (the bank dropped it).
 # - amount_cents: what is disputed, never more than was charged.
 # - respond_by: when Airwallex needs HiCoach's answer.
+# - taken_at: since when the bank has the money (money_taken?), as far as HiCoach was told. Empty when it hasn't.
+# - ended_by, ended_at, ended_note, ended_as: staff ended an enquiry Airwallex never says the end of, what they checked, and
+#   the stage and status it had then (Payments::Chargeback.end_enquiry!). When the bank goes on after all, it is open again.
 #
 # It is of a lesson's or class place's card payment, or of a package purchase (spec, "Chargebacks",
 # Joshua, 21 Dec 2026; Packages::Chargeback). While the bank has a package's money the dispute holds
@@ -24,6 +27,7 @@ class CardDispute < ApplicationRecord
   belongs_to :card_payment, optional: true
   belongs_to :package_purchase, optional: true
   belongs_to :class_month, optional: true
+  belongs_to :ended_by, class_name: "User", optional: true
   has_one :lesson, through: :card_payment
   has_many :coach_earnings, dependent: :nullify
 
@@ -31,8 +35,10 @@ class CardDispute < ApplicationRecord
   validates :amount_cents, numericality: { only_integer: true, greater_than: 0 }
   validate { errors.add(:base, "is of one payment") unless [ card_payment_id, package_purchase_id, class_month_id ].one?(&:present?) }
 
+  before_save { self.taken_at = (taken_at || Time.current if money_taken?) }
+
   # The same as over?, for queries.
-  scope :over, -> { where(status: ENDED_STATUSES).or(where(status: "EXPIRED", stage: TAKEN_STAGES)) }
+  scope :over, -> { where(status: ENDED_STATUSES).or(where(status: "EXPIRED", stage: TAKEN_STAGES)).or(where("card_disputes.ended_as = card_disputes.stage || ' ' || card_disputes.status")) }
   scope :still_open, -> { where.not(id: over.select(:id)) }
   # Those whose coach_profile is this coach.
   scope :of_coach, ->(coach) {
@@ -57,8 +63,14 @@ class CardDispute < ApplicationRecord
   def needs_answer? = status == "REQUIRES_RESPONSE"
 
   # An enquiry (RFI, PRE_CHARGEBACK) nobody answered in time isn't over: Airwallex says the bank will most probably go on
-  # and take the money.
-  def over? = ENDED_STATUSES.include?(status) || (status == "EXPIRED" && TAKEN_STAGES.include?(stage))
+  # and take the money. Staff can end one (ended_by_hand?).
+  def over? = ENDED_STATUSES.include?(status) || (status == "EXPIRED" && TAKEN_STAGES.include?(stage)) || ended_by_hand?
+
+  # Whether staff ended it and the bank has done nothing since.
+  def ended_by_hand? = ended_as == state
+
+  # The stage and status together, as ended_as keeps them.
+  def state = "#{stage} #{status}"
 
   # Still open, though Airwallex may never say how it ends: an enquiry that was answered, or that ran out of time.
   def may_never_end? = !over? && (status == "EXPIRED" || (stage == "RFI" && status == "CHALLENGED"))

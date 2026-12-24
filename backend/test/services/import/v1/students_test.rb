@@ -78,17 +78,19 @@ class Import::V1::StudentsTest < ActiveSupport::TestCase
     assert_equal({ "deleted_in_v1" => 1, "login_not_moved" => 2 }, report.tables["students"].skipped)
     assert_equal({ "learner_already_in_v2" => 1, "same_login_as_another_student_row" => 1 }, report.tables["students"].joined)
     assert_equal 1, report.tables["students"].notes["under_18_with_own_login"]
+    assert_equal 1, report.tables["students"].notes["a_parent_is_asked_for"]
+    assert_equal [ true, false ], [ moved(:tom), moved(:lisa) ].map(&:parent_needed)
   end
 
   test "a coach's Students list has everyone they met through a booking, a wallet or a weekly lesson, from the Singapore day they first met" do
     import
 
     # Lisa first booked at 1am on 2 Jul in Singapore; Chloe's weekly lesson (5 Sep) came before her booking (1 Oct).
-    # Alex (switched off) and Tom first booked Daniel in 2027 (test/support/v1/upcoming.rb): their first booking dates them.
+    # Alex (switched off) and Tom (no name) first booked Daniel in 2027 (test/support/v1/upcoming.rb): their first booking dates them.
     assert_equal [ [ "Alex Tan", Date.new(2027, 3, 1) ], [ "Chloe Moh", Date.new(2025, 9, 5) ], [ "Lisa Moh", Date.new(2025, 7, 2) ],
-                   [ "Priya Lim", Date.new(2025, 10, 2) ], [ "tom", Date.new(2027, 3, 2) ] ],
+                   [ "New student", Date.new(2027, 3, 2) ], [ "Priya Lim", Date.new(2025, 10, 2) ] ],
                  students_of(:daniel)
-    assert_equal [ [ "tom", Date.new(2025, 8, 10) ] ], students_of(:maya)
+    assert_equal [ [ "New student", Date.new(2025, 8, 10) ] ], students_of(:maya)
     assert moved(:daniel).coach_profile.coach_students.all? { _1.payer == _1.learner.user && !_1.invited_by_coach }
   end
 

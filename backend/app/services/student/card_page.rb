@@ -129,21 +129,24 @@ module Student
       { title: "Your card has expired", line: "Add a new one, or #{risk}.", button: "Change your card" } if risk
     end
 
-    # The same for someone moved from the old app who has no card here and a lesson booked that is cancelled without
-    # one: the soonest, and by when (Payments::CardGrace). Their pages said "Booked" and nothing else until the lesson was
-    # gone. Recommended: Claude's choice, 24 Dec 2026.
+    # The same for someone moved from the old app who has no card here, or one that was declined, and a lesson booked that
+    # is cancelled without one: the soonest, and by when (Payments::CardGrace). Their pages said "Booked" and nothing else
+    # until the lesson was gone. Recommended: Claude's choice, 24 Dec 2026.
     # shortcut: reads their booked lessons one by one until two need a card; a login has a few weeks of them.
     def self.missing_on_home(user, now:)
-      return unless Payments.on? && Payments::CardGrace.no_card?(user)
+      return unless Payments.on? && (Payments::CardGrace.no_card?(user) || CardPayment.exists?(payer: user, status: "failed"))
 
       first, later = Lesson.where(payer: user, status: "confirmed").where("starts_at > ?", now).order(:starts_at)
                            .includes(:payer, :learner, coach_profile: :user).lazy
                            .select { Payments::CardGrace.needs_card_by(_1, now) }.first(2)
       return unless first
 
+      declined = Payments::CardGrace.declined?(first)
       line = "#{Emails.whose(first.learner, user).upcase_first} lesson with #{Copy.first_name(first.coach_profile.user.name)} on " \
-             "#{Copy.day_time(first.starts_at)} is cancelled if there is no card by #{Copy.day_time(Payments::CardGrace.needs_card_by(first, now))}."
-      { title: "Add your card", line: [ line, ("Later lessons need it too." if later) ].compact.join(" "), button: "Add a card" }
+             "#{Copy.day_time(first.starts_at)} is cancelled if there is no #{"working " if declined}card by " \
+             "#{Copy.day_time(Payments::CardGrace.needs_card_by(first, now))}."
+      { title: declined ? "Your card was declined" : "Add your card", line: [ line, ("Later lessons need it too." if later) ].compact.join(" "),
+        button: declined ? "Change your card" : "Add a card" }
     end
 
     # The login's saved card, expired or not; nil with none.
@@ -270,18 +273,9 @@ module Student
 
     private
 
-    # Lessons they pay for by card, and places in classes, still to come and with no hold yet.
-    def lessons_to_hold?
-      Lesson.where(payer: @user, status: "confirmed").where("starts_at > ?", @now)
-            .where.not(id: CardPayment.for_lessons.where(status: "held").select(:lesson_id))
-            .any? { Lessons::Payment.new(_1, now: @now).card_cents.positive? }
-    end
-
-    def class_places_to_hold?
-      GroupClassPlace.confirmed.where(payer: @user, monthly: false).joins(:group_class)
-                     .where(group_classes: { status: "open" }).where("group_classes.starts_at > ?", @now)
-                     .where.not(id: CardPayment.for_classes.where(status: "held").select(:group_class_place_id)).exists?
-    end
+    # Booked, still to come and with no hold yet.
+    def lessons_to_hold? = Payments::CardStopped.lessons_to_hold(@user, @now).any?
+    def class_places_to_hold? = Payments::CardStopped.places_to_hold(@user, @now).exists?
 
     def package_line(charge)
       coach = Copy.first_name(charge.coach_profile.user.name)

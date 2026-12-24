@@ -55,7 +55,8 @@ module Coach
       end
     end
 
-    # Classes a student was in when they ended or were cancelled. The weeks of a weekly class nobody joined, and a class
+    # Classes a student was in when they ended or were cancelled, and those that ended with nobody left in them when one who
+    # cancelled late pays for the place. The weeks of a weekly class nobody joined, and a class
     # the coach took back before anyone did, are left out. A student who cancels a class they started gives up their
     # place with it.
     def classes
@@ -63,7 +64,7 @@ module Coach
       joined = all.where(id: GroupClassPlace.confirmed.select(:group_class_id))
       case @list
       when "upcoming" then all.where("FALSE")
-      when "completed" then joined.where(status: "open").where("ends_at <= ?", @now)
+      when "completed" then all.where(id: GroupClassPlace.paid_for.select(:group_class_id), status: "open").where("ends_at <= ?", @now)
       else joined.or(all.where(cancelled_reason: "starter")).where(status: "cancelled")
       end
     end

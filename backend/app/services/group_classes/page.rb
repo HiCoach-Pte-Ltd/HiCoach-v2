@@ -103,12 +103,20 @@ module GroupClasses
         joined: [ told_line_once_joined(told), joined_line, guest_line, away_line ].compact.join(" "),
         waiting: waiting_line,
         full: full_intro,
-        started: [ "It's too late to join this one.", ("Ask #{coach_first_name} if another class is coming up." unless @user&.id == @coach.user_id) ].compact.join(" "),
+        started: started_intro,
         taken: "Someone booked this time with #{coach_first_name} before anyone joined the class. Ask " \
                "#{coach_first_name} for a new class, or pick a time on their booking page.",
         cancelled: cancelled_intro
       }[state]
     end
+
+    # Not for someone who had a place and cancelled it late: what became of that is said instead (late_lines).
+    def started_intro
+      return if late_lines.any?
+
+      [ "It's too late to join this one.", ("Ask #{coach_first_name} if another class is coming up." unless @user&.id == @coach.user_id) ].compact.join(" ")
+    end
+    private :started_intro
 
     # This account had a place in it, and it is over: it has ended, or the coach never came (missed?).
     def attended? = state == :joined && (@group_class.ends_at <= @now || missed?)
@@ -123,13 +131,14 @@ module GroupClasses
     def missed? = state == :joined && my_places.any? && my_places.all?(&:missed_by_coach?)
 
     # What each of its places cost, as History says it: "S$50 charged to your card.", or for a child
-    # "Mira: S$50 charged to your card." Then why the price is for more students than were in it.
+    # "Mira: S$50 charged to your card." Then why the price is for more students than were in it. Not a place the
+    # account still owes for: the box under it says how much (places_owed).
     def paid_line
-      lines = my_places.reject(&:missed_by_coach?).filter_map do |place|
+      lines = my_places.reject { _1.missed_by_coach? || owes_for?(_1) }.filter_map do |place|
         paid = Student::PaymentLine.new(place, @user).call
         "#{"#{Copy.first_name(place.learner.name)}: " unless own?(place)}#{paid}." if paid
       end
-      [ *lines, *counted_line ].join(" ") if lines.any?
+      [ *lines, *counted_line ].join(" ").presence if lines.any? || my_places.any? { owes_for?(_1) }
     end
 
     # One of this account's learners in the class, and what cancelling their place asks.
@@ -198,19 +207,29 @@ module GroupClasses
 
     # What this account pays for places cancelled late: "You cancelled after free cancellation ended,
     # so you pay S$50 for your place. If the class still fills up, you pay nothing." ("Lisa pays ..."
-    # when the other parent pays.)
+    # when the other parent pays.) Once the class is charged, what happened to the payment, as for someone who came:
+    # "You cancelled after free cancellation ended. S$50 charged to your card."
     def late_lines
-      return [] unless @user && @group_class.status == "open"
+      @late_lines ||= late_places.map do |place|
+        own = own?(place)
+        line = "#{own ? 'You' : Copy.first_name(place.learner.name)} cancelled#{" #{Copy.past_day(@group_class.starts_at, @now)}" if @series} after free cancellation ended"
+        paid = Student::PaymentLine.new(place, @user).call if @group_class.settled_at
+        next [ "#{line}.", ("#{paid}." unless owes_for?(place)) ].compact.join(" ") if paid
 
-      late = @group_class.places.late.where(id: Family.places(@user).select(:id)).includes(:learner, :payer, :group_class)
-      late.sort_by { _1.learner.name }.map do |place|
-        own = place.learner.user_id == @user.id
         pays = place.payer_id == @user.id ? "you pay" : "#{Copy.first_name(place.payer.name)} pays"
-        line = "#{own ? 'You' : Copy.first_name(place.learner.name)} cancelled#{" #{Copy.past_day(@group_class.starts_at, @now)}" if @series} after free " \
-               "cancellation ended, so #{pays} #{Copy.money(Price.place_cents(place))} for #{own ? 'your' : 'the'} place."
+        line = "#{line}, so #{pays} #{Copy.money(Price.place_cents(place))} for #{own ? 'your' : 'the'} place."
         @group_class.to_come?(@now) ? "#{line} If the class still fills up, #{pays} nothing." : line
       end
     end
+
+    # This account's places in an open class that were cancelled late, by name.
+    def late_places
+      return [] unless @user && @group_class.status == "open"
+
+      @late_places ||= @group_class.places.late.where(id: Family.places(@user).select(:id))
+                                   .includes(:learner, *Student::PaymentLine::PLACE_RECORDS, group_class: { coach_profile: :user }).sort_by { _1.learner.name }
+    end
+    private :late_places
 
     # What weather stopping the class partway means for this account's places, or nil. Not for one the coach didn't
     # show up for: nothing is paid for it.
@@ -246,9 +265,10 @@ module GroupClasses
     # A place this account got from the waiting list late, which can still be given up free.
     def given_lines
       closes_at = @group_class.cancellation_window_closes_at
-      my_places.select { _1.free_until && _1.free_until >= @now && @now > closes_at }.map do |place|
+      my_places.select { (_1.waits_for_notice? || (_1.free_until && _1.free_until >= @now)) && @now > closes_at }.map do |place|
+        till = place.waits_for_notice? ? "for an hour after our message about it reaches you" : "until #{Copy.day_time(place.free_until)}"
         "#{own?(place) ? 'Your' : "#{Copy.first_name(place.learner.name)}'s"} place came from the waiting list, so you can " \
-          "cancel it for free until #{Copy.day_time(place.free_until)}."
+          "cancel it for free #{till}."
       end
     end
 
@@ -356,6 +376,9 @@ module GroupClasses
       end
     end
 
+    # A change of this weekly class's price or place that is still to come, for whoever joins or comes already, or nil.
+    def change_line = @group_class.group_class_series&.then { @group_class.change_line(_1.coming_weeks(@now)) }
+
     # The price by class size in one sentence, for the booking page's list: "Each student pays S$90
     # with 2 in the class, S$75 with 3 or S$82.50 with 4.", or with many sizes "Each student pays
     # S$40 to S$90, by how many are in the class.".
@@ -450,7 +473,7 @@ module GroupClasses
     def payment_line
       return "Payment comes in a later update: on this test site you join without paying." unless Payments.on?
 
-      most = Copy.money(Price.most_cents(@group_class))
+      most = Copy.money(Price.most_for(@group_class, nil))
       due = Payments::ClassHold.due?(@group_class, @now)
       # Not for someone added back for this week only (weekly_line).
       later = " For each week after this one, we hold it 6 days before the class." if due && @series && members_away.empty?
@@ -539,17 +562,18 @@ module GroupClasses
                      .includes(:learner, :group_class).sort_by { _1.group_class.starts_at }
     end
 
-    # Paid on "Your card", as a lesson is, by the one who pays for the place.
+    # Paid on "Your card", as a lesson is, by the one who pays for the place, whether they came or cancelled it late.
     def places_owed
-      my_places.filter_map do |place|
+      [ *my_places, *late_places ].select { owes_for?(_1) }.map do |place|
         charge = place.unpaid_charge
-        next if charge.nil? || charge.paid? || place.payer_id != @user.id
-
-        whose = place.learner.user_id == @user.id ? "Your" : "#{Copy.first_name(place.learner.name)}'s"
         Waiting.new(path: "/#{Student::CardPage::WEB_PATH}", button: Student::CardPage::OWED_BUTTON,
-                    line: "#{whose} place isn't paid yet: #{charge.why}. Pay it on Your card.")
+                    line: "#{Copy.money(charge.amount_cents)} for #{own?(place) ? 'your' : "#{Copy.first_name(place.learner.name)}'s"} place " \
+                          "isn't paid yet: #{charge.why}. Pay it on Your card.")
       end
     end
+
+    def owes_for?(place) = Payments.on? && place.payer_id == @user.id && !place.unpaid_charge.nil? && !place.unpaid_charge.paid?
+    private :owes_for?
 
     def places_to_approve
       my_places.filter_map do |place|
@@ -985,7 +1009,7 @@ module GroupClasses
     def cancelled_title
       case @group_class.cancelled_reason
       when "too_few" then "This class isn't going ahead"
-      when "starter", SwitchedOff::REASON then "This class is cancelled"
+      when "starter", "starter_card", SwitchedOff::REASON then "This class is cancelled"
       else "#{coach_first_name} cancelled this class"
       end
     end
@@ -1014,12 +1038,22 @@ module GroupClasses
       when "too_few"
         "#{too_few_intro}, so it was cancelled. Nobody is charged. #{ask}"
       when "holiday" then "#{coach_first_name} #{coach_away_still? ? 'is away then' : 'had planned to be away'}. Nobody is charged. #{ask}"
+      when "starter_card" then "#{starter_card_intro} Nobody is charged."
       when "weather" then "It was cancelled for the weather. Nobody is charged. #{ask}"
       when SwitchedOff::REASON then "#{month_back_line}Nobody is charged."
       else
         why = "#{coach_first_name}'s reason: #{@group_class.cancelled_why}. " if @group_class.cancelled_why
         "#{why}Nobody is charged. #{ask}"
       end
+    end
+
+    # The others read only that the one who started it lost their place, not why: a card is nobody else's business.
+    def starter_card_intro
+      name = Copy.first_name(@group_class.started_by.name)
+      mine = @user && Family.places(@user).exists?(group_class: @group_class, learner_id: @group_class.started_by_id)
+      return "#{name}, who started the class, lost their place in it." unless mine
+
+      "The payment couldn't be held, and #{@group_class.started_by.user_id == @user.id ? 'you' : name} started the class, so it's cancelled for everyone."
     end
 
     # A class stays cancelled when the coach removes the holiday that cancelled it, or moves its dates.
