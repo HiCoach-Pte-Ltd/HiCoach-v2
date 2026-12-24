@@ -543,7 +543,7 @@ void main() {
         ],
         'heading': 'Send a lesson or book it as confirmed',
         'price_note':
-            'If you send it, Lisa sees the price before confirming. If you '
+            'If you send it, Lisa sees the price before accepting. If you '
             "book it as confirmed, it is paid with 1 h of Lisa's tennis "
             'credit.',
       };
@@ -594,7 +594,7 @@ void main() {
         expect(find.text('Send a lesson link'), findsNothing);
         expect(find.text(offerJson['price_note']! as String), findsOneWidget);
         expect(
-          find.text('Lisa sees the price before confirming.'),
+          find.text('Lisa sees the price before accepting.'),
           findsNothing,
         );
 
@@ -653,7 +653,7 @@ void main() {
         // Not offered: the form speaks of the lesson link only.
         expect(find.text('Send a lesson link'), findsOneWidget);
         expect(
-          find.text('Lisa sees the price before confirming.'),
+          find.text('Lisa sees the price before accepting.'),
           findsOneWidget,
         );
 
@@ -665,7 +665,7 @@ void main() {
         t,
       ) async {
         const note =
-            "Lisa sees the price before confirming. It is paid with 1 h of "
+            "Lisa sees the price before accepting. It is paid with 1 h of "
             "Lisa's tennis credit.";
         await open(
           t,
@@ -681,7 +681,7 @@ void main() {
         await tapText(t, 'Lisa Moh');
         expect(find.text(note), findsOneWidget);
         expect(
-          find.text('Lisa sees the price before confirming.'),
+          find.text('Lisa sees the price before accepting.'),
           findsNothing,
         );
         expect(find.text('Book as confirmed'), findsNothing);
@@ -731,7 +731,7 @@ void main() {
           ],
           'heading': 'Send a lesson or book it as confirmed',
           'price_note':
-              'If you send it, Lisa sees the price before confirming. If you '
+              'If you send it, Lisa sees the price before accepting. If you '
               'book it as confirmed, the lessons are paid with Lisa\'s tennis '
               "credit, 5 h now, then by Lisa's saved card.",
         };

@@ -108,7 +108,7 @@ module Lessons
         line: "Has #{name} already agreed to this lesson? Book it as confirmed and #{name} doesn't need to accept. It is paid with #{paid}.",
         question: "Book this lesson as confirmed?",
         heading: "Send a lesson or book it as confirmed",
-        price_note: "If you send it, #{name} sees the price before confirming. If you book it as confirmed, it is paid with #{paid}.",
+        price_note: "If you send it, #{name} sees the price before accepting. If you book it as confirmed, it is paid with #{paid}.",
         lines: [ "Only do this if #{name} has agreed to it. #{name} isn't asked to accept.",
                  "It is paid with #{paid}. No card is charged for the lesson.",
                  "#{name} is told now and can cancel free for #{FREE_FOR.in_hours.to_i} hours. After that, your usual cancellation rules apply." ] }
@@ -123,7 +123,7 @@ module Lessons
               "The lessons are paid with #{paid}, then by #{name}'s saved card.",
         question: "Book this weekly lesson as confirmed?",
         heading: "Send a lesson or book it as confirmed",
-        price_note: "If you send it, #{name} sees the price before confirming. If you book it as confirmed, the lessons are paid " \
+        price_note: "If you send it, #{name} sees the price before accepting. If you book it as confirmed, the lessons are paid " \
                     "with #{paid}, then by #{name}'s saved card.",
         lines: [ "Only do this if #{name} has agreed to it. #{name} isn't asked to accept.",
                  "The lessons are paid with #{paid}. No card is charged while the credit lasts.",
@@ -149,7 +149,7 @@ module Lessons
         end
         "It is paid with #{Copy.duration(minutes)} of #{credit}#{by_card}."
       end
-      "#{name} sees the price before confirming. #{paid}"
+      "#{name} sees the price before accepting. #{paid}"
     end
     private_class_method :asking, :words, :weekly_words, :sent_note
 

@@ -871,6 +871,7 @@ void main() {
       await openLisa(t, app);
       await t.tap(find.byKey(const ValueKey('chat-add')));
       await t.pumpAndSettle();
+      expect(find.text('Lisa accepts it from the chat'), findsOneWidget);
       await t.tap(find.byKey(const ValueKey('add-lesson')));
       await t.pumpAndSettle();
 

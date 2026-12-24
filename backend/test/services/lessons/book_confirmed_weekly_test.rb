@@ -656,7 +656,7 @@ module Lessons
                            "The lessons are paid with Lisa's tennis credit, 5 h now, then by Lisa's saved card.",
                      question: "Book this weekly lesson as confirmed?",
                      heading: "Send a lesson or book it as confirmed",
-                     price_note: "If you send it, Lisa sees the price before confirming. If you book it as confirmed, the lessons are paid " \
+                     price_note: "If you send it, Lisa sees the price before accepting. If you book it as confirmed, the lessons are paid " \
                                  "with Lisa's tennis credit, 5 h now, then by Lisa's saved card.",
                      lines: [ "Only do this if Lisa has agreed to it. Lisa isn't asked to accept.",
                               "The lessons are paid with Lisa's tennis credit, 5 h now. No card is charged while the credit lasts.",
@@ -667,7 +667,7 @@ module Lessons
 
       CreditBatch.update_all(minutes: 30)
       assert_equal({ allowed: false, line: "Lisa has 30 min of tennis credit left, which doesn't cover the first lesson. Send it as a lesson link.",
-                     price_note: "Lisa sees the price before confirming. The lessons are paid with Lisa's tennis credit, 30 min now, " \
+                     price_note: "Lisa sees the price before accepting. The lessons are paid with Lisa's tennis credit, 30 min now, " \
                                  "then by Lisa's saved card." }, offer)
     end
   end

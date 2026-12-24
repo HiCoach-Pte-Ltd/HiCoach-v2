@@ -1152,9 +1152,9 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
         if (check.pickStart) PickTripsStart(onClosed: _runCheck),
         Text(
           _chosen == null
-              ? 'The student sees the price before they confirm.'
+              ? 'The student sees the price before they accept.'
               : check.confirm?.priceNote ??
-                    '$_who sees the price before confirming.',
+                    '$_who sees the price before accepting.',
           style: HiCoachText.caption.copyWith(color: c.grey),
         ),
         if (check.refusal != null)
