@@ -188,7 +188,8 @@ class AdminLeftOverDisputesTest < ActionDispatch::IntegrationTest
     @bank.intent_becomes(payment.intent_id, "SUCCEEDED")
     sign_in_approver
     says = "The bank is still deciding about this S$80. Settle it once the dispute is over."
-    %w[REQUIRES_RESPONSE CHALLENGED EXPIRED].each do |status|
+    dated = "The bank is still deciding about this S$80. Settle it once the dispute is over, or from 11 Apr 2027 if Airwallex hasn't said by then how it ended."
+    { "REQUIRES_RESPONSE" => says, "CHALLENGED" => dated, "EXPIRED" => dated }.each do |status, says|
       disputed(payment, stage: "RFI", status: status)
       Payments::Sync.new(payment, now: Time.current).call
       get admin_unpaid_lessons_path
@@ -206,6 +207,25 @@ class AdminLeftOverDisputesTest < ActionDispatch::IntegrationTest
     @bank.dispute_becomes("dst_2", intent_id: payment.intent_id, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 8000)
     Payments::Chargeback.new("dst_2", now: Time.current).call
     assert_equal({ "lesson_charge" => 7612, "chargeback" => -8000 }, CoachEarning.where(lesson: lesson).pluck(:source, :amount_cents).to_h)
+  end
+
+  test "an enquiry that never ends stops Settled for 120 days, and a dispute that will end stops it for as long as it lasts" do
+    payment = taken_place.card_payments.sole
+    settle = lambda do |at|
+      travel_to t(at)
+      sign_in_approver
+      get admin_unpaid_lessons_path
+      button = css_select("form[action='#{settle_admin_left_over_payment_path(left)}']").any?
+      post settle_admin_left_over_payment_path(left)
+      [ button, left.settled? ]
+    end
+    disputed(payment, stage: "RFI", status: "CHALLENGED")
+    assert_equal [ false, false ], settle.("2027-04-10 23:59")
+    disputed(payment)
+    assert_equal [ false, false ], settle.("2027-04-11 00:00")
+    assert_equal "The bank is still deciding about this S$80. Settle it once the dispute is over.", flash[:alert]
+    disputed(payment, stage: "RFI", status: "CHALLENGED")
+    assert_equal [ true, true ], settle.("2027-04-11 00:00")
   end
 
   # She has S$50 to pay for the class, and the bank is deciding about the S$80 taken for it.

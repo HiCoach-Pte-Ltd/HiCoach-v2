@@ -16,6 +16,9 @@ class LeftOverPayment < ApplicationRecord
   IN_TWO = "the lesson was changed while the student was paying, and its two payments come to more than it costs".freeze
   OWED_LESS = "less was owed for the lesson than was taken: it was changed or called off, or credit paid part of it, while the student was paying".freeze
 
+  # From when the money came on staff's list: card schemes give a cardholder about this long to dispute a payment.
+  NO_END_AFTER = 120.days
+
   # Those that are a distance charge.
   DISTANCES = [ DISTANCE, OTHER_PLACE ].freeze
 
@@ -45,10 +48,16 @@ class LeftOverPayment < ApplicationRecord
   def settled? = settled_at.present?
 
   # Why staff can't mark it settled now, as they read it; nil when they can. While the student's bank is deciding, the money
-  # can still pay what is owed (Payments::Sync), and what was settled is taken for money that nobody earned.
+  # can still pay what is owed (Payments::Sync), and what was settled is taken for money that nobody earned. An enquiry
+  # Airwallex may never end stops it for NO_END_AFTER only.
   def why_not_settle
-    return unless card_payment.card_disputes.any? { !_1.over? }
+    open = card_payment.card_disputes.reject(&:over?)
+    return if open.empty?
 
-    "The bank is still deciding about this #{Copy.money(amount_cents)}. Settle it once the dispute is over."
+    says = "The bank is still deciding about this #{Copy.money(amount_cents)}. Settle it once the dispute is over"
+    return "#{says}." unless open.all?(&:may_never_end?)
+
+    from = (created_at + NO_END_AFTER).in_time_zone.to_date
+    "#{says}, or from #{Copy.day_year(from)} if Airwallex hasn't said by then how it ended." if Date.current < from
   end
 end
