@@ -1,0 +1,17 @@
+<% words = Identity::SignOutEverywhere %>
+<% content_for :title, "#{words::LABEL} · HiCoach" %>
+<% content_for :main_class, "web-main-detail" %>
+
+<%= render "web/shared/head", back_path: student_account_page_path, back_label: "Account", title: words::LABEL, sheet: false %>
+
+<div class="web-detail">
+  <div class="web-lines">
+    <% words::LINES.each do |line| %>
+      <p><%= line %></p>
+    <% end %>
+  </div>
+  <%= form_with url: Web::SignOutsController::PATH, method: :post do %>
+    <button type="submit" class="web-button web-button-danger"><%= words::LABEL %></button>
+  <% end %>
+  <a class="web-keep" href="<%= student_account_page_path %>"><%= words::KEEP %></a>
+</div>

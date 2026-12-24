@@ -36,6 +36,7 @@ module Coach
       "What you earned in the old app, before #{moved_on.strftime('%-d %B %Y')}, isn't included." if moved_on&.year == @year
     end
 
+    def notes = [ NOTE, old_app_note ].compact
     def coach_name = @coach.user.name
     def coach_page = WebAddress.shown(@coach.booking_page_url)
     def from = Date.new(@year, 1, 1)

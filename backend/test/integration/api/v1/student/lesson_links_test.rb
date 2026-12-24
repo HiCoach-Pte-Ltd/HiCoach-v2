@@ -98,6 +98,8 @@ class StudentLessonLinksApiTest < ActionDispatch::IntegrationTest
   test "someone the link isn't for sees it as another account's and can't decline it" do
     get path, headers: auth(:marcus)
     assert_equal [ "other_account", nil ], response.parsed_body.values_at("state", "decline")
+    assert_equal %w[When Length Price], response.parsed_body["rows"].map { _1["label"] } - [ "Court" ]
+    assert_not_includes response.body, "Chloe"
     post path("decline"), headers: auth(:marcus)
     assert_response :conflict
     assert_equal "link_other_account", response.parsed_body.dig("error", "code")

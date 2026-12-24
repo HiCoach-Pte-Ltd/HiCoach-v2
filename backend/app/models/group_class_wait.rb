@@ -13,11 +13,13 @@
 # - left: they left the list.
 # - missed: a place opened and their payment couldn't be taken care of, so it went to the next in line.
 # - closed: the class was cancelled, or the coach hid it from them (GroupClasses::Hiding).
+# - passed: the class started, no place was free for them, and they were told (GroupClasses::WaitedInVain).
 #
 # told_at: when they were told of the place that is open now. Empty again once the class is full
-# (GroupClasses::TakePlaces), so the next place that opens is told too.
+# (GroupClasses::TakePlaces), so the next place that opens is told too. Of a
+# passed one: when they were told of the place every week that is free now.
 class GroupClassWait < ApplicationRecord
-  STATUSES = %w[waiting given left missed closed].freeze
+  STATUSES = %w[waiting given left missed closed passed].freeze
   WAYS = %w[automatic tell].freeze
 
   belongs_to :group_class
