@@ -592,10 +592,15 @@ class _Week extends StatelessWidget {
               ),
             ),
             Expanded(
-              child: Text(
-                range,
-                textAlign: TextAlign.center,
-                style: HiCoachText.caption.copyWith(color: c.grey),
+              // Said when the arrows change it.
+              child: Semantics(
+                container: true,
+                liveRegion: true,
+                child: Text(
+                  range,
+                  textAlign: TextAlign.center,
+                  style: HiCoachText.caption.copyWith(color: c.grey),
+                ),
               ),
             ),
             IconButton(
@@ -611,7 +616,6 @@ class _Week extends StatelessWidget {
           ],
         ),
         HcDayStrip(
-          label: range,
           days: [
             for (final d in days)
               HcDayStripDay(
@@ -690,6 +694,7 @@ class _Times extends StatelessWidget {
           heading
         else
           HcLabelAndValue(
+            oneStop: false,
             gap: 0,
             crossAxisAlignment: CrossAxisAlignment.baseline,
             label: heading,

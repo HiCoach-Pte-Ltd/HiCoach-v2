@@ -850,7 +850,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
                 });
                 _studentChanged();
               },
-              child: const Text('Change'),
+              child: const Text('Change', semanticsLabel: 'Change student'),
             ),
           ),
           if (_newStudent)
@@ -1138,11 +1138,25 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: HiCoachShape.space8,
       children: [
-        Text(
-          _repeats ? '${check.price} a lesson' : check.price,
-          style: HiCoachText.price.copyWith(color: c.ink),
+        // Said when the length, the place or the rate changes it.
+        Semantics(
+          container: true,
+          liveRegion: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: HiCoachShape.space8,
+            children: [
+              Text(
+                _repeats ? '${check.price} a lesson' : check.price,
+                style: HiCoachText.price.copyWith(color: c.ink),
+              ),
+              Text(
+                check.priceLine,
+                style: HiCoachText.label.copyWith(color: c.grey),
+              ),
+            ],
+          ),
         ),
-        Text(check.priceLine, style: HiCoachText.label.copyWith(color: c.grey)),
         if (check.pickStart) PickTripsStart(onClosed: _runCheck),
         Text(
           _chosen == null
@@ -1235,7 +1249,7 @@ class _ChoiceTile extends StatelessWidget {
         ? tile
         : HcFocusRing(
             radius: BorderRadius.circular(HiCoachShape.radiusMd),
-            child: tile,
+            child: MergeSemantics(child: Semantics(button: true, child: tile)),
           );
   }
 }

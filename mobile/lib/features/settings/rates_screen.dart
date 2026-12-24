@@ -307,7 +307,10 @@ class _PlannedRises extends ConsumerWidget {
                 ),
                 TextButton(
                   onPressed: () => _callOff(context, ref, rise),
-                  child: const Text('Call off'),
+                  child: Text(
+                    'Call off',
+                    semanticsLabel: 'Call off, ${rise.sport}. ${rise.line}',
+                  ),
                 ),
               ],
             ),

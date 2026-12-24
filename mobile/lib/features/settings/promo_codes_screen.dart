@@ -175,7 +175,7 @@ class _CodeCard extends StatelessWidget {
             OutlinedButton(
               key: ValueKey('promo-stop-${code.id}'),
               onPressed: onStop,
-              child: Text(stopLabel),
+              child: Text(stopLabel, semanticsLabel: '$stopLabel ${code.code}'),
             ),
           ],
         ],
