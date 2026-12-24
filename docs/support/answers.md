@@ -12,7 +12,8 @@ this page only links to it. What to reply once you have looked in the panel is i
   lesson or package and what they want, and ask Joshua.
 - **Never ask for** a password, a code from an email, a card number or a bank account number.
 - **Don't tell somebody whether an email is known to HiCoach** unless you are sure that it is theirs.
-- These answers are about lessons. For a group class, open its page in the app first: it shows its own last day to cancel for free.
+- These answers are about lessons. For a group class, open its page in the app first: it shows its own last day to cancel for free. "My coach didn't
+  show up" and "Report weather" are on a class too, but "Report" after it ended isn't.
 - Taps are for the app. Students find Home, Lessons, Messages and Account at the bottom. A coach finds Settings behind the round
   picture at the top left of Home.
 
@@ -54,7 +55,7 @@ this page only links to it. What to reply once you have looked in the panel is i
 
 - **They tap:** Account, Your card, Add a card.
 - **You look first:** "Credit and cards" on their page: a card "In use", or "No card saved".
-- **Good to know:** today the app asks for a card before a booking even when credit pays for all of it. Whether it should **waits for Joshua** (pull request #1292). If that is merged, tell nobody that credit needs a card.
+- **Good to know:** single lessons that credit pays for in full need no card. A card is still needed when credit covers only a part, for a distance charge, a weekly lesson, a group class, and with a promo code.
 
 ### 6. Are my old lessons still there?
 
@@ -75,7 +76,7 @@ this page only links to it. What to reply once you have looked in the panel is i
 
 ### 8. How do I book a lesson? How do I find my coach?
 
-> On Home, tap Book on your coach's card, pick a day and time, then tap Next and "Book now". Your coach then accepts it, and we tell you. If you don't see your coach yet, open the link they sent you. You can also look for a coach under Account, "Find a coach".
+> On Home, tap Book on your coach's card, pick a day and time, then tap Next and "Book now". Your coach then accepts it, and we tell you. If you don't see your coach yet, open the link they sent you. You can also look for a coach with "Find a coach": it is under Account, and on Home while you have no coach.
 
 - **They tap:** Home, Book, a time, Next, Book now.
 - **You look first:** the coach on **Coaches**. A coach can take themselves out of Find a coach, and shows there only with a price and weekly hours. Their booking page link is on their page.
@@ -94,7 +95,7 @@ this page only links to it. What to reply once you have looked in the panel is i
 - **They tap:** Account, Your children, the child, Add another parent.
 - **Lessons from the old app stay in the parent's name**, weekly ones too, also after the child is added. Nobody can change that on the lesson. If they
   want the child's name on them: agree it with the coach first, cancel "This and all future lessons", then book the same time again for the child with
-  "Repeat every week". Until then somebody else can take the time. They need a card saved to book. Credit comes back and keeps its last day. **If that day has
+  "Repeat every week". Until then somebody else can take the time. They need a card saved to book it, because it is weekly. Credit comes back and keeps its last day. **If that day has
   gone by, tell them not to:** the credit would be lost.
 - **You look first:** "Children and coaches" on their page.
 
@@ -147,16 +148,16 @@ this page only links to it. What to reply once you have looked in the panel is i
 
 ### 17. Why was I charged?
 
-> A lesson paid by card is charged when it ends. A lesson cancelled too late is charged too, and so is a package when you buy it or when it renews. To see which one it is, open Lessons, then History, and look at the payment line of each lesson. If you don't recognise it, or it is from the old app, tell us the day and the amount on your statement.
+> A lesson paid by card is charged when it ends. A lesson cancelled too late is charged too, and so is a package when you buy it or when it renews. To see which one it is, open Account, then Payments: each payment is there on the day it was taken. If you don't recognise it, or it is from the old app, tell us the day and the amount on your statement.
 
-- **They tap:** Lessons, History, the lesson.
+- **They tap:** Account, Payments. It shows only what they paid from their own login, and nothing from the old app.
 - **You look first:** "Payments" on their page: every line has the time, the lesson or package, the amount and the card. The other parent may have booked it from their own login. A charge from before the move is never there: send it to Joshua.
 
 ### 18. I was charged twice.
 
-> One of the two may be money your bank is only holding for a lesson to come. It is taken when that lesson ends, or let go if the lesson is cancelled in time. Your bank can go on showing a hold for some days after we let it go. Please send us the day and the amount of both, and we'll check them.
+> One of the two may be money your bank is only holding for a lesson to come. It is taken when that lesson ends, or let go if the lesson is cancelled in time. Your bank can go on showing a hold for some days after we let it go. What we really took is under Account, then Payments. Please send us the day and the amount of both, and we'll check them.
 
-- **They tap:** nothing. The last 4 digits of the card help; never the whole number.
+- **They tap:** Account, Payments. Money that is only held isn't there. The last 4 digits of the card help; never the whole number.
 - **You look first:** "Payments" on their page, then the table in [section 16](../staff-handbook.md#16-a-student-says-money-was-taken-twice). "Held, not taken" and "Taken" are different things.
 - **Waits for Joshua:** two lines "Taken" for the same lesson.
 
@@ -164,7 +165,7 @@ this page only links to it. What to reply once you have looked in the panel is i
 
 > If your lesson was cancelled in time, nothing was taken. Your bank may still show the hold for some days. If we told you that money is going back to your card, your bank can take some days to show it. If you paid with credit, the time is back on Home already, under your coach's name. Tell us the lesson's day and we'll look at where it is.
 
-- **They tap:** Home, or Lessons, History, the lesson.
+- **They tap:** Account, Payments, for money going back to a card. Home, for credit.
 - **You look first:** "Payments" on their page. The line under the payment says how much is going back, since when, and whether it went through. Then [section 4](../staff-handbook.md#4-a-student-wants-money-back).
 - **Take care:** use this only after you have looked. Don't say that money is coming when the page doesn't show it.
 
@@ -192,15 +193,16 @@ this page only links to it. What to reply once you have looked in the panel is i
 
 ### 23. My credit is about to end. Can I have more time, or my money back?
 
-> Your credit's last day is on Home, under your coach's name. Please book your lessons for before that day if you can. The app says before you buy that credit not used by then is lost and can't be refunded. If you can't use it in time, tell us your coach and the reason before the last day, and we'll look at it.
+> Your credit's last day is on Home, under your coach's name. Please book with it by that day. The lesson itself can be later. The app says before you buy that credit not used by then is lost and can't be refunded. If you can't book in time, tell us your coach and the reason before the last day, and we'll look at it.
 
 - **They tap:** Home, Book.
 - **You look first:** "Credit and cards" on their page. "Extend" gives more time, up to 4 weeks for illness or a coach who was away. More than that, or another reason, is Joshua's to give. It can't be undone, and doesn't work once the credit has ended.
-- **Waits for Joshua:** money back for unused hours, and a warning before credit ends: today nobody is warned.
+- **Good to know:** 14 days before the last day HiCoach tells them once, in the app and on the phone, how many hours aren't booked yet. Credit that has fewer days left when it comes is told of at once.
+- **Waits for Joshua:** money back for unused hours.
 
 ### 24. Why was my lesson cancelled?
 
-> The notice we sent you says why, and you find it under the bell on Home. The usual reasons are that your coach cancelled, or that there was no card we could use for the lesson. If your coach cancelled, you aren't charged and any credit comes back. If it was the card, please add one under Account, "Your card", and book again.
+> The notice we sent you says why, and you find it under the bell on Home. The usual reasons are that your coach cancelled, or that there was no card we could use for the lesson. If your coach cancelled, you aren't charged and any credit comes back. If that credit's last day has gone by, you can still book with it for 4 weeks from the day your coach cancelled. If it was the card, please add one under Account, "Your card", and book again.
 
 - **They tap:** Home, the bell. Or Lessons, the lesson.
 - **You look first:** the lesson on **Lessons**, History, and "Last pushes" on their page, which shows the notice word for word.
@@ -260,6 +262,10 @@ this page only links to it. What to reply once you have looked in the panel is i
 - A report about a person or a chat: [section 8](../staff-handbook.md#8-someone-reports-a-chat-a-profile-or-a-review). It comes before every other message. How fast staff act on one **waits for Joshua**, so don't name a time.
 
 ## How this was checked
+
+Read again on 24 Dec 2026 against the code and not on a screen: the times and limits, when a card is needed, credit, and the names of the buttons.
+Corrected then: when a card is needed, Account's "Payments", "Find a coach" on Home, the notice before credit ends, that only the booking
+must be made by the last day, and credit that comes back after its last day. Not confirmed: "about 1 GB" in answer 7, how many days a bank takes, and Google and Apple on the real coach.hicoach.app.
 
 On 23 Dec 2026, against the rules in [the requirements](../requirements.md), the staff handbook and the app and admin panel running
 on a computer with made-up people and pretend payments. Seen on the screen: signing in, the emailed code, booking, moving, cancelling, holidays, children, rain,
