@@ -97,6 +97,7 @@ module Payments
 
     # The CardRefund.
     def call
+      had = Chargeback.bank_has(@refund.card_payment)
       @refund.with_lock do
         case @refund.status
         when "starting" then record(find || create)
@@ -107,7 +108,7 @@ module Payments
         tell_payer if @refund.failed? && !@refund.back_by_hand?
         tell_sent if @refund.done?
       end
-      follow_up
+      follow_up(had)
       @refund
     end
 
@@ -122,9 +123,9 @@ module Payments
     end
 
     # What the student owes a disputed package follows whether the money for a decided lesson reached them, and what the
-    # bank took of a payment whether HiCoach still has this money.
-    def follow_up
-      Chargeback.follow(@refund.card_payment, now: Time.current)
+    # bank took of a payment whether HiCoach still has this money. had: what the bank's money covered before this one failed.
+    def follow_up(had = {})
+      Chargeback.follow(@refund.card_payment, now: Time.current, had: had)
       ::Packages::PayBack.follow_up(@refund)
       ::Packages::Chargeback.follow([ @refund.package_purchase_id ], now: Time.current) if @refund.disagreement_id
     end

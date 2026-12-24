@@ -106,7 +106,7 @@ class LeftOverPayment < ApplicationRecord
 
   # Settled while the bank had some of it, so staff gave the student only the rest. That came back: it is the student's.
   # had: what the bank had.
-  def list_again(had) = update!(by_hand_cents: amount_cents - had, by_hand_at: settled_at, settled_at: nil, settled_by: nil)
+  def list_again(had, _because = nil) = update!(by_hand_cents: amount_cents - had, by_hand_at: settled_at, settled_at: nil, settled_by: nil)
 
   # Staff have dealt with it by hand. False, and nothing is marked, when it goes back to the card by itself.
   def settle(by:)

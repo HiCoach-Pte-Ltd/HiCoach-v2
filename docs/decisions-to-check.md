@@ -22,7 +22,7 @@ for him.
 ## Start here: what needs your answer
 
 **Answered on 24 Dec 2026.** In the morning Joshua wrote "Yes to p26 and start the test build. All as recommended." At 12:04 pm he wrote "Put them all in". Together
-they settle every question that had a recommendation, except the 78 under "Still yours to answer". Each answer is listed under "Already answered by Joshua". His second message
+they settle every question that had a recommendation, except the 80 under "Still yours to answer". Each answer is listed under "Already answered by Joshua". His second message
 also covers the two repairs of the website (#1362 and #1354, both live) and the finished changes that waited for one yes: #1108, #1180, #1109, #1277, #1099,
 #1141, #1142, #1327, #1236, #1471, #1465 and #1581.
 
@@ -40,7 +40,7 @@ M173 (#1572), M175 (#1561), M177 (#1573), M178 (#1555), M179 (#1318), M181 (#156
 Q48 (#1737), Q49 (#1530), Q51 (#1528), Q52 (#1625), Q54 (#1554), Q55 (#1632), Q59 (#1527), Q60 (#1595), Q65 (#1575), Q66 (#1568), Q67 (#1585), Q68
 (#1623). Every change that was written after your answers is in.
 
-**Written, and waiting for your answer:** M232 (#1613), M234 (#1785), M235 (#1695), M236 (#1703), M237 (#1708), M239 (#1725), P49 (#1596), P53
+**Written, and waiting for your answer:** M232 (#1613), M234 (#1785), M235 (#1695), M236 (#1703), M237 (#1708), M239 (#1725), M239 (second part) (#1853), P49 (#1596), P53
 (#1565), P54 (#1550), Q15 (#1538), Q20 (#1558), Q27 (second part) (#1729), Q58 (#1537), Q72 (#1662), Q72 (#1693), Q74 (#1624), Q78 (#1665), Q79
 (#1658), Q81 (#1681), M241 (#1735), M242 (#1781), Q83 (#1730), Q85 (#1718), S107 (#1571), D79 to D82 (#1679).
 
@@ -49,10 +49,10 @@ An answered question that isn't in the first list has nothing to build, isn't bu
 **The easiest way to answer the rest: tap.** The same questions, each with its answers and an example, are on the page "HiCoach decisions explained", among
 your artifacts in Claude. Tap an answer to each, press "Copy my answers" and paste that into the chat. Only you can open it.
 
-- "All as recommended" now covers the 75 below that have a recommendation, and nothing else. On the page it also covers the words of texts 1 to 14. These have none, because they are facts only you know: Q3, Q33 and P41.
+- "All as recommended" now covers the 77 below that have a recommendation, and nothing else. On the page it also covers the words of texts 1 to 14. These have none, because they are facts only you know: Q3, Q33 and P41.
 - Only you can do these: Q33, P41, the email test, Q3, Live 4, Live 5, Q75, Q76, Q71 and "First morning".
 - These need a few words of yours as well: P53 and P54 (which proof staff ask for), Live 5, Q45 and "First morning" (names), and Q15 (what HiCoach may pay for students in a month).
-- New since the last list: M242 to M244, M246, M247, M250, Q87 to Q92, D91 to D99, the second question about M114, M142 and Q38, and "First morning".
+- New since the last list: M242 to M244, M246, M247, M250, M251, P57, Q87 to Q92, D91 to D99, the second question about M114, M142 and Q38, and "First morning".
   M245 is part of M250 and M249 part of M246. M248 is solved by M227 (#1818).
 - Not counted: D100, nine small things that can wait, and older small questions in `docs/roadmap.md`, "Questions for Joshua". Each is built the careful way until you say otherwise.
 
@@ -107,6 +107,7 @@ them. D14, Live 6 and M123 have nothing left to decide. The four below are still
 | M241 | She buys a package, and her booked lessons already use all of it. Should "Renew automatically" start on or off for her? | Off for her |
 | M239 | You had stopped the cards, and a lesson went ahead without one. Does the student owe it? | Yes, she owes S$80 |
 | M239 (second part) | And does a student owe a lesson that was cancelled late in such a stop? | Yes, he owes S$80 |
+| M251 | And a lesson that the coach called off for the weather in such a stop: does the student owe it? | Yes, S$80, and the hour of credit waits until it is paid |
 | M247 | The cards were stopped over a lesson's deadline, and afterwards her bank wants to ask her. How long does she get? | Until 12 hours before the lesson |
 | M240 | S$80 was taken by a fault, and the lesson is then cancelled free because the coach didn't come. Where does the money go? | Back to her card |
 | M240 (second part) | And if the coach then shows that he was there: does the S$80 that was already taken pay for the lesson? | Yes, it pays for the lesson |
@@ -126,6 +127,7 @@ them. D14, Live 6 and M123 have nothing left to decide. The four below are still
 | Number | The question | Recommended |
 |---|---|---|
 | Q92 | Students in a group class see the coach's WhatsApp number too. Is that all right? | Yes, and the words say so |
+| P57 | Dan asks his bank to take back what he paid for his child's lesson. Does the child's other parent read that? | No, only that Dan's card was charged |
 | P53 | Two parents separate. May one leave a child, and may staff remove one? | Yes to both |
 | P54 | Somebody loses the Google account they sign in with. May staff change the email? | Yes, after proof |
 | P49 | Somebody has two accounts by accident. May staff bring them back to the first one? | Yes, after a code |
@@ -1197,7 +1199,7 @@ All of these are merged, except where it says "not merged yet".
   and S$30 is still with HiCoach. Then the bank takes back S$30. Before, it came off the coach's wallet, who ended with S$17.20.
   Recommended: it comes from the S$30 that HiCoach still holds.
   It is in (#1546): he keeps S$47.20. If the bank takes S$50, S$30 comes from HiCoach and S$20 from the coach. A refund that HiCoach makes because the bank asks isn't in it: that is M250, and it comes
-  off the coach as before until you answer. One rare case is still being repaired: see "Seen on 24 Dec, and left for now".
+  off the coach as before until you answer. Two rare faults in it, when a refund fails late, are repaired (#1846).
 - **M153. Money taken in one year for a lesson in the next.** The bank takes S$60 on 30 December for a lesson on 2 January. Staff's
   "Spent this year" counts it in the first year until the lesson ends, and then in the second. Payments then shows 2 January, and
   the bank's own list says 30 December. Recommended: 30 December everywhere, the day the bank took it.
@@ -1457,7 +1459,14 @@ All of these are merged, except where it says "not merged yet".
   - HiCoach pays Daniel S$76.12, and Lisa pays nothing.
   Recommended: she owes it, because she had the lesson. Written (#1725). Credit pays first, as always.
   Second part: a student with no card cancels late in such a stop. Does he owe the lesson, as on any other day? Recommended: yes, for the same reason. Until you answer, nothing is owed and staff
-  get an email about it.
+  get an email about it. Written (#1853), on top of the first part. A place in a class is owed already today, whatever you answer.
+- **M251. A lesson called off for the weather while you had stopped the cards.** Lisa has no card and a booked S$80 lesson with Daniel. In the day and a half without cards Daniel calls it off for rain.
+  On any other day she is charged S$80 and gets an hour of credit back (requirements, "Charging and credits"). In such a stop nothing is charged or owed today, and she still gets the hour: a free lesson. Daniel earns
+  nothing for the one that was called off, and staff get an email.
+  - She owes S$80 once the cards are on again, and the hour of credit waits until it is paid, as for every lesson that isn't paid yet.
+  - She owes nothing, and gets no hour.
+  - As today: she owes nothing and gets the hour.
+  Recommended: she owes it, as on any other day. Rare. Not built.
 - **M240. S$80 taken by a fault for a lesson that is then cancelled free.** Lisa reports that Daniel didn't come, and he doesn't answer, so the lesson is cancelled free. But Airwallex's answer got lost before that, and
   it did take her S$80.
   - Back to her card.
@@ -1900,6 +1909,11 @@ All of these are merged, except where it says "not merged yet".
   It is in (#1827).
 - **P56. What a coach earned with a lesson.** Once a lesson is over, its page says "S$90 charged to Grace's card", and not where S$4.24 went. Add "You earned
   S$85.76 after HiCoach's S$4.24 fee."? Recommended: yes. It is in (#1823). S569 says when the line is left out.
+- **P57. What a child's other parent reads about the payment.** Dan pays S$130 for Mia's lesson with his card, and Lisa is Mia's other parent. Dan then asks his bank
+  to take the money back. On the lesson's page Lisa now reads "S$130 charged to Dan's card, S$130 taken back by the bank". So she learns about something
+  between Dan, his bank and HiCoach. The same goes for money that Dan's bank took early and that paid for nothing: before the lesson Lisa also reads
+  "HiCoach is asked to settle the other S$80". Recommended: Lisa reads only "S$130 charged to Dan's card", and Dan goes on reading all of it. No amount changes.
+  Nothing is changed until you answer.
 - **P5. The terms and the privacy policy.**
 - **P6. The fee in the terms and on the website.** The coach terms (`website/public/terms.html`) say "less
   HiCoach's fee", give no figure and promise no notice period before a change. The app gives coaches 14 days;
@@ -3609,7 +3623,8 @@ The next ones (S200 to S494) come from 23 and 24 Dec 2026, when many agents work
 
 Nothing here needs an answer.
 
-- **Being repaired.** In one rare order of a failed refund, a bank dispute and a sum that staff settled by hand, a small amount that belongs to the student can be missing from staff's list. It is being repaired.
+- When a refund fails late and money that staff had already settled comes back on their list (#1846), staff get no email about it. It is on the Disagreements page.
+- The page "Close HiCoach" says "What is shut: Nothing new". That can be read as "nothing is shut". "Anything new" would be clearer.
 - Somebody who joins a class and doesn't approve the payment within 15 minutes is let go. The page where they approve doesn't say how long they have.
 - Somebody who accepts a lesson link on hicoach.app while signed in still reads "To see this lesson again, sign in at hicoach.app."
 - A family with two children in one class gets two reminders, one for each child.

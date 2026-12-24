@@ -73,6 +73,7 @@ class Sim
         end
         travel_to at
         clock = at
+        cards_stopped(at)
         @bank.settle(@r) if chance(0.2)
         deliver_messages unless @bank.down
         finish_approvals unless @bank.down
@@ -102,6 +103,26 @@ class Sim
     off = @off_from.find { _1.cover?(at) }
     @outage_ends = [ @outage_ends, off.end + 1.hour ].max if off
     @jobs_off = !off.nil?
+  end
+
+  # CARDS_STOPPED=1: halfway, from 10 am to 10 pm, staff close HiCoach and stop every card (Q29), then open it again. Nobody
+  # is held or charged meanwhile, and what waited is taken up after. The evening's checks look again once that hour is over.
+  def cards_stopped(at)
+    return unless ENV["CARDS_STOPPED"]
+    from = @start + (@days / 2).days + 10.hours
+    if at >= from && @cards_off.nil?
+      staff("close HiCoach and stop the cards") { Admin::Pauses.close!(staff: @staff, reason: "Sums are wrong", sign_in_shut: false, cards_stopped: true, let_in: "", now: now) }
+      @cards_off = now..(from + 12.hours)
+      @outage_ends = [ @outage_ends, from + 13.hours ].max
+    elsif @cards_off && at >= @cards_off.end && Paused.on?
+      made = CardPayment.where("created_at > ?", @cards_off.begin)
+      wrong!("#{made.count} card payments and #{PackagePurchase.where("created_at > ?", @cards_off.begin).count} packages were begun while HiCoach was closed") if made.exists? || PackagePurchase.where("created_at > ?", @cards_off.begin).exists?
+      took = CardPayment.where(status: "charged", taken_early_at: nil).where("settled_at > ?", @cards_off.begin)
+      waits = Lesson.where(status: "confirmed", ends_at: @cards_off.begin..now).count
+      puts "CARDS stopped #{@cards_off.begin.in_time_zone} to #{now.in_time_zone}: #{waits} lessons that ended wait, #{took.count} charged meanwhile, #{Pause.count} on record"
+      wrong!("charged while the cards were stopped: #{took.pluck(:intent_id, :status, :settled_at)}") if took.exists?
+      staff("open HiCoach") { Admin::Pauses.open!(staff: @staff, now: now) }
+    end
   end
 
   def outages(at)
