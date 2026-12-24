@@ -1070,6 +1070,74 @@ class AtTheSameMoment < ActiveSupport::TestCase
   either_order("a lost answer", happens: LOST - [ "staff charge it after all" ], at: "2027-01-05 09:00", now: "2027-01-07 11:05", ends: "2027-01-08 13:00") { an_answer_lost }
   either_order("a lost answer, and a coach who wasn't there", happens: LOST.drop(1), at: "2027-01-05 09:00", now: "2027-01-07 11:05", ends: "2027-01-08 13:00") { an_answer_lost(missed: true) }
 
+  # --- a lesson without a card that goes ahead all the same ----------------------------------------------------------------------
+
+  NO_CARD = [ "the holds job", "the charging job", "a new card", "the student cancels", "the coach cancels", "the coach accepts a move", "the account is switched off" ].freeze
+
+  # Ann's card has stopped, and her lesson of Thu 14 Jan is still booked. imported: it came from the old app the evening before,
+  # so it goes ahead and is paid at once.
+  def ann_without_a_card(imported: false)
+    @ann = student("Ann")
+    booked(@ann, "2027-01-14 10:00")
+    later = t("2027-01-14 14:00")
+    asked = Reschedules::Ask.new(@ann, the_lesson, times: [ later ], now: now).call
+    @ann.payment_cards.active.sole.then { |card| [ @bank.disable_consent(card.consent_id), card.update!(status: "disabled", replaced_at: now) ] }
+    V1Import.create!(v1_table: "bookings", v1_id: SecureRandom.uuid, v2_table: "lessons", v2_id: the_lesson.id, booked_for: the_lesson.starts_at, created_at: t("2027-01-13 08:00")) if imported
+    setup = Payments::StartCard.new(@ann).call[:intent_id]
+    @bank.complete_setup(setup)
+    { "the holds job" => -> { CardHoldsJob.perform_now }, "the charging job" => -> { CardChargesJob.perform_now },
+      "a new card" => -> { Student::CardPage.save(ann, intent_id: setup, now: now) }, "pay now" => -> { Student::CardPage.pay(ann, now: now) },
+      "the student cancels" => -> { Lessons::CancelByStudent.new(ann, the_lesson, scope: "this_lesson", now: now).call },
+      "the coach cancels" => -> { Lessons::CancelByCoach.new(mia, the_lesson, reason: "other", scope: "this_lesson", now: now).call },
+      "the coach accepts a move" => -> { Reschedules::Answer.new(RescheduleRequest.find(asked.id), by: mia.user, accept: true, now: now, starts_at: later).call },
+      "the coach didn't turn up" => -> { NoShows::Report.new(ann, the_lesson, now: now - 1).call },
+      "staff mark it paid to HiCoach" => lambda do
+        owed = UnpaidCharge.find_by(lesson: the_lesson) or raise Requests::Refused.new("none", "Nothing is owed")
+        Payments::Unpaid.mark_paid(owed, to: "hicoach", by: User.find(@staff.id), now: now)
+      end,
+      "the account is switched off" => -> { Admin::AccountSwitches.off(ann, reason: "Asked to", by: User.find(@staff.id), now: now) } }
+  end
+
+  either_order("moved from the old app without a card", happens: NO_CARD, at: "2027-01-05 09:00", now: "2027-01-13 20:00", ends: "2027-01-14 16:00") { ann_without_a_card(imported: true) }
+  # The jobs were off from the day before until now.
+  either_order("taught without a card", happens: [ "the holds job", "the charging job", "a new card", "pay now", "the coach didn't turn up", "staff mark it paid to HiCoach", "the account is switched off" ],
+                                        at: "2027-01-05 09:00", now: "2027-01-14 11:00", ends: "2027-01-15 13:00") { ann_without_a_card }
+
+  # --- the bank takes what HiCoach refunded for its question ------------------------------------------------------------------------
+
+  REFUNDED = [ "staff record the refund", "her bank takes S$40", "the coach withdraws", "the payouts job", "the refunds job", "staff give it back" ].freeze
+
+  # Ann's S$80 lesson of Tue 5 Jan. Her bank asked about S$40 of it, HiCoach accepted, and staff made that refund at Airwallex.
+  def refunded_for_her_bank
+    @ann = student("Ann")
+    booked(@ann, "2027-01-05 10:00")
+    travel_to t("2027-01-05 11:00")
+    CardChargesJob.perform_now
+    Disagreements::Write.new(the_lesson, user: ann, side: "student", text: "We played for 20 minutes.", now: now).call
+    travel_to t("2027-01-10 09:00")
+    intent = the_lesson.card_payments.sole.intent_id
+    @bank.dispute_becomes("dst_asked", intent_id: intent, stage: "RFI", status: "ACCEPTED", amount_cents: 4000)
+    Payments::Chargeback.new("dst_asked", now: now).call
+    @bank.refund_in_web_app(intent, 4000)
+    @bank.dispute_becomes("dst_took", intent_id: intent, stage: "CHARGEBACK", status: "LOST", amount_cents: 4000)
+    @after = lambda do
+      off = -CoachEarning.where(lesson_id: the_lesson.id, source: "chargeback").sum(:amount_cents)
+      dealt = CardDispute.sum(:refunded_cents).positive? || CardDispute.any?(&:money_taken?)
+      off == (dealt ? 4000 : 0) || CardRefund.exists? ? [] : [ "S$40 went back to Ann for her bank, and S$#{off / 100} is off the coach" ]
+    end
+    { "staff record the refund" => lambda do
+        asked = Payments::Chargeback.new("dst_asked", now: now)
+        by = User.find(@staff.id)
+        asked.record_refund(asked.refunds_to_record(by: by).map { _1.refund.id }, by: by)
+      end,
+      "her bank takes S$40" => -> { Payments::Chargeback.new("dst_took", now: now).call },
+      "the coach withdraws" => -> { Coach::Withdraw.new(mia, now: now).call },
+      "the payouts job" => -> { PayoutsJob.perform_now }, "the refunds job" => -> { CardRefundsJob.perform_now },
+      "staff give it back" => -> { Disagreements::Decide.new(Disagreement.sole, choice: "refunded-30", decision: "Half was played.", by: User.find(@staff.id), now: now).call } }
+  end
+
+  either_order("refunded for her bank", happens: REFUNDED, with: REFUNDED.first(2), at: "2027-01-04 09:00", now: "2027-01-10 09:00", ends: "2027-01-10 12:00") { refunded_for_her_bank }
+
   moments("a coach who wasn't there, three days on", happens: SHUT, at: "2027-01-05 09:00", now: "2027-01-10 12:00", ends: "2027-01-13 12:00") { not_there_and_disagreed }
 
   private

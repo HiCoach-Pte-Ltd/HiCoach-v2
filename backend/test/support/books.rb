@@ -141,7 +141,9 @@ module Books
     recorded = known.sum(:charged_cents) + LeftOverPayment.where.not(card_payment_id: known.select(:id)).sum(:amount_cents) + PackagePurchase.packages.paid.sum(:charged_cents)
     wrong = []
     wrong << "Airwallex took #{taken}, HiCoach recorded #{recorded}" if taken != recorded
-    moved = taken - CardRefund.all.reject(&:failed?).sum(&:amount_cents) - CardDispute.all.select(&:money_taken?).sum(&:amount_cents)
+    # by hand: made in Airwallex's web app for a bank's enquiry, and recorded by staff.
+    by_hand = CardDispute.sum(:refunded_cents)
+    moved = taken - by_hand - CardRefund.all.reject(&:failed?).sum(&:amount_cents) - CardDispute.all.select(&:money_taken?).sum(&:amount_cents)
     pages = User.where(id: CardPayment.select(:payer_id)).or(User.where(id: PackagePurchase.select(:payer_id))).sum { PaidPages.moved_cents(_1) }
     wrong << "Airwallex took #{moved} in all, and the Payments pages add up to #{pages}" if moved != pages
     { lesson_id: [ lessons, %w[lesson_charge cancellation_charge] ], group_class_place_id: [ places, %w[class_charge] ] }.each do |key, (things, sources)|
@@ -227,6 +229,11 @@ module Books
       wrong << "#{title(lesson)} is #{lesson.status}, and it is over" unless %w[completed cancelled declined expired].include?(lesson.status)
       wrong << "#{title(lesson)} (#{lesson.status}, #{credit} min of credit) should cost the card #{due}: #{card} charged, #{owed} owed, #{outside} settled outside" if card + owed + outside != due
       wrong << "#{title(lesson)} was free and used credit" if free && credit.positive?
+      # One that came from the old app less than 48 hours before it starts goes ahead without a card (M116).
+      moved = V1Import.find_by(v2_table: "lessons", v2_id: lesson.id)
+      if lesson.cancellation&.reason == "failed_hold" && moved&.booked_for && [ moved.booked_for, lesson.starts_at ].max <= moved.created_at + 48.hours
+        wrong << "#{title(lesson)} came from the old app less than 48 hours before, and was cancelled for want of a card"
+      end
       wrong
     end
   end
@@ -271,7 +278,7 @@ module Books
       wrong << "#{coach.user.name}: #{wallet[:available_cents]} available + #{wallet[:pending_cents]} pending + #{asked} withdrawn is not the #{earned} earned" if wallet[:available_cents] + wallet[:pending_cents] + asked != earned
       wrong << "#{coach.user.name}: #{paid} said to be paid, #{sent} sent" if paid != sent
       wrong + coach.withdrawals.select { _1.payouts.count { |p| p.status != "failed" } > 1 }.map { "#{coach.user.name}: a withdrawal was sent twice" }
-    end + (back = @bank.refunds.values.reject { _1[:state] == "FAILED" }.sum { _1[:amount_cents] }
+    end + (back = @bank.refunds.values.reject { _1[:state] == "FAILED" || _1[:request_id].nil? }.sum { _1[:amount_cents] }
            back == CardRefund.where(status: %w[sent done]).sum(:amount_cents) ? [] : [ "Airwallex sent #{back} back to cards, and HiCoach recorded something else" ]) +
       (at_bank = @bank.payouts.values.reject { _1[:state] == "FAILED" }.sum { _1[:amount_cents] }
            ours = Payout.where.not(status: %w[failed starting]).sum(:amount_cents)
@@ -318,10 +325,12 @@ module Books
     @bank.held.each { |id, cents| wrong << "Airwallex holds #{cents} on a card and HiCoach doesn't know (#{id})" unless ours.include?(id) }
     wrong + PackagePurchase.where(status: "starting", created_at: ..now - 2.days).map { "#{_1.payer.name}'s package never finished" } +
       PackagePurchase.paid.where(coach_profile: coaches, settled_at: nil).joins(:credit_batch).where(credit_batches: { expires_on: ...now.to_date - 1 })
+                     .reject { |bought| bought.card_disputes.any?(&:money_taken?) } # the bank has the rest
                      .map { "#{_1.payer.name}'s credit ran out and the coach wasn't paid the rest" } +
       # One that the student's bank stands in the way of is for staff (Disagreements).
       CardRefund.where(status: %w[starting failed], created_at: ..now - 1.day).reject { _1.failed? && _1.card_payment && disputes_of(_1.card_payment).any? }.map { "a refund of #{_1.amount_cents} is #{_1.status}" } +
-      GroupClass.where(coach_profile: coaches, status: "open", settled_at: nil, ends_at: ..now - 1.hour).reject { asked_about.include?(_1) }.map { "the class of #{_1.starts_at.in_time_zone} was never settled" }
+      GroupClass.where(coach_profile: coaches, status: "open", settled_at: nil, ends_at: ..now - 1.hour)
+                .reject { |group| asked_about.include?(group) || group.places.confirmed.any? { Identity::Access.refused?(_1.payer) } }.map { "the class of #{_1.starts_at.in_time_zone} was never settled" }
   end
 
   # A class nobody is in yet takes no time: it is offered beside others, and the first to be booked closes them.
