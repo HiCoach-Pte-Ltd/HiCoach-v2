@@ -300,6 +300,8 @@ class _Credit extends StatelessWidget {
               child: Semantics(
                 label: 'Package used',
                 value: '${(used * 100).round()}%',
+                // The bar says its own bare number too: "70".
+                excludeSemantics: true,
                 child: ClipRRect(
                   key: const ValueKey('package-bar'),
                   borderRadius: BorderRadius.circular(HiCoachShape.radiusSm),

@@ -64,7 +64,8 @@ module Admin
       Packages::PayBack.preview(coach, now: now).empty? && Packages::PayBack.left_out(coach, now: now).empty?
     end
 
-    def self.remove(coach, reason:, by:, now:)
+    # cents: what the page said goes back to students, so more or less isn't sent unseen.
+    def self.remove(coach, reason:, by:, now:, cents: nil)
       user = coach.user
       reason = reason.to_s.strip
       raise Refused, "Only staff named to approve payouts can remove a coach." unless StaffMember.approves_payouts?(by)
@@ -73,6 +74,10 @@ module Admin
       raise Refused, "#{user.name}'s account is closed and no student has unused credit, so there is nobody to remove." if nobody_to_remove?(coach, now: now)
       raise Refused.new("Write why #{user.name} is removed.", field: :reason) if reason.empty?
       raise Refused.new("Keep the reason under #{AccountSwitch::NOTE_MAX} characters.", field: :reason) if reason.length > AccountSwitch::NOTE_MAX
+
+      if cents && (due = plan(coach, now: now).cents) != cents.to_i
+        raise Refused, "What goes back to students changed while the page was open: it is #{Copy.money(due)} now. Nothing was done. Check it below, then press again."
+      end
 
       AccountSwitches.off(user, reason: reason, by: by, now: now) unless Identity::Access.refused?(user)
       # The account's row first, as switching it on takes the two (AccountSwitches.on), or two staff could wait for each other.
