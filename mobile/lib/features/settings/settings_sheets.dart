@@ -366,11 +366,11 @@ class _SurchargeSheetState extends ConsumerState<_SurchargeSheet> {
     final digits = [FilteringTextInputFormatter.digitsOnly];
     return SafeArea(
       child: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(
+        padding: const EdgeInsets.fromLTRB(
           HiCoachShape.space20,
           HiCoachShape.space8,
           HiCoachShape.space20,
-          HiCoachShape.space24 + MediaQuery.viewInsetsOf(context).bottom,
+          HiCoachShape.space24,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,

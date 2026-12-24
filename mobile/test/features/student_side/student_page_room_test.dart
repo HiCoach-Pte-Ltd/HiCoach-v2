@@ -98,6 +98,48 @@ void main() {
     );
   }
 
+  // 260 is what a phone's keyboard takes of 568.
+  for (final (name, route, taps) in [
+    ('Report a review', Routes.studentBook('daniel-reyes'), ['Report']),
+    (
+      'A new child in a class',
+      Routes.studentClass('c1'),
+      ['Add to the class', 'Add a child'],
+    ),
+  ]) {
+    for (final text in [2.0, 3.1]) {
+      testAt(
+        "$name's box is over the keyboard in its sheet",
+        const Size(320, 568),
+        text,
+        (t) async {
+          await t.runAsync(loadAppFonts);
+          await openStudent(t, studentApp(), route);
+          for (final tap in taps) {
+            while (find.text(tap).evaluate().isEmpty) {
+              await t.drag(
+                find.byType(Scrollable).first,
+                const Offset(0, -300),
+              );
+              await t.pumpAndSettle();
+            }
+            await t.ensureVisible(find.text(tap).last);
+            await t.pumpAndSettle();
+            await t.tap(find.text(tap).last);
+            await t.pumpAndSettle();
+          }
+          final field = find.byType(EditableText).last;
+          await t.showKeyboard(field);
+          t.view.viewInsets = const FakeViewPadding(bottom: 260);
+          await t.pumpAndSettle();
+          final box = t.getRect(field);
+          expect(box.top, greaterThanOrEqualTo(0));
+          expect(box.bottom, lessThanOrEqualTo(568 - 260));
+        },
+      );
+    }
+  }
+
   for (final (name, over, last) in [
     (
       'a chat they blocked',
