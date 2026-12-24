@@ -138,7 +138,9 @@ book are on Mon 28 Dec. That is right, not a fault.
 
 - [ ] **1. The app opens, and you can sign in** (4 minutes). Open HiCoach on both phones. Press **Sign in with email**. The
   iPhone is Daniel, the Android phone is Lisa. If it asks for a WhatsApp number, type your own and press **Continue**.
-  Then, on each, press **Continue** under "Turn on notifications", and **Allow**.
+  Then, if "Turn on notifications" comes, press **Continue** and **Allow**.
+  - After "The try over the old app" both phones are signed in as Daniel, and notices are allowed already. Leave the iPhone as it is.
+    On the Android phone sign out (his photo at the top of Home, then the bottom of the page) and sign in as Lisa.
   - You should see: the green HiCoach icon and name, the logo while it starts, then each person's Home with their next lesson.
     The first time can take half a minute, because the test site sleeps when nobody uses it.
   - If it closes by itself, or says there is no connection, stop here and tell Claude.
@@ -150,7 +152,8 @@ book are on Mon 28 Dec. That is right, not a fault.
     **Accept**. Lisa's phone then says that the lesson is confirmed.
 - [ ] **3. The alarm on a locked Android phone, on silent** (6 minutes). Sign out on both phones (Daniel: his photo at the
   top of Home, then the bottom of the page. Lisa: **Account**, at the bottom). Sign in the other way round. As Daniel on
-  Android, press **Open settings** on "Show requests over the lock screen", if it comes, and allow it. Go back to the
+  Android, press **Open settings** on "Show requests over the lock screen", if it comes, and allow it. It comes once, so not if you
+  allowed it before. Go back to the
   app, swipe it away, lock the phone and put it on silent. As Lisa on the iPhone, book another time, again
   with **Just this lesson**.
   - You should see: the Android screen lights up with the request over the lock screen, and makes no sound.
