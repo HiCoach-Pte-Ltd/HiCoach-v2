@@ -190,7 +190,7 @@ module Oracle
     # Rounded down three times: the price of an hour, what the coach got for this lesson, and the part that goes back (seed 4102).
     cents = uses.sum { 2 + Rational(_1.minutes, 60) }
     # A package's last credit has the cents that rounding each hour of it down left over (seed 9005).
-    cents += uses.filter_map { _1.credit_batch.package_purchase }.select { |pack| pack.settled_at && uses.any? { _1.updated_at >= pack.settled_at - 1.minute } }.sum(&:hours)
+    cents += uses.filter_map { _1.credit_batch.package_purchase }.select { |pack| pack.settled_at && uses.any? { _1.updated_at >= pack.settled_at - 1.minute } }.sum { Rational(_1.minutes, 60) }
     wrong!("#{who}: credit worth #{due.uniq.map(&:to_f)} was given back with a coach who is switched off, and #{got} went back as money") if due.none? { (got - _1).abs <= cents }
     @credit_as_money << d.id if got.positive?
     rows = CoachEarning.where(source: "refund", package_purchase_id: back.map(&:package_purchase_id), earned_at: d.decided_at).sum(:amount_cents)
