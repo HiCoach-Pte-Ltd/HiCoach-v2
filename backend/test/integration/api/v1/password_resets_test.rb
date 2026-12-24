@@ -210,10 +210,14 @@ class Api::V1::PasswordResetsTest < ActionDispatch::IntegrationTest
   end
 
   test "an account moved without its password gets no code once Google or Apple is linked, or when switched off or closed" do
-    [ { google_uid: "g-1" }, { apple_uid: "a-1" }, { switched_off_at: Time.current }, { closed_at: Time.current } ].each_with_index do |attributes, i|
+    [ { google_uid: "g-1" }, { apple_uid: "a-1" }, { switched_off_at: Time.current } ].each_with_index do |attributes, i|
       moved = moved_without_password(email: "moved#{i}@example.sg", **attributes)
       assert_no_emails { assert_equal ask("nobody@example.sg"), ask(moved.email) }
     end
+    # A closed one is told only that it is closed (S107).
+    closed = moved_without_password(email: "closed@example.sg", closed_at: Time.current)
+    assert_emails(1) { assert_equal ask("nobody@example.sg"), ask(closed.email) }
+    assert_equal [ [ closed.email ], "Your HiCoach account is closed" ], ActionMailer::Base.deliveries.last.then { [ _1.to, _1.subject ] }
   end
 
   test "a wrong code is refused and the password stays" do
