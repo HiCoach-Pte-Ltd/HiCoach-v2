@@ -41,7 +41,8 @@ module Push
         dispute(note, "disputed")
       end
 
-      def lesson_dispute_returned = dispute(:dispute_returned, "back")
+      # covered: the bank still has the money, but HiCoach had some of it left (Payments::Chargeback).
+      def lesson_dispute_returned = @data["covered"] ? dispute(:dispute_covered, "back in your wallet") : dispute(:dispute_returned, "back")
 
       # What the bank took came off withdrawals not yet sent (Payments::Chargeback.recover).
       def withdrawals_smaller

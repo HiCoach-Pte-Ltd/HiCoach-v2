@@ -602,6 +602,8 @@ class Push::WordsTest < ActiveSupport::TestCase
                    "/lessons/#{today.id}", false ], said(words(daniel, "lesson_charge_disputed", lesson: today, data: taken))
     assert_equal [ "Payment for Sat 12 Dec back", "Marcus disputed this payment and the bank gave it back. S$80 is back in your wallet.", "/wallet", false ],
                  said(words(daniel, "lesson_dispute_returned", data: taken))
+    assert_equal [ "Payment for Sat 12 Dec back in your wallet", "Marcus's bank took this payment back, but S$80 of it comes from HiCoach and not from you. That is back in your wallet.",
+                   "/wallet", false ], said(words(daniel, "lesson_dispute_returned", data: taken.merge(covered: true)))
     paid = { amount_cents: 123_450, bank_account: "DBS account ending 1234" }
     assert_equal [ "Withdrawal paid", "S$1,234.50 was paid to your DBS account ending 1234.", "/wallet", false ], said(words(daniel, "payout_paid", data: paid))
     assert_equal [ "Withdrawal not paid", "S$1,234.50 to your DBS account ending 1234 couldn't be paid: check your bank account, and HiCoach will send it again.",

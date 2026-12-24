@@ -148,7 +148,7 @@ module Payments
     # Why money Airwallex took for something owed can't be recorded as its payment; nil when it can.
     def not_paid_because(owed, subject, intent)
       if owed.paid? then "what was owed is paid already"
-      elsif @payment.left_over_payment&.lock!&.settled? then "staff have settled it"
+      elsif @payment.left_over_payment&.lock!&.given_by_hand? then "staff have settled it"
       elsif @payment.with_the_bank? then LeftOverPayment::DISPUTED
       elsif intent.amount_cents != @payment.amount_cents then "HiCoach asked for #{@payment.amount_cents} cents"
       elsif subject.card_payments.exists?(status: "charged") then "another payment has already paid for it"

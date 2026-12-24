@@ -215,6 +215,7 @@ module Coach
       when :dispute_won_refunded
         "The dispute is won. #{Copy.money(cents)} stays off your wallet, because #{payer} already has it back from HiCoach."
       when :dispute_returned then "#{payer} disputed this payment and the bank gave it back. #{Copy.money(cents)} is back in your wallet."
+      when :dispute_covered then "#{payer}'s bank took this payment back, but #{Copy.money(cents)} of it comes from HiCoach and not from you. That is back in your wallet."
       else raise ArgumentError, "unknown payment note #{kind.inspect}"
       end
     end

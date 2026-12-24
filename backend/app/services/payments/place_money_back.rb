@@ -32,7 +32,7 @@ module Payments
         # Charged: once the bank had decided, it paid what was owed for the place, a late cancellation say (Sync).
         next if payment.status == "charged" || left.lock!.settled? || left.card_refund_id || payment.with_the_bank? || owed?(payment)
 
-        left.update!(card_refund: payment.card_refunds.create!(amount_cents: left.amount_cents))
+        left.update!(card_refund: payment.card_refunds.create!(amount_cents: left.still_cents))
         payment.update!(status: "returned", charged_cents: left.amount_cents, settled_at: now)
       end
     end
@@ -59,7 +59,7 @@ module Payments
                             .includes(:card_refund, card_payment: [ :card_disputes, { group_class_place: :group_class } ])
       left = left.reject { _1.card_payment.with_the_bank? || _1.card_refund&.settled_by_hand? || before_this?(_1) || pays_late?(_1.card_payment) }
       kept = kept_cents(places, user)
-      cents = left.sum(&:amount_cents) + kept
+      cents = left.sum(&:still_cents) + kept
       gone = kept.zero? && left.all? { _1.card_refund&.done? }
       "The #{Copy.money(cents)} already taken from your card #{gone ? 'went' : 'goes'} back to it." if cents.positive?
     end

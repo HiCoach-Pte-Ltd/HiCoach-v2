@@ -25,7 +25,7 @@ module Admin
       @came_off = Disagreements::MakeUp.came_off(@decided.filter_map(&:lesson_id))
       @failed = CardRefund.waiting_for_staff.includes(:left_over_payment, disagreement: :lesson, class_month: [ :payer, :card_disputes, { group_class_series: { coach_profile: :user } } ],
                                                       package_purchase: [ :payer, :card_disputes, { coach_profile: :user } ],
-                                                      card_payment: { card_disputes: :coach_earnings,
+                                                      card_payment: { left_over_payment: {}, card_disputes: :coach_earnings,
                                                                       lesson: [ :payer, :disagreement, { coach_profile: :user } ],
                                                                       group_class_place: [ :payer, :disagreement, { group_class: { coach_profile: :user } } ] })
                           .order(:created_at).partition(&:due_after_bank?).flatten
