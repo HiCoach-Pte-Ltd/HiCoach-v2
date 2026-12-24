@@ -194,7 +194,9 @@ module Admin
                                 "(package_purchases.payer_id = :id AND package_purchases.status = 'paid')", id: user.id)
                          .where("card_payments.status IS DISTINCT FROM 'returned'")
                          .sum(:amount_cents)
-        charges + packages + months - taken - back
+        # Given back at Airwallex by hand, from the day staff decided the lesson's disagreement (Disagreements::Decide).
+        by_hand = Disagreement.where(decided_at: range, lesson_id: CardPayment.where(payer: user, status: "charged").select(:lesson_id)).sum(:by_hand_cents)
+        charges + packages + months - taken - back - by_hand
       end
 
       # How a lesson was or will be paid: "S$80 charged", "1 h of credit, S$80 held", "S$80 owed", "Paid in the old app", or nil.
@@ -207,6 +209,8 @@ module Admin
         parts << "#{Copy.money(charged.charged_cents)} charged" if charged
         refunds = [ *charged&.card_refunds, *lesson.disagreement&.card_refunds ]
         done, under_way = refunds.select(&:done?).sum(&:amount_cents), refunds.select(&:under_way?).sum(&:amount_cents)
+        # And what somebody at HiCoach gave back at Airwallex: before staff decided a disagreement, or for a bank's enquiry.
+        done += lesson.disagreement&.by_hand_cents.to_i + charged&.card_disputes.to_a.sum(&:refunded_cents)
         parts << "#{Copy.money(done)} given back" if done.positive?
         parts << "#{Copy.money(under_way)} being sent back" if under_way.positive?
         disputed = charged ? charged.card_disputes.select(&:money_taken?).sum(&:amount_cents) : 0

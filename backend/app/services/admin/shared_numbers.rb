@@ -1,5 +1,5 @@
 module Admin
-  # A WhatsApp number that sits on more than one account (question P45, waits for Joshua). Apple's
+  # A WhatsApp number that sits on more than one account (Joshua, P45). Apple's
   # "Hide My Email" can leave someone with a second, empty account; when they type the WhatsApp
   # number their first account already has, only staff are told, so they can point the person back to
   # their first account. The person is never told: families share one number, and telling them would

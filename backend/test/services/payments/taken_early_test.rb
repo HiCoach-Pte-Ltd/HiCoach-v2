@@ -68,6 +68,14 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal 0, CardRefund.count
   end
 
+  test "what is left over still pays for the lesson when it gets longer again, until it goes back to the card" do
+    payment = taken
+    left = LeftOverPayment.record(payment, 2000, LeftOverPayment::CHANGED)
+    assert_not Payments::TakenEarly.too_little?(payment.reload, lesson, now: Time.current)
+    left.update!(card_refund: payment.card_refunds.create!(amount_cents: 2000))
+    assert Payments::TakenEarly.too_little?(CardPayment.find(payment.id), lesson, now: Time.current)
+  end
+
   test "the money pays for the lesson: no hold is placed, nothing more is taken, and the coach earns what a hold would have brought" do
     payment = taken
     assert_equal [ "held", 8000, Time.current ], [ payment.status, payment.charged_cents, payment.taken_early_at ]
@@ -1993,6 +2001,7 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
 
   test "money taken for a place, left to staff and heard of again while nothing is owed for the place, stays staff's" do
     _, place, intent = place_at_the_bank
+    place.update!(status: "cancelled", cancelled_at: Time.current)
     @bank.intent_becomes(intent, "SUCCEEDED")
     hear(intent)
     place.card_payments.sole.left_to_staff!(now: Time.current)
@@ -2001,8 +2010,9 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_left_over place.card_payments.sole.amount_cents, LeftOverPayment::ONLY_HELD
   end
 
-  test "a place in a class has no credit to give back: staff are told, and the money goes back to her card once she gives the place up" do
+  test "a place in a class given up while the bank's screen was open has no credit to give back: staff are told, and all of the money goes back to her card" do
     group_class, place, intent = place_at_the_bank
+    place.update!(status: "cancelled", cancelled_at: Time.current)
     @bank.intent_becomes(intent, "SUCCEEDED")
     logged = []
     Rails.logger.stub(:error, ->(line) { logged << line }) { hear(intent) }
@@ -2012,8 +2022,7 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_left_over place.card_payments.sole.amount_cents, "nothing was owed for it: the money was only to be held"
     assert_empty batches
 
-    # She gives the place up. Airwallex can't let go what it has taken, so it isn't asked to: all of it is sent back, once (M127).
-    GroupClasses::Leave.new(group_class.reload, sarah, learner_id: place.learner_id, scope: "this_class", now: Time.current).call
+    # Airwallex can't let go what it has taken, so it isn't asked to: all of it is sent back, once (M127).
     asked = 0
     @bank.define_singleton_method(:release) { |id| (asked += 1) && super(id) }
     2.times { ClassPaymentsJob.perform_now }
@@ -2022,9 +2031,8 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_empty batches
   end
 
-  # The jobs were stopped from before the deadline until the class was over, with the bank's screen still open for the most
-  # the place could cost.
   # Sarah's place in a class of two that is over: S$80 was taken before it, S$50 is owed. Heard of only before it was owed.
+  # It went to staff, as it did before such money paid for the place (Payments::TakenEarly.keeps?).
   def owed_after_taken
     CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
     params = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang Tennis Centre", capacity: 2,
@@ -2034,7 +2042,7 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     group_class.places.create!(learner: learners(:chloe), payer: users(:lisa), status: "confirmed")
     intent = Payments::ClassApproval.new(place, sarah, now: Time.current).start.fetch(:intent_id)
     @bank.intent_becomes(intent, "SUCCEEDED")
-    hear(intent)
+    Payments::TakenEarly.stub(:keeps?, false) { hear(intent) }
     travel_to group_class.ends_at + 1.minute
     ClassPaymentsJob.perform_now
     UnpaidCharge.find_by!(group_class_place: place)
@@ -2222,6 +2230,8 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     users(:lisa)
   end
 
+  # The jobs were stopped from before the deadline until the class was over, with the bank's screen still open for the most
+  # the place could cost.
   test "a class that ended for less than the bank's screen asked: what is owed is paid from it, and the rest is staff's to settle" do
     CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
     params = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang Tennis Centre", capacity: 2,

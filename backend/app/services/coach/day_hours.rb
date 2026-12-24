@@ -11,7 +11,7 @@ module Coach
     KEEP_BUSY = 1.day
 
     def self.sweep(now: Time.current)
-      # A coach who closed their account has their totals deleted at closing (Q60, waits for Joshua);
+      # A coach who closed their account has their totals deleted at closing (Joshua, Q60);
       # the calendar is gone, so there is nothing to read them back from, and no screen shows them.
       # Leaving them out of the save keeps them deleted instead of rebuilt the next night. They are
       # not treated as "unsaved", so their old busy times are still cleared below.

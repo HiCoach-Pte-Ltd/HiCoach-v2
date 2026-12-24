@@ -6,8 +6,7 @@
 # - A payment that was only to be held, for a place in a group class. It goes back to the card once the place has
 #   nothing to pay (card_refund; Payments::PlaceMoneyBack; Joshua, M127).
 #
-# The rest is for staff to settle by hand (the admin panel's Unpaid page): what is done with it isn't decided
-# (docs/decisions-to-check.md, M141).
+# The rest is for staff to settle by hand (the admin panel's Unpaid page).
 #
 # - What such money was more than the lesson, made shorter while the student was paying, costs.
 # - What such money and the card's rest of the lesson, made longer meanwhile, come to more than it costs.
@@ -49,7 +48,7 @@ class LeftOverPayment < ApplicationRecord
   scope :open, -> { where(settled_at: nil, card_refund_id: nil) }
 
   # Money taken at an approval for a lesson or a place that it couldn't pay for: its payment stays as it was, waiting for
-  # the bank. For a place in a class still ahead, what it counts as isn't decided (spec, "Money taken early").
+  # the bank. For a place in a class still ahead it pays instead (Payments::TakenEarly.keeps?).
   def self.taken_for(subject) = joins(:card_payment).merge(CardPayment.about(subject).where(status: %w[starting needs_action])).first
 
   # Safe to call again: a payment has one, and the first stands. Call it with the payment locked. CardRefundsJob sends

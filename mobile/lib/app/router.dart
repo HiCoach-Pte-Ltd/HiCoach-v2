@@ -182,6 +182,11 @@ abstract final class Routes {
   static String studentDisagreement(String id) =>
       '/my/lessons/$id/disagreement';
 
+  /// The same for the family's place [placeId] in a group class, from the
+  /// class's page.
+  static String studentClassDisagreement(String id, String placeId) =>
+      '/my/classes/$id/disagreements/$placeId';
+
   /// Another time for a skipped week, from its card on Lessons. Opened with
   /// `push`, as a lesson's.
   static String studentSkippedWeek(String id) => '/my/weeks/$id';
@@ -861,6 +866,13 @@ GoRouter buildRouter({
           id: state.pathParameters['id']!,
           learnerId: state.pathParameters['learner_id']!,
           weather: true,
+        ),
+      ),
+      _ownScreen(
+        path: '/my/classes/:id/disagreements/:place_id',
+        builder: (_, state) => StudentDisagreementScreen(
+          id: state.pathParameters['id']!,
+          placeId: state.pathParameters['place_id'],
         ),
       ),
       _ownScreen(

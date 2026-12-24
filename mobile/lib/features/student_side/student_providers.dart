@@ -294,6 +294,14 @@ class GroupClassController extends AsyncNotifier<GroupClassPage> {
     String? stoppedAt,
   }) => _send(apiPath, {'learner_id': learnerId, 'stopped_at': ?stoppedAt});
 
+  /// Sends what the family writes about one of its places to [path], or with
+  /// [put] adds files to it.
+  Future<ClassAnswer> disagree(
+    String path,
+    Map<String, dynamic> body, {
+    bool put = false,
+  }) => _send(path, body, put: put);
+
   /// Joins the class or its waiting list at the step's [apiPath], for who
   /// [body] names.
   Future<ClassAnswer> join(String apiPath, Map<String, dynamic> body) =>
@@ -303,8 +311,15 @@ class GroupClassController extends AsyncNotifier<GroupClassPage> {
   /// now reads, which the page shows. Sent twice, the API answers as the
   /// first time. Home and Lessons are read again. Throws the API's refusal;
   /// the page stays as it was.
-  Future<ClassAnswer> _send(String path, Map<String, dynamic> body) async {
-    final json = await ref.read(apiClientProvider).post(path, body: body);
+  Future<ClassAnswer> _send(
+    String path,
+    Map<String, dynamic> body, {
+    bool put = false,
+  }) async {
+    final api = ref.read(apiClientProvider);
+    final json = put
+        ? await api.put(path, body: body)
+        : await api.post(path, body: body);
     final notice = jsonOptString(json, 'notice');
     final now = switch (jsonOptMap(json, 'group_class')) {
       final p? => GroupClassPage.fromJson(p),
@@ -410,13 +425,17 @@ final classWeatherScreenProvider = FutureProvider.autoDispose
 /// what was sent: the address its `report_disagreement.api_path` and
 /// `add_disagreement_files.api_path` name. Read here; sent through
 /// [StudentLessonController.change], so the lesson's page shows the answer.
-String disagreementPath(String id) => '$_lessons/$id/disagreement';
+/// With [placeId], the same for the family's place in class [id]
+/// (`report_disagreement` there), sent through [GroupClassController.disagree].
+String disagreementPath(String id, {String? placeId}) => placeId == null
+    ? '$_lessons/$id/disagreement'
+    : '/api/v1/student/group_classes/$id/disagreements/$placeId';
 
 final disagreementScreenProvider = FutureProvider.autoDispose
     .family<DisagreementScreen, String>(
       retry: (_, _) => null,
-      (ref, id) async => DisagreementScreen.fromJson(
-        await ref.watch(apiClientProvider).get(disagreementPath(id)),
+      (ref, path) async => DisagreementScreen.fromJson(
+        await ref.watch(apiClientProvider).get(path),
       ),
     );
 

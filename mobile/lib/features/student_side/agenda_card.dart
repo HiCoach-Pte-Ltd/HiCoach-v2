@@ -108,9 +108,7 @@ class AgendaCardView extends StatelessWidget {
                   // Wider with larger text, so the day and time keep to one line.
                   width: large
                       ? null
-                      : MediaQuery.textScalerOf(context)
-                            .scale(108)
-                            .clamp(108, 145),
+                      : (108 * HcLayout.textSizeOf(context)).clamp(108, 145),
                   padding: const EdgeInsets.symmetric(
                     horizontal: HiCoachShape.space12,
                     vertical: HiCoachShape.space16,
