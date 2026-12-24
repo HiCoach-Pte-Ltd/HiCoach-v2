@@ -10,7 +10,7 @@ require "support/bad_week"
 #
 #   bin/rails test test/slow/bad_days.rb
 #
-# test/services/bad_days_test.rb runs four of these stories in the normal suite.
+# test/services/bad_days_test.rb runs four of these stories in the normal suite, and one of LostJobs.
 #
 #   TELL=1 bin/rails test test/slow/bad_days.rb -n "/down for 26 hours from 2027-01-06 09:00/"   # prints what each person is told
 class BadDays < ActiveSupport::TestCase

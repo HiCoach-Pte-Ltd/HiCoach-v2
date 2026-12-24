@@ -6,6 +6,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/widgets/segmented_control.dart';
+import '../settings/settings_sheets.dart';
 import 'earnings_screen.dart';
 import 'figure_bar.dart';
 import 'travel_models.dart';
@@ -206,6 +207,11 @@ class TravelFoot extends ConsumerWidget {
         ],
         const SizedBox(height: HiCoachShape.space8),
         Text(status.line, style: grey),
+        if (status.pickStart)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: PickTripsStart(onClosed: () => ref.invalidate(provider)),
+          ),
       ],
     );
   }

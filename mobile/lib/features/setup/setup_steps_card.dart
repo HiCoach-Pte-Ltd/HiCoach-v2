@@ -7,6 +7,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/layout/wide_layout.dart';
+import '../../core/widgets/label_and_value.dart';
 import '../../core/widgets/pressable.dart';
 import 'setup_models.dart';
 
@@ -33,6 +34,19 @@ String setupStepAction(String key) => switch (key) {
   _ => 'Continue',
 };
 
+/// Opens the step's screen, and says so when the coach left it with Skip.
+Future<void> openSetupStep(
+  BuildContext context,
+  String key, {
+  ValueChanged<String>? onSkipped,
+}) async {
+  final route = setupStepRoute(key);
+  // A step this version of the app doesn't know.
+  if (route == null) return context.go(Routes.home);
+  final skipped = await context.push<Object?>(route);
+  if (skipped == true) onSkipped?.call(key);
+}
+
 /// The API's title ("Get set up") with its count, the bar, and the steps (designs
 /// Setup-path and Home-new-coach). [nextOnly] shows only the next step, as
 /// Home does.
@@ -41,16 +55,25 @@ class SetupStepsCard extends StatelessWidget {
     super.key,
     required this.progress,
     this.nextOnly = false,
+    this.next,
+    this.onSkipped,
   });
 
   final SetupProgress progress;
   final bool nextOnly;
 
+  /// The step marked "Next" when it isn't the API's: the path moves on from a
+  /// step the coach skipped.
+  final SetupStep? next;
+
+  /// The coach pressed Skip on the step with this key.
+  final ValueChanged<String>? onSkipped;
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final p = progress;
-    final next = p.next;
+    final next = this.next ?? p.next;
     final steps = nextOnly ? [?next] : p.steps;
     return Container(
       padding: EdgeInsets.fromLTRB(
@@ -67,24 +90,21 @@ class SetupStepsCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
+          HcLabelAndValue(
+            oneStop: false,
+            gap: 0,
             crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Expanded(
-                child: Semantics(
-                  header: true,
-                  child: Text(
-                    p.title,
-                    style: HiCoachText.title2.copyWith(color: c.ink),
-                  ),
-                ),
+            label: Semantics(
+              header: true,
+              child: Text(
+                p.title,
+                style: HiCoachText.title2.copyWith(color: c.ink),
               ),
-              Text(
-                p.label,
-                style: HiCoachText.bodyStrong.copyWith(color: c.emerald700),
-              ),
-            ],
+            ),
+            value: Text(
+              p.label,
+              style: HiCoachText.bodyStrong.copyWith(color: c.emerald700),
+            ),
           ),
           const SizedBox(height: HiCoachShape.space12),
           _Bar(done: p.doneCount, total: p.total),
@@ -93,8 +113,9 @@ class SetupStepsCard extends StatelessWidget {
             if (i > 0) Divider(height: 1, thickness: 1, color: c.line),
             _StepRow(
               step: steps[i],
-              isNext: steps[i].key == p.nextStep,
+              isNext: steps[i].key == next?.key,
               showLine: !nextOnly,
+              onSkipped: onSkipped,
             ),
           ],
         ],
@@ -112,29 +133,22 @@ class _Bar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Semantics(
-      label: 'Setup steps done',
-      value: '$done of $total',
-      child: ExcludeSemantics(
-        child: Row(
-          spacing: HiCoachShape.space4,
-          children: [
-            for (var i = 0; i < total; i++)
-              Expanded(
-                child: Container(
-                  key: i < done ? const ValueKey('setup-bar-done') : null,
-                  height: 6,
-                  decoration: BoxDecoration(
-                    color: i < done ? c.emerald600 : c.emerald200,
-                    borderRadius: BorderRadius.circular(
-                      HiCoachShape.radiusPill,
-                    ),
-                  ),
-                ),
+    // Says nothing to a screen reader: "2 of 6 done" stands above it.
+    return Row(
+      spacing: HiCoachShape.space4,
+      children: [
+        for (var i = 0; i < total; i++)
+          Expanded(
+            child: Container(
+              key: i < done ? const ValueKey('setup-bar-done') : null,
+              height: 6,
+              decoration: BoxDecoration(
+                color: i < done ? c.emerald600 : c.emerald200,
+                borderRadius: BorderRadius.circular(HiCoachShape.radiusPill),
               ),
-          ],
-        ),
-      ),
+            ),
+          ),
+      ],
     );
   }
 }
@@ -144,11 +158,13 @@ class _StepRow extends StatelessWidget {
     required this.step,
     required this.isNext,
     required this.showLine,
+    this.onSkipped,
   });
 
   final SetupStep step;
   final bool isNext;
   final bool showLine;
+  final ValueChanged<String>? onSkipped;
 
   @override
   Widget build(BuildContext context) {
@@ -248,7 +264,8 @@ class _StepRow extends StatelessWidget {
       ),
     );
     if (route == null) return row;
-    return Semantics(
+    void open() => openSetupStep(context, step.key, onSkipped: onSkipped);
+    return HcTapSemantics(
       button: true,
       label:
           '${step.title}, ${done
@@ -257,9 +274,9 @@ class _StepRow extends StatelessWidget {
               ? 'next'
               : 'not done'}',
       excludeSemantics: true,
-      onTap: () => context.push(route),
+      onTap: open,
       child: HcPressable(
-        onTap: () => context.push(route),
+        onTap: open,
         radius: BorderRadius.circular(HiCoachShape.radiusSm),
         builder: (context, pressed) =>
             ColoredBox(color: pressed ? c.emerald50 : c.paper, child: row),

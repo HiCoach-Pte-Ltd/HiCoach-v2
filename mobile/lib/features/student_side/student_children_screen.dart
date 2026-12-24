@@ -43,6 +43,9 @@ class _StudentChildrenScreenState extends ConsumerState<StudentChildrenScreen> {
   int _addForm = 0;
   bool _sending = false;
 
+  /// The child whose removal was sent and whose answer was lost.
+  String? _lostRemoval;
+
   /// The refusal and where it belongs: a child's id, or null for "Add a
   /// child".
   ({String? at, String message})? _refusal;
@@ -53,11 +56,13 @@ class _StudentChildrenScreenState extends ConsumerState<StudentChildrenScreen> {
     super.dispose();
   }
 
-  /// Sends one change; [done] runs once it has landed.
+  /// Sends one change; [done] runs once it has landed. [removed] is what to say
+  /// when it removes the child [at] and did so before, its answer lost.
   Future<void> _send(
     String? at,
     Future<String> Function(ChildrenController children) change, {
     VoidCallback? done,
+    String? removed,
   }) async {
     if (_sending) return;
     setState(() {
@@ -78,7 +83,11 @@ class _StudentChildrenScreenState extends ConsumerState<StudentChildrenScreen> {
       if (saidOnceClosed(this, messenger, e)) return;
       // A 401 is a sign-out the session is already acting on.
       if (e is ApiError && e.status == 401) return;
-      final message = refusalMessage(e);
+      final again = removed != null && _lostRemoval == at;
+      if (removed != null && answerLost(e)) _lostRemoval = at;
+      final message = again && e is ApiError && e.status == 404
+          ? removed
+          : refusalMessage(e);
       if (at != null && e is ApiError && e.status != 0) {
         final gone = await children.goneAfterReading(at);
         // The child's card has gone, and the refusal can't be said on it.
@@ -102,17 +111,25 @@ class _StudentChildrenScreenState extends ConsumerState<StudentChildrenScreen> {
   );
 
   /// Asks before a change that can't be undone: "[label]?", with [label] as
-  /// the button and [line] saying what it does.
-  Future<bool> _sure(String label, String? line) async =>
+  /// the button and [line] saying what it does. [name] is who stays otherwise.
+  Future<bool> _sure(String label, String? line, String name) async =>
       await showLessonSheet<bool>(
         context,
-        (_) => SureSheet(label: label, line: line),
+        (_) => SureSheet(label: label, line: line, keepLabel: 'Keep $name'),
       ) ??
       false;
 
   Future<void> _remove(ChildEntry child, String label) async {
-    if (_sending || !await _sure(label, child.removeLine) || !mounted) return;
-    await _send(child.id, (children) => children.remove(child.id));
+    if (_sending ||
+        !await _sure(label, child.removeLine, child.name) ||
+        !mounted) {
+      return;
+    }
+    await _send(
+      child.id,
+      (children) => children.remove(child.id),
+      removed: '${child.name} is removed.',
+    );
   }
 
   Future<void> _removeParent(
@@ -121,7 +138,8 @@ class _StudentChildrenScreenState extends ConsumerState<StudentChildrenScreen> {
     String label,
     String? line,
   ) async {
-    if (_sending || !await _sure(label, line) || !mounted) return;
+    final name = child.parents.firstWhere((p) => p.id == parentId).name;
+    if (_sending || !await _sure(label, line, name) || !mounted) return;
     await _send(
       child.id,
       (children) => children.removeParent(child.id, parentId),
@@ -150,7 +168,7 @@ class _StudentChildrenScreenState extends ConsumerState<StudentChildrenScreen> {
         return ref.refresh(childrenProvider.future);
       },
       band: StudentPageBand(
-        when: screen?.title,
+        when: screen?.title ?? 'Your children',
         about: screen?.intro,
         back: Routes.studentAccount,
       ),
@@ -177,7 +195,7 @@ class _StudentChildrenScreenState extends ConsumerState<StudentChildrenScreen> {
                       : null,
                   onSave: (name, year) => _send(
                     child.id,
-                    (children) => children.change(child.id, name, year),
+                    (children) => children.change(child, name, year),
                   ),
                   onRemove: (label) => _remove(child, label),
                   onRemoveParent: (id, label, line) =>
@@ -323,29 +341,36 @@ class _ChildCardState extends State<_ChildCard> {
               ],
             ),
           ),
-          HcTextField(
-            label: words.name,
-            controller: _name,
-            enabled: on,
-            maxLength: widget.nameMax,
-            textCapitalization: TextCapitalization.words,
-          ),
-          KeyedSubtree(
-            key: ValueKey('year-$_form'),
-            child: _yearList(
-              words: words,
-              years: child.years,
-              value: _year,
-              onChanged: (year) => _year = year,
+          if (child.editable) ...[
+            HcTextField(
+              label: words.name,
+              controller: _name,
+              saved: child.name,
+              enabled: on,
+              maxLength: widget.nameMax,
+              textCapitalization: TextCapitalization.words,
             ),
-          ),
+            KeyedSubtree(
+              key: ValueKey('year-$_form'),
+              child: _yearList(
+                words: words,
+                years: child.years,
+                value: _year,
+                onChanged: (year) => _year = year,
+              ),
+            ),
+          ],
           if (widget.refusal case final refusal?) StudentRefusal(refusal),
-          OutlinedButton(
-            onPressed: on
-                ? () => widget.onSave(_name.text.trim(), _year)
-                : null,
-            child: Text(words.save),
-          ),
+          if (child.editable)
+            OutlinedButton(
+              onPressed: on
+                  ? () => widget.onSave(_name.text.trim(), _year)
+                  : null,
+              child: Text(
+                words.save,
+                semanticsLabel: '${words.save} ${child.name}',
+              ),
+            ),
           if (child.removeLabel case final label?)
             TextButton(
               onPressed: on ? () => widget.onRemove(label) : null,

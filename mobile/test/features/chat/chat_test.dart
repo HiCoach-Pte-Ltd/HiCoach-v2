@@ -1,14 +1,19 @@
 import 'dart:ui' show AppLifecycleState, Size;
 
 import 'package:dio/dio.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey, SystemChannels;
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/providers.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
+import 'package:hi_coach/core/widgets/ink_band.dart';
 import 'package:hi_coach/features/chat/chat_models.dart';
 import 'package:material_ui/material_ui.dart'
-    show FilledButton, TextField, ValueKey;
+    show Focus, OutlinedButton, TextField, ValueKey;
+
+import 'package:hi_coach/core/auth/session_controller.dart';
+import 'package:hi_coach/core/widgets/typed_text.dart';
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
@@ -102,6 +107,10 @@ void testPhone(String name, Future<void> Function(WidgetTester t) body) {
     await body(t);
   });
 }
+
+final _box = find.byKey(const ValueKey('chat-text'));
+
+String _typed(WidgetTester t) => t.widget<TextField>(_box).controller!.text;
 
 /// From Home to the Messages tab.
 Future<void> openMessages(WidgetTester t, TestApp app) async {
@@ -208,6 +217,63 @@ void main() {
     // The tab's number is the total the list carries.
     expect(find.bySemanticsLabel('Messages, 3 unread'), findsOneWidget);
     expect(app.container.read(unreadMessagesProvider), 3);
+  });
+
+  // The app in a browser gets no push for a message: the number comes with the
+  // requests, which are asked for once a minute anyway.
+  testPhone('a new message changes the Messages number within a minute, on '
+      'another screen and with the list open', (t) async {
+    var unread = 1;
+    final app = TestApp(
+      token: 'tok',
+      now: _saturdayMorning,
+      alarm: true,
+      reply: (o) => switch ((o.method, o.path)) {
+        (_, '/api/v1/me') => jsonReply(200, {'user': userJson()}),
+        ('GET', '/api/v1/coach/home') => jsonReply(200, {
+          ..._example('coach_home'),
+          'unread_messages': unread,
+        }),
+        ('GET', '/api/v1/coach/requests') => jsonReply(200, {
+          'requests': <Object?>[],
+          'news_mark': 'one',
+          'unread_messages': unread,
+        }),
+        ('GET', _chats) => jsonReply(200, {
+          ..._example('coach_conversations'),
+          'unread': unread,
+        }),
+        _ => errorReply(404, 'not_found'),
+      },
+    );
+    Future<void> aMinute() async {
+      await t.pump(const Duration(minutes: 1));
+      await t.pumpAndSettle();
+    }
+
+    await app.pump(t);
+    expect(find.bySemanticsLabel('Messages, 1 unread'), findsOneWidget);
+    unread = 2;
+    final before = app.adapter.requests.length;
+    await aMinute();
+    expect(find.bySemanticsLabel('Messages, 2 unread'), findsOneWidget);
+    expect(
+      app.adapter.requests.skip(before).map((r) => r.path),
+      everyElement('/api/v1/coach/requests'),
+      reason: 'nothing more is asked for',
+    );
+
+    // The list itself follows, and is read once for it.
+    await t.tap(find.text('Messages'));
+    await t.pumpAndSettle();
+    final lists = app.requestsTo('GET', _chats).length;
+    await aMinute();
+    expect(app.requestsTo('GET', _chats), hasLength(lists));
+    unread = 3;
+    await aMinute();
+    await aMinute();
+    expect(find.bySemanticsLabel('Messages, 3 unread'), findsOneWidget);
+    expect(app.requestsTo('GET', _chats), hasLength(lists + 1));
   });
 
   testPhone('with no chats it says so, and offers New message', (t) async {
@@ -363,6 +429,35 @@ void main() {
     expect(t.takeAnnouncements().map((a) => a.message), ['Sent']);
   });
 
+  // First week in the browser, 24 Dec 2026: Back lost a message half typed.
+  testPhone('a message half typed is there when the coach comes back', (
+    t,
+  ) async {
+    final app = chatApp();
+    await openLisa(t, app);
+    final box = find.byKey(const ValueKey('chat-text'));
+    expect(TypedText.asksBeforeRefresh, isFalse);
+    await t.enterText(box, 'Shall we');
+    // A browser asks before a refresh loses it, on another page too.
+    expect(TypedText.asksBeforeRefresh, isTrue);
+    await t.tap(find.byTooltip('Back'));
+    await t.pumpAndSettle();
+    expect(box, findsNothing);
+    expect(TypedText.asksBeforeRefresh, isTrue);
+    await t.tap(find.byKey(const ValueKey('chat-$_lisa')));
+    await t.pumpAndSettle();
+    expect(t.widget<TextField>(box).controller!.text, 'Shall we');
+    expect(app.requestsTo('POST', '$_chats/$_lisa/messages'), isEmpty);
+    await t.enterText(box, '');
+    expect(TypedText.asksBeforeRefresh, isFalse);
+    // Nor is anything left to lose once the coach has signed out.
+    await t.enterText(box, 'Shall we');
+    app.container.read(sessionControllerProvider.notifier).signOut().ignore();
+    await t.pumpAndSettle();
+    expect(box, findsNothing);
+    expect(TypedText.asksBeforeRefresh, isFalse);
+  });
+
   testPhone('a message the API refuses stays in the box with the reason', (
     t,
   ) async {
@@ -385,6 +480,63 @@ void main() {
           .text,
       'Hello',
     );
+  });
+
+  testPhone('what is typed while a message is on its way stays in the box', (
+    t,
+  ) async {
+    final app = chatApp(
+      replies: {
+        ('POST', '$_chats/$_lisa/messages'): (_) =>
+            jsonReply(201, {'message': _message('m-new', 'On my way.')}),
+      },
+    );
+    await openLisa(t, app);
+    await t.enterText(_box, 'On my way.');
+    await t.pump();
+    final answer = slow(app);
+    await t.tap(find.byKey(const ValueKey('chat-send')));
+    await t.pump();
+    await t.enterText(_box, 'On my way. Bring water');
+    answer();
+    await t.pumpAndSettle();
+    expect(find.text('On my way.'), findsOneWidget);
+    expect(_typed(t), 'Bring water');
+  });
+
+  testPhone('a message that got there though its answer was lost leaves the '
+      'box', (t) async {
+    var taken = false;
+    final app = chatApp(
+      replies: {
+        ('GET', '$_chats/$_lisa'): (_) {
+          final json = _thread();
+          if (taken) {
+            (json['messages'] as List).add(_message('m-new', 'On my way.'));
+          }
+          return jsonReply(200, json);
+        },
+        ('POST', '$_chats/$_lisa/messages'): (_) =>
+            errorReply(500, 'server_error'),
+      },
+    );
+    await openLisa(t, app);
+    await t.enterText(_box, 'On my way.');
+    await t.pump();
+    await t.tap(find.byKey(const ValueKey('chat-send')));
+    await t.pumpAndSettle();
+    // Not known yet: it stays, to send again.
+    app.live.signal(_lisa);
+    await t.pumpAndSettle();
+    expect(_typed(t), 'On my way.');
+    expect(find.text('test message for server_error'), findsOneWidget);
+
+    taken = true;
+    app.live.signal(_lisa);
+    await t.pumpAndSettle();
+    expect(find.text('On my way.'), findsOneWidget);
+    expect(_typed(t), isEmpty);
+    expect(find.text('test message for server_error'), findsNothing);
   });
 
   testPhone('earlier messages load above the ones shown', (t) async {
@@ -411,6 +563,149 @@ void main() {
     expect(find.text('Sat 5 Dec'), findsOneWidget);
     expect(find.text('Great, see you at 11.'), findsOneWidget);
     expect(find.text('Earlier messages'), findsNothing);
+  });
+
+  testPhone('someone reading further up stays there when a message comes', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(390, 800);
+    final messages = [
+      for (var i = 1; i <= 40; i++) _message('m$i', 'Message $i', mine: false),
+    ];
+    final app = chatApp(
+      replies: {
+        ('GET', '$_chats/$_lisa'): (_) =>
+            jsonReply(200, _thread(messages: [...messages])),
+      },
+    );
+    await openLisa(t, app);
+    double top(int i) => t.getTopLeft(find.text('Message $i')).dy;
+
+    // At the end: the newest message comes into view.
+    messages.add(_message('m41', 'Message 41', mine: false));
+    app.live.signal(_lisa);
+    await t.pumpAndSettle();
+    final end = top(41);
+
+    // With words selected at the end, which then scroll out of sight.
+    await t.longPress(find.text('Message 40'));
+    await t.pumpAndSettle();
+    await t.drag(find.text('Message 38'), const Offset(0, 500));
+    await t.pumpAndSettle();
+    final before = top(30);
+    messages.add(
+      _message('m42', 'A longer one. ' * 12, mine: false)..['day'] = 'Later',
+    );
+    app.live.signal(_lisa);
+    await t.pumpAndSettle();
+    expect(top(30), before);
+
+    // Their own message brings them to the end.
+    messages.add(_message('m43', 'Message 43'));
+    app.live.signal(_lisa);
+    await t.pumpAndSettle();
+    // Their own has no border, which is 1 px.
+    expect(top(43), closeTo(end, 1));
+  });
+
+  testPhone("a message's words can be copied", (t) async {
+    final copied = <String>[];
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied.add((call.arguments as Map)['text'] as String);
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    await openLisa(t, chatApp());
+    await t.longPress(find.text('Great, see you at 11.'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Copy'));
+    await t.pumpAndSettle();
+    expect(copied, hasLength(1));
+    expect('Great, see you at 11.', contains(copied.single));
+  });
+
+  group('a link in a message', () {
+    const site = 'https://example.com/Court?id=2';
+    const own = 'https://hicoach.app/daniel-reyes';
+    Map<String, dynamic> linked(String url) => {
+      ..._message('m-link', 'See $url, court 2.', mine: false),
+      'parts': [
+        {'text': 'See ', 'link': false},
+        {'text': url, 'link': true},
+        {'text': ', court 2.', 'link': false},
+      ],
+    };
+
+    Future<FakeSharing> openWith(WidgetTester t, String url) async {
+      final sharing = FakeSharing();
+      final app = chatApp(
+        overrides: [sharingProvider.overrideWithValue(sharing)],
+        replies: {
+          ('GET', '$_chats/$_lisa'): (_) =>
+              jsonReply(200, _thread(messages: [linked(url)])),
+        },
+      );
+      await openLisa(t, app);
+      return sharing;
+    }
+
+    testPhone('to another site opens only after its address was read', (
+      t,
+    ) async {
+      final sharing = await openWith(t, site);
+      await t.tap(find.text(site));
+      await t.pumpAndSettle();
+      expect(find.text('Open this link?'), findsOneWidget);
+      expect(find.text(site), findsNWidgets(2));
+      await t.tap(find.text('Not now'));
+      await t.pumpAndSettle();
+      expect(sharing.opened, isEmpty);
+
+      await t.tap(find.text(site));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Open link'));
+      await t.pumpAndSettle();
+      expect(sharing.opened, [Uri.parse(site)]);
+    });
+
+    testPhone('to hicoach.app opens at once', (t) async {
+      final sharing = await openWith(t, own);
+      await t.tap(find.text(own));
+      await t.pumpAndSettle();
+      expect(find.text('Open this link?'), findsNothing);
+      expect(sharing.opened, [Uri.parse(own)]);
+    });
+
+    testPhone('is a link to a screen reader, and Tab and Enter reach it', (
+      t,
+    ) async {
+      final semantics = t.ensureSemantics();
+      await openWith(t, site);
+      expect(
+        t.getSemantics(find.text(site)),
+        isSemantics(label: site, isLink: true, hasTapAction: true),
+      );
+      expect(find.bySemanticsLabel(RegExp('Lisa: See')), findsOneWidget);
+      final link = Focus.of(t.element(find.text(site)));
+      for (var i = 0; i < 12 && !link.hasPrimaryFocus; i++) {
+        await t.sendKeyEvent(LogicalKeyboardKey.tab);
+        await t.pump();
+      }
+      await t.sendKeyEvent(LogicalKeyboardKey.enter);
+      await t.pumpAndSettle();
+      expect(find.text('Open this link?'), findsOneWidget);
+      semantics.dispose();
+    });
   });
 
   testPhone('photos and videos go to the other person on WhatsApp', (t) async {
@@ -794,7 +1089,6 @@ void main() {
     await t.tap(find.byKey(const ValueKey('menu-block')));
     await t.pumpAndSettle();
     expect(find.text('Block Lisa?'), findsOneWidget);
-    // Paper on Danger: Ink on it is only 3.5:1.
     await expectLater(t, meetsGuideline(textContrastGuideline));
 
     // "Go back" blocks nobody.
@@ -905,6 +1199,53 @@ void main() {
     expect(find.textContaining('Say hello'), findsNothing);
   });
 
+  testPhone('New message with no students offers the ways to get one', (
+    t,
+  ) async {
+    final app = chatApp(
+      replies: {
+        ('GET', '$_chats/people'): (_) => jsonReply(200, {'people': []}),
+      },
+    );
+    await openMessages(t, app);
+    await t.tap(find.byKey(const ValueKey('messages-new')));
+    await t.pumpAndSettle();
+    expect(find.textContaining('once they have a lesson'), findsOneWidget);
+    expect(find.text('New lesson'), findsOneWidget);
+    await t.tap(find.text('Invite students'));
+    await t.pumpAndSettle();
+    expect(find.text('Your booking page'), findsWidgets);
+  });
+
+  testPhone('New message that could not load has Try again', (t) async {
+    var down = true;
+    final app = chatApp(
+      replies: {
+        ('GET', '$_chats/people'): (_) => down
+            ? errorReply(500, 'server_error')
+            : jsonReply(200, {
+                'people': [
+                  {
+                    'id': 'p-alex',
+                    'name': 'Alex Tan',
+                    'line': null,
+                    'conversation_id': null,
+                  },
+                ],
+              }),
+      },
+    );
+    await openMessages(t, app);
+    await t.tap(find.byKey(const ValueKey('messages-new')));
+    await t.pumpAndSettle();
+    expect(find.text("Couldn't load your students."), findsOneWidget);
+    down = false;
+    await t.tap(find.text('Try again'));
+    await t.pumpAndSettle();
+    expect(find.text("Couldn't load your students."), findsNothing);
+    expect(find.text('Alex Tan'), findsOneWidget);
+  });
+
   testPhone('New message finds a person and opens their chat', (t) async {
     final alex = {
       'id': 'p-alex',
@@ -946,13 +1287,27 @@ void main() {
       },
     );
     await openMessages(t, app);
+    // On the tab's dark top, with the title.
+    expect(
+      find.descendant(
+        of: find.byType(HcInkBand),
+        matching: find.byKey(const ValueKey('messages-new')),
+      ),
+      findsOneWidget,
+    );
     await t.tap(find.byKey(const ValueKey('messages-new')));
     await t.pumpAndSettle();
     expect(find.text('Alex Tan'), findsOneWidget);
     expect(find.text('Parent of Chloe'), findsOneWidget);
 
     // Found by a child's name, which stays out of the address.
-    await t.enterText(find.byType(TextField), 'chl ');
+    // One question once typing pauses, not one for each letter.
+    for (final typed in ['c', 'ch', 'chl', 'chl ']) {
+      await t.enterText(find.byType(TextField), typed);
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    expect(app.requestsTo('POST', '$_chats/people'), isEmpty);
+    await t.pump(const Duration(milliseconds: 300));
     await t.pumpAndSettle();
     final asked = app.requestsTo('POST', '$_chats/people').single;
     expect(asked.data, {'query': 'chl'});
@@ -960,6 +1315,7 @@ void main() {
     expect(find.text('Alex Tan'), findsNothing);
     expect(find.text('Lisa Moh'), findsOneWidget);
     await t.enterText(find.byType(TextField), '');
+    await t.pump(const Duration(milliseconds: 300));
     await t.pumpAndSettle();
 
     await t.tap(find.byKey(const ValueKey('person-p-alex')));
@@ -1042,6 +1398,99 @@ void main() {
     await t.pumpAndSettle();
     expect(app.requestsTo('GET', '$_chats/unread'), hasLength(1));
     expect(find.bySemanticsLabel('Messages, 5 unread'), findsOneWidget);
+  });
+
+  group('a message whose answer is lost', () {
+    late List<Object?> messages;
+    late bool reads;
+    setUp(() {
+      messages = [_message('m1', 'Morning')];
+      reads = true;
+    });
+
+    /// The server keeps [made] once [keeps] says so, and never answers.
+    TestApp silent(Map<String, dynamic> made, bool Function() keeps) => chatApp(
+      replies: {
+        ('GET', '$_chats/$_lisa'): (o) =>
+            reads ? jsonReply(200, _thread(messages: messages)) : offline(o),
+        ('POST', '$_chats/$_lisa/messages'): (o) {
+          if (keeps()) messages = [...messages, made];
+          throw DioException.receiveTimeout(
+            timeout: const Duration(seconds: 15),
+            requestOptions: o,
+          );
+        },
+      },
+    );
+
+    Future<void> press(WidgetTester t) async {
+      await t.tap(find.byKey(const ValueKey('chat-send')));
+      await t.pumpAndSettle();
+    }
+
+    int sent(TestApp app) =>
+        app.requestsTo('POST', '$_chats/$_lisa/messages').length;
+    String typed(WidgetTester t) =>
+        t.widget<TextField>(find.byType(TextField)).controller!.text;
+    final lost = find.textContaining('This may have gone through');
+
+    testPhone('and that arrived shows as sent', (t) async {
+      final app = silent(_message('m2', 'Court 5'), () => true);
+      await openLisa(t, app);
+      await t.enterText(find.byType(TextField), 'Court 5');
+      await t.pump();
+      await press(t);
+      expect(find.text('Court 5'), findsOneWidget);
+      expect(typed(t), isEmpty);
+      expect(lost, findsNothing);
+      expect(sent(app), 1);
+    });
+
+    testPhone('and that can not be looked for stays typed, and is not sent '
+        'again when it had arrived', (t) async {
+      final app = silent(_message('m2', 'Court 5'), () => true);
+      await openLisa(t, app);
+      await t.enterText(find.byType(TextField), 'Court 5');
+      await t.pump();
+      reads = false;
+      await press(t);
+      expect(lost, findsOneWidget);
+      expect(typed(t), 'Court 5');
+      // Still no signal: it can't be known, so it isn't sent.
+      await press(t);
+      expect(sent(app), 1);
+      reads = true;
+      await press(t);
+      expect(sent(app), 1);
+      expect(typed(t), isEmpty);
+      expect(find.text('Court 5'), findsOneWidget);
+    });
+
+    testPhone('and that never arrived goes with the next press', (t) async {
+      var tries = 0;
+      final app = silent(_message('m2', 'Court 5'), () => ++tries == 2);
+      await openLisa(t, app);
+      await t.enterText(find.byType(TextField), 'Court 5');
+      await t.pump();
+      await press(t);
+      expect(lost, findsOneWidget);
+      expect(typed(t), 'Court 5');
+      await press(t);
+      expect(sent(app), 2);
+      expect(typed(t), isEmpty);
+    });
+
+    testPhone('is not taken for the booking page sent before', (t) async {
+      messages = _cardMessages();
+      final app = silent({}, () => false);
+      await openLisa(t, app);
+      await t.tap(find.byKey(const ValueKey('chat-add')));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const ValueKey('add-booking-page')));
+      await t.pumpAndSettle();
+      expect(sent(app), 1);
+      expect(lost, findsOneWidget);
+    });
   });
 
   test('a refreshed chat keeps the earlier messages already loaded', () {
@@ -1305,7 +1754,7 @@ void main() {
       await answeredAfter(
         t,
         app,
-        find.widgetWithText(FilledButton, 'Block Lisa'),
+        find.widgetWithText(OutlinedButton, 'Block Lisa'),
         () => home(t, app),
       );
       expect(find.text('test message for chat_blocked'), findsOneWidget);

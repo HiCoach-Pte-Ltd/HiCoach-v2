@@ -43,6 +43,11 @@ class AdminStudentPaymentsTest < ActionDispatch::IntegrationTest
     assert_select "#payments a[href=?]", admin_lesson_path(first)
   end
 
+  test "a hold being taken while Airwallex hasn't answered yet doesn't read as not taken" do
+    payment(lesson("08"), status: "held", charged_cents: 8000)
+    assert_equal "Being taken: Airwallex hasn't answered yet", rows.sole[3]
+  end
+
   test "a payment that came in for something already paid reads as taken, with where to settle it" do
     taught = lesson("08")
     payment(taught, intent_id: "int_1", settled_at: t("2026-12-08 11:01"))
@@ -61,7 +66,7 @@ class AdminStudentPaymentsTest < ActionDispatch::IntegrationTest
     CardRefund.create!(card_payment: paid, amount_cents: 4000, status: "done", created_at: t("2026-12-09 12:00"))
     CardDispute.create!(card_payment: paid, airwallex_id: "dst_1", stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 8000, opened_at: t("2026-12-10 08:00"))
 
-    assert_equal "Taken Giving back S$40, decided Wed 9 Dec 2026, 12:00 pm: sent to the card " \
+    assert_equal "Taken Given back S$40, decided Wed 9 Dec 2026, 12:00 pm: sent to the card " \
                  "S$80 disputed with their bank, Thu 10 Dec 2026, 8:00 am: Needs HiCoach's answer", rows.sole[3]
   end
 

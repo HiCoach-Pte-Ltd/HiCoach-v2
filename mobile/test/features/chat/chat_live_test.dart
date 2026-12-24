@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/core/api/api_client.dart';
 import 'package:hi_coach/core/auth/token_store.dart';
@@ -52,6 +53,7 @@ Map<String, Object?> _signal(String event, String by) => {
 Future<void> _settle() => pumpEventQueue(times: 50);
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   late List<FakeSocket> sockets;
   late FakeAdapter adapter;
   late bool ticketsFail;
@@ -60,7 +62,7 @@ void main() {
   /// Listens to chat c1; every ticket request gets a new ticket.
   StreamSubscription<void> listen({
     List<Duration> waits = const [Duration.zero],
-    Duration? fallback,
+    Duration fallback = const Duration(seconds: 20),
   }) {
     final live = CableChatLive(
       api: ApiClient(
@@ -92,6 +94,22 @@ void main() {
           ? errorReply(500, 'server_error')
           : jsonReply(200, {'ticket': 't${++tickets}', 'expires_in': 60}),
     );
+  });
+
+  test('in the background it closes, and nothing is asked for', () async {
+    listen(fallback: Duration.zero);
+    await _settle();
+    final binding = TestWidgetsFlutterBinding.instance;
+    addTearDown(binding.resetInternalState);
+    binding
+      ..handleAppLifecycleStateChanged(AppLifecycleState.resumed)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    final before = changes;
+    await _settle();
+    expect(sockets.single.closed, isTrue);
+    expect(adapter.requests, hasLength(1));
+    expect(changes, before);
   });
 
   test('a ticket opens the socket, and the chat is subscribed to', () async {
@@ -167,8 +185,8 @@ void main() {
 
   // On the tester's own clock: on the machine's, a busy moment let the timer
   // run once more, or once less, than was waited for.
-  testWidgets('with a fallback, the chat is asked for on a timer while the '
-      'connection is down, and no longer once it is back', (t) async {
+  testWidgets('the chat is asked for on a timer while the connection is down, '
+      'and no longer once it is back', (t) async {
     final listening = listen(
       waits: const [Duration(milliseconds: 150)],
       fallback: const Duration(milliseconds: 10),
@@ -199,6 +217,48 @@ void main() {
     expect(changes, down + 1);
     await t.pump(const Duration(milliseconds: 60));
     expect(changes, down + 1);
+    unawaited(listening.cancel());
+  });
+
+  testWidgets('a connection that goes silent without closing is given up on '
+      'after 10 seconds and opened again', (t) async {
+    final listening = listen();
+    await t.pump(Duration.zero);
+    final silent = sockets.single
+      ..receive({'type': 'welcome'})
+      ..receive({'identifier': _identifier, 'type': 'confirm_subscription'});
+    await t.pump(Duration.zero);
+
+    // The server's pings keep it.
+    for (var i = 0; i < 5; i++) {
+      await t.pump(const Duration(seconds: 3));
+      silent.receive({'type': 'ping', 'message': i});
+      await t.pump(Duration.zero);
+    }
+    await t.pump(const Duration(milliseconds: 9900));
+    expect((sockets.length, silent.closed), (1, false));
+
+    await t.pump(const Duration(milliseconds: 100));
+    await t.pump(Duration.zero);
+    expect((sockets.length, silent.closed), (2, true));
+    sockets.last
+      ..receive({'type': 'welcome'})
+      ..receive({'identifier': _identifier, 'type': 'confirm_subscription'});
+    await t.pump(Duration.zero);
+    // The chat is asked for again: something may have been missed.
+    expect(changes, 2);
+    unawaited(listening.cancel());
+  });
+
+  testWidgets('a connection that is never answered is given up on too', (
+    t,
+  ) async {
+    final listening = listen();
+    await t.pump(Duration.zero);
+    expect(sockets, hasLength(1));
+    await t.pump(const Duration(seconds: 10));
+    await t.pump(Duration.zero);
+    expect(sockets, hasLength(2));
     unawaited(listening.cancel());
   });
 

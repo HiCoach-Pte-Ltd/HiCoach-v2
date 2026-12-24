@@ -55,6 +55,9 @@ class GroupClass < ApplicationRecord
 
   # Open classes with at least one student in.
   scope :with_students, -> { where(status: "open").where(id: GroupClassPlace.confirmed.select(:group_class_id)) }
+  # Open classes the coach came to for at least one student in them: each report that the coach didn't show up is about
+  # one place (NoShows), so one family's doesn't undo the class for the others.
+  scope :given, -> { where(status: "open").where(id: GroupClassPlace.confirmed.not_missed.select(:group_class_id)) }
   # The classes that hold their coach's time: open, and either a week of a weekly class or a
   # one-off class with at least one student in.
   scope :holding_time, lambda {
@@ -125,6 +128,9 @@ class GroupClass < ApplicationRecord
 
   # The class's own title, or "Tennis group class".
   def shown_title = title.presence || "#{sport.name} group class"
+
+  # What a sentence about every week calls it: the weekly class's title, as one week can have its own.
+  def every_week_title = weekly? ? group_class_series.shown_title : shown_title
 
   def duration_minutes = ((ends_at - starts_at) / 60).round
 

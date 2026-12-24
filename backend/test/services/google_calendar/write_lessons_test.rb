@@ -1,4 +1,5 @@
 require "test_helper"
+require "minitest/mock"
 
 # Lessons and group classes in the coach's "HiCoach" calendar at Google (spec, "Google Calendar
 # sync", 9 Dec 2026). Daniel's fixture lessons to come: Marcus at 9:00 today, Chloe's backhand at
@@ -59,6 +60,18 @@ class GoogleCalendarWriteLessonsTest < ActiveSupport::TestCase
       fake.writes.clear
       write
       assert_empty fake.writes
+    end
+  end
+
+  test "the place has its address after its name, unless the address names it already" do
+    google do
+      place = Place.create!(google_place_id: "ChIJfarrer", address: "1 Farrer Park Rd, Singapore")
+      lessons(:marcus_today).update!(place: place)
+      write
+      assert_equal "Farrer Park Tennis Centre, 1 Farrer Park Rd, Singapore", event_for(lessons(:marcus_today)).location
+      place.update!(address: "Farrer Park Tennis Centre, 1 Farrer Park Rd, Singapore")
+      write
+      assert_equal "Farrer Park Tennis Centre", event_for(lessons(:marcus_today)).location
     end
   end
 
@@ -141,12 +154,41 @@ class GoogleCalendarWriteLessonsTest < ActiveSupport::TestCase
     end
   end
 
+  test "Google makes the calendar and then fails: the next run shows and uses that one, and makes no second" do
+    google do |fake|
+      fake.stub(:show_calendar, ->(*) { raise GoogleCalendar::Unavailable, "Google answered 503" }) do
+        2.times { assert_raises(GoogleCalendar::Unavailable) { write } }
+      end
+      assert_empty fake.shown
+      write
+
+      assert_equal [ calendar ], fake.made.keys
+      assert_equal [ calendar ], fake.shown
+      assert_includes fake.titles(calendar), "[HiCoach] Tennis Lesson with Marcus"
+    end
+  end
+
   test "a lesson that is over keeps its event" do
     google do |fake|
       write
       write(t("2026-12-12 13:00"))
       assert_includes fake.titles(calendar), "[HiCoach] Tennis Lesson with Marcus"
       assert_nil connection.calendar_events.find_by(record_id: lessons(:marcus_today).id)
+    end
+  end
+
+  test "an event the coach makes repeat is put back as the one lesson, and the coach is told once" do
+    google do |fake|
+      write
+      before = fake.titles(calendar)
+      row = connection.calendar_events.find_by!(record_id: lessons(:marcus_today).id)
+      fake.coach_repeats(calendar, row.google_event_id)
+      2.times { write }
+
+      event = event_for(lessons(:marcus_today))
+      assert_equal [ false, "confirmed", t("2026-12-12 09:00") ], [ event.repeats, event.status, event.starts_at ]
+      assert_equal before, fake.titles(calendar)
+      assert_equal "Lessons can only be moved in HiCoach. We've put Tennis Lesson with Marcus back as it was.", notices.sole.data["line"]
     end
   end
 
@@ -180,6 +222,72 @@ class GoogleCalendarWriteLessonsTest < ActiveSupport::TestCase
       travel_to(now) { GoogleCalendar::Disconnect.new(daniel).call(now: now) }
       assert_empty fake.titles(made)
       assert_empty CalendarEvent.all
+    end
+  end
+
+  test "disconnecting takes several lessons away at a time, and asks again for one Google refused for asking too fast" do
+    google do |fake|
+      write
+      made = calendar
+      many = connection.calendar_events.count { _1.starts_at > now }
+      assert_operator many, :>, 4
+      asked = Queue.new
+      together = Concurrent::AtomicFixnum.new
+      most = Concurrent::AtomicFixnum.new
+      delete = fake.method(:delete_event)
+      slow = lambda do |*given|
+        most.update { |seen| [ seen, together.increment ].max }
+        sleep 0.05
+        raise GoogleCalendar::Unavailable, "Google answered 403" if asked.push(given.last).size == 2
+
+        delete.call(*given)
+      ensure
+        together.decrement
+      end
+      fake.stub(:delete_event, slow) { travel_to(now) { GoogleCalendar::Disconnect.new(daniel).call(now: now) } }
+
+      assert_equal 4, most.value
+      assert_equal many + 1, asked.size
+      assert_empty fake.titles(made)
+    end
+  end
+
+  test "disconnecting while Google never answers ends in time for the person waiting, and gives up the access" do
+    google do |fake|
+      write
+      limits = Queue.new
+      hangs = lambda do |*|
+        limits << GoogleCalendar.seconds_left
+        raise GoogleCalendar::Unavailable, "Google took too long"
+      end
+      fake.stub(:delete_event, hangs) { fake.stub(:revoke, hangs) { GoogleCalendar::Disconnect.new(daniel).call(now: now) } }
+
+      seen = Array.new(limits.size) { limits.pop }
+      assert_equal 5, seen.size, "each asks once, then the access"
+      assert(seen.all? { _1 && _1 <= 8 })
+      assert_not CalendarConnection.exists?(user: daniel)
+    end
+  end
+
+  test "a calendar Google answers slowly for is left after a minute; what was written stays, and the next run writes the rest" do
+    google do |fake|
+      limits = []
+      really_insert = fake.method(:insert_event)
+      slow = lambda do |*args|
+        limits << GoogleCalendar.seconds_left
+        raise GoogleCalendar::Unavailable, "Google took too long" if limits.size > 1
+
+        really_insert.call(*args)
+      end
+      fake.stub(:insert_event, slow) { CalendarEventsJob.perform_now(connection.id, now: now) }
+      assert_equal 2, limits.size
+      assert(limits.all? { _1 && _1 <= 60 })
+      assert_equal 1, connection.calendar_events.count
+
+      CalendarEventsJob.perform_now(connection.id, now: now)
+      titles = fake.titles(calendar)
+      assert_operator titles.size, :>, 1
+      assert_equal connection.calendar_events.count, titles.size
     end
   end
 
@@ -218,6 +326,149 @@ class GoogleCalendarWriteLessonsTest < ActiveSupport::TestCase
       assert_operator both.size, :>, before.size
       write
       assert_equal both, fake.titles(calendar)
+      assert_empty notices
+    end
+  end
+
+  # Lisa's connection to Daniel's Google account, with the HiCoach calendar he has.
+  def lisa_shares_it
+    calendar_connections(:lisa).destroy!
+    lisa = CalendarConnection.create!(user: users(:lisa), google_account: connection.google_account, access_token: "a", refresh_token: "hers",
+                                      token_expires_at: t("2027-12-31 00:00"), hicoach_calendar_id: calendar)
+    GoogleCalendar::WriteLessons.new(lisa, now: now).call
+    lisa
+  end
+
+  test "two logins on one Google account: the first to disconnect takes only their own lessons, and Google's permission goes with the last" do
+    google do |fake|
+      write
+      made = calendar
+      lisa = lisa_shares_it
+      assert_equal "gone", GoogleCalendar::Disconnect.new(daniel).call(now: now)
+      assert_empty fake.revoked, "Lisa still uses it"
+      assert_not CalendarConnection.exists?(user: daniel)
+      assert_equal lisa.calendar_events.count, fake.titles(made).size
+      assert fake.titles(made).all? { _1.end_with?("with Daniel") }, "hers stay"
+
+      assert_equal "gone", GoogleCalendar::Disconnect.new(users(:lisa)).call(now: now)
+      assert_equal [ "hers" ], fake.revoked
+      assert_empty fake.titles(made)
+    end
+  end
+
+  test "a login on the same account that lost its access, and accounts Google gave no name, don't keep the permission" do
+    google do |fake|
+      write
+      lisa_shares_it.lose_access!(now)
+      GoogleCalendar::Disconnect.new(daniel).call(now: now)
+      assert_equal [ "ref" ], fake.revoked
+      GoogleCalendar::Disconnect.new(users(:lisa)).call(now: now)
+
+      %i[daniel lisa].each do |name|
+        CalendarConnection.create!(user: users(name), google_account: GoogleCalendar::Connect::UNNAMED, access_token: "a", refresh_token: "#{name}-ref",
+                                   token_expires_at: t("2027-12-31 00:00"))
+      end
+      GoogleCalendar::Disconnect.new(daniel).call(now: now)
+      assert_equal [ "ref", "daniel-ref" ], fake.revoked
+    end
+  end
+
+  test "unticking a box on Google's page doesn't end the access a login on that account has" do
+    google do |fake|
+      calendar_connections(:lisa).destroy!
+      [ GoogleCalendar::SCOPES.first(2), GoogleCalendar::SCOPES.last(1) ].each do |ticked|
+        fake.scopes = ticked
+        assert_equal "not_allowed", GoogleCalendar::Connect.new(daniel, code: "c", now: now).call
+      end
+      # Lisa, on his account: Google says whose it is only with the list of calendars.
+      fake.scopes = GoogleCalendar::SCOPES.first(2)
+      connection.update!(google_account: GoogleCalendar::Fake::MAIN)
+      assert_equal "not_allowed", GoogleCalendar::Connect.new(users(:lisa), code: "c", now: now).call
+      assert_empty fake.revoked
+
+      fake.scopes = GoogleCalendar::SCOPES.last(1)
+      assert_equal "not_allowed", GoogleCalendar::Connect.new(users(:lisa), code: "c", now: now).call
+      assert_equal 1, fake.revoked.size
+    end
+  end
+
+  test "disconnecting while Google is down says the lessons are left, and keeps nothing to go back with" do
+    google do |fake|
+      write
+      fake.down = true
+      assert_equal "left", GoogleCalendar::Disconnect.new(daniel).call(now: now)
+      assert_not CalendarConnection.exists?(user: daniel)
+      assert_equal "gone", GoogleCalendar::Disconnect.new(daniel).call(now: now), "nothing was connected"
+    end
+  end
+
+  test "another Google account: connecting says where the lessons in the first one are" do
+    google do |fake|
+      write
+      lisa_shares_it
+      fake.calendar_list = [ GoogleCalendar::Calendar.new(id: "daniel.work@example", name: "Work", main: true) ]
+      fake.stub(:delete_event, ->(*) { raise GoogleCalendar::Unavailable, "down" }) do
+        assert_equal "connected_soon", GoogleCalendar::Connect.new(daniel, code: "c", now: now).call
+      end
+      # Nothing of Daniel's was in the second yet.
+      fake.calendar_list = [ GoogleCalendar::Calendar.new(id: "daniel.third@example", name: "Third", main: true) ]
+      assert_equal "connected", GoogleCalendar::Connect.new(daniel, code: "c", now: now).call
+    end
+  end
+
+  test "Google's access already gone: the lessons are left; the calendar deleted at Google: they are gone" do
+    google do |fake|
+      write
+      made = calendar
+      connection.lose_access!(now)
+      assert_equal "left", GoogleCalendar::Disconnect.new(daniel).call(now: now)
+
+      GoogleCalendar::Connect.new(daniel, code: "c", now: now).call
+      GoogleCalendar::WriteLessons.new(daniel.calendar_connections.sole, now: now).call
+      fake.coach_deletes_calendar(made)
+      assert_equal "gone", GoogleCalendar::Disconnect.new(daniel).call(now: now)
+    end
+  end
+
+  test "Google down, with another login on the account: its next run takes the lessons away" do
+    google do |fake|
+      write
+      made = calendar
+      lisa = lisa_shares_it
+      hers = lisa.calendar_events.count
+      fake.down = true
+      assert_equal "soon", GoogleCalendar::Disconnect.new(daniel).call(now: now)
+      fake.down = false
+      GoogleCalendar::WriteLessons.new(lisa.reload, now: now).call
+      assert_equal hers, fake.titles(made).size
+    end
+  end
+
+  test "a no-show the coach agrees to takes the lesson out; one they deny, and weather that stops it, leave it as it was" do
+    google do
+      write
+      chloe = lessons(:chloe_today)
+      at = chloe.starts_at + 15.minutes
+      report = -> { NoShows::Report.new(users(:lisa), chloe.reload, now: at).call }
+      report.call
+      write(at)
+      booked = [ chloe.starts_at, chloe.ends_at ]
+      assert_equal booked, event_for(chloe).then { [ _1.starts_at, _1.ends_at ] }
+
+      NoShows::Answer.new(chloe.reload, agree: false, now: at, by: daniel).call
+      write(at)
+      assert_equal booked, event_for(chloe).then { [ _1.starts_at, _1.ends_at ] }
+
+      NoShowReport.delete_all
+      Weather::Report.new(coach_profiles(:daniel), chloe.reload, stopped_at: at, now: at).call
+      write(at)
+      assert_equal booked, event_for(chloe).then { [ _1.starts_at, _1.ends_at ] }
+
+      WeatherReport.delete_all
+      report.call
+      NoShows::Answer.new(chloe.reload, agree: true, now: at, by: daniel).call
+      write(at)
+      assert_nil connection.calendar_events.find_by(record_id: chloe.id)
       assert_empty notices
     end
   end

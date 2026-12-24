@@ -23,7 +23,7 @@
             <%= content_tag(page ? :a : :div, href: page, class: "web-row-link web-choice-row") do %>
               <span class="web-choice-words">
                 <span class="web-cost-when"><%= item[:line] %></span>
-                <span class="web-cost"><%= item[:where] %></span>
+                <span class="web-cost"><%= break_addresses(item[:where]) %></span>
               </span>
               <% if page %><span class="web-row-chevron"><%= icon(:chevron) %></span><% end %>
             <% end %>
@@ -39,6 +39,10 @@
       <div class="web-lines">
         <% @screen[part][:lines].each do |line| %>
           <p><%= line %></p>
+        <% end %>
+        <%# A browser can't look into the iPhone's calendar, so with Apple Calendar on it always says so. %>
+        <% if part == :does && (own = @screen[:own_events]) %>
+          <p><%= own[:line] %></p>
         <% end %>
       </div>
     </section>

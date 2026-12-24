@@ -7,10 +7,13 @@
     "learner_age": "9 this year",
     "payer_name": "Lisa Moh",
     "location_name": "Condo court, East Coast",
+    "place_line": "Condo court, East Coast",
     "private_note": "Unit #12-04, tell the guard it's the tennis coach",
     "private_note_from": null,
     "status": "confirmed",
     "late_cancellation": false,
+    "expired": false,
+    "new_student_title": null,
     "weather_stopped": false,
     "rain": null,
     "money": null,
@@ -39,7 +42,8 @@
     "for_student": "Two-handed backhand today. Bring water.",
     "from_student": "Chloe has school team trials in January.",
     "private_from": null,
-    "for_student_from": null
+    "for_student_from": null,
+    "for_student_hidden": false
   },
   "original_starts_at": null,
   "make_up_line": null,
@@ -52,11 +56,6 @@
       {
         "date": "2026-12-19",
         "label": "Sat 19 Dec",
-        "caption": "After it, Chloe's lessons go back to Saturdays at 11:00 am."
-      },
-      {
-        "date": "2026-12-26",
-        "label": "Sat 26 Dec",
         "caption": "After it, Chloe's lessons go back to Saturdays at 11:00 am."
       },
       {
@@ -183,51 +182,63 @@
     "skip_choices": [
       {
         "date": "2026-12-12",
-        "label": "Sat 12 Dec"
+        "label": "Sat 12 Dec",
+        "penalty_line": "You get 1 penalty point for Sat 12 Dec, because the lesson is less than 24 hours away."
       },
       {
         "date": "2026-12-19",
-        "label": "Sat 19 Dec"
+        "label": "Sat 19 Dec",
+        "penalty_line": null
       },
       {
         "date": "2027-01-02",
-        "label": "Sat 2 Jan"
+        "label": "Sat 2 Jan",
+        "penalty_line": null
       },
       {
         "date": "2027-01-09",
-        "label": "Sat 9 Jan"
+        "label": "Sat 9 Jan",
+        "penalty_line": null
       },
       {
         "date": "2027-01-16",
-        "label": "Sat 16 Jan"
+        "label": "Sat 16 Jan",
+        "penalty_line": null
       },
       {
         "date": "2027-01-23",
-        "label": "Sat 23 Jan"
+        "label": "Sat 23 Jan",
+        "penalty_line": null
       },
       {
         "date": "2027-01-30",
-        "label": "Sat 30 Jan"
+        "label": "Sat 30 Jan",
+        "penalty_line": null
       },
       {
         "date": "2027-02-06",
-        "label": "Sat 6 Feb"
+        "label": "Sat 6 Feb",
+        "penalty_line": null
       },
       {
         "date": "2027-02-13",
-        "label": "Sat 13 Feb"
+        "label": "Sat 13 Feb",
+        "penalty_line": null
       },
       {
         "date": "2027-02-20",
-        "label": "Sat 20 Feb"
+        "label": "Sat 20 Feb",
+        "penalty_line": null
       },
       {
         "date": "2027-02-27",
-        "label": "Sat 27 Feb"
+        "label": "Sat 27 Feb",
+        "penalty_line": null
       },
       {
         "date": "2027-03-06",
-        "label": "Sat 6 Mar"
+        "label": "Sat 6 Mar",
+        "penalty_line": null
       }
     ]
   },

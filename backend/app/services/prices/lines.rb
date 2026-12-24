@@ -27,11 +27,11 @@ module Prices
       "A rise to #{rate(rate_cents)} starts on #{Copy.day(from)}."
     end
 
-    # "2 one-off lessons already booked keep their price." told: their students hear of the rise.
+    # "2 one-off lessons booked or asked for keep their price." told: their students hear of the rise.
     def self.one_offs_keep(count, told:)
       return if count.zero?
 
-      text = count == 1 ? "1 one-off lesson already booked keeps its price." : "#{count} one-off lessons already booked keep their price."
+      text = count == 1 ? "1 one-off lesson booked or asked for keeps its price." : "#{count} one-off lessons booked or asked for keep their price."
       told ? "#{text} Their students are told the new rate is for new bookings." : text
     end
 

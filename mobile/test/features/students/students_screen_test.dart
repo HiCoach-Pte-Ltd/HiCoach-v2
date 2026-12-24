@@ -1,5 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/core/layout/wide_layout.dart';
+import 'package:hi_coach/core/widgets/ink_band.dart';
+import 'package:hi_coach/core/widgets/page_list.dart';
+import 'package:hi_coach/core/widgets/side_menu.dart';
 
 import 'dart:io';
 
@@ -119,6 +123,36 @@ void main() {
     expect(find.textContaining('@'), findsNothing);
   });
 
+  testPhone('the title and the count are on the dark top, which stays', (
+    t,
+  ) async {
+    await openStudents(t);
+    final band = find.ancestor(
+      of: find.text('3 students'),
+      matching: find.byType(HcInkBand),
+    );
+    expect(band, findsOneWidget);
+    expect(
+      find.descendant(of: band, matching: find.text('Students')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: find.byType(HcPageList), matching: band),
+      findsNothing,
+    );
+  });
+
+  testWidgets('on a computer the list is one column in the middle', (t) async {
+    t.view.physicalSize = const Size(1280, 900);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await openStudents(t);
+    expect(find.byType(HcInkBand), findsNothing);
+    final column = t.getRect(find.byType(HcPageList));
+    expect(column.width, wideReadingWidth);
+    expect(column.center.dx, (HcSideMenu.width + 1280) / 2);
+  });
+
   testPhone('a student with nothing taught shows the next lesson', (t) async {
     await openStudents(t);
     expect(find.text('Alex Tan'), findsOneWidget);
@@ -145,7 +179,7 @@ void main() {
     expect(find.text('James Wong'), findsNothing);
     await t.enterText(find.byType(TextField), 'zzz');
     await t.pumpAndSettle();
-    expect(find.text('No student called “zzz”.'), findsOneWidget);
+    expect(find.text('No student or parent with that name.'), findsOneWidget);
   });
 
   testPhone('Message opens the chat with whoever pays', (t) async {
@@ -223,6 +257,25 @@ void main() {
     );
     expect(find.byType(TextField), findsNothing);
     await t.tap(find.text('Invite students'));
+    await t.pumpAndSettle();
+    expect(path(app), startsWith(Routes.invite));
+  });
+
+  testPhone('those invited who have not joined are named, and open Invite', (
+    t,
+  ) async {
+    const names = 'Mr Ong, Aaron Lee, Mrs Goh and 2 more';
+    final app = await openStudents(
+      t,
+      json: {
+        'count_line': '0 students',
+        'invited_line': names,
+        'packages_on_offer': false,
+        'students': <Object>[],
+      },
+    );
+    expect(find.text('Invited, not joined yet'), findsOneWidget);
+    await t.tap(find.text(names));
     await t.pumpAndSettle();
     expect(path(app), startsWith(Routes.invite));
   });
