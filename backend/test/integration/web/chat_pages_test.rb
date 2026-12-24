@@ -451,6 +451,7 @@ class WebChatPagesTest < ActionDispatch::IntegrationTest
     at_sample_time do
       chat_with([ "coach", "Hi Lisa.", "2026-12-11 18:00" ])
       sign_in_as(:lisa)
+      get PATH
       get "#{PATH}/messages"
       assert_response :ok
       assert_not_includes response.headers["Set-Cookie"].to_s, "_hicoach_session"

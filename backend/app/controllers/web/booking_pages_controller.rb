@@ -19,7 +19,6 @@ module Web
     rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { visitor }, with: -> { slow_down },
                only: :reviews, name: "reviews"
 
-    before_action :leave_session_cookie, only: %i[times check money]
     before_action :find_coach
     before_action :remember_find
     before_action -> { ask_for_number(%w[packages package].include?(action_name) ? "/#{@coach.slug}/packages" : "/#{@coach.slug}") }

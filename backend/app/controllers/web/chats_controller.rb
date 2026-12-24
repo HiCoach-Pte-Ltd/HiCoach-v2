@@ -15,7 +15,6 @@ module Web
                with: -> { head :too_many_requests }, only: %i[messages live_ticket], name: "live"
 
     before_action :find_coach
-    before_action :leave_session_cookie, only: %i[messages live_ticket]
     before_action -> { ask_for_number(page_path) }, only: %i[show create report block unblock]
     # Someone who can't write here (signed out, no number yet, the coach themself) goes back to the
     # page, which says why. The open page reloads itself when that happens to its own request.

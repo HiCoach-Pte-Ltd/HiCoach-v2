@@ -24,6 +24,7 @@ module Web
     # (layouts/web). A page reached from a tab keeps that tab marked.
     class_attribute :tab, default: :home
 
+    prepend_around_action :leave_unchanged_session
     before_action :keep_private
     helper_method :current_user, :return_path_or_home, :google_client_id, :apple_client_id, :apple_return_url, :approval_path, :current_tab,
                   :unread_messages, :told_on_phone?
@@ -66,9 +67,15 @@ module Web
 
     def sent_again = @sent_again ||= ::Student::SentAgain.new(current_user)
 
-    # For what a page asks for in the background, often several at once: none may put back the session cookie from
-    # before a sign-in or a booking.
-    def leave_session_cookie = request.session_options[:skip] = true
+    # The session is in a cookie, so an answer that writes it writes all of it, as it was when that request was sent.
+    # One that changes nothing leaves the cookie alone: a page asks for several things at once, and one answered late
+    # would put back the session from before a sign-in or a booking.
+    def leave_unchanged_session
+      before = session.to_hash.deep_dup
+      yield
+      commit_csrf_token(request) # Rails puts a new page's form token in the session only after this
+      request.session_options[:skip] = true if session.to_hash == before && !session.key?("flash") && request.flash_hash.blank?
+    end
 
     # What the page says once it is open again.
     def out_of_date = flash[:out_of_date] = "#{OUT_OF_DATE} #{current_user ? "Check it" : "Sign in"}, then send it again."
