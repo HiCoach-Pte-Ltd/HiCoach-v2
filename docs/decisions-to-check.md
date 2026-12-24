@@ -2746,9 +2746,9 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 - **S442. "Credit with nothing left to book"** (#1496) stands on a student's page in the admin panel.
 - **S443. Rain stops a class after somebody cancelled late** (#1514). That person's notice names their own price, S$20, and not that of those who stayed.
   New times that a coach picked stay on the screen when they couldn't be sent.
-- **S444. Whose row a button is for** (#1520, not merged yet). A button that stands on every row, like "Paid to HiCoach", also says the first two cells of
+- **S444. Whose row a button is for** (#1520). A button that stands on every row, like "Paid to HiCoach", also says the first two cells of
   its row to a screen reader.
-- **S445. Who and how much, in three notices** (#1524, not merged yet). A coach reads the child's name in a request to move a lesson. The person who pays reads the new
+- **S445. Who and how much, in three notices** (#1524). A coach reads the child's name in a request to move a lesson. The person who pays reads the new
   cost when staff make a lesson longer (S$70 to S$105). A phone that was signed out by a new password says why.
 - **S446. The amount on the page holds until the booking is saved** (#1458). When credit ends or is used elsewhere in the seconds between, nothing is booked and the page shows
   what the card would pay.
@@ -2846,7 +2846,7 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   own, and the Google button always says "Continue with Google". Google's own version showed the name and email of the
   account signed in to the browser; people now see that only after they press it.
 
-The next ones (S200 to S459) come from 23 and 24 Dec 2026, when many agents worked at once. Some numbers in between are left out.
+The next ones (S200 to S466) come from 23 and 24 Dec 2026, when many agents worked at once. Some numbers in between are left out.
 
 - **S200. Crash reports** (#683, #688). Built and switched off: nothing is sent until you fill in Sentry's address
   (`docs/deploy/joshua-steps.md`, section N). A report says where in the code it broke. It never holds the error's own
@@ -3119,16 +3119,16 @@ The next ones (S200 to S459) come from 23 and 24 Dec 2026, when many agents work
 - **S436. "Withdraw" pressed again** (#1479), with nothing left and a withdrawal on its way, says so: "S$304 is to be paid on Sun 13 Dec." Before, it said
   "There is nothing to withdraw yet." No amount or date changes.
 - **S437. A student's holiday saved again with the same dates** (#1479) tells nobody again.
-- **S439. A student or parent who presses again after a lost answer** (#1543) sees what the first press did, in the app and on hicoach.app. Only the
+- **S460. A student or parent who presses again after a lost answer** (#1543) sees what the first press did, in the app and on hicoach.app. Only the
   same login does. The other parent reads what they read before, so a second press never tells one parent what the other did. No amount changes.
-- **S440. A chat message sent twice from hicoach.app** (#1543) by a second press is one message. It was two.
-- **S441. A report about the weather, or that the coach didn't come,** (#1543) sent again says it is sent only until the coach has answered.
-- **S442. A holiday set again on hicoach.app or in the app** (#1543) says that it is set, but not again that the coach has been told.
-- **S443. Removing a child or a holiday that isn't there any more** (#1543) goes back to the list on hicoach.app and says so, in place of the "not found"
+- **S461. A chat message sent twice from hicoach.app** (#1543) by a second press is one message. It was two.
+- **S462. A report about the weather, or that the coach didn't come,** (#1543) sent again says it is sent only until the coach has answered.
+- **S463. A holiday set again on hicoach.app or in the app** (#1543) says that it is set, but not again that the coach has been told.
+- **S464. Removing a child or a holiday that isn't there any more** (#1543) goes back to the list on hicoach.app and says so, in place of the "not found"
   page.
-- **S444. The same child added again** (#1543), or the same weekly request taken back again, counts as the same press for one day. After that it is
+- **S465. The same child added again** (#1543), or the same weekly request taken back again, counts as the same press for one day. After that it is
   refused, as before.
-- **S445. What a coach reads when only part of money taken early became credit** (#1574): "All but S$10 came back to Lisa as credit with you. HiCoach
+- **S466. What a coach reads when only part of money taken early became credit** (#1574): "All but S$10 came back to Lisa as credit with you. HiCoach
   settles the S$10 with Lisa." It said that all of it came back. No amount changes.
 
 ## Design findings
