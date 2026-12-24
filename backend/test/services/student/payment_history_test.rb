@@ -128,6 +128,11 @@ module Student
       LeftOverPayment.create!(card_payment: stray, amount_cents: 4600, why: "nothing was owed", created_at: t("2026-12-22 09:00"))
       assert_equal %w[S$46 -S$750 S$750 S$80].sort, rows.map(&:amount).sort
       assert_equal "Total S$126", page.months.sole.total_line
+
+      stray.update!(created_at: t("2026-12-22 08:50"))
+      assert_equal "Visa ending 4242", rows.find { _1.cents == 4600 }.lines.last
+      stray.update!(created_at: t("2026-12-18 09:00"))
+      assert_equal "Visa ending 4242, may have been taken on an earlier day", rows.find { _1.cents == 4600 }.lines.last, "HiCoach heard of it days after"
     end
 
     test "more payments are no more questions to the database" do

@@ -209,6 +209,22 @@ module GroupClasses
     end
     private :late_week_line
 
+    # Money taken early that pays for this account's places, until the class ends: also for one cancelled late. Not while
+    # the student's bank is dealing with it.
+    def taken_early_lines
+      return [] unless @user && @group_class.status == "open" && @group_class.ends_at > @now
+
+      mine = [ *my_places, *late_places ].select { _1.payer_id == @user.id && !_1.nothing_to_pay? }
+      taken = CardPayment.where(group_class_place_id: mine.map(&:id), payer_id: @user.id, status: "held").where.not(taken_early_at: nil)
+                         .includes(:card_disputes).reject(&:with_the_bank?).index_by(&:group_class_place_id)
+      return [] if taken.empty?
+      return [ Payments::TakenEarly.class_line(taken.values.sum(&:charged_cents)) ] if mine.all? { taken[_1.id] }
+
+      mine.select { taken[_1.id] }.map do |place|
+        Payments::TakenEarly.class_line(taken[place.id].charged_cents, "#{own?(place) ? 'your' : "#{Copy.first_name(place.learner.name)}'s"} place")
+      end
+    end
+
     # Money taken early for a place this account gave up: "The S$80 already taken from your card goes back to it." Once
     # the class is cancelled, intro says it.
     def money_back_line = (Payments::PlaceMoneyBack.line(given_up, @user) if @user && state != :cancelled)

@@ -75,7 +75,9 @@ module Student
 
         about = subject(payment.subject)
         how = payment.payment_card.label
-        how += ", taken before the #{payment.noun}" if payment.taken_early_at
+        if payment.taken_early_at then how += ", taken before the #{payment.noun}"
+        elsif payment.status != "charged" && payment.left_over_payment.taken_day_unknown? then how += ", may have been taken on an earlier day"
+        end
         [ row(at, about, [ about[:when], how ], cents, :card), *back(payment, about, :card), *by_hand(payment, about) ]
       end
     end
@@ -92,7 +94,7 @@ module Student
     def taken(payment)
       return [ payment.charged_cents, payment.taken_early_at || payment.settled_at ] if payment.taken_early_at || payment.status == "charged"
 
-      payment.left_over_payment&.then { [ _1.amount_cents, _1.created_at ] }
+      payment.left_over_payment&.then { [ _1.amount_cents, _1.taken_at || _1.created_at ] }
     end
 
     # A package's payment. One for a try that had failed is sent back whole, so both are here (Packages::Buy.send_back).
