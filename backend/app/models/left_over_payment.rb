@@ -1,46 +1,121 @@
-# Money Airwallex took from a student's card that paid for nothing, or not all of it, for staff to settle by hand (the
-# admin panel's Unpaid page): what is done with it isn't decided (docs/decisions-to-check.md, M126 and M127).
+# Money Airwallex took from a student's card that paid for nothing, or not all of it.
 #
-# - The distance charge in money taken before a lesson (Payments::TakenEarly) when no trip was made and none is due.
+# - The distance charge in money taken before a lesson (Payments::TakenEarly) when no trip was made and none is due, or
+#   for an earlier place, when the place was changed since. It isn't owed, so it goes back to the card (card_refund;
+#   Joshua, M126), unless the student's bank is already dealing with the payment: it could then go back twice.
+# - A payment that was only to be held, for a place in a group class. It goes back to the card once the place has
+#   nothing to pay (card_refund; Payments::PlaceMoneyBack; Joshua, M127).
+#
+# The rest is for staff to settle by hand (the admin panel's Unpaid page).
+#
 # - What such money was more than the lesson, made shorter while the student was paying, costs.
-# - The distance charge in it for an earlier place, when the place was changed since.
 # - What such money and the card's rest of the lesson, made longer meanwhile, come to more than it costs.
-# - What was taken for a lesson that is owed for, more than is owed by then (Payments::Sync).
-# - A payment that was only to be held, for a place in a group class; or one for something paid meanwhile (Payments::Sync).
+# - What Airwallex took of the money held for a lesson, before HiCoach asked for its price, more than that price
+#   (Payments::Charge#more_taken).
+# - What was taken for a lesson or a class that is owed for, more than is owed by then (Payments::Sync).
+# - A payment for something paid meanwhile (Payments::Sync).
+# - A payment HiCoach charged without hearing back, for a lesson that had nothing to pay by then (Payments::ReleaseHold).
 #
-# why: the reason, as staff read it. Nothing here moves money: settled_at says staff have dealt with it.
+# why: the reason, as staff read it. settled_at says staff have dealt with it, which moves no money.
 class LeftOverPayment < ApplicationRecord
   DISTANCE = "the distance charge: no trip was made, so nobody has earned it".freeze
   OTHER_PLACE = "the distance charge for an earlier place: the lesson's place was changed since".freeze
   CHANGED = "the lesson costs less than was taken: it was changed while the student was paying".freeze
+  ALL_HELD = "all that was held was taken, and the lesson cost less".freeze
+  ONLY_HELD = "nothing was owed for it: the money was only to be held".freeze
+  # A charge took it and its answer was lost; then a report that the coach didn't show up was accepted, say.
+  ASKED_FOR = "HiCoach charged it, but the bank's answer was lost, and by the time HiCoach knew there was nothing to pay".freeze
+  # A class's price falls as more come, and the approval was for the most the place could cost.
+  CLASS_COST_LESS = "the class cost less than was taken: the approval was for the most the place could cost".freeze
   IN_TWO = "the lesson was changed while the student was paying, and its two payments come to more than it costs".freeze
   OWED_LESS = "less was owed for the lesson than was taken: it was changed or called off, or credit paid part of it, while the student was paying".freeze
+
+  # From when the money came on staff's list, or the bank first asked if that was later: card schemes give a cardholder
+  # about this long to dispute a payment.
+  NO_END_AFTER = 120.days
 
   # Those that are a distance charge.
   DISTANCES = [ DISTANCE, OTHER_PLACE ].freeze
 
   belongs_to :card_payment
+  belongs_to :card_refund, optional: true
   belongs_to :settled_by, class_name: "User", optional: true
 
   validates :amount_cents, numericality: { only_integer: true, greater_than: 0 }
   validates :why, presence: true
 
-  scope :open, -> { where(settled_at: nil) }
+  # Those staff are to settle.
+  scope :open, -> { where(settled_at: nil, card_refund_id: nil) }
 
-  # Safe to call again: a payment has one, and the first stands. Call it with the payment locked.
+  # Money taken at an approval for a lesson or a place that it couldn't pay for: its payment stays as it was, waiting for
+  # the bank. For a place in a class still ahead it pays instead (Payments::TakenEarly.keeps?).
+  def self.taken_for(subject) = joins(:card_payment).merge(CardPayment.about(subject).where(status: %w[starting needs_action])).first
+
+  # Safe to call again: a payment has one, and the first stands. Call it with the payment locked. CardRefundsJob sends
+  # what goes back, within 10 minutes.
   def self.record(payment, cents, why)
-    find_or_create_by!(card_payment: payment) { _1.assign_attributes(amount_cents: cents, why: why) } if cents.positive?
+    return unless cents.positive?
+
+    find_or_create_by!(card_payment: payment) do |left|
+      left.assign_attributes(amount_cents: cents, why: why)
+      left.card_refund = payment.card_refunds.create!(amount_cents: cents) if goes_back?(payment, why)
+    end
   end
 
+  def self.goes_back?(payment, why) = DISTANCES.include?(why) && Payments::Chargeback.disputes_of(payment).all?(&:returned?)
+
   # Why cents of money taken before the lesson are left over. in_two: it was booked, came to cost more, and
-  # the card pays the rest.
-  def self.why(payment, lesson, cents, in_two: false)
+  # the card pays the rest. held: it was held first, and HiCoach never asked for so much.
+  def self.why(payment, lesson, cents, in_two: false, held: false)
     was = payment.surcharge_cents
     if in_two then IN_TWO
     elsif was && was != lesson.surcharge_cents && cents <= was then OTHER_PLACE
-    else lesson.status != "completed" && cents <= lesson.surcharge_cents ? DISTANCE : CHANGED
+    elsif lesson.status != "completed" && cents <= lesson.surcharge_cents then DISTANCE
+    else held ? ALL_HELD : CHANGED
     end
   end
 
   def settled? = settled_at.present?
+
+  # Staff have dealt with it by hand. False, and nothing is marked, when it goes back to the card by itself.
+  def settle(by:)
+    with_lock do
+      next false if card_refund_id
+
+      update!(settled_at: Time.current, settled_by: by) unless settled?
+      true
+    end
+  end
+
+  # Of a payment for a place in a class that the student's bank is dealing with or took back: what staff read in place of
+  # why. Nil for any other.
+  def bank_note
+    return unless why == ONLY_HELD
+
+    taken = card_payment.card_disputes.select(&:money_taken?).sum(&:amount_cents)
+    name = Copy.first_name(card_payment.payer.name)
+    if why_not_settle
+      "#{name} disputed this payment with the bank (see Disputes). Wait until the dispute is over: if HiCoach wins, the money can still go back to the card by itself"
+    elsif taken >= amount_cents then "The bank gave #{name} #{Copy.money(taken)} of this payment back (see Disputes), so nothing is left to give back. Mark it settled"
+    elsif taken.positive?
+      "The bank gave #{name} #{Copy.money(taken)} of this payment back (see Disputes). #{Copy.money(amount_cents - taken)} is still #{name}'s, so settle that by hand"
+    elsif card_payment.with_the_bank? && card_payment.card_disputes.any?(&:over?)
+      "HiCoach accepted #{name}'s dispute of this payment (see Disputes). Check at Airwallex that the money went back, then mark it settled"
+    end
+  end
+
+  # Why staff can't mark it settled now, as they read it; nil when they can. While the student's bank is deciding, the money
+  # can still pay what is owed (Payments::Sync), and what was settled is taken for money that nobody earned. An enquiry
+  # Airwallex may never end stops it for NO_END_AFTER only, and not at all once another dispute of the money is lost.
+  def why_not_settle
+    open = card_payment.card_disputes.reject(&:over?)
+    return if open.empty?
+
+    says = "The bank is still deciding about this #{Copy.money(amount_cents)}. Settle it once the dispute is over"
+    return "#{says}." unless open.all?(&:may_never_end?)
+
+    return if card_payment.card_disputes.any?(&:money_taken?)
+    from = ([ created_at, *open.map(&:opened_at) ].max + NO_END_AFTER).in_time_zone.to_date
+    "#{says}, or from #{Copy.day_year(from)} if Airwallex hasn't said by then how it ended." if Date.current < from
+  end
 end

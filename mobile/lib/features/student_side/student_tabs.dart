@@ -10,11 +10,13 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/auth/session_controller.dart';
 import '../../core/calendar/phone_calendar.dart' show phoneCalendarProvider;
 import '../../core/help_pages.dart';
+import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/sign_out_button.dart';
 import '../../core/widgets/tab_bar.dart';
+import '../../core/widgets/whole_text.dart';
 import '../auth/change_password_screen.dart';
 import '../chat/chat_parts.dart' show ChatRow;
 import '../settings/close_account_screen.dart' show CloseAccountScreen;
@@ -25,32 +27,44 @@ import 'student_providers.dart';
 // Messages and Account, the last two tabs of a student or parent
 // (docs/requirements.md, "Student screens in the phone app").
 
-/// A screen's name, with a line under it when there is one.
+/// A screen's name, with a line under it when there is one. It stands over the
+/// list, or first in it ([inList]) where it would leave the list little room.
 class _Title extends StatelessWidget {
-  const _Title(this.title, {this.sub});
+  const _Title(this.title, {this.sub, this.inList = false});
 
   final String title;
   final String? sub;
+  final bool inList;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final sub = this.sub;
+    if (inList != HcLayout.lowOf(context)) {
+      // Over the list, the room behind the phone's clock stays.
+      return SizedBox(height: inList ? 0 : MediaQuery.paddingOf(context).top);
+    }
     return SafeArea(
+      top: !inList,
       bottom: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          HiCoachShape.space20,
-          HiCoachShape.space20,
-          HiCoachShape.space20,
-          0,
-        ),
+        padding: inList
+            ? const EdgeInsets.only(
+                top: HiCoachShape.space4,
+                bottom: HiCoachShape.space16,
+              )
+            : const EdgeInsets.fromLTRB(
+                HiCoachShape.space20,
+                HiCoachShape.space20,
+                HiCoachShape.space20,
+                0,
+              ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Semantics(
               header: true,
-              child: Text(
+              child: HcWholeText(
                 title,
                 style: HiCoachText.title1.copyWith(color: c.ink),
               ),
@@ -97,6 +111,7 @@ class StudentMessagesScreen extends ConsumerWidget {
               onRefresh: () => ref.refresh(studentChatListProvider.future),
               padding: padding,
               children: [
+                const _Title('Messages', inList: true),
                 if (list == null)
                   StudentNotLoaded(
                     state: state,
@@ -184,6 +199,11 @@ class StudentAccountScreen extends ConsumerWidget {
                 HiCoachShape.space32,
               ),
               children: [
+                _Title(
+                  'Account',
+                  sub: account?.name ?? user?.name,
+                  inList: true,
+                ),
                 if (account == null)
                   StudentNotLoaded(
                     state: state,
@@ -205,6 +225,14 @@ class StudentAccountScreen extends ConsumerWidget {
                             await context.push(Routes.studentCard);
                             ref.invalidate(studentAccountProvider);
                           },
+                        ),
+                      if (account.payments case final payments?)
+                        _Row(
+                          key: const ValueKey('account-payments'),
+                          icon: Symbols.receipt_long_rounded,
+                          name: payments.label,
+                          value: payments.line,
+                          onTap: () => context.push(Routes.studentPayments),
                         ),
                       _Row(
                         key: const ValueKey('account-children'),
@@ -235,6 +263,13 @@ class StudentAccountScreen extends ConsumerWidget {
                             ref.invalidate(studentAccountProvider);
                           },
                         ),
+                      _Row(
+                        key: const ValueKey('account-name'),
+                        icon: Symbols.person_rounded,
+                        name: 'Your name',
+                        value: account.name,
+                        onTap: () => context.push(Routes.studentName),
+                      ),
                       _Row(
                         key: const ValueKey('account-whatsapp'),
                         icon: Symbols.call_rounded,
@@ -306,6 +341,7 @@ class StudentAccountScreen extends ConsumerWidget {
                   icon: true,
                   style: OutlinedButton.styleFrom(backgroundColor: c.paper),
                 ),
+                const SignOutEverywhereButton(),
               ],
             ),
           ),
@@ -337,7 +373,7 @@ class _Row extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final value = this.value;
-    final nameText = Text(
+    final nameText = HcWholeWords(
       name,
       style: HiCoachText.labelStrong.copyWith(color: c.ink),
     );
@@ -367,7 +403,7 @@ class _Row extends StatelessWidget {
                           spacing: HiCoachShape.space8,
                           children: [
                             nameText,
-                            Text(
+                            HcWholeWords(
                               value,
                               style: HiCoachText.label.copyWith(color: c.grey),
                             ),

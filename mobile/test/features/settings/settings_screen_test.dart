@@ -172,7 +172,7 @@ void main() {
     final app = settingsApp();
     await openSettings(t, app);
     expect(find.text('Your profile and settings'), findsOneWidget);
-    expect(find.text('Mei Tan'), findsOneWidget);
+    expect(find.text('Mei Tan'), findsNWidgets(2));
     for (final row in [
       'Photo and showcase video',
       'Sports and rates',
@@ -435,6 +435,113 @@ void main() {
     });
   });
 
+  group('About you', () {
+    const words = 'Junior squads since 2012.\n\nI play on clay.';
+    Finder box() => find.descendant(
+      of: find.byKey(const ValueKey('about-words')),
+      matching: find.byType(TextField),
+    );
+    Future<TestApp> open(
+      WidgetTester t, {
+      String? about,
+      ResponseBody Function(RequestOptions)? patch,
+    }) async {
+      final app = settingsApp(
+        replies: {
+          ('GET', '/api/v1/coach/settings'): (_) =>
+              jsonReply(200, settingsWith(settings: {'about': about})),
+          ('PATCH', '/api/v1/coach/settings'):
+              patch ??
+              (o) => jsonReply(
+                200,
+                settingsWith(settings: {'about': (o.data as Map)['about']}),
+              ),
+        },
+      );
+      await openSettings(t, app);
+      await t.tap(find.byKey(const ValueKey('settings-about')));
+      await t.pumpAndSettle();
+      return app;
+    }
+
+    testPhone('a coach with none writes it, and the row then says so', (
+      t,
+    ) async {
+      final app = await open(t);
+      expect(find.text('Not written yet'), findsOneWidget);
+      await t.enterText(box(), words);
+      await t.tap(find.text('Save'));
+      await t.pumpAndSettle();
+      expect(patchSent(app), {'about': words});
+      expect(find.text('About you saved.'), findsOneWidget);
+      expect(box(), findsNothing);
+      expect(find.text('What your booking page says about you'), findsOne);
+    });
+
+    testPhone('a coach who has one reads it there and can empty it', (t) async {
+      final app = await open(t, about: words);
+      expect(t.widget<TextField>(box()).controller!.text, words);
+      await t.enterText(box(), '');
+      await t.tap(find.text('Save'));
+      await t.pumpAndSettle();
+      expect(patchSent(app), {'about': ''});
+    });
+
+    testPhone('a refusal shows in the sheet, and the words stay', (t) async {
+      await open(t, patch: (_) => errorReply(422, 'invalid_setting'));
+      await t.enterText(box(), words);
+      await t.tap(find.text('Save'));
+      await t.pumpAndSettle();
+      expect(find.text('test message for invalid_setting'), findsOneWidget);
+      expect(t.widget<TextField>(box()).controller!.text, words);
+    });
+
+    testPhone('Go back with something typed asks first', (t) async {
+      await open(t);
+      await t.enterText(box(), words);
+      await t.pumpAndSettle();
+      await t.ensureVisible(find.text('Go back'));
+      await t.tap(find.text('Go back'));
+      await t.pumpAndSettle();
+      expect(find.text('Leave without saving?'), findsOneWidget);
+      await t.tap(find.text('Keep writing'));
+      await t.pumpAndSettle();
+      expect(t.widget<TextField>(box()).controller!.text, words);
+    });
+
+    testPhone('typing stops at the limit', (t) async {
+      await open(t);
+      await t.enterText(box(), 'a' * 2001);
+      expect(t.widget<TextField>(box()).controller!.text.length, 2000);
+    });
+
+    testPhone('one moved from the old app that is over the limit keeps its '
+        'end when it is changed', (t) async {
+      final long = '${'a' * 2100} the end';
+      final app = await open(t, about: long);
+      await t.enterText(box(), 'Hi. $long');
+      await t.tap(find.text('Save'));
+      await t.pumpAndSettle();
+      expect(patchSent(app), {'about': 'Hi. $long'});
+    });
+
+    testPhone('is not shown by a backend from before it', (t) async {
+      final body = settingsWith();
+      (body['settings'] as Map).remove('about');
+      body.remove('about_max');
+      await openSettings(
+        t,
+        settingsApp(
+          replies: {
+            ('GET', '/api/v1/coach/settings'): (_) => jsonReply(200, body),
+          },
+        ),
+      );
+      expect(find.text('24 hours before'), findsOneWidget);
+      expect(find.text('About you'), findsNothing);
+    });
+  });
+
   group('asking before accepting one of several same-time requests', () {
     const off =
         'When students ask for the same time, Accept answers at once and '
@@ -464,6 +571,10 @@ void main() {
         ),
         findsOneWidget,
       );
+      await t.ensureVisible(
+        find.byKey(const ValueKey('setting-confirm_same_time_accept')),
+      );
+      await t.pumpAndSettle();
       await t.tap(
         find.byKey(const ValueKey('setting-confirm_same_time_accept')),
       );
@@ -907,6 +1018,59 @@ void main() {
     expect(find.text('Continue with Google'), findsOneWidget);
   });
 
+  group('Sign out on all phones', () {
+    const path = '/api/v1/sessions';
+    const label = 'Sign out on all phones';
+    const notice = 'You are signed out on every phone and in every browser.';
+
+    Future<void> ask(WidgetTester t, TestApp app) async {
+      await openSettings(t, app);
+      await scrollTo(t, find.text(label));
+      await t.tap(find.text(label));
+      await t.pumpAndSettle();
+      expect(find.text('Sign out on all phones?'), findsOneWidget);
+    }
+
+    testPhone('asks first, and then the sign-in screen says it is done', (
+      t,
+    ) async {
+      final app = settingsApp(
+        replies: {
+          ('DELETE', path): (_) => jsonReply(200, {'notice': notice}),
+        },
+      );
+      await ask(t, app);
+      expect(app.requestsTo('DELETE', path), isEmpty);
+      await t.tap(find.byKey(const ValueKey('calendar-sheet-confirm')));
+      await t.pumpAndSettle();
+      expect(app.requestsTo('DELETE', path), hasLength(1));
+      expect(await app.tokens.read(), isNull);
+      expect(find.text('Continue with Google'), findsOneWidget);
+      expect(find.text(notice), findsOneWidget);
+    });
+
+    testPhone('"Stay signed in" changes nothing', (t) async {
+      final app = settingsApp();
+      await ask(t, app);
+      await t.tap(find.text('Stay signed in'));
+      await t.pumpAndSettle();
+      expect(app.requestsTo('DELETE', path), isEmpty);
+      expect(find.text(label), findsOneWidget);
+    });
+
+    testPhone('when it fails it says so, and nobody is signed out', (t) async {
+      final app = settingsApp(
+        replies: {('DELETE', path): (_) => errorReply(500, 'server_error')},
+      );
+      await ask(t, app);
+      await t.tap(find.byKey(const ValueKey('calendar-sheet-confirm')));
+      await t.pumpAndSettle();
+      expect(find.text('test message for server_error'), findsOneWidget);
+      expect(await app.tokens.read(), 'tok');
+      expect(find.text(label), findsOneWidget);
+    });
+  });
+
   testWidgets('on a computer the side menu opens it too', (t) async {
     t.view.physicalSize = const Size(1280, 900);
     t.view.devicePixelRatio = 1;
@@ -919,6 +1083,8 @@ void main() {
     expect(app.container.read(routerProvider).state.uri.path, Routes.settings);
 
     // The menu still says where the coach is on a row's own screen.
+    await t.ensureVisible(find.text('Reviews'));
+    await t.pumpAndSettle();
     await t.tap(find.text('Reviews'));
     await t.pumpAndSettle();
     expect(

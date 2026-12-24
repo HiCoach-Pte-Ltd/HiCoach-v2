@@ -10,8 +10,7 @@ module Reschedules
   # A series change (scope until or all_later) is accepted the same way, on its first new time (this
   # lesson's), and then carried out by ApplySeriesChange; the side that asked is told the weeks it
   # skipped (skipped_dates, usual dates), including any taken since it was sent. A series change
-  # answered after its series ended lapses, and the answer is refused (not_waiting). A parent removed
-  # from the child as they answer is refused too (not_parent).
+  # answered after its series ended lapses, and the answer is refused (not_waiting).
   #
   # A request offering several times (decided 7 Dec 2026) is accepted at the one picked (starts_at):
   # without one, pick_a_time; one it doesn't offer, pick_a_time; one that can't be taken any more
@@ -54,14 +53,15 @@ module Reschedules
     # The lesson.
     def call
       lesson = @request.lesson
-      raise ArgumentError, "only the other side answers a reschedule request" unless answers?(lesson)
+      coach_user = lesson.coach_profile.user
+      raise ArgumentError, "only the other side answers a reschedule request" if (@request.requested_by_id == coach_user.id) == (@by == coach_user)
 
       ended = false
       answered = CoachLock.with(lesson.coach_profile) do
         @request.reload
         lesson.reload
-        # The parent who answers was removed from the child as they did.
-        raise ::Requests::Refused.new("not_parent", Copy.not_parent(lesson.learner.name)) unless answers?(lesson)
+        # The one who pays, or another parent of the child, answers the coach's request.
+        Family.member!(@by, lesson) unless @by == coach_user
 
         refuse("not_waiting") unless @request.status == "waiting" && lesson.status == "confirmed"
         if @request.scope != "this_lesson" && lesson.recurring_series&.status != "active"
@@ -74,6 +74,7 @@ module Reschedules
         ::Requests::Answering.refuse_if_late!(@request.answer_by, @now)
         pick_time!(lesson) if @accept
 
+        was = lesson.starts_at
         data = { starts_at: @request.new_starts_at.in_time_zone.iso8601, ends_at: @request.new_ends_at.in_time_zone.iso8601 }
         if !@accept then self.class.decline!(@request, by: @by, now: @now)
         elsif @request.scope == "this_lesson" then accept(lesson)
@@ -83,6 +84,8 @@ module Reschedules
           self.class.told(@request).each do |user|
             Notify.record(user: user, kind: "reschedule_accepted", lesson: lesson, series: lesson.recurring_series, data: data)
           end
+          OtherParents.tell_of("moved", lesson, times: [ was ], by: @by, told: self.class.told(@request), new_starts_at: data[:starts_at],
+                                                scope: @request.scope, until_on: @request.until_on&.iso8601, skipped_dates: data[:skipped_dates])
         end
         # A parent answered the coach's request on a lesson the other parent pays for.
         Family.tell_payer(lesson, by: @by, change: @accept ? "accepted_move" : "declined_move",
@@ -116,13 +119,6 @@ module Reschedules
       true
     rescue ::Requests::Refused
       false
-    end
-
-    # The coach answers the family's request; the one who pays, or another parent of the child
-    # (Family), answers the coach's.
-    def answers?(lesson)
-      coach_user = lesson.coach_profile.user
-      @request.requested_by_id == coach_user.id ? Family.member?(@by, lesson) : @by == coach_user
     end
 
     def accept(lesson)

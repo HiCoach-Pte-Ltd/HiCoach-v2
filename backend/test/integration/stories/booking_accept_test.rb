@@ -108,8 +108,10 @@ class BookingAcceptStoryTest < ActionDispatch::IntegrationTest
 
         # 3. Daniel accepts in the coach app. A second accept, its first answer lost, is answered as the first, and nothing else happens.
         travel_to(t("2026-12-12 09:10")) do
-          perform_enqueued_jobs { post "/api/v1/coach/bookings/#{lesson.id}/accept", headers: daniel_headers }
+          # The email waits to see whether her phone took the notice (Emails::Answered), so it runs last.
+          perform_enqueued_jobs(except: UrgentEmailJob) { post "/api/v1/coach/bookings/#{lesson.id}/accept", headers: daniel_headers }
           assert_response :ok, "Daniel couldn't accept: #{response.body}"
+          perform_enqueued_jobs(only: UrgentEmailJob)
 
           perform_enqueued_jobs { post "/api/v1/coach/bookings/#{lesson.id}/accept", headers: daniel_headers }
           assert_response :ok, "Daniel's second press was refused: #{response.body}"
@@ -148,7 +150,7 @@ class BookingAcceptStoryTest < ActionDispatch::IntegrationTest
           assert_nil response.parsed_body["requests"].find { _1.dig("lesson", "id") == lesson.id }, "the request is still waiting after it was accepted"
         end
 
-        assert_empty ActionMailer::Base.deliveries, "a booking request or an accepted booking sent an email (spec: Channels, 9 Dec 2026)"
+        assert_empty ActionMailer::Base.deliveries, "a booking request, or an answer her phone was told of, sent an email (spec: Channels)"
       end
     end
   end

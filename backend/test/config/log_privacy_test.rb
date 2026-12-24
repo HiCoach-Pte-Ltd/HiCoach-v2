@@ -77,7 +77,7 @@ class LogPrivacyTest < ActionDispatch::IntegrationTest
   test "a database error says what is wrong and not whose row it was" do
     insert = "INSERT INTO users (email, name, created_at, updated_at) VALUES"
     [ [ ActiveRecord::NotNullViolation, "('zephyrine@example.sg', NULL, now(), now())", 'null value in column "name" of relation "users"' ],
-      [ ActiveRecord::RecordNotUnique, "('#{users(:lisa).email}', 'Zephyrine', now(), now())", "index_users_on_email" ] ].each do |kind, values, says|
+      [ ActiveRecord::RecordNotUnique, "('#{users(:lisa).email}', 'Zephyrine', now(), now())", "index_users_on_open_email" ] ].each do |kind, values, says|
       error = assert_raises(kind) { User.transaction(requires_new: true) { User.connection.execute("#{insert} #{values}") } }
       assert_includes error.message, says
       assert_no_match(/#{users(:lisa).email}|zephyrine/i, error.message)

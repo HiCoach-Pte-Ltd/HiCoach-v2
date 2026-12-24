@@ -16,9 +16,9 @@ module Student
     # isn't true any more, and the refusal stands.
     def no_show?(subject) = NoShowReport.waiting.about(subject).exists?(reported_by: @user)
 
-    # Weather on a lesson, stopped at this time (nil before it started), while the coach hasn't answered.
-    def weather?(lesson, stopped_at:)
-      StudentWeatherReport.exists?(lesson: lesson, reported_by: @user, stopped_at: stopped_at, status: "waiting")
+    # Weather on a lesson or for a place in a class, stopped at this time (nil before it started), while the coach hasn't answered.
+    def weather?(subject, stopped_at:)
+      StudentWeatherReport.about(subject).exists?(reported_by: @user, stopped_at: stopped_at, status: "waiting")
     end
 
     # A holiday set for exactly these people and days: its plan, with nothing more to cancel or tell. Or nil, also when

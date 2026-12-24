@@ -271,7 +271,7 @@ class EmailsUrgentAfterPushTest < ActiveSupport::TestCase
     give_phone(marcus)
     with_push do
       reached = unpaid
-      Notify.record(user: marcus, kind: "booking_accepted", lesson: lessons(:marcus_today))
+      Notify.record(user: marcus, kind: "weather_reported", lesson: lessons(:marcus_today))
       perform_enqueued_jobs(only: PushJob)
       travel Emails::Missed::AFTER
       assert_no_enqueued_emails { missed_run }

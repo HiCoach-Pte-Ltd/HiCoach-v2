@@ -506,6 +506,7 @@ bool _hasMenu(String path) =>
     path != Routes.briefing &&
     path != Routes.starting &&
     path != Routes.holding &&
+    path != Routes.parentTakesOver &&
     path != Routes.yourName &&
     path != Routes.yourNumber &&
     path != Routes.welcome &&
@@ -520,14 +521,16 @@ const _tabPaths = [
   Routes.wallet,
 ];
 
-/// Which menu item a screen belongs to: lessons and holidays to Schedule, a
-/// student's page to Students,
+/// Which menu item a screen belongs to: lessons, classes and holidays to
+/// Schedule, a student's page to Students,
 /// coming-later pages to the tab they were opened from.
 int? menuIndexFor(Uri uri) {
   final path = uri.path;
   final tab = _tabPaths.indexOf(path);
   if (tab >= 0) return tab;
-  if (path.startsWith('/lessons') || path.startsWith('/holiday')) {
+  if (path.startsWith('/lessons') ||
+      path.startsWith('/classes') ||
+      path.startsWith('/holiday')) {
     return 1;
   }
   if (path.startsWith('${Routes.students}/')) return 2;

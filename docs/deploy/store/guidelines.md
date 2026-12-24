@@ -36,7 +36,7 @@ On 24 Dec 2026 Claude went through the app in a browser as a reviewer would, wit
 | 2.3.1 New features named in the notes | `reviewer-notes.md` | The notes | Pass |
 | 2.3.3 and 2.3.9 Pictures show the app in use, with made-up people | The app's own screens | The store page | Pass. Compare them with a phone |
 | 2.3.7 A name of 30 characters at most, no prices or other apps' names | `texts.md` | The store page | Pass for the words. **Risk** for three pictures (table above) |
-| 2.3.8 No words that say the app is mainly for children | "For students, parents and coaches"; "Parents book lessons for their children" | The store page | Pass |
+| 2.3.8 No words that say the app is mainly for children | "For students, parents and coaches"; "children take lessons through a parent's account" | The store page | Pass |
 | 2.3.10 No other phone systems named | None in Apple's texts | The store page | Pass |
 | 3.1.1 Features and content inside the app are sold by in-app purchase | Nothing in the app is unlocked by paying. Credit is hours of lessons, and buys nothing in the app | Buy a package | Pass |
 | 3.1.3(d) Live services to a few or to many people at once "must use in-app purchase" | That is for services given through the app. HiCoach's classes are at a court, and every class has a place | A class's page, "Place" | Pass. The notes say that nothing is taught online |

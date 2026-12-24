@@ -166,7 +166,8 @@ class StudentLessonChangesApiTest < ActionDispatch::IntegrationTest
     batch.update!(expires_on: Date.new(2026, 12, 11))
     assert_equal "Nothing is charged, but your 1 h of credit for the lesson doesn't come back: it expired on 11 Dec.",
                  ask(lesson, "cancel")["intro_lines"].first
-    assert_includes send_it(lesson, "cancel").dig("lesson", "lines"), "You cancelled this lesson on Sat 12 Dec. Nothing is charged."
+    assert_includes send_it(lesson, "cancel").dig("lesson", "lines"),
+                    "You cancelled this lesson on Sat 12 Dec. Nothing is charged. Your 1 h of credit for the lesson doesn't come back: it expired on 11 Dec."
   end
 
   test "credit whose package payment the bank has taken back isn't said to go back" do

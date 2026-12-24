@@ -5,6 +5,7 @@ module Web
   # The waiting sign-in is dropped from the cookie as soon as it is no use: once signed in (any way),
   # when it has ended, when another sign-in starts (SessionsController) and when the person goes Back.
   class SignInCodesController < BaseController
+    skip_before_action :ask_parent_first
     include EmailCodeLimits
 
     helper_method :return_path

@@ -33,10 +33,15 @@ module GroupClasses
       ClassMonthShare.of_paid_months.where(id: ids).group("class_months.payer_id").sum(:cents)
     end
 
-    # The same for one student whose report that the coach didn't show up is accepted (NoShows::Answer).
-    def self.give_back_missed(place, now:)
-      share = ClassMonthShare.kept.of_paid_months.where(group_class: place.group_class, class_months: { learner_id: place.learner_id })
-      ClassMonthShare.where(id: share.ids).update_all(status: "back", updated_at: now) if place.monthly
+    # Sends this much back to the card from the paid ones of these months, the latest first. Run it inside the coach's lock.
+    def self.to_card(months, cents)
+      months.paid.where.not(intent_id: nil).order(month: :desc).each do |month|
+        part = [ cents, month.amount_cents - month.card_refunds.sum(:amount_cents) ].min
+        next unless part.positive?
+
+        month.card_refunds.create!(amount_cents: part)
+        cents -= part
+      end
     end
 
     # A student with a paid month cancels the entire series: they keep their place up to the end of the month they have paid
@@ -137,7 +142,7 @@ module GroupClasses
       Notify.record(user: member.payer, kind: "class_month_ending",
                     data: GroupClasses.place_data(place).merge(
                       group_class_series_id: member.group_class_series_id, learner_id: member.learner_id,
-                      coach_name: group_class.coach_profile.user.name, amount_cents: Price.most_cents(group_class),
+                      coach_name: group_class.coach_profile.user.name, amount_cents: Price.most_for(group_class, member.learner_id),
                       hold_on: hold_at&.in_time_zone&.to_date&.iso8601
                     ))
     end
@@ -196,22 +201,25 @@ module GroupClasses
         share.with_lock do
           next unless share.status == "kept"
 
+          # The child's place now: the other parent can have taken back a week the payer of the month gave up. A report about
+          # it, and what HiCoach decides, are about that place.
+          place = GroupClassPlace.confirmed.find_by(group_class_id: share.group_class_id, learner_id: share.class_month.learner_id) ||
+                  share.group_class_place
           if share.coach_cents.positive?
-            CoachEarning.create!(coach_profile: share.group_class.coach_profile, group_class_place: share.group_class_place,
+            CoachEarning.create!(coach_profile: share.group_class.coach_profile, group_class_place: place,
                                  source: "class_month", amount_cents: share.coach_cents, earned_at: @now)
           end
-          share.update!(status: "earned")
+          share.update!(status: "earned", group_class_place: place)
         end
       rescue StandardError => e
         Rails.error.report(e, handled: true, context: { month_share_not_paid_to_coach: "month #{share.class_month_id}" })
       end
     end
 
-    # A report that the coach didn't show up decides whose the share is.
+    # Any student's report that the coach didn't show up decides whose the share is.
     def no_show_waits
-      GroupClassPlace.confirmed.where(id: NoShowReport.waiting.for_classes.select(:group_class_place_id))
-                     .where("group_class_places.group_class_id = class_month_shares.group_class_id " \
-                            "AND group_class_places.learner_id = class_months.learner_id")
+      GroupClassPlace.where(id: NoShowReport.waiting.for_classes.select(:group_class_place_id))
+                     .where("group_class_places.group_class_id = class_month_shares.group_class_id")
     end
 
     def send_back
@@ -230,13 +238,9 @@ module GroupClasses
     # earlier shares came off was charged less than its classes cost.
     def refund(series, learner, payer, ids)
       shares = ClassMonthShare.waiting_back.where(id: ids)
-      left = shares.sum(:cents)
+      cents = shares.sum(:cents)
       ClassMonthShare.where(id: shares.ids).update_all(refunded_at: @now, updated_at: @now)
-      ClassMonth.paid.where(group_class_series: series, learner: learner, payer: payer).where.not(intent_id: nil).order(month: :desc).each do |month|
-        cents = [ left, month.amount_cents - month.card_refunds.sum(:amount_cents) ].min
-        month.card_refunds.create!(amount_cents: cents) if cents.positive?
-        left -= [ cents, 0 ].max
-      end
+      self.class.to_card(ClassMonth.where(group_class_series: series, learner: learner, payer: payer), cents)
     end
 
     def locked(month, &) = CoachLock.with(month.coach_profile, &)
