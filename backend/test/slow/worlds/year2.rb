@@ -85,7 +85,11 @@ module Year2
           p.card_refunds.reject { _1.status == "failed" || _1.id == p.left_over_payment&.card_refund_id }.each { |r| add[r.created_at, "given back", -r.amount_cents] }
         end
         # Given back by hand at Airwallex, when staff said that the coach pays (M177), and credit given back as money (M175).
-        add[@facts[:by_hand][o.id][:at], "given back", -by_hand_cents(o.id)] if coach_pays_by_hand?(o)
+        # Won later, the coach has it again from that day (seed 7301).
+        if (f = @facts[:by_hand][o.id]) && f[:pays] == "coach"
+          add[f[:at], "given back", -by_hand_cents(o.id)]
+          add[@facts[:won][f[:intent]], "given back", by_hand_cents(o.id)] unless coach_pays_by_hand?(o)
+        end
         CardRefund.where.not(package_purchase_id: nil).where(disagreement_id: o.disagreement).where.not(status: "failed").each { |r| add[r.created_at, "given back", -r.amount_cents] } if o.disagreement
         u = o.unpaid_charge
         add[u.paid_at, "let go", -u.amount_cents] if u&.covered_at && u.paid_to == "nobody"
@@ -115,7 +119,7 @@ module Year2
           used = b.credit_uses.select { _1.status == "used" }
           used.each do |u|
             l = u.lesson
-            e = p.coach_earnings.find { _1.lesson_id == l.id }
+            e = p.coach_earnings.find { _1.lesson_id == l.id && _1.source == "package_credit_used" } # not what went back of it
             next if e.nil? # paid as expired before (Packages::Earn.paid_as_expired): counted with those below
             at = counts[e.earned_at, l.starts_at, l.ends_at, l.status == "completed", l.cancellation&.cancelled_at]
             add[at, "packages", Rational(cents * e.amount_cents, p.coach_cents)]; loose[at.in_time_zone.year] += 1

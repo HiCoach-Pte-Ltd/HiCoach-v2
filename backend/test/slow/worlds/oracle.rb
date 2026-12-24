@@ -640,7 +640,12 @@ module Oracle
 
   # What the bank took of a payment, less what went back or is on its way: a class nobody was to pay for is paid again once
   # staff decide that the coach was there (seed 4103). What the bank turned down is staff's, to "Send it again".
-  def still_taken(payment) = @bank.book[payment.intent_id]&.taken.to_i - payment.card_refunds.sum(:amount_cents)
+  # Nor what became credit: it is with the student's hours. S$120 taken early, S$30 of it for distance, and the coach agrees
+  # that they didn't come: S$90 is an hour of credit and S$30 goes back. Charged after all, the hour pays the S$90, so the
+  # card is asked for the S$30 again (seed 7301).
+  def still_taken(payment)
+    @bank.book[payment.intent_id]&.taken.to_i - payment.card_refunds.sum(:amount_cents) - PackagePurchase.where(card_payment_id: payment.id).sum(:charged_cents)
+  end
 
   def stuck
     return if @outage_ends > now - 3.hours
