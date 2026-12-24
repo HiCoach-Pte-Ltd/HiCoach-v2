@@ -55,6 +55,13 @@ class _HcRefusalState extends State<HcRefusal> {
     if (old.message != widget.message) _show();
   }
 
+  /// Moved with the foot of the page to its end ([HcPageFoot]).
+  @override
+  void activate() {
+    super.activate();
+    _show();
+  }
+
   void _show() => bringIntoView(() => mounted ? context : null);
 
   @override

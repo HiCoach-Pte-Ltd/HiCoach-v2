@@ -9,18 +9,37 @@ class HcPageList extends StatelessWidget {
     this.physics,
     this.padding,
     required this.children,
+    this.end,
   });
 
   final ScrollPhysics? physics;
   final EdgeInsetsGeometry? padding;
   final List<Widget> children;
 
+  /// The page's foot when it has no room to stay in place (HcPageFoot), after
+  /// the last of [children] and built with it: a list builds what is far off
+  /// only when it is scrolled to.
+  final Widget? end;
+
   @override
-  Widget build(BuildContext context) => ListView(
-    physics: physics,
-    padding: padding,
-    children: inReadingOrder(children),
-  );
+  Widget build(BuildContext context) {
+    final rows = inReadingOrder(children);
+    // Every row has the same shape, the last too: when a line comes or goes
+    // under a box being typed in, the box is the same one, with its cursor and
+    // the keyboard.
+    return ListView(
+      physics: physics,
+      padding: padding,
+      children: [
+        for (final (i, row) in rows.indexed)
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [row, if (i == rows.length - 1) ?end],
+          ),
+        if (rows.isEmpty) ?end,
+      ],
+    );
+  }
 }
 
 /// [children] of a page, each read out on its own, in the order it is on the
