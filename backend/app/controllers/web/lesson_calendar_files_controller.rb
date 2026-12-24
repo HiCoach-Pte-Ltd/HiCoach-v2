@@ -15,7 +15,7 @@ module Web
     # The link lasts an hour (LessonCalendarFile::LIFE), so a page opened later, or a wrong link, or a
     # lesson or class no longer on, now meets words rather than a blank 404: it is made when the screen
     # loads and isn't remade when the app comes back to the front, so with an hour this is common. The
-    # words also reach app builds already out (question P47, waits for Joshua).
+    # words also reach app builds already out (Joshua, P47).
     def gone
       thing = params[:kind] == "class" ? "class" : "lesson"
       not_found(title: "This link has ended",
