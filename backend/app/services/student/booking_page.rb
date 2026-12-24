@@ -137,7 +137,7 @@ module Student
     def closed_line = "#{coach_first_name} isn't taking bookings here yet. Message #{coach_first_name} to set up a lesson."
     def stopped_line = Copy.refusal("account_stopped")
     def owes_line = Copy.refusal("book_payment_owed")
-    CARD_LINE = "You add a card next. Nothing is taken when you add it.".freeze
+    CARD_LINE = "You add a card next. Nothing is taken when you add your card.".freeze
     def card_line(book = nil) = (CARD_LINE if card_needed?(book))
 
     # Before a time asked for weekly: "Every week from Wed 16 Dec, 7:30 to 8:30 pm".

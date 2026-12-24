@@ -44,10 +44,10 @@ module Admin
       end
     end
 
-    # DELETE /payouts/:id/hold
+    # DELETE /payouts/:id/hold {held_at}
     def release
       act do
-        Payouts::Hold.new(withdrawal, by: current_staff, now: Time.current).release!
+        Payouts::Hold.new(withdrawal, by: current_staff, now: Time.current).release!(held_at: text_param(:held_at).presence)
         "#{coach_name}'s #{Copy.money(withdrawal.amount_cents)} is back on the list."
       end
     end
@@ -59,7 +59,7 @@ module Admin
 
         airwallex_answers!
         unless PayoutsJob.new.perform
-          raise Refused, "Airwallex stopped answering, so not every payout was checked. HiCoach asks again by itself every 5 minutes."
+          raise Refused, "HiCoach couldn't check every payout with Airwallex. It asks again by itself every 5 minutes."
         end
 
         "Checked with Airwallex."

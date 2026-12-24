@@ -38,7 +38,7 @@
   <%= render "refused" unless error_at %>
   <% if (line = @page.old_app_line) %>
     <div class="web-box">
-      <p><%= line %></p>
+      <p><%= break_addresses(line) %></p>
       <%= form_with url: "/auth", method: :delete do %>
         <%= hidden_field_tag :return_to, request.path, id: nil %>
         <button type="submit" class="web-button web-button-secondary">Sign out</button>

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
+import '../../app/theme/hicoach_theme.dart';
 
 /// Scrolls to what [find] gives once the next frame has drawn it, unless all
 /// of it is on the screen already. At once with reduced motion.
@@ -64,4 +65,40 @@ class _HcRefusalState extends State<HcRefusal> {
       style: HiCoachText.labelStrong.copyWith(color: context.colors.danger),
     ),
   );
+}
+
+/// A note the coach has rewritten on another phone since this screen showed
+/// it: the note there is [now] (empty: none), under the box that still holds
+/// what they typed. Saving again puts that in its place.
+class HcNoteNow extends StatelessWidget {
+  const HcNoteNow(this.now, {super.key});
+
+  final String now;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        HcRefusal(
+          'You changed this on another phone or computer, after you opened '
+          'it. ${now.isEmpty ? 'There is no note now.' : 'The note now:'}',
+        ),
+        if (now.isNotEmpty)
+          SelectableText(
+            now,
+            style: HiCoachText.bodyText.copyWith(color: c.ink),
+          ),
+        const SizedBox(height: HiCoachShape.space4),
+        Text(
+          now.isEmpty
+              ? 'What you typed is still in the box. Save keeps it.'
+              : 'What you typed is still in the box. Save puts it in place of '
+                    'this one.',
+          style: HiCoachText.caption.copyWith(color: c.grey),
+        ),
+      ],
+    );
+  }
 }

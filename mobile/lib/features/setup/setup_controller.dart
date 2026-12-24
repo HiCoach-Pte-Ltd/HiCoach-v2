@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
 import '../../core/api/api_error.dart';
+import '../../core/widgets/typed_text.dart';
 import '../home/home_controller.dart';
 import 'setup_models.dart';
 
@@ -69,8 +70,13 @@ class SportsController extends AsyncNotifier<CoachSports> {
   );
 
   /// Saves a sport's usual group class rates, in cents by class size from 2
-  /// students up with none missed; empty for none.
-  Future<void> setClassRates(String id, Map<int, int> rates) => _apply(
+  /// students up with none missed; empty for none. With [changed], only those
+  /// sizes are changed: the others may be newer on the server.
+  Future<void> setClassRates(
+    String id,
+    Map<int, int> rates, {
+    Iterable<int>? changed,
+  }) => _apply(
     ref
         .read(apiClientProvider)
         .put(
@@ -80,6 +86,7 @@ class SportsController extends AsyncNotifier<CoachSports> {
               for (final e in rates.entries)
                 {'students': e.key, 'hourly_rate_cents': e.value},
             ],
+            'changed': ?changed?.toList(),
           },
         ),
   );
@@ -103,10 +110,16 @@ class WeeklyHoursController extends AsyncNotifier<WeeklyHours> {
   /// Whether the screen shows hours that are neither saved nor on their way:
   /// the screen keeps this up to date, and leaving it asks first
   /// (mayLeaveHours).
-  bool unsaved = false;
+  bool get unsaved => _unsaved;
+  bool _unsaved = false;
+  set unsaved(bool now) {
+    _unsaved = now;
+    TypedText.askBeforeRefresh(this, unsaved: now);
+  }
 
   @override
   Future<WeeklyHours> build() async {
+    ref.onDispose(() => TypedText.askBeforeRefresh(this, unsaved: false));
     final json = await ref
         .watch(apiClientProvider)
         .get('/api/v1/coach/weekly_hours');

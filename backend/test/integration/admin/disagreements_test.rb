@@ -27,7 +27,7 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
 
   # What the browser asks before the form is sent.
   def assert_asks(path, question)
-    assert_equal "return confirm('#{ApplicationController.helpers.j(question)}')", css_select("form[action='#{path}']").sole["onsubmit"]
+    assert_equal question, css_select("form[action='#{path}']").sole["data-ask"]
   end
 
   test "the page says how many decided ones there are when it doesn't show them all, and opens them all" do
@@ -95,6 +95,20 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
     assert_not_includes text, "nothing charged to a card"
   end
 
+  test "money taken before a lesson the coach didn't come to is said to have come back as credit, not that nothing was charged" do
+    sign_in_staff
+    disagreement
+    lesson.update_columns(status: "cancelled")
+    Cancellation.create!(lesson: lesson, reason: "coach_no_show", inside_window: false, cancelled_at: t("2026-12-12 23:59"), cancelled_by: lesson.payer)
+    CardPayment.create!(lesson: lesson, payer: lesson.payer, payment_card: give_card(lesson.payer), status: "held", amount_cents: 8000, charged_cents: 8000,
+                        taken_early_at: t("2026-12-10 09:00"), intent_id: "int_early")
+    Payments::TakenEarly.to_credit(CardPayment.find_by!(intent_id: "int_early"), now: t("2026-12-12 23:59"))
+    text = page
+    payer = lesson.payer.name
+    assert_includes text, "the S$80 already taken from #{payer}'s card came back as 1 h of credit"
+    [ "nothing charged to a card", "Nothing was charged" ].each { assert_not_includes text, _1 }
+  end
+
   test "a lesson cancelled because the coach didn't show up doesn't say its credit was used: it went back" do
     sign_in_staff
     lesson.update_columns(reserved_credit_minutes: 60)
@@ -133,16 +147,16 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
     travel_to t("2026-12-12 13:00")
     his = Disagreements::Write.new(lesson.reload, user: users(:daniel), side: "coach", text: "I was there.", now: Time.current).call
     path = decide_admin_disagreement_path(his)
-    question = ->(told) { "return confirm(this.choice.selectedOptions[0].text + '? This is final. #{told}')" }
+    question = ->(told) { "{choice}? This is final. #{told}" }
     with_payments do
       sign_in_approver
       page
-      assert_equal question["Both sides are told."], css_select("form[action='#{path}']").sole["onsubmit"]
+      assert_equal question["Both sides are told."], css_select("form[action='#{path}']").sole["data-ask"]
 
       Identity::Access.shut!(users(:lisa), :closed_at, now: Time.current)
       told = "Daniel is told. Lisa can't read it: the account is closed."
       assert_includes page, "Lisa's account is closed, so S$80 can't be charged, now or later. If you charge it after all, Daniel is only paid if HiCoach pays"
-      assert_equal question[ApplicationController.helpers.j(told)], css_select("form[action='#{path}']").sole["onsubmit"]
+      assert_equal question[told], css_select("form[action='#{path}']").sole["data-ask"]
       post path, params: { choice: "charged", decision: "The chat shows Daniel was there." }
       follow_redirect!
       text = CGI.unescapeHTML(response.body)
@@ -166,7 +180,7 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
       sign_in_approver
       assert_includes page, "Give back 30 min: S$40 to Lisa's card"
       # The question before a final decision names the choice picked.
-      assert_select "form[action=?][onsubmit*=?]", decide_admin_disagreement_path(disagreement), "this.choice.selectedOptions[0].text"
+      assert_select "form[action=?][data-ask^=?]", decide_admin_disagreement_path(disagreement), "{choice}? This is final."
       post decide_admin_disagreement_path(disagreement), params: { choice: "refunded-30", decision: "Both photos show 11:30." }
       follow_redirect!
       text = CGI.unescapeHTML(response.body)

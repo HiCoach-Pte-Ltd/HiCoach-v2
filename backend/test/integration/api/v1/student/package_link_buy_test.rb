@@ -58,8 +58,8 @@ class StudentPackageLinkBuyTest < ActionDispatch::IntegrationTest
       assert_equal [ path("buy"), nil, "Pay S$955", "S$955 is taken from your card now.", "Paying with Visa ending 4242", card_page ],
                    buy.values_at("api_path", "blocked", "button", "payment_line", "paying_with", "card_url")
       assert_equal [ "Renew automatically", true ], buy["auto_renew"].values_at("label", "checked")
-      assert_equal "When your last hour is booked, we buy this package again at Daniel's price then. " \
-                   "If Daniel has raised it, we ask you first. We tell you when you have 1 hour left. " \
+      assert_equal "When your last hour is booked, we buy this package again, if Daniel's price is the same or lower. " \
+                   "If it has gone up, we ask you first. We tell you when you have 1 hour left. " \
                    "You can turn this off in Your packages.", buy["auto_renew"]["hint"]
       assert_equal [ "https://hicoach.app/p/#{@link.display_code}", "https://hicoach.app/chat/#{coach.slug}", nil ],
                    body.values_at("web_url", "chat_url", "book_button")
@@ -89,7 +89,7 @@ class StudentPackageLinkBuyTest < ActionDispatch::IntegrationTest
       2.times do
         send_buy
         assert_response :ok
-        assert_equal "Daniel has been told. You now have 10 h of tennis credit, expires 11 Dec 2027. Another 3 h is kept for your coming lessons.", body["notice"]
+        assert_equal "Daniel has been told. You now have 10 h of tennis credit. It expires on 11 Dec 2027. Another 3 h is kept for your coming lessons.", body["notice"]
         assert_equal [ "bought", "Your package is bought", nil, "Book a lesson with Daniel" ],
                      screen.values_at("state", "title", "buy", "book_button")
       end
@@ -130,7 +130,7 @@ class StudentPackageLinkBuyTest < ActionDispatch::IntegrationTest
   test "without a card the screen says to add one, and buying is refused with hicoach.app's card page" do
     with_payments do |fake|
       get path, headers: auth(:lisa)
-      assert_equal({ "line" => "Packages are paid by card. Nothing is taken when you add it.", "button" => "Add a card to buy",
+      assert_equal({ "line" => "Packages are paid by card. Nothing is taken when you add your card.", "button" => "Add a card to buy",
                      "web_url" => card_page }, body["buy"]["blocked"])
       assert_equal [ nil, nil ], body["buy"].values_at("paying_with", "card_url")
       assert_nil body["buy"]["api_path"]
@@ -221,7 +221,7 @@ class StudentPackageLinkBuyTest < ActionDispatch::IntegrationTest
       2.times do
         send_pay(session["intent_id"])
         assert_response :ok
-        assert_equal [ "Daniel has been told. You now have 10 h of tennis credit, expires 11 Dec 2027. Another 3 h is kept for your coming lessons.", "bought" ],
+        assert_equal [ "Daniel has been told. You now have 10 h of tennis credit. It expires on 11 Dec 2027. Another 3 h is kept for your coming lessons.", "bought" ],
                      [ body["notice"], screen["state"] ]
       end
       assert_equal [ [ session["intent_id"], 95_500 ] ], fake.captured

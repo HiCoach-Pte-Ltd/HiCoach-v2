@@ -7,6 +7,7 @@ import 'package:hi_coach/app/router.dart';
 
 import 'fake_api.dart';
 import 'parse_example.dart';
+import 'read_aloud.dart';
 
 /// Every page of the student side, by name and address, with an example in
 /// docs/api/examples for each (closing an account and Notifications settings
@@ -115,9 +116,7 @@ typedef Spoken = ({String words, bool heading, bool control});
 /// What a screen reader reads on the screen, one stop after another.
 List<Spoken> spoken(WidgetTester t) {
   final out = <Spoken>[];
-  void visit(SemanticsNode node) {
-    if (node.isMergedIntoParent) return;
-    final data = node.getSemanticsData();
+  for (final data in readingOrder(t)) {
     final flags = data.flagsCollection;
     final words = [
       data.label,
@@ -130,11 +129,6 @@ List<Spoken> spoken(WidgetTester t) {
     if (!flags.isHidden && (words.isNotEmpty || control)) {
       out.add((words: words, heading: flags.isHeader, control: control));
     }
-    node
-        .debugListChildrenInOrder(DebugSemanticsDumpOrder.traversalOrder)
-        .forEach(visit);
   }
-
-  visit(t.binding.renderViews.first.owner!.semanticsOwner!.rootSemanticsNode!);
   return out;
 }

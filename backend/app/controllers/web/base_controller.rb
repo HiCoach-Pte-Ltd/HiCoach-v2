@@ -7,10 +7,18 @@ module Web
   class BaseController < ActionController::Base
     include TextParams
     include RequestConnection
+    include SentAgainOnce
     layout "web"
 
     # Wrong codes and sign-in attempts are slowed down: this many requests a minute from one visitor.
     REQUESTS_A_MINUTE = 30
+
+    # The pages people open before they sign in. Signed in, each person has the usual count. Signed out, everybody
+    # behind a phone network's one address shares one, so it is wider.
+    def self.limit_open_pages(**options)
+      rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { visitor }, with: -> { slow_down }, if: -> { session[:user_id] }, **options
+      rate_limit to: 4 * REQUESTS_A_MINUTE, within: 1.minute, by: -> { visitor }, with: -> { slow_down }, unless: -> { session[:user_id] }, **options
+    end
 
     # The tab a signed-in page sits under, of the app's four: :home, :lessons, :messages or :account
     # (layouts/web). A page reached from a tab keeps that tab marked.
@@ -50,6 +58,8 @@ module Web
 
     private
 
+    def sent_again = @sent_again ||= ::Student::SentAgain.new(current_user)
+
     # What the page says once it is open again.
     def out_of_date = flash[:out_of_date] = "#{OUT_OF_DATE} #{current_user ? "Check it" : "Sign in"}, then send it again."
 
@@ -83,14 +93,15 @@ module Web
       return @current_user if defined?(@current_user)
 
       @current_user = session[:user_id] && User.find_by(id: session[:user_id])
-      # Signed in before the password was changed (a forgotten-password reset): signed out now.
-      @current_user = nil unless session[:password_stamp] == @current_user&.authenticatable_salt
-      # Signed in before the account was switched off: signed out now, and told why by the sign-in buttons.
+      # Signed in before the account was switched off or closed: signed out now, and told why by the sign-in buttons.
+      # Before the password is looked at, which closing an account takes away.
       if @current_user && ::Identity::Access.refused?(@current_user)
         sentence = ::Identity::Access.sentence(@current_user)
         sign_out
         flash.now[:sign_in_error] = sentence
       end
+      # Signed in before the password was changed (a forgotten-password reset): signed out now.
+      @current_user = nil unless session[:password_stamp] == @current_user&.authenticatable_salt
       # Signed in before the account was switched off, and it is on again: that sign-in stays ended.
       @current_user = nil if @current_user && session[:access_stamp] != ::Identity::Access.stamp(@current_user)
       @current_user&.seen!

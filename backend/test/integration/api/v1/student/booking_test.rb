@@ -355,7 +355,7 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
   test "with no card, Lisa sees the times and the details; sending the request leads to hicoach.app's card page" do
     with_payments do
       screen = ask
-      assert_equal [ "open", nil, nil, nil, "You add a card next. Nothing is taken when you add it." ],
+      assert_equal [ "open", nil, nil, nil, "You add a card next. Nothing is taken when you add your card." ],
                    screen.values_at("state", "state_line", "web_label", "web_url", "card_line")
 
       send_it(times: [ SUNDAY ])
@@ -379,7 +379,7 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
   test "with credit and no card, the details ask for a card only when the request costs more than the credit" do
     CreditBatch.create!(payer: lisa, coach_profile: daniel, sport: sports(:tennis), source: "moved", minutes: 60,
                         added_at: 3.weeks.ago, expires_on: Date.new(2027, 12, 22))
-    line = "You add a card next. Nothing is taken when you add it."
+    line = "You add a card next. Nothing is taken when you add your card."
     with_payments do
       card = ->(json) { json.values_at("card_line", "steps") }
       assert_equal [ nil, [ "Pick a time", "Book" ] ], card.(ask)

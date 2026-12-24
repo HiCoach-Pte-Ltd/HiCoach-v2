@@ -36,6 +36,7 @@ class V1ImportTaskTest < ActiveSupport::TestCase
     assert_match "dry run. Nothing was written", output
     newest = [ "SELECT max(updated_at) AS at FROM bookings", "SELECT max(created_at) AS at FROM messages" ].map { Import::V1::Source.rows(_1).first["at"] }.max
     assert_match "The last booking or message in this copy of v1: #{Copy.day_time(newest.in_time_zone)} #{newest.in_time_zone.year}.", output
+    assert_match(/The four numbers in this copy of v1.*newest booking made: .*newest message: .*people: 19, or 20 .*bookings: 53, or 54 /m, output)
     assert_match "users: 20 in v1, 9 would be written to v2, 1 joined to a row v2 already has, 10 left out", output
     assert_match "left out, closed_in_v1: 1", output
     assert_equal users, User.count
@@ -60,8 +61,11 @@ class V1ImportTaskTest < ActiveSupport::TestCase
     ApplicationRecord.connection.execute("ANALYZE v1_imports")
     assert_equal 0, counted.call
 
-    run_task(V1_DATABASE_URL: V1Database.url, WRITE: "1")
+    asked = []
+    ActiveSupport::Notifications.subscribed(->(event) { asked << event.payload[:sql] }, "sql.active_record") { run_task(V1_DATABASE_URL: V1Database.url, WRITE: "1") }
 
+    # Only HiCoach's own tables: for Postgres's own, the live login is told "permission denied" eleven times.
+    assert_match(/\AANALYZE "\w+", .*"v1_imports"/, asked.grep(/\AANALYZE/).sole)
     assert_operator V1Import.count, :>, 0
     assert_equal V1Import.count, counted.call
   end

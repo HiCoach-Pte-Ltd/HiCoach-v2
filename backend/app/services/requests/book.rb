@@ -498,7 +498,7 @@ module Requests
     # Counts the use and puts the code on the record that takes it.
     def use_code!(code, records)
       on = @repeat ? records.first : lesson_for_code(code, records)
-      PromoCodes::Uses.count!(code, payer: @user, on: on)
+      PromoCodes::Uses.count!(code, payer: @user, on: on, now: @now)
     rescue PromoCodes::Refused => e
       raise Refused.new("promo_code", e.message)
     end
@@ -593,7 +593,8 @@ module Requests
       return custom_run! if @custom
 
       length = LENGTHS.find { _1.to_s == @length } || refuse("book_length")
-      refuse("book_times") if @times.empty? || @times.size > MAX_TIMES || @times.any?(&:nil?)
+      refuse("book_times", "book_times_most") if @times.size > MAX_TIMES
+      refuse("book_times") if @times.empty? || @times.any?(&:nil?)
 
       runs = @times.map(&:in_time_zone).uniq.sort.map { [ _1, _1 + length.minutes ] }
       refuse("book_overlap") if runs.each_cons(2).any? { |(_, ends_at), (next_at, _)| next_at < ends_at }
@@ -631,7 +632,7 @@ module Requests
       return Learner.find_by(user: @user) || Learner.create!(user: @user, name: @user.name) unless @learner_id
       return Children.find_or_add(@user, name: @child_name, birth_year: @child_birth_year, now: @now) if @learner_id == NEW_CHILD
 
-      Children.acting_for(@user).find { _1.id == @learner_id } || refuse("book_who")
+      Children.kept { Children.acting_for(@user).find { _1.id == @learner_id } } || refuse("book_who")
     end
 
     def minute_of_day(time) = time.hour * 60 + time.min
