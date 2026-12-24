@@ -97,10 +97,12 @@ module Admin
       redirect_to admin_disagreements_path, **refusal(e)
     end
 
-    # POST /disagreements/refunds/:refund_id/by_hand {note}: any of them, settled another way. Moves no money.
+    # POST /disagreements/refunds/:refund_id/by_hand {note, hicoach_paid: "yes" or "no", paid: "84.05"}: any of them, settled another way.
+    # Moves no money.
     def by_hand
       refund = CardRefund.find(params[:refund_id])
-      Payments::SendRefund.by_hand!(refund, note: text_param(:note), by: current_staff, now: Time.current)
+      Payments::SendRefund.by_hand!(refund, note: text_param(:note), hicoach_paid_cents: hicoach_paid_cents,
+                                              by: current_staff, now: Time.current)
       redirect_to admin_disagreements_path, notice: "#{Copy.money(refund.amount_cents)} is marked as settled by hand. It won't be sent from here."
     rescue Refused => e
       redirect_to admin_disagreements_path, **refusal(e)
@@ -114,6 +116,25 @@ module Admin
       return unless disagreement.reload.decided?
 
       "Already decided by #{disagreement.decided_by.name} on #{sg_time(disagreement.decided_at)}. #{decided_words(disagreement)}."
+    end
+
+    # "HiCoach", "The bank", or "HiCoach S$84.05, the bank S$50", for a refund settled by hand.
+    def who_paid(refund)
+      return unless (cents = refund.hicoach_paid_cents)
+      return "The bank" if cents.zero?
+      return "HiCoach" if cents == refund.amount_cents
+
+      "HiCoach #{Copy.money(cents)}, the bank #{Copy.money(refund.amount_cents - cents)}"
+    end
+    helper_method :who_paid
+
+    # What staff say HiCoach paid of a refund settled by hand: nil without an answer.
+    def hicoach_paid_cents
+      return { "no" => 0 }[params[:hicoach_paid]] unless params[:hicoach_paid] == "yes"
+
+      match = /\A(\d{1,5})(?:\.(\d{1,2}))?\z/.match(text_param(:paid).to_s.strip)
+      cents = match ? (match[1].to_i * 100) + match[2].to_s.ljust(2, "0").to_i : 0
+      cents.positive? ? cents : raise(Refused, "Write how much HiCoach paid in S$, like 84.05. Nothing was marked.")
     end
 
     # "Both sides are told.", or "Mia is told. Ann can't read it: the account is closed."

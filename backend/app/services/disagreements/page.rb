@@ -63,10 +63,10 @@ module Disagreements
 
     # "S$80 couldn't be sent back to your card.", for the notice of a refund that failed; nil when none has.
     def refund_failed_line
-      money_back.filter_map { |cents, refunds|
-        why = not_sent(refunds, "your") or next
-        bank_gave_it_back(cents, refunds) || "#{Copy.money(cents)} #{why}"
-      }.join(" ").presence
+      money_back.filter_map do |cents, refunds|
+        why = not_sent(refunds, "your")
+        bank_gave_it_back(cents, refunds) || "#{Copy.money(cents)} #{why}" if why
+      end.join(" ").presence
     end
 
     # The button that opens the form, or the form's title: for disagreeing, or for answering. The button
@@ -213,7 +213,7 @@ module Disagreements
     end
 
     # The refund that wasn't sent because the payer's bank gave back all they paid, in the words of a package's
-    # (Push::Words::Money); nil for any other, and for the refund of a package.
+    # (Push::Words::Money); nil for any other, and for the refund of a package. cents, refunds: as money_back has them.
     def bank_gave_it_back(cents, refunds)
       payment = refunds.first&.card_payment or return
       bank = payment.card_disputes.select(&:money_taken?).sum(&:amount_cents)

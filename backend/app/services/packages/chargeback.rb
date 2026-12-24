@@ -140,7 +140,7 @@ module Packages
           cents += move_wallet(dispute, purchase, now, smaller)
         end
         kept = Kept.settle(purchase, taking: taking.any?, now: now)
-        owed = taking.any? ? split(batch, now: now).owed_cents - never_sent_cents(purchase, whole_since(purchase, taking)) : 0
+        owed = taking.any? ? split(batch, now: now).owed_cents - never_sent_cents(purchase) : 0
         change, owing = owe(purchase, [ owed, 0 ].max)
         tell_coach(purchase, minutes, cents, smaller)
         tell_payer(purchase, taking.any?, minutes + kept, change, owing)
@@ -157,15 +157,10 @@ module Packages
     end
 
     # What HiCoach gave back for a lesson that credit paid for (Disagreements::GiveBack) and that never reached the student:
-    # the bank gave it to them instead, so they don't owe that credit. Settled by hand before the bank took the payment, it did.
-    def self.never_sent_cents(purchase, taken_at)
-      purchase.card_refunds.reject { _1.disagreement_id.nil? || %w[sent done].include?(_1.status) || (_1.settled_at && _1.settled_at < taken_at) }
-              .sum(&:amount_cents)
-    end
-
-    # When the bank had the whole payment: with the first of these disputes that make it up, in the order they came.
-    def self.whole_since(purchase, disputes)
-      disputes.sort_by(&:opened_at).each_with_object([]) { |dispute, so_far| return dispute.opened_at if whole?(purchase, so_far << dispute) }
+    # the bank gave it to them instead, so they don't owe that credit. Of one settled by hand, what staff said HiCoach paid
+    # did reach them.
+    def self.never_sent_cents(purchase)
+      purchase.card_refunds.reject { _1.disagreement_id.nil? || %w[sent done].include?(_1.status) }.sum { _1.amount_cents - _1.hicoach_paid_cents.to_i }
     end
 
     # What the coach is told when a dispute they read of while it was open is lost (Payments::Chargeback).
@@ -307,6 +302,6 @@ module Packages
       { purchase_id: purchase.id, hours: purchase.hours, credit_title: (purchase.title unless purchase.package?), sport_name: purchase.sport.name,
         price_cents: paid_cents(purchase) }.compact
     end
-    private_class_method :whole_since, :never_sent_cents, :owed_notes, :paid_twice_note, :refunded_note, :take, :give_back, :move_wallet, :owe, :tell_coach, :tell_payer, :package_data
+    private_class_method :never_sent_cents, :owed_notes, :paid_twice_note, :refunded_note, :take, :give_back, :move_wallet, :owe, :tell_coach, :tell_payer, :package_data
   end
 end
