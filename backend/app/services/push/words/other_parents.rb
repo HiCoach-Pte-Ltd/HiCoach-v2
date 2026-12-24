@@ -16,10 +16,10 @@ module Push
         when "moved" then "#{whose_lessons} moved"
         when "cancelled" then "#{whose_lessons} #{many ? 'are' : 'is'} cancelled"
         when "back" then "#{whose_lessons} #{many ? 'are' : 'is'} on again"
-        when "place" then "New place for #{whose_lessons}"
+        when "place" then @data["called_off"] ? "#{whose_lessons}: the change is off" : "New place for #{whose_lessons}"
         end
         skipped = Array(@data["skipped_dates"]).map { Copy.day(Date.iso8601(_1)) }
-        body = [ *children.map { child_line(change, _1) }, ("Skipped: #{skipped.join(', ')}." if skipped.any?) ].compact.join(" ")
+        body = [ *children.map { child_line(change, _1) }, ("Skipped: #{skipped.join(', ')}." if skipped.any?), *@data["lines"] ].compact.join(" ")
         address = if group_class then class_screen
         else @lesson ? "/my/lessons/#{@lesson.id}" : "/my/lessons"
         end
@@ -53,6 +53,9 @@ module Push
       # "Chloe has a place in Beginners' clinic with Daniel on Sat 19 Dec, 9:00 am.", whether the class is off or only
       # the place was given up.
       def class_line(change, child, name, coach, times)
+        # What becomes of the class follows in lines (GroupClasses::ChangeTerms).
+        return "#{name} has a place in #{child['title']} with #{coach}." if change == "place"
+
         has = change == "cancelled" ? "no longer has" : "has"
         on = if @data["weekly"] then "every week from #{Copy.day_time(times.first)}"
         elsif times.one? then "on #{Copy.day_time(times.first)}"

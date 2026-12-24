@@ -95,10 +95,15 @@ class GroupClassSeries < ApplicationRecord
   def change_line
     return unless next_on
 
+    [ (price_line(first_class_from(next_on), next_rates, rates) if next_rates), place_line ].compact.join(" ")
+  end
+
+  # The place's part of it, which says no price.
+  def place_line
+    return unless next_location_name
+
     first = first_class_from(next_on)
-    [ (price_line(first, next_rates, rates) if next_rates),
-      ("From #{Copy.day(first)} the class is at #{next_location_name}." if next_location_name),
-      ("Until then it's at #{location_name}." if next_location_name && any_before?(first)) ].compact.join(" ")
+    [ "From #{Copy.day(first)} the class is at #{next_location_name}.", ("Until then it's at #{location_name}." if any_before?(first)) ].compact.join(" ")
   end
 
   # A change that has started is the class's own price and place from now on.

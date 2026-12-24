@@ -184,6 +184,46 @@ class GroupClasses::ChangeTermsTest < ActiveSupport::TestCase
     assert_equal [ users(:lisa), users(:marcus) ].sort_by(&:id), told.map(&:user).sort_by(&:id)
   end
 
+  # What Chloe's other parent, who doesn't pay, reads: the title and the text.
+  def told_tom
+    @tom ||= User.create!(email: "tom@example.sg", name: "Tom Lee", roles: []).tap { GuardianLink.create!(parent: _1, learner: learners(:chloe)) }
+    before = Notification.where(user: @tom).ids
+    yield
+    Notification.where(user: @tom).where.not(id: before).order(:created_at).map { Push::Words.for(_1).then { |said| [ said.title, said.body ] } }
+  end
+
+  test "a child's other parent is told of another place once, without the price, and when it is off" do
+    has = "Chloe has a place in Clinic with Daniel."
+    from = "From Wed 30 Dec the class is at Bishan Sports Hall. Until then it's at Kallang Tennis Centre."
+    moves = -> { change(location_name: "Bishan Sports Hall", rates: rates(7000, 5000)) }
+    assert_equal [ [ "New place for Chloe's class", "#{has} #{from}" ] ], told_tom(&moves)
+    assert_empty told_tom(&moves)
+    assert_equal "/my/classes/#{@first.id}", Push::Words.for(Notification.where(user: @tom).sole).address
+
+    # The dearer price alone is off, and then the place.
+    assert_empty(told_tom { change(location_name: "Bishan Sports Hall", rates: rates(6000, 5000)) })
+    assert_equal [ [ "Chloe's class: the change is off",
+                     "#{has} The change from Wed 30 Dec we told you about is off. The place stays as it is." ] ],
+                 told_tom { change(location_name: "Kallang Tennis Centre") }
+  end
+
+  test "a child's other parent hears nothing of a price, and reads which class keeps its place" do
+    assert_empty(told_tom { change(rates: rates(7000, 5000)) })
+    assert_empty(told_tom { change(rates: rates(4000, 4000)) })
+    change(location_name: "Bishan Sports Hall", starts_on: "2026-12-30")
+    third = @series.group_classes.order(:starts_at).third
+    CardPayment.create!(group_class_place: third.places.first, payer: users(:lisa), payment_card: give_card(users(:lisa)), amount_cents: 4000, status: "held")
+    said = told_tom { change(at: t("2026-12-29 09:00"), location_name: "Kallang Tennis Centre") }.sole.last
+    assert said.end_with?("The place stays as it is. But on Wed 30 Dec the class is at Bishan Sports Hall, the place it had when money was held for it."), said
+  end
+
+  test "another place and a lower price at once: a child who comes only to a week before the move, nothing for the other parent" do
+    @series.members.delete_all
+    @series.group_classes.order(:starts_at).drop(1).each { |week| week.places.delete_all }
+    assert_empty(told_tom { change(location_name: "Bishan Sports Hall", rates: rates(4000, 4000)) })
+    assert_equal [ users(:lisa) ], told.map(&:user)
+  end
+
   test "today's price again calls the planned change off, and everyone is told" do
     change(rates: rates(7000, 5000))
     change(rates: rates(6000, 5000))
