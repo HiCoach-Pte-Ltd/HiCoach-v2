@@ -113,6 +113,48 @@ class WebPageScriptsTest < BrowserTest
     end
   end
 
+  test "Pay whose answer never came, and the page stays: it says so after a while, and pressed again it is paid once" do
+    lisa_with_a_card
+    with_payments do |fake|
+      page = package_page
+      open_page(page)
+      words = find("#buy-pay").text
+      between.hold = "POST #{page}/buy"
+      # Half a minute passes in half a second; meanwhile Stop is pressed, as Chrome answers no test before that.
+      execute_script(<<~JS)
+        var later = window.setTimeout;
+        window.setTimeout = function (run, ms) { return later(run, ms === 30000 ? 1500 : ms); };
+        later(function () { document.getElementById("buy-pay").click(); }, 50);
+        later(function () { window.whileSent = document.getElementById("buy-pay").textContent; window.stop(); }, 700);
+      JS
+      assert_selector "#buy .web-error", text: "No answer yet. Check your connection, then try again."
+      assert_equal [ "Paying S$955", words ], [ evaluate_script("window.whileSent"), find("#buy-pay").text ]
+      next_page do
+        find("#buy-pay").click
+        between.let_go
+      end
+      assert_equal 2, times_sent("POST #{page}/buy")
+      assert_equal [ 95_500 ], fake.captured.map(&:last)
+    end
+  end
+
+  test "a chat message whose answer was lost is still in the box when the page is opened again, and sent again it is one message" do
+    lisa_with_a_card
+    open_page("/chat/daniel-reyes")
+    fill_in "text", with: "See you at 5"
+    between.hold = "POST /chat/daniel-reyes/messages"
+    execute_script("setTimeout(function () { document.querySelector('.web-chat-send').click(); }, 50); setTimeout(function () { window.stop(); window.stopped = true; }, 700)")
+    wait_until("Stop") { evaluate_script("window.stopped") }
+    between.let_go
+    wait_until("the message") { Message.exists?(sender: lisa, body: "See you at 5") }
+    next_page { page.driver.browser.navigate.refresh }
+    assert_equal "See you at 5", find("#chat-text").value
+    next_page { find(".web-chat-send").click }
+    assert_equal 2, times_sent("POST /chat/daniel-reyes/messages")
+    assert_equal 1, Message.where(sender: lisa, body: "See you at 5").count
+    assert_equal "", find("#chat-text").value
+  end
+
   test "the price went up while the page was open: the PayNow button takes nothing, and the page opens again with the new price" do
     lisa_with_a_card
     with_paynow do |fake|

@@ -105,7 +105,7 @@ module Emails
 
     # What the email says: the notices' own words, with each lesson's day and time.
     def self.message(notifications)
-      said = notifications.sort_by { _1.data["date"].to_s }.filter_map { |notice| (words = Push::Words.for(notice)) && [ notice, words ] }
+      said = notifications.sort_by { _1.data["date"].to_s }.filter_map { |notice| (words = words_for(notice)) && [ notice, words ] }
       return if said.empty?
 
       first, words = said.first
@@ -113,11 +113,17 @@ module Emails
                   **(said.one? ? button(first, words) : LESSONS_BUTTON.call))
     end
 
+    # A holiday's as things stand when the email leaves: it can be taken away or made shorter in the meantime.
+    def self.words_for(notice) = Push::Words.new(notice).message(as_sent: notice.kind != "coach_holiday")
+
     LESSONS_BUTTON = -> { { button: "See your lessons", url: WebAddress.url("lessons") } }
 
     def self.subject(said)
       holiday = said.find { |notice, _| notice.kind.start_with?("coach_holiday") }
-      return "#{holiday.last.title}, so lessons are cancelled" if holiday && holiday.first.kind == "coach_holiday"
+      if holiday && holiday.first.kind == "coach_holiday"
+        # Taken away or shortened since: its title says what stays cancelled.
+        return holiday.last.title.end_with?("cancelled") ? holiday.last.title : "#{holiday.last.title}, so lessons are cancelled"
+      end
       return "#{Copy.first_name(holiday.first.data.fetch('coach_name'))} is away, so lessons are cancelled" if holiday
 
       notice, words = said.first
@@ -155,6 +161,6 @@ module Emails
       one_week = group_class.weekly? && !notice.data["every_week"]
       one_week ? WebAddress.url(GroupClasses::Page.week_path(group_class).delete_prefix("/")) : group_class.url
     end
-    private_class_method :subject, :lines, :button, :class_url
+    private_class_method :words_for, :subject, :lines, :button, :class_url
   end
 end
