@@ -6,6 +6,7 @@ module Coach
   #
   # A coach has one bank account at a time. The one this replaces is removed from Airwallex; if
   # Airwallex can't be reached for that, its row stays with replaced_at set, to be removed later.
+  # The coach is emailed when one is replaced (BankAccountMailer), whoever did it.
   class SaveBankAccount
     # Airwallex's limits for the name on an account.
     NAME_LENGTH = (2..200)
@@ -52,6 +53,7 @@ module Coach
         remove(gateway, recipient_id)
         raise
       end
+      tell(account) if old
       old.destroy! if old && remove(gateway, old.recipient_id)
       account
     end
@@ -80,6 +82,13 @@ module Coach
     rescue Payments::BankAccountRefused => e
       Rails.logger.warn("Bank account refused for coach #{@coach.id}: #{e.message}")
       refuse("bank_account_refused")
+    end
+
+    # The new account already stands, so a queue that can't take the email must not turn it into an error.
+    def tell(account)
+      BankAccountMailer.replaced(@coach.user, account.last4, @now).deliver_later if Emails.can_reach?(@coach.user)
+    rescue StandardError => e
+      Rails.logger.error("SaveBankAccount: the email about a new bank account wasn't queued (#{e.class})")
     end
 
     # True when Airwallex no longer has the recipient.
