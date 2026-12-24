@@ -249,6 +249,20 @@ class PaymentsPlaceMoneyBackTest < ActiveSupport::TestCase
     assert_not_nil @class.reload.settled_at
   end
 
+  test "rain, it went back, and then her bank is asked about it: the class's screen says nothing of Daniel's wallet, which it never was in" do
+    payment = taken
+    travel_to t("2026-12-16 08:05")
+    @class.update!(weather_stopped_at: @class.starts_at, weather_played_minutes: 0)
+    travel_to t("2026-12-16 09:05")
+    assert_all_back(payment)
+    %w[REQUIRES_RESPONSE LOST].each do |status|
+      @bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: "CHARGEBACK", status: status, amount_cents: 6000)
+      Payments::Chargeback.new("dst_1", now: Time.current).call
+      assert_equal [ nil ], GroupClasses::Details.call(@class.reload, now: Time.current)[:students].pluck(:dispute_line)
+    end
+    assert_empty CoachEarning.where(group_class_place: @place)
+  end
+
   test "Daniel didn't show up: it goes back, once, and the class is settled" do
     payment = taken
     travel_to t("2026-12-16 08:12")

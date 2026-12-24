@@ -209,6 +209,23 @@ module Disagreements
       end
     end
 
+    test "the bank had S$10 of the S$90, staff gave Sarah the other S$70 of the S$80, and the dispute is won: that S$10 is on their list again beside the distance charge" do
+      with_payments do |fake|
+        with_distance_back(fake)
+        fake.refuse_refund = true
+        CardRefundsJob.perform_now
+        travel 1.hour
+        dispute(fake, 1000, "LOST")
+        travel 1.hour
+        Payments::SendRefund.by_hand!(CardRefund.find_by!(amount_cents: 8000), note: "S$70 by PayNow", by: User.find_by!(email: "samtrue@hicoach.app"), now: Time.current)
+        assert_equal [ 1000 ], CardRefund.waiting_for_staff.pluck(:amount_cents)
+        travel 1.hour
+        assert_equal 1, capture_error_reports(Payments::Chargeback::CameBack) { dispute(fake, 1000, "WON") }.size
+        assert_equal [ 1000, 1000 ], CardRefund.waiting_for_staff.pluck(:amount_cents)
+        assert_equal 9000, CardRefund.sum(:amount_cents)
+      end
+    end
+
     # What the bank takes, the minutes HiCoach gave back => what of that refund the bank then had.
     { [ 8000, 30 ] => 4000, [ 8000, 60 ] => 8000, [ 3000, 30 ] => 3000, [ 6000, 30 ] => 4000 }.each do |(takes, minutes), had|
       test "staff settle HiCoach's own refund for #{minutes} minutes because the bank took #{takes} cents, and the dispute is won: #{had} is on their list again" do

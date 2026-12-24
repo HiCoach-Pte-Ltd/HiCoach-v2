@@ -8,6 +8,9 @@ module GroupClasses
   # time, they leave the weekly class, as a weekly lesson stops after 3 (Payments::HoldFailed). Only the
   # weeks of the parent who pays for the weekly class count: a week the other parent added is their own.
   #
+  # When the student who started the class loses their place, there is no class, as when they cancel it (GiveUp): that
+  # week is cancelled for everyone, and the third time the entire weekly class. Nobody pays.
+  #
   # The payer and the coach are each told (class_place_lost). The payer's email also names money that was taken
   # for it all the same, until staff have settled it (taken_cents).
   #
@@ -37,6 +40,7 @@ module GroupClasses
         give_up(@place, if @out_of_reach then "out_of_reach" elsif @not_approved then "not_approved" else "card" end)
         ended = member.present? && times_lost >= Payments::HoldFailed::SERIES_LIMIT
         leave_weekly_class if ended
+        close(ended) if @place.starter?
         tell(ended)
       end
     end
@@ -67,12 +71,19 @@ module GroupClasses
                      .where("group_classes.starts_at > ?", @now).to_a.each { give_up(_1, nil) }
     end
 
+    def close(whole)
+      series = @class.group_class_series if whole
+      series&.update!(status: "cancelled")
+      classes = series ? series.group_classes.where(status: "open").where("starts_at > ?", @now).to_a : [ @class ]
+      Close.call(classes, reason: "starter_card", now: @now, every_week: whole)
+    end
+
     def tell(weekly_ended)
       known = @taken && (@taken.settled? || Payments::PlaceMoneyBack.line([ @place ], @place.payer).present?)
       data = GroupClasses.place_data(@place).merge(payer_name: @place.payer.name, coach_name: @coach.user.name, weekly_ended: weekly_ended,
                                                    keeps_other_weeks: member.present? && !weekly_ended, out_of_reach: @out_of_reach, not_approved: @not_approved,
                                                    checking: @taken ? !known : @unsure, taken_settled: known || false,
-                                                   joined: @class.joined, capacity: @class.capacity)
+                                                   joined: @class.joined, capacity: @class.capacity, for_everyone: (true if @place.starter?))
       # It doesn't go back by itself: the student's bank is dealing with it.
       money = @taken && !known ? { taken_cents: left_over.open.sum(:amount_cents) } : {}
       Notify.record(user: @place.payer, kind: "class_place_lost", data: { **data, **money })

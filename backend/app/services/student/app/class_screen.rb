@@ -80,7 +80,7 @@ module Student
       def notes
         return [] unless details? && !@page.started?
 
-        prices = [ *@page.price_lines, @page.distance_line, @page.price_note, @page.minimum_line, @page.cancel_line ].compact
+        prices = [ *@page.price_lines, @page.change_line, @page.distance_line, @page.price_note, @page.minimum_line, @page.cancel_line ].compact
         [ { label: "What each student pays", lines: prices },
           ({ label: "Before you join", lines: [ @page.prerequisite ] } if @page.prerequisite) ].compact
       end
