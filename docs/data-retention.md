@@ -44,11 +44,12 @@ reading history (Home's summary is to move to SQL totals before v1 data arrives;
 | Chat reports and blocks | 2 years after the account of either person in the chat closes (Joshua, 22 Dec 2026; it was 2 years from the chat's last message) | Deleted daily (`ClearOldRecordsJob`) | Not deleted at the closing itself: a person who was reported could then close their account to erase the report. While both accounts are open, a block stops the blocked person writing again, and a report is what staff judge a later one against. Neither holds the chat's messages, which still go after 2 years |
 | Chat photos and videos | None. v2 chat stores none (spec, Chat, 8 Dec 2026), and v1's are not carried over (decision 20, 11 Dec 2026) | Nothing to delete | The largest growing cost, so none is kept |
 | Coach profile picture and showcase video | While the account is open; a replaced file is deleted at once | Deleted | Only the current one is shown |
+| Visits to a coach's booking page: when, and a made-up number for the browser, never who it was | 2 years from the visit | Deleted daily (`ClearOldRecordsJob`) | The coach's Stats: how often the page was opened, and by how many people |
 | Notifications (in-app list, push and email records: `notifications`, `push_messages`) | 90 days | Deleted daily (`ClearOldRecordsJob`, with every push record, a chat message's too; built 20 Dec 2026) | Only recent ones are shown: the app's list of notices shows the last 90 days |
 | When each thing waiting on an answer was last reminded, each lesson reminder went and each coach was last briefed (`reminders`) | 7 days after the reminder's time | Deleted (by the reminder run, every minute) | Only needed while the thing waits (anything waiting is reminded at least daily), until the lesson (its reminder goes at most about 4 days before), or for one evening |
-| Sign-in tokens | Until they expire or the person signs out | Deleted daily | Security; housekeeping |
+| Sign-in tokens | Until 30 days after they were last used, a year after signing in at most, or until the person signs out | Deleted daily | Security; housekeeping |
 | Emailed codes (password reset; the first Google or Apple sign-in of a moved account) | Until used or 15 minutes, then until the next daily run: at most about a day. Only a scrambled form of the code is kept, never the code. The row holds the address it was asked for, and one is kept the same way for an address with no account, so that a try can't show who has an account | Deleted daily (`EmailCodes.sweep`), with the address | Security |
-| Busy times read from a person's Google or Apple Calendar: the start and end of each, never a title, a place or who it is with | Until a day after the busy time has ended, or at once when the calendar is disconnected. What stays is each coach's hours for the day as totals, with the lesson records | Deleted nightly (`Coach::DayHours.sweep`) | Only needed to keep bookings off a busy time |
+| Busy times read from a person's Google or Apple Calendar: the start and end of each, never a title, a place or who it is with | Until a day after the busy time has ended, or at once when the calendar is disconnected. What stays is each coach's hours for the day as totals, with the lesson records; the totals go when the coach closes their account (question Q60, waits for Joshua) | Deleted nightly (`Coach::DayHours.sweep`); the totals at closing (`Coach::CloseAccount#settle`) | Only needed to keep bookings off a busy time |
 | Google Calendar connection tokens | Until disconnected or the account closes | Deleted at once | Not needed after |
 | Device tokens for push | Until the app reports them invalid or the account closes | Deleted | Not needed after |
 | Finished background jobs | 7 days (failed ones 30 days) | Deleted | Housekeeping; enough to look into a failure |
@@ -85,7 +86,8 @@ saving is in not keeping logs, media and backups long, which the schedule above 
 When someone closes their account (a coach can't while a student still holds package credits with them):
 
 1. **At once:** delete the profile picture, showcase video, chat photos and videos, device and calendar
-   tokens, sign-in tokens and the password; remove the person from search and from other people's lists.
+   tokens, sign-in tokens, the password, and a coach's totals of hours read from their own calendar
+   (question Q60, waits for Joshua); remove the person from search and from other people's lists.
 2. **Kept, then anonymised:** the name and email on money records and the lessons they explain stay until
    those records' 7 years end, because the law needs them. They are not used for anything else.
 3. **Chat text**, and the **photos and PDFs sent with a disagreement**, follow their own 2-year rule.
@@ -93,7 +95,8 @@ When someone closes their account (a coach can't while a student still holds pac
 
 **Inactive accounts:** an account with no sign-in for 3 years, no money in its wallet and no unexpired
 credits is sent an email; if there is still no sign-in 30 days later, it is closed as above. (Built 22 Dec
-2026: `Identity::Inactive`; `docs/requirements.md`, "Accounts nobody signs in to".)
+2026: `Identity::Inactive`; `docs/requirements.md`, "Accounts nobody signs in to".) An account HiCoach staff switched
+off, or a coach they removed, is closed the same way once it has been off for 3 years, without an email.
 
 ## How it is carried out
 
@@ -101,7 +104,7 @@ credits is sent an email; if there is still no sign-in 30 days later, it is clos
   to the security log for each run (what kind, how many). DPTM expects proof that disposal happens. (Built
   23 Dec 2026: `Disposal`, one line a day for each kind, 0 when nothing was due, kept 1 year like the rest of
   that log. It counts notices, push records, chat text, chat and other reports, blocks, the sign-in log, ended
-  sign-ins, emailed codes, files of a disagreement, the Invite list and busy times from calendars. No page
+  sign-ins, emailed codes, files of a disagreement, the Invite list, busy times from calendars and visits to a coach's booking page. No page
   shows it: a developer reads it out for an audit. Making old records anonymous isn't built.)
 - Cloud Storage lifecycle rules delete chat media after 1 year without any app code.
 - Retention settings on Google Cloud (Cloud SQL backups, Cloud Logging), Firebase and Sentry are set as

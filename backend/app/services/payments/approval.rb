@@ -105,7 +105,7 @@ module Payments
         else
           "It is charged when the lesson ends."
         end
-        "Your bank wants to approve this payment with you. Once it has, #{money} is held on your card, not taken. #{rest}"
+        "Your bank wants you to approve this payment. Once you have, #{money} is held on your card, not taken. #{rest}"
       end
     end
 
@@ -121,7 +121,7 @@ module Payments
     def home_line
       return lost_home_line if hold_lost?
 
-      money = "Your bank wants to approve the payment for #{whose} #{noun} on #{when_line}."
+      money = "Your bank wants you to approve the payment for #{whose} #{noun} on #{when_line}."
       return "#{money} #{deadline_line}" if deadline_line
       return "#{money} Approve it now, so the lesson can go ahead when #{Copy.first_name(coach_name)} accepts." if reason == :booking
 
@@ -171,6 +171,12 @@ module Payments
       refuse("card_needed") unless card && @user.airwallex_customer_id
 
       @lesson.card_payments.open.find_each { ReleaseHold.new(_1, now: @now, keep_held: true, set_aside: true).call }
+      refuse("nothing_to_approve") if @lesson.card_payments.exists?(status: "held")
+      Unpaid.use_money_taken(@lesson.unpaid_charge, now: @now) if reason == :unpaid
+      # Letting go of one whose money the bank had taken can have paid it, or money taken before.
+      if @lesson.card_payments.exists?(status: "charged")
+        raise ::Requests::Refused.new("nothing_to_approve", "Your payment went through: this #{noun} is paid.")
+      end
       # One that couldn't be let go had its money taken (ReleaseHold), so there can be less to pay by now, or nothing.
       again = self.class.new(@lesson.reload, @user, now: @now)
       refuse("nothing_to_approve") unless again.reason

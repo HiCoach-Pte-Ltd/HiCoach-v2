@@ -293,6 +293,43 @@ class AdminLeftOverDisputesTest < ActionDispatch::IntegrationTest
     assert_equal [ [ [ 5000, "charged", 5000 ], [ 8000, "released", nil ] ], [ 4720 ] ], [ taken_for(place), earned_for(place) ]
   end
 
+  test "HiCoach wins while her bank's screen for the S$50 is open: Airwallex's message changes nothing, and her next press uses the S$80 and asks for nothing" do
+    place, owed = disputed_and_owed
+    Payments::ClassApproval.new(GroupClassPlace.find(place.id), User.find(sarah.id), now: Time.current).start
+    first = place.card_payments.find_by!(amount_cents: 8000)
+    disputed(first, status: "WON")
+    2.times { Payments::Sync.new(CardPayment.find(first.id), now: Time.current).call }
+    assert_equal [ [ [ 5000, "needs_action", nil ], [ 8000, "released", nil ] ], false, 8000 ], [ taken_for(place), owed.reload.paid?, left.amount_cents ]
+
+    Student::CardPage.pay(User.find(sarah.id), now: Time.current, shown_cents: 5000)
+    assert_equal [ [ [ 5000, "released", nil ], [ 8000, "charged", 8000 ] ], true, 3000 ], [ taken_for(place), owed.reload.paid?, left.amount_cents ]
+    assert_equal [ [ 4720 ], [] ], [ earned_for(place), @bank.captured ]
+  end
+
+  test "S$80 disputed for a lesson that costs S$160 by now, HiCoach wins while her bank's screen for the S$160 is open: Airwallex's message changes nothing" do
+    lesson = create_confirmed(learner: :sarah_koh, status: "completed", starts_at: t("2026-12-10 10:00"), ends_at: t("2026-12-10 11:00"))
+    owed = UnpaidCharge.create!(lesson: lesson, payer: sarah, amount_cents: 8000, reason: "needs_approval")
+    start = -> { Payments::Approval.new(Lesson.find(lesson.id), User.find(sarah.id), now: Time.current).start }
+    @bank.intent_becomes(start.call.fetch(:intent_id), "SUCCEEDED")
+    first = lesson.card_payments.sole
+    disputed(first)
+    lesson.reload.update!(ends_at: t("2026-12-10 12:00"))
+    owed.update!(amount_cents: 16_000)
+    start.call
+    disputed(first, status: "WON")
+    2.times { Payments::Sync.new(CardPayment.find(first.id), now: Time.current).call }
+    assert_equal [ [ [ 8000, "released", nil ], [ 16_000, "needs_action", nil ] ], false, 8000 ], [ taken_for(lesson), owed.reload.paid?, left.amount_cents ]
+    assert_equal [ 0, [] ], [ CoachEarning.where(lesson: lesson).count, @bank.captured ]
+  end
+
+  test "Pay now while the bank is deciding never uses the S$80, though it is on staff's list" do
+    place, owed = disputed_and_owed
+    2.times { Payments::Unpaid.use_money_taken(UnpaidCharge.find(owed.id), now: Time.current) }
+    Student::CardPage.pay(User.find(sarah.id), now: Time.current, shown_cents: 5000)
+    Payments::Unpaid.use_money_taken(UnpaidCharge.find(owed.id), now: Time.current)
+    assert_equal [ [ [ 5000, "charged", 5000 ], [ 8000, "released", nil ] ], 8000 ], [ taken_for(place), left.amount_cents ]
+  end
+
   test "the approval page asks for the S$50 only while the S$80 doesn't pay for the class" do
     place = taken_place
     page = -> { Payments::ClassApproval.new(GroupClassPlace.find(place.id), User.find(sarah.id), now: Time.current) }

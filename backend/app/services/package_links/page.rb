@@ -324,7 +324,7 @@ module PackageLinks
 
     # Above Airwallex's form, and in the app's step, when the bank wants to approve the payment with the student.
     def approve_line
-      "Your bank wants to approve this payment with you. #{Copy.money(quote.due_cents)} is taken from your card once it has."
+      "Your bank wants you to approve this payment. #{Copy.money(quote.due_cents)} is taken from your card once you have."
     end
 
     private
