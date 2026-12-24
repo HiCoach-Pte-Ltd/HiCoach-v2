@@ -41,6 +41,21 @@ module Payments
 
       ReleaseHold.new(payment, now: @now).call
       nil
+    rescue Unavailable
+      raise unless payment && payment.payer_id != @payer.id && set_aside?(payment)
+    end
+
+    # Airwallex won't let go what it took, where it was only to hold it. It goes back to whoever paid it (Sync,
+    # PlaceMoneyBack); it was never this payer's, so their own card is held as if it weren't there.
+    def set_aside?(payment)
+      return false unless payment.intent_id && gateway.intent(payment.intent_id).status == "SUCCEEDED"
+
+      Sync.new(payment, now: @now).call
+      payment.with_lock do
+        next false unless payment.status == "needs_action" && payment.left_over_payment
+
+        payment.update!(status: "released", settled_at: @now)
+      end
     end
   end
 end
