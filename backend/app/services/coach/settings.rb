@@ -2,7 +2,7 @@ module Coach
   # The coach's settings and the choices for each (spec, "Coach set-up, 7 Dec 2026"): the cancellation
   # window, minimum booking notice, travel time, weather step, how many times a reschedule request can
   # offer, distance surcharges, the coach tags, and whether students can ask for a custom time (spec,
-  # "A custom time, 11 Dec 2026"; on to start with), and whether they are in Find a coach. Lessons and series already booked keep the window
+  # "A custom time, 11 Dec 2026"; on to start with), whether they are in Find a coach, and what they say about themselves. Lessons and series already booked keep the window
   # and weather step they were booked with (CoachProfile#booked_settings).
   #
   # Travel time and minimum notice shape the times students can book, from the student booking page
@@ -12,7 +12,7 @@ module Coach
   class Settings
     FIELDS = %w[cancellation_window_hours cancellation_night_before minimum_notice_hours travel_minutes weather_step_minutes
                 reschedule_times_limit trips_start_from surcharge_tiers surcharge_when_no_trip tags custom_times
-                confirm_same_time_accept in_find_a_coach].freeze
+                confirm_same_time_accept in_find_a_coach about].freeze
 
     # The message for a setting the model refuses, by the attribute it names.
     REFUSALS = {
@@ -48,6 +48,7 @@ module Coach
     def call
       { settings: settings, choices: choices, lines: lines, response_time: Chat::ResponseTime.new(@coach).line,
         rating_line: Reviews::Rating.for(@coach).line, get_checked: GetChecked.for(@coach),
+        about_max: CoachProfile::BIO_LENGTH,
         find_coach: { hidden_line: (HIDDEN_LINE if @coach.in_find_a_coach && @coach.hidden_from_search?(Time.current)), trips_start_line: TRIPS_START_LINE } }
     end
 
@@ -56,8 +57,9 @@ module Coach
       @coach.assign_attributes(attributes_from(params))
       unless @coach.save
         attribute = @coach.errors.attribute_names.first
+        about_line = about_too_long if attribute == :bio
         @coach.restore_attributes
-        refuse(REFUSALS.fetch(attribute, REFUSALS[:tags]))
+        refuse(about_line || REFUSALS.fetch(attribute, REFUSALS[:tags]))
       end
       call
     end
@@ -80,7 +82,8 @@ module Coach
         custom_times: c.custom_times,
         tags: CoachProfile::TAGS.keys & c.tags,
         confirm_same_time_accept: c.confirm_same_time_accept,
-        in_find_a_coach: c.in_find_a_coach }
+        in_find_a_coach: c.in_find_a_coach,
+        about: c.bio.presence }
     end
 
     def choices
@@ -206,12 +209,29 @@ module Coach
         when "in_find_a_coach"
           refuse(REFUSALS[:in_find_a_coach]) unless [ true, false ].include?(value)
           attributes[:in_find_a_coach] = value
+        when "about"
+          attributes[:bio] = about(value)
         when "tags"
           refuse(REFUSALS[:tags]) unless value.is_a?(Array) && value.all?(String)
           attributes[:tags] = value
         end
       end
     end
+
+    # "About you": the words as typed, without the spaces around them; nil when nothing is left. The word filter
+    # reads them as it reads a review (Reviews::Write).
+    def about(value)
+      refuse("Type a few words about yourself, or leave it empty.") unless value.nil? || value.is_a?(String)
+      words = value&.delete("\u0000")&.gsub("\r\n", "\n")&.strip.presence
+      BlockedWords.check!(words, code: "invalid_setting")
+      words
+    end
+
+    def about_too_long
+      "Keep About you to #{number(CoachProfile::BIO_LENGTH)} characters. This has #{number(@coach.bio.length)}."
+    end
+
+    def number(count) = ActiveSupport::NumberHelper.number_to_delimited(count)
 
     # What the distance charges do, and what is still missing before they do anything.
     def surcharges_line

@@ -811,7 +811,10 @@ void main() {
     final app = packagesApp();
     await openSaved(t, app);
     expect(
-      find.textContaining('and for packages that renew by themselves'),
+      find.textContaining(
+        'If the price goes up or the credit lasts shorter, those students are '
+        'asked first.',
+      ),
       findsOneWidget,
     );
     expect(

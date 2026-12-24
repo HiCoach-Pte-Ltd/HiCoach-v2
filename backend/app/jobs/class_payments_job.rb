@@ -5,7 +5,8 @@
 #   started it cancelled late, as soon as it is cancelled.
 # - A place still owed for whose late payment got as far as the hold has the money taken.
 # - A place in a class starting within 6 days, with no hold yet, gets its hold (Payments::ClassHold).
-#   A declined card, or no hold by the deadline, gives up the place (GroupClasses::PlaceLost). A
+#   A declined card, or no hold by the deadline, gives up the place (GroupClasses::PlaceLost); when
+#   Airwallex can't be reached, only no hold by the last try (ClassHold.last_try). A
 #   student whose bank wants to approve it is told once for each card (class_needs_approval). A payer who was never
 #   set up to pay by card is left alone: they joined before payments were on.
 # - A student who approved their payment while joining, and left before the page finished, joins now.
@@ -66,18 +67,29 @@ class ClassPaymentsJob < ApplicationJob
     held = CardPayment.where(status: "held").for_classes.select(:group_class_place_id)
     due = GroupClassPlace.confirmed.where(monthly: false).joins(:group_class).where.not(id: held)
                          .where(group_classes: { status: "open", starts_at: now..(now + Lessons::Payment::HOLD_DAYS_BEFORE.days) })
+    # The card of the student who started a class goes first: if it fails there is no class (PlaceLost), and nobody
+    # else's card is held for it, nor are they asked to approve anything.
+    starters = "group_classes.started_by_id = group_class_places.learner_id"
+    hold_each(due.where(starters), now, subscriptions)
+    hold_each(due.where("(#{starters}) IS NOT TRUE"), now, subscriptions)
+  end
+
+  def hold_each(due, now, subscriptions)
     due.includes(:learner, :payer, group_class: { coach_profile: :user }).find_each do |place|
       next unless place.payer.airwallex_customer_id && Payments::ClassHold.due?(place.group_class, now)
+      # Cancelled since the places were read.
+      next unless GroupClass.exists?(id: place.group_class_id, status: "open")
       # Its payer couldn't be told that it is held from now on, after a month paid in one payment.
       next if subscriptions.untold?(place)
       # Got past the switching off: SwitchedOff.sweep gives it up free, not lost as a card that couldn't be held.
       next if Identity::Access.refused_now?(place.payer)
-      next if @asked.wait?(place, since: Payments::ClassHold.deadline(place.group_class))
+      waiting = place.card_payments.find_by(status: "needs_action")
+      next if waiting && @asked.wait?(place, since: Payments::ClassHold.approve_by(place.group_class, waiting))
 
       payment = trying("place #{place.id} not held yet") { Payments::ClassHold.new(place, now: now).call }
       next if payment&.held?
 
-      if payment&.status == "failed" || now >= Payments::ClassHold.deadline(place.group_class)
+      if payment&.status == "failed" || now >= decided_at(place.group_class, payment)
         GroupClasses::PlaceLost.new(place, now: now, out_of_reach: @out_of_reach || @asked.out_of_reach?(place),
                                           unsure: @asked.unsure?(place)).call
       elsif payment&.status == "needs_action" && !LeftOverPayment.taken_for(place)
@@ -85,6 +97,14 @@ class ClassPaymentsJob < ApplicationJob
       end
     rescue StandardError => e
       Rails.error.report(e, handled: true, context: { place_not_held: "GroupClassPlace #{place.id}" })
+    end
+  end
+
+  # When a place with nothing held is given up.
+  def decided_at(group_class, payment)
+    if @out_of_reach then Payments::ClassHold.last_try(group_class)
+    elsif payment&.status == "needs_action" then Payments::ClassHold.approve_by(group_class, payment)
+    else Payments::ClassHold.deadline(group_class)
     end
   end
 
@@ -96,7 +116,7 @@ class ClassPaymentsJob < ApplicationJob
       Notify.record(user: place.payer, kind: "class_needs_approval",
                     data: GroupClasses.place_data(place).merge(
                       payment_id: payment.first_asked_id, amount_cents: payment.amount_cents, coach_name: place.group_class.coach_profile.user.name,
-                      approve_by: Payments::ClassHold.deadline(place.group_class).in_time_zone.iso8601
+                      approve_by: Payments::ClassHold.approve_by(place.group_class, payment).in_time_zone.iso8601
                     ))
     end
   end

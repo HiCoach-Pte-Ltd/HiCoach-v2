@@ -144,6 +144,8 @@ module Coach
       when :held_more then "#{Copy.money(cents)} of it is charged when the lesson ends. The rest goes back to #{payer}'s card."
       when :not_held_yet
         "The card isn't held yet. HiCoach keeps trying, and if it still isn't held by #{Copy.day_time(at)}, the lesson is cancelled."
+      when :declined_for_now
+        "#{payer}'s card was declined. HiCoach asks #{payer} for another every day. If there is no working card by #{Copy.day_time(at)}, the lesson is cancelled."
       when :no_card_yet then "#{payer} has no card saved yet. Without one by #{Copy.day_time(at)}, the lesson is cancelled."
       when :needs_approval
         "#{payer}'s bank wants #{payer} to approve the payment. If it isn't approved by #{Copy.day_time(at)}, the lesson is cancelled."
@@ -152,6 +154,9 @@ module Coach
       when :goes_ahead_approval then "#{payer}'s bank wants #{payer} to approve the payment. #{GOES_AHEAD}"
       when :goes_ahead_unheld then "The card isn't held yet. HiCoach keeps trying. #{GOES_AHEAD}"
       when :hold_lost then "#{payer}'s card can't be held for this lesson any more."
+      when :bank_not_reached then "HiCoach can't reach the bank to hold it, and keeps trying. Nothing is wrong with #{payer}'s card."
+      when :bank_still_tried
+        "HiCoach can't reach the bank to hold it, and keeps trying. If it still isn't held by #{Copy.day_time(at)}, you choose whether to teach the lesson."
       when :teaching_unheld
         "#{payer}'s card isn't held. It's tried again when the lesson ends, and you're paid once the money arrives."
       when :charging then "It's charged within a few minutes."
@@ -187,6 +192,8 @@ module Coach
         "#{payer} disputed this payment and the bank took it back. #{Copy.money(cents)} is off your wallet, and goes back if the dispute is won."
       when :dispute_lost then "#{payer} disputed this payment and the bank took it back. #{Copy.money(cents)} is off your wallet."
       when :dispute_no_more then "#{payer} disputed this payment and the bank took it back. Nothing more comes off your wallet."
+      when :dispute_refunded then "#{payer} disputed this payment, so HiCoach gave money back. #{Copy.money(cents)} is off your wallet."
+      when :dispute_refunded_no_more then "#{payer} disputed this payment, so HiCoach gave money back. Nothing more comes off your wallet."
       when :dispute_returned then "#{payer} disputed this payment and the bank gave it back. #{Copy.money(cents)} is back in your wallet."
       else raise ArgumentError, "unknown payment note #{kind.inspect}"
       end
@@ -233,7 +240,7 @@ module Coach
     # "Lisa's note: Football on Saturdays", whoever of the family asked, as on the Requests list; nil once answered.
     def self.note(request)
       text = request.student_note_for_coach.presence if request.status == "waiting"
-      "#{Copy.first_name(request.requested_by.name)}'s note: #{text}" if text
+      "#{Copy.first_name(request.requested_by.name).upcase_first}'s note: #{text}" if text
     end
     private_class_method :note
 
@@ -253,7 +260,7 @@ module Coach
       stands =
         if request.scope == "this_lesson" then "#{Copy.day_time(lesson.starts_at)} stands until #{payer} answers."
         else
-          "#{Copy.first_name(lesson.learner.name)}'s lessons stay on #{Copy.weekday_plural(pattern.to_date.cwday)} " \
+          "#{Copy.first_name(lesson.learner.name).upcase_first}'s lessons stay on #{Copy.weekday_plural(pattern.to_date.cwday)} " \
             "at #{Copy.time(pattern)} until #{payer} answers."
         end
       card = Payments::TakenEarly.payment(lesson) ? "card payment" : "card hold"
@@ -274,7 +281,7 @@ module Coach
 
     # "Alex's lessons already use 45 min of it, so you can't give back less."
     def self.waiver_taken(minutes, payer:)
-      "#{payer}'s lessons already use #{Copy.duration(minutes)} of it, so you can't give back less."
+      Copy.sentences("#{payer}'s lessons already use #{Copy.duration(minutes)} of it, so you can't give back less.")
     end
 
     # "Waived Sat 12 Dec: 1 credit refunded to James." (the date of the latest change).
@@ -367,9 +374,15 @@ module Coach
     # penalty point."
     def self.lost_hold(payment)
       payer = payment.payer_first_name
-      "#{payer}'s card can't be held for this lesson any more (#{Copy.money(payment.card_cents)}). If you teach it, the card " \
+      money = Copy.money(payment.card_cents)
+      what = if payment.lesson.lost_hold&.out_of_reach?
+        "HiCoach can't reach the bank to hold #{payer}'s payment for this lesson (#{money}). Nothing is wrong with #{payer}'s card."
+      else
+        "#{payer}'s card can't be held for this lesson any more (#{money})."
+      end
+      Copy.sentences("#{what} If you teach it, the card " \
         "is tried again at the end, and you're paid once the money arrives. If you call it off, #{payer} isn't charged and " \
-        "you get no penalty point."
+        "you get no penalty point.")
     end
 
     # "Answer by Sat 12 Dec, 11:00 am. If you don't, the lesson stays on."

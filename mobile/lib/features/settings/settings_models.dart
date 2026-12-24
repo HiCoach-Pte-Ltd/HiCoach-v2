@@ -26,10 +26,16 @@ class CoachSettings {
     this.hiddenLine,
     this.tripsStartLine,
     this.getChecked,
+    this.about,
   });
 
   /// How to get the "Verified Coach" mark, until the coach has it.
   final GetChecked? getChecked;
+
+  /// "About you": what the coach wrote about themselves (null when nothing)
+  /// and the most characters it takes. Null from a server from before it
+  /// existed: the row is then not shown.
+  final AboutYou? about;
 
   /// "You're hidden from Find a coach until …", while the coach has 5 or
   /// more penalty points; null otherwise, and from a server older than slice
@@ -191,9 +197,14 @@ class CoachSettings {
       inFindACoach: s.containsKey('in_find_a_coach')
           ? jsonBool(s, 'in_find_a_coach')
           : null,
+      about: s.containsKey('about')
+          ? (text: jsonOptString(s, 'about'), max: jsonInt(json, 'about_max'))
+          : null,
     );
   }
 }
+
+typedef AboutYou = ({String? text, int max});
 
 /// One value a lesson rule can take.
 class RuleChoice {

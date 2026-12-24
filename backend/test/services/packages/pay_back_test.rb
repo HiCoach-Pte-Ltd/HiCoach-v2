@@ -216,9 +216,9 @@ module Packages
       purchase
     end
 
-    def bank(purchase, stage, status, cents = 95_500)
-      @fake.dispute_becomes("dst_1", intent_id: purchase.intent_id, stage: stage, status: status, amount_cents: cents)
-      Payments::Chargeback.new("dst_1", now: Time.current).call
+    def bank(purchase, stage, status, cents = 95_500, id: "dst_1")
+      @fake.dispute_becomes(id, intent_id: purchase.intent_id, stage: stage, status: status, amount_cents: cents)
+      Payments::Chargeback.new(id, now: Time.current).call
     end
 
     def later(time = 1.day, &) = travel_to(Time.current + time, &)
@@ -281,6 +281,133 @@ module Packages
       assert_equal 27_453, CoachEarning.where(package_purchase: purchase).sum(:amount_cents)
     end
 
+    # M221: S$500 and S$455 count as the S$955 at once.
+    test "her bank gives her the whole payment in two parts: she reads that it is all back once it has given both" do
+      purchase = removed_while_disputed(stage: "CHARGEBACK", status: "LOST", cents: 50_000)
+      assert_match(/Your bank gave you S\$500 of this payment back, so HiCoach first checks what is still due to you\. We tell you then\.\z/, heard.sole)
+      assert_empty UnpaidCharge.where(package_purchase: purchase)
+
+      later
+      2.times { bank(purchase, "CHARGEBACK", "LOST", 45_500, id: "dst_2") }
+      assert_equal [ "Your bank gave you back the S$955 you paid, so the #{MONEY} isn't sent as well." ], heard.drop(1)
+      # As when the bank takes it all at once: she owes the 3 hours she used, and Daniel gives back nothing more.
+      assert_equal 95_500 - 64_059 - 3_988, UnpaidCharge.find_by!(package_purchase: purchase).amount_cents
+      assert_equal 27_453, CoachEarning.where(package_purchase: purchase).sum(:amount_cents)
+      assert_empty sent
+    end
+
+    test "her bank gives her S$300, S$400 and S$400 more: the sum she reads never goes down, and staff never read more than she paid" do
+      purchase = removed_while_disputed(stage: "CHARGEBACK", status: "LOST", cents: 30_000)
+      %w[dst_2 dst_3].each { |id| later; bank(purchase, "CHARGEBACK", "LOST", 40_000, id: id) }
+      # The S$1,100 of the three is more than S$955, so two of them may be the same money.
+      assert_equal %w[S$300 S$700 S$800], heard.map { _1[/Your bank gave you (S\$\d+) of this payment back/, 1] }
+      assert_match(/\AThe bank gave Sarah S\$800 of this payment back, so /, Payments::Chargeback.why_no_refund(purchase.card_refunds.sole))
+    end
+
+    # Airwallex can have the S$500 under two numbers.
+    test "her bank's S$500 comes twice, under two numbers: she isn't told that all S$955 is back, and owes nothing for it" do
+      purchase = removed_while_disputed(stage: "CHARGEBACK", status: "LOST", cents: 50_000)
+      later
+      bank(purchase, "PRE_ARBITRATION", "LOST", 50_000, id: "dst_2")
+      assert_match(/\AThe bank gave Sarah S\$500 of this payment back, so /, Payments::Chargeback.why_no_refund(purchase.card_refunds.sole))
+      assert_match(/Your bank gave you S\$500 of this payment back, so HiCoach first checks what is still due to you\. We tell you then\.\z/, heard.sole)
+      assert_empty UnpaidCharge.where(package_purchase: purchase)
+      assert_empty sent
+    end
+
+    # Sarah's card paid S$90 for a lesson before it, S$10 of it for the distance. She cancelled it in time, so S$80 is credit.
+    def taken_early
+      give_card(sarah)
+      travel_to now
+      lesson = book("2026-12-17 10:00", surcharge_cents: 1000, surcharge_km: 12)
+      intent_id = Payments::Approval.new(lesson, sarah, now: now).start.fetch(:intent_id)
+      @fake.approve(intent_id)
+      @fake.intent_becomes(intent_id, "SUCCEEDED")
+      Payments::Sync.new(CardPayment.find_by!(intent_id: intent_id), now: now).call
+      Lessons::CancelByStudent.new(sarah, lesson.reload, scope: "this_lesson", now: now).call
+      PackagePurchase.find_by!(intent_id: intent_id)
+    end
+
+    # The bank's disputes, each lost, a day apart. Yields after each.
+    def bank_takes(purchase, amounts)
+      amounts.each_with_index do |cents, at|
+        later
+        bank(purchase, "CHARGEBACK", "LOST", cents, id: "dst_#{at}")
+        yield at
+      end
+    end
+
+    # What staff read that the bank gave her, for a refund of this purchase.
+    def staff_read(purchase)
+      Payments::Chargeback.why_no_refund(CardRefund.new(package_purchase: purchase.reload, amount_cents: 1000))[/\AThe bank gave Sarah (S\$[\d.,]+) of this payment back/, 1]
+    end
+
+    test "S$90 taken early, S$80 of it credit, and Daniel is removed: S$50 and S$40 from her bank read as the S$90 at once" do
+      [ [ 9000 ], [ 5000, 4000 ] ].each do |amounts|
+        ActiveRecord::Base.transaction do
+          purchase = taken_early
+          assert_equal [ 8000, 9000 ], [ purchase.charged_cents, purchase.card_payment.charged_cents ]
+          bank(purchase, "RFI", "REQUIRES_RESPONSE", 9000, id: "dst_0")
+          remove(CoachProfile.find(daniel.id))
+          send_refunds
+          bank_takes(purchase, amounts) { nil }
+          assert_match(/\AYour bank gave you back the S\$90 you paid, so the .+ isn't sent as well\.\z/, heard.last)
+          assert_equal "S$90", staff_read(purchase)
+          assert_empty sent
+          raise ActiveRecord::Rollback
+        end
+      end
+    end
+
+    # Of a payment of 18 parts: what the bank takes, and what of it is known to be taken after each.
+    TAKEN = { [ 18 ] => [ 18 ], [ 10, 8 ] => [ 10, 18 ], [ 10, 10, 8 ] => [ 10, 10, 18 ], [ 9, 9 ] => [ 9, 9 ], [ 17, 4 ] => [ 17, 17 ] }.freeze
+
+    test "whatever parts the bank takes, for a package and for money taken early, with the coach here or removed: people read the same sum" do
+      # The purchase, a part of its payment, and how many parts of it in one dispute take the credit.
+      { package: [ -> { buy(price_cents: 90_000, payout: "upfront").tap { travel_to now } }, 5000, 18 ], early: [ -> { taken_early }, 500, 16 ] }.each do |kind, (bought, part, enough)|
+        TAKEN.to_a.product([ false, true ]).each do |(parts, known), removed|
+          ActiveRecord::Base.transaction do
+            purchase = bought.call
+            minutes = purchase.credit_batch.left_minutes
+            if removed
+              bank(purchase, "RFI", "REQUIRES_RESPONSE", part, id: "dst_0")
+              remove(CoachProfile.find(daniel.id))
+              send_refunds
+            end
+            bank_takes(purchase, parts.map { _1 * part }) do |at|
+              where = "#{kind}, #{parts.first(at + 1)}, #{removed ? 'removed' : 'here'}"
+              sum = Copy.money(known[at] * part)
+              all = known[at] == 18 || parts.first(at + 1).max >= enough
+              assert_equal sum, staff_read(purchase), where
+              if removed
+                assert_equal [ sum, all ], [ heard.last[/Your bank gave you (?:back the )?(S\$[\d.,]+)/, 1], heard.last.include?("isn't sent as well") ], where
+              else
+                assert_equal all ? 0 : minutes, purchase.credit_batch.reload.left_minutes, where
+              end
+            end
+            assert_empty sent
+            raise ActiveRecord::Rollback
+          end
+        end
+      end
+    end
+
+    test "the bank's sum over every list of up to four parts: never above what it took or was paid, never less than before, all of it when parts make it up" do
+      { package: [ PackagePurchase.new(charged_cents: 9000), 9000 ],
+        early: [ PackagePurchase.new(charged_cents: 8000, card_payment: CardPayment.new(charged_cents: 9000)), 8000 ] }.each do |kind, (purchase, enough)|
+        [ 1000, 2500, 4000, 4500, 5000, 8000, 9000 ].then { |all| (1..4).flat_map { all.repeated_permutation(_1).to_a } }.each do |parts|
+          disputes = parts.map { CardDispute.new(amount_cents: _1) }
+          sum = Chargeback.bank_cents(purchase, disputes)
+          before = Chargeback.bank_cents(purchase, disputes[..-2])
+          makes_it_up = (1..4).any? { |some| parts.uniq.combination(some).any? { _1.sum == 9000 } }
+          assert_operator sum, :<=, [ parts.sum, 9000 ].min, "#{kind} #{parts}"
+          assert_operator sum, :>=, [ before, parts.max ].max, "#{kind} #{parts}"
+          assert_equal makes_it_up, sum == 9000, "#{kind} #{parts}"
+          assert_equal makes_it_up || parts.max >= enough, Chargeback.whole?(purchase, disputes), "#{kind} #{parts}"
+        end
+      end
+    end
+
     test "an enquiry that never ends: she is told once staff have settled it by hand" do
       purchase = removed_while_disputed
       later
@@ -327,9 +454,9 @@ module Packages
       purchase = removed_while_disputed(stage: "CHARGEBACK", status: "LOST", cents: 50_000)
       assert_includes heard.sole, "Your bank gave you S$500 of this payment back"
       later
-      @fake.dispute_becomes("dst_2", intent_id: purchase.intent_id, stage: "CHARGEBACK", status: "LOST", amount_cents: 45_500)
+      @fake.dispute_becomes("dst_2", intent_id: purchase.intent_id, stage: "CHARGEBACK", status: "LOST", amount_cents: 20_000)
       2.times { Payments::Chargeback.new("dst_2", now: Time.current).call }
-      assert_equal [ "#{MONEY} is due to you. Your bank gave you S$955 of this payment back, so HiCoach first checks what is still due to you. We tell you then." ],
+      assert_equal [ "#{MONEY} is due to you. Your bank gave you S$700 of this payment back, so HiCoach first checks what is still due to you. We tell you then." ],
                    heard.drop(1)
       assert_empty sent
     end

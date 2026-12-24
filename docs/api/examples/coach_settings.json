@@ -17,7 +17,8 @@
     "in_find_a_coach": true,
     "custom_times": true,
     "tags": ["balls_provided", "kid_friendly"],
-    "confirm_same_time_accept": true
+    "confirm_same_time_accept": true,
+    "about": null
   },
   "choices": {
     "cancellation": [
@@ -94,6 +95,7 @@
     "button": "Message HiCoach",
     "url": "https://wa.me/6597375966?text=Hi%20HiCoach%2C%20I%27d%20like%20to%20get%20the%20Verified%20Coach%20mark.%20My%20name%20on%20HiCoach%20is%20Daniel%20Reyes.%20When%20can%20we%20have%20a%20short%20video%20call%3F"
   },
+  "about_max": 2000,
   "find_coach": {
     "hidden_line": null,
     "trips_start_line": "Find a coach shows students how far this is from their area. They never see the place."

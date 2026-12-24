@@ -16,6 +16,16 @@
 <%= render "admin/shared/account_switch", user: user %>
 <%= render "admin/shared/name", user: user %>
 
+<% if user.parent_needed %>
+  <section class="admin-card" id="parent">
+    <h2 class="admin-subtitle">Under 18 in the old app</h2>
+    <p>At the next sign-in HiCoach asks for a parent, who takes this account over. <%= user.name %> then becomes a student under it.</p>
+    <p class="admin-hint">If the birth date in the old app is wrong and they are 18 or over, stop the question here.</p>
+    <%= button_to "They are 18 or over", parent_question_admin_student_path(user), method: :delete, class: "admin-button admin-button-secondary",
+                  form: { data: { ask: "Is #{user.name} 18 or over? HiCoach stops asking for a parent, and they keep their own sign-in." } } %>
+  </section>
+<% end %>
+
 <section class="admin-card" id="booking">
   <h2 class="admin-subtitle">Booking</h2>
   <% if (stop = @page.stop) %>

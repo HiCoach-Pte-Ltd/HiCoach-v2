@@ -53,6 +53,7 @@ class SettingsScreen extends ConsumerWidget {
     // While the coach has 5 or more penalty points (slice 11, piece 10).
     final hiddenLine = ref.watch(settingsProvider).value?.hiddenLine;
     final checked = ref.watch(settingsProvider).value?.getChecked;
+    final about = ref.watch(settingsProvider).value?.about;
     return HcInnerPage(
       band: HcPageBand(
         onBack: () => leavePage(context, Routes.home),
@@ -74,6 +75,16 @@ class SettingsScreen extends ConsumerWidget {
               sub: 'What students see first',
               onTap: () => context.push(Routes.fromSettings(Routes.setupPhoto)),
             ),
+            if (about != null)
+              HcListRow(
+                key: const ValueKey('settings-about'),
+                icon: Symbols.person_rounded,
+                title: 'About you',
+                sub: about.text == null
+                    ? 'Not written yet'
+                    : 'What your booking page says about you',
+                onTap: () => showAboutSheet(context, about),
+              ),
             HcListRow(
               key: const ValueKey('settings-name'),
               icon: Symbols.badge_rounded,
