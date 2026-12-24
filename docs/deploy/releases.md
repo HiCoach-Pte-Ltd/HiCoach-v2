@@ -62,9 +62,16 @@ admin panel **(the clicks in Airwallex aren't checked)**. One is missing? Send C
 5. Raise "Oldest version allowed" (`joshua-steps.md`, K) only once the new version is in that store for everyone.
 
 **The first store release** also ends an allowance: the test build 2.0.0 (28), on Joshua's own phones only, can't ask "I'm 18 or over",
-so the server makes an account for someone new who comes from it without the tick. Once the store app is on those phones, take the first
-half of `adult?` out of `backend/app/controllers/api/v1/sessions_controller.rb`, with its test and the line in `docs/api/README.md`.
-The store app always asks.
+so the server makes an account for someone new who comes from it without the tick. The store app always asks. Once the store app is on
+those phones, Claude takes the allowance out, in one pull request:
+
+- `backend/app/controllers/api/v1/sessions_controller.rb`, at the end: `def adult? = !params.key?(:adult) || params[:adult] == true`
+  becomes `def adult? = params[:adult] == true`, and the three lines of comment above it go.
+- `backend/test/integration/api/v1/sessions_test.rb`: the test "an app that can't ask, and so sends no `adult`, still makes an
+  account" now expects `409 adult_needed` and no new account.
+- `docs/api/README.md`, "POST /api/v1/sessions/google": the sentence that starts "Without `adult` nobody is asked" goes.
+
+**To check:** on the test site, build 28 can't make a new account any more, and somebody who has one still signs in.
 
 ## Trying an app that is out against a newer server
 
@@ -140,7 +147,7 @@ account didn't open. So:
   the commit that app was built from) into the older version's code and runs the test. It lists every key and address
   that app would miss. Nothing listed means that nothing the examples show is missing.
 
-`live.md`, "Going back to the version before", has the steps, and the one release that must not be gone back past.
+`live.md`, "Going back to the version before", has the steps. The oldest version that is safe is in `bad-days.md`, "A release goes wrong".
 
 ## A fault in the app
 
@@ -170,8 +177,8 @@ This is from extracts of Google's help; the page itself couldn't be opened from 
 
 | Part | When its service fails | What can be turned off at once | What can't |
 |---|---|---|---|
-| Card payments | The person reads that the card couldn't be checked and to try again. Nothing is taken twice (`bad-days.md`) | PayNow, Apple Pay and Google Pay, each alone, on hicoach.app: `LIVE_` settings in GitHub, then the Live workflow | Cards. Don't take the Airwallex keys away to stop them: refunds, held cards and payouts would stop too |
-| Bookings | A refused booking says why. One cut off in the middle lapses and the student is told | Nothing. One coach can put a holiday in the app, so nobody books those days | All bookings. "Close HiCoach" (#1148) does it, and waits for Joshua (Q29) |
+| Card payments | The person reads that the card couldn't be checked and to try again. Nothing is taken twice (`bad-days.md`) | PayNow, Apple Pay and Google Pay, each alone, on hicoach.app: `LIVE_` settings in GitHub, then the Live workflow. All cards, for what is booked and what is new: **Close HiCoach** with "Hold and charge no card for what is booked" ticked. It stops new bookings too | Cards alone, with bookings open. Don't take the Airwallex keys away to stop them: refunds, held cards and payouts would stop too |
+| Bookings | A refused booking says why. One cut off in the middle lapses and the student is told | All new bookings and purchases: admin panel, **Close HiCoach** (`staff-handbook.md`). One coach can put a holiday in the app, so nobody books those days | One kind of booking alone |
 | Chat | "Couldn't load your messages." with **Try again**. The rest of the app works | Nothing | Chat alone. Use the line on top |
 | Calendars | Google: tried again every 15 minutes, lessons go on. Apple: the phone writes them itself, the server plays no part | All of Google Calendar: Claude gives you the line that takes the two `live-google-calendar-` keys out of Secret Manager, then the Live workflow. Lessons are then not written and busy hours not read, so a coach can be booked over something of their own | Apple Calendar on the phone. Each person can turn it off in Settings |
 | One request of one broken version | | With a small server release: each phone app says its kind and version with every request (`X-HiCoach-App: ios 2.0.0 (41)`), so the server can refuse just that request, with a sentence and `"on_top": true`, which the app shows on top of the screen | A fault that never asks the server. Then only the line and an update help |

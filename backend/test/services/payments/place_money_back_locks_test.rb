@@ -16,6 +16,8 @@ class PaymentsPlaceMoneyBackLocksTest < ActiveSupport::TestCase
     @bank.captured << [ intent, 6000 ]
     Payments::Sync.new(CardPayment.find_by!(intent_id: intent), now: now).call
     GroupClasses::Leave.new(group_class, ann, learner_id: place.learner_id, scope: "this_class", now: now).call
+    # As the job does: she has left, so it paid for nothing.
+    Payments::ReleaseHold.new(CardPayment.find_by!(intent_id: intent), now: now).call
   end
 
   def left = LeftOverPayment.sole

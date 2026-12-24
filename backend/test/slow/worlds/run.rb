@@ -5,7 +5,9 @@
 WORLDS = {
   "usual" => { DAYS: 21, START: "2027-01-18 00:00", COACHES: 3, STUDENTS: 30, STORM: 4, BACK: 1, EDGE: 1, FR: 0.01, RARE: 0.1 },
   "rain" => { RAIN: 1, DAYS: 21, START: "2027-01-18 00:00", COACHES: 3, STUDENTS: 30, STORM: 4, BACK: 1, EDGE: 1, FR: 0.01, RARE: 0.1 },
+  "classes" => { CLASSES: 1, DAYS: 21, START: "2027-01-18 00:00", COACHES: 3, STUDENTS: 30, STORM: 2, BACK: 1, EDGE: 1, FR: 0.01, RARE: 0.1 },
   "meeting" => { MEET: 1, DAYS: 21, START: "2027-01-18 00:00", COACHES: 6, STUDENTS: 60, FR: 0.01, RARE: 0.1 },
+  "jobs_off" => { JOBS_OFF: 1, DAYS: 21, START: "2027-01-18 00:00", COACHES: 3, STUDENTS: 30, STORM: 4, BACK: 1, EDGE: 1, FR: 0.01, RARE: 0.1 },
   "first_month" => { MOVE: 1, DAYS: 30, START: "2027-03-01 09:30", COACHES: 3, STUDENTS: 40, STORM: 2, BACK: 1, EDGE: 1, FR: 0.01, RARE: 0.1 },
   "year_end" => { YEAR2: 1, DAYS: 38, START: "2027-12-06 00:00", COACHES: 3, STUDENTS: 180, STORM: 2, BACK: 1, EDGE: 1, FR: 0.01 },
   "real_size" => { REAL: 1, DAYS: 7, START: "2027-01-18 00:00", COACHES: 58, STUDENTS: 1500, EDGE: 1, FR: 0.0005 },
@@ -30,8 +32,8 @@ class Sim
     @days, @start, @faults = days, t(start), faults
     @scale = students / 100.0
     @counts, @tries = Hash.new(0), Hash.new(0)
-    @wrong, @seen, @gone, @facts, @disputes, @approving, @held_messages = [], {}, {}, { late: {}, covered: {}, off: {} }, [], [], []
-    @recipients = {}
+    @wrong, @seen, @gone, @facts, @disputes, @approving, @held_messages = [], {}, {}, { late: {}, covered: {}, off: {}, lowered: {}, class_rain: {}, nobody_books: {}, by_hand: {}, won: {}, has_at: {} }, [], [], []
+    @recipients, @classes, @taught_without_card, @credit_as_money, @bank_took_credit, @paid_early, @class_decided, @from_held = {}, {}, Set.new, Set.new, Set.new, {}, {}, {}
     @outage_ends = Time.at(0)
     out = ENV.fetch("OUT", "#{APP}/tmp/worlds")
     FileUtils.mkdir_p(out)
@@ -63,9 +65,15 @@ class Sim
       stops.each do |at|
         next if at <= clock
         outages(at)
-        if chance(0.01) then note("the jobs stop for a while") else run_jobs(clock, at); @last_jobs = at end
+        if jobs_off?(at) then note("the jobs are off")
+        elsif chance(0.01) then note("the jobs stop for a while")
+        else
+          run_jobs(clock, at)
+          @last_jobs = at
+        end
         travel_to at
         clock = at
+        cards_stopped(at)
         @bank.settle(@r) if chance(0.2)
         deliver_messages unless @bank.down
         finish_approvals unless @bank.down
@@ -85,6 +93,36 @@ class Sim
     end
     if ENV["CLOSE"] then require_relative "close"; close_books; audit_statements if ENV["YEAR2"] end
     report
+  end
+
+  # Every 3 days or so the server's jobs are off for a day, every second time from just before the 8 pm check of classes.
+  # What was due then and is over by the end isn't made up for by itself.
+  def jobs_off?(at)
+    return false unless ENV["JOBS_OFF"]
+    @off_from ||= (2..@days - 4).step(3).map { |d| (@start + d.days + (d.odd? ? 19.hours : 0) + @r.rand(d.odd? ? 55 : 24 * 60).minutes).then { |x| x..(x + (20 + @r.rand(16)).hours) } }
+    off = @off_from.find { _1.cover?(at) }
+    @outage_ends = [ @outage_ends, off.end + 1.hour ].max if off
+    @jobs_off = !off.nil?
+  end
+
+  # CARDS_STOPPED=1: halfway, from 10 am to 10 pm, staff close HiCoach and stop every card (Q29), then open it again. Nobody
+  # is held or charged meanwhile, and what waited is taken up after. The evening's checks look again once that hour is over.
+  def cards_stopped(at)
+    return unless ENV["CARDS_STOPPED"]
+    from = @start + (@days / 2).days + 10.hours
+    if at >= from && @cards_off.nil?
+      staff("close HiCoach and stop the cards") { Admin::Pauses.close!(staff: @staff, reason: "Sums are wrong", sign_in_shut: false, cards_stopped: true, let_in: "", now: now) }
+      @cards_off = now..(from + 12.hours)
+      @outage_ends = [ @outage_ends, from + 13.hours ].max
+    elsif @cards_off && at >= @cards_off.end && Paused.on?
+      made = CardPayment.where("created_at > ?", @cards_off.begin)
+      wrong!("#{made.count} card payments and #{PackagePurchase.where("created_at > ?", @cards_off.begin).count} packages were begun while HiCoach was closed") if made.exists? || PackagePurchase.where("created_at > ?", @cards_off.begin).exists?
+      took = CardPayment.where(status: "charged", taken_early_at: nil).where("settled_at > ?", @cards_off.begin)
+      waits = Lesson.where(status: "confirmed", ends_at: @cards_off.begin..now).count
+      puts "CARDS stopped #{@cards_off.begin.in_time_zone} to #{now.in_time_zone}: #{waits} lessons that ended wait, #{took.count} charged meanwhile, #{Pause.count} on record"
+      wrong!("charged while the cards were stopped: #{took.pluck(:intent_id, :status, :settled_at)}") if took.exists?
+      staff("open HiCoach") { Admin::Pauses.open!(staff: @staff, now: now) }
+    end
   end
 
   def outages(at)

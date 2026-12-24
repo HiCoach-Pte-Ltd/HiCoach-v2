@@ -1,0 +1,103 @@
+# "HiCoach is closed for a short while" (spec, "Closed for a short while"): for the night of the move from the old
+# app, and for the hours after a serious fault. Staff who approve payouts switch it on and off (Admin::Pauses).
+#
+# While it is on:
+# - Nothing new starts: no booking, class place, package, saved card or new account (STARTS). Package renewals and
+#   places from a waiting list wait too (Packages::Renew, GroupClasses::GivePlaces).
+# - What is booked goes on: it can be read, moved, cancelled, answered and written about, a payment under way is
+#   finished, and Airwallex's messages are taken in.
+# - sign_in_shut: nobody can sign in either.
+# - cards_stopped: no card is held or charged for what is booked (PausesCards, TAKES). Holds of what is cancelled are let go.
+# - Staff, and the emails staff name (let_in_emails), are let through all but cards_stopped's jobs.
+#
+# The admin panel and the health checks never ask here. Every address that changes something is in STARTS, in TAKES or
+# in the list of test/integration/paused_test.rb, which fails on a new one until somebody decides.
+module Paused
+  LINE = "HiCoach is closed for a short while, so nothing was booked, bought or saved. Try again later.".freeze
+  SIGN_IN_LINE = "HiCoach is closed for a short while. You can sign in again once it is open.".freeze
+  # On top of every page on hicoach.app.
+  BANNER = "HiCoach is closed for a short while. You can see what is booked, but not book, buy or save a card.".freeze
+  CODE = "hicoach_closed".freeze
+
+  # Raised where an account would be opened or made. It answers with the code of a switched-off account, because that is
+  # the one the apps already on people's phones show the sentence of.
+  class Refused < Identity::Access::Refused
+    def initialize(message = SIGN_IN_LINE) = super
+  end
+
+  # What starts something new, by controller and action.
+  STARTS = {
+    "api/v1/student/profiles" => %w[create],
+    "api/v1/student/bookings" => %w[create],
+    "api/v1/student/coach_packages" => %w[pick],
+    "api/v1/student/lesson_links" => %w[accept],
+    "api/v1/student/group_classes" => %w[join wait],
+    "api/v1/student/package_links" => %w[buy setup],
+    "api/v1/student/packages" => %w[on],
+    "api/v1/student/cards" => %w[setup],
+    "api/v1/student/skipped_weeks" => %w[create],
+    "api/v1/coach/profiles" => %w[create],
+    "api/v1/coach/lessons" => %w[create],
+    "api/v1/coach/lesson_links" => %w[create],
+    "api/v1/coach/package_links" => %w[create],
+    "api/v1/coach/conversation_messages" => %w[lesson_card],
+    "web/booking_pages" => %w[create package],
+    "web/lesson_links" => %w[confirm],
+    "web/group_classes" => %w[join wait],
+    "web/package_links" => %w[buy setup paynow],
+    "web/package_renewals" => %w[on],
+    "web/cards" => %w[setup],
+    "web/skipped_weeks" => %w[create]
+  }.freeze
+
+  # What takes or holds money for something already booked, with the person there: refused only while cards are stopped.
+  TAKES = {
+    "api/v1/student/cards" => %w[pay],
+    "api/v1/student/payments" => %w[setup],
+    "web/cards" => %w[pay],
+    "web/payments" => %w[setup]
+  }.freeze
+
+  # What a page on hicoach.app says at its top, or nil: open, or this person is let in.
+  def self.banner(user)
+    pause = standing
+    return if pause.nil? || lets_in?(pause, user&.email)
+
+    user.nil? && pause.sign_in_shut ? SIGN_IN_LINE : BANNER
+  end
+
+  def self.standing = Pause.standing.first
+  def self.on? = Pause.standing.exists?
+  def self.cards_stopped? = Pause.standing.exists?(cards_stopped: true)
+  # Or they were after this time: what waited may not have been held and charged yet.
+  def self.cards_stopped_since?(time) = Pause.where(cards_stopped: true).where("ended_at IS NULL OR ended_at > ?", time).exists?
+
+  # Whether this request is refused. The block gives who is signed in, and is asked only when it matters.
+  def self.refuses?(controller, action)
+    starts = STARTS[controller]&.include?(action)
+    return false unless starts || TAKES[controller]&.include?(action)
+
+    pause = standing
+    return false unless pause && (starts || pause.cards_stopped)
+
+    !lets_in?(pause, yield&.email)
+  end
+
+  # Before anybody is signed in.
+  def self.check_sign_in!(user)
+    pause = standing
+    raise Refused if pause&.sign_in_shut && !lets_in?(pause, user.email)
+  end
+
+  # Before an account is made for somebody new.
+  def self.check_new_account!(email)
+    pause = standing
+    raise Refused, LINE if pause && !lets_in?(pause, email)
+  end
+
+  def self.lets_in?(pause, email)
+    email = email.to_s.strip.downcase
+    email.present? && (pause.let_in_emails.include?(email) || StaffMember.active.exists?(email: email))
+  end
+  private_class_method :lets_in?
+end

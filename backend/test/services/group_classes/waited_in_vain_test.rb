@@ -120,6 +120,20 @@ class GroupClasses::WaitedInVainTest < ActiveSupport::TestCase
     assert_equal 2, told(:nina, "class_every_week_open").count, "she comes every week herself"
   end
 
+  test "while HiCoach is closed for a short while nobody is told of a place every week, and once it is open they are" do
+    first = full
+    wait(first, :nina)
+    run_at("2026-12-16 08:08")
+    travel_to(t("2026-12-18 08:00")) { leave(week(first, 2), :marcus, "every_week") }
+    pause = Pause.create!(reason: "A fault", started_at: t("2026-12-18 08:01"))
+    run_at("2026-12-18 08:08")
+    assert_empty told(:nina, "class_every_week_open")
+
+    pause.update!(ended_at: t("2026-12-18 09:00"))
+    run_at("2026-12-18 09:08")
+    assert_equal 1, told(:nina, "class_every_week_open").count
+  end
+
   test "a place every week isn't told while somebody who comes once has the next class's last place" do
     first = full
     wait(first, :nina)

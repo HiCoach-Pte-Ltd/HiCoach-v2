@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_24_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_24_121500) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -259,9 +259,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_120000) do
     t.integer "by_hand_cents", default: 0, null: false
     t.string "earlier_ids", default: [], null: false, array: true
     t.datetime "failed_at"
+    t.uuid "disagreement_id"
+    t.integer "hicoach_paid_cents"
     t.index ["airwallex_id"], name: "index_card_refunds_on_airwallex_id", unique: true
     t.index ["card_payment_id"], name: "index_card_refunds_on_card_payment_id"
     t.index ["class_month_id"], name: "index_card_refunds_on_class_month_id"
+    t.index ["disagreement_id"], name: "index_card_refunds_on_disagreement_id"
     t.index ["package_purchase_id"], name: "index_card_refunds_on_package_purchase_id"
     t.index ["request_id"], name: "index_card_refunds_on_request_id", unique: true
     t.index ["settled_by_id"], name: "index_card_refunds_on_settled_by_id"
@@ -544,7 +547,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_120000) do
   end
 
   create_table "disagreement_files", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.uuid "lesson_id", null: false
+    t.uuid "lesson_id"
     t.uuid "disagreement_id"
     t.uuid "uploaded_by_id", null: false
     t.string "side", null: false
@@ -554,15 +557,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_120000) do
     t.datetime "attached_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.uuid "group_class_place_id"
     t.index ["attached_at"], name: "index_disagreement_files_on_attached_at"
     t.index ["disagreement_id"], name: "index_disagreement_files_on_disagreement_id"
+    t.index ["group_class_place_id"], name: "index_disagreement_files_on_group_class_place_id"
     t.index ["key"], name: "index_disagreement_files_on_key", unique: true
     t.index ["lesson_id"], name: "index_disagreement_files_on_lesson_id"
     t.index ["uploaded_by_id"], name: "index_disagreement_files_on_uploaded_by_id"
+    t.check_constraint "num_nonnulls(lesson_id, group_class_place_id) = 1", name: "disagreement_files_one_subject"
   end
 
   create_table "disagreements", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.uuid "lesson_id", null: false
+    t.uuid "lesson_id"
     t.string "side", null: false
     t.uuid "opened_by_id", null: false
     t.datetime "opened_at", null: false
@@ -580,17 +586,23 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_120000) do
     t.integer "refunded_cents", default: 0, null: false
     t.integer "refunded_credit_minutes", default: 0, null: false
     t.integer "credit_taken_back_minutes", default: 0, null: false
+    t.uuid "group_class_place_id"
+    t.integer "charge_cents"
     t.integer "by_hand_cents", default: 0, null: false
+    t.integer "by_hand_coach_cents"
+    t.string "by_hand_refund_ids", default: [], null: false, array: true
     t.integer "made_up_cents", default: 0, null: false
     t.text "made_up_reason"
     t.datetime "made_up_at"
     t.uuid "made_up_by_id"
     t.index ["decided_at"], name: "index_disagreements_on_decided_at"
     t.index ["decided_by_id"], name: "index_disagreements_on_decided_by_id"
+    t.index ["group_class_place_id"], name: "index_disagreements_on_group_class_place_id", unique: true
     t.index ["lesson_id"], name: "index_disagreements_on_lesson_id", unique: true
     t.index ["made_up_by_id"], name: "index_disagreements_on_made_up_by_id"
     t.index ["opened_by_id"], name: "index_disagreements_on_opened_by_id"
     t.index ["replied_by_id"], name: "index_disagreements_on_replied_by_id"
+    t.check_constraint "num_nonnulls(lesson_id, group_class_place_id) = 1", name: "disagreements_one_subject"
   end
 
   create_table "disposals", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -851,6 +863,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_120000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.uuid "card_refund_id"
+    t.datetime "taken_at"
+    t.integer "by_hand_cents", default: 0, null: false
+    t.datetime "by_hand_at"
     t.index ["card_payment_id"], name: "index_left_over_payments_on_card_payment_id", unique: true
     t.index ["card_refund_id"], name: "index_left_over_payments_on_card_refund_id", unique: true
     t.index ["settled_by_id"], name: "index_left_over_payments_on_settled_by_id"
@@ -1138,6 +1153,22 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_120000) do
     t.index ["invited_by_id"], name: "index_parent_invites_on_invited_by_id"
     t.index ["learner_id"], name: "index_parent_invites_on_learner_id"
     t.index ["used_by_id"], name: "index_parent_invites_on_used_by_id"
+  end
+
+  create_table "pauses", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.text "reason", null: false
+    t.boolean "sign_in_shut", default: false, null: false
+    t.boolean "cards_stopped", default: false, null: false
+    t.string "let_in_emails", default: [], null: false, array: true
+    t.uuid "started_by_id"
+    t.uuid "ended_by_id"
+    t.datetime "started_at", null: false
+    t.datetime "ended_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index "((ended_at IS NULL))", name: "index_pauses_one_standing", unique: true, where: "(ended_at IS NULL)"
+    t.index ["ended_by_id"], name: "index_pauses_on_ended_by_id"
+    t.index ["started_by_id"], name: "index_pauses_on_started_by_id"
   end
 
   create_table "payment_cards", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -1774,6 +1805,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_120000) do
   add_foreign_key "card_payments", "users", column: "payer_id"
   add_foreign_key "card_refunds", "card_payments"
   add_foreign_key "card_refunds", "class_months"
+  add_foreign_key "card_refunds", "disagreements"
   add_foreign_key "card_refunds", "package_purchases"
   add_foreign_key "card_refunds", "users", column: "settled_by_id"
   add_foreign_key "chat_openings", "conversations"
@@ -1822,8 +1854,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_120000) do
   add_foreign_key "credit_uses", "credit_batches"
   add_foreign_key "credit_uses", "lessons"
   add_foreign_key "disagreement_files", "disagreements"
+  add_foreign_key "disagreement_files", "group_class_places"
   add_foreign_key "disagreement_files", "lessons"
   add_foreign_key "disagreement_files", "users", column: "uploaded_by_id"
+  add_foreign_key "disagreements", "group_class_places"
   add_foreign_key "disagreements", "lessons"
   add_foreign_key "disagreements", "users", column: "decided_by_id"
   add_foreign_key "disagreements", "users", column: "made_up_by_id"
@@ -1917,6 +1951,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_120000) do
   add_foreign_key "package_purchases", "users", column: "payer_id"
   add_foreign_key "packages", "coach_profiles"
   add_foreign_key "packages", "sports"
+  add_foreign_key "pauses", "users", column: "ended_by_id"
+  add_foreign_key "pauses", "users", column: "started_by_id"
   add_foreign_key "payment_cards", "users"
   add_foreign_key "payouts", "users", column: "staff_id"
   add_foreign_key "payouts", "withdrawals"

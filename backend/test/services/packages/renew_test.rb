@@ -37,6 +37,19 @@ module Packages
     def told(kind) = Notification.where(user: sarah, kind: kind)
     def credit = CreditBatch.where(payer: sarah, coach_profile: daniel, source: "package")
 
+    test "nothing renews while HiCoach is closed for a short while; the hourly run does it afterwards" do
+      with_payments do |fake|
+        first = buy(fake)
+        pause = Pause.create!(reason: "A fault", started_at: now)
+        book(3, 3, 4)
+        assert_nil first.reload.renewal
+
+        pause.update!(ended_at: now)
+        Renew.sweep(now: now)
+        assert_equal "paid", first.reload.renewal.status
+      end
+    end
+
     test "a package that fails is reported and left for the next run; the next one renews, and nothing is bought twice" do
       other = Package.create!(coach_profile: coach_profiles(:mei), sport: sports(:tennis), hours: 10, price_cents: 80_000)
       with_payments do |fake|

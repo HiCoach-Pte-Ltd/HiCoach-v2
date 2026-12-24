@@ -5,8 +5,8 @@ module Coach
   #
   # call gives nil while payments are off or nothing is paid by card (the screen then keeps its
   # projection), else:
-  # - state: a LessonDetailLines.payment state (:waiting, :open, :held, :charging, :charged, :unpaid,
-  #   :paid_to_hicoach, :paid_to_you, :not_charged, :checking).
+  # - state: a LessonDetailLines.payment state (:waiting, :open, :held, :taken, :taken_waiting,
+  #   :charging, :charged, :unpaid, :paid_to_hicoach, :paid_to_you, :not_charged, :checking).
   # - cents: the amount the line names; nil for a line that names the lesson's price or no amount.
   # - note: a LessonDetailLines.payment_note kind, with at for the ones that name a time and
   #   note_cents for the ones that name an amount of their own; or nil.
@@ -36,6 +36,8 @@ module Coach
       elsif dispute.money_taken? && dispute.taken_cents.zero? then :dispute_no_more
       elsif dispute.money_taken? then dispute.over? ? :dispute_lost : :dispute_taken
       elsif returned then (:dispute_returned if charged.card_refunds.none? { _1.created_at > returned.earned_at })
+      # What HiCoach decided to give back is off the wallet, though the bank has taken nothing.
+      elsif !dispute.over? && (waits = charged.earned_refunds.select { _1.waits_for_bank? && !_1.over_class_cost? }).any? then return [ :back_waits_for_bank, waits.sum(&:amount_cents) ]
       elsif !dispute.over? then :dispute_asked
       end
       [ note, note == :dispute_returned ? returned.amount_cents : dispute.taken_cents ] if note
@@ -59,13 +61,21 @@ module Coach
 
     private
 
+    # While the lesson is still ahead its credit is reserved and not used yet, and not even that before the student confirms.
+    def taken_state(charged)
+      return :charged unless charged.held? && Lesson::OPEN_STATUSES.include?(@lesson.status)
+
+      @lesson.status == "waiting_for_student" ? :taken_waiting : :taken
+    end
+
     def records = @records ||= @lesson.card_payments.to_a
 
     # Charged, with what the student's bank has done since if they disputed it (the latest dispute), or else
     # what HiCoach has sent back to the card, also after the bank gave the payment back.
     def charged_money(charged)
       note, cents = self.class.dispute_note(charged)
-      return Money.new(state: :charged, cents: charged.charged_cents, note: note, note_cents: cents) if note
+      state = taken_state(charged)
+      return Money.new(state: state, cents: charged.charged_cents, note: note, note_cents: cents) if note
 
       # Taken before the lesson, where it was only to be held (Payments::TakenEarly), or more than was owed after it. What
       # paid for nothing is named until staff have settled it. A distance charge going back to the card is no money of the coach's.
@@ -75,7 +85,7 @@ module Coach
         elsif Credits::Settle.gone_back?(@lesson) then part_back(over, charged)
         elsif over && !over.settled? && over.card_refund_id.nil? then charged.taken_early_at ? :taken_early_over : :taken_over
         end
-        return Money.new(state: :charged, cents: charged.charged_cents, note: note, note_cents: over&.amount_cents)
+        return Money.new(state: state, cents: charged.charged_cents, note: note, note_cents: over&.still_cents)
       end
 
       # A lesson has one refund of what was earned, or two parts of it (CardRefund#list_again). One that failed hasn't gone

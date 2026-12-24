@@ -6,12 +6,16 @@ module Payments
   module RefundedByHand
     # paid: what the payment was for (CardRefund#paid). Money that paid for nothing (LeftOverPayment) is given back there
     # as well, and is no part of the lesson's; not when HiCoach sends it back itself (its card_refund), unless staff settled
-    # that refund by hand. Raises Unavailable when Airwallex can't be asked.
+    # that refund by hand. What they gave of it before the bank's part came back (by_hand_cents) always counts as that.
+    # Raises Unavailable when Airwallex can't be asked.
     def self.cents(paid)
       left = paid.left_over_payment if paid.is_a?(CardPayment)
-      left = nil if left&.card_refund && !left.card_refund.settled_by_hand?
-      [ made(paid).sum(&:amount_cents) - left&.amount_cents.to_i, 0 ].max
+      given = left&.card_refund && !left.card_refund.settled_by_hand? ? left.by_hand_cents : left&.amount_cents.to_i
+      [ made(paid).sum(&:amount_cents) - given, 0 ].max
     end
+
+    # Airwallex's ids of them.
+    def self.ids(paid) = made(paid).map { _1.refund.id }
 
     # Those Airwallex hasn't accepted yet: they can still fail, and the student then never gets the money.
     def self.still_sending_cents(paid) = made(paid).select { _1.refund.status == "sent" }.sum(&:amount_cents)

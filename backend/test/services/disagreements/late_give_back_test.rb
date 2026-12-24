@@ -153,18 +153,18 @@ module Disagreements
       give_back(60)
     end
 
-    test "S$80 and S$10 are still to go back and the bank gives S$5: it comes off one of them only, whichever is asked about first" do
+    test "S$80 and S$10 are still to go back and the bank gives S$5: it comes off the S$10 only, whichever is asked about first" do
       with_payments do |fake|
         with_distance_back(fake)
         dispute(fake, 500, "LOST")
         distance = LeftOverPayment.sole.card_refund
         earned = CardRefund.where.not(id: distance.id).sole
         assert_equal %w[starting starting], [ distance.status, earned.status ]
-        assert_nil Payments::Chargeback.why_no_refund(distance)
-        assert_equal "The bank gave Sarah S$5 of this payment back. S$75 of the S$80 is still Sarah's, so settle that by hand.", Payments::Chargeback.why_no_refund(earned)
+        assert_nil Payments::Chargeback.why_no_refund(earned)
+        assert_equal "The bank gave Sarah S$5 of this payment back. S$5 of the S$10 is still Sarah's, so settle that by hand.", Payments::Chargeback.why_no_refund(distance)
         2.times { CardRefundsJob.perform_now }
-        assert_equal %w[sent failed], [ distance.reload.status, earned.reload.status ]
-        assert_equal [ 1000 ], fake.refunds.values.map { _1[:amount_cents] }
+        assert_equal %w[failed sent], [ distance.reload.status, earned.reload.status ]
+        assert_equal [ 8000 ], fake.refunds.values.map { _1[:amount_cents] }
       end
     end
 
@@ -229,7 +229,7 @@ module Disagreements
         fake.refuse_refund = true
         CardRefundsJob.perform_now
         assert_equal %w[failed failed], CardRefund.pluck(:status)
-        assert_equal "S$80 of it off the coach's wallet; HiCoach bears S$10; HiCoach's own refund of S$80 didn't go through: don't send it again",
+        assert_equal "S$80 of it off the coach's wallet; S$10 comes from what HiCoach still held of this payment, so don't give that back again; HiCoach's own refund of S$80 didn't go through: don't send it again",
                      Payments::Chargeback.note(dispute(fake, 9000).reload)
         dispute(fake, 9000, "LOST")
         assert_equal [ true, true ], CardRefund.all.map { Payments::Chargeback.why_no_refund(_1).end_with?("isn't sent any more.") }
@@ -258,29 +258,45 @@ module Disagreements
         CardRefundsJob.perform_now
         dispute(fake, 3000, "LOST")
         distance = LeftOverPayment.sole.card_refund
-        assert_equal "The bank gave Sarah S$30 of this payment back. S$50 of the S$80 is still Sarah's, so settle that by hand.",
+        assert_equal "The bank gave Sarah S$30 of this payment back. S$60 of the S$80 is still Sarah's, so settle that by hand.",
                      Payments::Chargeback.why_no_refund(CardRefund.where.not(id: distance.id).sole)
-        assert_nil Payments::Chargeback.why_no_refund(distance), "the S$10 can still go to the card"
+        assert_equal "The bank gave Sarah S$30 of this payment back, so the S$10 isn't sent any more.", Payments::Chargeback.why_no_refund(distance)
 
         dispute(fake, 8500, "LOST")
-        assert_equal "The bank gave Sarah S$85 of this payment back. S$5 of the S$10 is still Sarah's, so settle that by hand.", Payments::Chargeback.why_no_refund(distance.reload)
+        assert_equal [ "The bank gave Sarah S$85 of this payment back, so the S$10 isn't sent any more.",
+                       "The bank gave Sarah S$85 of this payment back. S$5 of the S$80 is still Sarah's, so settle that by hand." ],
+                     CardRefund.order(:amount_cents).map { Payments::Chargeback.why_no_refund(_1) }
       end
     end
 
-    test "the bank had S$10 of the S$90, staff gave Sarah the other S$70 of the S$80, and the dispute is won: that S$10 is on their list again beside the distance charge" do
+    test "the bank had S$20 of the S$90, staff gave Sarah the other S$70 of the S$80, and the dispute is won: S$10 of it is on their list again beside the distance charge" do
       with_payments do |fake|
         with_distance_back(fake)
         fake.refuse_refund = true
         CardRefundsJob.perform_now
         travel 1.hour
-        dispute(fake, 1000, "LOST")
+        dispute(fake, 2000, "LOST")
         travel 1.hour
-        Payments::SendRefund.by_hand!(CardRefund.find_by!(amount_cents: 8000), note: "S$70 by PayNow", by: User.find_by!(email: "samtrue@hicoach.app"), now: Time.current)
+        Payments::SendRefund.by_hand!(CardRefund.find_by!(amount_cents: 8000), note: "S$70 by PayNow", hicoach_paid_cents: 7000, by: User.find_by!(email: "samtrue@hicoach.app"), now: Time.current)
         assert_equal [ 1000 ], CardRefund.waiting_for_staff.pluck(:amount_cents)
         travel 1.hour
-        assert_equal 1, capture_error_reports(Payments::Chargeback::CameBack) { dispute(fake, 1000, "WON") }.size
+        assert_equal 1, capture_error_reports(Payments::Chargeback::CameBack) { dispute(fake, 2000, "WON") }.size
         assert_equal [ 1000, 1000 ], CardRefund.waiting_for_staff.pluck(:amount_cents)
         assert_equal 9000, CardRefund.sum(:amount_cents)
+      end
+    end
+
+    test "staff gave Sarah all of the S$80, and then the bank takes S$40: that covers the distance charge, which isn't sent too" do
+      with_payments do |fake|
+        with_distance_back(fake)
+        fake.refuse_refund = true
+        CardRefundsJob.perform_now
+        earned, distance = CardRefund.order(amount_cents: :desc).to_a
+        travel 1.hour
+        Payments::SendRefund.by_hand!(earned, note: "S$80 by PayNow", hicoach_paid_cents: 8000, by: User.find_by!(email: "samtrue@hicoach.app"), now: Time.current)
+        travel 1.hour
+        dispute(fake, 4000, "LOST")
+        assert_equal "The bank gave Sarah S$40 of this payment back, so the S$10 isn't sent any more.", Payments::Chargeback.why_no_refund(distance.reload)
       end
     end
 
@@ -293,7 +309,9 @@ module Disagreements
         dispute(fake, 8400, "LOST")
         travel 1.hour
         staff = User.find_by!(email: "samtrue@hicoach.app")
-        CardRefund.order(:amount_cents).each { |refund| Payments::SendRefund.by_hand!(refund, note: "The rest by PayNow", by: staff, now: Time.current) }
+        CardRefund.order(:amount_cents).zip([ 600, 0 ]).each do |refund, paid|
+          Payments::SendRefund.by_hand!(refund, note: "The rest by PayNow", hicoach_paid_cents: paid, by: staff, now: Time.current)
+        end
         travel 1.hour
         assert_equal 1, capture_error_reports(Payments::Chargeback::CameBack) { dispute(fake, 8400, "WON") }.size
         assert_equal [ 400, 8000 ], CardRefund.waiting_for_staff.pluck(:amount_cents).sort
@@ -325,7 +343,7 @@ module Disagreements
           end
           assert_equal 0, bank.("LOST")
           travel 1.hour
-          Payments::SendRefund.by_hand!(refund, note: "The bank gave it back", by: User.find_by!(email: "samtrue@hicoach.app"), now: Time.current)
+          Payments::SendRefund.by_hand!(refund, note: "The bank gave it back", hicoach_paid_cents: (minutes * 8000 / 60) - had, by: User.find_by!(email: "samtrue@hicoach.app"), now: Time.current)
           assert_empty CardRefund.waiting_for_staff
 
           assert_equal [ 1, 0 ], [ bank.("WON"), bank.("WON") ]

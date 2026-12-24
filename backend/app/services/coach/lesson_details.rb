@@ -34,8 +34,8 @@ module Coach
         no_show: no_show,
         student_no_show: student_no_show,
         lost_hold: lost_hold,
-        disagreement: disagreement,
-        disagree: disagree,
+        disagreement: disagreement_page.box,
+        disagree: disagreement_page.form,
         refund: refund,
         cancel: cancel,
         link: link,
@@ -99,13 +99,23 @@ module Coach
           # A lesson paid with credit in the old app says the credit, like any other (Joshua, 23 Dec 2026).
           line: (Copy.old_app_paid(@lesson) if @payment.credit_minutes.zero?) ||
                 (LessonDetailLines.payment(@payment, state: state, card_cents: money&.cents, back_minutes: back_minutes,
-                                                    given_minutes: (@lesson.credit_batches - earlier).sum(&:minutes), left: @lesson.credit_left_minutes,
+                                                    given_minutes: (@lesson.credit_batches - earlier - kept).sum(&:minutes), left: @lesson.credit_left_minutes,
                                                     earlier: Payments::TakenEarly.earlier_line(@lesson)) unless money_in_old_app?),
           note: Copy.sentences([ LessonDetailLines.payment_note(money&.note, payer: @payment.payer_first_name, at: money&.at,
                                                                                cents: money&.note_cents, hicoach_pays: @lesson.disagreement&.hicoach_pays? || false),
-                                 LessonDetailLines.promo_note(@payment), moved_credit_note ].compact.join(" ").presence),
+                                 LessonDetailLines.promo_note(@payment), earned_note(money), moved_credit_note ].compact.join(" ").presence),
           credit_left: (credit_left unless left_said?(state)) }
       end
+    end
+
+    # What the coach got for a lesson the card alone paid, once it is charged and nothing else happened to the money (P56).
+    # Read from the wallet: left out when that isn't what the fee leaves of the charge, as with a HiCoach code, which has
+    # words of its own.
+    def earned_note(money)
+      return unless money&.state == :charged && money.note.nil? && @payment.credit_minutes.zero?
+
+      earned = CoachEarning.where(lesson_id: @lesson.id).sum(:amount_cents)
+      LessonDetailLines.earned(earned, money.cents - earned) if earned.positive? && earned == @lesson.fee.coach_receives_cents(money.cents)
     end
 
     # Credit from the old app pays the coach nothing here (Credits::Settle pays for package credit alone), so say why
@@ -116,15 +126,22 @@ module Coach
       Wallet::MOVED_CREDIT
     end
 
-    def left_said?(state) = @lesson.credit_left_minutes && !%i[waiting open held].include?(state) && back_minutes != 0
+    def left_said?(state) = @lesson.credit_left_minutes && !%i[waiting open held taken taken_waiting].include?(state) && back_minutes != 0
 
     # Of the credit a lesson that didn't go ahead had, what can be booked with again; nil for a lesson that used it.
     def back_minutes
       return unless Credits::Settle.gone_back?(@lesson)
       return @payment.credit_minutes unless @cancellation
 
-      Credits.back_minutes(@lesson, on: Credits.today(@cancellation.cancelled_at))
+      back = Credits.back_minutes(@lesson, on: Credits.today(@cancellation.cancelled_at))
+      # A lesson the coach cancelled, that was on again since, can still have what came back that time.
+      return back unless Credits::KEPT_REASONS.include?(@cancellation.reason)
+
+      [ back + kept.select { _1.paid_back_minutes.zero? }.sum(&:minutes), @payment.credit_minutes ].min
     end
+
+    # What was past its last day and came back for 4 weeks, as the coach cancelled (Settle#keep_expired).
+    def kept = @lesson.credit_batches.select { _1.source == Credits::KEPT_SOURCE }
 
     def credit_left
       return unless @lesson.payer_id
@@ -317,25 +334,6 @@ module Coach
       @disagreement_page ||= Disagreements::Page.new(@lesson, side: "coach", viewer: @coach.user, now: @now)
     end
 
-    # What was written when one side disagrees about the lesson, and HiCoach's decision; nil when
-    # nobody does.
-    def disagreement
-      page = disagreement_page
-      return unless page.any?
-
-      { title: page.title, line: page.line, messages: page.messages.map(&:to_h),
-        add_files: (page.files_form unless page.writable?) }
-    end
-
-    # The form the coach writes in, while they can disagree or answer the student; nil otherwise.
-    def disagree
-      page = disagreement_page
-      return unless page.writable?
-
-      { label: page.open_label, title: page.form_title, lines: page.form_lines, field: Disagreements::Page::FIELD,
-        max_length: Disagreement::MAX_LENGTH, files: page.files_form }
-    end
-
     # A hold lost close to the lesson, waiting for the coach to teach it or call it off (the lost_hold
     # endpoints), or nil.
     def lost_hold
@@ -469,7 +467,7 @@ module Coach
     # The amounts the coach can give back, in 5-minute steps, while the cancellation, the weather
     # report or the taught lesson (anything Waivable) is waivable.
     def waiver(waivable)
-      return unless waivable.waivable?(now: @now)
+      return unless can_waive?(waivable)
 
       max = waivable.waivable_max_minutes
       payer = @payment.payer_first_name
@@ -486,6 +484,8 @@ module Coach
                                           whole_weather: (weather || waivable.is_a?(CreditRefund)) && minutes == max)
         end }
     end
+
+    def can_waive?(waivable) = waivable&.waivable?(now: @now) && !waivable.waiver_with_the_bank?
 
     # A lesson link still waiting for the student (designs Link-waiting and Link-share): who it waits
     # for, what that means, and how to share it again. nil otherwise.
@@ -530,8 +530,7 @@ module Coach
         ("student_no_show" if StudentNoShows.open?(@lesson, now: @now)),
         ("undo_student_no_show" if student_no_show? && StudentNoShows.in_time?(@lesson, now: @now)),
         ("cancel" if cancellable?),
-        ("waive" if @cancellation&.waivable?(now: @now) || @lesson.weather_report&.waivable?(now: @now) ||
-                    credit_refund&.waivable?(now: @now)),
+        ("waive" if can_waive?(@cancellation) || can_waive?(@lesson.weather_report) || can_waive?(credit_refund)),
         ("skip_week" if series&.dig(:skip_choices)&.any?),
         # A holiday for this student, for lessons with this coach (spec, "A coach's holiday for one
         # student", Joshua, 9 Dec 2026).

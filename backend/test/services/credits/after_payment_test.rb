@@ -1,6 +1,6 @@
 require "test_helper"
 
-# Waits for Joshua, M145: credit for weather comes once the lesson it is for is paid. Sarah's lesson with Daniel is
+# Joshua, M145: credit for weather comes once the lesson it is for is paid. Sarah's lesson with Daniel is
 # on Tue 15 Dec, 10 to 11 am, for S$80. Her bank drops the hold the afternoon before and the card is declined.
 module Credits
   class AfterPaymentTest < ActiveJob::TestCase

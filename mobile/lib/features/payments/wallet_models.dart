@@ -106,7 +106,7 @@ class WalletBankAccount {
   /// No bank account yet: withdrawing opens the bank account screen instead.
   final bool needed;
 
-  /// "Paid to your DBS / POSB account ending 4321.", or "Add your bank
+  /// "Withdrawals go to your DBS / POSB account ending 4321.", or "Add your bank
   /// account to withdraw." when [needed].
   final String line;
 

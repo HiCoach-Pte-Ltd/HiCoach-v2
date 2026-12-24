@@ -179,7 +179,7 @@ module Payments
       end
       # One that couldn't be let go had its money taken (ReleaseHold), so there can be less to pay by now, or nothing.
       again = self.class.new(@lesson.reload, @user, now: @now)
-      refuse("nothing_to_approve") unless again.reason
+      not_waiting("nothing_to_approve") unless again.reason
       check_shown!(shown_cents, cents = again.amount_cents)
       payment = CardPayment.create!(payer: @user, payment_card: card, status: "needs_action", amount_cents: cents, **paid_for)
       setup = Payments.gateway.start_payment(customer_id: @user.airwallex_customer_id, amount_cents: cents,

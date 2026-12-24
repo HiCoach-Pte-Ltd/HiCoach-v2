@@ -171,7 +171,7 @@ module Lessons
       credit(120)
       StudentHoliday.create!(learner: chloe, set_by: lisa, starts_on: Date.new(2026, 12, 16), ends_on: Date.new(2026, 12, 17))
       away = refusal
-      assert_equal [ "confirm_away", "Chloe is away on Wed 16 Dec, so this lesson can't be booked as confirmed." ], [ away.code, away.message ]
+      assert_equal [ "confirm_unavailable", "This lesson can't be booked as confirmed for Lisa right now. Send it as a lesson link." ], [ away.code, away.message ]
       StudentHoliday.delete_all
 
       stop = BookingStop.create!(user: lisa, stopped_by: users(:daniel), reason: "Chargeback", stopped_at: now)

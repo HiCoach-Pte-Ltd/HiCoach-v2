@@ -1,11 +1,13 @@
 import EventKit
 import Flutter
+import SafariServices
 import UIKit
 import UserNotifications
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   private let phoneCalendar = PhoneCalendarChannel()
+  private var webPages: FlutterMethodChannel?
 
   override func application(
     _ application: UIApplication,
@@ -22,6 +24,22 @@ import UserNotifications
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     phoneCalendar.listen(on: engineBridge.applicationRegistrar.messenger())
+    listenForWebPages(on: engineBridge.applicationRegistrar.messenger())
+  }
+
+  /// forgetWebPages (lib/core/sharing/sharing.dart) signs hicoach.app's pages in Safari's view inside the app
+  /// out, once a login has left the iPhone. iOS 15 has nothing for it: there they stay signed in. The channel
+  /// has the name it has on Android (MainActivity.kt).
+  private func listenForWebPages(on messenger: FlutterBinaryMessenger) {
+    let channel = FlutterMethodChannel(name: "com.app.hiCoach/alarm", binaryMessenger: messenger)
+    channel.setMethodCallHandler { call, result in
+      guard call.method == "forgetWebPages" else { return result(FlutterMethodNotImplemented) }
+      if #available(iOS 16.0, *) {
+        SFSafariViewController.DataStore.default.clearWebsiteData(completionHandler: nil)
+      }
+      result(nil)
+    }
+    webPages = channel
   }
 }
 

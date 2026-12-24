@@ -28,9 +28,11 @@ module GroupClasses
   #   listed          true when anyone can find it, on the coach's booking page; false when only people
   #                   with the link can. The same for every week of a weekly class, as hidden_from is:
   #                   the names of the students it is hidden from (Hiding)
-  #   no_show_reports  each student's report that the coach didn't show up, which decides for the whole class (NoShows),
-  #                   {id, learner_name, line, answer_by_line}: id is the place's, and answer_by_line is null once
-  #                   the coach has answered
+  #   no_show_reports  each student's report that the coach didn't show up, which decides for the whole class (NoShows), and
+  #                   each problem reported after the class about a place without one (Disagreements),
+  #                   {id, learner_name, line, answer_by_line, disagreement, disagree}: id is the place's, and
+  #                   answer_by_line is null once the coach has answered. disagreement and disagree are what a lesson's
+  #                   details have (Coach::LessonDetails): what each side wrote about that place, and the form
   #   student_weather  a student's weather report waiting for the coach's answer, which is for the whole class
   #                   (Weather::AnswerStudentReport), {id, learner_name, line, answer_by_line}: id is the place's; else null
   #   can_report_weather  whether the coach can say now that weather stopped it (WeatherStop)
@@ -115,7 +117,7 @@ module GroupClasses
         edit_choices: EditWords.scopes(group_class, now: now).map { { scope: _1, label: scope_label(group_class, _1) } },
         change_terms: change_terms(group_class, reads, now),
         cancel_line: cancel_line(joined + late.size, waiting.size, monthly: places.any?(&:monthly)), cancelled_line: cancelled_line(group_class),
-        late_cancels: late, no_show_reports: no_show_reports(places), student_weather: student_weather(group_class, now), can_report_weather: WeatherStop.open?(group_class, joined: joined, now: now),
+        late_cancels: late, no_show_reports: no_show_reports(places, now), student_weather: student_weather(group_class, now), can_report_weather: WeatherStop.open?(group_class, joined: joined, now: now),
         weather_line: (WeatherStop.line(group_class) unless group_class.missed_by_coach?),
         calendar_file_url: (LessonCalendarFile.url(group_class) if reads.calendar_file?(group_class)),
         can_share: group_class.to_come?(now) || group_class.weekly?, link: Share.call(group_class) }
@@ -138,14 +140,16 @@ module GroupClasses
       Coach::LessonDetailLines.payment_note(note, payer: Copy.first_name(place.payer.name), cents: cents) if note
     end
 
-    def self.no_show_reports(places)
+    def self.no_show_reports(places, now)
       places.filter_map do |place|
-        report = place.no_show_report
-        next if report.nil? || report.status == "withdrawn"
+        report = place.no_show_report unless place.no_show_report&.status == "withdrawn"
+        next unless report || place.disagreement
 
-        words = NoShowWords.new(report)
-        waits = report.answerable?
-        { id: place.id, learner_name: place.learner.name, line: waits ? words.coach_line : words.settled_line, answer_by_line: (words.answer_by_line if waits) }
+        words = NoShowWords.new(report) if report
+        waits = report&.answerable?
+        page = Disagreements::Page.for(place, side: "coach", viewer: place.group_class.coach_profile.user, now: now)
+        { id: place.id, learner_name: place.learner.name, line: waits ? words.coach_line : (words&.settled_line || NoShowWords.after_class_line(place)), answer_by_line: (words.answer_by_line if waits),
+          disagreement: page.box, disagree: page.form }
       end
     end
 
@@ -305,9 +309,11 @@ module GroupClasses
       pays_line(group_class, joined) unless group_class.status != "open" || joined.zero? || unpriced?(group_class, places)
     end
 
-    # No one price: weather_line says what they pay, a month paid for it, or nobody pays.
+    # No one price: weather_line says what they pay, a month paid for it, nobody pays, or a report the coach is asked
+    # about decides it.
     def self.unpriced?(group_class, places)
-      group_class.weather_stopped_at || places.any?(&:monthly) || group_class.missed_by_coach?
+      group_class.weather_stopped_at || places.any?(&:monthly) || group_class.missed_by_coach? ||
+        group_class.waiting_weather_report || places.any? { _1.no_show_report&.answerable? }
     end
 
     def self.pays_line(group_class, joined)

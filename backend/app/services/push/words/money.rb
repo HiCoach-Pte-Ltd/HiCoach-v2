@@ -41,7 +41,8 @@ module Push
         dispute(note, "disputed")
       end
 
-      def lesson_dispute_returned = dispute(:dispute_returned, "back")
+      # covered: the bank still has the money, but HiCoach had some of it left (Payments::Chargeback).
+      def lesson_dispute_returned = @data["covered"] ? dispute(:dispute_covered, "back in your wallet") : dispute(:dispute_returned, "back")
 
       # What the bank took came off withdrawals not yet sent (Payments::Chargeback.recover).
       def withdrawals_smaller
@@ -367,9 +368,10 @@ module Push
       # The payer: the credit they hadn't used can't be booked, and they owe for what they used (Student::CardPage).
       def package_payment_taken_back
         minutes, owed = @data.values_at("minutes", "owed_cents").map(&:to_i)
-        [ "#{package_payment} taken back",
-          [ "Your bank took back the #{Copy.money(@data.fetch('price_cents'))} you paid for #{package_title} with #{package_coach}.",
-            ("Your #{Copy.duration(minutes)} of unused credit can't be booked." if minutes.positive?),
+        refunded = @data["refunded"]
+        [ refunded ? "Payment refunded" : "#{package_payment} taken back",
+          [ "#{refunded ? 'HiCoach refunded' : 'Your bank took back'} the #{Copy.money(@data.fetch('price_cents'))} you paid for #{package_title} with #{package_coach}.",
+            ("Your #{Copy.duration(minutes)} of unused credit#{of_a_lesson} can't be booked." if minutes.positive?),
             ("You owe #{Copy.money(owed)} for the credit you used, and can't book until it is paid. " \
              "Message HiCoach on WhatsApp at #{WhatsappNumber.hicoach} to pay it." if owed.positive?) ]
             .compact.join(" "),
@@ -378,9 +380,9 @@ module Push
 
       def package_payment_given_back
         minutes, owed = @data.values_at("minutes", "owed_cents").map(&:to_i)
-        [ "Package credit is back",
+        [ @data["purchase_id"] ? "Package credit is back" : "Credit is back",
           [ "Your bank gave back the #{Copy.money(@data.fetch('price_cents'))} you paid for #{package_title} with #{package_coach}.",
-            ("Your #{Copy.duration(minutes)} of credit can be booked again." if minutes.positive?),
+            ("Your #{Copy.duration(minutes)} of credit#{of_a_lesson} can be booked again." if minutes.positive?),
             ("You no longer owe #{Copy.money(owed)} for the credit you used." if owed.positive?) ].compact.join(" "),
           "/my/packages" ]
       end
@@ -394,6 +396,8 @@ module Push
       # Credit for money taken early (Payments::TakenEarly) has no hours of its own: "1 h of tennis credit".
       def package_title = @data["credit_title"] || Copy.package_title(@data.fetch("hours"), @data.fetch("sport_name"))
       def package_payment = @data["credit_title"] ? "Payment" : "Package payment"
+      # The payment for a lesson, and the credit it was given back as (Payments::CreditGivenBack).
+      def of_a_lesson = (" given back for it" unless @data["purchase_id"])
       def package_coach = Copy.first_name(@data.fetch("coach_name"))
     end
   end
