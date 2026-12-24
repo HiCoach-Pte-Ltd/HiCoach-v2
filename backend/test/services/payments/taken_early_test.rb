@@ -1178,8 +1178,8 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
   end
 
   # All S$160 is owed. Sarah's bank asks about the S$80 before HiCoach hears that it was taken. The block is what happens
-  # until HiCoach wins.
-  def disputed_unheard_then_won
+  # until HiCoach wins. earns: what the coach has then.
+  def disputed_unheard_then_won(earns: [ [ "package_credit_used", 7612 ] ])
     intent = approved_late
     travel_to lesson.reload.ends_at + 1.minute
     lesson.update!(status: "completed")
@@ -1196,7 +1196,7 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal [ 8000 ], LeftOverPayment.open.pluck(:amount_cents)
     yield if block_given?
     dispute.("RFI", "WON")
-    assert_equal [ [ "package_credit_used", 7612 ] ], earnings
+    assert_equal earns, earnings
     CardPayment.find_by!(intent_id: intent)
   end
 
@@ -1204,16 +1204,20 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_rest_owed(disputed_unheard_then_won, tells: 16_000)
   end
 
-  test "the same, and staff had settled the S$80 by hand meanwhile: who did it stays on record, and nobody reads it as still to settle" do
-    payment = disputed_unheard_then_won { LeftOverPayment.sole.update!(settled_at: Time.current, settled_by: users(:nina)) }
-    assert_equal [ [ "credited", 8000, "made_longer" ], [ users(:nina), 8000 ] ],
+  # With #1180: money staff have settled pays for nothing any more, because they may have sent it back.
+  test "the same, and staff had settled the S$80 by hand meanwhile: it pays nothing, and who did it stays on record" do
+    payment = disputed_unheard_then_won(earns: []) { LeftOverPayment.sole.update!(settled_at: Time.current, settled_by: users(:nina)) }
+    assert_equal [ [ "needs_action", 16_000, "needs_approval" ], [ users(:nina), 8000 ] ],
                  [ [ payment.status, lesson.reload.unpaid_charge.amount_cents, lesson.unpaid_charge.reason ], LeftOverPayment.sole.then { [ _1.settled_by, _1.amount_cents ] } ]
     assert_empty LeftOverPayment.open
     assert_includes Admin::LessonMoney.new(lesson).lines.map(&:label), "Left over, settled"
-    words = [ Payments::Approval.new(lesson, sarah, now: Time.current).approved_line(payment), Payments::TakenEarly.split_line(lesson),
-              Student::PaymentLine.new(lesson, sarah).call, *Coach::LessonDetails.new(daniel, lesson, now: Time.current).call.fetch(:payment).values_at(:line, :note) ]
-    assert_equal "S$80 was taken from your card. It is 1 h of credit with Daniel now, and pays for part of this lesson.", words[1]
-    assert_no_match(/settle|S\$0/, words.compact.join(" "))
+    words = [ Student::PaymentLine.new(lesson, sarah).call, *Coach::LessonDetails.new(daniel, lesson, now: Time.current).call.fetch(:payment).values_at(:line, :note) ]
+    assert_no_match(/settle|S\$0|S\$80/, words.compact.join(" "))
+
+    # Paying takes the whole S$160 anew, once, and the coach is paid for it once.
+    Payments::Unpaid.pay(sarah, now: Time.current)
+    2.times { jobs }
+    assert_equal [ [ 16_000 ], [ [ "lesson_charge", expected(16_000) ] ], true ], [ @bank.captured.map(&:last), earnings, lesson.reload.unpaid_charge.paid? ]
   end
 
   # The answer to the hold for S$80 never came, and Airwallex took the money.

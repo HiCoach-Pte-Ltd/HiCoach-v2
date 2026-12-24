@@ -16,9 +16,9 @@ module Packages
       @package = Package.create!(coach_profile: daniel, sport: sports(:tennis), hours: 10, price_cents: 95_500)
     end
 
-    def buy(fake, auto_renew: true)
+    def buy(fake, auto_renew: true, at: now)
       give_card(sarah) unless PaymentCard.active.exists?(user: sarah)
-      purchase = Buy.new(PackageLink.create!(coach_profile: daniel, package: @package), sarah, now: now, auto_renew: auto_renew).call
+      purchase = Buy.new(PackageLink.create!(coach_profile: daniel, package: @package), sarah, now: at, auto_renew: auto_renew).call
       fake.captured.clear
       purchase
     end
@@ -77,7 +77,8 @@ module Packages
         first = buy(fake)
         2.times { book(10) }
         last = first.reload.renewal.renewal
-        by_hand = buy(fake)
+        # The same package straight after is refused (Buy#refuse_just_bought).
+        by_hand = buy(fake, at: now + Buy::AGAIN_AFTER + 1.minute)
         AutoRenew.off(first)
         assert_equal [ false, true ], [ last.reload.auto_renew, by_hand.reload.auto_renew ]
         assert_match(/won't renew again\. It had already renewed on Sat 12 Dec: S\$955 was charged/, AutoRenew.notice(first))

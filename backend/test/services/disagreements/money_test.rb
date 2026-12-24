@@ -599,7 +599,8 @@ module Disagreements
     test "with part of the rain credit used, the rest of it is taken back and only the used part stays owed" do
       with_payments do |fake|
         owed = rained_off_unpaid(fake, used: 15)
-        assert_equal 15, credit_left
+        # The lesson isn't paid, so what they hadn't used of it is taken back already (Credits::AfterPayment).
+        assert_equal 0, credit_left
         decide("refunded-60")
         assert_equal [ 2000, 6000, 0 ], [ owed.reload.amount_cents, lesson.reload.let_go_cents, credit_left ]
       end

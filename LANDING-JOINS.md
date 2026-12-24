@@ -37,6 +37,8 @@ Checked: 3,293 related tests, 0 failures.
 | #1595 | #1337 | retention page, requirements | ours, with the calendar totals added |
 | #1571 | #1554, #1596 | `application_mailer.rb` | ours (`to_shut_account?`) |
 | #1571 | #1109 | `slow_helpers_test.rb` | both names |
+| #1707 | | | takes the place of #959: the same and one commit more |
+| #1554, #1596 | | | newest join: `claude/q54-and-p49-together` b9b72ac7c |
 | #1571 | #1554 | `docs/requirements.md` point 14 | ours, with #1571's email in place of "No notice, email or push is sent" |
 
 **What git doesn't show:**
@@ -131,4 +133,9 @@ Git joins these without a word, and the result is wrong.
 8. **#1547 with #1588:** `Admin::DataCopy::EARNED` needs "refund_made_up", else the page of the copy fails for that coach.
 9. **#1547 with #1573 and #1135 (money):** what the coach gave back is counted once, in `Chargeback.coach_gave_back`: earned refunds unless HiCoach paid them, and what was given back by hand. What HiCoach made up is never more than that. Both `beyond_coach` and `left_to_take` use it.
 10. **#1544 with main:** the Settings page is longer than `small_phone_test.dart` allows (14000 in place of 9000).
-11. Tests that meet another answer: `late_cancel_test` (`min_students` 1, for #1303), `other_parent_test`, `answered_test` (a moved lesson has an email of its own), `account_switches_test` (8 rows), `admin/disagreements_test` and `admin/group_classes_test` (#1158).
+11. **#1356 with #1180 (money):** #1356 let money pay its part of a lesson although staff had settled it by hand meanwhile. #1180 says no: they may have sent it back. #1180's answer stands; #1356's test in `taken_early_test.rb` now says so, and that paying takes the whole S$160 once.
+12. **#1115 with the five:** the rain credit of an unpaid lesson is taken back before staff decide, so `money_test.rb` starts from 0 min.
+13. **#1118 with #979:** nobody pays for a class the coach missed, also when it is marked as played (`student_weather_test.rb`).
+14. **The draft that refuses the same package again within 10 minutes, with main's #1647:** `renew_test.rb` buys the second one 11 minutes later.
+15. **Database steps:** no two files in `db/migrate` may share a number. After every join: `ls backend/db/migrate | cut -d_ -f1 | sort | uniq -d` must print nothing.
+16. Tests that meet another answer: `late_cancel_test` (`min_students` 1, for #1303), `other_parent_test`, `answered_test` (a moved lesson has an email of its own), `account_switches_test` (8 rows), `admin/disagreements_test` and `admin/group_classes_test` (#1158).
