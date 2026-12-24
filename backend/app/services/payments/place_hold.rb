@@ -41,6 +41,12 @@ module Payments
     # The saved card a hold goes on, or nil for someone who has none (or was never set up to pay by card).
     def self.card_for(payer) = (payer.payment_cards.active.first if payer&.airwallex_customer_id)
 
+    # Booked before payments were on, by someone never set up to pay by card: nothing is held or taken for it. Not a payer
+    # moved from the old app, who has no card like one whose card didn't move, and not a lesson that came to need a card (MadeLonger).
+    def self.left_alone?(lesson)
+      !(lesson.payer&.airwallex_customer_id || lesson.payer&.moved_from_v1? || MadeLonger.at(lesson))
+    end
+
     # payer: whose card; the lesson's payer unless a lesson link is being confirmed by a new student.
     def initialize(lesson, now:, payer: lesson.payer)
       @lesson = lesson
