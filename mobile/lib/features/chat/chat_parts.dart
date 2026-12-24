@@ -637,6 +637,7 @@ class ChatComposer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final large = HcLayout.largeTextOf(context);
     final canSend = !sending && controller.text.trim().isNotEmpty;
     final student = side == ChatSide.student;
     return Container(
@@ -700,9 +701,17 @@ class ChatComposer extends StatelessWidget {
                     style: HiCoachText.bodyText.copyWith(color: c.ink),
                     cursorColor: c.emerald700,
                     onChanged: (_) => onChanged(),
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       isDense: true,
-                      hintText: 'Message',
+                      hintText: large ? null : 'Message',
+                      hint: large
+                          ? HcWholeWords(
+                              'Message',
+                              style: HiCoachText.bodyText.copyWith(
+                                color: c.grey,
+                              ),
+                            )
+                          : null,
                     ),
                   ),
                 ),
@@ -1091,10 +1100,9 @@ class ChatRow extends StatelessWidget {
                     Row(
                       children: [
                         Expanded(
-                          child: Text(
+                          child: HcWholeWords(
                             preview,
                             maxLines: large ? 2 : 1,
-                            overflow: TextOverflow.ellipsis,
                             style: HiCoachText.label.copyWith(
                               color: hasUnread ? c.ink : c.grey,
                               fontWeight: hasUnread ? FontWeight.w600 : null,
@@ -1130,17 +1138,19 @@ class _UnreadCount extends StatelessWidget {
       label: '$count unread',
       child: ExcludeSemantics(
         child: Container(
-          constraints: const BoxConstraints(minWidth: 22),
-          height: 22,
+          constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
           padding: const EdgeInsets.symmetric(horizontal: 6),
-          alignment: Alignment.center,
           decoration: BoxDecoration(
             color: c.emerald700,
             borderRadius: BorderRadius.circular(HiCoachShape.radiusPill),
           ),
-          child: Text(
-            count > 99 ? '99+' : '$count',
-            style: HiCoachText.badge.copyWith(color: c.paper),
+          child: Center(
+            widthFactor: 1,
+            heightFactor: 1,
+            child: Text(
+              count > 99 ? '99+' : '$count',
+              style: HiCoachText.badge.copyWith(color: c.paper),
+            ),
           ),
         ),
       ),

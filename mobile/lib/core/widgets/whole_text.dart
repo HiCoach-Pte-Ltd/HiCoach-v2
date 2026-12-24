@@ -52,6 +52,7 @@ class HcWholeWords extends StatelessWidget {
     this.width,
     this.textAlign,
     this.maxLines,
+    this.semanticsLabel,
   });
 
   final String text;
@@ -62,6 +63,7 @@ class HcWholeWords extends StatelessWidget {
 
   /// Where a long name stops, with "…".
   final int? maxLines;
+  final String? semanticsLabel;
 
   /// The space it has, for a parent that can't measure it (an
   /// [IntrinsicHeight]).
@@ -99,6 +101,7 @@ class HcWholeWords extends StatelessWidget {
     maxLines: maxLines,
     overflow: maxLines == null ? null : TextOverflow.ellipsis,
     textScaler: scaler,
+    semanticsLabel: semanticsLabel,
   );
 
   double _widest(TextStyle style, TextScaler scaler) {

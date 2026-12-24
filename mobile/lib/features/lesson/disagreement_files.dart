@@ -10,10 +10,12 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
+import '../../core/layout/wide_layout.dart';
 import '../../core/media/bucket_upload.dart';
 import '../../core/media/media_picker.dart';
 import '../../core/models/json_fields.dart';
 import '../../core/sharing/sharing.dart';
+import '../../core/widgets/whole_text.dart';
 import 'lesson_details.dart';
 
 /// Where the coach's files for a lesson's disagreement go
@@ -159,6 +161,7 @@ class _AddFilesFieldState extends ConsumerState<AddFilesField> {
     final c = context.colors;
     final full = _files.length >= widget.form.left;
     final open = widget.enabled && _uploading == null && !full;
+    final large = HcLayout.largeTextOf(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: HiCoachShape.space8,
@@ -208,21 +211,31 @@ class _AddFilesFieldState extends ConsumerState<AddFilesField> {
             ),
           ),
         if (!full)
-          Row(
+          // One above the other with large text.
+          Flex(
+            direction: large ? Axis.vertical : Axis.horizontal,
+            crossAxisAlignment: large
+                ? CrossAxisAlignment.stretch
+                : CrossAxisAlignment.center,
             spacing: HiCoachShape.space8,
             children: [
-              Expanded(
-                child: OutlinedButton(
+              for (final button in [
+                OutlinedButton(
                   onPressed: open ? _addPhoto : null,
-                  child: const Text('Add a photo'),
+                  child: const HcWholeWords(
+                    'Add a photo',
+                    textAlign: TextAlign.center,
+                  ),
                 ),
-              ),
-              Expanded(
-                child: OutlinedButton(
+                OutlinedButton(
                   onPressed: open ? _addPdf : null,
-                  child: const Text('Add a PDF'),
+                  child: const HcWholeWords(
+                    'Add a PDF',
+                    textAlign: TextAlign.center,
+                  ),
                 ),
-              ),
+              ])
+                large ? button : Expanded(child: button),
             ],
           ),
       ],

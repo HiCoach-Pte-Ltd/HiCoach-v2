@@ -18,6 +18,7 @@ import '../../core/widgets/page_list.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/tab_bar.dart';
 import '../../core/widgets/waiting.dart';
+import '../../core/widgets/whole_text.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber;
 import 'card_models.dart' show closeOnceSaved;
 import 'student_models.dart' show StudentLesson;
@@ -200,23 +201,26 @@ class SureSheet extends StatelessWidget {
             const SheetGrabber(),
             Semantics(
               header: true,
-              child: Text(
+              child: HcWholeWords(
                 title ?? '$label?',
                 style: HiCoachText.title2.copyWith(color: c.ink),
               ),
             ),
             if (line != null)
-              Text(line, style: HiCoachText.bodyText.copyWith(color: c.ink)),
+              HcWholeWords(
+                line,
+                style: HiCoachText.bodyText.copyWith(color: c.ink),
+              ),
             if (danger)
               OutlinedButton(
                 onPressed: () => Navigator.of(context).pop(true),
                 style: dangerButtonStyle(c, ready: true),
-                child: Text(label),
+                child: HcWholeWords(label, textAlign: TextAlign.center),
               )
             else
               FilledButton(
                 onPressed: () => Navigator.of(context).pop(true),
-                child: Text(label),
+                child: HcWholeWords(label, textAlign: TextAlign.center),
               ),
             TextButton(
               onPressed: () => Navigator.of(context).pop(false),

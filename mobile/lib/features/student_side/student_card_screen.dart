@@ -12,6 +12,7 @@ import '../../core/api/api_error.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/link_line.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
+import '../../core/widgets/whole_text.dart';
 import 'booking_steps.dart';
 import 'card_form.dart';
 import 'card_models.dart';
@@ -343,7 +344,7 @@ class _OwedBox extends StatelessWidget {
           children: [
             Semantics(
               header: true,
-              child: Text(
+              child: HcWholeWords(
                 owed.title,
                 style: HiCoachText.title2.copyWith(color: c.amberDeep),
               ),
@@ -359,7 +360,10 @@ class _OwedBox extends StatelessWidget {
                       ? null
                       : () => onApprove(approve),
                   style: OutlinedButton.styleFrom(backgroundColor: c.paper),
-                  child: Text(approve.label, textAlign: TextAlign.center),
+                  child: HcWholeWords(
+                    approve.label,
+                    textAlign: TextAlign.center,
+                  ),
                 ),
             ],
             if (owed.hint case final hint?)
@@ -403,7 +407,7 @@ class _LastFailed extends StatelessWidget {
             children: [
               Semantics(
                 header: true,
-                child: Text(
+                child: HcWholeWords(
                   failed.title,
                   style: HiCoachText.title2.copyWith(color: c.ink),
                 ),
@@ -414,7 +418,7 @@ class _LastFailed extends StatelessWidget {
               ),
               OutlinedButton(
                 onPressed: () => context.push(failed.address),
-                child: Text(failed.button, textAlign: TextAlign.center),
+                child: HcWholeWords(failed.button, textAlign: TextAlign.center),
               ),
             ],
           ),

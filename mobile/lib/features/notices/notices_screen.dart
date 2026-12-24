@@ -11,6 +11,7 @@ import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/page_band.dart';
 import '../../core/widgets/pressable.dart';
+import '../../core/widgets/whole_text.dart';
 import 'notices.dart';
 
 /// "Notifications" (slice 8, piece 12; spec, "Slice 8's choices", the list
@@ -135,7 +136,7 @@ class _NoticeRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final unread = !notice.read;
-    final title = Text(
+    final title = HcWholeWords(
       notice.title,
       style: HiCoachText.bodyStrong.copyWith(
         color: c.ink,
@@ -209,7 +210,7 @@ class _NoticeRow extends StatelessWidget {
                           when,
                         ],
                       ),
-                    Text(
+                    HcWholeWords(
                       notice.body,
                       style: HiCoachText.label.copyWith(
                         color: unread ? c.ink : c.grey,

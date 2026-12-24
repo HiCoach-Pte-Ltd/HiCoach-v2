@@ -267,7 +267,7 @@ class _Banner extends ConsumerWidget {
                     border: Border.all(color: c.line),
                     borderRadius: radius,
                   ),
-                  child: Text(
+                  child: HcWholeWords(
                     banner.altText,
                     style: HiCoachText.bodyText.copyWith(color: c.ink),
                   ),
@@ -320,7 +320,7 @@ class _Band extends StatelessWidget {
           if (title != null)
             Semantics(
               header: true,
-              child: Text(
+              child: HcWholeWords(
                 title,
                 style: HiCoachText.title1.copyWith(color: c.paper),
               ),
@@ -684,7 +684,10 @@ class _CardWords extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 2,
       children: [
-        Text(card.name, style: HiCoachText.bodyStrong.copyWith(color: c.ink)),
+        HcWholeWords(
+          card.name,
+          style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+        ),
         if (card.badge case final badge?)
           Semantics(
             label: badge.spoken,
@@ -695,7 +698,7 @@ class _CardWords extends StatelessWidget {
                 children: [
                   BadgeSeal(filled: badge.seal, size: 20, color: c.emerald700),
                   Flexible(
-                    child: Text(
+                    child: HcWholeWords(
                       badge.label,
                       style: HiCoachText.labelStrong.copyWith(
                         color: c.emerald700,
@@ -716,7 +719,7 @@ class _CardWords extends StatelessWidget {
             children: [
               Icon(Symbols.location_on_rounded, size: 16, color: c.grey),
               Flexible(
-                child: Text(
+                child: HcWholeWords(
                   distance,
                   style: HiCoachText.label.copyWith(color: c.grey),
                 ),

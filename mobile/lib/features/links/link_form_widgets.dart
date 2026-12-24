@@ -7,6 +7,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
+import '../../core/widgets/whole_text.dart';
 
 /// A titled group of fields on New lesson and the group class form.
 class LinkSection extends StatelessWidget {
@@ -100,7 +101,7 @@ class LinkDropdown<T> extends StatelessWidget {
               isExpanded: true,
               items: [
                 for (final e in items.entries)
-                  DropdownMenuItem(value: e.key, child: Text(e.value)),
+                  DropdownMenuItem(value: e.key, child: HcWholeWords(e.value)),
               ],
               // A null value is a choice of its own ("Choose a year") when T
               // allows it.
