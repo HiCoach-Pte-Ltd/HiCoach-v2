@@ -1270,6 +1270,7 @@ the same page is where you ask Amazon for more, so don't leave it for the night.
 
 **Needed before:** the live server's jobs go on (row 17). HiCoach's emails now ask Amazon to report an email it couldn't deliver to hello@hicoach.app.
 If Amazon refused that address, **no email would go out at all**, sign-in codes neither. This finds out with two emails. It changes nothing.
+It is best done before #1528 is merged, which is the change that asks Amazon for this: then a refusal can't stop the test site's emails either.
 
 **Why you:** it reads the test site's mail login with your sign-in at Google, and you can open the inbox. Not run at Amazon yet (24 Dec 2026).
 
@@ -1280,15 +1281,21 @@ If Amazon refused that address, **no email would go out at all**, sign-in codes 
    (
    read -r -p "Your own email address: " SEND_TO
    secret() { gcloud secrets versions access latest --secret="staging-smtp-$1" --project=hicoach-app; }
+   SEND_TO=${SEND_TO//[[:space:]]/}
    export SEND_TO SMTP_HOST="$(secret address)" SMTP_USER="$(secret username)" SMTP_PASS="$(secret password)"
    python3 - <<'PY'
-   import os, smtplib, ssl
+   import os, smtplib, ssl, sys
    from email.message import EmailMessage
+   if "@" not in os.environ["SEND_TO"]:
+       sys.exit("NOTHING SENT: that isn't an email address. Paste the block again.")
+   missing = [name for name in ("SMTP_HOST", "SMTP_USER", "SMTP_PASS") if not os.environ[name].strip()]
+   if missing:
+       sys.exit("TELL CLAUDE. Nothing sent, because Google didn't give: " + ", ".join(missing))
    try:
        with smtplib.SMTP(os.environ["SMTP_HOST"], 587, timeout=30) as server:
            server.starttls(context=ssl.create_default_context())
            server.login(os.environ["SMTP_USER"], os.environ["SMTP_PASS"])
-           for to in [os.environ["SEND_TO"].strip(), "bounce@simulator.amazonses.com"]:
+           for to in [os.environ["SEND_TO"], "bounce@simulator.amazonses.com"]:
                mail = EmailMessage()
                mail["From"], mail["To"], mail["Return-Path"] = "HiCoach <no-reply@hicoach.app>", to, "<hello@hicoach.app>"
                mail["Subject"] = "HiCoach test: undelivered email"
@@ -1301,7 +1308,7 @@ If Amazon refused that address, **no email would go out at all**, sign-in codes 
    )
    ```
 
-2. **What you should see:** "AMAZON TOOK BOTH". "TELL CLAUDE" instead: copy that line to Claude and don't switch the live server's jobs on.
+2. **What you should see:** "AMAZON TOOK BOTH". "TELL CLAUDE" instead: copy everything it printed to Claude (it holds no key) and don't switch the live server's jobs on.
    Claude takes the address out again.
 3. Look in your own inbox: the test email is there within a few minutes. Look in spam too.
 4. Look in the inbox of hello@hicoach.app: a message from Amazon that the email to `bounce@simulator.amazonses.com` couldn't be delivered. That is an address Amazon keeps
