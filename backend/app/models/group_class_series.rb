@@ -71,10 +71,13 @@ class GroupClassSeries < ApplicationRecord
 
   def any_before?(first) = first > first_class_from(starts_on)
 
-  # The weeks to come whose price isn't what the block says of their day (terms_on's, without one): money was held for
+  # The classes made already that haven't started.
+  def coming_weeks(now) = group_classes.where(status: "open").where("starts_at > ?", now).order(:starts_at).to_a
+
+  # Of weeks (coming_weeks), those whose price isn't what the block says of their day (terms_on's, without one): money was held for
   # them at another price, and a class keeps that one (GroupClasses::ChangeTerms). A sentence for each.
-  def held_price_lines(now, except: nil)
-    group_classes.where(status: "open").where("starts_at > ?", now).where.not(id: except).order(:starts_at).filter_map do |week|
+  def held_price_lines(weeks)
+    weeks.filter_map do |week|
       date = week.starts_at.in_time_zone.to_date
       words = price_words(week.rates)
       next if words == price_words((yield(date) if block_given?) || terms_on(date)[:rates])

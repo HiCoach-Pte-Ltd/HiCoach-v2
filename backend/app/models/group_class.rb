@@ -91,7 +91,8 @@ class GroupClass < ApplicationRecord
 
   # What a weekly class costs in other weeks, and where they are, when that isn't as this week's page says: a change to come
   # (GroupClassSeries#change_line), and the weeks that keep the price their money was held at, this one or others.
-  def change_line(now)
+  # weeks: the weekly class's GroupClassSeries#coming_weeks.
+  def change_line(weeks)
     return unless (series = group_class_series)
 
     date = starts_at.in_time_zone.to_date
@@ -100,7 +101,7 @@ class GroupClass < ApplicationRecord
       only = "This price is for #{Copy.day(date)} only: it is the one it had when money was held for it."
       others = "On other #{series.weekday_name}s #{series.price_words(series.terms_on(date)[:rates])}." unless planned && series.next_rates
     end
-    [ only, others, (series.change_line if planned), *series.held_price_lines(now, except: id) ].compact.join(" ").presence
+    [ only, others, (series.change_line if planned), *series.held_price_lines(weeks.reject { _1.id == id }) ].compact.join(" ").presence
   end
 
   # Anyone can find it, not only people with the link.

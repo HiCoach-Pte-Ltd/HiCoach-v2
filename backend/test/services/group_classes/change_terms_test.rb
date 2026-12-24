@@ -80,7 +80,7 @@ class GroupClasses::ChangeTermsTest < ActiveSupport::TestCase
     assert_equal "This price is for Wed 30 Dec only: it is the one it had when money was held for it. " \
                  "On other Wednesdays each student pays S$60 with 1 in the class or S$50 with 2.", page.(third)
     assert_equal HELD, page.(@series.group_classes.order(:starts_at).last)
-    assert_equal HELD, GroupClasses::Details.change_terms(third, later)[:line]
+    assert_equal HELD, GroupClasses::Details.call(third, now: later)[:change_terms][:line]
     assert_nil GroupClasses::Page.new(third, users(:lisa), now: t("2026-12-31 09:00")).change_line&.then { _1[HELD] }
   end
 

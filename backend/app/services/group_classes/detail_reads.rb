@@ -29,6 +29,9 @@ module GroupClasses
       weeks.fetch(group_class.group_class_series_id, []).select { _1.starts_at >= group_class.starts_at }
     end
 
+    # The weekly class's weeks to come (GroupClassSeries#coming_weeks); none for a class that isn't weekly.
+    def coming_weeks(group_class) = weeks.fetch(group_class.group_class_series_id, []).select { _1.starts_at > @now }
+
     # How many are in each class and each later week, by class id.
     def joined_counts = @joined_counts ||= Card.joined_counts(@classes | weeks.values.flatten)
 
@@ -43,12 +46,12 @@ module GroupClasses
 
     private
 
-    # { weekly class id => its open weeks from the first one shown on }.
+    # { weekly class id => its open weeks from now on, or from the first one shown if that is sooner }.
     def weeks
       @weeks ||= begin
         shown = @classes.select(&:weekly?)
         GroupClass.where(group_class_series_id: shown.map(&:group_class_series_id).uniq, status: "open")
-                  .where(starts_at: shown.map(&:starts_at).min..).order(:starts_at).group_by(&:group_class_series_id)
+                  .where(starts_at: [ @now, *shown.map(&:starts_at) ].min..).order(:starts_at).group_by(&:group_class_series_id)
       end
     end
 

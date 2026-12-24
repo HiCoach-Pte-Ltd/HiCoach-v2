@@ -67,9 +67,7 @@ module GroupClasses
     end
 
     # The weeks made already. Those made later take the class's own (ExtendWeekly).
-    def weeks
-      @series.group_classes.where(status: "open").where("starts_at > ?", @now).order(:starts_at).to_a
-    end
+    def weeks = @series.coming_weeks(@now)
 
     # Whether the week changes.
     def set(week)
@@ -87,7 +85,7 @@ module GroupClasses
       new = [ (@series.price_line(lower_from, @series.rates, before) if lower_from), @series.change_line ].compact
       new = [ "Nothing changes: the price and the place stay as they are." ] if new.empty?
       old = "The change from #{Copy.day(@series.first_class_from(off))} we told you about is off." if off
-      [ old, *new, *@series.held_price_lines(@now) { |date| before if lower_from && date < lower_from } ].compact
+      [ old, *new, *@series.held_price_lines(weeks) { |date| before if lower_from && date < lower_from } ].compact
     end
 
     # Once each, whoever pays, however many children they have in it. first: the day of the first class it changes; someone
