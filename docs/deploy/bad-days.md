@@ -193,6 +193,7 @@ minutes the old web server runs on the new database, and no jobs run at all. The
   - before #1148, HiCoach opens again although staff closed it, and nobody is told: people can book and buy, and cards that staff had
     stopped are held and charged;
   - before #1546, money that the bank takes back comes off the coach, also what HiCoach still held of that payment;
+  - before #1657, what a class didn't cost of money approved after it doesn't go back by itself: staff have to settle it;
   - before #1818, one report about a class place that nobody reported during the class breaks staff's Disagreements page for everybody;
   - before #937, one report about a class place breaks that page too, and the coach can withdraw the money it is about before staff decide;
   - before #1134, money taken early for a class place is kept whole: S$80 for a class that cost S$50, and all of it for a place given up in time;
