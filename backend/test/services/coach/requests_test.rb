@@ -38,6 +38,17 @@ class Coach::RequestsTest < ActiveSupport::TestCase
     assert_equal [ nil, nil ], entry("Alex Tan").values_at(:sport_line, :place_line)
   end
 
+  test "a time of a booking whose own deadline has passed can't be picked any more, though the coach is free then" do
+    now = t("2026-12-14 08:30")
+    marcus = create_request(learner: :marcus, starts_at: t("2026-12-14 09:00"), ends_at: t("2026-12-14 10:00"))
+    2.times { |i| marcus.booking_times.create!(starts_at: t("2026-12-14 09:00") + i.days, ends_at: t("2026-12-14 10:00") + i.days) }
+    times = Coach::Requests.new(coach).call(now: now)[:requests].find { _1[:id] == marcus.id }[:times]
+    assert_equal [ [ "Mon 14 Dec, 9:00 am", "No longer free" ], [ "Tue 15 Dec, 9:00 am", nil ] ], times.map { _1.values_at(:label, :line) }
+    pick = ->(at) { Requests::AcceptBooking.new(coach, marcus, now: now, starts_at: t(at)).call }
+    assert_equal "time_not_free", assert_raises(Requests::Refused) { pick.("2026-12-14 09:00") }.code
+    assert_equal t("2026-12-15 09:00"), pick.("2026-12-15 09:00").lesson.starts_at
+  end
+
   test "a request says when the coach's calendar has become busy then, and accepting still works" do
     now = t("2026-12-12 08:45")
     line = ->(name) { Coach::Requests.new(coach).call(now: now)[:requests].find { _1.dig(:lesson, :learner_name) == name }[:outside_hours_line] }
