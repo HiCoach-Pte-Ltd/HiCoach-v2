@@ -14,6 +14,7 @@ module Emails
   #   class_place_given, class_place_missed   a class's waiting list gave them a place, which they pay
   #                          for without being asked again, or passed them over
   #   class_place_open       a place is free in a class whose waiting list they asked to be told by
+  #   class_every_week_open  a place is free every week in a weekly class they waited for one week of, and got none
   #   class_month_unpaid, class_month_lost   a month of a weekly class isn't paid, or the place went with it
   #   package_renewal_declined   a package's auto-renew didn't go through, so it is bought again by hand
   #   package_renewal_needs_approval   the bank wants the student to approve a package's renewal
