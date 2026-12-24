@@ -228,6 +228,35 @@ class AdminUnpaidLessonsTest < ActionDispatch::IntegrationTest
     assert_not_nil left.reload.settled_by
   end
 
+  test "while the student's bank has the payment it can't be marked, so it is still listed when HiCoach wins the dispute" do
+    left = left_over
+    dispute = CardDispute.create!(card_payment: left.card_payment, airwallex_id: "dst_left", stage: "CHARGEBACK", status: "CHALLENGED",
+                                  amount_cents: 9000, opened_at: Time.current)
+    sign_in_approver
+    get admin_unpaid_lessons_path
+    assert_select "form[action=?]", settle_admin_left_over_payment_path(left), 0
+    assert_select "div[aria-label='Money taken that paid for nothing'] td.admin-actions", "Wait until the dispute is over"
+    # From a page that was open before.
+    post settle_admin_left_over_payment_path(left)
+    assert_equal "#{lisa.name}'s S$10 isn't marked: the student's bank has this payment. Wait until the dispute is over. If HiCoach wins it, " \
+                 "the money is the student's again.", flash[:alert]
+    assert_not left.reload.settled?
+
+    dispute.update!(status: "WON")
+    get admin_unpaid_lessons_path
+    assert_select "form[action=?]", settle_admin_left_over_payment_path(left), 1
+    post settle_admin_left_over_payment_path(left)
+    assert left.reload.settled?
+  end
+
+  test "the bank only asking about the payment doesn't stop staff from settling it" do
+    left = left_over
+    CardDispute.create!(card_payment: left.card_payment, airwallex_id: "dst_left", stage: "RFI", status: "REQUIRES_RESPONSE", amount_cents: 9000, opened_at: Time.current)
+    sign_in_approver
+    post settle_admin_left_over_payment_path(left)
+    assert left.reload.settled?
+  end
+
   test "a colleague who marks the same money later reads who settled it and when, not that they did" do
     left = left_over
     travel_to t("2026-12-12 08:45")
