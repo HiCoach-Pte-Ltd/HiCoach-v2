@@ -203,17 +203,18 @@ module Identity
       sides.flat_map { |side| side.outstanding.map { _1.with(where: "#{side.class::SCREENS}: #{_1.where}") } }
     end
 
-    # Under the lock of the coach they are, and of every coach they have booked or bought from, or whose lessons their
-    # own learner takes. What is outstanding is read one thing at a time, and what gives credit or makes a charge is
-    # done under its coach's lock: it is either seen here, or finds the account closed. So an hour of credit or an
-    # unpaid lesson can't come between two of the readings. Always in the order of their ids, so two closings can't
-    # wait for each other.
+    # Under the lock of the coach they are, and of every coach they have booked, bought from or paid by card (for a lesson
+    # link they never confirmed, too), or whose lessons their own learner takes. What is outstanding is read one thing
+    # at a time, and what gives credit or makes a charge is done under its coach's lock: it is either seen here, or finds
+    # the account closed. So an hour of credit or an unpaid lesson can't come between two of the readings. Always in the
+    # order of their ids, so two closings can't wait for each other.
     def locked
       own = Learner.where(user_id: @user.id).select(:id)
       booked, weekly, places = [ Lesson, RecurringSeries, GroupClassPlace ].map { _1.where(payer_id: @user.id).or(_1.where(learner_id: own)) }
       bought, credit = [ PackagePurchase, CreditBatch ].map { _1.where(payer_id: @user.id) }
       classes = GroupClass.where(id: places.select(:group_class_id))
-      ids = [ booked, weekly, classes, bought, credit ].flat_map { _1.distinct.pluck(:coach_profile_id) }
+      paid = Lesson.where(id: CardPayment.where(payer_id: @user.id).select(:lesson_id))
+      ids = [ booked, weekly, classes, bought, credit, paid ].flat_map { _1.distinct.pluck(:coach_profile_id) }
       ActiveRecord::Base.transaction do
         # Transaction-level locks: each is held until the closing is saved.
         CoachProfile.where(id: [ @coach&.id, *ids ]).order(:id).each { |coach| CoachLock.with(coach) { coach } }
