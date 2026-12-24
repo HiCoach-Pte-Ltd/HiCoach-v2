@@ -170,14 +170,12 @@ Git joins these without a word, and the result is wrong.
 | #1392: `web/home/account.html.erb` | "Payments" after the card, "Your name" (#1429) after the calendar |
 | main #1705 with #1318 and #1320: `card_charges_job.rb` | `next unless charge.credit_first`, then `charge_or_refused(charge, lesson)` |
 
-What git doesn't show: #1197 and #1584 each define `moved_card` and `refusing` in `card_grace_test.rb`, and Ruby takes the second one. One of each, with `step:`, `status:` and `error:`.
 
 **After #1173, #1717, #1721, #1722 and #1723 on main, and session 10's five at a09f8058b:**
 
 | What | Answer |
 |---|---|
-| #1139 after #1173 | `link_accepted_mailer.rb`: `@hi = Copy.hi(user.name)`. With `@name` the email opens with ", " |
-| #1571, #1596, #1550 after #1173 | the same in their mailers, and `<%= @hi %>,` in their pages. No test goes red without it |
+| #1571, #1596, #1550 after #1173 | `@hi = Copy.hi(...)` in their mailers, and `<%= @hi %>,` in their pages. No test goes red without it |
 | `coach/student_holiday_review.rb` after #1173 | `waive`'s detail through `Copy.sentences`, a line that opens with `whose(...)` with `.upcase_first` |
 | #1721 with `hicoach_paid_cents` | `Chargeback.bank_has` never counts more than the refund less what HiCoach paid; `CardRefund#list_again` clears `hicoach_paid_cents` where it clears the settling, and gives the new row the same `disagreement` |
 | #1721 with the made-up money (`beyond_coach`) | `beyond_coach(paid, taken = ...)`, which `bank_has` asks with the disputes that count |
