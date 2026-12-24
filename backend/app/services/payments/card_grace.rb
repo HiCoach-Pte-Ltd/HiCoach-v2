@@ -127,7 +127,8 @@ module Payments
     def self.remind(payer, asks, now) = payer.with_lock("FOR NO KEY UPDATE") { remind_if_due(payer, asks, now) }
 
     def self.remind_if_due(payer, asks, now)
-      told = Notification.where(user: payer, kind: KIND).order(:created_at).to_a
+      # A card that stopped has a notice of its own, which already asks for a new one (CardStopped).
+      told = Notification.where(user: payer, kind: [ KIND, CardStopped::KIND ]).order(:created_at).to_a
       last_told = told.each_with_object({}) { |notice, last| lesson_ids(notice).each { last[_1] = notice.created_at } }
 
       tell(payer, asks) if told.empty? || daily?(told.last, now) ||
@@ -135,7 +136,9 @@ module Payments
     end
 
     # The lessons a notice asked for a card for.
-    def self.lesson_ids(notice) = notice.data["lessons"]&.pluck("id") || [ notice.lesson_id ]
+    def self.lesson_ids(notice)
+      notice.data["bookings"]&.filter_map { _1["lesson_id"] } || notice.data["lessons"]&.pluck("id") || [ notice.lesson_id ]
+    end
 
     def self.daily?(last, now) = now >= next_reminder(last, now)
 

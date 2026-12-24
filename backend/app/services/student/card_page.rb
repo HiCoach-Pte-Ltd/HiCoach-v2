@@ -270,18 +270,9 @@ module Student
 
     private
 
-    # Lessons they pay for by card, and places in classes, still to come and with no hold yet.
-    def lessons_to_hold?
-      Lesson.where(payer: @user, status: "confirmed").where("starts_at > ?", @now)
-            .where.not(id: CardPayment.for_lessons.where(status: "held").select(:lesson_id))
-            .any? { Lessons::Payment.new(_1, now: @now).card_cents.positive? }
-    end
-
-    def class_places_to_hold?
-      GroupClassPlace.confirmed.where(payer: @user, monthly: false).joins(:group_class)
-                     .where(group_classes: { status: "open" }).where("group_classes.starts_at > ?", @now)
-                     .where.not(id: CardPayment.for_classes.where(status: "held").select(:group_class_place_id)).exists?
-    end
+    # Booked, still to come and with no hold yet.
+    def lessons_to_hold? = Payments::CardStopped.lessons_to_hold(@user, @now).any?
+    def class_places_to_hold? = Payments::CardStopped.places_to_hold(@user, @now).exists?
 
     def package_line(charge)
       coach = Copy.first_name(charge.coach_profile.user.name)

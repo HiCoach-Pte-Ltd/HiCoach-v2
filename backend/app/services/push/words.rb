@@ -257,7 +257,7 @@ module Push
 
     # The urgent email's subject, its lines and the page its button opens, for the person paying.
     def email
-      message = Emails::Urgent.message(@notification)
+      message = Emails::Urgent.message(@notification) or return
       address = if Emails::Urgent::PACKAGE_KINDS.include?(@kind) && message.url == @data["link_url"] then package_link_screen(message.url)
       # The week it names, by the class's id: the link in the email opens the next class once that place is gone.
       elsif @kind == "class_place_given" then "/my/classes/#{@data.fetch('group_class_id')}"
