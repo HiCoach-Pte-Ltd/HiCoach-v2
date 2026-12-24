@@ -419,7 +419,7 @@ module Payments
     def self.said(words, lesson, whose: "your", taken: (payment(lesson) if words))
       return words unless words && taken&.status == "credited"
 
-      in_place(words, came_back_line(taken, whose: whose))
+      in_place(words, [ came_back_line(taken, whose: whose), (PromoCodes::Uses.kept_line(lesson) if whose == "your") ].compact.join(" "))
     end
 
     # Whether the lesson's money had been taken and is credit now. The coach and staff read that beside the payment, so

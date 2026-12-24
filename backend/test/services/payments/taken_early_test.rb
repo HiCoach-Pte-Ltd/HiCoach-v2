@@ -837,6 +837,135 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal({ lesson.promo_code_id => HICOACHS, second.id => own }, PromoCodes::HicoachPays.paid_by_code([ lesson.promo_code_id, second.id ]))
   end
 
+  # The same lesson, booked with the code typed by Sarah, and the S$7 taken early (M142, side question).
+  def booked_with_code(taken_now: true, code: {}, **attributes)
+    code = PromoCode.create!(code: "HI80", amount_off_cents: 8000, **code)
+    lesson(rate_cents: 8700, **attributes)
+    PromoCodes::Uses.count!(code, payer: sarah, on: lesson)
+    taken if taken_now
+    code
+  end
+
+  def code_used? = PromoCodeUse.find_by!(lesson_id: lesson.id).given_back_at.nil?
+
+  def refused(code) = assert_raises(PromoCodes::Refused) { PromoCodes::Uses.refuse_if_spent!(code, sarah, now: Time.current) }.message
+
+  STAYS_USED = "HI80 paid part of that credit, so it counts as used.".freeze
+
+  { "she cancels in time" => ->(t) { t.cancel },
+    "the coach cancels" => ->(t) { Lessons::CancelByCoach.new(t.daniel, t.lesson, reason: "other", scope: "this_lesson", now: Time.current, note: "Court closed").call },
+    "the coach's holiday" => ->(t) { Holidays::Set.new(t.daniel, starts_on: Date.new(2026, 12, 17), ends_on: Date.new(2026, 12, 17), now: Time.current).call },
+    "her own holiday" => ->(t) { StudentHolidays::Set.new(t.sarah, learners: [ t.lesson.learner ], starts_on: Date.new(2026, 12, 17), ends_on: Date.new(2026, 12, 17), now: Time.current).call },
+    "the coach didn't come" => lambda { |t|
+      t.travel_to t.lesson.starts_at + 12.minutes
+      t.assert_includes Student::NoShowPage.new(Lesson.find(t.lesson.id)).intro_lines, "HI80 paid part of that credit, so it still counts as used."
+      NoShows::Report.new(t.sarah, Lesson.find(t.lesson.id), now: Time.current).call
+      NoShows::Answer.new(Lesson.find(t.lesson.id), agree: true, now: Time.current, by: t.daniel.user).call
+    },
+    "her account is switched off" => lambda { |t|
+      t.travel 1.minute
+      t.sarah.update!(switched_off_at: Time.current)
+      SwitchedOff.sweep(now: Time.current)
+    } }.each do |how, off|
+    test "HiCoach's code stays used when its lesson's money comes back as credit: #{how}" do
+      code = booked_with_code
+      off.call(self)
+      assert_equal [ "cancelled", [ 60 ], true ], [ lesson.reload.status, batches.map(&:second), code_used? ]
+      assert_equal "You've already used HI80. It paid part of a lesson that came back as credit with Daniel.", refused(code)
+      assert_includes page.intro, STAYS_USED
+    end
+  end
+
+  { "the coach declines" => ->(t) { Requests::DeclineBooking.new(t.daniel, Lesson.find(t.lesson.id), now: Time.current).call },
+    "the coach doesn't answer in time" => lambda { |t|
+      t.travel_to t.lesson.starts_at
+      Requests::Lapse.new(now: Time.current).call
+    } }.each do |how, off|
+    test "HiCoach's code stays used when a request's money comes back as credit: #{how}" do
+      code = booked_with_code(status: "waiting_for_coach")
+      off.call(self)
+      assert_equal [ [ 60 ], true ], [ batches.map(&:second), code_used? ]
+      assert_match(/came back as credit with Daniel\.\z/, refused(code))
+      assert_includes page.intro, STAYS_USED
+    end
+  end
+
+  test "HiCoach's code that stays used: HiCoach pays its S$77.12 once, when the hour is used" do
+    code = booked_with_code
+    assert_includes Student::CancelPage.new(Lesson.find(lesson.id), scope: "this_lesson", now: Time.current).intro_lines.join(" "), "HI80 paid part of that credit, so it still counts as used."
+    cancel
+    end_of(book("2026-12-20"))
+    3.times { jobs }
+    assert_equal [ [ OF_THE_MONEY ], [ HICOACHS ] ], [ paid, paid("promo_code") ]
+    assert_match(/\AYou've already used HI80\./, refused(code))
+  end
+
+  test "HiCoach's code comes back when the coach is removed and none of the credit was used; she reads both" do
+    code = booked_with_code
+    cancel
+    daniel.update!(removed_at: Time.current)
+    Packages::PayBack.call(daniel, now: Time.current)
+    assert_equal [ [ OF_THE_MONEY ], false ], [ CardRefund.pluck(:amount_cents), code_used? ]
+    assert_nil PromoCodes::Uses.refuse_if_spent!(code, sarah, now: Time.current)
+    assert_match(/HI80 doesn't count as used any more\.\z/, Notification.find_by!(user: sarah, kind: "package_paid_back").body)
+    assert_not_includes page.intro, "HI80"
+  end
+
+  test "HiCoach's code stays used when the coach is removed after a part of the credit was used" do
+    booked_with_code
+    cancel
+    end_of(book("2026-12-20", minutes: 30))
+    daniel.update!(removed_at: Time.current)
+    Packages::PayBack.call(daniel, now: Time.current)
+    assert_equal [ 1, true, [ HICOACHS / 2 ] ], [ CardRefund.count, code_used?, paid("promo_code") ]
+    assert_not_includes Notification.find_by!(user: sarah, kind: "package_paid_back").body, "HI80"
+  end
+
+  test "HiCoach's code comes back while the bank has the money, and counts again once the credit is back" do
+    code = booked_with_code
+    cancel
+    dispute(PackagePurchase.sole)
+    assert_not code_used?
+    dispute(PackagePurchase.sole, status: "WON")
+    assert_equal [ 60, true ], [ CreditBatch.sole.left_minutes, code_used? ]
+    # Used on another lesson meanwhile, it stays that one's.
+    dispute(PackagePurchase.sole)
+    PromoCodes::Uses.count!(code, payer: sarah, on: create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-22 10:00"), ends_at: t("2026-12-22 11:00")))
+    dispute(PackagePurchase.sole, status: "WON")
+    assert_equal [ 60, false, 1 ], [ CreditBatch.sole.left_minutes, code_used?, code.uses.counted.count ]
+    daniel.update!(removed_at: Time.current)
+    Packages::PayBack.call(daniel, now: Time.current)
+    assert_not_includes Notification.find_by!(user: sarah, kind: "package_paid_back").body, "HI80", "it is used, for the other lesson"
+  end
+
+  test "HiCoach's code comes back with a hold that is let go, and counts again when the bank's message says the money was taken" do
+    booked_with_code(taken_now: false)
+    intent = Payments::Approval.new(lesson, sarah, now: Time.current).start.fetch(:intent_id)
+    cancel
+    assert_not code_used?
+    @bank.approve(intent, issuer_country: "SG")
+    @bank.intent_becomes(intent, "SUCCEEDED")
+    hear(intent)
+    jobs
+    assert_equal [ [ 60 ], true ], [ batches.map(&:second), code_used? ]
+  end
+
+  test "HiCoach's code and the lesson booked again: used once all along" do
+    booked_with_code
+    cancel
+    book_again
+    assert_equal [ true, "held" ], [ code_used?, lesson.card_payments.sole.status ]
+    finish
+    assert_equal [ [ HICOACHS ], true ], [ paid("promo_code"), code_used? ]
+  end
+
+  test "a code of the coach's own comes back as before: HiCoach pays nothing for it" do
+    booked_with_code(code: { coach_profile: daniel })
+    cancel
+    assert_equal [ [ 60 ], false ], [ batches.map(&:second), code_used? ]
+    assert_not_includes page.intro, "HI80"
+  end
+
   test "a code of the coach's own: HiCoach adds nothing" do
     credited_with_code(code: { amount_off_cents: 8000, coach_profile: daniel })
     end_of(book("2026-12-20"))
