@@ -234,7 +234,7 @@ module Student
 
       return unless theirs(Lesson).where(status: "confirmed", ends_at: ..@now).exists? ||
                     Payments::Charge.still_to_charge(payer_id: @user.id, now: @now).any? ||
-                    ended_classes.where(settled_at: nil).exists? ||
+                    ended_classes.where(settled_at: nil).exists? || theirs(GroupClassPlace).to_charge_after_all.exists? ||
                     GroupClass.exists?(status: "cancelled", cancelled_reason: "starter", settled_at: nil, id: late_in_classes)
 
       Item.new("my_settling", "A lesson or class you booked that ended, or was cancelled late, is still being charged.",
@@ -258,8 +258,13 @@ module Student
     end
 
     def deciding
-      count = Disagreement.undecided.where(lesson_id: theirs(Lesson).select(:id)).count
-      Item.new("my_deciding", "HiCoach is still deciding about #{some(count, 'lesson')} you booked.", "You can close once HiCoach has decided.") if count.positive?
+      open = Disagreement.undecided
+      counts = { "lesson" => open.where(lesson_id: theirs(Lesson).select(:id)).count,
+                 "class place" => open.where(group_class_place_id: theirs(GroupClassPlace).select(:id)).count }.select { _2.positive? }
+      return if counts.empty?
+
+      Item.new("my_deciding", "HiCoach is still deciding about #{counts.map { |what, count| some(count, what) }.to_sentence} you booked.",
+               "You can close once HiCoach has decided.")
     end
 
     # An unpaid lesson or class place, and credit used from a package whose payment the bank took back.

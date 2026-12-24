@@ -1,11 +1,13 @@
 <% content_for :title, "Disagreements" %>
 <h1 class="admin-title">Disagreements</h1>
-<p class="admin-hint">Lessons a student or a coach disagrees about. Each side writes once, can add photos and PDFs
+<p class="admin-hint">Lessons, and places in group classes, a student or a coach disagrees about. Each side writes once, can add photos and PDFs
   until you decide, and both read what you decide. The coach's pay for the lesson stays pending until then.
   You can leave a lesson as it is, give all or part of it back to the student, or charge a lesson that was cancelled
   because the coach didn't show up. Money that goes back to a card comes off the coach's wallet in full, card fee included.
   Only the student or the coach can open one: "Report" on the lesson, in the app or on hicoach.app, until 48 hours after it ends.
-  After that, "Give money back" is on the lesson's own page, and HiCoach pays.
+  For a class, once the student has reported that the coach didn't show up and the coach has answered. What you decide moves
+  the money of that student's place only.
+  After that, "Give money back" is on a lesson's own page, and HiCoach pays.
   <% unless @approver %>Only staff named to approve payouts can decide.<%= ask_an_approver %><% end %></p>
 
 <% if @failed.any? %>
@@ -16,7 +18,7 @@
     <section class="admin-card">
       <% if (month = refund.class_month) %>
         <p><strong><%= Copy.money(refund.amount_cents) %> to <%= month.payer.name %>'s card</strong>,
-          <% if month.paid? %>for a class <%= month.coach_profile.user.name %> cancelled in <%= month.name %>, which was paid monthly. The coach isn't paid for it.
+          <% if month.paid? %>for a class <%= month.coach_profile.user.name %> missed or cancelled in <%= month.name %>, which was paid monthly. The coach isn't paid for it.
           <% else %>for a month of a weekly class with <%= month.coach_profile.user.name %> that was given up. No place was given for it.<% end %></p>
       <% elsif (purchase = refund.package_purchase) %>
         <% to = refund.goes_to %>
@@ -30,17 +32,21 @@
           <p><strong><%= Copy.money(refund.amount_cents) %> to <%= purchase.payer.name %>'s <%= to %></strong>, for a payment for a package
             with <%= purchase.coach_profile.user.name %> that didn't become a purchase. No credit was given for it.</p>
         <% end %>
-      <% elsif (place = refund.card_payment.group_class_place) %>
-        <p><strong><%= Copy.money(refund.amount_cents) %> to <%= place.payer.name %>'s card</strong>, for the class with
-          <%= place.group_class.coach_profile.user.name %> on <%= sg_time(place.group_class.starts_at) %>. It is what the class didn't cost of money the bank
-          took before it. The coach was never paid for it.</p>
       <% elsif (left = refund.left_over_payment) %>
         <% occasion = refund.card_payment.occasion %>
         <p><strong><%= Copy.money(refund.amount_cents) %> to <%= refund.card_payment.payer.name %>'s card</strong>, taken before the <%= refund.card_payment.noun %> with
           <%= occasion.coach_profile.user.name %> on <%= sg_time(occasion.starts_at) %> (<%= left.why %>). The coach was never paid it.</p>
+      <% elsif refund.over_class_cost? && (place = refund.card_payment.group_class_place) %>
+        <p><strong><%= Copy.money(refund.amount_cents) %> to <%= place.payer.name %>'s card</strong>, for the class with
+          <%= place.group_class.coach_profile.user.name %> on <%= sg_time(place.group_class.starts_at) %>. It is what the class didn't cost of money the bank
+          took before it. The coach was never paid for it.</p>
       <% else %>
-        <p><strong><%= Copy.money(refund.amount_cents) %> to <%= refund.lesson.payer.name %>'s card</strong>, for the lesson with
-          <%= refund.lesson.coach_profile.user.name %> on <%= sg_time(refund.lesson.starts_at) %>. <%= refund.lesson.disagreement&.hicoach_pays? ? "HiCoach pays it." : "It is already off the coach's wallet." %></p>
+        <% subject = refund.card_payment.subject %>
+        <p><strong><%= Copy.money(refund.amount_cents) %> to <%= subject.payer.name %>'s card</strong>, for the <%= refund.card_payment.noun %> with
+          <%= subject.coach_profile.user.name %> on <%= sg_time(subject.starts_at) %>.
+          <% if subject.disagreement.nil? %>It has no disagreement, so it can't be sent again from here.
+          <% elsif subject.disagreement.hicoach_pays? %>HiCoach pays it.
+          <% else %>It is already off the coach's wallet.<% end %></p>
       <% end %>
       <p class="admin-text"><%= refund.failure_reason %></p>
       <% if (why = Payments::Chargeback.why_no_refund(refund)) %>
@@ -48,7 +54,7 @@
       <% elsif (late = Admin::CoachRemovals.too_late_note(refund)) %>
         <p class="admin-note"><%= late %></p>
       <% end %>
-      <% if !why && @approver %>
+      <% if !why && @approver && (month || purchase || left || place || subject.disagreement) %>
         <% payer = refund.paid.payer %>
         <% ask = "Send #{Copy.money(refund.amount_cents)} back to #{payer.name}'s #{refund.package_purchase&.paynow? ? 'bank account' : 'card'} again? It can't be taken back." %>
         <%= button_to "Send it again", if month then month_refund_again_admin_disagreements_path(refund.id)
@@ -56,7 +62,7 @@
                                        elsif purchase then refund_again_admin_coach_removal_path(purchase.coach_profile_id, refund.id)
                                        elsif place then place_refund_again_admin_disagreements_path(refund.id)
                                        elsif left then refund_again_admin_left_over_payment_path(left)
-                                       else refund_again_admin_disagreement_path(refund.lesson.disagreement)
+                                       else refund_again_admin_disagreement_path(subject.disagreement)
                                        end, class: "admin-button", form: { data: { ask: ask } } %>
       <% end %>
       <% if @approver && Payments::Chargeback.can_settle?(refund) %>
@@ -117,22 +123,30 @@
     Airwallex too, but may not see a refund made there.</p>
 <% end %>
 <% @open.each do |disagreement| %>
-  <% lesson = disagreement.lesson %>
+  <%# lesson: the lesson, or the student's place in a group class. %>
+  <% lesson = disagreement.subject %>
+  <% place = disagreement.group_class_place %>
   <% coach = lesson.coach_profile.user.name %>
-  <% charged = lesson.card_payments.select { _1.status == "charged" }.sum(&:charged_cents) %>
-  <% early = Payments::TakenEarly.payment(lesson) %>
   <section class="admin-card" id="disagreement-<%= disagreement.id %>">
-    <h2 class="admin-subtitle"><%= lesson.learner.name %> with <%= coach %>, <%= sg_time(lesson.starts_at) %></h2>
+    <h2 class="admin-subtitle"><%= lesson.learner.name %> with <%= coach %><%= ", a place in a group class" if place %>, <%= sg_time(lesson.starts_at) %></h2>
     <p class="admin-muted">
-      <%= lesson.cancellation ? "Cancelled (#{Admin::Reasons.cancelled(lesson.cancellation.reason)})" : Admin::Reasons.state(lesson) %> ·
-      <%= charged.positive? ? "#{Copy.money(charged)} charged to #{lesson.payer.name}'s card" : Copy.old_app_paid(lesson)&.downcase_first || (lesson.cancellation&.in_old_app? ? "look in the old app for its payment" : early&.status == "credited" ? Payments::TakenEarly.came_back_line(early, whose: "#{lesson.payer.name}'s").downcase_first.chomp(".") : "nothing charged to a card") %> ·
+      <% if place %>
+        Reported that the coach didn't show up: <%= Admin::LessonReports.answer(place.no_show_report).downcase_first %> ·
+      <% else %>
+        <%= lesson.cancellation ? "Cancelled (#{Admin::Reasons.cancelled(lesson.cancellation.reason)})" : Admin::Reasons.state(lesson) %> ·
+      <% end %>
+      <%= charged_words(lesson) %> ·
       <%= "#{Copy.money(lesson.unpaid_charge.amount_cents)} not paid yet · " if lesson.unpaid_charge && !lesson.unpaid_charge.paid? %>
-      <%= "#{Copy.credits(lesson.reserved_credit_minutes)} used · " if lesson.reserved_credit_minutes.positive? && lesson.cancellation&.charged? != false %>
+      <%= "#{Copy.credits(lesson.reserved_credit_minutes)} used · " if !place && lesson.reserved_credit_minutes.positive? && lesson.cancellation&.charged? != false %>
       <%= (pay = @earned[lesson.id].to_i).positive? ? "#{Copy.money(pay)} waits for #{coach}" : "no pay waits for #{coach}" %>
     </p>
-    <p><%= link_to "The lesson's history", admin_lesson_path(lesson) %>
-      <% if (chat = @chats[[ lesson.coach_profile_id, lesson.payer_id ]]) %> · <%= link_to "Their chat", admin_chat_path(chat) %><% end %></p>
-    <% if lesson.student_no_show_at %>
+    <p><%= place ? link_to("The class's history", admin_group_class_path(place.group_class)) : link_to("The lesson's history", admin_lesson_path(lesson)) %>
+      <% if (chat = @chats[[ lesson.coach_profile.id, lesson.payer_id ]]) %> · <%= link_to "Their chat", admin_chat_path(chat) %><% end %></p>
+    <%# A charge after all counts the time played, so staff read here that it rained as well. %>
+    <% (place ? place.group_class.places.filter_map(&:student_weather_report) : []).each do |report| %>
+      <p><%= report.reported_by.name %> reported the weather, <%= sg_time(report.reported_at) %>. <%= Admin::LessonReports.student_weather(report).text %>.</p>
+    <% end %>
+    <% if !place && lesson.student_no_show_at %>
       <p><%= coach %> recorded that <%= lesson.learner.name %> didn't show up, <%= sg_time(lesson.student_no_show_at) %>.
         <span class="admin-muted">The student isn't told of this record.</span></p>
     <% end %>
@@ -153,7 +167,7 @@
                     data: { ask: "{choice}? This is final. #{told_words(lesson)}" } do %>
         <% typed = params[:id] == disagreement.id ? params : {} %>
         <% by_hand_cents = typed.present? ? @by_hand_cents.to_i : 0 %>
-        <% back = Disagreements::GiveBack.new(lesson, now: @now, still_to_charge: @still_to_charge.include?(lesson.id), by_hand_cents: by_hand_cents) %>
+        <% back = Disagreements::GiveBack.for(lesson, now: @now, still_to_charge: @still_to_charge.include?(lesson.id), by_hand_cents: by_hand_cents) %>
         <input type="hidden" name="by_hand_cents" value="<%= by_hand_cents %>">
         <input type="hidden" name="sent" value="<%= disagreement.sent %>">
         <input type="hidden" name="bought_cents" value="<%= back.bought_cents %>">
@@ -162,7 +176,7 @@
           <%= select_tag :choice, options_for_select(Disagreements::Decide.choices(disagreement, now: @now, back: back), typed[:choice]),
                          prompt: "Pick one", required: true, id: "choice-#{disagreement.id}" %>
         </label>
-        <% [ Disagreements::ChargeAfterAll.new(lesson, now: @now).note, back.by_hand_note, back.cover_note, back.problem || back.credit_note, back.no_booking_note ].compact.each do |note| %>
+        <% [ Disagreements::ChargeAfterAll.for(lesson, now: @now).note, back.by_hand_note, back.cover_note, back.problem || back.credit_note, back.no_booking_note ].compact.each do |note| %>
           <p class="admin-muted"><%= note %></p>
         <% end %>
         <% if by_hand_cents.positive? %>
@@ -189,9 +203,9 @@
     <thead><tr><th>Lesson</th><th>Student</th><th>Coach</th><th>Who disagreed</th><th>Decision</th><th>Decided</th></tr></thead>
     <tbody>
       <% @decided.each do |disagreement| %>
-        <% lesson = disagreement.lesson %>
+        <% lesson = disagreement.subject %>
         <tr>
-          <td><%= link_to sg_time(lesson.starts_at), admin_lesson_path(lesson) %></td>
+          <td><%= link_to sg_time(lesson.starts_at), disagreement.lesson ? admin_lesson_path(lesson) : admin_group_class_path(lesson.group_class) %><% unless disagreement.lesson %><br><span class="admin-muted">Group class</span><% end %></td>
           <td><% if lesson.learner.user %><%= person_link lesson.learner.user %><% else %><%= lesson.learner.name %><br><span class="admin-muted">Paid by <%= person_link lesson.payer %></span><% end %></td>
           <td><%= person_link lesson.coach_profile.user %></td>
           <td><%= person_link disagreement.opened_by %>: <span class="admin-text"><%= disagreement.reason %></span></td>

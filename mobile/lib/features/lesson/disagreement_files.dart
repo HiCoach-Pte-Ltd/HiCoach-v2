@@ -18,11 +18,6 @@ import '../../core/widgets/side_by_side.dart';
 import '../../core/widgets/whole_text.dart';
 import 'lesson_details.dart';
 
-/// Where the coach's files for a lesson's disagreement go
-/// (docs/api/README.md, "Photos and PDFs on a disagreement").
-String disagreementFilesPath(String lessonId) =>
-    '/api/v1/coach/lessons/$lessonId/disagreement/files';
-
 /// A file that has arrived and waits to be sent with the form.
 typedef ArrivedFile = ({String id, String name});
 
@@ -32,21 +27,18 @@ typedef ArrivedFile = ({String id, String name});
 class AddFilesField extends ConsumerStatefulWidget {
   const AddFilesField({
     super.key,
-    required this.lessonId,
+    required this.uploadPath,
     required this.form,
     required this.title,
     required this.enabled,
     required this.onChanged,
-    this.uploadPath,
   });
 
-  final String lessonId;
+  /// Where upload links are asked for (docs/api/README.md, "Photos and PDFs
+  /// on a disagreement"). The student's API names its own (`files_api_path`).
+  final String uploadPath;
   final AddFilesForm form;
   final String title;
-
-  /// Where upload links are asked for; null for the coach's endpoint. The
-  /// student's API names its own (`files_api_path`).
-  final String? uploadPath;
 
   /// Off while the form itself is being sent.
   final bool enabled;
@@ -137,7 +129,7 @@ class _AddFilesFieldState extends ConsumerState<AddFilesField> {
         return;
       }
       final ticket = await api.post(
-        widget.uploadPath ?? disagreementFilesPath(widget.lessonId),
+        widget.uploadPath,
         body: {
           'name': name,
           'content_type': contentType,
@@ -249,21 +241,12 @@ class _AddFilesFieldState extends ConsumerState<AddFilesField> {
 /// A photo or PDF one side sent: tapping opens it, through a link asked for
 /// then, since it only works for a few minutes.
 class SentFileLink extends ConsumerStatefulWidget {
-  const SentFileLink({
-    super.key,
-    required this.lessonId,
-    required this.id,
-    required this.label,
-    this.apiPath,
-  });
+  const SentFileLink({super.key, required this.label, required this.apiPath});
 
-  final String lessonId;
-  final String id;
   final String label;
 
-  /// Where the link is asked for; null for the coach's endpoint. The
-  /// student's API names it on each file.
-  final String? apiPath;
+  /// Where the link is asked for.
+  final String apiPath;
 
   @override
   ConsumerState<SentFileLink> createState() => _SentFileLinkState();
@@ -278,12 +261,7 @@ class _SentFileLinkState extends ConsumerState<SentFileLink> {
     final sharing = ref.read(sharingProvider);
     String? error;
     try {
-      final json = await ref
-          .read(apiClientProvider)
-          .get(
-            widget.apiPath ??
-                '${disagreementFilesPath(widget.lessonId)}/${widget.id}',
-          );
+      final json = await ref.read(apiClientProvider).get(widget.apiPath);
       if (!await sharing.open(Uri.parse(jsonString(json, 'url')))) {
         error = "That file couldn't be opened.";
       }

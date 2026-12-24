@@ -1435,7 +1435,9 @@ All of these are merged, except where it says "not merged yet".
   - She pays S$110, the price for the new place, and reads it before she accepts. Daniel gets S$105.04.
   - She pays S$80, as today. Daniel gets S$76.12 and nothing for the trip.
   Recommended: S$110. Any other link gets the charge for its new place already. The old price is kept only because Sarah had paid it, and Lisa hasn't paid anything. Sarah's S$80 becomes an hour of credit either way.
-  Sarah, who paid, keeps S$80 if she accepts it herself. It is rare, and it waits for your answer.
+  Sarah, who paid, keeps S$80 if she accepts it herself. Daniel then gets S$76.12, though the lesson showed him S$105.04 until she accepted.
+  Written (#1781), and it waits for your answer.
+  The other way round, as today: Sarah paid S$110 for a place with a S$30 trip, and Daniel moves the lesson near by. If she accepts, she has still paid S$110. If she declines, the S$30 goes back to her card.
 - **M243. A card replaced in the moment its package renews.** Ann's package renews for S$160. She saves a new card in the same second, so the old card is refused. Today her renewing is switched off, she reads that her
   card was declined, and the new card is never asked. Nothing is charged wrongly.
   - The new card is asked once, and renewing stays on when it pays. A lesson does the same.
@@ -3442,6 +3444,10 @@ The next ones (S200 to S494) come from 23 and 24 Dec 2026, when many agents work
 - **S528. "Your card was declined", only when a bank said no** (24 Dec 2026). Two people accept one lesson link at the same
   moment: the one who misses it reads that the link has closed. Somebody changes their card in another tab while they pay
   for a package: nothing is bought, and they read that their card changed and to try again. What is charged is the same.
+- **S529. The apps on an iPad** (#1774). The iPad's own share sheet opens from the button that was tapped. Suggested times stay two to a row, as on a phone. The question before a withdrawal is no wider than the app's other questions.
+- **S530. Back on an Android phone** (#1790). While the pop-up of waiting requests is open, Back closes the pop-up and never the page behind it. On "Unlock your phone to use HiCoach.", Back leaves the app.
+- **S531. How the apps look on Android** (#1790). The layouts for large text come on at the same setting on every phone; from Android 14 they never came on. From Android 15 the phone's own Back, Home and Recents buttons are dark
+  on the light bar. When no app can open what was tapped, such as Mail on a tablet, the screen says so.
 
 ## Design findings
 
@@ -3609,6 +3615,11 @@ D90 and D91 are about the coach's app with the phone's text set very large. They
 
 - **D90. The number on Home's bell** covers half of the bell. Recommended: put it beside the bell there.
 - **D91. The rain notice covers nearly the whole of a small phone.** Its close button stays in sight. Recommended: leave it.
+
+D92 and D93 are about both apps on an iPad.
+
+- **D92. Behind an open sheet, only the page in the middle goes dark,** not the empty sides or the coach's menu. Recommended: leave it.
+- **D93. On a page with one box, such as "Your name",** the button stands at the foot of the iPad, far from the box. Recommended: leave it, as on a phone.
 
 **Twelve of these are on a page of their own, with pictures:** D20, D21, D25, D30, D43, D47, D58, D59, D75, D76, D77 and D78.
 

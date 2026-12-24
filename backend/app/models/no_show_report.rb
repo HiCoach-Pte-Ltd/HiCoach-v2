@@ -9,9 +9,12 @@
 #
 # Statuses: waiting; accepted (answered_by empty when no answer came); declined (the coach was there);
 # withdrawn (the student took it back, and can report again); closed (the lesson was cancelled
-# another way first, so the report changes nothing).
+# another way first, so the report changes nothing); overruled (accepted, and HiCoach then decided for the coach, so
+# the place is charged after all: Disagreements::ChargeAfterAll. For a class only: a lesson's cancellation is undone).
 class NoShowReport < ApplicationRecord
-  STATUSES = %w[waiting accepted declined withdrawn closed].freeze
+  STATUSES = %w[waiting accepted declined withdrawn closed overruled].freeze
+  # Those that mean nobody else in the class pays, also once HiCoach decided for the coach about the student who reported it.
+  MISSED = %w[accepted overruled].freeze
   # The coach always has this long after the lesson's end, for one that ends near midnight.
   ANSWER_HOURS = 1
 
@@ -34,6 +37,7 @@ class NoShowReport < ApplicationRecord
 
   def waiting? = status == "waiting"
   def accepted? = status == "accepted"
+  def overruled? = status == "overruled"
   def answerable? = waiting? && going?
 
   # A student's report about their own place in a class, not a parent's about a child's.

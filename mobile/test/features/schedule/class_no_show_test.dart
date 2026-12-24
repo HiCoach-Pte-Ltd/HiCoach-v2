@@ -205,4 +205,119 @@ void main() {
     expect(app.requestsTo('POST', '$weatherPath/decline'), hasLength(1));
     expect(find.text(weather['line']!), findsNothing);
   });
+
+  group('a disagreement about the place', () {
+    const path = '/api/v1/coach/group_classes/$classId/disagreements/place-1';
+    const words = 'We waited until 8:30.';
+    const line =
+        "Lisa disagrees about Chloe's place. Send your side, then HiCoach "
+        'decides.';
+    const form = {
+      'label': 'Report',
+      'title': 'Report a problem with this class',
+      'lines': ['You can send this once.'],
+      'field': 'What happened?',
+      'max_length': 1000,
+      'files': {
+        'label': 'Add photos or PDFs',
+        'line': 'Up to 5 files, 10 MB each.',
+        'left': 5,
+        'max_bytes': 10485760,
+      },
+    };
+    Map<String, dynamic> settled({
+      Map<String, dynamic>? disagreement,
+      Map<String, dynamic>? disagree,
+    }) => _class({
+      ..._report,
+      'line': _settled,
+      'answer_by_line': null,
+      'disagreement': disagreement,
+      'disagree': disagree,
+    });
+    Map<String, dynamic> said(String line, List<(String, String)> messages) => {
+      'title': 'Disagreement',
+      'line': line,
+      'messages': [
+        for (final (label, text) in messages)
+          {
+            'label': label,
+            'text': text,
+            'files': [
+              {'id': 'file-1', 'label': 'Photo 1'},
+            ],
+          },
+      ],
+      'add_files': null,
+    };
+
+    testPhone('is sent from under how the report was settled', (t) async {
+      final app = classApp(
+        details: settled(disagree: form),
+        reply: (o) => o.method == 'POST'
+            ? jsonReply(
+                200,
+                settled(
+                  disagreement: said('Lisa is told.', [('You wrote', words)]),
+                ),
+              )
+            : null,
+      );
+      await app.pump(t);
+      app.container.read(routerProvider).go(Routes.groupClass(classId));
+      await t.pumpAndSettle();
+      await t.ensureVisible(find.text('Report'));
+      await t.tap(find.text('Report'));
+      await t.pumpAndSettle();
+      expect(find.text('Report a problem with this class'), findsOneWidget);
+      await t.enterText(find.byType(TextField).last, words);
+      await t.pump();
+      await t.tap(find.widgetWithText(FilledButton, 'Send'));
+      await t.pumpAndSettle();
+      expect(app.requestsTo('POST', path).single.data, {'text': words});
+      expect(find.text('You wrote'), findsOneWidget);
+      expect(find.text('Report'), findsNothing);
+      // A file is asked for under the place's own address.
+      await t.ensureVisible(find.text('Photo 1'));
+      await t.tap(find.text('Photo 1'));
+      await t.pumpAndSettle();
+      expect(app.requestsTo('GET', '$path/files/file-1'), hasLength(1));
+    });
+
+    testPhone("waits in the requests, and is answered on the class under the "
+        "student's words", (t) async {
+      final requests = _requests()
+        ..['class_no_show_reports'] = <Object>[]
+        ..['class_disagreements'] = [
+          {
+            'id': 'place-1',
+            'learner_name': 'Chloe',
+            'learner_photo_url': null,
+            'line': line,
+            'text': words,
+            'group_class': (_requests()['class_no_show_reports'] as List)
+                .first['group_class'],
+          },
+        ];
+      final app = classApp(
+        details: settled(
+          disagreement: said(line, [('Lisa wrote', words)]),
+          disagree: {...form, 'label': 'Send your side'},
+        ),
+        reply: (o) => o.path == '/api/v1/coach/requests'
+            ? jsonReply(200, requests)
+            : null,
+      );
+      await app.pump(t);
+      app.container.read(routerProvider).go(Routes.scheduleRequests);
+      await t.pumpAndSettle();
+      expect(find.text(line), findsOneWidget);
+      expect(find.text(words), findsOneWidget);
+      expect(find.text('I was there'), findsNothing);
+      await t.tap(find.text('Open the class'));
+      await t.pumpAndSettle();
+      await t.ensureVisible(find.text('Send your side'));
+      expect(find.text('Lisa wrote'), findsOneWidget);
+    });
+  });
 }
