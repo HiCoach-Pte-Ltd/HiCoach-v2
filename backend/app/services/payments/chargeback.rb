@@ -197,9 +197,15 @@ module Payments
         (payment.status == "credited" || CoachEarning.where(lesson_id: payment.lesson_id, source: %w[lesson_charge cancellation_charge]).none?)
     end
 
+    # While the lesson is ahead nothing is settled by hand: once it is charged, the next look at the dispute (DisputesJob)
+    # takes the money off the coach.
     def self.taken_early_note(dispute)
-      now = dispute.card_payment.held? ? "the lesson hasn't been charged yet, and the coach earns for it as usual" : "the lesson didn't go ahead"
-      "#{settle_words(dispute)}. It was taken before the lesson: #{now}. Nothing is off the coach's wallet"
+      if dispute.card_payment.held?
+        return "it was taken before the lesson, which hasn't been charged yet. Nothing is off the coach's wallet yet: " \
+               "once the lesson is charged it comes off by itself, so don't settle it by hand"
+      end
+
+      "#{settle_words(dispute)}. It was taken before the lesson: the lesson didn't go ahead. Nothing is off the coach's wallet"
     end
 
     def self.wallet_note(dispute)

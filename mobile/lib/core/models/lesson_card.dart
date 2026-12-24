@@ -280,6 +280,14 @@ class LessonCard {
   /// The place with its court or meeting point: "Kallang Tennis Centre · Court
   /// 3". The place alone from a server from before it was sent.
   final String? placeLine;
+
+  /// [placeLine], or "No place yet" on a booked lesson still to come, so the
+  /// coach sees in a list that one has to be agreed.
+  String? get placeOrMissing =>
+      placeLine ??
+      (status == LessonStatus.confirmed && !weatherStopped
+          ? 'No place yet'
+          : null);
   final String? privateNote;
 
   /// Set when [privateNote] is the note from the student's previous lesson,

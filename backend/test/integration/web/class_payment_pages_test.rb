@@ -144,7 +144,7 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
         # The Ink band: the page's name, then the coach and the class under it.
         assert_select "header.web-head h1", "Approve your payment"
         assert_select "header.web-head .web-head-about", text: /Daniel Reyes\s*Beginners' clinic/
-        assert_includes shown, "Once it has, S$60 is held on your card, not taken. It is the most this place can cost."
+        assert_includes shown, "Once you have, S$60 is held on your card, not taken. It is the most this place can cost."
 
         first = approve_on(fake, page.path)
         assert_equal 0, @class.joined
@@ -431,7 +431,7 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
       travel_to(after) do
         sign_in_lisa
         get path
-        assert_includes shown, "Chloe's place isn't paid yet: your bank wanted to approve the payment. Pay it on Your card."
+        assert_includes shown, "Chloe's place isn't paid yet: your bank wanted you to approve the payment. Pay it on Your card."
         assert_select "a[href=?]", "/account/card?return_to=#{CGI.escape(path)}", text: "See what's owed"
         approvals = Student::App::ClassScreen.new(@class, lisa, now: after).call[:approvals]
         assert_equal [ [ "See what's owed", "https://hicoach.app/account/card" ] ], approvals.map { _1.values_at(:button, :web_url) }
@@ -476,7 +476,7 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
         post "#{path}/leave", params: { learner_id: Learner.find_by!(user: lisa).id, scope: "this_class" }
         follow_redirect!
         assert_includes shown, "The place is cancelled. Daniel has been told."
-        assert_includes shown, "You cancelled after free cancellation ended, so you pay S$60 for your place. If someone else takes it, you pay nothing."
+        assert_includes shown, "You cancelled after free cancellation ended, so you pay S$60 for your place. If the class still fills up, you pay nothing."
         assert_includes shown, "It's less than 24 hours before the class, so if you join and then cancel, you pay for your place."
       end
     end

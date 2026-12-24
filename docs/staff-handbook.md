@@ -86,6 +86,7 @@ the people to ask.
 | Remove a coach and pay the students back | Give or take away a badge, add or remove a penalty point |
 | Make or stop a promo code | Hide a review, remove a photo or video, deal with reports |
 | Change the fee | Change a booked lesson, make credit last longer |
+| Switch off another approver's account | |
 | Name another approver | Add or remove staff, write in a chat as HiCoach |
 | | Change App versions, Banners and Sports: read [the other pages](#18-the-other-pages) first |
 
@@ -234,7 +235,7 @@ they never get to.
 **Who may decide:** an approver.
 
 Before you give money back, look in Airwallex's web app whether somebody already did it there. HiCoach asks Airwallex too,
-but may not see it. A refund made by hand in Airwallex isn't in the student's History. If HiCoach sees it, it says how much and offers only the rest: choose again. If what went back is already right, pick the choice
+but may not see it. If HiCoach sees it, it says how much and offers only the rest: choose again. Only a refund HiCoach saw when you decided is in the student's History. If what went back is already right, pick the choice
 that says "nothing more to send": both sides then read how much went back. "Airwallex is still sending" means that it can
 still fail: wait until Airwallex shows it as accepted.
 
@@ -316,7 +317,7 @@ there: send him the name, the lesson's day and the amount. The lesson stays on t
 **Money taken that paid for nothing.** Sometimes this list is on the same page. Airwallex took money from a card and
 nobody has earned it or got credit for it: a distance charge when no trip was made, or for an earlier place when the
 place was changed since, the part that a lesson made shorter no longer costs, what the two payments of a lesson made
-longer come to above its price, what was taken for a lesson above what was still owed for it, or a place in a class that
+longer come to above its price, what was taken for a lesson or class above what was still owed for it, or a place in a class that
 was only to be held. "Why" says which. Ask Joshua what to do with it (M126, M127), settle it with the student, and only then press
 "Settled". The button moves no money.
 
@@ -405,6 +406,7 @@ until 14 days after the last one. Staff can add or remove a point on the coach's
 | "used Google in the old app", or Apple, also after "Signs in with nothing yet" | Press "Continue with Google", or Apple, as in the old app. They may not know of a password: the old app made one and never showed it. |
 | "Signs in with Google" | Press "Continue with Google" and pick that same address. There is no password. |
 | "Signs in with Apple" | The same with "Continue with Apple". |
+| "Signs in with nothing yet" | They came from the old app and their password didn't. Press "Forgot password?" and set a new one with the code from the email. |
 | "Signs in with password" | Press "Forgot password?". A code comes by email and works for 15 minutes. Look in spam too. |
 | They came from the old app and now press Google or Apple | If that Google or Apple account has another email than their HiCoach account, a code goes to the HiCoach account's email, once. They type it in. With the same email there is no code. |
 | "Too many tries with this email. Try again in 15 minutes." | The password was tried 10 times. Wait 15 minutes, or press "Forgot password?" now. |
@@ -464,7 +466,7 @@ were "verified" in the old app must be checked again. They keep the mark until h
 | | Stop booking | Switch off the account | Remove this coach |
 |---|---|---|---|
 | For | A student | Anybody | A coach who is leaving for good |
-| Who may | Any staff | Any staff | An approver |
+| Who may | Any staff | Any staff. For an approver's account, another approver | An approver |
 | Booked lessons | Stay, and are charged | All cancelled, free | All cancelled, free |
 | Signing in | Still works | Signed out everywhere | Signed out everywhere |
 | Unused package hours | Stay | Stay | Money goes back to the students |
@@ -569,8 +571,9 @@ The panel has no button that makes a copy. The privacy policy sends such questio
 2. Write down who asked, the day, and what they want: a copy, a correction, or to have something deleted.
 3. Tell Joshua the same day. Don't send screenshots of the panel or anybody's chat: other people are in them.
 
-**What they can do themselves.** They change their WhatsApp number and their password under Account, or Settings for a coach. A name or an
-email address can't be changed by them or by you, so tell Joshua. To have their account deleted, they close it: see [section 10](#10-someone-asks-us-to-delete-their-account).
+**What they can do themselves.** They change their name, their WhatsApp number and their password under Account, or
+Settings for a coach. If they can't, correct the name yourself: open their page, "Name", type why, "Save the name". The Account card
+keeps who did it and the name before. An email address can't be changed by them or by you, so tell Joshua. To have their account deleted, they close it: see [section 10](#10-someone-asks-us-to-delete-their-account).
 
 **Not settled, ask Joshua:** what a copy holds, who makes it, and by when (P31).
 
@@ -658,7 +661,7 @@ Whoever has the phone, and can unlock it, is in HiCoach as that person. They can
 | It says | What they do |
 |---|---|
 | password | On another phone or at hicoach.app they press "Forgot password?" and set a new one. A coach does it in the HiCoach app or at coach.hicoach.app. Every phone that was signed in is then signed out. |
-| Google or Apple, and no password | HiCoach can't sign out one phone. Locking or erasing it is what helps. By itself the app is signed out 30 days after they last signed in on it. |
+| Google or Apple, and no password | On another phone or at hicoach.app they sign in and press "Sign out on all phones", near the bottom of Account. A coach finds it in Settings, in the HiCoach app or at coach.hicoach.app. That signs out every phone, also the one in their hand. Is the lost phone still signed in to that Google or Apple account? They remove it there too, or HiCoach can be opened on it again. |
 
 **3. What you can do meanwhile.**
 

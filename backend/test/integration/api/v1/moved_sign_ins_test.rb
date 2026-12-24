@@ -530,7 +530,7 @@ class Api::V1::MovedSignInsTest < ActionDispatch::IntegrationTest
   end
 
   test "a Google id is not looked for among Apple ids, or the other way round" do
-    assert_difference("User.count", 1) { google(uid: "a-tom", email: "new.person@newmail.example") }
+    assert_difference("User.count", 1) { google({ uid: "a-tom", email: "new.person@newmail.example" }, adult: true) }
     assert_response :created
     assert_not_equal @tom.id, response.parsed_body.dig("user", "id")
     apple(uid: "g-tom", email: nil)
