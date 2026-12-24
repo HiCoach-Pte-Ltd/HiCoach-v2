@@ -14,6 +14,9 @@ class AccountJoin < ApplicationRecord
   scope :open, -> { where(moved_at: nil, stopped_at: nil, created_at: OPEN_FOR.ago..) }
 
   scope :moved, -> { where.not(moved_at: nil) }
+  # Those whose first account a sign-in can still find. Once its own person closed it, they may start again (Q54), also
+  # with the old sign-in.
+  scope :pointing, -> { moved.where(first: User.where(closed_at: nil).or(User.where.not(switched_off_at: nil))) }
 
   # The account a closed one was joined to, or nil: also when that one can't be used any more either.
   def self.into(user) = moved.where(second: user).order(:moved_at).last&.first&.then { _1 unless Identity::Access.refused?(_1) }

@@ -10,6 +10,7 @@ import 'lesson_card.dart' show HcIconLine, HcRainLine;
 import 'pressable.dart';
 import 'status_chip.dart';
 import 'time_block.dart';
+import 'whole_text.dart';
 
 /// "Group class · 2 of 4 joined" ("Weekly class · ..." for a class that
 /// repeats), with people for a class that holds its time and an hourglass for
@@ -80,6 +81,9 @@ class HcClassCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final large = HcLayout.largeTextOf(context);
+    // Beside the class the time block is as tall as it.
+    Widget oneHeight(Widget card) =>
+        large ? card : IntrinsicHeight(child: card);
     final rain = groupClass.rain;
     final (blockFill, timeColor, lengthColor) = next
         ? (c.emerald500, c.ink, c.ink)
@@ -111,8 +115,8 @@ class HcClassCard extends StatelessWidget {
             borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
           ),
           // With large text the time goes above the class, as on a lesson card.
-          child: IntrinsicHeight(
-            child: Flex(
+          child: oneHeight(
+            Flex(
               direction: large ? Axis.vertical : Axis.horizontal,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -143,7 +147,7 @@ class HcClassCard extends StatelessWidget {
                             crossAxisAlignment: WrapCrossAlignment.center,
                             alignment: WrapAlignment.spaceBetween,
                             children: [
-                              Text(
+                              HcWholeWords(
                                 groupClass.title,
                                 style: HiCoachText.bodyStrong.copyWith(
                                   color: c.ink,

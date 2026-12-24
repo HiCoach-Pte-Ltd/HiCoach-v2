@@ -65,10 +65,12 @@ class Api::V1::Coach::PromoCodesTest < ActionDispatch::IntegrationTest
     preview(amount_off_cents: 10_000)
     assert_includes body["receive_line"], "costs your student S$20."
 
+    preview(percent_off: "12.5")
+    refused 422, "promo_discount", "Pick a whole percentage from 1 to 100, or an amount off from S$1 to S$1,000."
     preview(percent_off: 0)
-    refused 422, "promo_discount", "Pick a percentage from 1 to 100, or an amount off from S$1 to S$1,000."
+    refused 422, "promo_discount", "Pick a whole percentage from 1 to 100, or an amount off from S$1 to S$1,000."
     preview(percent_off: 10, amount_off_cents: 500)
-    refused 422, "promo_discount", "Pick a percentage from 1 to 100, or an amount off from S$1 to S$1,000."
+    refused 422, "promo_discount", "Pick a whole percentage from 1 to 100, or an amount off from S$1 to S$1,000."
     assert_equal 0, PromoCode.count
   end
 

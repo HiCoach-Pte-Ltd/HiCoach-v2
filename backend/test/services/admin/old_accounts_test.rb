@@ -84,6 +84,7 @@ class Admin::OldAccountsTest < ActiveSupport::TestCase
       move(ready)
       travel 13.months
       Retention.clear_old!
+      Identity::CloseAccount.sweep(now: Time.current)
       assert_no_difference "User.count" do
         said = assert_raises(Identity::Access::Refused) { provider == :google ? Identity::SocialLogin.google(claims) : Identity::SocialLogin.apple(claims, name: "Lisa") }
         assert_equal "Your lessons and credit are on your account with the email l...@example.sg now. Sign in with Google there.", said.message
@@ -96,6 +97,16 @@ class Admin::OldAccountsTest < ActiveSupport::TestCase
     move(ready)
     @lisa.reload.update_columns(closed_at: Time.current)
     assert_equal Identity::Access::CLOSED, Identity::Access.sentence(@new.reload)
+  end
+
+  test "once that account is closed by its person, the old sign-in is forgotten and may start again, as after any closing" do
+    @lisa.update_columns(google_uid: "g-old")
+    move(ready)
+    @lisa.reload.update_columns(closed_at: Time.current)
+    Identity::CloseAccount.sweep(now: Time.current)
+    assert_nil @new.reload.google_uid
+    fresh = Identity::SocialLogin.google({ uid: "g-old", email: @new.email, name: "Lisa", hd: "example.sg" }, adult: true)
+    assert_not_includes [ @lisa, @new ], fresh
   end
 
   test "the code's email shows the new address in part, so somebody it isn't for can tell" do

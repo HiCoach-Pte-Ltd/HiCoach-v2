@@ -34,9 +34,12 @@ module Coach
     end
 
     # invalid_scope (not a series change, a one-off lesson, or a series that has ended); invalid_date (until_on missing for
-    # until, or not one of the until choices).
+    # until, or not one of the until choices). not_reschedulable first for a cancelled lesson: a page left open while
+    # the weekly lesson was stopped reads that, not that this isn't a way to move it.
     def self.refuse_unless_series_change!(lesson, scope, until_on)
-      refuse("invalid_scope") unless SCOPES.include?(scope) && lesson.recurring_series&.status == "active"
+      refuse("invalid_scope") unless SCOPES.include?(scope)
+      raise ::Requests::Refused.new("not_reschedulable", Copy.lesson_refusal("not_reschedulable", lesson)) if lesson.status == "cancelled"
+      refuse("invalid_scope") unless lesson.recurring_series&.status == "active"
       refuse("invalid_date") if scope == "until" && !until_choices(lesson).include?(until_on)
     end
 

@@ -85,6 +85,20 @@ class GoogleCalendarStudentCalendarTest < ActiveSupport::TestCase
     end
   end
 
+  test "a lesson still waiting for an answer isn't in it; once Daniel accepts it, it is" do
+    google do
+      request = create_request(learner: :chloe, payer: lisa, starts_at: t("2026-12-17 10:00"), ends_at: t("2026-12-17 11:00"))
+      sent = create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-17 14:00"), ends_at: t("2026-12-17 15:00"),
+                              status: "waiting_for_student")
+      write
+      assert_equal [ true, false, false ], [ lessons(:chloe_today), request, sent ].map { shown?(_1) }
+
+      Requests::AcceptBooking.new(coach_profiles(:daniel), request, now: now).call
+      write
+      assert_equal [ true, false ], [ request, sent ].map { shown?(_1) }
+    end
+  end
+
   test "an event the student deletes stays deleted, even when the lesson moves, and nobody is told" do
     google do |fake|
       lesson = chloe_wednesday

@@ -70,6 +70,9 @@
         })();
       </script>
     <% end %>
+    <% if (closed = Paused.banner(current_user)) && !content_for?(:says_closed) %>
+      <p class="web-notice web-closed" role="status"><%= closed %></p>
+    <% end %>
     <main id="main" class="web-main<%= " #{yield(:main_class)}" if content_for?(:main_class) %>">
       <%= yield %>
     </main>

@@ -1,4 +1,8 @@
+import 'dart:async' show Completer;
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/features/schedule/schedule_controller.dart'
+    show lessonListProvider;
 import 'package:material_ui/material_ui.dart' show TextButton;
 
 import 'schedule_support.dart';
@@ -95,6 +99,39 @@ void main() {
     expect(find.text('Show more lessons'), findsNothing);
   });
 
+  testPhone('classes are listed among the lessons by time and open', (t) async {
+    final app = scheduleApp(
+      lessonPages: {
+        'cancelled:1': {
+          ..._page([
+            _card('x', 9, 10, 'declined'),
+            _card('y', 8, 10, 'declined'),
+          ], null),
+          'group_classes': [
+            classCard(
+              start: '2026-12-08T18:00:00+08:00',
+              end: '2026-12-08T19:00:00+08:00',
+              ended: 'cancelled',
+            ),
+          ],
+        },
+      },
+    );
+    await openSchedule(t, app);
+    await t.tap(find.text('Cancelled'));
+    await t.pumpAndSettle();
+    double top(String text) => t.getTopLeft(find.text(text)).dy;
+    expect(top('Learner x'), lessThan(top("Beginners' clinic")));
+    expect(top("Beginners' clinic"), lessThan(top('Learner y')));
+    expect(find.text('Group class · 2 of 4 joined'), findsOneWidget);
+    // The filter and the class's chip.
+    expect(find.text('Cancelled'), findsNWidgets(2));
+
+    await t.tap(find.text("Beginners' clinic"));
+    await t.pumpAndSettle();
+    expect(app.requestsTo('GET', '/api/v1/coach/group_classes/c1'), isNotEmpty);
+  });
+
   testPhone('an empty list says so', (t) async {
     final app = scheduleApp(lessonPages: {'completed:1': _page([], null)});
     await openSchedule(t, app);
@@ -134,6 +171,61 @@ void main() {
     expect(find.text('Learner a'), findsOneWidget);
     expect(find.text("Couldn't load more lessons."), findsOneWidget);
     expect(find.text('Try again'), findsOneWidget);
+  });
+
+  testPhone('a next page that comes late is not put under older lessons', (
+    t,
+  ) async {
+    final pages = {
+      'completed:1': _page([_card('a', 10, 10, 'completed')], 2),
+      'completed:2': _page([_card('b', 9, 10, 'completed')], null),
+    };
+    final app = scheduleApp(lessonPages: pages);
+    await openSchedule(t, app);
+    await t.tap(find.text('Completed'));
+    await t.pumpAndSettle();
+    final slow = Completer<void>();
+    app.adapter.hold = slow.future;
+    await t.tap(find.text('Show more lessons'));
+    await t.pump();
+    // The list is read again meanwhile, and is not what it was.
+    app.adapter.hold = null;
+    pages['completed:1'] = _page([_card('new', 11, 10, 'completed')], 2);
+    app.container.invalidate(lessonListProvider);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 100));
+    expect(find.text('Learner new'), findsOneWidget);
+    slow.complete();
+    await t.pumpAndSettle();
+    expect(find.text('Learner new'), findsOneWidget);
+    expect(find.text('Learner a'), findsNothing);
+    // And the next page can be asked for again.
+    await t.tap(find.text('Show more lessons'));
+    await t.pumpAndSettle();
+    expect(find.text('Learner b'), findsOneWidget);
+  });
+
+  testPhone('read again, the list keeps as many lessons as were shown', (
+    t,
+  ) async {
+    final app = scheduleApp(
+      lessonPages: {
+        'completed:1': _page([_card('a', 10, 10, 'completed')], 2),
+        'completed:2': _page([_card('b', 9, 10, 'completed')], 3),
+        'completed:3': _page([_card('c', 8, 10, 'completed')], null),
+      },
+    );
+    await openSchedule(t, app);
+    await t.tap(find.text('Completed'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Show more lessons'));
+    await t.pumpAndSettle();
+    app.container.invalidate(lessonListProvider);
+    await t.pumpAndSettle();
+    expect(find.text('Learner a'), findsOneWidget);
+    expect(find.text('Learner b'), findsOneWidget);
+    expect(find.text('Learner c'), findsNothing);
+    expect(find.text('Show more lessons'), findsOneWidget);
   });
 
   testPhone('going back to Upcoming does not ask for the lessons list', (

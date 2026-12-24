@@ -80,7 +80,7 @@ module Web
       conversation = find_conversation
       return head(:not_found) unless conversation
 
-      render json: { ticket: ::Chat::Live.ticket_for(current_user), id: conversation.id }
+      render json: { ticket: ::Chat::Live.ticket_for(current_user, browser: session), id: conversation.id }
     end
 
     private

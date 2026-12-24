@@ -41,13 +41,13 @@ class LessonCalendarFileTest < ActiveSupport::TestCase
     assert LessonCalendarFile.offered?(marcus, now: now)
   end
 
-  test "the link names nothing, works for a day, and a changed one finds nothing" do
+  test "the link names nothing, works for an hour, and a changed one finds nothing" do
     url = travel_to(now) { LessonCalendarFile.url(marcus) }
     assert url.start_with?("#{WebAddress.url('calendar/lesson')}?t=")
     assert_not_includes url, marcus.id
     token = Rack::Utils.parse_query(URI(url).query)["t"]
-    travel_to(now + 23.hours) { assert_equal marcus, LessonCalendarFile.find("lesson", token) }
-    travel_to(now + 25.hours) { assert_nil LessonCalendarFile.find("lesson", token) }
+    travel_to(now + 59.minutes) { assert_equal marcus, LessonCalendarFile.find("lesson", token) }
+    travel_to(now + 61.minutes) { assert_nil LessonCalendarFile.find("lesson", token) }
     assert_nil LessonCalendarFile.find("lesson", "#{token}x")
     assert_nil LessonCalendarFile.find("lesson", nil)
   end

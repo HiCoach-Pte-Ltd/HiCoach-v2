@@ -754,8 +754,20 @@ class LinkPlace {
   final int detailMax;
 }
 
-/// A button about one learner's report that the coach of a class didn't show up.
+/// A button about one learner's report in a class: weather, or that the coach
+/// didn't show up.
 typedef ClassNoShowAction = ({String learnerId, String label, String apiPath});
+
+/// What was written about one of the family's places in a class, as on a
+/// lesson, and the button under it: "Send your side", or "Add photos or PDFs".
+typedef ClassDisagreement = ({
+  DisagreementInfo said,
+  ClassDisagreeAction? report,
+  ClassDisagreeAction? addFiles,
+});
+
+/// "Report" about the place [placeId], or what follows it: its own screen.
+typedef ClassDisagreeAction = ({String placeId, String label, String apiPath});
 
 /// A group class the family is in (`GET /api/v1/student/group_classes/:id`),
 /// as hicoach.app's class page has it: open, joined, waiting, full, started,
@@ -794,8 +806,35 @@ class GroupClassPage {
           webUrl: jsonString(a, 'web_url'),
         ),
       ),
+      reportWeather = switch (j.containsKey('report_weather')
+          ? jsonOptMap(j, 'report_weather')
+          : null) {
+        final a? => _noShowAction(a),
+        null => null,
+      },
       reportNoShow = _noShowActions(j, 'report_no_show'),
       takeBackNoShow = _noShowActions(j, 'take_back_no_show'),
+      reportDisagreement = _sentSince(
+        j,
+        'report_disagreement',
+        _disagreeAction,
+      ),
+      disagreements = _sentSince(
+        j,
+        'disagreements',
+        (d) => (
+          said: DisagreementInfo.fromJson(d),
+          report: switch (jsonOptMap(d, 'report')) {
+            final a? => _disagreeAction(a),
+            null => null,
+          },
+          // A lesson's box has the form here; a class's has its button.
+          addFiles: switch (jsonOptMap(d, 'add_files_button')) {
+            final a? => _disagreeAction(a),
+            null => null,
+          },
+        ),
+      ),
       description = jsonOptString(j, 'description'),
       rows = jsonList(j, 'rows', LessonFact.fromJson),
       notes = jsonList(
@@ -831,20 +870,28 @@ class GroupClassPage {
       coachSlug = jsonString(jsonMap(j, 'coach'), 'slug');
 
   /// None from a server of before 23 Dec 2026, which doesn't send them.
+  static List<T> _sentSince<T>(
+    Map<String, dynamic> j,
+    String key,
+    T Function(Map<String, dynamic>) read,
+  ) => j.containsKey(key) ? jsonList(j, key, read) : const [];
+
   static List<ClassNoShowAction> _noShowActions(
     Map<String, dynamic> j,
     String key,
-  ) => !j.containsKey(key)
-      ? const []
-      : jsonList(
-          j,
-          key,
-          (a) => (
-            learnerId: jsonString(a, 'learner_id'),
-            label: jsonString(a, 'label'),
-            apiPath: jsonString(a, 'api_path'),
-          ),
-        );
+  ) => _sentSince(j, key, _noShowAction);
+
+  static ClassNoShowAction _noShowAction(Map<String, dynamic> a) => (
+    learnerId: jsonString(a, 'learner_id'),
+    label: jsonString(a, 'label'),
+    apiPath: jsonString(a, 'api_path'),
+  );
+
+  static ClassDisagreeAction _disagreeAction(Map<String, dynamic> a) => (
+    placeId: jsonString(a, 'place_id'),
+    label: jsonString(a, 'label'),
+    apiPath: jsonString(a, 'api_path'),
+  );
 
   final String id;
 
@@ -863,12 +910,23 @@ class GroupClassPage {
   /// A place whose payment the bank wants approved, on hicoach.app.
   final List<({String line, String button, String webUrl})> approvals;
 
+  /// "Report weather", while it can be reported for the class; it opens its own
+  /// screen.
+  final ClassNoShowAction? reportWeather;
+
   /// "My coach didn't show up", once for each of the family's places it can be
   /// reported for now; each opens its own screen.
   final List<ClassNoShowAction> reportNoShow;
 
   /// "Daniel is here now": takes that learner's report back.
   final List<ClassNoShowAction> takeBackNoShow;
+
+  /// "Report", once for each of the family's places it can be used for now
+  /// with nothing written yet.
+  final List<ClassDisagreeAction> reportDisagreement;
+
+  /// What was written about the family's places, each with its button.
+  final List<ClassDisagreement> disagreements;
   final String? description;
   final List<LessonFact> rows;
   final List<({String label, List<String> lines})> notes;

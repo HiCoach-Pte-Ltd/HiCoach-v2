@@ -10,48 +10,18 @@ import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
-import '../../core/auth/session_controller.dart';
+import '../../core/models/line_names.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/not_loaded.dart';
-import '../../core/widgets/typed_text.dart';
+import '../../core/widgets/page_foot.dart';
 import '../lesson/series_scope_sheet.dart' show showLessonSheet;
 import 'chat_controller.dart';
 import 'chat_models.dart';
 import 'chat_parts.dart';
-
-/// What was typed in each chat and not sent, by the chat's id, for when the
-/// coach comes back to it. Gone once the app closes or somebody else signs in;
-/// a browser asks before a refresh takes it.
-class _HalfTyped {
-  final _words = <String, String>{};
-  bool _over = false;
-
-  String? operator [](String chat) => _words[chat];
-
-  void operator []=(String chat, String words) {
-    // An open chat closes after the sign-out that ended these.
-    if (_over) return;
-    words.trim().isEmpty ? _words.remove(chat) : _words[chat] = words;
-    TypedText.askBeforeRefresh(this, unsaved: _words.isNotEmpty);
-  }
-
-  void end() {
-    _over = true;
-    TypedText.askBeforeRefresh(this, unsaved: false);
-  }
-}
-
-final _halfTypedProvider = Provider((ref) {
-  ref.watch(
-    sessionControllerProvider.select((s) => s is SignedIn ? s.user.id : null),
-  );
-  final halfTyped = _HalfTyped();
-  ref.onDispose(halfTyped.end);
-  return halfTyped;
-});
+import 'half_typed.dart';
 
 /// What the "+" beside the box offers.
 enum _Add { lesson, bookingPage, whatsapp }
@@ -79,7 +49,7 @@ class ChatScreen extends ConsumerStatefulWidget {
 }
 
 class _ChatScreenState extends ConsumerState<ChatScreen> {
-  late final _HalfTyped _halfTyped;
+  late final HalfTyped _halfTyped;
   late final _text = TextEditingController(
     text: widget.draft ?? _halfTyped[widget.id],
   );
@@ -95,7 +65,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   @override
   void initState() {
     super.initState();
-    _halfTyped = ref.read(_halfTypedProvider);
+    _halfTyped = ref.read(halfTypedProvider);
     _text.addListener(_keep);
   }
 
@@ -263,9 +233,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final signedOut =
         state.error is ApiError && (state.error! as ApiError).status == 401;
 
-    final Widget body;
+    final Widget Function(Widget? end) body;
     if (thread != null) {
-      body = ChatMessageList(
+      body = (end) => ChatMessageList(
+        end: end,
         other: thread.firstName,
         messages: thread.messages,
         hasEarlier: thread.earlier != null,
@@ -287,7 +258,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         ),
       );
     } else if (state.hasError && !signedOut) {
-      body = Center(
+      body = (_) => Center(
         child: Padding(
           padding: const EdgeInsets.all(HiCoachShape.margin),
           child: HcNotLoaded(
@@ -300,7 +271,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         ),
       );
     } else {
-      body = Center(child: CircularProgressIndicator(color: c.emerald700));
+      body = (_) =>
+          Center(child: CircularProgressIndicator(color: c.emerald700));
     }
 
     return Scaffold(
@@ -308,43 +280,52 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       body: SafeArea(
         // The header reaches under the clock itself.
         top: false,
-        child: Column(
-          children: [
-            ChatHeader(
-              name: thread?.name,
-              photoUrl: null,
-              line: thread?.line,
-              onBack: _back,
-              onMenu: thread == null ? null : () => _menu(thread),
-            ),
-            Expanded(child: body),
-            if (thread != null && thread.blocked != null)
-              ChatBlockedNotice(
-                line:
-                    thread.blockedLine ??
-                    (thread.blocked == ChatBlock.byYou
-                        ? 'You blocked ${thread.firstName}. Neither of you '
-                              'can send messages here.'
-                        : "You can't send messages in this chat."),
-                canUnblock: thread.blocked == ChatBlock.byYou,
-                error: _error,
-                onUnblock: () => _try(
-                  () => ref
-                      .read(chatThreadProvider(widget.id).notifier)
-                      .setBlocked(false),
-                ),
-              )
-            else if (thread != null)
-              ChatComposer(
-                side: ChatSide.coach,
-                controller: _text,
-                sending: _sending,
-                error: _error,
-                onSend: _send,
-                onChanged: () => setState(() {}),
-                onAdd: () => _add(thread),
+        child: LayoutBuilder(
+          builder: (context, room) => Column(
+            children: [
+              ChatHeader(
+                short: ChatHeader.shortOf(context, room),
+                name: thread?.name,
+                photoUrl: null,
+                line: thread?.line,
+                onBack: _back,
+                onMenu: thread == null ? null : () => _menu(thread),
               ),
-          ],
+              Expanded(
+                child: HcPageFoot(
+                  page: body,
+                  kept: thread == null || thread.blocked != null
+                      ? null
+                      : (_) => ChatComposer(
+                          side: ChatSide.coach,
+                          controller: _text,
+                          sending: _sending,
+                          error: _error,
+                          onSend: _send,
+                          onChanged: () => setState(() {}),
+                          onAdd: () => _add(thread),
+                        ),
+                  foot: thread == null || thread.blocked == null
+                      ? null
+                      : ChatBlockedNotice(
+                          line:
+                              thread.blockedLine ??
+                              (thread.blocked == ChatBlock.byYou
+                                  ? 'You blocked ${thread.firstName}. Neither of '
+                                        'you can send messages here.'
+                                  : "You can't send messages in this chat."),
+                          canUnblock: thread.blocked == ChatBlock.byYou,
+                          error: _error,
+                          onUnblock: () => _try(
+                            () => ref
+                                .read(chatThreadProvider(widget.id).notifier)
+                                .setBlocked(false),
+                          ),
+                        ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -372,7 +353,7 @@ class _AddSheet extends StatelessWidget {
               key: const ValueKey('add-lesson'),
               icon: Symbols.calendar_today_rounded,
               title: 'A lesson',
-              sub: '$first confirms it from the chat',
+              sub: '${sentenceCase(first)} confirms it from the chat',
               onTap: () => Navigator.of(context).pop(_Add.lesson),
             ),
             HcListRow(
@@ -388,7 +369,7 @@ class _AddSheet extends StatelessWidget {
               title: 'A photo or video on WhatsApp',
               sub: whatsapp
                   ? "Opens $first's WhatsApp chat: chat here is for messages"
-                  : "$first hasn't added a WhatsApp number yet",
+                  : "${sentenceCase(first)} hasn't added a WhatsApp number yet",
               onTap: whatsapp
                   ? () => Navigator.of(context).pop(_Add.whatsapp)
                   : null,
