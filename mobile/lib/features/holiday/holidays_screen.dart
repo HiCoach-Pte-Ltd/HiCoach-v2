@@ -174,7 +174,10 @@ class _HolidayCard extends ConsumerWidget {
                     context.push(Routes.holidayChangeDates(h.id));
                   },
                   icon: const Icon(Symbols.edit_calendar_rounded, size: 20),
-                  label: const Text('Change dates'),
+                  label: Text(
+                    'Change dates',
+                    semanticsLabel: 'Change dates, ${h.dates}',
+                  ),
                 ),
                 TextButton.icon(
                   key: ValueKey('holiday-remove-${h.id}'),
@@ -186,7 +189,10 @@ class _HolidayCard extends ConsumerWidget {
                   },
                   style: TextButton.styleFrom(foregroundColor: c.danger),
                   icon: const Icon(Symbols.delete_rounded, size: 20),
-                  label: const Text('Remove'),
+                  label: Text(
+                    'Remove',
+                    semanticsLabel: 'Remove holiday, ${h.dates}',
+                  ),
                 ),
               ],
             ),

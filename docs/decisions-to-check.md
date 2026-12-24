@@ -21,6 +21,18 @@ for him.
 
 ## Start here: what needs your answer
 
+**Answered on 24 Dec 2026: "all as recommended", and yes to P26.** Joshua's words are under "Already answered by Joshua". They settle the
+152 questions that had a recommendation when he was sent the list (`main` at `3e6d1bc`, the morning of 24 Dec, Singapore time). Each "Waits for
+Joshua" pull request for one of them goes in once it is finished, read once more and green. Until this section is rewritten, the counts below
+are the ones from before his answer.
+
+**What still needs him:**
+
+- The twelve that need something of his own: Q33, Q3, M146, Live 4, Live 5, P38, Q20, Q15, Q45, P53, P54 and P41.
+- Q58 and S107, which each need their own yes because they change words about privacy.
+- The five questions that were added to this list minutes after it was sent to him, so he may not have seen them: M232, "keep #1245?", Q71,
+  Q72 and Q73. And every question added after those, such as Q75 and Q76, both about the night of the move.
+
 **The easiest way to answer: tap.** The same questions, each with its answers and an example, are on the page "HiCoach decisions explained", among
 your artifacts in Claude. Tap an answer to each, press "Copy my answers" and paste that into the chat. Only you can open it.
 
@@ -251,6 +263,8 @@ charged in full."
 | Q36 | The plan has a test payout on the night, but no coach has earned anything in the new app by then: do it in the days before, with one real lesson? | Yes, or leave it out |
 | Q29 | A switch that closes HiCoach to new bookings and payments for a short while, for the night and for emergencies? | Yes |
 | Q30 | On the night, is 4 am the latest time to decide whether to go back to the old app? | Yes |
+| Q75 | Claude's login at Amazon, which copies the old app's data, ends on 15 Jan 2027, before the night can be: may it work until two weeks after the night? | Yes, set once the night has a date |
+| Q76 | The old app must say "Update required" once the new one is out: will you ask whoever runs the old app for its setting, and to switch it on that night? | Yes, send them the message under Q76 |
 
 ### Group 4. People's details and signing in
 
@@ -347,6 +361,7 @@ anything, look here and in `docs/requirements.md` first. A newer answer replaces
 | M110, "No Credits" on a late cancellation in the old app | 23 Dec | "yes she would have 9 after the late cancel", for a student who had 10 hours | The student lost that hour. As built |
 | What a lesson says when credit was used or given back | 23 Dec | "it shouldnt say no credits. It should say 1 credit used and the balance left after this transaction. And if a credit was refunded then it should say 1 credit refunded and the balance after" | "1 credit used, 9 left" and "1 credit refunded, 10 left". It replaces his 6 Dec choice of hours and minutes for these lines. Built |
 | Q5, a small class in a coach's expected earnings | 8 Dec | "Approved I want it", to "say if you want it counted" | Count it once the class can't be cancelled any more. Built (#900) |
+| "All as recommended": every question under "Start here" that had a recommendation on 24 Dec, and P26 | 24 Dec | "Yes to p26 and start the test build. All as recommended." | The recommended answer stands for each of the 152 questions that "all as recommended" settled when he was sent the list (`main` at `3e6d1bc`). P26: the sentence about the camera goes in (#1048), and the test build is started. Not answered by this: Q33, Q3, M146, Live 4, Live 5, P38, Q20, Q15, Q45, P53, P54 and P41, which need something of his own; Q58 and S107, which need their own yes; and M232, "keep #1245?", Q71, Q72 and Q73, which were added just after |
 
 **Claude's suggestions that he took**
 
@@ -1947,6 +1962,34 @@ M149, M150 and M156 are finished, and go in with the finished changes that wait 
   - Anyone signed in, as built: nothing changes. The coach can block or report anybody who bothers them.
   - Only after opening the page: HiCoach has to remember who opened which coach's page. Somebody whom a friend sent straight to the chat is told to open the coach's page first.
   Recommended: as built. The other way keeps one more thing about people, and helps little.
+- **Q75. The Amazon login that ends before the night.** Claude copies the old app's data with a login that you made, and you agreed that it ends by itself on 15 Jan 2027, 8:00 am.
+  The saved cards need about 5 weeks, so the night comes later. Its last copy is made with this login.
+  - Yes: once the night has a date, you change the end to two weeks after it. Example: the night is Wed 3 Feb, so the new end is 17 Feb. Between copies its key stays switched
+    off, as now. What it may do doesn't change: it copies, and can't change or delete the old app's own database. The clicks are in `docs/deploy/joshua-steps.md`, H, "The key has an end date".
+  - No: you, or whoever runs the old app, make the last copy by hand that night (`docs/migration/rehearsal-aws-steps.md`, part 2). Nobody has tried that way at Amazon, so
+    try it once before.
+  - If you do nothing: from that morning Amazon refuses every copy. The old app goes on as it is and nothing is lost, but no rehearsal gets a new copy, and the night stops
+    at its second step with the old app already closed. It would have to be opened again.
+  Recommended: yes, set only once the night has a date.
+- **Q76. "Update required" in the old app.** The plan for the night ends with it: everybody who still has the old app is sent to the store. The switch belongs to the old app, so
+  Claude doesn't look it up. Whoever runs the old app knows where it is and what it is called, and switches it on that night, after both stores show the new app.
+  - Yes: you send the message below now, and pass on the answer. It names no secret.
+  - No, or it is never switched on: the old app's server is off after the night, so nobody can book, pay or chat in it. It doesn't tell them to update. What stands on their
+    screen instead isn't written down anywhere we have. Phones that update apps by themselves get the new one anyway. The others have only your announcement.
+  Recommended: yes.
+
+  The message, ready to send:
+
+  > Hi, we're moving HiCoach to the new app. On the night, once the new version is in both stores, everybody who still has the old app should see its "Update required" screen.
+  > As far as I know, the old app reads for that a lowest allowed version from Firebase Remote Config. Please don't change anything yet. Could you tell me:
+  >
+  > 1. Where is the setting, and what is it called? Is there one for iPhone and another for Android?
+  > 2. What does it say today?
+  > 3. The new version is 2.0.0 in both stores. What do we have to type so that every older version is asked to update?
+  > 4. How long does it take until a phone shows the screen? Does the app have to be opened again?
+  > 5. Does the button on that screen open HiCoach's page in the App Store and on Google Play?
+  > 6. Does the screen still show when the old server is switched off?
+  > 7. Can you switch it on that night, when I tell you that both stores show the new version? I'll send you the date. If something is wrong, how do we switch it off again?
 - **Q68. Money news in the app.** Today a coach isn't told that a lesson is unpaid or was paid later, that your staff hold back a payout, that a withdrawal is
   smaller because of a bank dispute, or that a refund failed. A student isn't told that a second try for a refund worked. Students aren't told that packages
   stop renewing because their coach is switched off.

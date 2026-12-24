@@ -95,6 +95,20 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
     assert_not_includes text, "nothing charged to a card"
   end
 
+  test "money taken before a lesson the coach didn't come to is said to have come back as credit, not that nothing was charged" do
+    sign_in_staff
+    disagreement
+    lesson.update_columns(status: "cancelled")
+    Cancellation.create!(lesson: lesson, reason: "coach_no_show", inside_window: false, cancelled_at: t("2026-12-12 23:59"), cancelled_by: lesson.payer)
+    CardPayment.create!(lesson: lesson, payer: lesson.payer, payment_card: give_card(lesson.payer), status: "held", amount_cents: 8000, charged_cents: 8000,
+                        taken_early_at: t("2026-12-10 09:00"), intent_id: "int_early")
+    Payments::TakenEarly.to_credit(CardPayment.find_by!(intent_id: "int_early"), now: t("2026-12-12 23:59"))
+    text = page
+    payer = lesson.payer.name
+    assert_includes text, "the S$80 already taken from #{payer}'s card came back as 1 h of credit"
+    [ "nothing charged to a card", "Nothing was charged" ].each { assert_not_includes text, _1 }
+  end
+
   test "a lesson cancelled because the coach didn't show up doesn't say its credit was used: it went back" do
     sign_in_staff
     lesson.update_columns(reserved_credit_minutes: 60)

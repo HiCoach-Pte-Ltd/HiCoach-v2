@@ -1,5 +1,5 @@
-<% content_for :title, "Unpaid lessons" %>
-<h1 class="admin-title">Unpaid lessons</h1>
+<% content_for :title, "Unpaid" %>
+<h1 class="admin-title">Unpaid</h1>
 <% if @to_give_back.any? %>
   <h2 class="admin-subtitle" id="give-back">To give back by hand</h2>
   <p class="admin-hint">The old app took the money for these lessons, and the coach didn't show up. The student is told that HiCoach
@@ -97,7 +97,8 @@
           <td><%= person_link occasion.coach_profile.user %></td>
           <td><%= Copy.money(left.amount_cents) %></td>
           <td><%= Copy.money(payment.charged_cents || left.amount_cents) %></td>
-          <td class="admin-text"><%= left.why.upcase_first %></td>
+          <td class="admin-text"><%= left.why.upcase_first %>
+            <% if payment.card_disputes.any? %><br><%= link_to "Disputed with their bank", admin_disputes_path %>: look there before you give anything back<% end %></td>
           <td><%= payment.intent_id %></td>
           <td><%= sg_time(left.created_at) %></td>
           <td class="admin-actions">
