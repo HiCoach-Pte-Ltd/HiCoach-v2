@@ -13,7 +13,7 @@ module Disagreements
   # - In a lesson paid with both, the card's part goes back first.
   # - Credit given back for the lesson before (by the coach, or the rules for weather) is taken back:
   #   the minutes picked are the total. What the student has already used or booked with comes off
-  #   what goes back instead.
+  #   what goes back instead. With all of the lesson used that way, the distance charge can still go back (M231).
   # - A lesson still unpaid isn't owed any more; only all of it can be let go.
   class GiveBack
     # card_cents: back to the card. owed_cents: not owed any more. credit_minutes: new credit.
@@ -34,8 +34,8 @@ module Disagreements
     # hicoach_pays: after the time to disagree (LateGiveBack). Only what the card paid goes back then, and nothing comes
     # off the coach. Credit given back would have the coach teach an hour for nothing.
     # by_hand_cents: what already went back at Airwallex without HiCoach (Payments::RefundedByHand). As with credit given
-    # back before, the minutes picked are the total, so it comes off what is sent. Whether the coach bears it isn't
-    # decided (M177), so nothing comes off the wallet for it.
+    # back before, the minutes picked are the total, so it comes off what is sent. Whether the coach bears it is for
+    # staff to say (Decide), so it isn't in coach_cents.
     # still_to_charge: whether a card is about to pay for the lesson (still_to_charge?), when a list has asked for all of its lessons at once.
     def initialize(lesson, now:, hicoach_pays: false, still_to_charge: nil, by_hand_cents: 0)
       @by_hand_cents = by_hand_cents
@@ -69,9 +69,15 @@ module Disagreements
       end
     end
 
-    # Each length that can go back, all of the lesson first: [ minutes, "1 h (all of it): S$80 to Lisa's card" ].
+    # Each length that can go back, all of the lesson first: [ minutes, "1 h (all of it): S$80 to Lisa's card" ], or "the
+    # distance charge: S$10 to Lisa's card" once only that is left.
     def choices
-      problem ? [] : steps.reverse.map { [ _1, "#{Copy.duration(_1)}#{' (all of it)' if _1 == all_minutes}: #{say(amounts(_1))}" ] }
+      return [] if problem
+
+      steps.reverse.map do |minutes|
+        what = distance_only?(minutes) ? "the distance charge" : "#{Copy.duration(minutes)}#{' (all of it)' if minutes == all_minutes}"
+        [ minutes, "#{what}: #{say(amounts(minutes))}" ]
+      end
     end
 
     # What already went back at Airwallex, for staff; nil with nothing.
@@ -136,8 +142,18 @@ module Disagreements
       let_go_of_what_is_owed(by, minutes, back) if back.owed_cents.positive?
       # Each part its own row: the income statement reads what a row was for.
       own = back.coach_cents - back.bought_cents
-      take_off_wallet(own) if own.positive?
-      back.bought.each { |purchase, cents| take_off_wallet(cents, purchase) }
+      self.class.take_off_wallet(@lesson, own, now: @now) if own.positive?
+      back.bought.each { |purchase, cents| self.class.take_off_wallet(@lesson, cents, purchase: purchase, now: @now) }
+    end
+
+    # What goes back to the student comes off the coach's wallet. Call it inside CoachLock.
+    # purchase: the package it was the money of. "Paid upfront", the coach has that money already, so it counts at once and
+    # makes a withdrawal not yet sent smaller, as in Packages::PayBack. All else counts when the lesson's own pay does.
+    def self.take_off_wallet(lesson, cents, now:, purchase: nil)
+      coach = lesson.coach_profile
+      CoachEarning.create!(coach_profile: coach, lesson: (lesson unless purchase&.upfront?), package_purchase: purchase, source: "refund",
+                           amount_cents: -cents, earned_at: now)
+      Payments::Chargeback.recover(coach, now)
     end
 
     # What a package's credit comes back as in money, were all of the lesson given back. The page sends it along, so that
@@ -205,7 +221,7 @@ module Disagreements
       back = [ minutes - already_used, 0 ].max
       from_card = [ back, by_card ].min
       credit = [ back - from_card, @payment.credit_minutes ].min
-      return Amounts.new(card_cents: 0, owed_cents: 0, credit_minutes: 0, coach_cents: 0) if back.zero? || (owing && already_used.positive?)
+      return Amounts.new(card_cents: 0, owed_cents: 0, credit_minutes: 0, coach_cents: 0) if (back.zero? && !distance_only?(minutes)) || (owing && already_used.positive?)
       if owing
         covered = owing.covered? ? owing.fee.coach_receives_cents(owing.amount_cents) : 0
         return as_money(Amounts.new(card_cents: 0, owed_cents: owing.amount_cents, credit_minutes: credit, coach_cents: covered))
@@ -248,6 +264,9 @@ module Disagreements
       end
     end
 
+    # The student has had all of the lesson back as credit and used it, so only the distance charge is left.
+    def distance_only?(minutes) = minutes == length && already_used >= length
+
     # The price of those minutes, never more than was charged. With the whole lesson, also what was
     # charged on top of its price: the distance charge. Never what nobody earned of it, which staff settle (LeftOverPayment).
     def card_cents(minutes, whole:)
@@ -255,7 +274,9 @@ module Disagreements
       off = @payment.promo_off_cents
       price = ->(part) { Lesson.price_cents_for(@lesson.rate_cents, part) - (by_card.positive? ? off * part / by_card : 0) }
       cents = price[minutes]
-      cents += charged.earned_from_cents - price[by_card] if whole
+      on_top = charged.earned_from_cents - price[by_card]
+      on_top = [ on_top, @payment.surcharge_cents ].min if distance_only?(length)
+      cents += on_top if whole
       cents.clamp(0, charged.earned_from_cents)
     end
 
@@ -282,15 +303,6 @@ module Disagreements
 
         unpaid.update!(paid_at: @now, paid_to: UnpaidCharge::NOBODY, marked_paid_by: by)
       end
-    end
-
-    # purchase: the package it was the money of. "Paid upfront", the coach has that money already, so it counts at once and
-    # makes a withdrawal not yet sent smaller, as in Packages::PayBack. All else counts when the lesson's own pay does.
-    def take_off_wallet(cents, purchase = nil)
-      coach = @lesson.coach_profile
-      CoachEarning.create!(coach_profile: coach, lesson: (@lesson unless purchase&.upfront?), package_purchase: purchase, source: "refund",
-                           amount_cents: -cents, earned_at: @now)
-      Payments::Chargeback.recover(coach, @now)
     end
   end
 end

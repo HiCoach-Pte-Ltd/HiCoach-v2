@@ -59,6 +59,12 @@ class SimBank < Payments::Fake
   # The bank lets a hold lapse by itself.
   def lapse(id) = @lock.synchronize { intent_becomes(id, "CANCELLED"); @book[id].let_go = true; say("payment_intent.cancelled", id) }
 
+  # The bank or its owner ended the permission to charge the card.
+  def stop_card(id)
+    @consents[id] = @consents.fetch(id).with(status: "DISABLED")
+    say("payment_consent.disabled", id)
+  end
+
   def send_payout(recipient_id:, amount_cents:, **o)
     before = @payouts.size
     super
@@ -117,6 +123,17 @@ class SimBank < Payments::Fake
     check!
     (@lines || []).select { _1.last >= from }.map { |id, type, cents, fee, at| Payments::Transaction.new(source_id: id, type: type, amount_cents: cents, fee_cents: fee, currency: "SGD", at: at) }
   end
+
+  # A refund staff make in Airwallex's web app, for an enquiry they accepted. HiCoach isn't told of it.
+  def web_refund(intent, cents)
+    was, @quiet = @quiet, true
+    refund_in_web_app(intent, cents, state: "RECEIVED")
+  ensure
+    @quiet = was
+  end
+  # Those staff haven't recorded in HiCoach.
+  def web_refunds = @refunds.select { |_, r| r[:request_id].nil? && r[:state] != "FAILED" }
+  def unrecorded = web_refunds.except(*CardDispute.pluck(:recorded_refund_ids).flatten)
 
   def say(name, id) = @messages << { name: name, data: { object: { id: id } } }
 

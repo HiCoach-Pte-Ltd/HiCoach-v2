@@ -16,7 +16,8 @@
 # reserves, returns and adds credit. paid_back_minutes of it were unused when its coach was removed
 # and went back to the payer as money (Packages::PayBack): they can't be booked with any more. Unused
 # credit taken while the payer's bank has the package's money counts there too, until the dispute is
-# won or dropped (Packages::Chargeback).
+# won or dropped (Packages::Chargeback), and so does unused credit given back for a lesson whose own payment the bank
+# has (Payments::CreditGivenBack).
 class CreditBatch < ApplicationRecord
   SOURCES = %w[package weather waiver refund decision moved taken_early coach_cancelled].freeze
 

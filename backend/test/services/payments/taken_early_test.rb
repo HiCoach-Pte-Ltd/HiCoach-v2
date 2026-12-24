@@ -68,6 +68,14 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal 0, CardRefund.count
   end
 
+  test "what is left over still pays for the lesson when it gets longer again, until it goes back to the card" do
+    payment = taken
+    left = LeftOverPayment.record(payment, 2000, LeftOverPayment::CHANGED)
+    assert_not Payments::TakenEarly.too_little?(payment.reload, lesson, now: Time.current)
+    left.update!(card_refund: payment.card_refunds.create!(amount_cents: 2000))
+    assert Payments::TakenEarly.too_little?(CardPayment.find(payment.id), lesson, now: Time.current)
+  end
+
   test "the money pays for the lesson: no hold is placed, nothing more is taken, and the coach earns what a hold would have brought" do
     payment = taken
     assert_equal [ "held", 8000, Time.current ], [ payment.status, payment.charged_cents, payment.taken_early_at ]
@@ -174,7 +182,7 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal 0, Payments::RefundedByHand.cents(payment.reload)
   end
 
-  test "HiCoach refunds S$40 for the bank's enquiry while the distance charge couldn't be sent back: all S$40 comes off the coach" do
+  test "HiCoach refunds S$40 for the bank's enquiry while the distance charge couldn't be sent back: S$10 of it is what HiCoach held, and S$30 comes off the coach" do
     lesson(surcharge_cents: 1000, surcharge_km: 12)
     payment = taken
     cancel(at: t("2026-12-17 08:00"))
@@ -191,7 +199,38 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     StaffMember.create!(email: "nina@hicoach.app", user: users(:nina), approves_payouts: true)
     travel 31.minutes
     dispute = Payments::Chargeback.new("dst_1", now: Time.current).record_refund([ made ], by: users(:nina))
-    assert_equal [ 4000, 4000 ], [ dispute.reload.refunded_cents, dispute.taken_cents ]
+    assert_equal [ 4000, 3000 ], [ dispute.reload.refunded_cents, dispute.taken_cents ]
+  end
+
+  # M148, for the distance charge on its way back to the card.
+  { 1000 => 0, 5000 => 4000, 9000 => 8000 }.each do |takes, off|
+    test "the distance charge couldn't be sent back and the bank takes #{takes} cents: #{off} cents come off the coach, and the S$10 is hers again once it is won" do
+      lesson(surcharge_cents: 1000, surcharge_km: 12)
+      payment = taken
+      cancel(at: t("2026-12-17 08:00"))
+      jobs
+      @bank.captured << [ payment.intent_id, 9000 ]
+      bank = ->(status) do
+        travel 1.hour
+        @bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: "CHARGEBACK", status: status, amount_cents: takes)
+        capture_error_reports(Payments::Chargeback::CameBack) { Payments::Chargeback.new("dst_1", now: Time.current).call }.size
+      end
+      bank.("REQUIRES_RESPONSE")
+      CardRefundsJob.perform_now
+      assert_equal [ 0, off ], [ bank.("LOST"), CardDispute.sole.taken_cents ]
+      refund = CardRefund.sole
+      assert_match(/so the S\$10 isn't sent any more/, Payments::Chargeback.why_no_refund(refund))
+      note = Payments::Chargeback.note(CardDispute.sole)
+      assert_includes note, "S$10 comes from what HiCoach still held of this payment, so don't give that back again"
+      assert_no_match(/HiCoach bears|had given back/, note)
+
+      travel 1.hour
+      Payments::SendRefund.by_hand!(refund, note: "The bank gave it back", hicoach_paid_cents: 0, by: users(:lisa), now: Time.current)
+      assert_equal [ 1, 0 ], [ bank.("WON"), CardDispute.sole.taken_cents ]
+      Payments::SendRefund.again!(CardRefund.waiting_for_staff.sole, by: users(:lisa))
+      CardRefundsJob.perform_now
+      assert_equal [ 1000 ], @bank.refunds.values.map { _1[:amount_cents] }
+    end
   end
 
   test "a late cancellation in the coach's app: the trip's part going back is no money of theirs" do
