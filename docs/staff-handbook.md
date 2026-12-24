@@ -229,7 +229,7 @@ they never get to.
 **Who may decide:** an approver.
 
 Before you give money back, look in Airwallex's web app whether somebody already did it there. HiCoach asks Airwallex too,
-but may not see it. If it does, it says how much and offers only the rest: choose again. If what went back is already right, pick the choice
+but may not see it. A refund made by hand in Airwallex isn't in the student's History. If HiCoach sees it, it says how much and offers only the rest: choose again. If what went back is already right, pick the choice
 that says "nothing more to send": both sides then read how much went back. "Airwallex is still sending" means that it can
 still fail: wait until Airwallex shows it as accepted.
 
@@ -263,6 +263,11 @@ If you did give the money back another way (in Airwallex's web app, or by PayNow
 way?" under the refund, writes what they checked at Airwallex, and presses "Mark as settled by hand". It leaves the list,
 and HiCoach never sends it. **Can't be undone.** An answered or unanswered enquiry may never get an end from Airwallex:
 the page then says to ask them first.
+**The student can still get the money twice here.** HiCoach can't see what you gave back by hand. If the enquiry becomes a
+dispute after that and the bank takes the payment, a student who paid S$80 has S$160. So ask Airwallex first whether the enquiry is
+over, and give nothing back before they say so. Did it become a dispute after you gave the money back? **Disputes** then says "S$80 was
+already settled by hand" once the bank has taken the payment, but don't wait for that. Tell Joshua the same day: the bank must be told
+that the money went back.
 
 **If it says "Airwallex may still have made this refund"**, wait until the time it names before you pay the student
 another way: they could get the money twice. If it then says that Airwallex made the refund after all, there is nothing
@@ -337,7 +342,7 @@ follows Airwallex by itself.
 yet: the page says soon whether that money left.
 
 **"This money paid for nothing."** The disputed money is on **Unpaid** as well. Answer the bank by its day all the same. Don't
-give the money back while the dispute is open, or the student can get it twice. Once it is over, the page says what is
+give the money back while the dispute is open, or the student can get it twice: "Settled" isn't accepted until it is over. Once it is over, the page says what is
 left to settle.
 
 **Who may do it:** any staff in the panel. Answering needs a sign-in for Airwallex.

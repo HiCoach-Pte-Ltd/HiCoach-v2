@@ -113,7 +113,7 @@ class GroupClasses::NoShowTest < ActiveSupport::TestCase
     assert_equal [ false, true, true, false ], %w[08:09 08:10 08:59 09:00].map { NoShows::Report.open?(place, now: at(_1)) }
     report
     assert_equal("not_reportable", refusal { report(clock: "08:13") })
-    travel_to(at("08:14")) { NoShows::TakeBack.new(place, now: at("08:14")).call }
+    travel_to(at("08:14")) { NoShows::TakeBack.new(place, by: lisa, now: at("08:14")).call }
     assert_equal [ [ daniel, "Lisa took back the report that you didn't show up for Chloe's place in Beginners' clinic on Wed 16 Dec, 8:00 am. The place stays as booked." ] ],
                  words("no_show_withdrawn")
     report(clock: "08:30")
@@ -180,7 +180,7 @@ class GroupClasses::NoShowTest < ActiveSupport::TestCase
       line = ->(clock) { GroupClasses::Details.call(@class.reload, now: at(clock))[:no_show_reports].sole[:line] }
       report(place(:priya), by: priya)
       assert_includes words("no_show_reported").sole.last, "Priya reported that you didn't show up for Beginners' clinic on Wed 16 Dec, 8:00 am. "
-      travel_to(at("08:14")) { NoShows::TakeBack.new(place(:priya), now: at("08:14")).call }
+      travel_to(at("08:14")) { NoShows::TakeBack.new(place(:priya), by: priya, now: at("08:14")).call }
       assert_equal "Priya took back the report that you didn't show up for Beginners' clinic on Wed 16 Dec, 8:00 am. The place stays as booked.",
                    words("no_show_withdrawn").sole.last
       report(place(:priya), by: priya, clock: "08:15")
