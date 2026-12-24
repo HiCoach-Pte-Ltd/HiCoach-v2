@@ -119,6 +119,13 @@ module Api
         # POST /api/v1/coach/group_classes/:id/no_show_reports/:place_id/decline: the class went ahead.
         def decline_no_show = answer_no_show(false)
 
+        # POST /api/v1/coach/group_classes/:id/student_weather/:place_id/agree: a student's weather report is right. It
+        # counts for everybody in the class. Answers the class as it is now.
+        def agree_weather = answer_weather(true)
+
+        # POST /api/v1/coach/group_classes/:id/student_weather/:place_id/decline: the class goes on, or went on.
+        def decline_weather = answer_weather(false)
+
         # GET /api/v1/coach/group_classes/:id/weather_options: the "Report weather" sheet.
         def weather_options
           render json: ::GroupClasses::WeatherStop.new(group_class, now: Time.current).options
@@ -139,12 +146,15 @@ module Api
 
         attr_reader :group_class
 
-        def answer_no_show(agree)
+        def answer_no_show(agree) = answer_report(::NoShows::Answer, :no_show_answer?, agree)
+        def answer_weather(agree) = answer_report(::Weather::AnswerStudentReport, :weather_answer?, agree)
+
+        def answer_report(service, done, agree)
           place = group_class.places.find_by(id: params[:place_id])
           return render_error(:not_found, "not_found", Copy.refusal("not_found")) unless place
 
-          once(done: -> { sent_again.no_show_answer?(place, agree: agree) }) do
-            ::NoShows::Answer.new(place, agree: agree, now: Time.current, by: current_user).call
+          once(done: -> { sent_again.public_send(done, place, agree: agree) }) do
+            service.new(place, agree: agree, now: Time.current, by: current_user).call
           end
           render json: { group_class: ::GroupClasses::Details.call(group_class.reload) }
         end
