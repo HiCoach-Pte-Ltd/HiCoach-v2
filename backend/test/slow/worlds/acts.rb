@@ -420,6 +420,7 @@ module Acts
   def do_card_asks = (s = pick(live_students)) && (c = customer(s)) && (@bank.asks[c] = true; note("#{s.name}'s bank asks"))
   # Planted (EARLY): the bank takes a class place's money before the class, HiCoach hears of it, and can't deal with that place
   # until the class is over. Then something is owed although the money is taken. In half of them staff settle the money first.
+  # Half of the places have no such trouble: their money waits for the class to end, and pays for it (M141).
   PLANTED = {}
   module LeftAlone
     def call(...)
@@ -438,7 +439,7 @@ module Acts
     s = @by_id[p.payer_id] or return
     a = call(:post, s, "student/payments/class_places/#{p.group_class_place_id}/setup", note: "EARLY")
     return unless a.ok? && a["session"]
-    PLANTED[p.group_class_place_id] = p.group_class_place.group_class.ends_at
+    PLANTED[p.group_class_place_id] = p.group_class_place.group_class.ends_at if chance(0.5)
     @bank.approve(a["session"]["intent_id"], at_once: true)
     call(:post, s, "student/payments/class_places/#{p.group_class_place_id}", { intent_id: a["session"]["intent_id"] }, note: "EARLY TAKEN")
   end

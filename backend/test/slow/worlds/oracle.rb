@@ -199,7 +199,11 @@ module Oracle
       name = "#{who} place of #{@by_id[p.payer_id]&.name}"
       books = p.card_payments.filter_map { @bank.book[_1.intent_id] }
       left = p.card_payments.sum { _1.left_over_payment&.amount_cents.to_i }
-      taken = books.sum(&:taken) - left
+      # Of money taken before the class, what the class doesn't cost goes back to the card (M141), unless the bank has it all.
+      early = p.card_payments.select { _1.status == "charged" && _1.taken_early_at }
+      rest = early.flat_map(&:card_refunds).sum(&:amount_cents)
+      @paid_early[p.id] = rest if early.any?
+      taken = books.sum(&:taken) - left - rest
       pays = !missed && ((p.status == "confirmed" && g.status == "open") || (p.status != "confirmed" && !p.late_charge_cents.nil? && (g.status == "open" || g.cancelled_reason == "starter")))
       due = 0
       if pays
