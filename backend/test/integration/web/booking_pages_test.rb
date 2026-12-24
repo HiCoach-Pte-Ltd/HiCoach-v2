@@ -803,7 +803,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
         sign_in_as_lisa
         post "#{PAGE}/book", params: { times: [ "2026-12-13T09:00:00+08:00" ] }
         assert_response :ok
-        assert_select ".web-book-money", /\APaid with your credit\./
+        assert_select ".web-book-money", /\A1 h of your credit is used\./
         assert_select ".web-card-page p", "Lessons are paid by card, after any credit you have with Daniel. Add yours once and it is used for every lesson you book."
         alone = "Lessons are paid by card. Add yours once and it is used for every lesson you book."
         get "/account/card"

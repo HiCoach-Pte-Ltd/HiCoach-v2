@@ -165,10 +165,8 @@ module Student
     # "S$80 is held on your card, not taken."; "S$80 is paid by card." for a time more than 6 days ahead, held later;
     # with the credit it uses first. nil when it costs nothing.
     def money_line(payment, held:)
-      return ("Paid with your credit." if payment.credit_minutes.positive?) if payment.card_cents.zero?
-
       [ ("#{Copy.duration(payment.credit_minutes)} of your credit is used." if payment.credit_minutes.positive?),
-        "#{Copy.money(payment.card_cents)} is #{held ? 'held on your card, not taken' : 'paid by card'}." ].compact.join(" ")
+        ("#{Copy.money(payment.card_cents)} is #{held ? 'held on your card, not taken' : 'paid by card'}." if payment.card_cents.positive?) ].compact.join(" ").presence
     end
 
     # "S$80"; "S$80, or S$90 if every time you pick is on or after Fri 1 Jan" when a price rise starts among the times
