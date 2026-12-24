@@ -13,11 +13,11 @@ module Coach
     def learner = @plan.learners.first
 
     # "Chloe's holiday, Sat 19 Dec – Sat 9 Jan"
-    def title = "#{Copy.first_name(learner.name)}'s holiday, #{::Student::HolidaysPage.dates(@plan.starts_on, @plan.ends_on)}"
+    def title = Copy.sentences("#{Copy.first_name(learner.name)}'s holiday, #{::Student::HolidaysPage.dates(@plan.starts_on, @plan.ends_on)}")
 
     def intro
-      "#{Copy.first_name(learner.name)}'s lessons with you in these dates are cancelled, and no weekly lessons are made in them. " \
-        "Lessons with other coaches don't change."
+      Copy.sentences("#{Copy.first_name(learner.name)}'s lessons with you in these dates are cancelled, and no weekly lessons are made in them. " \
+        "Lessons with other coaches don't change.")
     end
 
     def nothing_line
@@ -46,7 +46,7 @@ module Coach
       places = reviews.flat_map(&:charged_places)
       return if payers.empty? && places.empty?
 
-      { label: WAIVE_LABEL, detail: [ (lessons_waived(payers) if payers.any?), (places_waived(places) if places.any?) ].compact.join(" ") }
+      { label: WAIVE_LABEL, detail: Copy.sentences([ (lessons_waived(payers) if payers.any?), (places_waived(places) if places.any?) ].compact.join(" ")) }
     end
 
     def self.lessons_waived(payers)
@@ -64,7 +64,7 @@ module Coach
 
     def self.told_line(people)
       names = told_names(people)
-      "#{names.to_sentence} #{names.one? ? 'is' : 'are'} told." if names.any?
+      Copy.sentences("#{names.to_sentence} #{names.one? ? 'is' : 'are'} told.") if names.any?
     end
 
     # Without anyone whose account is shut: they can't read it, and the coach isn't told why.

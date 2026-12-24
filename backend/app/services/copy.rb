@@ -778,6 +778,9 @@ module Copy
 
   TITLE = /\A(mr|mrs|ms|miss|mdm|madam|dr|prof|coach|uncle|auntie|aunty)\.?\z/i
 
+  # How a message or an email opens: "Hi Lisa", or "Hi" for someone who has given no name yet.
+  def self.hi(name) = name == LessonLinks::Create::NEW_STUDENT ? "Hi" : "Hi #{first_name(name)}"
+
   # Starts each sentence with a capital: "the student isn't charged. the hold…" reads
   # "The student isn't charged. The hold…". A name that opens a sentence is already capitalised.
   def self.sentences(text)
@@ -833,8 +836,8 @@ module Copy
   end
 
   # The message the coach can send; they see it first and can change it.
-  def self.rain_ask_message(first_name, place, starts_at)
-    "Hi #{first_name}, it has rained near #{place} in the last hour. How does the court look? "       "Is our #{time(starts_at)} lesson still on?"
+  def self.rain_ask_message(name, place, starts_at)
+    "#{hi(name)}, it has rained near #{place} in the last hour. How does the court look? "       "Is our #{time(starts_at)} lesson still on?"
   end
 
   # What a line calls a person's calendar (spec, slice 9's choice 12): "Google Calendar" when every

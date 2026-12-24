@@ -11,6 +11,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/layout/wide_layout.dart';
 import '../../core/format/sg_format.dart';
+import '../../core/models/line_names.dart';
 import '../../core/widgets/whole_text.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/class_card.dart';
@@ -27,7 +28,6 @@ import '../../core/widgets/tab_bar.dart';
 import '../../core/models/class_card.dart';
 import '../../core/models/day_item.dart';
 import '../../core/models/lesson_card.dart';
-import '../../core/models/short_name.dart';
 import '../../core/offline/last_loaded.dart';
 import '../../core/widgets/last_updated_strip.dart';
 import '../../core/widgets/settling.dart';
@@ -771,7 +771,7 @@ class _RequestsState extends ConsumerState<_Requests> {
 String? _leaderNote(List<TopStudent> top, List<int> places) {
   if (top.length < 2) return null;
   if (places[1] == 1) return 'Tied for the top spot';
-  final next = shortName(top[1].name);
+  final next = firstNameOf(top[1].name);
   final gap = SgFormat.money(top[0].earnedCents - top[1].earnedCents);
   return '$gap ahead of $next';
 }

@@ -1609,6 +1609,24 @@ void main() {
     expect(t.takeAnnouncements(), isEmpty);
   });
 
+  testPhone('a screen reader hears "The student" for one with no name', (
+    t,
+  ) async {
+    final h = t.ensureSemantics();
+    final chat = _example('coach_conversation_cards') as Map;
+    (chat['conversation'] as Map)['name'] = 'New student';
+    await openLisa(
+      t,
+      chatApp(
+        replies: {('GET', '$_chats/$_lisa'): (_) => jsonReply(200, chat)},
+      ),
+    );
+    expect([
+      for (final s in spoken(t)) s.words,
+    ], contains(startsWith('The student: Can Chloe')));
+    h.dispose();
+  });
+
   testPhone('a screen reader hears who wrote each message', (t) async {
     final h = t.ensureSemantics();
     final app = chatApp(

@@ -35,7 +35,7 @@ module Identity
     def self.send_code(email)
       user = Access.by_email(email)
       if user && resettable?(user) && !Access.refused?(user) && !Emails.sample?(user)
-        EmailCodes.send_to(user.email, purpose: PURPOSE, name: Copy.first_name(user.name))
+        EmailCodes.send_to(user.email, purpose: PURPOSE, name: user.name)
       else
         EmailCodes.decoy(email, purpose: PURPOSE)
         ClosedSignIn.tell(email)

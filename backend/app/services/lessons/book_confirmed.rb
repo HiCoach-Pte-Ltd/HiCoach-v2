@@ -111,7 +111,7 @@ module Lessons
         price_note: "If you send it, #{name} sees the price before accepting. If you book it as confirmed, it is paid with #{paid}.",
         lines: [ "Only do this if #{name} has agreed to it. #{name} isn't asked to accept.",
                  "It is paid with #{paid}. No card is charged for the lesson.",
-                 "#{name} is told now and can cancel free for #{FREE_FOR.in_hours.to_i} hours. After that, your usual cancellation rules apply." ] }
+                 "#{name} is told now and can cancel free for #{FREE_FOR.in_hours.to_i} hours. After that, your usual cancellation rules apply." ].map { Copy.sentences(_1) } }
     end
 
     # A weekly lesson: the credit pays while it lasts, then the saved card, or a lesson link each week.
@@ -129,7 +129,7 @@ module Lessons
                  "The lessons are paid with #{paid}. No card is charged while the credit lasts.",
                  "Once the credit runs out, each lesson is paid by #{name}'s saved card. If #{name} has no saved card, " \
                  "that lesson goes to #{name} as a lesson link to accept and pay, and you are told.",
-                 "#{name} is told now and can cancel free for #{FREE_FOR.in_hours.to_i} hours. After that, your usual cancellation rules apply." ] }
+                 "#{name} is told now and can cancel free for #{FREE_FOR.in_hours.to_i} hours. After that, your usual cancellation rules apply." ].map { Copy.sentences(_1) } }
     end
 
     # Under the price of a lesson that can only be sent: what credit pays for once it is accepted (Lessons::Payment:
@@ -162,12 +162,12 @@ module Lessons
       elsif asked.quote.cents.positive? then [ "confirm_distance", Copy.refusal("confirm_distance") ]
       elsif asked.starts_at < now + NOTICE then [ "confirm_notice", Copy.refusal("confirm_notice") ]
       elsif StudentHolidays.away_ids([ asked.learner.id ], coach, day).any?
-        [ "confirm_away", "#{Copy.first_name(asked.learner.name)} is away on #{Copy.day(asked.starts_at)}, so this lesson can't be booked as confirmed." ]
+        [ "confirm_away", "#{Copy.first_name(asked.learner.name).upcase_first} is away on #{Copy.day(asked.starts_at)}, so this lesson can't be booked as confirmed." ]
       elsif BookingStop.stopped?(asked.payer) || (Payments.on? && UnpaidCharge.owing_by?(asked.payer))
         [ "confirm_unavailable", "This lesson can't be booked as confirmed for #{name} right now. #{LINK}" ]
       elsif (left = credit(coach, asked, now).minutes) < asked.minutes
         has = left.zero? ? "no #{asked.sport.name.downcase} credit with you" : "#{Copy.duration(left)} of #{asked.sport.name.downcase} credit left"
-        [ "confirm_credit", "#{name} has #{has}, which doesn't cover #{asked.repeats ? 'the first lesson' : 'this lesson'}. #{LINK}" ]
+        [ "confirm_credit", "#{name.upcase_first} has #{has}, which doesn't cover #{asked.repeats ? 'the first lesson' : 'this lesson'}. #{LINK}" ]
       end
     end
 
@@ -180,12 +180,12 @@ module Lessons
     # Thu 17 Dec, 9:00 am.": the end of the 24 hours, or of the coach's own window when that is later.
     # A weekly lesson's first lesson: "Chloe's weekly lesson, Fridays at 9:00 am from Fri 18 Dec, is booked. ..."
     def self.booked_line(lesson)
-      whose = Copy.first_name(lesson.learner.name)
+      whose = Copy.first_name(lesson.learner.name).upcase_first
       series = lesson.recurring_series
       what = if series then "#{whose}'s weekly lesson, #{Prices::Lines.series_when(series)} from #{Copy.day(lesson.starts_at)}, is booked."
       else "#{whose}'s lesson on #{Copy.day_time(lesson.starts_at)} is booked."
       end
-      "#{what} #{Copy.first_name(lesson.payer.name)} has been told and can cancel free until #{Copy.day_time(lesson.cancellation_window_closes_at)}."
+      "#{what} #{Copy.first_name(lesson.payer.name).upcase_first} has been told and can cancel free until #{Copy.day_time(lesson.cancellation_window_closes_at)}."
     end
 
     private
@@ -238,7 +238,7 @@ module Lessons
     def refuse_unless_reserved!(lesson)
       return if Lesson.where(id: lesson.id).pick(:reserved_credit_minutes) == lesson.duration_minutes
 
-      refuse("confirm_credit", "#{Copy.first_name(lesson.payer.name)}'s credit doesn't cover this lesson. #{LINK}")
+      refuse("confirm_credit", "#{Copy.first_name(lesson.payer.name).upcase_first}'s credit doesn't cover this lesson. #{LINK}")
     end
 
     def tell(lesson, series: nil)
