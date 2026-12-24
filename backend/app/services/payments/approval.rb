@@ -201,9 +201,12 @@ module Payments
     private
 
     # Let go, an approved payment would leave nothing held once the student closed the new form. One whose money pays for
-    # only part of the lesson leaves the rest to approve.
+    # only part of the lesson leaves the rest to approve. A hold for less than the lesson costs by now can't pay for it,
+    # and their card would be asked for the new price without them: it is let go, and they approve that price.
     def use_approved
       @lesson.card_payments.open.where(payer: @user).find_each do |payment|
+        next if payment.amount_cents < amount_cents
+
         Sync.new(payment, now: @now).call
         next unless %w[held charged credited].include?(payment.status) && self.class.new(@lesson.reload, @user, now: @now).reason.nil?
 

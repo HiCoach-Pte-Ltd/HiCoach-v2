@@ -20,7 +20,7 @@ class PaymentsApprovalUnheardTest < ActiveSupport::TestCase
     @lesson = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-15 10:00"), ends_at: t("2026-12-15 11:00"), **attributes)
   end
 
-  def start = Payments::Approval.new(Lesson.find(@lesson.id), sarah, now: Time.current).start(shown_cents: 8000).fetch(:intent_id)
+  def start(cents = 8000) = Payments::Approval.new(Lesson.find(@lesson.id), sarah, now: Time.current).start(shown_cents: cents).fetch(:intent_id)
   def pressed_again = assert_raises(Payments::Approval::Approved) { start }.then { [ _1.code, _1.message ] }
 
   def owed_lesson
@@ -47,6 +47,27 @@ class PaymentsApprovalUnheardTest < ActiveSupport::TestCase
     assert_equal "nothing_to_approve", assert_raises(Requests::Refused) { start }.code
     assert owed.reload.paid?
     assert_equal [ [ [ first, 8000 ] ], [], [ 7612 ] ], [ @bank.captured, @bank.released, earned ]
+  end
+
+  # Her saved card is refused, as it would be without her there: only what she approves pays.
+  { "ahead" => -> { lesson }, "that is owed" => -> { owed_lesson } }.each do |which, make|
+    test "a lesson #{which} that costs S$160 by the second press: the S$80 is let go, and she approves S$160" do
+      instance_exec(&make)
+      first = start
+      @bank.approve(first)
+      @lesson.update!(ends_at: @lesson.ends_at + 1.hour)
+      @lesson.unpaid_charge&.update!(amount_cents: 16_000)
+      @bank.decline_with = "issuer_declined"
+      second = start(16_000)
+      assert_equal [ [ [ first, "released" ], [ second, "needs_action" ] ], [ first ], [] ], [ payments, @bank.released, @bank.captured ]
+      @bank.approve(second)
+      Payments::Approval.new(Lesson.find(@lesson.id), sarah, now: Time.current).finish(second)
+      if which == "ahead"
+        assert_equal [ [ second, 16_000 ] ], @bank.held
+      else
+        assert_equal [ [ [ second, 16_000 ] ], true ], [ @bank.captured, @lesson.reload.unpaid_charge.paid? ]
+      end
+    end
   end
 
   test "one she hasn't approved is let go as before, and so is one on a card from abroad" do
