@@ -67,6 +67,24 @@ void main() {
     expect(t.getSize(find.text('10:00 am')).height, line);
   });
 
+  testPhone('a holiday of one day keeps its word on one line under the day', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(360, 2400);
+    final body = example('coach_schedule');
+    final holiday = (body['holidays'] as List).first as Map<String, dynamic>;
+    holiday['ends_on'] = holiday['starts_on'];
+    await openSchedule(t, scheduleApp(schedule: body));
+    // The second one is the legend's.
+    final word = find.text('Holiday').first;
+    final caption = HiCoachText.caption;
+    expect(t.getSize(word).height, caption.fontSize! * caption.height!);
+    expect(
+      t.getRect(word).top,
+      greaterThanOrEqualTo(t.getRect(find.text('24').first).bottom),
+    );
+  });
+
   testPhone('the lists start a gap below the header', (t) async {
     await openSchedule(t, scheduleApp());
     final header = t.getRect(find.byType(HcSegmentedControl).last).bottom;
