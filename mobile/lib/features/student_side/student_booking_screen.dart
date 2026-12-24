@@ -20,6 +20,7 @@ import '../../core/sharing/sharing.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/day_strip.dart';
 import '../../core/widgets/ink_band.dart';
+import '../../core/widgets/page_band.dart';
 import '../../core/widgets/page_foot.dart';
 import '../../core/widgets/phone_back.dart';
 import '../../core/widgets/section_label.dart';
@@ -501,7 +502,9 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
     return true;
   }
 
+  /// The place typed or picked: what was refused about the one before goes.
   void _placeChanged() {
+    if (_refusal?.at == BookingAt.place) setState(() => _refusal = null);
     final screen = ref.read(bookingScreenProvider(_key)).value;
     if (screen != null && _step == _Step.details) _readDetails(screen);
   }
@@ -754,13 +757,15 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
       sent: (title: sent.sent.title, line: sent.sent.line, steps: screen.steps),
       offer: sent.calendarOffer?.wordsFor(iphone: iphone),
     ));
-    router.go(Routes.studentLessons);
-    if (landsOn != Routes.studentLessons) router.push(landsOn);
-    // The bank wants to approve the hold: its approval screen, over the
-    // lesson's page, which is read again once it is approved.
-    if (sent.approve?.lessonId case final id?) {
-      router.push(Routes.studentLessonPayment(id));
-    }
+    moveOn(context, () {
+      router.go(Routes.studentLessons);
+      if (landsOn != Routes.studentLessons) router.push(landsOn);
+      // The bank wants to approve the hold: its approval screen, over the
+      // lesson's page, which is read again once it is approved.
+      if (sent.approve?.lessonId case final id?) {
+        router.push(Routes.studentLessonPayment(id));
+      }
+    });
   }
 
   /// "Your card" in the app, then the screen read again (it may be open
@@ -862,6 +867,7 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
                               ? [
                                   ..._shut(screen),
                                   ..._classes(screen),
+                                  ..._about(screen),
                                   ..._reviews(screen),
                                   ..._reportCoach(screen),
                                 ]
@@ -906,6 +912,7 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
                               : [
                                   ..._classes(screen),
                                   ..._times(screen),
+                                  ..._about(screen),
                                   ..._reviews(screen),
                                   ..._reportCoach(screen),
                                 ],
@@ -1006,6 +1013,23 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
       ),
     ];
   }
+
+  /// What the coach wrote about themselves, after the times as on hicoach.app:
+  /// it can be long.
+  List<Widget> _about(BookingScreen screen) => [
+    if (screen.coachAbout case (:final heading, :final text))
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: HiCoachShape.space8,
+        children: [
+          HcSectionLabel(heading),
+          Text(
+            text,
+            style: HiCoachText.bodyText.copyWith(color: context.colors.ink),
+          ),
+        ],
+      ),
+  ];
 
   /// The newest reviews after the times, so they don't push booking down,
   /// with "Show all reviews" while more show in all. With none there is no
@@ -1181,8 +1205,15 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
             ? days[from].label
             : '${days[from].label} to ${last.label}',
         days: [
-          for (final d in days.skip(from).take(7))
-            HcDayStripDay(name: d.name, date: d.number, label: d.label),
+          for (final (i, d) in days.indexed.skip(from).take(7))
+            HcDayStripDay(
+              name: d.name,
+              date: d.number,
+              label: d.label,
+              newMonth:
+                  i > 0 &&
+                  HcDayStripDay.monthChanges(days[i - 1].label, d.label),
+            ),
         ],
         selectedIndex: shown != null && shown >= from && shown < from + 7
             ? shown - from

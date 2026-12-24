@@ -23,6 +23,21 @@ module Payments
 
     def self.deadline(lesson) = [ lesson.starts_at - DEADLINE_BEFORE, lesson.cancellation_window_closes_at ].min
 
+    # When Airwallex can't be reached at the deadline, nobody is at fault: the hold is tried again until this long before the
+    # lesson, and then the coach decides (AskCoach).
+    LAST_TRY_BEFORE = 12.hours
+
+    def self.last_try(lesson) = lesson.starts_at - LAST_TRY_BEFORE
+
+    # When a payment that waits for the student's bank must be approved: the deadline, or the last try when Airwallex was
+    # reached only after the deadline, so the student couldn't have been asked before it. Someone who was asked before it
+    # keeps the deadline, also when they open the approval again after it, which starts a new payment.
+    def self.approve_by(occasion, payment)
+      by = deadline(occasion)
+      late = payment.updated_at >= by && payment.subject.card_payments.exists?(created_at: ...by) && !payment.told_before?(by)
+      late ? last_try(occasion) : by
+    end
+
     # The saved card a hold goes on, or nil for someone who has none (or was never set up to pay by card).
     def self.card_for(payer) = (payer.payment_cards.active.first if payer&.airwallex_customer_id)
 
@@ -60,7 +75,9 @@ module Payments
       # A class place is noted by the job that asked for it.
       KeepsFailures.not_done("Lesson #{@lesson.id}", e) if @lesson.is_a?(Lesson)
       tell_staff(e, payment) if payment && answered_no?(e)
-      raise
+      raise unless payment&.with_lock { counts_as_declined?(e, payment) && payment.update!(status: "failed", settled_at: @now) }
+
+      payment
     end
 
     private
@@ -69,13 +86,23 @@ module Payments
     # that ended there. Not when it can't be reached, is too busy or refuses HiCoach's key (MoneyWatchJob tells of that).
     def answered_no?(error) = error.status.to_i.between?(400, 499) && [ 401, 408, 429 ].exclude?(error.status)
 
+    # A card from the old app that Airwallex won't take is as good as declined: its payer is asked for another at once, not
+    # only once the lesson is lost (Joshua, M122; CardGrace). Airwallex is asked first that nothing came of the payment:
+    # the next day's try would hold the money twice.
+    def counts_as_declined?(error, payment)
+      payment.status == "starting" && error.is_a?(CardRefused) && @lesson.is_a?(Lesson) && @lesson.starts_at > @now &&
+        CardGrace.moved_card?(payment.payment_card, @now) && gateway.intent(payment.intent_id).status == "REQUIRES_PAYMENT_METHOD"
+    rescue Unavailable
+      false
+    end
+
     # It is asked again every few minutes and says the same, and nobody else would hear of it before the lesson is
     # cancelled. So each reason is told once for this card and this lesson, and kept with the payment. An open class
-    # place starts a new payment at each try (GroupClasses::GivePlaces), so the ones let go count too. One the bank
-    # declined ("failed") doesn't: staff weren't told of that.
+    # place starts a new payment at each try (GroupClasses::GivePlaces), so the ones let go count too, and so does one
+    # that counted as declined.
     def tell_staff(error, payment)
       reason = error.code || "refused"
-      told = @lesson.card_payments.exists?(payment_card_id: payment.payment_card_id, status: %w[starting released], failure_code: reason)
+      told = @lesson.card_payments.exists?(payment_card_id: payment.payment_card_id, status: %w[starting released failed], failure_code: reason)
       payment.update_columns(failure_code: reason)
       return if told
 

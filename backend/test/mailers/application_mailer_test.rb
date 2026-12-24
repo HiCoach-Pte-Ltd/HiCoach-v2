@@ -6,6 +6,14 @@ class ApplicationMailerTest < ActionMailer::TestCase
 
   def marcus = users(:marcus)
 
+  test "someone who started again with a closed account's email gets their emails" do
+    marcus.update_columns(closed_at: 1.year.ago)
+    again = User.create!(email: marcus.email, name: "Marcus", google_uid: "g-again")
+    assert_emails(1) { perform_enqueued_jobs { CodeMailer.password_changed(again).deliver_later } }
+    again.update_columns(switched_off_at: Time.current)
+    assert_emails(0) { perform_enqueued_jobs { CodeMailer.password_changed(again).deliver_later } }
+  end
+
   test "an email queued before the account was closed or switched off isn't sent after" do
     %i[closed_at switched_off_at].each do |shut|
       CodeMailer.password_changed(marcus).deliver_later

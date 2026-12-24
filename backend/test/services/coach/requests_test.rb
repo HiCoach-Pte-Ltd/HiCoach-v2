@@ -30,6 +30,9 @@ class Coach::RequestsTest < ActiveSupport::TestCase
     assert_equal [ nil, "You book the court" ], lines.call
     james.update!(court_booker: "student", location_name: nil)
     assert_equal [ nil, "No place agreed yet. James books the court" ], lines.call
+    # Moved from the old app without a name.
+    james.payer.update!(name: LessonLinks::Create::NEW_STUDENT)
+    assert_equal [ nil, "No place agreed yet. The student books the court" ], lines.call
 
     recurring_series(:sarah_koh_wednesdays).update!(court_booker: nil, location_name: nil)
     CoachSport.create!(coach_profile: coach, sport: Sport.create!(name: "Pickleball"), hourly_rate_cents: 6000)
@@ -234,7 +237,7 @@ class Coach::RequestsTest < ActiveSupport::TestCase
                  entry.values_at(:answer_by, :answer_by_line)
     assert_equal [], weather_reports
     assert_equal 5, Coach::Requests.waiting_count(coach)
-    NoShows::TakeBack.new(lessons(:chloe_today), now: t("2026-12-12 11:14")).call
+    NoShows::TakeBack.new(lessons(:chloe_today), by: users(:lisa), now: t("2026-12-12 11:14")).call
     assert_equal 4, Coach::Requests.waiting_count(coach)
   end
 

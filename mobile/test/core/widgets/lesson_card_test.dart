@@ -55,6 +55,19 @@ void main() {
     expect(find.text('Next'), findsNothing);
   });
 
+  testWidgets('a booked lesson with no place says so; one that is over or '
+      'waits for an answer does not', (t) async {
+    for (final (status, said) in [
+      ('confirmed', findsOneWidget),
+      ('completed', findsNothing),
+      ('waiting_for_coach', findsNothing),
+    ]) {
+      final card = lesson({'location_name': null, 'status': status});
+      await t.pumpWidget(wrap(HcLessonCard(lesson: card)));
+      expect(find.text('No place yet'), said, reason: status);
+    }
+  });
+
   testWidgets('the court or meeting point is on the card', (t) async {
     final court = lesson({'place_line': 'Farrer Park Tennis Centre · Court 3'});
     await t.pumpWidget(wrap(HcLessonCard(lesson: court)));
@@ -121,16 +134,11 @@ void main() {
     expect(find.byKey(const ValueKey('card-missing')), findsNothing);
   });
 
-  testWidgets('no note, no place and a one-off show no extras', (t) async {
+  testWidgets('no note and a one-off show no extras', (t) async {
     await t.pumpWidget(
-      wrap(
-        HcLessonCard(
-          lesson: lesson({'private_note': null, 'location_name': null}),
-        ),
-      ),
+      wrap(HcLessonCard(lesson: lesson({'private_note': null}))),
     );
     expect(find.byIcon(Symbols.lock_rounded), findsNothing);
-    expect(find.byIcon(Symbols.location_on_rounded), findsNothing);
     expect(find.textContaining('Every'), findsNothing);
   });
 

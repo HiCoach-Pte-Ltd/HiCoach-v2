@@ -42,8 +42,7 @@ module Payments
     def self.keeps?(payment)
       place = payment.group_class_place or return for?(payment.lesson)
 
-      place.payer_id == payment.payer_id && !place.monthly && payment.left_over_payment.nil? && place.group_class.settled_at.nil? &&
-        (place.late? || (place.status != "cancelled" && place.group_class.status == "open"))
+      place.payer_id == payment.payer_id && payment.left_over_payment.nil? && place.group_class.settled_at.nil? && !place.nothing_to_pay?
     end
 
     # The money taken early from the lesson's payer for it, whatever has become of it since. Nil for none, once a later
@@ -96,14 +95,18 @@ module Payments
 
     # In place of letting a hold go (ReleaseHold): a lesson going ahead keeps its money. A lesson link not confirmed
     # yet doesn't: the money was for another login or another amount than what is confirmed now, and becomes credit.
+    # Under the coach's lock, as all credit is given, and with the lesson read again there. So never call it, or ReleaseHold,
+    # with the payment's row held and that lock not: whoever has the lock waits for the row.
     def self.let_go(payment, now:)
       return to_staff(payment) if payment.group_class_place
 
-      lesson = payment.lesson.reload
-      unused = Credits::Settle.gone_back?(lesson) || lesson.status == "waiting_for_student" || anothers?(payment, lesson) ||
-               lesson.card_payments.where.not(id: payment.id).exists?(status: "charged")
-      if unused then to_credit(payment, now: now)
-      elsif short?(payment, lesson, now: now) then CoachLock.with(lesson.coach_profile) { split(payment, now: now) }
+      CoachLock.with(payment.lesson.coach_profile) do
+        lesson = payment.lesson.reload
+        unused = Credits::Settle.gone_back?(lesson) || lesson.status == "waiting_for_student" || anothers?(payment, lesson) ||
+                 lesson.card_payments.where.not(id: payment.id).exists?(status: "charged")
+        if unused then to_credit(payment, now: now)
+        elsif short?(payment, lesson, now: now) then split(payment, now: now)
+        end
       end
     end
 
@@ -158,7 +161,7 @@ module Payments
     end
 
     # The credit pays its part once the lesson is booked, as any credit of theirs does; the card is held for the rest first.
-    def self.accept(payment, now:) = to_credit(payment, now: now, goes_ahead: true)
+    def self.accept(payment, now:) = CoachLock.with(payment.lesson.coach_profile) { to_credit(payment, now: now, goes_ahead: true) }
 
     # The card's hold for the rest is CardHoldsJob's, as for any lesson.
     def self.split(payment, now:)

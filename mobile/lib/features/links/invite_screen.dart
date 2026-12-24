@@ -407,6 +407,11 @@ class _BookingPageCard extends ConsumerWidget {
             page.shown,
             style: HiCoachText.bodyStrong.copyWith(color: c.ink),
           ),
+          if (page.toBook == null)
+            Text(
+              'Students see your free times here and ask you for a lesson.',
+              style: HiCoachText.label.copyWith(color: c.grey),
+            ),
           // Before the coach shares a page nobody can book on.
           if (page.toBook case final toBook?) ...[
             Text(
@@ -430,10 +435,12 @@ class _BookingPageCard extends ConsumerWidget {
             children: [
               TextButton.icon(
                 onPressed: () async {
-                  await sharing.copy(page.url);
-                  unawaited(markInviteDone(ref));
+                  final copied = await copyText(sharing, page.url);
+                  if (copied) unawaited(markInviteDone(ref));
                   messenger.showSnackBar(
-                    const SnackBar(content: Text('Address copied.')),
+                    SnackBar(
+                      content: Text(copied ? 'Address copied.' : copyRefused),
+                    ),
                   );
                 },
                 icon: const Icon(Symbols.content_copy_rounded, size: 18),

@@ -378,32 +378,35 @@ class _Body extends StatelessWidget {
                 Text(line, style: HiCoachText.caption.copyWith(color: c.grey)),
             ],
           ),
-        LinkSection(
-          title: 'What each student pays',
-          children: [
-            Container(
-              decoration: BoxDecoration(
-                color: c.paper,
-                border: Border.all(color: c.line),
-                borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
+        // Until it starts: then the lines at the top say the one price it came to.
+        // A cancelled class has no price to show.
+        if (details.rates.isNotEmpty && details.status != 'cancelled')
+          LinkSection(
+            title: 'What each student pays',
+            children: [
+              Container(
+                decoration: BoxDecoration(
+                  color: c.paper,
+                  border: Border.all(color: c.line),
+                  borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
+                ),
+                child: Column(
+                  children: [
+                    for (final (i, rate) in details.rates.indexed)
+                      _RateRow(rate: rate, first: i == 0),
+                  ],
+                ),
               ),
-              child: Column(
-                children: [
-                  for (final (i, rate) in details.rates.indexed)
-                    _RateRow(rate: rate, first: i == 0),
-                ],
+              Text(
+                details.repeatsLine != null
+                    ? 'Each week, a student pays the rate for how many are '
+                          "in that week's class when it starts."
+                    : 'Each student pays the rate for how many have joined '
+                          'when the class starts.',
+                style: HiCoachText.caption.copyWith(color: c.grey),
               ),
-            ),
-            Text(
-              details.repeatsLine != null
-                  ? 'Each week, a student pays the rate for how many are '
-                        "in that week's class when it starts."
-                  : 'Each student pays the rate for how many have joined '
-                        'when the class starts.',
-              style: HiCoachText.caption.copyWith(color: c.grey),
-            ),
-          ],
-        ),
+            ],
+          ),
         if (description != null)
           LinkSection(
             title: 'What the class covers',
@@ -554,7 +557,8 @@ class _StudentList extends StatelessWidget {
 /// "Chloe", with "Lisa Moh pays" under it when a parent pays, and "Pays
 /// monthly" or "Lisa Moh pays monthly" for someone whose month, paid before
 /// monthly payments were taken out, covers this class. On the waiting list,
-/// "Joins automatically" or "Asked to be told".
+/// "Joins automatically" or "Asked to be told". "Not paid yet" stands beside the
+/// name of someone whose place is still owed for.
 class _StudentRow extends StatelessWidget {
   const _StudentRow({required this.student, required this.first});
 
@@ -578,10 +582,22 @@ class _StudentRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 2,
         children: [
-          Text(
-            student.label,
-            style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-          ),
+          if (student.unpaidLine case final line?)
+            HcLabelAndValue(
+              label: Text(
+                student.label,
+                style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+              ),
+              value: Text(
+                line,
+                style: HiCoachText.label.copyWith(color: c.grey),
+              ),
+            )
+          else
+            Text(
+              student.label,
+              style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+            ),
           if (payer != null || student.paysMonthly)
             Text(
               '${payer == null ? 'Pays' : '$payer pays'}'

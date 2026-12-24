@@ -7,6 +7,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/layout/wide_layout.dart';
+import '../../core/models/line_names.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/ink_band.dart';
@@ -208,7 +209,8 @@ class _ChatMessageListState extends State<ChatMessageList> {
     super.dispose();
   }
 
-  String _saidBy(ChatMessage m) => m.mine ? 'You' : m.from ?? widget.other;
+  String _saidBy(ChatMessage m) =>
+      m.mine ? 'You' : m.from ?? sentenceCase(widget.other);
 
   /// How far down the screen a message is, or null when it isn't drawn.
   double? _top(String id) {

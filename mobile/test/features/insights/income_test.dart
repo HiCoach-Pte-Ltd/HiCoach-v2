@@ -8,8 +8,10 @@ import 'package:material_ui/material_ui.dart' show Size, ValueKey;
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
+import '../../support/word_split.dart';
 import '../home/earnings_trend_test.dart' show testPhone;
 import '../links/links_test.dart' show FakeSharing;
+import '../students/students_screen_test.dart' show loadAppFonts;
 import 'earnings_screen_test.dart' show earningsApp, nothingYet, open, tap;
 
 const _income = '/api/v1/coach/income_statement';
@@ -108,6 +110,16 @@ void main() {
     await open(t, app);
     expect(find.text('Income statement'), findsNothing);
     expect(app.requestsTo('GET', _income), isEmpty);
+  });
+
+  testWidgets('"Spreadsheet" is whole on the smallest phone', (t) async {
+    await t.runAsync(loadAppFonts);
+    t.view.physicalSize = const Size(320, 6000);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await open(t, earningsApp());
+    expect(find.text('Spreadsheet'), findsOneWidget);
+    expect(brokenWords(t), isEmpty);
   });
 
   testWidgets('a narrow phone with large text fits', (t) async {

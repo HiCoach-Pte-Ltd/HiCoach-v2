@@ -44,6 +44,22 @@ module Push
           "wallet stays off. It isn't taken again.", @lesson ? "/lessons/#{@lesson.id}" : "/wallet" ]
       end
 
+      # Staff marked what the student owed as paid outside the app (Payments::Unpaid.mark_paid).
+      def owed_marked_paid
+        money = Copy.money(@data.fetch("amount_cents"))
+        coach = Copy.first_name(@data.fetch("coach_name"))
+        what = if @data["starts_at"] then "#{named(@data.fetch('learner_name'))} #{@data.fetch('noun')} on #{Copy.day_time(at('starts_at'))}"
+        else "the credit you used with #{coach}"
+        end
+        owed = UnpaidCharge.owing.where(payer: user).sum(:amount_cents)
+        address = if owed.positive? then WebAddress.url("account/card")
+        elsif @lesson then lesson_screen
+        else group_class ? class_screen : "/my/packages"
+        end
+        [ "#{money} is marked as paid", "HiCoach marked the #{money} for #{what} as paid to #{@data.fetch('paid_to') == 'coach' ? coach : 'HiCoach'}. " \
+                                        "#{owed.positive? ? "You still have #{Copy.money(owed)} to pay before you can book again." : 'You can book again.'}", address ]
+      end
+
       def not_won(payer, what) = "The dispute of #{Copy.first_name(payer)}'s #{what} wasn't won, so"
 
       def dispute(note, said)
@@ -55,7 +71,11 @@ module Push
 
       # The wallet's words for a withdrawal: "Couldn't be paid: check your bank account, and HiCoach will send it again".
       def payout_paid
-        [ "Withdrawal paid", "#{Copy.money(@data.fetch('amount_cents'))} was paid to your #{@data.fetch('bank_account')}.", "/wallet" ]
+        paid = "#{Copy.money(@data.fetch('amount_cents'))} was paid to your #{@data.fetch('bank_account')}"
+        # The same withdrawal arrived twice (Payouts::Outcome).
+        return [ "Withdrawal paid twice", "#{paid} a second time. It is off your wallet, and your next earnings make it up.", "/wallet" ] if @data["again"]
+
+        [ "Withdrawal paid", "#{paid}.", "/wallet" ]
       end
 
       def payout_failed
@@ -97,6 +117,7 @@ module Push
       def package_renews_soon
         stops = case @data["reason"]
         when "price_changed" then "#{package_coach} has changed it since you bought it, so you are asked before anything is bought."
+        when "shorter_credit" then "Bought again, its credit would last #{@data.fetch('weeks')} weeks, not #{@data.fetch('weeks_before')}, so you are asked before anything is bought."
         when "no_card" then "It needs a saved card to renew."
         end
         return [ "Your package is nearly used up", "Your #{package_title} with #{package_coach} is down to its last hour. #{stops}", "/my/packages" ] if stops
@@ -139,6 +160,7 @@ module Push
         why, address =
           case @data.fetch("reason")
           when "price_changed" then [ "#{coach} has changed it. #{owed_first || 'You can buy it again at the new price.'}", buy_again_address ]
+          when "shorter_credit" then [ "Bought again, its credit lasts #{@data.fetch('weeks')} weeks, not #{@data.fetch('weeks_before')}. #{owed_first || 'You can buy it again.'}", buy_again_address ]
           when "account_stopped" then [ Copy.refusal("account_stopped"), nil ]
           when "no_card" then [ "You have no saved card. #{owed_first || 'Add a card, then buy it again.'}", buy_again_address ]
           when "not_finished" then [ "The payment didn't go through, and nothing was charged.#{" #{owed_first || 'You can buy it again.'}" if @data['link_url']}", buy_again_address ]

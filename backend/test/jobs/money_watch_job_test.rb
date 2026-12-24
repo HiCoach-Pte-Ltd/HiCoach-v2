@@ -85,6 +85,24 @@ class MoneyWatchJobTest < ActiveSupport::TestCase
     end
   end
 
+  test "a lesson that waits for Airwallex, or for the student's bank after it was out of reach, is told of only after the last try" do
+    travel_to t("2026-12-14 09:00")
+    give_card(users(:sarah_koh))
+    booked = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-15 10:00"), ends_at: t("2026-12-15 11:00"))
+    with_payments do |fake|
+      fake.down = true
+      CardHoldsJob.perform_now
+      fake.down = false
+      travel_to t("2026-12-14 11:00")
+      assert_no_error_reported { MoneyWatchJob.perform_now }
+      booked.card_payments.sole.update!(status: "needs_action")
+      travel_to t("2026-12-14 22:44")
+      assert_no_error_reported { MoneyWatchJob.perform_now }
+      travel 1.minute
+      assert_error_reported(MoneyWatchJob::LessonNotHeld) { MoneyWatchJob.perform_now }
+    end
+  end
+
   test "a lesson whose earlier hold was let go, with none in its place, is told of too" do
     travel_to t("2026-12-14 12:00")
     card = give_card(users(:sarah_koh))
