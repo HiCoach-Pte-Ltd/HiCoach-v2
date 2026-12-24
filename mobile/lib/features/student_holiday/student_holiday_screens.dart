@@ -9,7 +9,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
-import '../../core/models/short_name.dart';
+import '../../core/models/line_names.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/hc_text_field.dart';
@@ -269,7 +269,9 @@ Future<void> _showHolidayActions(
           Semantics(
             header: true,
             child: Text(
-              "${shortName(h.learnerName)}'s holiday, ${h.dates}",
+              sentenceCase(
+                "${firstNameOf(h.learnerName)}'s holiday, ${h.dates}",
+              ),
               style: HiCoachText.title2.copyWith(color: c.ink),
             ),
           ),
@@ -346,13 +348,13 @@ class _StudentHolidayDatesScreenState
     final today = sgDay(ref.watch(clockProvider)());
     final start = draft.from ?? today;
     final month = _month ?? DateTime.utc(start.year, start.month);
-    final name = shortName(draft.learnerName);
+    final name = firstNameOf(draft.learnerName);
     return HcInnerPage(
       band: holidayBand(
         context,
         title: draft.mode == StudentHolidayMode.change
             ? 'New dates for $name'
-            : "$name's holiday",
+            : sentenceCase("$name's holiday"),
         about: draft.firstDayFixed
             ? 'It has started, so its first day stays. Tap the new last day.'
             : 'Tap $name\'s first day away, then the last. Only lessons with '

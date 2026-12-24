@@ -10,6 +10,8 @@
     "verified": true,
     "badge": { "label": "Verified Coach", "spoken": "Verified coach", "line": "HiCoach has checked this coach's ID and coaching certificate.", "seal": true },
     "tags": ["Balls provided", "Kid-friendly"],
+    "about_heading": "About Daniel",
+    "about": "Junior squads since 2012. I play on clay and hard courts.",
     "favourite": false,
     "heart_label": "Add Daniel Reyes to your favourites",
     "heart": true,

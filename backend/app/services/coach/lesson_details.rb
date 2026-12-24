@@ -407,7 +407,7 @@ module Coach
       happened = happened_words(cancellation)
       return happened if happened
       if by == "student"
-        return "#{Copy.first_name(cancellation.cancelled_by.name)}'s reason: #{why}" if why.present?
+        return Copy.sentences("#{Copy.first_name(cancellation.cancelled_by.name)}'s reason: #{why}") if why.present?
 
         return ("Inside your #{@lesson.cancellation_window_name}" if cancellation.inside_window && cancellation.reason == "student")
       end

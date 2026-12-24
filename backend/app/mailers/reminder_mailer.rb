@@ -21,7 +21,7 @@ class ReminderMailer < ApplicationMailer
 
   def write(user, message)
     @message = message
-    @name = Copy.first_name(user.name)
+    @hi = Copy.hi(user.name)
     @stop_url = Emails.stop_url(user)
     headers["List-Unsubscribe"] = "<#{@stop_url}>"
     headers["List-Unsubscribe-Post"] = "List-Unsubscribe=One-Click"

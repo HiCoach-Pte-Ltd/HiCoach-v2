@@ -251,6 +251,21 @@ class Import::V1::ChecksTest < ActiveSupport::TestCase
     assert_match(/\ANO  moved credit.* 1 with more taken than they hold/, line(check, "moved credit"))
   end
 
+  test "every experience text and bullet point is counted, and a text no longer in its coach's bio fails" do
+    texts = "coaches' experience texts"
+    assert_match(/\Aok  .*: 8 in v1, 6 in the coach's bio in v2, 2 left out with a reason, 0 moved but not in the bio, 0 not accounted for/, line(check, texts))
+    assert_match(/\Aok  .*: 2 in v1, 0 in .* 2 left out with a reason/, line(check, "packages' bullet points"))
+
+    moved(:daniel).coach_profile.update_columns(bio: "Tennis coach in Bishan.")
+    assert_match(/\ANO  .* 3 moved but not in the bio/, line(check, texts))
+  end
+
+  test "an experience text the import didn't record fails" do
+    V1Import.find_by!(v1_table: "experiences", v1_id: V1Database.id("experience-maya_empty")).delete
+
+    assert_match(/\ANO  .* 1 not accounted for/, line(check, "coaches' experience texts"))
+  end
+
   test "moved credit of somebody who never was in v1, such as the store reviewers' student, isn't counted" do
     before = line(check, "moved credit")
     reviewer = User.create!(name: "Sam", email: "student@app-review.example", password: "old-password-1", roles: %w[student])
