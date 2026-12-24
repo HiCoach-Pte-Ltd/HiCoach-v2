@@ -137,6 +137,25 @@ class AdminAccountSwitchesTest < ActionDispatch::IntegrationTest
     assert_equal "Lisa Moh's account isn't switched off.", flash[:alert]
   end
 
+  # A coach, because nobody else on the staff list has a page to be switched off from (Admin::Students).
+  test "a coach who approves payouts is switched off only by another who does" do
+    StaffMember.create!(email: "daniel@hicoach.app", user: daniel, approves_payouts: true)
+    line = "Daniel Reyes approves payouts, so only someone else who does can switch off this account."
+    sign_in_staff
+    get admin_coach_path(coach_profiles(:daniel))
+    assert_select "section#account p", line
+    assert_select "section#account form", 0
+    post admin_account_switch_path(daniel), params: { reason: "Left HiCoach" }
+    assert_equal line, flash[:alert]
+    assert_not off?(daniel)
+
+    sign_in_approver("kim@hicoach.app", name: "Kim Staff")
+    get admin_coach_path(coach_profiles(:daniel))
+    assert_select "section#account button[type=submit]", "Switch off the account"
+    post admin_account_switch_path(daniel), params: { reason: "Left HiCoach" }
+    assert off?(daniel)
+  end
+
   test "a coach is switched off from their coach page, and their booking page is then not found" do
     sign_in_staff
     get admin_coach_path(coach_profiles(:daniel))

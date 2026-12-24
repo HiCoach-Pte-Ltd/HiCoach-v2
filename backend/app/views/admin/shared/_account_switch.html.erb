@@ -65,6 +65,8 @@
                   form_class: "admin-inline-form", form: { data: { ask: "Switch #{user.name}'s account on again? They can sign in again. Cancelled lessons stay cancelled. Nobody is told: #{tell_them(user)}." } } %>
   <% elsif user == current_staff %>
     <p class="admin-hint">This is your own account. Another staff member can switch it off, not you.</p>
+  <% elsif !Admin::AccountSwitches.may_switch_off?(user, by: current_staff) %>
+    <p class="admin-hint"><%= Admin::AccountSwitches.approver_line(user) %></p>
   <% else %>
     <%# For a lost phone. What to advise follows how they sign in: whoever holds the phone may still be able to. %>
     <p class="admin-hint" id="sign-out-does">Lost a phone? "Sign out on every phone" signs <%= user.name %> out of the app and hicoach.app everywhere,

@@ -88,6 +88,7 @@ the people to ask.
 | Remove a coach and pay the students back | Give or take away a badge, add or remove a penalty point |
 | Make or stop a promo code | Hide a review, remove a photo or video, deal with reports |
 | Change the fee | Change a booked lesson, make credit last longer |
+| Switch off another approver's account | |
 | Name another approver | Add or remove staff, write in a chat as HiCoach |
 | | Change App versions, Banners and Sports: read [the other pages](#18-the-other-pages) first |
 
@@ -450,7 +451,7 @@ were "verified" in the old app must be checked again. They keep the mark until h
 | | Stop booking | Switch off the account | Remove this coach |
 |---|---|---|---|
 | For | A student | Anybody | A coach who is leaving for good |
-| Who may | Any staff | Any staff | An approver |
+| Who may | Any staff | Any staff. For an approver's account, another approver | An approver |
 | Booked lessons | Stay, and are charged | All cancelled, free | All cancelled, free |
 | Signing in | Still works | Signed out everywhere | Signed out everywhere |
 | Unused package hours | Stay | Stay | Money goes back to the students |
