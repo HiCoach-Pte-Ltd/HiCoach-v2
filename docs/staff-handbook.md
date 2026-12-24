@@ -374,7 +374,7 @@ list. Then settle the rest. If you have sent all of it back, press "Settled": th
 **Ask the coach: was this class held?** This list is on the page only after HiCoach's jobs were off for a while. The class had
 fewer students than it needs, and HiCoach couldn't cancel it in time. Ask the coach in WhatsApp, then an approver presses "It was held"
 (its students are charged, the coach is paid) or "It wasn't held" (nobody is charged, and HiCoach tells the students and the coach).
-Nothing is taken until then. It can't be undone.
+Nothing is taken until then. It can't be undone. A disagreement about the class can be decided only after it.
 
 **To give back by hand.** Sometimes this class held?** This list is on the page only after HiCoach's jobs were off for a while. The class had
 fewer students than it needs, and HiCoach couldn't cancel it in time. Ask the coach in WhatsApp, then an approver presses "It was held"

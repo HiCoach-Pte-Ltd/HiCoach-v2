@@ -13,6 +13,7 @@ module Disagreements
       @now = now
     end
 
+    def problem = GroupClasses::WasHeld.waits?(@class) ? GroupClasses::WasHeld::ASK_FIRST : super
     def credit_note = nil
 
     private
