@@ -62,6 +62,66 @@ module Lessons
       assert_includes words, "Chloe's lesson on Fri 18 Dec was paid for in the old app, so HiCoach gives the money back."
     end
 
+    # A holiday that cancels Lisa's weekly lesson of Sat 19 Dec, paid in the old app, and that of Sat 2 Jan, which wasn't.
+    def saturdays
+      CoachHoliday.where(coach_profile: daniel).destroy_all
+      [ lessons(:chloe_dec_19).tap { _1.update!(paid_in_old_app: true) }, lessons(:chloe_jan_2) ]
+    end
+
+    test "the coach takes the holiday away, a minute later: the lesson stays cancelled, and each review says so before" do
+      paid, other = saturdays
+      set = { starts_on: Date.new(2026, 12, 18), ends_on: Date.new(2027, 1, 3) }
+      asked = Coach::HolidayPreview.new(daniel, **set, now: Time.current).call[:lessons].to_h { [ _1[:lesson][:id], _1[:outcome].first ] }
+      stays = "HiCoach gives Lisa back what was paid for it in the old app. The lesson stays cancelled, even if the holiday is removed."
+      assert_equal stays, asked[paid.id]
+      assert_not_includes asked[other.id], "old app"
+      Holidays::Set.new(daniel, **set, now: Time.current).call
+      assert_goes_back paid
+
+      travel 1.minute
+      change = -> { Holidays::Change.new(CoachHoliday.find_by!(coach_profile: daniel), now: Time.current) }
+      review = change.call.preview
+      assert_equal "1 lesson stays cancelled: Chloe, Sat 19 Dec.", review[:staying_line]
+      assert_includes review[:what_happens], "A lesson that was paid for in the old app stays cancelled: HiCoach gives that money back."
+      change.call.call
+      assert_goes_back paid
+      assert_equal "confirmed", other.reload.status
+      assert_equal [ "2027-01-02" ], Notification.find_by!(user: lisa, kind: "coach_holiday_removed").data["back_dates"].first(1)
+      Series::Extend.new(paid.recurring_series, now: Time.current).call
+      assert_equal 1, Lesson.where(learner: paid.learner, starts_at: paid.starts_at).count
+    end
+
+    test "the student's own holiday goes, or the one the coach set for her: the same" do
+      paid, other = saturdays
+      dates = { learners: [ paid.learner ], starts_on: Date.new(2026, 12, 18), ends_on: Date.new(2027, 1, 3), now: Time.current }
+      plan = StudentHolidays::Plan.new(lisa, **dates)
+      assert_includes Student::HolidayReview.new(plan, lisa, now: Time.current).lines.map(&:detail),
+                      "Cancelled. #{LINE} The lesson stays cancelled, even if the holiday is removed."
+      plan = StudentHolidays::Plan.new(daniel.user, **dates, coach: daniel)
+      assert_includes Coach::StudentHolidayReview.new(plan, now: Time.current).lines.map(&:detail),
+                      "Cancelled. HiCoach gives Lisa back what was paid for it in the old app. The lesson stays cancelled, even if the holiday is removed."
+
+      holiday = StudentHolidays::Set.new(lisa, **dates).call.sole
+      assert_goes_back paid
+      change = -> { StudentHolidays::Change.new(holiday, by: lisa, now: Time.current, dates: nil) }
+      assert_includes Student::HolidayChangeReview.new(change.call.preview, lisa, now: Time.current).lines.map(&:detail),
+                      "Stays cancelled: HiCoach gives back what was paid for it in the old app."
+      change.call.call
+      assert_goes_back paid
+      assert_equal "confirmed", other.reload.status
+    end
+
+    test "staff decide that the coach was there after all: they read first to look in Stripe, and it is their decision" do
+      missed = lesson("2026-12-14 07:00")
+      NoShows::Report.new(lisa, missed, now: t("2026-12-14 07:20")).call
+      NoShows::Answer.new(missed, agree: true, now: t("2026-12-14 07:30"), by: daniel.user).call
+      assert_goes_back missed
+      choice = Disagreements::ChargeAfterAll.for(Lesson.find(missed.id), now: Time.current)
+      assert_includes choice.note, "Check in Stripe first whether it went back"
+      choice.call
+      assert_not listed?(missed)
+    end
+
     test "an account that is switched off, and a request the coach declines" do
       asked = lesson("2026-12-18 12:00", status: "waiting_for_coach")
       Requests::DeclineBooking.new(daniel, asked, now: Time.current).call

@@ -37,8 +37,8 @@ module StudentHolidays
     # A week that comes back. lesson: its cancelled lesson, booked again; nil when none was made.
     Back = Struct.new(:week, :lesson, :series, :starts_at, :ends_at, keyword_init: true)
     # A lesson, or a week with no lesson made (lesson nil; week: its skipped week), that stays as
-    # the holiday left it. why: one_off, soon, charged, taken, coach_away, away, ended or made_up
-    # (another time was picked for the week: SkippedWeeks).
+    # the holiday left it. why: one_off, soon, charged, taken, coach_away, away, ended, made_up
+    # (another time was picked for the week: SkippedWeeks) or old_app (Lesson#old_app_money_back?).
     Staying = Struct.new(:week, :lesson, :learner, :coach, :starts_at, :ends_at, :why, keyword_init: true)
     # A week of a weekly class the learner is a member of. place: the place the holiday gave up, or
     # nil for a week made during the holiday, which gave the member none, or one given up before another
@@ -254,6 +254,7 @@ module StudentHolidays
     def why_not(series, lesson, starts_at, ends_at)
       if series.status != "active" then "ended"
       elsif soon?(starts_at) then "soon"
+      elsif lesson&.old_app_money_back? then "old_app"
       elsif lesson&.cancellation&.charged? then "charged"
       elsif away_otherwise?(series.coach_profile_id, starts_at) then "away"
       elsif CoachHoliday.overlapping(series.coach_profile_id, starts_at, ends_at) then "coach_away"

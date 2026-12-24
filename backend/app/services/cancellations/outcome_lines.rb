@@ -77,7 +77,7 @@ module Cancellations
 
     # "Priya isn't charged." then what happens to the card and to the reserved credits.
     def not_charged_line
-      return "HiCoach gives #{@payer} back what was paid for it in the old app." if @lesson.paid_in_old_app
+      return Copy.old_app_money_back_to(@payer) if @lesson.paid_in_old_app
 
       parts = [ "#{@payer} isn't charged." ]
       if (taken = Payments::TakenEarly.back_clause(@lesson, now: Time.current)) then parts = [ "#{taken.upcase_first} for #{@payer}." ]

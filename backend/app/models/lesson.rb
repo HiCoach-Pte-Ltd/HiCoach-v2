@@ -161,6 +161,8 @@ class Lesson < ApplicationRecord
   # Nobody answered the request or the lesson link in time, so it was never booked.
   def expired? = status == "cancelled" && LessonEvent::CANCELLATION_KINDS[cancellation&.reason] == "expired"
 
+  # Then it is never on again by itself: a holiday taken away leaves it cancelled (Holidays::Change, StudentHolidays::Change),
+  # as the student was told that the money comes back, and nobody would pay for it.
   def old_app_money_back? = paid_in_old_app == true && Lesson.old_app_money_back.exists?(id)
 
   # HiCoach decided a disagreement about it for the student: what went back is what it decided.

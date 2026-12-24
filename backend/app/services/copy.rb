@@ -647,6 +647,12 @@ module Copy
   # In place of "Nothing is charged." what names the lesson, where there are more than one.
   def self.old_app_money_back(what = "It") = "#{what} was paid for in the old app, so HiCoach gives the money back."
 
+  # The same for the coach.
+  def self.old_app_money_back_to(payer) = "HiCoach gives #{payer} back what was paid for it in the old app."
+
+  # Before a holiday that cancels such a lesson is set: taking the holiday away doesn't bring it back (Lesson#old_app_money_back?).
+  OLD_APP_STAYS_CANCELLED = "The lesson stays cancelled, even if the holiday is removed.".freeze
+
   # After "It was a late cancellation.", when a promo code left nothing to charge: "FREE2 took off the whole price, so
   # nothing is charged." (Lessons::Payment#late_free_code).
   def self.code_paid_all(*codes) = "#{codes.to_sentence} took off the whole price, so nothing is charged."
