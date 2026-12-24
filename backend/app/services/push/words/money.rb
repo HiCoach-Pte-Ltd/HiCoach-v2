@@ -58,6 +58,22 @@ module Push
           "wallet stays off. It isn't taken again.", @lesson ? "/lessons/#{@lesson.id}" : "/wallet" ]
       end
 
+      # Staff marked what the student owed as paid outside the app (Payments::Unpaid.mark_paid).
+      def owed_marked_paid
+        money = Copy.money(@data.fetch("amount_cents"))
+        coach = Copy.first_name(@data.fetch("coach_name"))
+        what = if @data["starts_at"] then "#{named(@data.fetch('learner_name'))} #{@data.fetch('noun')} on #{Copy.day_time(at('starts_at'))}"
+        else "the credit you used with #{coach}"
+        end
+        owed = UnpaidCharge.owing.where(payer: user).sum(:amount_cents)
+        address = if owed.positive? then WebAddress.url("account/card")
+        elsif @lesson then lesson_screen
+        else group_class ? class_screen : "/my/packages"
+        end
+        [ "#{money} is marked as paid", "HiCoach marked the #{money} for #{what} as paid to #{@data.fetch('paid_to') == 'coach' ? coach : 'HiCoach'}. " \
+                                        "#{owed.positive? ? "You still have #{Copy.money(owed)} to pay before you can book again." : 'You can book again.'}", address ]
+      end
+
       def not_won(payer, what) = "The dispute of #{Copy.first_name(payer)}'s #{what} wasn't won, so"
 
       def dispute(note, said)
