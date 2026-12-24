@@ -1120,6 +1120,34 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "HiCoach wins the dispute after staff opened the page: Mark as settled marks nothing, and the S$40 can be sent" do
+    story do
+      taught
+      decide(disagree, "refunded-30")
+      dispute(LOST)
+      CardRefundsJob.perform_now
+      travel 31.minutes
+      press = lambda do
+        form = css_select("form[action$='by_hand']").sole
+        hidden = form.css("input[name=seen]").to_h { [ _1["name"], _1["value"] ] }
+        ->(hicoach_paid) { post form["action"], params: hidden.merge("note" => "Checked at Airwallex.", "hicoach_paid" => hicoach_paid, "paid" => "40.00"); follow_redirect! }
+      end
+      get "/admin/disagreements"
+      assert_includes response.body, "so the S$40 isn&#39;t sent any more"
+      old_page = press.call
+
+      dispute(WON)
+      old_page.call("no")
+      assert_not CardRefund.sole.settled_by_hand?
+      assert_match "What this page says about the S$40 has changed since you opened it, so nothing was marked. Read it again below.",
+                   css_select("[role=alert], .admin-alert").text
+      assert_select "button", "Send it again"
+
+      press.call.call("yes")
+      assert CardRefund.sole.settled_by_hand?, "pressed again on the page as it is now"
+    end
+  end
+
   test "only staff named to approve payouts can mark a refund as settled by hand" do
     story do
       taught
