@@ -157,6 +157,15 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
   /// read before it.
   bool _cardAdded = false;
 
+  /// The steps "Your card" had, for the request it sent.
+  List<String>? _askedSteps;
+
+  List<String> _steps(BookingScreen screen) =>
+      _askedSteps ?? _details?.steps ?? screen.steps;
+
+  String? _cardLine(BookingScreen screen) =>
+      _details?.steps == null ? screen.cardLine : _details?.cardLine;
+
   late final AppLifecycleListener _resumed;
 
   ({String slug, int? minutes, String? wanted}) get _key =>
@@ -720,6 +729,7 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
       setState(() => _asking = false);
       if (saved != true) return;
       _cardAdded = true;
+      _askedSteps = asking?.steps;
       // "Your card" said what is held once it is sent.
       await _send(screen, shown: asking?.shownCents ?? shown);
     }
@@ -754,7 +764,11 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
     final iphone = ref.read(phoneCalendarProvider).available;
     ref.read(afterBookingProvider.notifier).hold((
       at: landsOn,
-      sent: (title: sent.sent.title, line: sent.sent.line, steps: screen.steps),
+      sent: (
+        title: sent.sent.title,
+        line: sent.sent.line,
+        steps: _steps(screen),
+      ),
       offer: sent.calendarOffer?.wordsFor(iphone: iphone),
     ));
     moveOn(context, () {
@@ -840,11 +854,11 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
                         children: [
                           if (screen != null && screen.open)
                             BookingSteps(
-                              steps: screen.steps,
+                              steps: _steps(screen),
                               at: _step != _Step.details && _picked.isEmpty
                                   ? 0
                                   : _cardAdded
-                                  ? screen.steps.length - 1
+                                  ? _steps(screen).length - 1
                                   : 1,
                             ),
                           ...screen == null
@@ -900,7 +914,7 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
                                       costBefore: _costBefore,
                                     ),
                                   ),
-                                  if (screen.cardLine case final line?
+                                  if (_cardLine(screen) case final line?
                                       when !_cardAdded)
                                     Text(
                                       line,
