@@ -74,7 +74,7 @@ class _SportStepScreenState extends ConsumerState<SportStepScreen> {
       action: FilledButton(
         onPressed: sports == null || sports.sports.isEmpty || _removing
             ? null
-            : () => setupStepSaved(context, ref, 'Sports saved'),
+            : () => setupStepSaved(context, ref, 'Sports saved.'),
         child: Text(setupSaveLabel(context)),
       ),
       children: sports == null
@@ -97,26 +97,19 @@ class _SportStepScreenState extends ConsumerState<SportStepScreen> {
                         title: s.name,
                         sub: s.rateLabel ?? 'Rate not set yet',
                         onTap: _removing ? null : () => _changeRate(s),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            IconButton(
-                              tooltip: 'Stop teaching ${s.name}',
-                              onPressed: _removing
-                                  ? null
-                                  : () => _remove(
-                                      s,
-                                      only: sports.sports.length == 1,
-                                    ),
-                              icon: Icon(Symbols.delete_rounded, color: c.grey),
-                            ),
-                            ExcludeSemantics(
-                              child: Icon(
-                                Symbols.chevron_right_rounded,
-                                color: c.grey,
-                              ),
-                            ),
-                          ],
+                        action: IconButton(
+                          tooltip: 'Stop teaching ${s.name}',
+                          onPressed: _removing
+                              ? null
+                              : () =>
+                                    _remove(s, only: sports.sports.length == 1),
+                          icon: Icon(Symbols.delete_rounded, color: c.grey),
+                        ),
+                        trailing: ExcludeSemantics(
+                          child: Icon(
+                            Symbols.chevron_right_rounded,
+                            color: c.grey,
+                          ),
                         ),
                       ),
                   ],

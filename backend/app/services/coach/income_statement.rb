@@ -69,7 +69,7 @@ module Coach
 
     def by_month
       times = from.in_time_zone...Date.new(@year + 1, 1, 1).in_time_zone
-      @by_month ||= @coach.coach_earnings.counted_in(times).select("coach_earnings.*, #{CoachEarning::COUNTS_AT} AS counts_at").includes(:package_purchase, lesson: [ :unpaid_charge, { card_payments: :left_over_payment } ], group_class_place: %i[card_payments unpaid_charge month_share])
+      @by_month ||= @coach.coach_earnings.counted_in(times).select("coach_earnings.*, #{CoachEarning::COUNTS_AT} AS counts_at").includes(:package_purchase, lesson: [ :unpaid_charge, { card_payments: :left_over_payment } ], group_class_place: [ :unpaid_charge, :month_share, { card_payments: :left_over_payment } ])
                           .group_by { _1.counts_at.in_time_zone.month }
     end
 
@@ -81,8 +81,16 @@ module Coach
         lesson&.card_payments&.find { _1.status == "charged" }&.earned_from_cents || lesson&.unpaid_charge&.amount_cents || earning.amount_cents
       when "class_month" then earning.group_class_place&.month_share&.cents || earning.amount_cents
       when "package_upfront", "package_credit_used", "package_credit_expired" then package_shares.fetch(earning.id, earning.amount_cents)
+      when "refund" then never_paid_cents(earning.lesson) || earning.amount_cents
       else earning.amount_cents
       end
+    end
+
+    # HiCoach paid the coach for a lesson the student owed, then decided that nobody pays (Disagreements::GiveBack): what was
+    # counted as paid goes off again, not only the coach's part of it.
+    def never_paid_cents(lesson)
+      owed = lesson&.unpaid_charge
+      -owed.amount_cents if owed&.paid_to == UnpaidCharge::NOBODY
     end
 
     # { earning id => cents }: each payment out of a package's price, in step with what the coach has

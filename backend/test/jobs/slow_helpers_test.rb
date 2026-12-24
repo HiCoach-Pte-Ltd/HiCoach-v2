@@ -10,6 +10,33 @@ class SlowHelpersTest < ActiveSupport::TestCase
     assert_operator waiting.map { _1.new.priority }.min, :>, others.map { _1.new.priority.to_i }.max
   end
 
+  # The jobs with no limit of their own. Each moves money or gives up places in time, or is quick, or
+  # runs once a night (the ones that ask Google Maps or delete photos, minutes apart between 3 and 4 am).
+  NO_LIMIT = %w[BooksJob CancelSmallClassesJob CardChargesJob CardHoldsJob CardRefundsJob ClassPaymentsJob ClearDisagreementFilesJob
+                ClearInvitedStudentsJob ClearOldRecordsJob ClearPlacePositionsJob DayHoursJob ExtendSeriesJob ExtendWeeklyClassesJob
+                FeeNoticeJob GiveClassPlacesJob LapseRequestsJob LostJobsJob MoneyWatchJob PackageCreditsJob RenewPackageJob
+                ReportAlertJob SendPayoutJob StuckMoneyJob TopUpCreditJob TripStartPositionsJob UrgentEmailJob].freeze
+
+  # Moves money itself: its limit only keeps two of its own runs apart, so it takes one of the places kept free for money.
+  MONEY = [ PayoutsJob ].freeze
+
+  test "whatever helper is silent, two job places stay free for charges, holds and payouts" do
+    jobs = Rails.root.glob("app/jobs/*_job.rb").map { _1.basename(".rb").to_s.camelize.constantize } - [ ApplicationJob ]
+    limited, free = (jobs - MONEY).partition(&:concurrency_limit)
+    assert_equal NO_LIMIT, free.map(&:name).sort,
+                 "A job that waits for an outside service needs one of ApplicationJob's limits. Any other goes in NO_LIMIT."
+
+    taken = limited.uniq { [ _1.concurrency_group, _1.concurrency_key ] }.sum(&:concurrency_limit)
+    threads = ActiveSupport::ConfigurationFile.parse(Rails.root.join("config/queue.yml"))["production"]["workers"].sum { _1["threads"] }
+    assert_operator threads - taken, :>=, 2
+  end
+
+  test "all emails share one limit, whoever they are to, and so do all pushes" do
+    emails = [ CodeMailer.password_changed(users(:marcus)), CodeMailer.password_changed(users(:lisa)) ].map(&:deliver_later)
+    assert_equal 1, [ *emails, PasswordResetCodeJob.new("a@example.sg"), SignInCodeJob.new("u", "google") ].map(&:concurrency_key).uniq.size
+    assert_equal 1, [ PushJob.new("n1", "p1"), PushJob.new("n2", "p2"), ChatPushJob.new("m", "r", "p") ].map(&:concurrency_key).uniq.size
+  end
+
   test "calendars are read by one run at a time, and one person's own reading isn't held up by it" do
     all, one = CalendarBusyJob.new, CalendarBusyJob.new(user_id: "u1")
     assert_equal [ 1, :discard ], [ CalendarBusyJob.concurrency_limit, CalendarBusyJob.concurrency_on_conflict ]
@@ -17,26 +44,36 @@ class SlowHelpersTest < ActiveSupport::TestCase
     assert_not_equal all.concurrency_key, one.concurrency_key
   end
 
-  test "a morning without the mail server: the email goes out once, within the hour, and staff are told once" do
+  # Sends an email and a code at 7 am, while every try to send meets error, until 1 pm. Returns when staff were told.
+  def morning_with(error)
     travel_to t("2026-12-14 07:00")
     down = true
-    server = ->(*) { raise Errno::ECONNREFUSED if down }
     CodeMailer.password_changed(users(:marcus)).deliver_later
     PasswordResetCodeJob.perform_later(users(:lisa).email)
-    told = capture_error_reports(Errno::ECONNREFUSED) do
-      Mail::TestMailer.class_eval { alias_method :really_deliver!, :deliver! }
-      Mail::TestMailer.define_method(:deliver!) { |mail| server.call; really_deliver!(mail) }
-      until Time.current >= t("2026-12-14 14:05")
-        down = Time.current < t("2026-12-14 13:00")
-        perform_enqueued_jobs(at: Time.current)
-        travel 1.minute
-      end
-    ensure
-      Mail::TestMailer.class_eval { alias_method :deliver!, :really_deliver!; remove_method :really_deliver! }
+    told = []
+    Mail::TestMailer.class_eval { alias_method :really_deliver!, :deliver! }
+    Mail::TestMailer.define_method(:deliver!) { |mail| down ? raise(error) : really_deliver!(mail) }
+    until Time.current >= t("2026-12-14 14:15")
+      down = Time.current < t("2026-12-14 13:00")
+      told.concat(capture_error_reports(error.class) { perform_enqueued_jobs(at: Time.current) }.map { Time.current })
+      travel 1.minute
     end
-    assert_equal 1, told.size
+    told
+  ensure
+    Mail::TestMailer.class_eval { alias_method :deliver!, :really_deliver!; remove_method :really_deliver! }
+  end
+
+  test "a morning without the mail server: the email goes out once, within about an hour, and staff are told once" do
+    assert_equal 1, morning_with(Errno::ECONNREFUSED.new).size
     assert_equal [ [ users(:marcus).email ] ], ActionMailer::Base.deliveries.map(&:to)
     assert_no_enqueued_jobs only: [ SendEmailJob, PasswordResetCodeJob ]
+  end
+
+  test "a wrong mail password: staff are told at the first refusal, once, and the email goes when it is put right" do
+    assert_equal [ t("2026-12-14 07:00") ], morning_with(Net::SMTPAuthenticationError.new("535 Authentication Credentials Invalid"))
+    assert_equal [ [ users(:marcus).email ] ], ActionMailer::Base.deliveries.map(&:to)
+    assert_no_enqueued_jobs only: [ SendEmailJob, PasswordResetCodeJob ]
+    assert_nil JobRun.finished_at("told_down_email_login")
   end
 
   test "with the storage down a page of photos waits for it once, and asks again a minute later" do

@@ -81,7 +81,7 @@ class CoachLessonLinksApiTest < ActionDispatch::IntegrationTest
       get "/api/v1/coach/lesson_links/check", params: { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60 }, headers: auth(:daniel)
     end
     assert_response :ok
-    assert_equal({ "refusal" => nil, "warnings" => [], "price" => "S$80", "price_line" => "No distance charge.",
+    assert_equal({ "refusal" => nil, "warnings" => [], "price" => "S$80", "price_line" => "No distance charge.", "price_line_opens" => nil,
                    "hourly_rate_cents" => 8000, "usual_hourly_rate_cents" => 8000, "ends_on" => nil, "confirm" => nil },
                  response.parsed_body)
 

@@ -8,13 +8,14 @@
     <%= csrf_meta_tags %>
     <link rel="icon" href="/icon.svg" type="image/svg+xml">
     <%= stylesheet_link_tag "brand", "admin" %>
+    <%= render "admin/shared/ask" if current_staff %>
     <%= render "admin/shared/keep_typed" if current_staff %>
   </head>
 
   <body class="admin">
     <% if current_staff %><a class="admin-skip" href="#main">Skip to content</a><% end %>
     <header class="admin-bar">
-      <span class="admin-logo" aria-label="HiCoach admin">
+      <span class="admin-logo">
         <svg viewBox="0 0 100 100" aria-hidden="true"><g fill="currentColor"><rect x="22" y="30" width="15.5" height="50" rx="4.5"/><rect x="62.5" y="20" width="15.5" height="60" rx="4.5"/><path d="M22 60 L78 49 L78 60.5 L22 71.5 Z"/></g></svg>
         <span class="admin-wordmark">HiCoach</span>
         <span class="admin-tag">Admin</span>
@@ -28,9 +29,10 @@
         <% owed = UnpaidCharge.owing.count + LeftOverPayment.open.count + Lesson.old_app_to_give_back.where("cancellations.cancelled_at > ?", 14.days.ago).count %>
         <% disputed = CardDispute.needing_answer.count %>
         <% disagreed = Disagreement.undecided.count + CardRefund.waiting_for_staff.count %>
+        <% failing = Admin::TimedWork.failing(now: Time.current).count %>
         <%# A phone: the links and who is signed in open from here, with what waits on staff in all. The button
             shows only there, once the script below can work it. %>
-        <% waiting = chats + reviews + coaches + to_pay + owed + disputed + disagreed %>
+        <% waiting = chats + reviews + coaches + to_pay + owed + disputed + disagreed + failing %>
         <button type="button" class="admin-menu" id="admin-menu" aria-controls="admin-nav" aria-expanded="false" hidden><%= waiting.zero? ? "Menu" : "Menu (#{waiting})" %></button>
         <nav class="admin-nav" id="admin-nav" aria-label="Admin">
           <%# With reports waiting it opens them, as "Coaches" does below; the page's other tabs are one press away. %>
@@ -53,6 +55,7 @@
           <%= bar_link owed.zero? ? "Unpaid" : "Unpaid (#{owed})", admin_unpaid_lessons_path, on: "unpaid_lessons" %>
           <%= bar_link disputed.zero? ? "Disputes" : "Disputes (#{disputed})", admin_disputes_path, on: "disputes" %>
           <%= bar_link disagreed.zero? ? "Disagreements" : "Disagreements (#{disagreed})", admin_disagreements_path, on: "disagreements" %>
+          <%= bar_link failing.zero? ? "Timed work" : "Timed work (#{failing})", admin_timed_work_path, on: "timed_work" %>
           <%= bar_link "Staff", admin_staff_index_path, on: "staff" %>
         </nav>
         <%= form_with url: admin_sign_in_path, method: :delete, class: "admin-signout" do %>
@@ -78,6 +81,7 @@
 
     <main class="admin-main" id="main">
       <% if current_staff && (late = holds_warning) %><p class="admin-flash admin-flash-error" role="alert"><%= late %></p><% end %>
+      <% if current_staff && !@only_out_of_reach && (lost = out_of_reach.line) %><p class="admin-note admin-no-print"><%= lost %>. <%= link_to "See which", admin_lessons_path(view: "out_of_reach") %></p><% end %>
       <% if notice %><p class="admin-flash" role="status" tabindex="-1" data-said><%= notice %></p><% end %>
       <% if alert %><p class="admin-flash admin-flash-error" role="alert" tabindex="-1" id="refused" data-said data-refused
         data-form="<%= flash[:refused]&.dig("form") %>" data-field="<%= flash[:refused]&.dig("field") %>"><%= alert %></p><% end %>
@@ -112,6 +116,25 @@
           });
         });
 
+        // Rows and cards have the same buttons and boxes. Where words are on the page more than once, a screen reader
+        // also says which one it is: the row's first two cells, or the card's heading.
+        var alike = {}, abouts = 0;
+        document.querySelectorAll("main :is(a, button, input:not([type=hidden]), select, textarea)").forEach(function (control) {
+          var words = (control.getAttribute("aria-label") || (control.labels && control.labels[0] || control).textContent).trim();
+          (alike[words] = alike[words] || []).push(control);
+        });
+        Object.values(alike).forEach(function (controls) {
+          // Links to one and the same page need no telling apart.
+          if (controls.length < 2 || controls.every(function (control) { return control.href && control.href === controls[0].href; })) return;
+          controls.forEach(function (control) {
+            var row = control.closest("tbody tr"), card = control.closest(".admin-card");
+            var about = row ? Array.from(row.cells).filter(function (cell) { return cell.textContent.trim() && !cell.contains(control); }).slice(0, 2)
+              : card ? Array.from(card.querySelectorAll("h2")).slice(0, 1) : [];
+            if (!about.length || control.hasAttribute("aria-describedby")) return;
+            control.setAttribute("aria-describedby", about.map(function (part) { return part.id = part.id || "about-" + (++abouts); }).join(" "));
+          });
+        });
+
         // What came of a press is read out and is where the keyboard goes on from. A page that opens at one of its
         // sections (#badge) has the message there, not out of sight at the top. When one box is to be put right (Admin::Refused),
         // the message is above that box and the box has the focus.
@@ -127,11 +150,13 @@
           if (!said) return;
           var box = said.dataset.field && boxToPutRight(said.dataset.form, said.dataset.field);
           if (box) {
+            if (box.closest("details")) box.closest("details").open = true;
             (box.closest("label") || box).before(said);
             box.setAttribute("aria-invalid", "true");
             box.setAttribute("aria-describedby", said.id);
             box.addEventListener("input", function () { box.removeAttribute("aria-invalid"); }, { once: true });
             box.focus();
+            box.scrollIntoView({ block: "center" });
             said.scrollIntoView({ block: "nearest" });
             return;
           }
@@ -141,7 +166,7 @@
         });
 
         // A form is sent once: a second press on its way would add a second point or send a message twice.
-        // It runs after a form's own question (onsubmit), so "Cancel" leaves the button as it was.
+        // It runs after a form's own question (admin/shared/_ask), so "Cancel" leaves the button as it was.
         document.addEventListener("submit", function (event) {
           if (event.defaultPrevented) return;
           event.target.querySelectorAll("button[type=submit]").forEach(function (button) { button.disabled = true; });

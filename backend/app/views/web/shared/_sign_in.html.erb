@@ -4,7 +4,7 @@
     first, and a wrong password keeps the email that was typed. %>
 <div class="web-sign-in">
   <h2 class="web-box-title"><%= heading %></h2>
-  <p class="web-error" role="alert" id="sign-in-error" <%= "hidden" unless flash[:sign_in_error] %>><%= flash[:sign_in_error] %></p>
+  <p class="web-error" role="alert" id="sign-in-error" <%= "hidden" unless flash[:sign_in_error] %>><%= break_addresses(flash[:sign_in_error]) %></p>
   <%# Shown by the script below to someone new, after Google or Apple: nothing about them is kept until they
       tick it and continue (Identity::SocialLogin::AdultNeeded). %>
   <form id="sign-in-adult" class="web-form" hidden>
@@ -155,6 +155,10 @@
     adultForm.addEventListener("submit", function (event) {
       event.preventDefault();
       send(first.path, Object.assign({}, first.body, { adult: true }));
+    });
+    // "Forgot password?" takes the email typed here along (web/password_resets/new), kept out of the address and its logs.
+    emailForm.querySelector(".web-forgot").addEventListener("click", function () {
+      try { sessionStorage.setItem("forgot-email", emailForm.elements.email.value.trim()); } catch (_) {}
     });
     window.hicoachGoogle = function (response) { send("/auth/google", { credential: response.credential }); };
     var apple = document.getElementById("apple-sign-in");

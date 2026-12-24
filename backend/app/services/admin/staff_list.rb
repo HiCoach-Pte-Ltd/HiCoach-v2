@@ -38,7 +38,8 @@ module Admin
     end
 
     # Nobody removes themselves, so the list is never left empty. The admin role goes with the place
-    # on the list; the next click of someone removed finds them signed out. Someone who approves
+    # on the list; the next click of someone removed finds them signed out. A browser they were signed in to stays
+    # signed out when they are added again (Identity::Access.stamp): it may be on a lost computer. Someone who approves
     # payouts is removed only by another who does, so the approvers can't be removed by the rest.
     def remove!(staff)
       one_at_a_time(staff) do
@@ -50,7 +51,7 @@ module Admin
 
         staff.update!(removed_at: @now, removed_by: @by, approves_payouts: false)
         user = staff.user
-        user&.update!(roles: user.roles - %w[admin]) unless StaffMember.active_user?(user)
+        user&.update!(roles: user.roles - %w[admin], sign_ins_ended_at: @now) unless StaffMember.active_user?(user)
       end
       staff
     end
