@@ -19,7 +19,7 @@ module Identity
   # opened, linked or sent on to the emailed code. Nothing on it is changed and no account is made.
   #
   # An account its own person closed is never opened, linked or named again. The same Google or Apple account, or the
-  # same email, starts a new, empty one. Not after staff joined two accounts: that one says where the lessons are.
+  # same email, starts a new, empty one. Not after staff joined two accounts: that one says where the lessons are. Not one that staff had switched off before HiCoach closed it (Access.found).
   module SocialLogin
     GMAIL_DOMAINS = %w[gmail.com googlemail.com].freeze
     # The last sentence is the way on for someone new whose Google or Apple account v1 held for others.
@@ -53,7 +53,8 @@ module Identity
     def self.google(claims, password: nil, adult: false)
       resolve("google", claims[:uid], claims[:email], claims[:name], adult) do |user|
         next if google_vouches?(claims[:email], claims[:hd])
-        # One joined to another account has no password left to ask for, and no other way in to name.
+        # One joined to another account, or that HiCoach closed after switching it off, has no password left to ask for, and no
+        # other way in to name.
         Access.check!(user) if Access.closed?(user)
         if user.encrypted_password.blank?
           raise SignInAnotherWay, "This email already has a HiCoach account. Sign in with Apple, as you did before." if user.apple_uid
@@ -81,7 +82,7 @@ module Identity
       uid_column = :"#{provider}_uid"
       kept_column = :"v1_#{provider}_uid"
       user = User.find_by(uid_column => uid)
-      if user && Access.closed?(user) && !Access.found.exists?(id: user.id)
+      if user && !Access.found.exists?(id: user.id)
         # One uid opens one account, so the closed one lets go of it.
         user.update_columns(uid_column => nil)
         user = nil

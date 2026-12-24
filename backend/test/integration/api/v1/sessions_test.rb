@@ -391,10 +391,15 @@ class Api::V1::SessionsTest < ActionDispatch::IntegrationTest
   end
 
   test "nor once HiCoach has closed that account, 3 years later" do
-    User.create!(email: "mei@gmail.com", name: "Mei", switched_off_at: 4.years.ago, closed_at: 1.year.ago)
-    assert_no_difference "User.count" do
-      google_sign_in({ uid: "g-3", email: "mei@gmail.com" }, adult: true)
-      assert_equal [ 403, Identity::Access::CLOSED ], [ response.status, response.parsed_body.dig("error", "message") ]
+    [ "mei@gmail.com", "mei@example.sg" ].each do |email|
+      off = User.create!(email: email, name: "Mei", google_uid: "g-of-#{email}", switched_off_at: 4.years.ago, closed_at: 1.year.ago)
+      assert_no_difference "User.count" do
+        [ "g-of-#{email}", "g-other" ].each do |uid|
+          google_sign_in({ uid: uid, email: email }, adult: true)
+          assert_equal [ 403, Identity::Access::CLOSED ], [ response.status, response.parsed_body.dig("error", "message") ], "#{uid}, #{email}"
+        end
+      end
+      assert_equal "g-of-#{email}", off.reload.google_uid
     end
   end
 
