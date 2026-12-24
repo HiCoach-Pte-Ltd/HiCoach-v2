@@ -256,7 +256,7 @@ class GroupClasses::LateCancelTest < ActiveSupport::TestCase
     end
   end
 
-  test "a student's holiday set late is charged the same way, and its review says so; the coach's holiday for them isn't" do
+  test "a student's holiday set late is charged the same way, and its review says so" do
     with_payments do
       group_class = make_class
       %i[marcus priya sarah_koh].each { join(group_class, _1) }
@@ -269,10 +269,82 @@ class GroupClasses::LateCancelTest < ActiveSupport::TestCase
       StudentHolidays::Set.new(users(:priya), learners: [ learners(:priya) ], starts_on: Date.new(2026, 12, 16), ends_on: Date.new(2026, 12, 17),
                                               now: late).call
       assert_equal 5000, place_of(group_class, :priya).late_charge_cents
+    end
+  end
 
-      StudentHolidays::Set.new(coach.user, learners: [ learners(:marcus) ], starts_on: Date.new(2026, 12, 16), ends_on: Date.new(2026, 12, 17),
-                                           now: late, coach: coach).call
-      assert_equal [ "cancelled", nil ], place_of(group_class, :marcus).then { [ _1.status, _1.late_charge_cents ] }
+  def coach_holiday(learner, at:, **more)
+    { learners: [ learners(learner) ], starts_on: Date.new(2026, 12, 16), ends_on: Date.new(2026, 12, 17), now: at, coach: coach, **more }
+  end
+
+  def coach_review(learner, at: late)
+    Coach::StudentHolidayReview.new(StudentHolidays::Plan.new(coach.user, **coach_holiday(learner, at: at)), now: at)
+  end
+
+  # Whether the same holiday, sent again an hour later, is answered as done.
+  def sent_again?(learner, waive:)
+    Coach::SentAgain.new(coach).student_holiday(learners(learner), starts_on: Date.new(2026, 12, 16), ends_on: Date.new(2026, 12, 17), waive: waive, now: late + 1.hour).present?
+  end
+
+  test "a holiday the coach sets for a student late charges the place as it charges a lesson, and the coach reads it first" do
+    with_payments do
+      group_class = make_class
+      %i[marcus priya].each { join(group_class, _1) }
+      join(group_class, :lisa, child_names: [ "Chloe" ])
+      review = coach_review(:chloe)
+      line = review.lines.find { _1.title.start_with?("Beginners' clinic") }
+      assert_equal [ "Chloe's place is given up. It's less than 24 hours before the class, so Lisa pays S$50 for the place.", true ], [ line.detail, line.charged ]
+      assert_equal({ label: "Waive the late charges", detail: "Lisa pays nothing for the class place, so you aren't paid for it." }, review.waive)
+
+      travel_to(late) { StudentHolidays::Set.new(coach.user, **coach_holiday(:chloe, at: late)).call }
+      assert_equal 5000, place_of(group_class, :chloe).late_charge_cents
+      set = StudentHoliday.find_by!(learner: learners(:chloe), starts_on: Date.new(2026, 12, 16))
+      stays = "Chloe's place in Beginners' clinic on Wed 16 Dec, 8:00 am stays given up."
+      { coach.user => [ Coach::StudentHolidayChangeReview, :rejoin_lines, "#{stays} Lisa still pays S$50 for it." ],
+        users(:lisa) => [ Student::HolidayChangeReview, :rejoins, "#{stays} You still pay S$50 for it. You can join the class again while there's a place." ] }.each do |who, (review, lines, words)|
+        change = StudentHolidays::Change.new(set, by: who, now: late)
+        asked = who == users(:lisa) ? review.new(change, who, now: late) : review.new(change, now: late)
+        assert_equal [ words ], asked.public_send(lines).map { _1.respond_to?(:line) ? _1.line : _1 }
+      end
+      assert_equal [ 5000 ], told(:lisa, "class_late_charge").map { _1.data["amount_cents"] }
+      assert_equal [ true, false ], [ false, true ].map { sent_again?(:chloe, waive: _1) }, "asking for the same with the charges waived is something else"
+      run_job(late)
+      run_job(t("2026-12-16 09:00"))
+      assert_equal 5000, charged(group_class)["Chloe"]
+      assert_equal 4720, CoachEarning.find_by!(group_class_place: place_of(group_class, :chloe)).amount_cents
+    end
+  end
+
+  test "waived, or set before free cancellation ends, the coach's holiday for a student charges nothing for the class" do
+    with_payments do
+      group_class = make_class
+      %i[marcus priya sarah_koh].each { join(group_class, _1) }
+      early = t("2026-12-14 08:00")
+      assert_nil coach_review(:marcus, at: early).waive
+      assert_equal "Marcus's place is given up. Nothing is charged.", coach_review(:marcus, at: early).lines.sole.detail
+      travel_to(early) { StudentHolidays::Set.new(coach.user, **coach_holiday(:marcus, at: early)).call }
+      travel_to(late) { StudentHolidays::Set.new(coach.user, **coach_holiday(:priya, at: late, waive: true)).call }
+      assert_equal [ true, false ], [ true, false ].map { sent_again?(:priya, waive: _1) }, "asking for the same with the charges kept is something else"
+      assert_equal [ true, true ], [ true, false ].map { sent_again?(:marcus, waive: _1) }, "his was free all the same"
+      run_job(late)
+      run_job(t("2026-12-16 09:00"))
+      assert_equal({ "Marcus Tan" => 0, "Priya Lim" => 0, "Sarah Koh" => 6000 }, charged(group_class))
+      assert_empty told(:priya, "class_late_charge")
+    end
+  end
+
+  test "a holiday the coach makes longer charges a late place in the days added, unless the switch is on" do
+    with_payments do
+      { priya: false, marcus: true }.each do |learner, waive|
+        group_class = make_class(starts_at: "2026-12-1#{waive ? 7 : 6}T08:00:00+08:00")
+        [ :sarah_koh, learner ].each { join(group_class, _1) }
+        day = group_class.starts_at.in_time_zone.to_date
+        at = group_class.starts_at - 1.hour
+        holiday = StudentHolidays::Set.new(coach.user, learners: [ learners(learner) ], starts_on: day + 1, ends_on: day + 2, now: at, coach: coach).call.sole
+        change = StudentHolidays::Change.new(holiday, by: coach.user, now: at, dates: [ day, day + 2 ], waive: waive)
+        assert_equal "Waive the late charges", Coach::StudentHolidayChangeReview.new(change, now: at).waive[:label]
+        change.call
+        assert_equal [ (6000 unless waive) ], [ place_of(group_class, learner).late_charge_cents ]
+      end
     end
   end
 

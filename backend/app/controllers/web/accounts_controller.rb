@@ -4,6 +4,7 @@ module Web
   class AccountsController < BaseController
     self.tab = :account
     WHATSAPP_PATH = "/account/whatsapp".freeze
+    NAME_PATH = "/account/name".freeze
 
     limit_open_pages
 
@@ -33,13 +34,23 @@ module Web
       redirect_to student_account_page_path
     end
 
-    # POST /account/name {name, return_to}: asked of a login moved from v1 without a name.
+    # GET /account/name: "Your name" with the name to change. Signed out, Account asks to sign in.
+    def edit_name
+      return redirect_to(student_account_page_path) unless current_user
+
+      ask_for_number(NAME_PATH)
+      render "web/shared/your_name", locals: { change: true } unless performed?
+    end
+
+    # POST /account/name {name, return_to}: asked of a login moved from v1 without a name. From Account, {name, change}.
     def name
-      back = return_path_or_home
+      back = params[:change] ? NAME_PATH : return_path_or_home
       return redirect_to(back) unless current_user
 
       current_user.take_name!(params[:name])
-      redirect_to back
+      return redirect_to(back) unless params[:change]
+
+      redirect_to student_account_page_path, notice: "Name saved."
     rescue Requests::Refused => e
       flash[:name_error] = e.message
       flash[:name_typed] = params[:name].to_s.first(User::NAME_MAX)

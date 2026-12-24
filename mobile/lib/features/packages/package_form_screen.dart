@@ -364,9 +364,9 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
       line: package == null
           ? 'Hours of one sport for one price.'
           : 'A change is for students who buy from now on, and for packages '
-                'that renew by themselves. If the price goes up, those '
-                'students are asked first. Credit already bought stays as it '
-                'is.',
+                'that renew by themselves. If the price goes up or the credit '
+                'lasts shorter, those students are asked first. Credit '
+                'already bought stays as it is.',
       action: preview == null
           ? FilledButton(
               onPressed: _busy ? null : () => _check(package),
