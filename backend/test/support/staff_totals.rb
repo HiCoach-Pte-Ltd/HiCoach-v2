@@ -43,7 +43,8 @@ module StaffTotals
 
   # Every year's "Spent" together is what the cards paid, less what went back to them.
   def spent_agrees(at, airwallex)
-    back = CardRefund.all.reject(&:failed?).sum(&:amount_cents) + CardDispute.all.sum { _1.refunded_cents + (_1.money_taken? ? _1.amount_cents : 0) }
+    back = CardRefund.all.reject(&:failed?).sum(&:amount_cents) + CardDispute.all.sum { _1.refunded_cents + (_1.money_taken? ? _1.amount_cents : 0) } +
+           Disagreement.sum(:by_hand_cents)
     by_year = (2026..at.year).map { Admin::Students::Page.new(sarah, now: [ at, Time.zone.local(_1).end_of_year ].min).spent_cents }
     assert_equal airwallex.captured.sum(&:last) - back, by_year.sum, "Spent"
     assert_equal by_year.sum, PaidPages.moved_cents(sarah), "the student's own Payments page"
