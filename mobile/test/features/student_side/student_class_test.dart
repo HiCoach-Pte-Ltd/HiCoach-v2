@@ -1693,6 +1693,8 @@ void main() {
       await t.tap(find.text('Add to the class'));
       await t.pump();
       expect(send, findsOneWidget);
+      // A sheet takes no tap while a double tap lasts.
+      await t.pumpAndSettle();
       app.adapter.hold = gate.future;
       await t.tap(send);
       // Settles while the answer is on its way: nothing turns.
