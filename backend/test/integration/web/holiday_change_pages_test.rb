@@ -92,6 +92,25 @@ class WebHolidayChangePagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a question left open while the other parent changes the dates does nothing, and says the dates there are now" do
+    with_holiday do |holiday|
+      get "#{PATH}/#{holiday.id}/remove"
+      seen = css_select("input[name^=seen_]").to_h { [ _1["name"], _1["value"] ] }
+      assert_equal({ "seen_starts_on" => "2026-12-19", "seen_ends_on" => "2027-01-09" }, seen)
+      StudentHolidays::Change.new(holiday, by: users(:lisa), now: Time.current, dates: [ Date.new(2026, 12, 19), Date.new(2026, 12, 26) ]).call
+
+      assert_no_changes -> { [ holiday.reload.ends_on, dec_19.reload.status, jan_2.reload.status ] } do
+        post "#{PATH}/#{holiday.id}/remove", params: seen
+        post "#{PATH}/#{holiday.id}/change", params: { starts_on: "2026-12-20", ends_on: "2026-12-21", **seen }
+      end
+      follow_redirect!
+      assert_includes response.body, "Nothing was done: somebody changed this, after you opened it. The dates now: Sat 19 – Sat 26 Dec."
+
+      post "#{PATH}/#{holiday.id}/remove", params: { seen_starts_on: "2026-12-19", seen_ends_on: "2026-12-26" }
+      assert_not StudentHoliday.exists?(holiday.id)
+    end
+  end
+
   test "a lesson that stays cancelled says why" do
     with_holiday do |holiday|
       create_confirmed(learner: :marcus, starts_at: t("2027-01-02 11:00"), ends_at: t("2027-01-02 12:00"))

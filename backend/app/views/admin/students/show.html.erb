@@ -66,7 +66,7 @@
         <% end %>
       <% end %>
     </ul>
-    <p class="admin-hint">They can't book until it is paid. <%= link_to "Unpaid lessons", admin_unpaid_lessons_path %></p>
+    <p class="admin-hint">They can't book until it is paid. <%= link_to "Unpaid", admin_unpaid_lessons_path %></p>
   </section>
 <% end %>
 
@@ -220,7 +220,7 @@
     <% if lessons.any? %>
       <div class="admin-table-scroll" role="region" tabindex="0" aria-label="<%= title %>">
       <table class="admin-table">
-        <thead><tr><th>When</th><th>Who</th><th>Coach</th><th>Where</th><th>State</th><th>Paid</th><% if upcoming %><th></th><% end %></tr></thead>
+        <thead><tr><th>When</th><th>Who</th><th>Coach</th><th>Where</th><th>State</th><th>Paid</th><% if upcoming %><th>Actions</th><% end %></tr></thead>
         <tbody>
           <% lessons.each do |lesson| %>
             <tr>

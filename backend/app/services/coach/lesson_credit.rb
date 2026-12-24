@@ -207,11 +207,15 @@ module Coach
     # isn't told that it does: the offer is only left out.
     def renews?(lesson)
       @renews ||= {}
-      whose = { payer_id: lesson.payer_id, coach_profile_id: lesson.coach_profile_id, sport_id: lesson.sport_id }
-      @renews.fetch(whose) do
-        packages = CreditBatch.where(whose).where.not(package_purchase_id: nil).includes(:package_purchase)
-        @renews[whose] = !::Packages::Renew.next_cents(packages, now: @now).nil?
-      end
+      whose = [ lesson.payer_id, lesson.coach_profile_id, lesson.sport_id ]
+      @renews.fetch(whose) { @renews[whose] = !::Packages::Renew.next_cents(packages.fetch(whose, []), now: @now).nil? }
+    end
+
+    # Every package the lessons' payers bought from their coach, by payer, coach and sport.
+    def packages
+      @packages ||= CreditBatch.where(payer_id: @lessons.map(&:payer_id).uniq, coach_profile_id: @lessons.map(&:coach_profile_id).uniq)
+                               .where.not(package_purchase_id: nil).includes(package_purchase: [ :package, :payer, :card_disputes ])
+                               .group_by { [ _1.payer_id, _1.coach_profile_id, _1.sport_id ] }
     end
 
     def payer_first_name(lesson)

@@ -39,6 +39,19 @@ class StudentChildrenApiTest < ActionDispatch::IntegrationTest
     assert_equal [ "Chloe M", 2016 ], chloe.reload.values_at(:name, :birth_year)
   end
 
+  test "a name or birth year the other parent changed since is not replaced unseen; an older app that says nothing saves as before" do
+    chloe.update!(name: "Chloe Moh", birth_year: 2016)
+    patch "#{CHILDREN}/#{chloe.id}", params: { name: "Chloe M", shown_name: "Chloe", birth_year: 2015, shown_birth_year: "2017" },
+                                     headers: auth(:lisa), as: :json
+    assert_response :conflict
+    assert_equal [ "child_changed", "Nothing was done: somebody changed this, after you opened it. The name now: Chloe Moh. The birth year now: 2016." ],
+                 response.parsed_body["error"].values_at("code", "message")
+    assert_equal [ "Chloe Moh", 2016 ], chloe.reload.values_at(:name, :birth_year)
+
+    patch "#{CHILDREN}/#{chloe.id}", params: { name: "Chloe M" }, headers: auth(:lisa), as: :json
+    assert_equal "Chloe M", chloe.reload.name
+  end
+
   test "a child's name sent as a list or an object adds nobody" do
     [ [ "a" ], { "x" => "a" } ].each do |name|
       assert_no_difference -> { Learner.count } do
