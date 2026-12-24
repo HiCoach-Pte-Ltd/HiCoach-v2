@@ -62,7 +62,8 @@ module Identity
     # The accounts a sign-in can find. Not a closed one: its email stays on its records, and the same person may have
     # started again with it. But one that staff joined to its person's other account wasn't closed by them: they are told
     # where their lessons are (sentence), and don't start again with nothing. Once they close that other account too, they can.
-    def self.found = User.where(closed_at: nil).or(User.where(id: AccountJoin.moved.where(first: User.where(closed_at: nil)).select(:second_id)))
+    # Nor one that staff had switched off and HiCoach closed 3 years later (Inactive): that person can't start again.
+    def self.found = User.where(closed_at: nil).or(User.where.not(switched_off_at: nil)).or(User.where(id: AccountJoin.moved.where(first: User.where(closed_at: nil)).select(:second_id)))
 
     # The account an email signs in to, or nil. An open one comes first.
     def self.by_email(email) = found.order(User.arel_table[:closed_at].asc.nulls_first).find_by(email: email.to_s.strip.downcase)

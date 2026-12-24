@@ -4,8 +4,8 @@ module Identity
   #
   # Only an account that already has a password is sent a code. One made with Google or Apple gets
   # nothing, so a reset can't add a second way in to it. The exception is an account moved from v1 without its
-  # password and with no Google or Apple linked: it has no way in yet, so a code may give it one (Q37). Asking,
-  # and trying a code, look the same
+  # password and with no Google or Apple linked: it has no way in yet, so a code may give it one (Q37). A closed
+  # account's owner is told that it is closed (ClosedSignIn). Asking, and trying a code, look the same
   # for every email, with an account or without. A switched-off account (Access) is sent nothing
   # either, and can't set a password.
   module PasswordReset
@@ -38,6 +38,7 @@ module Identity
         EmailCodes.send_to(user.email, purpose: PURPOSE, name: Copy.first_name(user.name))
       else
         EmailCodes.decoy(email, purpose: PURPOSE)
+        ClosedSignIn.tell(email)
       end
     end
 

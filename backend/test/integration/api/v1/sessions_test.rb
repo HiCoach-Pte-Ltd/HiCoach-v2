@@ -300,7 +300,7 @@ class Api::V1::SessionsTest < ActionDispatch::IntegrationTest
     lisa = users(:lisa)
     lisa.update_columns(google_uid: "g-3", encrypted_password: nil, closed_at: 1.year.ago)
 
-    google_sign_in({ uid: "g-3", email: lisa.email, name: "Lisa Wong" })
+    google_sign_in({ uid: "g-3", email: lisa.email, name: "Lisa Wong" }, adult: true)
     assert_response :created
     again = User.find_by!(google_uid: "g-3")
     assert_not_equal lisa.id, again.id
@@ -321,7 +321,7 @@ class Api::V1::SessionsTest < ActionDispatch::IntegrationTest
 
   test "someone who closed a moved account starts again with the Google account v1 kept, also for an address Google doesn't vouch for" do
     closed = User.create!(email: "mei@example.sg", name: "Mei", closed_at: Time.current, v1_google_uid: "g-3")
-    google_sign_in({ uid: "g-3", email: "mei@example.sg", name: "Mei" })
+    google_sign_in({ uid: "g-3", email: "mei@example.sg", name: "Mei" }, adult: true)
     assert_response :created
     assert_nil closed.reload.google_uid
     assert_equal [ "mei@example.sg", nil ], User.find_by!(google_uid: "g-3").then { [ _1.email, _1.closed_at ] }
@@ -334,6 +334,14 @@ class Api::V1::SessionsTest < ActionDispatch::IntegrationTest
         google_sign_in({ uid: uid, email: "mei@gmail.com" })
         assert_equal [ 403, Identity::Access::SWITCHED_OFF ], [ response.status, response.parsed_body.dig("error", "message") ]
       end
+    end
+  end
+
+  test "nor once HiCoach has closed that account, 3 years later" do
+    User.create!(email: "mei@gmail.com", name: "Mei", switched_off_at: 4.years.ago, closed_at: 1.year.ago)
+    assert_no_difference "User.count" do
+      google_sign_in({ uid: "g-3", email: "mei@gmail.com" }, adult: true)
+      assert_equal [ 403, Identity::Access::CLOSED ], [ response.status, response.parsed_body.dig("error", "message") ]
     end
   end
 
