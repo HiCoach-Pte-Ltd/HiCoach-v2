@@ -137,7 +137,8 @@ module Oracle
     who = "class #{g.id} (#{coach_of(g).slug}, #{g.starts_at.in_time_zone.strftime('%-d %b %H:%M')}, #{g.status})"
     fee = fee_of(g.fee_id)
     return if g.places.any? { |p| (r = p.no_show_report) && (r.status == "waiting" || r.updated_at > now - 75.minutes) } # answered at 23:58: the 00:00 run takes it (seed 918)
-    missed = ->(p) { p.status == "confirmed" && p.no_show_report&.status == "accepted" }
+    # M129: one agreed report is enough, and nobody pays, also not who cancelled late.
+    missed = g.places.any? { _1.no_show_report&.status == "accepted" }
     counted = g.places.count { |p| p.status == "confirmed" || (p.status == "cancelled" && !p.late_charge_cents.nil? && p.still_counts != false) }
     minutes = ((g.ends_at - g.starts_at) / 60).round
     played = g.weather_stopped_at ? class_played(g, minutes) : minutes
@@ -147,7 +148,7 @@ module Oracle
       books = p.card_payments.filter_map { @bank.book[_1.intent_id] }
       left = p.card_payments.sum { _1.left_over_payment&.amount_cents.to_i }
       taken = books.sum(&:taken) - left
-      pays = !missed[p] && ((p.status == "confirmed" && g.status == "open") || (p.status != "confirmed" && !p.late_charge_cents.nil? && (g.status == "open" || g.cancelled_reason == "starter")))
+      pays = !missed && ((p.status == "confirmed" && g.status == "open") || (p.status != "confirmed" && !p.late_charge_cents.nil? && (g.status == "open" || g.cancelled_reason == "starter")))
       due = 0
       if pays
         size = [ [ counted, 1 ].max, g.min_students ].max
