@@ -124,7 +124,7 @@ module LessonLinks
       assert_equal "hicoach.app/l/#{link.display_code}", share[:shown]
       assert_equal "Chloe's serve with Daniel Reyes", share[:heading]
       assert_equal "Hi Lisa, here's Chloe's next lesson with me: Wed 16 Dec, 8:00 am at Condo court, East Coast. " \
-                   "Check the details and confirm here: hicoach.app/l/#{link.display_code}", share[:message]
+                   "Check the details and accept here: hicoach.app/l/#{link.display_code}", share[:message]
     end
 
     test "the message names the court the coach typed, for a lesson and a weekly one, and never what a student typed" do
@@ -179,7 +179,7 @@ module LessonLinks
       assert_nil lesson.payer
       assert_nil lesson.location_name
       assert_equal "student", link.place_chosen_by
-      assert_equal "Hi, here's your lesson with me: Wed 16 Dec, 8:00 am. Check the details and confirm here: " \
+      assert_equal "Hi, here's your lesson with me: Wed 16 Dec, 8:00 am. Check the details and accept here: " \
                    "hicoach.app/l/#{link.display_code}", Share.call(link)[:message]
       assert_nil Coach::LessonCard.call(lesson)[:payer_name]
     end

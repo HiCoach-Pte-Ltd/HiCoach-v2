@@ -152,7 +152,7 @@ class LessonLinkToPayoutStoryTest < ActionDispatch::IntegrationTest
         get admin_lesson_path(lesson)
         assert_response :ok
         assert_select ".admin-hint", text: /Completed · paid by Lisa Moh/
-        assert_includes response.body, "Student confirmed the lesson link"
+        assert_includes response.body, "Student accepted the lesson link"
         # The admin lesson page shows no amount (on the roadmap).
 
         # Lisa's own page for the lesson says it is completed and what her card paid.
