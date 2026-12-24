@@ -618,6 +618,9 @@ module Packages
       assert_equal [ "hicoach", nina, now ], [ charge.reload.paid_to, charge.marked_paid_by, charge.paid_at ]
       assert_equal earned, CoachEarning.where(coach_profile: daniel).sum(:amount_cents)
       assert_not UnpaidCharge.owing_by?(sarah)
+      paid = Push::Words.for(told(sarah, "owed_marked_paid").sole)
+      assert_equal [ "HiCoach marked the #{Copy.money(charge.amount_cents)} for the credit you used with Daniel as paid to HiCoach. You can book again.", "/my/packages" ],
+                   [ paid.body, paid.address ]
       assert_equal "That package is paid already.", assert_raises(Admin::Refused) { Payments::Unpaid.mark_paid(charge, to: "hicoach", by: nina, now: now) }.message
 
       # Paid, and then the dispute is won: the payment stays on record, for staff to look at.

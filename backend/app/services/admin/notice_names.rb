@@ -89,6 +89,7 @@ module Admin
       "lesson_hold_lost" => "Payment not held",
       "lesson_unpaid" => "Lesson not paid for yet",
       "lesson_card_missing" => "Add a card for a lesson",
+      "owed_marked_paid" => "Marked as paid",
       "lesson_charge_disputed" => "Payment disputed",
       "lesson_dispute_returned" => "Payment back",
       "lesson_dispute_lost" => "Payment not coming back",
