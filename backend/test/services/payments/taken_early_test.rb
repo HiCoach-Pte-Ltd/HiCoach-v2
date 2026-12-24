@@ -1571,6 +1571,8 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     hear(intent)
     2.times { jobs }
     assert_equal [ [ "charged", 8000 ] ], lesson.card_payments.pluck(:status, :charged_cents)
+    # The stand-in for Airwallex sends back only what it knows was taken.
+    @bank.captured << [ intent, 8000 ]
     charge
   end
 
@@ -1581,10 +1583,14 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     [ statement.paid, statement.fee, statement.received ]
   end
 
-  def give_all_back
+  def give_all_back(minutes: 120, **decided)
     disagreement = Disagreement.create!(lesson: Lesson.find(lesson.id), side: "student", opened_by: sarah, opened_at: Time.current, reason: "It was rained off.")
-    Disagreements::Decide.new(disagreement, choice: "refunded-120", decision: "It was.", by: approver, now: Time.current).call
+    Disagreements::Decide.new(disagreement, choice: "refunded-#{minutes}", decision: "It was.", by: approver, now: Time.current, **decided).call
   end
+
+  def cover_note(**how) = Disagreements::GiveBack.new(Lesson.find(lesson.id), now: Time.current, **how).cover_note
+  def in_wallet = earnings.sum(&:last)
+  def coach_told = Disagreements::Page.new(Lesson.find(lesson.id), side: "coach", viewer: daniel.user, now: Time.current).line
 
   test "HiCoach has paid the coach for all S$160 and only S$80 comes in: the yearly statement has the S$160 she owed, and no fee below zero" do
     whole = [ 16_000, 676, 15_324 ]
@@ -1598,14 +1604,78 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     covered_then_part_paid(cancelled: true)
     assert_equal [ 16_000, 676, 15_324 ], yearly
     give_all_back
-    assert_equal [ 8000, 676, 7324 ], yearly
+    # He received nothing. The S$6.76 is HiCoach's fee on what was owed, which the statement leaves where it was counted.
+    assert_equal [ 676, 676, 0 ], yearly
   end
 
-  test "the same with the S$80 in the next year: this year has the S$160, and the next only what goes back to her card" do
+  # M255.
+  test "the whole lesson goes back: S$80 to her card, and the coach keeps nothing of the S$153.24, as staff read first" do
+    covered_then_part_paid
+    assert_equal "HiCoach paid Daniel S$153.24 for this lesson while Sarah still owed it, and Sarah's card has paid S$80 since. " \
+                 "If all of the lesson goes back, the other S$73.24 comes off Daniel's wallet too.", cover_note
+    give_all_back
+    2.times { [ CardRefundsJob, CardChargesJob ].each(&:perform_now) }
+    assert_equal [ [ "lesson_charge", 15_324 ], [ "refund", -8000 ], [ "refund", -7324 ] ].sort, earnings.sort
+    assert_equal [ 0, [ 8000 ] ], [ in_wallet, @bank.refunds_of(lesson.card_payments.sole.intent_id).map { _1.amount_cents } ]
+    assert_includes coach_told, "S$80 goes back to Sarah's card and comes off your wallet. The other S$73.24 HiCoach paid you for it comes off your wallet too."
+    assert_not_includes Disagreements::Page.new(Lesson.find(lesson.id), side: "student", viewer: sarah, now: Time.current).line, "73.24"
+    # Her bank takes the S$80 as well: nothing more is Daniel's to give.
+    @bank.dispute_becomes("dst_1", intent_id: lesson.card_payments.sole.intent_id, stage: "CHARGEBACK", status: "LOST", amount_cents: 8000)
+    Payments::Chargeback.new("dst_1", now: Time.current).call
+    assert_equal 0, in_wallet
+  end
+
+  test "only an hour of it goes back: S$80 comes off, and he keeps the S$73.24" do
+    covered_then_part_paid
+    give_all_back(minutes: 60)
+    assert_equal 7324, in_wallet
+    assert_not_includes coach_told, "73.24"
+  end
+
+  test "her bank is asking about the S$80: all of it is off his wallet once, whatever the bank decides" do
+    %w[LOST WON].each do |ends|
+      ActiveRecord::Base.transaction do
+        @lesson = nil
+        covered_then_part_paid
+        intent = lesson.card_payments.sole.intent_id
+        @bank.dispute_becomes("dst_1", intent_id: intent, stage: "RFI", status: "REQUIRES_RESPONSE", amount_cents: 8000)
+        Payments::Chargeback.new("dst_1", now: Time.current).call
+        give_all_back
+        assert_equal 0, in_wallet
+        %W[REQUIRES_RESPONSE #{ends}].each do |status|
+          @bank.dispute_becomes("dst_1", intent_id: intent, stage: "CHARGEBACK", status: status, amount_cents: 8000)
+          Payments::Chargeback.new("dst_1", now: Time.current).call
+          assert_equal 0, in_wallet, "#{ends}, #{status}"
+        end
+        raise ActiveRecord::Rollback
+      end
+    end
+  end
+
+  # Who pays the S$80 that went back at Airwallex is staff's to say. The S$73.24 comes off either way.
+  { "coach" => 0, "hicoach" => 8000 }.each do |who, left|
+    test "somebody gave the S$80 back at Airwallex already, and staff say that #{who} pays it: S$#{left / 100} is left in his wallet" do
+      covered_then_part_paid
+      @bank.refund_in_web_app(lesson.card_payments.sole.intent_id, 8000)
+      give_all_back(by_hand_cents: 8000, by_hand_paid_by: who)
+      assert_equal left, in_wallet
+      assert_includes coach_told, "The other S$73.24 HiCoach paid you for it comes off your wallet too."
+    end
+  end
+
+  test "after the 48 hours HiCoach pays what goes back, so nothing comes off his wallet and staff read nothing of it" do
+    covered_then_part_paid
+    travel 3.days
+    assert_nil cover_note(hicoach_pays: true)
+    Disagreements::LateGiveBack.new(Lesson.find(lesson.id), minutes: 120, words: "It was rained off.", by: approver, now: Time.current).call
+    assert_equal 15_324, in_wallet
+  end
+
+  test "the same with the S$80 in the next year: this year has the S$160, and the next what comes off again" do
     covered_then_part_paid(starts: "2026-12-31 20:00") { travel_to t("2027-01-05 10:00") }
     assert_equal [ [ 16_000, 676, 15_324 ], [ 0, 0, 0 ] ], [ yearly, yearly(2027) ]
     give_all_back
-    assert_equal [ [ 16_000, 676, 15_324 ], [ -8000, 0, -8000 ] ], [ yearly, yearly(2027) ]
+    assert_equal [ [ 16_000, 676, 15_324 ], [ -15_324, 0, -15_324 ] ], [ yearly, yearly(2027) ]
   end
 
   # All S$160 is owed, and the S$80 is taken. HiCoach has recorded that and gets no further: the server stops there.

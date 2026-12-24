@@ -268,6 +268,8 @@ still fail: wait until Airwallex shows it as accepted.
    For a lesson a package's credit paid for, with a coach whose account is switched off or closed, the choice says
    "S$134.05 to Lisa's card for the credit used": money, because she can't book that coach any more.
    For a place in a class, what you pick is for that student only: the class and the other students' money don't change.
+   If HiCoach paid the coach while the student still owed, and the card has paid only a part since, a line says how much more comes off
+   the coach's wallet when you give all of it back. Read it before you pick.
    "This class's payment changed a moment ago" can mean that the student's bank took the money and HiCoach hasn't counted it yet:
    wait 5 minutes, open the page again and pick from what it offers then.
 2. Type why. **Both sides read this**, so write it politely and to both.
