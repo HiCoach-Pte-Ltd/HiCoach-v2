@@ -175,6 +175,10 @@ class AdminLeftOverDisputesTest < ActionDispatch::IntegrationTest
     disputed(payment)
     assert_no_difference("CoachEarning.count") { Payments::Sync.new(payment, now: Time.current).call }
     assert_equal [ false, "the student disputes it with their bank" ], [ owed.reload.paid?, left.why ]
+
+    disputed(payment, status: "WON")
+    Payments::Sync.new(payment, now: Time.current).call
+    assert_equal [ true, "charged", 0 ], [ owed.reload.paid?, payment.reload.status, LeftOverPayment.count ]
   end
 
   # She has S$50 to pay for the class, and the bank is deciding about the S$80 taken for it.
@@ -236,5 +240,21 @@ class AdminLeftOverDisputesTest < ActionDispatch::IntegrationTest
     left.destroy!
     Payments::Unpaid.settle(UnpaidCharge.find(owed.id), now: Time.current)
     assert_equal [ true, 8000, "the student disputes it with their bank" ], [ owed.reload.paid?, left.amount_cents, left.why ]
+  end
+
+  test "HiCoach wins and the job counts the S$80 just as she presses Pay now: it stays counted, and nothing more is taken" do
+    place, owed = disputed_and_owed
+    payment = place.card_payments.sole
+    real = Payments::Sync.instance_method(:call)
+    make = Payments::Sync.method(:new)
+    job_comes_between = lambda do |sync|
+      real.bind_call(sync)
+      @bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: "CHARGEBACK", status: "WON", amount_cents: 8000)
+      Payments::Chargeback.new("dst_1", now: Time.current).call
+      real.bind_call(make.call(CardPayment.find(payment.id), now: Time.current))
+    end
+    pressed = ->(taken, now:) { make.call(taken, now: now).tap { |sync| sync.define_singleton_method(:call) { job_comes_between.call(self) } } }
+    Payments::Sync.stub(:new, pressed) { Payments::Unpaid.settle(UnpaidCharge.find(owed.id), now: Time.current) }
+    assert_equal [ [ [ 8000, "charged", 8000 ] ], true, [] ], [ taken_for(place), owed.reload.paid?, @bank.captured ]
   end
 end

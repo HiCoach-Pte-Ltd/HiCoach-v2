@@ -25,8 +25,8 @@ module Payments
       raise unless disputed_and_owed?
 
       # The student's bank has that money or may take it, so what is owed can be paid another way. Staff have it on their
-      # list (LeftOverPayment), also when the dispute is won after that.
-      @payment.update!(status: "released", settled_at: @now)
+      # list (LeftOverPayment), also when the dispute is won after that. Won just now, a job can have counted it meanwhile.
+      @payment.with_lock { @payment.update!(status: "released", settled_at: @now) if CardPayment::OPEN_STATUSES.include?(@payment.status) }
       @payment
     end
 

@@ -94,6 +94,8 @@ module Payments
         @payment.update!(status: "charged", charged_cents: @payment.amount_cents, settled_at: @now)
         # The bank's screen asked for what the lesson cost when it was opened. A place in a class goes on as before (M149).
         due = subject.is_a?(Lesson) ? [ owed.amount_cents, @payment.amount_cents ].min : @payment.amount_cents
+        # Heard of while it was disputed, all of a lesson's was left over. A class's stays on staff's list: it can have cost less.
+        LeftOverPayment.open.where(card_payment: @payment).destroy_all if subject.is_a?(Lesson)
         LeftOverPayment.record(@payment, @payment.amount_cents - due, LeftOverPayment::OWED_LESS)
         owed.update!(paid_at: @now)
         # HiCoach has already paid the coach for an unpaid lesson it covered: this money is HiCoach's.
