@@ -284,10 +284,7 @@ void main() {
       );
       await _tap(t, find.text('Sign out on all phones'));
       expect(app.requestsTo('DELETE', '/api/v1/sessions'), isEmpty);
-      await _tap(
-        t,
-        find.widgetWithText(FilledButton, 'Sign out on all phones'),
-      );
+      await _tap(t, find.byKey(const ValueKey('calendar-sheet-confirm')));
       expect(_at(app), Routes.signIn);
       expect(find.text(notice), findsOneWidget);
     });
