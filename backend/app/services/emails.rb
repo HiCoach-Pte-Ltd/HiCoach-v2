@@ -6,7 +6,8 @@ require "net/smtp"
 # fee"), to a student or parent whose unused credit is paid back because HiCoach removed the coach
 # (Packages::PayBack), and to a person whose account closes because they haven't signed in for 3 years
 # (Identity::Inactive), and for a lesson or class the coach cancelled when no phone was told
-# (Emails::Cancelled), and to a coach whose bank account was replaced (Coach::SaveBankAccount); nothing else is emailed. Staff get one: somebody was reported (ReportAlert).
+# (Emails::Cancelled), and to the coach for one HiCoach cancelled over its payment, likewise, and to a coach whose
+# bank account was replaced (Coach::SaveBankAccount); nothing else is emailed. Staff get one: somebody was reported (ReportAlert).
 #
 # Mail leaves through Amazon SES once SMTP_ADDRESS, SMTP_USERNAME and SMTP_PASSWORD are set
 # (config/environments/production.rb; docs/deploy/staging.md, "Email"). Until then nothing is sent.
