@@ -88,7 +88,7 @@ class _WhyChip extends StatelessWidget {
         label: label,
         onTap: onTap,
         child: Container(
-          constraints: const BoxConstraints(minHeight: 40),
+          constraints: const BoxConstraints(minHeight: 44),
           padding: const EdgeInsets.symmetric(
             horizontal: HiCoachShape.space12,
             vertical: HiCoachShape.space8,
