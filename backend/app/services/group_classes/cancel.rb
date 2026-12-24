@@ -78,7 +78,8 @@ module GroupClasses
       "You get 1 penalty point, because #{which} is less than 24 hours away."
     end
 
-    def initialize(coach_profile, group_class, scope:, now:, reason: nil, note: nil, detail: nil)
+    # points: false when staff cancel for a coach who can't (Admin::CoachDays): no penalty point.
+    def initialize(coach_profile, group_class, scope:, now:, reason: nil, note: nil, detail: nil, points: true)
       @coach = coach_profile
       @class = group_class
       @scope = scope.to_s.presence || "this_class"
@@ -86,6 +87,7 @@ module GroupClasses
       @note = note.to_s.squish.presence
       @detail = detail.to_s.presence
       @now = now
+      @points = points
     end
 
     def call
@@ -101,7 +103,7 @@ module GroupClasses
         kind = kind_for(joined.values.sum)
         note = note_for(kind)
         detail = detail_for(kind)
-        late = kind ? self.class.with_point(classes, joined, kind: kind, now: @now) : []
+        late = kind && @points ? self.class.with_point(classes, joined, kind: kind, now: @now) : []
 
         told = Close.call(classes, reason: CLOSED_AS.fetch(kind, "coach"), now: @now, every_week: every_week,
                                   note: note, detail: detail)

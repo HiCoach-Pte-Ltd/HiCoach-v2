@@ -26,6 +26,8 @@
     credit has reached a student since (Admin::CoachRemovals.nobody_to_remove?). %>
 <%= render "removal", coach: @coach, now: @now unless Admin::CoachRemovals.nobody_to_remove?(@coach, now: @now) %>
 
+<%= render "cancel_day", coach: @coach, now: @now unless Identity::Access.refused?(user) %>
+
 <section class="admin-card" id="earnings">
   <h2 class="admin-subtitle">Earnings</h2>
   <dl class="admin-facts">
