@@ -36,6 +36,8 @@ Sign in to the admin panel with your @hicoach.app Google account. The links at t
 - **A child, or somebody who may be in danger:** stop everything and call Joshua. Don't only mark it as dealt with.
 - **Lessons under "To give back by hand"** stay in the number for 14 days, whatever anybody does.
 - **Then read the mail** at hello@hicoach.app, and WhatsApp.
+- **A message from Amazon that an email couldn't be delivered?** That person may not know that a lesson is cancelled or that a payment
+  needs approving. Find them on **Students** by the email address in the message, look at their next lessons, and write to them on WhatsApp.
 - **With time left:** **Chats**, "Not answering", lists coaches who left a student without a reply for 24 hours. You can write in the
   chat as HiCoach. Both sides read it.
 
