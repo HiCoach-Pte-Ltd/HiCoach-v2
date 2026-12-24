@@ -212,7 +212,7 @@ module Packages
       with_payments do |fake|
         first = Buy.new(PackageLink.create!(coach_profile: daniel, package: @package), nina, now: Time.current).call
         fake.captured.clear
-        travel 1.minute
+        travel 11.minutes
         mended = wont_take(fake)
         assert_equal "card_hold_unavailable", refused { buy.call }
         by_hand = tries.last

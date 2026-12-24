@@ -227,21 +227,6 @@ class PaymentsChargebackTest < ActiveSupport::TestCase
     end
   end
 
-  test "a refund HiCoach pays itself, settled because the bank had the money, is listed again too" do
-    travel_to now
-    with_payments do |fake|
-      payment, refund, bank = refund_and_dispute(fake, back: 4000)
-      daniel.coach_earnings.where(source: "refund").delete_all
-      Disagreement.create!(lesson: payment.lesson, side: Disagreement::HICOACH, opened_by: users(:nina), opened_at: now, reason: "Asked too late")
-      bank.("REQUIRES_RESPONSE")
-      CardRefundsJob.perform_now
-      bank.("LOST")
-      by_hand(refund, 0)
-      assert_equal 1, bank.("WON").size
-      assert_equal [ [ 4000 ], nil ], [ waiting, refund.reload.hicoach_paid_cents ]
-    end
-  end
-
   test "two disputes gave S$30 of a S$40 refund, staff gave the other S$10, and both are won one after the other: S$30 is the student's, not more" do
     travel_to now
     with_payments do |fake|

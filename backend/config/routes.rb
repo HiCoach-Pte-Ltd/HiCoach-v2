@@ -307,6 +307,7 @@ Rails.application.routes.draw do
             get :hiding
             put :hiding, action: :hide
             patch :words
+            patch :terms
           end
         end
         resource :booking_page, only: %i[show update], format: false
