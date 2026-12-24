@@ -180,9 +180,7 @@ class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
       return AnswerResult.failed(e.message);
     } on FormatException {
       if (ref.mounted) ref.invalidateSelf();
-      return const AnswerResult.failed(
-        'The server sent something the app does not understand.',
-      );
+      return const AnswerResult.failed(unreadableAnswer);
     }
   }
 
@@ -219,9 +217,7 @@ class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
       return AnswerResult.failed(e.message);
     } on FormatException {
       if (ref.mounted) ref.invalidateSelf();
-      return const AnswerResult.failed(
-        'The server sent something the app does not understand.',
-      );
+      return const AnswerResult.failed(unreadableAnswer);
     }
   }
 
@@ -339,7 +335,7 @@ class LessonListState {
     this.loadingMore = false,
   });
 
-  /// Every lesson loaded so far, with the next page number (null at the end).
+  /// Every lesson and class loaded so far, with the next page number (null at the end).
   final LessonPage page;
 
   /// The last attempt to load the next page failed.
@@ -395,6 +391,7 @@ class LessonListController extends AsyncNotifier<LessonListState> {
         LessonListState(
           page: LessonPage(
             lessons: [...current.page.lessons, ...more.lessons],
+            groupClasses: [...current.page.groupClasses, ...more.groupClasses],
             nextPage: more.nextPage,
           ),
         ),

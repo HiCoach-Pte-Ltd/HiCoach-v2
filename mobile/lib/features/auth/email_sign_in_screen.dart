@@ -50,7 +50,11 @@ class _EmailSignInScreenState extends ConsumerState<EmailSignInScreen> {
           .signInWithEmail(_email.text, _password.text);
     } on ApiError catch (e) {
       error = switch (e.code) {
-        'invalid_login' => "That email and password don't match.",
+        // The same for every email. Somebody who joined with Google or Apple
+        // in the old app never saw the password it made for them.
+        'invalid_login' =>
+          "That email and password don't match. If you joined with Google or "
+              'Apple, go back and sign in with that.',
         // The server's own sentence, also for a refusal added after this app was built.
         _ => e.message,
       };

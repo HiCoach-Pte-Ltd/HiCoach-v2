@@ -11,6 +11,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/layout/wide_layout.dart';
 import '../../core/format/sg_format.dart';
+import '../../core/models/line_names.dart';
 import '../../core/widgets/whole_text.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/class_card.dart';
@@ -27,10 +28,10 @@ import '../../core/widgets/tab_bar.dart';
 import '../../core/models/class_card.dart';
 import '../../core/models/day_item.dart';
 import '../../core/models/lesson_card.dart';
-import '../../core/models/short_name.dart';
 import '../../core/offline/last_loaded.dart';
 import '../../core/widgets/last_updated_strip.dart';
 import '../../core/widgets/settling.dart';
+import '../../core/widgets/told.dart';
 import '../../core/widgets/waiting.dart';
 import '../notices/notice_bell.dart';
 import '../rain/rain.dart';
@@ -336,10 +337,12 @@ class _LoadFailed extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text(
-                  "Couldn't load your day.",
-                  textAlign: TextAlign.center,
-                  style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+                HcTold(
+                  child: Text(
+                    "Couldn't load your day.",
+                    textAlign: TextAlign.center,
+                    style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+                  ),
                 ),
                 const SizedBox(height: HiCoachShape.space16),
                 OutlinedButton(
@@ -527,9 +530,11 @@ class _WideHome extends StatelessWidget {
         child: Center(
           child: Column(
             children: [
-              Text(
-                "Couldn't load your day.",
-                style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+              HcTold(
+                child: Text(
+                  "Couldn't load your day.",
+                  style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+                ),
               ),
               const SizedBox(height: HiCoachShape.space16),
               OutlinedButton(
@@ -633,9 +638,11 @@ class _RequestsState extends ConsumerState<_Requests> {
         child: Row(
           children: [
             Expanded(
-              child: Text(
-                "Couldn't load your requests.",
-                style: HiCoachText.label.copyWith(color: c.danger),
+              child: HcTold(
+                child: Text(
+                  "Couldn't load your requests.",
+                  style: HiCoachText.label.copyWith(color: c.danger),
+                ),
               ),
             ),
             TextButton(
@@ -656,7 +663,7 @@ class _RequestsState extends ConsumerState<_Requests> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Semantics(
+          HcTapSemantics(
             button: true,
             expanded: _open,
             label: '$count ${title.toLowerCase()}, $names',
@@ -764,7 +771,7 @@ class _RequestsState extends ConsumerState<_Requests> {
 String? _leaderNote(List<TopStudent> top, List<int> places) {
   if (top.length < 2) return null;
   if (places[1] == 1) return 'Tied for the top spot';
-  final next = shortName(top[1].name);
+  final next = firstNameOf(top[1].name);
   final gap = SgFormat.money(top[0].earnedCents - top[1].earnedCents);
   return '$gap ahead of $next';
 }
@@ -872,7 +879,8 @@ class _StudentsCard extends StatelessWidget {
                   ),
                 ],
                 const SizedBox(height: HiCoachShape.space16),
-                Semantics(
+                HcTapSemantics(
+                  inBuilder: true,
                   button: true,
                   onTap: () => context.go(Routes.earningsStudents),
                   child: _SeeMore('See all rankings', color: c.emerald700),
@@ -1264,6 +1272,7 @@ class _Today extends StatelessWidget {
               HcLessonCard(
                 lesson: lesson,
                 next: i == nextIndex,
+                underWay: items[i].startedBy(now),
                 onTap: () => context.push(Routes.lesson(lesson.id)),
                 onAskAboutRain: () => askAboutRain(context, lesson),
                 onOfferPackage: switch (lesson.credit?.offer) {
@@ -1277,6 +1286,7 @@ class _Today extends StatelessWidget {
               HcClassCard(
                 groupClass: groupClass,
                 next: i == nextIndex,
+                underWay: items[i].startedBy(now),
                 over: !groupClass.endsAt.isAfter(now),
                 onTap: () => context.push(Routes.groupClass(groupClass.id)),
               ),
@@ -1541,6 +1551,7 @@ class _Figure extends StatelessWidget {
           const SizedBox(height: 2),
           Text(
             caption!,
+            semanticsLabel: SgFormat.spoken(caption!),
             style: HiCoachText.caption.copyWith(color: c.greyOnDark),
           ),
         ],

@@ -13,6 +13,7 @@ import '../../core/widgets/refusal.dart';
 import '../../core/widgets/segmented_control.dart';
 import '../../core/widgets/left_early.dart';
 import '../home/home_controller.dart';
+import '../links/link_models.dart';
 import '../places/place_field.dart';
 import '../schedule/schedule_controller.dart';
 import 'lesson_controller.dart';
@@ -69,7 +70,25 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
   late final _private = TextEditingController(
     text: widget.details.notes.private ?? '',
   );
+
+  /// The lesson's price an hour, while the coach can lower it: one lesson at a
+  /// time.
+  late final int? _rateNow = widget.scope == SeriesScope.thisLesson
+      ? widget.details.edit?.rateCents
+      : null;
+  late final _rate = TextEditingController(
+    text: _rateNow == null ? '' : rateBoxText(_rateNow),
+  );
+  String? _rateError;
   late CourtBooker? _courtBooker = widget.details.courtBooker;
+
+  /// The notes as this sheet last showed them: what the boxes were filled
+  /// with, or the note there is now once a save was refused.
+  late String _forStudentShown = widget.details.notes.forStudent ?? '';
+  late String _privateShown = widget.details.notes.private ?? '';
+  bool _forStudentNewer = false;
+  bool _privateNewer = false;
+
   bool _saving = false;
   String? _error;
 
@@ -150,16 +169,29 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
     _place.dispose();
     _forStudent.dispose();
     _private.dispose();
+    _rate.dispose();
     super.dispose();
   }
 
   Future<void> _save() async {
     final d = widget.details;
+    final rateNow = _rateNow;
+    final rate = rateNow == null ? null : parseRateCents(_rate.text);
+    if (rateNow != null && (rate == null || rate > rateNow)) {
+      setState(
+        () => _rateError =
+            'Type a price up to S\$${rateBoxText(rateNow)}. It can only go '
+            'down.',
+      );
+      return;
+    }
     // New words, or the same words now picked as a place, send the whole
     // place; the "Court or meeting point" line can change on its own.
     final placeMoved =
         _place.name != (d.card.locationName ?? '') ||
         _place.placeId != d.place.id;
+    final forStudent = _forStudent.text.trim() != _forStudentShown.trim();
+    final private = _private.text.trim() != _privateShown.trim();
     final body = <String, dynamic>{
       'scope': widget.scope.wire,
       if (_title.text.trim() != _ownTitle) 'title': _title.text.trim(),
@@ -167,12 +199,16 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
         ..._place.toJson()
       else if (_place.detailText != (d.place.detail ?? ''))
         'location_detail': _place.detailText,
-      if (_forStudent.text.trim() != (d.notes.forStudent ?? ''))
-        'note_for_student': _forStudent.text.trim(),
-      if (_private.text.trim() != (d.notes.private ?? ''))
-        'private_note': _private.text.trim(),
+      if (forStudent) 'note_for_student': _forStudent.text.trim(),
+      if (private) 'private_note': _private.text.trim(),
+      if (forStudent || private)
+        'shown': {
+          if (forStudent) 'note_for_student': _forStudentShown,
+          if (private) 'private_note': _privateShown,
+        },
       if (_courtBooker != null && _courtBooker != d.courtBooker)
         'court_booker': _courtBooker!.wire,
+      if (rate != rateNow) 'hourly_rate_cents': rate,
     };
     setState(() {
       _saving = true;
@@ -201,6 +237,12 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
       if (mounted) closeLessonSheet<void>(context);
     } on ApiError catch (e) {
       if (e.status == 401) return;
+      final notes = e.details['notes'];
+      if (e.code == 'note_changed' && notes is Map<String, dynamic>) {
+        // The lesson under this sheet shows the older note too.
+        container.invalidate(lessonDetailsProvider(d.card.id));
+        if (mounted) return _showNotes(notes);
+      }
       failed(e.message);
     } on FormatException {
       failed(unreadableAnswer);
@@ -208,6 +250,18 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
       if (mounted) setState(() => _saving = false);
     }
   }
+
+  /// Nothing was saved: a note was rewritten on another phone since.
+  void _showNotes(Map<String, dynamic> now) => setState(() {
+    if (now.containsKey('note_for_student')) {
+      _forStudentShown = now['note_for_student'] as String? ?? '';
+      _forStudentNewer = true;
+    }
+    if (now.containsKey('private_note')) {
+      _privateShown = now['private_note'] as String? ?? '';
+      _privateNewer = true;
+    }
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -295,6 +349,7 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
                 maxLength: 300,
                 textCapitalization: TextCapitalization.sentences,
               ),
+              if (_forStudentNewer) HcNoteNow(_forStudentShown),
               HcTextField(
                 label: widget.details.notes.privateFrom == null
                     ? 'Your private note'
@@ -304,6 +359,32 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
                 maxLength: 300,
                 textCapitalization: TextCapitalization.sentences,
               ),
+              if (_privateNewer) HcNoteNow(_privateShown),
+              if (_rateNow != null)
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: HiCoachShape.space8,
+                  children: [
+                    HcTextField(
+                      label: 'S\$ an hour',
+                      controller: _rate,
+                      enabled: !_saving,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      errorText: _rateError,
+                      onChanged: (_) {
+                        if (_rateError == null) return;
+                        setState(() => _rateError = null);
+                      },
+                    ),
+                    if (widget.details.edit?.priceHint case final hint?)
+                      Text(
+                        hint,
+                        style: HiCoachText.caption.copyWith(color: c.grey),
+                      ),
+                  ],
+                ),
               if (_error != null) HcRefusal(_error!),
               FilledButton(
                 onPressed: _saving || _asking ? null : _save,
@@ -313,10 +394,7 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
                 onPressed: _saving
                     ? null
                     : () => Navigator.of(context).maybePop(),
-                child: Text(
-                  'Go back',
-                  style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-                ),
+                child: const Text('Go back'),
               ),
             ],
           ),

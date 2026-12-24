@@ -135,6 +135,48 @@ class CardChargesJobTest < ActiveJob::TestCase
     end
   end
 
+  # The hold was never placed, so the card is asked at the lesson's end, and says no a moment later. The block runs in between.
+  def asked_and_refused(fake)
+    refused = lambda do |*, **|
+      yield
+      Payments::Hold.new(status: "declined", failure_code: "issuer_declined")
+    end
+    fake.stub(:confirm_hold, refused) { run_at("2026-12-15 11:05") }
+  end
+
+  test "Daniel agrees that he didn't show up while the card is being asked: the lesson stays cancelled and Sarah owes nothing" do
+    give_card(sarah)
+    missed = lesson
+    with_payments do |fake|
+      asked_and_refused(fake) do
+        # Sent in the lesson's last minute, and saved once the job had its list of lessons.
+        NoShows::Report.new(sarah, Lesson.find(missed.id), now: t("2026-12-15 10:59")).call
+        NoShows::Answer.new(Lesson.find(missed.id), agree: true, now: Time.current, by: daniel.user).call
+      end
+      assert_equal [ "cancelled", "coach_no_show" ], [ missed.reload.status, missed.cancellation.reason ]
+      assert_nil missed.unpaid_charge
+      assert_empty Notification.where(user: sarah, kind: "lesson_unpaid")
+      assert_empty CoachEarning.where(lesson: missed)
+    end
+  end
+
+  test "staff cover a lesson while its card is being asked: Daniel is paid once, and Sarah owes it once" do
+    give_card(sarah)
+    taught = lesson
+    nina = users(:nina)
+    StaffMember.create!(email: "nina@hicoach.app", user: nina, approves_payouts: true)
+    with_payments do |fake|
+      asked_and_refused(fake) do
+        User.where(id: sarah.id).update_all(switched_off_at: Time.current)
+        SwitchedOff.cover(Lesson.find(taught.id), by: nina, now: Time.current)
+      end
+      assert_equal [ [ "lesson_charge", taught.fee.coach_receives_cents(8000) ] ], CoachEarning.where(lesson: taught).pluck(:source, :amount_cents)
+      assert_equal [ "completed", 8000, "account_switched_off", nina ],
+                   [ taught.reload.status, *UnpaidCharge.where(lesson: taught).sole.then { [ _1.amount_cents, _1.reason, _1.covered_by ] } ]
+      assert_empty Notification.where(user: sarah, kind: "lesson_unpaid")
+    end
+  end
+
   test "a lesson whose student says the coach didn't show up waits for the answer before it is charged" do
     give_card(sarah)
     taught = lesson
@@ -271,6 +313,25 @@ class CardChargesJobTest < ActiveJob::TestCase
       assert_equal t("2026-12-16 09:05"), booked.unpaid_charge.reload.paid_at
       assert_equal %w[failed charged], booked.card_payments.order(:created_at).map(&:status)
       assert_equal 7612, daniel.coach_earnings.find_by!(lesson: booked).amount_cents
+    end
+  end
+
+  test "a late payment that can't be taken is reported to staff, and the next one is taken all the same" do
+    give_card(sarah)
+    ended = [ lesson, lesson(starts_at: t("2026-12-15 14:00")) ]
+    with_payments do |fake|
+      fake.decline_with = "issuer_declined"
+      run_at("2026-12-15 15:05")
+      fake.decline_with = nil
+      travel_to(t("2026-12-16 09:00")) { ended.each { Payments::PlaceHold.new(_1, now: Time.current).call } }
+      first = UnpaidCharge.owing.where(lesson: ended).min_by(&:id)
+      settle = Payments::Unpaid.method(:settle)
+      failing = ->(charge, **with) { charge == first ? raise(KeyError) : settle.call(charge, **with) }
+
+      reports = Payments::Unpaid.stub(:settle, failing) { capture_error_reports(KeyError) { run_at("2026-12-16 09:05") } }
+      assert_equal [ "Lesson #{first.lesson_id}" ], reports.map { _1.context[:late_payment_not_taken] }
+      assert_equal [ first ], UnpaidCharge.owing.where(lesson: ended)
+      assert_equal 1, fake.captured.size
     end
   end
 
@@ -516,8 +577,10 @@ class CardChargesJobTest < ActiveJob::TestCase
       late = lesson
       Payments::PlaceHold.new(late, now: booked_at).call
       give_credit(sarah, 60)
-      Cancellation.create!(lesson: late, reason: "student", inside_window: true, cancelled_at: t("2026-12-14 12:00"))
-      late.update!(status: "cancelled")
+      travel_to t("2026-12-14 12:00") do
+        Cancellation.create!(lesson: late, reason: "student", inside_window: true, cancelled_at: Time.current)
+        late.update!(status: "cancelled")
+      end
 
       2.times do |n|
         travel_to(t("2026-12-14 12:05") + (n * 5).minutes) { [ CardChargesJob, CardHoldsJob ].each(&:perform_now) }
@@ -595,6 +658,115 @@ class CardChargesJobTest < ActiveJob::TestCase
       assert_equal [ [ hold.intent_id, 8000 ] ], fake.captured
       assert_equal [ 7612 ], CoachEarning.where(lesson: ended).pluck(:amount_cents)
       assert_equal 0, batch.reload.taken_minutes
+    end
+  end
+
+  # S$160 is held for 2 hours, and the lesson is 1 hour by the time it ends.
+  def made_shorter
+    give_card(sarah)
+    booked = lesson
+    booked.update!(ends_at: booked.starts_at + 2.hours)
+    hold = Payments::PlaceHold.new(booked, now: booked_at).call
+    assert_equal 16_000, hold.amount_cents
+    booked.update!(ends_at: booked.starts_at + 1.hour)
+    [ booked, hold ]
+  end
+
+  test "Airwallex took all that was held, its message was lost, and the lesson costs less by its end: the rest is on staff's list, once" do
+    with_payments do |fake|
+      ended, hold = made_shorter
+      fake.intent_becomes(hold.intent_id, "SUCCEEDED")
+      [ "2026-12-15 11:00", "2026-12-15 11:05" ].each { run_at(_1) }
+
+      assert_equal [ "completed", "charged", 16_000 ], [ ended.reload.status, *hold.reload.values_at(:status, :charged_cents) ]
+      assert_equal [ hold.id, 8000, "all that was held was taken, and the lesson cost less" ], LeftOverPayment.sole.values_at(:card_payment_id, :amount_cents, :why)
+      assert_equal [ 7612 ], CoachEarning.where(lesson: ended).pluck(:amount_cents), "the coach earns on S$80"
+      assert_empty CardRefund.all
+      assert_equal "S$160 charged to your card, HiCoach is asked to settle the other S$80", Student::PaymentLine.new(ended, sarah).call
+    end
+  end
+
+  test "the same when Airwallex can't be reached at the lesson's end: the next run finds all that was taken" do
+    with_payments do |fake|
+      ended, hold = made_shorter
+      fake.intent_becomes(hold.intent_id, "SUCCEEDED")
+      fake.down = true
+      run_at("2026-12-15 11:00")
+      assert_equal [ "held", 0 ], [ hold.reload.status, LeftOverPayment.count ]
+      fake.down = false
+      run_at("2026-12-15 11:05")
+      assert_equal [ "completed", 16_000, 8000 ], [ ended.reload.status, hold.reload.charged_cents, LeftOverPayment.sole.amount_cents ]
+      assert_equal [ 7612 ], CoachEarning.where(lesson: ended).pluck(:amount_cents)
+    end
+  end
+
+  test "HiCoach asked for S$80 of the S$160 held and only the answer was lost: nothing is left over" do
+    with_payments do |fake|
+      ended, hold = made_shorter
+      fake.lose_answer = true
+      run_at("2026-12-15 11:00")
+      fake.lose_answer = false
+      run_at("2026-12-15 11:05")
+      assert_equal [ "completed", 8000 ], [ ended.reload.status, hold.reload.charged_cents ]
+      assert_equal [ [ hold.intent_id, 8000 ] ], fake.captured
+      assert_empty LeftOverPayment.all
+    end
+  end
+
+  test "a late cancellation with S$10 for the trip in what was held, all of it taken: the S$10 is left over as the distance charge" do
+    give_card(sarah)
+    with_payments do |fake|
+      booked = lesson(surcharge_cents: 1000)
+      hold = Payments::PlaceHold.new(booked, now: booked_at).call
+      fake.intent_becomes(hold.intent_id, "SUCCEEDED")
+      travel_to(t("2026-12-15 08:00")) { Lessons::CancelByStudent.new(sarah, booked, scope: "this_lesson", now: Time.current).call }
+      run_at("2026-12-15 11:00")
+      assert_equal [ "charged", 9000 ], hold.reload.values_at(:status, :charged_cents)
+      assert_equal [ 1000, LeftOverPayment::DISTANCE ], LeftOverPayment.sole.values_at(:amount_cents, :why)
+      assert_equal [ 7612 ], CoachEarning.where(lesson: booked).pluck(:amount_cents)
+    end
+  end
+
+  test "two charges at once, and the answer to the first is lost: the second knows what was taken, and credit that came since is left alone" do
+    give_card(sarah)
+    ended = lesson
+    with_payments do |fake|
+      hold = Payments::PlaceHold.new(ended, now: booked_at).call
+      travel_to t("2026-12-15 11:00")
+      second = Payments::Charge.new(Lesson.find(ended.id), now: Time.current)
+      # The second has read the hold; the first asks for the money before the second does.
+      second.define_singleton_method(:still_owed?) do
+        fake.lose_answer = true
+        begin
+          Payments::Charge.new(Lesson.find(ended.id), now: Time.current).call
+        rescue Payments::Unavailable
+          fake.lose_answer = false
+        end
+        super()
+      end
+      assert_equal [ "charged", 8000 ], [ second.call.status, hold.reload.charged_cents ]
+      batch = give_credit(sarah, 120)
+      run_at("2026-12-15 11:05")
+      assert_equal [ "completed", 0, 0 ], [ ended.reload.status, ended.reserved_credit_minutes, batch.reload.taken_minutes ]
+      assert_equal [ "charged", 8000 ], [ hold.reload.status, hold.charged_cents ]
+      assert_equal [ [ hold.intent_id, 8000 ] ], fake.captured
+      assert_equal [ 7612 ], CoachEarning.where(lesson: ended).pluck(:amount_cents)
+    end
+  end
+
+  test "the server stopped after the money was taken and before the lesson was ended: credit that came since is left alone" do
+    give_card(sarah)
+    ended = lesson
+    with_payments do |fake|
+      hold = Payments::PlaceHold.new(ended, now: booked_at).call
+      travel_to t("2026-12-15 11:00")
+      Payments::Charge.new(Lesson.find(ended.id), now: Time.current).call
+      assert_equal [ "confirmed", "charged" ], [ ended.reload.status, hold.reload.status ]
+      batch = give_credit(sarah, 120)
+      run_at("2026-12-15 11:05")
+      assert_equal [ "completed", 0, 0 ], [ ended.reload.status, ended.reserved_credit_minutes, batch.reload.taken_minutes ]
+      assert_equal [ [ hold.intent_id, 8000 ] ], fake.captured
+      assert_equal [ 7612 ], CoachEarning.where(lesson: ended).pluck(:amount_cents)
     end
   end
 

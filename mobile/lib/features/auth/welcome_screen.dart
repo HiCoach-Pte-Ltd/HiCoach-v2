@@ -108,6 +108,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           _Choice(
+                            width: box.maxWidth - 2 * HiCoachShape.space20,
                             title: "I'm a student or parent",
                             text: 'Book lessons for yourself or your child.',
                             busy: _saving,
@@ -115,6 +116,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                           ),
                           const SizedBox(height: HiCoachShape.space12),
                           _Choice(
+                            width: box.maxWidth - 2 * HiCoachShape.space20,
                             title: "I'm a coach",
                             text: 'Take bookings and get paid.',
                             onTap: _saving
@@ -137,6 +139,17 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                               'You can start coaching later, from Account.',
                               style: HiCoachText.label.copyWith(color: c.grey),
                             ),
+                          const SizedBox(height: HiCoachShape.space8),
+                          // For the first three months after the move, as on
+                          // the sign-in screen: another email than before
+                          // makes a new, empty account.
+                          Text(
+                            'Had lessons or students in the old HiCoach app? '
+                            "They aren't in this account. Sign out and sign "
+                            'in the way you did before, or write to '
+                            'hello@hicoach.app.',
+                            style: HiCoachText.label.copyWith(color: c.grey),
+                          ),
                           const SizedBox(height: HiCoachShape.space16),
                           SignOutButton(enabled: !_saving),
                         ],
@@ -155,12 +168,15 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
 
 class _Choice extends StatelessWidget {
   const _Choice({
+    required this.width,
     required this.title,
     required this.text,
     required this.onTap,
     this.busy = false,
   });
 
+  /// The page measures its choices, so it says how wide they are.
+  final double width;
   final String title;
   final String text;
   final VoidCallback? onTap;
@@ -169,6 +185,8 @@ class _Choice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    // Less the edge, the space inside it, and the arrow with its gap.
+    const beside = 2 + 2 * HiCoachShape.space20 + HiCoachShape.space16 + 24;
     final radius = BorderRadius.circular(HiCoachShape.radiusLg);
     return MergeSemantics(
       child: Semantics(
@@ -192,13 +210,15 @@ class _Choice extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
+                      HcWholeWords(
                         title,
                         style: HiCoachText.title2.copyWith(color: c.ink),
+                        width: width - beside,
                       ),
                       const SizedBox(height: HiCoachShape.space4),
-                      Text(
+                      HcWholeWords(
                         text,
+                        width: width - beside,
                         style: HiCoachText.label.copyWith(color: c.grey),
                       ),
                     ],

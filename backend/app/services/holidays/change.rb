@@ -24,11 +24,14 @@ module Holidays
     # A series week that comes back. lesson: its cancelled lesson, booked again; nil when none was made.
     Back = Struct.new(:week, :lesson, :series, :starts_at, :ends_at, keyword_init: true)
 
-    def initialize(holiday, now:, starts_on: nil, ends_on: nil)
+    # seen: [first day, last day] as the review showed them ("2026-12-24"): changed on another phone since, nothing is
+    # done (holiday_changed). Without it (an older app) nothing is compared.
+    def initialize(holiday, now:, starts_on: nil, ends_on: nil, seen: nil)
       @holiday = holiday
       @coach = holiday.coach_profile
       @now = now
       @new_dates = starts_on.nil? && ends_on.nil? ? nil : [ starts_on, ends_on ]
+      @seen = Array(seen).map(&:to_s).compact_blank
     end
 
     # The review, changing nothing.
@@ -42,6 +45,7 @@ module Holidays
       CoachLock.with(@coach) do
         @holiday.reload
         validate!
+        refuse_other_dates
         result = review
         apply!
         result.merge(done: done)
@@ -74,6 +78,15 @@ module Holidays
       refuse("invalid_date", "holiday_too_long") if Holidays.too_long?(first, last)
       others = CoachHoliday.where(coach_profile: @coach).where.not(id: @holiday.id).where("starts_on <= ? AND ends_on >= ?", last, first)
       refuse("holiday_overlaps") if others.exists?
+    end
+
+    # The same change again, its answer lost, is let through: it changes nothing.
+    def refuse_other_dates
+      was = [ @holiday.starts_on, @holiday.ends_on ]
+      return if @seen.empty? || @seen == was.map(&:iso8601) || after == was
+
+      raise ::Requests::Refused.new("holiday_changed", "#{Copy.changed_since('you', 'on another phone or computer')} " \
+                                                       "The dates now: #{Coach::HolidayLines.range(*was)}.")
     end
 
     def refuse(code, copy = code)
@@ -228,9 +241,11 @@ module Holidays
       @back.each { bring_back(_1) }
       @away.each { _1.update!(reason: "student_holiday", coach_holiday: nil) }
       payers = told_rows.map { _1[:payer] }.uniq
+      added = Set.children(added_previews.flat_map(&:items), @holiday.coach_profile)
       classes = added_previews.map { Holidays::Set.apply(_1, @holiday, now: @now, payers: payers) }
       @back.map(&:series).uniq.each { Series::Extend.new(_1, now: @now).call }
       tell(classes)
+      tell_other_parents(added)
     end
 
     def change_record!
@@ -275,6 +290,12 @@ module Holidays
                               learners: rows.map { { name: _1[:learner].name, back: Holidays::Set.days(_1[:back]), cancelled: Holidays::Set.days(_1[:cancelled]) } },
                               **({ classes: theirs } if theirs.any?) })
       end
+    end
+
+    def tell_other_parents(added)
+      back = @back.map { OtherParents::Child.new(learner: _1.series.learner, payer: _1.series.payer, coach: @holiday.coach_profile, times: [ _1.starts_at ]) }
+      OtherParents.tell("back", back)
+      OtherParents.tell("cancelled", added)
     end
 
     def done

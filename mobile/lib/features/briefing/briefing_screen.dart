@@ -72,15 +72,7 @@ final briefingProvider = FutureProvider.autoDispose.family<Briefing, String?>(
     final json = await ref
         .watch(apiClientProvider)
         .get('/api/v1/coach/briefing', query: {'date': ?date});
-    try {
-      return Briefing.fromJson(json);
-    } on FormatException {
-      throw const ApiError(
-        'unexpected_response',
-        'The server sent something the app does not understand.',
-        200,
-      );
-    }
+    return readAnswer(() => Briefing.fromJson(json));
   },
 );
 

@@ -9,9 +9,11 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
-import '../../core/models/short_name.dart';
+import '../../core/models/line_names.dart';
 import '../../core/widgets/avatar.dart';
+import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/hc_text_field.dart';
+import '../../core/widgets/left_early.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
 import '../../core/widgets/page_band.dart';
@@ -21,7 +23,8 @@ import '../holiday/coach_holidays.dart';
 import '../holiday/date_range_grid.dart';
 import '../holiday/holiday_dates_screen.dart'
     show HolidayRangePill, holidayBand;
-import '../holiday/holiday_done_screen.dart' show backToSchedule;
+import '../holiday/holiday_done_screen.dart' show backToSchedule, leaveOnceSent;
+import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
 import '../links/link_models.dart';
 import '../schedule/week_view.dart' show sgDay;
 import 'student_holiday_controller.dart';
@@ -114,9 +117,10 @@ class _Me extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
-    final own = ref.watch(coachHolidaysProvider).value ?? const [];
+    final state = ref.watch(coachHolidaysProvider);
+    final own = state.value ?? const [];
     final chevron = Icon(Symbols.chevron_right_rounded, color: c.grey);
-    return HcList(
+    final list = HcList(
       children: [
         HcListRow(
           icon: Symbols.beach_access_rounded,
@@ -136,6 +140,18 @@ class _Me extends ConsumerWidget {
             trailing: chevron,
             onTap: () => context.push(Routes.holidays),
           ),
+      ],
+    );
+    if (state.hasValue || !state.hasError || state.isLoading) return list;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: HiCoachShape.space12,
+      children: [
+        list,
+        _Problem(
+          text: "Couldn't load your holidays.",
+          onRetry: () => ref.invalidate(coachHolidaysProvider),
+        ),
       ],
     );
   }
@@ -161,18 +177,20 @@ class _Students extends ConsumerWidget {
         onRetry: () => ref.invalidate(_studentsProvider(query)),
       ),
       data: (list) => list.isEmpty
-          ? Padding(
-              padding: const EdgeInsets.symmetric(
-                vertical: HiCoachShape.space8,
-              ),
-              child: Text(
-                query.isEmpty
-                    ? 'No students yet. They show here once they book with '
-                          'you.'
-                    : noStudentFound,
-                style: HiCoachText.label.copyWith(color: c.grey),
-              ),
-            )
+          ? query.isEmpty
+                ? const HcEmptyStateCard(
+                    title: 'No students yet',
+                    text: 'They show here once they book with you.',
+                  )
+                : Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: HiCoachShape.space8,
+                    ),
+                    child: Text(
+                      noStudentFound,
+                      style: HiCoachText.label.copyWith(color: c.grey),
+                    ),
+                  )
           : HcList(
               children: [
                 for (final s in list)
@@ -236,54 +254,50 @@ Future<void> _showHolidayActions(
   BuildContext context,
   WidgetRef ref,
   StudentHoliday h,
-) => showModalBottomSheet<void>(
-  context: context,
-  showDragHandle: true,
-  builder: (sheet) {
-    final c = sheet.colors;
-    final controller = ref.read(studentHolidayProvider.notifier);
-    return SafeArea(
-      child: SingleChildScrollView(
-        padding: _pagePadding,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: HiCoachShape.space8,
-          children: [
-            Text(
-              "${shortName(h.learnerName)}'s holiday, ${h.dates}",
+) => showLessonSheet<void>(context, (sheet) {
+  final c = sheet.colors;
+  final controller = ref.read(studentHolidayProvider.notifier);
+  return SafeArea(
+    child: SingleChildScrollView(
+      padding: _pagePadding,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: HiCoachShape.space8,
+        children: [
+          const SheetGrabber(),
+          Semantics(
+            header: true,
+            child: Text(
+              sentenceCase(
+                "${firstNameOf(h.learnerName)}'s holiday, ${h.dates}",
+              ),
               style: HiCoachText.title2.copyWith(color: c.ink),
             ),
-            const SizedBox(height: HiCoachShape.space8),
-            FilledButton(
-              onPressed: () {
-                controller.startChange(h);
-                Navigator.of(sheet).pop();
-                context.push(Routes.studentHolidayDates);
-              },
-              child: const Text('Change dates'),
-            ),
-            OutlinedButton(
-              onPressed: () {
-                controller.startRemove(h);
-                Navigator.of(sheet).pop();
-                context.push(Routes.studentHolidayReview);
-              },
-              style: OutlinedButton.styleFrom(foregroundColor: c.danger)
-                  .copyWith(
-                    side: hcButtonSide(
-                      c,
-                      rest: BorderSide(color: c.danger, width: 1.5),
-                    ),
-                  ),
-              child: const Text('Remove holiday'),
-            ),
-          ],
-        ),
+          ),
+          const SizedBox(height: HiCoachShape.space8),
+          FilledButton(
+            onPressed: () {
+              controller.startChange(h);
+              Navigator.of(sheet).pop();
+              context.push(Routes.studentHolidayDates);
+            },
+            child: const Text('Change dates'),
+          ),
+          OutlinedButton(
+            onPressed: () {
+              controller.startRemove(h);
+              Navigator.of(sheet).pop();
+              context.push(Routes.studentHolidayReview);
+            },
+            style: dangerButtonStyle(c),
+            child: const Text('Remove holiday', textAlign: TextAlign.center),
+          ),
+        ],
       ),
-    );
-  },
-);
+    ),
+  );
+});
 
 /// Something couldn't load: the reason and "Try again".
 class _Problem extends StatelessWidget {
@@ -329,17 +343,18 @@ class _StudentHolidayDatesScreenState
   Widget build(BuildContext context) {
     final draft = ref.watch(studentHolidayProvider);
     if (draft == null) return const _Lost();
+    leaveOnceSent(context, sent: draft.notice != null);
     final controller = ref.read(studentHolidayProvider.notifier);
     final today = sgDay(ref.watch(clockProvider)());
     final start = draft.from ?? today;
     final month = _month ?? DateTime.utc(start.year, start.month);
-    final name = shortName(draft.learnerName);
+    final name = firstNameOf(draft.learnerName);
     return HcInnerPage(
       band: holidayBand(
         context,
         title: draft.mode == StudentHolidayMode.change
             ? 'New dates for $name'
-            : "$name's holiday",
+            : sentenceCase("$name's holiday"),
         about: draft.firstDayFixed
             ? 'It has started, so its first day stays. Tap the new last day.'
             : 'Tap $name\'s first day away, then the last. Only lessons with '
@@ -407,14 +422,21 @@ class _StudentHolidayReviewScreenState
     final router = GoRouter.of(context);
     try {
       await ref.read(studentHolidayProvider.notifier).submit();
-      router.push(Routes.studentHolidayDone);
+      if (mounted && stillOpen(this)) {
+        replacePage(context, Routes.studentHolidayDone);
+      } else {
+        router.push(Routes.studentHolidayDone);
+      }
     } on ApiError catch (e) {
       if (e.status == 401) return;
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text(e.message)));
       // Done perhaps, its answer lost: pressing again finds out.
-      if (!answerLost(e)) _load();
+      if (!answerLost(e)) {
+        ref.invalidate(studentHolidaysProvider);
+        _load();
+      }
     } finally {
       if (mounted) setState(() => _sending = false);
     }

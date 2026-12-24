@@ -12,7 +12,7 @@ class PhoneCalendarsTest < ActiveSupport::TestCase
   def now = t("2026-12-12 08:45")
   def daniel = users(:daniel)
   def google = calendar_connections(:daniel)
-  def sign_in_of(user) = AllowlistedJwt.create!(user: user, jti: SecureRandom.uuid, exp: now + 30.days)
+  def sign_in_of(user) = AllowlistedJwt.create!(user: user, jti: SecureRandom.uuid, exp: 30.days.from_now)
   def times(connection) = connection.calendar_busy_blocks.order(:starts_at).pluck(:starts_at, :ends_at)
   def monday_ten = [ { "starts_at" => "2026-12-14T10:00:00+08:00", "ends_at" => "2026-12-14T11:00:00+08:00" } ]
 
@@ -39,6 +39,13 @@ class PhoneCalendarsTest < ActiveSupport::TestCase
     assert_equal [ [ t("2026-12-16 18:00"), t("2026-12-16 19:00") ] ], times(google)
     assert_equal [ [ t("2026-12-14 10:00"), t("2026-12-14 11:00") ] ], times(iphone.reload)
     assert_not iphone.access_lost?
+  end
+
+  test "a time that was going on when the iPhone sent its times again keeps its beginning" do
+    iphone = iphone_beside_google
+    rest = [ { "starts_at" => "2026-12-14T10:30:00+08:00", "ends_at" => "2026-12-14T11:30:00+08:00" } ]
+    PhoneCalendars.busy(iphone.allowlisted_jwt, phone_id: PHONE, spans: rest, now: t("2026-12-14 10:30"))
+    assert_equal [ [ t("2026-12-14 10:00"), t("2026-12-14 11:30") ] ], times(iphone)
   end
 
   test "with Google's keys set, a booking doesn't try to read an iPhone, which never loses its access" do

@@ -129,7 +129,8 @@ won". His lesson on Friday stays and is charged S$80. With "Switch off the accou
 
 ## 4. A refund that can't go back to the card
 
-**Recommended, waits for Joshua.** For example, the card is closed. The refund is at the top of **Disagreements**, under "Refunds that didn't go through".
+**Recommended, waits for Joshua.** For example, the card is closed, or the student paid by PayNow more than 90 days ago.
+The refund is at the top of **Disagreements**, under "Refunds that didn't go through".
 
 **Who pays, and from where.** HiCoach, from its own bank account, by PayNow. Only Joshua sends it. For a lesson the amount is off the coach's wallet
 already, so the coach doesn't pay again. Before he sends it, he looks in Airwallex that the refund failed and that HiCoach still has the money.
@@ -144,7 +145,8 @@ already, so the coach doesn't pay again. Before he sends it, he looks in Airwall
    by hand". This comes before the money, because nobody can press "Send it again" after it, and HiCoach asks Airwallex once more when it isn't sure that the refund failed. If the page
    says "Airwallex may still have made this refund", wait until the time it names. If it says that Airwallex made it after all, send nothing. The mark can't be undone.
 5. Joshua sends the exact amount straight away and keeps the bank's receipt. The refund is off the list now, so don't leave this for tomorrow.
-6. Write to the student: "We sent you S$40 by PayNow today, because your card didn't take it."
+6. Write to the student: "We sent you S$40 by PayNow today, because your card didn't take it." Paid by PayNow? Then: "because
+   the bank no longer sends it back by itself."
 
 **Whose account is it?** Don't ask for an account number.
 

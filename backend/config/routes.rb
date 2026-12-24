@@ -26,6 +26,8 @@ Rails.application.routes.draw do
           post :google
           post :apple
           post "apple/callback", to: "apple_callbacks#create"
+          # "Sign out on all phones": every sign-in, not only this one (session, below).
+          delete "", action: :destroy_all
         end
       end
       resource :session, only: :destroy, format: false
@@ -39,6 +41,8 @@ Rails.application.routes.draw do
         post :password, to: "passwords#create"
         # The notification settings screen (slice 8, piece 10): the coach's daily briefing switch.
         resource :notifications, only: %i[show update], controller: "notification_settings", format: false
+        # A parent takes over the login of one of the old app's students under 18 (Identity::ParentTakesOver).
+        post :parent
       end
       resource :live_ticket, only: :create, format: false
       # The token goes in the body (POST and DELETE), never in the address, which is logged.
@@ -154,6 +158,8 @@ Rails.application.routes.draw do
           post :setup
           post :pay
         end
+        # "Payments" as on hicoach.app/account/payments (Student::PaymentHistory).
+        get "payments", to: "payment_histories#show", format: false
         # Approving a payment with the bank, as on hicoach.app/account/pay/<lesson> and /account/pay/class/<place>
         # (Api::V1::Student::PaymentsController).
         scope "payments/:kind/:id", controller: "payments", constraints: { kind: /lessons|class_places/ } do
@@ -305,6 +311,7 @@ Rails.application.routes.draw do
             get :hiding
             put :hiding, action: :hide
             patch :words
+            patch :terms
           end
         end
         resource :booking_page, only: %i[show update], format: false
@@ -394,11 +401,14 @@ Rails.application.routes.draw do
         end
       end
       resources :chats, only: %i[index show] do
+        post "/", action: :search, on: :collection
         resources :messages, only: :create, controller: "chat_messages"
       end
       resources :chat_openings, only: :index
       resources :group_classes, only: :show
       get "response_times", to: "response_times#index", as: :response_times
+      # What the last runs of the money jobs couldn't do (Admin::TimedWork).
+      get "timed_work", to: "timed_work#index", as: :timed_work
       resources :chat_reports, only: [] do
         post :dealt_with, on: :member
       end
@@ -417,6 +427,7 @@ Rails.application.routes.draw do
         post :leave, on: :member
       end
       resources :coaches, only: %i[index show] do
+        post "/", action: :search, on: :collection
         resource :verification, only: %i[create destroy], controller: "coach_verifications"
         resources :penalty_points, only: %i[create destroy]
         delete "media/:kind", to: "coach_media#destroy", as: :media, constraints: { kind: /photo|video/ }
@@ -436,6 +447,7 @@ Rails.application.routes.draw do
           post :hold
           delete :hold, action: :release
           post :send_again
+          post :dealt_with
         end
       end
       resources :sports, only: %i[index update] do
@@ -459,20 +471,29 @@ Rails.application.routes.draw do
         end
       end
       resources :students, only: %i[index show] do
+        post "/", action: :search, on: :collection
         resource :booking_stop, only: %i[create destroy]
+        # Don't ask for a parent at the next sign-in: the old app's birth date was wrong.
+        delete :parent_question, on: :member
       end
       # Switching a whole account off and on again, from a coach's or a student's page.
       resources :accounts, only: [] do
         resource :switch, only: %i[create destroy], controller: "account_switches" do
           # HiCoach pays the coach for a lesson the switched-off account isn't charged for.
           post :cover
+          post :name
         end
+        # The copy of their data somebody asked for.
+        resource :data_copy, only: :create
       end
       resources :credit_batches, only: [] do
         resource :extension, only: :create, controller: "credit_extensions"
       end
       resources :lessons, only: %i[index show] do
+        post "/", action: :search, on: :collection
         resource :change, only: %i[new create], controller: "lesson_changes"
+        # A lesson's money back after the time to report it is over (Admin::LessonGiveBacksController).
+        resource :give_back, only: :create, controller: "lesson_give_backs"
       end
       # Place search for changing a lesson's place (a POST: what was typed stays out of the address).
       post "places", to: "places#create", as: :places
@@ -489,6 +510,12 @@ Rails.application.routes.draw do
       resources :disputes, only: :index do
         # A disputed lesson's, class place's or package's evidence in one page (Admin::DisputeEvidence).
         get :evidence, on: :member
+        # The refund of an enquiry HiCoach accepted, made in Airwallex's web app.
+        get :refunds, on: :member
+        post :record_refund, on: :member
+        post :no_refund, on: :member
+        # An enquiry of the bank that Airwallex never says the end of.
+        post :end_enquiry, on: :member
       end
       # The dispute log: lessons a student or coach disagrees about.
       resources :disagreements, only: :index do
@@ -568,7 +595,10 @@ Rails.application.routes.draw do
     # The number changed later, from Account's WhatsApp row.
     get "account/whatsapp", to: "accounts#edit_whatsapp"
     post "account/whatsapp", to: "accounts#update_whatsapp"
+    # "Your name": asked of a login moved without one, and changed later from Account.
+    get "account/name", to: "accounts#edit_name"
     post "account/name", to: "accounts#name"
+    post "account/parent", to: "accounts#parent"
     get "account/password", to: "passwords#edit", as: :change_password_page
     post "account/password", to: "passwords#update"
     # The link at the foot of a reminder email: stop the reminders, or turn them back on.
@@ -648,9 +678,14 @@ Rails.application.routes.draw do
     post "account/packages/:id/auto_renew_on", to: "package_renewals#on"
     # A student or parent closes their own account (Identity::CloseAccount).
     get "account/close", to: "account_closures#show"
+    # "Sign out on all phones" (Identity::SignOutEverywhere).
+    get "account/sign_out_everywhere", to: "sign_outs#show"
+    post "account/sign_out_everywhere", to: "sign_outs#create"
     post "account/close", to: "account_closures#create"
     # The card a student or parent pays with (only while payments are on).
     get "account/card", to: "cards#show", as: :card_page
+    # What the login paid and what came back, by the day (Student::PaymentHistory).
+    get "account/payments", to: "home#payments", as: :student_payments_page
     post "account/card/setup", to: "cards#setup"
     post "account/card", to: "cards#create"
     post "account/card/pay", to: "cards#pay"

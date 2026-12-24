@@ -5,6 +5,8 @@ module Coach
   # then answers as it did the first time (CoachController#once). Nothing is changed, told, counted or charged here.
   # Something else asked the second time (declining what was accepted, another reason) keeps its refusal.
   class SentAgain
+    include ::Requests::SentAgain
+
     def initialize(coach_profile)
       @coach = coach_profile
       @user = coach_profile.user
@@ -33,12 +35,6 @@ module Coach
       end
       ::Requests::AcceptSeries::Result.new(series: series, lessons: [], skipped_dates: skipped, declined_names: [],
                                            ending: (Series::Ending.summary(series, from: now) unless made))
-    end
-
-    # A student's request to move a lesson, answered this way by the coach.
-    def reschedule_answer?(request, accept:, starts_at: nil)
-      request.reload
-      answered?(request, accept) && (!accept || starts_at.nil? || request.new_starts_at == starts_at)
     end
 
     # The coach's own request to move a lesson or its weekly lessons, still waiting for the student. weeks: as
@@ -92,19 +88,6 @@ module Coach
       choice.present? && choice.answered_by_id == @user.id && choice.status == (teach ? "teaching" : "called_off")
     end
 
-    # The words, and the files with them, this coach has sent about a lesson.
-    def disagreement?(lesson, text:, file_ids:)
-      sent = lesson.reload.disagreement
-      return false unless sent&.written_by?("coach")
-
-      (sent.side == "coach" ? sent.reason : sent.reply) == text.to_s.strip && (file_ids.blank? || files_added?(lesson, file_ids))
-    end
-
-    def files_added?(lesson, file_ids)
-      ids = Array(file_ids).map(&:to_s).compact_blank.uniq
-      lesson.disagreement.present? && ids.any? && lesson.disagreement.files.where(uploaded_by: @user, id: ids).count == ids.size
-    end
-
     # A group class cancelled: what the first call returned (GroupClasses::Cancel::Result), or nil.
     def class_cancelled(group_class, scope:, reason:, detail:, note:)
       every_week = scope.to_s == "all_later"
@@ -143,6 +126,10 @@ module Coach
     def student_holiday(learner, starts_on:, ends_on:, waive:, now:)
       set = StudentHoliday.find_by(coach_profile: @coach, learner: learner, starts_on: starts_on, ends_on: ends_on) || return
       return unless set.cancellations.select(&:charged?).all? { _1.waived_at.present? == waive }
+      # The same for a class place it gave up late: waived, it costs nothing.
+      late = GroupClassPlace.where(learner: learner, cancelled_at: set.created_at..).joins(:group_class).where(group_classes: { coach_profile_id: @coach.id })
+                            .select { GroupClasses::LateCancel.late?(_1, now: _1.cancelled_at) }
+      return unless late.all? { _1.late_charge_cents.nil? == waive }
 
       plan = StudentHolidays::Plan.new(@user, learners: [ learner ], starts_on: starts_on, ends_on: ends_on, now: now, except: set, coach: @coach)
       [ set, plan ] if plan.items.empty? && plan.places.empty?
@@ -150,9 +137,7 @@ module Coach
 
     private
 
-    def answered?(asked, yes)
-      asked.present? && asked.answered_by_id == @user.id && asked.status == (yes ? "accepted" : "declined")
-    end
+    def side = "coach"
 
     # The why and the note kept with a cancel are those sent; one for weather keeps neither.
     def same_words?(reason, detail, note, sent_detail, sent_note)

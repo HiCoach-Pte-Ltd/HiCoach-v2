@@ -509,6 +509,8 @@ void main() {
         label: '8:00 to 9:00 am\nPriya Lim\nKallang Tennis Centre',
         isButton: true,
         hasTapAction: true,
+        isFocusable: true,
+        hasFocusAction: true,
       ),
     );
     expect(

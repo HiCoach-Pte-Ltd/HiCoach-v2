@@ -30,5 +30,5 @@
       </div>
     </section>
   <% end %>
-  <p class="web-hint">Can't sign in? Write to <%= mail_to Emails::HELP %>.</p>
+  <p class="web-hint">Can't sign in? Write to <%= mail_to Emails::HELP, break_addresses(Emails::HELP) %>.</p>
 </div>

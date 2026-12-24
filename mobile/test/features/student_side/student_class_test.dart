@@ -8,6 +8,7 @@ import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/features/student_side/agenda_card.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/browser_history.dart';
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
 
@@ -32,7 +33,7 @@ const _cancelled = 'The place is cancelled. Daniel has been told.';
 const _leftLine = 'The place in line is given up.';
 const _lateLine =
     'Chloe cancelled after free cancellation ended, so you pay S\$50 for the '
-    'place. If someone else takes it, you pay nothing.';
+    'place. If the class still fills up, you pay nothing.';
 
 Map<String, dynamic> _example(String name) =>
     readExample('student_$name')! as Map<String, dynamic>;
@@ -167,7 +168,7 @@ void main() {
           '8:00 am.',
       '1 person is ahead of Ethan.',
       'Take Ethan off the waiting list',
-      "Your bank wants to approve the payment for Chloe's place. Approve it "
+      "Your bank wants you to approve the payment for Chloe's place. Approve it "
           'by Tue 15 Dec, 8:00 am, or the place is given up.',
       'Approve the payment',
       'Grips, rallying and serving.',
@@ -567,6 +568,7 @@ void main() {
     app.container.read(routerProvider).pop();
     await t.pumpAndSettle();
     expect(app.requestsTo('GET', _path), hasLength(2));
+    expect(find.bySemanticsLabel('About this class'), findsOneWidget);
     await _tap(t, find.text('Message Daniel'));
     expect(sharing.opened, isEmpty);
     expect(
@@ -751,6 +753,38 @@ void main() {
       expect([for (final c in ticks) c.value], [false, false]);
       expect(inSheet(find.text("A child's name")), findsNothing);
       expect(t.takeException(), isNull);
+    });
+
+    testWidgets('once joined, the title is in view and read out', (t) async {
+      final app = await _open(
+        t,
+        _app(
+          reply: answering(
+            joinPath,
+            () => jsonReply(200, {
+              'notice': null,
+              'group_class': _class({'title': 'Your places are booked'}),
+            }),
+          ),
+        ),
+      );
+      t.view.physicalSize = const Size(320, 568);
+      t.view.devicePixelRatio = 1;
+      t.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(t.view.reset);
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      await t.pumpAndSettle();
+      await openSheet(t);
+      await _tap(t, inSheet(find.text('Me, Lisa Moh')));
+      await _tap(t, inSheet(find.text('Chloe')));
+      expect(find.text('Your places are booked').hitTestable(), findsNothing);
+      await _tap(t, send);
+
+      expect(app.requestsTo('POST', joinPath), hasLength(1));
+      expect(find.text('Your places are booked').hitTestable(), findsOneWidget);
+      expect([
+        for (final said in t.takeAnnouncements()) said.message,
+      ], contains('Your places are booked'));
     });
 
     testPhone('someone with no children starts ticked', (t) async {
@@ -1081,6 +1115,7 @@ void main() {
         '00000000-0000-4000-8000-000000000602?return_to=%2Fg%2FK7QM4';
     for (final (code, url, button, screen) in [
       ('card_needed', cardUrl, 'Your card', Routes.studentCard),
+      ('card_declined', cardUrl, 'Change your card', Routes.studentCard),
       ('payment_owed', cardUrl, 'Your card', Routes.studentCard),
       (
         'card_needs_approval',
@@ -1951,13 +1986,14 @@ void main() {
       for (final words in [
         "Daniel didn't show up?",
         "Beginners' clinic with Daniel",
-        "This is about Chloe's place only. The other students report their "
-            'own.',
+        "If Daniel says the class went ahead, Chloe's place is charged in full.",
         'Back to the class',
       ]) {
         expect(find.text(words), findsOneWidget, reason: words);
       }
+      final told = browserHistory(t);
       await _tap(t, find.text('Yes, report it'));
+      expect(told.single.$2, isTrue, reason: "takes the form's place");
       expect(phone.requestsTo('POST', noShow).single.data, {
         'learner_id': _chloe,
       });

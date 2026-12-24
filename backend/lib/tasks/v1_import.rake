@@ -24,9 +24,11 @@ namespace :v1 do
     puts Import::V1::Run.call(write: ENV["WRITE"] == "1", test_accounts: Import::V1::People::TEST_ACCOUNTS + extra, scrub: scrub)
     # Postgres counts its tables by itself now and then. Done while the import was still writing, that count says 0 rows, and
     # v1:check then took minutes instead of seconds (docs/deploy/cutover.md, "How long each step took"). It changes no row.
-    ApplicationRecord.connection.execute("ANALYZE") if ENV["WRITE"] == "1"
+    # HiCoach's own tables by name: for the others Postgres says "permission denied", which on the page means a bad copy.
+    connection = ApplicationRecord.connection
+    connection.execute("ANALYZE #{connection.tables.map { connection.quote_table_name(_1) }.join(', ')}") if ENV["WRITE"] == "1"
   rescue Import::V1::Source::NotReadOnly, Import::V1::Run::AlreadyImported, Import::V1::Run::Stopped, Import::V1::Quiet::Reached,
-         Import::V1::ContactScrub::Refused => error
+         Import::V1::ContactScrub::Refused, Import::V1::AboutCoaches::ColumnsNotAsExpected => error
     abort error.message
   end
 
@@ -42,7 +44,7 @@ namespace :v1 do
     end
     Import::V1::Emptying.new(money_rows: rows, people: people, settled: ENV.fetch("SETTLED", "").split(",")).check!
     Import::V1::Emptying.empty!
-    puts "v2 is empty. Put the staff list back next (bin/rails admin:payout_approver EMAIL=...)."
+    puts "v2 is empty. Put the staff list back next: bash live.sh staff (on another server: bin/rails admin:payout_approver EMAIL=...)."
   rescue Import::V1::Emptying::Refused => error
     abort error.message
   end
@@ -149,6 +151,25 @@ namespace :v1 do
     Import::V1::Source.connect!(url: url)
     puts Import::V1::CreditLeft.list
   rescue Import::V1::Source::NotReadOnly, Import::V1::Checks::NothingImported => error
+    abort error.message
+  end
+
+  # One statement for each coach of what they earned in v1, for their tax (Import::V1::CoachStatements). It needs no
+  # import, writes nothing to v2 and sends nothing. The files hold real names, addresses and money, and each is named
+  # after the address it is for: the folder must be private and outside the repository. Prints counts and v1 ids.
+  #   V1_DATABASE_URL=postgres://... bin/rails v1:coach_statements                              counts, nothing written
+  #   V1_DATABASE_URL=postgres://... V1_STATEMENTS_DIR=/path bin/rails v1:coach_statements      a PDF for each coach
+  desc "Make each coach's statement of what they earned in v1, in the folder V1_STATEMENTS_DIR"
+  task coach_statements: :environment do
+    url = ENV["V1_DATABASE_URL"].presence || abort("Give the restored copy of v1's database: V1_DATABASE_URL=postgres://...")
+    folder = ENV["V1_STATEMENTS_DIR"].presence
+    abort "There is no folder at V1_STATEMENTS_DIR." if folder && !File.directory?(folder)
+    abort "V1_STATEMENTS_DIR is inside the code's own folder. Choose a private one outside it." if folder && "#{File.realpath(folder)}/".start_with?("#{Rails.root.parent.realpath}/")
+    extra = ENV["V1_TEST_ACCOUNTS"].to_s.split(",").map { _1.strip.downcase }.compact_blank
+
+    Import::V1::Source.connect!(url: url)
+    puts Import::V1::CoachStatements.call(folder: folder, test_accounts: Import::V1::People::TEST_ACCOUNTS + extra)
+  rescue Import::V1::Source::NotReadOnly => error
     abort error.message
   end
 end

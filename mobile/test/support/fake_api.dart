@@ -82,6 +82,7 @@ Map<String, dynamic> userJson({
   List<String> sides = const ['coach'],
   String? whatsappNumber = '+6591234567',
   bool nameNeeded = false,
+  Map<String, dynamic>? parentQuestion,
   bool hasPassword = false,
 }) => {
   'id': 'u1',
@@ -90,6 +91,7 @@ Map<String, dynamic> userJson({
   'sides': sides,
   'whatsapp_number': whatsappNumber,
   'name_needed': nameNeeded,
+  'parent_question': parentQuestion,
   'has_password': hasPassword,
 };
 
@@ -229,6 +231,12 @@ class TestApp {
   final TokenStore lastHome = InMemoryTokenStore();
   final TokenStore lastSchedule = InMemoryTokenStore();
   final TokenStore lastStudentHome = InMemoryTokenStore();
+
+  /// What was written about a class not made yet, as the phone keeps it.
+  final TokenStore classWords = InMemoryTokenStore();
+
+  /// The weekly hours changed and not saved, as the phone keeps them.
+  final TokenStore changedHours = InMemoryTokenStore();
   final FakeAdapter adapter;
   final SocialSignIn social;
 
@@ -275,6 +283,8 @@ class TestApp {
       lastHomeStoreProvider.overrideWithValue(lastHome),
       lastScheduleStoreProvider.overrideWithValue(lastSchedule),
       lastStudentHomeStoreProvider.overrideWithValue(lastStudentHome),
+      classWordsStoreProvider.overrideWithValue(classWords),
+      changedHoursStoreProvider.overrideWithValue(changedHours),
       socialSignInProvider.overrideWithValue(social),
       dioProvider.overrideWithValue(Dio()..httpClientAdapter = adapter),
       clockProvider.overrideWithValue(

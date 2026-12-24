@@ -1,0 +1,136 @@
+# A made-up HiCoach that lives for weeks or months, day by day, to prove that no cent goes missing. How to run it, how long
+# it takes and what it compares: README.md beside this file. Its name doesn't end in _test, so the normal run leaves it out.
+#
+#   ruby test/slow/worlds/run.rb usual 1
+WORLDS = {
+  "usual" => { DAYS: 21, START: "2027-01-18 00:00", COACHES: 3, STUDENTS: 30, STORM: 4, BACK: 1, EDGE: 1, FR: 0.01, RARE: 0.1 },
+  "rain" => { RAIN: 1, DAYS: 21, START: "2027-01-18 00:00", COACHES: 3, STUDENTS: 30, STORM: 4, BACK: 1, EDGE: 1, FR: 0.01, RARE: 0.1 },
+  "first_month" => { MOVE: 1, DAYS: 30, START: "2027-03-01 09:30", COACHES: 3, STUDENTS: 40, STORM: 2, BACK: 1, EDGE: 1, FR: 0.01, RARE: 0.1 },
+  "year_end" => { YEAR2: 1, DAYS: 38, START: "2027-12-06 00:00", COACHES: 3, STUDENTS: 180, STORM: 2, BACK: 1, EDGE: 1, FR: 0.01 },
+  "real_size" => { REAL: 1, DAYS: 7, START: "2027-01-18 00:00", COACHES: 58, STUDENTS: 1500, EDGE: 1, FR: 0.0005 },
+  "failing_database" => { DBF: 300, DAYS: 21, START: "2027-01-18 00:00", COACHES: 3, STUDENTS: 30, STORM: 4, BACK: 1, EDGE: 1, FR: 0.01 }
+}.freeze
+settings = WORLDS[ARGV[0]] or abort "Which world? #{WORLDS.keys.join(', ')}. Then a seed number."
+{ CLOSE: 1, TAG: "-#{ARGV[0]}", SEED: ARGV[1] || 1 }.merge(settings).each { |name, value| ENV[name.to_s] ||= value.to_s }
+
+require_relative "boot"
+require_relative "bank"
+require_relative "world"
+require_relative "acts"
+require_relative "oracle"
+
+require_relative "dbfault" if ENV["DBF"]
+class Sim
+  include World, Acts, Oracle
+  attr_reader :wrong, :counts
+
+  def initialize(days:, coaches:, students:, start:, faults:)
+    @r = R
+    @days, @start, @faults = days, t(start), faults
+    @scale = students / 100.0
+    @counts, @tries = Hash.new(0), Hash.new(0)
+    @wrong, @seen, @gone, @facts, @disputes, @approving, @held_messages = [], {}, {}, { late: {}, covered: {}, off: {} }, [], [], []
+    @recipients = {}
+    @outage_ends = Time.at(0)
+    out = ENV.fetch("OUT", "#{APP}/tmp/worlds")
+    FileUtils.mkdir_p(out)
+    @log = File.open("#{out}/seed-#{SEED}#{ENV['TAG']}.log", "w")
+    travel_to @start
+    fresh_database
+    build_world(coaches: coaches, students: students)
+    @by_id = (@coaches.map(&:user) + @students + [ @staff ]).index_by(&:id)
+    @coach_by_id = @coaches.index_by(&:id)
+    drain
+  end
+
+  def admin_session
+    s = ActionDispatch::Integration::Session.new(Rails.application)
+    AdminSignIn.call(s, @staff)
+    s
+  end
+
+  def run
+    clock = @start
+    @days.times do |d|
+      day = @start.to_date + d
+      # Moments of the day: every 20 minutes or so while people are up, every hour at night.
+      stops = [ 1, 4 ].map { |h| day.in_time_zone + h.hours + 5.minutes } + (0...35).map { |i| day.in_time_zone + 6.hours + (i * 30 + @r.rand(25)).minutes }
+      if ENV["EDGE"]
+        m = day.in_time_zone
+        stops = (stops + [ m, m + 30.seconds, m + 5.minutes, m + 40.minutes, m + 65.minutes, m + 23.hours + 40.minutes, m + 23.hours + 58.minutes, m + 1.day - 1.second ]).uniq.sort
+      end
+      stops.each do |at|
+        next if at <= clock
+        outages(at)
+        if chance(0.01) then note("the jobs stop for a while") else run_jobs(clock, at); @last_jobs = at end
+        travel_to at
+        clock = at
+        @bank.settle(@r) if chance(0.2)
+        deliver_messages unless @bank.down
+        finish_approvals unless @bank.down
+        acts_this_tick(1.0 / 32) if at.hour.between?(7, 22) || (ENV["EDGE"] && (at.hour == 23 || at.hour.zero?))
+        sunday if at.sunday? && at.hour == 10 && !@bank.down
+      end
+      if ENV["YEAR2"] then year2_day(d)
+      elsif d == @days * 2 / 3 && @coaches.size > 2 && !ENV["MOVE"] then remove_a_coach
+      end
+      @held_messages.shift(3).each { hook(_1) }
+      check_all(full: (d % 14) == 13 || d == @days - 1)
+      ActionMailer::Base.deliveries.clear
+      @log.flush
+      puts "seed #{SEED} day #{d + 1} #{day}: #{Lesson.count} lessons, #{@bank.captured.size} payments, #{@wrong.size} wrong" if d % 10 == 9 || d == @days - 1
+      $stdout.flush
+      break if ENV["STOP_AT"] && @wrong.size >= ENV["STOP_AT"].to_i
+    end
+    if ENV["CLOSE"] then require_relative "close"; close_books; audit_statements if ENV["YEAR2"] end
+    report
+  end
+
+  def outages(at)
+    if @bank.down && at > @outage_ends
+      @bank.down = false
+      note("Airwallex is back")
+    elsif @faults && !@bank.down && chance(0.0015)
+      @bank.down = true
+      @outage_ends = at + (20 + @r.rand(400)).minutes
+      note("Airwallex is down until #{@outage_ends.in_time_zone}")
+    end
+    if @faults
+      @bank.fault_rate = chance(0.03) ? 0.25 : ENV.fetch("FR", "0.002").to_f
+      @outage_ends = [ @outage_ends, at + 25.minutes ].max if @bank.fault_rate > 0.1
+    end
+  end
+
+  def report
+    puts "=== seed #{SEED}: #{@days} days, #{Lesson.count} lessons (#{Lesson.where(status: "completed").count} taught), #{GroupClass.count} classes, #{PackagePurchase.where(status: 'paid').count} packages, #{@bank.captured.size} payments of #{@bank.captured.sum(&:last)}, #{@bank.refunds.size} refunds, #{@bank.payouts.size} transfers, #{@disputes.size} disputes, #{UnpaidCharge.count} unpaid, faults #{@bank.faults.values.sum}"
+    if defined?(DbFault)
+      puts "DB #{DbFault::COUNT.map { |k, n| "#{k.join(' ')} #{n}" }.sort.join(', ')}"
+      Risk::SEEN.sort_by { -_2 }.each { |place, n| puts "RISK #{n} x #{place}" }
+      DbFault::PLACES.sort_by { -_2 }.each { |place, n| puts "SWALLOWED #{n} x #{place}" }
+    end
+    puts "FAULTS #{@bank.faults.sort_by { |k, _| k.map(&:to_s) }.map { |(n, w), c| "#{n} #{w} #{c}" }.join(", ")}"
+    @wrong.each { |at, w| puts "#{at} #{w}" }
+    File.write("#{File.dirname(@log.path)}/seed-#{SEED}#{ENV['TAG']}.counts", @counts.sort_by { |k, v| k }.map { |(a, b), n| "#{n}\t#{a}\t#{b}" }.join("\n"))
+  end
+end
+
+require_relative "year2" if ENV["YEAR2"]
+require_relative "move" if ENV["MOVE"]
+require_relative "real_size" if ENV["REAL"]
+
+module AdminSignIn
+  def self.call(s, staff)
+    s.host! "www.example.com"
+    was = Identity::GoogleToken.method(:verify)
+    Identity::GoogleToken.define_singleton_method(:verify) { |*| { uid: "g-ops", email: staff.email, name: staff.name, hd: "hicoach.app" } }
+    s.post "/admin/sign_in/google", params: { credential: "token" }, as: :json
+    raise "staff can't sign in: #{s.response.body[0, 300]}" unless s.response.status == 200
+  ensure
+    Identity::GoogleToken.define_singleton_method(:verify, was)
+  end
+end
+
+world = Sim.new(days: ENV.fetch("DAYS", "183").to_i, coaches: ENV.fetch("COACHES", "10").to_i, students: ENV.fetch("STUDENTS", "100").to_i,
+                start: ENV.fetch("START", "2027-01-04 00:00"), faults: ENV["FAULTS"] != "0")
+world.run
+exit 1 if world.wrong.any?

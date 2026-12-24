@@ -5,16 +5,21 @@ import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/app/theme/hicoach_colors.dart';
 import 'package:material_ui/material_ui.dart'
     show
+        AppLifecycleState,
         Border,
         BoxDecoration,
         DecoratedBox,
         DecorationPosition,
         FilledButton,
+        OutlinedButton,
+        Scrollable,
         Size,
         SnackBar,
-        TextButton,
+        Text,
         TextField,
         ValueKey;
+
+import 'package:hi_coach/core/widgets/typed_text.dart';
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
@@ -297,7 +302,9 @@ void main() {
       );
       await t.tap(find.byTooltip('Stop teaching Pickleball'));
       await t.pumpAndSettle();
-      await t.tap(find.widgetWithText(TextButton, 'Stop teaching Pickleball'));
+      await t.tap(
+        find.widgetWithText(OutlinedButton, 'Stop teaching Pickleball'),
+      );
       await t.pumpAndSettle();
       expect(
         app.requestsTo('DELETE', '/api/v1/coach/sports/$_pickleball'),
@@ -328,7 +335,7 @@ void main() {
         await t.tap(find.byTooltip('Stop teaching Pickleball'));
         await t.pumpAndSettle();
         await t.tap(
-          find.widgetWithText(TextButton, 'Stop teaching Pickleball'),
+          find.widgetWithText(OutlinedButton, 'Stop teaching Pickleball'),
         );
         await t.pumpAndSettle();
       }
@@ -363,7 +370,7 @@ void main() {
         find.textContaining("It's your only sport, so add the one you teach"),
         findsOneWidget,
       );
-      await t.tap(find.widgetWithText(TextButton, 'Stop teaching Tennis'));
+      await t.tap(find.widgetWithText(OutlinedButton, 'Stop teaching Tennis'));
       await t.pumpAndSettle();
       expect(
         app.requestsTo('DELETE', '/api/v1/coach/sports/$_tennis'),
@@ -548,14 +555,21 @@ void main() {
         },
       );
       await open(t, app, Routes.setupHours);
-      await t.scrollUntilVisible(find.text('Use usual hours'), 200);
+      await t.scrollUntilVisible(
+        find.text('Use usual hours'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.text('Mon 1 Feb'), findsOneWidget);
       expect(find.text('9:00 am – 10:00 am'), findsOneWidget);
       await t.tap(find.text('Use usual hours'));
       await t.pumpAndSettle();
       expect(app.requestsTo('DELETE', address), hasLength(1));
       expect(find.text('Other hours on one date'), findsNothing);
-      expect(find.text('Mon 1 Feb has your usual hours again'), findsOneWidget);
+      expect(
+        find.text('Mon 1 Feb has your usual hours again.'),
+        findsOneWidget,
+      );
     });
 
     testPhone('shows each day; a changed day is saved with the whole week', (
@@ -648,6 +662,7 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.text('Done'));
       await t.pumpAndSettle();
+      expect(TypedText.asksBeforeRefresh, isFalse);
       await t.tap(find.byTooltip('Back'));
       await t.pumpAndSettle();
       expect(find.text('Get set up'), findsOneWidget);
@@ -660,6 +675,7 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.text('Done'));
       await t.pumpAndSettle();
+      expect(TypedText.asksBeforeRefresh, isTrue);
       await t.tap(find.text('Skip'));
       await t.pumpAndSettle();
       expect(find.text('Leave without saving?'), findsOneWidget);
@@ -671,6 +687,70 @@ void main() {
       await t.tap(find.text('Leave'));
       await t.pumpAndSettle();
       expect(find.text('Get set up'), findsOneWidget);
+    });
+
+    testPhone('hours changed and not saved are back after the phone closed the '
+        'app, also when it opens with no signal first', (t) async {
+      void go(List<AppLifecycleState> states) =>
+          states.forEach(t.binding.handleAppLifecycleStateChanged);
+      const away = [AppLifecycleState.inactive, AppLifecycleState.hidden];
+      const back = [AppLifecycleState.inactive, AppLifecycleState.resumed];
+      const line =
+          "The hours you changed are still here. They aren't saved "
+          'yet.';
+      final app = setupApp();
+      await open(t, app, Routes.setupHours);
+      go(away);
+      await t.pump();
+      expect(await app.changedHours.read(), isNull);
+      go(back);
+      await t.tap(find.text('Tue'));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const ValueKey('hours-also-all')));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Set for every day'));
+      await t.pumpAndSettle();
+      final week = [
+        for (final e in find.textContaining(RegExp('am|pm')).evaluate())
+          (e.widget as Text).data,
+      ];
+      expect(find.text(line), findsNothing);
+      go(away);
+      await t.pump();
+      final kept = await app.changedHours.read();
+      go(back);
+
+      // The app starts again on the same phone.
+      final offline = setupApp(
+        replies: {
+          ('GET', '/api/v1/coach/weekly_hours'): (o) =>
+              throw DioException.connectionError(
+                requestOptions: o,
+                reason: 'no signal',
+              ),
+        },
+      );
+      await offline.changedHours.write(kept!);
+      await open(t, offline, Routes.setupHours);
+      go(away);
+      await t.pump();
+      final still = await offline.changedHours.read();
+      go(back);
+
+      final again = setupApp();
+      await again.changedHours.write(still!);
+      await open(t, again, Routes.setupHours);
+      expect(find.text(line), findsOneWidget);
+      expect([
+        for (final e in find.textContaining(RegExp('am|pm')).evaluate())
+          (e.widget as Text).data,
+      ], week);
+
+      await t.tap(find.byTooltip('Back'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Leave'));
+      await t.pumpAndSettle();
+      expect(await again.changedHours.read(), isNull);
     });
 
     testPhone('a day works from the keyboard and with a screen reader', (
@@ -686,14 +766,19 @@ void main() {
       );
       semantics.dispose();
 
-      // Tab to the first day: the ring shows round it, inside the card.
+      // Tab to the first day: the ring shows round it, inside the card's own
+      // edge.
       final ring = find.byWidgetPredicate(
         (w) =>
             w is DecoratedBox &&
             w.position == DecorationPosition.foreground &&
             w.decoration is BoxDecoration &&
             (w.decoration as BoxDecoration).border ==
-                Border.all(color: HiCoachColors.brand.emerald700, width: 2),
+                Border.all(
+                  color: HiCoachColors.brand.emerald700,
+                  width: 2,
+                  strokeAlign: -2,
+                ),
       );
       for (var i = 0; i < 6 && ring.evaluate().isEmpty; i++) {
         await t.sendKeyEvent(LogicalKeyboardKey.tab);

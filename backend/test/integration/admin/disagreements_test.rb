@@ -95,6 +95,20 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
     assert_not_includes text, "nothing charged to a card"
   end
 
+  test "money taken before a lesson the coach didn't come to is said to have come back as credit, not that nothing was charged" do
+    sign_in_staff
+    disagreement
+    lesson.update_columns(status: "cancelled")
+    Cancellation.create!(lesson: lesson, reason: "coach_no_show", inside_window: false, cancelled_at: t("2026-12-12 23:59"), cancelled_by: lesson.payer)
+    CardPayment.create!(lesson: lesson, payer: lesson.payer, payment_card: give_card(lesson.payer), status: "held", amount_cents: 8000, charged_cents: 8000,
+                        taken_early_at: t("2026-12-10 09:00"), intent_id: "int_early")
+    Payments::TakenEarly.to_credit(CardPayment.find_by!(intent_id: "int_early"), now: t("2026-12-12 23:59"))
+    text = page
+    payer = lesson.payer.name
+    assert_includes text, "the S$80 already taken from #{payer}'s card came back as 1 h of credit"
+    [ "nothing charged to a card", "Nothing was charged" ].each { assert_not_includes text, _1 }
+  end
+
   test "a lesson cancelled because the coach didn't show up doesn't say its credit was used: it went back" do
     sign_in_staff
     lesson.update_columns(reserved_credit_minutes: 60)
@@ -122,6 +136,37 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
     text = CGI.unescapeHTML(response.body)
     [ "Decided: the lesson stays as it is. Both sides are told.", "No open disagreements.", "The chat shows the lesson ran to 12." ]
       .each { assert_includes text, _1 }
+    assert_equal "unchanged", disagreement.reload.outcome
+
+    # Pressed again because the answer was lost, with another choice by now.
+    post decide_admin_disagreement_path(disagreement), params: { choice: "refunded-30", decision: "The chat shows the lesson ran to 12." }
+    assert_response :unprocessable_entity
+    assert_select ".admin-flash-error", text: /\AAlready decided by Sam Staff on .+\. Stays as it is\.\z/
+    assert_equal "unchanged", disagreement.reload.outcome
+  end
+
+  # Staff opened the page with Lisa's words only. Daniel sends his, then Lisa a photo, while they type.
+  test "nothing is decided on a page opened before the other side answered or a file came: staff read it first, and what they typed is kept" do
+    sign_in_approver
+    form = -> { css_select("#disagreement-#{disagreement.id} input[name=sent]").sole["value"] }
+    disagreement
+    page
+    { "Daniel answers" => -> { Disagreements::Write.new(lesson, user: users(:daniel), side: "coach", text: "We played to 12.", now: Time.current).call },
+      "Lisa adds a photo" => lambda do
+        DisagreementFile.create!(lesson: lesson, disagreement: disagreement, side: "student", uploaded_by: users(:lisa),
+                                 key: "disagreements/x.jpg", name: "court.jpg", content_type: "image/jpeg", attached_at: Time.current)
+      end }.each do |what, sends|
+      seen = form.call
+      sends.call
+      post decide_admin_disagreement_path(disagreement), params: { choice: "refunded-30", decision: "Both photos show 11:30.", sent: seen }
+      assert_response :unprocessable_entity, what
+      assert_select ".admin-flash-error", text: "Nothing is decided yet. More was sent about this lesson after you opened this page. Read it, then decide."
+      assert_select "#disagreement-#{disagreement.id} textarea", text: "Both photos show 11:30."
+      assert_nil disagreement.reload.decided_at
+    end
+    assert_includes CGI.unescapeHTML(response.body), "We played to 12."
+    post decide_admin_disagreement_path(disagreement), params: { choice: "unchanged", decision: "The photo shows 12:00.", sent: form.call }
+    assert_redirected_to admin_disagreements_path
     assert_equal "unchanged", disagreement.reload.outcome
   end
 
@@ -187,6 +232,43 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
       assert_not_waiting refund_by_hand_admin_disagreements_path(CardRefund.sole.id), note: "PayNow"
       CardRefundsJob.perform_now
       assert_equal 4000, fake.refunds.values.sole[:amount_cents]
+      assert_not_includes page, "Refunds that didn't go through"
+    end
+  end
+
+  test "part of a refund that came back from the bank after staff had settled it: only that part is sent again, and both parts are named" do
+    give_card(users(:lisa))
+    lesson.update!(reserved_credit_minutes: 0)
+    with_payments do |fake|
+      travel_to(t("2026-12-12 08:45")) { Payments::PlaceHold.new(lesson, now: Time.current).call }
+      travel_to(t("2026-12-12 12:01")) { CardChargesJob.perform_now }
+      disagreement
+      travel_to t("2026-12-12 13:00")
+      sign_in_approver
+      post decide_admin_disagreement_path(disagreement), params: { choice: "refunded-60", decision: "Both photos show it." }
+      bank = ->(status) do
+        travel 1.hour
+        fake.dispute_becomes("dst_1", intent_id: CardPayment.last.intent_id, stage: "CHARGEBACK", status: status, amount_cents: 6000)
+        Payments::Chargeback.new("dst_1", now: Time.current).call
+      end
+      bank.("LOST")
+      CardRefundsJob.perform_now
+      assert_includes page, "S$20 of the S$80 is still Lisa's, so settle that by hand."
+      travel 1.hour
+      post refund_by_hand_admin_disagreements_path(CardRefund.sole.id), params: { note: "S$20 by PayNow" }
+      bank.("WON")
+
+      text = page
+      [ "Disagreements (1)", "S$60 to Lisa Moh's card", "S$60 came back from the bank after staff had marked S$80 as settled (\"S$20 by PayNow\")",
+        "S$20 to the card (didn't go through, settled by hand)", "S$60 to the card (didn't go through: S$60 came back" ].each { assert_includes text, _1 }
+      done = Lesson.find(lesson.id)
+      money = Coach::LessonCardMoney.new(done, Lessons::Payment.new(done, now: Time.current), now: Time.current).call
+      assert_equal [ :not_back, 8000 ], [ money.note, money.note_cents ]
+      post refund_again_admin_disagreement_path(disagreement)
+      follow_redirect!
+      assert_includes CGI.unescapeHTML(response.body), "S$60 is being sent back to the card again."
+      CardRefundsJob.perform_now
+      assert_equal [ 6000 ], fake.refunds.values.map { _1[:amount_cents] }
       assert_not_includes page, "Refunds that didn't go through"
     end
   end

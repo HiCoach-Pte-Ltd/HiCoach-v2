@@ -43,6 +43,53 @@ class ChangePasswordTest < ActionDispatch::IntegrationTest
     assert_equal %w[password app], SecurityEvent.where(user: lisa, kind: "password_changed").sole.values_at(:way, :place)
   end
 
+  test "a phone signed out by a new password says so; one she signed out herself, or signs in again, doesn't" do
+    here, other, left = auth(:lisa), auth(:lisa), auth(:lisa)
+    delete "/api/v1/session", headers: left
+    assert_equal [ 401, "unauthorized" ], [ me(left), response.parsed_body.dig("error", "code") ]
+
+    travel 2.days
+    assert_nil in_the_app(here)
+    # An app asks several things in the same moment, and each is refused with the reason.
+    2.times do
+      assert_equal 401, me(other)
+      assert_equal({ "code" => "sign_in_ran_out", "message" => "Your password was changed, so you were signed out here. Sign in again " \
+                                                               "with the new password." }, response.parsed_body["error"])
+    end
+    assert_equal 200, me(here)
+
+    travel 1.minute
+    post "/api/v1/sessions", params: { email: lisa.email, password: NEW }, as: :json
+    again = bearer(response.parsed_body["token"])
+    delete "/api/v1/session", headers: again
+    assert_equal [ 401, "unauthorized" ], [ me(again), response.parsed_body.dig("error", "code") ]
+  end
+
+  # It stayed signed in when the others were signed out, so the new password isn't why it is out later.
+  test "the phone the password was changed on doesn't read that the new password signed it out" do
+    signed_out_on_all = lambda do |other|
+      travel 1.day
+      delete "/api/v1/sessions", headers: other
+      assert_response :success
+    end
+    left_for_30_days = lambda do |other|
+      travel 29.days
+      assert_equal 200, me(other)
+      travel 2.days
+      AllowlistedJwt.sweep
+      assert_equal 200, me(other)
+    end
+    [ [ signed_out_on_all, "correct-horse", NEW ], [ left_for_30_days, NEW, "another-long-one" ] ].each do |ended, current, password|
+      travel 1.minute
+      here = bearer(sign_in(:lisa, password: current))
+      travel 1.minute
+      assert_nil in_the_app(here, current: current, password: password)
+      travel 1.minute
+      ended.call(bearer(sign_in(:lisa, password: password)))
+      assert_equal [ 401, "unauthorized" ], [ me(here), response.parsed_body.dig("error", "code") ]
+    end
+  end
+
   test "in the app: a wrong password, a short new one and a login without a password change nothing" do
     here, other = auth(:lisa), auth(:lisa)
     assert_no_changes -> { lisa.reload.encrypted_password } do

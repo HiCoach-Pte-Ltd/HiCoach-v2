@@ -10,6 +10,8 @@
 #   the shared threads from the card holds and charges. The order is another one each time, so that a payout Airwallex
 #   never answers about can't keep the others waiting for good.
 class PayoutsJob < ApplicationJob
+  include KeepsFailures
+
   queue_as :default
   # A run can take longer than the 5 minutes to the next. duration: a run that died keeps the others off for this long,
   # and up to 10 minutes more, until the queue next clears old locks.
@@ -22,11 +24,11 @@ class PayoutsJob < ApplicationJob
   # failed. Not 5: while runs take longer than that, every second one is dropped, and could be the one.
   EVERY_HOUR = "failed_at > :first_hour OR MOD(EXTRACT(EPOCH FROM :now - failed_at), 3600) < 900".freeze
 
-  # Whether Airwallex answered about every one.
+  # Whether every one could be sent or asked about.
   def perform
     return unless Payments.on?
 
-    @all_answered = true
+    @all_done = true
     now = Time.current
     each_until_out_of_reach(Payout.where(status: "starting").where(created_at: ..(now - LEFT_TO_ITS_JOB))) do |payout|
       Payouts::Send.new(payout, now: now).call
@@ -36,20 +38,23 @@ class PayoutsJob < ApplicationJob
     each_until_out_of_reach(Payout.where(status: "sent").or(Payout.where(status: "paid", paid_at: lately..)).or(unheard)) do |payout|
       Payouts::Sync.new(payout, now: now).call
     end
-    @all_answered
+    @all_done
   end
 
   private
 
   def each_until_out_of_reach(payouts)
     payouts.to_a.shuffle.each do |payout|
+      take_up("Payout #{payout.id}")
       yield payout
     rescue Payments::Unavailable => e
       Rails.logger.warn("PayoutsJob: payout #{payout.id} left for the next run: #{e.message}")
-      @all_answered = false
-      break if e.is_a?(Payments::OutOfReach)
+      @all_done = false
+      not_done("Payout #{payout.id}", e)
+      break stop_early if e.is_a?(Payments::OutOfReach)
     rescue StandardError => e
       Rails.error.report(e, handled: true, context: { payout_not_brought_up_to_date: "Payout #{payout.id}" })
+      @all_done = false
     end
   end
 end

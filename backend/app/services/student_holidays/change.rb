@@ -53,7 +53,9 @@ module StudentHolidays
 
     # dates: nil removes the holiday; [first day, last day] changes its dates (each a Date, or nil
     # for one that couldn't be read).
-    def initialize(holiday, by:, now:, dates: nil, waive: false)
+    # seen: [first day, last day] as the question showed them ("2026-12-19"): when somebody changed the dates since,
+    # nothing is done (holiday_changed). Without it (an older app) nothing is compared.
+    def initialize(holiday, by:, now:, dates: nil, waive: false, seen: nil)
       @holiday = holiday
       @learner = holiday.learner
       @coach = holiday.coach_profile
@@ -61,6 +63,7 @@ module StudentHolidays
       @now = now
       @new_dates = dates
       @waive = by_coach? && waive
+      @seen = Array(seen).map(&:to_s).compact_blank
     end
 
     # The coach of a coach's holiday is making the change.
@@ -93,6 +96,7 @@ module StudentHolidays
         StudentHolidays.coaches_of(@learner).each { |coach| CoachLock.with(coach) { coach } }
         @holiday.reload
         validate!
+        refuse_other_dates
         sort_out
         # Read before anything changes: what the days added cancel, and who is told.
         added_plans.each { _1.coaches && _1.resumes }
@@ -140,9 +144,6 @@ module StudentHolidays
         added_plans.flat_map { Set.told_by_coach(_1) }).compact.uniq
     end
 
-    # Whether a lesson cancelled in the days added would be charged (the review's waive switch).
-    def charges? = added_plans.any? { |plan| plan.items.any? { _1.lesson && _1.decision.charged } }
-
     private
 
     def today = @now.in_time_zone.to_date
@@ -164,6 +165,13 @@ module StudentHolidays
 
       own = @learner.user_id == @by.id
       refuse("holiday_overlaps", own ? Copy.refusal("holiday_overlaps") : Copy.child_holiday_overlaps(@learner.name))
+    end
+
+    # The same change again, its answer lost, is let through: it changes nothing.
+    def refuse_other_dates
+      return if @seen.empty? || @seen == was.map(&:iso8601) || after == was
+
+      refuse("holiday_changed", "#{Copy.changed_since('somebody')} The dates now: #{Student::HolidaysPage.dates(*was)}.")
     end
 
     def refuse(code, message = Copy.refusal(code))
@@ -389,7 +397,12 @@ module StudentHolidays
       return tell_family if by_coach?
 
       payers = @back.map { _1.series.payer } + class_back.map(&:payer) + added_plans.flat_map { Set.other_payers(_1, @by) }
-      payers.compact.uniq.reject { _1.id == @by.id }.each { |payer| record(payer, payer: payer) }
+      payers = payers.compact.uniq.reject { _1.id == @by.id }
+      payers.each { |payer| record(payer, payer: payer) }
+      back = @back.map { OtherParents::Child.new(learner: @learner, payer: _1.series.payer, coach: _1.series.coach_profile, times: [ _1.starts_at ]) }
+      back += class_back.map { OtherParents.place(_1.group_class, learner: @learner, payer: _1.payer) }
+      OtherParents.tell("back", back, by: @by, told: payers)
+      OtherParents.tell("cancelled", added_plans.flat_map { Set.children(_1) }, by: @by, told: payers)
     end
 
     # The coach changed a coach's holiday: the family hears all of it, and someone else who pays what is theirs.

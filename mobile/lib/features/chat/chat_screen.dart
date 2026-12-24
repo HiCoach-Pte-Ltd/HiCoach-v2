@@ -10,7 +10,7 @@ import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
-import '../../core/auth/session_controller.dart';
+import '../../core/models/line_names.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/list_row.dart';
@@ -20,15 +20,7 @@ import '../lesson/series_scope_sheet.dart' show showLessonSheet;
 import 'chat_controller.dart';
 import 'chat_models.dart';
 import 'chat_parts.dart';
-
-/// What was typed in each chat and not sent, by the chat's id, for when the
-/// coach comes back to it. Gone once the app closes or somebody else signs in.
-final _halfTypedProvider = Provider((ref) {
-  ref.watch(
-    sessionControllerProvider.select((s) => s is SignedIn ? s.user.id : null),
-  );
-  return <String, String>{};
-});
+import 'half_typed.dart';
 
 /// What the "+" beside the box offers.
 enum _Add { lesson, bookingPage, whatsapp }
@@ -56,7 +48,7 @@ class ChatScreen extends ConsumerStatefulWidget {
 }
 
 class _ChatScreenState extends ConsumerState<ChatScreen> {
-  late final Map<String, String> _halfTyped;
+  late final HalfTyped _halfTyped;
   late final _text = TextEditingController(
     text: widget.draft ?? _halfTyped[widget.id],
   );
@@ -72,8 +64,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   @override
   void initState() {
     super.initState();
-    _halfTyped = ref.read(_halfTypedProvider);
+    _halfTyped = ref.read(halfTypedProvider);
+    _text.addListener(_keep);
   }
+
+  /// Words the chat opened with come back with the page (`_draft`), so they
+  /// aren't lost by a refresh until they are changed.
+  void _keep() =>
+      _halfTyped[widget.id] = _text.text == widget.draft ? '' : _text.text;
 
   @override
   void dispose() {
@@ -343,7 +341,7 @@ class _AddSheet extends StatelessWidget {
               key: const ValueKey('add-lesson'),
               icon: Symbols.calendar_today_rounded,
               title: 'A lesson',
-              sub: '$first confirms it from the chat',
+              sub: '${sentenceCase(first)} confirms it from the chat',
               onTap: () => Navigator.of(context).pop(_Add.lesson),
             ),
             HcListRow(
@@ -359,7 +357,7 @@ class _AddSheet extends StatelessWidget {
               title: 'A photo or video on WhatsApp',
               sub: whatsapp
                   ? "Opens $first's WhatsApp chat: chat here is for messages"
-                  : "$first hasn't added a WhatsApp number yet",
+                  : "${sentenceCase(first)} hasn't added a WhatsApp number yet",
               onTap: whatsapp
                   ? () => Navigator.of(context).pop(_Add.whatsapp)
                   : null,

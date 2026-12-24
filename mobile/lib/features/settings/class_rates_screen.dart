@@ -1,5 +1,4 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/router.dart';
@@ -8,7 +7,9 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/widgets/dialogs.dart';
 import '../../core/widgets/left_early.dart';
+import '../../core/widgets/page_band.dart';
 import '../../core/widgets/refusal.dart';
+import '../../core/widgets/told.dart';
 import '../links/class_rate_boxes.dart';
 import '../links/group_class_models.dart';
 import '../links/link_form_widgets.dart';
@@ -101,10 +102,7 @@ class _ClassRatesScreenState extends ConsumerState<ClassRatesScreen> {
             onPressed: () => Navigator.of(context).pop(false),
             child: const Text('Keep them'),
           ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Remove'),
-          ),
+          const HcDangerAnswer('Remove'),
         ],
       ),
     );
@@ -122,7 +120,7 @@ class _ClassRatesScreenState extends ConsumerState<ClassRatesScreen> {
           .read(sportsProvider.notifier)
           .setClassRates(widget.sportId, rates, changed: changed);
       if (!mounted || !stillOpen(this)) return;
-      context.canPop() ? context.pop() : context.go(Routes.settingsRates);
+      leaveSaved(context, Routes.settingsRates);
     } on Object catch (e) {
       if (saidOnceClosed(this, messenger, e)) return;
       setState(() => _error = refusalMessage(e));
@@ -145,11 +143,13 @@ class _ClassRatesScreenState extends ConsumerState<ClassRatesScreen> {
           if (sports.isLoading)
             Center(child: CircularProgressIndicator(color: c.emerald700))
           else ...[
-            Text(
-              sports.hasError
-                  ? "Couldn't load your sports."
-                  : "This sport isn't one you teach.",
-              style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+            HcTold(
+              child: Text(
+                sports.hasError
+                    ? "Couldn't load your sports."
+                    : "This sport isn't one you teach.",
+                style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+              ),
             ),
             if (sports.hasError) ...[
               const SizedBox(height: HiCoachShape.space8),

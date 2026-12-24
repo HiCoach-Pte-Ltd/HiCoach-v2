@@ -12,6 +12,7 @@ module Api
 
         # GET /api/v1/student/group_classes/:id {week}
         def show
+          ::GroupClasses::GivePlaces.page_opened(@group_class, current_user)
           # A student in the class opening it after it was cancelled is when they saw it (LessonEvent).
           LessonEvent.seen!(@group_class, current_user) if @group_class.places.exists?(payer: current_user)
           render json: screen
@@ -38,12 +39,13 @@ module Api
         # again for those in line already, or given their place from it, it answers the same.
         def wait
           now = Time.current
-          ::GroupClasses::JoinWaitingList.new(class_to_join, current_user, way: params[:way].to_s, now: now, myself: params[:myself],
-                                              child_names: params[:child_names], child_birth_years: params[:child_birth_years]).call
+          joining = ::GroupClasses::JoinWaitingList.new(class_to_join, current_user, way: params[:way].to_s, now: now, myself: params[:myself],
+                                                        child_names: params[:child_names], child_birth_years: params[:child_birth_years])
+          joining.call
           ::GroupClasses::GivePlaces.new(class_to_join, now: now).call
           answer(nil)
         rescue ::Requests::Refused => e
-          e.code == "class_in_line" && in_line_already? ? answer(nil) : refused(e)
+          e.code == "class_in_line" && joining.in_line_already? ? answer(nil) : refused(e)
         end
 
         # POST /api/v1/student/group_classes/:id/leave {learner_id, scope}: scope this_class, or every_week for a
@@ -65,11 +67,10 @@ module Api
           way = params[:way].to_s
           ::GroupClasses::WaitingList.change_way(@group_class, current_user, params[:learner_id], way: way, now: now)
           ::GroupClasses::GivePlaces.new(@group_class, now: now).call
-          answer(::GroupClasses::WaitingList::WAY_NOTICES.fetch(way))
+          answer(way_notice(way))
         rescue ::Requests::Refused => e
-          given = e.code == "class_not_in_line" && way == "automatic" &&
-                  GroupClassWait.exists?(group_class: @group_class, learner_id: params[:learner_id].to_s, status: "given", id: Family.waits(current_user).select(:id))
-          given ? answer(::GroupClasses::WaitingList::WAY_NOTICES.fetch(way)) : refused(e)
+          given = e.code == "class_not_in_line" && way == "automatic" && ::GroupClasses::WaitingList.given?(@group_class, current_user, params[:learner_id])
+          given ? answer(way_notice(way)) : refused(e)
         end
 
         # POST /api/v1/student/group_classes/:id/stop_waiting {learner_id}. Sent again, it answers as the first time.
@@ -84,6 +85,8 @@ module Api
         end
 
         private
+
+        def way_notice(way) = ::GroupClasses::WaitingList.way_notice(@group_class, way, current_user, params[:learner_id])
 
         # A login whose family only had a place or a place in line may send leave and stop_waiting again. A class its
         # coach hid from this login says only that it is no longer available, as its link does on hicoach.app.
@@ -114,20 +117,10 @@ module Api
                   Family.places(current_user).confirmed.exists?(group_class: @group_class)
         end
 
-        # Everyone named is on this class's waiting list for this family already, or was given their place from it (a
-        # place that was open is given at once): the same wait sent again.
-        def in_line_already?
-          line = GroupClassWait.where(group_class: class_to_join, status: %w[waiting given], id: Family.waits(current_user).select(:id))
-                               .includes(:learner).map(&:learner)
-          myself = ActiveModel::Type::Boolean.new.cast(params[:myself])
-          names = Array(params[:child_names]).map { _1.to_s.strip }.compact_blank
-          (!myself || line.any? { _1.user_id == current_user.id }) && names.all? { |name| line.any? { _1.user_id.nil? && _1.name.casecmp?(name) } }
-        end
-
-        # The service's own sentence. A card to add or a lesson to pay for first carries hicoach.app's card page as
+        # The service's own sentence. A card to add or change, or a lesson to pay for first, carries hicoach.app's card page as
         # web_url (the app's "Your card"), which comes back to the class's page.
         def refused(error)
-          web_url = WebAddress.url("account/card?#{{ return_to: page_path }.to_query}") if %w[card_needed payment_owed].include?(error.code)
+          web_url = WebAddress.url("account/card?#{{ return_to: page_path }.to_query}") if %w[card_needed card_declined payment_owed].include?(error.code)
           render json: { error: { code: error.code, message: error.message, web_url: web_url }.compact }, status: error.http_status
         end
 

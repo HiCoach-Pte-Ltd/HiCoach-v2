@@ -44,7 +44,7 @@ class ClassMonth < ApplicationRecord
   def back_words
     failed, others = card_refunds.partition(&:failed?)
     waiting = failed.reject(&:settled_by_hand?)
-    return "was settled another way" if failed.any? && waiting.empty?
+    return CardRefund.not_sent(failed) if failed.any? && waiting.empty?
 
     # What went back before says nothing of a class cancelled since, whose refund is still to be made.
     to_make = ClassMonthShare.waiting_back.exists?(class_month: self)
@@ -54,8 +54,12 @@ class ClassMonth < ApplicationRecord
       bank = card_disputes.select(&:money_taken?).sum(&:amount_cents)
       return "isn't sent to your card, because your bank gave you #{Copy.money(bank)} of that payment back" if bank.positive?
     end
-    waiting.any? ? "couldn't be sent back to your card" : "goes back to your card"
+    CardRefund.not_sent(waiting, to: "your card") || "goes back to your card"
   end
+
+  # "S$36 goes back to your card" until the card's side has accepted it, then "went back". Said of the month, like back_words.
+  def refund_verb = card_refunds.any?(&:under_way?) ? "goes" : "went"
+
   def open? = status.in?(%w[starting unpaid])
 
   # "December".

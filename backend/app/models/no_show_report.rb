@@ -5,8 +5,7 @@
 # reason coach_no_show, which charges nothing.
 #
 # In a group class each student reports for their own place, by the same rules (Joshua, 9 Dec 2026). The class isn't
-# cancelled: accepted, that place alone is no longer paid for (GroupClassPlace#missed_by_coach?), and every
-# other student pays what they would have.
+# cancelled: once one report is accepted, no place in it is paid for (GroupClass#missed_by_coach?).
 #
 # Statuses: waiting; accepted (answered_by empty when no answer came); declined (the coach was there);
 # withdrawn (the student took it back, and can report again); closed (the lesson was cancelled
@@ -48,9 +47,9 @@ class NoShowReport < ApplicationRecord
     [ occasion.starts_at.in_time_zone.to_date.next_day.in_time_zone, occasion.ends_at + ANSWER_HOURS.hours ].max
   end
 
-  # "midnight", or "12:45 am" for a lesson that ends near it.
+  # "midnight", or "Sun 13 Dec, 12:45 am" for a lesson that ends near it.
   def answer_by_words
     time = answer_by.in_time_zone
-    time == time.beginning_of_day ? "midnight" : Copy.time(time)
+    time == time.beginning_of_day ? "midnight" : Copy.until_time(time, asked_at: reported_at)
   end
 end

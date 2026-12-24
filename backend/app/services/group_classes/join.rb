@@ -100,7 +100,7 @@ module GroupClasses
 
         next taken if @class.joined.zero? && !@series && !free?
         @one_week = places.select(&:one_week).map(&:learner_id)
-        refuse("class_full") unless room?(places.map(&:learner_id))
+        refuse_full(places.map(&:learner_id)) unless room?(places.map(&:learner_id))
 
         join(places.map(&:learner))
       end
@@ -139,7 +139,7 @@ module GroupClasses
       there = self.class.in_ids(@class) | (@one_week & in_class)
       wanted = wanted_learners.reject { there.include?(_1.id) }
       ids = wanted.map(&:id)
-      refuse("class_full", room_this_week?(ids) && !room_every_week?(ids) ? "class_full_weekly" : "class_full") unless room?(ids, behind_the_line: true)
+      refuse_full(ids) unless room?(ids, behind_the_line: true)
 
       # Back for a week they had given up, of a month paid before monthly payments were taken out:
       # that payment covers it.
@@ -163,6 +163,11 @@ module GroupClasses
       return false unless room_this_week?(learner_ids) && room_every_week?(learner_ids)
 
       !(behind_the_line && WaitingList.ahead?(@class, @now))
+    end
+
+    def refuse_full(ids)
+      weekly = room_this_week?(ids) && !room_every_week?(ids)
+      refuse("class_full", weekly ? "class_full_weekly" : (ids.one? ? "class_full_one" : "class_full"))
     end
 
     def room_this_week?(learner_ids) = (learner_ids - @class.places.confirmed.pluck(:learner_id)).size <= WaitingList.spaces(@class)
@@ -221,7 +226,11 @@ module GroupClasses
       this_week, new_here = new_here.partition { one_week?(_1) }
       TakePlaces.call(this_week, payer: @user, classes: [ @class ], now: @now) if this_week.any?
       new_here.each { TakePlaces.call([ _1 ], payer: @user, classes: classes_there(_1), now: @now, every_week: @series.present?) }
-      tell_coach(learners, @class.joined, every_week: @series.present? && new_here == learners) if learners.any?
+      if learners.any?
+        every_week = @series.present? && new_here == learners
+        tell_coach(learners, @class.joined, every_week: every_week)
+        OtherParents.tell_of_class("booked", @class, learners.map { OtherParents.place(@class, learner: _1, payer: @user) }, by: @user, weekly: every_week || nil)
+      end
       Result.new(status: :joined, learners: learners)
     end
 

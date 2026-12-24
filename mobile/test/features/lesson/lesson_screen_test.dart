@@ -116,6 +116,10 @@ void main() {
     expect(find.text('Not agreed yet'), findsOneWidget);
     expect(find.textContaining('You book the court'), findsOneWidget);
     expect(find.text('Open in Google Maps'), findsNothing);
+    // The row is the way to set it.
+    await t.tap(find.text('Not agreed yet'));
+    await t.pumpAndSettle();
+    expect(find.text('Change which lessons?'), findsOneWidget);
   });
 
   testPhone("Chloe's lesson, as the Lesson-details board", (t) async {
@@ -349,6 +353,27 @@ void main() {
     expect(find.text('James cancelled at 8:30 am today'), findsOneWidget);
     expect(find.textContaining('has moved'), findsNothing);
     expect(find.text('What changed'), findsNothing);
+  });
+
+  testPhone('a request nobody answered in time expired, and says no cancel', (
+    t,
+  ) async {
+    await pumpLesson(
+      t,
+      example: 'coach_lesson_cancelled_late',
+      change: (j) {
+        (j['lesson'] as Map)
+          ..['expired'] = true
+          ..['late_cancellation'] = false;
+        (j['cancellation'] as Map)
+          ..['reason'] = 'no_answer_from_coach'
+          ..['cancelled_by'] = null
+          ..['cancelled_by_name'] = null;
+      },
+    );
+    expect(find.text('Expired at 8:30 am today'), findsOneWidget);
+    expect(find.text('Expired'), findsNWidgets(2));
+    expect(find.text('Cancelled'), findsNothing);
   });
 
   testPhone("the child's other parent is named: who cancelled, who accepted", (

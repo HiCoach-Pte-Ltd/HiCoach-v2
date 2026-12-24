@@ -105,7 +105,7 @@ module Student
       people = { coach_profile: :user }
       lessons = Lesson.where(id: ids[Lesson]).includes(:sport, :learner, people, *PaymentLine::LESSON_RECORDS)
       places = GroupClassPlace.where(id: ids[GroupClassPlace])
-                              .includes(:learner, { group_class: [ :sport, :group_class_series, people ] }, *PaymentLine::PLACE_RECORDS)
+                              .includes(:learner, { group_class: [ :sport, :group_class_series, :accepted_no_shows, people ] }, *PaymentLine::PLACE_RECORDS)
       (lessons.to_a + places.to_a).index_by(&:id)
     end
 
@@ -141,7 +141,7 @@ module Student
       group_class = place.group_class
       return unless place.status == "confirmed" && (!group_class.weekly? || group_class.status == "open")
 
-      ::Student::Home.class_path(group_class, false)
+      ::Student::Home.class_path(group_class)
     end
   end
 end

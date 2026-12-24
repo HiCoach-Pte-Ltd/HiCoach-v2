@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
-import 'package:hi_coach/features/links/class_no_show.dart';
 
 import '../../support/fake_api.dart';
+import '../../support/read_aloud.dart';
 import '../links/group_class_test.dart' show classApp, classExample, classId;
 import 'schedule_support.dart';
 
@@ -10,11 +10,13 @@ import 'schedule_support.dart';
 // coach answers it: in the requests and on the class itself.
 
 const _line =
-    "Lisa reported at 8:12 am that you didn't show up. If you agree, Lisa "
-    "isn't charged for Chloe's place.";
-const _by = "Answer by midnight. If you don't, Lisa isn't charged.";
+    "Lisa reported at 8:12 am that you didn't show up. If you agree, nobody "
+    'pays for this class. You get no penalty point.';
+const _by =
+    "Answer by midnight. If you don't, nobody pays for this class and you "
+    "aren't paid for it.";
 const _settled =
-    "You agreed that you didn't show up for Chloe, so Lisa isn't charged.";
+    "You agreed that you didn't show up, so nobody pays for this class.";
 const _report = {
   'id': 'place-1',
   'learner_name': 'Chloe',
@@ -59,13 +61,20 @@ void main() {
       expect(find.text(words), findsOneWidget, reason: words);
     }
     expect(find.text('Cancelled late'), findsNothing);
+    final semantics = t.ensureSemantics();
+    await t.pump();
+    final heard = readAloud(t);
+    expect(
+      heard,
+      containsAll(['I was there, Chloe, button', 'Agree, Chloe, button']),
+    );
+    // The card is named after the student, who isn't read again.
+    expect(heard, isNot(contains(startsWith('Chloe'))));
+    semantics.dispose();
     await t.tap(find.text('I was there'));
     await t.pumpAndSettle();
     expect(app.requestsTo('POST', '$_path/decline'), hasLength(1));
-    expect(
-      find.text('Saved. The family is told you were there.'),
-      findsOneWidget,
-    );
+    expect(find.text('Saved. They are told you were there.'), findsOneWidget);
   });
 
   testPhone('Agree in the requests is sent and said', (t) async {
@@ -79,7 +88,12 @@ void main() {
     await t.tap(find.text('Agree'));
     await t.pumpAndSettle();
     expect(app.requestsTo('POST', '$_path/agree'), hasLength(1));
-    expect(find.text(classNoShowSaid(agree: true)), findsOneWidget);
+    expect(
+      find.text(
+        'Saved. Nobody pays for this class, and everyone in it is told.',
+      ),
+      findsOneWidget,
+    );
   });
 
   testPhone('is answered on the class too, which then says how it was '

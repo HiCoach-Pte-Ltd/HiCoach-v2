@@ -188,10 +188,12 @@ class CancelMoveRainStoryTest < ActionDispatch::IntegrationTest
           free = response.parsed_body["days"].flat_map { |day| day["slots"].select { _1["state"] == "free" }.pluck("starts_at") }
           assert_includes free, "2026-12-17T17:00:00+08:00", "Daniel's picker doesn't offer Thu 17 Dec, 5 pm"
 
-          perform_enqueued_jobs do
+          # The email waits to see whether her phone took the notice (Emails::Moved), so it runs last.
+          perform_enqueued_jobs(except: UrgentEmailJob) do
             post "/api/v1/coach/lessons/#{lesson.id}/reschedule_requests", headers: daniel_headers, as: :json,
                                                                            params: { starts_at: "2026-12-17T17:00:00+08:00" }
           end
+          perform_enqueued_jobs(only: UrgentEmailJob)
           assert_response :created, "Daniel couldn't ask to move the lesson: #{response.body}"
           request_id = response.parsed_body.dig("reschedule", "id")
           assert_equal [ "coach", "waiting" ], response.parsed_body["reschedule"].values_at("requested_by", "status")
@@ -218,7 +220,7 @@ class CancelMoveRainStoryTest < ActionDispatch::IntegrationTest
                          response.parsed_body.dig("coach_request", "choices").pluck("starts_at") ]
         end
 
-        # 4. Lisa accepts on hicoach.app. A second answer, from either place, is refused and changes nothing.
+        # 4. Lisa accepts on hicoach.app. A second answer, from either place, changes nothing.
         travel_to(t("2026-12-13 10:30")) do
           perform_enqueued_jobs { post "/home/lessons/#{lesson.id}/requests/#{request_id}/accept" }
           assert_redirected_to "/home/lessons/#{lesson.id}"
@@ -229,14 +231,14 @@ class CancelMoveRainStoryTest < ActionDispatch::IntegrationTest
           perform_enqueued_jobs { post "/home/lessons/#{lesson.id}/requests/#{request_id}/accept" }
           assert_redirected_to "/home/lessons/#{lesson.id}"
           follow_redirect!
-          # A second tap on the page reads as the first; the app's second answer is refused. Neither changes anything.
+          # Accepting twice reads as the first time, from either place; declining after that is refused. Nothing changes.
           assert_empty css_select("[role=alert]")
           assert_includes response.body, "The lesson is now Thu 17 Dec, 5:00 pm. Daniel has been told."
-          [ "accept", "decline" ].each do |answer|
-            perform_enqueued_jobs { post "/api/v1/student/lessons/#{lesson.id}/requests/#{request_id}/#{answer}", headers: lisa_headers }
-            assert_response :conflict, "a second answer (#{answer}) was not refused"
-            assert_equal "That request isn't waiting for an answer any more.", response.parsed_body.dig("error", "message")
-          end
+          perform_enqueued_jobs { post "/api/v1/student/lessons/#{lesson.id}/requests/#{request_id}/accept", headers: lisa_headers }
+          assert_response :ok, "accepting twice was refused"
+          perform_enqueued_jobs { post "/api/v1/student/lessons/#{lesson.id}/requests/#{request_id}/decline", headers: lisa_headers }
+          assert_response :conflict, "another answer wasn't refused"
+          assert_equal "That request isn't waiting for an answer any more.", response.parsed_body.dig("error", "message")
         end
 
         # 5. Daniel is told once, in his phone and his list; the second answers added nothing.
@@ -269,7 +271,7 @@ class CancelMoveRainStoryTest < ActionDispatch::IntegrationTest
         travel_to(t("2026-12-17 18:01")) { CardChargesJob.perform_now }
         travel_to(t("2026-12-17 18:06")) { CardChargesJob.perform_now }
         assert_equal [ [ hold, charge_cents ] ], fake.captured.select { _1.first == hold }, "Lisa wasn't charged once at the new end time"
-        assert_empty ActionMailer::Base.deliveries, "moving a lesson sent an email (spec: Channels, 9 Dec 2026)"
+        assert_empty ActionMailer::Base.deliveries, "moving a lesson, which her phone was told of, sent an email (spec: Channels)"
       end
     end
   end

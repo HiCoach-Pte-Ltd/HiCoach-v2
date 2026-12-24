@@ -20,8 +20,12 @@ module Payments
         group_class.night_check_at - BEFORE_NIGHT_CHECK ].min
     end
 
+    # A place's last try when Airwallex can't be reached. It never waits past the check for too few students, which counts
+    # only places that are paid for.
+    def self.last_try(group_class) = [ super, group_class.night_check_at - BEFORE_NIGHT_CHECK ].min
+
     # amount_cents: the real price, when the class is over and its price is known.
-    def initialize(place, now:, amount_cents: GroupClasses::Price.most_cents(place.group_class))
+    def initialize(place, now:, amount_cents: GroupClasses::Price.most_for(place.group_class, place.learner_id))
       super(place, now: now, payer: place.payer)
       @amount_cents = amount_cents
     end
@@ -32,10 +36,12 @@ module Payments
     def what_for = { group_class_place: @lesson, amount_cents: @amount_cents }
     def name = "class"
 
-    # A child's other parent took the place before and gave it up: their hold is let go.
+    # A child's other parent took the place before and gave it up: their hold is let go. Money Airwallex took from them
+    # can't be: staff have it on their list, and the place gets a payment of its own.
     def open_payment
       payment = super
       return payment if payment.nil? || payment.payer_id == @payer.id
+      return payment.left_to_staff!(now: @now) && nil if payment.left_over_payment
 
       ReleaseHold.new(payment, now: @now).call
       nil

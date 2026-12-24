@@ -53,6 +53,33 @@ module Student
       assert_equal "Paid in the old app", price.call
     end
 
+    test "a lesson cancelled in the old app says who cancelled and when, and nothing of a charge, which v2 doesn't know" do
+      V1Import.create!(v1_table: "bookings", v1_id: SecureRandom.uuid, v2_table: "lessons", v2_id: lesson.id, created_at: now + 1.day)
+      payment = -> { LessonPage.new(lesson.reload, users(:lisa), now: now + 10.days).rows.to_h["Payment"] }
+      { [ "student", users(:lisa) ] => "You cancelled this lesson on Sat 12 Dec.",
+        [ "coach", daniel.user ] => "Daniel cancelled this lesson on Sat 12 Dec.",
+        [ "no_answer_from_coach", nil ] => "Daniel didn't answer in time." }.each do |(reason, by), words|
+        Cancellation.transaction(requires_new: true) do
+          lesson.reload
+          cancel(reason, cancelled_by: by)
+          assert_equal [ words, nil ], [ said, payment.call ]
+          raise ActiveRecord::Rollback
+        end
+      end
+
+      # Its credit went back in the old app: that is known. One cancelled after the move is v2's own.
+      Cancellation.transaction(requires_new: true) do
+        lesson.reload.update_columns(reserved_credit_minutes: 60)
+        cancel("coach", cancelled_by: daniel.user)
+        assert_equal "Daniel cancelled this lesson on Sat 12 Dec. 1 credit refunded.", said
+        raise ActiveRecord::Rollback
+      end
+      lesson.reload
+      cancel("student", cancelled_by: users(:lisa))
+      lesson.cancellation.update_columns(cancelled_at: now + 25.hours)
+      assert_equal [ "You cancelled this lesson on Sun 13 Dec. Nothing is charged.", "Nothing charged" ], [ said, payment.call ]
+    end
+
     test "a request says until when the coach can answer: the last of several times, when it offers several" do
       lesson.update_columns(status: "waiting_for_coach", created_at: now)
       assert_match(/\ADaniel has until Sat 19 Dec, 10:00 am to answer\. If someone else/, said)
@@ -190,9 +217,53 @@ module Student
       end
     end
 
+    test "cancelled free, the money held is said to be let go, before and after, and the other parent reads whose card" do
+      with_payments do |fake|
+        lisa = users(:lisa)
+        tom = User.create!(name: "Tom Moh", email: "tom.moh@example.sg")
+        GuardianLink.create!(parent: tom, learner: learners(:chloe))
+        travel_to t("2026-12-16 15:05") do
+          give_card(lisa)
+          booked = create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-22 15:00"), ends_at: t("2026-12-22 16:00"))
+          cost = ->(user) { CancelPage.new(booked.reload, scope: "this_lesson", now: Time.current, user: user).intro_lines.first }
+          intro = ->(user) { LessonPage.new(booked.reload, user, now: Time.current).intro }
+          assert_equal "Nothing is charged.", cost.(lisa), "nothing is held yet"
+          CardHoldsJob.perform_now
+          assert_equal "Nothing is charged. The S$80 held on your card is let go.", cost.(lisa)
+          assert_equal "Nothing is charged. The S$80 held on Lisa's card is let go.", cost.(tom)
+
+          Lessons::CancelByStudent.new(lisa, booked.reload, scope: "this_lesson", now: Time.current).call
+          assert_equal "You cancelled this lesson on Wed 16 Dec. Nothing is charged. The S$80 held on your card is let go.", intro.(lisa)
+          travel 5.minutes
+          CardHoldsJob.perform_now
+          assert_equal [ booked.card_payments.sole.intent_id ], fake.released
+          assert_equal "You cancelled this lesson on Wed 16 Dec. Nothing is charged. The S$80 held on your card was let go.", intro.(lisa)
+          assert_equal "Lisa cancelled this lesson on Wed 16 Dec. Nothing is charged. The S$80 held on Lisa's card was let go.", intro.(tom)
+
+          # A hold let go before the cancelling isn't part of it, nor is one Airwallex may have taken.
+          hold = booked.card_payments.sole
+          hold.update!(settled_at: booked.cancellation.cancelled_at - 1.minute)
+          assert_equal "You cancelled this lesson on Wed 16 Dec. Nothing is charged.", intro.(lisa)
+          hold.update!(status: "held", settled_at: nil, charged_cents: 8000)
+          assert_equal "You cancelled this lesson on Wed 16 Dec. Nothing is charged.", intro.(lisa)
+        end
+      end
+    end
+
+    test "a booked lesson says so to the one who must book the court, until it starts" do
+      booked = create_confirmed(learner: :chloe, payer: users(:lisa), starts_at: t("2026-12-22 15:00"), ends_at: t("2026-12-22 16:00"), court_booker: "student")
+      intro = ->(user, at) { LessonPage.new(booked.reload, user, now: at).intro }
+      assert_equal "Free to cancel until Mon 21 Dec, 3:00 pm. You book the court.", intro.(users(:lisa), now)
+      assert_equal "You book the court.", intro.(users(:lisa), t("2026-12-22 14:59"))
+      assert_nil intro.(users(:lisa), t("2026-12-22 15:00"))
+      booked.update!(court_booker: "coach")
+      assert_equal "Free to cancel until Mon 21 Dec, 3:00 pm.", intro.(users(:lisa), now)
+    end
+
     test "a lesson link nobody answered, or whose time someone else took" do
       cancel("no_answer_from_student")
       assert_equal "Nobody accepted this lesson before it ended. Nothing is charged.", said
+      assert_equal "Not booked", LessonPage.new(lesson.reload, users(:lisa), now: now).status_word
       lesson.cancellation.update_columns(reason: "another_booking_accepted")
       assert_equal "This time was taken first. Nothing is charged.", said
     end

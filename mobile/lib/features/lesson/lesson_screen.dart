@@ -11,7 +11,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/models/lesson_card.dart' show LessonStatus;
-import '../../core/models/short_name.dart';
+import '../../core/models/line_names.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/answer_pair.dart';
 import '../../core/widgets/avatar.dart';
@@ -117,24 +117,13 @@ class _LessonScreenState extends ConsumerState<LessonScreen> {
 
 bool _isSignOut(Object? error) => error is ApiError && error.status == 401;
 
-/// "Lisa" from "Lisa Moh". A lesson link's "New student" is a placeholder,
-/// not a name: it reads "the student" (issue #258), so a line that starts
-/// with it goes through [_sentence].
-String _firstName(String name) =>
-    name == 'New student' ? 'the student' : shortName(name);
-
-/// [text] with a capital first letter: "the student books the court" reads
-/// "The student books the court".
-String _sentence(String text) =>
-    text.isEmpty ? text : text[0].toUpperCase() + text.substring(1);
-
 /// Who a link's message is for, by first name: the payer, or null for a new
 /// student (no payer yet).
 String? _recipient(LessonDetails details) {
   final payer = details.card.payerName;
-  if (payer != null) return _firstName(payer);
+  if (payer != null) return firstNameOf(payer);
   final learner = details.card.learnerName;
-  return learner == 'New student' ? null : _firstName(learner);
+  return learner == 'New student' ? null : firstNameOf(learner);
 }
 
 /// "Sat 12 Dec, 9:00 to 10:00 am"; past midnight it says the day it ends. With
@@ -175,7 +164,7 @@ class _Body extends ConsumerWidget {
         ? waiver
         : null;
     // The person the lesson is for (who pays, else the learner), by first name.
-    final student = _firstName(card.payerName ?? card.learnerName);
+    final student = firstNameOf(card.payerName ?? card.learnerName);
     final waiting = reschedule?.status == RescheduleStatus.waiting;
     final sent = waiting && reschedule!.requestedBy == RescheduleBy.coach;
     // Who asked for the new time the coach answers: either parent.
@@ -194,7 +183,7 @@ class _Body extends ConsumerWidget {
         ? (
             Symbols.check_circle_rounded,
             "${reschedule.answeredByName ?? student} accepted. "
-                "${_firstName(card.learnerName)}'s lesson has "
+                "${sentenceCase(firstNameOf(card.learnerName))}'s lesson has "
                 'moved.',
           )
         : null;
@@ -288,6 +277,9 @@ class _Body extends ConsumerWidget {
             null => null,
           },
           onAskAboutRain: () => askAboutRain(context, card),
+          onSetPlace: details.edit == null
+              ? null
+              : () => showEditDetails(context, details),
         ),
         if (card.rain != null) const RainCredit(),
         if (openWaiver != null)
@@ -742,7 +734,7 @@ class _AnswerRescheduleState extends ConsumerState<_AnswerReschedule> {
       if (e.status == 401) return;
       message = e.message;
     } on FormatException {
-      message = 'The server sent something the app does not understand.';
+      message = unreadableAnswer;
     }
     // Answered or refused, the lesson as it now stands comes from the API.
     container
@@ -821,6 +813,7 @@ class _Facts extends StatelessWidget {
     required this.onOpenMap,
     required this.onAskAboutRain,
     this.onAddToCalendar,
+    this.onSetPlace,
   });
 
   final LessonDetails details;
@@ -836,6 +829,10 @@ class _Facts extends StatelessWidget {
 
   /// Opens the lesson's calendar file; null when the API offers none.
   final VoidCallback? onAddToCalendar;
+
+  /// Opens the lesson's details, from the row of a place still to agree; null
+  /// when they can't be changed.
+  final VoidCallback? onSetPlace;
 
   /// Opens the chat with the student with the question about the court as a
   /// draft; the row shows only when it has rained near the place.
@@ -857,7 +854,7 @@ class _Facts extends StatelessWidget {
   /// "James cancelled at 8:30 am today".
   String _cancelledLine(CancellationInfo c) {
     if (c.noShow) {
-      return _sentence("$student reported that you didn't show up");
+      return sentenceCase("$student reported that you didn't show up");
     }
     final at = SgFormat.toSingapore(c.cancelledAt);
     final today = SgFormat.toSingapore(now);
@@ -873,9 +870,9 @@ class _Facts extends StatelessWidget {
       _ => 'on ${SgFormat.day(at)}',
     };
     final who = switch (c.cancelledBy) {
-      'student' => _sentence('${c.cancelledByName ?? student} cancelled'),
+      'student' => sentenceCase('${c.cancelledByName ?? student} cancelled'),
       'coach' => 'You cancelled',
-      _ => 'Cancelled',
+      _ => details.card.expired ? 'Expired' : 'Cancelled',
     };
     return '$who at ${SgFormat.time(at)} $when';
   }
@@ -890,7 +887,7 @@ class _Facts extends StatelessWidget {
         : null;
     final whenLines = [?details.makeUpLine, ?moved];
     final booker = switch (details.courtBooker) {
-      CourtBooker.student => _sentence('$student books the court'),
+      CourtBooker.student => sentenceCase('$student books the court'),
       CourtBooker.coach => 'You book the court',
       null => null,
     };
@@ -920,7 +917,7 @@ class _Facts extends StatelessWidget {
         HcListRow(
           lead: HcAvatar(name: card.learnerName, photoUrl: null),
           caption: 'Student',
-          title: card.whoLabel,
+          title: card.nameLabel,
           sub: card.learnerAge,
         ),
         // Until the lesson is over, a place still to agree is said, with who
@@ -931,6 +928,14 @@ class _Facts extends StatelessWidget {
             caption: 'Place',
             title: place ?? 'Not agreed yet',
             sub: placeLines.isEmpty ? null : placeLines.join(' · '),
+            onTap: place == null ? onSetPlace : null,
+            trailing: place == null && onSetPlace != null
+                ? Icon(
+                    Symbols.chevron_right_rounded,
+                    size: 20,
+                    color: context.colors.grey,
+                  )
+                : null,
           ),
         if (place != null && onOpenMap != null)
           HcListRow(
@@ -966,8 +971,10 @@ class _Facts extends StatelessWidget {
           ),
         if (cancellation != null)
           HcListRow(
-            icon: Symbols.cancel_rounded,
-            caption: 'Cancelled',
+            icon: card.expired
+                ? Symbols.timer_off_rounded
+                : Symbols.cancel_rounded,
+            caption: card.expired ? 'Expired' : 'Cancelled',
             title: _cancelledLine(cancellation),
             sub: _cancelledSub(cancellation),
           ),
@@ -1023,7 +1030,10 @@ class _Facts extends StatelessWidget {
                         null
                 ? TextButton(
                     onPressed: onChangeWaiver,
-                    child: const Text('Change'),
+                    child: const Text(
+                      'Change',
+                      semanticsLabel: 'Change credit given back',
+                    ),
                   )
                 : null,
           ),
@@ -1095,7 +1105,7 @@ class _Notes extends StatelessWidget {
               ? 'Note for $student'
               : 'Previous note for $student',
           who2: notes.forStudentFrom == null
-              ? _sentence('$student sees this')
+              ? sentenceCase('$student sees this')
               : '${notes.forStudentFrom} · $student '
                     "${notes.forStudentHidden ? "doesn't see" : 'sees'} this",
           text: notes.forStudent!,
@@ -1103,7 +1113,7 @@ class _Notes extends StatelessWidget {
       if (notes.fromStudent != null && !onRequest)
         _NoteRow(
           icon: Symbols.chat_bubble_rounded,
-          who: _sentence("$student's note"),
+          who: sentenceCase("$student's note"),
           who2: 'From $student',
           text: notes.fromStudent!,
         ),

@@ -93,10 +93,12 @@ module SwitchedOff
         places: places.count, classes: classes.count }
     end
 
+    def none? = parts.empty?
+
     # For staff, before they confirm: "This cancels 3 upcoming lessons and ends 1 weekly lesson.
     # Nothing is charged."
     def line
-      return "Nothing is booked, so nothing is cancelled." if parts.empty?
+      return "Nothing is booked, so nothing is cancelled." if none?
 
       "This #{parts.map { _1.join(' ') }.to_sentence}. Nothing is charged."
     end
@@ -286,8 +288,13 @@ module SwitchedOff
       end
     end
 
-    # Read again under the coach's lock: still open, still to come, and still of an account that is off.
-    def open?(lesson) = Lesson::OPEN_STATUSES.include?(lesson.reload.status) && lesson.starts_at > @now && off?(lesson)
+    # Read again under the coach's lock: still open, still to come, and still of an account that is off. Not a request
+    # whose card was declined meanwhile, which removed it (Requests::BookingHolds.undo).
+    def open?(lesson)
+      return false if lesson.status == "waiting_for_coach" && !Lesson.exists?(lesson.id)
+
+      Lesson::OPEN_STATUSES.include?(lesson.reload.status) && lesson.starts_at > @now && off?(lesson)
+    end
 
     def cancel(lesson)
       Cancellation.create!(lesson: lesson, reason: REASON, inside_window: @now > lesson.cancellation_window_closes_at, cancelled_at: @now)
@@ -344,6 +351,8 @@ module SwitchedOff
                       data: { **data, line: (line if user == about.payer) }.compact)
       end
       LessonLinks::MoneyBack.tell(others)
+      child = OtherParents::Child.new(learner: about.learner, payer: about.payer, coach: about.coach_profile, times: [ starts_at ])
+      OtherParents.tell("cancelled", [ child ], lesson: (lessons.first unless series), series: series, weekly: !series.nil? || nil)
     end
 
     def leave_classes
@@ -353,7 +362,12 @@ module SwitchedOff
         one(mine.first, mine.first.group_class.coach_profile) do
           mine = mine.select { Booked::OPEN_PLACES.include?(_1.reload.status) && off?(_1) }
           mine.each { GroupClasses::LateCancel.give_up(_1, now: @now, free: true) }
-          tell_left(mine.first) if mine.any?
+          next if mine.empty?
+
+          tell_left(mine.first)
+          OtherParents.tell_of_class("cancelled", mine.first.group_class,
+                                     mine.map { OtherParents.place(_1.group_class, learner: _1.learner, payer: _1.payer) },
+                                     weekly: mine.first.group_class.weekly? || nil)
         end
       end
       @booked.months.each { stop(_1) }
@@ -429,7 +443,9 @@ module SwitchedOff
 
     lessons = Lesson.where(payer: user, status: "confirmed", ends_at: ..now).to_a +
               Payments::Charge.still_to_charge(payer: user, now: now)
-    places = GroupClassPlace.paid_for.where(payer: user, monthly: false).includes(:group_class, :no_show_report)
+    # Money taken early pays for its lesson with the account off too, within minutes (Payments::Charge#keep).
+    lessons.reject! { Payments::TakenEarly.waiting(_1) }
+    places = GroupClassPlace.paid_for.where(payer: user, monthly: false).includes(group_class: :accepted_no_shows)
                             .where(group_class_id: GroupClass.where(status: "open", settled_at: nil, ends_at: ..now).select(:id))
                             .reject { _1.card_payments.exists?(status: "charged") || _1.unpaid_charge }
     rows = lessons.map do |lesson|
@@ -481,7 +497,7 @@ module SwitchedOff
       end
 
       # The charging job waits for it too: if the coach didn't show up, nobody is paid for it.
-      if subject.no_show_report&.waiting?
+      if NoShows.waiting?(subject)
         raise Admin::Refused, "A report that the coach didn't show up is waiting for an answer on that #{what}. HiCoach can pay the coach once it is settled."
       end
 
@@ -490,7 +506,7 @@ module SwitchedOff
       else
         # As CardChargesJob#finish_lessons: credit bought since booking is used first.
         if subject.status == "confirmed"
-          Credits::Settle.new(subject, now: now).call
+          Credits::Settle.new(subject, now: now, at_the_end: true).call
           subject.update!(status: "completed")
         end
         Payments::Unpaid.record(subject, nil, now: now, reason: REASON)

@@ -96,6 +96,15 @@ class GroupClassController extends AsyncNotifier<GroupClassDetails> {
     _show(json);
   }
 
+  /// Gives a weekly class another price or place ([terms], as the API takes
+  /// them); everyone who comes is told.
+  Future<void> changeTerms(Map<String, dynamic> terms) async {
+    final json = await ref
+        .read(apiClientProvider)
+        .patch('/api/v1/coach/group_classes/$id/terms', body: terms);
+    _show(json);
+  }
+
   /// Hides the class from these students (learner ids) and nobody else. Only
   /// the ones in [changed] are changed: the others may be newer on the server.
   Future<void> hideFrom(

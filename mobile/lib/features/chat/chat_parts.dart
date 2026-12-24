@@ -7,6 +7,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/layout/wide_layout.dart';
+import '../../core/models/line_names.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/ink_band.dart';
@@ -17,6 +18,7 @@ import '../../core/widgets/page_band.dart';
 import '../../core/widgets/phone_back.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/refusal.dart';
+import '../../core/widgets/whole_text.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber;
 import 'chat_link.dart';
 import 'chat_models.dart';
@@ -71,7 +73,7 @@ class ChatHeader extends StatelessWidget {
     final side = ButtonStyle(side: hcButtonSide(c, onDark: dark));
     // Large text gives the name and the line a second row before cutting, and
     // so does "Book" beside the line. With large text "Book" is an icon.
-    final large = HcLayout.largeTextOf(context);
+    final large = HcLayout.crowdedOf(context);
     final bookLabel = 'Book a lesson with $name';
     final row = Row(
       children: [
@@ -93,10 +95,9 @@ class ChatHeader extends StatelessWidget {
               children: [
                 Semantics(
                   header: true,
-                  child: Text(
+                  child: HcWholeWords(
                     name,
                     maxLines: large ? 2 : 1,
-                    overflow: TextOverflow.ellipsis,
                     style: HiCoachText.bodyStrong.copyWith(color: ink),
                   ),
                 ),
@@ -171,7 +172,12 @@ class ChatMessageList extends StatefulWidget {
     required this.onEarlier,
     required this.emptyLine,
     required this.card,
+    this.end,
   });
+
+  /// Under the last message, across the whole width: what stands at the bottom
+  /// of the screen when there is no room for it there (HcPageFoot).
+  final Widget? end;
 
   /// The other person's first name.
   final String other;
@@ -203,7 +209,8 @@ class _ChatMessageListState extends State<ChatMessageList> {
     super.dispose();
   }
 
-  String _saidBy(ChatMessage m) => m.mine ? 'You' : m.from ?? widget.other;
+  String _saidBy(ChatMessage m) =>
+      m.mine ? 'You' : m.from ?? sentenceCase(widget.other);
 
   /// How far down the screen a message is, or null when it isn't drawn.
   double? _top(String id) {
@@ -275,14 +282,22 @@ class _ChatMessageListState extends State<ChatMessageList> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final messages = widget.messages;
+    final end = widget.end;
     if (messages.isEmpty) {
       return Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(HiCoachShape.margin),
-          child: Text(
-            widget.emptyLine,
-            textAlign: TextAlign.center,
-            style: HiCoachText.bodyText.copyWith(color: c.grey),
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(HiCoachShape.margin),
+                child: Text(
+                  widget.emptyLine,
+                  textAlign: TextAlign.center,
+                  style: HiCoachText.bodyText.copyWith(color: c.grey),
+                ),
+              ),
+              ?end,
+            ],
           ),
         ),
       );
@@ -326,11 +341,22 @@ class _ChatMessageListState extends State<ChatMessageList> {
             // A message with words selected would be kept once scrolled out of
             // sight, and the list then fails when a new message moves it along.
             addAutomaticKeepAlives: false,
-            padding: const EdgeInsets.symmetric(
-              horizontal: HiCoachShape.space16,
-              vertical: HiCoachShape.space12,
-            ),
-            children: items.reversed.toList(),
+            padding: const EdgeInsets.only(top: HiCoachShape.space12),
+            children: [
+              // There without [end] too, so the messages keep their places
+              // (and words selected in one) as it comes and goes.
+              Padding(
+                padding: const EdgeInsets.only(top: HiCoachShape.space12),
+                child: end,
+              ),
+              for (final item in items.reversed)
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: HiCoachShape.space16,
+                  ),
+                  child: item,
+                ),
+            ],
           ),
         );
       },
@@ -538,7 +564,8 @@ class ChatCardView extends StatelessWidget {
       onTap: tap,
       radius: BorderRadius.circular(HiCoachShape.radiusMd),
       tapInBuilder: true,
-      builder: (context, pressed) => Semantics(
+      builder: (context, pressed) => HcTapSemantics(
+        inBuilder: true,
         button: true,
         container: true,
         onTap: tap,
@@ -582,7 +609,8 @@ class ChatSending {
 
 /// The box to write in, with Send. The coach's has the "+" beside it
 /// ([onAdd]); the student's Send is the brand's primary look, Ink on Emerald
-/// 500, as drawn (design/student, Chat). [below] sits under the box.
+/// 500, as drawn (design/student, Chat). [joined] says something of the same
+/// bar follows right under it.
 class ChatComposer extends StatelessWidget {
   const ChatComposer({
     super.key,
@@ -593,7 +621,7 @@ class ChatComposer extends StatelessWidget {
     required this.onSend,
     required this.onChanged,
     this.onAdd,
-    this.below,
+    this.joined = false,
   });
 
   final ChatSide side;
@@ -605,11 +633,12 @@ class ChatComposer extends StatelessWidget {
   final VoidCallback onSend;
   final VoidCallback onChanged;
   final VoidCallback? onAdd;
-  final Widget? below;
+  final bool joined;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final large = HcLayout.largeTextOf(context);
     final canSend = !sending && controller.text.trim().isNotEmpty;
     final student = side == ChatSide.student;
     return Container(
@@ -621,7 +650,7 @@ class ChatComposer extends StatelessWidget {
         student ? HiCoachShape.space12 : HiCoachShape.space8,
         HiCoachShape.space8,
         HiCoachShape.space12,
-        HiCoachShape.space8,
+        joined ? 0 : HiCoachShape.space8,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -673,9 +702,17 @@ class ChatComposer extends StatelessWidget {
                     style: HiCoachText.bodyText.copyWith(color: c.ink),
                     cursorColor: c.emerald700,
                     onChanged: (_) => onChanged(),
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       isDense: true,
-                      hintText: 'Message',
+                      hintText: large ? null : 'Message',
+                      hint: large
+                          ? HcWholeWords(
+                              'Message',
+                              style: HiCoachText.bodyText.copyWith(
+                                color: c.grey,
+                              ),
+                            )
+                          : null,
                     ),
                   ),
                 ),
@@ -695,7 +732,6 @@ class ChatComposer extends StatelessWidget {
               ),
             ],
           ),
-          ?below,
         ],
       ),
     );
@@ -721,6 +757,17 @@ class ChatBlockedNotice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final words = HcWholeWords(
+      line,
+      style: HiCoachText.label.copyWith(color: c.grey),
+    );
+    final unblock = canUnblock
+        ? TextButton(
+            key: const ValueKey('chat-unblock'),
+            onPressed: onUnblock,
+            child: const HcWholeWords('Unblock'),
+          )
+        : null;
     return Container(
       decoration: BoxDecoration(
         color: c.paper,
@@ -738,22 +785,19 @@ class ChatBlockedNotice extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: HiCoachShape.space8),
               child: HcRefusal(error),
             ),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  line,
-                  style: HiCoachText.label.copyWith(color: c.grey),
-                ),
-              ),
-              if (canUnblock)
-                TextButton(
-                  key: const ValueKey('chat-unblock'),
-                  onPressed: onUnblock,
-                  child: const Text('Unblock'),
-                ),
-            ],
-          ),
+          // With large text Unblock goes under the line: beside it, words
+          // would split.
+          if (HcLayout.largeTextOf(context)) ...[
+            words,
+            if (unblock != null)
+              Align(alignment: Alignment.centerLeft, child: unblock),
+          ] else
+            Row(
+              children: [
+                Expanded(child: words),
+                ?unblock,
+              ],
+            ),
         ],
       ),
     );
@@ -770,11 +814,11 @@ class ChatSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SafeArea(
     child: SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(
+      padding: const EdgeInsets.fromLTRB(
         HiCoachShape.space20,
         HiCoachShape.space8,
         HiCoachShape.space20,
-        HiCoachShape.space24 + MediaQuery.viewInsetsOf(context).bottom,
+        HiCoachShape.space24,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -867,20 +911,14 @@ class ChatBlockSheet extends StatelessWidget {
           'you unblock. Lessons already booked stay as they are.',
           style: HiCoachText.bodyText.copyWith(color: c.grey),
         ),
-        FilledButton(
-          style: FilledButton.styleFrom(
-            backgroundColor: c.danger,
-            foregroundColor: c.paper,
-          ),
+        OutlinedButton(
+          style: dangerButtonStyle(c),
           onPressed: () => Navigator.of(context).pop(true),
           child: Text('Block $name'),
         ),
         TextButton(
           onPressed: () => Navigator.of(context).pop(false),
-          child: Text(
-            'Go back',
-            style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-          ),
+          child: const Text('Go back'),
         ),
       ],
     );
@@ -959,10 +997,7 @@ class _ChatReportSheetState extends State<ChatReportSheet> {
         ),
         TextButton(
           onPressed: () => Navigator.of(context).maybePop(),
-          child: Text(
-            'Go back',
-            style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-          ),
+          child: const Text('Go back'),
         ),
       ],
     );
@@ -999,11 +1034,10 @@ class ChatRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final hasUnread = unread > 0;
-    final large = HcLayout.largeTextOf(context);
-    final nameText = Text(
+    final large = HcLayout.crowdedOf(context);
+    final nameText = HcWholeWords(
       name,
       maxLines: large ? 2 : 1,
-      overflow: TextOverflow.ellipsis,
       style: HiCoachText.bodyStrong.copyWith(color: c.ink),
     );
     final whenText = Text(
@@ -1015,7 +1049,8 @@ class ChatRow extends StatelessWidget {
     return HcPressable(
       onTap: onTap,
       tapInBuilder: true,
-      builder: (context, pressed) => Semantics(
+      builder: (context, pressed) => HcTapSemantics(
+        inBuilder: true,
         container: true,
         button: true,
         onTap: onTap,
@@ -1058,10 +1093,9 @@ class ChatRow extends StatelessWidget {
                     Row(
                       children: [
                         Expanded(
-                          child: Text(
+                          child: HcWholeWords(
                             preview,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                            maxLines: large ? 2 : 1,
                             style: HiCoachText.label.copyWith(
                               color: hasUnread ? c.ink : c.grey,
                               fontWeight: hasUnread ? FontWeight.w600 : null,
@@ -1097,17 +1131,19 @@ class _UnreadCount extends StatelessWidget {
       label: '$count unread',
       child: ExcludeSemantics(
         child: Container(
-          constraints: const BoxConstraints(minWidth: 22),
-          height: 22,
+          constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
           padding: const EdgeInsets.symmetric(horizontal: 6),
-          alignment: Alignment.center,
           decoration: BoxDecoration(
             color: c.emerald700,
             borderRadius: BorderRadius.circular(HiCoachShape.radiusPill),
           ),
-          child: Text(
-            count > 99 ? '99+' : '$count',
-            style: HiCoachText.badge.copyWith(color: c.paper),
+          child: Center(
+            widthFactor: 1,
+            heightFactor: 1,
+            child: Text(
+              count > 99 ? '99+' : '$count',
+              style: HiCoachText.badge.copyWith(color: c.paper),
+            ),
           ),
         ),
       ),

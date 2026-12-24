@@ -53,15 +53,38 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
     assert_no_match "Sent more than once", page
 
     first.update!(status: "paid")
+    withdrawal.update!(status: "sending")
     page
-    assert_select "#sent-twice", text: /Nothing is taken\s+back by itself/ do
+    assert_select ".admin-nav a", "Payouts (1)"
+    assert_select "#sent-twice", text: /Nothing is off the wallet yet/ do
       assert_select "li", 1
       assert_select "li", text: /Daniel Reyes:\s+S\$1,399\.56 approved Sun 13 Dec 2026, 10:00 am \(paid\) and S\$1,319\.56 approved Sun 13 Dec 2026, 11:30 am \(being sent\)/
       assert_select "button", 0
     end
 
+    post dealt_with_admin_payout_path(withdrawal)
+    assert_equal "Both payouts haven't arrived yet, so there is nothing to deal with.", flash[:alert]
+
     second.update!(status: "failed")
     assert_no_match "Sent more than once", page
+  end
+
+  test "a withdrawal that arrived twice is counted beside Payouts until any staff member has dealt with it" do
+    withdrawal = asked
+    sign_in_staff
+    sent = { recipient_id: "ben_daniel", bank: "dbs", last4: "4321", staff: User.find_by!(email: "sam@hicoach.app"), status: "paid" }
+    2.times { withdrawal.payouts.create!(**sent, amount_cents: 131_956, request_id: "number #{_1}", created_at: t(SUNDAY) + _1.hours) }
+    withdrawal.update!(status: "paid", amount_cents: 131_956, extra_cents: 131_956, extra_at: t(SUNDAY) + 2.hours)
+    page
+    assert_select ".admin-nav a", "Payouts (1)"
+    assert_select "#sent-twice li", text: /S\$1,319\.56 is off the wallet, and the coach is told\./
+
+    2.times { post dealt_with_admin_payout_path(withdrawal) }
+    assert_equal "Daniel Reyes's withdrawal that was sent twice is dealt with.", flash[:notice]
+    assert_no_match "Sent more than once", page
+    assert_select ".admin-nav a", "Payouts"
+    assert_equal "sam@hicoach.app", withdrawal.reload.extra_dealt_by.email
+    assert_equal 131_956, withdrawal.extra_cents, "the wallet stays as it is"
   end
 
   test "signed out, the page asks to sign in and nothing can be approved" do
@@ -124,17 +147,19 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "Airwallex stops answering during a check: the page says that not every payout was checked" do
+  test "a check that couldn't ask about every payout says so, whatever was wrong" do
     with_payments do |fake|
       asked
       sign_in_approver
       travel_to t(SUNDAY) do
         approve(count: 1, total_cents: 139_956)
         perform_enqueued_jobs
-        fake.stub(:payout, ->(*) { raise Payments::OutOfReach, "Net::ReadTimeout" }) { post check_admin_payouts_path }
-        shown = back_on_the_page
-        assert_includes shown, "Airwallex stopped answering, so not every payout was checked. HiCoach asks again by itself every 5 minutes."
-        assert_not_includes shown, "Checked with Airwallex."
+        [ Payments::OutOfReach, Payments::Unavailable, KeyError ].each do |fault|
+          fake.stub(:payout, ->(*) { raise fault, "no" }) { capture_error_reports { post check_admin_payouts_path } }
+          shown = CGI.unescapeHTML(back_on_the_page)
+          assert_includes shown, "HiCoach couldn't check every payout with Airwallex. It asks again by itself every 5 minutes.", fault.name
+          assert_not_includes shown, "Checked with Airwallex."
+        end
       end
     end
   end
@@ -237,6 +262,9 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
         perform_enqueued_jobs
         assert_equal %w[requested sending], [ daniels.reload.status, meis.reload.status ]
         assert_equal [ "ben_mei" ], fake.payouts.values.pluck(:recipient_id)
+        body = page
+        assert_includes body, "Every payout below is held back, so there is nothing to send until one is released."
+        assert_not_includes body, "This list comes to"
 
         # One already with Airwallex can't be held any more.
         post hold_admin_payout_path(meis), params: { reason: "Too late" }
@@ -249,6 +277,26 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
         assert_equal [ nil, nil, nil ], daniels.reload.values_at(:held_by_id, :held_reason, :held_at)
       end
     end
+  end
+
+  test "Release on a page from before another hold leaves that one: nobody read its reason" do
+    travel_to t(SUNDAY)
+    withdrawal = asked
+    hold = ->(reason) { Payouts::Hold.new(withdrawal, by: users(:priya), now: Time.current).hold!(reason) }
+    hold.call("Bank account to check")
+    sign_in_staff
+    page
+    seen = css_select("form[action='#{hold_admin_payout_path(withdrawal)}'] input[name=held_at]").sole["value"]
+    travel 5.minutes
+    Payouts::Hold.new(withdrawal, by: users(:priya), now: Time.current).release!
+    hold.call("The bank asked us to wait")
+
+    delete hold_admin_payout_path(withdrawal), params: { held_at: seen }
+    assert_includes back_on_the_page, "That payout was held back again while the page was open, so it stays held. Read why before you release it."
+    assert_equal "The bank asked us to wait", withdrawal.reload.held_reason
+
+    delete hold_admin_payout_path(withdrawal), params: { held_at: css_select("input[name=held_at]").sole["value"] }
+    assert_not withdrawal.reload.held?
   end
 
   test "a payout that fails stays out of the wallet and is sent again, to the coach's new bank account" do
