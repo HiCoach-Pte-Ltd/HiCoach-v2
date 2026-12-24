@@ -723,6 +723,17 @@ module Packages
                    Coach::LessonDetails.new(daniel, Lesson.find(booked.id), now: Time.current).call[:payment][:line]
     end
 
+    test "cancelled while the bank has the money of half its credit, and the other half has expired: the coach reads both" do
+      purchase = buy
+      booked = book("2026-12-20 10:00")
+      CreditUse.where(lesson: booked).sole.update!(minutes: 30)
+      give_credit(sarah, 30, expires_on: Date.new(2026, 12, 11)).credit_uses.create!(lesson: booked, minutes: 30, status: "reserved")
+      dispute(purchase, "CHARGEBACK", "REQUIRES_RESPONSE")
+      Lessons::CancelByStudent.new(sarah, booked, scope: "this_lesson", now: now).call
+      assert_equal "Sarah's 30 min of credit has expired, the other 30 min didn't come back, because the bank took back the payment for it",
+                   Coach::LessonDetails.new(daniel, Lesson.find(booked.id), now: Time.current).call[:payment][:line]
+    end
+
     test "disputed and won after the lesson was cancelled: what was left right after the cancellation is still true" do
       purchase = buy
       booked = book("2026-12-20 10:00")

@@ -87,8 +87,8 @@ module Coach
 
     def self.back_parts(credit_minutes, back_minutes, bank_minutes, payer, left)
       parts = back_minutes.zero? ? [] : [ Credits::Said.refunded(back_minutes, left: left) ]
-      { credit_minutes - back_minutes - bank_minutes => "has expired",
-        bank_minutes => "didn't come back, because the bank took back the payment for it" }.each do |minutes, what|
+      [ [ credit_minutes - back_minutes - bank_minutes, "has expired" ],
+        [ bank_minutes, "didn't come back, because the bank took back the payment for it" ] ].each do |minutes, what|
         parts << "#{parts.empty? ? "#{payer}'s #{Copy.credits(minutes)}" : "the other #{Copy.duration(minutes)}"} #{what}" if minutes.positive?
       end
       parts
