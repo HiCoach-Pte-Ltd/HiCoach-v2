@@ -2410,16 +2410,16 @@ Joshua's answers to the slice 10 questions (plan `docs/superpowers/plans/2026-12
     - The page that asks for it has a quiet "Sign out" under Continue, since every signed-in page asks for the number first and a phone otherwise has no way to sign out there. Recommended: Claude's choice, 12 Dec 2026.
     - They can change it later. On hicoach.app the WhatsApp row on Account opens `/account/whatsapp`: the same page with the number filled in, "Account" to go back and "Save", which returns to Account and says "WhatsApp number saved." Recommended: Claude's choice, 23 Dec 2026.
     - A coach who signs in on hicoach.app without a number is asked there too, and reads the app's words for someone whose side it doesn't know yet: "Only people you have a lesson or a chat with, and HiCoach, can see it." It said "Only coaches", though their students see it. Recommended: Claude's choice, 23 Dec 2026.
-- A person can change their own name (waits for Joshua, P23; the choices below are Recommended: Claude's choice, 23 Dec 2026).
-    - "Your name" is a row above "WhatsApp number" in the student's Account, in the app and on hicoach.app (`/account/name`), and in the coach's "Your profile and settings". It opens a page with the name filled in and "Save", up to 80 characters.
-    - The new name shows everywhere at once, on past lessons too, because they read it from the person. What was already sent (emails, notices, chat messages) keeps the old one. A coach's booking link and the names of children stay.
-    - Staff can correct a name on the person's page in the admin panel, with a reason. The Account card then lists who did it, when, and the name before. Any staff member may. The person isn't told. A closed account's name can't be changed.
-    - The email stays as it is: it is how people sign in.
   - A Singapore number is typed as its 8 digits ("9123 4567"); a number from another country is typed with its country code ("+60 12 345 6789"). There is no SMS code to prove it: the app only checks that it looks like a real number.
   - Who sees a coach's number: students who have a lesson, a lesson link or a chat with that coach, and HiCoach staff. It is not on the public booking page.
   - Who sees a student's number: coaches the student has a lesson or a chat with, and HiCoach staff.
   - The privacy policy says this.
   - The sample data on the test site has no numbers: a made-up number could open a stranger's WhatsApp chat.
+- A person can change their own name (waits for Joshua, P23; the choices below are Recommended: Claude's choice, 23 Dec 2026).
+    - "Your name" is a row above "WhatsApp number" in the student's Account, in the app and on hicoach.app (`/account/name`), and in the coach's "Your profile and settings". It opens a page with the name filled in and "Save", up to 80 characters.
+    - The new name shows everywhere at once, on past lessons too, because they read it from the person. What was already sent (emails, notices, chat messages) keeps the old one. A coach's booking link and the names of children stay.
+    - Staff can correct a name on the person's page in the admin panel, with a reason. The Account card then lists who did it, when, and the name before. Any staff member may. The person isn't told. A closed account's name can't be changed.
+    - The email stays as it is: it is how people sign in.
 - "Seen" (Decided): each side sees "Seen" under their last message once the other has read it. There is no "typing…" sign, which costs server traffic for little gain.
 - Hearing about a new message inside the app (Decided): the Messages tab and Home show the unread count, updated whenever the app is opened or brought back to the front, and at once while the chat screen is open. With the app open on another screen it follows within a minute, for a coach and for a student or parent whose app is in a browser (Recommended: Claude's choice, 23 Dec 2026; see "Notifications"). A new message is also pushed to the phone since slice 8; it isn't emailed.
 - Offensive words (Decided, Joshua, 23 Dec 2026: "yes this is good"): HiCoach blocks a list of offensive words, because Apple asks for a filter in apps where people write to each other. It covers chats, reviews and profiles. Joshua approves the list before it is used. Built, and off until the approved list is on the server.
