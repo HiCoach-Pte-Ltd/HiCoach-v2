@@ -15,7 +15,7 @@ module Chat
   # the same when the account on the other side is switched off (Identity::Access.check_chat!).
   #
   # id: the id the message is to have, chosen by the form it was written in: sent twice, it is one message,
-  # and the other side's phones ring once.
+  # and the other side's phones ring once. Other words from the same form (the browser's Back) are another message.
   class Post
     def initialize(conversation, sender:, as:, text:, now: Time.current, card: nil, lesson_link: nil, id: nil)
       @conversation = conversation
@@ -37,14 +37,14 @@ module Chat
 
       sent = nil
       message = @conversation.with_lock do
-        next if @id && (sent = @conversation.messages.find_by(id: @id))
+        next if @id && (sent = @conversation.messages.find_by(id: @id, body: body))
 
         Blocks.check!(@conversation, @as) unless @as == "staff"
         Identity::Access.check_chat!(@conversation, @as)
         waiting = @conversation.waiting_since
         answered = @as == "coach" && waiting
         message = @conversation.messages.create!(
-          id: @id, sent_by: @as, sender: @sender, body: body, created_at: @now, card: @card, lesson_link: @lesson_link,
+          id: (@id unless @id && Message.exists?(id: @id)), sent_by: @as, sender: @sender, body: body, created_at: @now, card: @card, lesson_link: @lesson_link,
           reply_seconds: (AwakeTime.seconds(waiting, @now) if answered)
         )
         @conversation.update!(last_message_at: @now, waiting_since: waiting_after(waiting), **read_mark)

@@ -21,7 +21,9 @@ module Web
     # form, with the files that arrived.
     def create
       text = ::Disagreements::Page.text_sent(text_param(:text))
-      ::Disagreements::Write.new(@lesson, user: current_user, side: "student", text: text, file_ids: params[:file_ids], now: Time.current).call
+      once(done: -> { sent_again.disagreement?(@lesson, text: text, file_ids: params[:file_ids]) }) do
+        ::Disagreements::Write.new(@lesson, user: current_user, side: "student", text: text, file_ids: params[:file_ids], now: Time.current).call
+      end
       flash[:notice] = page.sent_line
       redirect_to lesson_path
     rescue Requests::Refused => e
@@ -41,7 +43,7 @@ module Web
 
     # PUT /home/lessons/:id/disagree/files {file_ids}
     def add_files
-      uploads.add!(params[:file_ids])
+      once(done: -> { sent_again.files_added?(@lesson, params[:file_ids]) }) { uploads.add!(params[:file_ids]) }
       flash[:notice] = page.files_added_line
       redirect_to lesson_path
     rescue Requests::Refused => e
