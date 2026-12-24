@@ -760,8 +760,8 @@ Five more notes, best read on the rehearsal's check, a week before the night:
   gone from the next check. `bash rehearsal.sh import credit` lists them by id, under the balances.
 - **"WhatsApp numbers that look like a Singapore mobile behind another country's code":** for example +44 and 9123 4567. The
   import keeps the number as v1 has it. Ask the person, who corrects it in the app.
-- **"card lessons to come with no price in v1":** v2 charges the coach's rate for each, as shown beside it. If the lesson was
-  meant to be free, ask Claude before the jobs are turned on.
+- **"card lessons to come with no price in v1":** each one moves as free: nobody is charged and the coach earns nothing. If one was
+  meant to be paid, the coach and the student agree on it before the lesson: cancel it, which costs nothing, and book it again at the coach's price.
 
 **"dates to come on which a coach had other hours in v1":** the import moves these hours, so only the few it couldn't tell for sure are
 listed (no hours given, past midnight, or no date). v2 offers the coach's usual hours on them. If the number is 0, there is nothing to do. A week before the
