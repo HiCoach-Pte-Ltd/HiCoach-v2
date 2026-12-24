@@ -34,8 +34,8 @@ module Disagreements
     # hicoach_pays: after the time to disagree (LateGiveBack). Only what the card paid goes back then, and nothing comes
     # off the coach. Credit given back would have the coach teach an hour for nothing.
     # by_hand_cents: what already went back at Airwallex without HiCoach (Payments::RefundedByHand). As with credit given
-    # back before, the minutes picked are the total, so it comes off what is sent. Whether the coach bears it isn't
-    # decided (M177), so nothing comes off the wallet for it.
+    # back before, the minutes picked are the total, so it comes off what is sent. Whether the coach bears it is for
+    # staff to say (Decide), so it isn't in coach_cents.
     # still_to_charge: whether a card is about to pay for the lesson (still_to_charge?), when a list has asked for all of its lessons at once.
     def initialize(lesson, now:, hicoach_pays: false, still_to_charge: nil, by_hand_cents: 0)
       @by_hand_cents = by_hand_cents
@@ -136,8 +136,18 @@ module Disagreements
       let_go_of_what_is_owed(by, minutes, back) if back.owed_cents.positive?
       # Each part its own row: the income statement reads what a row was for.
       own = back.coach_cents - back.bought_cents
-      take_off_wallet(own) if own.positive?
-      back.bought.each { |purchase, cents| take_off_wallet(cents, purchase) }
+      self.class.take_off_wallet(@lesson, own, now: @now) if own.positive?
+      back.bought.each { |purchase, cents| self.class.take_off_wallet(@lesson, cents, purchase: purchase, now: @now) }
+    end
+
+    # What goes back to the student comes off the coach's wallet. Call it inside CoachLock.
+    # purchase: the package it was the money of. "Paid upfront", the coach has that money already, so it counts at once and
+    # makes a withdrawal not yet sent smaller, as in Packages::PayBack. All else counts when the lesson's own pay does.
+    def self.take_off_wallet(lesson, cents, now:, purchase: nil)
+      coach = lesson.coach_profile
+      CoachEarning.create!(coach_profile: coach, lesson: (lesson unless purchase&.upfront?), package_purchase: purchase, source: "refund",
+                           amount_cents: -cents, earned_at: now)
+      Payments::Chargeback.recover(coach, now)
     end
 
     # What a package's credit comes back as in money, were all of the lesson given back. The page sends it along, so that
@@ -282,15 +292,6 @@ module Disagreements
 
         unpaid.update!(paid_at: @now, paid_to: UnpaidCharge::NOBODY, marked_paid_by: by)
       end
-    end
-
-    # purchase: the package it was the money of. "Paid upfront", the coach has that money already, so it counts at once and
-    # makes a withdrawal not yet sent smaller, as in Packages::PayBack. All else counts when the lesson's own pay does.
-    def take_off_wallet(cents, purchase = nil)
-      coach = @lesson.coach_profile
-      CoachEarning.create!(coach_profile: coach, lesson: (@lesson unless purchase&.upfront?), package_purchase: purchase, source: "refund",
-                           amount_cents: -cents, earned_at: @now)
-      Payments::Chargeback.recover(coach, @now)
     end
   end
 end
