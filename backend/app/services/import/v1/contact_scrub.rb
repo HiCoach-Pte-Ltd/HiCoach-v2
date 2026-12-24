@@ -114,7 +114,11 @@ module Import
         gone("payouts", "recipient_id", to: MADE_UP),
         # A phone's push token at Firebase, which reaches that phone. The import writes none (v1's
         # tokens are not moved), so this only makes sure.
-        gone("push_devices", "token", to: MADE_UP)
+        gone("push_devices", "token", to: MADE_UP),
+        # Staff changed a sign-in email (P54): the record keeps the old and new addresses. The import
+        # writes none (it is a v2 admin action), so this only makes sure a rehearsal holds no real one.
+        address("email_changes", "from", "from_email"),
+        address("email_changes", "to", "to_email")
       ].freeze
 
       # Columns the guard test asks about that the scrub leaves as they are: the reason, then the columns.
