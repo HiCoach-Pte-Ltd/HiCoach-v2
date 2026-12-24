@@ -167,4 +167,8 @@ Git joins these without a word, and the result is wrong.
 | `left_over_payment.rb` | both: `settle`, `bank_note` and main's `why_not_settle` (#1704); the page asks `why_not_settle` |
 | `student_card_screen.dart` | `_save` keeps its own frame (#1292), with main's `leaveSaved` |
 
+| #1568 with #1681: `coach/wallet.rb` | `standing` stays public (#1257's words), with #1681's body; the row's `line` keeps `twice`, its `paid_on` is #1681's |
+| #1392: `web/home/account.html.erb` | "Payments" after the card, "Your name" (#1429) after the calendar |
+| main #1705 with #1318 and #1320: `card_charges_job.rb` | `next unless charge.credit_first`, then `charge_or_refused(charge, lesson)` |
+
 What git doesn't show: #1197 and #1584 each define `moved_card` and `refusing` in `card_grace_test.rb`, and Ruby takes the second one. One of each, with `step:`, `status:` and `error:`.
