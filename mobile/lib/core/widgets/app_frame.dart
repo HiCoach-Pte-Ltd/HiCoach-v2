@@ -22,6 +22,7 @@ import '../calendar/phone_calendar_sync.dart';
 import '../layout/wide_layout.dart';
 import '../offline/last_loaded.dart';
 import '../push/push_devices.dart';
+import '../sharing/sharing.dart' show forgetWebViewProvider;
 import 'ink_band.dart';
 import 'last_updated_strip.dart';
 import 'lock_screen_cover.dart';
@@ -159,6 +160,7 @@ class _AppFrameState extends ConsumerState<AppFrame>
     // when it is on here. Signing out takes the HiCoach calendar off the
     // phone; opening signed out finishes a removal that couldn't happen then.
     ref.listenManual(sessionControllerProvider, (before, now) {
+      _forgetLastLogin(before, now);
       if (now is SignedIn && before is! SignedIn) {
         // Opened without an answer, nothing was read yet.
         _readAt = now.kept ? null : ref.read(clockProvider)();
@@ -179,6 +181,22 @@ class _AppFrameState extends ConsumerState<AppFrame>
         ref.read(unreadNoticesProvider.notifier).refresh();
       }
     }, fireImmediately: true);
+  }
+
+  /// What the phone itself still shows of a login that left: its notices, and
+  /// hicoach.app's pages inside the app. A sign-in that ran out leaves them for
+  /// the same person, until somebody else signs in.
+  void _forgetLastLogin(SessionState? before, SessionState now) {
+    final left = switch ((before, now)) {
+      (SignedIn(), SignedOut(:final ranOut)) => ranOut == null,
+      (SignedOut(:final ranOut), SignedIn(:final user)) => ranOut != user.id,
+      _ => false,
+    };
+    if (!left) return;
+    ref.read(pushDevicesProvider).clearNotices();
+    if (!ref.read(isWebProvider)) {
+      ref.read(forgetWebViewProvider)().ignore();
+    }
   }
 
   static bool _isStudent(SessionState? session) =>
@@ -506,6 +524,7 @@ bool _hasMenu(String path) =>
     path != Routes.briefing &&
     path != Routes.starting &&
     path != Routes.holding &&
+    path != Routes.parentTakesOver &&
     path != Routes.yourName &&
     path != Routes.yourNumber &&
     path != Routes.welcome &&
@@ -520,14 +539,16 @@ const _tabPaths = [
   Routes.wallet,
 ];
 
-/// Which menu item a screen belongs to: lessons and holidays to Schedule, a
-/// student's page to Students,
+/// Which menu item a screen belongs to: lessons, classes and holidays to
+/// Schedule, a student's page to Students,
 /// coming-later pages to the tab they were opened from.
 int? menuIndexFor(Uri uri) {
   final path = uri.path;
   final tab = _tabPaths.indexOf(path);
   if (tab >= 0) return tab;
-  if (path.startsWith('/lessons') || path.startsWith('/holiday')) {
+  if (path.startsWith('/lessons') ||
+      path.startsWith('/classes') ||
+      path.startsWith('/holiday')) {
     return 1;
   }
   if (path.startsWith('${Routes.students}/')) return 2;

@@ -75,4 +75,67 @@ class Import::V1::AboutCoachesTest < ActiveSupport::TestCase
     assert_equal 0, Review.where(coach_profile: moved(:daniel).coach_profile).count
     assert_equal 2, report.tables["favorites"].written
   end
+
+  test "a coach's experience texts follow their bio, whole, under a heading for each kind" do
+    report = import
+
+    long = ("Coached at a club. " * 300).strip
+    assert_equal "Tennis coach in Bishan.\n\nPlaying experience:\nNational juniors, 2009.\nSchool squad captain, 2012.\n\nCoaching experience:\n#{long}",
+                 moved(:daniel).coach_profile.bio
+    assert_equal "Coaching experience:\nTen years with beginners.\n\nExperience:\nUmpire at club level.", moved(:maya).coach_profile.bio
+
+    texts = report.tables["experiences"]
+    assert_equal [ 8, 6 ], [ texts.in_v1, texts.written ]
+    assert_equal({ "coach_not_moved" => 1, "no_text" => 1 }, texts.skipped)
+    assert_equal({ "kind_not_playing_or_coaching" => 1 }, texts.notes)
+  end
+
+  test "a coach who already has a profile in v2 keeps the bio they wrote there, and v1's texts are left out" do
+    kept = CoachProfile.create!(user: users(:priya), bio: "Written in v2.")
+    import
+
+    assert_equal "Written in v2.", kept.reload.bio
+    assert_equal "coach_not_moved", why("experiences", "experience-priya")
+  end
+
+  test "when the experience texts' columns have other names the whole import stops, says which, and writes nothing" do
+    columns = Import::V1::AboutCoaches::COLUMNS
+    wrong = columns.merge("experiences" => columns["experiences"].merge(words: %w[essay story]))
+    coaches = CoachProfile.count
+
+    [ true, false ].each do |write|
+      error = assert_raises(Import::V1::AboutCoaches::ColumnsNotAsExpected) do
+        travel_to(NOW) { Import::V1::Run.call(write:, steps: [ Import::V1::People.new, Import::V1::Coaches.new, Import::V1::AboutCoaches.new(columns: wrong) ]) }
+      end
+      assert_equal "The v1 import stopped and nothing was written. v1's table experiences isn't as expected: not found: words (essay or story). " \
+                   "It has: coach_id, created_at, description, experience_type, id, updated_at. " \
+                   "Send Claude this message; the names go in Import::V1::AboutCoaches::COLUMNS.", error.message
+    end
+    assert_equal [ coaches, 0 ], [ CoachProfile.count, V1Import.count ]
+  end
+
+  test "a moved text over v2's limit shows whole on the coach's page and doesn't stop the coach changing another setting" do
+    import
+
+    daniel = moved(:daniel).coach_profile
+    assert_operator daniel.bio.length, :>, CoachProfile::BIO_LENGTH
+    Coach::Settings.new(daniel).update!({ "custom_times" => false, "about" => daniel.bio })
+    assert_not daniel.reload.custom_times
+    assert_equal daniel.bio, Student::BookingPage.new(daniel, nil, now: NOW).about
+  end
+
+  test "importing a second time adds no text twice" do
+    import
+    before = moved(:daniel).coach_profile.bio
+
+    assert_raises(Import::V1::Run::AlreadyImported) { import }
+    assert_equal before, moved(:daniel).coach_profile.reload.bio
+  end
+
+  test "a package's bullet points are recorded as left out, as v2's packages have no text" do
+    report = import
+
+    assert_equal({ "v2_packages_have_no_text" => 2 }, report.tables["achievements"].skipped)
+    assert_equal "v2_packages_have_no_text", why("achievements", "bullet-daniel_ten")
+  end
 end

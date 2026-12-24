@@ -80,7 +80,9 @@ module Admin
         what = "S$10: the distance charge for an earlier place: the lesson's place was changed since"
         assert_includes lines, "Left over, to settle on the Unpaid page: #{what}"
         assert_not LessonMoney.new(lesson.reload).payer_lines.any? { _1.label.start_with?("Left over") }
-        left.update!(settled_at: Time.current, settled_by: staff)
+        left.update!(card_refund: left.card_payment.card_refunds.create!(amount_cents: 1000))
+        assert_includes lines, "Left over, goes back to the card: #{what}"
+        left.update!(card_refund: nil, settled_at: Time.current, settled_by: staff)
         line = LessonMoney.new(Lesson.find(lesson.id)).lines.find { _1.label == "Left over, settled" }
         assert_equal [ what, "Sam Staff" ], [ line.value, line.by ]
       end
@@ -91,12 +93,40 @@ module Admin
         teach
         decide_all_back
         assert_equal [ "Charged to the card: S$80", "To go back to the card: S$80, not with Airwallex yet",
-                       "Coach's earning: S$76.12", "Off the coach for what went back to the card: -S$80",
+                       "Coach's earning: S$76.12", "Off the coach after HiCoach's decision: -S$80",
                        "Coach's earning in all: -S$3.88" ], lines
         CardRefundsJob.perform_now
         fake.refund_becomes(fake.refunds.keys.sole, "ACCEPTED")
         CardRefundsJob.perform_now
         assert_includes lines, "Given back to the card: S$80, sent to the card"
+      end
+    end
+
+    test "S$50 given back at Airwallex before the decision is among the payer's lines, and so is a refund for the bank's enquiry" do
+      with_payments do |fake|
+        teach
+        payment = lesson.card_payments.sole
+        disagreement = Disagreements::Write.new(lesson.reload, user: sarah, side: "student", text: "It was half the time.", now: Time.current).call
+        fake.refund_in_web_app(payment.intent_id, 5000)
+        Disagreements::Decide.new(disagreement, choice: "unchanged", decision: "S$50 went back already.", by: staff, now: Time.current,
+                                                by_hand_cents: 5000, by_hand_paid_by: "coach").call
+        CardDispute.create!(card_payment: payment, airwallex_id: "dst_1", stage: "RFI", status: "ACCEPTED", amount_cents: 8000, opened_at: Time.current,
+                            refunded_cents: 3000, refund_recorded_by: staff, refund_recorded_at: Time.current)
+        payer = LessonMoney.new(Lesson.find(lesson.id)).payer_lines.map { "#{_1.label}: #{_1.value}" }
+        assert_equal [ "Charged to the card: S$80", "Given back at Airwallex: S$50, before HiCoach's decision",
+                       "Given back at Airwallex: S$30, for the bank's enquiry" ], payer
+        assert_equal payer, lines.first(3)
+        assert_equal "S$80 charged, S$80 given back", Students::Page.new(sarah, now: Time.current).paid_line(Lesson.find(lesson.id))
+      end
+    end
+
+    test "the S$50 given back at Airwallex that HiCoach pays after all, once it won the dispute: not said to be off the coach" do
+      with_payments do
+        teach
+        CoachEarning.create!(coach_profile: daniel, lesson: lesson, source: "refund", amount_cents: -5000, earned_at: 1.minute.from_now)
+        CoachEarning.create!(coach_profile: daniel, lesson: lesson, source: "refund", amount_cents: 5000, earned_at: 2.minutes.from_now)
+        assert_equal [ "Off the coach after HiCoach's decision: -S$50", "Back to the coach: HiCoach pays it: S$50",
+                       "Coach's earning in all: S$76.12" ], lines.last(3)
       end
     end
 

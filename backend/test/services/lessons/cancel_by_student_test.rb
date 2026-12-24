@@ -124,6 +124,20 @@ module Lessons
       end
     end
 
+    test "a page left open while the weekly lesson was stopped: moving or cancelling them all says it is already cancelled" do
+      lesson = lessons(:chloe_dec_19)
+      CancelByStudent.new(lesson.payer, lesson, scope: "all_later", now: now).call
+      said = lambda do |&press|
+        assert_raises(::Requests::Refused, &press).message
+      end
+      already = "This lesson is already cancelled."
+      assert_equal already, said.call { CancelByStudent.check!(lesson.reload, scope: "all_later", now: now) }
+      assert_equal already, said.call { CancelByCoach.check!(lesson, scope: "all_later", now: now) }
+      time = t("2026-12-20 09:00")
+      assert_equal already, said.call { Reschedules::Ask.new(lesson.payer, lesson, times: [ time ], scope: "all_later", now: now).call }
+      assert_equal already, said.call { Reschedules::Propose.new(lesson.coach_profile, lesson, starts_at: time, scope: "all_later", now: now).call }
+    end
+
     test "refused: a started lesson, a lesson that isn't booked, all later without a series" do
       assert_no_difference([ "Cancellation.count", "Notification.count" ]) do
         assert_equal "not_cancellable", refusal(:priya_next_sunday, by: :priya, now: t("2026-12-13 08:00"))

@@ -447,6 +447,20 @@ class WebChatPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "what the open chat asks for in the background leaves the session cookie alone" do
+    at_sample_time do
+      chat_with([ "coach", "Hi Lisa.", "2026-12-11 18:00" ])
+      sign_in_as(:lisa)
+      get PATH
+      get "#{PATH}/messages"
+      assert_response :ok
+      assert_not_includes response.headers["Set-Cookie"].to_s, "_hicoach_session"
+      post "#{PATH}/live_ticket"
+      assert_response :ok
+      assert_not_includes response.headers["Set-Cookie"].to_s, "_hicoach_session"
+    end
+  end
+
   test "the live ticket opens the connection for the person in the chat only" do
     at_sample_time do
       post "#{PATH}/live_ticket"
@@ -461,6 +475,39 @@ class WebChatPagesTest < ActionDispatch::IntegrationTest
       assert_response :ok
       assert_equal conversation.id, response.parsed_body["id"]
       assert_equal lisa, Chat::Live.user_for(response.parsed_body["ticket"])
+    end
+  end
+
+  # The person at the shared computer next has the ticket the page before asked for.
+  { "signing out" => ->(browser) { browser.delete "/auth" },
+    "someone signing in after them" => ->(browser) { browser.post "/auth/password", params: { email: "daniel@example.sg", password: "correct-horse", return_to: "/home" } },
+    "a new password" => ->(browser) { browser.post "/account/password", params: { current_password: "correct-horse", password: "new-horse-battery" } },
+    "staff switching the account off" => ->(browser) { Identity::Access.shut!(browser.users(:lisa), :switched_off_at, now: Time.current) }
+  }.each do |what, ending|
+    test "#{what} ends a live ticket got just before" do
+      at_sample_time do
+        chat_with([ "coach", "Hi Lisa.", "2026-12-11 18:00" ])
+        sign_in_as(:lisa)
+        post "#{PATH}/live_ticket"
+        ticket = response.parsed_body["ticket"]
+        assert_equal lisa, Chat::Live.user_for(ticket)
+
+        ending.call(self)
+        assert_nil Chat::Live.user_for(ticket)
+      end
+    end
+  end
+
+  test "signing out leaves the live ticket of another browser alone" do
+    at_sample_time do
+      chat_with([ "coach", "Hi Lisa.", "2026-12-11 18:00" ])
+      other = open_session
+      other.post "/auth/password", params: { email: lisa.email, password: "correct-horse", return_to: "/home" }
+      other.post "#{PATH}/live_ticket"
+      ticket = other.response.parsed_body["ticket"]
+      sign_in_as(:lisa)
+      delete "/auth"
+      assert_equal lisa, Chat::Live.user_for(ticket)
     end
   end
 

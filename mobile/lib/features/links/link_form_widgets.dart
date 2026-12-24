@@ -7,6 +7,8 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
+import '../../core/widgets/whole_text.dart';
+import '../../core/widgets/label_and_value.dart';
 
 /// A titled group of fields on New lesson and the group class form.
 class LinkSection extends StatelessWidget {
@@ -22,7 +24,7 @@ class LinkSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: HiCoachShape.space12,
       children: [
-        Text(title, style: HiCoachText.title2.copyWith(color: c.ink)),
+        HcWholeWords(title, style: HiCoachText.title2.copyWith(color: c.ink)),
         ...children,
       ],
     );
@@ -100,7 +102,7 @@ class LinkDropdown<T> extends StatelessWidget {
               isExpanded: true,
               items: [
                 for (final e in items.entries)
-                  DropdownMenuItem(value: e.key, child: Text(e.value)),
+                  DropdownMenuItem(value: e.key, child: HcWholeWords(e.value)),
               ],
               // A null value is a choice of its own ("Choose a year") when T
               // allows it.
@@ -172,25 +174,22 @@ class LinkCheckFailed extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final error = this.error;
-    return Row(
-      children: [
-        Expanded(
-          child: Text(
-            error is ApiError ? error.message : "Couldn't check this time.",
-            style: HiCoachText.label.copyWith(color: context.colors.danger),
-          ),
-        ),
-        if (error is ApiError && error.code == 'rate_needed')
-          TextButton(
-            onPressed: () async {
-              await context.push(Routes.fromSettings(Routes.setupRate));
-              if (context.mounted) onRetry();
-            },
-            child: const Text('Set your rate'),
-          )
-        else
-          TextButton(onPressed: onRetry, child: const Text('Try again')),
-      ],
+    return HcLabelAndValue(
+      oneStop: false,
+      gap: 0,
+      label: HcWholeWords(
+        error is ApiError ? error.message : "Couldn't check this time.",
+        style: HiCoachText.label.copyWith(color: context.colors.danger),
+      ),
+      value: error is ApiError && error.code == 'rate_needed'
+          ? TextButton(
+              onPressed: () async {
+                await context.push(Routes.fromSettings(Routes.setupRate));
+                if (context.mounted) onRetry();
+              },
+              child: const Text('Set your rate'),
+            )
+          : TextButton(onPressed: onRetry, child: const Text('Try again')),
     );
   }
 }

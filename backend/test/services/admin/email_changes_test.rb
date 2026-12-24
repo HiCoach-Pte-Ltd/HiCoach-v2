@@ -1,4 +1,5 @@
 require "test_helper"
+require "support/apple_stand_in"
 
 # Staff change the sign-in email of an account (question P54, waits for Joshua): only an approver, a
 # typed note, a record, and an email to the old address. The account is handed over in full, so the
@@ -66,9 +67,10 @@ class Admin::EmailChangesTest < ActiveSupport::TestCase
     # Every open app sign-in is gone, and a browser's sign-in is ended by the stamp.
     assert_empty student.allowlisted_jwts
     assert student.sign_ins_ended_at.present?
-    # Signing in with the lost Google account no longer reaches this account.
-    result = Identity::SocialLogin.google({ uid: "lost-google-uid", email: "lisa.moh@example.sg", name: "Lisa Moh", hd: nil })
-    assert_not_equal student, result
+    # The lost Google account no longer reaches this account: it is asked what somebody new is asked.
+    lost = { uid: "lost-google-uid", email: "lisa.moh@example.sg", name: "Lisa Moh", hd: nil }
+    assert_raises(Identity::SocialLogin::AdultNeeded) { Identity::SocialLogin.google(lost) }
+    assert_not_equal student, Identity::SocialLogin.google(lost, adult: true)
   end
 
   test "an old password no longer opens the account" do
@@ -122,13 +124,60 @@ class Admin::EmailChangesTest < ActiveSupport::TestCase
     assert_no_enqueued_emails { assert_raises(Admin::Refused) { change(to: "TAKEN@example.sg") } }
   end
 
-  # The staff check leaves closed accounts out, ready for Q54 (#1554), which lets a closed account's
-  # email be used again. Until #1554 is in, the model's own uniqueness still refuses it, and that is
-  # caught so the words stay clean (not an error).
-  test "an email only a closed account uses is refused cleanly, not with an error" do
+  # As when somebody signs up again with it (Q54): marcus closed, and nobody signs in with that email.
+  test "the email of an account its own person closed can be used" do
     users(:marcus).update!(email: "taken@example.sg", closed_at: Time.current)
+    change(to: "Taken@example.sg")
+    assert_equal student, Identity::Access.by_email("taken@example.sg")
+  end
+
+  test "the email of an account staff switched off stays refused after that account closes" do
+    users(:marcus).update!(email: "taken@example.sg", switched_off_at: 3.years.ago, closed_at: Time.current)
     e = assert_raises(Admin::Refused) { change(to: "taken@example.sg") }
-    assert_equal :email, e.field
+    assert_equal "Another account already uses that email.", e.message
+  end
+
+  # Lisa closed an account once and started again with the same email: mail to a closed account's address is held back.
+  test "the old address is told although an older, closed account has it too" do
+    User.create!(email: "older@example.sg", name: "Lisa Moh", closed_at: 1.month.ago).update_columns(email: student.email)
+    old = student.email
+    perform_enqueued_jobs { change }
+    assert_equal [ [ old ] ], ActionMailer::Base.deliveries.select { _1.subject == "Your HiCoach sign-in email was changed" }.map(&:to)
+  end
+
+  test "nothing is changed while HiCoach can't send email" do
+    old = student.email
+    Emails.stub(:on?, false) { assert_raises(Admin::Refused) { change } }
+    assert_equal old, student.reload.email
+  end
+
+  # The warning went to the address she can't read any more. Without this the account closes and the new address never hears.
+  test "a warning that the unused account closes, sent to the old address, no longer closes it" do
+    student.update_columns(last_seen_at: 4.years.ago, inactive_told_at: 20.days.ago)
+    change
+    assert_not Identity::Inactive.told?(student.reload)
+  end
+
+  test "an account moved from the old app that breaks a newer rule can still be handed over" do
+    student.update_columns(name: "")
+    change
+    assert_equal "new@example.sg", student.reload.email
+  end
+
+  test "the lost Apple account's sign-in is ended at Apple, and Apple being down stops nothing" do
+    AppleStandIn.with do |apple|
+      student.update!(apple_uid: "lost-apple-uid")
+      AppleLink.create!(user: student, client_id: "com.app.hiCoach", refresh_token: "lost-token")
+      apple.down = true
+      change
+      assert_equal "new@example.sg", student.reload.email
+      assert_equal 1, student.apple_links.count
+
+      apple.down = false
+      change(to: "newer@example.sg")
+      assert_equal [ [ "com.app.hiCoach", "lost-token" ] ], apple.ended
+      assert_empty student.apple_links.reload
+    end
   end
 
   test "a closed account is refused" do

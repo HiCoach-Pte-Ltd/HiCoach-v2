@@ -141,7 +141,12 @@ final newsProvider =
 /// is then the screens' own, so a push isn't followed by a second read.
 class News extends Notifier<({String? screens, String? latest})> {
   @override
-  ({String? screens, String? latest}) build() => (screens: null, latest: null);
+  ({String? screens, String? latest}) build() {
+    ref.watch(
+      sessionControllerProvider.select((s) => s is SignedIn ? s.user.id : null),
+    );
+    return (screens: null, latest: null);
+  }
 
   void came(String? mark) =>
       state = (screens: state.screens ?? mark, latest: mark);

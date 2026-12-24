@@ -1,0 +1,9 @@
+<%# Something new was asked for while HiCoach is closed for a short while (Paused). %>
+<% content_for :title, "Closed for a short while · HiCoach" %>
+<% content_for :main_class, "web-main-detail" %>
+<% content_for :says_closed, "yes" %>
+
+<%= render "web/shared/head", title: "HiCoach is closed for a short while", sheet: false,
+      line: "Nothing was booked, bought or saved. Try again later." %>
+
+<a class="web-button" href="/home">Go to your lessons</a>

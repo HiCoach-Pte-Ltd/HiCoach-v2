@@ -11,9 +11,12 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/widgets/page_band.dart';
+import '../../core/widgets/whole_text.dart';
+import '../../core/layout/wide_layout.dart';
 import '../schedule/week_view.dart' show dayRange, sgDay;
 import 'date_range_grid.dart';
 import 'holiday_controller.dart';
+import 'holiday_done_screen.dart' show leaveOnceSent;
 import 'holiday_preview.dart';
 
 /// The top of every holiday screen: Back, off while a call is on its way
@@ -66,6 +69,7 @@ class _HolidayDatesScreenState extends ConsumerState<HolidayDatesScreen> {
   Widget build(BuildContext context) {
     final today = sgDay(ref.watch(clockProvider)());
     final draft = ref.watch(holidayControllerProvider);
+    leaveOnceSent(context, sent: draft.done != null);
     final controller = ref.read(holidayControllerProvider.notifier);
     final month = _month ?? DateTime.utc(today.year, today.month);
     final preview = draft.preview;
@@ -119,6 +123,17 @@ class HolidayRangePill extends StatelessWidget {
     final c = context.colors;
     final end = to;
     final days = end == null ? null : end.difference(from).inDays + 1;
+    final large = HcLayout.largeTextOf(context);
+    final dates = HcWholeWords(
+      end == null ? SgFormat.day(from) : dayRange(from, end),
+      style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+    );
+    final count = days == null
+        ? null
+        : Text(
+            '${large ? '' : '· '}${days == 1 ? '1 day' : '$days days'}',
+            style: HiCoachText.label.copyWith(color: c.grey),
+          );
     return Semantics(
       container: true,
       child: Container(
@@ -141,17 +156,17 @@ class HolidayRangePill extends StatelessWidget {
                 color: c.grey,
               ),
             ),
+            // With large text the count goes under the dates, whose words had
+            // room for two letters a line beside it.
             Flexible(
-              child: Text(
-                end == null ? SgFormat.day(from) : dayRange(from, end),
-                style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-              ),
+              child: large
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [dates, ?count],
+                    )
+                  : dates,
             ),
-            if (days != null)
-              Text(
-                days == 1 ? '· 1 day' : '· $days days',
-                style: HiCoachText.label.copyWith(color: c.grey),
-              ),
+            if (!large) ?count,
           ],
         ),
       ),
@@ -193,7 +208,7 @@ class _Status extends StatelessWidget {
             style: HiCoachText.bodyStrong.copyWith(color: c.ink),
           ),
           if (value.lessons.isNotEmpty || value.classes.isNotEmpty)
-            Text(
+            HcWholeWords(
               'You see each one before anything is cancelled.',
               style: HiCoachText.label.copyWith(color: c.grey),
             ),

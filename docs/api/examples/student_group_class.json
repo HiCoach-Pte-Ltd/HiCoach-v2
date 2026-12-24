@@ -20,7 +20,7 @@
                      "api_path": "/api/v1/student/group_classes/00000000-0000-4000-8000-000000000501/wait_way" } }
   ],
   "approvals": [
-    { "line": "Your bank wants to approve the payment for Chloe's place. Approve it by Tue 15 Dec, 8:00 am, or the place is given up.",
+    { "line": "Your bank wants you to approve the payment for Chloe's place. Approve it by Tue 15 Dec, 8:00 am, or the place is given up.",
       "button": "Approve the payment", "web_url": "https://hicoach.app/account/pay/class/00000000-0000-4000-8000-000000000601" }
   ],
   "description": "Grips, rallying and serving.",
@@ -75,8 +75,11 @@
       "message": "I've booked a place in Daniel's group class, Beginners' clinic: Wed 16 Dec, 8:00 am at Kallang Tennis Centre. 3 places are left. See the details and join here: hicoach.app/g/K7QM4-XP2RD"
     }
   },
+  "report_weather": null,
   "report_no_show": [],
   "take_back_no_show": [],
+  "disagreements": [],
+  "report_disagreement": [],
   "join": {
     "api_path": "/api/v1/student/group_classes/00000000-0000-4000-8000-000000000501/join",
     "one_week": [],

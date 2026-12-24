@@ -5,7 +5,10 @@ import android.app.NotificationManager
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
 import android.view.WindowManager
+import android.webkit.CookieManager
+import android.webkit.WebStorage
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -21,6 +24,20 @@ class MainActivity : FlutterFragmentActivity() {
     override fun onNewIntent(intent: Intent) {
         overLockScreen(intent)
         super.onNewIntent(intent)
+    }
+
+    // From Android 15 the bar with the phone's own Back, Home and Recents
+    // buttons takes the window's colour (Paper, NormalTheme) and keeps the
+    // buttons white unless told otherwise. Said here and not in the theme,
+    // because Flutter resets the window's flags as the app comes back.
+    override fun onPostResume() {
+        super.onPostResume()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            window.insetsController?.setSystemBarsAppearance(
+                APPEARANCE_LIGHT_NAVIGATION_BARS,
+                APPEARANCE_LIGHT_NAVIGATION_BARS,
+            )
+        }
     }
 
     // Leaving the screen (it went off, or another app came up) ends it, so
@@ -58,6 +75,9 @@ class MainActivity : FlutterFragmentActivity() {
     //                           the screen, only when the alarm opened it
     //   unlock                  asks the phone to unlock; true once it is,
     //                           false when the coach cancels
+    // And one from sharing.dart:
+    //   forgetWebPages          signs the web view that shows hicoach.app's
+    //                           pages out, once a login has left the phone
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.app.hiCoach/alarm")
@@ -79,6 +99,13 @@ class MainActivity : FlutterFragmentActivity() {
                             })
                         // Android 7 can't be asked: the coach unlocks the usual way.
                         else -> result.success(false)
+                    }
+                    "forgetWebPages" -> {
+                        WebStorage.getInstance().deleteAllData()
+                        CookieManager.getInstance().removeAllCookies {
+                            CookieManager.getInstance().flush()
+                            result.success(null)
+                        }
                     }
                     else -> result.notImplemented()
                 }

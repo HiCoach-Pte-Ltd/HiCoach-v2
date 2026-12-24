@@ -4,6 +4,16 @@ class User < ApplicationRecord
   # Tokens live in the allowlisted_jwts table; deleting a row revokes that token.
   include Devise::JWT::RevocationStrategies::Allowlist
 
+  # Asked at every request of the app, with its token: a sign-in still in use is kept (AllowlistedJwt#used!).
+  def self.jwt_revoked?(payload, user)
+    !user.allowlisted_jwts.find_by(payload.slice("jti", "aud"))&.used!(Time.zone.at(payload["exp"]))
+  end
+
+  # A new sign-in: 30 days, until it is used again.
+  def on_jwt_dispatch(_token, payload)
+    allowlisted_jwts.create!(jti: payload["jti"], aud: payload["aud"], exp: AllowlistedJwt::KEPT_FOR.from_now)
+  end
+
   # Password is optional: Google and Apple logins have none (encrypted_password is NULL,
   # and Devise never matches a NULL password, not even an empty one).
   devise :database_authenticatable, :jwt_authenticatable, jwt_revocation_strategy: self
@@ -25,7 +35,9 @@ class User < ApplicationRecord
   # The record of each staff change to the sign-in email (question P54, waits for Joshua).
   has_many :email_changes, dependent: :restrict_with_exception
 
-  validates :email, presence: true, uniqueness: { case_sensitive: false }
+  validates :email, presence: true
+  # A closed account keeps its email, and its person may start again with it.
+  validates :email, uniqueness: { case_sensitive: false, conditions: -> { where(closed_at: nil) } }, unless: :closed_at
   validates :name, presence: true
   # A name a person types for themselves.
   NAME_MAX = 80
@@ -65,6 +77,15 @@ class User < ApplicationRecord
 
   def seen!(now = Time.current)
     update_column(:last_seen_at, now) if last_seen_at.nil? || last_seen_at <= now - SEEN_EVERY
+  end
+
+  # Keeps a WhatsApp number (WhatsappNumber.normalize has read it). One in place of another tells them; the first doesn't.
+  def take_whatsapp_number!(number)
+    with_lock do
+      was = whatsapp_number
+      update!(whatsapp_number: number)
+      Notify.record(user: self, kind: "whatsapp_number_changed", data: { to_coach: coach_profile.present? }) if was.present? && was != number
+    end
   end
 
   # Brought over from the old app by the v1 import (Import::V1::People records each one).

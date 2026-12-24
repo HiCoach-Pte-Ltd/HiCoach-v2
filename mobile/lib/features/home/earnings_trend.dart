@@ -8,10 +8,13 @@ import '../../app/providers.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/auth/session_controller.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/layout/wide_layout.dart';
 import '../../core/models/json_fields.dart';
 import '../../core/widgets/segmented_control.dart';
+import '../../core/widgets/told.dart';
+import '../../core/widgets/whole_text.dart';
 
 /// The answer of `GET /api/v1/coach/earnings_trend` (docs/api/README.md),
 /// parsed strictly: a missing key or a wrong type is a [FormatException].
@@ -116,14 +119,20 @@ class TrendPoint {
 String _money(int cents) =>
     cents < 0 ? '−${SgFormat.money(-cents)}' : SgFormat.money(cents);
 
-/// The period picked on Home, kept while the app is open; null until the
-/// coach picks one, so the server's default (12 months) is asked for.
+/// The period picked on Home, kept while the app is open and the same login is
+/// signed in; null until the coach picks one, so the server's default (12
+/// months) is asked for.
 final earningsTrendPeriodProvider =
     NotifierProvider<EarningsTrendPeriod, String?>(EarningsTrendPeriod.new);
 
 class EarningsTrendPeriod extends Notifier<String?> {
   @override
-  String? build() => null;
+  String? build() {
+    ref.watch(
+      sessionControllerProvider.select((s) => s is SignedIn ? s.user.id : null),
+    );
+    return null;
+  }
 
   void pick(String period) => state = period;
 }
@@ -165,9 +174,11 @@ class _EarningsTrendCardState extends ConsumerState<EarningsTrendCard> {
 
     final Widget body;
     if (trend == null && state.hasError) {
-      final failed = Text(
-        "Couldn't load your earnings.",
-        style: HiCoachText.label.copyWith(color: c.grey),
+      final failed = HcTold(
+        child: Text(
+          "Couldn't load your earnings.",
+          style: HiCoachText.label.copyWith(color: c.grey),
+        ),
       );
       final reload = TextButton(
         onPressed: () => ref.invalidate(earningsTrendProvider(period)),
@@ -273,8 +284,9 @@ class _TrendBody extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (t.totalLine != null)
-                Text(
+                HcWholeWords(
                   t.totalLine!,
+                  semanticsLabel: SgFormat.spoken(t.totalLine!),
                   style: HiCoachText.bodyStrong.copyWith(color: c.ink),
                 ),
               EarningsTrendGraph(trend: t),
@@ -322,6 +334,7 @@ class _EarningsTrendGraphState extends State<EarningsTrendGraph> {
               Expanded(
                 child: Text(
                   t.averageLine!,
+                  semanticsLabel: SgFormat.spoken(t.averageLine!),
                   style: HiCoachText.label.copyWith(color: c.grey),
                 ),
               ),
@@ -333,6 +346,9 @@ class _EarningsTrendGraphState extends State<EarningsTrendGraph> {
           Text(
             points[_picked ?? points.length - 1].readout,
             key: const ValueKey('trend-readout'),
+            semanticsLabel: SgFormat.spoken(
+              points[_picked ?? points.length - 1].readout,
+            ),
             style: HiCoachText.label.copyWith(
               color: c.emerald800,
               fontWeight: FontWeight.w600,
@@ -478,8 +494,9 @@ class _TrendChart extends StatelessWidget {
                           Expanded(
                             child: Semantics(
                               container: true,
+                              button: true,
                               selected: picked == i,
-                              label: points[i].readout,
+                              label: SgFormat.spoken(points[i].readout),
                               onTap: () => onPick(i),
                               child: const SizedBox.expand(),
                             ),

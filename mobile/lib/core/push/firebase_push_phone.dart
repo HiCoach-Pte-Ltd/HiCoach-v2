@@ -253,6 +253,11 @@ class FirebasePushPhone implements PushPhone {
     }
   }
 
+  /// The app's own notices and the ones Firebase showed. It needs no
+  /// initialising either.
+  @override
+  Future<void> clearNotices() => FlutterLocalNotificationsPlugin().cancelAll();
+
   // shortcut: the registration token, which firebase_messaging 17 marks
   // deprecated in favour of the Firebase Installation ID (register() and
   // onRegistered). The server's sender (slice 8, piece 3) sends to this token

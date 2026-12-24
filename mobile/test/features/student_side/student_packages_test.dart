@@ -200,6 +200,42 @@ void main() {
     expect(find.text('Turn off'), findsNothing);
   });
 
+  testPhone('with none to book with, the coach\'s card still says why, under '
+      'the way on', (t) async {
+    const why =
+        "Your 10 h of unused credit can't be booked: your bank took back the "
+        'payment for the package.';
+    final coach = (_screen['coaches'] as List).first as Map<String, dynamic>;
+    await _onPackages(
+      t,
+      _app(
+        screen: () => {
+          ..._screen,
+          'coaches': [
+            {
+              ...coach,
+              'credit_lines': [why],
+              'packages': <Object>[],
+            },
+          ],
+          'none_line': 'No credit left to book with',
+          'next': [
+            {
+              'label': 'Packages with Daniel Reyes',
+              'address': '/my/coaches/daniel-reyes/packages',
+            },
+          ],
+        },
+      ),
+    );
+    expect(find.text('No credit left to book with'), findsOneWidget);
+    expect(find.text(why), findsOneWidget);
+    expect(
+      t.getTopLeft(find.text(why)).dy,
+      greaterThan(t.getBottomLeft(_button('Packages with Daniel Reyes')).dy),
+    );
+  });
+
   testPhone('with none, the way on opens its screen, one button for each '
       'coach', (t) async {
     var next = [
@@ -287,6 +323,28 @@ void main() {
       find.text("Your 10 hours of tennis doesn't renew automatically."),
       findsOneWidget,
     );
+    expect(_button('Turn on'), findsOneWidget);
+  });
+
+  testPhone('Turn off on a screen read before it renewed: the bar says what '
+      'was charged', (t) async {
+    const said =
+        "Your 10 hours of tennis won't renew again. It had already renewed on "
+        'Wed 30 Dec: S\$750 was charged to your card.';
+    await _onPackages(
+      t,
+      _app(
+        reply: (o) => o.path == _off
+            ? jsonReply(200, {
+                'notice': said,
+                'renewed': true,
+                'screen': _isOff,
+              })
+            : null,
+      ),
+    );
+    await _tap(t, _button('Turn off'));
+    expect(find.widgetWithText(SnackBar, said), findsOneWidget);
     expect(_button('Turn on'), findsOneWidget);
   });
 

@@ -36,4 +36,16 @@ class CardDisputeTest < ActiveSupport::TestCase
     assert_equal daniels.map(&:id).sort, CardDispute.of_coach(daniel).pluck(:id).sort
     assert_equal [ meis ], CardDispute.of_coach(mei).to_a
   end
+
+  test "a refund of HiCoach's own that failed is stood in for only until it goes through after all" do
+    paid = payment(lesson: lessons(:priya_done))
+    own = CardRefund.create!(card_payment: paid, amount_cents: 3000, status: "failed")
+    standing = dispute(card_payment: paid)
+    standing.update!(refunded_cents: 8000, stood_in_cents: 3000)
+    assert_equal [ 3000, 5000 ], [ standing.stands_in_cents, standing.newly_refunded_cents ]
+
+    own.update!(status: "done", airwallex_id: "rfd_1")
+    standing = CardDispute.find(standing.id)
+    assert_equal [ 0, 8000 ], [ standing.stands_in_cents, standing.newly_refunded_cents ]
+  end
 end

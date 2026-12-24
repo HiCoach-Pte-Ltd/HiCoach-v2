@@ -47,7 +47,25 @@ class _RateStepScreenState extends ConsumerState<RateStepScreen> {
   TextEditingController _box(CoachSport s) =>
       _boxes.putIfAbsent(s.id, TextEditingController.new);
 
-  Future<void> _save(List<CoachSport> unrated) async {
+  /// A package is priced from the rate, so what is typed here is saved before
+  /// the packages open: a new one was refused at its last button without it. A
+  /// box left empty is asked for only while no sport has a rate.
+  void _packages(List<CoachSport> unrated, {required bool anyRated}) {
+    final typed = [
+      for (final s in unrated)
+        if (_box(s).text.trim().isNotEmpty) s,
+    ];
+    if (typed.isEmpty && anyRated) {
+      context.push(Routes.settingsPackages);
+    } else {
+      _save(typed.isEmpty ? unrated : typed, thenPackages: true);
+    }
+  }
+
+  Future<void> _save(
+    List<CoachSport> unrated, {
+    bool thenPackages = false,
+  }) async {
     final rates = <CoachSport, int>{};
     _errors.clear();
     for (final s in unrated) {
@@ -75,7 +93,10 @@ class _RateStepScreenState extends ConsumerState<RateStepScreen> {
           await notifier.setFirstRate(entry.key.id, entry.value);
         }
       });
-      if (mounted) {
+      if (mounted && thenPackages) {
+        ref.invalidate(setupProvider);
+        context.push(Routes.settingsPackages);
+      } else if (mounted) {
         setupStepSaved(context, ref, 'Rate saved.');
       } else {
         messenger.showSnackBar(const SnackBar(content: Text('Rate saved.')));
@@ -113,7 +134,13 @@ class _RateStepScreenState extends ConsumerState<RateStepScreen> {
               child: Text(setupStepAction('sport')),
             )
           : unrated.isEmpty
-          ? null
+          ? openedFromSettings(context)
+                ? null
+                // Back from the packages, with the rate saved on the way.
+                : FilledButton(
+                    onPressed: () => leaveSetupStep(context),
+                    child: const Text('Continue'),
+                  )
           : FilledButton(
               onPressed: _sending ? null : () => _save(unrated),
               child: Text(setupSaveLabel(context)),
@@ -188,7 +215,10 @@ class _RateStepScreenState extends ConsumerState<RateStepScreen> {
                       icon: Symbols.confirmation_number_rounded,
                       title: 'Packages',
                       sub: 'Sell hours in one go, if you like',
-                      onTap: () => context.push(Routes.settingsPackages),
+                      onTap: _sending
+                          ? null
+                          : () =>
+                                _packages(unrated, anyRated: rated.isNotEmpty),
                     ),
                   ],
                 ),
