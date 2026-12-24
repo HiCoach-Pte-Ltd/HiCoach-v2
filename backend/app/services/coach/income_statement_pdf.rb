@@ -1,5 +1,5 @@
 module Coach
-  # The income statement as a one-page A4 PDF, written by hand: one table of text needs no library.
+  # The income statement as an A4 PDF, a page for each statement given, written by hand: one table of text needs no library.
   # It uses Helvetica, which every PDF reader has, so nothing is embedded; the words of a name in letters it
   # doesn't have (Chinese, Tamil) are left out rather than shown wrong, and the coach's page address says whose it is.
   class IncomeStatementPdf
@@ -24,20 +24,28 @@ module Coach
                "p" => [ 556, 611 ], "r" => [ 333, 389 ], "s" => [ 500, 556 ], "t" => [ 278, 333 ], "u" => [ 556, 611 ], "v" => [ 500, 556 ] }.freeze
     DIGIT = 556
 
-    def initialize(statement)
-      @statement = statement
-      @marks = []
+    def initialize(*statements)
+      @statements = statements
     end
 
     def render
-      draw
-      file([ "<< /Type /Catalog /Pages 2 0 R >>",
-             "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-             "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> >>",
-             stream(@marks.join("\n")), font("Helvetica"), font("Helvetica-Bold"), "<< /Title (Income statement #{@statement.year}) /Producer (HiCoach) >>" ])
+      # Objects 1 to 4 are the same for every page; then each page and what is on it. The last is the title.
+      pages = @statements.each_with_index.flat_map do |statement, i|
+        [ "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents #{6 + 2 * i} 0 R /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> >>",
+          stream(drawn(statement)) ]
+      end
+      kids = @statements.each_index.map { "#{5 + 2 * _1} 0 R" }.join(" ")
+      file([ "<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [#{kids}] /Count #{@statements.size} >>", font("Helvetica"), font("Helvetica-Bold"),
+             *pages, "<< /Title (Income statement #{@statements.map(&:year).minmax.uniq.join(' to ')}) /Producer (HiCoach) >>" ])
     end
 
     private
+
+    def drawn(statement)
+      @statement, @marks = statement, []
+      draw
+      @marks.join("\n")
+    end
 
     def draw
       text(LEFT, TOP, "Income statement #{@statement.year}", size: 20, bold: true)
@@ -58,7 +66,7 @@ module Coach
       line(y - 7, 1.5)
       y -= ROW
       row(y, "Total", [ @statement.paid, @statement.fee, @statement.received ].map { amount(_1) }, bold: true)
-      [ IncomeStatement::NOTE, @statement.old_app_note ].compact.each_with_index { |note, i| text(LEFT, y - 32 - i * 16, note, color: GREY) }
+      @statement.notes.each_with_index { |note, i| text(LEFT, y - 32 - i * 16, note, color: GREY) }
     end
 
     def row(y, label, values, bold: false)

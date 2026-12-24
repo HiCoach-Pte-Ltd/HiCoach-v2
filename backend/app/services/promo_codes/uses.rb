@@ -35,14 +35,16 @@ module PromoCodes
       raise Refused, "You've already used #{code.code}."
     end
 
-    # A lesson's status changed. Declined, or cancelled with no charge: its use is given back. Back on after
-    # that: counted again, unless the login has used the code somewhere else since (the code stays on the
+    # A lesson's status or its credit changed. Declined, cancelled with no charge, or paid for in full by credit that
+    # came after it was booked, so the code takes nothing off: its use is given back. Back on after that, or paid by
+    # card again: counted again, unless the login has used the code somewhere else since (the code stays on the
     # lesson all the same, rule 15).
     def self.settle(lesson, now: Time.current)
       use = PromoCodeUse.find_by(lesson_id: lesson.id) if lesson.promo_code_id
       return unless use
 
-      if lesson.status == "declined" || (lesson.status == "cancelled" && !Cancellation.find_by(lesson_id: lesson.id)&.charged?)
+      if lesson.status == "declined" || (lesson.status == "cancelled" && !Cancellation.find_by(lesson_id: lesson.id)&.charged?) ||
+          takes_nothing?(lesson, now)
         use.update!(given_back_at: now) unless use.given_back_at
       elsif use.given_back_at && Lesson::OPEN_STATUSES.include?(lesson.status)
         count_again(use)
@@ -100,6 +102,12 @@ module PromoCodes
       give_back(uses, now)
     end
 
+    # Credit pays for the whole lesson, and the code took nothing off a part the card paid before either
+    # (Payments::TakenEarly).
+    def self.takes_nothing?(lesson, now)
+      Lessons::Payment.new(lesson, now: now).then { _1.lesson_part_cents.zero? && _1.promo_off_in_all_cents.zero? }
+    end
+
     def self.waited_out(before)
       PromoCodeUse.counted.where(created_at: ..before, package_purchase_id: PackagePurchase.where(status: "failed").select(:id))
     end
@@ -111,6 +119,6 @@ module PromoCodes
     rescue ActiveRecord::RecordNotUnique
       nil
     end
-    private_class_method :waited_out, :give_back, :count_again
+    private_class_method :waited_out, :give_back, :count_again, :takes_nothing?
   end
 end

@@ -8,6 +8,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
+import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/page_band.dart';
 import '../../core/widgets/whole_text.dart';
 import 'coach_holidays.dart';
@@ -72,7 +73,14 @@ class HolidaysScreen extends ConsumerWidget {
                   ),
                 )
         else if (list.isEmpty)
-          const _NoHolidays()
+          HcEmptyStateCard(
+            title: 'No holidays set',
+            text:
+                "Set the days you're away. HiCoach cancels your lessons in "
+                'them and tells your students.',
+            actionLabel: 'Add a holiday',
+            onAction: () => context.push(Routes.holiday),
+          )
         else ...[
           for (final h in list) ...[
             _HolidayCard(holiday: h, highlighted: h.id == highlight),
@@ -282,61 +290,6 @@ class _When extends StatelessWidget {
                 color: onNow ? c.emerald800 : c.ink,
               ),
             ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// No holiday set yet: what one does, and Add a holiday.
-class _NoHolidays extends StatelessWidget {
-  const _NoHolidays();
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Container(
-      padding: const EdgeInsets.all(HiCoachShape.space20),
-      decoration: BoxDecoration(
-        color: c.paper,
-        border: Border.all(color: c.line),
-        borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: HiCoachShape.space12,
-        children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: c.emerald50,
-              border: Border.all(color: c.emerald100),
-              borderRadius: BorderRadius.circular(HiCoachShape.radiusSm),
-            ),
-            child: ExcludeSemantics(
-              child: Icon(
-                Symbols.beach_access_rounded,
-                size: 24,
-                color: c.emerald700,
-              ),
-            ),
-          ),
-          Text(
-            'No holidays set',
-            style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-          ),
-          Text(
-            "Set the days you're away. HiCoach cancels your lessons in them "
-            'and tells your students.',
-            style: HiCoachText.bodyText.copyWith(color: c.grey),
-          ),
-          FilledButton.icon(
-            key: const ValueKey('holiday-add'),
-            onPressed: () => context.push(Routes.holiday),
-            icon: const Icon(Symbols.add_rounded, size: 20),
-            label: const Text('Add a holiday'),
           ),
         ],
       ),

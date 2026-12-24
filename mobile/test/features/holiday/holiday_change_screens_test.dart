@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/core/widgets/empty_state_card.dart';
 import 'package:hi_coach/features/holiday/coach_holidays.dart';
 import 'package:hi_coach/features/holiday/holiday_change.dart';
 import 'package:hi_coach/features/holiday/holidays_screen.dart';
@@ -312,7 +313,10 @@ void main() {
     await t.ensureVisible(find.text('Your holidays'));
     await t.tap(find.text('Your holidays'));
     await t.pumpAndSettle();
-    expect(find.text('No holidays set'), findsOneWidget);
+    expect(
+      find.widgetWithText(HcEmptyStateCard, 'No holidays set'),
+      findsOneWidget,
+    );
     await t.tap(find.text('Add a holiday'));
     await t.pumpAndSettle();
     expect(find.text('Tap your first day away, then your last.'), findsOne);
@@ -662,6 +666,26 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byType(HolidaysScreen), findsOneWidget);
     expect(find.text('Holiday dates changed'), findsNothing);
+  });
+
+  testPhone("the browser's Back from new dates that are saved goes to "
+      'Schedule', (t) async {
+    final app = changeApp(previewReply: (_) => jsonReply(200, longerPreview()));
+    await openHoliday(t, app);
+    await t.tap(find.text('Change dates'));
+    await t.pumpAndSettle();
+    for (final day in ['Thu 24 Dec', 'Thu 31 Dec']) {
+      await t.tap(find.bySemanticsLabel(RegExp('^$day')));
+      await t.pumpAndSettle();
+    }
+    await t.tap(find.widgetWithText(FilledButton, 'Continue'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Save new dates'));
+    await t.pumpAndSettle();
+    app.container.read(routerProvider).pop();
+    await t.pumpAndSettle();
+    expect(find.text('Set a holiday'), findsOneWidget);
+    expect(app.requestsTo('PATCH', christmasPath), hasLength(1));
   });
 
   testPhone('a holiday that has started keeps its first day', (t) async {

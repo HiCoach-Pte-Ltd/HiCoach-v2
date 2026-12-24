@@ -22,9 +22,12 @@ import '../lesson/lesson_support.dart';
 
 /// Records what the app asked to copy, open or share.
 class FakeSharing implements Sharing {
-  FakeSharing({this.opens = true});
+  FakeSharing({this.opens = true, this.copies = true});
 
   final bool opens;
+
+  /// False: the browser refuses to copy.
+  final bool copies;
   final copied = <String>[];
   final opened = <Uri>[];
   final shared = <String>[];
@@ -33,7 +36,8 @@ class FakeSharing implements Sharing {
   final saved = <String, List<int>>{};
 
   @override
-  Future<void> copy(String text) async => copied.add(text);
+  Future<void> copy(String text) async =>
+      copies ? copied.add(text) : throw Exception('Clipboard.setData failed.');
 
   @override
   Future<bool> open(Uri uri) async {
@@ -605,6 +609,10 @@ void main() {
           findsOneWidget,
         );
         await typeIn(t, 'Place', 'Condo court');
+        expect(
+          find.text('Type the place, or leave it to the student.'),
+          findsNothing,
+        );
 
         // "Not now" books nothing.
         await tapText(t, 'Book as confirmed');
@@ -1322,6 +1330,21 @@ void main() {
   });
 
   group('waiting link on the lesson', () {
+    testPhone('a link that could not be copied is said', (t) async {
+      await pumpLesson(
+        t,
+        change: (j) => j['link'] = lessonWithLink()['link'],
+        overrides: [
+          sharingProvider.overrideWithValue(FakeSharing(copies: false)),
+        ],
+      );
+      await tapText(t, 'Share the link again');
+      await t.tap(find.text('Copy'));
+      await t.pumpAndSettle();
+      expect(find.text(copyRefused), findsOneWidget);
+      expect(find.text('Link copied'), findsNothing);
+    });
+
     testPhone('says who it waits for and shares again', (t) async {
       final sharing = FakeSharing(opens: false);
       await pumpLesson(
@@ -1477,6 +1500,47 @@ void main() {
       expect(find.text('Edit details'), findsOneWidget);
     });
 
+    testPhone('the price of one lesson goes down, never up', (t) async {
+      final lesson =
+          deepCopy(readExample('coach_lesson')) as Map<String, dynamic>;
+      const hint = 'For this lesson only. You can lower it.';
+      lesson['edit'] = {
+        'scopes': ['this_lesson', 'all_later'],
+        'price': {'hourly_rate_cents': 8000, 'hint': hint},
+      };
+      final app = await open(
+        t,
+        linksApp(
+          lesson: lesson,
+          reply: (o) => o.method == 'PATCH' ? jsonReply(200, lesson) : null,
+        ),
+        Routes.lesson(lessonId),
+      );
+      // Several lessons at once have no price to change.
+      await tapText(t, 'Edit details');
+      await tapText(t, 'This and all future lessons');
+      expect(find.text(r'S$ an hour'), findsNothing);
+      await tapText(t, 'Go back');
+
+      await tapText(t, 'Edit details');
+      await tapText(t, 'This lesson only');
+      expect(find.text(hint), findsOneWidget);
+      for (final wrong in ['90', '', 'sixty']) {
+        await typeIn(t, r'S$ an hour', wrong);
+        await tapText(t, 'Save');
+        expect(
+          find.text(r'Type a price up to S$80. It can only go down.'),
+          findsOneWidget,
+        );
+      }
+      await typeIn(t, r'S$ an hour', '60');
+      await tapText(t, 'Save');
+      expect(sentBody(app, 'PATCH', '/api/v1/coach/lessons/$lessonId'), {
+        'scope': 'this_lesson',
+        'hourly_rate_cents': 6000,
+      });
+    });
+
     testPhone('a link for a new student says "the student", not "New"', (
       t,
     ) async {
@@ -1562,6 +1626,12 @@ void main() {
         Routes.invite,
       );
       expect(find.text('hicoach.app/daniel-reyes'), findsOneWidget);
+      expect(
+        find.text(
+          'Students see your free times here and ask you for a lesson.',
+        ),
+        findsOneWidget,
+      );
       expect(find.text('Ready to invite'), findsOneWidget);
       expect(find.text('1 student'), findsOneWidget);
       expect(find.text('Marcus Tan'), findsOneWidget);
@@ -1569,6 +1639,24 @@ void main() {
       expect(find.text('Add from contacts'), findsNothing);
       await tapText(t, 'Copy');
       expect(sharing.copied, ['https://hicoach.app/daniel-reyes']);
+    });
+
+    testPhone('a browser that refuses to copy is said, and the step stays', (
+      t,
+    ) async {
+      final app = linksApp(
+        overrides: [
+          sharingProvider.overrideWithValue(FakeSharing(copies: false)),
+        ],
+      );
+      await open(t, app, Routes.invite);
+      await tapText(t, 'Copy');
+      expect(find.text(copyRefused), findsOneWidget);
+      expect(find.text('Address copied.'), findsNothing);
+      expect(
+        app.requestsTo('POST', '/api/v1/coach/setup/invite_done'),
+        isEmpty,
+      );
     });
 
     testPhone("a page students can't book on yet says what is missing, and "

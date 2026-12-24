@@ -46,6 +46,8 @@ class UnpaidCharge < ApplicationRecord
   validate :for_one_thing
   validates :paid_to, inclusion: { in: [ *PAID_TO, NOBODY, CREDIT ] }, allow_nil: true
 
+  # Credit for weather waits until the lesson is paid (Credits::AfterPayment).
+  after_save { Credits::AfterPayment.follow(lesson_id) if saved_change_to_id? || saved_change_to_paid_at? }
   after_update_commit { Payments::Unpaid.tell_coach_paid(self) }
 
   scope :owing, -> { where(paid_at: nil) }
@@ -71,7 +73,7 @@ class UnpaidCharge < ApplicationRecord
   def why
     case reason
     when PACKAGE_DISPUTED then "your bank took back the payment for #{package_purchase&.card_payment_id ? 'it' : 'the package'}"
-    when "needs_approval" then "your bank wanted to approve the payment"
+    when "needs_approval" then "your bank wanted you to approve the payment"
     when NO_CARD then "there was no card to charge"
     # Not charged while the account was switched off (SwitchedOff.cover). It doesn't say so: the payer
     # was told by staff, and the card wasn't refused.

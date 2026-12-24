@@ -17,6 +17,7 @@ import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/page_band.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/sign_out_button.dart';
+import '../../core/widgets/told.dart';
 import '../../core/widgets/whole_text.dart';
 import '../auth/change_password_screen.dart';
 import '../auth/whatsapp_number_screen.dart' show whatsappNumberLabel;
@@ -70,6 +71,13 @@ class SettingsScreen extends ConsumerWidget {
               title: 'Photo and showcase video',
               sub: 'What students see first',
               onTap: () => context.push(Routes.fromSettings(Routes.setupPhoto)),
+            ),
+            HcListRow(
+              key: const ValueKey('settings-name'),
+              icon: Symbols.badge_rounded,
+              title: 'Your name',
+              sub: name,
+              onTap: () => context.push(Routes.settingsName),
             ),
             HcListRow(
               key: const ValueKey('settings-number'),
@@ -212,6 +220,7 @@ class SettingsScreen extends ConsumerWidget {
         ),
         const SizedBox(height: HiCoachShape.space12),
         const SignOutButton(key: ValueKey('settings-sign-out'), icon: true),
+        const SignOutEverywhereButton(),
       ],
     );
   }
@@ -234,9 +243,11 @@ class _Rules extends ConsumerWidget {
         children: [
           const HcSectionLabel('Lesson rules'),
           if (state.hasError) ...[
-            Text(
-              "Couldn't load your settings.",
-              style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+            HcTold(
+              child: Text(
+                "Couldn't load your settings.",
+                style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+              ),
             ),
             Align(
               alignment: Alignment.centerLeft,

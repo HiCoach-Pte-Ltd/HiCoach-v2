@@ -71,7 +71,8 @@ module Payments
     def self.settle(charge, now:)
       lesson = charge.subject
       # A payment still waiting from an earlier try belongs to the card of that time.
-      lesson.card_payments.open.where.not(status: "held").find_each { ReleaseHold.new(_1, now: now).call }
+      lesson.card_payments.open.where.not(status: "held").find_each { ReleaseHold.new(_1, now: now, set_aside: true).call }
+      use_money_taken(charge, now: now)
       payment = Charge.for(lesson, now: now).call
       if payment&.status == "charged" || lesson.card_payments.exists?(status: "charged")
         charge.update!(paid_at: now)
@@ -80,6 +81,13 @@ module Payments
         charge.update!(reason: why_not(payment))
       end
       charge
+    end
+
+    # Money Airwallex took too early for a place that was given up and taken again (CardPayment#left_to_staff!) pays what its
+    # payer owes for that place, while it is still staff's to settle. Raises Unavailable when Airwallex can't be asked.
+    def self.use_money_taken(charge, now:)
+      charge.subject.card_payments.where(status: "released", payer_id: charge.payer_id).joins(:left_over_payment)
+            .merge(LeftOverPayment.open).find_each { Sync.new(_1, now: now).call }
     end
 
     # HiCoach pays the coach their usual earning now (its hold check failed, not the coach); the
@@ -103,7 +111,7 @@ module Payments
     end
 
     # Paid outside the app, to: "hicoach" (the coach earns as usual, unless HiCoach covered them
-    # already) or "coach" (cash to the coach: no earning). A hold or bank approval still open for
+    # already) or "coach" (cash to the coach: no earning). The payer is told (tell_paid). A hold or bank approval still open for
     # the lesson is let go first, so the card isn't charged as well. Raises Admin::Refused, or
     # Unavailable when Airwallex can't be reached to let it go.
     def self.mark_paid(charge, to:, by:, now:)
@@ -112,7 +120,8 @@ module Payments
       return mark_package_paid(charge, to: to, by: by, now: now) if charge.for_package?
 
       lesson = charge.subject
-      lesson.card_payments.open.find_each { ReleaseHold.new(_1, now: now).call }
+      lesson.card_payments.open.find_each { ReleaseHold.new(_1, now: now, set_aside: true).call }
+      use_money_taken(charge, now: now)
       paid = nil
       charge.with_lock do
         next if (paid = paid_already(charge, now))
@@ -124,11 +133,21 @@ module Payments
 
         charge.update!(paid_at: now, paid_to: to, marked_paid_by: by)
         Charge.earn(lesson, charge.amount_cents, now: now) if to == "hicoach" && !charge.covered?
+        tell_paid(charge)
       end
-      raise Admin::Refused, paid if paid
+      raise Admin::Refused, [ paid, (cash_back_line(charge) if to == "coach") ].compact.join(" ") if paid
 
       charge
     end
+
+    # The card has paid what staff were told was paid in cash, so the student may have paid twice. Nil when no card paid it.
+    def self.cash_back_line(charge)
+      return unless charge.subject.card_payments.exists?(status: "charged")
+
+      name = Copy.first_name(charge.payer.name)
+      "#{Copy.money(charge.amount_cents)} from #{name}'s card pays for it. If the coach has the cash too, ask them to give it back to #{name}."
+    end
+    private_class_method :cash_back_line
 
     # What a student owes for a disputed package's used credit, paid to HiCoach outside the app. No card
     # pays it and the coach earns nothing more: they kept their pay for that credit.
@@ -139,6 +158,7 @@ module Payments
         raise Admin::Refused, "That #{charge.noun} is paid already." if charge.paid?
 
         charge.update!(paid_at: now, paid_to: to, marked_paid_by: by)
+        tell_paid(charge)
       end
       charge
     end
@@ -225,5 +245,19 @@ module Payments
                             learner_name: charge.learner.name, payer_name: charge.payer.name, title: title, **more }.compact)
     end
     private_class_method :record_for_coach
+
+    # Staff marked it paid: the payer is told, as they couldn't book until then. What else they owe is read when the
+    # words are written (Push::Words::Money).
+    def self.tell_paid(charge)
+      return if Identity::Access.refused_now?(charge.payer)
+
+      data = { amount_cents: charge.amount_cents, paid_to: charge.paid_to, noun: charge.noun, coach_name: charge.coach_profile.user.name }
+      unless charge.for_package?
+        data.merge!(starts_at: charge.occasion.starts_at.in_time_zone.iso8601, learner_name: charge.learner.name,
+                    group_class_id: charge.group_class_place&.group_class_id)
+      end
+      Notify.record(user: charge.payer, kind: "owed_marked_paid", lesson: charge.lesson, data: data.compact)
+    end
+    private_class_method :tell_paid
   end
 end
