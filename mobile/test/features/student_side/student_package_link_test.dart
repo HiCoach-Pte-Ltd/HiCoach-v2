@@ -802,7 +802,9 @@ void main() {
           label: 'Promo code, Add',
           isButton: true,
           hasExpandedState: true,
+          isFocusable: true,
           hasTapAction: true,
+          hasFocusAction: true,
         ),
       );
       expect(t.getSize(rowKey).height, greaterThanOrEqualTo(48));
@@ -815,7 +817,9 @@ void main() {
           isButton: true,
           hasExpandedState: true,
           isExpanded: true,
+          isFocusable: true,
           hasTapAction: true,
+          hasFocusAction: true,
         ),
       );
       // The box is named, and why the code can't be used is read with it.

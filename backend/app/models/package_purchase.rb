@@ -73,6 +73,10 @@ class PackagePurchase < ApplicationRecord
 
   # What Airwallex took for it, also for a try that failed after its money was taken.
   def taken_cents = paid? ? charged_cents : due_cents
+
+  # Airwallex sends PayNow money back for this long after it was paid, and refuses a refund after that.
+  PAYNOW_BACK_FOR = 90.days
+  def too_late_for_paynow_back? = paynow? && paid_at.present? && paid_at <= PAYNOW_BACK_FOR.ago
   def paid? = status == "paid"
   def upfront? = payout == "upfront"
   def package? = card_payment_id.nil?

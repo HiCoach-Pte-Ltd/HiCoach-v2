@@ -1,14 +1,13 @@
 # Money Airwallex took from a student's card that paid for nothing, or not all of it.
 #
-# - The distance charge in money taken before a lesson (Payments::TakenEarly) when no trip was made and none is due. It
-#   isn't owed, so it goes back to the card (card_refund; Joshua, M126), unless the student's bank is already dealing with
-#   the payment: it could then go back twice.
+# - The distance charge in money taken before a lesson (Payments::TakenEarly) when no trip was made and none is due, or
+#   for an earlier place, when the place was changed since. It isn't owed, so it goes back to the card (card_refund;
+#   Joshua, M126), unless the student's bank is already dealing with the payment: it could then go back twice.
 #
 # The rest is for staff to settle by hand (the admin panel's Unpaid page): what is done with it isn't decided
 # (docs/decisions-to-check.md, M127).
 #
 # - What such money was more than the lesson, made shorter while the student was paying, costs.
-# - The distance charge in it for an earlier place, when the place was changed since.
 # - What such money and the card's rest of the lesson, made longer meanwhile, come to more than it costs.
 # - What was taken for a lesson that is owed for, more than is owed by then (Payments::Sync).
 # - A payment that was only to be held, for a place in a group class; or one for something paid meanwhile (Payments::Sync).
@@ -45,7 +44,7 @@ class LeftOverPayment < ApplicationRecord
     end
   end
 
-  def self.goes_back?(payment, why) = why == DISTANCE && Payments::Chargeback.disputes_of(payment).none? { _1.money_taken? || !_1.over? }
+  def self.goes_back?(payment, why) = DISTANCES.include?(why) && Payments::Chargeback.disputes_of(payment).none? { _1.money_taken? || !_1.over? }
 
   # Why cents of money taken before the lesson are left over. in_two: it was booked, came to cost more, and
   # the card pays the rest.

@@ -260,10 +260,15 @@ module Payments
       [ "#{taken_line(taken, whose: whose)} It pays for this lesson, and nothing more is taken.", over_line(taken, lesson, now: Time.current) ].compact.join(" ")
     end
 
-    # What such money is more than the lesson costs, while the lesson is ahead: staff are asked at its end (Charge).
+    # What such money is more than the lesson costs, while the lesson is ahead. At its end (Charge) the distance charge for
+    # an earlier place goes back to the card, and staff are asked about anything else.
     def self.over_line(payment, lesson, now:)
       left = payment.charged_cents - beside_credit(payment, lesson, now: now).card_cents
-      "HiCoach is asked to settle #{left_words(left, LeftOverPayment.why(payment, lesson, left))}." if left.positive?
+      return unless left.positive?
+
+      why = LeftOverPayment.why(payment, lesson, left)
+      back = why == LeftOverPayment::OTHER_PLACE && LeftOverPayment.goes_back?(payment, why)
+      "#{left_clause(left, why, to_card: back).upcase_first}#{" after the lesson" if back}."
     end
 
     # The same for money that is credit paying for part of the lesson (split): "S$80 was taken from your card. It is 1 h of

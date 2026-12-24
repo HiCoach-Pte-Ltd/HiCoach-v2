@@ -74,12 +74,22 @@ class LinkPlaceAfterPaymentTest < ActionDispatch::IntegrationTest
   def earned = daniel.coach_earnings.where(lesson: lesson).sum(:amount_cents)
   def left_over = LeftOverPayment.order(:created_at).pluck(:amount_cents, :why)
 
-  # The student's card paid the lesson's price and what is on staff's page, and nothing else. Of the price, sums are the
+  # The student's card paid the lesson's price and what goes back or is on staff's page, and nothing else. Of the price, sums are the
   # parts paid at once: each brings Daniel what such a payment does, and HiCoach its fee on it.
   def assert_every_cent(*sums, left: 0)
     assert_equal lesson.price_cents + lesson.surcharge_cents, sums.sum
     assert_equal [ sums.sum + left, coach_gets(*sums), left ], [ paid_by_card, earned, left_over.sum(&:first) ]
     assert_equal sums.sum { _1 - lesson.fee.coach_receives_cents(_1) }, paid_by_card - earned - left_over.sum(&:first)
+  end
+
+  # A distance charge for an earlier place goes back to the card, once, and isn't on staff's page.
+  def assert_goes_back(cents)
+    paid = LeftOverPayment.find_by!(why: LeftOverPayment::OTHER_PLACE).card_payment
+    assert_not_includes LeftOverPayment.open.pluck(:why), LeftOverPayment::OTHER_PLACE
+    # The stand-in bank gives back only what it knows it took.
+    @bank.captured << [ paid.intent_id, paid.charged_cents ]
+    2.times { CardRefundsJob.perform_now }
+    assert_equal [ [ paid.intent_id, cents ] ], @bank.refunds.values.map { _1.values_at(:intent_id, :amount_cents) }
   end
 
   # What the card is still asked for: nothing while the money pays for all of it.
@@ -108,6 +118,8 @@ class LinkPlaceAfterPaymentTest < ActionDispatch::IntegrationTest
 
           finish
           assert_every_cent 8000, charge
+          assert_equal [ "Coach's earning", "Coach's earning from credit", "Coach's earning in all" ],
+                       Admin::LessonMoney.new(lesson).lines.map(&:label).grep(/earning/).sort, "no package is behind this credit"
           assert_equal "1 credit used, 0 left, #{money} charged to your card", Student::LessonPage.new(lesson, sarah, now: now).payment_line
           raise ActiveRecord::Rollback
         end
@@ -115,21 +127,21 @@ class LinkPlaceAfterPaymentTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "money with a S$10 distance charge in it, then a place further away: the S$10 is staff's to settle, and Sarah reads so" do
+  test "money with a S$10 distance charge in it, then a place further away: the S$10 goes back to the card, and Sarah reads so" do
     make
     pick FAR
     paid_early
     pick FURTHER
-    assert_equal "S$90 was already taken from your card. S$80 of it pays for part of this lesson once you accept, and HiCoach is asked to settle " \
-                 "the S$10 distance charge in it. S$30 #{HELD}", spoken
+    assert_equal "S$90 was already taken from your card. S$80 of it pays for part of this lesson once you accept, and " \
+                 "the S$10 distance charge in it goes back to the card. S$30 #{HELD}", spoken
     assert_equal :confirmed, accept
     assert_equal [ [ 1000, LeftOverPayment::OTHER_PLACE ] ], left_over
     assert_includes Student::LessonPage.new(lesson, sarah, now: now).intro,
-                    "S$90 was taken from your card. S$80 of it is 1 h of credit with Daniel now, and pays for part of this lesson. HiCoach is asked to settle the S$10 distance charge in it."
+                    "S$90 was taken from your card. S$80 of it is 1 h of credit with Daniel now, and pays for part of this lesson. The S$10 distance charge in it goes back to the card."
     finish
     assert_every_cent 8000, 3000, left: 1000
-    assert_equal "1 credit used, 0 left, S$30 charged to your card, HiCoach is asked to settle S$10 taken before the lesson",
-                 Student::LessonPage.new(lesson, sarah, now: now).payment_line
+    assert_goes_back 1000
+    assert_equal "1 credit used, 0 left, S$30 charged to your card", Student::LessonPage.new(lesson, sarah, now: now).payment_line
   end
 
   # The place changes a second time while the bank asks about the S$30, and the lesson is over and owed for when that comes.
@@ -156,22 +168,40 @@ class LinkPlaceAfterPaymentTest < ActionDispatch::IntegrationTest
                  LeftOverPayment.order(:created_at).pluck(:card_payment_id, :amount_cents, :why)
     assert lesson.unpaid_charge.paid?
     assert_every_cent 8000, 1000, left: 3000
+    assert_goes_back 1000
+    assert_equal [ LeftOverPayment::OWED_LESS ], LeftOverPayment.open.pluck(:why)
   end
 
-  test "money with a S$10 distance charge in it, then a place near by: it pays for the lesson, and the S$10 is staff's" do
+  test "money with a S$10 distance charge in it, then a place near by: it pays for the lesson, and the S$10 goes back" do
     make
     pick FAR
     paid_early
     pick NEAR
-    assert_equal "S$90 was already taken from your card. It pays for this lesson once you accept. HiCoach is asked to settle the S$10 distance charge in it.", spoken
+    assert_equal "S$90 was already taken from your card. It pays for this lesson once you accept. The S$10 distance charge in it goes back to the card after the lesson.", spoken
     assert_nil page.paying_card
     assert_equal :confirmed, accept
     assert_includes Student::LessonPage.new(lesson, sarah, now: now).intro,
-                    "S$90 was already taken from your card. It pays for this lesson, and nothing more is taken. HiCoach is asked to settle the S$10 distance charge in it."
+                    "S$90 was already taken from your card. It pays for this lesson, and nothing more is taken. The S$10 distance charge in it goes back to the card after the lesson."
     finish
     assert_equal [ [ 1000, LeftOverPayment::OTHER_PLACE ] ], left_over
     assert_every_cent 8000, left: 1000
-    assert_equal "S$90 charged to your card, HiCoach is asked to settle S$10 taken before the lesson", Student::LessonPage.new(lesson, sarah, now: now).payment_line
+    assert_goes_back 1000
+    assert_equal "S$90 charged to your card, S$10 went back", Student::LessonPage.new(lesson, sarah, now: now).payment_line
+  end
+
+  test "her bank is asked about the money first: the S$10 for the earlier place could go back twice, so staff settle it" do
+    make
+    pick FAR
+    paid_early
+    pick NEAR
+    assert_equal :confirmed, accept
+    paid = CardPayment.find_by!(lesson: lesson)
+    @bank.dispute_becomes("dst_1", intent_id: paid.intent_id, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 9000)
+    Payments::Chargeback.new("dst_1", now: now).call
+    assert_includes Student::LessonPage.new(lesson, sarah, now: now).intro, "HiCoach is asked to settle the S$10 distance charge in it."
+    finish
+    2.times { CardRefundsJob.perform_now }
+    assert_equal [ [ LeftOverPayment::OTHER_PLACE ], 0 ], [ LeftOverPayment.open.pluck(:why), CardRefund.count ]
   end
 
   test "money beside Sarah's own credit: both pay their part, and the card the distance charge" do
@@ -188,8 +218,8 @@ class LinkPlaceAfterPaymentTest < ActionDispatch::IntegrationTest
   end
 
   # taken: the place whose money was taken beside Sarah's 30 min. then: the place she picks after it. more: what her card
-  # still pays. sums: the parts Daniel is paid for. left: what staff settle.
-  test "beside Sarah's own 30 min, then another place: a distance charge no longer due is staff's, never credit, and she pays no more than the lesson costs" do
+  # still pays. sums: the parts Daniel is paid for. left: what goes back to it.
+  test "beside Sarah's own 30 min, then another place: a distance charge no longer due goes back, never credit, and she pays no more than the lesson costs" do
     [ { taken: FURTHER, cents: 7000, then: FAR, more: 0, sums: [ 5000 ], left: 2000 },
       { taken: FURTHER, cents: 7000, then: NEAR, more: 0, sums: [ 4000 ], left: 3000 },
       { taken: FAR, cents: 5000, then: NEAR, more: 0, sums: [ 4000 ], left: 1000 },
@@ -206,14 +236,15 @@ class LinkPlaceAfterPaymentTest < ActionDispatch::IntegrationTest
         before = spoken
         assert_equal one[:more], more_to_pay, one
         assert_includes before, "This lesson uses 30 min of your credit with Daniel."
-        assert_equal one[:left].positive?, before.include?("HiCoach is asked to settle the #{Copy.money(one[:left])} distance charge in it"), before
+        assert_equal one[:left].positive?, before.include?("he #{Copy.money(one[:left])} distance charge in it goes back to the card"), before
         assert_equal :confirmed, accept
         booked = Student::LessonPage.new(lesson, sarah, now: now).intro
-        assert_equal one[:left].positive?, booked.include?("HiCoach is asked to settle the #{Copy.money(one[:left])} distance charge in it"), booked
+        assert_equal one[:left].positive?, booked.include?("he #{Copy.money(one[:left])} distance charge in it goes back to the card"), booked
 
         finish
         assert_equal [ one[:sums].sum + one[:left], coach_gets(*one[:sums]), 0 ], [ paid_by_card, earned, own_left ], one
         assert_equal [ [ one[:left], LeftOverPayment::OTHER_PLACE ] ].select { _1.first.positive? }, left_over, one
+        assert_equal [ one[:left], 0 ], [ CardRefund.sum(:amount_cents), LeftOverPayment.open.count ], one
         raise ActiveRecord::Rollback
       end
     end
