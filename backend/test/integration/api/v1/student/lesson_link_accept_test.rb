@@ -175,6 +175,18 @@ class StudentLessonLinkAcceptTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "another place picked in a second window at the same price is not booked unseen" do
+    @link = make_link(starts_at: "2026-12-17T08:00:00+08:00", place_chosen_by: "student", location_name: "")
+    kallang = Place.create!(google_place_id: "ChIJkallang", address: "52 Stadium Rd, Singapore")
+    lesson.update!(location_name: "Kallang Tennis Centre", place: kallang)
+    post path("accept"), params: { shown_place: "Bishan ActiveSG" }, headers: auth(:lisa)
+    assert_equal [ 409, "link_place_changed", "Nothing was done: somebody changed this, after you opened it. The place now: Kallang Tennis Centre." ],
+                 [ response.status, *error.values_at("code", "message") ]
+    assert_equal "waiting_for_student", lesson.reload.status
+    post path("accept"), params: { shown_place: accept_screen.dig("accept", "place", "picked", "name") }, headers: auth(:lisa)
+    assert_response :ok
+  end
+
   test "a figure that isn't the price is refused, and an app that sends none accepts as before" do
     give_card(users(:lisa))
     with_payments do
@@ -190,7 +202,7 @@ class StudentLessonLinkAcceptTest < ActionDispatch::IntegrationTest
   test "with no card, accepting is refused with the hicoach.app card page, and the screen says so" do
     with_payments do
       blocked = accept_screen.dig("accept", "blocked")
-      assert_equal [ "Lessons are paid by card. Nothing is taken when you add it.", "Add a card to accept",
+      assert_equal [ "Lessons are paid by card. Nothing is taken when you add your card.", "Add a card to accept",
                      "https://hicoach.app/account/card?return_to=/l/#{@link.display_code}" ],
                    blocked.values_at("line", "button", "web_url")
       post path("accept"), headers: auth(:lisa)

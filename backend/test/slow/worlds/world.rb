@@ -61,7 +61,7 @@ module World
 
   RATES = [ 8000, 10_000, 8700, 13_000, 9550, 6000, 7500, 11_000, 8000, 15_000 ].freeze
   def make_coach(i)
-    name = "Coach#{i} #{FIRST[i]}"
+    name = "Coach#{i} #{FIRST[i % 26]}"
     user = User.create!(email: "coach#{i}@example.sg", name: name, roles: %w[coach], password: "sim-password-1", password_confirmation: "sim-password-1")
     c = CoachProfile.create!(user: user, slug: "coach-#{i}", cancellation_window_hours: [ 24, 12, 48, 24, 6 ][i % 5], weather_step_minutes: [ 15, 20, 30, 60, 0 ][i % 5],
                              surcharge_when_no_trip: i.odd?)

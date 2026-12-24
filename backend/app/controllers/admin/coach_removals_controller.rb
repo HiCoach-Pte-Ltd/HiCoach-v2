@@ -2,9 +2,9 @@ module Admin
   # Removing a coach from the coach's page, with students' unused package credit paid back
   # (Admin::CoachRemovals), and sending a pay-back that didn't go through again.
   class CoachRemovalsController < BaseController
-    # POST /admin/coaches/:coach_id/removal {reason}
+    # POST /admin/coaches/:coach_id/removal {reason, cents}
     def create
-      paid = CoachRemovals.remove(coach, reason: text_param(:reason), by: current_staff, now: Time.current)
+      paid = CoachRemovals.remove(coach, reason: text_param(:reason), by: current_staff, now: Time.current, cents: params[:cents])
       students = paid.map(&:payer).uniq.size
       credit_left = CoachRemovals.plan(coach, now: Time.current).left_line
       late = paid.select(&:too_late?)

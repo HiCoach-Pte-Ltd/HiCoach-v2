@@ -23,7 +23,8 @@ module Payments
         raise ::Requests::Refused.new("not_waiting", Copy.refusal("lost_hold_answered")) unless record
 
         record.update!(status: @teach ? "teaching" : "called_off", answered_at: @now, answered_by: @by)
-        HoldFailed.new(@lesson, now: @now, by: @by).call unless @teach
+        # The payer may have approved a payment since, which HiCoach hasn't heard of.
+        HoldFailed.new(@lesson, now: @now, by: @by, unsure: CardPayment.still_checking?(@lesson.reload)).call unless @teach
         record
       end
     end

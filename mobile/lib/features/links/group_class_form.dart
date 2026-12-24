@@ -9,7 +9,6 @@ import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
-import '../../core/widgets/focus_ring.dart';
 import '../../core/api/api_error.dart';
 import '../../core/api/send_once.dart';
 import '../../core/format/sg_format.dart';
@@ -248,17 +247,16 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
 
   Future<void> _pickDate() async {
     final today = sgDay(ref.read(clockProvider)());
-    final picked = await showDatePicker(
-      context: context,
-      dayBuilder: hcCalendarDay,
-      initialDate: _date,
-      firstDate: today,
-      lastDate: today.add(const Duration(days: 365)),
-      builder: calendarThatFits,
+    final picked = await pickDay(
+      context,
+      now: ref.read(clockProvider)(),
+      initial: _date,
+      first: today,
+      last: today.add(const Duration(days: 365)),
     );
     if (picked != null) {
       _setTime(() {
-        _date = DateTime.utc(picked.year, picked.month, picked.day);
+        _date = picked;
         // An end date before the first class no longer makes sense.
         if (_endsOn != null && _endsOn!.isBefore(_date)) _endsOn = null;
       });
@@ -268,18 +266,15 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
   /// The last day the weekly class runs: from the first class, up to 2 years
   /// on. Starts 12 weeks after the first class.
   Future<void> _pickEndDate() async {
-    final picked = await showDatePicker(
-      context: context,
-      dayBuilder: hcCalendarDay,
-      initialDate: _endsOn ?? _date.add(const Duration(days: 7 * 12)),
-      firstDate: _date,
-      lastDate: _date.add(const Duration(days: 730)),
-      builder: calendarThatFits,
+    final picked = await pickDay(
+      context,
+      now: ref.read(clockProvider)(),
+      initial: _endsOn ?? _date.add(const Duration(days: 7 * 12)),
+      first: _date,
+      last: _date.add(const Duration(days: 730)),
     );
     if (picked != null) {
-      _setTime(
-        () => _endsOn = DateTime.utc(picked.year, picked.month, picked.day),
-      );
+      _setTime(() => _endsOn = picked);
     }
   }
 

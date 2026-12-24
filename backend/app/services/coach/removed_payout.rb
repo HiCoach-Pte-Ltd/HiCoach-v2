@@ -66,7 +66,7 @@ module Coach
 
     def dispute_open?
       Disagreement.undecided.joins(:lesson).exists?(lessons: { coach_profile_id: @coach.id }) ||
-        CardDispute.still_open.of_coach(@coach).any? { !_1.nothing_bought? }
+        CardDispute.still_open.of_coach(@coach).any? { !_1.nothing_bought? && !_1.card_payment&.paid_for_nothing? }
     end
   end
 end

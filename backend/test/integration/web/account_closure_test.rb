@@ -65,6 +65,8 @@ class WebAccountClosureTest < ActionDispatch::IntegrationTest
     assert_select ".web-rows-list li:first-child a[href='/home']" do
       assert_select ".web-cost-when", "You still have 3 h of credit with Daniel Reyes."
       assert_select ".web-cost", "Use it first, or write to hello@hicoach.app. Closing gives nothing up and pays nothing back."
+      # In large text on a small phone the address breaks after its "@", not in "app".
+      assert_includes css_select(".web-cost").first.inner_html, "hello@<wbr>hicoach.app"
     end
     assert_select ".web-rows-list a[href='/lessons'] .web-cost", "Lessons. End each weekly lesson first."
     assert_select "h2", "What closing does"

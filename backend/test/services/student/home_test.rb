@@ -68,6 +68,8 @@ module Student
       lesson = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-15 10:00"), ends_at: t("2026-12-15 11:00"))
       travel_to(now) { Credits::Settle.new(lesson, now: now).call }
       assert_equal [ "Your 1 h of credit is on lessons you've booked." ], lines.call
+      lesson.update!(status: "waiting_for_coach")
+      assert_equal [ "Your 1 h of credit is on lessons you've booked or asked for." ], lines.call
 
       give_credit(users(:sarah_koh), 30)
       assert_equal [ "30 min of credit until 1 Jan 2030" ], lines.call
