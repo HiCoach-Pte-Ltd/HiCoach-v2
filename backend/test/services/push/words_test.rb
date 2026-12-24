@@ -529,6 +529,10 @@ class Push::WordsTest < ActiveSupport::TestCase
                  said(words(marcus, "class_cancelled", data: about.merge(starts_at: [ "2026-12-16T08:00:00+08:00" ], every_week: false)))
     assert_equal "Beginners' clinic is cancelled from Wed 16 Dec on.",
                  words(marcus, "class_cancelled", data: about.merge(starts_at: [ "2026-12-16T08:00:00+08:00", "2026-12-23T08:00:00+08:00" ], every_week: true)).body
+    two = [ "2026-12-16T08:00:00+08:00", "2026-12-16T18:00:00+08:00" ]
+    on_days = ->(starts) { words(marcus, "class_cancelled", data: about.merge(starts_at: starts, every_week: false)).body }
+    assert_equal "Beginners' clinic is cancelled on Wed 16 Dec.", on_days.call(two), "two classes on one day: the day is said once"
+    assert_equal "Beginners' clinic is cancelled on Wed 16 Dec and Wed 23 Dec.", on_days.call(two + [ "2026-12-23T08:00:00+08:00" ])
     # A parent reads whose class it is.
     cancelled = about.merge(starts_at: [ "2026-12-16T08:00:00+08:00" ], every_week: false)
     assert_equal "Chloe's class, Beginners' clinic, is cancelled on Wed 16 Dec, 8:00 am.",
