@@ -10,10 +10,7 @@ module Payments
     def amount = @amount ||= @lesson.unpaid_charge&.amount_cents || GroupClasses::Price.place_cents(@lesson)
     def hold_now = ClassHold.new(@lesson, now: @now, amount_cents: amount).call
     # It goes back to the card, as the rest of a hold does (CardRefundsJob sends it).
-    def leave(payment, cents) = (payment.card_refunds.create!(amount_cents: cents) if cents.positive?)
-    # shortcut: money held for a class and all taken, with Airwallex's message lost, isn't recorded above the price here. Send
-    # the rest back with leave (M141), as money taken early.
-    def more_taken(_cents, _taken) = 0
+    def leave(payment, cents, held: false) = (payment.card_refunds.create!(amount_cents: cents) if cents.positive?)
     # A place has no cancellation of its own to be charged for.
     def dropped = nil
   end

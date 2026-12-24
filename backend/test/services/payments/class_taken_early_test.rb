@@ -352,4 +352,54 @@ class PaymentsClassTakenEarlyTest < ActiveSupport::TestCase
     assert_equal [ 8000, 3000 ], CardDispute.sole.values_at(:refunded_cents, :stood_in_cents)
     assert_equal "Sarah already got all of this payment back, so the S$30 isn't sent any more.", Payments::Chargeback.why_no_refund(payment.card_refunds.sole)
   end
+
+  # The card is held for S$80 as usual, and the class costs S$50.
+  def held_for_two
+    chloe_comes
+    ClassPaymentsJob.perform_now
+    assert_equal [ "held", 8000, nil, nil ], payment.values_at(:status, :amount_cents, :charged_cents, :taken_early_at)
+  end
+
+  # Airwallex takes all that it was to hold, and its message never comes.
+  def all_taken_unheard
+    held_for_two
+    @bank.intent_becomes(payment.intent_id, "SUCCEEDED")
+    @bank.captured << [ payment.intent_id, 8000 ]
+  end
+
+  test "S$80 was held, and Airwallex took all of it without HiCoach hearing: the coach gets S$47.20 and S$30 goes back, once" do
+    all_taken_unheard
+    finish
+    2.times { jobs }
+    assert_equal [ [ "class_charge", 4720 ] ], earnings
+    assert_equal [ "charged", 8000 ], payment.values_at(:status, :charged_cents)
+    assert_equal [ [ payment.intent_id, 3000 ] ], @bank.refunds.values.map { _1.values_at(:intent_id, :amount_cents) }
+    assert_equal "S$80, S$30 going back", Student::PaymentLine.new(GroupClassPlace.find(@place.id), sarah).short
+    assert_empty LeftOverPayment.all
+  end
+
+  test "S$80 was held, and only HiCoach's own try took S$50, its answer lost: nothing goes back" do
+    held_for_two
+    travel_to @class.ends_at + 1.minute
+    @bank.lose_answer = true
+    ClassPaymentsJob.perform_now
+    @bank.lose_answer = false
+    assert_equal [ "held", 5000 ], payment.values_at(:status, :charged_cents)
+    2.times { jobs }
+    assert_equal [ [ "class_charge", 4720 ] ], earnings
+    assert_equal [ "charged", 5000 ], payment.values_at(:status, :charged_cents)
+    assert_equal [ 0, 0 ], [ CardRefund.count, LeftOverPayment.count ]
+  end
+
+  test "her bank already has the S$80 that was taken without HiCoach hearing: the S$30 isn't sent on top, and the coach carries only the S$50" do
+    all_taken_unheard
+    @bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 8000)
+    Payments::Chargeback.new("dst_1", now: Time.current).call
+    finish
+    Payments::Chargeback.new("dst_1", now: Time.current).call
+    2.times { jobs }
+    assert_empty @bank.refunds
+    assert_equal [ [ "class_charge", 4720 ], [ "chargeback", -5000 ] ], earnings
+    assert_equal 3000, payment.card_refunds.sole.amount_cents
+  end
 end

@@ -85,7 +85,8 @@ module Admin
       return [ taken, *LessonMoney.new(@lesson).payer_lines ].compact if @lesson
 
       [ taken || LessonMoney::Line.new(label: "Charged to the card", value: Copy.money(@payment.charged_cents.to_i), at: @payment.taken_early_at || @payment.settled_at),
-        (LessonMoney::Line.new(label: "Late cancellation charge", value: Copy.money(@place.late_charge_cents)) if @place.late_charge_cents) ].compact
+        (LessonMoney::Line.new(label: "Late cancellation charge", value: Copy.money(@place.late_charge_cents)) if @place.late_charge_cents),
+        *ClassPlaceMoney.new(@place).at_airwallex ].compact
     end
 
     # What had gone back to the card already, or Airwallex is sending, for the bank: Airwallex's number is the receipt.
