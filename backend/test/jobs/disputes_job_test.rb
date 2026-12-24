@@ -91,6 +91,57 @@ class DisputesJobTest < ActiveSupport::TestCase
     assert_equal all, asked([]).sort
   end
 
+  # What staff are told while Airwallex refuses to say anything about any dispute, at each of these times.
+  def told_at(*times)
+    refusal = ->(_id) { raise Payments::Unavailable.new("Airwallex answered 404 (not_found)", code: "not_found", status: 404) }
+    capture_error_reports(DisputesJob::Refused) do
+      @bank.stub(:dispute, refusal) { times.each { |at| ask_at(at) } }
+    end
+  end
+
+  def ask_at(time)
+    travel_to time
+    DisputesJob.perform_now
+  end
+
+  def hourly(from, runs) = Array.new(runs) { from + _1.hours }
+
+  test "one Airwallex refuses to say anything about for a day is told to staff once, and nothing about it changes" do
+    from = t("2026-12-12 09:39")
+    assert_empty told_at(*hourly(from, 23))
+    report = told_at(*hourly(from + 23.hours, 48)).sole
+    assert_equal "Airwallex refuses to say how 1 dispute stands: Airwallex answered 404 (not_found)", report.error.message
+    assert_equal [ "dst_1" ], report.context[:disputes]
+    assert_includes report.context[:what_it_means], "Look the dispute up by its id in Airwallex's web app"
+    assert_equal [ "PRE_CHARGEBACK", 0 ], [ @dispute.reload.stage, off_the_wallet ]
+  end
+
+  test "an answer in between starts the day anew, and a later refusal is told again" do
+    from = t("2026-12-12 09:39")
+    told_at(*hourly(from, 20))
+    travel_to(from + 20.hours) { DisputesJob.perform_now }
+    assert_empty told_at(*hourly(from + 21.hours, 23))
+    assert_equal 1, told_at(from + 44.hours).size
+    travel_to(from + 45.hours) { DisputesJob.perform_now }
+    assert_equal 1, told_at(*hourly(from + 46.hours, 30)).size
+  end
+
+  test "several refused are told in one line, and one that is over the second night" do
+    at_the_bank("dst_1", "CHARGEBACK", "WON")
+    DisputesJob.perform_now
+    CardDispute.create!(airwallex_id: "dst_0", card_payment: @payment, stage: "RFI", status: "REQUIRES_RESPONSE", amount_cents: 100, opened_at: 1.day.ago)
+    assert_empty told_at(t("2026-12-13 04:39"))
+    report = told_at(t("2026-12-14 04:39"), t("2026-12-15 04:39")).sole
+    assert_equal %w[dst_0 dst_1], report.context[:disputes]
+    assert_match "2 disputes stand", report.error.message
+  end
+
+  test "while Airwallex can't be reached no dispute counts as refused" do
+    @bank.down = true
+    reports = capture_error_reports(DisputesJob::Refused) { hourly(t("2026-12-12 09:39"), 30).each { |at| ask_at(at) } }
+    assert_empty reports
+  end
+
   test "it runs every hour, on the live server and in development" do
     config = YAML.load_file(Rails.root.join("config/recurring.yml"))
     %w[production development].each do |env|
