@@ -1,4 +1,5 @@
 require "test_helper"
+require "support/paid_pages"
 
 # Lisa and Daniel disagree about whether he came to a group class, by a lesson's steps, times and words (Joshua,
 # 9 Dec 2026: "everything else should just follow the same rules as a normal lesson"). What HiCoach decides moves the
@@ -570,7 +571,10 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
       write("student", on: place, by: users(:marcus), time: t("2026-12-17 10:00"))
       time = t("2026-12-17 11:00")
       assert_equal [ "Give back 1 h (all of it): S$36 to Marcus's card", "Give back 30 min: S$18 to Marcus's card" ], choices(place, time: time).values_at("refunded-60", "refunded-30")
+      spent = -> { travel_to(time) { [ Admin::Students::Page.new(users(:marcus), now: time).spent_cents, PaidPages.moved_cents(users(:marcus)) ] } }
+      paid = spent.call
       decide("refunded-60", on: place, time: time)
+      assert_equal paid.map { _1 - 3600 }, spent.call, "the month's refund, once"
       assert_equal [ 3600 ], place.paid_month_share.class_month.card_refunds.pluck(:amount_cents)
       assert_equal 1, CardRefund.count
       assert_equal before - 3600, wallet_cents

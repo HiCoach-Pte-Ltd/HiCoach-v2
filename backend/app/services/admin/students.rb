@@ -194,8 +194,10 @@ module Admin
                                 "(package_purchases.payer_id = :id AND package_purchases.status = 'paid')", id: user.id)
                          .where("card_payments.status IS DISTINCT FROM 'returned'")
                          .sum(:amount_cents)
-        # Given back at Airwallex by hand, from the day staff decided the lesson's disagreement (Disagreements::Decide).
-        by_hand = Disagreement.where(decided_at: range, lesson_id: CardPayment.where(payer: user, status: "charged").select(:lesson_id)).sum(:by_hand_cents)
+        # Given back at Airwallex by hand, from the day staff decided the disagreement about the lesson or class (Disagreements::Decide).
+        paid = CardPayment.where(payer: user, status: "charged")
+        by_hand = Disagreement.where(lesson_id: paid.select(:lesson_id)).or(Disagreement.where(group_class_place_id: paid.select(:group_class_place_id)))
+                              .where(decided_at: range).sum(:by_hand_cents)
         charges + packages + months - taken - back - by_hand
       end
 
