@@ -7,10 +7,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/providers.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
+import 'package:hi_coach/core/widgets/empty_state_card.dart';
 import 'package:hi_coach/core/widgets/ink_band.dart';
 import 'package:hi_coach/features/chat/chat_models.dart';
 import 'package:material_ui/material_ui.dart'
-    show FilledButton, Focus, TextField, ValueKey;
+    show Focus, OutlinedButton, TextField, ValueKey;
 
 import 'package:hi_coach/core/auth/session_controller.dart';
 import 'package:hi_coach/core/widgets/typed_text.dart';
@@ -293,7 +294,12 @@ void main() {
     await t.tap(find.text('New message').last);
     await t.pumpAndSettle();
     expect(
-      find.textContaining('lesson, a lesson link or a package with you'),
+      find.descendant(
+        of: find.byType(HcEmptyStateCard),
+        matching: find.textContaining(
+          'lesson, a lesson link or a package with you',
+        ),
+      ),
       findsOneWidget,
     );
   });
@@ -1090,7 +1096,6 @@ void main() {
     await t.tap(find.byKey(const ValueKey('menu-block')));
     await t.pumpAndSettle();
     expect(find.text('Block Lisa?'), findsOneWidget);
-    // Paper on Danger: Ink on it is only 3.5:1.
     await expectLater(t, meetsGuideline(textContrastGuideline));
 
     // "Go back" blocks nobody.
@@ -1756,7 +1761,7 @@ void main() {
       await answeredAfter(
         t,
         app,
-        find.widgetWithText(FilledButton, 'Block Lisa'),
+        find.widgetWithText(OutlinedButton, 'Block Lisa'),
         () => home(t, app),
       );
       expect(find.text('test message for chat_blocked'), findsOneWidget);

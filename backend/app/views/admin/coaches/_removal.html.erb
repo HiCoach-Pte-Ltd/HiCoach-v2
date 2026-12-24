@@ -13,7 +13,7 @@
     <% owes = -Coach::Wallet.available_cents(coach, now) %>
     <p>Removed on <%= Copy.day_year(coach.removed_at.in_time_zone("Asia/Singapore").to_date) %>.
       <% if refunds.any? %><%= refunds.all? { _1.status == "done" } ? "Students got back" : "Students get back" %> what their unused package credit was worth, without HiCoach's fee, to the card or bank account they paid with.
-        <% if refunds.any?(&:failed?) %>Some of it didn't go through.<% elsif refunds.any? { _1.status != "done" } %>It is still being sent.<% end %><% end %></p>
+        <% if refunds.any? { _1.failed? && !_1.settled_by_hand? } %>Some of it didn't go through.<% elsif refunds.any?(&:under_way?) %>It is still being sent.<% elsif refunds.any?(&:failed?) %>What didn't go through was settled by hand.<% end %><% end %></p>
     <% if owes.positive? %>
       <p class="admin-note" id="removal-owes"><%= user.name %> owes HiCoach <%= Copy.money(owes) %>. It comes off any later earnings.</p>
     <% end %>
@@ -104,14 +104,15 @@
       <% will = [ ("#{Copy.money(plan.cents)} goes back to students." if plan.cents.positive?), plan.left_line,
                   (SwitchedOff::Booked.new(user, now: now).line unless Identity::Access.refused?(user)) ].compact.join(" ") %>
       <%= form_with url: admin_coach_removal_path(coach), method: :post, class: "admin-inline-form",
-                    data: { ask: "Remove #{user.name}? #{will} Money sent back can't be taken back." } do %>
+                    data: { ask: [ "Remove #{user.name}?", will.presence, ("Money sent back can't be taken back." if plan.cents.positive?) ].compact.join(" ") } do %>
+        <input type="hidden" name="cents" value="<%= plan.cents %>">
         <label class="admin-field">
           <span class="admin-label">Why remove this coach?</span>
           <input type="text" name="reason" required maxlength="<%= AccountSwitch::NOTE_MAX %>">
         </label>
-        <button type="submit" class="admin-button admin-button-secondary">Remove coach and pay students back</button>
+        <button type="submit" class="admin-button admin-button-secondary"><%= plan.cents.positive? ? "Remove coach and pay students back" : "Remove coach" %></button>
       <% end %>
-      <p class="admin-hint"><%= user.name %> isn't told: <%= tell_them(user) %>. Each student is told in the app and by email what goes back.</p>
+      <p class="admin-hint"><%= user.name %> isn't told: <%= tell_them(user) %>.<% if plan.cents.positive? %> Each student is told in the app and by email what goes back.<% end %></p>
     <% else %>
       <p class="admin-hint">Only staff named to approve payouts can remove a coach.<%= ask_an_approver %></p>
     <% end %>

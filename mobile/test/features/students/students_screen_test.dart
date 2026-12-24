@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/layout/wide_layout.dart';
+import 'package:hi_coach/core/widgets/empty_state_card.dart';
 import 'package:hi_coach/core/widgets/ink_band.dart';
 import 'package:hi_coach/core/widgets/page_list.dart';
 import 'package:hi_coach/core/widgets/side_menu.dart';
@@ -252,7 +253,10 @@ void main() {
       },
     );
     expect(
-      find.text('Your students show here once they book or accept a lesson.'),
+      find.widgetWithText(
+        HcEmptyStateCard,
+        'They show here once they book or accept a lesson.',
+      ),
       findsOneWidget,
     );
     expect(find.byType(TextField), findsNothing);

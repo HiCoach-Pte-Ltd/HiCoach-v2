@@ -20,6 +20,19 @@ List<String> _cut(WidgetTester t) => [
 ];
 
 void main() {
+  // The largest text an iPhone has, on the smallest one: "Messag / e" on its
+  // own button, "Verifi / ed Coach" (24 Dec 2026).
+  for (final (name, route) in studentScreens) {
+    testAt('student $name keeps every word whole', const Size(320, 9000), 3.1, (
+      t,
+    ) async {
+      await t.runAsync(loadAppFonts);
+      await openStudent(t, studentApp(), route);
+      expect(brokenWords(t), isEmpty);
+      expect(_cut(t), isEmpty);
+    });
+  }
+
   // Student app audit (21 and 23 Dec 2026): at 200% the lesson cards read
   // "11:00 / am", History "Cancell / ed", the booking calendar "Mo / n".
   for (final phone in phones) {

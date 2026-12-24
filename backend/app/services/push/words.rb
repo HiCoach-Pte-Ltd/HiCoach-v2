@@ -62,10 +62,11 @@ module Push
     BOTH_SIDES = %w[lesson_hold_lost lesson_hold_failed lesson_disagreed class_place_lost class_month_lost reschedule_accepted
                     reschedule_declined reschedule_lapsed no_show_accepted lesson_disagreement_answered
                     lesson_disagreement_files_added lesson_disagreement_decided lesson_changed_by_hicoach calendar_event_restored
-                    calendar_access_lost
+                    calendar_access_lost google_calendar_connected whatsapp_number_changed
                     student_holiday_set student_holiday_changed student_holiday_removed lesson_cancelled_account_off].freeze
     # Told to the coach and the family alike, and about no one lesson: the coach's own says to_coach.
-    SAYS_TO_COACH = %w[student_holiday_set student_holiday_changed student_holiday_removed calendar_access_lost].freeze
+    SAYS_TO_COACH = %w[student_holiday_set student_holiday_changed student_holiday_removed calendar_access_lost
+                       google_calendar_connected whatsapp_number_changed].freeze
 
     REQUESTS = "/schedule?show=requests".freeze
 
@@ -391,13 +392,20 @@ module Push
       end
     end
 
+    # What the coach reads about the money of a lesson or place lost for its payment: only what is known.
+    def money_of_lost(name)
+      return CardPayment::STILL_CHECKING if @data["checking"]
+
+      "Nothing was charged#{our_fault(name)}." unless @data["taken_settled"]
+    end
+
     def our_fault(name) = (", and nothing is wrong with #{name}'s card" if @data["out_of_reach"])
     def third_time = "It was the third time#{" a payment couldn't be held" if @data["out_of_reach"] || @data["not_approved"]}"
 
     def lesson_hold_failed
       why = @data["no_card"] && !@data["card_failed"] && !@data["not_approved"] ? "#{payer} has no card saved" : not_held(payer)
       line = "#{why}, so the lesson with #{@lesson.learner.name} on #{Copy.day_time(@lesson.starts_at)} " \
-             "is cancelled. Nothing was charged#{our_fault(payer)}."
+             "is cancelled. #{money_of_lost(payer)}"
       line += " #{third_time}, so the weekly lessons have stopped too." if @data["series_ended"]
       [ "Lesson cancelled", line, "/lessons/#{@lesson.id}" ]
     end
@@ -406,7 +414,8 @@ module Push
       name = Copy.first_name(@data.fetch("learner_name"))
       line = "#{not_held(payer = Copy.first_name(@data.fetch('payer_name')))}, so #{name}'s " \
              "place in #{@data.fetch('title')} on #{Copy.day_time(Time.zone.parse(@data.fetch('starts_at')))} is given up."
-      line += " Nothing was charged#{our_fault(payer)}." if @data["out_of_reach"]
+      money = money_of_lost(payer) if @data["out_of_reach"] || @data["checking"]
+      line += " #{money}" if money
       line += " #{third_time}, so #{name} is out of the weekly class." if @data["weekly_ended"]
       line += " #{name} keeps the other weeks." if @data["keeps_other_weeks"]
       [ "Class place given up", line, "/classes/#{@data.fetch('group_class_id')}" ]

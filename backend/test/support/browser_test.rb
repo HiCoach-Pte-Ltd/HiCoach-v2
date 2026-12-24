@@ -179,6 +179,11 @@ class BrowserTest < ActionDispatch::SystemTestCase
     session = ActionDispatch::Integration::Session.new(Rails.application)
     token = session.get("/#{coach_profiles(:daniel).slug}") && Nokogiri::HTML(session.response.body).at_css("meta[name=csrf-token]")["content"]
     session.post("/auth/password", params: { email: user.email, password: "correct-horse", authenticity_token: token })
+    take_over(session)
+  end
+
+  # Chrome goes on with what this test session is signed in to.
+  def take_over(session)
     visit("/robots.txt")
     session.cookies.to_hash.each { |name, value| page.driver.browser.manage.add_cookie(name: name, value: CGI.escape(value)) }
   end

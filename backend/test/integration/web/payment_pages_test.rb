@@ -85,6 +85,24 @@ class WebPaymentPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "pressed again before HiCoach heard that the bank approved: no new form, and the next page says S$80 is held" do
+    give_card(sarah)
+    lesson = sarahs_lesson
+    with_payments do |fake|
+      at_sample_time do
+        sign_in_sarah
+        intent = start(lesson)
+        fake.approve(intent)
+        post "#{pay_path(lesson)}/setup", as: :json
+        assert_response :ok
+        assert_equal({ "saved" => true }, response.parsed_body)
+        assert_equal [ [ [ intent, 8000 ] ], [] ], [ fake.held, fake.released ]
+        get "/home/lessons/#{lesson.id}"
+        assert_includes response.body, "Payment for Tue 15 Dec, 10:00 am approved. S$80 is held on your card, not taken."
+      end
+    end
+  end
+
   test "a hold waiting for the bank: Sarah is told once, approves it, and the lesson has its hold" do
     give_card(sarah)
     lesson = sarahs_lesson
@@ -182,6 +200,28 @@ class WebPaymentPagesTest < ActionDispatch::IntegrationTest
         assert_includes CGI.unescapeHTML(response.body), "Your lesson on Tue 15 Dec, 10:00 am isn't going ahead, so the S$80 your bank approved isn't taken. " \
                                                          "The hold on your card is let go within a few minutes."
         assert_not_includes response.body, "S$80 is held on your card"
+
+        CardHoldsJob.perform_now
+        assert_includes fake.released, intent_id
+        assert_empty fake.captured
+      end
+    end
+  end
+
+  test "moved more than 6 days ahead while the bank's form is open: the page says the money is let go and held again later" do
+    give_card(sarah)
+    lesson = sarahs_lesson
+    with_payments do |fake|
+      at_sample_time do
+        sign_in_sarah
+        intent_id = start(lesson)
+        lesson.reload.move_to!(t("2026-12-22 10:00"), t("2026-12-22 11:00"))
+        fake.approve(intent_id)
+        post pay_path(lesson), params: { intent_id: intent_id }, as: :json
+        assert_response :ok
+        get "/home/lessons/#{lesson.id}"
+        assert_includes CGI.unescapeHTML(response.body), "Your lesson moved to Tue 22 Dec, 10:00 am, so the S$80 your bank approved isn't taken now. " \
+                                                         "The hold on your card is let go within a few minutes, and the payment is held again on Wed 16 Dec."
 
         CardHoldsJob.perform_now
         assert_includes fake.released, intent_id

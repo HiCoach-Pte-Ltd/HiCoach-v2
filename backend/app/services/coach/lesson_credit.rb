@@ -153,9 +153,11 @@ module Coach
         next 0 if unpaid.zero?
 
         still_to_pay = unpaid_before(lesson, use)
-        next purchase.hour_cents * unpaid / 60 if purchase.earned_minutes + still_to_pay.sum + unpaid < purchase.minutes
+        # Credit taken for a dispute, or paid back as a coach is removed, brings nothing more.
+        done = purchase.earned_minutes + use.credit_batch.paid_back_minutes
+        next purchase.hour_cents * unpaid / 60 if done + still_to_pay.sum + unpaid < purchase.minutes
 
-        [ purchase.coach_cents - purchase.paid_out_cents - still_to_pay.sum { purchase.hour_cents * _1 / 60 }, 0 ].max
+        [ purchase.coach_cents - purchase.paid_out_cents - purchase.paid_back_cents - still_to_pay.sum { purchase.hour_cents * _1 / 60 }, 0 ].max
       end
     end
 
@@ -207,11 +209,15 @@ module Coach
     # isn't told that it does: the offer is only left out.
     def renews?(lesson)
       @renews ||= {}
-      whose = { payer_id: lesson.payer_id, coach_profile_id: lesson.coach_profile_id, sport_id: lesson.sport_id }
-      @renews.fetch(whose) do
-        packages = CreditBatch.where(whose).where.not(package_purchase_id: nil).includes(:package_purchase)
-        @renews[whose] = !::Packages::Renew.next_cents(packages, now: @now).nil?
-      end
+      whose = [ lesson.payer_id, lesson.coach_profile_id, lesson.sport_id ]
+      @renews.fetch(whose) { @renews[whose] = !::Packages::Renew.next_cents(packages.fetch(whose, []), now: @now).nil? }
+    end
+
+    # Every package the lessons' payers bought from their coach, by payer, coach and sport.
+    def packages
+      @packages ||= CreditBatch.where(payer_id: @lessons.map(&:payer_id).uniq, coach_profile_id: @lessons.map(&:coach_profile_id).uniq)
+                               .where.not(package_purchase_id: nil).includes(package_purchase: [ :package, :payer, :card_disputes ])
+                               .group_by { [ _1.payer_id, _1.coach_profile_id, _1.sport_id ] }
     end
 
     def payer_first_name(lesson)

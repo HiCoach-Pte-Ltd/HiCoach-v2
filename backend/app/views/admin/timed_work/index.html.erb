@@ -8,7 +8,7 @@
 <% if (failing = @work.failing).empty? %>
   <p class="admin-empty">Nothing has been failing that long.</p>
 <% else %>
-  <p class="admin-hint">Trying again hasn't helped so far. Tell the person who looks after HiCoach's server today, with the name and the times.</p>
+  <p class="admin-hint">Trying again hasn't helped so far. Send Joshua the name and the times today.</p>
   <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Failing for hours">
   <table class="admin-table">
     <thead><tr><th>What</th><th>Work</th><th>Failing since</th><th>Last failed</th><th>Why</th></tr></thead>
@@ -17,8 +17,8 @@
         <tr>
           <td><%= timed_work_record(row.record) %></td>
           <td><%= row.work %></td>
-          <td class="admin-when"><%= sg_time(row.since) %></td>
-          <td class="admin-when"><%= sg_time(row.last_at) %></td>
+          <td class="admin-when"><%= timed_work_time(row.since) %></td>
+          <td class="admin-when"><%= timed_work_time(row.last_at) %></td>
           <td><%= row.why %></td>
         </tr>
       <% end %>
@@ -36,9 +36,9 @@
     <% @work.runs.each do |run| %>
       <tr>
         <td><%= run.work %></td>
-        <td class="admin-when"><%= sg_time(run.last_at) || "Not yet" %></td>
+        <td class="admin-when"><%= timed_work_time(run.last_at) || "Not yet" %></td>
         <td><%= run.failed_last? ? run.failed.upcase_first : ("Nothing failed" if run.last_at) %></td>
-        <td><%= "#{run.failed.upcase_first}, #{sg_time(run.failed_at)}" if run.failed && !run.failed_last? %></td>
+        <td><%= run.failed_last? ? "The last run" : ("#{run.failed.upcase_first}, #{timed_work_time(run.failed_at)}" if run.failed) %></td>
       </tr>
     <% end %>
   </tbody>

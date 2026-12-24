@@ -36,6 +36,7 @@ module Credits
       PackageLink.where(coach_profile_id: mei.id).delete_all
       Package.where(coach_profile_id: mei.id).delete_all
       PaymentCard.where(user_id: @user.id).delete_all
+      JobRun.delete_all # the job's own record of its run
       @learner.delete
       @user.delete
     end
