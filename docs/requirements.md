@@ -3928,9 +3928,9 @@ Cards that don't transfer (Decided): a recurring student whose card didn't trans
   - The words for several lessons (Recommended: Claude's choice, 23 Dec 2026): "Add your card for 3 lessons", then "Your card didn't move over from the old HiCoach app. These lessons need one:" and a line for each, soonest first: "Your lesson with Daniel on Tue 15 Dec, 10:00 am is cancelled if there is no card by Mon 14 Dec, 10:00 am.", or for one that goes ahead "Your lesson with Daniel on Sun 13 Dec, 7:00 am goes ahead, and S$80 is taken when it ends." An email sent after that time says "is cancelled unless you add a card now." instead, and one about a single lesson "Add your card now, or the lesson is cancelled." (Recommended: Claude's choice, 24 Dec 2026).
   - The coach's flag is on the lesson card in Home, Schedule, the lesson lists and the student's page, and on the lesson's own screen. In the coach app (built 21 Dec 2026) the card has a line with a crossed-out card: "Card missing. Remind Lisa Moh to add one." (the payer, or the student who pays for themselves). The lesson's screen has a "Card missing" row under the price: "Remind Lisa Moh to add a card. Without one the lesson is cancelled.", then "Their card didn't move over from the old HiCoach app."
 
-### Closed for a short while (waits for Joshua, Q29)
+### Closed for a short while (Decided, Joshua, 24 Dec 2026)
 
-For the night of the move and for a serious fault. Every line is Recommended: Claude's choice, 23 Dec 2026, until Joshua answers.
+For the night of the move and for a serious fault. Joshua said yes to the switch (Q29, 24 Dec 2026). How it works below is Recommended: Claude's choice, 23 Dec 2026.
 
 - One switch in the admin panel, "Close HiCoach". Off by default. Only staff who approve payouts can press it, with a reason. Each time is kept: who, why, from when until when. The other staff can read the page.
 - While it is on, nothing new starts, in the app or on hicoach.app: no booking, class place or waiting list, package, saved card, coach's lesson or package link, or new account. A package doesn't renew and a waiting list gives no place and tells nobody of one, also when somebody in line changes how they wait; both are taken up within the hour after it opens.
