@@ -90,7 +90,7 @@
     <% else %>
       <%= form_with url: @page.book_path, method: :post, class: "web-sheet web-book-form", html: { hidden: !form_shown },
                     data: { book_form: true, keep: current_user.id, max: @page.max_times, money: @page.money_path, money_general: @page.money_line,
-                            sending: @page.asking_sending } do %>
+                            sending: @page.asking_sending, enter_stays: true } do %>
         <% if @custom %>
           <%= render "custom_picked", custom: @custom %>
         <% else %>
@@ -365,6 +365,7 @@
       <%= render "web/shared/ticked_script" %>
     <% end %>
     <%= render "web/shared/keep_script" %>
+    <%= render "web/shared/enter_script" %>
     </div>
   <% end %>
 
