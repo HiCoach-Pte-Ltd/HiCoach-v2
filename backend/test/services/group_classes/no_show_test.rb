@@ -285,9 +285,8 @@ class GroupClasses::NoShowTest < ActiveSupport::TestCase
       payment = money_taken(fake, place(:priya))
       run_job(at("09:00"))
       travel_to(at("09:05")) do
-        assert_equal [ "Daniel didn't show up, so nothing is charged for your place. HiCoach is still checking the payment." ], said.call
-        assert_left_to_staff(payment)
-        assert_equal [ "Daniel didn't show up, so nothing is charged for your place." ], said.call
+        assert_equal [ "Daniel didn't show up, so nothing is charged for your place. The S$#{payment.amount_cents / 100} already taken from your card goes back to it." ], said.call
+        assert_goes_back(payment)
       end
     end
   end

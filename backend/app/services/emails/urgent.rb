@@ -311,7 +311,10 @@ module Emails
                   button: button, url: WebAddress.url("account/card"))
     end
 
+    # Why there is no card to hold.
     def no_card
+      return "Your saved card can't be used any more" if @data["card_ended"]
+
       @data["lessons"].to_a.any? { _1["longer"] } ? "You have no card saved" : "Your card didn't move over from the old HiCoach app"
     end
 

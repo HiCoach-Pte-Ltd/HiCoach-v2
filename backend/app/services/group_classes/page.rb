@@ -232,15 +232,31 @@ module GroupClasses
                                    .includes(:learner, *Student::PaymentLine::PLACE_RECORDS, group_class: { coach_profile: :user }).sort_by { _1.learner.name }
     end
 
-    # The coach didn't show up, so nothing is to be paid for it, unless money was taken all the same.
+    # The coach didn't show up, so nothing is to be paid for it. Money that was taken all the same goes back to the card,
+    # unless the bank is dealing with it.
     def missed_late_line(place)
-      [ NoShowWords.about(place).student_line(@user), (CardPayment::STILL_CHECKING if CardPayment.still_checking?(place)) ].compact.join(" ")
+      money = Payments::PlaceMoneyBack.line([ place ], @user) || (CardPayment::STILL_CHECKING if CardPayment.still_checking?(place))
+      [ NoShowWords.about(place).student_line(@user), money ].compact.join(" ")
     end
     private :late_places, :missed_late_line
 
-    # What weather stopping the class partway means for this account's places, or nil. Not when the coach didn't show
-    # up: nothing is paid for it.
-    def weather_line = (WeatherStop.student_line(@group_class, my_places, @user) if my_places.any? && !@group_class.missed_by_coach?)
+    # What weather stopping the class partway means for this account's places, or nil. Not when the coach didn't
+    # show up: nothing is paid for it. Before that: a student's report of it waiting for the coach, or the
+    # coach's no to this family's.
+    def weather_line
+      return if my_places.empty? || @group_class.missed_by_coach?
+
+      WeatherStop.student_line(@group_class, my_places, @user) || waiting_weather_line || declined_weather_line(my_places)
+    end
+
+    # The button that reports the weather, for the whole class: one, however many of this account are in it. A family
+    # reports it once.
+    def weather_button
+      return if my_places.any?(&:student_weather_report)
+
+      place = my_places.find { Weather::StudentReport.open?(_1, now: @now) } or return
+      PlaceButton.new(learner_id: place.learner_id, path: "/home/classes/#{place.id}/weather", label: Student::LessonPage::WEATHER_LABEL)
+    end
 
     # How each report that the coach didn't show up stands, one for each of this account's places, and what another
     # student's accepted report means for them.
@@ -682,6 +698,18 @@ module GroupClasses
     end
 
     private
+
+    def waiting_weather_line
+      report = @group_class.waiting_weather_report
+      StudentWeatherWords.new(report, now: @now).waiting_line(@user) if report
+    end
+
+    # Once weather can be reported again, by this family or another, their own no is all there is to say.
+    def declined_weather_line(places)
+      report = places.filter_map(&:student_weather_report).find { _1.status == "declined" } or return
+      line = StudentWeatherWords.new(report, now: @now).declined_line
+      @now < @group_class.starts_at ? line : "#{line} #{NoShowWords.wrong_line}"
+    end
 
     def own?(record) = record.learner.user_id == @user&.id
 

@@ -191,13 +191,16 @@
       page has none of them). Each Cancel opens a pop-up that asks first (HTML popover, no script). %>
   <% leavers = state == :joined ? @page.my_learners : [] %>
   <% chat_path, coach_page_path = @page.chat_path, @page.coach_page_path unless @page.own_class? %>
-  <% if chat_path || coach_page_path || leavers.any? || @page.no_show_buttons.any? %>
+  <% if chat_path || coach_page_path || leavers.any? || @page.weather_button || @page.no_show_buttons.any? %>
     <div class="web-actions" role="group" aria-label="About this class">
       <% if chat_path %>
         <a class="web-action" href="<%= chat_path %>"><%= @page.message_label %><%= icon(:messages) %></a>
       <% end %>
       <% if coach_page_path %>
         <a class="web-action" href="<%= coach_page_path %>"><%= @page.coach_page_label %><%= icon(:person) %></a>
+      <% end %>
+      <% if (button = @page.weather_button) %>
+        <a class="web-action" href="<%= button.path %>"><%= button.label %><%= icon(:cloud) %></a>
       <% end %>
       <% @page.no_show_buttons.each do |button| %>
         <a class="web-action" href="<%= button.path %>"><%= button.label %><%= icon(:person_off) %></a>
