@@ -207,3 +207,6 @@ Git joins these without a word, and the result is wrong.
 | #1754's `place_at_the_bank` with the money going back by itself | main's helper and first test; the second test keeps the drafts' title (the money goes back once Sarah leaves) |
 | #1757 | `cents`, `whose` and `free?` stand once |
 | #1753 (landed) with the drafts' dialogs | `HcDialogTitle` is called `HcDialogWords` now, also for the text under it: a draft that adds a dialog must use the new name |
+| #1135 (landed) with the drafts | as above; `covered_cents` also counts what is still "starting" (main's S$80 and S$10 case). **git doubles `refund_again` in left_over_payments_controller.rb without a clash** |
+| #1237 (landed) with the drafts | main's `take_again` and `read_minutes_again` with the drafts' `CreditGivenBack.follow`. **git puts `kept_from_id` twice in schema.rb without a clash** (the schema then doesn't load) |
+| #1139 (landed) with P49 | main's words, and the P49 line stays under them |

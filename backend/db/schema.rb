@@ -514,7 +514,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_095000) do
     t.integer "paid_back_minutes", default: 0, null: false
     t.uuid "kept_from_id"
     t.date "ends_soon_told_for"
-    t.uuid "kept_from_id"
     t.index ["coach_profile_id"], name: "index_credit_batches_on_coach_profile_id"
     t.index ["kept_from_id"], name: "index_credit_batches_on_kept_from_id"
     t.index ["lesson_id", "kept_from_id"], name: "index_credit_batches_on_lesson_id_and_kept_from_id", unique: true, where: "(kept_from_id IS NOT NULL)"
