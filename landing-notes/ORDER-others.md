@@ -2,8 +2,8 @@
 
 | Pull request | Question | Needs | Conflicts, and how each is settled |
 |---|---|---|---|
-| #1534 | M221 | nothing; before or after #1320, both ways. Head 9be3a3984, main of 24 Dec inside | `payments/chargeback.rb`: keep its `told` for a package, and the other branch for a lesson. With #1320 one more place clashes, in `why_no_refund`: keep #1320's lines, with `gave` in the place of both `taken.sum(&:amount_cents)` in them. The whole file: `swarm/s6/joined/chargeback_1320_1534.rb` |
-| #1555 | M178 | **#1320 first** (its commits are inside); migration `20261224041500` | `payments/chargeback.rb`, `settle`: take its `due(...)`, not #1320's `[ taken, newly_refunded ].max`. With #1257, #1258 and #1135: as #1320's row says, and nothing more |
+| #1534 | M221 | nothing; before or after #1320, both ways. Head e7716cf06, main of 24 Dec (d819ef97a) inside | `payments/chargeback.rb`: keep its `told` for a package, and the other branch for a lesson. With #1320 (e8a534291) `why_no_refund` clashes. The whole file, redone and tested at these heads (189 tests): `swarm/s6/joined/chargeback_1320_1534.rb`. `whole` there is what the card paid for a purchase (`paid_cents`), and `gave` stands in the place of both `taken.sum(&:amount_cents)`. `docs/staff-handbook.md` clashes too, between #1320 and main: keep both paragraphs |
+| #1555 | M178 | **#1320 first** (its commits are inside, as e8a534291). Head 92b835fef; migration `20261224041500` | `payments/chargeback.rb`, `settle`: take its `due(...)`, not #1320's `[ taken, newly_refunded ].max`. With #1257, #1258 and #1135: as #1320's row says, and nothing more |
 | #1566 | M212 | nothing; migration `20261224042500` | With #1129, `coach/withdraw.rb` and `disputes_controller.rb`: main's own lines, not this draft's |
 
 **Before using the files in `swarm/s6/joined/`** (lane 6, 24 Dec, after #1627 changed `payments/chargeback.rb` on main): they hold main's new lines (`for_nothing_note`) now. Only `chargeback_1320_1534.rb` was tested with them. The other four were tested before those lines came, and only read by Ruby since: run the tests named below again after the join. The two `held_money_join` diffs were made before #1627 too. For #1320 with #1573, #1561, #1258 and #1613 the branch claude/try-five-money-drafts is newer and tested: go by that. **#1546 needs main once more:** at 89f651b9c it clashes with main in `disputes_controller.rb`, `unpaid_lessons_controller.rb`, `emails/urgent_class.rb`, `unpaid_lessons/index.html.erb` and `chargeback.rb`. In `note`, `for_nothing_note` comes first and `held_note` after it.
@@ -30,7 +30,7 @@
 
 **#1320 with main:** pushed as e8a534291: c1aa76d06, which a66 read safe, with main of 24 Dec and one condition for money that paid for nothing (#1627). **#1555** stands on c1aa76d06 as c18e2a9a6 and joins e8a534291 without a clash; a66 reads it again. Its one migration now has two columns.
 
-**#1534 with main:** done in 9be3a3984. **#1566 with main:** `docs/api/README.md` only, main's `package_paid_back` line and #1566's `payout_paid` line.
+**#1534 with main:** done in e7716cf06. **#1566 with main:** `docs/api/README.md` only, main's `package_paid_back` line and #1566's `payout_paid` line.
 
 ## Lane 27, 22:40 UTC: #1471 (told once that the bank wants an approval) and #1502
 #1502 (told again when the lesson moves or gets dearer) doesn't wait for Joshua and goes first. #1471 goes second. Tried on 23 Dec: they join without a conflict in `card_holds_job.rb` and the tests of both pass. Nothing to do by hand: `tell_new_terms` copies the last notice's data, so it keeps #1471's `payment_id`.
@@ -93,7 +93,7 @@ After #1180 is in: take main into #1606 (session 16; Unpaid page after the bank 
 | Pull request | Question | Needs | Joins |
 |---|---|---|---|
 | #1568 d1edc4570aefc8e53ef9d75ddbd92ef5a98a5b2f | Q66, email when the bank account is replaced | nothing | none with main |
-| #1585 0df89f128b704052fc48e851256f54c654384c58 | Q67, email when no notice reached a phone | nothing | none with main. With #1065 (Q21), #1067 (Q22), #1139 (Q27): `emails/cancelled.rb`, `emails/show.html.erb`, spec: keep all of them. Those three clash with main already |
+| #1585 0df89f128b704052fc48e851256f54c654384c58 | Q67, email when no notice reached a phone | nothing | none with main. With #1065 (Q21), #1067 (Q22), #1139 (Q27, also `emails.rb`): `emails/cancelled.rb`, `emails/show.html.erb`, spec: keep all of them. Those three clash with main already |
 | #1623 1920caef53bda0b526914a4f927d2bf9f6451093 | Q68, money news in the app, one commit for each piece | nothing | none with main. #1320 and #1555 `payments/chargeback.rb`: keep their `over:` and `refunded:`, add `withdrawals: smaller.presence`, with `.compact`. #1573 same file: keep `smaller = self.class.recover(coach, @now) if taken`, then its `return unless tell`. #1534 `packages/chargeback.rb`: its `taking.include?(dispute)` with `move_wallet(dispute, purchase, now, smaller)` |
 - #1624 (Q74) and #1270 (P37) change the same method of Identity::Access: the second one uses the first one's.
 - Session 12 (00:58 UTC), all green, none clashes with main, none touches decisions-to-check.md: #1539 (M216), #1583 (Q14), #1575 (Q65), #1613 (M231/M232) go in in that order without a conflict. #1554 (Q54), #1596 (P49), #1613: only schema.rb's version line. #1554 with #1596: an account joined into another must not "start again" by the old Google sign-in; session 12 keeps a tested diff for whichever goes second. All six joined: 7,329 tests, 1 explained failure. Session 12 lands them itself once told.
@@ -147,3 +147,8 @@ No sum is wrong. Whoever goes in SECOND of the two carries the changed test. Eac
 | `services/credits/gone_line_test.rb`, "the bank couldn't be reached, or the coach didn't come: the page says it too" (#1236) | #1236 and #1237 (M158) | In place of "Your 1 h of credit for the lesson doesn't come back: it expired on 8 Dec.", for both: "Your 1 h of credit for the lesson comes back, to book with until 9 Jan 2027." |
 | `jobs/slow_helpers_test.rb`, `NO_LIMIT` | #1109 and #1115 (M145) | #1109 names `DisputesJob`. #1115 now names `WeatherCreditJob` too (22fca8cf2; it was red with main before). Whoever goes in second keeps both names |
 Branch now 1f1da9348 (main a634727ec, #1613 at 1f25b7d77, right). Two lines more for step 4 (#1613): in `choices` of give_back.rb `minutes == all_minutes` in place of `minutes == length`; in admin/lessons/_give_back.html.erb (from #1258) `label.upcase_first`. If #1258 goes in after #1613, both lines go to #1258's step.
+
+## Heads of lane 3 (24 Dec 2026, 02:55 UTC)
+- #1134 (M141): 90cd5353d687ee23360ae97ed9cdda9b701281fa. **Stands on #1099** (holds it at 5d8005041), so #1099 goes in first. Being read by lane 22; session 9's #1657 takes this head in. It changes main's rule for a place taken again: given up in time, it is paid for anew and the first money is staff's; given up late, the first money pays. Lisa whose S$60 is taken while she is still joining, run at this head three ways (she finishes on the page; Airwallex's message comes first; she had the place before and gave it up): the place is hers, S$60 once, coach S$56.84, nothing on staff's list.
+- #1356 (M166): b9e0e4bde78c4ebb318a93a41b6e47f3dcc2325f. Only main taken in since 4303289be. The block above goes in once #1649 is in main. With #1134 too: `charge.rb` keeps `TakenEarly.for?(@lesson) && TakenEarly.too_little?(...)`.
+- #1115 (M145): 22fca8cf238761fcfb091f690e7a7d853ecfeb8e. Main in, `WeatherCreditJob` named in `slow_helpers_test.rb`.
