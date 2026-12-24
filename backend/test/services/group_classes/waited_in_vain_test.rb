@@ -31,8 +31,8 @@ class GroupClasses::WaitedInVainTest < ActiveSupport::TestCase
     assert_empty Notification.where(kind: "class_wait_passed")
 
     2.times { run_at("2026-12-16 08:08") }
-    assert_equal [ "No place opened in the class", "No place opened in Clinic on Wed 16 Dec, 8:00 am.", "/my/home" ], words(told(:nina, "class_wait_passed").sole)
-    assert_equal "No place opened for you and Chloe in Clinic on Wed 16 Dec, 8:00 am.", words(told(:lisa, "class_wait_passed").sole)[1]
+    assert_equal [ "No place in the class", "You didn't get a place in Clinic on Wed 16 Dec, 8:00 am.", "/my/home" ], words(told(:nina, "class_wait_passed").sole)
+    assert_equal "You and Chloe didn't get a place in Clinic on Wed 16 Dec, 8:00 am.", words(told(:lisa, "class_wait_passed").sole)[1]
     assert_empty GroupClassWait.waiting
   end
 
@@ -52,11 +52,39 @@ class GroupClasses::WaitedInVainTest < ActiveSupport::TestCase
     assert_empty Notification.where(kind: %w[class_wait_passed class_every_week_open])
   end
 
+  test "whoever was told of a place that somebody else took first, or stood behind the one who got it, is told they got none" do
+    group_class = full(repeats: false)
+    wait(group_class, :nina)
+    travel_to(t("2026-12-15 08:00")) { leave(group_class, :marcus, "this_class") }
+    run_at("2026-12-15 08:08")
+    assert_equal 1, told(:nina, "class_place_open").count
+    travel_to(t("2026-12-15 09:00")) { join(group_class.reload, :alex) }
+    run_at("2026-12-16 08:08")
+    assert_equal "You didn't get a place in Clinic on Wed 16 Dec, 8:00 am.", words(told(:nina, "class_wait_passed").sole)[1]
+  end
+
+  test "news of a place every week isn't promised when the weekly class has ended, nor to someone in it every week" do
+    group_class = full
+    travel_to(t("2026-12-15 08:00")) { leave(group_class, :marcus, "this_class") }
+    group_class.places.create!(learner: Learner.find_by!(user: users(:alex)), payer: users(:alex), status: "confirmed")
+    wait(group_class, :marcus)
+    wait(group_class, :nina)
+    run_at("2026-12-16 08:08")
+    assert_equal "You didn't get a place in Clinic on Wed 16 Dec, 8:00 am.", words(told(:marcus, "class_wait_passed").sole)[1]
+    assert_match(/We'll tell you/, words(told(:nina, "class_wait_passed").sole)[1])
+
+    last = week(group_class, 1)
+    wait(last, :lisa)
+    last.group_class_series.group_classes.where("starts_at > ?", last.starts_at).update_all(status: "cancelled")
+    run_at("2026-12-23 08:08")
+    assert_equal "You didn't get a place in Clinic on Wed 23 Dec, 8:00 am.", words(told(:lisa, "class_wait_passed").sole)[1]
+  end
+
   test "a place every week that comes free later is told once to who waited, and again only after the class was full" do
     first = full
     wait(first, :nina)
     run_at("2026-12-16 08:08")
-    assert_equal "No place opened in Clinic on Wed 16 Dec, 8:00 am. We'll tell you if a place for every week comes free.",
+    assert_equal "You didn't get a place in Clinic on Wed 16 Dec, 8:00 am. We'll tell you if a place for every week comes free.",
                  words(told(:nina, "class_wait_passed").sole)[1]
     assert_empty told(:nina, "class_every_week_open"), "it is full every week"
 

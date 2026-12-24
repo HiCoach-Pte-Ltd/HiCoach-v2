@@ -24,8 +24,18 @@ module GroupClasses
       CoachLock.with(group_class.coach_profile) do
         waits = reachable(WaitingList.takers(group_class).select { _1.told_at.nil? })
         GroupClassWait.where(id: waits).finish!("passed", now: now)
-        tell(waits, "class_wait_passed", group_class, group_class.shown_title)
+        may_open = every_week_can_open(group_class, waits, now)
+        tell(waits, "class_wait_passed", group_class, group_class.shown_title) { |mine| mine.intersect?(may_open) }
       end
+    end
+
+    # Those a place for every week can still come free for: the weekly class goes on, and they aren't in it already.
+    def self.every_week_can_open(group_class, waits, now)
+      series = group_class.group_class_series
+      return [] unless series&.group_classes&.where(status: "open")&.exists?(starts_at: now..)
+
+      members = series.members.confirmed.pluck(:learner_id)
+      waits.reject { members.include?(_1.learner_id) }
     end
 
     # A place for every week is free: from the next class still to come, once nobody in line for that one goes first.
@@ -54,11 +64,12 @@ module GroupClasses
       end
     end
 
+    # The block says whether every_week is true for a payer's waits; it is for a notice of a place every week.
     def self.tell(waits, kind, group_class, title)
       waits.group_by(&:payer).each do |payer, mine|
         Notify.record(user: payer, kind: kind,
                       data: { group_class_id: group_class.id, title: title, starts_at: group_class.starts_at.in_time_zone.iso8601, wait_id: mine.first.id,
-                              coach_name: group_class.coach_profile.user.name, every_week: group_class.weekly?, learner_names: mine.map(&:learner).uniq.sort_by { [ _1.user_id ? 0 : 1, _1.name ] }.map(&:name) })
+                              coach_name: group_class.coach_profile.user.name, every_week: block_given? ? yield(mine) : true, learner_names: mine.map(&:learner).uniq.sort_by { [ _1.user_id ? 0 : 1, _1.name ] }.map(&:name) })
       end
     end
 
@@ -68,6 +79,6 @@ module GroupClasses
     rescue StandardError => e
       Rails.error.report(e, handled: true, context: { waiting_not_told: "#{record.class} #{record.id}" })
     end
-    private_class_method :passed, :every_week, :remembered, :reachable, :tell, :each_reported
+    private_class_method :passed, :every_week_can_open, :every_week, :remembered, :reachable, :tell, :each_reported
   end
 end
