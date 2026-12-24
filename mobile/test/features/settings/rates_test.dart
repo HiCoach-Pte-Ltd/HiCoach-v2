@@ -92,6 +92,24 @@ Finder rateBox() => find.descendant(
   matching: find.byType(TextField),
 );
 
+/// What S$80 does, the rate Tennis has: nothing to Ravi's weekly lesson, and a
+/// rise for Chloe's, kept at S$70, unless [chloeToo].
+ResponseBody rateNowReply({bool chloeToo = false}) {
+  final json = readExample('coach_price_change')! as Map<String, dynamic>
+    ..['hourly_rate_cents'] = 8000;
+  final rows = [
+    for (final s in json['series'] as List) s as Map<String, dynamic>,
+  ];
+  rows[0].addAll({'change': 'same', 'line': 'Already S\$80 an hour.'});
+  rows[1]['planned_line'] = null;
+  rows[1].addAll(
+    chloeToo
+        ? {'change': 'same', 'line': 'Already S\$80 an hour.'}
+        : {'rate_label': 'S\$70 an hour'},
+  );
+  return jsonReply(200, json);
+}
+
 /// Opens Tennis's price sheet and asks what S$90 would do.
 Future<void> askNinety(WidgetTester t, TestApp app) async {
   await openRates(t, app);
@@ -226,10 +244,14 @@ void main() {
     expect(find.byKey(const ValueKey('sport-$_pickleball')), findsOneWidget);
   });
 
-  testPhone('the price sheet starts with the rate now, and refuses it', (
-    t,
-  ) async {
-    final app = ratesApp();
+  testPhone('the price sheet starts with the rate now, and refuses it when '
+      'every weekly lesson has it', (t) async {
+    final app = ratesApp(
+      replies: {
+        ('GET', '/api/v1/coach/sports/$_tennis/price_change'): (_) =>
+            rateNowReply(chloeToo: true),
+      },
+    );
     await openRates(t, app);
     await t.tap(find.byKey(const ValueKey('rate-$_tennis')));
     await t.pumpAndSettle();
@@ -237,9 +259,40 @@ void main() {
     await t.tap(find.text('Continue'));
     await t.pumpAndSettle();
     expect(find.text('That is your rate now.'), findsOneWidget);
+    expect(find.text('Continue'), findsOneWidget);
+  });
+
+  testPhone('a weekly lesson kept at a lower price can be brought up to the '
+      'rate now', (t) async {
+    final app = ratesApp(
+      replies: {
+        ('GET', '/api/v1/coach/sports/$_tennis/price_change'): (_) =>
+            rateNowReply(),
+      },
+    );
+    await openRates(t, app);
+    await t.tap(find.byKey(const ValueKey('rate-$_tennis')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Continue'));
+    await t.pumpAndSettle();
+    expect(find.text('That is your rate now.'), findsNothing);
+    // New bookings have this rate already.
+    expect(find.text('New bookings only'), findsNothing);
+
+    await t.tap(find.byKey(const ValueKey('applies-some_series')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('series-$_chloe')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Save new rate'));
+    await t.pumpAndSettle();
     expect(
-      app.requestsTo('GET', '/api/v1/coach/sports/$_tennis/price_change'),
-      isEmpty,
+      app.requestsTo('PATCH', '/api/v1/coach/sports/$_tennis').single.data,
+      {
+        'hourly_rate_cents': 8000,
+        'applies_to': 'some_series',
+        'series_ids': [_chloe],
+        'starts_on': '2026-12-27',
+      },
     );
   });
 
