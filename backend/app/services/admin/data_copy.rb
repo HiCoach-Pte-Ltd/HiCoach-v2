@@ -103,9 +103,12 @@ module Admin
 
     def timed(rows) = rows.sort_by(&:first).reverse.map { |from, to, *rest| [ "#{day(from)}, #{Copy.times(from, to)}", *rest ] }
 
-    # Never the words somebody typed for a cancellation.
+    # Never the words somebody typed for a cancellation, nor that the other side's account was switched off.
     def state(lesson)
-      [ Reasons.state(lesson), lesson.cancellation && Reasons::CANCELLED[lesson.cancellation.reason] ].compact.join(" ")
+      reason = lesson.cancellation&.reason
+      return "Cancelled: by HiCoach" if reason == "account_switched_off"
+
+      [ Reasons.state(lesson), Reasons::CANCELLED[reason] ].compact.join(": ")
     end
 
     def class_state(place)

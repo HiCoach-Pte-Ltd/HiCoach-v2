@@ -71,7 +71,7 @@ class AdminDataCopiesTest < ActionDispatch::IntegrationTest
       assert_not_includes file, theirs
     end
     assert_includes rows(Nokogiri::HTML(response.body), "Your lessons"), [ "Thu 10 Dec 2026, 10:00 to 11:00 am", "Somebody else", "Tennis", "Completed" ]
-    assert_includes rows(Nokogiri::HTML(response.body), "Your lessons"), [ "Wed 9 Dec 2026, 10:00 to 11:00 am", "Chloe", "Tennis", "Cancelled by the coach" ]
+    assert_includes rows(Nokogiri::HTML(response.body), "Your lessons"), [ "Wed 9 Dec 2026, 10:00 to 11:00 am", "Chloe", "Tennis", "Cancelled: by the coach" ]
   end
 
   test "a child the person is no longer a parent of isn't named, nor a lesson that others paid for" do
@@ -102,6 +102,17 @@ class AdminDataCopiesTest < ActionDispatch::IntegrationTest
     assert_equal [ "Court 3 today" ], rows(file, "Messages you wrote").map(&:last)
     [ "Priya", "Lisa", "knee", "Thank you" ].each { assert_not_includes file.text, _1 }
     assert_equal daniel, StaffAction.last.coach_profile
+  end
+
+  test "a lesson cancelled because an account was switched off says that HiCoach cancelled it, in both copies" do
+    sign_in_approver
+    lesson = create_confirmed(learner: :chloe, payer: lisa, status: "cancelled", starts_at: t("2026-12-09 10:00"), ends_at: t("2026-12-09 11:00"))
+    lesson.create_cancellation!(reason: "account_switched_off", cancelled_at: t("2026-12-08 10:00"), inside_window: false)
+    { lisa => "Your lessons", daniel.user => "Lessons you taught" }.each do |person, heading|
+      file = copy_of(person)
+      assert_includes rows(file, heading).map(&:last), "Cancelled: by HiCoach"
+      assert_not_includes file.text, "switched off"
+    end
   end
 
   test "every kind of earning has its words" do

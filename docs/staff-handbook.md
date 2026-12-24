@@ -507,7 +507,8 @@ The privacy policy sends such questions to hello@hicoach.app. **Who may make the
 3. If they want a copy, open their page and go to "A copy of their data" at the end. Press "Make a copy". A file is saved on
    your computer.
 4. Open the file and read it. It holds their details, children, lessons, payments and the chat messages they wrote. HiCoach
-   puts nobody else's name in it, but their own messages can name somebody. If one does, ask Joshua before you send it.
+   puts nobody else's name in it, but their own messages can name somebody, and so can the name of a sport a coach
+   added. If one does, ask Joshua before you send it.
 5. Send the file to the email address on their page, and nowhere else. Then delete it from your computer.
 6. For a correction or a deletion, tell Joshua the same day. Don't send screenshots of the panel or anybody's chat: other
    people are in them.
