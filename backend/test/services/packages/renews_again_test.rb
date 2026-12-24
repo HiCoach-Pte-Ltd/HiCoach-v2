@@ -98,6 +98,8 @@ module Packages
     test "a package she has that renews too: both renewals are said, and both are what the card pays once Daniel accepts" do
       with_payments do |bank|
         buy
+        # The same package can't be bought twice within 10 minutes (Buy::AGAIN_AFTER).
+        travel 1.hour
         series = weekly_request
         again = PackageLink.create!(coach_profile: daniel, package: @package, payer: lisa)
         assert_equal "You already have this package, and it renews automatically. Once its last hour is booked, S$150 is taken from your card. " \
