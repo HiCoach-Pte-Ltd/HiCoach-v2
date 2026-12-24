@@ -256,7 +256,7 @@ module Payments
     # What this dispute of a lesson's or class place's payment takes: from what HiCoach still held of the payment (held),
     # and from the coach, at most (coach). Disputes of one payment share what is held: the one whose money went first has it first.
     def self.parts(dispute)
-      disputes = dispute.card_payment.card_disputes.sort_by { [ taken_at(_1), _1.opened_at, _1.id ] }
+      disputes = dispute.card_payment.card_disputes.sort_by { [ taken_at(_1), _1.refund_recorded_at ? 0 : 1, _1.id ] }
       refunded = newly_refunded(dispute.card_payment, disputes)
       left = in_all(disputes, refunded)
       used = 0
