@@ -1036,7 +1036,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
       HcSegmentedControl(
         segments: [
           const HcSegment('You'),
-          HcSegment(_chosen == null ? 'The student' : _who),
+          HcSegment(_chosen == null ? 'The student' : sentenceCase(_who)),
         ],
         selectedIndex: _courtBooker == 'coach' ? 0 : 1,
         onChanged: (i) =>
