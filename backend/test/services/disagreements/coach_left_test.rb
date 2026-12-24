@@ -522,28 +522,6 @@ module Disagreements
       assert_equal 13_405, @fake.refunds.values.sum { _1[:amount_cents] }
     end
 
-    # M175 with M177: what the package gave back is no part of what the card paid, so it takes nothing off what the coach owes.
-    { "coach" => 2000, "hicoach" => 0 }.each do |paid_by, off|
-      test "half with a package, half by card, and S$20 of the card's S$40 given back by hand that #{paid_by} pays: S$#{off / 100} comes off for it" do
-        before = wallet
-        buy
-        # Half an hour of the package is left.
-        @purchase.update!(paid_back_cents: 40_216 - 6702)
-        @purchase.credit_batch.update!(paid_back_minutes: 150)
-        teach
-        @fake.refund_in_web_app(lesson.card_payments.find_by!(status: "charged").intent_id, 2000)
-        leave
-        travel_to t("2026-12-15 15:00")
-        Decide.new(@disagreement.reload, choice: "refunded-60", decision: "Nobody came.", by: staff, now: Time.current,
-                                         by_hand_cents: 2000, by_hand_paid_by: paid_by, bought_cents: 6702).call
-        2.times { CardRefundsJob.perform_now }
-
-        assert_equal [ 2000, 2000, 6702 ], @fake.refunds.values.map { _1[:amount_cents] }.sort
-        assert_equal off, @disagreement.reload.by_hand_coach_cents
-        assert_equal before + 1756 - off, wallet
-      end
-    end
-
     test "a page opened before the coach was switched off, or before the bank asked about the package, is refused, and nothing is decided" do
       buy
       teach

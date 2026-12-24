@@ -1520,8 +1520,9 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
       assert_equal "S$40 is recorded as refunded for the bank's enquiry.", record_refund
       dispute(TAKEN, 4000, id: "another")
       assert_equal fee_taken - 6000, in_wallet(t("2026-12-17 14:00"))
+      # Won: HiCoach pays the S$20 then (M234 isn't decided).
       dispute(WON, 4000, id: "another")
-      assert_equal fee_taken - 6000, in_wallet(t("2026-12-17 15:00"))
+      assert_equal fee_taken - 4000, in_wallet(t("2026-12-17 15:00"))
     end
   end
 
