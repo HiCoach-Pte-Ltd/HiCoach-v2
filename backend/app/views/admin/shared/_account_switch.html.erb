@@ -61,6 +61,8 @@
                   form_class: "admin-inline-form", form: { data: { ask: "Switch #{user.name}'s account on again? They can sign in again. Cancelled lessons stay cancelled. Nobody is told: #{tell_them(user)}." } } %>
   <% elsif user == current_staff %>
     <p class="admin-hint">This is your own account. Another staff member can switch it off, not you.</p>
+  <% elsif !Admin::AccountSwitches.may_switch_off?(user, by: current_staff) %>
+    <p class="admin-hint"><%= Admin::AccountSwitches.approver_line(user) %></p>
   <% else %>
     <% booked = SwitchedOff::Booked.new(user, now: Time.current) %>
     <% will = booked.line %>
