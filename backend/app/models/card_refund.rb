@@ -61,6 +61,20 @@ class CardRefund < ApplicationRecord
   def done? = status == "done"
   def under_way? = !failed? && !done?
   def settled_by_hand? = settled_at.present?
+
+  # Settled while the bank had some of it, so staff gave the student only the rest. That came back: it is the student's,
+  # and waits for staff again. had: what the bank had.
+  # shortcut: Airwallex's list has a first try that failed there with the whole amount, so the comparison (CompareBooks)
+  # asks staff to look at that once; keep the first amount if that happens.
+  def list_again(had)
+    why = "#{Copy.money(had)} came back from the bank after staff had marked #{Copy.money(amount_cents)} as settled#{" (\"#{settled_note}\")" if settled_note}. " \
+          "It is the student's, unless they got it already"
+    return update!(settled_at: nil, settled_by: nil, settled_note: nil, hicoach_paid_cents: nil, failure_reason: why) if had == amount_cents
+
+    paid.card_refunds.create!(amount_cents: had, disagreement: disagreement, status: "failed", failure_reason: why, created_at: created_at)
+    update!(amount_cents: amount_cents - had)
+  end
+
   def back_by_hand? = failed? && !settled_by_hand? && failure_reason.to_s.include?(BACK_BY_HAND)
 
   # Why these refunds of one payment didn't go, to follow "S$40", in the words the student and the coach read; nil when

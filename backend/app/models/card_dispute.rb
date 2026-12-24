@@ -15,6 +15,7 @@
 # - no_refund_at, no_refund_by: staff said that no refund is made for it, so a removed coach's payout needn't wait.
 # - ended_by, ended_at, ended_note, ended_as: staff ended an enquiry Airwallex never says the end of, what they checked, and
 #   the stage and status it had then (Payments::Chargeback.end_enquiry!). When the bank goes on after all, it is open again.
+# - taken_at: since when the bank has the money (money_taken?), as far as HiCoach was told. Empty when it hasn't.
 #
 # It is of a lesson's or class place's card payment, or of a package purchase (spec, "Chargebacks",
 # Joshua, 21 Dec 2026; Packages::Chargeback). While the bank has a package's money the dispute holds
@@ -47,6 +48,7 @@ class CardDispute < ApplicationRecord
     MoneyMove.follow(self, "disputed", money_taken? ? amount_cents : 0)
     MoneyMove.follow(self, "disputed_credit", credit_cents) if package_purchase && !package_purchase.upfront?
   end
+  before_save { self.taken_at = (taken_at || Time.current if money_taken?) }
 
   # The same as over?, for queries.
   scope :over, -> { where(status: ENDED_STATUSES).or(where(status: "EXPIRED", stage: TAKEN_STAGES)).or(where("card_disputes.ended_as = card_disputes.stage || ' ' || card_disputes.status")) }

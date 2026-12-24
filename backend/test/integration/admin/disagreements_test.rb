@@ -259,6 +259,43 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "part of a refund that came back from the bank after staff had settled it: only that part is sent again, and both parts are named" do
+    give_card(users(:lisa))
+    lesson.update!(reserved_credit_minutes: 0)
+    with_payments do |fake|
+      travel_to(t("2026-12-12 08:45")) { Payments::PlaceHold.new(lesson, now: Time.current).call }
+      travel_to(t("2026-12-12 12:01")) { CardChargesJob.perform_now }
+      disagreement
+      travel_to t("2026-12-12 13:00")
+      sign_in_approver
+      post decide_admin_disagreement_path(disagreement), params: { choice: "refunded-60", decision: "Both photos show it." }
+      bank = ->(status) do
+        travel 1.hour
+        fake.dispute_becomes("dst_1", intent_id: CardPayment.last.intent_id, stage: "CHARGEBACK", status: status, amount_cents: 6000)
+        Payments::Chargeback.new("dst_1", now: Time.current).call
+      end
+      bank.("LOST")
+      CardRefundsJob.perform_now
+      assert_includes page, "S$20 of the S$80 is still Lisa's, so settle that by hand."
+      travel 1.hour
+      post refund_by_hand_admin_disagreements_path(CardRefund.sole.id), params: { note: "S$20 by PayNow" }
+      bank.("WON")
+
+      text = page
+      [ "Disagreements (1)", "S$60 to Lisa Moh's card", "S$60 came back from the bank after staff had marked S$80 as settled (\"S$20 by PayNow\")",
+        "S$20 to the card (didn't go through, settled by hand)", "S$60 to the card (didn't go through: S$60 came back" ].each { assert_includes text, _1 }
+      done = Lesson.find(lesson.id)
+      money = Coach::LessonCardMoney.new(done, Lessons::Payment.new(done, now: Time.current), now: Time.current).call
+      assert_equal [ :not_back, 8000 ], [ money.note, money.note_cents ]
+      post refund_again_admin_disagreement_path(disagreement)
+      follow_redirect!
+      assert_includes CGI.unescapeHTML(response.body), "S$60 is being sent back to the card again."
+      CardRefundsJob.perform_now
+      assert_equal [ 6000 ], fake.refunds.values.map { _1[:amount_cents] }
+      assert_not_includes page, "Refunds that didn't go through"
+    end
+  end
+
   # Pressed on a page opened before: the reason, not "This page isn't here", and nothing is sent.
   def assert_not_waiting(path, **params)
     post path, params: params
