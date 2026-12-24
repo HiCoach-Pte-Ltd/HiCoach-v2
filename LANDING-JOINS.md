@@ -166,7 +166,6 @@ Git joins these without a word, and the result is wrong.
 | `student/payment_line.rb`, `short_card` | main's "S$X going back" until it has arrived (#1680), also for the money of a package's credit (session 10's five) and with what HiCoach refunded for an enquiry. `CardPayment#refunded_cents` goes |
 | `left_over_payment.rb` | both: `settle`, `bank_note` and main's `why_not_settle` (#1704); the page asks `why_not_settle` |
 | `student_card_screen.dart` | `_save` keeps its own frame (#1292), with main's `leaveSaved` |
-
 | #1568 with #1681: `coach/wallet.rb` | `standing` stays public (#1257's words), with #1681's body; the row's `line` keeps `twice`, its `paid_on` is #1681's |
 | #1392: `web/home/account.html.erb` | "Payments" after the card, "Your name" (#1429) after the calendar |
 | main #1705 with #1318 and #1320: `card_charges_job.rb` | `next unless charge.credit_first`, then `charge_or_refused(charge, lesson)` |

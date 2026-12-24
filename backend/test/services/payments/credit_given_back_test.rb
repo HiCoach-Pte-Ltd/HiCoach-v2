@@ -101,7 +101,7 @@ class PaymentsCreditGivenBackTest < ActiveSupport::TestCase
     staff = User.create!(email: "sam@hicoach.app", name: "Sam Staff", roles: [ "admin" ], password: "correct-horse")
     StaffMember.create!(email: staff.email, user: staff, approves_payouts: true)
     travel_to t("2026-12-12 11:00")
-    dispute = Payments::Chargeback.new("dst_1", now: Time.current).record_refund([ made ], by: staff)
+    dispute = Payments::Chargeback.new("dst_#{@payment.intent_id}", now: Time.current).record_refund([ made ], by: staff)
     assert_equal [ 0, 60, -8000 ], [ left, dispute.credit_minutes, off_the_wallet ]
     said = [ [ "Payment refunded", "HiCoach refunded the S$80 you paid for the lesson on Tue 8 Dec, 10:00 am with Daniel. " \
                                    "Your 1 h of unused credit given back for it can't be booked." ] ]
