@@ -3592,7 +3592,7 @@ The phone app's booking screens (built 12 Dec 2026; Recommended: Claude's choice
 
 - "Book" is a button on each coach's card on Home. The screen's header is the coach's photo, "Book Daniel Reyes" and the price lines.
 - Two steps, as drawn: the times, then the details. Who it's for, "Repeat every week", the sport and the class size are on the details step, where the drawing puts "Who is it for?" and the repeat switch. Back on the details step returns to the times with the starts still picked.
-- The days are the next 4 weeks in rows of seven, rather than one week with arrows. A day with no free start isn't shown (Joshua, 23 Dec 2026; until then it was greyed).
+- The days are the next 4 weeks in rows of seven, rather than one week with arrows. On a phone too narrow for seven to be read, or with large text, a row has fewer: six at 320px, four at twice the text size (Recommended: Claude's choice, 24 Dec 2026). A day with no free start isn't shown (Joshua, 23 Dec 2026; until then it was greyed).
 - Three starts to a row (the drawing has four), so "Busy for you" and "Chosen" fit under a start on a small phone and with large text. A start that overlaps one already picked, or any start once `max_times` are picked, is greyed, not crossed out; only a start the coach isn't free for is crossed out.
 - The starts picked are listed above "Next", with the price lines for the length: "1 h, S$80", and "1 h, S$80 each" once more than one is picked (Recommended: Claude's choice, 23 Dec 2026).
 - The three rows open in place, one at a time, rather than as sheets. "A new child" is a word in the "Who is it for?" choice, not an icon. Its birth year is a list that starts at "Choose a year". A choice of two to four is a row of buttons; more is a list.

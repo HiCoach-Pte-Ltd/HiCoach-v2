@@ -129,6 +129,11 @@ class ClassNoShowAnswer extends StatelessWidget {
                 flex: large ? 0 : 1,
                 child: OutlinedButton(
                   onPressed: sending ? null : () => onAnswer(agree),
+                  // As on a request's card: "I was there" stays on one line
+                  // on a small phone.
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.all(HiCoachShape.space12),
+                  ),
                   child: Text(
                     onItsWay == agree ? 'Sending…' : label,
                     semanticsLabel:
