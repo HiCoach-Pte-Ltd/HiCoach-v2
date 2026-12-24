@@ -137,6 +137,12 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
     [ "Decided: the lesson stays as it is. Both sides are told.", "No open disagreements.", "The chat shows the lesson ran to 12." ]
       .each { assert_includes text, _1 }
     assert_equal "unchanged", disagreement.reload.outcome
+
+    # Pressed again because the answer was lost, with another choice by now.
+    post decide_admin_disagreement_path(disagreement), params: { choice: "refunded-30", decision: "The chat shows the lesson ran to 12." }
+    assert_response :unprocessable_entity
+    assert_select ".admin-flash-error", text: /\AAlready decided by Sam Staff on .+\. Stays as it is\.\z/
+    assert_equal "unchanged", disagreement.reload.outcome
   end
 
   # Staff opened the page with Lisa's words only. Daniel sends his, then Lisa a photo, while they type.

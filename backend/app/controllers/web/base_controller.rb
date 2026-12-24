@@ -166,6 +166,12 @@ module Web
       render "web/shared/not_found", status: :not_found, locals: words
     end
 
+    # A coach's page at an address nobody has, or of a coach whose account was switched off, also since the page was
+    # opened. One sentence for all, so nobody is told which. Recommended: Claude's choice, 24 Dec 2026.
+    def no_coach_here
+      not_found(title: "This link doesn't work", line: "It may be mistyped, or not open any more.", way_on: [ "/explore", ::Explore::Words::TITLE ])
+    end
+
     # A lesson, package or payment that isn't the signed-in login's: most often opened from an email or a message
     # with another account. The words of the app's API (Copy.refusal, "lesson_not_yours").
     def not_yours(what)
