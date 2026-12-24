@@ -42,6 +42,8 @@ module Packages
                     2 => "With \"Renew automatically\" on, it renews at once: another S$300 is taken from your card for 2 more packages, as your coming lessons use all of their credit.",
                     3 => "With \"Renew automatically\" on, it renews at once: another S$450 is taken from your card for 3 more packages, as your coming lessons use all of their credit." }
           words[renewals] ? assert_equal(words[renewals], said) : assert_nil(said)
+          in_the_app = Student::App::PackageLinkScreen.new(PackageLinks::Page.new(@link, lisa, now: Time.current)).call[:buy]
+          assert_equal renewals.zero?, in_the_app[:auto_renew][:checked]
           buy
           assert_equal [ 15_000 ] * (renewals + 1), bank.captured.map(&:last)
         end
