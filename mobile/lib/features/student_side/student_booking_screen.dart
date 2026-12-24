@@ -502,7 +502,9 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
     return true;
   }
 
+  /// The place typed or picked: what was refused about the one before goes.
   void _placeChanged() {
+    if (_refusal?.at == BookingAt.place) setState(() => _refusal = null);
     final screen = ref.read(bookingScreenProvider(_key)).value;
     if (screen != null && _step == _Step.details) _readDetails(screen);
   }

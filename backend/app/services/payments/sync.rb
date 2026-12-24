@@ -23,7 +23,7 @@ module Payments
   #   lesson's payment, or as credit (TakenEarly). For a place in a class that only needed a hold nothing is
   #   recorded as paid and staff are told (LeftOverPayment): what happens to that money isn't decided.
   #   Money the student disputes pays for nothing that is owed until the bank has decided: it stays owed (CardPayment#with_the_bank?).
-  #   When less is owed for the lesson by then than was taken, it pays what is owed, and staff settle the rest.
+  #   When less is owed for the lesson or class by then than was taken, it pays what is owed, and staff settle the rest.
   #
   # HiCoach never takes money here, and no charge is undone.
   class Sync
@@ -91,11 +91,11 @@ module Payments
       owed&.with_lock do
         next if (why_not = not_paid_because(owed, subject, intent))
 
-        # The bank's screen can still have asked for the most a class could cost, when it ended for less.
+        # The bank's screen asked for what the lesson cost when it was opened, or for the most a class could cost: less can be owed.
         due = [ owed.amount_cents, intent.amount_cents ].min
         left = intent.amount_cents - due
         @payment.update!(status: "charged", charged_cents: intent.amount_cents, settled_at: @now)
-        # Heard of before it was owed, all of it was left over.
+        # Heard of before it was owed, or while it was disputed, all of it was left over.
         @payment.left_over_payment&.destroy!
         LeftOverPayment.record(@payment, left, subject.is_a?(GroupClassPlace) ? LeftOverPayment::CLASS_COST_LESS : LeftOverPayment::OWED_LESS)
         owed.update!(paid_at: @now)
