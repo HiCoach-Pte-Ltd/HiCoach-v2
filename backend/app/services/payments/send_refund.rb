@@ -97,15 +97,9 @@ module Payments
 
     # The CardRefund.
     def call
-      @refund.with_lock do
-        case @refund.status
-        when "starting" then record(find || create)
-        when "sent" then record(Payments.gateway.refund(@refund.airwallex_id))
-        end
-        # One that waits because money went back by hand: the student has money on their card already, so this would only
-        # worry them. Staff look at it.
-        tell_payer if @refund.failed? && !@refund.back_by_hand?
-        tell_sent if @refund.done?
+      found = Payments.gateway.refund(@refund.airwallex_id) if @refund.status == "sent"
+      if found&.status == "failed" && @refund.card_payment then fail_with_disputes(found, @refund.card_payment)
+      else move_on(found)
       end
       follow_up
       @refund
@@ -130,6 +124,31 @@ module Payments
     end
 
     private
+
+    # found: Airwallex's answer about one it has.
+    def move_on(found)
+      @refund.with_lock do
+        case @refund.status
+        when "starting" then record(find || create)
+        when "sent" then record(found) if found&.id == @refund.airwallex_id
+        end
+        # One that waits because money went back by hand: the student has money on their card already, so this would only
+        # worry them. Staff look at it.
+        tell_payer if @refund.failed? && !@refund.back_by_hand?
+        tell_sent if @refund.done?
+      end
+    end
+
+    # One Airwallex had is HiCoach's again, so the bank's money can cover less of another refund. Saved together with what
+    # the bank's disputes come to then, or not at all: after a stop in between, the next run finds it as sent and does both.
+    # Locked in the order Chargeback locks: the coach, the payment, the refund.
+    def fail_with_disputes(found, payment)
+      CoachLock.with(payment.occasion.coach_profile) do
+        had = Chargeback.bank_has(payment.lock!)
+        move_on(found)
+        Chargeback.follow(payment, now: Time.current, had: had)
+      end
+    end
 
     # Who paid is told when the money doesn't go back, whatever it was for, and a lesson's coach too: once, also when staff send it again and that
     # fails too. A lesson's opens its disagreement, so without a decided one there is nothing to say. A removed coach's

@@ -41,6 +41,65 @@ void main() {
     expect(picked, DateTime.utc(2026, 12, 13));
   });
 
+  // What opens a window can stand where one of its answers comes up.
+  for (final (what, open) in <(String, Future<Object?> Function(BuildContext))>[
+    (
+      'a question',
+      (context) => showHcDialog<bool>(
+        context,
+        (_) => const AlertDialog(actions: [HcDangerAnswer('Delete')]),
+      ),
+    ),
+    (
+      'the calendar',
+      (context) => pickDay(
+        context,
+        now: DateTime.utc(2026, 12, 12),
+        initial: DateTime.utc(2026, 12, 13),
+        first: DateTime.utc(2026, 12, 13),
+        last: DateTime.utc(2027, 12, 13),
+      ),
+    ),
+  ]) {
+    testWidgets('the second tap of a double tap neither closes $what nor '
+        'answers in it', (t) async {
+      final answers = <Object?>[];
+      await t.pumpWidget(
+        MaterialApp(
+          theme: buildHiCoachTheme(),
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () async => answers.add(await open(context)),
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.tap(find.text('Open'));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 150));
+      final answer = find.text(what == 'a question' ? 'Delete' : 'OK');
+      await t.tapAt(const Offset(5, 5));
+      await t.tapAt(t.getCenter(answer));
+      await t.pumpAndSettle();
+      expect(answer, findsOneWidget);
+      expect(answers, isEmpty);
+
+      // Once it is there, its button answers and a tap outside closes it.
+      await t.tap(answer);
+      await t.pumpAndSettle();
+      expect(answers.single, isNotNull);
+      await t.tap(find.text('Open'));
+      await t.pumpAndSettle();
+      await t.tapAt(const Offset(5, 5));
+      await t.pumpAndSettle();
+      expect(answer, findsNothing);
+      expect(answers, [isNotNull, isNull]);
+    });
+  }
+
   for (final (label, scale) in [
     ('Disconnect', 1.0),
     ('Disconnect', 2.0),

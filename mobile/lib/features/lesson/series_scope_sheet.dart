@@ -1,10 +1,10 @@
-import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/layout/wide_layout.dart';
+import '../../core/widgets/tap_shield.dart';
 import '../../core/widgets/typed_text.dart';
 import 'lesson_details.dart';
 
@@ -73,50 +73,8 @@ Future<T?> showLessonSheet<T>(BuildContext context, WidgetBuilder builder) {
       ),
     ),
   );
-  late final OverlayEntry shield;
-  shield = OverlayEntry(
-    builder: (_) => _TapShield(
-      onDone: () => shield
-        ..remove()
-        ..dispose(),
-    ),
-  );
-  overlay.insert(shield);
+  shieldFromDoubleTap(overlay);
   return answer;
-}
-
-/// Takes every tap for the time a double tap lasts, also with less motion.
-class _TapShield extends StatefulWidget {
-  const _TapShield({required this.onDone});
-
-  final VoidCallback onDone;
-
-  @override
-  State<_TapShield> createState() => _TapShieldState();
-}
-
-class _TapShieldState extends State<_TapShield>
-    with SingleTickerProviderStateMixin {
-  late final _time = AnimationController(
-    vsync: this,
-    duration: kDoubleTapTimeout,
-    animationBehavior: AnimationBehavior.preserve,
-  );
-
-  @override
-  void initState() {
-    super.initState();
-    _time.forward().whenComplete(widget.onDone);
-  }
-
-  @override
-  void dispose() {
-    _time.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => const AbsorbPointer();
 }
 
 /// The small bar at the top of a sheet.
