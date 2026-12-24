@@ -126,6 +126,40 @@ class PayoutsChangedAccountTest < ActiveSupport::TestCase
     assert_equal [ [ "0987654321", 139_956 ] ], approve("2026-12-27 09:00")
   end
 
+  # The press's answer was lost, so the coach presses again.
+  test "a first bank account pressed again within 10 minutes is still a first one: no wait, and nobody is told" do
+    mei = coach_profiles(:mei)
+    CoachEarning.create!(coach_profile: mei, amount_cents: 5000, source: "package_upfront", earned_at: t("2026-12-11 09:00"))
+    [ "2026-12-12 09:00:00", "2026-12-12 09:00:20", "2026-12-12 09:09:59" ].each { change _1, coach: mei }
+    account = mei.bank_accounts.sole
+    assert_equal [ nil, t("2026-12-12 09:00") ], [ account.pays_from, account.created_at ]
+    assert_empty Notification.where(kind: "bank_account_changed")
+    at("2026-12-12 09:10") { Coach::Withdraw.new(mei, now: Time.current).call }
+    assert_equal [ [ "1234567890", 5000 ] ], approve("2026-12-13 09:00")
+  end
+
+  test "a change pressed again within 10 minutes is one change: told once, and the same Sunday, also past midnight" do
+    withdraw "2026-12-09 10:00"
+    change "2026-12-09 23:55"
+    change "2026-12-10 00:04"
+    assert_equal 1, told.count
+    assert_equal [ Date.new(2026, 12, 13), Date.new(2026, 12, 9) ], daniel.bank_accounts.sole.then { [ _1.pays_from, _1.changed_on ] }
+    assert_equal [ [ "1234567890", 139_956 ] ], approve("2026-12-13 09:00")
+  end
+
+  test "the same account sent again after 10 minutes, or another one before, is a change" do
+    mei = coach_profiles(:mei)
+    waits = -> { mei.bank_accounts.current.sole.pays_from }
+    change "2026-12-10 09:00", coach: mei
+    change "2026-12-10 09:11", coach: mei
+    assert_equal [ Date.new(2026, 12, 20), 1 ], [ waits.call, Notification.where(user: mei.user, kind: "bank_account_changed").count ]
+
+    mei.bank_accounts.destroy_all
+    change "2026-12-10 10:00", coach: mei
+    change "2026-12-10 10:01", coach: mei, number: "1234567891"
+    assert_equal [ Date.new(2026, 12, 20), 2 ], [ waits.call, Notification.where(user: mei.user, kind: "bank_account_changed").count ]
+  end
+
   test "a failed payout staff hold back after the change says it is on hold and names no day, until it is released" do
     withdrawal = withdraw "2026-12-09 10:00"
     approve "2026-12-13 09:00"
