@@ -154,6 +154,9 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_match(/The S\$90 already taken from your card came back as 1 h of credit for booked or new lessons with Daniel, and HiCoach is asked to settle the S\$10 distance charge in it\.\z/, page.intro)
     assert_includes coach_reads, "S$90 charged to Sarah's card"
     assert_includes coach_reads, "It was taken before the lesson. All but S$10 came back to Sarah as credit with you. HiCoach settles the S$10 with Sarah."
+    LeftOverPayment.sole.update!(settled_at: Time.current)
+    assert_no_match(/settle/, page.intro)
+    assert_match(/All but S\$10 came back to Sarah as credit with you\."/, coach_reads)
     # The coach's share is the lesson's, not the trip's.
     assert_equal expected(8000), PackagePurchase.sole.coach_cents
   end
@@ -775,6 +778,17 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     finish
     assert_equal [ [ "lesson_charge", expected(8000) ] ], earnings
     assert_left_over 8000, LeftOverPayment::CHANGED
+    # Who paid and the coach read what is over until staff settle it. Another parent doesn't.
+    line = ->(user) { Student::PaymentLine.new(Lesson.find(lesson.id), user).call }
+    assert_equal "S$160 charged to your card, HiCoach is asked to settle the other S$80", line.(sarah)
+    assert_equal "S$160 charged to Sarah's card", line.(users(:priya))
+    assert_includes coach_reads, "It was taken before the lesson, and pays for it. HiCoach settles the S$80 with Sarah."
+    LeftOverPayment.sole.tap do |over|
+      over.update!(settled_at: Time.current)
+      assert_equal "S$160 charged to your card", line.(sarah)
+      assert_no_match(/settle/, coach_reads)
+      over.update!(settled_at: nil)
+    end
     assert_equal "1 h (all of it): S$80 to Sarah's card", Disagreements::GiveBack.new(Lesson.find(lesson.id), now: Time.current).choices.first.last
 
     @bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 16_000)
@@ -1492,6 +1506,40 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     LeftOverPayment.sole.update!(settled_at: Time.current)
     ClassPaymentsJob.perform_now
     assert_equal [ 0, "needs_action" ], [ asked, place.card_payments.sole.status ]
+  end
+
+  # The jobs were stopped from before the deadline until the class was over, with the bank's screen still open for the most
+  # the place could cost.
+  test "a class that ended for less than the bank's screen asked: what is owed is paid from it, and the rest is staff's to settle" do
+    CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
+    params = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang Tennis Centre", capacity: 2,
+               min_students: 1, title: "Clinic", rates: [ { students: 1, hourly_rate_cents: 8000 }, { students: 2, hourly_rate_cents: 5000 } ] }
+    group_class = GroupClasses::Create.new(daniel, ActionController::Parameters.new(params), now: Time.current).call
+    place = group_class.places.create!(learner: learners(:sarah_koh), payer: sarah, status: "confirmed")
+    group_class.places.create!(learner: learners(:chloe), payer: users(:lisa), status: "confirmed")
+    intent = Payments::ClassApproval.new(place, sarah, now: Time.current).start.fetch(:intent_id)
+    travel_to group_class.ends_at + 1.minute
+    ClassPaymentsJob.perform_now
+    owed = UnpaidCharge.find_by!(group_class_place: place)
+    assert_equal 5000, owed.amount_cents
+
+    # Heard of before the class was settled, all of it was left over. Staff have already sent it back in one case.
+    early = LeftOverPayment.record(place.card_payments.sole, 8000, "nothing was owed for it: the money was only to be held")
+    @bank.intent_becomes(intent, "SUCCEEDED")
+    early.update!(settled_at: Time.current)
+    hear(intent)
+    assert_not owed.reload.paid?
+    assert_empty daniel.coach_earnings.where(group_class_place: place)
+    early.update!(settled_at: nil)
+
+    @bank.intent_becomes(intent, "SUCCEEDED")
+    2.times { hear(intent) }
+    assert owed.reload.paid?
+    payment = place.card_payments.sole
+    assert_equal [ "charged", 8000 ], [ payment.status, payment.charged_cents ]
+    assert_left_over 3000, "the class cost less than was taken: the approval was for the most the place could cost"
+    assert_equal [ [ "class_charge", place.fee.coach_receives_cents(5000) ] ],
+                 daniel.coach_earnings.where(group_class_place: place).pluck(:source, :amount_cents)
   end
 end
 

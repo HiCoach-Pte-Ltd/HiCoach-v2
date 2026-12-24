@@ -156,14 +156,37 @@ module Payments
       @taken || payment
     end
 
-    # Whether an earlier try took the money though its answer never arrived: the hold is still on record as held, with
-    # what was asked of it (charged_cents, saved before asking), and Airwallex says it was taken. Asked before credit
-    # that came since is used for the lesson (CardChargesJob), so it isn't paid for twice. Raises Unavailable when
-    # Airwallex can't be reached.
+    # Credit the payer got since booking pays first (Credits::Settle), unless the card has paid already. Under the coach's
+    # lock, as credit that arrives is given to booked lessons under it (Credits::TopUp). False, and nothing is done, when
+    # another run of the job is taking the money at this moment: it has the payment locked while it asks Airwallex. The
+    # payments, also one whose hold is only begun, are locked here until the credit is saved, so a run that goes on after
+    # sees it before it takes anything (take).
+    def credit_first
+      return true if taken_before?
+
+      CoachLock.with(@lesson.coach_profile) do
+        open = @lesson.card_payments.open
+        free = open.lock("FOR UPDATE SKIP LOCKED").pluck(:id)
+        next false if (CardPayment.uncached { open.pluck(:id) } - free).any?
+
+        # Asked again: the other run can have ended in between.
+        remove_instance_variable(:@taken_before)
+        Credits::Settle.new(@lesson, now: @now).call unless taken_before?
+        true
+      end
+    end
+
+    # Whether the card has paid already. Asked before credit that came since is used for the lesson (credit_first), so
+    # it isn't paid for twice. Raises Unavailable when Airwallex can't be reached. Either:
+    # - its charge is on record and the lesson isn't ended yet: another run of the job is about to end it, or the server
+    #   stopped in between; or
+    # - an earlier try took the money though its answer never arrived: the hold is still on record as held, with what was
+    #   asked of it (charged_cents, saved before asking), and Airwallex says it was taken.
     def taken_before?
       return @taken_before if defined?(@taken_before)
+      return @taken_before = true if CardPayment.uncached { @lesson.card_payments.exists?(status: "charged") }
 
-      tried = @lesson.card_payments.where(status: "held").where.not(charged_cents: nil).first
+      tried = CardPayment.uncached { @lesson.card_payments.where(status: "held").where.not(charged_cents: nil).first }
       @taken_before = !tried.nil? && (tried.taken_early_at? || Payments.gateway.intent(tried.intent_id).status == "SUCCEEDED")
     end
 
@@ -183,6 +206,13 @@ module Payments
         earn(due) if due.positive?
       end
       payment
+    end
+
+    # What there is to pay as the lesson stands at this moment.
+    def amount_now
+      @lesson.reload
+      @amount = nil
+      amount
     end
 
     def amount = @amount ||= Lessons::Payment.new(@lesson, now: @now).card_cents
@@ -214,7 +244,8 @@ module Payments
       end
 
       # Saved before Airwallex is asked, so a try whose answer never arrives is known to have been made (taken_before?).
-      cents = taken_before? ? payment.charged_cents : [ amount, payment.amount_cents ].min
+      # Read again: another call can have made that try after this one read the payment.
+      cents = taken_before? ? payment.reload.charged_cents : [ amount, payment.amount_cents ].min
       CardPayment.where(id: payment.id, status: "held").update_all(charged_cents: cents)
       payment.with_lock do
         next unless payment.held?
@@ -223,12 +254,16 @@ module Payments
         # one open payment at a time (the database's unique index), so that charge was recorded before
         # this hold could begin, and is seen here: this hold is let go and nothing is taken twice.
         @taken = @lesson.card_payments.where.not(id: payment.id).find_by(status: "charged")
-        next ReleaseHold.new(payment, now: @now).call if @taken
+        next if @taken
+        # Credit another run gave the lesson since pays for part of it: the next run asks for the rest (credit_first).
+        raise Unavailable, "credit came for it at the same moment" unless taken_before? || cents == [ amount_now, payment.amount_cents ].min
 
         Payments.gateway.capture(payment.intent_id, cents)
         payment.update!(status: "charged", charged_cents: cents, settled_at: @now)
         earn(cents)
       end
+      # Not with the payment's row held: money taken early becomes credit under the coach's lock (TakenEarly.let_go).
+      ReleaseHold.new(payment, now: @now).call if @taken
       true
     rescue AccountOff
       raise

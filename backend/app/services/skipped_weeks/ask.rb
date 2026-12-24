@@ -97,8 +97,6 @@ module SkippedWeeks
     def pays? = @series.payer_id == @user.id
 
     def call
-      raise ArgumentError, "only the weekly lesson's family picks another time for its week" unless Family.member?(@user, @series)
-
       refuse("book_times", Copy.refusal("book_times_most")) if @times.size > MAX_TIMES
       refuse("book_times") if @times.empty? || @times.any?(&:nil?)
       limit = self.class.limit(@coach)
@@ -120,6 +118,7 @@ module SkippedWeeks
     def ask(keep)
       lesson = CoachLock.with(@coach) do
         record = @week.record.reload
+        Family.member!(@user, @series)
         open = SkippedWeeks.week(record, @now)
         refuse("week_not_open") unless open && !SkippedWeeks.made_up?(@series, record.usual_starts_at)
         refuse("slot_not_offered") unless @times.uniq.size == @times.size && @times.all? { offered?(_1) }
