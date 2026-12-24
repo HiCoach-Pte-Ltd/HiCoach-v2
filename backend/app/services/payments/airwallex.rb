@@ -301,8 +301,6 @@ module Payments
 
     def utc(item) = ActiveSupport::TimeZone["UTC"].parse(item["created_at"].to_s)
 
-    def cents(amount) = (BigDecimal(amount.to_s.presence || "0") * 100).round
-
     # Airwallex gives its reason for a failure as "90101: Invalid account name/number".
     def transfer(answer)
       reason = answer["failure_reason"]
