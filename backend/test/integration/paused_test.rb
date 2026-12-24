@@ -268,6 +268,54 @@ class PausedTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # What "Your card" says of S$80 owed for a lesson, on hicoach.app and in the app: the hint, then whether each offers the
+  # bank's approval.
+  def owed_words(headers)
+    get "/account/card"
+    web = [ css_select("#card-owed ~ .web-hint").text, css_select("a").any? { _1.text == Student::CardPage::APPROVE } ]
+    get "/api/v1/student/card", headers: headers
+    owed = response.parsed_body.fetch("owed")
+    assert_equal web, [ owed["hint"], owed["lines"].sole["approve"].present? ]
+    web
+  end
+
+  def owed_by_sarah(reason)
+    taught = create_confirmed(learner: :sarah_koh, status: "completed", starts_at: t("2026-12-10 10:00"), ends_at: t("2026-12-10 11:00"))
+    UnpaidCharge.create!(lesson: taught, payer: users(:sarah_koh), amount_cents: 8000, reason: reason)
+    users(:sarah_koh).update!(password: "correct-horse")
+    travel_to t("2026-12-14 09:00")
+    web_sign_in(users(:sarah_koh))
+    auth(:sarah_koh)
+  end
+
+  test "the bank's approval of what is owed isn't offered while the cards are stopped, and is while they are on" do
+    with_payments do
+      give_card(users(:sarah_koh))
+      headers = owed_by_sarah("needs_approval")
+      pause = close(cards_stopped: true)
+      assert_equal [ "You can't book another lesson until this is paid. You can pay it once HiCoach is open again.", false ], owed_words(headers)
+      pause.update!(cards_stopped: false)
+      assert_equal [ "You can't book another lesson until this is paid. Pay now with your card.", true ], owed_words(headers)
+    end
+  end
+
+  test "whoever owes and can't save a card while HiCoach is closed isn't told that a new card pays it" do
+    with_payments do
+      headers = owed_by_sarah("no_card")
+      pause = close
+      assert_equal "You can't book another lesson until this is paid. You can add a card and pay it once HiCoach is open again.", owed_words(headers).first
+      post "/account/card/setup", as: :json
+      assert_response :service_unavailable
+
+      # With something booked they may save one, and it does pay it.
+      create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-15 10:00"), ends_at: t("2026-12-15 11:00"))
+      assert_equal "You can't book another lesson until this is paid. It is taken from the card you add.", owed_words(headers).first
+      Lesson.where(status: "confirmed").destroy_all
+      pause.update!(ended_at: Time.current)
+      assert_equal "You can't book another lesson until this is paid. It is taken from the card you add.", owed_words(headers).first
+    end
+  end
+
   test "a bank's approval that was under way finishes, and what is booked can still be paid for unless cards are stopped" do
     sarah = users(:sarah_koh)
     sarah.update!(password: "correct-horse")

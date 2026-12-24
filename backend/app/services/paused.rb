@@ -97,6 +97,9 @@ module Paused
   # Whether what this person owes may not be taken from their card now.
   def self.stops_paying?(user) = refuses?("web/cards", "pay") { user }
 
+  # Whether this person can't save a card now.
+  def self.stops_saving?(user) = refuses?("web/cards", "setup") { user }
+
   # Before anybody is signed in.
   def self.check_sign_in!(user)
     pause = standing

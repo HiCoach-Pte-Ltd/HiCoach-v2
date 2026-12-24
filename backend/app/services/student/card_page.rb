@@ -37,6 +37,8 @@ module Student
     BLOCKED = "You can't book another lesson until this is paid.".freeze
     # In place of Pay now while staff have stopped the cards (Paused).
     PAY_LATER = "You can pay it once HiCoach is open again.".freeze
+    # With no card to try, while HiCoach is closed and they can't save one.
+    ADD_LATER = "You can add a card and pay it once HiCoach is open again.".freeze
     # On Home, which says that something is owed and leads here (Recommended: Claude's choice, 22 Dec 2026).
     OWED_BUTTON = "See what's owed".freeze
 
@@ -242,6 +244,7 @@ module Student
     def owed_hint
       return BLOCKED if @by_card.empty?
       return "#{BLOCKED} #{PAY_LATER}" if paying_stopped?
+      return "#{BLOCKED} #{usable? ? 'Pay now with your card.' : ADD_LATER}" if Paused.stops_saving?(@user)
 
       "#{BLOCKED} " \
         "#{usable? ? 'Pay now with your card, or use a different card: it is taken from the card you add.' : 'It is taken from the card you add.'}"
@@ -267,8 +270,9 @@ module Student
     # Whether "Message HiCoach" shows: a package's debt is paid by writing to HiCoach (package_line).
     def message_hicoach? = owed.any?(&:for_package?)
 
-    # Whether the bank wants to approve this one's payment with the person (APPROVE).
-    def approve?(charge) = charge.reason == "needs_approval"
+    # Whether the bank wants to approve this one's payment with the person (APPROVE). Not while staff have stopped the
+    # cards: the payment couldn't be started.
+    def approve?(charge) = charge.reason == "needs_approval" && !paying_stopped?
 
     # For how long a payment that didn't go through is said, as Home says a package that didn't renew.
     FAILED_FOR = 4.weeks
