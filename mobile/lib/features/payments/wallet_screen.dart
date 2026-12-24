@@ -12,13 +12,13 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/layout/wide_layout.dart';
+import '../../core/widgets/dialogs.dart';
 import '../../core/widgets/whole_text.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/page_list.dart';
 import '../../core/widgets/section_label.dart';
-import '../lesson/sure_sheet.dart';
 import 'wallet_controller.dart';
 import 'wallet_frame.dart';
 import 'wallet_models.dart';
@@ -242,21 +242,34 @@ class _BalanceState extends ConsumerState<_Balance> {
       return;
     }
     final amount = SgFormat.signedMoney(w.withdraw.amountCents);
-    final sure = await askSure(
+    final sure = await showHcDialog<bool>(
       context,
-      SureSheet(
-        title: 'Withdraw $amount?',
-        line: [
-          'To be paid on ${SgFormat.day(w.withdraw.paidOn)}. A '
-              "withdrawal can't be taken back.",
-          ?w.notice,
-        ].join('\n\n'),
-        label: 'Withdraw',
-        keepLabel: 'Not now',
-        danger: false,
+      (context) => AlertDialog(
+        scrollable: true,
+        // As wide as the questions on the pages beside the menu: over the whole
+        // tab it was as wide as its longest line.
+        constraints: const BoxConstraints(minWidth: 280, maxWidth: 480),
+        title: HcDialogWords('Withdraw $amount?'),
+        content: HcDialogWords(
+          [
+            'To be paid on ${SgFormat.day(w.withdraw.paidOn)}. A '
+                "withdrawal can't be taken back.",
+            ?w.notice,
+          ].join('\n\n'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Not now'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const HcDialogWords('Withdraw', inset: HiCoachShape.space12),
+          ),
+        ],
       ),
     );
-    if (!sure || !mounted) return;
+    if (sure != true || !mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     setState(() => _busy = true);
     try {
@@ -388,7 +401,7 @@ class _BalanceState extends ConsumerState<_Balance> {
                           color: c.ink,
                         ),
                       )
-                    : Text(
+                    : HcWholeWords(
                         'Withdraw ${SgFormat.signedMoney(w.withdraw.amountCents)}',
                       ),
               ),
@@ -495,7 +508,7 @@ class _MoneyRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final large = _largeText(context);
-    final money = Text(
+    final money = HcWholeWords(
       amount,
       semanticsLabel: SgFormat.spoken(amount),
       style: HiCoachText.price.copyWith(color: waiting ? c.grey : c.ink),
@@ -514,11 +527,14 @@ class _MoneyRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
+                  HcWholeWords(
                     title,
                     style: HiCoachText.bodyStrong.copyWith(color: c.ink),
                   ),
-                  Text(sub, style: HiCoachText.label.copyWith(color: c.grey)),
+                  HcWholeWords(
+                    sub,
+                    style: HiCoachText.label.copyWith(color: c.grey),
+                  ),
                   if (large) money,
                 ],
               ),
@@ -548,7 +564,7 @@ class _BankAccountRow extends StatelessWidget {
         sub: bank.line,
         action: TextButton(
           onPressed: () => context.push(Routes.settingsBankAccount),
-          child: Text(
+          child: HcWholeWords(
             bank.needed ? 'Add' : 'Change',
             semanticsLabel: '${bank.needed ? 'Add' : 'Change'} bank account',
           ),

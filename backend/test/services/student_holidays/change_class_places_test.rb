@@ -90,7 +90,7 @@ module StudentHolidays
         assert_operator charge.to_i, :>, 0
 
         review = Student::HolidayChangeReview.new(Change.new(holiday, by: lisa, now: left + 1.hour).preview, lisa, now: left + 1.hour)
-        assert_includes review.lines.map(&:detail), "Chloe's place stays given up: #{Student::HolidayChangeReview::WHY.fetch('charged')}"
+        assert_includes review.lines.map(&:detail), "Chloe's place stays given up: #{Student::HolidayChangeReview::WHY.fetch('charged')} You still pay #{Copy.money(charge)} for it."
         assert_equal [ t("2026-12-23 08:00") ], remove(holiday, at: left + 1.hour).class_back.map { _1.group_class.starts_at }
         assert_equal [ "cancelled", charge ], places.first.then { [ _1.status, _1.late_charge_cents ] }
       end

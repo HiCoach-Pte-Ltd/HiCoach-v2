@@ -9,6 +9,8 @@ class WebBookingDetailsTest < ActionDispatch::IntegrationTest
   PAGE = "/daniel-reyes".freeze
   MONEY = "#{PAGE}/money".freeze
   FREE = "Free to cancel until 24 hours before.".freeze
+  # Taken out of what `line` returns; the test after it says when it is there.
+  ACCEPT = "Daniel has to accept first. ".freeze
   # Inside the 6 days: Sun 13 Dec and Wed 16 Dec. After them: Wed 23 Dec.
   SUNDAY = "2026-12-13T09:00:00+08:00".freeze
   WEDNESDAY = "2026-12-16T07:00:00+08:00".freeze
@@ -28,7 +30,8 @@ class WebBookingDetailsTest < ActionDispatch::IntegrationTest
   def line(params = {})
     at_sample_time { get MONEY, params: params }
     assert_response :ok
-    css_select("[data-book-money-line]").sole.text
+    @accept_said = css_select("[data-book-money-line]").sole.text.include?(ACCEPT)
+    css_select("[data-book-money-line]").sole.text.sub(ACCEPT, "")
   end
 
   def with_credit(minutes) = "#{Copy.duration(minutes)} of your credit is used."
@@ -52,6 +55,15 @@ class WebBookingDetailsTest < ActionDispatch::IntegrationTest
     assert_empty css_select("[data-book-form] .web-note")
     [ "Rescheduling is always free", "Your lesson is booked once Daniel accepts", "held on your card when you ask" ]
       .each { assert_not_includes response.body, _1 }
+  end
+
+  test "above Book now it says that the coach has to accept first, once a time is picked and unless the line says so already" do
+    at_sample_time { sign_in_as_lisa }
+    asked = ->(**params) { line(params).then { @accept_said } }
+    assert asked.(times: [ SUNDAY ])
+    assert asked.(times: [ SUNDAY ], repeat: "1")
+    assert_not asked.(), "nothing picked yet"
+    with_payments { assert_not asked.(times: [ "2026-12-12T17:00:00+08:00" ]), "once Daniel accepts, you pay for it" }
   end
 
   test "while payments are off nothing is held, so the line is only the cancelling" do
@@ -177,27 +189,27 @@ class WebBookingDetailsTest < ActionDispatch::IntegrationTest
       bought = package.package_purchases.sole
       bought.credit_batch.update!(minutes: 60)
       renews = "This uses the last of your package's credit, so it renews once Daniel accepts: S$160 is then taken from your card."
-      assert_equal "#{with_credit(60)} #{FREE} #{renews}", line(times: [ SUNDAY ])
+      assert_equal "Paid with your credit. #{FREE} #{renews}", line(times: [ SUNDAY ])
       assert_equal "#{with_credit(60)} #{held(4000)} #{renews}", line(times: [ WEDNESDAY ], length: "90"), "credit covers a part"
       weekly = "Your package renews each time its credit is used up. Booking the first 3 weekly lessons renews it twice: 2 x S$160 is then taken from your card." # Daniel is away on Sun 27 Dec
       assert_equal "Paid with your credit, and by card if the credit runs out: S$80 a lesson. #{FREE} #{weekly}", line(times: [ SUNDAY ], repeat: "1")
       bought.credit_batch.update!(minutes: 120)
       once = "Paid with your credit, and by card if the credit runs out: S$80 a lesson. #{FREE} Your package renews each time its credit is used up: S$160 is then taken from your card."
       assert_equal once, line(times: [ SUNDAY ], repeat: "1"), "its later weeks use up the rest"
-      assert_equal "#{with_credit(60)} #{FREE}", line(times: [ SUNDAY ]), "an hour is left"
+      assert_equal "Paid with your credit. #{FREE}", line(times: [ SUNDAY ]), "an hour is left"
       bought.credit_batch.update!(minutes: 60)
       StudentHoliday.create!(learner: learners(:chloe), set_by: lisa, starts_on: "2026-12-20", ends_on: "2026-12-20")
       assert_includes line(times: [ SUNDAY ], repeat: "1"), "the first 3 weekly lessons"
       assert_equal once, line(times: [ SUNDAY ], repeat: "1", learner_id: learners(:chloe).id), "Chloe is away on Sun 20 Dec, so there are 2"
 
       bought.update!(auto_renew: false)
-      assert_equal "#{with_credit(60)} #{FREE}", line(times: [ SUNDAY ]), "not set to renew"
+      assert_equal "Paid with your credit. #{FREE}", line(times: [ SUNDAY ]), "not set to renew"
       bought.update!(auto_renew: true)
       package.update!(price_cents: 17_000)
-      assert_equal "#{with_credit(60)} #{FREE}", line(times: [ SUNDAY ]), "a raised price is asked about first"
+      assert_equal "Paid with your credit. #{FREE}", line(times: [ SUNDAY ]), "a raised price is asked about first"
       package.update!(price_cents: 16_000)
       other = give_credit(lisa, 60, expires_on: Date.new(2027, 1, 1))
-      assert_equal "#{with_credit(60)} #{FREE}", line(times: [ SUNDAY ]), "other credit that expires first pays"
+      assert_equal "Paid with your credit. #{FREE}", line(times: [ SUNDAY ]), "other credit that expires first pays"
       other.destroy!
 
       at_sample_time do
@@ -217,11 +229,8 @@ class WebBookingDetailsTest < ActionDispatch::IntegrationTest
         give_card(lisa)
       end
       give_credit(lisa, 60)
-      assert_equal "#{with_credit(60)} #{FREE}", line(times: [ SUNDAY ]), "credit covers it"
-      assert_equal "#{with_credit(60)} #{FREE}", line(times: [ NEXT_WEDNESDAY ]), "also when no hold would be due yet"
-      more = give_credit(lisa, 60)
-      assert_equal "#{with_credit(120)} #{FREE}", line(times: [ SUNDAY, WEDNESDAY ]), "all the lessons asked for together"
-      more.destroy!
+      assert_equal "Paid with your credit. #{FREE}", line(times: [ SUNDAY ]), "credit covers it"
+      assert_equal "Paid with your credit. #{FREE}", line(times: [ NEXT_WEDNESDAY ]), "also when no hold would be due yet"
       assert_equal "Paid with your credit, and by card if the credit runs out: S$80 a lesson. #{FREE}", line(times: [ SUNDAY ], repeat: "1"), "the card may pay for later weeks"
       assert_equal "S$120 a lesson. #{FREE}", line(times: [ WEDNESDAY ], repeat: "1", length: "90"), "credit covers only a part of the first"
       assert_equal "NOSUCH isn't a code we know. Check the spelling. #{with_credit(60)} #{FREE}", line(times: [ SUNDAY ], promo_code: "NOSUCH")
@@ -317,7 +326,7 @@ class WebBookingDetailsTest < ActionDispatch::IntegrationTest
       end
 
       give_credit(lisa, 60)
-      assert_equal "#{with_credit(60)} #{one}", line(times: [ later ]), "credit used for it doesn't come back"
+      assert_equal "Paid with your credit. #{one}", line(times: [ later ]), "credit used for it doesn't come back"
       assert_equal "#{with_credit(60)} S$80 is held on your card, not taken. #{first}", line(times: [ later, SUNDAY ]), "credit for the late one, the card for the next"
     end
   end

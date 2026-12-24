@@ -94,7 +94,7 @@ void main() {
     final waiting = AccountClosure.fromJson(_outstanding());
     expect(waiting.title, 'Close your account');
     expect(waiting.does.title, 'What closing does');
-    expect(waiting.does.lines, hasLength(5));
+    expect(waiting.does.lines, hasLength(6));
     expect(waiting.kept.lines, hasLength(2));
     expect(waiting.confirm, isNull);
     expect(waiting.outstanding!.title, 'Finish these first');

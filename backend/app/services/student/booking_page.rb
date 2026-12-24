@@ -86,7 +86,7 @@ module Student
 
     # :own (the coach looking at their own page), :closed (not taking bookings here yet), :signed_out
     # (the times, and sign in to ask), :stopped (HiCoach stopped this login booking),
-    # :owes (a lesson still unpaid) or :open. Someone with no card yet picks a time first (card_needed?).
+    # :owes (a lesson still unpaid) or :open. Someone with no card picks a time first (card_needed?).
     def state
       return :own if @user && @coach.user_id == @user.id
       return :closed unless Requests::Book.open?(@coach)
@@ -97,8 +97,16 @@ module Student
       :open
     end
 
+    def no_card? = Payments.on? && !@user.nil? && @user.usable_card(Credits.today(@now)).nil?
+
     # Whether asking leads to "Your card" before the request goes out (Joshua, 22 Dec 2026: "Pick time first").
-    def card_needed? = Payments.on? && !@user.nil? && @user.usable_card(@now.in_time_zone("Asia/Singapore").to_date).nil?
+    # book: the request as it stands (Requests::Book#card_needed?). Until a time is picked, someone with credit with
+    # the coach isn't told so: their credit may pay for all of it.
+    def card_needed?(book = nil)
+      return false unless no_card?
+
+      book&.asked ? book.card_needed? : credit_lines.empty?
+    end
 
     # "Buy a package" under Message (PackageLinks::Offered; Joshua, 21 Dec 2026): nil when the coach has none on
     # offer that this visitor could buy. Booking a lesson and paying for it stay as they are.
@@ -129,15 +137,16 @@ module Student
     def closed_line = "#{coach_first_name} isn't taking bookings here yet. Message #{coach_first_name} to set up a lesson."
     def stopped_line = Copy.refusal("account_stopped")
     def owes_line = Copy.refusal("book_payment_owed")
-    def card_line = ("You add a card next. Nothing is taken when you add your card." if card_needed?)
+    CARD_LINE = "You add a card next. Nothing is taken when you add your card.".freeze
+    def card_line(book = nil) = (CARD_LINE if card_needed?(book))
 
     # Before a time asked for weekly: "Every week from Wed 16 Dec, 7:30 to 8:30 pm".
     WEEKLY_FROM = "Every week from ".freeze
 
     # "Your card" for a request that waits for one: what goes out once it is saved. asked: Requests::Book#asked.
     def asking_line = "Add a card and your booking goes to #{coach_first_name}."
-    # For CardPage#none_line under it, which would otherwise contradict "1 h of your credit is used." Credit doesn't pay for
-    # a class.
+    # For CardPage#none_line under it, which would otherwise contradict "1 h of your credit is used." Credit doesn't pay
+    # for a class.
     def credit_with(book) = (coach_first_name if credit_lines.any? && !book.class?)
 
     def asking_times(asked, weekly:)
@@ -148,9 +157,10 @@ module Student
 
     # The steps of a booking, which the page, "Your card" and the page after sending show with how far it has got
     # (Joshua, 23 Dec 2026). card: whether one of them is adding a card.
-    STEPS = [ "Pick a time", "Add a card", "Book" ].freeze
-    def self.steps(card:) = card ? STEPS : STEPS - [ "Add a card" ]
-    def steps = self.class.steps(card: card_needed?)
+    CARD_STEP = "Add a card".freeze
+    STEPS = [ "Pick a time", CARD_STEP, "Book" ].freeze
+    def self.steps(card:) = card ? STEPS : STEPS - [ CARD_STEP ]
+    def steps(book = nil) = self.class.steps(card: card_needed?(book))
 
     def card_page = "/account/card?return_to=#{path}"
 
@@ -189,6 +199,10 @@ module Student
 
     # The coach's tags in CoachProfile::TAGS order ("Balls provided", "Kid-friendly"); [] without any.
     def tag_labels = CoachProfile::TAGS.filter_map { |key, label| label if @coach.tags.include?(key) }
+
+    # What the coach wrote about themselves (spec, "About the coach, 23 Dec 2026"), or nil: then nothing shows.
+    def about = @coach.bio.presence
+    def about_heading = "About #{coach_first_name}"
 
     # The showcase video (spec, "Photo and showcase video"): a signed link that runs out after
     # Coach::Media::READ_LINK, as the photo's does; nil without a video, or while no link can be signed.
@@ -464,12 +478,12 @@ module Student
     # 11 Dec 2026). held_cents: what asking holds on the card at once (Requests::Book#held_cents),
     # or nil while that isn't known (nothing picked yet, or no JavaScript to ask): then the line
     # says when a price is held. "S$80 is held on your card, not taken. Free to cancel until 24
-    # hours before." only when something is held at booking; else only the cancelling. credit: the minutes of credit
-    # that pay for all of it (Requests::Book#credit_paying). split: it pays for a part and the card for the rest (Requests::Book#split).
+    # hours before." only when something is held at booking; else only the cancelling. credit: credit pays for
+    # all of it (Requests::Book#credit_pays?). split: it pays for a part and the card for the rest (Requests::Book#split).
     # free: what it says about cancelling (cancel_line). booked: why the card pays, for someone whose credit is all on
     # lessons they have booked (Agenda#booked_credit_line).
-    def money_line(held_cents = nil, credit: nil, split: nil, free: cancel_line, booked: booked_credit_line)
-      return "#{Copy.duration(credit)} of your credit is used. #{free}" if credit
+    def money_line(held_cents = nil, credit: false, split: nil, free: cancel_line, booked: booked_credit_line)
+      return "Paid with your credit. #{free}" if credit
       return [ "#{Copy.duration(split.credit_minutes)} of your credit is used.", rest_line(split.card_cents, held_cents), free ].compact.join(" ") if split
       return free unless Payments.on?
 
@@ -498,7 +512,9 @@ module Student
     def request_money_line(book)
       late = book.late_to_cancel
       free = cancel_line(late, all: late.positive? && !book.weekly? && late == book.asked.runs.size, noun: book.class? ? "class" : "lesson")
-      [ other_plans_line(book), (weekly_credit_line(book) if book.weekly?), money_line(book.held_cents, credit: book.credit_paying, split: book.split, free: free, booked: (booked_credit_line unless book.class?)), renewal_line(book), book.least_line ].compact.join(" ")
+      # The line about a late cancellation says it already: "once Daniel accepts, you pay".
+      accept = "#{coach_first_name} has to accept first." if late.zero? && book.asked
+      [ other_plans_line(book), accept, (weekly_credit_line(book) if book.weekly?), money_line(book.held_cents, credit: book.credit_pays?, split: book.split, free: free, booked: (booked_credit_line unless book.class?)), renewal_line(book), book.least_line ].compact.join(" ")
     end
 
     def other_plans_line(book)
@@ -567,7 +583,7 @@ module Student
     def self.sent(coach_profile, made, weekly:, card:, phone: true, at: "here")
       coach = Copy.first_name(coach_profile.user.name)
       what = weekly ? "weekly booking" : "booking"
-      lesson = made.many? ? "each lesson" : "the lesson"
+      lesson = "#{made.many? ? 'each' : 'the'} #{made.first.for_class? ? 'class' : 'lesson'}"
       { "title" => made.many? ? "#{made.size} #{what}s sent" : "#{what.capitalize} sent",
         "line" => "#{coach} has to accept before #{lesson} is confirmed. #{AnswerLine.words(coach, phone: phone, at: at)}",
         "steps" => steps(card: card) }

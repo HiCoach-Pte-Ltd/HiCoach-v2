@@ -14,6 +14,10 @@ module Weather
   #
   # Said no: nothing changes; the lesson is charged in full at its end, and the student can disagree.
   #
+  # In a group class the yes counts for everybody in it, as when the coach reports the weather: the class is cancelled
+  # for weather (GroupClasses::Cancel), or stops at that time (GroupClasses::WeatherStop#agree). Those tell everybody,
+  # so only a no is told to the family that reported it.
+  #
   # The student, or both parents of a child (StudentHolidays.told_of), are told: weather_report_accepted or
   # weather_report_declined.
   #
@@ -21,8 +25,11 @@ module Weather
   # answered; a second call gets this and changes nothing).
   class AnswerStudentReport
     # by: the coach's login, or nil when the hour passed with no answer.
-    def initialize(lesson, agree:, now:, by: nil)
-      @lesson = lesson
+    # subject: the Lesson or the GroupClassPlace.
+    def initialize(subject, agree:, now:, by: nil)
+      @subject = subject
+      @lesson = subject if subject.is_a?(Lesson)
+      @occasion = ForLessonOrClass.occasion(subject)
       @agree = agree
       @now = now
       @by = by
@@ -30,13 +37,14 @@ module Weather
 
     # The StudentWeatherReport.
     def call
-      CoachLock.with(@lesson.coach_profile) do
-        @lesson.reload
-        report = StudentWeatherReport.waiting.find_by(lesson_id: @lesson.id)
+      CoachLock.with(@occasion.coach_profile) do
+        @subject.reload
+        @occasion.reload
+        report = StudentWeatherReport.waiting.about(@subject).first
         raise Requests::Refused.new("not_waiting", Copy.refusal("weather_answered")) unless report
 
         if !@agree then answer(report, "declined")
-        elsif StudentWeatherReport::ANSWERABLE_LESSON_STATUSES.include?(@lesson.status) then accept(report)
+        elsif report.going? then @lesson ? accept(report) : accept_for_class(report)
         else report.update!(status: "closed", answered_at: @now)
         end
         report
@@ -52,6 +60,16 @@ module Weather
         record_report(report)
       end
       answer(report, "accepted")
+    end
+
+    def accept_for_class(report)
+      # Answered first: while it waits the coach can't report weather.
+      report.update!(status: "accepted", answered_at: @now, answered_by: @by)
+      if report.before_start? && @now < @occasion.starts_at
+        GroupClasses::Cancel.new(@occasion.coach_profile, @occasion, scope: "this_class", reason: "weather", now: @now).call
+      else
+        GroupClasses::WeatherStop.new(@occasion, now: @now).agree(report)
+      end
     end
 
     # As Lessons::CancelByCoach does for weather: the coach agreed, so the coach cancelled.
@@ -78,7 +96,9 @@ module Weather
       report.update!(status: status, answered_at: @now, answered_by: @by)
       kind = status == "accepted" ? "weather_report_accepted" : "weather_report_declined"
       data = { stopped_at: report.stopped_at&.in_time_zone&.iso8601, answered: !@by.nil? }
-      StudentHolidays.told_of(@lesson).each { Notify.record(user: _1, kind: kind, lesson: @lesson, data: data) }
+      told = StudentHolidays.told_of(@subject)
+      told |= [ @subject.payer ] unless @lesson
+      told.each { Notify.about(@subject, user: _1, kind: kind, data: data) }
     end
   end
 end

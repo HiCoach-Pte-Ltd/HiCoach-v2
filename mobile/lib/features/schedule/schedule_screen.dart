@@ -17,6 +17,7 @@ import '../../core/widgets/whole_text.dart';
 import '../../core/widgets/ink_band.dart';
 import '../../core/widgets/last_updated_strip.dart';
 import '../../core/widgets/new_lesson_button.dart';
+import '../../core/widgets/page_top.dart';
 import '../../core/widgets/segmented_control.dart';
 import '../../core/widgets/tab_bar.dart';
 import '../../core/widgets/settling.dart';
@@ -104,25 +105,16 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
     final schedule = ref.watch(scheduleProvider);
     return Scaffold(
       backgroundColor: c.paper2,
-      body: LayoutBuilder(
-        builder: (context, box) => Column(
+      body: HcPageTop(
+        top: Column(
           children: [
-            // With large text on a small phone the header alone could fill
-            // the screen: it keeps to three fifths, which holds all of it at
-            // the usual text size, and scrolls inside that.
-            ConstrainedBox(
-              constraints: BoxConstraints(maxHeight: box.maxHeight * 0.6),
-              child: SingleChildScrollView(
-                primary: false,
-                child: _Header(
-                  calendarLabel: schedule.value?.calendarLabel,
-                  dayView: _dayView,
-                  show: _show.index,
-                  requestsWaiting: waiting,
-                  onView: (day) => setState(() => _dayView = day),
-                  onShow: _pick,
-                ),
-              ),
+            _Header(
+              calendarLabel: schedule.value?.calendarLabel,
+              dayView: _dayView,
+              show: _show.index,
+              requestsWaiting: waiting,
+              onView: (day) => setState(() => _dayView = day),
+              onShow: _pick,
             ),
             if (_show == _Show.upcoming && schedule.value != null)
               if (ref.watch(scheduleOfflineSinceProvider) case final since?)
@@ -130,18 +122,16 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                   savedAt: since,
                   now: ref.watch(clockProvider)(),
                 ),
-            Expanded(
-              child: RefreshIndicator(
-                color: c.emerald700,
-                backgroundColor: c.paper,
-                onRefresh: _reload,
-                child: HcSettling(
-                  shown: ref.watch(scheduleOfflineSinceProvider) != null,
-                  child: _body(today),
-                ),
-              ),
-            ),
           ],
+        ),
+        page: RefreshIndicator(
+          color: c.emerald700,
+          backgroundColor: c.paper,
+          onRefresh: _reload,
+          child: HcSettling(
+            shown: ref.watch(scheduleOfflineSinceProvider) != null,
+            child: _body(today),
+          ),
         ),
       ),
       bottomNavigationBar: HcTabBar(
@@ -239,26 +229,33 @@ class _Loaded<T> extends StatelessWidget {
     if (data != null) return builder(data);
     if (value.hasError && !_isSignOut(value.error)) {
       final c = context.colors;
-      return ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(HiCoachShape.margin),
-        children: [
-          const SizedBox(height: HiCoachShape.space40),
-          HcTold(
-            child: Text(
-              failure,
-              textAlign: TextAlign.center,
-              style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+      return LayoutBuilder(
+        builder: (context, box) => SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: box.maxHeight),
+            child: Padding(
+              padding: const EdgeInsets.all(HiCoachShape.margin),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  HcTold(
+                    child: Text(
+                      failure,
+                      textAlign: TextAlign.center,
+                      style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+                    ),
+                  ),
+                  const SizedBox(height: HiCoachShape.space16),
+                  OutlinedButton(
+                    onPressed: onRetry,
+                    child: const Text('Try again'),
+                  ),
+                ],
+              ),
             ),
           ),
-          const SizedBox(height: HiCoachShape.space16),
-          Center(
-            child: OutlinedButton(
-              onPressed: onRetry,
-              child: const Text('Try again'),
-            ),
-          ),
-        ],
+        ),
       );
     }
     return const Center(child: HcWaiting());
@@ -285,6 +282,7 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final large = HcLayout.largeTextOf(context);
     // The screen's dark area (docs/brand.md, "One dark area per screen").
     return HcInkBand(
       padding: const EdgeInsets.symmetric(
@@ -298,20 +296,8 @@ class _Header extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: HiCoachShape.space12,
                 children: [
-                  // With large text Day and Week go under the title, which
-                  // beside them had too little room for its words.
-                  if (HcLayout.largeTextOf(context))
-                    SizedBox(
-                      width: double.infinity,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: HiCoachShape.space12,
-                        children: [
-                          _title(context),
-                          SizedBox(width: 144, child: _views()),
-                        ],
-                      ),
-                    )
+                  if (large)
+                    _title(context)
                   else
                     Row(
                       children: [
@@ -321,20 +307,11 @@ class _Header extends StatelessWidget {
                       ],
                     ),
                   const NewLessonButton(tabIndex: HcTabBar.scheduleIndex),
-                  HcSegmentedControl(
-                    segments: [
-                      HcSegment(
-                        'Requests',
-                        count: requestsWaiting > 0 ? requestsWaiting : null,
-                      ),
-                      const HcSegment('Upcoming'),
-                      const HcSegment('Completed'),
-                      const HcSegment('Cancelled'),
-                    ],
-                    selectedIndex: show,
-                    onChanged: onShow,
-                    onDark: true,
-                  ),
+                  _filters(),
+                  // With large text Day and Week had too little room beside
+                  // the title. Last, they come and go with nothing under them
+                  // to move, and leave no empty room on the other lists.
+                  if (large && show == _Show.upcoming.index) _views(),
                 ],
               ),
             ),

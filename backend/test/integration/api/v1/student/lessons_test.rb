@@ -65,19 +65,9 @@ class StudentLessonsApiTest < ActionDispatch::IntegrationTest
     waiting = home["waiting_for_coach"].sole
     assert_equal [ asked.id, "Tennis with Daniel", "Lisa", "7:30 pm", nil, "Waiting for Daniel" ],
                  waiting.values_at("id", "title", "who", "time", "line", "status")
-    assert_equal [ [ "booked", "Sat 2 Jan" ] ], home["coming_up"].map { _1.values_at("state", "day") }, "not the one Daniel asked to move"
     coach = home["coaches"].sole
     assert_equal [ "daniel-reyes", "Daniel Reyes", "Daniel", [ "3 h of credit until 1 Oct 2027" ] ],
                  coach.values_at("slug", "name", "first_name", "credit_lines")
-  end
-
-  test "Home lists the first three lessons after the next one" do
-    [ "2026-12-14 17:00", "2026-12-15 17:00", "2026-12-16 17:00" ].each do |at|
-      create_confirmed(learner: :chloe, payer: users(:lisa), starts_at: t(at), ends_at: t(at) + 1.hour)
-    end
-    home = ask("home")
-    assert_equal today.id, home["next_lesson"]["id"]
-    assert_equal [ "Mon 14 Dec", "Tue 15 Dec", "Wed 16 Dec" ], home["coming_up"].map { _1["day"] }
   end
 
   test "Lessons lists everything to come once, by date, with what is asked, skipped or waited for" do
@@ -155,10 +145,10 @@ class StudentLessonsApiTest < ActionDispatch::IntegrationTest
     assert_equal [ nil, [], [], [] ], response.parsed_body.values_at("next_lesson", "waiting_for_you", "waiting_for_coach", "coaches")
     assert_equal({ "title" => "No lessons yet", "line" => "Find a coach, or open your coach's link.", "button" => "Find a coach" },
                  response.parsed_body["find_coach"], "nobody invited Wei Ling: Home offers Find a coach")
-    # A chat with a coach is having one (Student::HasCoach, tested way by way): no button, though Home is still empty.
+    # A chat alone isn't having a coach (Student::HasCoach, tested way by way): Home is still empty, so the button stays.
     Conversation.create!(coach_profile: coach_profiles(:daniel), person: wei_ling)
     get "/api/v1/student/home", headers: headers
-    assert_equal [ [], nil ], response.parsed_body.values_at("coaches", "find_coach")
+    assert_equal [ [], "No lessons yet" ], [ response.parsed_body["coaches"], response.parsed_body.dig("find_coach", "title") ]
     coach_profiles(:daniel).user.update!(closed_at: Time.current)
     get "/api/v1/student/home", headers: headers
     assert_equal({ "title" => "Daniel is no longer on HiCoach", "line" => "Find a coach, or open another coach's link.", "button" => "Find a coach" },

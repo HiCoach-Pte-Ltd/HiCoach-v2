@@ -78,7 +78,7 @@ module SkippedWeeks
 
     test "credit used elsewhere since: the card isn't held for what the page said credit pays" do
       batch = give_credit(lisa, 60)
-      with_payments { assert_equal "1 h of your credit is used.", said(SUNDAY).line }
+      with_payments { assert_equal "Paid with your credit.", said(SUNDAY).line }
       changed(SUNDAY, from: 0, to: 8000) { batch.update!(expires_on: Date.new(2026, 12, 1)) }
     end
 
@@ -172,7 +172,7 @@ module SkippedWeeks
       with_payments do |fake|
         without = page(tom).amounts
         bought = package_with(60)
-        assert_equal "1 h of your credit is used. This uses the last of your package's credit, so it renews once Daniel accepts: " \
+        assert_equal "Paid with your credit. This uses the last of your package's credit, so it renews once Daniel accepts: " \
                      "S$160 is then taken from your card.", said(SUNDAY).line
         assert_equal without, page(tom).amounts, "the package is Lisa's to know of"
         lesson = ask(SUNDAY, shown: 0)
@@ -185,7 +185,7 @@ module SkippedWeeks
     test "a package with an hour left after it says nothing of renewing" do
       with_payments do
         package_with(120)
-        assert_equal "1 h of your credit is used.", said(SUNDAY).line
+        assert_equal "Paid with your credit.", said(SUNDAY).line
       end
     end
 
@@ -202,12 +202,12 @@ module SkippedWeeks
         assert_equal tomorrow, page(tom).amounts.first(2).map(&:line)
         give_credit(lisa, 60)
         assert_equal tomorrow, page(tom).amounts.first(2).map(&:line), "the same with credit, which isn't theirs to know"
-        assert_equal "1 h of your credit is used. For a time less than 24 hours away: once Daniel accepts, you pay for the lesson even if you cancel.",
+        assert_equal "Paid with your credit. For a time less than 24 hours away: once Daniel accepts, you pay for the lesson even if you cancel.",
                      said("2026-12-12 14:00").line
 
         coach.update!(reschedule_times_limit: 1)
         series.update!(cancellation_night_before_minute: 1200)
-        assert_equal "1 h of your credit is used. This lesson is past free cancelling, 8 pm the night before: once Daniel accepts, " \
+        assert_equal "Paid with your credit. This lesson is past free cancelling, 8 pm the night before: once Daniel accepts, " \
                      "you pay for it even if you cancel.", said("2026-12-12 14:00").line
         series.update!(rate_cents: 0)
         assert_nil said("2026-12-12 14:00").line, "a free lesson costs nothing to cancel"
@@ -247,6 +247,42 @@ module SkippedWeeks
     test "while payments are off the page gives no amount and nothing is compared: no card pays" do
       assert_empty page.amounts
       assert_equal 8000, ask(SUNDAY, shown: "7000").rate_cents
+    end
+
+    # M159: Lisa has no card, and credit with Daniel.
+    test "no card is needed when credit pays for all of it, and one is for a part, a distance charge, a code and the other parent" do
+      lisa.payment_cards.delete_all
+      needs_card = ->(**who) do
+        assert_no_difference([ "Lesson.count", "Notification.count" ]) do
+          assert_equal "card_needed", assert_raises(::Requests::Refused) { ask(SUNDAY, **who) }.code
+        end
+      end
+      with_payments do |fake|
+        give_credit(lisa, 30)
+        needs_card.()
+        give_credit(lisa, 30)
+        needs_card.(user: tom)
+        series.update!(surcharge_cents: 1000, surcharge_km: 5)
+        needs_card.()
+        series.update!(surcharge_cents: 0, surcharge_km: nil, promo_code: coach.promo_codes.create!(code: "SUMMER10", percent_off: 50))
+        needs_card.()
+        series.update!(promo_code: nil)
+
+        assert_equal 0, shown = said(SUNDAY).shown_cents
+        lesson = ask(SUNDAY, shown: shown).reload
+        assert_equal [ 60, [], [] ], [ lesson.reserved_credit_minutes, lesson.card_payments.to_a, fake.held ]
+      end
+    end
+
+    test "credit whose last day ends before the lesson is saved: a card is needed after all, and nothing is asked" do
+      lisa.payment_cards.delete_all
+      with_payments do
+        give_credit(lisa, 60).update!(expires_on: Date.new(2026, 12, 12))
+        # Held only later, so nothing else would refuse it.
+        asked = Ask.new(lisa, week(lisa), times: [ t(JANUARY) ], now: Time.current)
+        travel_to t("2026-12-13 00:01")
+        assert_no_difference("Lesson.count") { assert_equal "card_needed", assert_raises(::Requests::Refused) { asked.call }.code }
+      end
     end
 
     test "with no card yet the card is asked for first" do

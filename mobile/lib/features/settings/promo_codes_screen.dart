@@ -7,8 +7,9 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
+import '../../core/widgets/dialogs.dart';
 import '../../core/widgets/empty_state_card.dart';
-import '../lesson/sure_sheet.dart';
+import '../../core/widgets/whole_text.dart';
 import '../setup/setup_scaffold.dart' show SetupLoading;
 import 'promo_codes.dart';
 import 'rates_screen.dart' show SettingsPage;
@@ -31,16 +32,22 @@ class _PromoCodesScreenState extends ConsumerState<PromoCodesScreen> {
 
   Future<void> _stop(PromoStop words, PromoCode code) async {
     final messenger = ScaffoldMessenger.of(context);
-    final sure = await askSure(
+    final sure = await showHcDialog<bool>(
       context,
-      SureSheet(
-        title: code.code,
-        line: words.line,
-        label: words.yes,
-        keepLabel: words.no,
+      (context) => AlertDialog(
+        scrollable: true,
+        title: HcDialogWords(code.code),
+        content: HcDialogWords(words.line),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(words.no),
+          ),
+          HcDangerAnswer(words.yes),
+        ],
       ),
     );
-    if (!sure || !mounted) return;
+    if (sure != true || !mounted) return;
     setState(() => _stopping = true);
     try {
       await ref.read(promoCodesProvider.notifier).stop(code.id);
@@ -133,7 +140,7 @@ class _CodeCard extends StatelessWidget {
               crossAxisAlignment: WrapCrossAlignment.center,
               spacing: HiCoachShape.space12,
               children: [
-                Text(
+                HcWholeWords(
                   code.code,
                   style: HiCoachText.title2.copyWith(color: words),
                 ),

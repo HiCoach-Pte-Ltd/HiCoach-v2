@@ -73,11 +73,12 @@ void main() {
       }
     });
 
-    test('it comes to rest on the ground, clear of the edge', () {
+    test('it comes to rest on the ground, clear of the headline', () {
       final rest = rallyBallAt(1);
       expect(rest.dy, closeTo(_ground, 1e-9));
-      // The ball is 13 points across each way. Where the headline ends is in
-      // sign_in_test.dart.
+      // "Your business." ends about 263 points in; on a 320-wide phone the
+      // ball (13 points across each way) stays clear of it and of the edge.
+      expect(rest.dx * 320 - 13, greaterThan(263 + 4));
       expect(rest.dx * 320 + 13, lessThan(320 - 16));
       // Lying still before the piece ends, not stopped mid-bounce.
       expect(_at(5.1).dy, closeTo(_ground, 1e-9));

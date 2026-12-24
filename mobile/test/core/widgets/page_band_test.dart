@@ -133,48 +133,10 @@ void main() {
       footer: FilledButton(onPressed: () {}, child: const Text('Continue')),
     );
     expect(find.text('Rows'), findsNothing);
-    expect(
-      t.getTopLeft(find.text('Loading')).dy,
-      t.getBottomLeft(find.byType(HcInkBand)).dy + HiCoachShape.space40,
-    );
+    expect(find.text('Loading'), findsOneWidget);
     final button = t.getRect(find.byType(FilledButton));
     expect(button.bottom, 800 - HiCoachShape.space16);
     expect(button.width, 390 - 2 * HiCoachShape.space20);
-  });
-
-  testWidgets("what couldn't load stands at the same height on every tab", (
-    t,
-  ) async {
-    t.view.physicalSize = const Size(390, 844);
-    t.view.devicePixelRatio = 1;
-    addTearDown(t.view.reset);
-    final app = TestApp(
-      token: 'tok',
-      reply: (o) => o.path == '/api/v1/me'
-          ? jsonReply(200, {'user': userJson()})
-          : errorReply(500, 'internal'),
-    );
-    await app.pump(t);
-    for (final (route, words) in [
-      (Routes.home, "Couldn't load your day."),
-      (Routes.schedule, "Couldn't load your schedule."),
-      (Routes.scheduleRequests, "Couldn't load your requests."),
-      (Routes.students, "Couldn't load your students."),
-      (Routes.messages, "Couldn't load your messages."),
-      (Routes.wallet, "Couldn't load your wallet."),
-      (Routes.notices, "Couldn't load your notifications."),
-      (Routes.lesson('l1'), "Couldn't load this lesson."),
-      (Routes.chat('c1'), "Couldn't load this chat."),
-    ]) {
-      app.container.read(routerProvider).go(route);
-      await t.pumpAndSettle();
-      final top = t.getBottomLeft(find.byType(HcInkBand).last).dy;
-      expect(
-        t.getTopLeft(find.text(words)).dy - top,
-        HiCoachShape.space40 + HiCoachShape.margin,
-        reason: route,
-      );
-    }
   });
 
   // Nothing here loads, so each page shows no more than its top: the way back

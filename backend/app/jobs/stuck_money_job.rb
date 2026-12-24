@@ -1,7 +1,8 @@
 # Every morning: money that has stopped moving, told to staff in one "Error report:" line, which emails them
 # (docs/deploy/live.md, "Watching it"). The jobs that move it ask Airwallex again and again without a word, so a payout or
 # a refund it never finishes, or a lesson whose hold it says it doesn't have, was tried for ever and nobody knew.
-# It moves no money and changes nothing. Each payout, refund, lesson and class is told once.
+# It moves no money and changes nothing. Each payout, refund, lesson and class is told once. Lessons and classes wait while
+# staff have stopped the cards themselves (Paused), and until the jobs have had the time to charge what waited.
 class StuckMoneyJob < ApplicationJob
   # Without a change for this long (the lead's choice, 23 Dec 2026, until Joshua says otherwise).
   PAYOUT_AFTER = 3.days
@@ -10,6 +11,8 @@ class StuckMoneyJob < ApplicationJob
   LESSON_AFTER = 1.day
   # The ids of each kind that are written out.
   SHOWN = 10
+  # How long the jobs get to charge what waited once staff let the cards go on.
+  CAUGHT_UP_AFTER = 1.hour
 
   class Stuck < StandardError; end
 
@@ -21,7 +24,7 @@ class StuckMoneyJob < ApplicationJob
     now = Time.current
     found = { payouts: Payout.open.where(updated_at: ...(now - PAYOUT_AFTER)).order(:created_at),
               refunds: CardRefund.under_way.where(updated_at: ...(now - REFUND_AFTER)).order(:created_at),
-              lessons: unsettled_lessons(now), classes: unsettled_classes(now) }.to_h { |kind, rows| [ kind, JobRun.untold("stuck", rows.to_a) ] }.reject { _2.empty? }
+              **unsettled(now) }.to_h { |kind, rows| [ kind, JobRun.untold("stuck", rows.to_a) ] }.reject { _2.empty? }
     return if found.empty?
 
     counts = found.map { |kind, rows| "#{rows.size} #{kind.to_s.singularize.pluralize(rows.size)}" }.to_sentence
@@ -38,6 +41,12 @@ class StuckMoneyJob < ApplicationJob
   }.freeze
 
   private
+
+  def unsettled(now)
+    return {} if Paused.cards_stopped_since?(now - CAUGHT_UP_AFTER)
+
+    { lessons: unsettled_lessons(now), classes: unsettled_classes(now) }
+  end
 
   # Not one that waits for a person: an answer to "the coach didn't show up", or a payer whose account is switched off.
   def unsettled_lessons(now)

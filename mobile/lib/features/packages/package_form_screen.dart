@@ -11,13 +11,14 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/widgets/section_label.dart';
+import '../../core/widgets/dialogs.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/page_band.dart';
 import '../../core/widgets/price_advice.dart';
 import '../../core/widgets/radio_row.dart';
 import '../../core/widgets/refusal.dart';
-import '../lesson/sure_sheet.dart';
+import '../../core/widgets/whole_text.dart';
 import '../settings/rates_screen.dart' show SettingsPage;
 import '../setup/setup_scaffold.dart' show SetupLoading;
 import 'package_controller.dart';
@@ -305,17 +306,25 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
   }
 
   Future<void> _delete(CoachPackage package) async {
-    final sure = await askSure(
+    final sure = await showHcDialog<bool>(
       context,
-      SureSheet(
-        title: 'Delete this package?',
-        line:
-            'No one can buy ${package.title} again, and it stops renewing by '
-            'itself. Students who already bought it keep their credit.',
-        label: 'Delete',
+      (context) => AlertDialog(
+        scrollable: true,
+        title: const HcDialogWords('Delete this package?'),
+        content: HcDialogWords(
+          'No one can buy ${package.title} again, and it stops renewing by '
+          'itself. Students who already bought it keep their credit.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Keep it'),
+          ),
+          const HcDangerAnswer('Delete'),
+        ],
       ),
     );
-    if (!sure || !mounted) return;
+    if (sure != true || !mounted) return;
     await _send(() => ref.read(packagesProvider.notifier).remove(package.id));
   }
 
@@ -356,9 +365,9 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
       line: package == null
           ? 'Hours of one sport for one price.'
           : 'A change is for students who buy from now on, and for packages '
-                'that renew by themselves. If the price goes up, those '
-                'students are asked first. Credit already bought stays as it '
-                'is.',
+                'that renew by themselves. If the price goes up or the credit '
+                'lasts shorter, those students are asked first. Credit '
+                'already bought stays as it is.',
       action: preview == null
           ? FilledButton(
               onPressed: _busy ? null : () => _check(package),
@@ -413,7 +422,7 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
           onChanged: (_) => _edited(),
         ),
         const SizedBox(height: HiCoachShape.space8),
-        Text(
+        HcWholeWords(
           'Counted from the day a student buys. 52 weeks is recommended.',
           style: HiCoachText.label.copyWith(color: c.grey),
         ),

@@ -1,10 +1,9 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
-import 'package:material_ui/material_ui.dart' show Size, TextField;
+import 'package:material_ui/material_ui.dart' show Size, TextField, ValueKey;
 
 import '../../support/fake_api.dart';
-import '../../support/page_band.dart';
 
 /// Sat 12 Dec 2026, 8:45 am Singapore time, as an instant.
 final _saturdayMorning = DateTime.utc(2026, 12, 12, 0, 45);
@@ -40,8 +39,7 @@ void main() {
   ) async {
     final app = nameApp();
     await app.pump(t);
-    expectPageBand('Your name');
-    expectSignUpLogo(t);
+    expect(find.text('Your name'), findsOneWidget);
     expect(find.textContaining('have your name yet'), findsOneWidget);
     // Going elsewhere comes back here.
     app.container.read(routerProvider).go(Routes.schedule);
@@ -109,5 +107,38 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Your name'), findsNothing);
     expect(app.requestsTo('PATCH', '/api/v1/me'), isEmpty);
+  });
+
+  testPhone('Settings\' "Your name" changes it and goes back', (t) async {
+    var name = 'Mei Tan';
+    final app = TestApp(
+      token: 'tok',
+      now: _saturdayMorning,
+      reply: (o) => switch ((o.method, o.path)) {
+        ('GET', '/api/v1/me') => jsonReply(200, {'user': userJson()}),
+        ('PATCH', '/api/v1/me') => jsonReply(200, {
+          'user': {...userJson(), 'name': name = (o.data as Map)['name']},
+        }),
+        _ => errorReply(404, 'not_found'),
+      },
+    );
+    await app.pump(t);
+    app.container.read(routerProvider).go(Routes.settings);
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('settings-name')));
+    await t.pumpAndSettle();
+    expect(find.textContaining('have your name yet'), findsNothing);
+    expect(find.textContaining('booking page stays the same'), findsOneWidget);
+    // The box starts with the name kept.
+    final box = t.widget<TextField>(find.byType(TextField));
+    expect(box.controller!.text, userJson()['name']);
+
+    await t.enterText(find.byType(TextField), 'Mei Lin Tan');
+    await t.tap(find.text('Save'));
+    await t.pumpAndSettle();
+    expect(name, 'Mei Lin Tan');
+    expect(app.container.read(routerProvider).state.uri.path, Routes.settings);
+    expect(find.text('Mei Lin Tan'), findsWidgets);
+    expect(find.text('Name saved.'), findsWidgets);
   });
 }

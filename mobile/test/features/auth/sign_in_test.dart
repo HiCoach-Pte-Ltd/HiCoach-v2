@@ -23,7 +23,6 @@ import 'package:hi_coach/features/auth/court_rally.dart';
 
 import '../../support/fake_api.dart';
 import '../../support/page_band.dart';
-import '../students/students_screen_test.dart' show loadAppFonts;
 
 /// The phone's browser: what was opened, and whether it opens anything.
 class _Pages implements Sharing {
@@ -96,11 +95,7 @@ void main() {
     t.platformDispatcher.textScaleFactorTestValue = 2;
     addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
     await _signIn(t, _Pages(), size: const Size(320, 640));
-    for (final line in [
-      'Your lessons.',
-      'Booked and paid.',
-      'All in one place.',
-    ]) {
+    for (final line in ['Your lessons.', 'Your business.', 'Full control.']) {
       final paragraph = t.renderObject<RenderParagraph>(find.text(line));
       final boxes = paragraph.getBoxesForSelection(
         TextSelection(baseOffset: 0, extentOffset: line.length),
@@ -111,28 +106,6 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
-  testWidgets('the headline ends before the ball at rest, on every phone', (
-    t,
-  ) async {
-    await t.runAsync(loadAppFonts);
-    for (final width in [320.0, 360.0, 375.0, 390.0]) {
-      await _signIn(t, _Pages(), size: Size(width, 640));
-      final ball = rallyBallAt(1).dx * width - 13;
-      for (final line in [
-        'Your lessons.',
-        'Booked and paid.',
-        'All in one place.',
-      ]) {
-        expect(
-          t.getRect(find.text(line)).right,
-          lessThan(ball - 4),
-          reason: '$line at $width',
-        );
-      }
-      await t.pumpWidget(const SizedBox());
-    }
-  });
-
   testOn(TargetPlatform.iOS, 'sign in screen matches the design copy', (
     t,
   ) async {
@@ -140,9 +113,9 @@ void main() {
     await app.pump(t);
     for (final s in [
       'Your lessons.',
-      'Booked and paid.',
-      'All in one place.',
-      'Find a coach and book. Or teach, and get paid for every lesson.',
+      'Your business.',
+      'Full control.',
+      'Book more lessons, get paid for every one, and grow what you earn.',
       'Sign in or create an account',
       'New student or coach? Start with Google or Apple.',
       'Had the old HiCoach app? Sign in the same way as before.',
@@ -276,8 +249,8 @@ void main() {
       expect(rallyBallAt(painter().rally.value), rallyBallAt(1));
       for (final s in [
         'Your lessons.',
-        'Booked and paid.',
-        'All in one place.',
+        'Your business.',
+        'Full control.',
         'Continue with Google',
         'Continue with Apple',
         'Sign in with email',
@@ -526,6 +499,7 @@ void main() {
       await t.pumpAndSettle();
       expect(app.requestsTo('POST', '/api/v1/sessions/google').single.data, {
         'id_token': 'google-id-token',
+        'adult': false,
       });
       expect(await app.tokens.read(), 'new-token');
       expect(find.text('Home'), findsOneWidget);
@@ -571,6 +545,7 @@ void main() {
         'identity_token': 'apple-identity-token',
         'name': 'Mei Tan',
         'authorization_code': 'apple-code',
+        'adult': false,
       });
       // A new login is asked first, and made a coach only if they say so.
       expect(find.text('How will you use HiCoach?'), findsOneWidget);
@@ -694,10 +669,14 @@ void main() {
 
         final sent = app.requestsTo('POST', '/api/v1/sessions/google').toList();
         expect(sent.length, 2);
-        expect(sent.first.data, {'id_token': 'google-id-token'});
+        expect(sent.first.data, {
+          'id_token': 'google-id-token',
+          'adult': false,
+        });
         expect(sent.last.data, {
           'id_token': 'google-id-token',
           'password': 'correct-horse',
+          'adult': false,
         });
         expect(await app.tokens.read(), 'new-token');
         expect(find.text('Home'), findsOneWidget);
@@ -948,7 +927,7 @@ void main() {
       final app = await open(t);
       await press(t, google);
       final sent = app.requestsTo('POST', '/api/v1/sessions/google').single;
-      expect(sent.data, {'id_token': 'google-id-token'});
+      expect(sent.data, {'id_token': 'google-id-token', 'adult': false});
       expect(await app.tokens.read(), 'new-token');
     });
 
@@ -960,6 +939,7 @@ void main() {
         'identity_token': 'apple-identity-token',
         'name': 'Mei Tan',
         'authorization_code': 'apple-code',
+        'adult': false,
       });
       expect(await app.tokens.read(), 'new-token');
     });

@@ -126,7 +126,7 @@ class HcPageBand extends StatelessWidget {
         ],
         if (about case final about?) ...[
           const SizedBox(height: HiCoachShape.space4),
-          Text(
+          HcWholeWords(
             about,
             style: HiCoachText.bodyText.copyWith(
               color: dark ? c.greyOnDark : c.grey,
@@ -188,20 +188,28 @@ class _BackButton extends StatelessWidget {
 
 /// A tab's screen, which has no Back of its own. Opened over another screen, as
 /// from the list of notices, it gets Back in a row above it; as a tab it is
-/// shown as it is. Its top is the dark area, which the row joins on a phone.
+/// shown as it is. [dark] says its top is the dark area, which the row then
+/// joins on a phone.
 class HcTabPage extends StatelessWidget {
-  const HcTabPage({super.key, required this.child});
+  const HcTabPage({
+    super.key,
+    this.dark = true,
+    this.wideSide = HiCoachShape.space32,
+    required this.child,
+  });
 
+  final bool dark;
+
+  /// How far in the tab's title stands on a computer, where Back lines up with it.
+  final double wideSide;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
     if (!(ModalRoute.canPopOf(context) ?? false)) return child;
     final c = context.colors;
-    final dark = HcPageBand.darkOf(context);
-    final side = HcLayout.wideOf(context)
-        ? HiCoachShape.space32
-        : HiCoachShape.space20;
+    final dark = this.dark && HcPageBand.darkOf(context);
+    final side = HcLayout.wideOf(context) ? wideSide : HiCoachShape.space20;
     final back = Padding(
       padding: EdgeInsets.fromLTRB(side, HiCoachShape.space8, side, 0),
       child: Align(
@@ -256,7 +264,7 @@ class HcTabBand extends StatelessWidget {
           ),
         ),
         if (about case final about?)
-          Text(
+          HcWholeWords(
             about,
             style: HiCoachText.label.copyWith(
               color: dark ? c.greyOnDark : c.grey,
@@ -330,15 +338,17 @@ class HcBandButton extends StatelessWidget {
         foregroundColor: dark ? c.emerald400 : c.emerald700,
         disabledForegroundColor: c.grey,
       ).copyWith(side: hcButtonSide(c, onDark: dark)),
-      label: Text(label, semanticsLabel: semanticsLabel, softWrap: false),
+      label: HcLayout.largeTextOf(context)
+          ? HcWholeWords(label, semanticsLabel: semanticsLabel)
+          : Text(label, semanticsLabel: semanticsLabel, softWrap: false),
     );
   }
 }
 
 /// A coach's page opened from another: the [band], then [children], which
 /// scroll away together, and [footer] (the page's main button) fixed at the
-/// bottom while there is room ([HcPageFoot]). [fill] stands near the top instead
-/// of [children] while there is nothing to list yet.
+/// bottom while there is room ([HcPageFoot]). [fill] takes the rest of the page
+/// instead of [children] while there is nothing to list yet.
 class HcInnerPage extends StatelessWidget {
   const HcInnerPage({
     super.key,
@@ -402,12 +412,7 @@ class HcInnerPage extends StatelessWidget {
       slivers: [
         SliverToBoxAdapter(child: band),
         if (fill case final fill?)
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.only(top: HiCoachShape.space40),
-              child: Center(child: fill),
-            ),
-          )
+          SliverFillRemaining(hasScrollBody: false, child: Center(child: fill))
         else
           SliverToBoxAdapter(
             child: Padding(

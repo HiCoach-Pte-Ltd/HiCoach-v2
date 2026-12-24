@@ -35,7 +35,7 @@ module Coach
 
     def rows(ids)
       lessons = Lesson.where(id: ids).includes(:payer, cancellation: :cancelled_by).index_by(&:id)
-      places = GroupClassPlace.where(id: ids).includes(:payer, :no_show_report, group_class: :started_by).index_by(&:id)
+      places = GroupClassPlace.where(id: ids).includes(:payer, group_class: %i[started_by accepted_no_shows]).index_by(&:id)
       @earned = CoachEarning.where(lesson_id: ids).group(:lesson_id).sum(:amount_cents)
                             .merge(CoachEarning.where(group_class_place_id: ids).group(:group_class_place_id).sum(:amount_cents))
       ids.map { |id| lessons[id] ? row(lessons[id], outcome(lessons[id])) : class_row(places.fetch(id)) }
@@ -52,7 +52,7 @@ module Coach
     def place_outcome(place)
       earned = @earned.fetch(place.id, 0)
       return class_cancelled(place.group_class) if place.group_class.status == "cancelled"
-      return "You didn't show up" if place.missed_by_coach?
+      return "You didn't show up" if place.missed_by_coach? && place.group_class.coach_absent?
       return earned.positive? ? "#{Copy.money(earned)} earned" : "Taught" unless place.late?
 
       earned.positive? ? "#{Copy.money(earned)} late cancel" : "Cancelled by #{Copy.first_name(place.payer.name)}"

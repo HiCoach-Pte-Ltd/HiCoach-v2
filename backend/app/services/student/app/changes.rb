@@ -12,12 +12,12 @@ module Student
 
       # "Pick another time" for a request that came to nothing, with the app's booking screen it opens, or for a
       # skipped week (week: SkippedWeeks::Week), with the screen that picks its time; or nil.
-      def self.other_times(page, week: nil, label: BookingPage::OTHER_TIMES_LABEL)
+      def self.other_times(page, week: nil)
         query = page.other_times_query
         address = if query then "/my/coaches/#{page.coach.slug}/book?#{query}"
         elsif week then "/my/weeks/#{week.id}"
         end
-        { label: label, address: address } if address
+        { label: BookingPage::OTHER_TIMES_LABEL, address: address } if address
       end
 
       # The coach's request to move the lesson, for the login to answer; or nil.

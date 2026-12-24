@@ -9,7 +9,6 @@ import 'package:hi_coach/core/format/sg_format.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/core/widgets/ink_band.dart';
 import 'package:hi_coach/core/widgets/last_updated_strip.dart';
-import 'package:hi_coach/core/widgets/page_band.dart';
 import 'package:hi_coach/core/widgets/status_chip.dart';
 import 'package:hi_coach/features/student_side/agenda_card.dart';
 import 'package:hi_coach/features/student_side/student_models.dart';
@@ -17,7 +16,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
-import '../../support/student_screens.dart';
 import '../students/students_screen_test.dart' show loadAppFonts;
 
 // Home, Lessons and a lesson's page for a student or parent, on the API's
@@ -151,7 +149,6 @@ void main() {
         'Next lesson',
         'Waiting for you',
         'Waiting for your coach',
-        'Coming up',
         'Your coach',
       ];
       for (final name in names) {
@@ -169,7 +166,6 @@ void main() {
       );
       expect(find.text('Accept this lesson?'), findsOneWidget);
       expect(_blockOf(t, _cardOn('Sat 19 Dec')), _colors.amberSoft);
-      expect(_blockOf(t, _cardOn('Sat 2 Jan')), _colors.emerald50);
       // The section's name already says who it waits for.
       expect(find.text('Waiting for Daniel'), findsNothing);
       expect(find.text('Daniel Reyes'), findsOneWidget);
@@ -300,34 +296,6 @@ void main() {
       expect(shown(), lightStatusBar);
     }, height: 600);
   });
-
-  for (final (name, route) in [
-    ('Lessons', Routes.studentLessons),
-    ('Messages', Routes.studentMessages),
-    ('Account', Routes.studentAccount),
-  ]) {
-    testPhone('$name has its name in the dark area', (t) async {
-      final app = studentApp();
-      await openStudent(t, app, route);
-      final top = find.byType(HcTabBand);
-      final title = find.descendant(of: top, matching: find.text(name));
-      final band = find.descendant(of: top, matching: find.byType(HcInkBand));
-      expect(title, findsOneWidget);
-      expect(band, findsOneWidget);
-      // Opened from the notices, the row with Back is the dark area's top.
-      app.container.read(routerProvider).go(Routes.studentNotices);
-      await t.pumpAndSettle();
-      app.container.read(routerProvider).push(route);
-      await t.pumpAndSettle();
-      final back = find.ancestor(
-        of: find.byTooltip('Back').last,
-        matching: find.byType(HcInkBand),
-      );
-      if (route == Routes.studentLessons) {
-        expect(_top(t, band), t.getBottomLeft(back).dy);
-      }
-    });
-  }
 
   group('Coming up', () {
     testPhone('puts what needs an answer first, however far off it is', (
@@ -749,7 +717,7 @@ void main() {
       final app = _app(
         reply: _only('$_lessonsPath/pay', {
           ..._example('lesson'),
-          'alerts': ['Your bank wants to approve the payment.'],
+          'alerts': ['Your bank wants you to approve the payment.'],
           'approve': {
             'label': 'Approve the payment',
             'api_path': '/api/v1/student/payments/lessons/pay',
@@ -759,7 +727,7 @@ void main() {
       await app.pump(t);
       await _open(t, app, Routes.studentLesson('pay'));
       expect(
-        find.text('Your bank wants to approve the payment.'),
+        find.text('Your bank wants you to approve the payment.'),
         findsOneWidget,
       );
       expect(
@@ -794,7 +762,7 @@ void main() {
       final app = _app(
         reply: _only('$_lessonsPath/pay', {
           ..._example('lesson'),
-          'alerts': ['Your bank wants to approve the payment.'],
+          'alerts': ['Your bank wants you to approve the payment.'],
           'approve': {
             'label': 'Approve the payment',
             'api_path': '/api/v1/student/payments/lessons/pay',

@@ -74,7 +74,10 @@
     <h2 class="web-section-label web-book-heading" id="book"><%= state == :signed_out ? "Free times" : "Book a lesson" %></h2>
     <%# Without a free start for the length, the steps and the form are hidden, there for a length that has one. %>
     <% if state == :open %>
-      <%= render "web/shared/booking_steps", steps: @page.steps, at: @custom ? 1 : 0, hidden: !form_shown %>
+      <%# With no card, "Add a card" is there from the start, out of sight while credit may pay for what is picked. %>
+      <% unseen = Student::BookingPage::CARD_STEP if @page.no_card? && !@page.card_needed? %>
+      <%= render "web/shared/booking_steps", steps: Student::BookingPage.steps(card: @page.no_card?), at: @custom ? (unseen ? 2 : 1) : 0,
+                                             hidden: !form_shown, unseen: unseen %>
     <% end %>
     <% unless @custom %>
       <%= render "length", page: @page %>
@@ -87,7 +90,7 @@
     <% else %>
       <%= form_with url: @page.book_path, method: :post, class: "web-sheet web-book-form", html: { hidden: !form_shown },
                     data: { book_form: true, keep: current_user.id, max: @page.max_times, money: @page.money_path, money_general: @page.money_line,
-                            sending: @page.asking_sending } do %>
+                            sending: @page.asking_sending, enter_stays: true } do %>
         <% if @custom %>
           <%= render "custom_picked", custom: @custom %>
         <% else %>
@@ -257,7 +260,7 @@
           <%= render "money", line: @page.money_line %>
           <%# What that line says the card pays, once it is about what is picked (_details_script). %>
           <%= hidden_field_tag :shown_cents, nil, id: nil, autocomplete: "off" %>
-          <% if @page.card_line %><p class="web-hint"><%= @page.card_line %></p><% end %>
+          <% if @page.no_card? %><p class="web-hint" data-card-line<%= " hidden" unless @page.card_needed? %>><%= Student::BookingPage::CARD_LINE %></p><% end %>
           <%# autocomplete off: Firefox otherwise keeps the button turned off when the page is read again. %>
           <button type="submit" class="web-button" autocomplete="off"><%= @page.button %></button>
         </div>
@@ -362,7 +365,16 @@
       <%= render "web/shared/ticked_script" %>
     <% end %>
     <%= render "web/shared/keep_script" %>
+    <%= render "web/shared/enter_script" %>
     </div>
+  <% end %>
+
+  <%# What the coach wrote about themselves, line breaks as typed. After the times too: it can be long. %>
+  <% if @page.about %>
+    <section class="web-section" id="book-about" aria-labelledby="book-about-title">
+      <h2 class="web-section-label" id="book-about-title"><%= @page.about_heading %></h2>
+      <p class="web-about-text"><%= @page.about %></p>
+    </section>
   <% end %>
 
   <%# The newest reviews that show, after the times so they don't push booking down; the rating at the top

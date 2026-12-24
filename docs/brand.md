@@ -274,16 +274,14 @@ above; gradients, glows and stock photos stay out.
    wallet, the bar against the best month, when to withdraw). Schedule: the title and both
    switches. Sign-in: the whole screen is Ink. Students (with how many) and Messages (with New
    message) have the band on a phone too (Decided, Joshua, 23 Dec 2026), so all five coach tabs do;
-   on a computer their title is on the page (`HcTabBand`). The student's Lessons, Messages and Account have
-   it as well, so all four student tabs do (Recommended: Claude's choice, 24 Dec 2026).
+   on a computer their title is on the page (`HcTabBand`).
    **One kind of page top** (Decided, Joshua, 23 Dec 2026): every page opened from another, in the coach
    app as in the student app, has the same Ink band: Back, the title, then a line under it. A small word
    such as Done, or the status chip, sits at the right of Back. The rest is Recommended: Claude's
    choice, 23 Dec 2026. The band scrolls away with the page and the strip behind the phone's clock stays
    Ink. A step that is given up has a cross (Close) in place of Back. On a computer the side menu is
    the dark area, so the same top is drawn on the page, in Ink words. The pages opened from Sign in
-   (email, forgotten password, a code to type) have it too. So do the two pages that finish signing up
-   (your name, your WhatsApp number), with the logo where Back would be (Recommended: Claude's choice, 24 Dec 2026). A page with a fixed name shows it while it
+   (email, forgotten password, a code to type) have it too. A page with a fixed name shows it while it
    loads and when it can't load. In code: `HcInnerPage` with `HcPageBand`.
 2. **Grey page, light cards.** Screens sit on Paper 2, the coach's inner pages too (Decided, Joshua,
    23 Dec 2026); cards and lists are Paper with a Line border, so they stand out by colour rather than
@@ -304,7 +302,7 @@ above; gradients, glows and stock photos stay out.
 7. **Small motion.** When motion is added it stays small and follows the reduce-motion setting.
 8. **The welcome screen is all Ink**, with a tennis ball in a rally (about 5 seconds, then it
    rests; Joshua, 9 Dec 2026, replacing the looping rally) over diagonal Ink 2
-   bands, behind "Your lessons. Booked and paid. All in one place." (docs/requirements.md, "Coach
+   bands, behind "Your lessons. Your business. Full control." (docs/requirements.md, "Coach
    welcome screen"). The ball is tennis-ball optic yellow (#DFFF4F) with a Paper seam (Joshua, 7 Dec 2026, replacing the green ball decided earlier the same day). It is the only colour outside the palette, and only for this ball.
 
 ## Core components
@@ -314,8 +312,6 @@ above; gradients, glows and stock photos stay out.
 | Primary button | Emerald 500 fill, Ink text 18px semibold, radius 13px, padding 14px |
 | Secondary button | Paper2 fill, 1px Line border, semibold text, radius 13px |
 | Text button | No fill or edge, Emerald 700 semibold text: a quiet way out ("Go back", "Keep the lesson", "Not now") or an action at the top of a page. Never Ink, so it reads as a button |
-| A question before a change | On both sides it slides up from below, with its button and then the way out under it (Recommended: Claude's choice, 24 Dec 2026). "Leave without saving?" stays in the middle: it can open over a sheet |
-| The yes in a question over a page | When it is what the coach came for ("Withdraw", "Replace" for a bank account), a primary button, with "Not now" as a text button under it (Recommended: Claude's choice, 24 Dec 2026) |
 | A button that can't be undone | Paper fill, 1.5px Danger edge, Danger text, in a sheet and in a question over a page ("Cancel lesson", "Delete", "Leave" without saving); the way out beside it is a text button. Both as in `design/system/project/components/Button/README.md` |
 | Compact "Book" pill | Emerald 500 fill, Ink text 13px semibold, padding 7×14px, radius 100px, tap area ≥ 44px |
 | Verified badge | 26px Emerald 500 circle seal, check stroke 3.4, "Verified Coach"; screen-reader label "Verified coach" |

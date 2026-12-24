@@ -77,9 +77,11 @@ module Student
     # One time only: the form shows round buttons instead of tick boxes.
     def one_time? = limit == 1
 
-    # The suggested times, nearest first: at most 3 on the skipped day, then the same time on other days.
+    # The suggested times, nearest first: at most 3 on the skipped day, then the same time on other days. None on a day
+    # the student is away.
     def suggestions
-      @suggestions ||= Suggestions::OtherTimes.new(@coach, starts_at: @week.starts_at, ends_at: @week.ends_at, dates: dates,
+      @suggestions ||= Suggestions::OtherTimes.new(@coach, starts_at: @week.starts_at, ends_at: @week.ends_at,
+                                                           dates: StudentHolidays.at_home(dates, @series.learner, @coach),
                                                            now: @now, diary: diary, travel_minutes: @coach.travel_minutes).call
                                               .select { _1.starts_at >= earliest }
                                               .map { slot(Copy.day_time(_1.starts_at), _1.starts_at) }
@@ -165,8 +167,10 @@ module Student
     # "S$80 is held on your card, not taken."; "S$80 is paid by card." for a time more than 6 days ahead, held later;
     # with the credit it uses first. nil when it costs nothing.
     def money_line(payment, held:)
+      return ("Paid with your credit." if payment.credit_minutes.positive?) if payment.card_cents.zero?
+
       [ ("#{Copy.duration(payment.credit_minutes)} of your credit is used." if payment.credit_minutes.positive?),
-        ("#{Copy.money(payment.card_cents)} is #{held ? 'held on your card, not taken' : 'paid by card'}." if payment.card_cents.positive?) ].compact.join(" ").presence
+        "#{Copy.money(payment.card_cents)} is #{held ? 'held on your card, not taken' : 'paid by card'}." ].compact.join(" ")
     end
 
     # "S$80"; "S$80, or S$90 if every time you pick is on or after Fri 1 Jan" when a price rise starts among the times

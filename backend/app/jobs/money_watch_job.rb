@@ -7,7 +7,10 @@
 # and none has been taken in since. Told once, and again only when one was taken in and they are refused anew. Anybody can send that address something, so one refused among good ones says nothing.
 #
 # And, once for each lesson, when one is still on with no money held after its deadline. CardHoldsJob cancels such a lesson
-# then, unless something nobody expected stops it: the lesson would go ahead, and nobody would be told.
+# then, unless something nobody expected stops it: the lesson would go ahead, and nobody would be told. Not while staff have
+# stopped the cards themselves (Paused).
+#
+# And, once for each, of a lesson that nobody pays for because of such a stop (Payments::WithoutCard).
 class MoneyWatchJob < ApplicationJob
   # When Airwallex's messages were last taken in, and last refused, by name (JobRun).
   HEARD = "airwallex_message_taken_in".freeze
@@ -23,6 +26,7 @@ class MoneyWatchJob < ApplicationJob
 
   class MessagesRefused < StandardError; end
   class LessonNotHeld < StandardError; end
+  class LessonNotPaidFor < StandardError; end
 
   queue_as :default
 
@@ -40,6 +44,7 @@ class MoneyWatchJob < ApplicationJob
     if executions <= 1
       tell_of_refused_messages
       tell_of_lessons_not_held(Time.current)
+      tell_of_lessons_not_paid_for(Time.current)
     end
     Payments.gateway.balance_cents
     JobRun.where(name: DOWN_TOLD).delete_all
@@ -48,6 +53,8 @@ class MoneyWatchJob < ApplicationJob
   private
 
   def tell_of_lessons_not_held(now)
+    return if Paused.cards_stopped_since?(now - NOT_HELD_AFTER)
+
     soon = Lesson.where(status: "confirmed", starts_at: now..(now + Lessons::Payment::HOLD_DAYS_BEFORE.days)).where.not(payer_id: nil)
                  .where.not(id: CardPayment.where(status: "held").for_lessons.select(:lesson_id))
     JobRun.untold("not_held", soon.includes(:payer).select { not_held?(_1, now) }).each do |lesson|
@@ -58,12 +65,24 @@ class MoneyWatchJob < ApplicationJob
     end
   end
 
+  def tell_of_lessons_not_paid_for(now)
+    JobRun.untold("not_paid_for", Payments::WithoutCard.lessons(now: now)).each do |lesson|
+      what = lesson.status == "cancelled" ? "was cancelled late" : "went ahead"
+      Rails.error.report(LessonNotPaidFor.new("Lesson #{lesson.id} #{what} while the cards were stopped, and its payer has no card"), handled: true,
+                         context: { what_it_means: "Nothing was charged, nothing is owed for it and the coach isn't paid. " \
+                                                   "Open the lesson in the panel and decide by hand what to do about it" })
+      JobRun.told!("not_paid_for", [ lesson ])
+    end
+  end
+
   # Not one that is meant to be on without: its payer never paid by card, it is owed at its end instead (CardGrace), its
   # hold was lost late and the coach decides (LostHold), or its payer's account is switched off.
   # updated_at: one accepted or moved in its last day is past its deadline already.
+  # One whose payment is still open may be waiting for Airwallex or the student's bank until the last try.
   def not_held?(lesson, now)
-    now >= [ Payments::PlaceHold.deadline(lesson), lesson.updated_at ].max + NOT_HELD_AFTER && Payments::PlaceHold.due?(lesson, now) &&
-      (lesson.payer.airwallex_customer_id || lesson.payer.moved_from_v1?) && !Payments::CardGrace.paid_at_once?(lesson) &&
+    by = lesson.card_payments.open.exists? ? Payments::PlaceHold.last_try(lesson) : Payments::PlaceHold.deadline(lesson)
+    now >= [ by, lesson.updated_at ].max + NOT_HELD_AFTER && Payments::PlaceHold.due?(lesson, now) &&
+      !Payments::PlaceHold.left_alone?(lesson) && !Payments::CardGrace.paid_at_once?(lesson) &&
       !LostHold.payment_for(lesson) && !Identity::Access.refused?(lesson.payer)
   end
 

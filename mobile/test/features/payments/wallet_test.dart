@@ -7,7 +7,7 @@ import 'package:hi_coach/core/widgets/side_menu.dart';
 import 'package:hi_coach/core/widgets/tab_bar.dart';
 import 'package:hi_coach/features/payments/wallet_models.dart';
 import 'package:material_ui/material_ui.dart'
-    show BottomSheet, FilledButton, SizedBox, TextButton, ValueKey;
+    show AlertDialog, FilledButton, Material, SizedBox, TextButton, ValueKey;
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
@@ -98,10 +98,6 @@ Future<void> openWallet(WidgetTester t, TestApp app) async {
   );
   await t.pumpAndSettle();
 }
-
-/// [f] in the question over the page.
-Finder inSheet(Finder f) =>
-    find.descendant(of: find.byType(BottomSheet), matching: f);
 
 void main() {
   setUpAll(loadAppFonts);
@@ -199,7 +195,7 @@ void main() {
     expect(find.text(r'Withdraw S$1,399.56?'), findsOneWidget);
     expect(
       find.descendant(
-        of: find.byType(BottomSheet),
+        of: find.byType(AlertDialog),
         matching: find.textContaining(
           "To be paid on Sun 13 Dec. A withdrawal can't be taken back.",
         ),
@@ -208,20 +204,19 @@ void main() {
     );
     expect(
       find.descendant(
-        of: find.byType(BottomSheet),
+        of: find.byType(AlertDialog),
         matching: find.textContaining(_notice),
       ),
       findsOneWidget,
     );
-    // The way out is a word, the answer a button.
-    await t.tap(inSheet(find.widgetWithText(TextButton, 'Not now')));
+    await t.tap(find.text('Not now'));
     await t.pumpAndSettle();
     expect(app.requestsTo('POST', _withdrawals), isEmpty);
     expect(find.byKey(const ValueKey('wallet-withdraw')), findsOneWidget);
 
     await t.tap(find.byKey(const ValueKey('wallet-withdraw')));
     await t.pumpAndSettle();
-    await t.tap(inSheet(find.widgetWithText(FilledButton, 'Withdraw')));
+    await t.tap(find.widgetWithText(TextButton, 'Withdraw'));
     await t.pumpAndSettle();
     final sent = app.requestsTo('POST', _withdrawals);
     expect(sent, hasLength(1));
@@ -251,7 +246,7 @@ void main() {
     expect(app.requestsTo('GET', _wallet), hasLength(1));
     await t.tap(find.byKey(const ValueKey('wallet-withdraw')));
     await t.pumpAndSettle();
-    await t.tap(inSheet(find.widgetWithText(FilledButton, 'Withdraw')));
+    await t.tap(find.widgetWithText(TextButton, 'Withdraw'));
     await t.pumpAndSettle();
     expect(find.text('test message for nothing_to_withdraw'), findsOneWidget);
     expect(find.text('Withdrawal made.'), findsNothing);
@@ -430,7 +425,7 @@ void main() {
     await t.pumpAndSettle();
     expect(
       find.descendant(
-        of: find.byType(BottomSheet),
+        of: find.byType(AlertDialog),
         matching: find.textContaining(line),
       ),
       findsNothing,
@@ -495,5 +490,13 @@ void main() {
     final column = t.getRect(find.byType(HcPageList));
     expect(column.width, 680);
     expect(column.center.dx, (HcSideMenu.width + 1280) / 2);
+    // Its question is no wider than on the pages beside the menu.
+    await t.tap(find.byKey(const ValueKey('wallet-withdraw')));
+    await t.pumpAndSettle();
+    final question = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.byType(Material),
+    );
+    expect(t.getSize(question.first).width, 480);
   });
 }

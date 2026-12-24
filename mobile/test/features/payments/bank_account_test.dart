@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/features/payments/bank_account_models.dart';
 import 'package:material_ui/material_ui.dart'
-    show BottomSheet, FilledButton, TextButton, TextField, ValueKey;
+    show AlertDialog, FilledButton, TextButton, TextField, ValueKey;
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
@@ -143,7 +143,7 @@ void main() {
 
   testPhone('Withdraw without a bank account opens the bank account screen; '
       'saving one sends it and the wallet shows it', (t) async {
-    const added = 'Paid to your OCBC account ending 7890.';
+    const added = 'Withdrawals go to your OCBC account ending 7890.';
     var saved = false;
     final app = bankApp(
       replies: {
@@ -169,7 +169,7 @@ void main() {
     // Withdraw goes to the bank account screen: nothing is asked or sent.
     await t.tap(find.byKey(const ValueKey('wallet-withdraw')));
     await t.pumpAndSettle();
-    expect(find.byType(BottomSheet), findsNothing);
+    expect(find.byType(AlertDialog), findsNothing);
     expect(app.requestsTo('POST', _withdrawals), isEmpty);
     expect(
       find.text('Your withdrawals are paid into it on Sundays.'),
@@ -199,7 +199,7 @@ void main() {
     );
     await _save(t);
 
-    expect(find.byType(BottomSheet), findsNothing);
+    expect(find.byType(AlertDialog), findsNothing);
     expect(app.requestsTo('PUT', _bankAccount).single.data, {
       'bank': 'ocbc',
       'account_number': '123-456 7890',
@@ -253,7 +253,7 @@ void main() {
 
   testPhone('the Wallet tab shows where payouts go, and Change opens the '
       'screen', (t) async {
-    const line = 'Paid to your DBS / POSB account ending 4321.';
+    const line = 'Withdrawals go to your DBS / POSB account ending 4321.';
     final app = bankApp(
       replies: {
         ('GET', _wallet): (_) =>
@@ -380,7 +380,7 @@ void main() {
     expect(find.byKey(const ValueKey('bank-account-save')), findsOneWidget);
 
     await _save(t);
-    await t.tap(find.widgetWithText(FilledButton, 'Replace'));
+    await t.tap(find.widgetWithText(TextButton, 'Replace'));
     await t.pumpAndSettle();
     // The page under this one reads its news again as this one goes.
     await t.pumpAndSettle();

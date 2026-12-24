@@ -11,7 +11,7 @@ void main() {
 
     expect(find.text('HiCoach'), findsWidgets);
     expect(find.text('Your lessons.'), findsOneWidget);
-    expect(find.text('All in one place.'), findsOneWidget);
+    expect(find.text('Full control.'), findsOneWidget);
     expect(app.adapter.requests, isEmpty);
   });
 }

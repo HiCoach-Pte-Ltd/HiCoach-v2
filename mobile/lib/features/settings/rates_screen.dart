@@ -9,14 +9,15 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
+import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/page_band.dart';
+import '../../core/widgets/dialogs.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/told.dart';
 import '../../core/widgets/whole_text.dart';
-import '../lesson/sure_sheet.dart';
 import '../links/group_class_models.dart' show studentsLabel;
 import '../setup/setup_controller.dart';
 import '../setup/setup_models.dart';
@@ -157,7 +158,7 @@ class _SportRates extends StatelessWidget {
             Expanded(
               child: Semantics(
                 header: true,
-                child: Text(
+                child: HcWholeWords(
                   sport.name,
                   style: HiCoachText.title2.copyWith(color: c.ink),
                 ),
@@ -211,17 +212,25 @@ class _PlannedRises extends ConsumerWidget {
     WidgetRef ref,
     PlannedRise rise,
   ) async {
-    final sure = await askSure(
+    final sure = await showHcDialog<bool>(
       context,
-      SureSheet(
-        title: 'Call off this rise?',
-        line:
-            '${rise.line} Its students are told it is off, and their lessons '
-            'keep their rate. Your rate for new bookings stays as it is.',
-        label: 'Call it off',
+      (context) => AlertDialog(
+        scrollable: true,
+        title: const HcDialogWords('Call off this rise?'),
+        content: HcDialogWords(
+          '${rise.line} Its students are told it is off, and their lessons '
+          'keep their rate. Your rate for new bookings stays as it is.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Keep it'),
+          ),
+          const HcDangerAnswer('Call it off'),
+        ],
       ),
     );
-    if (!sure || !context.mounted) return;
+    if (sure != true || !context.mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     try {
       await ref.read(plannedRisesProvider.notifier).callOff(rise.id);
@@ -262,6 +271,7 @@ class _PlannedRises extends ConsumerWidget {
 
   Widget _list(BuildContext context, WidgetRef ref, List<PlannedRise> rises) {
     final c = context.colors;
+    final large = HcLayout.largeTextOf(context);
     return HcList(
       children: [
         for (final rise in rises)
@@ -273,11 +283,15 @@ class _PlannedRises extends ConsumerWidget {
               HiCoachShape.space8,
               HiCoachShape.space12,
             ),
-            child: Row(
+            // With large text Call off goes under the rise: beside it the
+            // words had room for two letters a line.
+            child: Flex(
+              direction: large ? Axis.vertical : Axis.horizontal,
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: HiCoachShape.space8,
               children: [
                 Expanded(
+                  flex: large ? 0 : 1,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     spacing: HiCoachShape.space4,

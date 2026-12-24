@@ -8,12 +8,12 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
+import '../../core/widgets/dialogs.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
-import '../lesson/sure_sheet.dart';
 import '../links/share_link_sheet.dart';
 import '../settings/rates_screen.dart' show SettingsPage;
 import '../setup/setup_scaffold.dart' show SetupLoading;
@@ -48,17 +48,25 @@ class PackagesScreen extends ConsumerWidget {
       return;
     }
     if (choice != 'cancel') return;
-    final sure = await askSure(
+    final sure = await showHcDialog<bool>(
       context,
-      SureSheet(
-        title: 'Cancel this link?',
-        line:
-            'It closes for good: no one can buy through it. You can send a '
-            'new one at any time.',
-        label: 'Cancel link',
+      (context) => AlertDialog(
+        scrollable: true,
+        title: const HcDialogWords('Cancel this link?'),
+        content: const HcDialogWords(
+          'It closes for good: no one can buy through it. You can send a '
+          'new one at any time.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Keep it'),
+          ),
+          const HcDangerAnswer('Cancel link'),
+        ],
       ),
     );
-    if (!sure) return;
+    if (sure != true) return;
     try {
       await ref.read(packagesProvider.notifier).cancelLink(link.id);
     } on ApiError catch (e) {

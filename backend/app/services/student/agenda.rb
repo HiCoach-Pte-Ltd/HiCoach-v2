@@ -28,16 +28,15 @@ module Student
     # The one Home shows as the next: the first of those, past a lesson or class weather stopped while it is still on.
     def next_up = upcoming.find { !self.class.stopped?(_1) }
 
-    # The rest of upcoming, after the next one. One that somebody asked to move is under what waits, and not here again.
-    def later = (upcoming - [ next_up ]).reject { moving?(_1) }
-
     # Whether weather stopped it partway: a Lesson, or the class of a GroupClassPlace.
     def self.stopped?(booked) = (booked.is_a?(Lesson) ? booked.weather_report : booked.group_class.weather_stopped_at).present?
 
-    # Lessons the coach disagrees about, while the family can still send their side.
+    # Lessons, and places in group classes, the coach disagrees about, while the family can still send their side.
     def disagreements
-      ids = Disagreement.undecided.where(side: "coach", replied_at: nil).select(:lesson_id)
-      lessons.where(id: ids).order(:starts_at).to_a
+      asked = Disagreement.undecided.where(side: "coach", replied_at: nil)
+      places = Family.places(@user).confirmed.where(id: asked.for_classes.select(:group_class_place_id))
+                     .includes(:learner, group_class: [ :sport, :group_class_series, { coach_profile: :user } ])
+      lessons.where(id: asked.for_lessons.select(:lesson_id)).order(:starts_at).to_a + places.sort_by { [ _1.starts_at, _1.id ] }
     end
 
     # Lesson links still open that this login may confirm: sent to them, or claimed by them.

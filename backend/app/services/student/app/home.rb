@@ -1,12 +1,9 @@
 module Student
   module App
     # The app's student Home (spec, "Student screens in the phone app"): the next lesson, what waits for the
-    # family, what waits for their coach, a few lessons after the next one, each coach with the credit they have left, and the chat messages
+    # family, what waits for their coach, each coach with the credit they have left, and the chat messages
     # the person hasn't read, for the Messages tab's number (as the coach's Home gives it).
     class Home
-      # How many lessons after the next one it lists; the Lessons tab has them all.
-      COMING_UP = 3
-
       def initialize(user, now:)
         @user = user
         @now = now
@@ -21,8 +18,7 @@ module Student
       def call
         { first_name: Copy.first_name(@user.name), today: Copy.day(@now), to_pay: CardPage.on_home(@user, now: @now),
           to_approve: to_approve, expired_card: web_home.expired_card, next_lesson: @agenda.next_up&.then { @cards.booked(_1) },
-          waiting_for_you: waiting_for_you, waiting_for_coach: waiting_for_coach,
-          coming_up: @agenda.later.first(COMING_UP).map { @cards.booked(_1) }, coaches: coaches,
+          waiting_for_you: waiting_for_you, waiting_for_coach: waiting_for_coach, coaches: coaches,
           unread_messages: Chat::Unread.total_for_person(@user), find_coach: find_coach }
       end
 

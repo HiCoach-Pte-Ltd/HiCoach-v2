@@ -11,6 +11,7 @@ import '../../core/widgets/hicoach_logo.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/page_band.dart';
 import '../../core/widgets/sign_out_button.dart';
+import '../../core/widgets/whole_text.dart';
 import '../settings/rates_screen.dart' show SettingsPage;
 
 /// "+65 9123 4567" for a Singapore number; others as the API keeps them.
@@ -106,21 +107,22 @@ class _WhatsappNumberScreenState extends ConsumerState<WhatsappNumberScreen> {
         children: _box(c),
       );
     }
-    // Someone new, as part of signing up: there is no way back from here.
-    return HcInnerPage(
-      band: HcPageBand(
-        onBack: null,
-        lead: const SignUpLogo(),
-        title: _title,
-        about: _whoSees(side),
+    return Scaffold(
+      backgroundColor: c.paper,
+      body: SafeArea(
+        // Fills the screen, and scrolls when large text needs more.
+        child: LayoutBuilder(
+          builder: (context, box) => SingleChildScrollView(
+            padding: const EdgeInsets.all(HiCoachShape.margin),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: box.maxHeight - 2 * HiCoachShape.margin,
+              ),
+              child: IntrinsicHeight(child: _form(context, side)),
+            ),
+          ),
+        ),
       ),
-      children: [
-        ..._box(c),
-        const SizedBox(height: HiCoachShape.space24),
-        _button('Continue'),
-        const SizedBox(height: HiCoachShape.space12),
-        SignOutButton(enabled: !_sending),
-      ],
     );
   }
 
@@ -130,8 +132,8 @@ class _WhatsappNumberScreenState extends ConsumerState<WhatsappNumberScreen> {
     Side.coach =>
       'Your students use it to reach you, and to send you '
           'photos and videos on WhatsApp. Only students with a '
-          "lesson or a chat with you can see it. It isn't on "
-          'your booking page.',
+          'lesson, a lesson link or a chat with you, and HiCoach, '
+          "can see it. It isn't on your booking page.",
     Side.student =>
       'Your coach uses it to reach you about your lessons, and '
           'to send photos and videos on WhatsApp. Only coaches '
@@ -140,8 +142,8 @@ class _WhatsappNumberScreenState extends ConsumerState<WhatsappNumberScreen> {
     null =>
       'Coaches and students use it to reach each other about '
           'lessons, and to send photos and videos on WhatsApp. '
-          'Only people you have a lesson or a chat with, and '
-          'HiCoach, can see it.',
+          'Only people you have a lesson, a lesson link or a chat '
+          'with, and HiCoach, can see it.',
   };
 
   List<Widget> _box(HiCoachColors c) => [
@@ -170,21 +172,39 @@ class _WhatsappNumberScreenState extends ConsumerState<WhatsappNumberScreen> {
 
   Widget _button(String label) =>
       FilledButton(onPressed: _sending ? null : _save, child: Text(label));
-}
 
-/// HiCoach's logo where Back stands on a page's dark top, on the pages of
-/// signing up, which have no way back.
-class SignUpLogo extends StatelessWidget {
-  const SignUpLogo({super.key});
-
-  @override
-  Widget build(BuildContext context) => Expanded(
-    child: Padding(
-      padding: const EdgeInsets.symmetric(vertical: HiCoachShape.space8),
-      child: Align(
-        alignment: Alignment.centerLeft,
-        child: HiCoachLockup(reversed: HcPageBand.darkOf(context)),
-      ),
-    ),
-  );
+  /// Someone new, as part of signing up.
+  Widget _form(BuildContext context, Side? side) {
+    final c = context.colors;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: HiCoachShape.space8),
+        const Align(alignment: Alignment.centerLeft, child: HiCoachLockup()),
+        const SizedBox(height: HiCoachShape.space32),
+        Semantics(
+          header: true,
+          child: HcWholeWords(
+            _title,
+            style: HiCoachText.title1.copyWith(color: c.ink),
+            width: MediaQuery.sizeOf(context).width - 2 * HiCoachShape.margin,
+          ),
+        ),
+        const SizedBox(height: HiCoachShape.space8),
+        Text(
+          _whoSees(side),
+          style: HiCoachText.bodyText.copyWith(color: c.grey),
+        ),
+        const SizedBox(height: HiCoachShape.space24),
+        ..._box(c),
+        // With the keyboard up the Spacer has nothing left.
+        const SizedBox(height: HiCoachShape.space24),
+        const Spacer(),
+        _button('Continue'),
+        const SizedBox(height: HiCoachShape.space12),
+        SignOutButton(enabled: !_sending),
+        const SizedBox(height: HiCoachShape.space16),
+      ],
+    );
+  }
 }

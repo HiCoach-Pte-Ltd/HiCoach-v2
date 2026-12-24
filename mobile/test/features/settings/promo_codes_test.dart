@@ -144,8 +144,8 @@ Future<void> _scrollTo(WidgetTester t, Finder target) async {
 
 Finder get _stop => find.byKey(const ValueKey('promo-stop-$_summer'));
 Finder get _save => find.byKey(const ValueKey('promo-save'));
-Finder _inSheet(String text) =>
-    find.descendant(of: find.byType(BottomSheet), matching: find.text(text));
+Finder _inDialog(String text) =>
+    find.descendant(of: find.byType(AlertDialog), matching: find.text(text));
 
 Iterable<RequestOptions> _previews(TestApp app) =>
     app.requestsTo('GET', '$_path/preview');
@@ -268,11 +268,11 @@ void main() {
       await _open(t, app);
       await t.tap(_stop);
       await t.pumpAndSettle();
-      expect(_inSheet('SUMMER10'), findsOneWidget);
-      expect(_inSheet(_stopLine), findsOneWidget);
-      await t.tap(_inSheet('Keep it'));
+      expect(_inDialog('SUMMER10'), findsOneWidget);
+      expect(_inDialog(_stopLine), findsOneWidget);
+      await t.tap(_inDialog('Keep it'));
       await t.pumpAndSettle();
-      expect(find.byType(BottomSheet), findsNothing);
+      expect(find.byType(AlertDialog), findsNothing);
       expect(app.requestsTo('DELETE', '$_path/$_summer'), isEmpty);
       expect(find.text('Can be typed until Sun 31 Jan'), findsOneWidget);
     });
@@ -283,7 +283,7 @@ void main() {
       await _open(t, app);
       await t.tap(_stop);
       await t.pumpAndSettle();
-      await t.tap(_inSheet('Stop code'));
+      await t.tap(_inDialog('Stop code'));
       await t.pumpAndSettle();
       expect(app.requestsTo('DELETE', '$_path/$_summer'), hasLength(1));
       expect(find.text('Stopped on Tue 22 Dec'), findsOneWidget);
@@ -305,7 +305,7 @@ void main() {
       await _open(t, app);
       await t.tap(_stop);
       await t.pumpAndSettle();
-      await t.tap(_inSheet('Stop code'));
+      await t.tap(_inDialog('Stop code'));
       await t.pumpAndSettle();
       expect(find.text("That isn't one of your codes."), findsOneWidget);
       expect(find.text('Can be typed until Sun 31 Jan'), findsOneWidget);
@@ -558,7 +558,7 @@ void main() {
     testPhone('nothing is asked or shown for what isn\'t a number, and a '
         'number the server refuses shows its sentence', (t) async {
       const range =
-          r'Pick a percentage from 1 to 100, or an amount off from S$1 to '
+          r'Pick a whole percentage from 1 to 100, or an amount off from S$1 to '
           r'S$1,000.';
       final app = _app(
         replies: {
@@ -614,7 +614,7 @@ void main() {
           ('POST', _path): (_) => _refused(
             422,
             'promo_discount',
-            r'Pick a percentage from 1 to 100, or an amount off from S$1 to '
+            r'Pick a whole percentage from 1 to 100, or an amount off from S$1 to '
                 r'S$1,000.',
           ),
         },
@@ -631,7 +631,10 @@ void main() {
         'new_students_only': false,
         'max_uses': 'lots',
       });
-      expect(find.textContaining('Pick a percentage from 1 to 100'), findsOne);
+      expect(
+        find.textContaining('Pick a whole percentage from 1 to 100'),
+        findsOne,
+      );
     });
 
     testPhone('Save is off while the code is on its way, and an answer the '

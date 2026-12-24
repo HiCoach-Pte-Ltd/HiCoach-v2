@@ -89,6 +89,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     String? message;
     GooglePasswordNeeded? passwordNeeded;
     EmailCodeNeeded? codeNeeded;
+    AdultNeeded? adultNeeded;
     try {
       if (provider == _Provider.google) {
         await session.signInWithGoogle(answer: googleAnswer);
@@ -99,6 +100,8 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
       passwordNeeded = e;
     } on EmailCodeNeeded catch (e) {
       codeNeeded = e;
+    } on AdultNeeded catch (e) {
+      adultNeeded = e;
     } on ApiError catch (e) {
       message = switch (e.code) {
         'provider_unavailable' =>
@@ -138,6 +141,14 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
       );
       if (startAgain != null && mounted) {
         setState(() => _message = startAgain);
+      }
+    } else if (adultNeeded != null) {
+      final refused = await context.push<bool>(
+        Routes.signInAdult,
+        extra: adultNeeded,
+      );
+      if (refused == true && mounted) {
+        setState(() => _message = "$name sign-in didn't work. Try again.");
       }
     }
   }
@@ -437,8 +448,8 @@ class _Terms extends StatelessWidget {
     );
     // Where the sentence wraps, its lines close up by the empty space above
     // the link's words, never over the words.
-    final lineHeight = MediaQuery.textScalerOf(context)
-        .scale(style.fontSize! * style.height!);
+    final lineHeight =
+        MediaQuery.textScalerOf(context).scale(style.fontSize!) * style.height!;
     // A screen reader goes by where things start, and the links start above
     // the words beside them: the sentence's own order is given.
     Widget at(double order, Widget child) =>
@@ -567,45 +578,41 @@ class _Hero extends StatelessWidget {
                 const SizedBox(height: HiCoachShape.space40),
                 Semantics(
                   header: true,
-                  // Three whole lines of one size: with very large text or on a
+                  // Three whole lines of one size: with very large text on a
                   // small phone they are drawn smaller, never broken inside
-                  // a word ("Booked a / nd paid.").
-                  child: Padding(
-                    // Ends before the ball at rest, also on narrow phones.
-                    padding: const EdgeInsets.only(right: HiCoachShape.space40),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: AlignmentDirectional.centerStart,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Your lessons.',
-                            style: HiCoachText.displayLarge.copyWith(
-                              color: c.paper,
-                            ),
+                  // a word ("Your bu / siness.").
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Your lessons.',
+                          style: HiCoachText.displayLarge.copyWith(
+                            color: c.paper,
                           ),
-                          Text(
-                            'Booked and paid.',
-                            style: HiCoachText.displayLarge.copyWith(
-                              color: c.paper,
-                            ),
+                        ),
+                        Text(
+                          'Your business.',
+                          style: HiCoachText.displayLarge.copyWith(
+                            color: c.paper,
                           ),
-                          Text(
-                            'All in one place.',
-                            style: HiCoachText.displayLarge.copyWith(
-                              color: c.emerald400,
-                            ),
+                        ),
+                        Text(
+                          'Full control.',
+                          style: HiCoachText.displayLarge.copyWith(
+                            color: c.emerald400,
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
                 const SizedBox(height: HiCoachShape.space12),
                 Text(
-                  'Find a coach and book. Or teach, and get paid for every '
-                  'lesson.',
+                  'Book more lessons, get paid for every one, and '
+                  'grow what you earn.',
                   style: HiCoachText.bodyText.copyWith(color: c.greyOnDark),
                 ),
               ],

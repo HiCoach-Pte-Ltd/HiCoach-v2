@@ -52,7 +52,7 @@ class HcEmptyStateCard extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Flexible(child: Text(actionLabel!)),
+                Flexible(child: HcWholeWords(actionLabel!)),
                 const SizedBox(width: HiCoachShape.space4),
                 const Icon(Symbols.chevron_right_rounded, size: 20),
               ],

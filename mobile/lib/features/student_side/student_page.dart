@@ -7,9 +7,9 @@ import '../../app/providers.dart';
 import '../../app/router.dart';
 import '../../app/web_links.dart' show appScreenFor, cardScreenFor;
 import '../../app/theme/hicoach_colors.dart';
+import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
-import '../../core/layout/wide_layout.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/ink_band.dart';
 import '../../core/widgets/left_early.dart';
@@ -19,12 +19,13 @@ import '../../core/widgets/page_list.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/tab_bar.dart';
 import '../../core/widgets/waiting.dart';
+import '../../core/widgets/whole_text.dart';
+import '../lesson/series_scope_sheet.dart' show SheetGrabber;
 import 'card_models.dart' show closeOnceSaved;
 import 'student_models.dart' show StudentLesson;
 import 'student_providers.dart' show StudentLessonController;
 
 export '../../core/widgets/left_early.dart';
-export '../lesson/sure_sheet.dart' show SureSheet;
 
 /// The button under a refusal that hicoach.app fixes (a package's bank
 /// approval), whose answer names no button.
@@ -147,6 +148,79 @@ Future<bool> changeLesson(
 /// A refusal on the student side, the same as the coach's.
 typedef StudentRefusal = HcRefusal;
 
+/// Asked once before a change that can't be undone: "[label]?" (or [title]),
+/// [line] under it when there is one, [label] as the Danger button, and
+/// [keepLabel]. Pops true for the button. With [danger] false the button is
+/// the primary one, for a change that is wanted but costs (a package bought).
+class SureSheet extends StatelessWidget {
+  const SureSheet({
+    super.key,
+    required this.label,
+    this.title,
+    this.line,
+    this.danger = true,
+    this.keepLabel = 'Keep it',
+  });
+
+  final String label;
+  final String? title;
+  final String? line;
+  final bool danger;
+  final String keepLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final line = this.line;
+    return SafeArea(
+      // Large text can make it taller than the phone.
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(
+          HiCoachShape.space20,
+          HiCoachShape.space8,
+          HiCoachShape.space20,
+          HiCoachShape.space24,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: HiCoachShape.space16,
+          children: [
+            const SheetGrabber(),
+            Semantics(
+              header: true,
+              child: HcWholeWords(
+                title ?? '$label?',
+                style: HiCoachText.title2.copyWith(color: c.ink),
+              ),
+            ),
+            if (line != null)
+              HcWholeWords(
+                line,
+                style: HiCoachText.bodyText.copyWith(color: c.ink),
+              ),
+            if (danger)
+              OutlinedButton(
+                onPressed: () => Navigator.of(context).pop(true),
+                style: dangerButtonStyle(c),
+                child: HcWholeWords(label, textAlign: TextAlign.center),
+              )
+            else
+              FilledButton(
+                onPressed: () => Navigator.of(context).pop(true),
+                child: HcWholeWords(label, textAlign: TextAlign.center),
+              ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: Text(keepLabel),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// A student screen that scrolls: the dark [band] at its top, then [children].
 /// The strip behind the phone's clock stays dark as the band scrolls away.
 class StudentBandPage extends StatelessWidget {
@@ -212,34 +286,6 @@ class StudentBandPage extends StatelessWidget {
   );
 }
 
-/// A tab that is a list: its dark [top] in place over the [list], or handed to
-/// it to scroll away with ([StudentList.band]) where it would leave the list
-/// little room.
-class StudentTabBody extends StatelessWidget {
-  const StudentTabBody({super.key, required this.top, required this.list});
-
-  final Widget top;
-  final Widget Function(Widget? band) list;
-
-  @override
-  Widget build(BuildContext context) {
-    final low = HcLayout.lowOf(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        low ? const HcClockStrip() : top,
-        Expanded(
-          child: MediaQuery.removePadding(
-            context: context,
-            removeTop: true,
-            child: list(low ? top : null),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
 /// The student side's tabs with [index] lit, and the unread number on
 /// Messages as the API last said it.
 class StudentTabBar extends ConsumerWidget {
@@ -263,15 +309,11 @@ class StudentList extends StatelessWidget {
     required this.onRefresh,
     required this.padding,
     required this.children,
-    this.band,
     this.end,
   });
 
   final Future<void> Function() onRefresh;
   final EdgeInsets padding;
-
-  /// The dark top when it scrolls away with the list ([StudentTabBody]).
-  final Widget? band;
   final List<Widget> children;
 
   /// The page's foot when it has no room to stay in place (HcPageFoot).
@@ -304,24 +346,17 @@ class StudentList extends StatelessWidget {
     },
     child: HcPageList(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: band == null ? padding : EdgeInsets.zero,
+      padding: padding,
       end: end,
-      children: switch (band) {
-        null => children,
-        final band => [
-          band,
-          Padding(
-            padding: padding,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: children,
-            ),
-          ),
-        ],
-      },
+      children: children,
     ),
   );
 }
+
+/// The way back from a screen or sheet opened from a lesson, when it couldn't
+/// be read, so the server sent no `back_label`. The same words the server uses.
+const backToLesson = 'Back to the lesson';
+const backToClass = 'Back to the class';
 
 /// What stands in for a screen's content until there is some: the wait, or
 /// what went wrong with a way to try again.
@@ -333,7 +368,18 @@ class StudentNotLoaded extends StatelessWidget {
     required this.onRetry,
     this.wayOnLabel = 'Go to your lessons',
     this.wayOn = Routes.studentLessons,
+    this.onWayOn,
   });
+
+  /// For a screen opened from a lesson: "Back to the lesson" by [onWayOn].
+  const StudentNotLoaded.ofLesson({
+    super.key,
+    required this.state,
+    required this.failed,
+    required this.onRetry,
+    required VoidCallback this.onWayOn,
+  }) : wayOnLabel = backToLesson,
+       wayOn = Routes.studentLessons;
 
   final AsyncValue<Object?> state;
 
@@ -341,9 +387,11 @@ class StudentNotLoaded extends StatelessWidget {
   final String failed;
   final VoidCallback onRetry;
 
-  /// The button in place of "Try again" for what isn't there, and its address.
+  /// The button in place of "Try again" for what the API said no to, and its
+  /// address, or what it does instead of opening one.
   final String wayOnLabel;
   final String wayOn;
+  final VoidCallback? onWayOn;
 
   @override
   Widget build(BuildContext context) {
@@ -362,6 +410,7 @@ class StudentNotLoaded extends StatelessWidget {
                 onRetry: onRetry,
                 wayOnLabel: wayOnLabel,
                 wayOn: wayOn,
+                onWayOn: onWayOn,
               ),
       ),
     );

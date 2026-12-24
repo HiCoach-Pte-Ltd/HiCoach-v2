@@ -7,6 +7,7 @@ import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/layout/wide_layout.dart';
 import '../../core/auth/session_controller.dart';
 import '../../core/offline/last_loaded.dart';
 import '../../core/widgets/avatar.dart';
@@ -92,13 +93,6 @@ class StudentHomeScreen extends ConsumerWidget {
                   cards: [
                     for (final card in home.waitingForCoach)
                       AgendaCardView(card, showStatus: false),
-                  ],
-                ),
-              if (home.comingUp.isNotEmpty)
-                AgendaSection(
-                  'Coming up',
-                  cards: [
-                    for (final card in home.comingUp) AgendaCardView(card),
                   ],
                 ),
               if (home.coaches.isNotEmpty)
@@ -297,7 +291,7 @@ class _Coach extends StatelessWidget {
                 // Side by side, as drawn, while "Message" fits on one line
                 // in half the card; one above the other with larger text.
                 const gap = HiCoachShape.space8;
-                final least = MediaQuery.textScalerOf(context).scale(110);
+                final least = 110 * HcLayout.textSizeOf(context);
                 if ((box.maxWidth - gap) / 2 < least) {
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,

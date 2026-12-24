@@ -5,11 +5,13 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/widgets/dialogs.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/section_label.dart';
-import '../lesson/sure_sheet.dart';
+import '../../core/widgets/whole_text.dart';
+import '../../core/layout/wide_layout.dart';
 import 'setup_controller.dart';
 import 'setup_models.dart';
 
@@ -31,18 +33,30 @@ Future<bool> confirmStopTeaching(
   BuildContext context,
   CoachSport sport, {
   required bool only,
-}) => askSure(
-  context,
-  SureSheet(
-    title: 'Stop teaching ${sport.name}?',
-    line: [
-      'Students can no longer book ${sport.name} with you, and your '
-          '${sport.name} packages are deleted.',
-      if (only) "It's your only sport, so add the one you teach next.",
-    ].join(' '),
-    label: 'Stop teaching ${sport.name}',
-  ),
-);
+}) async {
+  final sure = await showHcDialog<bool>(
+    context,
+    (context) => AlertDialog(
+      scrollable: true,
+      title: HcDialogWords('Stop teaching ${sport.name}?'),
+      content: HcDialogWords(
+        [
+          'Students can no longer book ${sport.name} with you, and your '
+              '${sport.name} packages are deleted.',
+          if (only) "It's your only sport, so add the one you teach next.",
+        ].join(' '),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: const Text('Keep it'),
+        ),
+        HcDangerAnswer('Stop teaching ${sport.name}'),
+      ],
+    ),
+  );
+  return sure ?? false;
+}
 
 /// Stops teaching [sport]. Answers why it was refused, for [page] to say, or
 /// null.
@@ -106,6 +120,7 @@ class _AddSportState extends ConsumerState<AddSport> {
     final c = context.colors;
     final choices = widget.sports.choices;
     final first = widget.sports.sports.isEmpty;
+    final large = HcLayout.largeTextOf(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -120,7 +135,7 @@ class _AddSportState extends ConsumerState<AddSport> {
                 OutlinedButton.icon(
                   onPressed: _sending ? null : () => _add(sportId: choice.id),
                   icon: const Icon(Symbols.add_rounded, size: 18),
-                  label: Text(choice.name),
+                  label: HcWholeWords(choice.name),
                 ),
             ],
           ),
@@ -128,16 +143,23 @@ class _AddSportState extends ConsumerState<AddSport> {
         ],
         Text(
           choices.isEmpty
-              ? "Type it and it's added for everyone."
-              : "Not on the list? Type it and it's added for everyone.",
+              ? 'Type your sport. Every coach can pick it after that.'
+              : 'Not on the list? Type your sport. Every coach can pick it '
+                    'after that.',
           style: HiCoachText.label.copyWith(color: c.grey),
         ),
         const SizedBox(height: HiCoachShape.space8),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
+        // With large text Add goes under the box, as tall as its word: beside
+        // it, at one height, the word was cut away.
+        Flex(
+          direction: large ? Axis.vertical : Axis.horizontal,
+          crossAxisAlignment: large
+              ? CrossAxisAlignment.stretch
+              : CrossAxisAlignment.end,
           spacing: HiCoachShape.space8,
           children: [
             Expanded(
+              flex: large ? 0 : 1,
               child: HcTextField(
                 label: 'Sport',
                 controller: _typed,
@@ -149,7 +171,7 @@ class _AddSportState extends ConsumerState<AddSport> {
               ),
             ),
             SizedBox(
-              height: HiCoachShape.tapTarget,
+              height: large ? null : HiCoachShape.tapTarget,
               child: OutlinedButton(
                 onPressed: _sending ? null : _addTyped,
                 child: const Text('Add'),

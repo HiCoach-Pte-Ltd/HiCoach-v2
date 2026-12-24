@@ -55,6 +55,18 @@ class AdminGroupClassPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # Lisa pays for Chloe's place, Marcus waits, and Priya has nothing to do with the class.
+  test "the Lessons page finds a class by a student in it, who pays and who waits" do
+    group_class = make_class
+    join(group_class, :lisa, child_names: [ "Chloe" ])
+    GroupClassWait.create!(group_class: group_class, learner: learners(:marcus), payer: users(:marcus), way: "tell", status: "waiting")
+    sign_in_staff
+    { "Chloe" => 1, "lisa.moh" => 1, "Marcus" => 1, "Daniel" => 1, "Priya" => 0 }.each do |query, found|
+      get admin_lessons_path(q: query)
+      assert_select "a[href=?]", admin_group_class_path(group_class), { count: found }, query
+    end
+  end
+
   test "who has a place with the money held for it, and who is in line, each payer linked to their page" do
     with_payments do
       group_class = make_class
@@ -78,6 +90,50 @@ class AdminGroupClassPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a class that is on, over, stopped by weather or cancelled says so, and a place nothing is charged for says why" do
+    with_payments do
+      group_class = make_class
+      join_all(group_class)
+      state = lambda do |at|
+        open_page(group_class, at: at)
+        on_the_page = css_select(".admin-hint").first.text.split(" · ")[2]
+        travel_to(at) { get admin_lessons_path(q: "Daniel") }
+        assert_includes css_select("table").last.text.squish, on_the_page
+        on_the_page
+      end
+      sign_in_staff
+      starts = t("2026-12-16 08:00")
+      assert_equal [ "Open", "Under way" ], [ starts - 1.minute, starts ].map(&state)
+
+      place = group_class.places.find_by!(learner: learners(:priya))
+      travel_to(starts + 15.minutes) { NoShows::Report.new(users(:priya), place, now: Time.current).call }
+      # Agreed, the coach didn't show up, so nobody in the class pays.
+      travel_to(starts + 20.minutes) { NoShows::Answer.new(place, agree: true, now: Time.current, by: users(:daniel)).call }
+      travel_to(starts + 1.hour) { ClassPaymentsJob.perform_now }
+      assert_equal "Ended", state.(starts + 1.hour)
+      open_page(group_class, at: starts + 1.hour)
+      assert_equal [ /\ANot charged: the coach didn't show up\z/ ].cycle(3).zip(rows("places").map(&:last)).map { _1.match?(_2) },
+                   [ true ] * 3
+
+      group_class.update_columns(weather_stopped_at: starts + 30.minutes, weather_played_minutes: 30)
+      assert_equal "Stopped by weather", state.(starts + 1.hour)
+    end
+  end
+
+  test "a cancelled class says of each place that it isn't charged" do
+    with_payments do
+      group_class = make_class
+      join_all(group_class)
+      travel_to(now + 1.hour) do
+        GroupClasses::Cancel.new(coach, group_class, now: Time.current, reason: "other", scope: "this_class").call
+        ClassPaymentsJob.perform_now
+      end
+      sign_in_staff
+      open_page(group_class, at: now + 2.hours)
+      assert_equal [ "Not charged: the class was cancelled" ] * 3, rows("places").map(&:last)
+    end
+  end
+
   test "a place given up late says what is taken for it, then what was charged; one given up in time is not listed" do
     with_payments do
       group_class = make_class
@@ -90,6 +146,7 @@ class AdminGroupClassPagesTest < ActionDispatch::IntegrationTest
       open_page(group_class, at: late)
       assert_equal %w[Priya\ Lim Sarah\ Koh Alex\ Tan], rows("places").map(&:first)
       assert_equal [ "Gave the place up late", "Held on the card: S$60; Late cancellation charge: S$50, taken when the class ends" ], rows("places").first.last(2)
+      assert_includes response.body, "Priya Lim left (late: S$50 to pay, if nobody takes the place)"
 
       travel_to(t("2026-12-16 09:01")) { ClassPaymentsJob.perform_now }
       open_page(group_class, at: t("2026-12-16 10:00"))
@@ -112,7 +169,7 @@ class AdminGroupClassPagesTest < ActionDispatch::IntegrationTest
       assert_equal [ 0, 0 ], [ CardPayment.where(status: "charged").count, UnpaidCharge.count ]
       sign_in_staff
       open_page(group_class, at: t("2026-12-16 10:00"))
-      assert_equal [ "Priya Lim", "Gave the place up late", "No money recorded yet" ], rows("places").second.values_at(0, 2, 3)
+      assert_equal [ "Priya Lim", "Gave the place up late", "Not charged: the class was cancelled" ], rows("places").second.values_at(0, 2, 3)
     end
   end
 
@@ -130,7 +187,24 @@ class AdminGroupClassPagesTest < ActionDispatch::IntegrationTest
       travel_to(late + 5.minutes) { ClassPaymentsJob.perform_now }
       open_page(group_class, at: late + 6.minutes)
       assert_match(/\ACharged to the card: S\$50; Coach's earning: /, rows("places").second.last)
-      assert_equal [ "No money recorded yet" ] * 2, rows("places").values_at(0, 2).map(&:last)
+      assert_equal [ "Not charged: the class was cancelled" ] * 2, rows("places").values_at(0, 2).map(&:last)
+    end
+  end
+
+  test "the history says when a holiday gave up a place, and who did it" do
+    with_payments do
+      group_class = make_class
+      join_all(group_class)
+      day = Date.new(2026, 12, 16)
+      { marcus: users(:marcus), priya: coach.user }.each_with_index do |(who, by), i|
+        travel_to(now + (i + 1).minutes) do
+          StudentHolidays::Set.new(by, learners: [ learners(who) ], starts_on: day, ends_on: day, now: Time.current, coach: (coach if by == coach.user)).call
+        end
+      end
+      leave(group_class, :sarah_koh, at: now + 1.hour)
+      steps = Admin::LessonTimeline.new(group_class.reload).rows.select { _1.what.include?(" left") }
+      assert_equal [ [ "Marcus Tan left for a holiday", "Marcus Tan" ], [ "Priya Lim left for a holiday", coach.user.name ], [ "Sarah Koh left", "Sarah Koh" ] ],
+                   steps.map { [ _1.what, _1.who ] }
     end
   end
 
@@ -140,7 +214,7 @@ class AdminGroupClassPagesTest < ActionDispatch::IntegrationTest
     travel_to(now) { GroupClasses::PlaceLost.new(group_class.places.sole, now: now).call }
     sign_in_staff
     open_page(group_class)
-    assert_equal [ [ "Marcus Tan", "Marcus Tan", "Lost the place: the money couldn't be held" ] ], rows("places").map { _1.first(3) }
+    assert_equal [ [ "Marcus Tan", "Marcus Tan", "Lost the place: the money couldn't be held", "Not charged" ] ], rows("places")
   end
 
   test "a place lost because Airwallex couldn't be reached says that" do

@@ -6,7 +6,6 @@ import 'package:material_ui/material_ui.dart'
     show FilledButton, Size, SizedBox, TextField, ValueKey;
 
 import '../../support/fake_api.dart';
-import '../../support/page_band.dart';
 import '../../support/parse_example.dart';
 
 /// Sat 12 Dec 2026, 8:45 am Singapore time, as an instant.
@@ -59,9 +58,14 @@ void main() {
   ) async {
     final app = numberApp();
     await app.pump(t);
-    expectPageBand('Your WhatsApp number');
-    expectSignUpLogo(t);
-    expect(find.textContaining('Your students use it'), findsOneWidget);
+    expect(find.text('Your WhatsApp number'), findsOneWidget);
+    expect(
+      find.textContaining(
+        'Only students with a lesson, a lesson link or a chat with you, and '
+        "HiCoach, can see it. It isn't on your booking page.",
+      ),
+      findsOneWidget,
+    );
     expect(app.requestsTo('GET', '/api/v1/coach/home'), isEmpty);
     // Going elsewhere comes back here.
     app.container.read(routerProvider).go(Routes.schedule);
@@ -86,7 +90,13 @@ void main() {
     expect(find.textContaining('Your coach uses it'), findsOneWidget);
     await t.pumpWidget(const SizedBox());
     await numberApp(sides: []).pump(t);
-    expect(find.textContaining('Coaches and students use it'), findsOneWidget);
+    expect(
+      find.textContaining(
+        'Only people you have a lesson, a lesson link or a chat with, and '
+        'HiCoach, can see it.',
+      ),
+      findsOneWidget,
+    );
   });
 
   testPhone('nothing typed is not sent; a refusal shows the message', (

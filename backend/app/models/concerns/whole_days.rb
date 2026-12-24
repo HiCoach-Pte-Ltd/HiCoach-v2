@@ -6,4 +6,8 @@ module WholeDays
   def covers?(starts_at, ends_at)
     Overlap.overlaps?(starts_on.in_time_zone, (ends_on + 1).in_time_zone, starts_at, ends_at)
   end
+
+  # Asked of one that is over: whether removing ended it, not its last day. Only removing leaves a last day before the
+  # day it is written on (Holidays::Change, StudentHolidays::Change).
+  def removed? = ends_on < updated_at.in_time_zone.to_date
 end

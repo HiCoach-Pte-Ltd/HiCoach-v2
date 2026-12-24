@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/auth/session_controller.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
+import 'package:hi_coach/core/widgets/label_and_value.dart';
 import 'package:hi_coach/features/links/group_class_models.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -397,7 +398,7 @@ void main() {
       // The class opens with "Share the link" up.
       expect(find.text("Beginners' clinic with Daniel Reyes"), findsOneWidget);
       expect(find.text('hicoach.app/g/K7QM4-XP2RD'), findsOneWidget);
-      await t.tap(find.text('Send on WhatsApp'));
+      await t.tap(find.text('WhatsApp'));
       await t.pumpAndSettle();
       expect(sharing.opened.single.host, 'wa.me');
       expect(
@@ -940,6 +941,7 @@ void main() {
       (ended['group_class'] as Map<String, dynamic>)
         ..['can_share'] = false
         ..['joined_line'] = '2 of 4 joined'
+        ..['rates'] = <Object>[]
         ..['lines'] = [r'This class has ended. Each student pays S$50.'];
       await open(t, classApp(details: ended), Routes.groupClass(classId));
       expect(find.text('2 of 4 joined'), findsOneWidget);
@@ -948,6 +950,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Share the link'), findsNothing);
+      expect(find.text('What each student pays'), findsNothing);
     });
 
     testPhone('a class of an earlier year says its year', (t) async {
@@ -993,6 +996,41 @@ void main() {
       // A child whose birth year is known shows the age they reach this year.
       expect(find.text('Ethan, 7 this year'), findsOneWidget);
       expect(find.text('Lisa Moh pays'), findsNWidgets(2));
+    });
+
+    testPhone('says beside a name that the place is not paid yet', (t) async {
+      final details = classExample();
+      (details['group_class'] as Map<String, dynamic>)['students'] = [
+        {'learner_name': 'Marcus Tan', 'payer_name': null, 'unpaid_line': null},
+        {
+          'learner_name': 'Chloe',
+          'payer_name': 'Lisa Moh',
+          'unpaid_line': 'Not paid yet',
+        },
+      ];
+      await open(t, classApp(details: details), Routes.groupClass(classId));
+      final said = t.getCenter(find.text('Not paid yet'));
+      expect(said.dy, closeTo(t.getCenter(find.text('Chloe')).dy, 2));
+      expect(said.dx, greaterThan(t.getCenter(find.text('Chloe')).dx));
+    });
+
+    testPhone('says under a name what the bank did with a payment', (t) async {
+      const said =
+          'Lisa disputed this payment and the bank took it back. S\$60 is off '
+          'your wallet, and goes back if the dispute is won.';
+      final details = classExample();
+      (details['group_class'] as Map<String, dynamic>)['students'] = [
+        {
+          'learner_name': 'Chloe',
+          'payer_name': 'Lisa Moh',
+          'dispute_line': said,
+        },
+        {'learner_name': 'Marcus Tan', 'payer_name': null},
+      ];
+      await open(t, classApp(details: details), Routes.groupClass(classId));
+      final line = t.getCenter(find.text(said)).dy;
+      expect(line, greaterThan(t.getCenter(find.text('Lisa Moh pays')).dy));
+      expect(line, lessThan(t.getCenter(find.text('Marcus Tan')).dy));
     });
 
     testPhone('Cancel class asks first, then says who was told', (t) async {
@@ -1202,6 +1240,25 @@ void main() {
       expect(find.text('test message for class_started'), findsOneWidget);
     });
 
+    testPhone('with large text a price stands in line under its label', (
+      t,
+    ) async {
+      await t.runAsync(loadAppFonts);
+      await open(t, classApp(), Routes.groupClass(classId));
+      await smallPhoneLargeText(t);
+      final students = find.text('2 students');
+      await t.ensureVisible(students);
+      final row = find.ancestor(
+        of: students,
+        matching: find.byType(HcLabelAndValue),
+      );
+      final lines = find.descendant(of: row, matching: find.byType(Text));
+      expect(lines, findsNWidgets(3));
+      expect({
+        for (var i = 0; i < 3; i++) t.getTopLeft(lines.at(i)).dx,
+      }, hasLength(1));
+    });
+
     testPhone('a cancelled class says why it is not happening', (t) async {
       const why =
           'Cancelled: fewer than 2 students had joined by 8 pm the night '
@@ -1213,6 +1270,7 @@ void main() {
       await open(t, classApp(details: details), Routes.groupClass(classId));
       expect(find.text(why), findsOneWidget);
       expect(find.text('Cancel class'), findsNothing);
+      expect(find.text('What each student pays'), findsNothing);
     });
 
     testPhone('a class that does not load can be tried again', (t) async {
@@ -1305,6 +1363,13 @@ void main() {
       // Already filled in, and a one-off class doesn't ask which classes.
       expect(find.widgetWithText(TextField, "Beginners' clinic"), findsOne);
       expect(find.text('This class'), findsNothing);
+      expect(
+        find.text(
+          'For another time, place or price, cancel the class and make a new '
+          'one. Your students join it from its link.',
+        ),
+        findsOne,
+      );
       await typeIn(t, 'Title', ' Serve clinic ');
       await tapText(t, 'Save');
       expect(sentBody(app, 'PATCH', '$classesPath/$classId/words'), {
@@ -1352,6 +1417,61 @@ void main() {
       // The refusal shows in the sheet, which keeps what was typed.
       expect(find.text(refused), findsOneWidget);
       expect(find.text('Save'), findsOneWidget);
+    });
+
+    testPhone('a weekly class gets another price from a date', (t) async {
+      final weekly = weeklyExample();
+      (weekly['group_class'] as Map<String, dynamic>)['change_terms'] = {
+        'rates': (weekly['group_class'] as Map<String, dynamic>)['rates'],
+        'location_name': 'Kallang Tennis Centre',
+        'place_id': null,
+        'location_detail': 'Court 3',
+        'earliest_on': '2026-12-27',
+        'starts_on': null,
+        'line': null,
+      };
+      final app = await open(
+        t,
+        classApp(
+          details: weekly,
+          reply: (o) => o.method == 'PATCH' ? jsonReply(200, weekly) : null,
+        ),
+        Routes.groupClass(classId),
+      );
+      await tapText(t, 'Edit title and description');
+      expect(
+        find.text(
+          'For another price or place, use "Change price or place". For '
+          'another time, cancel the class and make a new one. Your students '
+          'join it from its link.',
+        ),
+        findsOneWidget,
+      );
+      await t.tapAt(const Offset(10, 10));
+      await t.pumpAndSettle();
+      await tapText(t, 'Change price or place');
+      await typeIn(t, '2 students', '');
+      await tapText(t, 'Save and tell students');
+      expect(find.text('Type a rate for every class size.'), findsOneWidget);
+      await typeIn(t, '2 students', '70');
+      await tapText(t, 'Save and tell students');
+      expect(sentBody(app, 'PATCH', '$classesPath/$classId/terms'), {
+        'rates': [
+          {'students': 2, 'hourly_rate_cents': 7000},
+          {'students': 3, 'hourly_rate_cents': 5000},
+          {'students': 4, 'hourly_rate_cents': 5500},
+        ],
+        'location_name': 'Kallang Tennis Centre',
+        'location_detail': 'Court 3',
+        'starts_on': '2026-12-27',
+      });
+      expect(find.text('Save and tell students'), findsNothing);
+    });
+
+    testPhone('a one-off class has no other price or place', (t) async {
+      await open(t, classApp(), Routes.groupClass(classId));
+      expect(find.text('0 of 4 joined'), findsOneWidget);
+      expect(find.text('Change price or place'), findsNothing);
     });
 
     testPhone('a class that is over keeps its title', (t) async {

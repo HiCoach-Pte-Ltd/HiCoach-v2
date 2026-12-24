@@ -32,6 +32,9 @@ class FakeSharing implements Sharing {
   final opened = <Uri>[];
   final shared = <String>[];
 
+  /// Where an iPad was told to point each share sheet.
+  final from = <Rect>[];
+
   /// The names of the files given to the person, with their contents.
   final saved = <String, List<int>>{};
 
@@ -46,7 +49,14 @@ class FakeSharing implements Sharing {
   }
 
   @override
-  Future<void> share(String text, {String? subject}) async => shared.add(text);
+  Future<void> share(
+    String text, {
+    required Rect origin,
+    String? subject,
+  }) async {
+    shared.add(text);
+    from.add(origin);
+  }
 
   @override
   Future<void> saveFile(
@@ -324,11 +334,15 @@ void main() {
       final button = t.getRect(find.widgetWithText(FilledButton, 'New lesson'));
       final filters = t.getRect(find.byType(HcSegmentedControl).last);
       expect(filters.top, greaterThan(button.bottom));
-      // Nothing of the dark top is cut off: there is nothing to scroll.
-      final top = Scrollable.of(
-        t.element(find.byType(HcSegmentedControl).last),
+      // The dark top stands whole over the list: it is in nothing that scrolls.
+      expect(
+        Scrollable.maybeOf(t.element(find.byType(HcSegmentedControl).last)),
+        isNull,
       );
-      expect(top.position.maxScrollExtent, 0);
+      expect(
+        find.byType(HcSegmentedControl).last.hitTestable(),
+        findsOneWidget,
+      );
     });
   });
 
@@ -452,15 +466,14 @@ void main() {
       // The lesson opens with "Share the link" up.
       expect(find.text("Chloe's serve with Daniel Reyes"), findsOneWidget);
       expect(find.text('Message to Lisa'), findsOneWidget);
-      await t.tap(find.widgetWithText(FilledButton, 'Send on WhatsApp'));
+      await t.tap(find.text('WhatsApp'));
       await t.pumpAndSettle();
       expect(sharing.opened.single.host, 'wa.me');
       expect(
         sharing.opened.single.queryParameters['text'],
         linkJson['message'],
       );
-      // Closing it is the quiet way out.
-      await t.tap(find.widgetWithText(TextButton, 'Done'));
+      await t.tap(find.text('Done'));
       await t.pumpAndSettle();
       expect(find.text('Waiting for Lisa Moh to confirm'), findsOneWidget);
     });
@@ -1225,6 +1238,32 @@ void main() {
       expect(find.text('Marcus Tan'), findsOneWidget);
     });
 
+    testPhone('a student with no name yet books the court as "The student"', (
+      t,
+    ) async {
+      final student =
+          deepCopy(studentsJson['students']!.first) as Map<String, dynamic>
+            ..['name'] = 'New student'
+            ..['learner_name'] = 'New student';
+      await open(
+        t,
+        linksApp(
+          reply: (o) => o.method == 'GET' && o.path == '/api/v1/coach/students'
+              ? jsonReply(200, {
+                  'students': [student],
+                })
+              : null,
+        ),
+        Routes.lessonLinkFor(
+          '${student['learner_id']}',
+          '${student['payer_id']}',
+        ),
+      );
+      expect(find.text('Change'), findsOneWidget);
+      expect(find.text('The student'), findsOneWidget);
+      expect(find.text('the student'), findsNothing);
+    });
+
     testPhone('opened for a student no longer found, the coach picks', (
       t,
     ) async {
@@ -1365,7 +1404,7 @@ void main() {
       expect(sharing.copied, [linkJson['url']]);
       // On the sheet, not on the page it covers.
       expect(find.text('Link copied').hitTestable(), findsOneWidget);
-      await t.tap(find.widgetWithText(FilledButton, 'Send on WhatsApp'));
+      await t.tap(find.text('WhatsApp'));
       await t.pumpAndSettle();
       expect(
         find
@@ -1376,6 +1415,11 @@ void main() {
       await t.tap(find.text('More'));
       await t.pumpAndSettle();
       expect(sharing.shared, [linkJson['message']]);
+      // On an iPad the sheet comes out of the button, not the screen's middle.
+      expect(
+        sharing.from.single.contains(t.getCenter(find.text('More'))),
+        isTrue,
+      );
     });
 
     testPhone('a lesson without a link has no waiting block', (t) async {
@@ -1501,6 +1545,47 @@ void main() {
       expect(find.text('Edit details'), findsOneWidget);
     });
 
+    testPhone('the price of one lesson goes down, never up', (t) async {
+      final lesson =
+          deepCopy(readExample('coach_lesson')) as Map<String, dynamic>;
+      const hint = 'For this lesson only. You can lower it.';
+      lesson['edit'] = {
+        'scopes': ['this_lesson', 'all_later'],
+        'price': {'hourly_rate_cents': 8000, 'hint': hint},
+      };
+      final app = await open(
+        t,
+        linksApp(
+          lesson: lesson,
+          reply: (o) => o.method == 'PATCH' ? jsonReply(200, lesson) : null,
+        ),
+        Routes.lesson(lessonId),
+      );
+      // Several lessons at once have no price to change.
+      await tapText(t, 'Edit details');
+      await tapText(t, 'This and all future lessons');
+      expect(find.text(r'S$ an hour'), findsNothing);
+      await tapText(t, 'Go back');
+
+      await tapText(t, 'Edit details');
+      await tapText(t, 'This lesson only');
+      expect(find.text(hint), findsOneWidget);
+      for (final wrong in ['90', '', 'sixty']) {
+        await typeIn(t, r'S$ an hour', wrong);
+        await tapText(t, 'Save');
+        expect(
+          find.text(r'Type a price up to S$80. It can only go down.'),
+          findsOneWidget,
+        );
+      }
+      await typeIn(t, r'S$ an hour', '60');
+      await tapText(t, 'Save');
+      expect(sentBody(app, 'PATCH', '/api/v1/coach/lessons/$lessonId'), {
+        'scope': 'this_lesson',
+        'hourly_rate_cents': 6000,
+      });
+    });
+
     testPhone('a link for a new student says "the student", not "New"', (
       t,
     ) async {
@@ -1586,6 +1671,12 @@ void main() {
         Routes.invite,
       );
       expect(find.text('hicoach.app/daniel-reyes'), findsOneWidget);
+      expect(
+        find.text(
+          'Students see your free times here and ask you for a lesson.',
+        ),
+        findsOneWidget,
+      );
       expect(find.text('Ready to invite'), findsOneWidget);
       expect(find.text('1 student'), findsOneWidget);
       expect(find.text('Marcus Tan'), findsOneWidget);
@@ -1593,6 +1684,13 @@ void main() {
       expect(find.text('Add from contacts'), findsNothing);
       await tapText(t, 'Copy');
       expect(sharing.copied, ['https://hicoach.app/daniel-reyes']);
+
+      // On an iPad the phone's own share sheet points at the button tapped.
+      final share = find.text('Share').hitTestable();
+      await t.tap(share);
+      await t.pumpAndSettle();
+      expect(sharing.shared, hasLength(1));
+      expect(sharing.from.single.contains(t.getCenter(share)), isTrue);
     });
 
     testPhone('a browser that refuses to copy is said, and the step stays', (

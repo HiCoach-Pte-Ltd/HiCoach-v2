@@ -89,6 +89,8 @@ module Import
         address("staff_members", "staff"),
         # A code waiting to be typed in, with the address it was emailed to. With the address gone no code matches it.
         address("email_codes", "code"),
+        # Who is let in while HiCoach is closed for a short while.
+        gone("pauses", "let_in_emails", to: "'{}'::varchar[]"),
         # Someone a coach meant to invite by WhatsApp. The column must stay filled, so it is emptied.
         gone("invited_students", "mobile", to: "''"),
         # The Google account a calendar is connected with, which is an address. Without the two tokens
@@ -131,7 +133,8 @@ module Import
           %w[places.google_place_id places.address],
         "Prices and charges, in cents." =>
           %w[coach_profiles.surcharge_tiers lessons.surcharge_tiers recurring_series.surcharge_tiers coach_sports.class_rates
-             lessons.class_rates recurring_series.class_rates group_class_series.rates group_classes.rates],
+             lessons.class_rates recurring_series.class_rates group_class_series.rates group_class_series.next_rates
+             group_classes.rates],
         "What happened to a lesson, or what a notice says: times, reasons, counts and names. v2 puts no address or number in it." =>
           %w[lesson_events.data notifications.data lesson_changes.was lesson_changes.became],
         "What the last run of a money job couldn't do: kinds of records, their ids in v2, counts and times." => %w[job_runs.details],

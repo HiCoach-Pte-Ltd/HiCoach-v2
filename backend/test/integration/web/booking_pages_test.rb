@@ -128,7 +128,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "a lesson the coach cancelled offers other times, on hicoach.app and in the app; not while it is owed for" do
+  test "a lesson the coach cancelled offers other times, on hicoach.app and in the app; not when the student asked, or while it is owed for" do
     lesson = create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-16 15:00"), ends_at: t("2026-12-16 16:00"))
     cancellation = Cancellation.create!(lesson: lesson, cancelled_by: coach.user, reason: "coach", inside_window: false, cancelled_at: t("2026-12-12 08:00"))
     lesson.update!(status: "cancelled")
@@ -146,42 +146,10 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
         owed = UnpaidCharge.create!(lesson: lesson, payer: lisa, amount_cents: 8000, reason: "issuer_declined")
         assert_nil app.call, "nothing can be booked until it is paid"
         owed.destroy!
-        assert app.call
-      end
-    end
-  end
-
-  test "a lesson the student cancelled offers another, unless it is owed for, either blocked the other, or the coach can't be booked" do
-    lesson = create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-16 15:00"), ends_at: t("2026-12-16 16:00"))
-    Cancellation.create!(lesson: lesson, cancelled_by: lisa, reason: "student", inside_window: false, cancelled_at: t("2026-12-12 08:00"))
-    lesson.update!(status: "cancelled")
-    query = "length=60&wanted=2026-12-16T15%3A00%3A00%2B08%3A00"
-    app = -> { Student::App::LessonScreen.new(Student::LessonPage.new(Lesson.find(lesson.id), lisa, now: Time.current), lisa, now: Time.current).call[:other_times] }
-    book = { label: "Book another lesson", address: "/my/coaches/daniel-reyes/book?#{query}" }
-    with_payments do
-      at_sample_time do
-        sign_in_as_lisa
+        cancellation.update!(reason: "student")
+        assert_nil app.call
         get "/home/lessons/#{lesson.id}"
-        assert_select "a.web-button[href=?]", "/daniel-reyes?#{query}", text: "Book another lesson"
-        assert_equal book, app.call
-
-        owed = UnpaidCharge.create!(lesson: lesson, payer: lisa, amount_cents: 8000, reason: "issuer_declined")
-        assert_nil app.call, "nothing can be booked until it is paid"
-        owed.destroy!
-
-        chat = Conversation.find_or_create_by!(coach_profile: coach, person: lisa)
-        assert_equal book, app.call
-        %w[coach student].each do |side|
-          Chat::Blocks.block(chat, side)
-          assert_nil app.call, "blocked by the #{side}"
-          get "/home/lessons/#{lesson.id}"
-          assert_select "a.web-button", text: "Book another lesson", count: 0
-          Chat::Blocks.unblock(chat, side)
-        end
-        assert_equal book, app.call
-
-        coach.user.update!(switched_off_at: Time.current)
-        assert_nil app.call, "the coach's account is off"
+        assert_select "a.web-button", text: "Pick another time", count: 0
       end
     end
   end
@@ -331,6 +299,9 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     names = row.map { _1["aria-label"] }
     assert_includes names, "Wed 23 Dec"
     assert_not_includes names, "Fri 25 Dec"
+    with_month = row.select { _1.at_css(".web-day-pick-number").text.include?(" ") }
+    assert_equal [ names.find { |name| name.end_with?("Jan") } ], with_month.map { _1["aria-label"] }, "only the first day of a new month says it"
+    assert_match(/\A\d Jan\z/, with_month.sole.at_css(".web-day-pick-number").text)
   end
 
   test "the part that stays on screen has the times picked, who they are for, the money line and the button" do
@@ -416,7 +387,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       post "#{PAGE}/book", params: wanted.merge(location_name: "Kallang Tennis Centre")
       lesson = Lesson.find_by!(payer: lisa, status: "waiting_for_coach", starts_at: t("2026-12-16 07:00"))
       get "/home/lessons/#{lesson.id}"
-      [ "Tennis with Daniel", "Up to 4 students. You get a link to send your friends once Daniel accepts.",
+      [ "Daniel has to accept before the class is confirmed.", "Tennis group class with Daniel<", "Up to 4 students. You get a link to send your friends once Daniel accepts.",
         "Each student pays S$80 with 1 in the class, S$60 with 2, S$50 with 3 or S$55 with 4." ].each { assert_includes response.body, _1 }
 
       post "/api/v1/coach/bookings/#{lesson.id}/accept", headers: auth(:daniel)
@@ -748,6 +719,19 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     assert_equal 1, css_select("#sign-in").size
   end
 
+  test "what the coach wrote about themselves shows as typed, after the times and before the reviews, and nothing while it is empty" do
+    at_sample_time { get PAGE }
+    assert_select "#book-about", 0
+
+    coach.update!(bio: "Junior squads since 2012.\n\n<b>Clay</b> & hard courts.")
+    Review.create!(coach_profile: coach, author: users(:priya), stars: 5, words: "Patient.")
+    at_sample_time { get PAGE }
+    about = css_select("section#book-about").sole
+    assert_equal [ "About Daniel", coach.bio ], [ about.css("h2").sole.text, about.css("p").sole.text ]
+    assert_operator response.body.index('id="book"'), :<, response.body.index('id="book-about"')
+    assert_operator response.body.index('id="book-about"'), :<, response.body.index('id="book-reviews"')
+  end
+
   # Slice 11, piece 3 (plan, gap choice 9): the badge with its line, the tags and the showcase video.
   test "signed out, the page shows the badge and its line, the tags in their usual order and the video behind a button" do
     key = "coaches/#{coach.id}/video/rally.mp4"
@@ -831,13 +815,13 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
   end
 
   test "with no card but credit, the card step says the credit pays first; Your card on its own doesn't name a coach" do
-    give_credit(lisa, 120)
+    give_credit(lisa, 60)
     with_payments do
       at_sample_time do
         sign_in_as_lisa
-        post "#{PAGE}/book", params: { times: [ "2026-12-13T09:00:00+08:00" ] }
+        post "#{PAGE}/book", params: { times: [ "2026-12-13T09:00:00+08:00", "2026-12-16T09:00:00+08:00" ] }
         assert_response :ok
-        assert_select ".web-book-money", /\A1 h of your credit is used\./
+        assert_select ".web-book-money", /\ADaniel has to accept first\. 1 h of your credit is used\./
         assert_select ".web-card-page p", "Lessons are paid by card, after any credit you have with Daniel. Add yours once and it is used for every lesson you book."
         alone = "Lessons are paid by card. Add yours once and it is used for every lesson you book."
         get "/account/card"
@@ -866,7 +850,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
         assert_select "h1", "Your card"
         assert_equal [ [ "Pick a time" ], [ "Add a card" ] ], steps
         assert_equal [ "Sun 13 Dec, 9:00 to 9:30 am", "Wed 16 Dec, 9:00 to 9:30 am" ], css_select(".web-book-picked li").map(&:text)
-        assert_select ".web-book-money", "S$80 is held on your card, not taken. Free to cancel until 24 hours before."
+        assert_select ".web-book-money", "Daniel has to accept first. S$80 is held on your card, not taken. Free to cancel until 24 hours before."
         assert_empty Lesson.where(payer: lisa, status: "waiting_for_coach", created_via: "student_booking")
         assert_empty Learner.where(name: "Maya"), "nothing is saved until the request goes out"
 
@@ -888,6 +872,38 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
         assert_equal [ [ "Pick a time", "Add a card", "Book" ], [] ], steps
       end
     end
+  end
+
+  # M159: Lisa has 1 h of credit with Daniel and no card.
+  test "with credit and no card, the page asks for a card only once what is picked costs more than the credit" do
+    CreditBatch.create!(payer: lisa, coach_profile: coach, sport: sports(:tennis), source: "moved", minutes: 60,
+                        added_at: t("2026-12-01 10:00"), expires_on: Date.new(2027, 12, 22))
+    seen = -> { [ css_select("[data-card-line]").sole, css_select("[data-card-step]").sole ].map { !_1.key?("hidden") } }
+    sunday, wednesday = "2026-12-13T09:00:00+08:00", "2026-12-16T09:00:00+08:00"
+    with_payments do
+      at_sample_time do
+        sign_in_as_lisa
+        get PAGE
+        assert_equal [ false, false ], seen.call, "nothing is picked yet"
+        get PAGE, params: { day: "2026-12-16", starts: "07:15", minutes: "60" }
+        assert_equal [ [ "Pick a time" ], [ "Book" ] ], steps
+
+        needed = ->(**request) { get("#{PAGE}/money", params: request) && css_select("[data-book-money-line]").sole.then { [ _1.key?("data-card-needed"), _1.text ] } }
+        assert_equal [ false, "Daniel has to accept first. Paid with your credit. Free to cancel until 24 hours before." ], needed.(times: [ sunday ])
+        assert_equal [ true, "Daniel has to accept first. 1 h of your credit is used. S$80 is held on your card, not taken. Free to cancel until 24 hours before." ],
+                     needed.(times: [ sunday, wednesday ])
+        assert needed.(times: [ sunday ], repeat: "1").first
+        assert_not needed.().first
+
+        post "#{PAGE}/book", params: { times: [ sunday, wednesday ] }
+        assert_select "h1", "Your card"
+        assert_equal [ [ "Pick a time" ], [ "Add a card" ] ], steps
+        post "#{PAGE}/book", params: { times: [ sunday ], shown_cents: "0" }
+        follow_redirect!
+        assert_equal [ [ "Pick a time", "Book" ], [] ], steps
+      end
+    end
+    assert_equal [ 60 ], Lesson.where(payer: lisa, status: "waiting_for_coach", created_via: "student_booking").map(&:reserved_credit_minutes)
   end
 
   test "a request that can't go out is refused before a card is asked for; the card step opened again without its form is the booking page" do
@@ -1039,12 +1055,12 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
         follow_redirect!
         assert_response :ok
         assert_includes response.body, "Approve your payment"
-        assert_includes response.body, "Your bank wants to approve this payment with you."
+        assert_includes response.body, "Your bank wants you to approve this payment."
         post "/account/pay/#{lesson.id}/setup", as: :json
 
         get "/home/lessons/#{lesson.id}"
         assert_select ".web-sent h2", "Booking sent"
-        assert_includes response.body, "Your bank wants to approve the payment for this lesson. Approve it now, so the lesson can go ahead when Daniel accepts."
+        assert_includes response.body, "Your bank wants you to approve the payment for this lesson. Approve it now, so the lesson can go ahead when Daniel accepts."
         assert_includes response.body, "Approve the payment"
 
         post "/account/pay/#{lesson.id}/setup", as: :json
