@@ -633,6 +633,19 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
     assert_select "a.web-button[href='/home/lessons/#{second.id}']", "See the lesson"
   end
 
+  test "a weekly link says nothing of a skipped week of another weekly lesson" do
+    weekly_link
+    at_sample_time do
+      sign_in_lisa
+      post "#{path}/confirm"
+      # Sat 26 Dec, which Daniel's holiday took.
+      assert_includes SkippedWeeks.for_user(users(:lisa), now: Time.current).map(&:series), recurring_series(:chloe_saturdays)
+      get path
+    end
+    assert_select "h1", text: "Your weekly lesson is booked"
+    assert_not_includes response.body, "No lesson on"
+  end
+
   test "a weekly link after the weekly lesson has ended says what is still booked" do
     weekly_link
     at_sample_time do
@@ -656,9 +669,11 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
     at_sample_time do
       sign_in_lisa
       create_confirmed(learner: :chloe, payer: users(:lisa), starts_at: t("2026-12-16 08:00"), ends_at: t("2026-12-16 09:00"))
-      post "#{path}/confirm"
-      get path
+      # Pressed twice, as when the first page never came: no red box over the sentence.
+      2.times { post "#{path}/confirm" }
+      follow_redirect!
       assert_select "h1", text: "This time has been taken"
+      assert_select "p.web-error", count: 0
       href = css_select("a.web-button[href*='daniel-reyes?']").first["href"]
       get URI(href).request_uri
       assert_select "legend", text: "Suggested"

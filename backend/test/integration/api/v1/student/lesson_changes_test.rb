@@ -80,19 +80,24 @@ class StudentLessonChangesApiTest < ActionDispatch::IntegrationTest
     assert_nil body.dig("lesson", "coach_request")
     assert_equal t("2026-12-13 09:00"), today.reload.starts_at
 
-    send_it(today, "requests/#{request.id}/accept", params: { starts_at: "2026-12-13T09:00:00+08:00" })
+    assert_same_when_sent_again
+    # Another time, or the other answer, is another choice.
+    send_it(today, "requests/#{request.id}/accept", params: { starts_at: "2026-12-13T10:00:00+08:00" })
+    assert_refused :conflict, "not_waiting"
+    send_it(today, "requests/#{request.id}/decline")
     assert_refused :conflict, "not_waiting"
     assert_equal t("2026-12-13 09:00"), today.reload.starts_at
   end
 
-  test "declining Daniel's request keeps the lesson; a second answer is refused" do
+  test "declining Daniel's request keeps the lesson; declined twice it answers the same, and accepting is then refused" do
     request = daniel_proposes(t("2026-12-13 09:00"))
     body = send_it(today, "requests/#{request.id}/decline")
     assert_response :ok
     assert_equal "The lesson stays at Sat 12 Dec, 11:00 am. Daniel has been told.", body["notice"]
     assert_equal "declined", request.reload.status
 
-    send_it(today, "requests/#{request.id}/decline")
+    assert_same_when_sent_again
+    send_it(today, "requests/#{request.id}/accept")
     assert_refused :conflict, "not_waiting"
   end
 
@@ -161,7 +166,8 @@ class StudentLessonChangesApiTest < ActionDispatch::IntegrationTest
     batch.update!(expires_on: Date.new(2026, 12, 11))
     assert_equal "Nothing is charged, but your 1 h of credit for the lesson doesn't come back: it expired on 11 Dec.",
                  ask(lesson, "cancel")["intro_lines"].first
-    assert_includes send_it(lesson, "cancel").dig("lesson", "lines"), "You cancelled this lesson on Sat 12 Dec. Nothing is charged."
+    assert_includes send_it(lesson, "cancel").dig("lesson", "lines"),
+                    "You cancelled this lesson on Sat 12 Dec. Nothing is charged. Your 1 h of credit for the lesson doesn't come back: it expired on 11 Dec."
   end
 
   test "credit whose package payment the bank has taken back isn't said to go back" do

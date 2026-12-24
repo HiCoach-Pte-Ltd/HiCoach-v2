@@ -57,7 +57,16 @@ Future<T?> showLessonSheet<T>(BuildContext context, WidgetBuilder builder) {
     sheetAnimationStyle: MediaQuery.disableAnimationsOf(context)
         ? AnimationStyle.noAnimation
         : null,
-    builder: (context) => HcTypedSheet(child: Builder(builder: builder)),
+    // The sheet ends above the keyboard, so what it scrolls to (the box being
+    // typed in) is never behind it. Inside there is no keyboard to add room for.
+    builder: (context) => Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: MediaQuery.removeViewInsets(
+        context: context,
+        removeBottom: true,
+        child: HcTypedSheet(child: Builder(builder: builder)),
+      ),
+    ),
   );
 }
 

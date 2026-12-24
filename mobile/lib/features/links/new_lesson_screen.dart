@@ -213,6 +213,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
       }, fireImmediately: true);
     }
     _place.addListener(_placeChanged);
+    _place.text.addListener(_placeTyped);
     ref.listenManual(
       sportsProvider,
       (_, next) => _sportsRead(next),
@@ -262,6 +263,11 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
     _usualRate = null;
     _sportId = sportId;
     _runCheck();
+  }
+
+  /// "Type the place" doesn't stay beside a typed place.
+  void _placeTyped() {
+    if (_error != null && _place.name.isNotEmpty) setState(() => _error = null);
   }
 
   /// A place picked, or a picked place typed over, changes the price.
@@ -477,17 +483,15 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
 
   Future<void> _pickDate() async {
     final today = sgDay(ref.read(clockProvider)());
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: _date,
-      firstDate: today,
-      lastDate: today.add(const Duration(days: 365)),
-      builder: calendarThatFits,
+    final picked = await pickDay(
+      context,
+      now: ref.read(clockProvider)(),
+      initial: _date,
+      first: today,
+      last: today.add(const Duration(days: 365)),
     );
     if (picked != null) {
-      _setTime(
-        () => _date = DateTime.utc(picked.year, picked.month, picked.day),
-      );
+      _setTime(() => _date = picked);
     }
   }
 
@@ -555,16 +559,13 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
         ..invalidate(requestsProvider)
         ..invalidate(homeControllerProvider)
         ..invalidate(studentsOverviewProvider);
-      if (mounted) context.go(Routes.lesson(lessonId));
+      if (mounted) openSaved(context, Routes.lesson(lessonId));
       // Told wherever the coach is now: the lesson is booked all the same.
       messenger.showSnackBar(SnackBar(content: Text(notice)));
     } on ApiError catch (e) {
       if (e.status != 401) _failed(messenger, e.message);
     } on FormatException {
-      _failed(
-        messenger,
-        'The server sent something the app does not understand.',
-      );
+      _failed(messenger, unreadableAnswer);
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -605,7 +606,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
           ..invalidate(scheduleProvider)
           ..invalidate(homeControllerProvider);
         if (mounted && stillOpen(this)) {
-          context.canPop() ? context.pop() : context.go(Routes.chat(chatId));
+          leaveSaved(context, Routes.chat(chatId));
         }
         return;
       }
@@ -634,7 +635,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
         ..invalidate(scheduleProvider)
         ..invalidate(homeControllerProvider);
       if (mounted) {
-        context.go(Routes.lessonShare(lessonId));
+        openSaved(context, Routes.lessonShare(lessonId));
       } else {
         messenger.showSnackBar(
           const SnackBar(
@@ -648,10 +649,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
     } on ApiError catch (e) {
       if (e.status != 401) _failed(messenger, e.message);
     } on FormatException {
-      _failed(
-        messenger,
-        'The server sent something the app does not understand.',
-      );
+      _failed(messenger, unreadableAnswer);
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -855,7 +853,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
                 });
                 _studentChanged();
               },
-              child: const Text('Change'),
+              child: const Text('Change', semanticsLabel: 'Change student'),
             ),
           ),
           if (_newStudent)
@@ -1143,11 +1141,25 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: HiCoachShape.space8,
       children: [
-        Text(
-          _repeats ? '${check.price} a lesson' : check.price,
-          style: HiCoachText.price.copyWith(color: c.ink),
+        // Said when the length, the place or the rate changes it.
+        Semantics(
+          container: true,
+          liveRegion: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: HiCoachShape.space8,
+            children: [
+              Text(
+                _repeats ? '${check.price} a lesson' : check.price,
+                style: HiCoachText.price.copyWith(color: c.ink),
+              ),
+              Text(
+                check.priceLine,
+                style: HiCoachText.label.copyWith(color: c.grey),
+              ),
+            ],
+          ),
         ),
-        Text(check.priceLine, style: HiCoachText.label.copyWith(color: c.grey)),
         if (check.pickStart) PickTripsStart(onClosed: _runCheck),
         Text(
           _chosen == null
@@ -1240,7 +1252,7 @@ class _ChoiceTile extends StatelessWidget {
         ? tile
         : HcFocusRing(
             radius: BorderRadius.circular(HiCoachShape.radiusMd),
-            child: tile,
+            child: MergeSemantics(child: Semantics(button: true, child: tile)),
           );
   }
 }
