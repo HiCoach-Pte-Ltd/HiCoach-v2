@@ -53,6 +53,7 @@ module Admin
       "refund_failed" => "Refund didn't go through",
       "calendar_event_restored" => "Back in the calendar",
       "calendar_access_lost" => "A calendar is disconnected",
+      "calendar_quiet" => "The iPhone has sent no busy times for 3 days",
       "google_calendar_connected" => "Google Calendar connected",
       "whatsapp_number_changed" => "WhatsApp number changed",
       # Group classes.

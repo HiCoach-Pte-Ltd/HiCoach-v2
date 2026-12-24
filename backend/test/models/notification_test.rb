@@ -13,7 +13,7 @@ class NotificationTest < ActiveSupport::TestCase
                     lesson_charge_disputed lesson_dispute_returned lesson_dispute_lost payout_paid payout_failed distance_charge_changed
                     package_bought package_not_bought package_renews_soon package_renewed package_renewal_stopped package_renewal_declined package_renewal_waiting package_renewal_needs_approval
                     package_paid_back parent_joined parent_removed lesson_credit_given lesson_changed_by_parent student_holiday_set
-                    student_holiday_removed student_holiday_changed calendar_event_restored calendar_access_lost credit_extended lesson_changed_by_hicoach
+                    student_holiday_removed student_holiday_changed calendar_event_restored calendar_access_lost calendar_quiet credit_extended lesson_changed_by_hicoach
                     student_weather_reported weather_report_accepted weather_report_declined
                     no_show_reported no_show_withdrawn no_show_accepted no_show_declined rain_before_lesson
                     lesson_disagreed lesson_disagreement_answered lesson_disagreement_files_added
