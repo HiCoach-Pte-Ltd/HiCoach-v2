@@ -75,6 +75,7 @@ class AdminAppVersionsTest < ActionDispatch::IntegrationTest
     [ "2.0.O", "v2", "2.0.0 (41)", "1..2", "9" * 41 ].each do |version|
       set("ios", version)
       assert_equal "Type the version as numbers and dots, for example 2.1.0.", flash[:alert], version
+      assert_equal :version, flash[:refused]["field"], "the box the keyboard goes to"
     end
     assert_equal 0, OldestAppVersion.count
   end
@@ -126,11 +127,11 @@ class AdminAppVersionsTest < ActionDispatch::IntegrationTest
   end
 
   test "a line that is empty or too long, or a version that isn't one, is refused and changes nothing" do
-    { { words: "  " } => "Write the line first.",
-      { words: "a" * 141 } => "Keep the line to 140 characters. It has 141.",
-      { words: "Hello", to_version: "2.x" } => "Type the version as numbers and dots, for example 2.1.0." }.each do |sent, why|
+    { { words: "  " } => [ "Write the line first.", :words ],
+      { words: "a" * 141 } => [ "Keep the line to 140 characters. It has 141.", :words ],
+      { words: "Hello", to_version: "2.x" } => [ "Type the version as numbers and dots, for example 2.1.0.", :to_version ] }.each do |sent, (why, box)|
       put "/admin/app_versions/ios/notice", params: sent
-      assert_equal why, flash[:alert]
+      assert_equal [ why, box ], [ flash[:alert], flash[:refused]["field"] ]
     end
     put "/admin/app_versions/web/notice", params: { words: "Hello" }
     assert_equal "Pick iPhone or Android.", flash[:alert]

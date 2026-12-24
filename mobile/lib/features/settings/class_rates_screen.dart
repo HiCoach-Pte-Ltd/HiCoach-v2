@@ -1,5 +1,4 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/router.dart';
@@ -8,6 +7,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/widgets/dialogs.dart';
 import '../../core/widgets/left_early.dart';
+import '../../core/widgets/page_band.dart';
 import '../../core/widgets/refusal.dart';
 import '../links/class_rate_boxes.dart';
 import '../links/group_class_models.dart';
@@ -119,7 +119,7 @@ class _ClassRatesScreenState extends ConsumerState<ClassRatesScreen> {
           .read(sportsProvider.notifier)
           .setClassRates(widget.sportId, rates, changed: changed);
       if (!mounted || !stillOpen(this)) return;
-      context.canPop() ? context.pop() : context.go(Routes.settingsRates);
+      leaveSaved(context, Routes.settingsRates);
     } on Object catch (e) {
       if (saidOnceClosed(this, messenger, e)) return;
       setState(() => _error = refusalMessage(e));

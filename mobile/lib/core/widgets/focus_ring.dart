@@ -58,3 +58,21 @@ class _HcFocusRingState extends State<HcFocusRing> {
     );
   }
 }
+
+/// A day of Flutter's calendar, for `showDatePicker`'s `dayBuilder`: the ring
+/// around the day the arrow keys are on. Its own mark is a tint of 1.2 to 1.
+Widget hcCalendarDay(BuildContext context, CalendarDatePickerDayDetails day) =>
+    DecoratedBox(
+      position: DecorationPosition.foreground,
+      decoration: ShapeDecoration(
+        shape: CircleBorder(
+          side:
+              day.states.contains(WidgetState.focused) &&
+                  FocusManager.instance.highlightMode ==
+                      FocusHighlightMode.traditional
+              ? BorderSide(color: context.colors.emerald700, width: 2)
+              : BorderSide.none,
+        ),
+      ),
+      child: day.child,
+    );

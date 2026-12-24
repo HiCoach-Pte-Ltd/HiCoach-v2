@@ -68,6 +68,21 @@ class CoachLessonCreditTest < ActiveSupport::TestCase
     assert_equal 91_512, said.sum { _1[:wallet_cents] }
   end
 
+  test "the student's bank took the unused hours: the last lesson booked says the cents left over too, as the wallet gets them" do
+    purchase = buy
+    lessons = (14..17).map { book("2026-12-#{_1} 10:00") }
+    travel_to t("2026-12-03 10:00")
+    CardDispute.create!(airwallex_id: "dst_1", package_purchase: purchase, amount_cents: 95_500, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE",
+                        opened_at: Time.current)
+    Packages::Chargeback.settle(purchase.reload, now: Time.current)
+    assert_equal 360, purchase.credit_batch.reload.paid_back_minutes
+
+    said = cards(lessons).map { _1[:wallet_cents] }
+    assert_equal [ 9151, 9151, 9151, 9153 ], said
+    lessons.each { finish(_1) }
+    assert_equal said, lessons.map { |lesson| daniel.coach_earnings.where(lesson: lesson).sum(:amount_cents) }
+  end
+
   test "with 2 hours or less left the card says it is a good time to offer the next package, and to whom" do
     buy
     said = cards((14..23).map { book("2026-12-#{_1} 10:00") })
