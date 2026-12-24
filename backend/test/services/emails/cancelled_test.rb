@@ -89,6 +89,24 @@ class EmailsCancelledTest < ActiveSupport::TestCase
     end
   end
 
+  test "only an old phone that nobody uses took the notice, and the one in use refused it: the email" do
+    old, in_use = give_phone(ravi), give_phone(ravi)
+    old.update!(last_seen_at: 8.days.ago)
+    with_push do |fake|
+      cancel
+      notice = Notification.find_by!(user: ravi, kind: "lesson_cancelled_by_coach")
+      { old => Push::Result.sent("m1"), in_use => Push::Result.failed("400 INVALID_ARGUMENT") }.each do |phone, answer|
+        fake.answer(answer)
+        Push.deliver(notice, phone)
+      end
+      assert_equal %w[failed sent], PushMessage.where(notification: notice).pluck(:outcome).sort
+
+      travel Emails::Urgent::PUSH_WAIT
+      perform_enqueued_jobs(only: UrgentEmailJob)
+      assert_enqueued_emails 1
+    end
+  end
+
   test "weekly lessons from a day on are one email that lists every one" do
     mails = emails { cancel(scope: "all_later") }
 
@@ -153,6 +171,31 @@ class EmailsCancelledTest < ActiveSupport::TestCase
     mail = emails { perform_enqueued_jobs(only: SendEmailJob) }.sole
     assert_includes words(mail), "Your lesson on Tue 15 Dec, 9:00 am is cancelled."
     assert_no_match(/Mon 14 Dec/, words(mail))
+  end
+
+  test "a holiday made shorter while the email waited: a week whose lesson isn't made yet and is back on isn't told as cancelled" do
+    shorten = ->(to) { Holidays::Change.new(coach.coach_holidays.find_by!(starts_on: "2027-02-01"), starts_on: Date.new(2027, 2, 1), ends_on: Date.iso8601(to), now: Time.current).call }
+    holiday("2027-02-01", "2027-02-16")
+    assert_empty Lesson.where(payer: ravi, starts_at: t("2027-02-01 00:00")..)
+    in_the_app = "Daniel is away Mon 1 – Tue 16 Feb. Cancelled Mon 1 Feb, Mon 8 Feb, and Mon 15 Feb. Nothing is charged. Lessons resume Mon 22 Feb."
+    assert_equal in_the_app, Notification.find_by!(user: ravi, kind: "coach_holiday").body
+    shorten["2027-02-09"]
+    text = words(emails { perform_enqueued_jobs(only: SendEmailJob) }.sole)
+    assert_includes text, "Your lessons on Mon 1 Feb and Mon 8 Feb are cancelled. Nothing is charged."
+    assert_no_match(/15 Feb/, text)
+  end
+
+  test "a holiday that starts later while the email waited: the lessons made are back on, and the weeks not made yet that stay off are told" do
+    CoachHoliday.where(coach_profile: coach).find_each { Holidays::Change.new(_1, now: Time.current).call }
+    holiday("2026-12-21", "2027-01-26")
+    off = Lesson.where(payer: ravi, status: "cancelled")
+    assert off.exists?
+    assert_empty off.where(starts_at: t("2027-01-18 00:00")..), "these weeks have no lesson yet"
+    Holidays::Change.new(coach.coach_holidays.find_by!(starts_on: "2026-12-21"), starts_on: Date.new(2027, 1, 16), ends_on: Date.new(2027, 1, 26), now: Time.current).call
+    assert_not off.reload.exists?
+    mail = emails { perform_enqueued_jobs(only: SendEmailJob) }.sole
+    assert_equal "Lessons with Daniel are cancelled", mail.subject
+    assert_includes words(mail), "Hi Ravi, Your lessons on Mon 18 Jan and Mon 25 Jan are cancelled. Nothing is charged. See your lessons"
   end
 
   test "a class a holiday took is still told when the holiday was taken away while the email waited" do

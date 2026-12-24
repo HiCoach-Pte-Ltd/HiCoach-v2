@@ -129,24 +129,33 @@ purpose. Tick each one, and send Claude the number and what you saw, also when i
 anywhere: the most important are first. How to get the app is in `docs/deploy/joshua-steps.md`, section A.
 
 The two people are Daniel, the coach (`daniel@example.sg`), and Lisa, a parent (`lisa.moh@example.sg`). They share one
-password. No real money moves. Never type a real card.
+password. No real money moves. Never type a real card, and don't press Apple Pay or Google Pay: those use your own.
+
+**Daniel is on holiday from Thu 24 to Sun 27 Dec 2026.** So he has no lesson on those days, and the first times Lisa can
+book are on Mon 28 Dec. That is right, not a fault.
 
 **First, about 30 minutes**
 
 - [ ] **1. The app opens, and you can sign in** (4 minutes). Open HiCoach on both phones. Press **Sign in with email**. The
-  iPhone is Daniel, the Android phone is Lisa. On each, press **Continue** under "Turn on notifications", then **Allow**.
-  - You should see: the green HiCoach icon and name, the logo while it starts, then each person's Home with lessons.
+  iPhone is Daniel, the Android phone is Lisa. If it asks for a WhatsApp number, type your own and press **Continue**.
+  Then, if "Turn on notifications" comes, press **Continue** and **Allow**.
+  - After "The try over the old app" both phones are signed in as Daniel, and notices are allowed already. Leave the iPhone as it is.
+    On the Android phone sign out (his photo at the top of Home, then the bottom of the page) and sign in as Lisa.
+  - You should see: the green HiCoach icon and name, the logo while it starts, then each person's Home with their next lesson.
     The first time can take half a minute, because the test site sleeps when nobody uses it.
   - If it closes by itself, or says there is no connection, stop here and tell Claude.
 - [ ] **2. A request reaches a closed iPhone** (5 minutes). On the iPhone, swipe HiCoach away and lock the phone, with
-  the sound on. On the Android phone, as Lisa, press **Book** beside Daniel, pick a free time and go on until **Book now**.
-    If it asks for a card first, use `4035 5010 0000 0008`, any later date and any 3 digits.
+  the sound on. On the Android phone, as Lisa, press **Book** beside Daniel, pick a free time, press **Next**, then
+  **Book now**. If it asks whether to repeat every week, press **Just this lesson**.
+  - If it asks for a card first, use `4035 5010 0000 0008`, any later date and any 3 digits.
   - You should see: within a minute a notice on the locked iPhone, with a sound. Tap it: the request opens. Press
     **Accept**. Lisa's phone then says that the lesson is confirmed.
 - [ ] **3. The alarm on a locked Android phone, on silent** (6 minutes). Sign out on both phones (Daniel: his photo at the
   top of Home, then the bottom of the page. Lisa: **Account**, at the bottom). Sign in the other way round. As Daniel on
-  Android, press **Open settings** on "Show requests over the lock screen", if it comes, and allow it. Go back to the
-  app, swipe it away, lock the phone and put it on silent. As Lisa on the iPhone, book another time.
+  Android, press **Open settings** on "Show requests over the lock screen", if it comes, and allow it. It comes once, so not if you
+  allowed it before. Go back to the
+  app, swipe it away, lock the phone and put it on silent. As Lisa on the iPhone, book another time, again
+  with **Just this lesson**.
   - You should see: the Android screen lights up with the request over the lock screen, and makes no sound.
 - [ ] **4. A card, and the bank's page** (6 minutes). As Lisa on the iPhone: **Account → Your card → Use a different card**
   (or **Add a card**).
@@ -157,35 +166,51 @@ password. No real money moves. Never type a real card.
   - Tell Claude what the form shows as the amount, and whether it has a "save this card" box.
 - [ ] **5. A hicoach.app link opens the app** (2 minutes). Send yourself `https://hicoach.app/daniel-reyes` in WhatsApp and
   tap it on both phones. Don't type it into the browser: that never opens an app.
-  - You should see: Daniel's booking page inside the app when you are Lisa. On Android 11 or older the browser opens
+  - You should see: as Lisa, Daniel's booking page inside the app. As Daniel, the app opens on his own Home, because the
+    page is his. On Android 11 or older the browser opens
     instead, on purpose. A link copied from the test app starts with the test site's own address, so it opens the browser
     too.
 - [ ] **6. Sign in with Google and with Apple** (4 minutes). Sign out on both phones. Press **Continue with Google** on
   Android and **Continue with Apple** on the iPhone, with your own accounts.
-  - You should see: a new account, and "How will you use HiCoach?". Any other sentence: send it to Claude.
+  - You should see: a new account, which asks for a WhatsApp number and then "How will you use HiCoach?". If you used
+    that account on the test site before, or your Google and Apple accounts have the same email, it is the same account
+    again and may open on its Home: also right. Any other sentence: send it to Claude.
+  - Then sign out on both phones.
 - [ ] **7. Apple Calendar, as Daniel on the iPhone** (4 minutes). Sign in as Daniel. His photo at the top of Home →
-  **Calendar** → **Use Apple Calendar**, and allow full access.
-  - You should see: his coming lessons in the iPhone's Calendar app, in a calendar called HiCoach. Put an hour of your
-    own in another calendar there, then open HiCoach again. Daniel's booking page no longer offers that hour.
+  **Calendar** → **Use Apple Calendar**. If it asks "Use Apple Calendar instead?", press **Use Apple Calendar** again: he starts
+  as connected to a made-up Google Calendar. Then allow full access.
+  - You should see: his coming lessons in the iPhone's Calendar app, in a calendar called HiCoach.
+  - Then put an event of your own in another calendar there, on Tue 29 Dec from 6 to 7 pm, and open HiCoach again. Wait a
+    minute. As Lisa on the Android phone, press **Book** beside Daniel and pick Tue 29 Dec: 6:00 pm is no longer free.
+    Another day works too, after his holiday and at an hour he teaches. At any other hour he was never free.
 
 **When you have more time**
 
 - [ ] **8. No signal.** As Daniel, switch on Flight mode and open the app. Home shows the lessons as last loaded, with
   "Last updated" and a time.
 - [ ] **9. A photo.** As Daniel: his photo → **Photo and showcase video**. Pick a photo, then a short video.
-- [ ] **10. More of the calendar.** Move a lesson and cancel one: the iPhone's calendar follows while HiCoach is open. Delete
-  a lesson there: it comes back. Turn it on as Lisa, then sign out: the HiCoach calendar goes away.
+- [ ] **10. More of the calendar.** As Daniel, after try 7. Move the lesson that Lisa booked (**Reschedule**), and accept the
+  new time as Lisa on the other phone: until she does, it stays where it was. No other student in the test can answer.
+  Then cancel a lesson. The iPhone's calendar follows while HiCoach is open. Delete a lesson there: it comes back.
+  Turn it on as Lisa, then sign out: the HiCoach calendar goes away.
 - [ ] **11. Installing from a coach's page, on Android.** Remove the app. Open
   `https://hicoach-backend-staging-139369729295.asia-southeast1.run.app/daniel-reyes` and press its Google Play button.
   Install and open: after signing in as Lisa you see Daniel's page.
 - [ ] **12. Google Calendar,** once its key is on the test site (`docs/deploy/joshua-steps.md`, section E).
-  Press **Disconnect** first: Daniel starts as connected to a made-up account. Then connect your own Google account as
+  Press **Disconnect** first if Daniel is still connected to a made-up account. After try 7 he isn't, and the app asks
+  whether to use Google Calendar instead of Apple's: say yes. Then connect your own Google account as
   Daniel in the app: you come back to the app by yourself, also on the iPhone.
 
-- [ ] **13. A holiday that somebody else changed.** Be Daniel on both phones. On the first, add a holiday and stay on its page. On the
-  second, open the same holiday and change its last day. Then press remove on the first, before it has read the page again.
-  - You should see: it isn't removed, and the page says that the holiday was changed. What the phone saw travels in a way some
-    networks drop, so this is worth one try. If the holiday goes, tell Claude.
+- [ ] **13. A holiday that somebody else changed.** Be Daniel on both phones, and keep to this order.
+  1. First phone: **Schedule → Set a holiday → Your holidays → Add another holiday**. Pick Tue 19 to Wed 20 Jan, and set it.
+  2. First phone: **See your holidays**, then **Remove** under that holiday. Stop at the page with the red **Remove holiday**.
+  3. Second phone: **Schedule → Set a holiday → Your holidays**, then **Change dates** under the same holiday. Make it
+     Tue 19 to Fri 22 Jan, and save it.
+  4. First phone: press **Remove holiday**.
+  - You should see: "Nothing was done: you changed this on another phone or computer", with the new dates. Pressed once more, it is
+    removed, and that is right. What the phone saw travels in a way some networks drop, so this is worth one try. If the
+    holiday goes at the first press, tell Claude.
+  - Pressing **Remove** only after the second phone has saved is no test: the first phone then reads the new dates.
 
 "Update required" can't be tried yet: the test site asks nobody to update, and making it ask would lock out both phones.
 
@@ -245,6 +270,8 @@ on the test site on 23 Dec 2026, all but 6 (`docs/roadmap-history.md`, "The eigh
   HiCoach would find the payment it forgot, and nobody pays twice (`docs/deploy/bad-days.md` does that by hand). What it could break: a
   changed price under the same number, the same package bought twice on purpose, a real second try after a card said no, and a
   coach's withdrawal that was lost. Only the real Airwallex can show whether its list knows a payment made a moment ago.
+- A draft of a report on the server. Android may close HiCoach while somebody picks a photo or PDF for it, and the
+  words of the report are then lost. They aren't kept on the phone: a report is about money and may name a child.
 
 ## Decisions made for Joshua
 
@@ -263,11 +290,11 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
      month of the
      lesson.
   2. P4 (privacy): a sentence about crash reports in the privacy policy, before they are switched on.
-  3. P20: may Lisa remove a parent that Tom added, once she has removed Tom? Recommended: yes.
+  3. Answered: yes. P20: may Lisa remove a parent that Tom added, once she has removed Tom? Recommended: yes.
   4. P21: should the admin panel's searches stay out of the web address? Recommended: yes.
-  5. P22: should only someone who approves payouts be able to switch off another? Recommended: yes.
+  5. Answered: yes. P22: should only someone who approves payouts be able to switch off another? Recommended: yes.
   6. P23: may people change their own name? Recommended: yes.
-  7. P24 (legal): the app's terms sentence on hicoach.app's sign-in box too? Recommended: yes.
+  7. Answered: yes. P24 (legal): the app's terms sentence on hicoach.app's sign-in box too? Recommended: yes.
   8. P25 (privacy): the court or meeting point in the message a coach shares? Recommended: yes for a lesson link, no for a
      class.
   9. P28: when HiCoach's staff change a child's lesson, tell the other parent too? Recommended: yes.
@@ -452,6 +479,14 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
       Recommended: S$36.12, the staff's decision stands.
   107. Q75: Claude's login at Amazon ends on 15 Jan 2027, before the night can be: may it work until two weeks after the night? Recommended: yes.
   108. Q76: ask whoever runs the old app to switch on its "Update required" screen on the night? Recommended: yes.
+  109. Q77: a coach is ill and cancels the day: may staff take the penalty points off? Recommended: yes, for illness, once in 3 months.
+  110. Q78: staff can't cancel one day for a coach who is in hospital: build a button? Recommended: yes.
+  111. Q79 (credit): rain is reported and then the lesson is moved: does the move close the report? Recommended: yes.
+  112. Q80: a moved person has neither a name nor a WhatsApp number: which is asked first? Recommended: the name, as built.
+  113. Q81 (money): the first payout to a replaced bank account waits at least 3 days? Recommended: yes.
+  114. Q82: one email when an account is closed? Recommended: yes.
+  115. M235 (money): a lesson paid in the old app is cancelled in HiCoach before it starts: what does the student get? Recommended: the money back, by hand in Stripe.
+  116. M236 (credit): a lesson comes back after a holiday when half of its credit is spent and the last day has passed: does the other half still pay? Recommended: yes.
 - The booking and payment sweep (22 Dec 2026). Each is built on the cautious side or left as it was.
   1. Answered: owed. A late cancellation whose card says no. Lisa cancels a S$80 lesson 3 hours before it, nothing was
      held, and her

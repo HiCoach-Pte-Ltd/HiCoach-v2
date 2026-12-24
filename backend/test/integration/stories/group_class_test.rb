@@ -247,7 +247,7 @@ class GroupClassStoryTest < ActionDispatch::IntegrationTest
           page_says "Automatic joining stops 3 hours before the class."
           post "#{path(group_class)}/join", params: { myself: "1" }
           follow_redirect!
-          page_says "There aren't enough places left for everyone you added."
+          page_says "There's no place left in this class."
           assert_equal 3, group_class.reload.joined
         end
 
@@ -366,13 +366,13 @@ class GroupClassStoryTest < ActionDispatch::IntegrationTest
           end
           follow_redirect!
           page_says "The place is cancelled. Daniel has been told."
-          page_says "Chloe cancelled after free cancellation ended, so you pay S$50 for the place. If someone else takes it, you pay nothing."
+          page_says "Chloe cancelled after free cancellation ended, so you pay S$50 for the place. If the class still fills up, you pay nothing."
         end
 
         # 2. Lisa and Daniel are told. Daniel is asked what the other two pay, with what each answer means.
         late = [ "Class place cancelled late",
                  "Chloe's place in #{TITLE} on Wed 16 Dec, 8:00 am was cancelled after free cancellation ended, so you pay S$50 for it. " \
-                 "If someone else takes it, you pay nothing.", "/my/classes/#{group_class.id}" ]
+                 "If the class still fills up, you pay nothing.", "/my/classes/#{group_class.id}" ]
         travel_to(t("2026-12-16 06:31")) do
           assert_equal [ late ], pushed(push, lisa)
           left = [ "Class place cancelled", "Chloe's place in #{TITLE} on Wed 16 Dec, 8:00 am is cancelled. Chloe cancelled late, and Lisa pays S$50. 2 of 3 places taken.",
@@ -454,9 +454,9 @@ class GroupClassStoryTest < ActionDispatch::IntegrationTest
         # Nina is told why, and where to check her card; Alex is in the class and told; Daniel is told that
         # Marcus left and then that Alex got a place from the list.
         travel_to(t("2026-12-12 11:15")) do
-          assert_equal [ [ "Your place in the class on Wed 16 Dec went to the next in line",
-                           "A place opened in #{TITLE} with Daniel on Wed 16 Dec, 8:00 am. Your card was declined, so it went to the next in line. " \
-                           "Nothing was charged. You're off the waiting list now. Check your card, then join the list again.",
+          assert_equal [ [ "You didn't get the place in the class on Wed 16 Dec",
+                           "A place opened in #{TITLE} with Daniel on Wed 16 Dec, 8:00 am. Your card was declined, so you didn't get it. " \
+                           "Nothing was charged. You're off the waiting list now. Check your card, then join the class or its waiting list again.",
                            "https://hicoach.app/account/card?return_to=/g/#{group_class.shared_code}" ] ],
                        pushed(push, users(:nina))
           assert_equal [ [ "You're in the class on Wed 16 Dec",

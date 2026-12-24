@@ -16,7 +16,7 @@ module Api
         number = WhatsappNumber.normalize(params[:whatsapp_number])
         return render_error(:unprocessable_entity, "invalid_number", WhatsappNumber::ASK) unless number
 
-        current_user.update!(whatsapp_number: number)
+        current_user.take_whatsapp_number!(number)
         render json: { user: user_json(current_user) }
       end
 

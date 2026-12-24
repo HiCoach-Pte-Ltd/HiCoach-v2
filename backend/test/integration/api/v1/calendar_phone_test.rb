@@ -255,6 +255,24 @@ class Api::V1::CalendarPhoneTest < ActionDispatch::IntegrationTest
     assert_error 401, "account_switched_off"
   end
 
+  test "switched on again, they are told once that it is off; not while the account is off, by email, or when it wasn't on" do
+    coach_user, nina = users(:new_coach), users(:nina)
+    told = -> { Notification.where(user: coach_user, kind: "calendar_access_lost").count }
+    turn_on(sign_in(:new_coach))
+    Admin::AccountSwitches.off(coach_user, reason: "Asked to be shut out", by: nina, now: now)
+    assert_equal 0, told.call
+
+    assert_no_emails { perform_enqueued_jobs { Admin::AccountSwitches.on(coach_user, by: nina, now: now + 1.hour) } }
+    assert_equal [ "coach", "Apple Calendar is off",
+                   "Your iPhone was signed out of HiCoach. Busy times there no longer block bookings, and new lessons don't go into it. " \
+                   "Turn it on again on your iPhone to fix this.", "/settings/calendar" ], told_off(:new_coach)
+
+    # They didn't turn it on again: the next time says nothing.
+    Admin::AccountSwitches.off(coach_user, reason: "Asked again", by: nina, now: now + 2.hours)
+    Admin::AccountSwitches.on(coach_user, by: nina, now: now + 3.hours)
+    assert_equal 1, told.call
+  end
+
   test "the sweep of sign-ins whose 30 days have run out ends it" do
     travel_to(t("2026-11-10 09:00")) { turn_on(sign_in(:new_coach)) }
 
@@ -276,6 +294,32 @@ class Api::V1::CalendarPhoneTest < ActionDispatch::IntegrationTest
                      "Your iPhone was signed out of HiCoach. \"Busy for you\" no longer shows when you book, and new lessons don't go into it. " \
                      "Turn it on again on your iPhone to fix this.", "/my/account/calendar" ], told_off(:lisa)
     end
+  end
+
+  test "a coach whose iPhone has sent nothing for 3 days is told once, and again only after it sent and went quiet again" do
+    token = daniel_on_iphone
+    send_busy(token, [])
+    told = -> { Notification.where(user: users(:daniel), kind: "calendar_quiet").order(:created_at) }
+    mornings = ->(days) { days.each { |day| travel_to(t("2026-12-#{day} 10:23")) { PhoneCalendars.tell_quiet } } }
+
+    mornings.call(13..14)
+    assert_empty told.call
+    mornings.call(15..20)
+    assert_equal [ "coach", "Open HiCoach on your iPhone",
+                   "Your iPhone last sent your busy times on Sat 12 Dec. Times you've added to its calendar since can still be booked. " \
+                   "Open HiCoach there, then check under Calendar that they were sent today.", "/settings/calendar" ],
+                 told.call.sole.then { [ _1.side, _1.title, _1.body, Push::Words.for(_1).address ] }
+
+    users(:daniel).calendar_connections.sole.update!(busy_read_at: t("2026-12-21 09:00"))
+    mornings.call(22..25)
+    assert_equal 2, told.call.count
+  end
+
+  test "a student's iPhone going quiet tells nobody" do
+    turn_on(sign_in(:lisa), replace: true)
+    users(:lisa).calendar_connections.sole.update!(busy_read_at: now - 4.days)
+    PhoneCalendars.tell_quiet(now: now)
+    assert_empty Notification.where(kind: "calendar_quiet")
   end
 
   test "input the app should never send is refused, says what is wrong, and changes nothing" do

@@ -5,12 +5,18 @@ module Coach
   #
   # A coach's saved days run from their first lesson to yesterday. Any day without a row is saved,
   # so the first run saves every past day at once, using the weekly hours as they are set then, and a
-  # night that was missed is caught up the next.
+  # night that was missed is caught up the next. A coach who closed their account is left out, so the
+  # totals deleted at closing (Q60) aren't saved back.
   module DayHours
     KEEP_BUSY = 1.day
 
     def self.sweep(now: Time.current)
-      unsaved_users = CoachProfile.find_each.reject { |coach| save(coach, now: now) }.map(&:user_id)
+      # A coach who closed their account has their totals deleted at closing (Q60, waits for Joshua);
+      # the calendar is gone, so there is nothing to read them back from, and no screen shows them.
+      # Leaving them out of the save keeps them deleted instead of rebuilt the next night. They are
+      # not treated as "unsaved", so their old busy times are still cleared below.
+      unsaved_users = CoachProfile.where.not(user_id: Identity::Access.closed.select(:id))
+                                  .find_each.reject { |coach| save(coach, now: now) }.map(&:user_id)
       # A coach whose days could not be saved keeps their busy times until a night they are.
       CalendarBusyBlock.where(ends_at: ...now - KEEP_BUSY).where.not(user_id: unsaved_users).delete_all
     end

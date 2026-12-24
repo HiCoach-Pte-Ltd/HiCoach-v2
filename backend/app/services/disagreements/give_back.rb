@@ -70,6 +70,16 @@ module Disagreements
       "#{Copy.money(@by_hand_cents)} of this payment already went back at Airwallex. It counts, so only the rest is sent." if @by_hand_cents.positive?
     end
 
+    # That HiCoach paid the coach for a lesson still owed for, which comes off the wallet again when staff let it go, for
+    # staff before they pick it; nil when it didn't.
+    def cover_note
+      return if problem || !owing&.covered?
+
+      coach = Copy.first_name(@lesson.coach_profile.user.name)
+      "HiCoach paid #{coach} #{Copy.money(amounts(length).coach_cents)} for this lesson, because #{payer_name} hadn't paid. " \
+        "If #{payer_name} no longer owes it, that comes off #{coach}'s wallet again."
+    end
+
     # What happens to credit given back for the lesson before, for staff; nil with none.
     def credit_note
       given = given_batches.sum(&:minutes)
@@ -192,9 +202,9 @@ module Disagreements
     # A hold or bank approval still open is let go first, so the card isn't charged after all. What is
     # owed is then read again under its lock: a card payment begun since (Payments::Unpaid.card_paying?), or
     # anything else that changes what goes back (paid, covered by HiCoach, part paid with credit), refuses,
-    # and nothing of the decision is kept.
+    # and nothing of the decision is kept. Money the student disputes with their bank stays on staff's list (LeftOverPayment).
     def let_go_of_what_is_owed(by, minutes, back)
-      @lesson.card_payments.open.find_each { Payments::ReleaseHold.new(_1, now: @now).call }
+      @lesson.card_payments.open.find_each { Payments::ReleaseHold.new(_1, now: @now, set_aside: true).call }
       unpaid.with_lock do
         fresh = amounts(minutes)
         still = [ fresh.owed_cents, fresh.coach_cents ] == [ back.owed_cents, back.coach_cents ]
