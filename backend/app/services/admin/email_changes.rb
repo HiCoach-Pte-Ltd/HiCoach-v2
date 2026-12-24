@@ -19,8 +19,10 @@ module Admin
   #   - the password is set to a long random one, so there is a password for "Forgot password?" to
   #     reset (nothing is sent to an account with none) and no old password still opens it;
   #   - every sign-in it had ends for good, as AccountSwitches.off ends them: the app's tokens, a
-  #     browser's sign-in (sign_ins_ended_at) and a live chat. A thief on the old account is signed out.
-  # The owner then gets in with "Forgot password?" at the new address.
+  #     browser's sign-in (sign_ins_ended_at) and a live chat. A thief on the old account is signed out;
+  #   - a Google Calendar connected under the old address is disconnected, so the account's lessons
+  #     stop being written, with their day, time and place, into the wrong person's calendar.
+  # The owner then gets in with "Forgot password?" at the new address, and connects their own calendar.
   module EmailChanges
     def self.change(user, to:, reason:, by:, now:)
       to = to.to_s.strip
@@ -39,19 +41,37 @@ module Admin
         raise Refused, "#{user.name}'s account is closed, so its email can't be changed." if Identity::Access.closed?(user)
         from = user.email
         raise Refused.new("That is already the account's email.", field: :email) if to.casecmp?(from)
-        raise Refused.new("Another account already uses that email.", field: :email) if User.where.not(id: user.id).exists?([ "lower(email) = lower(?)", to ])
+        # A closed account keeps its email but can never sign in again, so it doesn't hold the email
+        # against a change. Once Q54 (#1554) lets a closed account's email be used again, the model
+        # allows this save; until then the model's own uniqueness still refuses it, caught below so
+        # the words stay clean rather than an error.
+        taken = User.where.not(id: user.id).where.not(id: Identity::Access.closed.select(:id))
+        raise Refused.new("Another account already uses that email.", field: :email) if taken.exists?([ "lower(email) = lower(?)", to ])
 
         user.email = to
         user.google_uid = user.apple_uid = user.v1_google_uid = user.v1_apple_uid = nil
         user.password = Devise.friendly_token(32)
         user.sign_ins_ended_at = now
-        user.save!
+        begin
+          user.save!
+        rescue ActiveRecord::RecordInvalid => e
+          raise unless e.record.errors.of_kind?(:email, :taken)
+          raise Refused.new("Another account already uses that email.", field: :email)
+        end
         user.allowlisted_jwts.delete_all
         Chat::Live.cut(user)
 
         EmailChange.create!(user: user, staff: by, from_email: from, to_email: user.email, note: reason, created_at: now)
         AccountMailer.email_changed(from, user.name).deliver_later
       end
+
+      # A lost Google account's calendar connection goes on receiving the account's lessons, with the
+      # day, time and place, into the wrong person's Google Calendar. So its connection is ended as
+      # "Disconnect" does (the lessons still to come leave, HiCoach gives up its access, no more are
+      # written), outside the lock because that takes its own locks and reaches Google. A calendar
+      # connected under the new address is the owner's own, so it is kept.
+      stale = user.calendar_connections.google.where.not("lower(google_account) = lower(?)", to)
+      GoogleCalendar::Disconnect.new(user).call(stale) if stale.exists?
       user
     end
   end

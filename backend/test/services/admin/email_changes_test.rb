@@ -116,14 +116,38 @@ class Admin::EmailChangesTest < ActiveSupport::TestCase
     assert_equal :email, e.field
   end
 
-  test "an email another account already uses is refused" do
+  test "an email another open account already uses is refused" do
     users(:marcus).update!(email: "taken@example.sg")
     assert_raises(Admin::Refused) { change(to: "taken@example.sg") }
     assert_no_enqueued_emails { assert_raises(Admin::Refused) { change(to: "TAKEN@example.sg") } }
   end
 
+  # The staff check leaves closed accounts out, ready for Q54 (#1554), which lets a closed account's
+  # email be used again. Until #1554 is in, the model's own uniqueness still refuses it, and that is
+  # caught so the words stay clean (not an error).
+  test "an email only a closed account uses is refused cleanly, not with an error" do
+    users(:marcus).update!(email: "taken@example.sg", closed_at: Time.current)
+    e = assert_raises(Admin::Refused) { change(to: "taken@example.sg") }
+    assert_equal :email, e.field
+  end
+
   test "a closed account is refused" do
     student.update!(closed_at: Time.current)
     assert_raises(Admin::Refused) { change }
+  end
+
+  # The lost account's Google Calendar would otherwise go on receiving this account's lessons, with
+  # the day, time and place, in the wrong person's calendar.
+  test "a Google Calendar on the old address is disconnected when the email changes" do
+    google_only
+    conn = CalendarConnection.create!(user: student, google_account: "lost.owner@gmail.example", access_token: "at", refresh_token: "rt")
+    change(to: "new@example.sg")
+    assert_not CalendarConnection.exists?(conn.id), "the lost account's calendar is disconnected"
+  end
+
+  test "a calendar connected under the new address is the owner's own and is kept" do
+    conn = CalendarConnection.create!(user: student, google_account: "new@example.sg", access_token: "at", refresh_token: "rt")
+    change(to: "new@example.sg")
+    assert CalendarConnection.exists?(conn.id), "the new owner's own calendar stays"
   end
 end

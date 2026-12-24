@@ -8,8 +8,9 @@
   <p class="admin-hint">The account signs in with <strong><%= user.email %></strong>. Someone who signs in only with
     Google or Apple and loses that account can't reach their lessons or paid credit. After you have checked who
     they are, you can move the account to an email they can use. This ends their Google and Apple sign-ins and every
-    open sign-in, and the person then gets in with "Forgot password?" at the new address. The old address is told;
-    the new one isn't named. Check the new address: a typing mistake would hand the account to a stranger.</p>
+    open sign-in, and disconnects a Google Calendar connected under the old address, so the account's lessons stop
+    being written into the wrong person's calendar. The person then gets in with "Forgot password?" at the new address.
+    The old address is told; the new one isn't named. Check the new address: a typing mistake would hand the account to a stranger.</p>
   <% if Identity::Access.closed?(user) %>
     <p class="admin-hint">A closed account's email can't be changed.</p>
   <% elsif approver %>
