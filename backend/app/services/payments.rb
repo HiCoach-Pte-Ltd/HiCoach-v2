@@ -17,7 +17,7 @@
 #   confirm_hold(intent_id, customer_id:, consent_id:)
 #                              -> Hold: the amount set aside on the saved card, the student absent
 #   release(intent_id)         -> lets a hold go; nothing is taken
-#   capture(intent_id, amount_cents) -> takes the money from a hold: all of it or less
+#   capture(intent_id, amount_cents) -> takes the money from a hold: all of it or less. The cents taken when it was taken already, or nil
 #   create_refund(intent_id, amount_cents:, request_id:)
 #                              -> Refund: money sent back to the card a payment was taken from.
 #                                 request_id is HiCoach's own id for it. Raises RefundRefused when

@@ -5,6 +5,8 @@
 # - What such money was more than the lesson, made shorter while the student was paying, costs.
 # - The distance charge in it for an earlier place, when the place was changed since.
 # - What such money and the card's rest of the lesson, made longer meanwhile, come to more than it costs.
+# - What Airwallex took of the money held for a lesson, before HiCoach asked for its price, more than that price
+#   (Payments::Charge#more_taken).
 # - What was taken for a lesson or a class that is owed for, more than is owed by then (Payments::Sync).
 # - A payment that was only to be held, for a place in a group class; or one for something paid meanwhile (Payments::Sync).
 #
@@ -13,6 +15,7 @@ class LeftOverPayment < ApplicationRecord
   DISTANCE = "the distance charge: no trip was made, so nobody has earned it".freeze
   OTHER_PLACE = "the distance charge for an earlier place: the lesson's place was changed since".freeze
   CHANGED = "the lesson costs less than was taken: it was changed while the student was paying".freeze
+  ALL_HELD = "all that was held was taken, and the lesson cost less".freeze
   # A class's price falls as more come, and the approval was for the most the place could cost.
   CLASS_COST_LESS = "the class cost less than was taken: the approval was for the most the place could cost".freeze
   IN_TWO = "the lesson was changed while the student was paying, and its two payments come to more than it costs".freeze
@@ -43,12 +46,13 @@ class LeftOverPayment < ApplicationRecord
   end
 
   # Why cents of money taken before the lesson are left over. in_two: it was booked, came to cost more, and
-  # the card pays the rest.
-  def self.why(payment, lesson, cents, in_two: false)
+  # the card pays the rest. held: it was held first, and HiCoach never asked for so much.
+  def self.why(payment, lesson, cents, in_two: false, held: false)
     was = payment.surcharge_cents
     if in_two then IN_TWO
     elsif was && was != lesson.surcharge_cents && cents <= was then OTHER_PLACE
-    else lesson.status != "completed" && cents <= lesson.surcharge_cents ? DISTANCE : CHANGED
+    elsif lesson.status != "completed" && cents <= lesson.surcharge_cents then DISTANCE
+    else held ? ALL_HELD : CHANGED
     end
   end
 

@@ -116,14 +116,18 @@ module Payments
     end
 
     # Takes the money from a hold: all of it or less, never more. One Airwallex has already taken
-    # counts as taken (an earlier try whose answer never arrived).
+    # counts as taken: an earlier try whose answer never arrived, or all of it, before HiCoach asked. Then the answer is
+    # the cents it says were taken, or nil when it doesn't say.
     def capture(intent_id, amount_cents)
       post("/api/v1/pa/payment_intents/#{path_part(intent_id)}/capture", request_id: SecureRandom.uuid, amount: amount_cents / 100.0)
       nil
     rescue Unavailable => e
-      raise unless e.code == "invalid_status_for_operation" && intent(intent_id).status == "SUCCEEDED"
+      raise unless e.code == "invalid_status_for_operation"
 
-      nil
+      now = get("/api/v1/pa/payment_intents/#{path_part(intent_id)}")
+      raise unless now["status"] == "SUCCEEDED"
+
+      cents(now["captured_amount"]) if now["captured_amount"]
     end
 
     # Lets a hold go. One Airwallex has already cancelled counts as let go.
