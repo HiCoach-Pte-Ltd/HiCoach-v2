@@ -74,7 +74,7 @@ module Payments
     # card is never tried again by itself (Payments::Unpaid).
     # One that credit pays for in full is left out: a card pays nothing for it (PAID_BY_CREDIT). It is worked
     # out from the lesson each time, so one whose credit goes back is in the list again. Not left out while money taken
-    # early waits for it: that was for the distance charge, which staff are then asked to settle (keep). Whoever asks whether
+    # early waits for it: that was for the distance charge, which then goes back to the card (keep). Whoever asks whether
     # money is still to be taken asks still_to_charge.
     def self.cancellations_owed
       payments = CardPayment.for_lessons

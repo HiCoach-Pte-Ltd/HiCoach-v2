@@ -512,6 +512,7 @@ Rails.application.routes.draw do
       # Money taken from a card that paid for nothing, listed on the Unpaid page.
       resources :left_over_payments, only: [] do
         post :settle, on: :member
+        post :refund_again, on: :member
       end
       resources :disputes, only: :index do
         # A disputed lesson's, class place's or package's evidence in one page (Admin::DisputeEvidence).

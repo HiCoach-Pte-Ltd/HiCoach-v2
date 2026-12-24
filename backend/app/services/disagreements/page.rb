@@ -179,9 +179,10 @@ module Disagreements
     end
 
     # The card has all of what HiCoach gave back (CardRefund, done), or HiCoach refunded one that failed at Airwallex (not_sent).
+    # A distance charge sent back by itself isn't that.
     def sent_back? = refunds.any? && refunds.all? { _1.done? || _1.failed? }
 
-    def refunds = @lesson.card_payments.flat_map(&:card_refunds)
+    def refunds = @lesson.card_payments.flat_map(&:earned_refunds)
 
     # The refund that wasn't sent because the payer's bank gave back all they paid, in the words of a package's
     # (Push::Words::Money); nil for any other.

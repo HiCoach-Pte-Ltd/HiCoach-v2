@@ -1,22 +1,29 @@
-# Money Airwallex took from a student's card that paid for nothing, or not all of it, for staff to settle by hand (the
-# admin panel's Unpaid page): what is done with it isn't decided (docs/decisions-to-check.md, M126 and M127).
+# Money Airwallex took from a student's card that paid for nothing, or not all of it.
 #
-# - The distance charge in money taken before a lesson (Payments::TakenEarly) when no trip was made and none is due.
+# - The distance charge in money taken before a lesson (Payments::TakenEarly) when no trip was made and none is due, or
+#   for an earlier place, when the place was changed since. It isn't owed, so it goes back to the card (card_refund;
+#   Joshua, M126), unless the student's bank is already dealing with the payment: it could then go back twice.
+#
+# The rest is for staff to settle by hand (the admin panel's Unpaid page): what is done with it isn't decided
+# (docs/decisions-to-check.md, M127).
+#
 # - What such money was more than the lesson, made shorter while the student was paying, costs.
-# - The distance charge in it for an earlier place, when the place was changed since.
 # - What such money and the card's rest of the lesson, made longer meanwhile, come to more than it costs.
 # - What Airwallex took of the money held for a lesson, before HiCoach asked for its price, more than that price
 #   (Payments::Charge#more_taken).
 # - What was taken for a lesson or a class that is owed for, more than is owed by then (Payments::Sync).
 # - A payment that was only to be held, for a place in a group class; or one for something paid meanwhile (Payments::Sync).
+# - A payment HiCoach charged without hearing back, for a lesson that had nothing to pay by then (Payments::ReleaseHold).
 #
-# why: the reason, as staff read it. Nothing here moves money: settled_at says staff have dealt with it.
+# why: the reason, as staff read it. settled_at says staff have dealt with it, which moves no money.
 class LeftOverPayment < ApplicationRecord
   DISTANCE = "the distance charge: no trip was made, so nobody has earned it".freeze
   OTHER_PLACE = "the distance charge for an earlier place: the lesson's place was changed since".freeze
   CHANGED = "the lesson costs less than was taken: it was changed while the student was paying".freeze
   ALL_HELD = "all that was held was taken, and the lesson cost less".freeze
   ONLY_HELD = "nothing was owed for it: the money was only to be held".freeze
+  # A charge took it and its answer was lost; then a report that the coach didn't show up was accepted, say.
+  ASKED_FOR = "HiCoach charged it, but the bank's answer was lost, and by the time HiCoach knew there was nothing to pay".freeze
   # A class's price falls as more come, and the approval was for the most the place could cost.
   CLASS_COST_LESS = "the class cost less than was taken: the approval was for the most the place could cost".freeze
   IN_TWO = "the lesson was changed while the student was paying, and its two payments come to more than it costs".freeze
@@ -30,21 +37,31 @@ class LeftOverPayment < ApplicationRecord
   DISTANCES = [ DISTANCE, OTHER_PLACE ].freeze
 
   belongs_to :card_payment
+  belongs_to :card_refund, optional: true
   belongs_to :settled_by, class_name: "User", optional: true
 
   validates :amount_cents, numericality: { only_integer: true, greater_than: 0 }
   validates :why, presence: true
 
-  scope :open, -> { where(settled_at: nil) }
+  # Those staff are to settle.
+  scope :open, -> { where(settled_at: nil, card_refund_id: nil) }
 
   # Money taken at an approval for a lesson or a place that it couldn't pay for: its payment stays as it was, waiting for
   # the bank. For a place in a class still ahead it pays instead (Payments::TakenEarly.keeps?).
   def self.taken_for(subject) = joins(:card_payment).merge(CardPayment.about(subject).where(status: %w[starting needs_action])).first
 
-  # Safe to call again: a payment has one, and the first stands. Call it with the payment locked.
+  # Safe to call again: a payment has one, and the first stands. Call it with the payment locked. CardRefundsJob sends
+  # what goes back, within 10 minutes.
   def self.record(payment, cents, why)
-    find_or_create_by!(card_payment: payment) { _1.assign_attributes(amount_cents: cents, why: why) } if cents.positive?
+    return unless cents.positive?
+
+    find_or_create_by!(card_payment: payment) do |left|
+      left.assign_attributes(amount_cents: cents, why: why)
+      left.card_refund = payment.card_refunds.create!(amount_cents: cents) if goes_back?(payment, why)
+    end
   end
+
+  def self.goes_back?(payment, why) = DISTANCES.include?(why) && Payments::Chargeback.disputes_of(payment).all?(&:returned?)
 
   # Why cents of money taken before the lesson are left over. in_two: it was booked, came to cost more, and
   # the card pays the rest. held: it was held first, and HiCoach never asked for so much.

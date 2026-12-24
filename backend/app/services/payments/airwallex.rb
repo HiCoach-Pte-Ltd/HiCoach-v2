@@ -51,7 +51,8 @@ module Payments
       consent_id = answer["payment_consent_id"] || answer.dig("latest_payment_attempt", "payment_consent_id")
       Intent.new(id: answer.fetch("id"), status: answer["status"], customer_id: answer["customer_id"], consent_id: consent_id,
                  amount_cents: (BigDecimal(answer["amount"].to_s.presence || "0") * 100).to_i,
-                 issuer_country: country(card_in(answer.dig("latest_payment_attempt", "payment_method"))))
+                 issuer_country: country(card_in(answer.dig("latest_payment_attempt", "payment_method"))),
+                 captured_cents: (cents(answer["captured_amount"]) if answer["status"] == "SUCCEEDED" && answer["captured_amount"]))
     end
 
     def consent(id) = consent_from(get("/api/v1/pa/payment_consents/#{path_part(id)}"))
@@ -124,10 +125,10 @@ module Payments
     rescue Unavailable => e
       raise unless e.code == "invalid_status_for_operation"
 
-      now = get("/api/v1/pa/payment_intents/#{path_part(intent_id)}")
-      raise unless now["status"] == "SUCCEEDED"
+      now = intent(intent_id)
+      raise unless now.status == "SUCCEEDED"
 
-      cents(now["captured_amount"]) if now["captured_amount"]
+      now.captured_cents
     end
 
     # Lets a hold go. One Airwallex has already cancelled counts as let go.
@@ -300,8 +301,6 @@ module Payments
     end
 
     def utc(item) = ActiveSupport::TimeZone["UTC"].parse(item["created_at"].to_s)
-
-    def cents(amount) = (BigDecimal(amount.to_s.presence || "0") * 100).round
 
     # Airwallex gives its reason for a failure as "90101: Invalid account name/number".
     def transfer(answer)
