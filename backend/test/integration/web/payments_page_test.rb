@@ -43,6 +43,15 @@ class WebPaymentsPageTest < ActionDispatch::IntegrationTest
     assert_select ".web-paid-total", "Total S$70"
   end
 
+  # "-S$33.33" broke after its minus sign on a small phone and with large text.
+  test "an amount stays on one line" do
+    web_sign_in(lisa)
+    get "/account/payments"
+    assert_select ".web-past-cost.web-paid-amount", "S$80"
+    rule = Rails.root.join("app/assets/stylesheets/web.css").read[/^\.web-paid-amount \{([^}]*)\}/, 1]
+    assert_includes rule.to_s, "white-space: nowrap"
+  end
+
   test "each login reads its own: a child's other parent sees nothing of what the first paid" do
     GuardianLink.create!(parent: users(:james_wu), learner: learners(:chloe))
     web_sign_in(users(:james_wu))

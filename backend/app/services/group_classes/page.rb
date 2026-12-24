@@ -267,12 +267,13 @@ module GroupClasses
     def no_show_lines = my_places.filter_map { NoShowWords.about(_1).student_line(@user) }
 
     # A button about one of this account's places: reporting that the coach didn't show up (from 10 minutes into the
-    # class until it ends), and taking that report back while the coach hasn't answered. path: hicoach.app's. While one
-    # child's report waits there is no button for the other: one report is enough for the whole class.
+    # class until it ends), and taking that report back while the coach hasn't answered. path: hicoach.app's. While a
+    # report this login sent for one child waits there is no button for the other: one report is enough for the whole
+    # class. The other parent's report hides nothing, because they can take it back once it is too late to report.
     PlaceButton = Data.define(:learner_id, :label, :path)
 
     def no_show_buttons
-      return [] if no_show_take_backs.any?
+      return [] if my_places.any? { _1.no_show_report&.answerable? && _1.no_show_report.reported_by_id == @user.id }
 
       my_places.select { NoShows::Report.open?(_1, now: @now) }.map do |place|
         PlaceButton.new(learner_id: place.learner_id, path: "/home/classes/#{place.id}/no-show",
