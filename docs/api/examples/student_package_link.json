@@ -1,7 +1,7 @@
 {
   "code": "K7QM4-XP2RD",
   "state": "open",
-  "title": "10 hours of tennis with Daniel Reyes",
+  "title": "10 hours of tennis",
   "intro": null,
   "coach": {
     "id": "00000000-0000-4000-8000-000000000020",
@@ -11,7 +11,6 @@
     "photo_url": "https://hicoach.app/assets/img/people/daniel-reyes.webp"
   },
   "rows": [
-    { "label": "Package", "value": "10 hours of tennis" },
     { "label": "Price", "value": "S$955 · S$95.50 an hour" },
     { "label": "Use it by", "value": "11 Dec 2027" }
   ],
@@ -36,7 +35,7 @@
       "line": null,
       "refusal": null
     },
-    "payment_line": "S$955 is taken from your card now.",
+    "payment_line": "S$955 is taken from your card now for 10 hours of tennis with Daniel.",
     "paying_with": "Paying with Visa ending 4242",
     "card_url": "https://hicoach.app/account/card?return_to=/p/K7QM4-XP2RD",
     "button": "Pay S$955"

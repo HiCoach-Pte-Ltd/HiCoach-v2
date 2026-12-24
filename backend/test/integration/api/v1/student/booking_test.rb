@@ -91,7 +91,8 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
 
   test "the booking screen: the coach, the lengths with their price, the days and starts, and the form's words" do
     key = "coaches/#{daniel.id}/video/rally.mp4"
-    daniel.update!(verified_at: t("2026-12-01 10:00"), id_checked_at: t("2026-12-01 10:00"), tags: %w[kid_friendly balls_provided], video_key: key)
+    daniel.update!(verified_at: t("2026-12-01 10:00"), id_checked_at: t("2026-12-01 10:00"), tags: %w[kid_friendly balls_provided], video_key: key,
+                   bio: "Junior squads since 2012.\nI play on clay.")
     Review.create!(coach_profile: daniel, author: users(:priya), stars: 5, words: "Patient with Chloe.")
     PromoCode.create!(code: "SUMMER10", coach_profile: daniel, percent_off: 50, weekly_weeks: 1)
     answer_messages(%w[2026-12-07 2026-12-08 2026-12-09 2026-12-10 2026-12-11])
@@ -105,6 +106,7 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
                    { "label" => "Verified Coach", "spoken" => "Verified coach", "line" => "HiCoach has checked this coach's ID and coaching certificate.", "seal" => true },
                    [ "Balls provided", "Kid-friendly" ] ],
                  screen["coach"].values_at("video_url", "video_label", "verified", "badge", "tags")
+    assert_equal [ "About Daniel", "Junior squads since 2012.\nI play on clay." ], screen["coach"].values_at("about_heading", "about")
     assert_equal [ [ 30, "30 min", false ], [ 60, "1 h", true ], [ 90, "1 h 30 min", false ], [ 120, "2 h", false ] ],
                  screen["lengths"].map { _1.values_at("minutes", "label", "current") }
     assert_equal [ "1 h, S$80" ], screen["length_price_lines"]
@@ -195,6 +197,7 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
     coach = ask["coach"]
     assert_equal [ nil, nil, false, nil, [] ], coach.values_at("video_url", "video_label", "verified", "badge", "tags")
     assert_equal %w[badge tags verified video_label video_url], (coach.keys & %w[video_url video_label verified badge tags]).sort
+    assert_equal [ [ "about_heading", nil ], [ "about", nil ] ], coach.slice("about_heading", "about").to_a
   end
 
   test "Lisa asks for a lesson for Chloe and sees it; the same request sent again is the same answer" do

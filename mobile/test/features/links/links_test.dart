@@ -1224,6 +1224,32 @@ void main() {
       expect(find.text('Marcus Tan'), findsOneWidget);
     });
 
+    testPhone('a student with no name yet books the court as "The student"', (
+      t,
+    ) async {
+      final student =
+          deepCopy(studentsJson['students']!.first) as Map<String, dynamic>
+            ..['name'] = 'New student'
+            ..['learner_name'] = 'New student';
+      await open(
+        t,
+        linksApp(
+          reply: (o) => o.method == 'GET' && o.path == '/api/v1/coach/students'
+              ? jsonReply(200, {
+                  'students': [student],
+                })
+              : null,
+        ),
+        Routes.lessonLinkFor(
+          '${student['learner_id']}',
+          '${student['payer_id']}',
+        ),
+      );
+      expect(find.text('Change'), findsOneWidget);
+      expect(find.text('The student'), findsOneWidget);
+      expect(find.text('the student'), findsNothing);
+    });
+
     testPhone('opened for a student no longer found, the coach picks', (
       t,
     ) async {
