@@ -14,6 +14,10 @@
 
 <%= render "admin/shared/account_switch", user: user %>
 
+<% if StaffMember.approves_payouts?(current_staff) && !Identity::Access.refused?(user) %>
+  <%= render "admin/students/old_account", user: user %>
+<% end %>
+
 <section class="admin-card" id="booking">
   <h2 class="admin-subtitle">Booking</h2>
   <% if (stop = @page.stop) %>

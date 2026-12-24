@@ -54,7 +54,7 @@ reading history (Home's summary is to move to SQL totals before v1 data arrives;
 | Finished background jobs | 7 days (failed ones 30 days) | Deleted | Housekeeping; enough to look into a failure |
 | Payment and calendar provider messages (webhooks) | 90 days | Deleted | The payment records they create are kept under the money row |
 | Application logs (Cloud Logging) | 30 days (the free default bucket) | Deleted by Google | Debugging |
-| Security log: sign-ins, password changes, admin actions ("Also done by staff" on the panel's Staff page: `staff_actions`) | 1 year | Deleted daily (`ClearOldRecordsJob`) | Looking into incidents (Cyber Essentials / Cyber Trust expectation) |
+| Security log: sign-ins, password changes, admin actions ("Also done by staff" on the panel's Staff page: `staff_actions`; joining a student's two accounts: `account_joins`, waits for Joshua's yes, P49. One that was finished stays as long as the closed account's own record, so that an old sign-in is told where the lessons are) | 1 year | Deleted daily (`ClearOldRecordsJob`) | Looking into incidents (Cyber Essentials / Cyber Trust expectation) |
 | Error reports (Sentry) | 90 days | Deleted by Sentry | Debugging |
 | App analytics (Firebase Analytics) | 2 months at user level (Firebase's shortest setting); aggregate reports are unaffected | Deleted by Google | Not needed per person |
 | Database backups | 14 days (point-in-time recovery inside that) | Overwritten | Disaster recovery; a deleted record is gone from backups within 14 days |
