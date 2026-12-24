@@ -193,7 +193,7 @@ module Books
       wrong << "#{whose} was marked settled and goes back to the card too" if left.settled_at && left.card_refund_id
       wrong << "#{whose} goes back as #{left.card_refund.amount_cents}" if left.card_refund && left.card_refund.amount_cents != left.amount_cents
       wrong << "#{whose} doesn't go back to the card, and no bank was asked" if by_itself && left.card_refund_id.nil? && disputes_of(left.card_payment).none?
-      wrong << "#{whose} is for staff, and goes back by itself" if left.card_refund_id && !by_itself && [ LeftOverPayment::ONLY_HELD, LeftOverPayment::CLASS_COST_LESS ].exclude?(left.why)
+      wrong << "#{whose} is for staff, and goes back by itself" if left.card_refund_id && !by_itself && !left.place_money?
       wrong
     end + CardPayment.where.not(taken_early_at: nil).where("surcharge_cents > 0").where(status: %w[charged credited]).includes(:lesson, :left_over_payment).filter_map do |payment|
       # The distance charge in it is owed only for a trip that was made, or is charged though none was.

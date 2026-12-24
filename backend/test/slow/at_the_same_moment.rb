@@ -984,6 +984,7 @@ class AtTheSameMoment < ActiveSupport::TestCase
 
   # Dan's bank took the S$60 for a place in class_with_a_place that was only to be held. left: Dan has given the place up since.
   def a_place_paid_early(left: false)
+    @asks_again = true
     acts = class_with_a_place
     place = GroupClassPlace.find_by!(payer: @dan)
     place.card_payments.each { Payments::ReleaseHold.new(_1, now: now).call }
@@ -1005,7 +1006,6 @@ class AtTheSameMoment < ActiveSupport::TestCase
   # still holds pays first (M148). ended: the class job has run.
   def a_place_partly_taken(cents, ended:)
     @three_pay = 3000
-    @asks_again = true
     acts = a_place_paid_early
     acts.fetch("Ann joins").call
     travel_to t("2027-01-07 11:05")
@@ -1169,7 +1169,7 @@ class AtTheSameMoment < ActiveSupport::TestCase
     @bank.refund_in_web_app(intent, 4000)
     @bank.dispute_becomes("dst_took", intent_id: intent, stage: "CHARGEBACK", status: "LOST", amount_cents: 4000)
     @after = lambda do
-      off = -CoachEarning.where(lesson_id: the_lesson.id, source: "chargeback").sum(:amount_cents)
+      off = -CoachEarning.where(lesson_id: the_lesson.id, source: %w[chargeback chargeback_returned]).sum(:amount_cents)
       dealt = CardDispute.sum(:refunded_cents).positive? || CardDispute.any?(&:money_taken?)
       off == (dealt ? 4000 : 0) || CardRefund.exists? ? [] : [ "S$40 went back to Ann for her bank, and S$#{off / 100} is off the coach" ]
     end
