@@ -181,10 +181,16 @@ module PackageLinks
 
     def renewing_line = Copy.refusal(Packages::Renew.under_way_code(@package, @user, now: @now))
 
-    # Said before they buy it by hand: the same package they have already, with some of its credit left, still renews
-    # once that is booked. In its last hour in Home's words (Packages::Renew#last_hour_line). One with all of its credit booked or
+    # Said before they buy it by hand: what else their card pays. The package renews at once when their booked lessons use
+    # all of it (Packages::RenewsAgain). The same package they have already, with some of its credit left, still renews
+    # once that is booked: in its last hour in Home's words (Packages::Renew#last_hour_line). One with all of its credit booked or
     # asked for doesn't: this purchase takes its place (Packages::Buy.stands_in_for_renewal).
     def renews_too_line
+      again = Packages::RenewsAgain.words(@package, @user, now: @now) if @user && state == :open
+      [ already_have_line, ("With \"#{AUTO_RENEW_LABEL}\" on, #{again}" if again) ].compact.join(" ").presence
+    end
+
+    private def already_have_line
       return unless @user && charges?
 
       theirs = PackagePurchase.paid.where(package: @package, payer: @user, auto_renew: true, renewed_at: nil).order(:paid_at)
