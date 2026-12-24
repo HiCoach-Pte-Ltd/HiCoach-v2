@@ -15,7 +15,8 @@ class SlowHelpersTest < ActiveSupport::TestCase
   NO_LIMIT = %w[BooksJob CancelSmallClassesJob CardChargesJob CardHoldsJob CardRefundsJob ClassPaymentsJob ClearDisagreementFilesJob
                 ClearInvitedStudentsJob ClearOldRecordsJob ClearPlacePositionsJob ClosedSignInJob DayHoursJob DisputesJob ExtendSeriesJob ExtendWeeklyClassesJob
                 FeeNoticeJob GiveClassPlacesJob LapseRequestsJob LostJobsJob MoneyWatchJob PackageCreditsJob RenewPackageJob
-                ReportAlertJob SendPayoutJob StaffWorkJob StuckMoneyJob TopUpCreditJob TripStartPositionsJob UrgentEmailJob].freeze
+                ReportAlertJob SendPayoutJob StaffWorkJob StuckMoneyJob TopUpCreditJob TripStartPositionsJob UrgentEmailJob
+                WeatherCreditJob].freeze
 
   # Moves money itself: its limit only keeps two of its own runs apart, so it takes one of the places kept free for money.
   MONEY = [ PayoutsJob ].freeze
