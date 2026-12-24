@@ -13,6 +13,7 @@ class CreateMoneyMoves < ActiveRecord::Migration[8.1]
       t.boolean :day_known, null: false, default: true
       t.index %i[record_id kind]
       t.index %i[kind moved_at]
+      t.index :record_id, unique: true, where: "kind = 'taken'", name: "index_money_moves_on_taken_once"
     end
     fill
   end

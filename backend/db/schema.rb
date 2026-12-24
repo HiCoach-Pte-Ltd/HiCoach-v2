@@ -1010,6 +1010,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_170000) do
     t.boolean "day_known", default: true, null: false
     t.index ["kind", "moved_at"], name: "index_money_moves_on_kind_and_moved_at"
     t.index ["record_id", "kind"], name: "index_money_moves_on_record_id_and_kind"
+    t.index ["record_id"], name: "index_money_moves_on_taken_once", unique: true, where: "((kind)::text = 'taken'::text)"
   end
 
   create_table "no_show_reports", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|

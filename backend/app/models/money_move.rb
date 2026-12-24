@@ -79,9 +79,15 @@ class MoneyMove < ApplicationRecord
   end
 
   # Adds a record's lines as it is saved. One that can't be added is reported and stops nothing: the money has moved
-  # already, and HiCoach has to know of it whatever happens to these lines.
+  # already, and HiCoach has to know of it whatever happens to these lines. Not when the connection is lost: the whole save went
+  # with it, and what the caller saved next would be saved without it.
+  # A save that changes nothing locks nothing, so add_missing could add the same line at the same moment: it adds none.
   def self.keep(record)
+    return unless record.saved_changes?
+
     transaction(requires_new: true) { record.keep_money_lines }
+  rescue ActiveRecord::ConnectionFailed, ActiveRecord::ConnectionNotEstablished
+    raise
   rescue StandardError => e
     Rails.error.report(e, handled: true, context: { month_line_missing: "#{record.class.name} #{record.id}", what_it_means: "The charge, refund, dispute or payout is saved. BooksJob adds the line in the morning" })
   end
