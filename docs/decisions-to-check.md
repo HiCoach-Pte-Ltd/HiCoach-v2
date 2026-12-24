@@ -3618,6 +3618,8 @@ The next ones (S200 to S494) come from 23 and 24 Dec 2026, when many agents work
 - **S582. A coach who opens Packages while setting up** (#1834). The rate they typed is saved first. With no rate typed, the page asks for one, and "Continue" goes on once it is set.
 - **S583. Places found while typing** (#1834). The page scrolls until they show, everywhere in the app.
 - **S584. An hour of credit with a coach whom HiCoach removed** (#1833). The lesson's page says "can't be used: Daniel is no longer on HiCoach", and no longer until when to book with it. Whether she gets money for it is M246.
+- **S585. Two people on one lesson link, as the first one's bank screen opens.** If the second gets the lesson in that moment, the first
+  one's screen no longer opens, and they are told to try again in a minute. Before, their bank could take the money for nothing.
 
 ### Seen on 24 Dec, and left for now
 
