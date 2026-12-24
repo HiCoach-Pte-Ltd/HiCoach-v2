@@ -76,7 +76,6 @@ module Student
     end
 
     def missed_class? = !lesson? && @subject.missed_by_coach?
-    def free? = lesson? && Cancellations::Rules.free?(@subject)
     def monthly? = !lesson? && @subject.monthly
     # A lesson paid with credit in the old app says the credit, like any other (Joshua, 23 Dec 2026).
     def old_app = (Copy.old_app_paid(@subject) if lesson? && !@subject.reserved_credit_minutes.positive?)

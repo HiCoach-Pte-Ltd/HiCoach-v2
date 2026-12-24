@@ -66,7 +66,7 @@ module Credits
 
       free = Credits.open_batches(payer_id: lesson.payer_id, coach_profile_id: lesson.coach_profile_id, sport_id: lesson.sport_id, now: now)
                     .reject { _1.lesson_id == lesson.id }.sum(&:left_minutes)
-      [ wanted_minutes(lesson, held: uses.sum(&:minutes)), (uses.reject(&:returned?) + still_booked(uses, now: now)).sum(&:minutes) + free ].min
+      [ wanted_minutes(lesson, held: uses.sum(&:minutes)), (uses.reject(&:returned?) + back_with(uses, kept(lesson), now: now)).sum(&:minutes) + free ].min
     end
 
     # Whether the credit the lesson held went back to its batches: cancelled free, or declined. The lesson keeps its
@@ -83,6 +83,15 @@ module Credits
         batch = use.credit_batch
         use.returned? && batch.expires_on < Credits.today(now) && batch.left_minutes >= use.minutes
       end
+    end
+
+    # The credit the lesson gave when it was cancelled (keep_expired).
+    def self.kept(lesson) = CreditBatch.where(lesson_id: lesson.id, source: Credits::KEPT_SOURCE).to_a
+
+    # Of still_booked, what the lesson has again: not what another lesson has taken from the credit it gave.
+    def self.back_with(uses, kept, now:)
+      taken = kept.select { _1.booked_minutes.positive? }.map(&:kept_from_id)
+      still_booked(uses, now: now).reject { taken.include?(Packages::Kept.purchase_id(_1.credit_batch)) }
     end
 
     # What the payer can still book with right after the lesson's credit was used or given back, kept with the lesson
@@ -120,7 +129,7 @@ module Credits
       return if @lesson.payer_id.nil?
 
       CreditBatch.transaction do
-        bought = uses.filter_map { _1.credit_batch.package_purchase_id }.uniq
+        bought = uses.filter_map { Packages::Kept.purchase_id(_1.credit_batch) }.uniq
         lenders = uses.filter_map { _1.credit_batch.lesson_id if _1.credit_batch.source == "weather" }.uniq
         case state
         when :booked
@@ -129,14 +138,14 @@ module Credits
         when :used then uses.select(&:reserved?).each { use!(_1) }
         when :back then uses.select(&:reserved?).each { give_up(_1) }
         end
+        keep_expired if state == :back
         give_back
         # Credit of a package whose payment the payer's bank has taken back is taken as it comes free,
         # and owed for once it is used.
         Packages::Chargeback.follow(bought, now: @now)
         if @freed && lenders.any?
           lenders.each { AfterPayment.settle(_1) }
-          # What was taken back is off this lesson too (forget_returned), and the one in hand says it.
-          @lesson.update_columns(reserved_credit_minutes: Lesson.where(id: @lesson.id).pick(:reserved_credit_minutes))
+          read_minutes_again
         end
         self.class.keep_what_is_left(@lesson, now: @now) if @changed
         TopUp.soon(@lesson) if @freed
@@ -171,11 +180,49 @@ module Credits
       @freed = @changed = true
     end
 
+    # The coach cancelled, and credit the lesson was booked with in time has passed its last day: the payer gets those
+    # minutes as credit of its own, to book with until Credits.kept_until. No package is behind it, as with a waiver: the
+    # coach is paid for the hour once, as expired (Packages::Earn.expired). While the payer's bank has the package's money
+    # it can't be booked with (Packages::Kept).
+    #
+    # One for each package the hours came from, so each follows its own.
+    #
+    # shortcut: a lesson cancelled, on again and cancelled again gives it once, unless none of it was used in between.
+    # Matters only when other expired credit of the same package paid for it the second time.
+    def keep_expired
+      return unless cancellation && Credits::KEPT_REASONS.include?(cancellation.reason)
+
+      day = Credits.today(cancellation.cancelled_at)
+      gone = uses.select { _1.returned? && _1.credit_batch.expires_on < day }.group_by { Packages::Kept.purchase_id(_1.credit_batch) }
+      gone.except(*kept.map(&:kept_from_id)).each do |purchase_id, parts|
+        minutes = parts.sum(&:minutes)
+        CreditBatch.create!(payer_id: @lesson.payer_id, coach_profile_id: @lesson.coach_profile_id, sport_id: @lesson.sport_id, lesson: @lesson,
+                            source: Credits::KEPT_SOURCE, kept_from_id: purchase_id, minutes: minutes, added_at: cancellation.cancelled_at,
+                            expires_on: Credits.kept_until(cancellation.cancelled_at),
+                            paid_back_minutes: Packages::Kept.with_bank?(purchase_id) ? minutes : 0)
+        @freed = true
+      end
+    end
+
+    def kept = self.class.kept(@lesson)
+
+    # The lesson is on again: the credit it gave ends, and the lesson has what it was booked with. Not what another lesson
+    # has taken: this one doesn't get that a second time. One that was cancelled too no longer says it was paid with it.
+    def take_again
+      gave = kept
+      self.class.back_with(uses, gave, now: @now).each { _1.update!(status: "reserved") }
+      gave.reject { _1.booked_minutes.positive? }.each do |batch|
+        forget_returned(batch)
+        batch.destroy!
+      end
+    end
+
     def reserve
+      read_minutes_again
       return if uses.empty? && @lesson.reserved_credit_minutes.positive?
 
       # Credit that went back while the lesson was cancelled is reserved afresh, if it is still there.
-      self.class.still_booked(uses, now: @now).each { _1.update!(status: "reserved") }
+      take_again
       wanted = self.class.wanted_minutes(@lesson, held: uses.sum(&:minutes))
       uses.select(&:returned?).each(&:destroy!)
       uses.reject!(&:destroyed?)
@@ -185,6 +232,14 @@ module Credits
       @lesson.update_columns(reserved_credit_minutes: held) if @lesson.reserved_credit_minutes != held
       # A request that took the last of a package renews it once the coach accepts (Packages::Renew).
       uses.map(&:credit_batch).uniq.each { renew_soon(_1) } if @lesson.saved_change_to_status == %w[waiting_for_coach confirmed]
+    end
+
+    # What was taken back is off this lesson too (forget_returned), and the one in hand says it: a holiday taken off brings
+    # its lessons back one after another, all read before the first.
+    def read_minutes_again
+      return if @lesson.reserved_credit_minutes.zero?
+
+      @lesson.update_columns(reserved_credit_minutes: Lesson.where(id: @lesson.id).pick(:reserved_credit_minutes))
     end
 
     # Money taken early has its own part of the lesson, and credit the rest (wanted_minutes).

@@ -177,7 +177,7 @@ module Push
         unless coach?
           money = Student::LessonPage.new(@lesson, user, now: Time.current).no_show_money
           return [ "No-show report accepted", "#{late}#{whose.upcase_first} lesson on #{Copy.day_time(@lesson.starts_at)} was cancelled " \
-                                              "because #{coach_first} didn't show up. #{money}", "/my/lessons/#{@lesson.id}" ]
+                                              "because #{coach_first} didn't show up. #{money}".strip, "/my/lessons/#{@lesson.id}" ]
         end
 
         paid = Coach::LessonDetailLines.no_show_unpaid(@lesson, on: @lesson.cancellation&.cancelled_at || Time.current)

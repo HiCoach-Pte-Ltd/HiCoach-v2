@@ -506,6 +506,24 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
   def student_page(at = now) = Student::LessonPage.new(soon.reload, sarah, now: at)
   def goes_ahead = "The lesson goes ahead, and you're paid once the money arrives."
 
+  test "a card they added here stopped: the words don't blame the move, for a lesson that goes ahead too" do
+    soon
+    give_card(sarah).update!(status: "disabled")
+    with_payments do
+      run_at(now)
+      assert_equal "Your saved card can't be used any more, so your lesson with Daniel on Sun 13 Dec, 7:00 am isn't paid for yet. " \
+                   "The lesson goes ahead. Add your card now, and S$80 is taken when it ends.", reminders.sole.body
+    end
+  end
+
+  test "the same in one notice for several lessons, when the soonest is one that goes ahead" do
+    soon
+    lesson_on(16)
+    give_card(sarah).update!(status: "disabled")
+    with_payments { run_at(now) }
+    assert_match(/\AYour saved card can't be used any more\. These lessons need one:/, told.sole.body)
+  end
+
   test "a lesson that starts within 2 days of the import isn't cancelled: its payer is asked to pay at once" do
     soon
     with_payments do
