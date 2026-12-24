@@ -1509,7 +1509,7 @@ All of these are merged, except where it says "not merged yet".
   sent back to the card, so HiCoach still has it. Then the bank asks about the payment, and HiCoach refunds S$30.
   - It comes out of the S$30 that HiCoach holds. Daniel keeps S$47.20.
   - The coach pays it, as today: Daniel is left with S$17.20.
-  Recommended: the first, as you said for when the bank takes the money itself (M148). The same goes for S$10 for a trip that nobody made. It is written the first way in the change for M148 (#1546, not merged yet), and a no takes it out again.
+  Recommended: the first, as you said for when the bank takes the money itself (M148). The same goes for S$10 for a trip that nobody made. Not built.
 - **M217. A cent less, for your information.** A package of 3 hours for S$100 becomes S$99.99, because HiCoach keeps a price for each hour. No answer needed.
 - **M218. Two links for one package.** A student has two open links for the same package of S$955. The bank takes the money, but the answer is lost, and
   HiCoach says "Try again in a minute". Before 23 Dec the student could then pay S$955 again through the other link: 20 hours for S$1,910.
