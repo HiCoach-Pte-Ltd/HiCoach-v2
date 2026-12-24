@@ -122,14 +122,15 @@ class CardHoldsJob < ApplicationJob
 
       if lost
         record = Payments::AskCoach.new(lesson, lost).call
-        # Never held, so all the student was told is that there was nothing to do.
-        ask_to_approve(lesson, payment, coach_decides: record) if payment&.status == "needs_action" && lost.held_at.nil?
+        ask_to_approve(lesson, payment, coach_decides: record) if payment&.status == "needs_action" && nothing_to_do?(lesson)
       elsif at_once
         if payment&.status == "needs_action" then ask_to_approve(lesson, payment, at_once: true)
         else needs_card[lesson] = Payments::CardGrace.pay_now(lesson, now)
         end
       elsif @out_of_reach
         Payments::AskCoach.new(lesson, lesson.card_payments.open.last).call if now >= Payments::PlaceHold.last_try(lesson)
+      elsif never_asked?(lesson, payment, now)
+        Payments::AskCoach.new(lesson, payment).call
       elsif payment&.status == "failed" || now >= decided_at(lesson, payment)
         Payments::HoldFailed.new(lesson, now: now, out_of_reach: @asked.out_of_reach?(lesson), unsure: @asked.unsure?(lesson)).call
       elsif payment&.status == "needs_action"
@@ -147,6 +148,18 @@ class CardHoldsJob < ApplicationJob
   # When a lesson with nothing held is cancelled.
   def decided_at(lesson, payment)
     payment&.status == "needs_action" ? Payments::PlaceHold.approve_by(lesson, payment) : Payments::PlaceHold.deadline(lesson)
+  end
+
+  # Airwallex was reached only after the last try, and the bank wants an approval nobody was asked for: the coach decides,
+  # as when it still can't be reached. The student is told to fix it (lesson_hold_lost).
+  def never_asked?(lesson, payment, now)
+    last = Payments::PlaceHold.last_try(lesson)
+    payment&.status == "needs_action" && now >= last && decided_at(lesson, payment) == last && !payment.told_before?(last)
+  end
+
+  # Whether the student read that the coach decides because Airwallex couldn't be reached, with nothing for them to do.
+  def nothing_to_do?(lesson)
+    Notification.where(user: lesson.payer, lesson: lesson, kind: "lesson_hold_lost").order(:created_at).last&.data&.dig("out_of_reach")
   end
 
   # The bank wants to approve the hold with the student, who isn't there: they are told once for each

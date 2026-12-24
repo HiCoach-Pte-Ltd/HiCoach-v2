@@ -320,6 +320,25 @@ class CardHoldsJobTest < ActiveJob::TestCase
     end
   end
 
+  test "Airwallex back only after the last try, and the bank wants to approve: the student was never asked, so the coach decides" do
+    unreached(at: day_before + 12.hours - 5.minutes) do |booked, fake|
+      fake.down = false
+      fake.needs_action = true
+      3.times { |i| travel_to(day_before + 12.hours + (i * 5).minutes) { CardHoldsJob.perform_now } }
+      assert_equal [ "confirmed", "waiting" ], [ booked.reload.status, booked.lost_hold.status ]
+      told = Notification.where(lesson: booked)
+      assert_equal %w[lesson_hold_lost lesson_hold_lost], told.map(&:kind)
+      assert_equal "We can't hold S$80 on your card any more for your lesson with Daniel on Tue 15 Dec, 10:00 am. Fix it now. Until it's held, " \
+                   "Daniel can call the lesson off.", told.find_by!(user: sarah).body
+
+      travel_to(day_before + 13.hours) do
+        fake.approve(Payments::Approval.new(booked, sarah, now: Time.current).start.fetch(:intent_id))
+        CardHoldsJob.perform_now
+      end
+      assert_equal [ "confirmed", 1 ], [ booked.reload.status, fake.held.size ]
+    end
+  end
+
   test "the card is declined once the coach was asked: it isn't tried every run, and the student can fix it" do
     unreached(at: day_before + 12.hours) do |booked, fake|
       fake.down = false
