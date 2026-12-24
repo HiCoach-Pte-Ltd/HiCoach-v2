@@ -98,6 +98,18 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
     end
   end
 
+  test "Your card says that a card from the old app didn't move, until they save one here" do
+    line = -> { Student::CardPage.new(sarah.reload, now: now).none_line }
+    usual = "Lessons are paid by card. Add yours once and it is used for every lesson you book."
+    assert_equal usual, line.call
+    moved
+    assert_equal "If you had a card in the old HiCoach app, it didn't move over. #{usual}", line.call
+    card = give_card(sarah)
+    assert_nil line.call
+    card.update!(status: "disabled")
+    assert_equal usual, line.call
+  end
+
   test "their own Home and lesson page say by when the card is needed, before any notice and until nothing is at stake" do
     page = ->(user = sarah, at: now) { Student::LessonPage.new(booked.reload, user, now: at).add_card_line }
     home = ->(at: now) { Student::Home.new(sarah.reload, now: at).expired_card }
@@ -538,6 +550,12 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
       assert_equal "Remind Sarah Koh to add a card. #{goes_ahead}", note[:card_missing_line]
       assert_equal "This lesson isn't paid for yet. It goes ahead. Add your card in Account, Your card, and S$80 is taken when it ends.",
                    student_page.add_card_line
+      unpaid = "Your lesson with Daniel on Sun 13 Dec, 7:00 am isn't paid for yet. It goes ahead. Add your card, and S$80 is taken when it ends."
+      home = -> { Student::Home.new(sarah.reload, now: now).expired_card }
+      assert_equal({ title: "Add your card", line: unpaid, button: "Add a card" }, home.call)
+      later = lesson_on(16)
+      assert_equal "#{unpaid} Your lesson with Daniel on Wed 16 Dec, 10:00 am is cancelled if there is no card by Tue 15 Dec, 10:00 am.", home.call[:line]
+      later.destroy!
 
       charge_at(t("2026-12-13 08:05"))
     end
@@ -588,6 +606,9 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
                    "The lesson goes ahead. Add another card now, and S$80 is taken when it ends.", reminders.sole.body
       assert_equal "Sarah's card was declined. #{goes_ahead}", note.dig(:payment, :note)
       assert_match "Your card was declined, so this lesson isn't paid for yet. It goes ahead.", student_page.add_card_line
+      assert_equal({ title: "Your card was declined", button: "Change your card",
+                     line: "Your lesson with Daniel on Sun 13 Dec, 7:00 am isn't paid for yet. It goes ahead. Add another card, and S$80 is taken when it ends." },
+                   Student::Home.new(sarah.reload, now: now).expired_card)
 
       charge_at(t("2026-12-13 08:05"))
       assert_equal "insufficient_funds", soon.reload.unpaid_charge.reason
