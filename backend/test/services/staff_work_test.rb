@@ -71,6 +71,11 @@ class StaffWorkTest < ActiveSupport::TestCase
     [ "Priya", "Lisa", "Daniel", "S$", "87.65", "43.21", "5,034" ].each { assert_not_includes last.to_s, _1 }
   end
 
+  test "a dispute whose day to answer has passed is the bank's, so no email asks for it" do
+    dispute("dst_1", respond_by: t("2026-12-11 17:00"))
+    assert_no_emails { morning }
+  end
+
   test "the test site sends none, and tells once an address is set" do
     ENV["HICOACH_STAGING"] = "1"
     disagreement(:priya_done, "Short")

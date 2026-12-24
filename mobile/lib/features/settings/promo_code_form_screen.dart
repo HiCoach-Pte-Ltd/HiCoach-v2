@@ -261,7 +261,6 @@ class _PromoCodeFormScreenState extends ConsumerState<PromoCodeFormScreen> {
         HcSectionLabel(form.kindLabel),
         const SizedBox(height: HiCoachShape.space8),
         HcRadioList(
-          label: form.kindLabel,
           children: [
             for (final k in form.kinds)
               HcRadioRow(
@@ -286,7 +285,6 @@ class _PromoCodeFormScreenState extends ConsumerState<PromoCodeFormScreen> {
         HcSectionLabel(form.coversLabel),
         const SizedBox(height: HiCoachShape.space8),
         HcRadioList(
-          label: form.coversLabel,
           children: [
             for (final cover in form.covers)
               HcRadioRow(
@@ -303,7 +301,6 @@ class _PromoCodeFormScreenState extends ConsumerState<PromoCodeFormScreen> {
         HcSectionLabel(form.weeklyLabel),
         const SizedBox(height: HiCoachShape.space8),
         HcRadioList(
-          label: form.weeklyLabel,
           children: [
             for (final w in form.weekly)
               HcRadioRow(

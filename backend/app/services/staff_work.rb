@@ -15,11 +15,12 @@ module StaffWork
     end
   end
 
-  # Every morning, while there is any.
+  # Every morning, while there is any. A dispute whose day has passed is the bank's to decide, so it isn't counted here,
+  # though it stays in the menu's number.
   def self.tell_waiting(now)
     return unless on?
 
-    disputes = CardDispute.needing_answer.to_a
+    disputes = CardDispute.needing_answer.reject { _1.respond_by&.<= now }
     disagreements = Disagreement.undecided.count
     refunds, payouts, unpaid = CardRefund.waiting_for_staff.count, Payouts::List.due_count(now), unpaid_count
     lines = [

@@ -84,6 +84,23 @@ class AdminCoachRemovalsTest < ActionDispatch::IntegrationTest
     assert_equal 1, @fake.refunds.size
   end
 
+  test "the sum that goes back changed since the page was opened: nobody is removed and nothing is sent until staff read it" do
+    sign_in_approver
+    get admin_coach_path(coach)
+    seen = css_select("section#removal form input[name=cents]").sole["value"]
+    assert_equal "91512", seen
+    CreditBatch.find_by!(payer: sarah).update!(expires_on: Date.new(2026, 12, 11))
+
+    post path, params: { reason: "Gone", cents: seen }
+    assert_match(/\AWhat goes back to students changed while the page was open: it is S\$0 now\. Nothing was done\./, flash[:alert])
+    assert_equal [ nil, false ], [ coach.reload.removed_at, Identity::Access.refused?(coach.user) ]
+    assert_empty CardRefund.all
+
+    get admin_coach_path(coach)
+    post path, params: { reason: "Gone", cents: css_select("section#removal form input[name=cents]").sole["value"] }
+    assert_not_nil coach.reload.removed_at
+  end
+
   test "a wallet that can't cover it is said before, and what the coach owes after" do
     Withdrawal.create!(coach_profile: coach, amount_cents: Coach::Wallet.available_cents(coach, Time.current) - 10_000,
                        requested_at: t("2026-12-08 10:00"), paid_on: Date.new(2026, 12, 13), status: "paid")
