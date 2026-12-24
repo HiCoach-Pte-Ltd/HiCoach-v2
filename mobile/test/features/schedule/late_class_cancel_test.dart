@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 
 import '../../support/fake_api.dart';
+import '../../support/read_aloud.dart';
 import '../links/group_class_test.dart' show classExample, classId, lateCancel;
 import 'schedule_support.dart';
 
@@ -44,6 +45,14 @@ void main() {
     expect(find.text(r'Priya cancelled late and pays S$50.'), findsOneWidget);
     expect(find.text('What do the other 2 students pay?'), findsOneWidget);
     expect(find.text('Accept'), findsNothing);
+    final semantics = t.ensureSemantics();
+    await t.pump();
+    final heard = readAloud(t);
+    expect(heard, contains(r'S$60 each, the rate for 2, Priya Lim, button'));
+    expect(heard, contains('Cancelled late, Priya Lim, heading, button'));
+    expect(heard, isNot(contains('Cancelled late')));
+    expect(heard, isNot(contains(startsWith('Priya Lim'))));
+    semantics.dispose();
 
     await t.tap(find.text(r'S$60 each, the rate for 2'));
     await t.pumpAndSettle();

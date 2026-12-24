@@ -3,7 +3,7 @@ module Admin
   # The jobs keep it themselves (KeepsFailures).
   class TimedWork
     JOBS = {
-      "CardHoldsJob" => "Lesson holds", "CardChargesJob" => "Lesson charges", "ClassPaymentsJob" => "Class payments",
+      "CardHoldsJob" => "Card holds", "CardChargesJob" => "Lesson charges", "ClassPaymentsJob" => "Class payments",
       "GiveClassPlacesJob" => "Class waiting lists", "PackageCreditsJob" => "Packages", "CardRefundsJob" => "Refunds",
       "PayoutsJob" => "Payouts"
     }.freeze

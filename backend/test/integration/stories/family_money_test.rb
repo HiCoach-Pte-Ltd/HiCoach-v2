@@ -419,8 +419,8 @@ class FamilyMoneyStoryTest < ActionDispatch::IntegrationTest
     sees "Spent: #{Copy.money(spent)}."
     rows = css_select("#payments tbody tr").map { |row| row.css("td").map { _1.text.squish } }
     of_year = rows.select { _1.first.include?(Time.current.in_time_zone.year.to_s) }
-    taken = of_year.select { |row| TAKEN.include?(row[3][/\A(.*?)(?: Giv(?:ing|en) back| S\$[\d.]+ disputed|\z)/, 1]) }
-    back = of_year.sum { |row| row[3].scan(/Giv(?:ing|en) back S\$([\d.]+)/).sum { |(amount)| (amount.to_r * 100).to_i } }
+    taken = of_year.select { |row| TAKEN.include?(row[3][/\A(.*?)(?: Refund of| S\$[\d.]+ disputed|\z)/, 1]) }
+    back = of_year.sum { |row| row[3].scan(/Refund of S\$([\d.]+)/).sum { |(amount)| (amount.to_r * 100).to_i } }
     assert_equal spent, taken.sum { cents_in(_1[2]) } - back - @disputed.values.sum, "staff's list of payments"
     @disputed.each { |id, cents| assert_includes rows.find { _1.last == id }[3], "#{Copy.money(cents)} disputed with their bank" }
     assert_equal held, rows.select { _1[3] == "Held, not taken" }.sum { cents_in(_1[2]) }, "what staff read as held"
