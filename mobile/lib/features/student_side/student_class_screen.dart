@@ -305,10 +305,17 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
                 (page.waitLabel, page.wait),
               ])
                 if ((label, step) case (final label?, final step?))
-                  FilledButton(
-                    onPressed: _busy ? null : () => _join(label, step),
-                    child: Text(label, textAlign: TextAlign.center),
-                  ),
+                  // One main button: the refusal's, while there is one.
+                  if (_refusal?.webUrl == null)
+                    FilledButton(
+                      onPressed: _busy ? null : () => _join(label, step),
+                      child: Text(label, textAlign: TextAlign.center),
+                    )
+                  else
+                    OutlinedButton(
+                      onPressed: _busy ? null : () => _join(label, step),
+                      child: Text(label, textAlign: TextAlign.center),
+                    ),
               if (page.bookingPageLabel case final label?)
                 FilledButton(
                   onPressed: () =>

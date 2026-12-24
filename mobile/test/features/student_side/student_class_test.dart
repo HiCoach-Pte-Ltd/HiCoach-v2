@@ -1180,6 +1180,11 @@ void main() {
         expect(find.byType(BottomSheet), findsNothing);
         expect(find.text('test message for $code'), findsOneWidget);
         expect(app.requestsTo('GET', _path), hasLength(1));
+        // Joining again stays possible, as the quieter button.
+        expect(
+          find.widgetWithText(OutlinedButton, 'Add to the class'),
+          findsOneWidget,
+        );
         // The refusal's, above the page's own approval box.
         await _tap(t, find.widgetWithText(FilledButton, button).first);
         expect(_at(app), screen);
