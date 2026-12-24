@@ -66,7 +66,7 @@ class WithdrawalsOverNewYearTest < ActionDispatch::IntegrationTest
       travel_to t("2027-01-09 22:00")
       @airwallex.dispute_becomes("dispute", intent_id: disputed.intent_id, stage: "CHARGEBACK", status: "LOST", amount_cents: 8_000)
       Payments::Chargeback.new("dispute", now: Time.current).call
-      assert_equal "To be paid on Sun 10 Jan, less S$80 for a payment that went back", lines("2027-01-09 22:01").first
+      assert_equal "To be paid on Sun 10 Jan, less S$80 for a payment a student gets back", lines("2027-01-09 22:01").first
       @airwallex.lose_answer = true
       approve("2027-01-10 09:00", payouts: 2)
       @airwallex.lose_answer = false

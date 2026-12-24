@@ -196,7 +196,7 @@ class ParentLinksTest < ActiveSupport::TestCase
     book = lambda do |user|
       Requests::Book.new(user, coach_profiles(:daniel), times: [ starts_at ], now: now, learner_id: chloe.id, location_name: "Kallang").call
     end
-    assert_no_difference("Lesson.count") { assert_equal "book_who", refusal { book.(tom) }.code }
+    assert_no_difference("Lesson.count") { assert_equal [ "not_parent", NO_LONGER ], refusal { book.(tom) }.then { [ _1.code, _1.message ] } }
     assert_difference("Lesson.count", 1) { book.(lisa) }
 
     page = Student::ChildrenPage.new(tom, now: now).children.sole
