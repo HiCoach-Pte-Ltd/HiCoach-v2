@@ -290,21 +290,25 @@ void main() {
     }
   });
 
-  testPhone('an iPhone has no such pages to forget', (t) async {
-    final webView = <String>[];
-    final app = TestApp(
-      token: 'tok',
-      reply: (o) => o.path == '/api/v1/me'
-          ? jsonReply(200, {'user': userJson()})
-          : errorReply(404, 'not_found'),
-      overrides: [
-        forgetWebViewProvider.overrideWithValue(
-          () async => webView.add('forgotten'),
-        ),
-      ],
-    );
-    await app.pump(t);
-    await _signOut(t, app);
-    expect(webView, isEmpty);
-  });
+  for (final web in [false, true]) {
+    testPhone('hicoach.app pages go on an iPhone too, and a browser has '
+        'none: web $web', (t) async {
+      final webView = <String>[];
+      final app = TestApp(
+        token: 'tok',
+        web: web,
+        reply: (o) => o.path == '/api/v1/me'
+            ? jsonReply(200, {'user': userJson()})
+            : errorReply(404, 'not_found'),
+        overrides: [
+          forgetWebViewProvider.overrideWithValue(
+            () async => webView.add('forgotten'),
+          ),
+        ],
+      );
+      await app.pump(t);
+      await _signOut(t, app);
+      expect(webView, hasLength(web ? 0 : 1));
+    });
+  }
 }
