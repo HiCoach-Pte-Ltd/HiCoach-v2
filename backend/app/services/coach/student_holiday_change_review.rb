@@ -12,18 +12,14 @@ module Coach
       "Nothing changes for #{Copy.first_name(@learner.name)}'s lessons with you." if lines.empty? && rejoins.empty?
     end
 
-    # "Chloe's place in Juniors on Sat 19 Dec, 9:00 am stays given up."
+    # "Chloe's place in Juniors on Sat 19 Dec, 9:00 am stays given up. Lisa still pays S$60 for it."
     def rejoin_lines
       @change.places_to_rejoin.map do |place|
-        "#{whose(place.learner).upcase_first} place in #{place.group_class.shown_title} on #{Copy.day_time(place.group_class.starts_at)} stays given up."
+        "#{whose(place.learner).upcase_first} place in #{place.group_class.shown_title} on #{Copy.day_time(place.group_class.starts_at)} stays given up.#{still_paid(place)}"
       end
     end
 
-    def waive
-      return unless @change.charges?
-
-      StudentHolidayReview.waive(added_reviews.flat_map(&:charged_payers).uniq)
-    end
+    def waive = StudentHolidayReview.waive(added_reviews)
 
     def told_line = StudentHolidayReview.told_line(@change.told_by_coach)
 

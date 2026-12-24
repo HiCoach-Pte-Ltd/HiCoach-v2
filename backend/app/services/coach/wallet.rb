@@ -19,6 +19,9 @@ module Coach
   # - So is what the unused credit of a "Paid upfront" package was worth when HiCoach removed the
   #   coach (Packages::PayBack): it counts at once.
   #
+  # - A withdrawal that was sent twice and arrived twice takes both amounts (Withdrawal#extra_cents; M212). The next
+  #   earnings make it up, as for a chargeback.
+  #
   # A withdrawal asked for by Saturday 11:59 pm Singapore time is paid that Sunday.
   #
   # A coach needs a bank account to withdraw (spec, 9 Dec 2026). Where HiCoach has no Airwallex keys
@@ -59,7 +62,7 @@ module Coach
 
     # Below zero after a chargeback the wallet couldn't cover; then nothing can be withdrawn.
     def self.available_cents(coach, now)
-      available_earnings(coach, now).sum("coach_earnings.amount_cents") - coach.withdrawals.sum(:amount_cents)
+      available_earnings(coach, now).sum("coach_earnings.amount_cents") - coach.withdrawals.sum("amount_cents + extra_cents")
     end
 
     # The Saturday whose midnight a withdrawal made now must beat: today on a Saturday.
@@ -70,11 +73,12 @@ module Coach
 
     # What took money off the wallet, in the words that follow "for". entries: the CoachEarnings to look at. A decision
     # that sends nothing to a card (the student never paid, and HiCoach had paid the coach) gives nobody a payment back.
-    def self.taken_for(entries)
+    # twice: whether a withdrawal that arrived twice did.
+    def self.taken_for(entries, twice: false)
       off = entries.where(amount_cents: ...0)
       decided = off.where(source: "refund").where.not(lesson_id: nil).where.not(lesson_id: CardPayment.joins(:card_refunds).where.not(lesson_id: nil).select(:lesson_id))
       promo = off.where(source: "promo_code_returned")
-      words = [ ("HiCoach's decision on a lesson" if decided.exists?), ("HiCoach's part of a promo code" if promo.exists?) ].compact
+      words = [ ("HiCoach's decision on a lesson" if decided.exists?), ("HiCoach's part of a promo code" if promo.exists?), ("a withdrawal that was paid twice" if twice) ].compact
       words.unshift("a payment a student gets back") if words.empty? || off.where.not(id: decided).where.not(id: promo).exists?
       words.to_sentence
     end
@@ -189,8 +193,14 @@ module Coach
     def owed_line(available)
       return nil unless available.negative?
 
-      what = self.class.taken_for(@coach.coach_earnings.where(withdrawal_id: nil))
+      what = self.class.taken_for(@coach.coach_earnings.where(withdrawal_id: nil), twice: owes_for_twice?)
       "You owe #{Copy.money(-available)} for #{what}. It comes off your next earnings, and you can withdraw again once it's cleared."
+    end
+
+    # One that arrived twice, and no withdrawal since: the wallet can only be withdrawn from once it is made up.
+    def owes_for_twice?
+      since = @coach.withdrawals.maximum(:extra_at)
+      since.present? && !@coach.withdrawals.exists?(requested_at: since..)
     end
 
     # Withdrawals asked for and not paid yet: one amount, and a sentence for each way they stand, so each names the
@@ -230,7 +240,7 @@ module Coach
       @coach.withdrawals.where.not(status: "used_up").order(requested_at: :desc, id: :desc).limit(every ? nil : WITHDRAWALS_SHOWN).map do |withdrawal|
         { id: withdrawal.id, amount_cents: withdrawal.amount_cents, status: withdrawal.status,
           requested_at: withdrawal.requested_at.in_time_zone.iso8601, paid_on: withdrawal.paid_on.iso8601,
-          line: "#{standing(withdrawal)}#{reduced(withdrawal)}" }
+          line: "#{standing(withdrawal)}#{reduced(withdrawal)}#{twice(withdrawal)}" }
       end
     end
 
@@ -254,11 +264,16 @@ module Coach
       ", less #{Copy.money(withdrawal.reduced_cents)} for #{withdrawal.reduced_for}" if withdrawal.reduced_cents.positive?
     end
 
+    # ", and S$1,319.56 was paid a second time" for one that arrived twice.
+    def twice(withdrawal)
+      ", and #{Copy.money(withdrawal.extra_cents)} was paid a second time" if withdrawal.extra_cents.positive?
+    end
+
     # The latest earnings, newest first; available_on is set while one is still pending. waiting_line is what a row
     # says in place of that day: on the day itself the time, and for one that waits for HiCoach's decision that.
     def earnings
       limit = @now - CONTEST_HOURS.hours
-      @coach.coach_earnings.includes(lesson: %i[learner disagreement cancellation promo_code], package_purchase: :payer,
+      @coach.coach_earnings.includes(lesson: %i[learner disagreement cancellation promo_code], package_purchase: %i[payer credit_batch],
                                      group_class_place: [ :learner, { group_class: :sport } ])
             .order(earned_at: :desc, id: :desc).limit(EARNINGS_SHOWN * 2).group_by { one_row(_1) }.values.first(EARNINGS_SHOWN).map do |parts|
         earning = parts.first
@@ -281,10 +296,10 @@ module Coach
     end
 
     # The day a row shows. Money taken when a lesson or class ends shows that lesson's day (Singapore), not the
-    # charge's, which can be after midnight (issue #254). Everything else (a cancellation charge, a chargeback, a
-    # refund, package money) shows the day it happened, so the dates follow the list's order.
+    # charge's, which can be after midnight (issue #254). A cancellation charge shows the day of the cancelling, and credit
+    # that ended unused its last day (M173). Everything else (a chargeback, a refund) shows the day it happened.
     def dated_on(earning)
-      at = earning.at_end? && earning.occasion ? earning.occasion.starts_at : earning.earned_at
+      at = earning.at_end? && earning.occasion ? earning.occasion.starts_at : earning.happened_at
       at.in_time_zone.to_date
     end
 

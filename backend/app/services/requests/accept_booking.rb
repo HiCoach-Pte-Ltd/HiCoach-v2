@@ -51,6 +51,7 @@ module Requests
         data = { starts_at: @lesson.starts_at.in_time_zone.iso8601, ends_at: @lesson.ends_at.in_time_zone.iso8601,
                  group_class_id: made&.made&.id }.compact
         Family.told_of_answer(@lesson).each { Notify.record(user: _1, kind: "booking_accepted", lesson: @lesson, data: data) }
+        tell_other_parents(made&.made)
         next Result.new(lesson: @lesson, declined_names: made.declined_names) if made
 
         declined = DeclineCompeting.call(@coach, starts_at: @lesson.starts_at, ends_at: @lesson.ends_at, except: @lesson, now: @now)
@@ -59,6 +60,14 @@ module Requests
     end
 
     private
+
+    # group_class: the class the request became, if any.
+    def tell_other_parents(group_class)
+      told = Family.told_of_answer(@lesson)
+      return OtherParents.tell_of("booked", @lesson, told: told) unless group_class
+
+      OtherParents.tell_of_class("booked", group_class, [ OtherParents.place(group_class, learner: @lesson.learner, payer: @lesson.payer) ], told: told)
+    end
 
     def pick_time!
       picked = @lesson.times.find { _1.starts_at == @starts_at } if @starts_at

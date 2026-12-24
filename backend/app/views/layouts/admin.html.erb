@@ -24,7 +24,7 @@
         <% chats = ChatReport.not_dealt_with.count %>
         <% reviews = ReviewReport.open.count %>
         <% coaches = ProfileReport.not_dealt_with.count %>
-        <% to_pay = Payouts::List.due_count(Time.current) %>
+        <% to_pay = Payouts::List.waiting_count(Time.current) %>
         <%# With what the old app took to give back by hand, for its first 14 days: nothing records that it is done. %>
         <% owed = UnpaidCharge.owing.count + LeftOverPayment.open.count + Lesson.old_app_to_give_back.where("cancellations.cancelled_at > ?", 14.days.ago).count %>
         <% disputed = CardDispute.needing_answer.count %>
