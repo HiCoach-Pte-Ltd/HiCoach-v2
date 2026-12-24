@@ -67,10 +67,15 @@ module Year2
       sum = Hash.new { |h, y| h[y] = Hash.new(0) }
       loose = Hash.new(0)
       add = ->(at, what, cents) { sum[at.in_time_zone.year][what] += cents }
+      earned = CoachEarning.where(coach_profile: c, source: %w[lesson_charge cancellation_charge]).pluck(:lesson_id, :earned_at).to_h
       card = lambda do |o, starts, ends, went|
         o.card_payments.select { _1.status == "charged" }.each do |p|
           b = taken[p.intent_id] or next wrong!("STATEMENT #{p.intent_id} was charged and isn't in Airwallex's list")
-          add[went && b.taken_at < ends + 1.day ? starts : b.taken_at, "lessons and classes by card", b.taken - p.left_over_payment&.amount_cents.to_i]
+          # Money taken before the lesson is the coach's only once the lesson is over, or is cancelled late.
+          # M173 (#1572, waits for Joshua): with a yes, a late cancellation counts when it was cancelled, if it is paid
+          # within a day of it, and credit that ends unused on its last day. Change both here then.
+          paid = p.taken_early_at && earned[o.id] || b.taken_at
+          add[went && paid < ends + 1.day ? starts : paid, "lessons and classes by card", b.taken - p.left_over_payment&.amount_cents.to_i]
           p.card_refunds.reject { _1.status == "failed" }.each { |r| add[r.created_at, "given back", -r.amount_cents] }
         end
         u = o.unpaid_charge

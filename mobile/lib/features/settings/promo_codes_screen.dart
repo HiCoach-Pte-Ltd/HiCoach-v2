@@ -52,13 +52,7 @@ class _PromoCodesScreenState extends ConsumerState<PromoCodesScreen> {
     } on ApiError catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(e.message)));
     } on FormatException {
-      messenger.showSnackBar(
-        const SnackBar(
-          content: Text(
-            'The server sent something the app does not understand.',
-          ),
-        ),
-      );
+      messenger.showSnackBar(const SnackBar(content: Text(unreadableAnswer)));
     } finally {
       if (mounted) setState(() => _stopping = false);
     }

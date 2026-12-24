@@ -72,6 +72,7 @@ module Acts
 
   def now = Time.current
   def live_students = @students.reject { @gone[_1.id] }
+  # Can be nobody: each of them removed, closed or switched off on the same day.
   def live_coaches = @coaches.reject { @gone[_1.user_id] }
   def lessons = Lesson.order(:created_at, :id)
   def booked = lessons.where(status: "confirmed").where("starts_at > ?", now)
@@ -444,7 +445,7 @@ module Acts
   # --- classes ----------------------------------------------------------------------------------------
 
   def do_make_class
-    coach = pick(live_coaches)
+    coach = pick(live_coaches) or return
     minutes = pick([ 60, 90 ])
     at = free_time(coach, minutes, from: 3.days, days: 10) or return
     min = 1 + @r.rand(3)
@@ -504,7 +505,7 @@ module Acts
       return
     end
 
-    c = pick(live_coaches)
+    c = pick(live_coaches) or return
     d = now.to_date + 1 + @r.rand(20)
     call(:post, coach_user(c), "coach/holidays", { starts_on: d.iso8601, ends_on: (d + @r.rand(6)).iso8601 })
   end
@@ -550,7 +551,7 @@ module Acts
   end
 
   def do_price_change
-    c = pick(live_coaches)
+    c = pick(live_coaches) or return
     cs = pick(c.coach_sports.reload.order(:hourly_rate_cents).to_a)
     call(:put, coach_user(c), "coach/sports/#{cs.id}", { hourly_rate_cents: 100 * (60 + @r.rand(90)), applies_to: pick(PriceChange::APPLIES_TO - %w[some_series]) })
   end
@@ -569,7 +570,7 @@ module Acts
   # --- money out, and staff ------------------------------------------------------------------------------
 
   def do_withdraw
-    c = pick(live_coaches)
+    c = pick(live_coaches) or return
     call(:post, coach_user(c), "coach/withdrawals") if Coach::Wallet.available_cents(c, now).positive? || chance(0.05)
   end
 
@@ -641,7 +642,8 @@ module Acts
   def do_left_over = (l = someone(LeftOverPayment.open.order(:created_at, :id))) && l.update!(settled_at: now, settled_by: @staff)
   def do_refund_again = (r = someone(CardRefund.failed.order(:created_at, :id))) && staff("send a refund again") { Payments::SendRefund.again!(r, by: @staff) }
   def do_switch_off
-    u = chance(0.85) ? pick(live_students) : coach_user(pick(live_coaches))
+    u = chance(0.85) ? pick(live_students) : pick(live_coaches)&.then { coach_user(_1) }
+    return if u.nil?
     staff("switch off #{u.roles.first}") { Admin::AccountSwitches.off(User.find(u.id), reason: "Asked", by: @staff, now: now); @gone[u.id] = :off; @facts[:off][u.id] = now }
   end
   def do_switch_on
@@ -661,13 +663,13 @@ module Acts
   end
   def do_extend_credit = nil
   def do_bank_moves
-    c = pick(live_coaches)
+    c = pick(live_coaches) or return
     b = CoachBankAccount.where(coach_profile: c).order(:created_at).last
     b && (@bank.account_closed[b.recipient_id] = !@bank.account_closed[b.recipient_id])
   end
 
   def remove_a_coach
-    c = live_coaches.last
+    c = live_coaches.last or return
     staff("remove a coach") { Admin::CoachRemovals.remove(c, reason: "Asked", by: @staff, now: now); @gone[c.user_id] = :removed }
   end
 
@@ -716,7 +718,7 @@ module Acts
       s = payer_of(l)
       at_once(-> { call(:post, u, "coach/bookings/#{l.id}/accept", {}, note: "TWICE") }, -> { call(:post, s, "student/lessons/#{l.id}/take_back", {}, note: "WITH") })
     when 6
-      c = pick(live_coaches)
+      c = pick(live_coaches) or return
       at_once(*[ -> { call(:post, coach_user(c), "coach/withdrawals", {}, note: "TWICE") } ] * 2)
     when 7
       s = pick(live_students)
