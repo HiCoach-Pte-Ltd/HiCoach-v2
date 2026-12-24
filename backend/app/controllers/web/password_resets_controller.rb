@@ -3,6 +3,7 @@ module Web
   # for the email, hicoach.app/auth/reset for the emailed code and a new password, which signs the
   # person in. The email waits in the session cookie between the two pages.
   class PasswordResetsController < BaseController
+    skip_before_action :ask_parent_first
     include EmailCodeLimits
 
     limit_email_codes "password_reset"
