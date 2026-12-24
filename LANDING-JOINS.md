@@ -200,3 +200,9 @@ Git joins these without a word, and the result is wrong.
 | #1159 with money that goes back by itself | the email says "You can join again" again; the class waits until `ClassHold.last_try` when the bank is out of reach |
 | #1429 and #1318 with cards asked for however late (#1198) | main's lines about the 2 weeks (`on?(now)`) go; `add_by` says `longer` or `card_ended` |
 | #1575 and #1585 with emails about answers (#1139) | `Cancelled::KINDS` takes `Moved::KINDS` and `Answered::KINDS` |
+| #979 (landed) with #1118 and #1158 | page.rb keeps `weather_line`/`weather_button`; `missed_late_line` is main's; the app says "everyone in it is told" |
+| #1320 (landed) with #1555 and #1135 | **git doubles 7 methods of chargeback.rb, and a block of `not_sent` in disagreements/page.rb, without a clash**: keep #1555's files whole. The spec keeps #1555's paragraph (M178) |
+| #1135 at b818fdf1e with `hicoach_paid_cents` | as session 7 read it: `covered_cents` counts what was earned first, then the distance charge; `bank_has` the same; `list_again` makes a distance charge's refund smaller; `earned_refunds` goes by the id alone. Its tests pass `hicoach_paid_cents:` |
+| `lesson_price_lowered` (main and the drafts) | **git puts it twice in `Notification::KINDS` without a clash**: once, at main's place |
+| #1754's `place_at_the_bank` with the money going back by itself | main's helper and first test; the second test keeps the drafts' title (the money goes back once Sarah leaves) |
+| #1757 | `cents`, `whose` and `free?` stand once |

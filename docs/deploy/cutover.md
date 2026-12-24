@@ -681,7 +681,7 @@ opened the new app. No coach is paid until they add a bank account.
 - **Some have about a day to add a card.** A lesson in the first 48 hours goes ahead without one. A lesson early on the third day
   needs one 24 hours before it. With the jobs on at 1:30 am, its student is told at 8:00 am, so there is less than a day left. An
   "Add your card" goes out at night only when 8:00 am is too late for it. The check's note says how many lessons need a card within a
-  day of the lessons with less than that. Ring or message those students and coaches yourself before the first one does. Ring or message those students and their coaches yourself before the go.
+  day of the import, and by when the first one does. Ring or message those students and their coaches yourself before the go.
 
 ## The first 24 hours: what staff see
 
