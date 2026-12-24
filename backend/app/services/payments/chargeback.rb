@@ -16,6 +16,8 @@ module Payments
   # - What HiCoach refunded in Airwallex's web app for an enquiry it accepted comes off in the same way, once staff record
   #   it (record_refund). It stays off: the student has it, whatever the bank does next. When the bank then takes the same
   #   money too, under that dispute or another, it comes off once (in_all, M178).
+  # - Credit the student was given back for the lesson, and hasn't used, is taken while the bank has the money
+  #   (CreditGivenBack; Joshua, M128).
   #
   # A dispute of money that paid for nothing (CardPayment#paid_for_nothing?), such as S$80 taken for a place in a class where
   # it was only to be held, is recorded too, for staff to answer in time. Nobody earned that money, so no wallet moves.
@@ -233,7 +235,8 @@ module Payments
 
       # One HiCoach pays itself never came off the coach.
       settled = by_hand + (hicoach_paid?(paid) ? [] : waiting)
-      [ wallet_note(dispute), twice, *shared_note(dispute, failed, settled.sum(&:amount_cents)), (late_note(dispute, late) if late), hand ].compact.join("; ")
+      hour = "#{Copy.duration(dispute.credit_minutes)} of credit given back for the lesson taken from the student" if dispute.credit_minutes.positive?
+      [ wallet_note(dispute), hour, twice, *shared_note(dispute, failed, settled.sum(&:amount_cents)), (late_note(dispute, late) if late), hand ].compact.join("; ")
     end
 
     # Refunds staff had settled by hand. When HiCoach paid one, the student can have it twice with the bank's money. When
@@ -426,7 +429,11 @@ module Payments
         paid = payment || purchase || month
         had = bank_has(paid)
         dispute = record(Payments.gateway.dispute(@airwallex_id), paid)
-        settle_all(dispute, payment, coach) if payment
+        if payment
+          settle_all(dispute, payment, coach)
+          CreditGivenBack.settle(payment, now: @now)
+          dispute.reload
+        end
         list_again(had, bank_has(paid))
         next dispute if month || dispute.nothing_bought?
 
@@ -494,8 +501,9 @@ module Payments
                         stood_in_cents: dispute.stood_in_cents + stands_in(dispute.card_payment, cents, by_hand),
                         refund_recorded_by: by, refund_recorded_at: @now, no_refund_by: nil, no_refund_at: nil)
         settle_all(dispute, dispute.card_payment, dispute.coach_profile)
+        CreditGivenBack.settle(dispute.card_payment, now: @now)
       end
-      dispute
+      dispute.reload
     end
 
     # Staff looked at Airwallex and no refund, or no other one, is made for the enquiry: a removed coach's last payout needn't
