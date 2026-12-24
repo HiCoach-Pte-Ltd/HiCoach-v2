@@ -757,6 +757,43 @@ void main() {
       expect(_card(_chloe), findsOneWidget);
     });
 
+    testPhone('a child whose parent they no longer are has the reason and '
+        'nothing to change', (t) async {
+      await _onChildren(
+        t,
+        _app(
+          reply: (o) => o.method == 'GET' && o.path == _childrenPath
+              ? jsonReply(
+                  200,
+                  _screenWith([
+                    _kid(_chloe, {
+                      'editable': false,
+                      'add_parent': null,
+                      'full_line': "You're no longer Chloe's parent.",
+                    }),
+                  ]),
+                )
+              : null,
+        ),
+      );
+      final card = _card(_chloe);
+      expect(
+        find.descendant(
+          of: card,
+          matching: find.text("You're no longer Chloe's parent."),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: card, matching: find.byType(TextField)),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: card, matching: find.text('Save')),
+        findsNothing,
+      );
+    });
+
     testPhone('removes Tom as a parent after asking', (t) async {
       final app = await _onChildren(
         t,
@@ -779,7 +816,7 @@ void main() {
       expect(find.text('Keep Tom Lee'), findsOneWidget);
       expect(
         find.textContaining(
-          "Tom Lee can no longer book for Chloe or see the lessons others book for Chloe.",
+          "Tom Lee can no longer book for Chloe or see the lessons and classes others book for Chloe.",
         ),
         findsOneWidget,
       );
@@ -973,6 +1010,51 @@ void main() {
         expect(find.text(said), findsOneWidget);
         expect(_card(_ethan), findsNothing);
         expect(_card(_chloe), findsOneWidget);
+      });
+
+      testPhone('a child removed again after a lost answer: says that the '
+          'child is removed', (t) async {
+        var sent = 0;
+        var offline = false;
+        await _onChildren(
+          t,
+          _app(
+            reply: (o) {
+              if (o.method == 'DELETE') {
+                offline = ++sent == 1;
+                return offline
+                    ? noAnswer(o)
+                    : _refused(
+                        404,
+                        'not_found',
+                        "That child isn't on your list.",
+                      );
+              }
+              if (o.path != _childrenPath) return null;
+              return offline
+                  ? noAnswer(o)
+                  : jsonReply(
+                      200,
+                      _screenWith(sent > 0 ? [_kids.first] : _kids),
+                    );
+            },
+          ),
+        );
+        for (var press = 1; press <= 2; press++) {
+          expect(find.text('Ethan is removed.'), findsNothing);
+          await _tap(t, _inCard(_ethan, find.text('Remove Ethan')));
+          offline = false;
+          await _tap(
+            t,
+            find.descendant(
+              of: find.byType(BottomSheet),
+              matching: find.text('Remove Ethan'),
+            ),
+          );
+        }
+        expect(find.text('Ethan is removed.'), findsOneWidget);
+        expect(_card(_ethan), findsNothing);
+        expect(sent, 2);
       });
 
       testPhone('a parent already removed, who then goes from the card', (

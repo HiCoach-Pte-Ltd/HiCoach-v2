@@ -161,6 +161,27 @@ class QueryGrowthTest < ActiveSupport::TestCase
     assert_equal({ "Your place is booked" => 4, "Child 1 is on the waiting list" => 4, "1 of 2 places left" => 4 }, page[:classes].map { _1[:places_line] }.tally)
   end
 
+  test "what a coach is asked to answer and a parent's next reminder, in the admin panel" do
+    parent, = student(0)
+    screen = lambda do
+      [ Admin::PhoneNotices.waiting(coach.user, now: now), Admin::PhoneNotices.next_lesson_reminder(parent, now: now) ]
+    end
+    assert_no_growth(screen) do |n|
+      child = Learner.create!(name: "Child 0#{n}", birth_year: 2016)
+      GuardianLink.create!(parent: parent, learner: child)
+      lesson(parent, child, now + 2.days + n.hours)
+      group_class = GroupClass.create!(coach_profile: coach, sport: sports(:tennis), location_name: "Kallang Tennis Centre", capacity: 6,
+                                       rates: { "1" => 9000 }, starts_at: now + 3.days + n.hours, ends_at: now + 3.days + n.hours + 30.minutes)
+      GroupClassPlace.create!(group_class: group_class, learner: child, payer: parent)
+      lesson(parent, child, now + 4.days + n.hours, status: "waiting_for_coach")
+      StudentWeatherReport.create!(lesson: lesson(parent, child, now + n.hours), reported_by: parent, reported_at: now)
+    end
+    waiting, reminder = screen.call
+    assert_equal (1..4).map { "Booking request for Child 0#{_1}'s lesson on #{Copy.day_time(now + 4.days + _1.hours)}" },
+                 waiting.map(&:label).grep(/Booking/)
+    assert_equal "Child 01's lesson", reminder.label[/\A.*?lesson/]
+  end
+
   test "a student's page in the admin panel, with money given back" do
     parent, learner = student(1)
     lines = -> { Admin::Students::Page.new(parent, now: now).then { |page| page.past.map { page.paid_line(_1) } } }
@@ -169,6 +190,25 @@ class QueryGrowthTest < ActiveSupport::TestCase
       CardRefund.create!(card_payment: payment, amount_cents: n * 1000, status: "sent")
     end
     assert_equal (1..4).map { "S$80 charged, S$#{_1 * 10} being sent back" }, lines.call
+  end
+
+  test "the income statement, with lessons and classes paid by card, some with money nobody earned" do
+    paid = lambda do |payment, n, **about|
+      LeftOverPayment.create!(card_payment: payment, amount_cents: 1000, why: "longer") if n.even?
+      CoachEarning.create!(coach_profile: coach, amount_cents: 5000, source: about.key?(:lesson) ? "lesson_charge" : "class_charge", earned_at: now - n.days, **about)
+    end
+    statement = -> { Coach::IncomeStatement.new(coach, now: now).call }
+    assert_no_growth(statement) do |n|
+      parent, learner = student(n)
+      taught = lesson(parent, learner, now - n.days, status: "completed")
+      paid.call(held(taught, status: "charged", charged_cents: 8000, settled_at: now), n, lesson: taught)
+      group_class = GroupClass.create!(coach_profile: coach, sport: sports(:tennis), location_name: "Kallang Tennis Centre", capacity: 6,
+                                       rates: { "1" => 9000 }, starts_at: now - n.days - 3.hours, ends_at: now - n.days - 2.hours)
+      place = GroupClassPlace.create!(group_class: group_class, learner: learner, payer: parent)
+      paid.call(CardPayment.create!(group_class_place: place, payer: parent, payment_card: PaymentCard.find_by(user: parent), status: "charged",
+                                    amount_cents: 9000, charged_cents: 9000, held_at: now, settled_at: now), n, group_class_place: place)
+    end
+    assert_equal "S$640", statement.call[:paid]   # four times S$80 and S$90, less S$10 of two of each
   end
 
   # What the minute's and the 5 minutes' jobs ask stays quick however many notices were sent and rows were moved: the

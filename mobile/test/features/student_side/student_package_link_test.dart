@@ -25,12 +25,12 @@ const _buyPath = '$_path/buy';
 const _homePath = '/api/v1/student/home';
 const _packagesPath = '/api/v1/student/packages';
 const _notice =
-    'Daniel has been told. You now have 10 h of tennis credit, expires 11 Dec '
-    '2027.';
+    'Daniel has been told. You now have 10 h of tennis credit. It expires on '
+    '11 Dec 2027.';
 const _cardUrl = 'https://hicoach.app/account/card?return_to=/p/K7QM4-XP2RD';
 const _hint =
-    "When your last hour is booked, we buy this package again at Daniel's "
-    'price then. If Daniel has raised it, we ask you first. We tell you when '
+    "When your last hour is booked, we buy this package again, if Daniel's "
+    'price is the same or lower. If it has gone up, we ask you first. We tell you when '
     'you have 1 hour left. You can turn this off '
     'in Your packages.';
 
@@ -549,8 +549,8 @@ void main() {
     const off = r'This package is S$915 (S$40 off with SUMMER).';
     const taken = r'S$915 is taken from your card now.';
     const renewal =
-        "When your last hour is booked, we buy this package again at Daniel's "
-        'price then. If Daniel has raised it, we ask you first. SUMMER comes off this purchase only, so a renewal costs '
+        "When your last hour is booked, we buy this package again, if Daniel's "
+        'price is the same or lower. If it has gone up, we ask you first. SUMMER comes off this purchase only, so a renewal costs '
         r'the full price, S$955 today. We tell you when you have 1 hour left. '
         'You can turn this off in Your packages.';
     const lessonsOnly = 'SUMMER10 is for lessons, not packages.';
@@ -802,7 +802,9 @@ void main() {
           label: 'Promo code, Add',
           isButton: true,
           hasExpandedState: true,
+          isFocusable: true,
           hasTapAction: true,
+          hasFocusAction: true,
         ),
       );
       expect(t.getSize(rowKey).height, greaterThanOrEqualTo(48));
@@ -815,7 +817,9 @@ void main() {
           isButton: true,
           hasExpandedState: true,
           isExpanded: true,
+          isFocusable: true,
           hasTapAction: true,
+          hasFocusAction: true,
         ),
       );
       // The box is named, and why the code can't be used is read with it.
