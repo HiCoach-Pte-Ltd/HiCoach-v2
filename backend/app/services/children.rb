@@ -180,7 +180,12 @@ module Children
       refuse("child_in_use", Copy.child_in_use(child.name)) unless removable?(user, child)
 
       waits = GroupClassWait.where(learner_id: child.id)
-      if other_parents_not_closed?(user, child)
+      # The child stays if any other parent is left who could come back for it: an active co-parent
+      # plainly keeps it, and one who is only switched off keeps it too, since they may be switched on
+      # again (other_parents_not_closed?). Only when the one other parent has closed for good, or there
+      # is none, does an unused child go. other_parents? is asked first, as the plain active-co-parent
+      # case and the point a removal racing with another is stopped at (LockOrderTest).
+      if other_parents?(user, child) || other_parents_not_closed?(user, child)
         waits.where(payer_id: user.id).delete_all
         child.guardian_links.where(parent_id: user.id).destroy_all
       else
