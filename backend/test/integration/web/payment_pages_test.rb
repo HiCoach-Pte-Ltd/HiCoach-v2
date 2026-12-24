@@ -398,6 +398,20 @@ class WebPaymentPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "Airwallex still out of reach 12 hours before: the lesson says nothing is wrong with the card, with nothing to fix" do
+    lesson = sarahs_lesson
+    payment = CardPayment.create!(lesson: lesson, payer: sarah, payment_card: give_card(sarah), amount_cents: 8000, status: "starting")
+    with_payments do
+      at("2026-12-14 22:00") do
+        Payments::AskCoach.new(lesson, payment).call
+        sign_in_sarah
+        get "/home/lessons/#{lesson.id}"
+        assert_includes CGI.unescapeHTML(response.body), "Nothing is wrong with your card, and HiCoach keeps trying. Until it's held, Daniel can call the lesson off."
+        assert_not_includes response.body, "Fix the payment"
+      end
+    end
+  end
+
   test "a hold lost close to the lesson: Sarah pays with the form, and the lesson has its hold again" do
     card = give_card(sarah)
     lesson = sarahs_lesson
