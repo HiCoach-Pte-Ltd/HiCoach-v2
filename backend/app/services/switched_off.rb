@@ -434,6 +434,8 @@ module SwitchedOff
 
     lessons = Lesson.where(payer: user, status: "confirmed", ends_at: ..now).to_a +
               Payments::Charge.still_to_charge(payer: user, now: now)
+    # Money taken early pays for its lesson with the account off too, within minutes (Payments::Charge#keep).
+    lessons.reject! { Payments::TakenEarly.waiting(_1) }
     places = class_places_to_charge(now).where(payer: user).includes(:group_class, :no_show_report)
                             .reject { _1.card_payments.exists?(status: "charged") || _1.unpaid_charge }
     rows = lessons.map do |lesson|

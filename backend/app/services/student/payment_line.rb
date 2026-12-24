@@ -26,6 +26,7 @@ module Student
       # Credit came back at once, and the charge comes a few minutes later: rain, say.
       parts << "not charged yet" if parts.empty? && refunded && charge_to_come?
       parts << refunded if refunded
+      parts << Payments::TakenEarly.earlier_line(@subject) if lesson? && Payments::TakenEarly.earlier_credit(@subject).any?
       parts << left_over if left_over
       parts.any? ? parts.join(", ").upcase_first : nothing_recorded
     end
@@ -233,7 +234,7 @@ module Student
     def minutes_back
       return unless lesson?
 
-      @minutes_back ||= @subject.credit_batches.sum(&:minutes) + minutes_returned
+      @minutes_back ||= (@subject.credit_batches - Payments::TakenEarly.earlier_credit(@subject)).sum(&:minutes) + minutes_returned
       @minutes_back.nonzero?
     end
 
@@ -246,8 +247,16 @@ module Student
     # The balance goes with the last thing that happened to the lesson's credit.
     def refunded = (Credits::Said.refunded(minutes_back, left: @subject.credit_left_minutes, whose: whose) if minutes_back)
 
+    # Unless money was taken for it, or may have been (CardPayment.still_checking?), or the old app cancelled it.
+    def nothing_charged
+      if lesson? && @subject.cancellation&.in_old_app? then nil
+      elsif CardPayment.still_checking?(@subject) then CardPayment::STILL_CHECKING.delete_suffix(".")
+      elsif !CardPayment.taken_and_settled?(@subject) then "Nothing charged"
+      end
+    end
+
     def nothing_recorded
-      if !to_pay? then ("Nothing charged" unless lesson? && @subject.cancellation&.in_old_app?)
+      if !to_pay? then nothing_charged
       elsif free? then "Free"
       elsif still_to_charge? then "Not charged yet"
       elsif Payments.on? then "Not charged through HiCoach"

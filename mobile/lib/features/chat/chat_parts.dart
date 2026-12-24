@@ -868,11 +868,8 @@ class ChatBlockSheet extends StatelessWidget {
           'you unblock. Lessons already booked stay as they are.',
           style: HiCoachText.bodyText.copyWith(color: c.grey),
         ),
-        FilledButton(
-          style: FilledButton.styleFrom(
-            backgroundColor: c.danger,
-            foregroundColor: c.paper,
-          ),
+        OutlinedButton(
+          style: dangerButtonStyle(c),
           onPressed: () => Navigator.of(context).pop(true),
           child: Text('Block $name'),
         ),

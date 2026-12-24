@@ -8,4 +8,4 @@
   <% payment = dispute.card_payment %>
   <%= link_to sg_time(payment.occasion.starts_at), payment.lesson ? admin_lesson_path(payment.lesson) : admin_group_class_path(payment.occasion) %><%= " (class)" if payment.noun == "class" %>
 <% end %>
-<% if dispute.evidence? %><br><%= link_to "Evidence", evidence_admin_dispute_path(dispute) %><% end %>
+<% if dispute.evidence? %><br><%= link_to "Evidence", evidence_admin_dispute_path(dispute), class: "admin-press" %><% end %>

@@ -234,6 +234,18 @@ class AdminUnpaidLessonsTest < ActionDispatch::IntegrationTest
     assert_not_includes question.call, "still owed"
   end
 
+  test "a colleague who marks the same money later reads who settled it and when, not that they did" do
+    left = left_over
+    travel_to t("2026-12-12 08:45")
+    sam = sign_in_approver
+    post settle_admin_left_over_payment_path(left)
+    travel_to t("2026-12-12 09:30")
+    sign_in_approver("kim@hicoach.app", name: "Kim Staff")
+    post settle_admin_left_over_payment_path(left)
+    assert_equal "#{lisa.name}'s S$10: already settled by #{sam.name} on Sat 12 Dec 2026, 8:45 am.", flash[:notice]
+    assert_equal [ sam, t("2026-12-12 08:45") ], [ left.reload.settled_by, left.settled_at ]
+  end
+
   test "staff who don't approve payouts see it, and can't mark it" do
     left = left_over
     sign_in_staff

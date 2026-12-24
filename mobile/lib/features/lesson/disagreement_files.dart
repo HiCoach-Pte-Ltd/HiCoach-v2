@@ -137,7 +137,7 @@ class _AddFilesFieldState extends ConsumerState<AddFilesField> {
     } on UploadFailed catch (e) {
       error = e.message;
     } on FormatException {
-      error = 'The server sent something the app does not understand.';
+      error = unreadableAnswer;
     } finally {
       _set(() {
         _uploading = null;
@@ -252,7 +252,7 @@ class _SentFileLinkState extends ConsumerState<SentFileLink> {
     } on ApiError catch (e) {
       error = e.message;
     } on FormatException {
-      error = 'The server sent something the app does not understand.';
+      error = unreadableAnswer;
     }
     if (error != null) {
       messenger

@@ -3,7 +3,7 @@ module Admin
   # month already paid can cover the class, a place given up late is paid for all the same, and there is no credit.
   class ClassPlaceMoney < LessonMoney
     # What the lines read, to load with a class's places.
-    RECORDS = [ :unpaid_charge, :disagreement, :coach_earnings, { card_payments: [ :card_refunds, :card_disputes ], month_share: :class_month } ].freeze
+    RECORDS = [ :unpaid_charge, :disagreement, :coach_earnings, { card_payments: [ :card_refunds, :card_disputes, :left_over_payment ], month_share: :class_month } ].freeze
 
     def initialize(place)
       super
@@ -11,7 +11,7 @@ module Admin
     end
 
     def lines
-      [ *month, *owed, *waiting, *held, *charged, *late, *refunds, *disputes, *earnings ]
+      [ *month, *owed, *waiting, *held, *charged, *late, *refunds, *left_over, *disputes, *earnings ]
     end
 
     private

@@ -103,8 +103,13 @@ module Admin
       charged = subject.card_payments.select { _1.status == "charged" }.sum(&:charged_cents)
       return "#{Copy.money(charged)} charged to #{subject.payer.name}'s card" if charged.positive?
       if subject.is_a?(Lesson)
-        return Copy.old_app_paid(subject)&.downcase_first ||
-               (subject.cancellation&.in_old_app? ? "look in the old app for its payment" : "nothing charged to a card")
+        paid = Copy.old_app_paid(subject) and return paid.downcase_first
+        return "look in the old app for its payment" if subject.cancellation&.in_old_app?
+
+        early = Payments::TakenEarly.payment(subject)
+        return Payments::TakenEarly.came_back_line(early, whose: "#{subject.payer.name}'s").downcase_first.chomp(".") if early&.status == "credited"
+
+        return "nothing charged to a card"
       end
 
       subject.monthly && subject.month_share ? "#{Copy.money(subject.month_share.cents)} of a month paid ahead" : "nothing charged to a card"

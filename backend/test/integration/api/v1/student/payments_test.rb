@@ -600,8 +600,7 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
       get place_path(place), headers: headers
       assert_equal taken, body["nothing_line"]
       lost = Notification.where(kind: "class_place_lost")
-      assert_equal 7000, lost.find_by!(user: lisa).data["taken_cents"]
-      assert_nil lost.find_by!(user: daniel.user).data["taken_cents"]
+      assert_equal [ true, true ], [ lisa, daniel.user ].map { lost.find_by!(user: _1).data["checking"] }
       assert_empty fake.captured
 
       LeftOverPayment.sole.update!(settled_at: Time.current)
@@ -612,7 +611,7 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
       Notification.where(kind: "class_place_lost").delete_all
       place.update!(status: "confirmed", cancelled_reason: nil, cancelled_at: nil)
       ClassPaymentsJob.perform_now
-      assert_equal [ true, nil ], lost.find_by!(user: lisa).data.values_at("taken_settled", "taken_cents")
+      assert_equal [ true, false ], lost.find_by!(user: lisa).data.values_at("taken_settled", "checking")
     end
   end
 

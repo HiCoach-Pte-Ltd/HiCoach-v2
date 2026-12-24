@@ -181,9 +181,7 @@ class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
       return AnswerResult.failed(e.message);
     } on FormatException {
       if (ref.mounted) ref.invalidateSelf();
-      return const AnswerResult.failed(
-        'The server sent something the app does not understand.',
-      );
+      return const AnswerResult.failed(unreadableAnswer);
     }
   }
 
@@ -220,9 +218,7 @@ class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
       return AnswerResult.failed(e.message);
     } on FormatException {
       if (ref.mounted) ref.invalidateSelf();
-      return const AnswerResult.failed(
-        'The server sent something the app does not understand.',
-      );
+      return const AnswerResult.failed(unreadableAnswer);
     }
   }
 

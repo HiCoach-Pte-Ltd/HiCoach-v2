@@ -746,7 +746,7 @@ class _AnswerRescheduleState extends ConsumerState<_AnswerReschedule> {
       if (e.status == 401) return;
       message = e.message;
     } on FormatException {
-      message = 'The server sent something the app does not understand.';
+      message = unreadableAnswer;
     }
     // Answered or refused, the lesson as it now stands comes from the API.
     container
@@ -1029,7 +1029,10 @@ class _Facts extends StatelessWidget {
                         null
                 ? TextButton(
                     onPressed: onChangeWaiver,
-                    child: const Text('Change'),
+                    child: const Text(
+                      'Change',
+                      semanticsLabel: 'Change credit given back',
+                    ),
                   )
                 : null,
           ),

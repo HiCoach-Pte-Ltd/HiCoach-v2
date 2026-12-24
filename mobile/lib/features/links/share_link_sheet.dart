@@ -190,7 +190,7 @@ class _LinkAddressBoxState extends ConsumerState<LinkAddressBox> {
                   await ref.read(sharingProvider).copy(widget.url);
                   if (mounted) setState(() => _copied = true);
                 },
-                child: const Text('Copy'),
+                child: const Text('Copy', semanticsLabel: 'Copy link'),
               ),
             ],
           ),

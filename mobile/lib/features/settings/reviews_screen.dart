@@ -126,7 +126,12 @@ class _ReviewsScreenState extends ConsumerState<ReviewsScreen> {
                 key: ValueKey('review-report-${review.review.id}'),
                 onPressed: () => _report(page, review),
                 icon: const Icon(Symbols.flag_rounded, size: 18),
-                label: Text(page.reportLabel),
+                label: Text(
+                  page.reportLabel,
+                  semanticsLabel:
+                      '${page.reportLabel} the review by '
+                      '${review.review.author}',
+                ),
               ),
             ),
           },

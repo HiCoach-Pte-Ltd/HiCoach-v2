@@ -54,7 +54,8 @@ class HcDayStrip extends StatelessWidget {
   final int? selectedIndex;
   final ValueChanged<int> onSelected;
 
-  /// The week, for screen readers ("Sun 13 to Sat 19 Dec").
+  /// The week, for screen readers ("Sun 13 to Sat 19 Dec"), where the page
+  /// doesn't say it above the days.
   final String? label;
 
   @override
