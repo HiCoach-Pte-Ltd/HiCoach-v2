@@ -29,7 +29,7 @@
           <td><%= person_link dispute.coach_profile.user %></td>
           <td><%= render "disputed", dispute: dispute %></td>
           <td><%= dispute.reason.to_s.tr("_", " ").downcase.presence || "not given" %></td>
-          <td><%= render "standing", dispute: dispute %></td>
+          <td><%= render "standing", dispute: dispute %><%= render "to_record", dispute: dispute %></td>
           <td><%= dispute.airwallex_id %></td>
         </tr>
       <% end %>
@@ -50,7 +50,7 @@
           <td><%= person_link dispute.payer %></td>
           <td><%= person_link dispute.coach_profile.user %></td>
           <td><%= render "disputed", dispute: dispute %></td>
-          <td><%= render "standing", dispute: dispute %></td>
+          <td><%= render "standing", dispute: dispute %><%= render "to_record", dispute: dispute %></td>
           <td><%= dispute.airwallex_id %></td>
         </tr>
       <% end %>

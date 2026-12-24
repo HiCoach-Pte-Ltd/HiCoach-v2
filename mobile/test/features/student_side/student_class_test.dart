@@ -1986,8 +1986,7 @@ void main() {
       for (final words in [
         "Daniel didn't show up?",
         "Beginners' clinic with Daniel",
-        "This is about Chloe's place only. The other students report their "
-            'own.',
+        "If Daniel says the class went ahead, Chloe's place is charged in full.",
         'Back to the class',
       ]) {
         expect(find.text(words), findsOneWidget, reason: words);

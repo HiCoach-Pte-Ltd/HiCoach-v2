@@ -3,7 +3,9 @@
 <% if dispute.ended_at %>
   <p class="admin-muted">Ended by hand by <%= dispute.ended_by.name %>, <%= sg_time(dispute.ended_at) %>: <%= dispute.ended_note %><%= " The bank has gone on since." unless dispute.ended_by_hand? %></p>
 <% end %>
-<% if @approver && dispute.may_never_end? %>
+<% if dispute.may_never_end? && !@approver %>
+  <p class="admin-muted">Only staff named to approve payouts can end this enquiry.<%= ask_an_approver %></p>
+<% elsif dispute.may_never_end? %>
   <details>
     <summary>End this enquiry</summary>
     <%= form_with url: end_enquiry_admin_dispute_path(dispute), method: :post, class: "admin-stack-form",
