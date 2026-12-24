@@ -169,7 +169,7 @@ void main() {
       r'S$80',
     ]);
     expect(lesson.status, 'open');
-    expect(lesson.statusLine, 'Waiting for Lisa to confirm');
+    expect(lesson.statusLine, 'Waiting for Lisa to accept');
     expect(lesson.lessonId, _cardLesson);
     final page = cards.messages[2].card!;
     expect(page.lesson, isFalse);
@@ -789,7 +789,7 @@ void main() {
       'Wed 16 Dec, 8:00 am',
       'Condo court, East Coast',
       r'S$80',
-      'Waiting for Lisa to confirm',
+      'Waiting for Lisa to accept',
       'Book a lesson with Daniel',
       'hicoach.app/daniel-reyes',
     ]) {
@@ -877,6 +877,7 @@ void main() {
       await openLisa(t, app);
       await t.tap(find.byKey(const ValueKey('chat-add')));
       await t.pumpAndSettle();
+      expect(find.text('Lisa accepts it from the chat'), findsOneWidget);
       await t.tap(find.byKey(const ValueKey('add-lesson')));
       await t.pumpAndSettle();
 
@@ -919,7 +920,7 @@ void main() {
       // Back in the chat, with the card at the end.
       expect(find.text('Send a lesson in the chat'), findsNothing);
       expect(find.text("Chloe's serve"), findsOneWidget);
-      expect(find.text('Waiting for Lisa to confirm'), findsOneWidget);
+      expect(find.text('Waiting for Lisa to accept'), findsOneWidget);
       expect(find.text('Great, see you at 11.'), findsOneWidget);
     },
   );

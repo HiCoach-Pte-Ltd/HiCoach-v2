@@ -82,10 +82,10 @@ Map<String, dynamic> lessonWithLink() {
   final j = deepCopy(readExample('coach_lesson')) as Map<String, dynamic>;
   j['link'] = {
     ...linkJson,
-    'waiting_line': 'Waiting for Lisa Moh to confirm',
+    'waiting_line': 'Waiting for Lisa Moh to accept',
     'lines': [
-      'Others can still book this time until Lisa confirms.',
-      "The link closes if Lisa hasn't confirmed by the end of the lesson.",
+      'Others can still book this time until Lisa accepts.',
+      "The link closes if Lisa hasn't accepted by the end of the lesson.",
     ],
   };
   return j;
@@ -457,7 +457,7 @@ void main() {
       );
       await t.tap(find.text('Done'));
       await t.pumpAndSettle();
-      expect(find.text('Waiting for Lisa Moh to confirm'), findsOneWidget);
+      expect(find.text('Waiting for Lisa Moh to accept'), findsOneWidget);
     });
 
     testPhone('a link whose answer is lost is made once, and opens Share the '
@@ -543,7 +543,7 @@ void main() {
         ],
         'heading': 'Send a lesson or book it as confirmed',
         'price_note':
-            'If you send it, Lisa sees the price before confirming. If you '
+            'If you send it, Lisa sees the price before accepting. If you '
             "book it as confirmed, it is paid with 1 h of Lisa's tennis "
             'credit.',
       };
@@ -594,7 +594,7 @@ void main() {
         expect(find.text('Send a lesson link'), findsNothing);
         expect(find.text(offerJson['price_note']! as String), findsOneWidget);
         expect(
-          find.text('Lisa sees the price before confirming.'),
+          find.text('Lisa sees the price before accepting.'),
           findsNothing,
         );
 
@@ -653,7 +653,7 @@ void main() {
         // Not offered: the form speaks of the lesson link only.
         expect(find.text('Send a lesson link'), findsOneWidget);
         expect(
-          find.text('Lisa sees the price before confirming.'),
+          find.text('Lisa sees the price before accepting.'),
           findsOneWidget,
         );
 
@@ -665,7 +665,7 @@ void main() {
         t,
       ) async {
         const note =
-            "Lisa sees the price before confirming. It is paid with 1 h of "
+            "Lisa sees the price before accepting. It is paid with 1 h of "
             "Lisa's tennis credit.";
         await open(
           t,
@@ -681,7 +681,7 @@ void main() {
         await tapText(t, 'Lisa Moh');
         expect(find.text(note), findsOneWidget);
         expect(
-          find.text('Lisa sees the price before confirming.'),
+          find.text('Lisa sees the price before accepting.'),
           findsNothing,
         );
         expect(find.text('Book as confirmed'), findsNothing);
@@ -731,7 +731,7 @@ void main() {
           ],
           'heading': 'Send a lesson or book it as confirmed',
           'price_note':
-              'If you send it, Lisa sees the price before confirming. If you '
+              'If you send it, Lisa sees the price before accepting. If you '
               'book it as confirmed, the lessons are paid with Lisa\'s tennis '
               "credit, 5 h now, then by Lisa's saved card.",
         };
@@ -1329,7 +1329,7 @@ void main() {
         change: (j) => j['link'] = lessonWithLink()['link'],
         overrides: [sharingProvider.overrideWithValue(sharing)],
       );
-      expect(find.text('Waiting for Lisa Moh to confirm'), findsOneWidget);
+      expect(find.text('Waiting for Lisa Moh to accept'), findsOneWidget);
       expect(
         find.textContaining('Others can still book this time'),
         findsOneWidget,

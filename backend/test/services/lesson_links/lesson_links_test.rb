@@ -304,9 +304,9 @@ module LessonLinks
     test "the lesson details of a waiting link say who it waits for, and share it again" do
       link = create(student: { new: true })
       details = Coach::LessonDetails.new(coach, link.lesson, now: now).call
-      assert_equal "Waiting for the new student to confirm", details[:link][:waiting_line]
-      assert_equal [ "Other students can still book this time until the new student confirms.",
-                     "If the new student hasn't confirmed by the end of the lesson, 9:00 am on Wed 16 Dec, the link closes." ],
+      assert_equal "Waiting for the new student to accept", details[:link][:waiting_line]
+      assert_equal [ "Other students can still book this time until the new student accepts.",
+                     "If the new student hasn't accepted by the end of the lesson, 9:00 am on Wed 16 Dec, the link closes." ],
                    details[:link][:lines]
       assert_equal "hicoach.app/l/#{link.display_code}", details[:link][:shown]
       assert_equal({ scopes: [ "this_lesson" ] }, details[:edit])

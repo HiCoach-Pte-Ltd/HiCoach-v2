@@ -785,7 +785,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
             Text(
               widget.chatId == null
                   ? 'Next, choose where to send it, such as WhatsApp.'
-                  : 'It appears in the chat as a card they confirm from.',
+                  : 'It appears in the chat as a card they can accept.',
               textAlign: TextAlign.center,
               style: HiCoachText.caption.copyWith(color: c.grey),
             ),
@@ -1157,9 +1157,9 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
         if (check.pickStart) PickTripsStart(onClosed: _runCheck),
         Text(
           _chosen == null
-              ? 'The student sees the price before they confirm.'
+              ? 'The student sees the price before they accept.'
               : check.confirm?.priceNote ??
-                    '$_who sees the price before confirming.',
+                    '$_who sees the price before accepting.',
           style: HiCoachText.caption.copyWith(color: c.grey),
         ),
         if (check.refusal != null)
