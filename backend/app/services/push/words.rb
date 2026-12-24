@@ -416,7 +416,11 @@ module Push
              "place in #{@data.fetch('title')} on #{Copy.day_time(Time.zone.parse(@data.fetch('starts_at')))} is given up."
       money = money_of_lost(payer) if @data["out_of_reach"] || @data["checking"]
       line += " #{money}" if money
-      line += " #{third_time}, so #{name} is out of the weekly class." if @data["weekly_ended"]
+      if @data["for_everyone"]
+        line += " #{name} started it, so the #{@data['weekly_ended'] ? 'entire series' : 'class'} is cancelled for everyone."
+      elsif @data["weekly_ended"]
+        line += " #{third_time}, so #{name} is out of the weekly class."
+      end
       line += " #{name} keeps the other weeks." if @data["keeps_other_weeks"]
       [ "Class place given up", line, "/classes/#{@data.fetch('group_class_id')}" ]
     end

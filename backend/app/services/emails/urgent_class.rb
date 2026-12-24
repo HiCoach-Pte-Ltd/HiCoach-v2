@@ -72,6 +72,8 @@ module Emails
                   button: "Approve the payment", url: WebAddress.url("account/pay/class/#{@place.id}"))
     end
 
+    def started = whose == "your" ? "you started" : "#{Copy.first_name(@place.learner.name)} started"
+
     def place_lost
       # Money was taken, or may have been: then it isn't said that nothing was charged (GroupClasses::PlaceLost).
       taken = @data["taken_cents"]
@@ -86,11 +88,18 @@ module Emails
       else "We couldn't hold #{place}, so the place is given up."
       end
       lines = [ [ why, money ].compact.join(" ") ]
-      if @data["weekly_ended"]
-        lines << "It was the third time#{" a payment couldn't be held" if not_the_card}, so the later weeks are given up too."
+      third = "It was the third time#{" a payment couldn't be held" if not_the_card}"
+      if @data["for_everyone"]
+        lines << (@data["weekly_ended"] ? "#{third}, and #{started} it, so the entire series is cancelled for everyone." : "#{started.upcase_first} it, so the class is cancelled for everyone.")
+      elsif @data["weekly_ended"]
+        lines << "#{third}, so the later weeks are given up too."
       end
       lines << "#{whose == "your" ? "You keep" : "#{Copy.first_name(@place.learner.name)} keeps"} the other weeks." if @data["keeps_other_weeks"]
-      lines << (not_the_card ? "You can join again if there is still space." : "Check your card, then join again if there is still space.") unless taken
+      if @data["for_everyone"]
+        lines << "Check your card before you book again." unless not_the_card
+      elsif !taken
+        lines << (not_the_card ? "You can join again if there is still space." : "Check your card, then join again if there is still space.")
+      end
       button, path = not_the_card ? [ "See the class", "g/#{@class.shared_code}" ] : [ "Check your card", "account/card?return_to=/g/#{@class.shared_code}" ]
       Message.new(subject: "#{whose.upcase_first} place in the class on #{day} is given up", lines: lines, button: button, url: WebAddress.url(path))
     end
