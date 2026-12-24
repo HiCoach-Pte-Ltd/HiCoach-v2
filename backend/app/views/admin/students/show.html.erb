@@ -15,6 +15,7 @@
 
 <%= render "admin/shared/account_switch", user: user %>
 <%= render "admin/shared/name", user: user %>
+<%= render "admin/shared/email_change", user: user %>
 
 <% if user.parent_needed %>
   <section class="admin-card" id="parent">
