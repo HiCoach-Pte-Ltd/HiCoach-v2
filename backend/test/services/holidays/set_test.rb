@@ -169,7 +169,8 @@ module Holidays
       note = Notification.find_by!(user: users(:ravi_nair), kind: "coach_holiday")
       assert_equal CoachHoliday.find_by!(coach_profile: coach, starts_on: "2026-12-14"), note.coach_holiday
       assert_equal({ "starts_on" => "2026-12-14", "ends_on" => "2026-12-17", "resume_on" => "2026-12-21", "skipped_dates" => [ "2026-12-14" ],
-                     "learners" => [ { "name" => "Ravi Nair", "cancelled" => [ "2026-12-14" ], "resume_on" => "2026-12-21" } ] }, note.data)
+                     "learners" => [ { "name" => "Ravi Nair", "cancelled" => [ "2026-12-14" ], "resume_on" => "2026-12-21" } ],
+                     "coach_name" => "Daniel Reyes", "cancelled_lessons" => [ lessons(:ravi_nair_dec_14).id ] }, note.data)
       assert_equal "Daniel is away Mon 14 – Thu 17 Dec. Cancelled Mon 14 Dec. Nothing is charged. Lessons resume Mon 21 Dec.", note.body
       assert_equal 1, Notification.where(user: users(:sarah_chen), kind: "coach_holiday").count
       assert_equal 0, Notification.where(user: users(:lisa), kind: "coach_holiday").count
