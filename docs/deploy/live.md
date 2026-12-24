@@ -208,6 +208,10 @@ now, it would lead visitors to join before the emptying.
 
 Items 1 to 4 have to be done **before the apps are sent for review**.
 
+**First tell Claude "the live server is up, start the store build".** Item 3 needs that app on your phone, and it takes up to an hour. Claude changes two values in Codemagic
+before it starts: `API_BASE_URL` becomes `https://api.hicoach.app`, and `APPLE_REDIRECT_URI` becomes `https://api.hicoach.app/api/v1/sessions/apple/callback`.
+A build from before that talks to the test site for good.
+
 1. **The list of offensive words.** Apple asks an app with a chat for a filter (its rule 1.2), and HiCoach's checks nothing until your list is on the live server. Save the list you
    approved as `words.txt`, one on each line. In Cloud Shell: the three dots → **Upload**, then the paste below, which deletes the upload once it is kept. **The list never
    goes in the repository or in a chat.**
@@ -236,9 +240,6 @@ Items 1 to 4 have to be done **before the apps are sent for review**.
 5. Email: use "Forgot password?" with an address that has joined the live site, and see the code arrive.
 6. Apple Pay and Google Pay: `staging.md`, steps 13 and 14, in the **real** Airwallex account. After each one add its variable in GitHub, as in step 3, with the value
    `1`: `LIVE_APPLE_PAY` or `LIVE_GOOGLE_PAY`. Then run the workflow with the jobs `as they are`. PayNow: `joshua-steps.md`, W. Cards work without all three.
-
-Codemagic, for the build that goes to the stores (Claude changes these when you say so: `joshua-steps.md`, O): `API_BASE_URL` is `https://api.hicoach.app` and `APPLE_REDIRECT_URI` is
-`https://api.hicoach.app/api/v1/sessions/apple/callback`.
 
 **To undo it:** run the workflow with the jobs `off`. Forgotten, the jobs worker costs US$36 a month, and it charges real cards and sends notices to whoever is there.
 The two sign-ins cost nothing, and the night's emptying removes them.
@@ -325,6 +326,7 @@ What that means between the first release and the night:
 | The database has more than 185 of its 200 connections open for 5 minutes, its disk is over 80% full, or it is over 90% busy for 15 minutes | One alert for each | 10 to 20 minutes |
 | Money stops moving: a payout for 3 days, a refund for 7, or a lesson or class not settled a day after it ended | "HiCoach: something failed", once for each ("Money that has stopped moving") | The next morning, 9:13 am |
 | A lesson is still on with no money held after its deadline | "HiCoach: something failed", once for each lesson | Under 2 hours |
+| A lesson, class, package, refund or payout fails in every run | A number behind "Timed work" in the admin panel, with its name on that page. An unexpected error is in "HiCoach: something failed" too | 3 hours |
 | Less was taken than a lesson costs, because it was made longer while the bank was approving the payment | "HiCoach: something failed", once for each lesson ("was taken and ... was to be paid") | A minute, then hourly at most |
 | Airwallex's messages are refused, for example because its webhook's secret changed | "HiCoach: something failed" ("Airwallex's messages are refused") | An hour |
 | Somebody reports a chat, a coach or a review | An email to hello@hicoach.app, with a link (`docs/staff-handbook.md`, section 8) | 15 minutes |
@@ -339,9 +341,10 @@ Addresses of personal links are left out of Google's request list: step 1 sets t
 
 ## The night: the pastes for the live server
 
-These go with `cutover.md`. Do them only when Claude has read the last dress rehearsal.
+These go with `cutover.md`. Do them only when Claude has read the last dress rehearsal. **For a rehearsal** use the list in `cutover.md`, "The rehearsal, in clicks":
+it leaves out what stops the old app, turns the jobs on or releases v2.
 
-**Step 3, jobs off.** Run the workflow with the jobs `off`, and **type the version**: the 40 letters and numbers of the last dress rehearsal, from its run's summary. Have them on
+**Step 3, jobs off.** Run the workflow with the jobs `off`, and **type the version**: the 40 letters and numbers that `bash live.sh ready` prints. Have them on
 paper, and type the same ones in steps 9 and 10. The jobs go first, so they are off even when the run turns red later; its summary says so. `https://api.hicoach.app/up/jobs` must say "Jobs are not running." No lesson is charged and no
 notice goes out from here on, but a booking within 6 days still holds a card at once ("What works while the jobs are off"). So tell nobody about the new site before the go.
 
@@ -757,7 +760,7 @@ for the picture, what it says and its dates.
 1. **coach.hicoach.app.** The test site publishes there after every merge. Before the live app goes there, the test app needs an address of its
    own, or the next merge puts it back in front of real coaches. It is built and waits for you: `staging.md`, step 2, "An address of its own".
 2. **The release workflow.** It is a draft in `docs/deploy/live-workflow.yml`, outside `.github/workflows/`, so it can't run. Claude moves it after step 3.
-3. **One dress rehearsal of the whole night** on the empty live server, before the real one.
+3. **One dress rehearsal of the night's commands** on the empty live server, before the real one (`cutover.md`, "The rehearsal, in clicks").
 
 **Who can release.** The draft's first lines say how it is guarded. GitHub's own approval button ("Required reviewers") isn't used: it stops working on a private repository on
 our plan. The guard stops a slip and another person's press. It doesn't stop somebody who can change `main`, because the check is in a file on `main`. So `main` needs a rule that

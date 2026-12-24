@@ -69,7 +69,7 @@ group :test do
   gem "selenium-webdriver"
 end
 
-gem "googleauth", "~> 1.17"
+gem "googleauth", "~> 1.18"
 
 # Crash reports. Loaded only when SENTRY_DSN is set (config/initializers/crash_reports.rb).
 gem "sentry-ruby", "~> 7.3", require: false

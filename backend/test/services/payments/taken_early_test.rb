@@ -57,6 +57,7 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
   def earnings = daniel.coach_earnings.where(lesson: lesson).pluck(:source, :amount_cents)
   def expected(cents) = lesson.fee.coach_receives_cents(cents)
   def batches = CreditBatch.where(payer: sarah).pluck(:source, :minutes, :coach_profile_id, :sport_id, :expires_on)
+  def coach_reads(of: lesson) = Coach::LessonDetails.new(daniel, Lesson.find(of.id), now: Time.current).call[:payment].to_s
   def page(of: lesson) = Student::LessonPage.new(Lesson.find(of.id), sarah, now: Time.current)
 
   # The card was asked for nothing after the money was taken: no hold, no capture, nothing let go and nothing sent back.
@@ -151,6 +152,8 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal [ [ "taken_early", 60 ] ], batches.map { _1.first(2) }
     assert_left_over 1000, LeftOverPayment::DISTANCE
     assert_match(/The S\$90 already taken from your card came back as 1 h of credit for booked or new lessons with Daniel, and HiCoach is asked to settle the S\$10 distance charge in it\.\z/, page.intro)
+    assert_includes coach_reads, "S$90 charged to Sarah's card"
+    assert_includes coach_reads, "It was taken before the lesson. All but S$10 came back to Sarah as credit with you. HiCoach settles the S$10 with Sarah."
     # The coach's share is the lesson's, not the trip's.
     assert_equal expected(8000), PackagePurchase.sole.coach_cents
   end
@@ -177,6 +180,8 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal 0, PackagePurchase.count
     assert_left_over 1000, LeftOverPayment::DISTANCE
     assert_match(/The S\$10 already taken from your card doesn't come back as credit\. HiCoach is asked to settle the S\$10 distance charge in it\./, page.intro)
+    LeftOverPayment.sole.update!(settled_at: Time.current)
+    assert_match(/The S\$10 already taken from your card doesn't come back as credit\. 1 credit refunded, 1 left\.\z/, page.intro)
   end
 
   test "the coach's holiday gives the credit too, and its one notice says so in place of nothing charged" do
@@ -1245,6 +1250,39 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     taken
     charge_after_all(says: "S$70")
     assert_equal [ [ [ "charged", 7000 ] ], [ 7000, expected(7000) ] ], [ lesson.card_payments.pluck(:status, :charged_cents), paid_and_earned ]
+  end
+
+  # 30 min of her credit, and the card for the other half. Both come back when Daniel doesn't show up.
+  def half_by_credit(**attributes)
+    CreditBatch.create!(payer: sarah, coach_profile: daniel, sport: sports(:tennis), source: "waiver", minutes: 30, added_at: Time.current, expires_on: "2027-06-30")
+    lesson(**attributes)
+    taken
+  end
+
+  test "money taken early beside credit that is in another lesson since, charged after all: the money pays its half, and the card the other" do
+    half_by_credit
+    charge_after_all(says: "S$80") do
+      create_confirmed(learner: :sarah_koh, starts_at: lesson.starts_at + 3.days, ends_at: lesson.starts_at + 3.days + 30.minutes)
+      assert_equal [ 0, 30 ], CreditBatch.where(payer: sarah).order(:added_at).map(&:left_minutes)
+    end
+    assert_equal [ [ [ "taken_early", 30, "used" ] ], [ 4000 ], [ 8000, 2 * expected(4000) ] ],
+                 [ lesson.credit_uses.map { [ _1.credit_batch.source, _1.minutes, _1.status ] }, @bank.captured.map(&:last), paid_and_earned ]
+  end
+
+  test "the same with a code and new credit since: the money pays its half again, and the button counts the code" do
+    half_by_credit(promo_code: PromoCode.create!(code: "SUMMER10", coach_profile: daniel, amount_off_cents: 1000))
+    charge_after_all(says: "S$70") do
+      CreditBatch.create!(payer: sarah, coach_profile: daniel, sport: sports(:tennis), source: "waiver", minutes: 60, added_at: Time.current, expires_on: "2027-06-30")
+    end
+    assert_equal [ 30, [ [ "charged", 3000 ] ], [ 3000, expected(3000) ], [] ],
+                 [ lesson.reserved_credit_minutes, lesson.card_payments.pluck(:status, :charged_cents), paid_and_earned, @bank.captured ]
+  end
+
+  test "both parts of a lesson made longer were taken early, charged after all: they pay for it again, and the card nothing more" do
+    taken_after(minutes: 120)
+    taken
+    charge_after_all(says: "S$160")
+    assert_equal [ [ 16_000, 2 * expected(8000) ], [], 0 ], [ paid_and_earned, @bank.captured, CreditBatch.where(payer: sarah).sum(&:left_minutes) ]
   end
 
   # Half of S$80 an hour with the code. Her 30 min of credit end on the day of the lesson, a day before HiCoach decides.
