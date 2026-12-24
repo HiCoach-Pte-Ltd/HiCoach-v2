@@ -53,13 +53,14 @@
      puts "=== seed #{SEED}: #{@days} days, #{Lesson.count} lessons (#{Lesson.where(status: "completed").count} taught), #{GroupClass.count} classes, #{PackagePurchase.where(status: 'paid').count} packages, #{@bank.captured.size} payments of #{@bank.captured.sum(&:last)}, #{@bank.refunds.size} refunds, #{@bank.payouts.size} transfers, #{@disputes.size} disputes, #{UnpaidCharge.count} unpaid, faults #{@bank.faults.values.sum}"
      if defined?(DbFault)
        puts "DB #{DbFault::COUNT.map { |k, n| "#{k.join(' ')} #{n}" }.sort.join(', ')}"
-@@ -117,6 +124,9 @@
+@@ -117,6 +124,10 @@
  require_relative "year2" if ENV["YEAR2"]
  require_relative "move" if ENV["MOVE"]
  require_relative "real_size" if ENV["REAL"]
 +Sim.prepend(Words)
 +Sim.prepend(More)
 +require_relative "rules"
++require_relative "mutate" if ENV["MUTATE"]
  
  module AdminSignIn
    def self.call(s, staff)
@@ -152,12 +153,26 @@
  end
 --- a/close.rb
 +++ b/close.rb
-@@ -33,7 +33,7 @@
+@@ -33,8 +33,10 @@
      (theirs.keys | ours.keys).each do |id|
        a, b = theirs[id]&.fetch(:amount_cents).to_i, ours[id]&.amount_cents.to_i
        sums["given back"][0] += a; sums["given back"][1] += b
 -      wrong!("CLOSE refund #{id}: #{a} at Airwallex, #{b} here") if a != b
 +      wrong!("CLOSE refund #{id}: #{a} at Airwallex, #{b} here") if a != b && !theirs[id]&.fetch(:request_id, 1).nil?
      end
++    # Staff made these at Airwallex: HiCoach has those they recorded for an enquiry.
++    sums["given back"][1] += theirs.values.select { _1[:request_id].nil? && !web_unrecorded?([ _1[:intent_id] ]) }.sum { _1[:amount_cents] }
      CardRefund.where(status: "starting").each { wrong!("CLOSE refund #{_1.id} of #{_1.amount_cents} never left") }
      sent = @bank.payouts.values.reject { _1[:state] == "FAILED" }.group_by { _1[:request_id] }.transform_values { |l| l.sum { _1[:amount_cents] } }
+     mine = Payout.where(status: %w[sent paid])
+--- a/acts.rb
++++ b/acts.rb
+@@ -460,7 +460,7 @@
+     @approving = rest
+     due.each do |_, s, path, intent|
+       next if @bank.status(intent) == "CANCELLED"
+-      @bank.approve(intent, at_once: chance(ENV["SILENT"] ? 0.5 : path.start_with?("lessons") ? 0.12 : 0.02))
++      @bank.approve(intent, at_once: chance(ENV["SILENT"] || (ENV["EARLY"] && path.start_with?("lessons")) ? 0.5 : path.start_with?("lessons") ? 0.12 : 0.02))
+       deliver_messages if chance(0.3)
+       call(:post, s, "student/payments/#{path}", { intent_id: intent }) unless (silent = chance(ENV["SILENT"] ? 0.5 : 0.1))
+       if silent && ENV["SILENT"] && chance(0.7) # planted: nobody hears of it, and they press again

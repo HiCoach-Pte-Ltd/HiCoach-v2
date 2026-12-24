@@ -16,9 +16,16 @@ module Rules
   def check_credit
     super
     check_expired_hour
+    check_kept_hour_paid_once
     check_distance_back
     check_moved_grace if ENV["MOVE"]
     check_never_checked
+  end
+
+  def make_coach(i)
+    c = super
+    c.update!(surcharge_tiers: [ { "km" => 5, "cents" => 3000 }, { "km" => 10, "cents" => 4000 } ], trips_start_from: "1 Home Rd", trips_start_place: @home, surcharge_when_no_trip: i % 3 == 1) if ENV["EARLY"]
+    c
   end
 
   # --- M126: a distance charge in money taken early that isn't owed goes back to the card, and HiCoach bears it --------------
@@ -76,6 +83,38 @@ module Rules
       wrong!("#{name_of(l)}: #{minutes} min of its credit had run out, #{c.reason} cancelled on #{day}, and #{got} came back, not #{ours ? minutes : 0}") if got != (ours ? minutes : 0)
       new.each { |b| wrong!("#{name_of(l)}: the hour that came back on #{day} can be booked with until #{b.expires_on}, not #{day + 28}") if b.expires_on != day + 28 } if ours
       met(rule, l.id)
+    end
+  end
+
+  # As if it had been bought long ago: its last day is today.
+  def do_credit_runs_out
+    u = someone(CreditUse.where(status: "reserved").joins(:lesson, :credit_batch).where(lessons: { status: "confirmed", starts_at: (now + 26.hours).. })
+                         .where("credit_batches.expires_on > ?", now.to_date).where.not(credit_batches: { package_purchase_id: nil }).order(:created_at, :id)) or return
+    u.credit_batch.update_columns(expires_on: now.to_date, updated_at: now)
+    note("the credit #{u.credit_batch_id} of lesson #{u.lesson_id} runs out tonight")
+  end
+
+  def do_cancel_run_out
+    l = pick(Lesson.where(status: "confirmed", starts_at: (now + 1.hour)..).joins(credit_uses: :credit_batch).where(credit_uses: { status: "reserved" })
+                   .where("credit_batches.expires_on < ?", now.to_date).order(:starts_at, :id).distinct.to_a) or return
+    case pick(%i[other other asked holiday student])
+    when :other then coach_cancels(l, "other")
+    when :asked then coach_cancels(l, "student_asked")
+    when :student then student_cancels(l)
+    else
+      d = l.starts_at.in_time_zone.to_date
+      call(:post, coach_user(coach_of(l)), "coach/holidays", { starts_on: d.iso8601, ends_on: d.iso8601 })
+    end
+  end
+
+  # The hour was paid to the coach when it ran out: a lesson it pays for later brings nothing more.
+  def check_kept_hour_paid_once
+    CreditUse.where(status: "used", updated_at: (now - 4.days)..).joins(:credit_batch).where(credit_batches: { source: "coach_cancelled" }).includes(:lesson).find_each do |u|
+      l = u.lesson
+      next if l.credit_uses.reject { _1.status == "returned" }.any? { _1.credit_batch.source != "coach_cancelled" } || l.card_payments.any? || l.unpaid_charge
+      got = CoachEarning.where(lesson_id: l.id).sum(:amount_cents)
+      wrong!("#{name_of(l)}: paid with an hour the coach was paid for when it ran out, and the coach got #{got} more") unless got.zero?
+      met("M158 the hour pays for a later lesson, the coach isn't paid twice", l.id)
     end
   end
 
