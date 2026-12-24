@@ -4,7 +4,8 @@
 # most 4 parents.
 #
 # Who can take a parent off a child again: the parent who sent the link they joined through (Lisa
-# removes Tom), and each parent themself (Children.remove). Tom can't remove Lisa.
+# removes Tom), and each parent themself (Children.remove). Tom can't remove Lisa. Once Lisa has removed Tom,
+# the parents Tom added count as hers, so she can remove them too; they stay until she does.
 #
 # Refused (Requests::Refused): parent_limit (the child has 4 parents), parent_link_closed (a link
 # that is used, has ended, is the login's own, whose child is full, or whose sender is no longer a
@@ -111,7 +112,10 @@ module ParentLinks
       link = child.guardian_links.where(invited_by_id: user.id).where.not(parent_id: user.id).find_by(parent_id: parent_id.to_s)
       refuse("parent_remove", Copy.refusal("parent_remove")) unless link
 
-      link.destroy!.parent
+      parent = link.parent
+      child.guardian_links.where(invited_by_id: parent.id).update_all(invited_by_id: user.id)
+      link.destroy!
+      parent
     end
     leave_lines(parent, child, now)
     Notify.record(user: parent, kind: "parent_removed", data: { learner_name: child.name, parent_name: user.name })

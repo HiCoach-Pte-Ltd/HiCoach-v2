@@ -32,6 +32,7 @@ import '../features/student_side/student_review_screen.dart';
 import '../features/student_side/student_skipped_week_screen.dart';
 import '../features/student_side/student_tabs.dart';
 import '../features/student_side/student_weather_screen.dart';
+import '../features/auth/adult_screen.dart';
 import '../features/auth/change_password_screen.dart';
 import '../features/auth/email_sign_in_screen.dart';
 import '../features/briefing/briefing_screen.dart';
@@ -106,6 +107,9 @@ abstract final class Routes {
 
   /// Takes an [EmailCodeNeeded] as `extra`.
   static const signInCode = '/sign-in/code';
+
+  /// Takes an [AdultNeeded] as `extra`.
+  static const signInAdult = '/sign-in/adult';
 
   /// Makes the login a coach as it opens, so it opens only from a tap on
   /// "I'm a coach" or "Start coaching on HiCoach", which pass `extra: true`:
@@ -471,6 +475,7 @@ const _beforeHome = {
   Routes.signInForgot,
   Routes.signInGooglePassword,
   Routes.signInCode,
+  Routes.signInAdult,
   Routes.yourName,
   Routes.yourNumber,
   Routes.welcome,
@@ -756,6 +761,16 @@ GoRouter buildRouter({
             state.extra is EmailCodeNeeded ? null : Routes.signIn,
         builder: (_, state) => switch (state.extra) {
           final EmailCodeNeeded pending => SignInCodeScreen(pending: pending),
+          _ => const SignInScreen(),
+        },
+      ),
+      GoRoute(
+        path: Routes.signInAdult,
+        // As the code screen: nothing to make without the pending sign-in.
+        redirect: (_, state) =>
+            state.extra is AdultNeeded ? null : Routes.signIn,
+        builder: (_, state) => switch (state.extra) {
+          final AdultNeeded pending => AdultScreen(pending: pending),
           _ => const SignInScreen(),
         },
       ),
@@ -1321,7 +1336,8 @@ String? _redirect(
               path == Routes.signInEmail ||
               path == Routes.signInForgot ||
               path == Routes.signInGooglePassword ||
-              path == Routes.signInCode
+              path == Routes.signInCode ||
+              path == Routes.signInAdult
           ? null
           : Routes.signIn,
     // A login moved from the old app without a name gives one first.

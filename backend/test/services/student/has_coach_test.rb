@@ -34,7 +34,6 @@ class Student::HasCoachTest < ActiveSupport::TestCase
 
   {
     "a lesson they pay for" => proc { lessons(:chloe_today).update!(payer: tom) },
-    "a lesson that was cancelled" => proc { lessons(:james_wong_cancelled).update!(payer: tom) },
     "a request waiting for the coach" => proc { lessons(:james_wu_request).update!(payer: tom) },
     "a child's lesson, booked by the other parent" => proc { GuardianLink.create!(parent: tom, learner: learners(:chloe)) },
     "a weekly lesson or weekly request" => proc { recurring_series(:chloe_saturdays).update!(payer: tom) },
@@ -50,9 +49,7 @@ class Student::HasCoachTest < ActiveSupport::TestCase
                           claimed_by: tom, claimed_at: Time.current)
     },
     "a class place" => proc { GroupClassPlace.create!(group_class: group_class, learner: learners(:chloe), payer: tom) },
-    "a place on a class's waiting list" => proc { GroupClassWait.create!(group_class: group_class, learner: learners(:chloe), payer: tom) },
     "credit" => proc { give_credit(tom, 60) },
-    "a chat with a coach" => proc { Conversation.create!(coach_profile: daniel, person: tom) },
     "a row in the coach's Students" => proc {
       CoachStudent.create!(coach_profile: daniel, payer: tom, learner: learners(:chloe), joined_on: Date.new(2026, 12, 1))
     },
@@ -65,6 +62,33 @@ class Student::HasCoachTest < ActiveSupport::TestCase
       instance_exec(&make)
       assert Student::HasCoach.call(tom)
       assert_nil Student::Home.find_coach(tom)
+    end
+  end
+
+  # Walked in a browser as someone new, 24 Dec 2026: the first coach asked didn't answer, and Home had nothing to press.
+  {
+    "a request the coach declined or didn't answer" => proc { lessons(:james_wong_cancelled).update!(payer: tom) },
+    "a weekly request the coach declined" => proc { recurring_series(:chloe_saturdays).update!(payer: tom, status: "declined") },
+    "a chat with a coach" => proc { Conversation.create!(coach_profile: daniel, person: tom) },
+    "a place on a class's waiting list" => proc { GroupClassWait.create!(group_class: group_class, learner: learners(:chloe), payer: tom) }
+  }.each do |what, make|
+    test "#{what} is not having a coach yet: Home, with no coach's card, keeps Find a coach" do
+      instance_exec(&make)
+      travel_to t("2026-12-12 09:00") do
+        home = Student::App::Home.new(tom, now: Time.current).call
+        assert_empty home[:coaches]
+        assert_equal [ "No lessons yet", "Find a coach" ], home[:find_coach]&.values_at(:title, :button)
+      end
+    end
+  end
+
+  test "a lesson that was booked and then cancelled leaves a coach, whose card is on Home" do
+    travel_to t("2026-12-12 09:00") do
+      request = create_request(learner: :chloe, starts_at: t("2026-12-20 09:00"), ends_at: t("2026-12-20 10:00"), payer: tom)
+      Requests::AcceptBooking.new(daniel, request, now: Time.current).call
+      Lessons::CancelByStudent.new(tom, request.reload, scope: "this_lesson", now: Time.current).call
+      home = Student::App::Home.new(tom, now: Time.current).call
+      assert_equal [ [ "Daniel Reyes" ], nil ], [ home[:coaches].pluck(:name), home[:find_coach] ]
     end
   end
 
@@ -86,6 +110,8 @@ class Student::HasCoachTest < ActiveSupport::TestCase
     # Staff switch the account on again, and the coach is back (Admin::AccountSwitches).
     daniel.user.update!(switched_off_at: nil)
     daniel.update!(removed_at: nil)
+    assert_equal "No lessons yet", Student::Home.find_coach(tom)[:title]
+    students_of(daniel)
     assert_nil Student::Home.find_coach(tom)
 
     daniel.user.update!(closed_at: t("2026-12-11 09:00"))

@@ -96,6 +96,20 @@ class AdminClosedAccountsTest < ActionDispatch::IntegrationTest
     assert_select "p#account-closed", /\AClosed by HiCoach on 12 Dec 2026, because nobody had signed in for 3 years\./
   end
 
+  test "an account HiCoach closed because it had been switched off for 3 years says so, and that its reviews and chats stay hidden" do
+    travel_to(t("2026-12-12 08:45")) do
+      { users(:sarah_koh) => :admin_student_path, coach => :admin_coach_path }.each do |who, path|
+        user = who.is_a?(User) ? who : who.user
+        user.update_columns(closed_at: nil, switched_off_at: t("2023-12-01 09:00"))
+        assert Identity::CloseAccount.new(user).close_switched_off!
+        sign_in_staff
+        get public_send(path, who)
+        assert_select "p#account-closed", /\AClosed by HiCoach on 12 Dec 2026, because it had been switched off for 3 years\./
+        assert_includes page.squish, who.is_a?(User) ? "Reviews they wrote stay hidden." : "Students can't open their chats with the coach."
+      end
+    end
+  end
+
   test "a login that was a coach and a student reads what closing did to both sides, on the coach's page" do
     sign_in_staff
     get admin_coach_path(coach)
