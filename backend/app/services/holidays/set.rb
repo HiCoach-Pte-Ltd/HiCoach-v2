@@ -30,9 +30,11 @@ module Holidays
         review = preview.call
         holiday = CoachHoliday.create!(coach_profile: @coach, starts_on: @starts_on, ends_on: @ends_on, set_at: @now)
 
+        children = Set.children(preview.items, @coach)
         payers = preview.student_rows.map(&:payer).uniq
         classes = Set.apply(preview, holiday, now: @now, payers: payers)
         payers.each { tell(_1, preview.student_rows, holiday, classes[_1.id]) }
+        OtherParents.tell("cancelled", children)
         review.merge(done: preview.done)
       end
     end
@@ -60,6 +62,12 @@ module Holidays
         PenaltyPoint.create!(coach_profile: holiday.coach_profile, group_class: _1, reason: "holiday_within_24_hours", given_at: now)
       end
       told
+    end
+
+    # The booked lessons and weeks a holiday cancels, for the children's other parents. Read before they are cancelled:
+    # a lesson link nobody accepted was never booked.
+    def self.children(items, coach)
+      items.reject { _1.lesson&.status == "waiting_for_student" }.select(&:payer).map { OtherParents::Child.new(learner: _1.learner, payer: _1.payer, coach: coach, times: [ _1.starts_at ]) }
     end
 
     # The day of each lesson, soonest first, for a notice.

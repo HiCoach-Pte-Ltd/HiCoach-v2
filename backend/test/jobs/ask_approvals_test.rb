@@ -186,16 +186,14 @@ class AskApprovalsTest < ActiveJob::TestCase
                      "HiCoach is still checking the payment" ], pages.call(at)
       assert_equal [ "HiCoach is still checking the payment" ] * 2, [ lesson, place ].map { paid(_1) }
 
-      # Heard since: the lesson's money is credit, and staff look at what was taken for the class.
+      # Heard since: the lesson's money is credit, and what was taken for the class goes back to her card (M127).
       fake.down = false
       jobs(at + 1.hour)
       student, coach = pages.call(at + 1.hour)
       assert_equal "HiCoach couldn't reach the bank to hold the payment for this lesson, so it's cancelled. The S$80 already taken from your card " \
                    "came back as 1 h of credit for booked or new lessons with Daniel.", student
       assert_match "S$80 charged to Sarah's card", coach
-      assert_equal "HiCoach is still checking the payment", paid(place)
-      LeftOverPayment.sole.update!(settled_at: at + 2.hours)
-      assert_nil paid(place)
+      assert_equal "S$60 charged to your card, S$60 is going back", paid(place)
     end
   end
 
@@ -239,19 +237,29 @@ class AskApprovalsTest < ActiveJob::TestCase
     end
   end
 
-  { "" => "HiCoach is still checking the payment. ", " and staff have settled" => "" }.each do |settled, money|
-    test "money known to be taken for a class place#{settled}: nobody reads that it wasn't approved, or that nothing was charged" do
+  # Money taken early pays for a place still ahead (M141). Sarah gave hers up, and took it again before the
+  # job ran, to be paid for anew (Payments::TakenEarly.taken_again): the first money goes back (Payments::PlaceMoneyBack).
+  def taken_then_anew(fake)
+    place, intent = place_form(fake)
+    fake.intent_becomes(intent, "SUCCEEDED")
+    jobs(t("2026-12-12 10:10"))
+    place.update!(status: "cancelled", cancelled_at: t("2026-12-12 10:12"))
+    place.update!(status: "confirmed", cancelled_at: nil)
+    place
+  end
+
+  { "" => "The S$60 already taken from your card goes back to it. ", " and staff have settled" => "" }.each do |settled, money|
+    test "money known to be taken for a class place#{settled}, and the card then says no: nobody reads that it wasn't approved, or that nothing was charged" do
       with_payments do |fake|
-        place, intent = place_form(fake)
-        fake.intent_becomes(intent, "SUCCEEDED")
-        jobs(t("2026-12-12 10:10"))
+        place = taken_then_anew(fake)
+        fake.decline_with = "insufficient_funds"
         LeftOverPayment.sole.update!(settled_at: t("2026-12-13 10:00")) if settled.present?
         jobs(Payments::ClassHold.deadline(place.group_class))
 
         assert_equal %w[cancelled card], [ place.reload.status, place.cancelled_reason ]
         student, coach = said("class_place_lost")
-        assert_match(/\AWe couldn't hold the payment for your place in .+, so the place is given up\. #{money}You can join again if there is still space\.\z/, student)
-        assert_match(/\ASarah's payment couldn't be held, so Sarah's place in .+ is given up\.#{" #{money}".rstrip}\z/, coach)
+        assert_match(/\AWe couldn't hold the payment for your place in .+, so the place is given up\. #{Regexp.escape(money)}You can join again if there is still space\.\z/, student)
+        assert_match(/\ASarah's payment couldn't be held, so Sarah's place in .+ is given up\.\z/, coach)
       end
     end
   end
@@ -265,7 +273,7 @@ class AskApprovalsTest < ActiveJob::TestCase
       jobs(t("2026-12-12 10:10"))
       place.update!(payer: lisa)
       fake.down = true
-      jobs(Payments::ClassHold.deadline(place.group_class) + 30.minutes)
+      2.times { |n| jobs(Payments::ClassHold.last_try(place.group_class) + n.minutes) } # the first gives the money to staff
 
       assert_equal %w[cancelled out_of_reach], [ place.reload.status, place.cancelled_reason ]
       Notification.where(kind: "class_place_lost").tap { assert_equal 2, _1.count }.each { assert_includes _1.body, "Nothing was charged, and nothing is wrong with" }
@@ -273,21 +281,33 @@ class AskApprovalsTest < ActiveJob::TestCase
     end
   end
 
-  test "money taken twice for a place, and staff have settled one of them: the other is still looked at" do
+  test "money taken twice for a place, and staff have settled neither: all of it goes back, and the email says so" do
     with_payments do |fake|
-      place, intent = place_form(fake)
-      fake.intent_becomes(intent, "SUCCEEDED")
-      jobs(t("2026-12-12 10:10"))
+      place = taken_then_anew(fake)
       first = LeftOverPayment.sole
-      first.update!(settled_at: t("2026-12-13 10:00"))
       again = first.card_payment.dup
-      first.card_payment.update!(status: "released") # a place has one payment under way
-      again.update!(intent_id: "int_again")
+      again.update!(status: "needs_action", intent_id: "int_again")
       LeftOverPayment.record(again, 6000, first.why)
       GroupClasses::PlaceLost.new(place, now: Payments::ClassHold.deadline(place.group_class)).call
 
-      said("class_place_lost").each { assert_includes _1, "HiCoach is still checking the payment." }
-      assert_equal "HiCoach is still checking the payment", paid(place)
+      assert_includes said("class_place_lost").first, "The S$120 already taken from your card goes back to it."
+    end
+  end
+
+  test "money taken twice for a place, and staff have settled one of them: the other goes back" do
+    with_payments do |fake|
+      place = taken_then_anew(fake)
+      first = LeftOverPayment.sole
+      first.update!(settled_at: t("2026-12-13 10:00"))
+      again = first.card_payment.dup
+      again.update!(status: "needs_action", intent_id: "int_again")
+      LeftOverPayment.record(again, 6000, first.why)
+      GroupClasses::PlaceLost.new(place, now: Payments::ClassHold.deadline(place.group_class)).call
+
+      student, coach = said("class_place_lost")
+      assert_includes student, "The S$60 already taken from your card goes back to it."
+      assert_no_match(/checking|charged/, coach)
+      assert_equal "The S$60 already taken from your card goes back to it", paid(place)
     end
   end
 
@@ -510,7 +530,7 @@ class AskApprovalsTest < ActiveJob::TestCase
     end
   end
 
-  test "money taken from the first parent for a place that is the other's now is there for staff, once, and the other's card is held" do
+  test "money taken from the first parent for a place that is the other's now goes back to them, once, and the other's card is held" do
     lisa = users(:lisa)
     give_card(lisa)
     with_payments do |fake|
@@ -520,6 +540,7 @@ class AskApprovalsTest < ActiveJob::TestCase
       [ "2026-12-12 10:10", "2026-12-12 10:15", "2026-12-15 08:00" ].each { jobs(t(_1)) }
       assert_equal [ "confirmed", [ lisa ], 1 ], [ place.reload.status, CardPayment.where(status: "held").map(&:payer), fake.held.size ]
       assert_equal [ [ intent, sarah ] ], LeftOverPayment.all.map { [ _1.card_payment.intent_id, _1.card_payment.payer ] }
+      assert_equal [ [ sarah, LeftOverPayment.sole.amount_cents ] ], CardRefund.all.map { [ _1.card_payment.payer, _1.amount_cents ] }
     end
   end
 

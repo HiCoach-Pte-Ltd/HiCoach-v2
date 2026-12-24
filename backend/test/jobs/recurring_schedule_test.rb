@@ -18,4 +18,12 @@ class RecurringScheduleTest < ActiveSupport::TestCase
                       "#{env}, #{(midnight + busiest.minutes).in_time_zone.strftime('%H:%M')}: #{due_at.(busiest).join(', ')}"
     end
   end
+
+  test "docs/deploy/live.md lists every timed job, and which are on Timed work" do
+    jobs = YAML.load_file(Rails.root.join("config/recurring.yml")).fetch("production")
+    page = Rails.root.join("../docs/deploy/live.md").read[/^### Every timed job$.*?(?=^##)/m]
+    rows = page.scan(/^\| `(\w+)` \|.*\| (Yes)? ?\|$/).to_h
+    assert_equal jobs.keys.sort, rows.keys.sort
+    assert_equal jobs.select { |_, job| Admin::TimedWork::JOBS.key?(job["class"]) }.keys.sort, rows.compact.keys.sort
+  end
 end

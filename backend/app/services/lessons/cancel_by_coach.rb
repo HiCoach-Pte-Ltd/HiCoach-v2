@@ -64,9 +64,10 @@ module Lessons
     # series, but not a week sent as a lesson link nobody accepted, which is only taken back.
     def self.all_later?(lesson) = lesson.recurring_series&.status == "active" && !withdraw?(lesson)
 
-    # Checks the scope and that the lesson can be cancelled now; refuses otherwise.
+    # Checks the scope and that the lesson can be cancelled now; refuses otherwise. A lesson cancelled already says so
+    # whatever the scope: its weekly lesson may have stopped with it.
     def self.check!(lesson, scope:, now:)
-      unless SCOPES.include?(scope) && (scope == "this_lesson" || all_later?(lesson))
+      unless SCOPES.include?(scope) && (scope == "this_lesson" || lesson.status == "cancelled" || all_later?(lesson))
         raise ::Requests::Refused.new("invalid_scope", Copy.refusal("cancel_scope"))
       end
       return if CANCELLABLE_STATUSES.include?(lesson.status) && lesson.starts_at > now
@@ -145,6 +146,7 @@ module Lessons
     def note_for(kind)
       return unless DETAIL_KINDS.include?(kind) && @note
       raise ::Requests::Refused.new("reason_needed", Copy.refusal("reason_too_long")) if @note.length > NOTE_MAX_LENGTH
+      BlockedWords.check!(@note, code: "reason_needed")
 
       @note
     end
@@ -183,6 +185,8 @@ module Lessons
       return unless @lesson.payer
 
       Notify.record(user: @lesson.payer, kind: "lesson_cancelled_by_coach", lesson: @lesson, series: @lesson.recurring_series, data: data)
+      # A link no parent has accepted was never a booked lesson.
+      OtherParents.tell_of("cancelled", @lesson, weekly: @scope == "all_later" || nil) unless data[:link_withdrawn]
     end
   end
 end

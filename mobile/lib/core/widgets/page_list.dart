@@ -1,5 +1,7 @@
 import 'package:flutter/widgets.dart';
 
+import 'hc_text_field.dart';
+
 /// A page that scrolls, read out in the order it is on the screen: Flutter
 /// otherwise joins the loose words of one child of a list into one piece, read
 /// before the headings and buttons between them.
@@ -33,6 +35,7 @@ class HcPageList extends StatelessWidget {
       children: [
         for (final (i, row) in rows.indexed)
           Column(
+            key: row.key,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [row, if (i == rows.length - 1) ?end],
           ),
@@ -43,8 +46,14 @@ class HcPageList extends StatelessWidget {
 }
 
 /// [children] of a page, each read out on its own, in the order it is on the
-/// screen.
+/// screen. A box to type in is known by its controller, so it is the same box
+/// when a line comes or goes over it: a new one would send the cursor, and the
+/// next letters typed, back to the box before.
 List<Widget> inReadingOrder(List<Widget> children) => [
   for (final child in children)
-    Semantics(explicitChildNodes: true, child: child),
+    Semantics(
+      key: child is HcTextField ? ObjectKey(child.controller) : null,
+      explicitChildNodes: true,
+      child: child,
+    ),
 ];

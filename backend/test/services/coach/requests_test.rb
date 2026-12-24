@@ -30,6 +30,9 @@ class Coach::RequestsTest < ActiveSupport::TestCase
     assert_equal [ nil, "You book the court" ], lines.call
     james.update!(court_booker: "student", location_name: nil)
     assert_equal [ nil, "No place agreed yet. James books the court" ], lines.call
+    # Moved from the old app without a name.
+    james.payer.update!(name: LessonLinks::Create::NEW_STUDENT)
+    assert_equal [ nil, "No place agreed yet. The student books the court" ], lines.call
 
     recurring_series(:sarah_koh_wednesdays).update!(court_booker: nil, location_name: nil)
     CoachSport.create!(coach_profile: coach, sport: Sport.create!(name: "Pickleball"), hourly_rate_cents: 6000)
@@ -470,7 +473,8 @@ class Coach::RequestsTest < ActiveSupport::TestCase
     # 33 with whether the coach teaches several sports, asked once.
     # 35 with who asked to move a lesson and the weeks a change skips: one query each for the whole list.
     # 36 with what the coach has on themselves then: the coach's own learner and children, read once.
-    assert_operator count, :<=, 36
+    # 37 with students' weather reports about group classes: one more for the whole list.
+    assert_operator count, :<=, 37
   end
 
   test "another series request adds no query" do

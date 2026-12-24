@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/layout/wide_layout.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/widgets/day_strip.dart';
@@ -125,7 +126,9 @@ class _Failed extends StatelessWidget {
             style: HiCoachText.bodyStrong.copyWith(color: context.colors.ink),
           ),
         ),
-        OutlinedButton(onPressed: onRetry, child: const Text('Try again')),
+        // "Go back" is under it.
+        if (!refused(error))
+          OutlinedButton(onPressed: onRetry, child: const Text('Try again')),
       ],
     );
   }
@@ -214,6 +217,7 @@ class _Body extends StatelessWidget {
                         label: SgFormat.day(d.date),
                         off: d.offWord != null,
                         offWord: d.offWord ?? '',
+                        newMonth: d.date.day == 1,
                       ),
                   ],
                   selectedIndex: days.indexWhere((d) => d.date == shown.date),
@@ -235,7 +239,8 @@ class _Body extends StatelessWidget {
                   children: [
                     for (final slot in shown.slots)
                       SizedBox(
-                        width: 104,
+                        // Wider with larger text, so "10:00 am" stays whole.
+                        width: 104 * HcLayout.textSizeOf(context),
                         child: HcSlotChip(
                           time: SgFormat.time(
                             SgFormat.toSingapore(slot.startsAt),

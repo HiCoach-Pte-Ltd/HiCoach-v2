@@ -24,7 +24,7 @@
       <% if error %>
         <p class="web-field-error" id="whatsapp-number-error" role="alert"><%= icon(:error) %><span><%= error %></span></p>
       <% end %>
-      <p class="web-hint" id="whatsapp-number-who">Only <%= coach ? "people" : "coaches" %> you have a lesson or a chat with, and HiCoach, can see it.</p>
+      <p class="web-hint" id="whatsapp-number-who">Only <%= coach ? "people you have a lesson, a lesson link" : "coaches you have a lesson" %> or a chat with, and HiCoach, can see it.</p>
     </div>
     <button type="submit" class="web-button"><%= change ? "Save" : "Continue" %></button>
   <% end %>

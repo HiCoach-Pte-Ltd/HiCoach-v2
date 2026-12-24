@@ -75,6 +75,7 @@ class AdminStaffTest < ActionDispatch::IntegrationTest
     # Sam isn't named: the page says so and offers no button, and asking anyway is refused.
     get "/admin/staff"
     assert_includes response.body, "you aren't one of them"
+    assert_match(/end a bank's enquiry, make a copy of somebody's data and switch off another approver's account\./, CGI.unescapeHTML(response.body))
     assert_not_includes response.body, "Let them approve"
     post "/admin/staff/#{lee.id}/approver"
     assert_redirected_to "/admin/staff"
