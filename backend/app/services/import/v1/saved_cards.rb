@@ -39,12 +39,10 @@ module Import
       end
 
       # Whoever a lesson to come makes need a card, saved in v1 or not. HiCoach asks each of them once their lesson is
-      # within 6 days, in the first 2 weeks (Payments::CardGrace); the last line is whoever it never asks.
+      # within 6 days (Payments::CardGrace).
       def self.needing_one
-        lessons = Payments::CardGrace.without_card(Time.current)
-        ids, never = lessons.map(&:payer_id).uniq, Payments::CardGrace.never_asked(lessons)
-        [ "people in v2 with a lesson to come that needs a card, and no card: #{ids.size}", ("    v2 login ids: #{ids.sort.join(', ')}" if ids.any?),
-          ("    of them, never asked for one, as their first such lesson is more than 20 days after the import: #{never.sort.join(', ')}" if never.any?) ]
+        ids = Payments::CardGrace.without_card(Time.current).map(&:payer_id).uniq
+        [ "people in v2 with a lesson to come that needs a card, and no card: #{ids.size}", ("    v2 login ids: #{ids.sort.join(', ')}" if ids.any?) ]
       end
 
       def initialize(today)
