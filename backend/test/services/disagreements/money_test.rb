@@ -333,10 +333,13 @@ module Disagreements
       with_payments do |fake|
         before = wallet_cents
         owed = teach_unpaid(fake)
+        note = -> { GiveBack.new(lesson.reload, now: Time.current).cover_note }
+        assert_nil note.call
         Payments::Unpaid.cover(owed, by: staff, now: Time.current)
         disagree
+        assert_equal "HiCoach paid Daniel S$76.12 for this lesson, because Sarah hadn't paid. If Sarah no longer owes it, that comes off Daniel's wallet again.", note.call
         decide("refunded-60")
-        assert_equal before, wallet_cents
+        assert_equal [ before, nil ], [ wallet_cents, note.call ]
         assert_includes line("coach"), "The S$76.12 HiCoach paid you comes off your wallet."
       end
     end
