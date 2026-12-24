@@ -142,6 +142,8 @@ module Disagreements
       if off.nil? then nil
       elsif off.zero? then "HiCoach pays it, so nothing comes off your wallet for it."
       elsif off < cents then "#{Copy.money(off)} of it comes off your wallet."
+      elsif @lesson.card_payments.flat_map(&:card_disputes).any?(&:money_taken?)
+        "You pay it. With what the bank took back, never more than the payment comes off your wallet."
       else "It comes off your wallet."
       end
     end

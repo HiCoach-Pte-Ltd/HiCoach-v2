@@ -50,7 +50,7 @@ module Disagreements
         raise Admin::Refused.new("Type why, in up to 1,000 characters. The student and the coach both read it.", field: :decision)
       end
 
-      ask_what_went_back if (@outcome == "refunded" || @seen_cents.positive?) && !@disagreement.decided?
+      ask_what_went_back unless @disagreement.decided?
       if @by_hand_cents.positive? && PAID_BY.exclude?(@by_hand_paid_by)
         raise Admin::Refused.new("Say who pays the #{Copy.money(@by_hand_cents)} that already went back at Airwallex.", field: :by_hand_paid_by)
       end
@@ -83,7 +83,10 @@ module Disagreements
       @by_hand_cents = Payments::RefundedByHand.cents(payment)
       return if @by_hand_cents == @seen_cents
 
-      raise Admin::Refused.new("Nothing is decided yet. #{Copy.money(@by_hand_cents)} of this payment already went back at Airwallex. Choose again: only the rest is sent.", field: :choice) if @by_hand_cents.positive?
+      if @by_hand_cents.positive?
+        next_step = @outcome == "unchanged" ? "Say who pays it." : "Choose again: only the rest is sent."
+        raise Admin::Refused.new("Nothing is decided yet. #{Copy.money(@by_hand_cents)} of this payment already went back at Airwallex. #{next_step}", field: :choice)
+      end
       raise Admin::Refused.new("Nothing is decided yet. What went back at Airwallex has changed. Choose again.", field: :choice)
     end
 
@@ -94,16 +97,16 @@ module Disagreements
       end
     end
 
-    # Never more than what is left of the payment once the coach has given back what the student's bank took.
+    # What the student's bank took counts too: a dispute that is open or lost then takes that much less, so the coach gives
+    # back the same whichever came first, and never more than the payment.
     def settle_by_hand(lesson)
-      cents = 0
-      if @by_hand_paid_by == "coach"
-        payment = lesson.card_payments.find_by!(status: "charged")
-        left = payment.earned_from_cents + CoachEarning.where(card_dispute: payment.card_disputes).sum(:amount_cents)
-        cents = @by_hand_cents.clamp(0, [ left - @disagreement.refunded_cents, 0 ].max)
-        GiveBack.take_off_wallet(lesson, cents, now: @now) if cents.positive?
-      end
+      return @disagreement.update!(by_hand_coach_cents: 0) unless @by_hand_paid_by == "coach"
+
+      payment = lesson.card_payments.find_by!(status: "charged")
+      cents = @by_hand_cents.clamp(0, [ payment.earned_from_cents - @disagreement.refunded_cents, 0 ].max)
       @disagreement.update!(by_hand_coach_cents: cents)
+      Payments::Chargeback.settle_again(payment, now: @now)
+      GiveBack.take_off_wallet(lesson, cents, now: @now) if cents.positive?
     end
 
     def tell(lesson)
