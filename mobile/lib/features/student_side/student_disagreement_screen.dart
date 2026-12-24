@@ -6,6 +6,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../core/api/api_error.dart';
 import '../../core/widgets/hc_text_field.dart';
+import '../../core/widgets/page_band.dart';
 import '../lesson/disagreement.dart' show DisagreementBox;
 import '../lesson/disagreement_files.dart';
 import 'student_models.dart';
@@ -104,7 +105,9 @@ class _StudentDisagreementScreenState
         Routes.studentLesson(widget.id),
         (lesson) => lesson.change(path, body: body, put: put),
       );
-      if (open) _leave();
+      if (open && mounted) {
+        leaveSaved(context, Routes.studentLesson(widget.id));
+      }
     } on Object catch (e) {
       if (!mounted || (e is ApiError && e.status == 401)) return;
       if (e is ApiError && e.status == 404) {

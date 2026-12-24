@@ -14,10 +14,12 @@ import '../../core/sharing/sharing.dart';
 import '../../core/widgets/ink_band.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/not_loaded.dart';
+import '../../core/widgets/page_band.dart';
 import '../../core/widgets/page_list.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/tab_bar.dart';
 import '../../core/widgets/waiting.dart';
+import '../../core/widgets/whole_text.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber;
 import 'card_models.dart' show closeOnceSaved;
 import 'student_models.dart' show StudentLesson;
@@ -83,7 +85,8 @@ void openPage(BuildContext context, Sharing sharing, String url) {
 
 /// A lesson was found gone (`404`): says so in the API's [message] and goes
 /// back to Lessons, which no longer lists it. From a sheet, the sheet closes
-/// first. Does nothing once the page or sheet was left.
+/// first. Does nothing once the page or sheet was left. A browser's Back would
+/// find it gone again, so Lessons takes its place.
 void leaveGoneLesson(
   BuildContext context,
   String message, {
@@ -91,10 +94,9 @@ void leaveGoneLesson(
 }) {
   if (!(ModalRoute.of(context)?.isActive ?? false)) return;
   final messenger = ScaffoldMessenger.of(context);
-  final router = GoRouter.of(context);
   if (fromSheet) closeLessonSheet<Object>(context);
   sayNotice(messenger, message);
-  router.go(Routes.studentLessons);
+  openSaved(context, Routes.studentLessons);
 }
 
 /// Says [notice] in the bar at the bottom, over whichever page is on the
@@ -106,7 +108,10 @@ void sayNotice(ScaffoldMessengerState messenger, String notice) => messenger
 /// Goes back from the page at [page], unless the person already left it.
 void goBackFrom(GoRouter router, String page) {
   if (router.state.uri.path != page) return;
-  router.canPop() ? router.pop() : router.go(Routes.studentLessons);
+  leaveSaved(
+    router.routerDelegate.navigatorKey.currentContext!,
+    Routes.studentLessons,
+  );
 }
 
 /// Runs [change] on a lesson to its end, even if the person leaves [state]'s
@@ -184,23 +189,26 @@ class SureSheet extends StatelessWidget {
             const SheetGrabber(),
             Semantics(
               header: true,
-              child: Text(
+              child: HcWholeWords(
                 title ?? '$label?',
                 style: HiCoachText.title2.copyWith(color: c.ink),
               ),
             ),
             if (line != null)
-              Text(line, style: HiCoachText.bodyText.copyWith(color: c.ink)),
+              HcWholeWords(
+                line,
+                style: HiCoachText.bodyText.copyWith(color: c.ink),
+              ),
             if (danger)
               OutlinedButton(
                 onPressed: () => Navigator.of(context).pop(true),
                 style: dangerButtonStyle(c),
-                child: Text(label, textAlign: TextAlign.center),
+                child: HcWholeWords(label, textAlign: TextAlign.center),
               )
             else
               FilledButton(
                 onPressed: () => Navigator.of(context).pop(true),
-                child: Text(label, textAlign: TextAlign.center),
+                child: HcWholeWords(label, textAlign: TextAlign.center),
               ),
             TextButton(
               onPressed: () => Navigator.of(context).pop(false),
@@ -301,11 +309,15 @@ class StudentList extends StatelessWidget {
     required this.onRefresh,
     required this.padding,
     required this.children,
+    this.end,
   });
 
   final Future<void> Function() onRefresh;
   final EdgeInsets padding;
   final List<Widget> children;
+
+  /// The page's foot when it has no room to stay in place (HcPageFoot).
+  final Widget? end;
 
   @override
   Widget build(BuildContext context) => RefreshIndicator(
@@ -335,6 +347,7 @@ class StudentList extends StatelessWidget {
     child: HcPageList(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: padding,
+      end: end,
       children: children,
     ),
   );
