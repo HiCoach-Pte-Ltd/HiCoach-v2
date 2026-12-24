@@ -51,12 +51,4 @@ class SecondParentHoldTest < ActiveJob::TestCase
     assert_equal [ [ sarah, "needs_action" ] ], @place.card_payments.where.not(status: "released").map { [ _1.payer, _1.status ] }
     assert_empty @bank.held
   end
-
-  test "Sarah's own place isn't changed by this: her taken money still waits for what is decided about it" do
-    @bank.intent_becomes(@intent, "SUCCEEDED")
-    Payments::Sync.new(sarahs, now: t("2026-12-12 10:02")).call
-    jobs(t("2026-12-12 10:10"))
-    assert_equal "needs_action", sarahs.status
-    assert_empty @bank.held
-  end
 end

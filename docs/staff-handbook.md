@@ -383,11 +383,12 @@ nobody has earned it or got credit for it: the part that a lesson made shorter n
 took all that was held for it), what the two payments of a lesson made longer come to above its price, what was taken
 for a lesson or class above what was still owed for it, a place in a class that was only to be held, or a lesson
 HiCoach charged without hearing back from the bank, which was then cancelled because the coach didn't come. "Why" says
-which. Ask Joshua what to do with it (M141, or M240 for that lesson), settle it with the student, and only then press
+which. Ask Joshua what to do with it (M240 for that lesson), settle it with the student, and only then press
 "Settled". The button moves no money. A distance charge for a trip nobody made, or for a place that was changed since,
 goes back to the card by itself. It is on this list only when the student's bank was already asked about the payment.
-Money for a place in a class leaves the list by itself when the place or the class is cancelled: it goes back to the
-card. If the student's bank is dealing with that payment, or took it back, "Why" says so and what to do.
+Money taken early for a place in a class pays for the place. It is on this list only when the place or the class is
+cancelled, or costs nothing, and leaves it by itself: it goes back to the card. If the student's bank is dealing with
+that payment, or took it back, "Why" says so and what to do.
 
 ## 7. The bank took a payment back
 

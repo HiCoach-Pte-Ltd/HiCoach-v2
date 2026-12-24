@@ -545,6 +545,7 @@ Rails.application.routes.draw do
         end
         get "files/:file_id", on: :collection, action: :file, as: :file
         post "months/:refund_id/refund_again", on: :collection, action: :month_refund_again, as: :month_refund_again
+        post "places/:refund_id/refund_again", on: :collection, action: :place_refund_again, as: :place_refund_again
         post "refunds/:refund_id/by_hand", on: :collection, action: :by_hand, as: :refund_by_hand
       end
     end

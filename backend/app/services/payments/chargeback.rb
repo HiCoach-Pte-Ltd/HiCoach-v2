@@ -305,18 +305,19 @@ module Payments
       return true if payment&.paid_for_nothing?
 
       payment&.taken_early_at.present? && dispute.coach_earnings.none? &&
-        (payment.status == "credited" || CoachEarning.where(lesson_id: payment.lesson_id, source: %w[lesson_charge cancellation_charge]).none?)
+        (payment.status == "credited" || CoachEarning.about(payment.subject).where(source: %w[lesson_charge cancellation_charge class_charge]).none?)
     end
 
     # While the lesson is ahead nothing is settled by hand: once it is charged, the next look at the dispute (DisputesJob)
     # takes the money off the coach.
     def self.taken_early_note(dispute)
-      if dispute.card_payment.held?
-        return "it was taken before the lesson, which hasn't been charged yet. Nothing is off the coach's wallet yet: " \
-               "once the lesson is charged it comes off by itself, so don't settle it by hand"
+      payment = dispute.card_payment
+      if payment.held?
+        return "it was taken before the #{payment.noun}, which hasn't been charged yet. Nothing is off the coach's wallet yet: " \
+               "once the #{payment.noun} is charged it comes off by itself, so don't settle it by hand"
       end
 
-      "#{settle_words(dispute)}. It was taken before the lesson: the lesson didn't go ahead. Nothing is off the coach's wallet"
+      "#{settle_words(dispute)}. It was taken before the #{payment.noun}: the lesson didn't go ahead. Nothing is off the coach's wallet"
     end
 
     # Whether what went back to the card was HiCoach's to pay (Disagreements::LateGiveBack), so the coach hasn't given it back.
@@ -345,7 +346,11 @@ module Payments
     def self.shared_note(dispute, failed, by_hand)
       less = dispute.amount_cents - dispute.taken_cents
       borne = less - failed - by_hand + dispute.refunded_cents
-      [ ("the coach had given back #{Copy.money(failed)} for a refund that didn't go through: don't send it again#{owed_note(dispute, failed)}" if less.positive? && failed.positive?),
+      # What a class didn't cost of money taken early (ClassCharge) was never the coach's.
+      undone = if dispute.card_payment&.group_class_place then "#{Copy.money(failed)} that the class didn't cost hasn't gone back to the card"
+      else "the coach had given back #{Copy.money(failed)} for a refund that didn't go through"
+      end
+      [ ("#{undone}: don't send it again#{owed_note(dispute, failed)}" if less.positive? && failed.positive?),
         ("HiCoach bears #{Copy.money(borne)}" if borne.positive?), (also_refunded(dispute) if borne.positive?) ]
     end
     private_class_method :shared_note
@@ -460,10 +465,12 @@ module Payments
     def self.not_yet(dispute)
       return unless unearned?(dispute)
 
-      lesson = dispute.card_payment.occasion
-      "#{Copy.money(dispute.card_payment.charged_cents)} was taken before the lesson, and #{Copy.first_name(dispute.coach_profile.user.name)} hasn't earned it yet. " \
-        "Record the refund once the lesson on #{Copy.day_time(lesson.starts_at)} is over and charged. If it is cancelled, " \
-        "#{Copy.first_name(dispute.payer.name).upcase_first} can get credit as well as the refund: settle that by hand."
+      payment = dispute.card_payment
+      "#{Copy.money(payment.charged_cents)} was taken before the #{payment.noun}, and #{Copy.first_name(dispute.coach_profile.user.name)} hasn't earned it yet. " \
+        "Record the refund once the #{payment.noun} on #{Copy.day_time(payment.occasion.starts_at)} is over and charged. " +
+        if payment.group_class_place then "If there is nothing to pay for the place, the money is on the Unpaid page: don't give it back a second time."
+        else "If it is cancelled, #{Copy.first_name(dispute.payer.name).upcase_first} can get credit as well as the refund: settle that by hand."
+        end
     end
 
     # What a refund of the payment made at Airwallex can stand in for: HiCoach's own refund that failed, and so is off the

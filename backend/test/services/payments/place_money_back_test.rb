@@ -18,13 +18,15 @@ class PaymentsPlaceMoneyBackTest < ActiveSupport::TestCase
   def daniel = coach_profiles(:daniel)
   def sarah = users(:sarah_koh)
 
-  # Her bank approves the payment and Airwallex's screen takes it. Airwallex's message says so.
-  def taken
+  # Her bank approves the payment and Airwallex's screen takes it. Airwallex's message says so. kept: the place keeps it to
+  # be paid from (Payments::TakenEarly.keeps?). Without that it paid for nothing at once, as before M141.
+  def taken(kept: true)
     intent = Payments::ClassApproval.new(@place, sarah, now: Time.current).start.fetch(:intent_id)
     @bank.intent_becomes(intent, "SUCCEEDED")
     # The stand-in bank gives back only what it knows it took.
     @bank.captured << [ intent, 6000 ]
-    Payments::Sync.new(CardPayment.find_by!(intent_id: intent), now: Time.current).call
+    hear = -> { Payments::Sync.new(CardPayment.find_by!(intent_id: intent), now: Time.current).call }
+    kept ? hear.call : Payments::TakenEarly.stub(:keeps?, false) { hear.call }
   end
 
   def leave = GroupClasses::Leave.new(@class, sarah, learner_id: @place.learner_id, scope: "this_class", now: Time.current).then { _1.notice(_1.call) }
@@ -93,12 +95,11 @@ class PaymentsPlaceMoneyBackTest < ActiveSupport::TestCase
     assert_empty sent_back, "the place is still hers"
     assert_equal "The place is cancelled. Daniel has been told.", leave, "the page under it says the rest"
     assert_equal "The S$60 already taken from your card goes back to it.", said_on_page
-    assert_equal "The S$60 already taken from your card goes back to it", Student::PaymentLine.new(GroupClassPlace.find(@place.id), sarah).call
+    assert_equal "S$60 charged to your card", Student::PaymentLine.new(GroupClassPlace.find(@place.id), sarah).call
     spent = -> { Admin::Students::Page.new(User.find(sarah.id), now: Time.current).spent_cents }
-    before = spent.call
     assert_all_back(payment)
     assert_equal "S$60 charged to your card, S$60 is going back", Student::PaymentLine.new(@place.reload, sarah).call
-    assert_equal before, spent.call, "it was never spent"
+    assert_equal 0, spent.call, "it was never spent"
     @bank.refund_becomes(CardRefund.last.airwallex_id, "SETTLED")
     CardRefundsJob.perform_now
     assert_equal "The S$60 already taken from your card went back to it.", said_on_page
@@ -147,7 +148,7 @@ class PaymentsPlaceMoneyBackTest < ActiveSupport::TestCase
   test "the refund didn't go through and staff settled it another way: nothing more is promised" do
     taken
     leave
-    jobs
+    2.times { jobs }
     CardRefund.last.update!(status: "failed", failure_reason: "refused")
     assert_equal "The S$60 already taken from your card goes back to it.", said_on_page, "staff send it again"
     CardRefund.last.update!(settled_at: Time.current, settled_by: users(:marcus), settled_note: "Paid by PayNow")
@@ -155,7 +156,7 @@ class PaymentsPlaceMoneyBackTest < ActiveSupport::TestCase
   end
 
   test "the place is given up because it has no hold: it goes back, and the email doesn't say that nothing was charged" do
-    payment = taken
+    payment = taken(kept: false)
     travel_to t("2026-12-15 08:00")
     GroupClasses::PlaceLost.new(@place, now: Time.current).call
     told = Notification.find_by!(user: sarah, kind: "class_place_lost")
@@ -165,7 +166,7 @@ class PaymentsPlaceMoneyBackTest < ActiveSupport::TestCase
   end
 
   test "the place is given up while her bank has the money: nothing goes back by itself, so the email names it" do
-    payment = taken
+    payment = taken(kept: false)
     @bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 6000)
     Payments::Chargeback.new("dst_1", now: Time.current).call
     travel_to t("2026-12-15 08:00")
@@ -177,7 +178,7 @@ class PaymentsPlaceMoneyBackTest < ActiveSupport::TestCase
   end
 
   test "its record is closed while she still owes for the place: it isn't sent, as it can pay that, and goes back once that is paid another way" do
-    payment = taken
+    payment = taken(kept: false)
     travel_to t("2026-12-15 20:00")
     leave
     travel_to t("2026-12-16 09:05")
@@ -214,10 +215,10 @@ class PaymentsPlaceMoneyBackTest < ActiveSupport::TestCase
     @bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 6000)
     dispute = Payments::Chargeback.new("dst_1", now: Time.current).call
     assert_empty dispute.coach_earnings
-    assert_equal "this money paid for nothing, so nothing comes off the coach's wallet; wait until the dispute is over, then settle it on the Unpaid page if it is still there",
-                 Payments::Chargeback.note(dispute)
-    leave
+    assert_equal "The place is cancelled. Daniel has been told.", leave, "it isn't promised while the bank decides"
     jobs
+    assert_equal "this money paid for nothing, so nothing comes off the coach's wallet; wait until the dispute is over, then settle it on the Unpaid page if it is still there",
+                 Payments::Chargeback.note(dispute.reload)
     assert_empty sent_back
     left = LeftOverPayment.open.sole
     assert left.why_not_settle
@@ -249,6 +250,7 @@ class PaymentsPlaceMoneyBackTest < ActiveSupport::TestCase
       Payments::Chargeback.new(id, now: Time.current).call
     end
     leave
+    jobs
     assert_match(/\AThe bank gave Sarah S\$20 of this payment back .* S\$40 is still Sarah's/, LeftOverPayment.open.sole.bank_note)
   end
 
@@ -263,7 +265,7 @@ class PaymentsPlaceMoneyBackTest < ActiveSupport::TestCase
   end
 
   test "marked settled by staff first: it isn't sent; on its way to the card first: it can't be marked" do
-    taken
+    taken(kept: false)
     LeftOverPayment.sole.settle(by: users(:nina))
     leave
     jobs
@@ -335,11 +337,11 @@ class PaymentsPlaceMoneyBackTest < ActiveSupport::TestCase
     assert_empty sent_back
     assert_equal [ "charged", 6000 ], payment.reload.values_at(:status, :charged_cents)
     assert_equal [ 5684 ], CoachEarning.where(group_class_place: @place).pluck(:amount_cents)
-    assert @place.reload.unpaid_charge.paid?
+    assert_nil @place.reload.unpaid_charge
   end
 
   test "the late cancellation was paid with another card meanwhile: it goes back, once" do
-    payment = taken
+    payment = taken(kept: false)
     travel_to t("2026-12-15 20:00")
     leave
     @place.card_payments.create!(payer: sarah, payment_card: payment.payment_card, amount_cents: 6000, charged_cents: 6000, status: "charged", intent_id: "int_2", settled_at: Time.current)
@@ -387,7 +389,7 @@ class PaymentsPlaceMoneyBackTest < ActiveSupport::TestCase
   end
 
   test "money that was owed and came twice stays with staff" do
-    LeftOverPayment.record(taken.tap { LeftOverPayment.delete_all }, 6000, "another payment has already paid for it")
+    LeftOverPayment.record(taken(kept: false).tap { LeftOverPayment.delete_all }, 6000, "another payment has already paid for it")
     leave
     jobs
     assert_empty sent_back
