@@ -47,7 +47,7 @@ module Coach
       { id: @conversation.id, person_id: person.id, name: person.name, line: Chat::People.new(@coach).line(person.id),
         whatsapp_url: (WhatsappNumber.chat_url(person.whatsapp_number) if person.whatsapp_number && reachable),
         blocked: closed ? "by_them" : @conversation.blocked_for("coach"),
-        blocked_line: ("#{Copy.first_name(person.name)} is no longer on HiCoach. You can still read this chat, but no new messages can be sent." if closed),
+        blocked_line: (Copy.sentences("#{Copy.first_name(person.name)} is no longer on HiCoach. You can still read this chat, but no new messages can be sent.") if closed),
         can_block: !closed,
         unread: Chat::Unread.for_coach(@coach, conversation_ids: [ @conversation.id ]).fetch(@conversation.id, 0) }
     end

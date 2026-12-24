@@ -74,6 +74,7 @@ module Reschedules
         ::Requests::Answering.refuse_if_late!(@request.answer_by, @now)
         pick_time!(lesson) if @accept
 
+        was = lesson.starts_at
         data = { starts_at: @request.new_starts_at.in_time_zone.iso8601, ends_at: @request.new_ends_at.in_time_zone.iso8601 }
         if !@accept then self.class.decline!(@request, by: @by, now: @now)
         elsif @request.scope == "this_lesson" then accept(lesson)
@@ -83,6 +84,8 @@ module Reschedules
           self.class.told(@request).each do |user|
             Notify.record(user: user, kind: "reschedule_accepted", lesson: lesson, series: lesson.recurring_series, data: data)
           end
+          OtherParents.tell_of("moved", lesson, times: [ was ], by: @by, told: self.class.told(@request), new_starts_at: data[:starts_at],
+                                                scope: @request.scope, until_on: @request.until_on&.iso8601, skipped_dates: data[:skipped_dates])
         end
         # A parent answered the coach's request on a lesson the other parent pays for.
         Family.tell_payer(lesson, by: @by, change: @accept ? "accepted_move" : "declined_move",
