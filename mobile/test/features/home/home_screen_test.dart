@@ -544,6 +544,13 @@ void main() {
     expect(find.text(r'-S$1,800'), findsOneWidget);
     expect(find.text(r'-S$4 pending'), findsOneWidget);
     expect(find.text(r'-S$80'), findsOneWidget);
+    // Said as minus: a screen reader can pass over the sign.
+    for (final said in [r'S$1,800', r'S$4 pending', r'S$80']) {
+      expect(
+        find.bySemanticsLabel(RegExp('minus ${RegExp.escape(said)}')),
+        findsOneWidget,
+      );
+    }
     // No bar towards the best month from below zero.
     expect(find.textContaining('of your best month'), findsNothing);
     expect(find.text("Couldn't load your day."), findsNothing);
@@ -761,6 +768,16 @@ void main() {
         ),
         findsOneWidget,
       );
+    });
+
+    testPhone('in the month of the move, what the month leaves out is said', (
+      t,
+    ) async {
+      const line = "What you earned in the old app isn't counted here.";
+      await appWith(home()).pump(t);
+      expect(find.text(line), findsNothing);
+      await appWith(home({'month.old_app_line': line})).pump(t);
+      expect(find.text(line), findsOneWidget);
     });
 
     testPhone('no best month: no milestone', (t) async {

@@ -3,6 +3,9 @@ module Coach
   # period the coach picks (InsightsPeriod). Every amount is what the coach receives, after HiCoach's
   # fee; the app works nothing out.
   class MoneyPage
+    # Of a coach moved from the old app, whose earnings there v2 doesn't have.
+    OLD_APP_LINE = "What you earned in the old app isn't counted here.".freeze
+
     def initialize(coach_profile, period: nil, now: Time.current)
       @coach = coach_profile
       @now = now.in_time_zone
@@ -30,7 +33,7 @@ module Coach
       { label: @period.month? && @period.now? ? "Month to date" : "Earned #{@period.words}",
         line: Copy.signed_money(earned(@period.range)),
         more_line: [ ("#{Copy.money(more)} more expected#{' this month' unless @period.month?}" if more.positive?),
-                     ("What you earned in the old app isn't counted here." if moved_on && @period.from < moved_on) ].compact.join(". ").presence }
+                     (OLD_APP_LINE if moved_on && @period.from < moved_on) ].compact.join(". ").presence }
     end
 
     # The figures under it, [{value "64%", label "of open hours taken"}]. The first is left out for a
@@ -41,7 +44,7 @@ module Coach
       count = @taught.count(@period.range)
       [ ({ value: "#{percent}%", label: "of open hours taken" } if percent),
         { value: TaughtTime.hours(minutes), label: minutes == 60 ? "hour taught" : "hours taught" },
-        { value: count.to_s, label: count == 1 ? "lesson given" : "lessons given" } ].compact
+        { value: count.to_fs(:delimited), label: count == 1 ? "lesson given" : "lessons given" } ].compact
     end
 
     # The average month: {columns: ["Last 3", "Last 12"], rows: [{label, values}]}, whatever period is
@@ -55,7 +58,7 @@ module Coach
       { columns: spans.map { |span| span == months ? all_of(span) : "Last #{span.size}" },
         rows: [ average_row("Earned", spans, ->(range) { earned(range) }) { Copy.signed_money((_1 / 100.0).round * 100) },
                 average_row("Hours taught", spans, ->(range) { @taught.minutes(range) }) { TaughtTime.hours(_1) },
-                average_row("Lessons", spans, ->(range) { @taught.count(range) }) { _1.round.to_s } ] }
+                average_row("Lessons", spans, ->(range) { @taught.count(range) }) { _1.round.to_fs(:delimited) } ] }
     end
 
     def all_of(months) = months.one? ? months.first.strftime("%B") : "All #{months.size}"

@@ -72,14 +72,14 @@ and [age requirements in Singapore](https://developer.apple.com/news/?id=f5zj08e
 
 | Rule | What HiCoach does | Where the reviewer sees it | Result |
 | --- | --- | --- | --- |
-| [Target API level](https://developer.android.com/google/play/requirements/target-sdk): Android 16 (API 36) from 31 Aug 2026. **This page was opened** | The bundle built on 23 Dec targets 36 | The build | Pass |
-| [16 KB memory pages](https://developer.android.com/guide/practices/page-sizes): from 1 Feb 2027 an update without them is refused. **This page was opened** | Every 64-bit library in the bundle built on 23 Dec has them | The build | Pass |
+| [Target API level](https://developer.android.com/google/play/requirements/target-sdk): Android 16 (API 36) from 31 Aug 2026. **This page was opened** | The bundle built on 24 Dec targets 36. The oldest Android it runs on is 7 | The build | Pass |
+| [16 KB memory pages](https://developer.android.com/guide/practices/page-sizes): from 1 Feb 2027 an update without them is refused. **This page was opened** | Every 64-bit library in the bundle built on 24 Dec has them, and lies right in the file | The build | Pass |
 | [Closing an account](https://support.google.com/googleplay/android-developer/answer/13327111): in the app, and at a web address that names the app, shows the steps, and says what is kept | In the app, and `hicoach.app/account/close`. Signed out, that page used to show only a sign-in box; since 24 Dec it has the steps, what is deleted and what is kept | The web address on the Data safety form | Pass, once v2 is on hicoach.app |
 | [Sign-in for the review](https://support.google.com/googleplay/android-developer/answer/15748846): always works, from any country, with no code to wait for | Email and password, no code | App access | Pass, once made on the live server |
 | [Content people write](https://support.google.com/googleplay/android-developer/answer/9876937) | See the next section | | **Fail** until the terms say what isn't allowed |
 | [Payments](https://support.google.com/googleplay/android-developer/answer/9858738): Google's billing isn't for "physical services" | Card, through Airwallex | Buy a package | Pass |
 | [Full-screen notices](https://support.google.com/googleplay/android-developer/answer/13392821): declared, and only calling and alarm apps get them by themselves | The coach is asked, and gets a normal notice without it | The declaration, in `reviewer-notes.md` | Pass |
-| Permissions, read from the bundle built on 23 Dec | Internet and network state, notifications (with vibrate and wake), full-screen notices, Play's install referrer, and two for fingerprint that a library adds and the app never asks with. No location, contacts, camera, microphone or advertising ID | The build | Pass |
+| Permissions, read from the bundle built on 24 Dec | Internet and network state, notifications (with vibrate and wake), full-screen notices, Play's install referrer, and two for fingerprint that a library adds and the app never asks with. No location, contacts, camera, microphone or advertising ID | The build | Pass |
 | Families | Adults only; children's details come from a parent | Target audience and content | Pass, from search results. Check on the form |
 | Pictures: 2 to 8 for phones, a feature graphic of 1024 × 500 | Made | The store page | Compare the sizes on the page |
 
@@ -118,7 +118,7 @@ A phone-sized browser with nothing on it, today's code, the sample sign-ins, and
 | --- | --- |
 | Open the app, "Sign in with email", the student's password | Home, with the next lesson and "Your coach" |
 | The question about notifications | Asked once, with the reason first. "Continue" opens the phone's own question |
-| Book a lesson the sample credit pays for | The app still asks for a card: "Nothing is taken when you add it". With the pretend card: "Booking sent" |
+| Book a lesson the sample credit pays for | The app still asks for a card: "Nothing is taken when you add your card". With the pretend card: "Booking sent" |
 | Accept it as the coach (done by a command here; pressed by hand in the earlier walk) | The student is told "Your lesson is booked" |
 | Book 2 hours with 1 hour of credit left | "1 h of your credit is used. S$80 is held on your card, not taken" |
 | The lesson ends | The student's lesson says "Completed" and "S$80 charged to your card". The coach's Home says S$76.12 |

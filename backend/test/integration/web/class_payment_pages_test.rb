@@ -96,6 +96,40 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a declined card is changed from beside the message, and who was picked is there again after it" do
+    CoachStudent.create!(coach_profile: coach, payer: lisa, learner: learners(:chloe), joined_on: Date.new(2026, 9, 1))
+    with_payments do |fake|
+      travel_to(now) do
+        sign_in_lisa
+        give_card(lisa)
+        fake.decline_with = "card_declined"
+        post "#{path}/join", params: { children: [ "Chloe" ] }
+        follow_redirect!
+        assert_select ".web-error[role=alert]", "Your card was declined, so nobody has joined. Change your card, then join again."
+        change = css_select("a.web-button").find { _1.text == "Change your card" }["href"]
+        assert_equal "/account/card?return_to=#{CGI.escape(path)}", change
+
+        get change
+        assert_select ".web-head-back[href=?]", path, text: "Back to the class"
+        fake.decline_with = nil
+        post "/account/card/setup", as: :json
+        intent = response.parsed_body["intent_id"]
+        fake.complete_setup(intent, last4: "1111")
+        post "/account/card", params: { intent_id: intent, return_to: path }, as: :json
+        get response.parsed_body["next"]
+        assert_select ".web-notice[role=status]", "Your card is saved."
+        assert_select "a", text: "Change your card", count: 0
+        # Chloe alone, as it was sent: a tick on Lisa would book her a place too.
+        assert_select "input[name='children[]'][value=Chloe][checked]"
+        assert_select "input[name=myself]:not([checked])"
+        assert_includes shown, "Visa ending 1111"
+
+        post "#{path}/join", params: { children: [ "Chloe" ] }
+        assert_equal [ "Chloe" ], @class.places.confirmed.map { _1.learner.name }
+      end
+    end
+  end
+
   test "the bank's approval has its own page, and approving it joins the class" do
     give_card(lisa)
     with_payments do |fake|
@@ -110,7 +144,7 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
         # The Ink band: the page's name, then the coach and the class under it.
         assert_select "header.web-head h1", "Approve your payment"
         assert_select "header.web-head .web-head-about", text: /Daniel Reyes\s*Beginners' clinic/
-        assert_includes shown, "S$60 is held on your card, not taken. It is the most this place can cost."
+        assert_includes shown, "Once it has, S$60 is held on your card, not taken. It is the most this place can cost."
 
         first = approve_on(fake, page.path)
         assert_equal 0, @class.joined
@@ -149,6 +183,28 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
   end
 
   # What the page's script does: starts the form, the bank approves, and HiCoach is told.
+  test "pressed again before HiCoach heard that the bank approved: the class is joined with that payment" do
+    give_card(lisa)
+    with_payments do |fake|
+      fake.needs_action = true
+      travel_to(now) do
+        sign_in_lisa
+        post "#{path}/join", params: { myself: "1", child_names: [ "Chloe" ] }
+        next_path = URI(response.location).path
+        [ true, false ].each do |another|
+          post "#{next_path}/setup", as: :json
+          fake.approve(response.parsed_body.fetch("intent_id"))
+          let_go = fake.released.dup
+          post "#{next_path}/setup", as: :json
+          assert_response :ok
+          assert_equal [ true, another, let_go ], [ response.parsed_body["saved"], response.parsed_body.key?("next"), fake.released ]
+          next_path = URI(response.parsed_body["next"]).path if another
+        end
+        assert_equal [ 2, [ 6000, 6000 ] ], [ @class.joined, fake.held.map(&:last) ]
+      end
+    end
+  end
+
   def approve_on(fake, page_path)
     post "#{page_path}/setup", as: :json
     assert_response :ok

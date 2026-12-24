@@ -23,7 +23,7 @@ class Api::V1::Coach::PromoCodesTest < ActionDispatch::IntegrationTest
     get "/api/v1/coach/promo_codes", headers: auth(:daniel)
     assert_response :ok
     assert_equal [], body["codes"]
-    assert_equal [ "Promo codes", "No codes yet.", "New code" ], body.values_at("title", "empty_line", "add_label")
+    assert_equal [ "Promo codes", "No codes yet", "New code" ], body.values_at("title", "empty_line", "add_label")
 
     make(packages: true, new_students_only: true, max_uses: 10, ends_on: "2027-01-31")
     assert_response :created
@@ -131,6 +131,8 @@ class Api::V1::Coach::PromoCodesTest < ActionDispatch::IntegrationTest
   test "a word Daniel or HiCoach already has is refused; another coach may use Daniel's word" do
     make
     assert_response :created
+    # The same code with the same terms is the one just made, its answer lost.
+    assert_same_when_sent_again
     make(code: "SUMMER10", percent_off: 10)
     refused 422, "promo_taken", "That word is already a code. Pick another."
 

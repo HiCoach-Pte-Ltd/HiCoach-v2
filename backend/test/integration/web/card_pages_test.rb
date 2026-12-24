@@ -370,6 +370,21 @@ class WebCardPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "Pay now with a card Airwallex itself refuses says to try a different one" do
+    owed_lesson
+    give_card(users(:lisa))
+    refused = ->(*, **) { raise Payments::Unavailable.new("refused", status: 404, code: "resource_not_found") }
+    with_payments do |fake|
+      at_sample_time do
+        sign_in_lisa
+        fake.stub(:confirm_hold, refused) { post "/account/card/pay" }
+        follow_redirect!
+        assert_select ".web-error[role=alert]", "That payment didn't go through. Try a different card."
+        assert_select "button#card-start", "Use a different card"
+      end
+    end
+  end
+
   test "paying needs a sign-in, and isn't there while payments are off" do
     post "/account/card/pay"
     assert_response :not_found
@@ -588,5 +603,46 @@ class WebCardPagesTest < ActionDispatch::IntegrationTest
     assert_select "section.web-ask h2", text: "S$80 to pay"
     assert_select "section.web-ask p", text: /S\$80 for Chloe's lesson on Thu 10 Dec, 10:00 am isn't paid: your card was declined\./
     assert_select "section.web-ask form[action='/account/card/pay'] button.web-button", text: "Pay S$80 now"
+  end
+
+  test "the answer about a card was lost: opening the page again shows the card, and nothing is asked twice" do
+    with_payments do |fake|
+      at_sample_time do
+        sign_in_lisa
+        post "/account/card/setup", as: :json
+        fake.complete_setup(response.parsed_body["intent_id"])
+        get "/account/card"
+        assert_includes response.body, "Visa ending 4242"
+        assert_includes response.body, "Use a different card"
+        assert_equal 1, lisa.payment_cards.count
+      end
+    end
+  end
+
+  test "the page was still open: Add a card finds the card and opens no form" do
+    with_payments do |fake|
+      at_sample_time do
+        sign_in_lisa
+        post "/account/card/setup", as: :json
+        fake.complete_setup(response.parsed_body["intent_id"])
+        post "/account/card/setup", as: :json
+        assert_equal({ "saved" => true, "next" => nil }, response.parsed_body)
+        get "/account/card"
+        assert_includes response.body, "Your card is saved."
+      end
+    end
+  end
+
+  test "Airwallex can't be asked: the page opens as before" do
+    with_payments do |fake|
+      at_sample_time do
+        sign_in_lisa
+        post "/account/card/setup", as: :json
+        fake.down = true
+        get "/account/card"
+        assert_response :ok
+        assert_includes response.body, "Add a card"
+      end
+    end
   end
 end

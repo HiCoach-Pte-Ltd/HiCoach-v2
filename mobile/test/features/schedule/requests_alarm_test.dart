@@ -7,6 +7,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_api.dart';
 import '../../support/focus_ring.dart';
+import '../../support/slow_answer.dart';
+import '../../support/word_split.dart';
+import '../students/students_screen_test.dart' show loadAppFonts;
 import 'schedule_support.dart';
 
 const snoozePath = '/api/v1/coach/requests/snooze';
@@ -118,6 +121,29 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
+  // The pop-up is narrower than the Requests tab: on a small phone "Decline"
+  // read "Declin / e".
+  for (final (width, text, stacked) in [
+    (320.0, 1.0, true),
+    (320.0, 1.3, true),
+    (390.0, 1.0, false),
+  ]) {
+    testWidgets('no answer breaks in the middle, ${width.toInt()} wide, text '
+        'at ${text * 100}%', (t) async {
+      t.view.physicalSize = Size(width, 700);
+      t.view.devicePixelRatio = 1;
+      t.platformDispatcher.textScaleFactorTestValue = text;
+      addTearDown(t.view.reset);
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      await t.runAsync(loadAppFonts);
+      await alarmApp(requests: () => waiting(4)).pump(t);
+      final decline = t.getRect(inAlarm(find.text('Decline')).first);
+      final accept = t.getRect(inAlarm(find.text('Accept')).first);
+      expect(accept.bottom <= decline.top, stacked);
+      expect(brokenWords(t), isEmpty);
+    });
+  }
+
   testPhone('at normal size the title stays while the requests scroll', (
     t,
   ) async {
@@ -198,8 +224,19 @@ void main() {
     await app.pump(t);
     await t.tap(find.byKey(const ValueKey('alarm-snooze')));
     await t.pumpAndSettle();
-    expect(find.text('test message for unavailable'), findsWidgets);
+    // The page under the alarm has the message too, but only one is drawn.
+    final messages = find.text('test message for unavailable');
+    Iterable<Element> drawn() => messages.evaluate().where(
+      (e) => DefaultTextStyle.of(e).style.color!.a > 0,
+    );
+    expect(messages, findsNWidgets(2));
+    expect(drawn(), hasLength(1));
     expect(alarm, findsOneWidget);
+    // Closed while the message is up, the page shows it.
+    await t.tap(find.byKey(const ValueKey('alarm-close')));
+    await t.pump();
+    expect(alarm, findsNothing);
+    expect(drawn(), hasLength(1));
   });
 
   testPhone('answering the last request closes the alarm and says what '
@@ -458,5 +495,42 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byType(BottomSheet), findsNothing);
     expect(alarm, findsOneWidget);
+  });
+
+  // First week in the browser, 24 Dec 2026: Accept turns off while it sends
+  // and the focus goes to the button before it, which Enter then pressed.
+  testPhone('Enter pressed twice or held on Accept presses nothing else', (
+    t,
+  ) async {
+    final app = alarmApp(
+      requests: () {
+        final body = waiting(1);
+        // Nobody else asked for this time, so Accept sends at once.
+        ((body['requests'] as List).single as Map)['same_time'] = null;
+        return body;
+      },
+      post: (o) => jsonReply(200, example('coach_requests')),
+    );
+    await app.pump(t);
+    // Past it to Snooze and back, so Snooze had the focus before it.
+    for (var i = 0; i < 12 && focusedWords() != 'Snooze for 30 minutes'; i++) {
+      await pressTab(t);
+    }
+    await t.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await pressTab(t);
+    await t.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    expect(focusedWords(), 'Accept');
+    final answer = slow(app);
+    await t.sendKeyDownEvent(LogicalKeyboardKey.enter);
+    await t.pump();
+    await t.sendKeyRepeatEvent(LogicalKeyboardKey.enter);
+    await t.pump();
+    await t.sendKeyUpEvent(LogicalKeyboardKey.enter);
+    await t.sendKeyEvent(LogicalKeyboardKey.enter);
+    await t.pump();
+    answer();
+    await t.pumpAndSettle();
+    final sent = app.adapter.requests.where((r) => r.method == 'POST');
+    expect(sent.map((r) => r.path), [endsWith('/accept')]);
   });
 }

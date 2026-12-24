@@ -10,11 +10,14 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/layout/wide_layout.dart';
+import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/page_band.dart';
 import '../../core/widgets/page_list.dart';
 import '../../core/widgets/tab_bar.dart';
+import '../../core/widgets/told.dart';
+import '../links/link_models.dart' show noStudentFound;
 import 'students_controller.dart';
 import 'student_card.dart';
 import 'students_models.dart';
@@ -54,10 +57,12 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
     } else if (state.hasError && !signedOut) {
       children = [
         const SizedBox(height: HiCoachShape.space40),
-        Text(
-          "Couldn't load your students.",
-          textAlign: TextAlign.center,
-          style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+        HcTold(
+          child: Text(
+            "Couldn't load your students.",
+            textAlign: TextAlign.center,
+            style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+          ),
         ),
         const SizedBox(height: HiCoachShape.space16),
         Center(
@@ -142,7 +147,10 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
     };
     if (overview.students.isEmpty) {
       return [
-        const _NoStudents(),
+        const NoStudentsCard(
+          text: 'They show here once they book or confirm a lesson.',
+          tabIndex: HcTabBar.studentsIndex,
+        ),
         if (invited != null) ...[
           const SizedBox(height: HiCoachShape.space16),
           invited,
@@ -151,13 +159,20 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
     }
     final shown = overview.students.where((s) => s.matches(_query)).toList();
     return [
-      TextField(
-        controller: _search,
-        onChanged: (v) => setState(() => _query = v),
-        textInputAction: TextInputAction.search,
-        decoration: const InputDecoration(
-          hintText: 'Search by name',
-          prefixIcon: Icon(Symbols.search_rounded),
+      // The box's name for a screen reader once something is typed: the
+      // example text, read until then, is gone.
+      Semantics(
+        label: _query.isEmpty ? null : 'Search by name',
+        child: TextField(
+          controller: _search,
+          onChanged: (v) => setState(() => _query = v),
+          textInputAction: TextInputAction.search,
+          decoration: const InputDecoration(
+            hintText: 'Search by name',
+            // Whole with large text, on a second line.
+            hintMaxLines: 2,
+            prefixIcon: Icon(Symbols.search_rounded),
+          ),
         ),
       ),
       const SizedBox(height: HiCoachShape.space16),
@@ -168,7 +183,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
             vertical: HiCoachShape.space8,
           ),
           child: Text(
-            'No student called “${_query.trim()}”.',
+            noStudentFound,
             style: HiCoachText.label.copyWith(color: c.grey),
           ),
         ),
@@ -187,50 +202,19 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
   }
 }
 
-/// No students yet: what fills the list, and the two ways to get some.
-class _NoStudents extends StatelessWidget {
-  const _NoStudents();
+/// No students yet: when they show, and the two ways to get a first one.
+/// [tabIndex] is the tab both lead back to.
+class NoStudentsCard extends StatelessWidget {
+  const NoStudentsCard({super.key, required this.text, required this.tabIndex});
 
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(
-        HiCoachShape.space20,
-        HiCoachShape.space24,
-        HiCoachShape.space20,
-        HiCoachShape.space24,
-      ),
-      decoration: BoxDecoration(
-        color: c.emerald50,
-        borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Your students show here once they book or confirm a lesson.',
-            style: HiCoachText.bodyText.copyWith(color: c.emerald800),
-          ),
-          const SizedBox(height: HiCoachShape.space16),
-          const FirstStudentButtons(tabIndex: HcTabBar.studentsIndex),
-        ],
-      ),
-    );
-  }
-}
-
-/// The two ways to get a first student. [tabIndex] is the tab both lead back to.
-class FirstStudentButtons extends StatelessWidget {
-  const FirstStudentButtons({super.key, required this.tabIndex});
-
+  final String text;
   final int tabIndex;
 
   @override
-  Widget build(BuildContext context) => Wrap(
-    spacing: HiCoachShape.space8,
-    runSpacing: HiCoachShape.space8,
-    children: [
+  Widget build(BuildContext context) => HcEmptyStateCard(
+    title: 'No students yet',
+    text: text,
+    buttons: [
       FilledButton.icon(
         onPressed: () => context.push(Routes.lessonLinkFrom(tabIndex)),
         icon: const Icon(Symbols.add_rounded, size: 18),

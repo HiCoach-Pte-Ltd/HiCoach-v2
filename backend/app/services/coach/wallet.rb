@@ -68,11 +68,15 @@ module Coach
       today + ((SATURDAY - today.cwday) % 7)
     end
 
-    # What took money off the wallet, in the words that follow "for". entries: the CoachEarnings to look at.
-    def self.taken_for(entries, went_back: "a payment that went back")
-      sources = entries.where(amount_cents: ...0).distinct.pluck(:source)
-      promo = "HiCoach's part of a promo code" if sources.include?("promo_code_returned")
-      [ (went_back if promo.nil? || sources.many?), promo ].compact.join(" and ")
+    # What took money off the wallet, in the words that follow "for". entries: the CoachEarnings to look at. A decision
+    # that sends nothing to a card (the student never paid, and HiCoach had paid the coach) gives nobody a payment back.
+    def self.taken_for(entries)
+      off = entries.where(amount_cents: ...0)
+      decided = off.where(source: "refund").where.not(lesson_id: nil).where.not(lesson_id: CardPayment.joins(:card_refunds).where.not(lesson_id: nil).select(:lesson_id))
+      promo = off.where(source: "promo_code_returned")
+      words = [ ("HiCoach's decision on a lesson" if decided.exists?), ("HiCoach's part of a promo code" if promo.exists?) ].compact
+      words.unshift("a payment a student gets back") if words.empty? || off.where.not(id: decided).where.not(id: promo).exists?
+      words.to_sentence
     end
 
     def initialize(coach_profile, now: Time.current)
@@ -142,17 +146,23 @@ module Coach
       "#{Copy.money(owed.sum(&:first))} for #{what.to_sentence} isn't paid yet. Your share is added once #{who}."
     end
 
-    def available_on(earning)
-      (earning.occasion.ends_at + CONTEST_HOURS.hours).in_time_zone.to_date
-    end
+    def available_at(earning) = (earning.occasion.ends_at + CONTEST_HOURS.hours).in_time_zone
 
-    # One line for each day pending money becomes available: "S$160 available from Mon 14 Dec".
+    # The day it becomes available; on that day the time, as it is still pending until then: "Mon 14 Dec",
+    # "10:00 am today".
+    def available_words(at) = at.to_date == @now.to_date ? "#{Copy.time(at)} today" : Copy.day(at)
+
+    # One line for each day pending money becomes available, and today for each time: "S$160 available from Mon 14 Dec",
+    # "S$80 available from 10:00 am today".
     def pending_lines(pending)
-      pending.group_by { available_on(_1) }.sort.map do |date, earnings|
+      pending.sort_by { available_at(_1) }.group_by { available_words(available_at(_1)) }.map do |words, earnings|
         cents = earnings.sum(&:amount_cents)
+        at = available_at(earnings.first)
         # Below zero when a lesson's payment went back whole: the coach bears the fee.
-        line = cents.negative? ? "#{Copy.money(-cents)} comes off on #{Copy.day(date)}" : "#{Copy.money(cents)} available from #{Copy.day(date)}"
-        { amount_cents: cents, available_on: date.iso8601, line: line }
+        line = if cents.negative? then "#{Copy.money(-cents)} comes off #{at.to_date == @now.to_date ? 'at' : 'on'} #{words}"
+        else "#{Copy.money(cents)} available from #{words}"
+        end
+        { amount_cents: cents, available_on: at.to_date.iso8601, line: line }
       end
     end
 
@@ -179,14 +189,14 @@ module Coach
     def owed_line(available)
       return nil unless available.negative?
 
-      what = self.class.taken_for(@coach.coach_earnings.where(withdrawal_id: nil), went_back: "a payment that went back to a student")
+      what = self.class.taken_for(@coach.coach_earnings.where(withdrawal_id: nil))
       "You owe #{Copy.money(-available)} for #{what}. It comes off your next earnings, and you can withdraw again once it's cleared."
     end
 
     # Withdrawals asked for and not paid yet: one amount, and a sentence for each way they stand, so each names the
     # same day or reason as its own row; nil when there are none. What the bank turned away is said first, while the
     # coach has something to put right.
-    def on_the_way
+    public def on_the_way
       waiting = @coach.withdrawals.unpaid.includes(:payouts).to_a
       return nil if waiting.empty?
 
@@ -239,13 +249,13 @@ module Coach
       end
     end
 
-    # ", less S$80 for a payment that went back" for a withdrawal a chargeback or a refund came off.
+    # ", less S$80 for a payment a student gets back" for a withdrawal a chargeback or a refund came off.
     def reduced(withdrawal)
       ", less #{Copy.money(withdrawal.reduced_cents)} for #{withdrawal.reduced_for}" if withdrawal.reduced_cents.positive?
     end
 
-    # The latest earnings, newest first; available_on is set while one is still pending, and
-    # waiting_line instead while one waits for HiCoach's decision.
+    # The latest earnings, newest first; available_on is set while one is still pending. waiting_line is what a row
+    # says in place of that day: on the day itself the time, and for one that waits for HiCoach's decision that.
     def earnings
       limit = @now - CONTEST_HOURS.hours
       @coach.coach_earnings.includes(lesson: %i[learner disagreement cancellation promo_code], package_purchase: :payer,
@@ -254,10 +264,13 @@ module Coach
         earning = parts.first
         waits = disagreed?(earning)
         pending = !waits && earning.occasion && earning.card_dispute_id.nil? && earning.occasion.ends_at > limit
+        at = available_at(earning) if pending
         { id: earning.id, amount_cents: parts.sum(&:amount_cents), title: title(earning),
           earned_at: earning.earned_at.in_time_zone.iso8601, dated_on: dated_on(earning).iso8601,
-          available_on: (available_on(earning).iso8601 if pending),
-          waiting_line: ("waits for HiCoach's decision" if waits) }
+          available_on: at&.to_date&.iso8601,
+          waiting_line: if waits then "waits for HiCoach's decision"
+                        elsif at&.to_date == @now.to_date then "available from #{available_words(at)}"
+                        end }
       end
     end
 
@@ -308,7 +321,8 @@ module Coach
         name ? "Lesson with #{name}, #{from}" : "Lesson #{from}"
       when "chargeback" then name ? "Disputed payment, #{name}" : "Disputed payment"
       when "chargeback_returned" then name ? "Disputed payment returned, #{name}" : "Disputed payment returned"
-      when "refund" then name ? "Given back, #{name}" : "Given back"
+      # It comes off with the decision, before the refund is sent, and also when that fails.
+      when "refund" then name ? "HiCoach's decision, #{name}" : "HiCoach's decision"
       when "promo_code" then [ "HiCoach paid for #{earning.lesson&.promo_code&.code || 'a promo code'}", name ].compact.join(", ")
       when "promo_code_returned" then [ "Taken back for #{earning.lesson&.promo_code&.code || 'a promo code'}, credit paid the lesson", name ].compact.join(", ")
       when "package_credit_expired" then buyer(earning, "#{earning.package_purchase&.package? == false ? 'Credit' : 'Package credit'} that expired unused")

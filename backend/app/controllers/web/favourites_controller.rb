@@ -7,7 +7,7 @@ module Web
   # A coach who isn't there, can't be booked or is switched off is "not found", except that removing one
   # always works.
   class FavouritesController < BaseController
-    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { connection }, with: -> { slow_down }
+    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { visitor }, with: -> { slow_down }
 
     before_action :find_coach
     # A heart sent from a page loaded before signing out (or before a switched-off account's sign-in ended).
@@ -26,7 +26,7 @@ module Web
       ::Favourites::Add.call(user: current_user, coach: @coach)
       redirect_to back_path(at_card: true), status: :see_other
     rescue ::Favourites::Add::Gone
-      not_found
+      no_coach_here
     end
 
     # DELETE /:slug/favourite {return_to}
@@ -39,7 +39,7 @@ module Web
 
     def find_coach
       @coach = CoachProfile.includes(:user).find_by(slug: params[:slug].to_s)
-      not_found unless @coach && (action_name == "destroy" || ::Identity::Access.bookable?(@coach))
+      no_coach_here unless @coach && (action_name == "destroy" || ::Identity::Access.bookable?(@coach))
     end
 
     # The page the heart was on, or the coach's booking page. On Find a coach, at the coach's card in the list

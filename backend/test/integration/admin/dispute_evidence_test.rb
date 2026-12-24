@@ -45,7 +45,7 @@ class AdminDisputeEvidenceTest < ActionDispatch::IntegrationTest
     assert_not_includes body, "Long ago", "the chat from 30 days before the booking only"
     assert_operator body.index("Can we do Tuesday"), :<, body.index("See you at Kallang"), "oldest first"
     assert_select "section h2", "History"
-    assert_select "button[onclick='window.print()']", "Print or save as PDF"
+    assert_select "button[data-print]", "Print or save as PDF"
     assert_equal [ [ @staff.id, chat.id ] ], ChatOpening.pluck(:staff_id, :conversation_id)
   end
 

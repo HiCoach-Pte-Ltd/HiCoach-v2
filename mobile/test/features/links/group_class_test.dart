@@ -1,16 +1,21 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/core/auth/session_controller.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/features/links/group_class_models.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/button_look.dart';
 import '../../support/fake_api.dart';
+import '../students/students_screen_test.dart' show loadAppFonts;
 import '../../support/parse_example.dart' show readExample;
 import '../lesson/lesson_support.dart';
+import '../../support/small_large.dart';
 import 'links_test.dart'
     show
         FakeSharing,
@@ -444,6 +449,126 @@ void main() {
       expect((body['sport_id'], body['capacity']), (pickleballId, 3));
     });
 
+    testPhone('a class whose answer is lost is made once, and opens Share the '
+        'link', (t) async {
+      var made = false;
+      final app = await open(
+        t,
+        classApp(
+          reply: (o) {
+            if (o.path == '/api/v1/coach/schedule' &&
+                o.queryParameters['from'] == '2026-12-13') {
+              return jsonReply(200, {
+                ...readExample('coach_schedule')! as Map<String, dynamic>,
+                'group_classes': [
+                  if (made)
+                    {
+                      ...classExample()['group_class'] as Map<String, dynamic>,
+                      'starts_at': '2026-12-13T09:00:00+08:00',
+                      'ends_at': '2026-12-13T10:00:00+08:00',
+                    },
+                ],
+              });
+            }
+            if (o.method == 'POST' && o.path == classesPath) {
+              made = true;
+              return noAnswer(o);
+            }
+            return null;
+          },
+        ),
+        Routes.lessonLink,
+      );
+      await tapText(t, 'Group class');
+      await typeIn(t, 'Place', 'Kallang Tennis Centre');
+      await tapText(t, 'Create class link');
+      expect(app.requestsTo('POST', classesPath), hasLength(1));
+      expect(find.text('Create a group class'), findsNothing);
+      expect(app.requestsTo('GET', '$classesPath/$classId'), isNotEmpty);
+    });
+
+    /// The phone puts the app away, as when the coach opens another one.
+    void hide(WidgetTester t) => [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+    ].forEach(t.binding.handleAppLifecycleStateChanged);
+
+    void show(WidgetTester t) => [
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ].forEach(t.binding.handleAppLifecycleStateChanged);
+
+    const broughtBack = 'What you wrote about the class is still here';
+
+    testPhone('what was written about the class is back after the phone closed '
+        'the app, and nothing else', (t) async {
+      final app = classApp();
+      await openClassForm(t, app);
+      await typeIn(t, 'Place', '12 Tan Kah Kee Road');
+      await typeIn(t, '2 students', '65');
+      await typeIn(t, 'Title', "Beginners' clinic");
+      await typeIn(t, 'What the class covers', 'Serves and volleys');
+      hide(t);
+      await t.pump();
+      final kept = await app.classWords.read();
+      expect(kept, contains('Serves and volleys'));
+      expect(kept, isNot(contains('Tan Kah Kee')));
+      expect(kept, isNot(contains('65')));
+      show(t);
+
+      // The app starts again on the same phone.
+      final again = classApp();
+      await again.classWords.write(kept!);
+      await openClassForm(t, again);
+      expect(find.textContaining(broughtBack), findsOneWidget);
+      expect(boxText(t, 'Title'), "Beginners' clinic");
+      expect(boxText(t, 'What the class covers'), 'Serves and volleys');
+      expect(boxText(t, 'Place'), '');
+
+      // Still not saved, so leaving asks, and then nothing is kept.
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      await tapText(t, 'Leave');
+      expect(await again.classWords.read(), isNull);
+    });
+
+    for (final (why, user, age) in [
+      ("another login's", 'someone-else', Duration.zero),
+      ('older than a day', null, const Duration(hours: 25)),
+    ]) {
+      testPhone('words kept that are $why stay out of the form', (t) async {
+        final app = classApp();
+        await openClassForm(t, app);
+        await typeIn(t, 'Title', 'Clinic');
+        hide(t);
+        await t.pump();
+        final kept =
+            jsonDecode((await app.classWords.read())!) as Map<String, dynamic>;
+        show(t);
+        kept['at'] = DateTime.parse(kept['at'] as String)
+            .subtract(age)
+            .toIso8601String();
+        if (user != null) kept['user'] = user;
+
+        final again = classApp();
+        await again.classWords.write(jsonEncode(kept));
+        await openClassForm(t, again);
+        expect(boxText(t, 'Title'), '');
+        expect(find.textContaining(broughtBack), findsNothing);
+      });
+    }
+
+    testPhone('signing out deletes what was written about a class', (t) async {
+      final app = classApp();
+      await openClassForm(t, app);
+      await app.classWords.write('kept');
+      unawaited(
+        app.container.read(sessionControllerProvider.notifier).signOut(),
+      );
+      await t.pumpAndSettle();
+      expect(await app.classWords.read(), isNull);
+    });
+
     testPhone('rates typed for the class stay when the sport changes', (
       t,
     ) async {
@@ -824,6 +949,15 @@ void main() {
       expect(find.text('Share the link'), findsNothing);
     });
 
+    testPhone('a class of an earlier year says its year', (t) async {
+      final old = classExample();
+      (old['group_class'] as Map<String, dynamic>)
+        ..['starts_at'] = '2025-12-10T08:00:00+08:00'
+        ..['ends_at'] = '2025-12-10T09:30:00+08:00';
+      await open(t, classApp(details: old), Routes.groupClass(classId));
+      expect(find.text('Wed 10 Dec 2025, 8:00 to 9:30 am'), findsOneWidget);
+    });
+
     testPhone('a class whose time was booked first has no link to share', (
       t,
     ) async {
@@ -877,6 +1011,8 @@ void main() {
         findsOneWidget,
       );
 
+      expectWayOut(t, 'Keep the class');
+      expectDangerButton(t, 'Cancel this class');
       // Keeping the class sends nothing.
       await tapText(t, 'Keep the class');
       expect(app.requestsTo('POST', '$classesPath/$classId/cancel'), isEmpty);
@@ -988,6 +1124,14 @@ void main() {
         Routes.groupClass(classId),
       );
       await tapText(t, 'Cancel class');
+      // Neither answer cancels anything yet: the smaller change is the main
+      // button, and the other is an ordinary one, not red.
+      final just = find.widgetWithText(
+        FilledButton,
+        'Just this class (Wed 16 Dec)',
+      );
+      expect(just, findsOneWidget);
+      expectOtherChoice(t, 'This and all future classes');
       await tapText(t, 'This and all future classes');
       expect(find.text('Why are you cancelling?'), findsOneWidget);
       expect(
@@ -1005,6 +1149,7 @@ void main() {
     testPhone('a week of a weekly class asks which classes to cancel', (
       t,
     ) async {
+      await t.runAsync(loadAppFonts);
       const said = 'This class and all future ones are cancelled.';
       final app = await open(
         t,
@@ -1019,8 +1164,21 @@ void main() {
       await tapText(t, 'Cancel class');
       expect(find.text('Cancel which classes?'), findsOneWidget);
       expect(find.text("Beginners' clinic, every Wednesday"), findsOneWidget);
-      expect(find.text('Just this class (Wed 16 Dec)'), findsOneWidget);
+      // Nobody is in it, so either answer cancels at once and looks it.
+      for (final answer in [
+        'Just this class (Wed 16 Dec)',
+        'This and all future classes',
+      ]) {
+        expectDangerButton(t, answer);
+      }
 
+      // Taller than the phone, it scrolls to every answer.
+      await smallPhoneLargeText(t);
+      await t.ensureVisible(find.text('Keep the class'));
+      await t.pumpAndSettle();
+      expect(find.text('Keep the class').hitTestable(), findsOneWidget);
+      await t.ensureVisible(find.text('This and all future classes'));
+      await t.pumpAndSettle();
       await tapText(t, 'This and all future classes');
       expect(sentBody(app, 'POST', '$classesPath/$classId/cancel'), {
         'scope': 'all_later',
@@ -1150,8 +1308,8 @@ void main() {
       await tapText(t, 'Save');
       expect(sentBody(app, 'PATCH', '$classesPath/$classId/words'), {
         'scope': 'this_class',
+        // Not the description: another phone may have changed it since.
         'title': 'Serve clinic',
-        'description': 'Grips, rallying and serving.',
       });
       expect(find.text('Save'), findsNothing);
       expect(find.text('Serve clinic'), findsOneWidget);
@@ -1284,6 +1442,7 @@ void main() {
       await tapText(t, 'Save');
       expect(sentBody(app, 'PUT', '$classesPath/$classId/hiding'), {
         'learner_ids': ['l1', 'l3'],
+        'changed': ['l1'],
       });
       expect(find.text('Hidden from Chloe, Nina Park.'), findsOneWidget);
     });

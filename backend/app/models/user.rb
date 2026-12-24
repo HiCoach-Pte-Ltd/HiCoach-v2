@@ -65,6 +65,15 @@ class User < ApplicationRecord
     update_column(:last_seen_at, now) if last_seen_at.nil? || last_seen_at <= now - SEEN_EVERY
   end
 
+  # Keeps a WhatsApp number (WhatsappNumber.normalize has read it). One in place of another tells them; the first doesn't.
+  def take_whatsapp_number!(number)
+    with_lock do
+      was = whatsapp_number
+      update!(whatsapp_number: number)
+      Notify.record(user: self, kind: "whatsapp_number_changed", data: { to_coach: coach_profile.present? }) if was.present? && was != number
+    end
+  end
+
   # Brought over from the old app by the v1 import (Import::V1::People records each one).
   def moved_from_v1?
     V1Import.exists?(v2_table: "users", v2_id: id)
@@ -73,6 +82,9 @@ class User < ApplicationRecord
   def has_role?(role)
     roles.include?(role.to_s)
   end
+
+  # Whether they can sign in with a password: not with Google or Apple only.
+  def password_set? = encrypted_password.present?
 
   # Passwords are optional (social login), so skip Devise's password presence check.
   def password_required?

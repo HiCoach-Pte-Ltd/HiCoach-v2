@@ -8,15 +8,31 @@ module Lessons
 
     attr_reader :lesson
 
+    # For the student, how lessons still to come are paid: "Your 1 h of credit pays for it.", "S$80 is charged to your card
+    # when it ends.", or both for a part each. Nil when nothing is to pay, or the old app took the money.
+    def self.paid_with_line(lessons, now:)
+      early, open = lessons.partition { Payments::TakenEarly.paid_line(_1) }
+      payments = open.map { new(_1, now: now) }
+      credit = payments.sum(&:credit_minutes)
+      card = Payments.on? ? payments.sum(&:card_cents) : 0
+      them, ends = lessons.one? ? [ "it", "when it ends" ] : [ "them", "as they end" ]
+      used = "Your #{Copy.credits(credit)} pays for #{'part of ' if credit < lessons.sum(&:duration_minutes)}#{them}" if credit.positive?
+      charged = "#{Copy.money(card)} is charged to your card #{ends}" if card.positive?
+      line = [ used, charged ].compact.join(", and ").presence
+      [ *early.map { Payments::TakenEarly.paid_line(_1) }, ("#{line}." if line) ].join(" ").presence
+    end
+
     # confirming: the login about to confirm a lesson link. The link reserves credit when it is
     # confirmed, so until then the credit that login has with the coach counts as what it would use.
     # The coach's screens pass the lesson's payer, so they say what the student's own page says.
     # credit: the minutes of credit to count, in place of what the lesson has (Payments::TakenEarly).
-    def initialize(lesson, now:, confirming: nil, credit: nil)
+    # early: of that credit, the parts the payer's card paid before, in place of those on record (early, below).
+    def initialize(lesson, now:, confirming: nil, credit: nil, early: nil)
       @lesson = lesson
       @now = now
       @confirming = confirming
       @credit = credit
+      @early = early
     end
 
     # Credit used for the lesson, in minutes (60 = 1 credit); never more than the lesson's length.
@@ -100,9 +116,13 @@ module Lessons
     def hicoach_pays_cents(no_trip: false)
       return 0 unless promo_code&.hicoach?
 
-      trip = no_trip ? no_trip_surcharge_cents : surcharge_cents
-      fee.coach_receives_cents(lesson_part_cents + trip) - fee.coach_receives_cents(card_lesson_cents + trip) +
-        taken_early.sum { fee.coach_receives_cents(_1.price) - fee.coach_receives_cents(_1.paid) }
+      hicoach_pays_with(no_trip ? no_trip_surcharge_cents : surcharge_cents)
+    end
+
+    # What the coach gets for the card's part and from HiCoach when the lesson goes ahead with its trip, also for one
+    # called off since (Coach::LessonWorth).
+    def coach_receives_cents
+      fee.coach_receives_cents(card_lesson_cents + lesson.surcharge_cents) + (promo_code&.hicoach? ? hicoach_pays_with(lesson.surcharge_cents) : 0)
     end
 
     # The card is held 6 days before a confirmed lesson (or at booking when closer than that); a lesson
@@ -130,29 +150,43 @@ module Lessons
       lesson.payer ? Copy.first_name(lesson.payer.name) : "the student"
     end
 
+    # The parts of the lesson its payer's card paid before the lesson came to cost more, which are credit used for it now
+    # (Payments::TakenEarly.split): the minutes the lesson uses of it, and the cents that paid for how many. Of a lesson
+    # that was called off, what it used until then, whatever has become of that credit since.
+    Early = Data.define(:minutes, :cents, :paid_minutes) do
+      def self.of(purchase, minutes) = new(minutes: minutes, cents: purchase.charged_cents, paid_minutes: purchase.minutes)
+    end
+
+    def early
+      @early ||= Payments::TakenEarly.split_uses(lesson.id).includes(credit_batch: :package_purchase).order(:id)
+                                     .map { Early.of(_1.credit_batch.package_purchase, _1.minutes) }
+    end
+
     private
 
-    # A part of the lesson its payer's card paid before the lesson came to cost more, which is credit used for it now
-    # (Payments::TakenEarly.split): its price before the promo code, and what was paid for it. Only read for a lesson
-    # with a code. Never more than the credit counted here. Of a lesson that was called off: what of it is still there
-    # to book with, as when HiCoach charges the lesson after all.
+    # Each of those as the promo code counts it: its price before the code, and what was paid for it. Only read for a
+    # lesson with a code. Never more than the credit counted here.
     EarlyPart = Data.define(:price, :paid) do
       def off = price - paid
     end
 
     def taken_early
-      return [] unless promo_code && lesson.reserved_credit_minutes.positive?
+      return [] unless promo_code && (@early || lesson.reserved_credit_minutes.positive?)
 
       @taken_early ||= begin
         left = credit_minutes
-        Payments::TakenEarly.split_uses(lesson.id).includes(credit_batch: :package_purchase).order(:id).map do |use|
-          minutes = [ use.minutes, left, (use.credit_batch.left_minutes if use.returned?) ].compact.min
+        early.map do |part|
+          minutes = [ part.minutes, left ].min
           left -= minutes
-          purchase = use.credit_batch.package_purchase
           price = Lesson.price_cents_for(lesson.rate_cents, minutes)
-          EarlyPart.new(price: price, paid: [ purchase.charged_cents * minutes / purchase.minutes, price ].min)
+          EarlyPart.new(price: price, paid: [ part.cents * minutes / part.paid_minutes, price ].min)
         end
       end
+    end
+
+    def hicoach_pays_with(trip)
+      fee.coach_receives_cents(lesson_part_cents + trip) - fee.coach_receives_cents(card_lesson_cents + trip) +
+        taken_early.sum { fee.coach_receives_cents(_1.price) - fee.coach_receives_cents(_1.paid) }
     end
 
     def credit_on_confirming

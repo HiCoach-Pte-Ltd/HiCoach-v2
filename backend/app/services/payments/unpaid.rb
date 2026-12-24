@@ -5,7 +5,7 @@ module Payments
   # running, or the hold was lost close to the lesson and the coach taught it: LostHold) and a card
   # that then said no. A late cancellation that is charged can be unpaid the same way.
   #
-  # - HiCoach's staff see it in the admin panel (Unpaid lessons).
+  # - HiCoach's staff see it in the admin panel (Unpaid).
   # - The payer is told (lesson_unpaid) and can't book again until it is paid.
   # - The coach's earning is recorded when the money arrives, not before (Payments::Charge).
   #
@@ -70,7 +70,7 @@ module Payments
     def self.settle(charge, now:)
       lesson = charge.subject
       # A payment still waiting from an earlier try belongs to the card of that time.
-      lesson.card_payments.open.where.not(status: "held").find_each { ReleaseHold.new(_1, now: now).call }
+      lesson.card_payments.open.where.not(status: "held").find_each { ReleaseHold.new(_1, now: now, set_aside: true).call }
       payment = Charge.for(lesson, now: now).call
       if payment&.status == "charged" || lesson.card_payments.exists?(status: "charged")
         charge.update!(paid_at: now)
@@ -111,7 +111,7 @@ module Payments
       return mark_package_paid(charge, to: to, by: by, now: now) if charge.for_package?
 
       lesson = charge.subject
-      lesson.card_payments.open.find_each { ReleaseHold.new(_1, now: now).call }
+      lesson.card_payments.open.find_each { ReleaseHold.new(_1, now: now, set_aside: true).call }
       paid = nil
       charge.with_lock do
         next if (paid = paid_already(charge, now))

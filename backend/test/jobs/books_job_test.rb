@@ -74,6 +74,49 @@ class BooksJobTest < ActiveSupport::TestCase
     assert_includes told, "USD 80.00 at Airwallex"
   end
 
+  def package(intent, **attributes)
+    package = Package.create!(coach_profile: coach_profiles(:daniel), sport: sports(:tennis), hours: 10, price_cents: 95_500)
+    PackagePurchase.create!({ package: package, coach_profile: package.coach_profile, sport: package.sport, payer: sarah, hours: 10, price_cents: 95_500,
+                              expiry_weeks: 52, payout: "per_lesson", intent_id: intent }.merge(attributes))
+  end
+
+  test "a package is compared at what was taken for it, and paid by PayNow at PayNow's own fee" do
+    JobRun.finished!(BooksJob::FEES, at: t("2026-12-09 00:00"))
+    package("int_paynow", status: "paid", paid_at: t("2026-12-15 12:00"), charged_cents: 90_000, paynow: true)
+    airwallex_has line, line("int_paynow", cents: 90_000, fee: 950)
+    on 17
+    quiet
+  end
+
+  test "a payment taken early, before its lesson, is one of its own day" do
+    other = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-25 10:00"), ends_at: t("2026-12-25 11:00"))
+    CardPayment.create!(payer: sarah, payment_card: sarah.payment_cards.first, lesson: other, amount_cents: 8000, charged_cents: 6000, status: "held",
+                        intent_id: "int_early", held_at: Time.current, taken_early_at: Time.current)
+    airwallex_has line, line("int_early", cents: 6000)
+    on 17
+    quiet
+  end
+
+  test "what HiCoach knows of without counting it done isn't told: a refund and a payout on their way, a payment sent back at once, a dispute" do
+    @payment.card_refunds.create!(amount_cents: 3000, status: "sent", airwallex_id: "rfd_1")
+    payout(status: "sent", paid_at: nil)
+    package("int_refused", status: "failed").card_refunds.create!(amount_cents: 95_500, status: "sent", airwallex_id: "rfd_2")
+    CardDispute.create!(card_payment: @payment, airwallex_id: "dst_1", stage: "DISPUTE", status: "LOST", amount_cents: 8000, opened_at: Time.current)
+    known = ->(refund, transfer) do
+      [ line, line("int_refused", cents: 95_500), line("rfd_2", type: "REFUND", cents: -95_500), line("rfd_1", type: "REFUND", cents: -refund),
+        line("tfr_1", type: "PAYOUT", cents: -transfer), line("dst_1", type: "DISPUTE_LOST", cents: -8000) ]
+    end
+    airwallex_has(*known[3000, 10_000])
+    on 17
+    quiet
+
+    JobRun.finished!(BooksJob::DAYS, at: t("2026-12-15 00:00"))
+    airwallex_has(*known[3500, 10_100], line("dst_9", type: "DISPUTE_LOST", cents: -4000))
+    said = told
+    [ "a refund of S$35.00", "a payout of S$101.00", "a dispute lost of S$40.00" ].each { assert_includes said, "Airwallex has #{_1} that HiCoach doesn't have" }
+    assert_equal 3, said.scan("Airwallex has").size
+  end
+
   test "the attempt's id on the line is as good as the payment's" do
     @bank.attempts = { @payment.intent_id => "att_1" }
     airwallex_has line("att_1")
@@ -89,12 +132,122 @@ class BooksJobTest < ActiveSupport::TestCase
     quiet
   end
 
+  test "money taken early that became credit is one payment, and the distance charge in it isn't a difference" do
+    early = CardPayment.create!(payer: sarah, payment_card: sarah.payment_cards.first, lesson: @lesson, amount_cents: 11_000, charged_cents: 11_000,
+                                status: "credited", intent_id: "int_early", taken_early_at: Time.current, settled_at: Time.current)
+    PackagePurchase.create!(card_payment: early, coach_profile: @lesson.coach_profile, sport: @lesson.sport, payer: sarah, price_cents: 8000,
+                            charged_cents: 8000, expiry_weeks: 52, payout: "per_lesson", status: "paid", intent_id: "int_early", paid_at: Time.current)
+    LeftOverPayment.create!(card_payment: early, amount_cents: 3000, why: LeftOverPayment::DISTANCE)
+    JobRun.where(name: BooksJob::FEES).delete_all
+    airwallex_has line, line("int_early", cents: 11_000, fee: 413)
+    on 17
+    quiet
+  end
+
   test "the number HiCoach asked for a refund or a payout with is as good as Airwallex's id" do
     refund = @payment.card_refunds.create!(amount_cents: 3000, status: "done", airwallex_id: "rfd_1")
     payout
     airwallex_has line, line(refund.request_id, type: "REFUND", cents: 3000), line("p-1", type: "PAYOUT", cents: 10_000)
     on 17
     quiet
+  end
+
+  test "a refund the bank refused and staff sent again is known by both tries, twice over too, and only for its own amount" do
+    staff = StaffMember.create!(email: "nina@hicoach.app", user: users(:nina), approves_payouts: true).user
+    refund = @payment.card_refunds.create!(amount_cents: 3000, status: "failed", airwallex_id: "rfd_1", request_id: "r-1")
+    Payments::SendRefund.again!(refund, by: staff)
+    refund.update!(status: "failed", airwallex_id: "rfd_2")
+    Payments::SendRefund.again!(refund, by: staff)
+    refund.update!(status: "done", airwallex_id: "rfd_3")
+    tries = %w[r-1 rfd_2].flat_map { [ line(_1, type: "REFUND", cents: -3000, fee: 0), line(_1, type: "REFUND_FAILURE", cents: 3000, fee: 0) ] }
+    airwallex_has line, *tries, line("rfd_3", type: "REFUND", cents: -3000, fee: 0)
+    on 17
+    quiet
+
+    JobRun.finished!(BooksJob::DAYS, at: t("2026-12-15 00:00"))
+    airwallex_has line, line("rfd_1", type: "REFUND", cents: -3100, fee: 0), line("rfd_3", type: "REFUND", cents: -3000, fee: 0)
+    assert_equal "A refund of S$30.00 failed in HiCoach, and it was sent again. Airwallex's list has S$31.00 that left for it and didn't come back (rfd_1)", told
+  end
+
+  test "a refund Airwallex accepted and that came back later is told: HiCoach doesn't ask about it again" do
+    @payment.card_refunds.create!(amount_cents: 3000, status: "done", airwallex_id: "rfd_1", request_id: "r-1")
+    airwallex_has line, left, came_back("2026-12-16 09:00")
+    on 17
+    quiet
+    on 18
+    assert_equal "Airwallex has a refund failure of S$30.00 that HiCoach doesn't have like that (rfd_1)", told
+  end
+
+  # S$30 leaves on Tue 15 Dec, and HiCoach hears on the day given that it failed.
+  def refund_fails(day)
+    travel_to(t("2026-12-#{day} 08:00")) { @payment.card_refunds.create!(amount_cents: 3000, status: "failed", airwallex_id: "rfd_1", request_id: "r-1") }
+  end
+  def ops = StaffMember.find_or_create_by!(email: "nina@hicoach.app") { _1.user = users(:nina); _1.approves_payouts = true }.user
+  def sent_again(refund, day)
+    travel_to(t("2026-12-#{day} 09:00")) do
+      Payments::SendRefund.again!(refund, by: ops)
+      refund.update!(status: "done", airwallex_id: "rfd_2")
+    end
+  end
+  def left(id = "rfd_1", at = "2026-12-15 11:30") = line(id, type: "REFUND", cents: -3000, fee: 0, at: t(at))
+  def came_back(at, id = "rfd_1") = line(id, type: "REFUND_FAILURE", cents: 3000, fee: 0, at: t(at))
+  def kept(since) = "A refund of S$30.00 failed in HiCoach#{since}. Airwallex's list has S$30.00 that left for it and didn't come back (rfd_1)"
+
+  test "a refund sent again is told, once, when Airwallex paid the first one after all" do
+    sent_again(refund_fails(15), 15)
+    airwallex_has line, left, left("rfd_2", "2026-12-15 12:00")
+    on 17
+    assert_equal kept(", and it was sent again"), told
+    on 18
+    quiet
+  end
+
+  test "a refund that failed and wasn't sent again is told, once, when Airwallex paid it after all, also when staff settled it by hand" do
+    refund = refund_fails(15)
+    airwallex_has line, left
+    on 17
+    assert_equal kept(""), told
+    Payments::SendRefund.by_hand!(refund, note: "Paid by PayNow", by: ops, now: Time.current)
+    [ 18, 19 ].each { |day| on(day) && quiet }
+
+    JobRun.finished!(BooksJob::DAYS, at: t("2026-12-15 00:00"))
+    on 17
+    assert_equal kept(", and it was settled by hand"), told
+  end
+
+  test "a refund that failed the next day and came back is known, sent again or not, also when the list says so late, by either id" do
+    refund = refund_fails(16)
+    airwallex_has line, left
+    on 17
+    quiet
+    sent_again(refund, 17)
+    %w[rfd_1 r-1].each do |id|
+      JobRun.finished!(BooksJob::DAYS, at: t("2026-12-16 00:00"))
+      airwallex_has line, left, came_back("2026-12-16 08:00", id), left("rfd_2", "2026-12-17 09:00")
+      on 19
+      quiet
+    end
+  end
+
+  test "a refund that failed days after it left is told when it never came back" do
+    airwallex_has line, left
+    refund = @payment.card_refunds.create!(amount_cents: 3000, status: "sent", airwallex_id: "rfd_1")
+    on 17
+    quiet
+    refund.update!(status: "failed")
+    on 18
+    quiet
+    on 19
+    assert_equal kept(""), told
+  end
+
+  test "a refund that came back and was then paid after all is told" do
+    sent_again(refund_fails(15), 15)
+    airwallex_has line, left, came_back("2026-12-15 12:00"), left("rfd_2", "2026-12-15 12:30"), left("rfd_1", "2026-12-18 10:00")
+    on 17
+    quiet
+    on 20
+    assert_equal kept(", and it was sent again"), told
   end
 
   test "a list that can't be read is told when three days wait for it, then once a week" do

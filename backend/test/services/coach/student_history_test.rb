@@ -59,8 +59,25 @@ class Coach::StudentHistoryTest < ActiveSupport::TestCase
     by_coach = cancel(lesson("2026-11-14 09:00", status: "cancelled"), "coach", by: users(:daniel))
     other = cancel(lesson("2026-11-07 09:00", status: "cancelled"), "no_answer_from_student", by: nil)
     declined = lesson("2026-10-31 09:00", status: "declined")
-    assert_equal [ "Rained off", "Cancelled by Lisa", "Cancelled by you", "Cancelled", "Declined" ],
+    assert_equal [ "Rained off", "Cancelled by Lisa", "Cancelled by you", "Nobody accepted this lesson before it ended", "Declined" ],
                  [ rain, by_lisa, by_coach, other, declined ].map { outcome(_1) }
+  end
+
+  test "a lesson nobody cancelled says what did" do
+    said = lambda do |reason, by: nil, detail: nil|
+      gone = cancel(lesson("2026-12-05 09:00", status: "cancelled"), reason, by: by)
+      gone.cancellation.update!(detail: detail)
+      outcome(gone).tap { gone.cancellation.destroy!; gone.destroy! }
+    end
+    assert_equal "You didn't show up", said.call("coach_no_show", by: users(:lisa))
+    assert_equal "Lisa's payment couldn't be held", said.call("failed_hold")
+    assert_equal "Lisa's payment couldn't be held", said.call("series_cancelled")
+    assert_equal "Payment not approved in time", said.call("failed_hold", detail: "not_approved")
+    assert_equal "HiCoach couldn't reach the bank", said.call("failed_hold", detail: "out_of_reach")
+    assert_equal "You skipped this week", said.call("week_skipped", by: users(:daniel))
+    assert_equal "You didn't answer in time", said.call("no_answer_from_coach")
+    assert_equal "Another booking took this time", said.call("another_booking_accepted")
+    assert_equal "The request was taken back", said.call("request_withdrawn", by: users(:lisa))
   end
 
   test "newest first, 20 a page" do

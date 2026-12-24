@@ -10,6 +10,7 @@ import '../../core/api/api_error.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/hc_text_field.dart';
+import '../../core/widgets/whole_text.dart';
 import '../lesson/series_scope_sheet.dart' show showLessonSheet;
 import '../links/link_form_widgets.dart' show LinkDropdown;
 import '../links/share_link_sheet.dart' show LinkAddressBox;
@@ -43,6 +44,9 @@ class _StudentChildrenScreenState extends ConsumerState<StudentChildrenScreen> {
   int _addForm = 0;
   bool _sending = false;
 
+  /// The child whose removal was sent and whose answer was lost.
+  String? _lostRemoval;
+
   /// The refusal and where it belongs: a child's id, or null for "Add a
   /// child".
   ({String? at, String message})? _refusal;
@@ -53,11 +57,13 @@ class _StudentChildrenScreenState extends ConsumerState<StudentChildrenScreen> {
     super.dispose();
   }
 
-  /// Sends one change; [done] runs once it has landed.
+  /// Sends one change; [done] runs once it has landed. [removed] is what to say
+  /// when it removes the child [at] and did so before, its answer lost.
   Future<void> _send(
     String? at,
     Future<String> Function(ChildrenController children) change, {
     VoidCallback? done,
+    String? removed,
   }) async {
     if (_sending) return;
     setState(() {
@@ -78,7 +84,11 @@ class _StudentChildrenScreenState extends ConsumerState<StudentChildrenScreen> {
       if (saidOnceClosed(this, messenger, e)) return;
       // A 401 is a sign-out the session is already acting on.
       if (e is ApiError && e.status == 401) return;
-      final message = refusalMessage(e);
+      final again = removed != null && _lostRemoval == at;
+      if (removed != null && answerLost(e)) _lostRemoval = at;
+      final message = again && e is ApiError && e.status == 404
+          ? removed
+          : refusalMessage(e);
       if (at != null && e is ApiError && e.status != 0) {
         final gone = await children.goneAfterReading(at);
         // The child's card has gone, and the refusal can't be said on it.
@@ -116,7 +126,11 @@ class _StudentChildrenScreenState extends ConsumerState<StudentChildrenScreen> {
         !mounted) {
       return;
     }
-    await _send(child.id, (children) => children.remove(child.id));
+    await _send(
+      child.id,
+      (children) => children.remove(child.id),
+      removed: '${child.name} is removed.',
+    );
   }
 
   Future<void> _removeParent(
@@ -182,7 +196,7 @@ class _StudentChildrenScreenState extends ConsumerState<StudentChildrenScreen> {
                       : null,
                   onSave: (name, year) => _send(
                     child.id,
-                    (children) => children.change(child.id, name, year),
+                    (children) => children.change(child, name, year),
                   ),
                   onRemove: (label) => _remove(child, label),
                   onRemoveParent: (id, label, line) =>
@@ -328,30 +342,37 @@ class _ChildCardState extends State<_ChildCard> {
               ],
             ),
           ),
-          HcTextField(
-            label: words.name,
-            controller: _name,
-            saved: child.name,
-            enabled: on,
-            maxLength: widget.nameMax,
-            textCapitalization: TextCapitalization.words,
-          ),
-          KeyedSubtree(
-            key: ValueKey('year-$_form'),
-            child: _yearList(
-              words: words,
-              years: child.years,
-              value: _year,
-              onChanged: (year) => _year = year,
+          if (child.editable) ...[
+            HcTextField(
+              label: words.name,
+              controller: _name,
+              saved: child.name,
+              enabled: on,
+              maxLength: widget.nameMax,
+              textCapitalization: TextCapitalization.words,
             ),
-          ),
+            KeyedSubtree(
+              key: ValueKey('year-$_form'),
+              child: _yearList(
+                words: words,
+                years: child.years,
+                value: _year,
+                onChanged: (year) => _year = year,
+              ),
+            ),
+          ],
           if (widget.refusal case final refusal?) StudentRefusal(refusal),
-          OutlinedButton(
-            onPressed: on
-                ? () => widget.onSave(_name.text.trim(), _year)
-                : null,
-            child: Text(words.save),
-          ),
+          if (child.editable)
+            OutlinedButton(
+              onPressed: on
+                  ? () => widget.onSave(_name.text.trim(), _year)
+                  : null,
+              child: HcWholeWords(
+                words.save,
+                textAlign: TextAlign.center,
+                semanticsLabel: '${words.save} ${child.name}',
+              ),
+            ),
           if (child.removeLabel case final label?)
             TextButton(
               onPressed: on ? () => widget.onRemove(label) : null,
@@ -384,13 +405,16 @@ class _ChildCardState extends State<_ChildCard> {
             OutlinedButton.icon(
               onPressed: () => widget.onWhatsapp(invite.whatsappUrl),
               icon: const Icon(Symbols.chat_bubble_rounded, size: 18),
-              label: Text(invite.sendLabel),
+              label: HcWholeWords(
+                invite.sendLabel,
+                textAlign: TextAlign.center,
+              ),
             ),
           ] else if (child.addParent case final add?) ...[
             OutlinedButton.icon(
               onPressed: on ? widget.onAddParent : null,
               icon: const Icon(Symbols.person_add_rounded, size: 18),
-              label: Text(add.label),
+              label: HcWholeWords(add.label, textAlign: TextAlign.center),
             ),
             grey(add.hint),
           ] else if (child.fullLine case final line?)
@@ -450,7 +474,10 @@ class _AddChild extends StatelessWidget {
         ),
         _yearList(words: words, years: years, value: year, onChanged: onYear),
         if (refusal case final refusal?) StudentRefusal(refusal),
-        FilledButton(onPressed: sending ? null : onAdd, child: Text(words.add)),
+        FilledButton(
+          onPressed: sending ? null : onAdd,
+          child: HcWholeWords(words.add, textAlign: TextAlign.center),
+        ),
       ],
     );
   }

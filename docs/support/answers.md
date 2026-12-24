@@ -2,7 +2,7 @@
 
 For whoever answers WhatsApp on 9737 5966. The 30 questions students, parents and coaches are most likely to send, each with an answer to
 paste, where the person taps, and what you look at first. What to do in the admin panel is in [the staff handbook](../staff-handbook.md);
-this page only links to it.
+this page only links to it. What to reply once you have looked in the panel is in [a day at the desk](../staff-day.md).
 
 ## Before you paste
 
@@ -23,7 +23,7 @@ this page only links to it.
 > Please sign in the same way as in the old app: Google, Apple, or your email and password. Your old password still works. If you forgot it, tap "Forgot password?" and we'll email you a code that lasts 15 minutes. Please look in your spam folder too. If it still doesn't work, tell us the email you use and what the screen says.
 
 - **They tap:** Sign in with email, Forgot password?, Email me a code.
-- **You look first:** **Students** or **Coaches**. Their page says "Signs in with Google", "Apple" or "password". Then [section 9](../staff-handbook.md#9-someone-cant-sign-in), which has every message they can read.
+- **You look first:** **Students** or **Coaches**. Their page says "Signs in with Google", "Apple" or "password", and "used Google in the old app" for somebody who hasn't signed in with it here yet. Then [section 9](../staff-handbook.md#9-someone-cant-sign-in), which has every message they can read.
 - **Waits for Joshua:** somebody who has no password and can no longer use their Google or Apple account.
 
 ### 2. I pressed Google or Apple and it wants a code. No code came.
@@ -92,6 +92,10 @@ this page only links to it.
 > Yes. Open Account, then "Your children", and add your child's name and birth year. When you book, pick your child under "Who is it for?". To share it, open your child there and tap "Add another parent", then send them the link. They sign in with their own account, and can then book for your child and see and change your child's lessons.
 
 - **They tap:** Account, Your children, the child, Add another parent.
+- **Lessons from the old app stay in the parent's name**, weekly ones too, also after the child is added. Nobody can change that on the lesson. If they
+  want the child's name on them: agree it with the coach first, cancel "This and all future lessons", then book the same time again for the child with
+  "Repeat every week". Until then somebody else can take the time. They need a card saved to book. Credit comes back and keeps its last day. **If that day has
+  gone by, tell them not to:** the credit would be lost.
 - **You look first:** "Children and coaches" on their page.
 
 ### 11. How do I move a lesson?
@@ -118,7 +122,7 @@ this page only links to it.
 
 ### 14. It's raining. What happens to my lesson?
 
-> Please message your coach first, because the coach decides whether the lesson goes ahead. If your coach cancels it for the weather, the lesson is charged and you get its full time back as credit with that coach. If rain stops the lesson halfway, open the lesson while it is still on and tap "Report weather". The lesson is charged, and the time you didn't play comes back as credit.
+> Please message your coach first, because the coach decides whether the lesson goes ahead. If your coach cancels it for the weather, the lesson is charged and you get its full time back as credit with that coach. From 1.5 hours before the lesson you can also open it and tap "Report weather", to ask your coach to cancel. If rain stops the lesson halfway, open the lesson while it is still on and tap "Report weather". The lesson is charged, and the time you didn't play comes back as credit.
 
 - **They tap:** Home, today's lesson, Message or Report weather.
 - **You look first:** the lesson on **Lessons**, "Reports". It says who reported weather and whether the other side agreed.
@@ -142,10 +146,10 @@ this page only links to it.
 
 ### 17. Why was I charged?
 
-> A lesson paid by card is charged when it ends. A lesson cancelled too late is charged too, and so is a package when you buy it or when it renews. To see which one it is, open Lessons, then History, and look at the payment line of each lesson. If you don't recognise it, tell us the day and the amount on your statement.
+> A lesson paid by card is charged when it ends. A lesson cancelled too late is charged too, and so is a package when you buy it or when it renews. To see which one it is, open Lessons, then History, and look at the payment line of each lesson. If you don't recognise it, or it is from the old app, tell us the day and the amount on your statement.
 
 - **They tap:** Lessons, History, the lesson.
-- **You look first:** "Payments" on their page: every line has the time, the lesson or package, the amount and the card. The other parent may have booked it from their own login.
+- **You look first:** "Payments" on their page: every line has the time, the lesson or package, the amount and the card. The other parent may have booked it from their own login. A charge from before the move is never there: send it to Joshua.
 
 ### 18. I was charged twice.
 
@@ -190,7 +194,7 @@ this page only links to it.
 > Your credit's last day is on Home, under your coach's name. Please book your lessons for before that day if you can. The app says before you buy that credit not used by then is lost and can't be refunded. If you can't use it in time, tell us your coach and the reason before the last day, and we'll look at it.
 
 - **They tap:** Home, Book.
-- **You look first:** "Credit and cards" on their page. "Extend" gives more time, and can't be undone. It doesn't work once the credit has ended.
+- **You look first:** "Credit and cards" on their page. "Extend" gives more time, up to 4 weeks for illness or a coach who was away. More than that, or another reason, is Joshua's to give. It can't be undone, and doesn't work once the credit has ended.
 - **Waits for Joshua:** money back for unused hours, and a warning before credit ends: today nobody is warned.
 
 ### 24. Why was my lesson cancelled?
