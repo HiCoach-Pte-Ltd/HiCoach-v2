@@ -261,6 +261,7 @@ module Coach
       when "sending" then "On its way to your bank"
       when "failed"
         return BANK_FAILED unless new_account?(withdrawal)
+        return "Couldn't be paid. It is on hold while HiCoach checks it" if withdrawal.held?
 
         "Couldn't be paid. HiCoach will send it again, to your new bank account#{", on #{Copy.day(account.pays_from)}" if account.waits?(@now)}"
       else

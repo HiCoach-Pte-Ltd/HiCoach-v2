@@ -111,17 +111,35 @@ class PayoutsChangedAccountTest < ActiveSupport::TestCase
     assert_equal "Your next payout goes to your UOB account ending 7890 on Sun 20 Dec. Wasn't you? Write to hello@hicoach.app.", message.body
   end
 
-  test "the same account typed again doesn't wait, and one that waits already waits no longer and no shorter" do
+  # HiCoach keeps only the last 4 digits, so it can't know that it is the same account.
+  test "the same account typed again waits and is told too, from the day of the last typing" do
     withdraw "2026-12-09 10:00"
-    change "2026-12-12 09:00", bank: "dbs", number: "0987654321"
-    assert_empty told
-    assert_equal "Paid to your DBS / POSB account ending 4321.", wallet("2026-12-12 09:01").dig(:bank_account, :line)
-    assert_equal [ [ nil, nil ] ], due("2026-12-13 09:00")
-
-    change "2026-12-10 09:00"
-    change "2026-12-18 09:00"
+    change "2026-12-11 09:00", bank: "dbs", number: "0987654321"
     assert_equal 1, told.count
-    assert_equal Date.new(2026, 12, 20), daniel.bank_accounts.current.sole.pays_from
+    assert_equal [ [ "Waits", "Waits: new bank account, since Fri 11 Dec. It can be sent from Sun 20 Dec" ] ], due("2026-12-13 09:00")
+
+    change "2026-12-17 09:00", bank: "dbs", number: "0987654321"
+    assert_equal 2, told.count
+    assert_equal "Paid to your DBS / POSB account ending 4321. Your bank account was changed on Thu 17 Dec. Your next payout goes there on " \
+                 "Sun 27 Dec. Wasn't you? Write to hello@hicoach.app.", wallet("2026-12-17 09:01").dig(:bank_account, :line)
+    assert_equal "There is nothing to send.", approve("2026-12-20 09:00")
+    assert_equal [ [ "0987654321", 139_956 ] ], approve("2026-12-27 09:00")
+  end
+
+  test "a failed payout staff hold back after the change says it is on hold and names no day, until it is released" do
+    withdrawal = withdraw "2026-12-09 10:00"
+    approve "2026-12-13 09:00"
+    bank_says "FAILED", "2026-12-13 09:05"
+    change "2026-12-14 09:00"
+    withdrawal.reload.update!(held_at: t("2026-12-14 10:00"), held_by: nina, held_reason: "Asked the coach")
+
+    shown = wallet("2026-12-14 10:05")
+    assert_equal "Couldn't be paid. It is on hold while HiCoach checks it", shown[:withdrawals].first[:line]
+    assert_equal "S$1,399.56 is on hold while HiCoach checks it.", shown[:on_the_way][:line]
+    assert_equal "There is nothing to send.", approve("2026-12-20 09:00")
+
+    withdrawal.update!(held_at: nil, held_by: nil, held_reason: nil)
+    assert_equal [ [ "1234567890", 139_956 ] ], approve("2026-12-20 09:30")
   end
 
   test "changed again while it waits, it counts from the last change, also when it is changed back" do

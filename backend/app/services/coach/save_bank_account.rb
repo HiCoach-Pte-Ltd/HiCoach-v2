@@ -18,8 +18,8 @@ module Coach
       @now = now
     end
 
-    # An account in place of another waits for its first payout (CoachBankAccount.pays_from), and the coach is told. The
-    # same one typed again waits no longer than it did already.
+    # An account in place of another waits for its first payout (CoachBankAccount.pays_from), and the coach is told,
+    # also when it is the same one typed again: HiCoach keeps only the last 4 digits, so it can't know that it is the same account.
     #
     # Returns the CoachBankAccount. Raises ::Requests::Refused (bank_unknown, bank_account_number,
     # bank_account_name, bank_account_refused, payouts_off) and Payments::Unavailable.
@@ -32,10 +32,9 @@ module Coach
         CoachLock.with(@coach) do
           old = @coach.bank_accounts.current.first
           old&.update!(replaced_at: @now)
-          changed = old && !same?(old)
           saved = @coach.bank_accounts.create!(recipient_id: recipient_id, bank: @bank.code, last4: @number.last(4),
-                                               pays_from: changed ? CoachBankAccount.pays_from(@now) : old&.pays_from)
-          tell_changed(saved) if changed
+                                               pays_from: (CoachBankAccount.pays_from(@now) if old))
+          tell_changed(saved) if old
           saved
         end
       rescue ActiveRecord::ConnectionFailed
@@ -60,8 +59,6 @@ module Coach
       refuse("bank_account_name") unless NAME_LENGTH.cover?(@name.length)
       refuse("payouts_off") unless Payments.on?
     end
-
-    def same?(account) = account.bank == @bank.code && account.last4 == @number.last(4)
 
     def tell_changed(account)
       Notify.record(user: @coach.user, kind: "bank_account_changed", data: { bank_account: account.line, pays_from: account.pays_from.iso8601 })
