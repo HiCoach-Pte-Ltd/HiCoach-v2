@@ -602,6 +602,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       follow_redirect!
       assert_select "form #book-times [role=alert]", "Pick at least one time."
       assert_select "[role=alert]", 1
+      assert_select "script", text: /mended\(event\.target\)/ # the line goes once a time is picked
       post "#{PAGE}/book"
       assert_redirected_to "#{PAGE}#book-times"
     end
