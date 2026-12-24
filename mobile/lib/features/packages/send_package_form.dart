@@ -12,7 +12,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
-import '../../core/models/short_name.dart';
+import '../../core/models/line_names.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/page_band.dart';
@@ -194,7 +194,7 @@ class _SendPackageFormState extends ConsumerState<SendPackageForm> {
         await showShareLinkSheet(
           context,
           share,
-          recipient: chosen == null ? null : shortName(chosen.name),
+          recipient: chosen == null ? null : firstNameOf(chosen.name),
         );
       }
       if (!mounted) return;

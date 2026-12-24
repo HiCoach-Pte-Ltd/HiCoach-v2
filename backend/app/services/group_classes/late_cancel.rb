@@ -10,12 +10,12 @@ module GroupClasses
   module LateCancel
     # Whether giving up this place now is charged. A payer who never saved a card joined before
     # payments were on, and isn't. A place from the waiting list can be given up free for an hour,
-    # because its student had no other chance to cancel (free_until, GivePlaces). Someone who pays
+    # because its student had no other chance to cancel (GroupClassPlace#free_until, waits_for_notice?). Someone who pays
     # monthly has paid for the class already.
     def self.late?(place, now:)
       group_class = place.group_class
       Payments.on? && !place.monthly && place.payer.airwallex_customer_id.present? && group_class.to_come?(now) &&
-        now > group_class.cancellation_window_closes_at && !(place.free_until && now <= place.free_until)
+        now > group_class.cancellation_window_closes_at && !place.waits_for_notice? && !(place.free_until && now <= place.free_until)
     end
 
     # What giving up this place now costs, in cents; nil when it is free. The student who started the
@@ -131,9 +131,9 @@ module GroupClasses
     def self.paid_line(place)
       name = Copy.first_name(place.learner.name)
       money = Copy.money(Price.place_cents(place))
-      return "#{name} cancelled late and pays #{money}." if place.learner.user_id == place.payer_id
+      return "#{name.upcase_first} cancelled late and pays #{money}." if place.learner.user_id == place.payer_id
 
-      "#{name} cancelled late, and #{Copy.first_name(place.payer.name)} pays #{money}."
+      "#{name.upcase_first} cancelled late, and #{Copy.first_name(place.payer.name)} pays #{money}."
     end
 
     def self.counts_line(place, now)

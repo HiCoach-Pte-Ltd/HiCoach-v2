@@ -42,7 +42,7 @@ class StudentPackageLinkPromoCodeTest < ActionDispatch::IntegrationTest
       assert_equal({ "row" => "Promo code", "unset" => "Add", "label" => "Promo code",
                      "hint" => "Type a code Daniel gave you. What it takes off shows before you pay.", "max" => 40,
                      "code" => nil, "line" => nil, "refusal" => nil }, buy["promo"])
-      assert_equal [ "Pay S$955", "S$955 is taken from your card now." ], buy.values_at("button", "payment_line")
+      assert_equal [ "Pay S$955", "S$955 is taken from your card now for 10 hours of tennis with Daniel." ], buy.values_at("button", "payment_line")
     end
   end
 
@@ -52,7 +52,7 @@ class StudentPackageLinkPromoCodeTest < ActionDispatch::IntegrationTest
       read(" summer ")
       assert_response :ok
       assert_equal [ "SUMMER", "This package is S$915 (S$40 off with SUMMER).", nil ], buy["promo"].values_at("code", "line", "refusal")
-      assert_equal [ "Pay S$915", "S$915 is taken from your card now.", "Paying with Visa ending 4242" ],
+      assert_equal [ "Pay S$915", "S$915 is taken from your card now for 10 hours of tennis with Daniel.", "Paying with Visa ending 4242" ],
                    buy.values_at("button", "payment_line", "paying_with")
       assert_includes buy["auto_renew"]["hint"], "SUMMER comes off this purchase only, so a renewal costs the full price, S$955 today."
       assert_equal 0, promo.uses.count
@@ -67,7 +67,7 @@ class StudentPackageLinkPromoCodeTest < ActionDispatch::IntegrationTest
     with_payments do
       read("lessons")
       assert_equal [ nil, nil, "LESSONS is for lessons, not packages." ], buy["promo"].values_at("code", "line", "refusal")
-      assert_equal [ "Pay S$50", "S$50 is taken from your card now." ], buy.values_at("button", "payment_line")
+      assert_equal [ "Pay S$50", "S$50 is taken from your card now for 10 hours of tennis with Daniel." ], buy.values_at("button", "payment_line")
 
       read("NINETY")
       assert_equal "NINETY would bring this package under S$5.71, the lowest price a 10-hour package can have, so it can't be used here.",
