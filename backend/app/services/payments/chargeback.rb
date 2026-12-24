@@ -130,7 +130,7 @@ module Payments
       # HiCoach's own refund (LateGiveBack) never came off the coach, so all that the bank gave back covers it.
       gave = beyond_coach(paid) if refund.card_payment && !hicoach_paid?(paid)
       # It counts once: for what was earned first, without what staff said HiCoach paid of it, and then for the distance charge.
-      gave = [ gave - paid.earned_refunds.select(&:failed?).sum { _1.amount_cents - _1.hicoach_paid_cents.to_i }, 0 ].max if refund.card_payment && refund.left_over_payment
+      gave = [ gave - paid.earned_refunds.select { _1.failed? || _1.status == "starting" }.sum { _1.amount_cents - _1.hicoach_paid_cents.to_i }, 0 ].max if refund.card_payment && refund.left_over_payment
       gave
     end
     private_class_method :covered_cents
