@@ -1258,6 +1258,8 @@ Limits on passwords, messages and uploads. Each line is Recommended: Claude's ch
 
 Signing out on a shared computer (Recommended: Claude's choice, 23 Dec 2026). Signing out of hicoach.app, or being signed out by HiCoach, also has the browser drop the pages it kept, so the next person who presses Back finds the sign-in and not the lessons, children or chats of the one before. Pages stay as they were for Back while someone is signed in.
 
+The server remembers which browser sign-ins have ended (Recommended: Claude's choice, 24 Dec 2026). Signing out of hicoach.app or the admin panel, or signing in again in the same browser, ends that one sign-in for good; other browsers and phones stay signed in. The rules that end every sign-in at once are as they were: a new password, an account that is switched off or closed, and somebody taken off the staff list. The server keeps a scrambled form of the ended sign-in's number, whose it was and when, until the account ends all its sign-ins. Nobody is signed out by this rule being added.
+
 Sign in with Apple works on Android as well as iOS (Decided, 6 Dec 2026). On Android it uses Apple's web sign-in, which needs a callback route on the backend and a callback screen in the Android app.
 
 - Students sign in with Google or Apple before paying. There is no guest checkout, so no guest profiles, one-time codes or account merging to build.
