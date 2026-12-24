@@ -55,12 +55,16 @@ module Coach
         cents = note == :dispute_returned ? returned.amount_cents : dispute.taken_cents
         return Money.new(state: :charged, cents: charged.charged_cents, note: note, note_cents: cents)
       end
-      # Taken before the lesson, where it was only to be held (Payments::TakenEarly).
-      if charged.taken_early_at && charged.earned_refunds.none?
+      # Taken before the lesson, where it was only to be held (Payments::TakenEarly), or more than was owed after it. What
+      # paid for nothing is named until staff have settled it, or says that it goes back to the card.
+      if charged.earned_refunds.none? && (charged.taken_early_at || charged.left_over_payment)
+        over = charged.left_over_payment
         note = if charged.held? then :taken_early
-        elsif Credits::Settle.gone_back?(@lesson) then part_back(charged.left_over_payment)
+        elsif Credits::Settle.gone_back?(@lesson) then part_back(over)
+        elsif over&.card_refund then over.card_refund.status == "done" ? :went_back : :going_back
+        elsif over && !over.settled? then charged.taken_early_at ? :taken_early_over : :taken_over
         end
-        return Money.new(state: :charged, cents: charged.charged_cents, note: note, note_cents: charged.left_over_payment&.amount_cents)
+        return Money.new(state: :charged, cents: charged.charged_cents, note: note, note_cents: over&.amount_cents)
       end
 
       # A lesson has one refund of what was earned. One that failed hasn't gone back, though it is off the coach's wallet.
@@ -76,7 +80,8 @@ module Coach
     # What is left over of money that came back as credit goes to the card, or staff settle it.
     def part_back(left)
       if left.nil? then :taken_early_back
-      else left.card_refund_id ? :taken_early_rest_to_card : :taken_early_part_back
+      elsif left.card_refund_id then :taken_early_rest_to_card
+      else left.settled? ? :taken_early_part_back_settled : :taken_early_part_back
       end
     end
 
