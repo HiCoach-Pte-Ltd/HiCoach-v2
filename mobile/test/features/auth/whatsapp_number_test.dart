@@ -142,7 +142,7 @@ void main() {
     });
     // Back on Settings with the new number.
     expect(find.text('+65 8765 4321'), findsOneWidget);
-    expect(find.text('WhatsApp number saved'), findsWidgets);
+    expect(find.text('WhatsApp number saved.'), findsWidgets);
   });
 
   // Seen on Android, 23 Dec 2026: the hint touched Continue.

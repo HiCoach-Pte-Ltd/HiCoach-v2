@@ -144,6 +144,10 @@ class GroupClasses::WeatherStopTest < ActiveSupport::TestCase
       run_job(t("2026-12-16 09:00"))
       assert_equal [ 2500, 3000, 3000 ], fake.captured.map(&:last).sort
       assert_equal 2500, place.card_payments.sole.charged_cents
+      # Each is told what they pay: the late one's own price, not the one those who stayed pay.
+      words = ->(who) { Push::Words.for(Notification.find_by!(kind: "class_weather_stopped", user: users(who))).body }
+      assert_includes words.(:priya), "so you pay S$25."
+      assert_includes words.(:marcus), "so you pay S$30."
     end
   end
 

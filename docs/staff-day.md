@@ -18,7 +18,9 @@ button is missing, the page in the panel says whom to ask.
 Sign in to the admin panel with your @hicoach.app Google account. The links at the top carry a number when something waits, for example
 "Disputes (1)". On a phone they are behind "Menu", which carries all of them added up. Take them in this order.
 
-**A red line at the top about card holds?** Tell Joshua at once, before anything else. You can't fix it.
+**A red line at the top, such as "Card holds last checked 30 min ago: lessons may go unheld."?** Tell Joshua at once, before anything else. You can't fix it.
+
+**A line at the top about lessons cancelled "because Airwallex couldn't be reached"?** Press **See which**. Those students and coaches have been told, and nothing was charged. Help anyone who writes to book again.
 
 | Open | What the number means | What you press |
 |---|---|---|
@@ -97,18 +99,24 @@ The handbook has each of these in full, from ["Before you start"](staff-handbook
 
 ### I can't sign in
 
-**Look:** the line under their name: "Signs in with Google", "Apple" or "password". **Sign-ins**, at the bottom, lists the last ones that worked.
+**Look:** the line under their name: "Signs in with Google", "Apple" or "password", and "used Google in the old app". **Sign-ins**, at the bottom, lists the last ones that worked.
 **First reply:** [answer 1](support/answers.md#1-i-cant-sign-in-i-forgot-my-password).
 
 | The panel shows | Paste |
 |---|---|
+| "used Google in the old app", or Apple | "Please tap 'Continue with Google' and pick the Google account you used in the old app." The same for Apple. This goes before the row about a password: the old app may have given them one they never saw. |
 | Signs in with Google | "Please tap 'Continue with Google' and pick the Google account you always use for HiCoach. There is no separate password." |
 | Signs in with Apple | The same, with "Continue with Apple". |
 | Signs in with password | "Please tap 'Forgot password?'. We email you a code, and you choose a new password." |
+| Their page, found by name or number, with another email than they typed | "Please try the other email addresses you use. You may have signed up with one of those." Don't write which email it is. |
+| Nobody, by email, name or number | "Please try the other email addresses you use, and 'Continue with Google' and 'Continue with Apple' too. If none works, tell us the emails you may have used in the old app." Don't say that an email isn't known. |
+| They only remember their phone number | "HiCoach has no sign-in with a phone number. Please use Google, Apple or the email you signed up with." |
+| "Switched off" or "Closed" | Nothing yet. [Ask Joshua](#to-joshua). |
 | A sign-in from today | "It looks as if you got in today. Is it working now? If not, what does the screen say?" |
 
 Every message they can read on the screen is in [section 9](staff-handbook.md#9-someone-cant-sign-in) of the handbook.
-**To Joshua:** they lost the Google or Apple account, or ask you to change their email.
+**To Joshua:** they lost the Google or Apple account, can't open their email any more, or ask you to change their email. Also when nobody is found after
+they tried every email: some old accounts didn't move. Send him the emails.
 
 ### My account is empty
 
@@ -146,18 +154,23 @@ Every message they can read on the screen is in [section 9](staff-handbook.md#9-
 
 ### My credit is gone
 
-**Look:** **Credit and cards** on their page, then **Upcoming lessons**, column "Paid".
+**Look:** **Credit and cards** on their page. Credit they can still book with comes first, and under it "Credit with nothing left to book",
+with what became of the hours. The days are under **Upcoming lessons** and **Past lessons**.
 **First reply:** [answer 4](support/answers.md#4-where-is-my-credit-from-the-old-app).
 
 | The panel shows | Paste |
 |---|---|
 | Hours left, with a last day | "You have [hours] left with [coach], until [last day]. You see it on Home, under your coach's name." |
-| Fewer hours, and lessons with "1 h of credit" | "Your credit is kept for the lessons you've already booked: [days]. If you cancel one in time, its hour comes back." |
-| Past lessons with "1 h of credit" | "Your credit paid for these lessons: [days]." |
-| "No credit left to book with", and nothing explains it | "Thank you. Please tell us your coach and how many hours you had, and we'll look into it." |
+| "10 h package" with only 3 h left | "[Hours left] are left. The other hours paid for your lessons, or are kept for the ones you've booked: [days]." The lessons say "1 h of credit". |
+| "1 h kept for booked lessons" | "Your credit is kept for the lessons you've already booked: [days]. If you cancel one in time, its hour comes back." Leave the second sentence out when "Last day" is over: that hour doesn't come back. |
+| "1 h used by lessons" | "Your credit paid for these lessons: [days]." |
+| "2 h ended, not used" | "Your credit with [coach] could be used until [last day], so it has ended." |
+| "taken when their bank took the payment back" | "Your bank has taken back the payment for this package, so its unused hours can't be booked." |
+| "turned back into money, see Payments" | Look at **Payments**, under that package, and tell them what it says about the money. |
+| None of these, or the credit they name isn't there | "Thank you. Please tell us your coach and how many hours you had, and we'll look into it." |
 
-**To Joshua:** the last row. The credit may have ended, because the page doesn't show credit whose last day is over. Or it didn't move from the old
-app. Don't guess which, and don't promise it back.
+**To Joshua:** the last row, when they had hours in the old app: they may not have moved. Also somebody who insists on having ended credit back:
+it can't be extended any more. Don't promise it.
 
 ### Where is my card?
 
@@ -198,7 +211,11 @@ You may write in their chat as HiCoach, from **Chats**, "Not answering". Never a
 | "The coach hasn't answered yet" | "Your report is with your coach. If they agree, or don't answer by midnight, the lesson is cancelled and you pay nothing." |
 | "The coach said no" | "Your coach says the lesson went ahead. If that isn't right, open the lesson after it ends and tap 'Report'. HiCoach then decides." |
 | "Disagreement opened by the student" | "We have your report. HiCoach reads both sides and then tells you both what it decides." |
-| A group class that is over | Nothing yet. There is no "Report" for a class. Ask Joshua. |
+| A group class that is still on, and no report from them | "Please open the class now and tap 'My coach didn't show up', before it ends." |
+| A group class: "The coach hasn't answered yet" | "Your report is with your coach. If they agree, or don't answer by midnight, you pay nothing for your place." |
+| A group class: "The coach said no", or it is over and they sent no report | "Thank you. I'm asking about it and will write to you again." Ask Joshua: a class has no "Report" once it is over. |
+
+A class's page has the same **Reports**. Each student reports only their own place, so look for their name.
 
 **To an approver:** the open disagreement. **To Joshua:** more than 48 hours have passed. Never say who is right.
 
@@ -334,10 +351,11 @@ A coach. **Look:** **Earnings** on their page on **Coaches**: "Available to with
 | Only "Pending" | "This money becomes available 48 hours after each lesson ends." |
 | "To be paid on Sun [day]" | "It is paid on Sunday, [day]." |
 | "On its way to your bank" | "It is on its way. Your bank can take some days." |
-| "Couldn't be paid" | "Your bank didn't take the payout. Your money is safe. Please check your bank account in Settings, 'Bank account'." |
+| "Couldn't be paid: check your bank account" | "Your bank didn't take the payout. Your money is safe. Please check your bank account in Settings, 'Bank account'." |
+| "Couldn't be paid. HiCoach will send it again, to your new bank account" | "Thank you for changing your bank account. We'll send it again, to the new one." |
 | "Waiting for HiCoach's approval", or "On hold while HiCoach checks it" | "Thank you. I'm asking about it and will write to you again." |
 
-**To an approver:** the last two rows. Never ask for an account number.
+**To an approver:** the last three rows. Never ask for an account number.
 
 ### My wallet says S$0
 
@@ -420,8 +438,9 @@ To the person: "Thank you. I'm asking about this and will write to you again." G
 On 24 Dec 2026, in the admin panel on a computer with made-up people, signed in as somebody who isn't an approver. The rules come from
 [the requirements](requirements.md), the words of the buttons from the panel itself.
 
-- **Seen on the page:** every line in the tables above that quotes the panel, except the ones named next. Pressed: "Extend", "Mark as dealt with"
+- **Seen on the page:** every line in the tables above that quotes the panel, except the ones named below. Pressed: "Extend", "Mark as dealt with"
   on a chat and on a profile. "Evidence" was opened.
-- **Not seen, only read in the code:** a payout "On its way to your bank", "Couldn't be paid" and "On hold while HiCoach checks it", "didn't go through" under a
-  payment, a group class, and the red line about card holds.
+- **Seen later the same day**, with a stand-in for Airwallex: a payout on its way, one that couldn't be paid and one on hold, a refund that "didn't go
+  through", a group class with its reports, the red line about card holds, and credit that was used, ended or taken by a bank.
+- **Not seen, only read in the code:** "turned back into money, see Payments", and "to your new bank account".
 - **Not checked:** real people, a real bank or card, a real phone, a real WhatsApp message, and anybody really moved from the old app.
