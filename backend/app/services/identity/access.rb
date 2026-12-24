@@ -146,8 +146,8 @@ module Identity
     end
 
     # What a sign-in handed out earlier is checked against (a browser cookie): it changes when the
-    # account is switched off, or its person signs out on all phones, and doesn't change back, so switching on
-    # again revives no old sign-in. nil when neither has happened here.
+    # account's sign-ins are ended (switched off, closed, taken over by a parent, or signed out on all phones) and
+    # doesn't change back, so switching on again revives no old sign-in. nil while none were ever ended.
     def self.stamp(user) = user.sign_ins_ended_at&.to_i
   end
 end
