@@ -286,8 +286,13 @@ module SwitchedOff
       end
     end
 
-    # Read again under the coach's lock: still open, still to come, and still of an account that is off.
-    def open?(lesson) = Lesson::OPEN_STATUSES.include?(lesson.reload.status) && lesson.starts_at > @now && off?(lesson)
+    # Read again under the coach's lock: still open, still to come, and still of an account that is off. Not a request
+    # whose card was declined meanwhile, which removed it (Requests::BookingHolds.undo).
+    def open?(lesson)
+      return false if lesson.status == "waiting_for_coach" && !Lesson.exists?(lesson.id)
+
+      Lesson::OPEN_STATUSES.include?(lesson.reload.status) && lesson.starts_at > @now && off?(lesson)
+    end
 
     def cancel(lesson)
       Cancellation.create!(lesson: lesson, reason: REASON, inside_window: @now > lesson.cancellation_window_closes_at, cancelled_at: @now)
@@ -429,6 +434,8 @@ module SwitchedOff
 
     lessons = Lesson.where(payer: user, status: "confirmed", ends_at: ..now).to_a +
               Payments::Charge.still_to_charge(payer: user, now: now)
+    # Money taken early pays for its lesson with the account off too, within minutes (Payments::Charge#keep).
+    lessons.reject! { Payments::TakenEarly.waiting(_1) }
     places = GroupClassPlace.paid_for.where(payer: user, monthly: false).includes(:group_class, :no_show_report)
                             .where(group_class_id: GroupClass.where(status: "open", settled_at: nil, ends_at: ..now).select(:id))
                             .reject { _1.card_payments.exists?(status: "charged") || _1.unpaid_charge }

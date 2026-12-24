@@ -73,6 +73,28 @@ class CoachStudentPageApiTest < ActionDispatch::IntegrationTest
     assert_nil page["note"]
   end
 
+  test "an older phone's save doesn't replace a note written since: it is refused, with the note there is" do
+    save = ->(text, shown) { call(:put, "/api/v1/coach/students/#{chloe.id}/note", params: { text: text, shown: shown }) }
+    save.call("Serve first.", "")
+    save.call("Serve first. Then volleys.", "Serve first.")
+    assert_response :ok
+
+    refused = save.call("Bring a hat.", "Serve first.")
+    assert_response :conflict
+    assert_equal({ "code" => "note_changed", "message" => "Nothing was done: you changed this on another phone or computer, after you opened it.",
+                   "note" => { "text" => "Serve first. Then volleys.", "saved_on" => "Sat 12 Dec" } }, refused["error"])
+    assert_equal "Serve first. Then volleys.", page["note"]["text"]
+    # The same save again, its answer lost, isn't a change by somebody.
+    save.call("Serve first. Then volleys.", "Serve first.")
+    assert_response :ok
+    # Seen by now, it can be replaced; and one removed since says there is none.
+    save.call("", "Serve first. Then volleys.")
+    assert_response :ok
+    assert_nil save.call("Bring a hat.", "Serve first. Then volleys.").dig("error", "note")
+    assert_response :conflict
+    assert_nil page["note"]
+  end
+
   test "a note over 2,000 characters is refused" do
     body = call(:put, "/api/v1/coach/students/#{chloe.id}/note", params: { text: "a" * 2001 })
     assert_response :unprocessable_entity

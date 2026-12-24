@@ -656,7 +656,7 @@ class _RequestsState extends ConsumerState<_Requests> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Semantics(
+          HcTapSemantics(
             button: true,
             expanded: _open,
             label: '$count ${title.toLowerCase()}, $names',
@@ -872,7 +872,8 @@ class _StudentsCard extends StatelessWidget {
                   ),
                 ],
                 const SizedBox(height: HiCoachShape.space16),
-                Semantics(
+                HcTapSemantics(
+                  inBuilder: true,
                   button: true,
                   onTap: () => context.go(Routes.earningsStudents),
                   child: _SeeMore('See all rankings', color: c.emerald700),
@@ -1264,6 +1265,7 @@ class _Today extends StatelessWidget {
               HcLessonCard(
                 lesson: lesson,
                 next: i == nextIndex,
+                underWay: items[i].startedBy(now),
                 onTap: () => context.push(Routes.lesson(lesson.id)),
                 onAskAboutRain: () => askAboutRain(context, lesson),
                 onOfferPackage: switch (lesson.credit?.offer) {
@@ -1277,6 +1279,7 @@ class _Today extends StatelessWidget {
               HcClassCard(
                 groupClass: groupClass,
                 next: i == nextIndex,
+                underWay: items[i].startedBy(now),
                 over: !groupClass.endsAt.isAfter(now),
                 onTap: () => context.push(Routes.groupClass(groupClass.id)),
               ),

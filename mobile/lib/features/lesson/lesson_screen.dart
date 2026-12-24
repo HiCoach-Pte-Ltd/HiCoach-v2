@@ -731,7 +731,7 @@ class _AnswerRescheduleState extends ConsumerState<_AnswerReschedule> {
       if (e.status == 401) return;
       message = e.message;
     } on FormatException {
-      message = 'The server sent something the app does not understand.';
+      message = unreadableAnswer;
     }
     // Answered or refused, the lesson as it now stands comes from the API.
     container
@@ -864,7 +864,7 @@ class _Facts extends StatelessWidget {
     final who = switch (c.cancelledBy) {
       'student' => sentenceCase('${c.cancelledByName ?? student} cancelled'),
       'coach' => 'You cancelled',
-      _ => 'Cancelled',
+      _ => details.card.expired ? 'Expired' : 'Cancelled',
     };
     return '$who at ${SgFormat.time(at)} $when';
   }
@@ -909,7 +909,7 @@ class _Facts extends StatelessWidget {
         HcListRow(
           lead: HcAvatar(name: card.learnerName, photoUrl: null),
           caption: 'Student',
-          title: card.whoLabel,
+          title: card.nameLabel,
           sub: card.learnerAge,
         ),
         // Until the lesson is over, a place still to agree is said, with who
@@ -955,8 +955,10 @@ class _Facts extends StatelessWidget {
           ),
         if (cancellation != null)
           HcListRow(
-            icon: Symbols.cancel_rounded,
-            caption: 'Cancelled',
+            icon: card.expired
+                ? Symbols.timer_off_rounded
+                : Symbols.cancel_rounded,
+            caption: card.expired ? 'Expired' : 'Cancelled',
             title: _cancelledLine(cancellation),
             sub: _cancelledSub(cancellation),
           ),
@@ -1012,7 +1014,10 @@ class _Facts extends StatelessWidget {
                         null
                 ? TextButton(
                     onPressed: onChangeWaiver,
-                    child: const Text('Change'),
+                    child: const Text(
+                      'Change',
+                      semanticsLabel: 'Change credit given back',
+                    ),
                   )
                 : null,
           ),

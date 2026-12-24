@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import 'pressable.dart';
 
 /// One step "on your way", in the under-way look: icon on Emerald 50, the
 /// count in words and, when [progress] is given, a bar
@@ -105,6 +106,7 @@ class HcList extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final radius = BorderRadius.circular(HiCoachShape.radiusLg);
+    const corner = Radius.circular(HiCoachShape.radiusLg);
     return Container(
       width: double.infinity,
       clipBehavior: Clip.antiAlias,
@@ -121,7 +123,19 @@ class HcList extends StatelessWidget {
         children: [
           for (var i = 0; i < children.length; i++) ...[
             if (i > 0) Divider(color: c.line),
-            children[i],
+            HcRowCorners(
+              // The row's own key, so a row keeps its state when the list
+              // changes.
+              key: switch (children[i].key) {
+                final key? => ValueKey(key),
+                null => null,
+              },
+              corners: BorderRadius.vertical(
+                top: i == 0 ? corner : Radius.zero,
+                bottom: i == children.length - 1 ? corner : Radius.zero,
+              ),
+              child: children[i],
+            ),
           ],
         ],
       ),
