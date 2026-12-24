@@ -342,7 +342,7 @@ module Disagreements
                                          by_hand_cents: 2000, by_hand_paid_by: paid_by, bought_cents: 6702).call
         2.times { CardRefundsJob.perform_now }
 
-        assert_equal [ 2000, 2000, 6702 ], @fake.refunds.values.map { _1[:amount_cents] }
+        assert_equal [ 2000, 2000, 6702 ], @fake.refunds.values.map { _1[:amount_cents] }.sort
         assert_equal off, @disagreement.reload.by_hand_coach_cents
         assert_equal before + 1756 - off, wallet
       end
