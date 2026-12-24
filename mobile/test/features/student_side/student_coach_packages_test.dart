@@ -226,7 +226,7 @@ void main() {
       await _tap(t, _buyTen);
       expect(app.requestsTo('POST', _pickTen), hasLength(1));
       expect(_at(app), Routes.studentPackageLink(_code));
-      expect(find.text('10 hours of tennis with Daniel Reyes'), findsOneWidget);
+      expect(find.text('10 hours of tennis'), findsOneWidget);
       expect(find.widgetWithText(FilledButton, r'Pay S$955'), findsOneWidget);
       expect(app.requestsTo('POST', '$_link/buy'), isEmpty);
 

@@ -110,7 +110,7 @@ module Payments
       end
       return true if part
 
-      why_not = "nothing was owed for it: the money was only to be held" unless owed
+      why_not = LeftOverPayment::ONLY_HELD unless owed
       owed&.with_lock do
         next if (why_not = not_paid_because(owed, subject, intent))
 
