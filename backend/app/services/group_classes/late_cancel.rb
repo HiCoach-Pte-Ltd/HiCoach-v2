@@ -108,10 +108,11 @@ module GroupClasses
     #             You can't change your answer afterwards.", or nil
     #   choices   [{counts: true, label: "S$50 each, as if Priya came"},
     #              {counts: false, label: "S$60 each, the rate for 2"}], empty with no question
-    # For a payment they disputed, the line adds what the bank did. Not with a question, which is asked before the class.
+    # While the place is owed for, the line adds "Not paid yet.", and for a payment they disputed
+    # what the bank did. Not with a question, which is asked before the class.
     # Once the coach has chosen, or has run out of time to, the line says whether they count.
     def self.about(place, asked:, now:)
-      { id: place.id, learner_name: place.learner.name, line: [ paid_line(place), (Details.dispute_line(place) unless asked), (counts_line(place, now) unless asked) ].compact.join(" "),
+      { id: place.id, learner_name: place.learner.name, line: [ paid_line(place), ("#{Details::NOT_PAID}." if !asked && place.owed_to_coach?), (Details.dispute_line(place) unless asked), (counts_line(place, now) unless asked) ].compact.join(" "),
         question: (question(place) if asked), answer_by_line: (answer_by_line(place) if asked), choices: asked ? choices(place) : [] }
     end
 

@@ -560,12 +560,18 @@ class GroupClasses::PayingTest < ActiveSupport::TestCase
       assert_equal [ 6000, "issuer_declined", nil ], [ owed.amount_cents, owed.reason, owed.paid_at ]
       assert_equal 1, told(:marcus, "class_unpaid").count
       assert_equal [ place_of(group_class, :priya) ], earned(group_class).map(&:group_class_place)
+      coach_reads = -> { GroupClasses::Details.call(group_class.reload, now: t("2026-12-16 10:00"))[:students].to_h { _1.values_at(:learner_name, :unpaid_line) } }
+      assert_equal({ "Marcus Tan" => "Not paid yet", "Priya Lim" => nil }, coach_reads.call)
+      owed.update!(covered_at: t("2026-12-16 10:00"))
+      assert_nil coach_reads.call["Marcus Tan"], "HiCoach has paid the coach for it"
+      owed.update!(covered_at: nil)
       later = make_class(starts_at: "2026-12-30T08:00:00+08:00")
       assert_equal "payment_owed", refusal { join(later, :marcus, at: t("2026-12-16 10:00")) }
 
       fake.decline_with = nil
       travel_to(t("2026-12-16 10:05")) { Payments::Unpaid.pay(users(:marcus), now: Time.current) }
       assert owed.reload.paid?
+      assert_nil coach_reads.call["Marcus Tan"]
       assert_equal [ 5684, 5684 ], earned(group_class).map(&:amount_cents)
     end
   end

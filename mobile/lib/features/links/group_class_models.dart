@@ -111,6 +111,7 @@ class ClassStudent {
     required this.payerName,
     this.learnerAge,
     this.paysMonthly = false,
+    this.unpaidLine,
     this.disputeLine,
     this.wayLine,
   });
@@ -126,6 +127,10 @@ class ClassStudent {
   /// A month they paid before monthly payments were taken out covers this
   /// class.
   final bool paysMonthly;
+
+  /// "Not paid yet" while the card was refused and the place is owed for;
+  /// else null.
+  final String? unpaidLine;
 
   /// What the bank did since the payment was disputed: "Lisa disputed this
   /// payment and the bank took it back. ..."; else null.
@@ -143,6 +148,9 @@ class ClassStudent {
         ? jsonOptString(j, 'learner_age')
         : null,
     paysMonthly: j.containsKey('pays_monthly') && jsonBool(j, 'pays_monthly'),
+    unpaidLine: j.containsKey('unpaid_line')
+        ? jsonOptString(j, 'unpaid_line')
+        : null,
     disputeLine: j.containsKey('dispute_line')
         ? jsonOptString(j, 'dispute_line')
         : null,
