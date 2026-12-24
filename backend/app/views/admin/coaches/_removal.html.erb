@@ -105,6 +105,7 @@
                   (SwitchedOff::Booked.new(user, now: now).line unless Identity::Access.refused?(user)) ].compact.join(" ") %>
       <%= form_with url: admin_coach_removal_path(coach), method: :post, class: "admin-inline-form",
                     data: { ask: "Remove #{user.name}? #{will} Money sent back can't be taken back." } do %>
+        <input type="hidden" name="cents" value="<%= plan.cents %>">
         <label class="admin-field">
           <span class="admin-label">Why remove this coach?</span>
           <input type="text" name="reason" required maxlength="<%= AccountSwitch::NOTE_MAX %>">

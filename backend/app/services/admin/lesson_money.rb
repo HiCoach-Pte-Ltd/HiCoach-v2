@@ -81,7 +81,7 @@ module Admin
     end
 
     def waiting
-      payment = @lesson.card_payments.find { _1.status == "needs_action" }
+      payment = @lesson.card_payments.find { _1.status == "needs_action" && _1.left_over_payment.nil? }
       Line.new("Waiting for the bank's approval", Copy.money(payment.amount_cents)) if payment
     end
 

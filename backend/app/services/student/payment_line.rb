@@ -26,6 +26,7 @@ module Student
       # Credit came back at once, and the charge comes a few minutes later: rain, say.
       parts << "not charged yet" if parts.empty? && refunded && charge_to_come?
       parts << refunded if refunded
+      parts << Payments::TakenEarly.earlier_line(@subject) if lesson? && Payments::TakenEarly.earlier_credit(@subject).any?
       parts << left_over if left_over
       parts.any? ? parts.join(", ").upcase_first : nothing_recorded
     end
@@ -247,7 +248,7 @@ module Student
     def minutes_back
       return unless lesson?
 
-      @minutes_back ||= @subject.credit_batches.sum(&:minutes) + minutes_returned
+      @minutes_back ||= (@subject.credit_batches - Payments::TakenEarly.earlier_credit(@subject)).sum(&:minutes) + minutes_returned
       @minutes_back.nonzero?
     end
 

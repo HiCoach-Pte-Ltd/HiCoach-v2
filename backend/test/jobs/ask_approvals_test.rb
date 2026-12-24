@@ -374,14 +374,15 @@ class AskApprovalsTest < ActiveJob::TestCase
     end
   end
 
-  test "money taken from the first parent for a place that is the other's now is there for staff, once" do
+  test "money taken from the first parent for a place that is the other's now is there for staff, once, and the other's card is held" do
     lisa = users(:lisa)
     give_card(lisa)
     with_payments do |fake|
       place, intent = place_form(fake)
       fake.intent_becomes(intent, "SUCCEEDED")
       place.update!(payer: lisa)
-      2.times { jobs(t("2026-12-12 10:10")) }
+      [ "2026-12-12 10:10", "2026-12-12 10:15", "2026-12-15 08:00" ].each { jobs(t(_1)) }
+      assert_equal [ "confirmed", [ lisa ], 1 ], [ place.reload.status, CardPayment.where(status: "held").map(&:payer), fake.held.size ]
       assert_equal [ [ intent, sarah ] ], LeftOverPayment.all.map { [ _1.card_payment.intent_id, _1.card_payment.payer ] }
     end
   end

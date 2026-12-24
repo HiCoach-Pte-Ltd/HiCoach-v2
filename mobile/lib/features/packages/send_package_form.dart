@@ -205,10 +205,7 @@ class _SendPackageFormState extends ConsumerState<SendPackageForm> {
     } on ApiError catch (e) {
       if (e.status != 401) _failed(messenger, e.message);
     } on FormatException {
-      _failed(
-        messenger,
-        'The server sent something the app does not understand.',
-      );
+      _failed(messenger, unreadableAnswer);
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -271,7 +268,6 @@ class _SendPackageFormState extends ConsumerState<SendPackageForm> {
           title: 'Package',
           children: [
             HcRadioList(
-              label: 'Package',
               children: [
                 for (final p in onOffer)
                   HcRadioRow(
@@ -350,7 +346,6 @@ class _SendPackageFormState extends ConsumerState<SendPackageForm> {
       if (listLine != null)
         Text(listLine, style: HiCoachText.caption.copyWith(color: c.grey)),
       HcRadioList(
-        label: 'Student',
         children: [
           if (chosenAbove) _studentRow(chosen, selected: true),
           for (final s in shown) _studentRow(s, selected: _isChosen(s)),

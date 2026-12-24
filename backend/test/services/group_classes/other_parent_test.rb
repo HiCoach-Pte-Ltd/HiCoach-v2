@@ -752,4 +752,34 @@ class GroupClasses::OtherParentTest < ActiveSupport::TestCase
   end
 
   def remove_holiday(holiday, at:) = travel_to(at) { StudentHolidays::Change.new(holiday, by: lisa, now: at).call }
+
+  # Lisa's bank approved the S$60 for 23 Dec, and Airwallex took it where it was only to hold it: it is staff's to settle
+  # (LeftOverPayment). She gave the week up.
+  def taken_from_lisa_then_given_up(fake)
+    add_chloe(lisa)
+    fake.needs_action = true
+    run_job(t("2026-12-17 10:00"))
+    fake.needs_action = false
+    travel_to(t("2026-12-17 10:01")) do
+      place = week("2026-12-23").places.confirmed.sole
+      fake.intent_becomes(Payments::ClassApproval.new(place, lisa, now: Time.current).start.fetch(:intent_id), "SUCCEEDED")
+    end
+    run_job(t("2026-12-17 10:05"))
+    give_up(lisa, week("2026-12-23"), at: t("2026-12-17 10:10"))
+  end
+
+  { "Tom" => -> { @tom }, "Lisa" => -> { lisa } }.each do |name, parent|
+    test "money taken from Lisa too early doesn't cost #{name} the place when they take it after she gave it up" do
+      user = instance_exec(&parent)
+      with_payments do |fake|
+        taken_from_lisa_then_given_up(fake)
+        assert_equal :joined, add_chloe(user, to: week("2026-12-23"), at: t("2026-12-17 10:11")).status
+        assert_equal [ [ name, "23 Dec" ] ], holds
+        [ "2026-12-17 10:15", "2026-12-22 08:00", "2026-12-22 19:00" ].each { run_job(t(_1)) }
+        assert_equal name, payers["23 Dec"]
+        assert_equal [ [ name, "23 Dec" ] ], holds
+        assert_equal [ 1, [ [ lisa, 6000 ] ] ], [ fake.held.size, LeftOverPayment.open.map { [ _1.card_payment.payer, _1.amount_cents ] } ]
+      end
+    end
+  end
 end
