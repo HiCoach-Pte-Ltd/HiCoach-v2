@@ -132,6 +132,7 @@ module Student
       pay = ->(day) { refund(charge(lesson("2026-12-#{day} 09:00"), 8000, "2026-12-#{day} 10:00"), 100, "2026-12-#{day} 11:00") }
       asked = -> { count = 0; ActiveSupport::Notifications.subscribed(->(*) { count += 1 }, "sql.active_record") { rows }; count }
       pay.("08")
+      asked.call # the first time in a run, Rails also asks how its tables look
       one = asked.call
       %w[09 10 11 12].each(&pay)
       assert_equal one, asked.call
