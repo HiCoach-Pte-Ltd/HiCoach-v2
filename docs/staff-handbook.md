@@ -88,7 +88,8 @@ the people to ask.
 | Name another approver | Add or remove staff, write in a chat as HiCoach |
 | | Change App versions, Banners and Sports: read [the other pages](#18-the-other-pages) first |
 
-**Finding a person.** Coaches and Students each have a search by name, email or WhatsApp number. **Lessons**
+**Finding a person.** Coaches and Students each have a search by name, email or WhatsApp number. Students also finds a
+parent by their child's name. **Lessons**
 finds a lesson by either person. A child has no page: a parent on the phone who gives only the child's name is found with **Lessons**, and
 "paid by" on the lesson's page names the parent. A lesson's page shows every step with its time and who did it. Read it before
 you answer anybody.
@@ -332,6 +333,10 @@ coach never gives back more than the student was charged: if part was refunded b
 package, the unused hours are taken from the student, and they owe HiCoach for the hours used, on **Unpaid**. For a month of a weekly class that
 was paid in one payment, nothing is taken and the coach is still paid: wait until the dispute is over, then tell Joshua. The page
 follows Airwallex by itself.
+
+**"This money paid for nothing."** The disputed money is on **Unpaid** as well. Answer the bank by its day all the same. Don't
+give the money back while the dispute is open, or the student can get it twice. Once it is over, the page says what is
+left to settle.
 
 **Who may do it:** any staff in the panel. Answering needs a sign-in for Airwallex.
 
