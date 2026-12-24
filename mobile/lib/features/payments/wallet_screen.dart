@@ -12,13 +12,13 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/layout/wide_layout.dart';
-import '../../core/widgets/dialogs.dart';
 import '../../core/widgets/whole_text.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/page_list.dart';
 import '../../core/widgets/section_label.dart';
+import '../lesson/sure_sheet.dart';
 import 'wallet_controller.dart';
 import 'wallet_frame.dart';
 import 'wallet_models.dart';
@@ -242,31 +242,21 @@ class _BalanceState extends ConsumerState<_Balance> {
       return;
     }
     final amount = SgFormat.signedMoney(w.withdraw.amountCents);
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        scrollable: true,
-        title: HcDialogTitle('Withdraw $amount?'),
-        content: Text(
-          [
-            'To be paid on ${SgFormat.day(w.withdraw.paidOn)}. A '
-                "withdrawal can't be taken back.",
-            ?w.notice,
-          ].join('\n\n'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Not now'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Withdraw'),
-          ),
-        ],
+    final sure = await askSure(
+      context,
+      SureSheet(
+        title: 'Withdraw $amount?',
+        line: [
+          'To be paid on ${SgFormat.day(w.withdraw.paidOn)}. A '
+              "withdrawal can't be taken back.",
+          ?w.notice,
+        ].join('\n\n'),
+        label: 'Withdraw',
+        keepLabel: 'Not now',
+        danger: false,
       ),
     );
-    if (sure != true || !mounted) return;
+    if (!sure || !mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     setState(() => _busy = true);
     try {

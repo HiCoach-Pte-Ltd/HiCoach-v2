@@ -9,13 +9,13 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/auth/session_controller.dart';
-import '../../core/widgets/dialogs.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
 import '../../core/widgets/page_band.dart';
 import '../../core/widgets/refusal.dart';
+import '../lesson/sure_sheet.dart';
 import '../settings/rates_screen.dart' show SettingsPage;
 import 'bank_account_controller.dart';
 import 'bank_account_models.dart';
@@ -75,25 +75,17 @@ class _BankAccountScreenState extends ConsumerState<BankAccountScreen> {
 
     final current = page.currentLine;
     if (current != null) {
-      final sure = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          scrollable: true,
-          title: HcDialogTitle('Replace your $current?'),
-          content: const Text('Your next payouts go to the new account.'),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Not now'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('Replace'),
-            ),
-          ],
+      final sure = await askSure(
+        context,
+        SureSheet(
+          title: 'Replace your $current?',
+          line: 'Your next payouts go to the new account.',
+          label: 'Replace',
+          keepLabel: 'Not now',
+          danger: false,
         ),
       );
-      if (sure != true || !mounted) return;
+      if (!sure || !mounted) return;
     }
 
     final messenger = ScaffoldMessenger.of(context);

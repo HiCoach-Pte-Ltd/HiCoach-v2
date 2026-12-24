@@ -5,11 +5,11 @@ import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
-import '../../core/widgets/dialogs.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/page_band.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/told.dart';
+import '../lesson/sure_sheet.dart';
 import '../links/class_rate_boxes.dart';
 import '../links/group_class_models.dart';
 import '../links/link_form_widgets.dart';
@@ -88,25 +88,18 @@ class _ClassRatesScreenState extends ConsumerState<ClassRatesScreen> {
   }
 
   Future<void> _remove() async {
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        scrollable: true,
-        title: const HcDialogTitle('Remove these rates?'),
-        content: const Text(
-          "New classes will start with your last class's rates instead. "
-          "Classes you've already made keep theirs.",
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Keep them'),
-          ),
-          const HcDangerAnswer('Remove'),
-        ],
+    final sure = await askSure(
+      context,
+      SureSheet(
+        title: 'Remove these rates?',
+        line:
+            "New classes will start with your last class's rates instead. "
+            "Classes you've already made keep theirs.",
+        label: 'Remove',
+        keepLabel: 'Keep them',
       ),
     );
-    if (sure == true && mounted) await _send(const {});
+    if (sure && mounted) await _send(const {});
   }
 
   Future<void> _send(Map<int, int> rates, {List<int>? changed}) async {

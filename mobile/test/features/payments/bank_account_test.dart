@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/features/payments/bank_account_models.dart';
 import 'package:material_ui/material_ui.dart'
-    show AlertDialog, FilledButton, TextButton, TextField, ValueKey;
+    show BottomSheet, FilledButton, TextButton, TextField, ValueKey;
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
@@ -169,7 +169,7 @@ void main() {
     // Withdraw goes to the bank account screen: nothing is asked or sent.
     await t.tap(find.byKey(const ValueKey('wallet-withdraw')));
     await t.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(BottomSheet), findsNothing);
     expect(app.requestsTo('POST', _withdrawals), isEmpty);
     expect(
       find.text('Your withdrawals are paid into it on Sundays.'),
@@ -199,7 +199,7 @@ void main() {
     );
     await _save(t);
 
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(BottomSheet), findsNothing);
     expect(app.requestsTo('PUT', _bankAccount).single.data, {
       'bank': 'ocbc',
       'account_number': '123-456 7890',

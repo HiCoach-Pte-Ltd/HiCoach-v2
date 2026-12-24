@@ -7,8 +7,8 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
-import '../../core/widgets/dialogs.dart';
 import '../../core/widgets/empty_state_card.dart';
+import '../lesson/sure_sheet.dart';
 import '../setup/setup_scaffold.dart' show SetupLoading;
 import 'promo_codes.dart';
 import 'rates_screen.dart' show SettingsPage;
@@ -31,22 +31,16 @@ class _PromoCodesScreenState extends ConsumerState<PromoCodesScreen> {
 
   Future<void> _stop(PromoStop words, PromoCode code) async {
     final messenger = ScaffoldMessenger.of(context);
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        scrollable: true,
-        title: HcDialogTitle(code.code),
-        content: Text(words.line),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(words.no),
-          ),
-          HcDangerAnswer(words.yes),
-        ],
+    final sure = await askSure(
+      context,
+      SureSheet(
+        title: code.code,
+        line: words.line,
+        label: words.yes,
+        keepLabel: words.no,
       ),
     );
-    if (sure != true || !mounted) return;
+    if (!sure || !mounted) return;
     setState(() => _stopping = true);
     try {
       await ref.read(promoCodesProvider.notifier).stop(code.id);

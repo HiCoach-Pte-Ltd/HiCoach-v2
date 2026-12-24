@@ -7,7 +7,6 @@ import '../../app/providers.dart';
 import '../../app/router.dart';
 import '../../app/web_links.dart' show appScreenFor, cardScreenFor;
 import '../../app/theme/hicoach_colors.dart';
-import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/sharing/sharing.dart';
@@ -18,12 +17,12 @@ import '../../core/widgets/page_list.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/tab_bar.dart';
 import '../../core/widgets/waiting.dart';
-import '../lesson/series_scope_sheet.dart' show SheetGrabber;
 import 'card_models.dart' show closeOnceSaved;
 import 'student_models.dart' show StudentLesson;
 import 'student_providers.dart' show StudentLessonController;
 
 export '../../core/widgets/left_early.dart';
+export '../lesson/sure_sheet.dart' show SureSheet;
 
 /// The button under a refusal that hicoach.app fixes (a package's bank
 /// approval), whose answer names no button.
@@ -142,76 +141,6 @@ Future<bool> changeLesson(
 
 /// A refusal on the student side, the same as the coach's.
 typedef StudentRefusal = HcRefusal;
-
-/// Asked once before a change that can't be undone: "[label]?" (or [title]),
-/// [line] under it when there is one, [label] as the Danger button, and
-/// [keepLabel]. Pops true for the button. With [danger] false the button is
-/// the primary one, for a change that is wanted but costs (a package bought).
-class SureSheet extends StatelessWidget {
-  const SureSheet({
-    super.key,
-    required this.label,
-    this.title,
-    this.line,
-    this.danger = true,
-    this.keepLabel = 'Keep it',
-  });
-
-  final String label;
-  final String? title;
-  final String? line;
-  final bool danger;
-  final String keepLabel;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final line = this.line;
-    return SafeArea(
-      // Large text can make it taller than the phone.
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(
-          HiCoachShape.space20,
-          HiCoachShape.space8,
-          HiCoachShape.space20,
-          HiCoachShape.space24,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: HiCoachShape.space16,
-          children: [
-            const SheetGrabber(),
-            Semantics(
-              header: true,
-              child: Text(
-                title ?? '$label?',
-                style: HiCoachText.title2.copyWith(color: c.ink),
-              ),
-            ),
-            if (line != null)
-              Text(line, style: HiCoachText.bodyText.copyWith(color: c.ink)),
-            if (danger)
-              OutlinedButton(
-                onPressed: () => Navigator.of(context).pop(true),
-                style: dangerButtonStyle(c),
-                child: Text(label, textAlign: TextAlign.center),
-              )
-            else
-              FilledButton(
-                onPressed: () => Navigator.of(context).pop(true),
-                child: Text(label, textAlign: TextAlign.center),
-              ),
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: Text(keepLabel),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
 
 /// A student screen that scrolls: the dark [band] at its top, then [children].
 /// The strip behind the phone's clock stays dark as the band scrolls away.

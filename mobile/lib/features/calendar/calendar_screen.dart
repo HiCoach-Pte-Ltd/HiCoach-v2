@@ -10,11 +10,11 @@ import '../../core/calendar/apple_calendar_part.dart';
 import '../../core/calendar/apple_calendar_widgets.dart';
 import '../../core/calendar/phone_calendar.dart';
 import '../../core/sharing/sharing.dart';
-import '../../core/widgets/dialogs.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/section_label.dart';
+import '../lesson/sure_sheet.dart';
 import '../settings/rates_screen.dart' show SettingsPage;
 import 'calendar_controller.dart';
 import 'calendar_models.dart';
@@ -141,32 +141,21 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   }
 
   Future<void> _disconnect({required bool accessLost}) async {
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        scrollable: true,
-        title: const HcDialogTitle('Disconnect Google Calendar?'),
-        content: Text(
-          accessLost
-              ? 'Google stopped HiCoach\'s access, so lessons already in this '
-                    'Google Calendar stay there. You can connect again any time.'
-              : 'Your coming lessons leave Google Calendar, and times you\'re '
-                    'busy in it stop blocking lesson times. You can connect '
-                    'again any time.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Keep it'),
-          ),
-          const HcDangerAnswer(
-            'Disconnect',
-            key: ValueKey('calendar-disconnect-sure'),
-          ),
-        ],
+    final sure = await askSure(
+      context,
+      SureSheet(
+        title: 'Disconnect Google Calendar?',
+        line: accessLost
+            ? 'Google stopped HiCoach\'s access, so lessons already in this '
+                  'Google Calendar stay there. You can connect again any time.'
+            : 'Your coming lessons leave Google Calendar, and times you\'re '
+                  'busy in it stop blocking lesson times. You can connect '
+                  'again any time.',
+        label: 'Disconnect',
+        sureKey: const ValueKey('calendar-disconnect-sure'),
       ),
     );
-    if (sure != true || !mounted) return;
+    if (!sure || !mounted) return;
     await _run((c) async {
       final messenger = ScaffoldMessenger.of(context);
       final said = await c.read(calendarProvider.notifier).disconnect();

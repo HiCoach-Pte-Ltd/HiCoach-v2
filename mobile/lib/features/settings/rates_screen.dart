@@ -13,10 +13,10 @@ import '../../core/widgets/section_label.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/page_band.dart';
-import '../../core/widgets/dialogs.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/told.dart';
 import '../../core/widgets/whole_text.dart';
+import '../lesson/sure_sheet.dart';
 import '../links/group_class_models.dart' show studentsLabel;
 import '../setup/setup_controller.dart';
 import '../setup/setup_models.dart';
@@ -211,25 +211,17 @@ class _PlannedRises extends ConsumerWidget {
     WidgetRef ref,
     PlannedRise rise,
   ) async {
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        scrollable: true,
-        title: const HcDialogTitle('Call off this rise?'),
-        content: Text(
-          '${rise.line} Its students are told it is off, and their lessons '
-          'keep their rate. Your rate for new bookings stays as it is.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Keep it'),
-          ),
-          const HcDangerAnswer('Call it off'),
-        ],
+    final sure = await askSure(
+      context,
+      SureSheet(
+        title: 'Call off this rise?',
+        line:
+            '${rise.line} Its students are told it is off, and their lessons '
+            'keep their rate. Your rate for new bookings stays as it is.',
+        label: 'Call it off',
       ),
     );
-    if (sure != true || !context.mounted) return;
+    if (!sure || !context.mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     try {
       await ref.read(plannedRisesProvider.notifier).callOff(rise.id);

@@ -11,6 +11,7 @@ import '../../core/widgets/avatar.dart' show shownPixels;
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/section_label.dart';
+import '../lesson/sure_sheet.dart';
 import 'media_controller.dart';
 import 'photo_crop_screen.dart';
 import 'setup_scaffold.dart';
@@ -143,26 +144,16 @@ class _PhotoStepScreenState extends ConsumerState<PhotoStepScreen> {
 
   /// Asks first, then removes the [what] ('photo' or 'video').
   Future<void> _remove(String what) async {
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Remove your $what?'),
-        content: const Text(
-          "Students won't see it any more. You can add another at any time.",
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Keep it'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text('Remove $what'),
-          ),
-        ],
+    final sure = await askSure(
+      context,
+      SureSheet(
+        title: 'Remove your $what?',
+        line:
+            "Students won't see it any more. You can add another at any time.",
+        label: 'Remove $what',
       ),
     );
-    if (sure != true || !mounted) return;
+    if (!sure || !mounted) return;
     await _run(
       () => ref.read(mediaProvider.notifier).remove(what),
       about: what,
