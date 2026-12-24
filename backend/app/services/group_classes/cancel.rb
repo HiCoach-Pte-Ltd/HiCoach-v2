@@ -33,7 +33,7 @@ module GroupClasses
     # confirmation, "Class cancelled. Marcus Tan and Lisa Moh have been told. You got 1 penalty point."
     Result = Data.define(:group_class, :told_names, :every_week, :points) do
       def said
-        told = "#{told_names.to_sentence} #{told_names.one? ? 'has' : 'have'} been told." if told_names.any?
+        told = Copy.sentences("#{told_names.to_sentence} #{told_names.one? ? 'has' : 'have'} been told.") if told_names.any?
         got = "You got #{points == 1 ? '1 penalty point' : "#{points} penalty points"}." if points.positive?
         [ every_week ? "This class and all future ones are cancelled." : "Class cancelled.", told, got ].compact.join(" ")
       end

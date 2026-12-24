@@ -42,8 +42,7 @@ module Payments
     def self.keeps?(payment)
       place = payment.group_class_place or return for?(payment.lesson)
 
-      place.payer_id == payment.payer_id && !place.monthly && payment.left_over_payment.nil? && place.group_class.settled_at.nil? &&
-        (place.late? || (place.status != "cancelled" && place.group_class.status == "open"))
+      place.payer_id == payment.payer_id && payment.left_over_payment.nil? && place.group_class.settled_at.nil? && !place.nothing_to_pay?
     end
 
     # The money taken early from the lesson's payer for it, whatever has become of it since. Nil for none, once a later

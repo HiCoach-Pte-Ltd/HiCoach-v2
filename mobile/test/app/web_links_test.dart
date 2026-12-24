@@ -342,7 +342,7 @@ void main() {
       await app.pump(t);
       await _tapLink(t, app, '/p/K7QM4-XP2RD');
       expect(_at(app), '/my/package-links/K7QM4-XP2RD');
-      expect(find.text('10 hours of tennis with Daniel Reyes'), findsWidgets);
+      expect(find.text('10 hours of tennis'), findsWidgets);
       expect(find.text('Pay S\$955'), findsOneWidget);
     });
 

@@ -1,0 +1,98 @@
+require "test_helper"
+
+module Packages
+  # Lisa has lessons with Daniel booked on her card and buys a package they use all of: what the page says is taken
+  # besides its price, and what her card then pays. Sat 12 Dec 2026, 8:45 am.
+  class RenewsAgainTest < ActiveSupport::TestCase
+    include ActiveJob::TestHelper
+
+    setup do
+      travel_to t("2026-12-12 08:45")
+      give_card(lisa)
+      CreditBatch.where(payer: lisa).destroy_all
+      Lesson.where(payer: lisa).update_all(status: "cancelled", reserved_credit_minutes: 0)
+      CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
+      @package = Package.create!(coach_profile: daniel, sport: sports(:tennis), hours: 2, price_cents: 15_000)
+      @link = PackageLink.create!(coach_profile: daniel, package: @package, payer: lisa)
+    end
+
+    def daniel = coach_profiles(:daniel)
+    def lisa = users(:lisa)
+    def lessons(count, minutes: 60, **) = Array.new(count) { |week| lesson(t("2026-12-14 10:00") + week.weeks, minutes, **) }
+    def lesson(at, minutes, **) = create_confirmed(learner: :chloe, payer: lisa, starts_at: at, ends_at: at + minutes.minutes, **)
+    def said = PackageLinks::Page.new(@link, lisa, now: Time.current).renews_too_line
+
+    def buy(renews: true)
+      perform_enqueued_jobs(only: RenewPackageJob) { Buy.new(@link, lisa, now: Time.current, auto_renew: renews).call }
+      PackagePurchase.where(payer: lisa, renewed_from: nil).sole
+    end
+
+    { 1 => 0, 2 => 1, 3 => 1, 4 => 2, 5 => 2, 7 => 3 }.each do |booked, renewals|
+      test "#{booked} hours booked and a package of 2: what is said is what the card pays, #{renewals} more" do
+        lessons(booked)
+        with_payments do |bank|
+          words = { 0 => nil,
+                    1 => "With \"Renew automatically\" on, it renews at once: another S$150 is taken from your card, as your coming lessons use all of its credit.",
+                    2 => "With \"Renew automatically\" on, it renews at once: another S$300 is taken from your card for 2 more packages, as your coming lessons use all of their credit.",
+                    3 => "With \"Renew automatically\" on, it renews at once: another S$450 is taken from your card for 3 more packages, as your coming lessons use all of their credit." }
+          words[renewals] ? assert_equal(words[renewals], said) : assert_nil(said)
+          buy
+          assert_equal [ 15_000 ] * (renewals + 1), bank.captured.map(&:last)
+        end
+      end
+    end
+
+    test "with the box off only the package itself is paid, and turning it on later says what follows, as it is then paid" do
+      lessons(4)
+      with_payments do |bank|
+        purchase = buy(renews: false)
+        assert_equal [ 15_000 ], bank.captured.map(&:last)
+        line = -> { Student::Home.new(User.find(lisa.id), now: Time.current).coaches.flat_map(&:renewals).sole }
+        then_line = "Then it renews at once: another S$150 is taken from your card, as your coming lessons use all of its credit."
+        assert_equal [ "Turning this on buys the next package now: S$150 from your card. #{then_line}", "Turn on and pay S$150" ], [ line.call.now_line, line.call.button_line ]
+        refused = assert_raises(Requests::Refused) { AutoRenew.on(purchase, lisa, now: Time.current, shown_cents: nil) }
+        assert_equal "Nothing is bought yet. Turning this on now buys the next package for S$150. #{then_line}", refused.message
+
+        perform_enqueued_jobs(only: RenewPackageJob) { AutoRenew.on(purchase.reload, lisa, now: Time.current, shown_cents: 15_000) }
+        assert_equal [ 15_000 ] * 3, bank.captured.map(&:last)
+      end
+    end
+
+    test "a lesson that waits for Daniel: it says the most, and no more than that is paid when he accepts" do
+      lessons(1)
+      request = create_request(learner: :chloe, payer: lisa, starts_at: t("2026-12-15 10:00"), ends_at: t("2026-12-15 11:00"))
+      with_payments do |bank|
+        assert_equal "With \"Renew automatically\" on, it can renew soon: up to S$150 more is taken from your card, as your coming lessons can use all of its credit.", said
+        buy
+        assert_equal [ 15_000 ], bank.captured.map(&:last)
+        perform_enqueued_jobs(only: RenewPackageJob) { Requests::AcceptBooking.new(daniel, request.reload, now: Time.current).call }
+        assert_equal [ 15_000 ] * 2, bank.captured.map(&:last)
+      end
+    end
+
+    test "turning it on with a lesson still owed: the new credit pays that one first, so it is counted" do
+      with_payments do |bank|
+        lessons(2)
+        buy(renews: false)
+        lesson(t("2027-02-01 10:00"), 60)
+        owed = lesson(t("2026-12-10 10:00"), 60, status: "completed")
+        UnpaidCharge.create!(lesson: owed, payer: lisa, amount_cents: 8000, reason: "issuer_declined")
+        now_line = Student::Home.new(User.find(lisa.id), now: Time.current).coaches.flat_map(&:renewals).sole.now_line
+        assert_equal "Turning this on buys the next package now: S$150 from your card. Then it can renew soon: up to S$150 more is taken from your card, " \
+                     "as what you still owe and your coming lessons can use all of its credit.", now_line
+        perform_enqueued_jobs(only: RenewPackageJob) { AutoRenew.on(PackagePurchase.where(payer: lisa).sole, lisa, now: Time.current, shown_cents: 15_000) }
+        assert_equal [ 15_000 ] * 3, bank.captured.map(&:last)
+      end
+    end
+
+    test "nothing is said for lessons of another coach's or sport's, one that is over, or while payments are off" do
+      lessons(2, status: "completed")
+      with_payments { assert_nil said }
+      other = Sport.create!(name: "Padel")
+      lessons(2).each { _1.update_columns(sport_id: other.id) }
+      with_payments { assert_nil said }
+      lessons(2)
+      assert_nil said
+    end
+  end
+end

@@ -156,6 +156,25 @@ class PaymentsClassTakenEarlyTest < ActiveSupport::TestCase
     assert_equal 8000, payment.left_over_payment.amount_cents
   end
 
+  # Airwallex's message comes only then. A place given up in time is above.
+  { "rain stopped the class before it began" => ->(place) { place.group_class.update!(weather_played_minutes: 0) },
+    "the coach didn't show up" => ->(place) { NoShowReport.create!(group_class_place: place, reported_by: place.payer, reported_at: Time.current, status: "accepted") },
+    "the coach called the class off after a late cancellation" => lambda { |place|
+      place.update!(status: "cancelled", cancelled_at: Time.current, late_charge_cents: 5000)
+      place.group_class.update!(status: "cancelled")
+    } }.each do |how, story|
+    test "#{how}, so there is nothing to pay: money heard of after that is staff's at once, and nobody reads that it pays" do
+      intent = approval.start.fetch(:intent_id)
+      @bank.intent_becomes(intent, "SUCCEEDED")
+      instance_exec(@place, &story)
+      hear
+      assert_equal [ "needs_action", nil, 8000 ], [ payment.status, payment.taken_early_at, payment.left_over_payment&.amount_cents ]
+      assert_no_match(/It pays for this class/, approval.nothing_line)
+      finish
+      assert_equal [ [], 0, [ 8000 ] ], [ earnings, CardRefund.count, LeftOverPayment.open.pluck(:amount_cents) ]
+    end
+  end
+
   test "a place cancelled late is charged from the money, and the rest goes back" do
     chloe_comes
     taken
