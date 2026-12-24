@@ -159,14 +159,15 @@ module Payments
     # Credit the payer got since booking pays first (Credits::Settle), unless the card has paid already. Under the coach's
     # lock, as credit that arrives is given to booked lessons under it (Credits::TopUp). False, and nothing is done, when
     # another run of the job is taking the money at this moment: it has the payment locked while it asks Airwallex. The
-    # payments are locked here until the credit is saved, so a run that comes after sees it before it asks (take).
+    # payments, also one whose hold is only begun, are locked here until the credit is saved, so a run that goes on after
+    # sees it before it takes anything (take).
     def credit_first
       return true if taken_before?
 
       CoachLock.with(@lesson.coach_profile) do
-        held = @lesson.card_payments.where(status: "held")
-        free = held.lock("FOR UPDATE SKIP LOCKED").pluck(:id)
-        next false if (CardPayment.uncached { held.pluck(:id) } - free).any?
+        open = @lesson.card_payments.open
+        free = open.lock("FOR UPDATE SKIP LOCKED").pluck(:id)
+        next false if (CardPayment.uncached { open.pluck(:id) } - free).any?
 
         # Asked again: the other run can have ended in between.
         remove_instance_variable(:@taken_before)

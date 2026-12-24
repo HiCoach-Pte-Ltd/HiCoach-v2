@@ -177,6 +177,50 @@ class AtTheSameMomentTest < ActiveSupport::TestCase
     assert_equal [ [], %w[released] ], [ @bank.captured, anns.card_payments.pluck(:status) ]
   end
 
+  test "a run whose hold is only begun, as credit comes and another run is giving it to the lesson: the credit pays, and the card isn't charged" do
+    ask(@ann, "2027-01-07 10:00")
+    accept(@ann, "2027-01-07 10:00")
+    travel_to t("2027-01-07 11:01")
+    # The hold is gone, and Airwallex didn't answer when a new one was asked for.
+    lost = anns.card_payments.sole
+    @bank.intent_becomes(lost.intent_id, "CANCELLED")
+    Payments::Sync.new(lost, now: now).call
+    @bank.stub(:confirm_hold, ->(*, **) { raise Payments::Unavailable, "timeout" }) do
+      assert_raises(Payments::Unavailable) { Payments::PlaceHold.new(anns, now: now).call }
+    end
+    assert_equal %w[released starting], anns.card_payments.pluck(:status).sort
+
+    charge = Payments::Charge.new(anns, now: now)
+    assert charge.credit_first
+    ann_buys_an_hour
+    @answers = Queue.new
+    given, go = Queue.new, gate
+    make = Credits::Settle.method(:new)
+    stops = lambda do |*args, **options|
+      settle = make.call(*args, **options)
+      if Thread.current[:held_up]
+        Thread.current[:held_up] = false
+        settle.define_singleton_method(:call) { super().tap { (given << true) && go.pop } }
+      end
+      settle
+    end
+    Credits::Settle.stub(:new, stops) do
+      # The credit is given, and not yet saved, as the first run goes on.
+      other = side do
+        Thread.current[:held_up] = true
+        CardChargesJob.perform_now
+      end
+      assert given.pop(timeout: 5), "no credit was given"
+      first = side { charge.call rescue Payments::Unavailable }
+      wait_until("the first is done, or waits") { !first.alive? || waiting_for_a_row.positive? }
+      go << true
+      assert_equal [ :done, :done ], answers(other, first)
+    end
+    assert_equal [ "completed", 60, [] ], [ anns.status, anns.reserved_credit_minutes, @bank.captured ]
+    assert_books("2027-01-07 13:00")
+    assert_empty @bank.captured
+  end
+
   def class_of_two(start = "2027-01-07 10:00", repeats: false)
     params = { starts_at: t(start).iso8601, duration_minutes: 60, repeats: repeats, location_name: "Kallang Tennis Centre", capacity: 2,
                min_students: 2, rates: [ { students: 2, hourly_rate_cents: 6000 } ] }
