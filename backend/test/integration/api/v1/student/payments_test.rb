@@ -625,7 +625,7 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
 
       # Settled by staff before the place is given up: the email still can't say that nothing was charged.
       LeftOverPayment.sole.update!(settled_at: Time.current, card_refund: nil)
-      place.card_payments.sole.update_columns(status: "needs_action", charged_cents: nil, settled_at: nil)
+      place.card_payments.sole.update_columns(status: "needs_action", charged_cents: nil, settled_at: nil, updated_at: 1.day.ago)
       get place_path(place), headers: headers
       assert_equal gone, body["nothing_line"]
       Notification.where(kind: "class_place_lost").delete_all
