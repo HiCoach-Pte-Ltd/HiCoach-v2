@@ -161,7 +161,7 @@ class Api::V1::SessionsTest < ActionDispatch::IntegrationTest
 
   test "Google sign-in creates a login with no role the first time, and finds it the next" do
     Identity::GoogleToken.stub(:verify, { uid: "g-1", email: "new@gmail.com", name: "New Coach" }) do
-      post "/api/v1/sessions/google", params: { id_token: "x" }, as: :json
+      post "/api/v1/sessions/google", params: { id_token: "x", adult: true }, as: :json
       assert_response :created
       assert_equal [], response.parsed_body.dig("user", "roles")
       assert_equal "New Coach", response.parsed_body.dig("user", "name")
@@ -310,8 +310,37 @@ class Api::V1::SessionsTest < ActionDispatch::IntegrationTest
   end
 
   test "a brand-new email on another domain still creates a user" do
-    assert_difference("User.count", 1) { google_sign_in(uid: "g-4", email: "new@example.sg") }
+    assert_difference("User.count", 1) { google_sign_in({ uid: "g-4", email: "new@example.sg" }, adult: true) }
     assert_response :created
+  end
+
+  # Spec, "Sign-in": the youngest age for your own sign-in is 18.
+  test "someone new is asked if they are 18 or over, and nothing about them is kept until they say so" do
+    asked = { "error" => { "code" => "adult_needed", "message" => "Only people of 18 and over have their own sign-in. " \
+                           "Under 18? A parent makes the account and adds you as their child." } }
+    assert_no_difference([ "User.count", "SecurityEvent.count", "AppleLink.count" ]) do
+      [ { adult: false }, { adult: nil }, { adult: "true" }, { adult: false, password: "guess-1234" } ].each do |sent|
+        google_sign_in({ uid: "g-new", email: "new@gmail.com" }, sent)
+        assert_response :conflict
+        assert_equal asked, response.parsed_body
+      end
+      Identity::AppleToken.stub(:verify, { uid: "a-new", email: "new@example.sg" }) do
+        post "/api/v1/sessions/apple", params: { identity_token: "x", authorization_code: "one", adult: false }, as: :json
+        assert_equal asked, response.parsed_body
+      end
+    end
+  end
+
+  # Build 28, on the test phones, doesn't know the question. Goes with the first store release (docs/deploy/releases.md).
+  test "an app that can't ask, and so sends no `adult`, still makes an account" do
+    assert_difference("User.count", 2) do
+      google_sign_in({ uid: "g-28", email: "new@gmail.com" })
+      assert_response :created
+      Identity::AppleToken.stub(:verify, { uid: "a-28", email: "new@example.sg" }) do
+        post "/api/v1/sessions/apple", params: { identity_token: "x", name: "Mei Lim" }, as: :json
+        assert_response :created
+      end
+    end
   end
 
   test "a Google token that fails the check is refused" do
@@ -325,18 +354,18 @@ class Api::V1::SessionsTest < ActionDispatch::IntegrationTest
   test "a new Apple or Google sign-in that gives no name is asked for one; one that gives a name isn't" do
     { "Mei Lim" => false, "  " => true, nil => true }.each_with_index do |(name, asked), i|
       Identity::AppleToken.stub(:verify, { uid: "a-#{i}", email: "x7k2m9#{i}@privaterelay.appleid.com" }) do
-        post "/api/v1/sessions/apple", params: { identity_token: "x", name: name }, as: :json
+        post "/api/v1/sessions/apple", params: { identity_token: "x", name: name, adult: true }, as: :json
         assert_response :created
         assert_equal asked, response.parsed_body.dig("user", "name_needed"), name.inspect
       end
     end
-    google_sign_in({ uid: "g-77", email: "ana.lim1990@gmail.com", name: nil })
+    google_sign_in({ uid: "g-77", email: "ana.lim1990@gmail.com", name: nil }, adult: true)
     assert response.parsed_body.dig("user", "name_needed")
   end
 
   test "Apple sign-in creates a login with the name the app sends, and finds it the next time without an email" do
     Identity::AppleToken.stub(:verify, { uid: "a-1", email: "relay@privaterelay.appleid.com" }) do
-      post "/api/v1/sessions/apple", params: { identity_token: "x", name: "Mei Lim" }, as: :json
+      post "/api/v1/sessions/apple", params: { identity_token: "x", name: "Mei Lim", adult: true }, as: :json
       assert_response :created
       assert_equal "Mei Lim", response.parsed_body.dig("user", "name")
       assert_equal [], response.parsed_body.dig("user", "roles")

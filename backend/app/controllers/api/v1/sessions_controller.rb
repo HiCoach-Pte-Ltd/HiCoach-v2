@@ -18,6 +18,8 @@ module Api
                                 message: "This email already has a HiCoach account. Enter its password once to sign in with Google from now on.",
                                 email: e.email } }, status: :conflict
       end
+      # Someone new: the app shows the tick and sends the same sign-in again with `adult`.
+      rescue_from(Identity::SocialLogin::AdultNeeded) { |e| render_error :conflict, "adult_needed", e.message }
       rescue_from(Identity::SocialLogin::SignInAnotherWay) { |e| render_error :conflict, "sign_in_another_way", e.message }
       # A moved account under another email: the app asks for a code with `confirmation`
       # (SignInCodesController), and nobody is signed in until the code is typed.
@@ -36,12 +38,12 @@ module Api
       end
 
       def google
-        render_signed_in Identity::SocialLogin.google(google_claims, password: params[:password]), way: "google"
+        render_signed_in Identity::SocialLogin.google(google_claims, password: params[:password], adult: adult?), way: "google"
       end
 
       def apple
         claims = Identity::AppleToken.verify(params.require(:identity_token))
-        user = Identity::SocialLogin.apple(claims, name: params[:name])
+        user = Identity::SocialLogin.apple(claims, name: params[:name], adult: adult?)
         Identity::AppleLinks.keep_soon(user, claims, code: params[:authorization_code], redirect_uri: params[:redirect_uri])
         render_signed_in user, way: "apple"
       end
@@ -56,6 +58,11 @@ module Api
       end
 
       private
+
+      # An app that can ask sends `adult` with every try, false until it is ticked. The test build 2.0.0 (28) can't
+      # and never sends it, so nobody is asked there (docs/deploy/releases.md, "The first store release").
+      # shortcut: no `adult` counts as ticked, take that away with the first store release.
+      def adult? = !params.key?(:adult) || params[:adult] == true
 
       def google_claims = @google_claims ||= Identity::GoogleToken.verify(params.require(:id_token))
 

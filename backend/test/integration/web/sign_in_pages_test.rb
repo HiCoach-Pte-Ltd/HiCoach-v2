@@ -112,4 +112,26 @@ class WebSignInPagesTest < ActionDispatch::IntegrationTest
     assert_equal({ "ok" => true }, response.parsed_body)
     assert signed_in?
   end
+
+  # Spec, "Sign-in": the youngest age for your own sign-in is 18.
+  test "someone new ticks that they are 18 or over before an account is made" do
+    get "/account"
+    assert_select "#sign-in-adult[hidden]" do
+      assert_select "p", "Only people of 18 and over have their own sign-in."
+      assert_select "label", "I'm 18 or over"
+      assert_select "input[name=adult][required]:not([checked])"
+      assert_select "p", "Under 18? A parent makes the account and adds you as their child."
+    end
+
+    someone = { uid: "g-new", email: "new@gmail.com", name: "Mei" }
+    google(someone)
+    assert_equal({ "adult_needed" => true }, response.parsed_body)
+    google(someone, adult: false)
+    assert_equal({ "adult_needed" => true }, response.parsed_body)
+    refute User.exists?(email: "new@gmail.com")
+
+    google(someone, adult: true)
+    assert_equal({ "ok" => true, "asks" => true }, response.parsed_body, "their number is asked before the page they came for")
+    assert User.exists?(email: "new@gmail.com")
+  end
 end
