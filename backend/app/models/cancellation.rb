@@ -9,8 +9,8 @@ class Cancellation < ApplicationRecord
   # Why, when the coach cancels because the student asked or because they can't make it themselves
   # (Lessons::CancelByCoach): optional, one of these (Copy.cancel_detail words them).
   DETAILS = %w[cant_make_it family_emergency unwell].freeze
-  # The detail of failed_hold, and of series_cancelled when it was the last of the 3: Airwallex couldn't be reached to
-  # hold the money (Payments::OutOfReach), so it wasn't the card's fault.
+  # The detail of failed_hold: Airwallex couldn't be reached to hold the money (Payments::OutOfReach), so it wasn't the
+  # card's fault.
   OUT_OF_REACH = "out_of_reach".freeze
   # The same two, when the bank asked the payer to approve the payment and they hadn't by the deadline.
   NOT_APPROVED = "not_approved".freeze
