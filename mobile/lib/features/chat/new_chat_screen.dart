@@ -16,7 +16,7 @@ import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/page_band.dart';
 import '../../core/widgets/tab_bar.dart';
 import '../links/link_models.dart' show noStudentFound;
-import '../students/students_screen.dart' show FirstStudentButtons;
+import '../students/students_screen.dart' show NoStudentsCard;
 import 'chat_controller.dart';
 import 'chat_models.dart';
 
@@ -116,17 +116,19 @@ class _NewChatScreenState extends ConsumerState<NewChatScreen> {
               child: CircularProgressIndicator(color: c.emerald700),
             ),
           )
-        else if (found.isEmpty) ...[
+        else if (found.isEmpty && _query.isEmpty)
+          const NoStudentsCard(
+            text:
+                'You can write to a student once they have a lesson, a '
+                'lesson link or a package with you.',
+            tabIndex: HcTabBar.messagesIndex,
+          )
+        else if (found.isEmpty)
           Text(
-            _query.isEmpty
-                ? 'You can write to a student once they have a lesson, a '
-                      'lesson link or a package with you.'
-                : noStudentFound,
+            noStudentFound,
             style: HiCoachText.bodyText.copyWith(color: c.grey),
-          ),
-          if (_query.isEmpty)
-            const FirstStudentButtons(tabIndex: HcTabBar.messagesIndex),
-        ] else
+          )
+        else
           HcList(
             children: [
               for (final person in found)
