@@ -137,9 +137,10 @@ final webViewProvider = Provider<Future<bool> Function(Uri uri)>(
       (uri) => launchUrl(uri, mode: LaunchMode.inAppWebView),
 );
 
-/// Signs that web view out of hicoach.app and forgets what its pages kept: it
-/// has its own cookies, so the next person on the phone would be signed in
-/// there as the last one (MainActivity).
+/// Signs hicoach.app's pages inside the app out (that web view, and Safari's
+/// view on an iPhone) and forgets what they kept: they have cookies of their
+/// own, so the next person on the phone would be signed in there as the last
+/// one (MainActivity.kt, AppDelegate.swift).
 final forgetWebViewProvider = Provider<Future<void> Function()>(
   (_) =>
       () =>

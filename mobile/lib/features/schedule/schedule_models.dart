@@ -593,6 +593,16 @@ class LessonPage {
       nextPage: next as int?,
     );
   }
+
+  /// How many lessons and classes are listed.
+  int get count => lessons.length + groupClasses.length;
+
+  /// These, then the ones on the page after.
+  LessonPage followedBy(LessonPage older) => LessonPage(
+    lessons: [...lessons, ...older.lessons],
+    groupClasses: [...groupClasses, ...older.groupClasses],
+    nextPage: older.nextPage,
+  );
 }
 
 // Strict readers: a missing key or a wrong type is a FormatException.
