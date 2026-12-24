@@ -10,8 +10,9 @@ module Coach
   # - cents: the amount the line names; nil for a line that names the lesson's price or no amount.
   # - note: a LessonDetailLines.payment_note kind, with at for the ones that name a time and
   #   note_cents for the ones that name an amount of their own; or nil.
+  # - over_cents: beside a note about a refund or a dispute, what of the payment HiCoach still settles with the student; or nil.
   class LessonCardMoney
-    Money = Struct.new(:state, :cents, :note, :at, :note_cents, keyword_init: true)
+    Money = Struct.new(:state, :cents, :note, :at, :note_cents, :over_cents, keyword_init: true)
 
     # payment: Lessons::Payment.
     def initialize(lesson, payment, now:)
@@ -75,7 +76,7 @@ module Coach
     def charged_money(charged)
       note, cents = self.class.dispute_note(charged)
       state = taken_state(charged)
-      return Money.new(state: state, cents: charged.charged_cents, note: note, note_cents: cents) if note
+      return Money.new(state: state, cents: charged.charged_cents, note: note, note_cents: cents, over_cents: over_cents(charged)) if note
 
       # Taken before the lesson, where it was only to be held (Payments::TakenEarly), or more than was owed after it. What
       # paid for nothing is named until staff have settled it. A distance charge going back to the card is no money of the coach's.
@@ -99,7 +100,15 @@ module Coach
       elsif refunds.any?(&:under_way?) then :going_back
       elsif (cents += @lesson.disagreement&.by_hand_cents.to_i).positive? then :went_back
       end
-      Money.new(state: :charged, cents: charged.charged_cents, note: note, note_cents: cents)
+      Money.new(state: :charged, cents: charged.charged_cents, note: note, note_cents: cents, over_cents: over_cents(charged))
+    end
+
+    # Not once the bank has some of it: what is then left to settle isn't known before the dispute is over.
+    def over_cents(charged)
+      over = charged.left_over_payment
+      return if over.nil? || over.settled? || over.card_refund_id || charged.held? || Credits::Settle.gone_back?(@lesson)
+
+      over.still_cents if over.bank_took_cents.zero?
     end
 
     # What is left over of money that came back as credit goes to the card, or staff settle it. All of it is left over when
@@ -202,11 +211,12 @@ module Coach
       return Money.new(state: :not_charged) unless cancellation&.reason == "failed_hold"
 
       note = hold_failed(cancellation)
-      Money.new(state: note != :not_approved && CardPayment.still_checking?(@lesson) ? :checking : :not_charged, note: note)
+      Money.new(state: !%i[not_approved approval_shut].include?(note) && CardPayment.still_checking?(@lesson) ? :checking : :not_charged, note: note)
     end
 
     def hold_failed(cancellation)
       return :out_of_reach if cancellation.out_of_reach?
+      return :approval_shut if cancellation.approval_shut?
       return :not_approved if cancellation.not_approved?
 
       Payments::HoldFailed.no_card?(@lesson) ? :hold_no_card : :hold_failed

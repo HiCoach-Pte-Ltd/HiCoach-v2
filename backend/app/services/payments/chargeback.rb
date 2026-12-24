@@ -515,19 +515,25 @@ module Payments
 
     # A refund that Airwallex had and that then failed is HiCoach's again, so the bank's money comes from it and not from
     # the coach, who is told (SendRefund). The other way round when one that failed turns out to have gone through.
-    def self.follow(payment, now:) = new(nil, now: now).follow(payment)
+    # had: what the bank's money covered before that (bank_has). It can cover less of another refund then, which staff may have
+    # settled for less already.
+    def self.follow(payment, now:, had: {}) = new(nil, now: now).follow(payment, had)
 
-    def follow(payment)
+    def follow(payment, had)
       return unless payment&.card_disputes&.exists?
 
       coach = payment.occasion.coach_profile
-      CoachLock.with(coach) { tell_moved(settle_all(payment.lock!, coach), payment, coach) }
+      CoachLock.with(coach) do
+        moved = settle_all(payment.lock!, coach)
+        list_again(had, bank_has(payment), because: "Another refund of this payment failed")
+        settle_more(moved, payment, coach)
+        tell_moved(moved, payment, coach)
+      end
     end
 
     def settle_again(payment)
       coach = payment.occasion.coach_profile
-      moved = payment.card_disputes.map { settle(_1, payment, coach) }
-      self.class.recover(coach, @now) if moved.any?(&:negative?)
+      self.class.recover(coach, @now) if settle_all(payment, coach).values.any?(&:negative?)
     end
 
     # The CardDispute, or nil. Raises Unavailable when Airwallex can't be asked.
@@ -558,8 +564,7 @@ module Payments
         end
         list_again(had, bank_has(paid))
         if payment
-          # What came back is HiCoach's to give, so what another dispute took can come from that.
-          settle_all(payment.reload, coach).each { |each, change| moved[each] = moved.fetch(each, 0) + change } if @came_back.positive?
+          settle_more(moved, payment, coach)
           tell_moved(moved, payment, coach)
           dispute.reload
         end
@@ -726,11 +731,19 @@ module Payments
       end
     end
 
-    # The payment's disputes, this one first: one that goes back can leave more for another to take. { CardDispute => the cents that moved }.
+    # The payment's disputes, those that give back first: that can leave more for another to take. Then this one.
+    # { CardDispute => the cents that moved }.
     def settle_all(payment, coach, first: nil)
       # Read before this one was written (parts).
       payment.card_disputes.reset
-      [ first, *payment.card_disputes.where.not(id: first&.id) ].compact.to_h { [ _1, settle(_1, payment, coach) ] }
+      parts = self.class.parts(payment)
+      disputes = payment.card_disputes.sort_by { |each| [ parts.fetch(each).last < each.taken_cents ? 0 : 1, each == first ? 0 : 1, each.opened_at ] }
+      disputes.to_h { [ _1, settle(_1, payment, coach) ] }
+    end
+
+    # What was listed again is HiCoach's to give, so what another dispute took can come from that.
+    def settle_more(moved, payment, coach)
+      settle_all(payment.reload, coach).each { |each, change| moved[each] = moved.fetch(each, 0) + change } if @came_back.positive?
     end
 
     def tell_moved(moved, payment, coach)
@@ -746,13 +759,13 @@ module Payments
     def bank_has(paid) = self.class.bank_has(paid.class.find_by(id: paid.id))
 
     # A dispute can still be won after it was lost. Staff have settled the money by then, so what the bank gives back of it
-    # would be on no list. had, has: what the bank had, and has now (bank_has).
-    def list_again(had, has)
+    # would be on no list. had, has: what the bank had, and has now (bank_has). because: when it isn't that the bank gave it back.
+    def list_again(had, has, because: nil)
       @came_back = had.sum do |each, cents|
         back = cents - has.fetch(each, 0)
         next 0 unless back.positive? && each.lock!.settled_at
 
-        each.list_again(cents)
+        each.list_again(cents, because)
         back
       end
     end

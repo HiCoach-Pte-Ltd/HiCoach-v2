@@ -4,6 +4,7 @@ daniel_christmas:
   starts_on: 2026-12-24
   ends_on: 2026-12-27
   set_at: <%= ActiveSupport::TimeZone["Asia/Singapore"].parse("2026-12-01 09:00").utc %>
+  updated_at: <%= ActiveSupport::TimeZone["Asia/Singapore"].parse("2026-12-01 09:00").utc %>
 
 # Mei's holiday, which must never show on Daniel's schedule.
 mei_week:
@@ -11,3 +12,4 @@ mei_week:
   starts_on: 2026-12-14
   ends_on: 2026-12-18
   set_at: <%= ActiveSupport::TimeZone["Asia/Singapore"].parse("2026-12-01 09:00").utc %>
+  updated_at: <%= ActiveSupport::TimeZone["Asia/Singapore"].parse("2026-12-01 09:00").utc %>

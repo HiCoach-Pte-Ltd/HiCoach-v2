@@ -183,7 +183,8 @@ class WebPageScriptsTest < BrowserTest
       assert_equal 0, times_sent("POST /account/card")
 
       fake.complete_setup(intent, last4: "5454", brand: "mastercard")
-      next_page { 2.times { bank_says("success") } }
+      # Both at once: after the first alone the next page could already be there, which has no form to say the second.
+      next_page { execute_script("window.bankSays('success'); window.bankSays('success')") }
       assert_text Student::CardPage::SAVED
       assert_text "5454"
       assert_equal [ 1, 1 ], [ times_sent("POST /account/card/setup"), times_sent("POST /account/card") ]

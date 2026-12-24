@@ -169,11 +169,14 @@ module Books
       wrong << "#{bought.payer.name}'s package paid the coach #{got} of #{bought.coach_cents}, recorded #{bought.paid_out_cents}" if got != bought.paid_out_cents || got > bought.coach_cents
       wrong << "#{bought.payer.name}'s package is finished and #{bought.coach_cents - got - bought.paid_back_cents} was never paid" if bought.settled? && !bought.upfront? && got + bought.paid_back_cents != bought.coach_cents
     end
-    wrong + wrong_left_over + wrong_disputes
+    wrong + wrong_left_over + wrong_disputes + wrong_held
   end
 
   # What a payment paid for: all that was taken, less what nobody earned of it, which goes back to the card or to staff.
-  def paid_with(payment) = payment.charged_cents - (LeftOverPayment.find_by(card_payment: payment)&.amount_cents || 0)
+  # Of money taken early for a class, what the class didn't cost goes back to the card (M141).
+  def paid_with(payment)
+    payment.charged_cents - (LeftOverPayment.find_by(card_payment: payment)&.amount_cents || 0) - payment.card_refunds.select(&:over_class_cost?).sum(&:amount_cents)
+  end
 
   # The bank's disputes of a card payment: those of the credit it became are its own too.
   def disputes_of(payment) = CardDispute.where(card_payment: payment).or(CardDispute.where(package_purchase_id: PackagePurchase.where(card_payment: payment).select(:id)))
@@ -190,7 +193,7 @@ module Books
       wrong << "#{whose} was marked settled and goes back to the card too" if left.settled_at && left.card_refund_id
       wrong << "#{whose} goes back as #{left.card_refund.amount_cents}" if left.card_refund && left.card_refund.amount_cents != left.amount_cents
       wrong << "#{whose} doesn't go back to the card, and no bank was asked" if by_itself && left.card_refund_id.nil? && disputes_of(left.card_payment).none?
-      wrong << "#{whose} is for staff, and goes back by itself" if left.card_refund_id && !by_itself && [ LeftOverPayment::ONLY_HELD, LeftOverPayment::CLASS_COST_LESS ].exclude?(left.why)
+      wrong << "#{whose} is for staff, and goes back by itself" if left.card_refund_id && !by_itself && !left.place_money?
       wrong
     end + CardPayment.where.not(taken_early_at: nil).where("surcharge_cents > 0").where(status: %w[charged credited]).includes(:lesson, :left_over_payment).filter_map do |payment|
       # The distance charge in it is owed only for a trip that was made, or is charged though none was.
@@ -215,6 +218,20 @@ module Books
         fee = paid.positive? ? paid - thing.fee.coach_receives_cents(paid) : 0
         "#{title(thing)}: the coach gave back S$#{-cents / 100.0} more than came to them, and the fee is S$#{fee / 100.0}" if -cents > fee
       end
+    end
+  end
+
+  # What the bank takes of a place's payment comes first from what the class didn't cost, unless that had gone back to the card
+  # already. Only the rest comes off the coach (M148).
+  def wrong_held
+    CardPayment.where.not(group_class_place_id: nil).where(status: "charged").includes(:card_disputes, :card_refunds).filter_map do |payment|
+      taken = payment.card_disputes.select(&:money_taken?).sum(&:amount_cents)
+      next if taken.zero?
+
+      held = payment.card_refunds.select { _1.over_class_cost? && !_1.done? }.sum(&:amount_cents)
+      off = payment.card_disputes.sum(&:taken_cents)
+      due = [ taken - held, 0 ].max
+      "#{payment.payer.name}'s bank took S$#{taken / 100} and HiCoach held S$#{held / 100}: S$#{off / 100.0} came off the coach" unless off == due
     end
   end
 

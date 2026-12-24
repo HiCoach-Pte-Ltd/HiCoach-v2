@@ -925,6 +925,131 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
     end
   end
 
+  # The S$10 is on its way to the card when the bank takes nearly all of the S$60, so staff settle their S$25 with S$0, as they
+  # read. Then the S$10 fails, and HiCoach has S$10 that the bank's money doesn't cover.
+  def ten_sent_when_bank_takes(airwallex, cents, *more)
+    two_failed_refunds(airwallex)
+    travel_to(at("15:30"))
+    Payments::SendRefund.again!(CardRefund.find_by!(amount_cents: 1000), by: staff)
+    CardRefundsJob.perform_now
+    assert_equal "sent", CardRefund.find_by!(amount_cents: 1000).status
+    [ [ "CHARGEBACK", "LOST", cents, "dst_1" ], *more ].each_with_index do |(stage, status, takes, id), i|
+      bank_answers(airwallex, status, takes, "16:0#{i}", stage: stage, id: id)
+    end
+  end
+
+  def ten_fails(airwallex, clock)
+    travel_to(at(clock))
+    airwallex.refund_becomes(CardRefund.where(status: "sent").sole.airwallex_id, "FAILED", failure_reason: "The card is closed")
+    2.times { CardRefundsJob.perform_now }
+  end
+
+  # Each refund that waits for staff and what of it they read is Lisa's: they settle it with that. While an enquiry is still
+  # open the page names no sum, and here they give nothing then.
+  def staff_settle_what_they_read(clock)
+    travel_to(at(clock))
+    CardRefund.waiting_for_staff.order(:amount_cents).to_a.select { Payments::Chargeback.can_settle?(_1) }.map do |refund|
+      why = Payments::Chargeback.why_no_refund(CardRefund.find(refund.id))
+      cents = if why.nil? then refund.amount_cents
+      else why.end_with?("isn't sent any more.") || why.include?("another enquiry") ? 0 : why[/S\$(\d+) of the/, 1].to_i * 100
+      end
+      Payments::SendRefund.by_hand!(CardRefund.find(refund.id), note: "Sorted", hicoach_paid_cents: cents, by: staff, now: Time.current)
+      [ refund.amount_cents, cents ]
+    end
+  end
+
+  # The four orders that random runs of the bank's and staff's steps found (24 Dec 2026), and what of the S$60 is then Lisa's.
+  { "the bank has S$50" => [ 5000, [], 1000 ], "the bank took it twice over" => [ 5000, [ [ "PRE_ARBITRATION", "LOST", 5000, "dst_1" ] ], 1000 ],
+    "the bank has S$59" => [ 5900, [], 100 ], "the bank has S$59 and asks about S$1" => [ 5900, [ [ "RFI", "CHALLENGED", 100, "dst_2" ] ], 100 ] }.each do |name, (takes, more, hers)|
+    test "#{name}, staff settle their S$25 with S$0, and then the S$10 fails: S$#{hers / 100} is on their list again, once" do
+      with_payments do |airwallex|
+        ten_sent_when_bank_takes(airwallex, takes, *more)
+        assert_equal [ [ 2500, 0 ] ], staff_settle_what_they_read("17:00")
+        ten_fails(airwallex, "18:00")
+        assert_equal 5000, off_daniel
+        assert_equal [ 1000, 2500 ], CardRefund.waiting_for_staff.pluck(:amount_cents).sort
+        given = CardRefund.find_by!(amount_cents: 2500)
+        assert_equal "Another refund of this payment failed after staff had marked S$25 as settled (\"Sorted\"). The bank's money covers less of it now. " \
+                     "The rest is the student's, unless they got it already", given.failure_reason
+        bank_answers(airwallex, "WON", 100, "18:30", stage: "RFI", id: "dst_2") if CardDispute.exists?(airwallex_id: "dst_2")
+        assert_equal [ [ 1000, 0 ], [ 2500, hers ] ], staff_settle_what_they_read("19:00")
+        assert_empty CardRefund.waiting_for_staff
+        CardRefundsJob.perform_now
+        assert_empty CardRefund.waiting_for_staff
+        assert_equal 5000, off_daniel
+      end
+    end
+  end
+
+  test "the bank has S$59 and later S$1 more, staff settle the S$25 with S$0, the S$10 fails, and both are won: Lisa has S$35 in all, once" do
+    with_payments do |airwallex|
+      ten_sent_when_bank_takes(airwallex, 5900, [ "RFI", "CHALLENGED", 100, "dst_2" ])
+      staff_settle_what_they_read("17:00")
+      bank_answers(airwallex, "LOST", 100, "17:30", id: "dst_2")
+      ten_fails(airwallex, "18:00")
+      paid = staff_settle_what_they_read("19:00").sum(&:last)
+      assert_equal 0, paid, "the bank gave her all S$60"
+      capture_error_reports(Payments::Chargeback::CameBack) do
+        bank_answers(airwallex, "WON", 100, "20:00", stage: "PRE_ARBITRATION", id: "dst_2")
+        bank_answers(airwallex, "WON", 5900, "20:10", stage: "PRE_ARBITRATION")
+      end
+      assert_equal 3500, paid + staff_settle_what_they_read("21:00").sum(&:last)
+      assert_equal [ 2500, 3500 ], [ off_daniel, CardRefund.sum(:amount_cents) ]
+    end
+  end
+
+  test "the bank has S$20, staff settle their S$25 with S$25, and then the S$10 fails: nothing is listed twice" do
+    with_payments do |airwallex|
+      ten_sent_when_bank_takes(airwallex, 2000)
+      assert_equal [ [ 2500, 2500 ] ], staff_settle_what_they_read("17:00")
+      ten_fails(airwallex, "18:00")
+      assert_equal [ 1000 ], CardRefund.waiting_for_staff.pluck(:amount_cents)
+    end
+  end
+
+  test "the server stops between the S$10 that failed and the bank's disputes: the next run does both" do
+    with_payments do |airwallex|
+      ten_sent_when_bank_takes(airwallex, 5000)
+      staff_settle_what_they_read("17:00")
+      travel_to(at("18:00"))
+      airwallex.refund_becomes(CardRefund.where(status: "sent").sole.airwallex_id, "FAILED", failure_reason: "The card is closed")
+      stops = ->(*, **) { raise "the server stopped" }
+      Payments::Chargeback.stub(:follow, stops) { capture_error_reports(RuntimeError) { CardRefundsJob.perform_now } }
+      assert_empty Notification.where(kind: "refund_failed").where("created_at >= ?", at("18:00"))
+      2.times { CardRefundsJob.perform_now }
+      assert_equal [ 1000, 2500 ], CardRefund.waiting_for_staff.pluck(:amount_cents).sort
+      assert_equal 5000, off_daniel
+    end
+  end
+
+  test "the bank gives its S$30 back while HiCoach asks Airwallex about the S$10: what is Lisa's of the S$25 is listed once" do
+    with_payments do |airwallex|
+      ten_sent_when_bank_takes(airwallex, 3000)
+      assert_equal [ [ 2500, 2000 ] ], staff_settle_what_they_read("17:00")
+      travel_to(at("18:00"))
+      ask = airwallex.method(:refund)
+      meanwhile = lambda do |id|
+        capture_error_reports(Payments::Chargeback::CameBack) { bank_answers(airwallex, "WON", 3000, "18:00", stage: "PRE_ARBITRATION") }
+        ask.call(id)
+      end
+      airwallex.stub(:refund, meanwhile) { CardRefundsJob.perform_now }
+      assert_equal [ 500 ], CardRefund.waiting_for_staff.pluck(:amount_cents)
+      assert_equal 3500, CardRefund.sum(:amount_cents)
+    end
+  end
+
+  # Daniel gives back S$25 with staff's decision and S$25 for the first dispute, so there is nothing left for the second one's S$1.
+  # When the S$10 fails, S$10 of the first comes from that, and there is room for the S$1, whichever dispute is worked out first.
+  test "two disputes have S$25 and S$1 when the S$10 fails: S$41 is off Daniel in all, and he is told what is back, once" do
+    with_payments do |airwallex|
+      ten_sent_when_bank_takes(airwallex, 2500, [ "CHARGEBACK", "LOST", 100, "dst_2" ], [ "PRE_ARBITRATION", "LOST", 2500, "dst_1" ])
+      assert_equal 5000, off_daniel
+      ten_fails(airwallex, "18:00")
+      assert_equal 4100, off_daniel
+      assert_equal 2600, CardDispute.all.sum { Payments::Chargeback.from_held_cents(_1) + _1.taken_cents }
+    end
+  end
+
   test "Lisa's card said no and HiCoach paid Daniel, then staff give it all back: she owes nothing, and what he was paid comes off his wallet" do
     with_payments do |airwallex|
       before = wallet_cents

@@ -727,7 +727,7 @@ void main() {
     Future<void> openSheet(
       WidgetTester t, [
       String label = 'Add to the class',
-    ]) => _tap(t, find.widgetWithText(FilledButton, label).first);
+    ]) => _tap(t, find.text(label).first);
 
     ResponseBody? Function(RequestOptions) answering(
       String path,
@@ -1745,6 +1745,21 @@ void main() {
         expect(find.text('What each student pays'), findsNothing);
       });
     }
+  });
+
+  testPhone('while a payment waits for the bank, approving it is the one main '
+      'button', (t) async {
+    Finder join(Type button) => find.widgetWithText(button, 'Add to the class');
+    await _open(t, _app());
+    expect(
+      find.widgetWithText(FilledButton, 'Approve the payment'),
+      findsOneWidget,
+    );
+    expect(join(OutlinedButton), findsOneWidget);
+    expect(join(FilledButton), findsNothing);
+
+    await _open(t, _app(reply: _page(_class({'approvals': <Object>[]}))));
+    expect(join(FilledButton), findsOneWidget);
   });
 
   testPhone('"Invite a friend" opens the sheet a link is sent from', (t) async {
