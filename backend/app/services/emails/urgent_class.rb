@@ -73,15 +73,17 @@ module Emails
     end
 
     def place_lost
-      not_the_card = @data["out_of_reach"] || @data["not_approved"]
-      money = Payments::PlaceMoneyBack.line([ @place ], @place.payer)
-      lines = [ "We couldn't hold the payment for #{whose} place in #{title} on #{day_time}, so the place is given up. #{money || "Nothing was charged."}" ]
-      if @data["not_approved"]
-        lines = [ "You didn't approve the payment for #{whose} place in #{title} on #{day_time} in time, so it's given up. #{money || "Nothing was charged."}" ]
-      elsif @data["out_of_reach"]
-        lines = [ "HiCoach couldn't reach the bank to hold the payment for #{whose} place in #{title} on #{day_time}, so it's given up. " \
-                  "#{money ? "#{money} Nothing" : "Nothing was charged, and nothing"} is wrong with your card." ]
+      # Money was taken, or may have been: then it isn't said that nothing was charged (GroupClasses::PlaceLost).
+      taken = @data["checking"] || @data["taken_settled"]
+      not_the_card = @data["out_of_reach"] || @data["not_approved"] || taken
+      nothing = "Nothing was charged#{", and nothing is wrong with your card" if @data["out_of_reach"]}."
+      money = Payments::PlaceMoneyBack.line([ @place ], @place.payer) || (taken ? (CardPayment::STILL_CHECKING if @data["checking"]) : nothing)
+      place = "the payment for #{whose} place in #{title} on #{day_time}"
+      why = if @data["not_approved"] then "You didn't approve #{place} in time, so it's given up."
+      elsif @data["out_of_reach"] then "HiCoach couldn't reach the bank to hold #{place}, so it's given up."
+      else "We couldn't hold #{place}, so the place is given up."
       end
+      lines = [ [ why, money ].compact.join(" ") ]
       if @data["weekly_ended"]
         lines << "It was the third time#{" a payment couldn't be held" if not_the_card}, so the later weeks are given up too."
       end

@@ -40,12 +40,21 @@ module Payments
     def self.with_the_bank?(payment) = payment.card_disputes.any? { _1.money_taken? || !_1.over? }
     private_class_method :nothing_to_pay?, :with_the_bank?
 
-    # For a student whose place was cancelled: "The S$60 already taken from your card goes back to it." Nil with none.
+    # For a student whose place was cancelled: "The S$60 already taken from your card goes back to it." Nil with none, and
+    # for what went back when they had given up the same place once before.
     def self.line(places, user)
       theirs = places.select { _1.payer_id == user.id }.map(&:id)
       left = LeftOverPayment.where(settled_at: nil, why: LeftOverPayment::ONLY_HELD, card_payments: { group_class_place_id: theirs })
-      cents = left.includes(card_payment: :card_disputes).reject { with_the_bank?(_1.card_payment) }.sum(&:amount_cents)
+                            .includes(:card_refund, card_payment: [ :card_disputes, { group_class_place: :group_class } ])
+      cents = left.reject { with_the_bank?(_1.card_payment) || before_this?(_1) }.sum(&:amount_cents)
       "The #{Copy.money(cents)} already taken from your card goes back to it." if cents.positive?
     end
+
+    def self.before_this?(left)
+      place = left.card_payment.group_class_place
+      over = place.cancelled_at || place.group_class.cancelled_at
+      left.card_refund.present? && over.present? && left.card_refund.created_at < over
+    end
+    private_class_method :before_this?
   end
 end

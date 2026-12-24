@@ -50,8 +50,22 @@ class PaymentsPlaceMoneyBackTest < ActiveSupport::TestCase
     jobs
     assert_empty sent_back, "the place is still hers"
     assert_equal "The place is cancelled. Daniel has been told. The S$60 already taken from your card goes back to it.", leave
+    assert_equal "The S$60 already taken from your card goes back to it", Student::PaymentLine.new(GroupClassPlace.find(@place.id), sarah).call
+    spent = -> { Admin::Students::Page.new(User.find(sarah.id), now: Time.current).spent_cents }
+    before = spent.call
     assert_all_back(payment)
     assert_equal "S$60 charged to your card, S$60 is going back", Student::PaymentLine.new(@place.reload, sarah).call
+    assert_equal before, spent.call, "it was never spent"
+    assert_includes Admin::ClassPlaceMoney.new(GroupClassPlace.find(@place.id)).lines.map(&:label), "Left over, goes back to the card"
+  end
+
+  test "her bank is asked about it after it went back: staff read that it was sent back already" do
+    payment = taken
+    leave
+    assert_all_back(payment)
+    @bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 6000)
+    assert_equal "this money paid for nothing, so nothing comes off the coach's wallet; S$60 was already sent back, so say that in the answer at Airwallex",
+                 Payments::Chargeback.note(Payments::Chargeback.new("dst_1", now: Time.current).call)
   end
 
   test "the coach cancels the class: it goes back, and the class's page says so" do
@@ -66,7 +80,8 @@ class PaymentsPlaceMoneyBackTest < ActiveSupport::TestCase
     travel_to t("2026-12-15 08:00")
     GroupClasses::PlaceLost.new(@place, now: Time.current).call
     told = Notification.find_by!(user: sarah, kind: "class_place_lost")
-    assert_match(/in time, so it's given up\. The S\$60 already taken from your card goes back to it\./, Emails::UrgentClass.new(told).message.lines.first)
+    assert_match(/so the place is given up\. The S\$60 already taken from your card goes back to it\./, Emails::UrgentClass.new(told).message.lines.first)
+    assert_no_match(/checking|charged/, Notification.find_by!(user: daniel.user, kind: "class_place_lost").body)
     assert_all_back(payment)
   end
 
@@ -92,7 +107,8 @@ class PaymentsPlaceMoneyBackTest < ActiveSupport::TestCase
     @bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 6000)
     dispute = Payments::Chargeback.new("dst_1", now: Time.current).call
     assert_empty dispute.coach_earnings
-    assert_equal "wait until the dispute is over, then settle it by hand. It paid for nothing, so nothing is off the coach's wallet", Payments::Chargeback.note(dispute)
+    assert_equal "this money paid for nothing, so nothing comes off the coach's wallet; wait until the dispute is over, then settle it on the Unpaid page if it is still there",
+                 Payments::Chargeback.note(dispute)
     leave
     jobs
     assert_empty sent_back
@@ -140,6 +156,10 @@ class PaymentsPlaceMoneyBackTest < ActiveSupport::TestCase
     ClassPaymentsJob.perform_now
     assert_equal [ 6000 ], @bank.held.map(&:last)
     assert_equal [ "held", "returned" ], @place.card_payments.pluck(:status).sort
+
+    # Given up a second time, only the new hold is let go: the S$60 of before isn't promised again.
+    travel 1.hour
+    assert_equal "The place is cancelled. Daniel has been told.", GroupClasses::Leave.new(@class.reload, sarah, learner_id: @place.learner_id, scope: "this_class", now: Time.current).then { _1.notice(_1.call) }
   end
 
   test "money that was owed and came twice stays with staff" do

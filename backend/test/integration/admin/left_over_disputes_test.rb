@@ -1,0 +1,149 @@
+require "test_helper"
+require_relative "admin_test_helper"
+
+# Airwallex took money for a place in a class where it was only to hold it, so it paid for nothing (LeftOverPayment), and
+# the student disputes it with their bank: staff hear of it as of any dispute, and no wallet moves.
+class AdminLeftOverDisputesTest < ActionDispatch::IntegrationTest
+  include ActiveJob::TestHelper
+  include AdminTestHelper
+
+  setup do
+    travel_to t("2026-12-12 08:45")
+    give_card(sarah)
+    @bank = Payments.gateway = Payments::Fake.new
+  end
+  teardown { Payments.gateway = nil }
+
+  def sarah = users(:sarah_koh)
+  def daniel = coach_profiles(:daniel)
+  def left = LeftOverPayment.sole
+
+  # Sarah's place in Daniel's class on Wed 16 Dec, which costs S$80 alone and S$50 each for two. The bank took the S$80 at the approval.
+  def taken_place
+    CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
+    params = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang Tennis Centre", capacity: 2,
+               min_students: 1, title: "Clinic", rates: [ { students: 1, hourly_rate_cents: 8000 }, { students: 2, hourly_rate_cents: 5000 } ] }
+    group_class = GroupClasses::Create.new(daniel, ActionController::Parameters.new(params), now: Time.current).call
+    place = group_class.places.create!(learner: learners(:sarah_koh), payer: sarah, status: "confirmed")
+    intent = Payments::ClassApproval.new(place, sarah, now: Time.current).start.fetch(:intent_id)
+    @bank.intent_becomes(intent, "SUCCEEDED")
+    Payments::Sync.new(place.card_payments.sole, now: Time.current).call
+    assert_equal 8000, left.amount_cents
+    place
+  end
+
+  # Airwallex's message about the dispute, as its webhook hands it on.
+  def disputed(payment, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", cents: 8000)
+    @bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: stage, status: status, amount_cents: cents, respond_by: t("2026-12-20 10:00"))
+    before = [ Coach::Wallet.available_cents(daniel, Time.current), CoachEarning.count, Notification.count, UnpaidCharge.pluck(:amount_cents, :paid_at) ]
+    Payments::Chargeback.new("dst_1", now: Time.current).call
+    assert_equal before, [ Coach::Wallet.available_cents(daniel, Time.current), CoachEarning.count, Notification.count, UnpaidCharge.pluck(:amount_cents, :paid_at) ]
+  end
+
+  def disputes_page
+    sign_in_staff unless @signed_in
+    @signed_in = true
+    get admin_disputes_path
+    assert_response :ok
+    response.parsed_body.at_css("main").text.squish
+  end
+
+  STORIES = {
+    "the place is kept" => ->(_) { },
+    "the place is given up" => ->(place) { GroupClasses::Leave.new(place.group_class, place.payer, learner_id: place.learner_id, scope: "this_class", now: Time.current).call },
+    "two came, so S$50 is owed" => ->(place) {
+      place.group_class.places.create!(learner: learners(:chloe), payer: users(:lisa), status: "confirmed")
+      travel_to place.group_class.ends_at + 1.minute
+      ClassPaymentsJob.perform_now
+      assert_equal 5000, UnpaidCharge.find_by!(group_class_place: place).amount_cents
+    },
+    "the coach cancelled the class" => ->(place) { GroupClasses::Cancel.new(daniel, place.group_class, scope: "this_class", reason: "other", now: Time.current).call }
+  }.freeze
+
+  STORIES.each do |name, story|
+    test "#{name}: the dispute is on staff's list with its last day, and nobody's money moves" do
+      place = taken_place
+      instance_exec(place, &story)
+      disputed(place.card_payments.find_by!(amount_cents: 8000))
+
+      page = disputes_page
+      assert_includes response.body, "Disputes (1)"
+      [ "Wed 16 Dec 2026, 8:00 am (class)", "Sun 20 Dec 2026, 10:00 am", "Sarah Koh", "Daniel Reyes", "Needs HiCoach's answer", "dst_1",
+        "S$80 (this money paid for nothing, so nothing comes off the coach's wallet; wait until the dispute is over, then settle it on the Unpaid page if it is still there)" ].each { assert_includes page, _1 }
+      assert_nil left.settled_at
+    end
+  end
+
+  # The words beside the disputed amount.
+  def note = CardDispute.sole.then { Payments::Chargeback.note(CardDispute.find(_1.id)) }
+
+  test "once it is over the page says what is left to settle, and once settled to check that nobody got it twice" do
+    payment = taken_place.card_payments.sole
+    { [ "WON", 8000 ] => "settle it on the Unpaid page if it is still there", [ "LOST", 8000 ] => "the bank gave all of it back, so mark it settled on the Unpaid page",
+      [ "LOST", 3000 ] => "the bank gave S$30 of it back, so settle the other S$50 on the Unpaid page" }.each do |(status, cents), says|
+      disputed(payment, status: status, cents: cents)
+      assert_equal "this money paid for nothing, so nothing comes off the coach's wallet; #{says}", note
+    end
+    left.update!(settled_at: Time.current)
+    assert_match(/; it was already marked settled on the Unpaid page: check that nobody got it twice\z/, note)
+  end
+
+  test "an enquiry of the bank is listed as well, and the Unpaid page says to look there first" do
+    payment = taken_place.card_payments.sole
+    disputed(payment, stage: "RFI")
+    assert_includes disputes_page, "The bank is asking for information"
+    get admin_unpaid_lessons_path
+    assert_includes response.parsed_body.at_css("main").text.squish, "Disputed with their bank: look there before you give anything back"
+    assert_select "td a[href=?]", admin_disputes_path, "Disputed with their bank"
+  end
+
+  test "the evidence for the bank says what was taken, not that S$0 was charged or that it waits for an approval" do
+    place = taken_place
+    disputed(place.card_payments.sole)
+    sign_in_staff
+    get evidence_admin_dispute_path(CardDispute.sole)
+    page = response.parsed_body.at_css("main").text.squish
+    assert_match(/Taken from the card S\$80/, page)
+    assert_not_includes page, "Charged to the card"
+
+    get admin_group_class_path(place.group_class)
+    page = response.parsed_body.at_css("main").text.squish
+    assert_includes page, "S$80: nothing was owed for it: the money was only to be held"
+    assert_includes page, "Disputed with their bank"
+    assert_not_includes page, "Waiting for the bank's approval"
+  end
+
+  test "a lesson paid another way while the bank's screen was open, then taken again: the same" do
+    lesson = create_confirmed(learner: :sarah_koh, status: "completed", starts_at: t("2026-12-10 10:00"), ends_at: t("2026-12-10 11:00"))
+    owed = UnpaidCharge.create!(lesson: lesson, payer: sarah, amount_cents: 8000, reason: "needs_approval")
+    intent = Payments::Approval.new(lesson, sarah, now: Time.current).start.fetch(:intent_id)
+    owed.update!(paid_at: Time.current)
+    @bank.intent_becomes(intent, "SUCCEEDED")
+    Payments::Sync.new(lesson.card_payments.sole, now: Time.current).call
+    disputed(lesson.card_payments.sole)
+
+    assert_includes disputes_page, "this money paid for nothing"
+    get evidence_admin_dispute_path(CardDispute.sole)
+    page = response.parsed_body.at_css("main").text.squish
+    assert_match(/Taken from the card S\$80/, page)
+    assert_not_includes page, "Waiting for the bank's approval"
+  end
+
+  test "money HiCoach never heard was taken: its dispute is listed all the same" do
+    payment = taken_place.card_payments.sole
+    left.destroy!
+    disputed(payment.reload)
+    assert_equal 8000, CardDispute.sole.amount_cents
+    assert_includes disputes_page, "HiCoach has no record that this money was taken, so nothing comes off the coach's wallet: look at the payment in Airwallex's web app"
+  end
+
+  test "it doesn't lower what the student spent, and a removed coach's payout doesn't wait for it" do
+    payment = taken_place.card_payments.sole
+    spent = -> { Admin::Students::Page.new(User.find(sarah.id), now: Time.current).spent_cents }
+    before = spent.call
+    disputed(payment)
+    assert_equal before, spent.call
+    daniel.update_columns(removed_at: 15.days.ago)
+    assert_nil Coach::RemovedPayout.new(daniel, now: Time.current).waits_for
+  end
+end

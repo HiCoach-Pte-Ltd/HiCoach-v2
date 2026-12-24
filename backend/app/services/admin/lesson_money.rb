@@ -80,7 +80,7 @@ module Admin
     end
 
     def waiting
-      payment = @lesson.card_payments.find { _1.status == "needs_action" }
+      payment = @lesson.card_payments.find { _1.status == "needs_action" && _1.left_over_payment.nil? }
       Line.new("Waiting for the bank's approval", Copy.money(payment.amount_cents)) if payment
     end
 
@@ -148,6 +148,7 @@ module Admin
       @lesson.card_payments.filter_map(&:left_over_payment).map do |left|
         value = "#{Copy.money(left.amount_cents)}: #{left.why}"
         next Line.new("Left over, settled", value, left.settled_at, left.settled_by&.name) if left.settled?
+        next Line.new("Left over, goes back to the card", value, left.created_at) if left.card_refund_id
 
         Line.new("Left over, to settle on the Unpaid page", value, left.created_at)
       end
