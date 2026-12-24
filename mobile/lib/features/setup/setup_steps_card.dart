@@ -271,7 +271,7 @@ class _StepRow extends StatelessWidget {
     );
     if (route == null) return row;
     void open() => openSetupStep(context, step.key, onSkipped: onSkipped);
-    return Semantics(
+    return HcTapSemantics(
       button: true,
       label:
           '${step.title}, ${done

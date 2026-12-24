@@ -36,7 +36,10 @@
       <p class="admin-text"><%= refund.failure_reason %></p>
       <% if (why = Payments::Chargeback.why_no_refund(refund)) %>
         <p class="admin-note"><%= why %></p>
-      <% elsif @approver %>
+      <% elsif (late = Admin::CoachRemovals.too_late_note(refund)) %>
+        <p class="admin-note"><%= late %></p>
+      <% end %>
+      <% if !why && @approver %>
         <% payer = (month || refund.package_purchase || (left ? refund.card_payment : refund.lesson)).payer %>
         <% ask = "Send #{Copy.money(refund.amount_cents)} back to #{payer.name}'s #{refund.package_purchase&.paynow? ? 'bank account' : 'card'} again? It can't be taken back." %>
         <%= button_to "Send it again", if month then month_refund_again_admin_disagreements_path(refund.id)
