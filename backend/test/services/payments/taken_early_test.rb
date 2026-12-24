@@ -948,6 +948,9 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     hear(intent)
     jobs
     assert_equal [ [ 60 ], true ], [ batches.map(&:second), code_used? ]
+    # What the bank's page brings her back to, on hicoach.app and in the app.
+    assert_equal "Payment for Thu 17 Dec, 10:00 am approved. S$7 was taken from your card. It is 1 h of credit with Daniel now. #{STAYS_USED}",
+                 Payments::Approval.new(lesson, sarah, now: Time.current).approved_line(lesson.card_payments.sole)
   end
 
   test "HiCoach's code and the lesson booked again: used once all along" do
