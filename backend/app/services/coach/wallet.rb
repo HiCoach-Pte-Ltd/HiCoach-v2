@@ -41,6 +41,9 @@ module Coach
       Payments.on? && !coach.bank_accounts.current.exists?
     end
 
+    # The Sunday a withdrawal made now is paid: a later one while the bank account waits (CoachBankAccount.pays_from).
+    def self.paid_on(coach, now) = [ withdraw_on(now) + 1, coach.bank_accounts.current.first&.pays_from ].compact.max
+
     # When the lesson or the group class an earning is for ended; null for upfront package money.
     ENDED_AT = "COALESCE(lessons.ends_at, group_classes.ends_at)".freeze
     # An earning whose lesson is disagreed about and not decided.
@@ -67,9 +70,6 @@ module Coach
       today = now.in_time_zone.to_date
       today + ((SATURDAY - today.cwday) % 7)
     end
-
-    # The Sunday a withdrawal made now is paid: a later one while the bank account waits (CoachBankAccount.pays_from).
-    def self.paid_on(coach, now) = [ withdraw_on(now) + 1, coach.bank_accounts.current.first&.pays_from ].compact.max
 
     # What took money off the wallet, in the words that follow "for". entries: the CoachEarnings to look at.
     def self.taken_for(entries, went_back: "a payment that went back")
