@@ -9,6 +9,7 @@
 <p class="admin-hint"><%= user.email %><% if user.whatsapp_number %> · <%= user.whatsapp_number %><% end %> ·
   <% if (ways = Admin::SignIns.ways_line(user)) %><%= ways %> · <% end %>Joined <%= sg_time(user.created_at) %> ·
   <%= user.last_seen_at ? "Last seen #{sg_time(user.last_seen_at)}" : "Not seen since this was recorded" %></p>
+<%= render "admin/shared/shared_whatsapp", user: user %>
 
 <% if (unanswered = Admin::SignIns.unanswered_line(user)) %><p class="admin-hint"><%= unanswered %></p><% end %>
 
@@ -234,3 +235,5 @@
 <%= render "admin/shared/phone_notices", user: user %>
 
 <%= render "admin/shared/sign_ins", user: user %>
+
+<%= render "admin/shared/data_copy", user: user %>
