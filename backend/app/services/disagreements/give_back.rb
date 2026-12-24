@@ -59,9 +59,15 @@ module Disagreements
       end
     end
 
-    # Each length that can go back, all of the lesson first: [ minutes, "1 h (all of it): S$80 to Lisa's card" ].
+    # Each length that can go back, all of the lesson first: [ minutes, "1 h (all of it): S$80 to Lisa's card" ], or "the
+    # distance charge: S$10 to Lisa's card" once only that is left.
     def choices
-      problem ? [] : steps.reverse.map { [ _1, "#{Copy.duration(_1)}#{' (all of it)' if _1 == length}: #{say(amounts(_1))}#{', the distance charge' if distance_only?(_1)}" ] }
+      return [] if problem
+
+      steps.reverse.map do |minutes|
+        what = distance_only?(minutes) ? "the distance charge" : "#{Copy.duration(minutes)}#{' (all of it)' if minutes == length}"
+        [ minutes, "#{what}: #{say(amounts(minutes))}" ]
+      end
     end
 
     # What already went back at Airwallex, for staff; nil with nothing.

@@ -186,7 +186,7 @@ module Disagreements
         paid = wallet_cents - before
         use_what_came_back(60)
         disagree
-        assert_equal({ "unchanged" => "Leave it as it is", "refunded-60" => "Give back 1 h (all of it): S$10 to Sarah's card, the distance charge" }, choices)
+        assert_equal({ "unchanged" => "Leave it as it is", "refunded-60" => "Give back the distance charge: S$10 to Sarah's card" }, choices)
         assert_no_difference("CreditBatch.sum(:minutes)") { decide("refunded-60") }
         assert_equal [ 1000, before + paid - 1000 ], [ refund.amount_cents, wallet_cents ]
         assert_equal "HiCoach looked into it. S$10 goes back to your card. The bank can take some days to show it.", line("student")
@@ -213,7 +213,7 @@ module Disagreements
         assert_equal 5000, lesson.card_payments.sole.charged_cents
         use_what_came_back(60)
         disagree
-        assert_equal "Give back 1 h (all of it): S$10 to Sarah's card, the distance charge", choices["refunded-60"]
+        assert_equal "Give back the distance charge: S$10 to Sarah's card", choices["refunded-60"]
         CardDispute.create!(card_payment: lesson.card_payments.sole, airwallex_id: "dst_1", stage: "RFI", status: "REQUIRES_RESPONSE",
                             amount_cents: 5000, opened_at: Time.current)
         assert_equal [ "unchanged" ], choices.keys
