@@ -139,7 +139,7 @@ class GroupClasses::StudentWeatherTest < ActiveSupport::TestCase
     end
   end
 
-  test "asked before the class, and the coach neither answers nor comes: Lisa can say so, and pays nothing even when it is marked as played" do
+  test "asked before the class, and the coach neither answers nor comes: Lisa can say so, and nobody pays even when it is marked as played" do
     with_payments do
       everyone_joins
       report(nil, clock: "07:00")
@@ -148,7 +148,8 @@ class GroupClasses::StudentWeatherTest < ActiveSupport::TestCase
       assert_equal "accepted", place.no_show_report.status
       Weather::AskTheCoach.answer(place, rained: false, by: approver, now: t("2026-12-17 09:00"))
       run_job(t("2026-12-17 09:00"))
-      assert_equal({ "Marcus" => 5000, "Priya" => 5000 }, charged)
+      # The coach didn't come, so nobody pays for the class.
+      assert_empty charged
     end
   end
 
