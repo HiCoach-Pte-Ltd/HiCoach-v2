@@ -61,9 +61,8 @@ can sign in until Google is back. Whoever is signed in already can go on: don't 
 Each morning at 8:39 one email to hello@hicoach.app gives the counts of disputes, disagreements, refunds that didn't go through,
 payouts to approve and Unpaid, when there are any (not a dispute that says "Too late"). A dispute with an "Answer by" day is also emailed within about 15 minutes.
 
-A case leaves the number once it is dealt with, a dispute once Airwallex has your answer. Three kinds stay, whatever you did: the old
-app's lessons under "To give back by hand" for 14 days, a lesson that HiCoach paid the coach for until the student pays too, and a dispute
-that says "Too late" until the bank decides.
+A case leaves the number once it is dealt with, a dispute once Airwallex has your answer. Two kinds stay, whatever you did: a lesson
+that HiCoach paid the coach for until the student pays too, and a dispute that says "Too late" until the bank decides.
 
 **A red line at the top about card holds** ("Card holds last checked 4 h ago: lessons may go unheld.", or "Card holds haven't been checked yet") means
 HiCoach's timed work has stopped. Tell Joshua at once. You can't fix it from the panel.
@@ -368,7 +367,9 @@ Nothing is taken until then. It can't be undone. A disagreement about the class 
 
 **To give back by hand.** Sometimes this list is first on the page. The old app took the money for these lessons, and
 then they were cancelled without a charge: "Why" says how, for example "Cancelled by the coach". The student is told that HiCoach gives it back. Joshua refunds the payment in Stripe, and checks the amount
-there: send him the name, the lesson's day and the amount. The lesson stays on the list after that, because HiCoach can't see Stripe.
+there: send him the name, the lesson's day and the amount. Then he types what he gave back beside the lesson and
+presses "Given back". HiCoach can't see Stripe, and the button moves no money. The lesson leaves the list, and "Given back by hand" at the end of the page keeps
+who marked it and when. Pressed by mistake? "Not given back after all" puts the lesson back on the list.
 
 **Money taken that paid for nothing.** Sometimes this list is on the same page. Airwallex took money from a card and
 nobody has earned it or got credit for it: the part that a lesson made shorter no longer costs (also when Airwallex

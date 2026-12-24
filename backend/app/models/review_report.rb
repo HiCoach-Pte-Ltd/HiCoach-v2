@@ -10,7 +10,18 @@ class ReviewReport < ApplicationRecord
   belongs_to :handled_by, class_name: "User", optional: true
 
   scope :open, -> { where(handled_at: nil) }
+  # One report for each review waiting, or for each time staff dealt with it (Reviews::Hide and Leave close all of a
+  # review's reports at one moment): its oldest. together has the rest.
+  scope :one_a_review, -> do
+    where(id: ReviewReport.select("DISTINCT ON (review_id, handled_at) id").order(:review_id, :handled_at, :created_at, :id))
+  end
 
   validates :reason, length: { maximum: REASON_MAX }, allow_nil: true
   validates :outcome, inclusion: { in: OUTCOMES }, allow_nil: true
+
+  # { report => every report dealt with together with it, itself included, oldest first }, read at once.
+  def self.together(reports)
+    all = where(review_id: reports.map(&:review_id)).includes(reporter: :coach_profile).order(:created_at, :id).group_by { [ _1.review_id, _1.handled_at ] }
+    reports.index_with { all.fetch([ _1.review_id, _1.handled_at ]) }
+  end
 end
