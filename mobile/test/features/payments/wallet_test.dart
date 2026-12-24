@@ -99,6 +99,10 @@ Future<void> openWallet(WidgetTester t, TestApp app) async {
   await t.pumpAndSettle();
 }
 
+/// [f] in the question over the page.
+Finder inDialog(Finder f) =>
+    find.descendant(of: find.byType(AlertDialog), matching: f);
+
 void main() {
   setUpAll(loadAppFonts);
 
@@ -209,14 +213,15 @@ void main() {
       ),
       findsOneWidget,
     );
-    await t.tap(find.text('Not now'));
+    // The way out is a word, the answer a button.
+    await t.tap(inDialog(find.widgetWithText(TextButton, 'Not now')));
     await t.pumpAndSettle();
     expect(app.requestsTo('POST', _withdrawals), isEmpty);
     expect(find.byKey(const ValueKey('wallet-withdraw')), findsOneWidget);
 
     await t.tap(find.byKey(const ValueKey('wallet-withdraw')));
     await t.pumpAndSettle();
-    await t.tap(find.widgetWithText(TextButton, 'Withdraw'));
+    await t.tap(inDialog(find.widgetWithText(FilledButton, 'Withdraw')));
     await t.pumpAndSettle();
     final sent = app.requestsTo('POST', _withdrawals);
     expect(sent, hasLength(1));
@@ -246,7 +251,7 @@ void main() {
     expect(app.requestsTo('GET', _wallet), hasLength(1));
     await t.tap(find.byKey(const ValueKey('wallet-withdraw')));
     await t.pumpAndSettle();
-    await t.tap(find.widgetWithText(TextButton, 'Withdraw'));
+    await t.tap(inDialog(find.widgetWithText(FilledButton, 'Withdraw')));
     await t.pumpAndSettle();
     expect(find.text('test message for nothing_to_withdraw'), findsOneWidget);
     expect(find.text('Withdrawal made.'), findsNothing);

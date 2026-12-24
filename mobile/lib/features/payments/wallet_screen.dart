@@ -262,9 +262,9 @@ class _BalanceState extends ConsumerState<_Balance> {
             onPressed: () => Navigator.of(context).pop(false),
             child: const Text('Not now'),
           ),
-          TextButton(
+          FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const HcDialogWords('Withdraw', inset: HiCoachShape.space12),
+            child: const HcDialogWords('Withdraw', inset: HiCoachShape.space20),
           ),
         ],
       ),
