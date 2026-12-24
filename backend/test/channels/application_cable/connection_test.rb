@@ -81,6 +81,17 @@ module ApplicationCable
       end
     end
 
+    test "an open chat on hicoach.app closes once its own browser signed out, not when another did" do
+      user = users(:lisa)
+      mine, other = Array.new(2) { Struct.new(:id, :user_id).new(Rack::Session::SessionId.new(SecureRandom.hex), user.id) }
+      connect params: { ticket: Chat::Live.ticket_for(user, browser: mine) }
+      connection.define_singleton_method(:close) { |**said| @closed = said }
+      EndedWebSignIn.add(other)
+      assert_nil closed(connection)
+      EndedWebSignIn.add(mine)
+      assert_equal({ reason: "unauthorized", reconnect: false }, closed(connection))
+    end
+
     test "a ticket made for something else is refused" do
       other = users(:daniel).signed_id(purpose: :something_else, expires_in: 1.minute)
       assert_reject_connection { connect params: { ticket: other } }

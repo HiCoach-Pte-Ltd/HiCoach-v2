@@ -5,6 +5,7 @@ require "test_helper"
 # Saturdays, paid by Lisa. Alex has a one-off lesson booked.
 class PricesPriceEmailsTest < ActionMailer::TestCase
   include ActiveJob::TestHelper
+  include SentAgain
 
   NOW = "2026-12-12 08:45".freeze
   CANCEL_FREE = "If you don't want the new price, you can cancel your weekly lessons free. Only a lesson already inside " \
@@ -20,6 +21,11 @@ class PricesPriceEmailsTest < ActionMailer::TestCase
   # The emails a change sends, by address. Emails of earlier changes are left out.
   def change(cents, at: NOW, **params)
     sent { travel_to(t(at)) { @lines = Prices::Change.new(daniel, @tennis.id, { hourly_rate_cents: cents, **params }, now: Time.current).call } }
+  end
+
+  # The code it is refused with.
+  def refused(cents, at:, **params)
+    travel_to(t(at)) { assert_raises(Requests::Refused) { Prices::Change.new(daniel, @tennis.id, { hourly_rate_cents: cents, **params }, now: Time.current).call }.code }
   end
 
   def sent(&)
@@ -155,6 +161,36 @@ class PricesPriceEmailsTest < ActionMailer::TestCase
     earlier, later = PriceChange.order(:created_at).to_a
     assert_equal [ 2, 1 ], [ earlier, later ].map { _1.waiting_series.count }
     assert_equal t("2026-12-27 00:00"), later.rises_from
+  end
+
+  test "the same rise sent again after midnight, for the day it was saved for: the coach reads the same, and nothing moves" do
+    midnight = "2026-12-13 00:01"
+    asked = { applies_to: "all_series", starts_on: "2026-12-27" }
+    change(9000, at: "2026-12-12 23:59", **asked)
+    said = @lines.second
+    assert_equal "3 weekly lessons go up to S$90 an hour from Sun 27 Dec. Their students have been told.", said
+
+    assert_no_changes -> { every_row } do
+      assert_empty change(9000, at: midnight, **asked)
+      assert_equal said, @lines.second
+      # Anything else needs its 14 days from now.
+      assert_equal "rise_date", refused(9100, at: midnight, **asked)
+      assert_equal "rise_date", refused(9000, at: midnight, **asked, starts_on: "2026-12-26")
+      assert_equal "rise_date", refused(9000, at: midnight, **asked, applies_to: "new_bookings")
+    end
+    # Nor is a rise that has started pressed again.
+    assert_equal "rise_date", refused(9000, at: "2026-12-27 00:01", **asked)
+  end
+
+  test "after midnight, a rise a weekly lesson wasn't told of, or that is off, isn't the same press" do
+    change(9000, applies_to: "some_series", series_ids: [ ravi.id ], starts_on: "2026-12-27")
+    asked = { at: "2026-12-13 00:01", starts_on: "2026-12-27" }
+    assert_equal "rise_date", refused(9000, applies_to: "all_series", **asked)
+    assert_nil recurring_series(:chloe_saturdays).reload.next_rate_cents
+
+    travel_to(t("2026-12-13 00:01")) { Prices::Planned.new(daniel, now: Time.current).cancel!(PriceChange.sole.id) }
+    assert_equal "rise_date", refused(9000, applies_to: "some_series", series_ids: [ ravi.id ], **asked)
+    assert_nil ravi.reload.next_rate_cents
   end
 
   test "the same rise the next day starts a day later, so everyone is told of the new day" do

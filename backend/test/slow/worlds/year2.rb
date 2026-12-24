@@ -81,15 +81,19 @@ module Year2
           # Money taken before the lesson is the coach's only once the lesson is over, or is cancelled late.
           paid = p.taken_early_at && earned[o.id] || b.taken_at
           add[counts[paid, starts, ends, went, cancelled], "lessons and classes by card", b.taken - p.left_over_payment&.amount_cents.to_i]
-          p.card_refunds.reject { _1.status == "failed" }.each { |r| add[r.created_at, "given back", -r.amount_cents] }
+          # What nobody earned, such as a distance charge for no trip, was never paid to the coach, so it doesn't go off either.
+          p.card_refunds.reject { _1.status == "failed" || _1.id == p.left_over_payment&.card_refund_id }.each { |r| add[r.created_at, "given back", -r.amount_cents] }
         end
+        # Given back by hand at Airwallex, when staff said that the coach pays (M177), and credit given back as money (M175).
+        add[@facts[:by_hand][o.id][:at], "given back", -by_hand_cents(o.id)] if coach_pays_by_hand?(o)
+        CardRefund.where.not(package_purchase_id: nil).where(disagreement_id: o.disagreement).where.not(status: "failed").each { |r| add[r.created_at, "given back", -r.amount_cents] } if o.disagreement
         u = o.unpaid_charge
         add[u.paid_at, "let go", -u.amount_cents] if u&.covered_at && u.paid_to == "nobody"
         add[u.covered_at || u.paid_at, "paid by HiCoach or outside", u.amount_cents] if u && (u.covered_at || (u.paid_at && u.paid_to == "hicoach")) && o.card_payments.none? { _1.status == "charged" }
       end
-      with = { card_payments: %i[left_over_payment card_refunds] }
-      Lesson.where(coach_profile: c).includes(:unpaid_charge, :cancellation, with).find_each { |l| card[l, l.starts_at, l.ends_at, l.status == "completed", l.cancellation&.cancelled_at] }
-      GroupClassPlace.joins(:group_class).where(group_classes: { coach_profile_id: c.id }).includes(:unpaid_charge, :group_class, with)
+      with = [ :disagreement, { card_payments: %i[left_over_payment card_refunds] } ]
+      Lesson.where(coach_profile: c).includes(:unpaid_charge, :cancellation, *with).find_each { |l| card[l, l.starts_at, l.ends_at, l.status == "completed", l.cancellation&.cancelled_at] }
+      GroupClassPlace.joins(:group_class).where(group_classes: { coach_profile_id: c.id }).includes(:unpaid_charge, :group_class, *with)
                      .find_each { |p| g = p.group_class; card[p, g.starts_at, g.ends_at, g.status == "open", g.cancelled_at] }
       PackagePurchase.paid.where(coach_profile: c).includes(:card_disputes, credit_batch: { credit_uses: { lesson: :cancellation } }).find_each do |p|
         cents, b = p.charged_cents, p.credit_batch
