@@ -223,6 +223,8 @@ Each line was held against the code on 24 Dec 2026.
   back there once the 48 hours are over, as a lesson's can.
 - Two findings of the student pages' design audit are matters of taste and wait for Joshua: 18 and 21
   (`docs/reviews/2026-12-09-student-pages-design-audit.md`).
+- If the server stops just after a refund goes through in its very first answer, or just after staff mark one as settled, what
+  the bank's dispute still takes is worked out only at the next message about that dispute (#1864).
 - Firebase Analytics isn't built.
 - New code can't be put on the rehearsal site from GitHub yet.
 - While Airwallex is down, the checks of payouts, refunds and disputes stop at the first one it gives no answer about. Four others
