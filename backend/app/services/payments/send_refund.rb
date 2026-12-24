@@ -1,8 +1,9 @@
 module Payments
   # Asks Airwallex to send a CardRefund back to the card, and later what came of it. Airwallex is
   # first asked whether it already has one for this request_id (an earlier try whose answer was
-  # lost), so money never goes back twice. Raises Unavailable when Airwallex can't be reached: the
-  # refund stays as it is and CardRefundsJob tries again. One whose payment the student's bank has isn't sent
+  # lost), so money never goes back twice. Raises Unavailable when Airwallex can't be reached, or says that the
+  # request_id was used before though its list doesn't show the refund yet: the refund stays as it is and
+  # CardRefundsJob tries again. One whose payment the student's bank has isn't sent
   # (Chargeback.why_no_refund): it fails, so that staff see it.
   class SendRefund
     DISPUTED = "The payment was disputed with the bank before the refund was sent".freeze
@@ -14,25 +15,55 @@ module Payments
       waiting(refund, by) do
         if (why = Chargeback.why_no_refund(refund)) then raise Admin::Refused, why end
 
-        refund.update!(status: "starting", request_id: refund.airwallex_id ? SecureRandom.uuid : refund.request_id, airwallex_id: nil, airwallex_status: nil, failure_reason: nil)
+        if refund.airwallex_id
+          refund.assign_attributes(earlier_ids: refund.earlier_ids + [ refund.airwallex_id, refund.request_id ], request_id: SecureRandom.uuid, airwallex_id: nil)
+        end
+        refund.update!(status: "starting", airwallex_status: nil, failure_reason: nil)
       end
       CardRefundsJob.perform_later
       refund
     end
 
     # Staff settled a refund that failed another way: it is never sent from here again, and leaves the count. It moves no
-    # money. note: what they checked at Airwallex. Raises Admin::Refused.
+    # money. note: what they checked at Airwallex. One Airwallex never gave us can have been made and its answer lost, so
+    # Airwallex is asked once more first, half an hour after it failed at the earliest: the student would get the money
+    # twice. Raises Admin::Refused.
     def self.by_hand!(refund, note:, by:, now:)
-      raise Admin::Refused, "Write what you checked at Airwallex and how it was settled." if note.blank?
-      raise Admin::Refused, "Keep it to #{NOTE_LENGTH} characters." if note.length > NOTE_LENGTH
+      raise Admin::Refused.new("Write what you checked at Airwallex and how it was settled.", field: :note) if note.blank?
+      raise Admin::Refused.new("Keep it to #{NOTE_LENGTH} characters.", field: :note) if note.length > NOTE_LENGTH
 
+      to_settle(refund, by) { nil }
+      ask_once_more!(refund, now) if refund.airwallex_id.nil?
+      to_settle(refund, by) { refund.update!(settled_by: by, settled_at: now, settled_note: note) }
+      ::Packages::PayBack.follow_up(refund)
+      RefundedByHand.count_settled(refund)
+      refund
+    end
+
+    def self.to_settle(refund, by)
       waiting(refund, by) do
         raise Admin::Refused, Chargeback.why_no_refund(refund) unless Chargeback.can_settle?(refund)
 
-        refund.update!(settled_by: by, settled_at: now, settled_note: note)
+        yield
       end
-      refund
     end
+    private_class_method :to_settle
+
+    def self.ask_once_more!(refund, now)
+      # Nothing changes a failed refund before staff do, so this is when it failed.
+      from = refund.updated_at + SHOWS_WITHIN
+      if from > now
+        raise Admin::Refused, "Airwallex may still have made this refund. It can be marked as settled from #{Copy.time(from)}: HiCoach asks Airwallex again then."
+      end
+
+      new(refund).look_for_it
+      return if refund.failed?
+
+      raise Admin::Refused, "Airwallex made this refund after all, so nothing was marked. The student gets it on their card: don't send it another way."
+    rescue Unavailable
+      raise Admin::Refused, "Airwallex couldn't be reached to check that this refund wasn't made after all. Nothing was marked: try again in a minute."
+    end
+    private_class_method :ask_once_more!
 
     def self.waiting(refund, by)
       raise Admin::Refused, "Only staff named to approve payouts can send money back." unless StaffMember.approves_payouts?(by)
@@ -56,21 +87,34 @@ module Payments
         when "starting" then record(find || create)
         when "sent" then record(Payments.gateway.refund(@refund.airwallex_id))
         end
-        tell_payer if @refund.failed?
+        # One that waits because money went back by hand: the student has money on their card already, so this would only
+        # worry them. Staff look at it.
+        tell_payer if @refund.failed? && !@refund.back_by_hand?
       end
+      ::Packages::PayBack.follow_up(@refund)
       @refund
+    end
+
+    # Records the refund Airwallex has for a failed one, if it has one.
+    def look_for_it
+      @refund.with_lock { record(find) if @refund.failed? && !@refund.settled_by_hand? }
+      ::Packages::PayBack.follow_up(@refund)
     end
 
     private
 
-    # Who paid was told that the money goes back when HiCoach decided (lesson_disagreement_decided), so they are told
-    # when it doesn't: once, also when staff send it again and that fails too.
+    # Who paid is told when the money doesn't go back, whatever it was for: once, also when staff send it again and that
+    # fails too. A lesson's opens its disagreement, so without a decided one there is nothing to say. A removed coach's
+    # package that their bank stops has its own notice (Packages::PayBack.follow_up).
     def tell_payer
       lesson = @refund.lesson
-      return unless lesson&.disagreement&.decided?
-      return if Notification.where(user: lesson.payer, kind: "refund_failed").exists?([ "data->>'refund_id' = ?", @refund.id ])
+      return if @refund.card_payment && !lesson&.disagreement&.decided?
+      return if ::Packages::PayBack.says_why?(@refund)
 
-      Notify.record(user: lesson.payer, kind: "refund_failed", lesson: lesson, data: { refund_id: @refund.id })
+      payer = (lesson || @refund.paid).payer
+      return if Notification.where(user: payer, kind: "refund_failed").exists?([ "data->>'refund_id' = ?", @refund.id ])
+
+      Notify.record(user: payer, kind: "refund_failed", lesson: lesson, data: { refund_id: @refund.id })
     end
 
     def intent_id = @refund.intent_id
@@ -82,6 +126,12 @@ module Payments
         @refund.update!(status: "failed", failure_reason: DISPUTED)
         return
       end
+      # Sums, not times: one made there while HiCoach was still saving this one counts too.
+      if (by_hand = RefundedByHand.cents(@refund.paid) - @refund.by_hand_cents).positive?
+        @refund.update!(status: "failed", failure_reason: "#{Copy.money(by_hand)} #{CardRefund::BACK_BY_HAND} and wasn't counted here, so this wasn't sent: " \
+                                                          "the student could get it twice. Give back there what is still missing, then mark it settled by hand.")
+        return
+      end
 
       Payments.gateway.create_refund(intent_id, amount_cents: @refund.amount_cents, request_id: @refund.request_id)
     rescue RefundRefused => e
@@ -90,7 +140,13 @@ module Payments
       return made if made
 
       Rails.logger.warn("Card refund #{@refund.id} refused: #{e.message}")
-      @refund.update!(status: "failed", failure_reason: "Airwallex wouldn't make the refund (#{e.message})".first(250))
+      @refund.update!(status: "failed", failure_reason: "#{CardRefund::REFUSED} (#{e.message})".first(250))
+      nil
+    rescue Unavailable => e
+      # Since it was decided or last sent again: nothing else changes one that is starting.
+      raise unless Payments.nothing_shown?(e, since: @refund.updated_at)
+
+      @refund.update!(status: "failed", failure_reason: NOTHING_SHOWN)
       nil
     end
 

@@ -15,7 +15,7 @@
   },
   "alerts": [],
   "lines": [
-    "If someone else is confirmed for this time first, you'll be told and can pick another time."
+    "Daniel has until Wed 16 Dec, 6:00 am to answer. If someone else is confirmed for this time first, you'll be told and can pick another time."
   ],
   "rows": [
     { "label": "First lesson", "value": "Wed 16 Dec", "maps_url": null },

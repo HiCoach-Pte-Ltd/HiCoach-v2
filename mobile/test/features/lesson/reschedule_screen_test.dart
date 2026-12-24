@@ -509,6 +509,33 @@ void main() {
     );
   });
 
+  testPhone('with no signal the picked time stays, to be sent again', (
+    t,
+  ) async {
+    var loads = 0;
+    await openPicker(
+      t,
+      optionsReply: (_) {
+        loads++;
+        return jsonReply(200, example('coach_reschedule_options'));
+      },
+      proposeReply: offline,
+    );
+    await t.tap(find.text('9:00 am'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Send Sun 13 Dec, 9:00 am to Lisa'));
+    await t.pumpAndSettle();
+    expect(
+      find.text(
+        'Could not reach HiCoach. Check your connection and try again.',
+      ),
+      findsOneWidget,
+    );
+    // Nothing was sent, so nothing can have changed.
+    expect(find.text('Send Sun 13 Dec, 9:00 am to Lisa'), findsOneWidget);
+    expect(loads, 1);
+  });
+
   testPhone('Close while sending: a failed call still reloads the lesson', (
     t,
   ) async {
@@ -563,7 +590,27 @@ void main() {
       optionsReply: (_) => errorReply(409, 'reschedule_waiting'),
     );
     expect(find.text('test message for reschedule_waiting'), findsOneWidget);
-    expect(find.text('Try again'), findsOneWidget);
+    // Asking again gets the same answer, so it isn't offered.
+    expect(find.text('Try again'), findsNothing);
+    await t.tap(find.text('Back to the lesson'));
+    await t.pumpAndSettle();
+    expect(find.text("Chloe's backhand"), findsOneWidget);
+  });
+
+  testPhone('a failure that may pass offers Try again', (t) async {
+    var fail = true;
+    await openPicker(
+      t,
+      optionsReply: (_) => fail
+          ? errorReply(503, 'server_error')
+          : jsonReply(200, example('coach_reschedule_options')),
+    );
+    expect(find.text('Back to the lesson'), findsNothing);
+    fail = false;
+    await t.tap(find.text('Try again'));
+    await t.pumpAndSettle();
+    expect(find.text('Try again'), findsNothing);
+    expect(find.text('9:00 am'), findsWidgets);
   });
 
   testPhone('close returns to the lesson without sending', (t) async {

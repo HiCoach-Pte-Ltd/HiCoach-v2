@@ -45,6 +45,14 @@ module Reschedules
       assert_nil Notification.find_by!(kind: "reschedule_proposed").data["times"]
     end
 
+    test "no more times than the coach's own setting allows, and always one" do
+      coach.update!(reschedule_times_limit: 2)
+      error = refusal { propose(:chloe_today, [ t("2026-12-13 09:00"), t("2026-12-16 07:00"), t("2026-12-16 08:00") ]) }
+      assert_equal [ "too_many_times", "Offer up to 2 times." ], [ error.code, error.message ]
+      coach.update!(reschedule_times_limit: 0)   # students can't ask, the coach still may
+      assert propose(:priya_next_sunday, [ t("2026-12-13 09:00") ]).persisted?
+    end
+
     test "every time must be one the picker offers, each once" do
       assert_equal "slot_not_offered", refusal { propose(:chloe_today, [ t("2026-12-13 09:00"), t("2026-12-13 08:00") ]) }.code   # Priya's lesson
       assert_equal "slot_not_offered", refusal { propose(:chloe_today, [ t("2026-12-13 09:00"), t("2026-12-13 09:00") ]) }.code

@@ -52,7 +52,10 @@ class WebLinkPreviewsTest < ActionDispatch::IntegrationTest
     ), now: NOW).call
     shown = preview("/l/#{link.display_code}")
     assert_equal "A lesson link from your coach", shown["title"]
+    assert_equal "Open it to see the lesson, then accept or decline.", shown["description"]
     assert_names_nobody shown
+    # A browser's "Share" sends the tab's title along.
+    assert_select "title", "Lesson with Daniel Reyes · HiCoach"
 
     travel_to NOW + 10.days
     assert_equal shown, preview("/l/#{link.display_code}"), "the same once it has closed"

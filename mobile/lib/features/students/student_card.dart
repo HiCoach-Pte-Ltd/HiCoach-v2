@@ -54,7 +54,7 @@ class StudentCardState extends ConsumerState<StudentCard> {
     } on ApiError catch (e) {
       _say(e.message);
     } on FormatException {
-      _say('The server sent something the app does not understand.');
+      _say(unreadableAnswer);
     } finally {
       if (mounted) setState(() => _opening = false);
     }
@@ -132,7 +132,8 @@ class StudentCardState extends ConsumerState<StudentCard> {
             // The student's own page names them in its top.
             if (open != null) ...[
               // Screen readers hear who it is and can open the page from here.
-              Semantics(
+              HcTapSemantics(
+                inBuilder: true,
                 button: true,
                 label: [s.name, ?subLine].join(', '),
                 hint: 'Opens their page',
@@ -358,7 +359,7 @@ class _Action extends StatelessWidget {
     final large = HcLayout.largeTextOf(context);
     return Expanded(
       flex: large ? 0 : 1,
-      child: Semantics(
+      child: HcTapSemantics(
         button: true,
         label: semanticsLabel,
         excludeSemantics: true,

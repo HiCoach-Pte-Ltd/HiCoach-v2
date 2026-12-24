@@ -4,7 +4,7 @@ require "test_helper"
 # What the one who paid reads, on hicoach.app's link page and the app's screen of it, and the one notice they get when the
 # link closes and the money becomes credit. Sat 12 Dec 2026, 8:45 am; Daniel's lesson is Thu 17 Dec at 10:00 am, S$80.
 class LinkMoneyTakenEarlyTest < ActionDispatch::IntegrationTest
-  CAME_BACK = "The S$80 already taken from your card came back as 1 h of credit to book with Daniel.".freeze
+  CAME_BACK = "The S$80 already taken from your card came back as 1 h of credit for booked or new lessons with Daniel.".freeze
   NOT_BOOKED = "Your lesson with Daniel on Thu 17 Dec, 10:00 am isn't booked. #{CAME_BACK}".freeze
 
   setup do
@@ -40,8 +40,10 @@ class LinkMoneyTakenEarlyTest < ActionDispatch::IntegrationTest
 
   def page(made, user = sarah) = LessonLinks::Page.new(LessonLink.find(made.id), user, now: now)
   def confirm(made, user, name) = LessonLinks::Confirm.new(LessonLink.find(made.id), user, now: now, learner_name: name).call
-  # Every notice Sarah has had about the lesson, as her phone and her list say it.
-  def told(user = sarah) = Notification.where(user: user).order(:id).filter_map { Push::Words.for(_1) }.map { [ _1.title, _1.body, _1.address ] }
+  # Every notice Sarah has had about the lesson since the link was sent to her, as her phone and her list say it.
+  def told(user = sarah)
+    Notification.where(user: user).where.not(kind: "lesson_link_sent").order(:id).filter_map { Push::Words.for(_1) }.map { [ _1.title, _1.body, _1.address ] }
+  end
   # For a second link in one test: the credit from the first would pay for it.
   def start_again = [ Notification, CreditUse, CreditBatch ].each(&:delete_all)
   def credit = CreditBatch.where(payer: sarah, source: "taken_early").sum(:minutes)
@@ -90,6 +92,36 @@ class LinkMoneyTakenEarlyTest < ActionDispatch::IntegrationTest
     assert_empty told
   end
 
+  # Accept failed with an error the first time, and worked the second.
+  test "credit for part of the lesson came after the money was taken: Sarah presses Accept once, and the money pays" do
+    [ true, false ].each_with_index do |new_app, i|
+      start_again
+      made = paid_early(link(starts_at: t("2026-12-17 #{10 + (2 * i)}:00").iso8601))
+      CreditBatch.create!(payer: sarah, coach_profile: daniel, sport: sports(:tennis), source: "waiver", minutes: 30, added_at: now, expires_on: "2027-06-30")
+      LessonLinks::Confirm.new(made, sarah, now: now, learner_name: "Sarah Koh", shown_cents: (page(made).shown_cents if new_app)).call
+      booked = made.first_lesson.reload
+      assert_equal [ "confirmed", 0, [ [ "held", 8000 ] ] ], [ booked.status, booked.reserved_credit_minutes, booked.card_payments.pluck(:status, :charged_cents) ]
+      assert_equal [ [ "waiver", 30, 0 ] ], CreditBatch.where(payer: sarah).map { [ _1.source, _1.minutes, _1.taken_minutes ] }
+    end
+  end
+
+  test "the money paid beside credit, and more credit came since: together they pay for all of it, and the card is asked for nothing" do
+    give = ->(minutes) { CreditBatch.create!(payer: sarah, coach_profile: daniel, sport: sports(:tennis), source: "waiver", minutes: minutes, added_at: now, expires_on: "2027-06-30") }
+    give.(30)
+    made = paid_early(link)
+    give.(15)
+    LessonLinks::Confirm.new(made, sarah, now: now, learner_name: "Sarah Koh").call
+    booked = made.first_lesson.reload
+    # The 30 min she had then and the S$40 pay for the lesson; the 15 min she got since stays hers.
+    assert_equal [ "confirmed", 30, [ [ "held", 4000 ] ] ], [ booked.status, booked.reserved_credit_minutes, booked.card_payments.pluck(:status, :charged_cents) ]
+    travel_to booked.ends_at + 5.minutes
+    [ CardHoldsJob, CardChargesJob ].each(&:perform_now)
+    assert_equal [ [ "charged", 4000 ] ], booked.card_payments.reload.pluck(:status, :charged_cents)
+    assert_equal booked.fee.coach_receives_cents(4000), daniel.coach_earnings.where(lesson: booked).sum(:amount_cents)
+    assert_equal 0, LeftOverPayment.count
+    assert_equal 15, Credits.balance(payer_id: sarah.id, coach_profile_id: daniel.id, sport_id: sports(:tennis).id, now: now).minutes
+  end
+
   test "money that paid for the part beside Sarah's credit: the page names both" do
     CreditBatch.create!(payer: sarah, coach_profile: daniel, sport: sports(:tennis), source: "waiver", minutes: 30, added_at: now, expires_on: "2027-06-30")
     made = paid_early(link)
@@ -98,14 +130,12 @@ class LinkMoneyTakenEarlyTest < ActionDispatch::IntegrationTest
     assert_equal [ 30, [ [ "held", 4000 ] ] ], [ made.first_lesson.reload.reserved_credit_minutes, made.first_lesson.card_payments.pluck(:status, :charged_cents) ]
   end
 
-  test "the lesson costs more than was taken: the page says the money becomes credit, and that pays its part" do
+  test "the lesson costs more than was taken: the page says the money pays its part and what the card still pays, and one press does it" do
     made = paid_early(link)
     made.first_lesson.update!(surcharge_cents: 1000, surcharge_km: 5)
-    assert_match(/\AS\$80 was already taken from your card\. It becomes credit with Daniel once you accept\. S\$90 is held on your card/, page(made).payment_line)
-    # The price has changed by then, so Sarah is asked again.
-    assert_equal "link_price_changed", assert_raises(Requests::Refused) { LessonLinks::Confirm.new(made, sarah, now: now, learner_name: "Sarah Koh", shown_cents: page(made).shown_cents).call }.code
-    assert_match(/\AThis lesson uses .+ of your credit with Daniel\. S\$.+ is held on your card when you accept\./, page(made).payment_line)
-    assert_no_match(/already taken/, page(made).payment_line)
+    assert_match(/\AS\$80 was already taken from your card\. It pays for part of this lesson once you accept\. S\$10 is held on your card/, page(made).payment_line)
+    LessonLinks::Confirm.new(made, sarah, now: now, learner_name: "Sarah Koh", shown_cents: page(made).shown_cents).call
+    assert_equal [ "confirmed", 60 ], made.first_lesson.reload.values_at(:status, :reserved_credit_minutes)
     assert_empty told
   end
 
@@ -145,6 +175,9 @@ class LinkMoneyTakenEarlyTest < ActionDispatch::IntegrationTest
       assert_equal "It wasn't confirmed before the lesson's end. Ask Daniel for a new link. The S$80 already taken from the card comes back as 1 h of credit.",
                    page(made).intro
       3.times { LessonLinks::Expire.new(now: now).call }
+      # That the link was sent is told once, as it was made: nothing about accepting it comes now, nor could its push still go.
+      sent = Notification.where(user: sarah, kind: "lesson_link_sent")
+      assert_equal (for_sarah ? [ [ t("2026-12-12 08:45"), true ] ] : []), sent.map { [ _1.created_at, Push::Words.for(_1).expires_at < now ] }
       assert_equal [ NOT_BOOKED.sub("10:00 am", for_sarah ? "12:00 pm" : "10:00 am") ], told.map(&:second)
       assert_equal "It wasn't confirmed before the lesson's end. Ask Daniel for a new link. #{CAME_BACK}", page(made).intro
       assert_equal 60, credit

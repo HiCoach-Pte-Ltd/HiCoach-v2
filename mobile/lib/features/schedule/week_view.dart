@@ -440,7 +440,7 @@ class _Cell extends StatelessWidget {
       if (holiday) 'holiday',
       ?lessonsAndClasses(lessons, classes),
     ].join(', ');
-    return Semantics(
+    return HcTapSemantics(
       button: true,
       label: label,
       excludeSemantics: true,
@@ -517,35 +517,35 @@ class _Week extends StatelessWidget {
     final sunday = addDays(monday, 6);
     bool inWeek(DateTime day) => !day.isBefore(monday) && !day.isAfter(sunday);
     final thisWeek = inWeek(today);
-    final title =
-        '${thisWeek ? 'This week · ' : ''}${dayRange(monday, sunday)}';
+    // Upcoming starts at today: the days before it are under Completed and,
+    // from the grid, in Day view.
+    final from = thisWeek ? today : monday;
+    final title = '${thisWeek ? 'This week · ' : ''}${dayRange(from, sunday)}';
+    bool shown(DateTime day) => inWeek(day) && !day.isBefore(from);
 
     final entries = <_Entry>[
       for (final l in data.lessons)
-        if (inWeek(sgDay(l.startsAt)))
+        if (shown(sgDay(l.startsAt)) || (inWeek(sgDay(l.startsAt)) && _asks(l)))
           _Entry(
             SgFormat.toSingapore(l.startsAt),
             _LessonRow(lesson: l, monday: monday, today: today),
           ),
       for (final g in data.groupClasses)
-        if (inWeek(sgDay(g.startsAt)))
+        if (shown(sgDay(g.startsAt)))
           _Entry(
             SgFormat.toSingapore(g.startsAt),
-            _ClassRow(
-              groupClass: g,
-              monday: monday,
-              over: g.ended != null || sgDay(g.startsAt).isBefore(today),
-            ),
+            _ClassRow(groupClass: g, monday: monday, over: g.ended != null),
           ),
       for (final b in data.busy)
-        if (inWeek(sgDay(b.startsAt)))
+        if (shown(sgDay(b.endsAt)) && inWeek(sgDay(b.startsAt)))
           _Entry(
             SgFormat.toSingapore(b.startsAt),
             ScheduleBusyRow(busy: b, label: data.busyLabel, showDay: true),
           ),
       // A holiday shows once, in the first week it reaches in this range.
       for (final h in data.holidays)
-        if (inWeek(h.startsOn.isBefore(data.from) ? data.from : h.startsOn))
+        if (!h.endsOn.isBefore(from) &&
+            inWeek(h.startsOn.isBefore(data.from) ? data.from : h.startsOn))
           _Entry(h.startsOn, ScheduleHolidayRow(holiday: h)),
     ]..sort((a, b) => a.sortKey.compareTo(b.sortKey));
     return Column(
@@ -554,7 +554,7 @@ class _Week extends StatelessWidget {
         HcSectionLabel(title),
         const SizedBox(height: HiCoachShape.space8),
         if (entries.isEmpty)
-          const _NothingBooked()
+          _NothingBooked(restOfWeek: from != monday)
         else
           HcList(children: [for (final e in entries) e.widget]),
       ],
@@ -564,25 +564,33 @@ class _Week extends StatelessWidget {
 
 /// A week with nothing on: a calm line and the next step.
 class _NothingBooked extends StatelessWidget {
-  const _NothingBooked();
+  const _NothingBooked({required this.restOfWeek});
+
+  /// The week began before today, and only the days left are free.
+  final bool restOfWeek;
 
   @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      Expanded(
-        child: Text(
-          'Free week',
-          style: HiCoachText.caption.copyWith(color: context.colors.grey),
+  Widget build(BuildContext context) => SizedBox(
+    width: double.infinity,
+    child: Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: HiCoachShape.space12,
+      children: [
+        Text(
+          restOfWeek ? 'Nothing more this week' : 'Free week',
+          style: HiCoachText.bodyText.copyWith(color: context.colors.grey),
         ),
-      ),
-      Flexible(
-        child: TextButton(
+        TextButton(
           onPressed: () => context.go(Routes.lessonLinkFrom(1)),
-          style: TextButton.styleFrom(minimumSize: const Size(44, 44)),
+          style: TextButton.styleFrom(
+            minimumSize: const Size(44, 44),
+            padding: EdgeInsets.zero,
+          ),
           child: const Text('Send a lesson link'),
         ),
-      ),
-    ],
+      ],
+    ),
   );
 }
 
@@ -636,6 +644,14 @@ class _DateAndTime extends StatelessWidget {
 /// - none and grey words, a lesson that is over (done, cancelled, declined).
 enum _RowWeight { needsAnswer, today, plain, over }
 
+/// Whether [lesson] waits for the coach's answer.
+bool _asks(LessonCard lesson) => switch (StatusChipKind.forLesson(lesson)) {
+  StatusChipKind.requested ||
+  StatusChipKind.waitingForYou ||
+  StatusChipKind.rescheduleRequested => true,
+  _ => false,
+};
+
 class _LessonRow extends StatelessWidget {
   const _LessonRow({
     required this.lesson,
@@ -655,6 +671,7 @@ class _LessonRow extends StatelessWidget {
     StatusChipKind.stoppedByWeather ||
     StatusChipKind.cancelled ||
     StatusChipKind.cancelledLate ||
+    StatusChipKind.expired ||
     StatusChipKind.declined => _RowWeight.over,
     StatusChipKind.confirmed || StatusChipKind.rescheduleSent =>
       day == today ? _RowWeight.today : _RowWeight.plain,
@@ -670,7 +687,7 @@ class _LessonRow extends StatelessWidget {
         ? _weekdayAndDate(day)
         : SgFormat.day(day);
     final kind = StatusChipKind.forLesson(lesson);
-    final place = lesson.locationName;
+    final place = lesson.placeLine;
     final large = HcLayout.largeTextOf(context);
     final weight = _weight(kind, day);
     final over = weight == _RowWeight.over;
@@ -791,7 +808,7 @@ class _ClassRow extends StatelessWidget {
             direction: large ? Axis.vertical : Axis.horizontal,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _DateAndTime(date: date, time: SgFormat.time(start)),
+              _DateAndTime(date: date, time: SgFormat.time(start), muted: over),
               const SizedBox(
                 width: HiCoachShape.space12,
                 height: HiCoachShape.space4,
@@ -803,10 +820,12 @@ class _ClassRow extends StatelessWidget {
                   children: [
                     Text(
                       groupClass.title,
-                      style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+                      style: HiCoachText.bodyStrong.copyWith(
+                        color: over ? c.grey : c.ink,
+                      ),
                     ),
                     Text(
-                      groupClass.locationName,
+                      groupClass.placeLine,
                       style: HiCoachText.label.copyWith(color: c.grey),
                     ),
                     const SizedBox(height: 6),

@@ -151,10 +151,12 @@ WORK=""
 PARTS=()
 # 1 while Cloud SQL is reading the decrypted file: it must not be deleted under it.
 IMPORTING=0
+# 1 once the script has said why it ends.
+SAID=0
 
 say() { printf '%s\n' "$*"; }
 step() { printf '\n== %s\n' "$*"; }
-halt() { printf '\nSTOPPED: %s\n' "$*" >&2; exit 1; }
+halt() { printf '\nSTOPPED: %s\n' "$*" >&2; SAID=1; exit 1; }
 have() { "$@" > /dev/null 2>&1; }
 
 # A folder in memory for the key while it is used. It is wiped when the script ends, however it ends.
@@ -165,9 +167,15 @@ work_folder() {
 }
 
 tidy() {
+  local code=${1:-$?}
   if [ -n "$WORK" ] && [ -d "$WORK" ]; then
     gpgconf --homedir "$WORK/gpg" --kill gpg-agent > /dev/null 2>&1 || true
     rm -rf "$WORK"
+  fi
+  # A command of Google's that failed without a word would leave Joshua with a screen that just ends.
+  if [ "$code" -ne 0 ] && [ "$SAID" = 0 ]; then
+    SAID=1
+    printf '\nSTOPPED: this ended before it was done. Run the same command again. The second time: send Claude the last ten lines.\n' >&2
   fi
   return 0
 }
@@ -473,7 +481,7 @@ SQL
     unset password
     return 0
   fi
-  address=$(private_address)
+  address=$(private_address) || { SAID=1; exit 1; }
   if ! secret_exists "$V1_URL"; then
     printf 'postgres://%s:%s@%s/%s' "$V1_ROLE" "$password" "$address" "$V1_DATABASE" |
       keep_new_secret "$V1_URL"
@@ -565,6 +573,7 @@ run_import() {
   esac
   step "The v1 import on the rehearsal site: $what"
   need_running
+  one_at_a_time "$IMPORT_JOB"
   if [ "$what" = empty ]; then
     say "This empties the rehearsal site's own database, $V2_DATABASE: everything an import wrote there."
     say "It does not touch $V1_DATABASE, the test site, the live v2 or anything on AWS."
@@ -580,7 +589,7 @@ run_import() {
     --format='value(spec.template.spec.containers[0].image)' 2> /dev/null || true)
   [ -n "$image" ] || halt "The rehearsal site isn't there, so there is no code to run. Run: bash rehearsal.sh site"
   make_import_account
-  address=$(private_address)
+  address=$(private_address) || { SAID=1; exit 1; }
   settings="DATABASE_URL=postgres://$V2_ROLE@$address/$V2_DATABASE"
   settings="$settings|CACHE_DATABASE_URL=postgres://$V2_ROLE@$address/${V2_DATABASE}_cache"
   settings="$settings|QUEUE_DATABASE_URL=postgres://$V2_ROLE@$address/${V2_DATABASE}_queue"
@@ -603,6 +612,16 @@ run_import() {
   run_import_job "$what"
 }
 
+# A step goes on at Google when Cloud Shell closes, and two people can start one each. The job is shared, so a second step
+# waits until the first has ended.
+one_at_a_time() {
+  local running
+  running=$(gcloud run jobs executions list --job "$1" --project "$PROJECT" --region "$REGION" \
+    --format='value(metadata.name,status.runningCount)' 2> /dev/null | awk '$2 > 0 { print $1; exit }' || true)
+  [ -z "$running" ] ||
+    halt "A step is still running at Google ($running): somebody else started one, or a window closed before it ended. Wait 5 minutes and run this again. Nothing was changed."
+}
+
 # Runs the job once and shows what it printed.
 run_import_job() {
   local what=$1 started ended result=0 execution
@@ -623,6 +642,7 @@ run_import_job() {
   if [ "$result" != 0 ]; then
     say "The step ended with an error. For check, that means a number failed (a line starting NO)."
     say "If nothing is printed above, wait a minute and tell Claude: the lines may not have reached the log yet."
+    SAID=1
     return 1
   fi
 }
@@ -664,6 +684,7 @@ run_live_import() {
   done
   step "The v1 import on the LIVE server: $what"
   need_running
+  if [[ $what == files-* ]]; then one_at_a_time "$FILES_JOB"; else one_at_a_time "$IMPORT_JOB"; fi
   # With the jobs on, imported lessons would be charged and people told before the check has passed.
   if [[ $what != cards* && $what != files* ]]; then
     workers=$(gcloud run worker-pools list --project "$PROJECT" --region "$REGION" --format=json 2> /dev/null) ||
@@ -844,7 +865,7 @@ deploy_site() {
     say "Everything else is ready. Tell Claude, then run: bash rehearsal.sh site"
     return 0
   fi
-  address=$(private_address)
+  address=$(private_address) || { SAID=1; exit 1; }
   urls="DATABASE_URL=postgres://$V2_ROLE@$address/$V2_DATABASE"
   urls="$urls|CACHE_DATABASE_URL=postgres://$V2_ROLE@$address/${V2_DATABASE}_cache"
   urls="$urls|QUEUE_DATABASE_URL=postgres://$V2_ROLE@$address/${V2_DATABASE}_queue"
@@ -1038,12 +1059,13 @@ print("kind %s: %s" % (kind, line) if line else "kind %s" % kind)'
 # Runs when load ends, however it ends. The decrypted file is deleted, unless Cloud SQL may still
 # be reading it: then it stays, and the next load deletes it once Cloud SQL has finished.
 load_exit() {
+  local code=$?
   if [ "$IMPORTING" = 1 ]; then
     printf '\nThe opened file was left in the private bucket because Cloud SQL may still be reading it.\nRun load again in 10 minutes: it deletes that file once Cloud SQL has finished.\n' >&2
   else
     gcloud storage rm "gs://$BUCKET/decrypted/v1.sql.gz" --quiet > /dev/null 2>&1 || true
   fi
-  tidy
+  tidy "$code"
 }
 
 load_copy() {
@@ -1051,6 +1073,7 @@ load_copy() {
   need_restore
   need_running
   secret_exists "$PRIVATE_KEY" || halt "There is no key pair yet. Run: $ME setup"
+  one_at_a_time "$IMPORT_JOB"
   local plain="gs://$BUCKET/decrypted/v1.sql.gz" by_hand="gs://$BUCKET/incoming/v1.dump.gpg"
   local line part size=0 started=$SECONDS operation ended problem pasted="" lines=0
   local -a addresses=()
@@ -1064,7 +1087,7 @@ load_copy() {
   step "The encrypted backup file"
   say "If Claude gave you a block of download addresses: paste all of it at once (it doesn't show,"
   say "but each line is counted as it lands), then press Enter until this moves on."
-  say "If the file was uploaded by hand with an upload link: just press Enter."
+  [ "$LIVE" = 1 ] || say "If the file was uploaded by hand with an upload link: just press Enter."
   while IFS= read -r -s line; do
     line=${line//[[:space:]]/}
     [ -n "$line" ] || break
@@ -1959,7 +1982,7 @@ if [ "${1:-}" = live ]; then
     setup) start_up; set_up_live ;;
     key) start_up; need_tools gpg; show_public_key ;;
     load) start_up; load_copy ;;
-    import) start_up; run_live_import "${3:-}" "${4:-}" ;;
+    import) start_up; run_live_import "${@:3}" ;;
     cards-list) start_up; keep_cards_list "${3:-}" ;;
     cards-lookup) start_up; look_up_cards ;;
     status) start_up; show_status ;;
@@ -1986,6 +2009,7 @@ case "${1:-}" in
   *)
     say "Use: bash rehearsal.sh setup | key | load | link | site | import | stop | start | status | counts | destroy"
     say "The steps are in docs/deploy/rehearsal.md."
+    SAID=1
     exit 1
     ;;
 esac

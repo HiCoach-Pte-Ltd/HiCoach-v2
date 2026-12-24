@@ -256,7 +256,7 @@ Left as they are, each for its reason:
 | `places.google_place_id`, `address` | A place on Google Maps: a court, or where a coach sets out from. Nothing is sent to a street address. |
 | `push_messages.push_device_id`, `address` | A push v2 tried to send: the phone's row, whose token is replaced, and the app screen the push opens. The import writes none. |
 | `review_reports.handled_at`, `handled_by_id` | When staff dealt with a coach's report of a review, and which staff login. The name has "handle" in it, not a social handle. |
-| The JSON columns for prices, a lesson's history, notices and the weather forecast | v2 puts no address or number in them. |
+| The JSON columns for prices, a lesson's history, notices, what a money job couldn't do and the weather forecast | v2 puts no address or number in them. |
 
 Lesson links, package links and second-parent invitations hold a code and the ids of logins, and no
 address or number of their own.
@@ -349,7 +349,7 @@ Do them in this order. After each one, copy what is printed between the two blan
 
    What you should see: lines starting `ok` or `NO`, then "Every number passes." or "NO-GO". A `NO`
    line is a finding, not a mistake of yours. What each line means: `docs/deploy/cutover.md`.
-   The note "dates to come on which a coach had other hours in v1" has a line for each date, with the v2 coach id. To see
+   The note "dates to come on which a coach had other hours in v1" has a line for each date whose hours didn't move, with the v2 coach id. To see
    who it is, open Coaches in the rehearsal site's admin panel, open any coach, and put that id in the address in place of
    the one that is there.
 

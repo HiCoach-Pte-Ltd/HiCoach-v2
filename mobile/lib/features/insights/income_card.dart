@@ -7,6 +7,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
+import '../../core/models/json_fields.dart';
 import '../../core/widgets/focus_ring.dart';
 import '../../core/widgets/label_and_value.dart';
 import '../../core/sharing/sharing.dart';
@@ -59,15 +60,7 @@ final incomeStatementProvider = FutureProvider.autoDispose
       final json = await ref
           .watch(apiClientProvider)
           .get('/api/v1/coach/income_statement', query: {'year': ?year});
-      try {
-        return IncomeStatement.fromJson(json);
-      } on FormatException {
-        throw const ApiError(
-          'unexpected_response',
-          'The server sent something the app does not understand.',
-          200,
-        );
-      }
+      return readAnswer(() => IncomeStatement.fromJson(json));
     });
 
 /// "Income statement" (docs/requirements.md, "Yearly income statement"): a
