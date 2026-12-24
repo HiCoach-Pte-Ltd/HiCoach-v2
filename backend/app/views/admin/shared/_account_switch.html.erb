@@ -61,12 +61,13 @@
   <% elsif !Admin::AccountSwitches.may_switch_off?(user, by: current_staff) %>
     <p class="admin-hint"><%= Admin::AccountSwitches.approver_line(user) %></p>
   <% else %>
-    <% will = SwitchedOff::Booked.new(user, now: Time.current).line %>
+    <% booked = SwitchedOff::Booked.new(user, now: Time.current) %>
+    <% will = booked.line %>
     <p class="admin-hint">Switching the account off signs <%= user.name %> out everywhere and stops them signing in. Nobody can
       book them, and a coach can't send them a new lesson or package. No card of the account is held or charged while it
       is off. Credit and payouts aren't changed.</p>
     <p class="admin-note" id="switch-off-does"><%= will %></p>
-    <p class="admin-hint">Anyone on the other side of a cancelled lesson is told in the app. <%= user.name %> isn't told:
+    <p class="admin-hint"><% unless booked.none? %>Anyone on the other side of a cancelled lesson is told in the app.<% end %> <%= user.name %> isn't told:
       <%= tell_them(user) %>. Switching on again brings nothing back.</p>
     <%= form_with url: admin_account_switch_path(user), method: :post, class: "admin-inline-form",
                   data: { ask: "Switch off #{user.name}'s account? They are signed out everywhere and can't sign in. #{will}" } do %>

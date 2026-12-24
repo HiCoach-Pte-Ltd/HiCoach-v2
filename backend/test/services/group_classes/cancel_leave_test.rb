@@ -553,6 +553,8 @@ class GroupClasses::CancelLeaveTest < ActiveSupport::TestCase
     late = travel_to(evening) { make_class(min_students: 1) }
     assert_empty details(late, at: evening)[:lines].grep(/fewer than/i)
     assert_nil GroupClasses::Page.new(late, nil, now: evening).minimum_line
+    weekly = travel_to(evening) { make_class(min_students: 1, repeats: true, starts_at: "2026-12-16T14:00:00+08:00") }
+    assert_empty details(weekly, at: evening)[:lines].compact.grep(/fewer than/i)
   end
 
   test "a class made between its two checks names the second one, and says it runs once that has passed" do

@@ -482,6 +482,71 @@ class AtTheSameMoment < ActiveSupport::TestCase
   moments("two parents, late", happens: PARENTS, at: "2027-01-05 09:00", now: "2027-01-07 08:00", ends: "2027-01-07 18:00") { two_parents }
   moments("two parents, early", happens: PARENTS, at: "2027-01-05 09:00", ends: "2027-01-07 18:00") { two_parents }
 
+  # --- the day before, the coach's own reasons, and a child on two lists ------------------------------------
+
+  CHLOE = [ "Lisa cancels", "Tom sets a holiday", "Tom takes Chloe off his list", "Lisa takes Chloe off her list", "Lisa removes Tom", "Tom books for her", "Tom joins a class for her",
+            "Tom accepts the move", "the coach cancels", "the coach goes on holiday", "the coach takes the move back" ].freeze
+
+  # Chloe's lesson tomorrow morning, which Lisa pays for and is past free cancellation. Mia asks to move it.
+  def chloe_tomorrow
+    @ann, @tom = %w[Lisa Tom].map { student(_1) }
+    chloe = Learner.create!(name: "Chloe Tan", birth_year: 2016)
+    GuardianLink.create!(parent: @ann, learner: chloe)
+    GuardianLink.create!(parent: @tom, learner: chloe, invited_by: @ann)
+    Requests::Book.new(@ann, @mia, times: [ t("2027-01-07 10:00") ], learner_id: chloe.id, now: now).call
+    Requests::AcceptBooking.new(@mia, the_lesson, now: now).call
+    move = Reschedules::Propose.new(@mia, the_lesson, starts_at: t("2027-01-07 15:00"), now: now).call
+    friday = group_class("2027-01-08 10:00", weekly: false)
+    tom = -> { User.find(@tom.id) }
+    her = -> { Learner.find(chloe.id) }
+    @after = -> { chloe_wrong(chloe) }
+    { "Lisa cancels" => -> { Lessons::CancelByStudent.new(ann, the_lesson, scope: "this_lesson", now: now).call },
+      "Tom sets a holiday" => -> { StudentHolidays::Set.new(tom.call, learners: [ her.call ], starts_on: Date.new(2027, 1, 7), ends_on: Date.new(2027, 1, 8), now: now).call },
+      "Tom takes Chloe off his list" => -> { Children.remove(tom.call, her.call) },
+      "Lisa takes Chloe off her list" => -> { Children.remove(ann, her.call) },
+      "Lisa removes Tom" => -> { ParentLinks.remove(ann, her.call, @tom.id, now: now) },
+      "Tom books for her" => -> { Requests::Book.new(tom.call, mia, times: [ t("2027-01-07 12:00") ], learner_id: chloe.id, now: now).call },
+      "Tom joins a class for her" => -> { GroupClasses::Join.new(GroupClass.find(friday.id), tom.call, now: now, child_names: [ "Chloe Tan" ], child_birth_years: [ 2016 ]).call },
+      "Tom accepts the move" => -> { Reschedules::Answer.new(RescheduleRequest.find(move.id), by: tom.call, accept: true, now: now, starts_at: t("2027-01-07 15:00")).call },
+      "the coach cancels" => -> { Lessons::CancelByCoach.new(mia, the_lesson, reason: "other", scope: "this_lesson", now: now).call },
+      "the coach goes on holiday" => -> { Holidays::Set.new(mia, starts_on: Date.new(2027, 1, 7), ends_on: Date.new(2027, 1, 7), now: now).call },
+      "the coach takes the move back" => -> { Reschedules::TakeBack.new(RescheduleRequest.find(move.id), by: mia.user, now: now).call } }
+  end
+
+  # Lisa pays, so she is always a parent; a penalty point is for a lesson the coach cancelled, and never two.
+  def chloe_wrong(chloe)
+    wrong = []
+    wrong << "Lisa pays for Chloe and isn't her parent" unless GuardianLink.exists?(parent: @ann, learner: chloe)
+    given = Lesson.where(status: "cancelled").count { _1.cancellation.inside_window && %w[coach coach_holiday].include?(_1.cancellation.reason) }
+    wrong << "#{PenaltyPoint.count} penalty points for #{given} late cancellations by the coach" if PenaltyPoint.count != [ given, 1 ].min
+    wrong
+  end
+
+  moments("Chloe's lesson tomorrow", happens: CHLOE, at: "2027-01-05 09:00", now: "2027-01-06 15:00", ends: "2027-01-08 12:00") { chloe_tomorrow }
+
+  # --- a disagreement ----------------------------------------------------------------------------------------
+
+  DISAGREED = [ "the coach answers", "staff leave it", "staff give it back", "the coach gives credit back", "the coach changes the credit", "the coach withdraws", "Ann books with the credit" ].freeze
+
+  # Ann's lesson of yesterday, which was charged and which she disagrees about.
+  def ann_disagrees
+    @ann = student("Ann")
+    booked(@ann, "2027-01-07 10:00")
+    lesson = the_lesson
+    travel_to t("2027-01-07 11:05")
+    CardChargesJob.perform_now
+    Disagreements::Write.new(lesson, user: @ann, side: "student", text: "We played for 20 minutes.", now: now).call
+    decides = ->(choice) { -> { Disagreements::Decide.new(Disagreement.sole, choice: choice, decision: "Half was played.", by: User.find(@staff.id), now: now).call } }
+    gives = ->(minutes) { -> { Waivers::Set.new(mia, Lesson.find(lesson.id), minutes: minutes, now: now).call } }
+    { "the coach answers" => -> { Disagreements::Write.new(Lesson.find(lesson.id), user: mia.user, side: "coach", text: "We played it all.", now: now).call },
+      "staff leave it" => decides.("unchanged"), "staff give it back" => decides.("refunded-60"),
+      "the coach gives credit back" => gives.(60), "the coach changes the credit" => gives.(30),
+      "the coach withdraws" => -> { Coach::Withdraw.new(mia, now: now).call },
+      "Ann books with the credit" => -> { Requests::Book.new(ann, mia, times: [ t("2027-01-09 10:00") ], now: now).call } }
+  end
+
+  moments("a disagreement", happens: DISAGREED, at: "2027-01-05 09:00", now: "2027-01-08 09:00", ends: "2027-01-10 12:00") { ann_disagrees }
+
   private
 
   def try(at, happens_at, ends, pair, &world)
