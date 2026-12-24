@@ -85,7 +85,8 @@ module Admin
       return [ taken, *LessonMoney.new(@lesson).payer_lines ].compact if @lesson
 
       [ taken || LessonMoney::Line.new(label: "Charged to the card", value: Copy.money(@payment.charged_cents.to_i), at: @payment.taken_early_at || @payment.settled_at),
-        (LessonMoney::Line.new(label: "Late cancellation charge", value: Copy.money(@place.late_charge_cents)) if @place.late_charge_cents) ].compact
+        (LessonMoney::Line.new(label: "Late cancellation charge", value: Copy.money(@place.late_charge_cents)) if @place.late_charge_cents),
+        *ClassPlaceMoney.new(@place).at_airwallex ].compact
     end
 
     # What had gone back to the card already, or Airwallex is sending, for the bank: Airwallex's number is the receipt.
@@ -100,10 +101,10 @@ module Admin
     end
 
     # The weather, no-show and disagreement reports (LessonReports) and staff changes, oldest first. A class place has
-    # only its student's own reports: the class's weather stop and who left are in its history.
+    # its student's own reports and a disagreement about it: the class's weather stop and who left are in its history.
     def reports
       return [] if @purchase
-      return [ LessonReports.student_weather(@place.student_weather_report), LessonReports.no_show(@place.no_show_report) ].compact.sort_by(&:at) unless @lesson
+      return LessonReports.place(@place) unless @lesson
 
       changes = @lesson.lesson_changes.includes(:staff).map do |change|
         LessonReports::Row.new(at: change.created_at, what: "Changed by HiCoach (#{change.staff.name})", text: change.reason)

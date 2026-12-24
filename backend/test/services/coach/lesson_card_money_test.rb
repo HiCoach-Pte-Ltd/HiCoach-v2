@@ -247,7 +247,7 @@ class Coach::LessonCardMoneyTest < ActiveSupport::TestCase
       end
 
       assert_equal [ "S$80 charged to Sarah's card",
-                     "Sarah's bank is asking about this payment. HiCoach is answering, and nothing has come off your wallet." ],
+                     "Sarah's bank is asking about this payment. HiCoach is answering, and nothing has come off your wallet for it." ],
                    disputed.call("RFI", "REQUIRES_RESPONSE")
       assert_equal [ "S$80 charged to Sarah's card",
                      "Sarah disputed this payment and the bank took it back. S$80 is off your wallet, and goes back if the dispute is won." ],

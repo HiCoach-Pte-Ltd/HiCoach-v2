@@ -61,7 +61,7 @@ module Identity
     # something there (one query finds them). Then each side's own work: money that has reached a
     # closed coach's wallet, and what staff must be told about a closed student.
     def self.sweep(now:)
-      # Those closed before the WhatsApp number and the sign-in ids went too, and those whose money has since gone back.
+      # Those closed before the WhatsApp number, the sign-in ids and a child's birth year went too, and those whose money has since gone back.
       forget(Access.closed)
       left_outside.find_each { new(_1, now: now).delete_outside }
       Coach::CloseAccount.sweep(now: now)
@@ -69,6 +69,7 @@ module Identity
     end
 
     def self.forget(users)
+      ::Children.forget_birth_years(users)
       FORGOTTEN.map { users.where.not(_1 => nil) }.reduce(:or).update_all(FORGOTTEN.index_with(nil))
       users.where.not(whatsapp_number: nil).where.not(id: Student::CloseAccount.to_be_paid(users)).update_all(whatsapp_number: nil)
     end

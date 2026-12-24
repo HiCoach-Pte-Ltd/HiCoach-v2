@@ -218,11 +218,14 @@ module Payments
         payment.update!(status: "charged", settled_at: @now)
         due = [ amount, payment.charged_cents ].min
         left = payment.charged_cents - due
-        LeftOverPayment.record(payment, left, LeftOverPayment.why(payment, @lesson, left))
+        leave(payment, left)
         earn(due) if due.positive?
       end
       payment
     end
+
+    # What the lesson doesn't cost of money taken early, or (held) of a hold Airwallex took whole.
+    def leave(payment, cents, held: false) = LeftOverPayment.record(payment, cents, LeftOverPayment.why(payment, @lesson, cents, held: held))
 
     # What there is to pay as the lesson stands at this moment.
     def amount_now
@@ -276,7 +279,7 @@ module Payments
 
         over = more_taken(cents, Payments.gateway.capture(payment.intent_id, cents))
         payment.update!(status: "charged", charged_cents: cents + over, settled_at: @now)
-        LeftOverPayment.record(payment, over, LeftOverPayment.why(payment, @lesson, over, held: true)) if over.positive?
+        leave(payment, over, held: true)
         earn(cents)
       end
       # Not with the payment's row held: money taken early becomes credit under the coach's lock (TakenEarly.let_go).
@@ -291,7 +294,7 @@ module Payments
     end
 
     # Airwallex had taken all that was held for the lesson before HiCoach asked for its price, which is less by now: how
-    # much more. Staff settle that part, as of any money taken early (keep).
+    # much more. That part is left, as of any money taken early (keep).
     def more_taken(cents, taken) = [ taken.to_i - cents, 0 ].max
 
     # Once the money is taken: the coach's earning, and what was owed marked paid.

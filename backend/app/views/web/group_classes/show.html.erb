@@ -45,6 +45,10 @@
     </div>
   <% end %>
 
+  <% @page.disagreements.each do |disagreed| %>
+    <%= render "web/disagreements/box", page: disagreed.page, path: disagreed.path, id: "disagreement-#{disagreed.page.subject.id}", answer: disagreed.label %>
+  <% end %>
+
   <% @page.my_wait_rows.each do |row| %>
     <div class="web-box">
       <p class="web-box-lead"><%= row.line %></p>
@@ -152,7 +156,7 @@
         <a class="web-button" href="<%= @page.card_page %>"><%= @page.card_button %></a>
       </div>
     <% else %>
-      <%= form_with url: "/g/#{@group_class.shared_code}/join", method: :post, class: "web-box web-form", data: { keep: current_user.id } do %>
+      <%= form_with url: "/g/#{@group_class.shared_code}/join", method: :post, class: "web-box web-form", data: { keep: current_user.id, enter_stays: true } do %>
         <%= render "who", label: "Who is joining?", myself: @page.myself_ticked?, service: GroupClasses::Join %>
         <% if @page.weekly_line %>
           <p class="web-money"><%= @page.weekly_line %></p>
@@ -191,7 +195,7 @@
       page has none of them). Each Cancel opens a pop-up that asks first (HTML popover, no script). %>
   <% leavers = state == :joined ? @page.my_learners : [] %>
   <% chat_path, coach_page_path = @page.chat_path, @page.coach_page_path unless @page.own_class? %>
-  <% if chat_path || coach_page_path || leavers.any? || @page.weather_button || @page.no_show_buttons.any? %>
+  <% if chat_path || coach_page_path || leavers.any? || @page.weather_button || @page.no_show_buttons.any? || @page.disagree_buttons.any? %>
     <div class="web-actions" role="group" aria-label="About this class">
       <% if chat_path %>
         <a class="web-action" href="<%= chat_path %>"><%= @page.message_label %><%= icon(:messages) %></a>
@@ -204,6 +208,9 @@
       <% end %>
       <% @page.no_show_buttons.each do |button| %>
         <a class="web-action" href="<%= button.path %>"><%= button.label %><%= icon(:person_off) %></a>
+      <% end %>
+      <% @page.disagree_buttons.each do |disagreed| %>
+        <a class="web-action" href="<%= disagreed.path %>"><%= disagreed.label %><%= icon(:flag) %></a>
       <% end %>
       <% leavers.each do |learner| %>
         <button type="button" class="web-action web-action-danger" popovertarget="leave-<%= learner.id %>"><%= learner.button %><%= icon(:cancel) %></button>
@@ -234,3 +241,4 @@
   <% end %>
 </div>
 <%= render "web/shared/keep_script" %>
+<%= render "web/shared/enter_script" %>

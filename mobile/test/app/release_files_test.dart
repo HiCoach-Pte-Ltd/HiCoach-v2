@@ -207,6 +207,26 @@ exit 1
     );
   });
 
+  test("Android 15's own Back, Home and Recents buttons are dark on Paper", () {
+    // Android draws them white, and Flutter clears what the theme says.
+    final main = read(
+      'android/app/src/main/kotlin/com/app/hi_coach/MainActivity.kt',
+    );
+    final resumed = main.split('override fun onPostResume').last;
+    expect(resumed, contains('VERSION_CODES.VANILLA_ICE_CREAM'));
+    expect(
+      resumed,
+      matches(
+        r'setSystemBarsAppearance\(\s*APPEARANCE_LIGHT_NAVIGATION_BARS,'
+        r'\s*APPEARANCE_LIGHT_NAVIGATION_BARS',
+      ),
+    );
+    expect(
+      read('android/app/src/main/res/values/styles.xml'),
+      contains('<item name="android:windowBackground">@color/paper</item>'),
+    );
+  });
+
   test("an Android backup or a new phone never gets the app's sign-in", () {
     final manifest = read('android/app/src/main/AndroidManifest.xml');
     expect(manifest, contains('android:allowBackup="false"'));

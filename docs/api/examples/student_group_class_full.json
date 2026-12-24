@@ -74,6 +74,8 @@
   "report_weather": null,
   "report_no_show": [],
   "take_back_no_show": [],
+  "disagreements": [],
+  "report_disagreement": [],
   "join": null,
   "wait": {
     "api_path": "/api/v1/student/group_classes/00000000-0000-4000-8000-000000000501/wait",

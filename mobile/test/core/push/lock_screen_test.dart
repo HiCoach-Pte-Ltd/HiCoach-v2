@@ -1,11 +1,14 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/services.dart' show SystemChannels;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/push/lock_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../features/schedule/requests_alarm_test.dart'
     show alarm, inAlarm, snoozePath, until, waiting;
 import '../../features/schedule/schedule_support.dart';
+import '../../support/back_swipe.dart';
 import '../../support/fake_api.dart';
 
 // Over the lock screen, only the alarm (slice 8, piece 8). The alarm can open
@@ -174,6 +177,34 @@ void main() {
     expect(_answers(app), hasLength(1));
     expect(alarm, findsNothing);
     expect(find.text(_cover), findsNothing);
+  });
+
+  testPhone("Back on the cover leaves the app, not the page kept under it", (
+    t,
+  ) async {
+    var left = 0;
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'SystemNavigator.pop') left++;
+        return null;
+      },
+    );
+    final app = _app(FakeLockScreen(), left: () => 0);
+    await app.pump(t);
+    final router = app.container.read(routerProvider);
+    router.push(Routes.settings);
+    await t.pumpAndSettle();
+    expect(find.text(_cover), findsOneWidget);
+
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(router.canPop(), isTrue);
+    expect(left, 1);
+
+    await backSwipe(t);
+    expect(router.canPop(), isTrue);
+    expect(left, 2);
   });
 
   testPhone("the cover's button asks the phone to unlock, then shows the app", (

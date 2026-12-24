@@ -85,6 +85,17 @@ final changedHoursStoreProvider = Provider<TokenStore>(
   (_) => const SecureTokenStore('hicoach_changed_hours'),
 );
 
+/// The screen of a hicoach.app link that waits for a sign-in (router.dart).
+final waitingLinkStoreProvider = Provider<TokenStore>(
+  (_) => const SecureTokenStore('hicoach_waiting_link'),
+);
+
+/// The page that last opened Android's photo picker, kept the same way
+/// (OffersLostPick).
+final pickingStoreProvider = Provider<TokenStore>(
+  (_) => const SecureTokenStore('hicoach_picking'),
+);
+
 /// Who was signed in, as the server last said it, so the app opens with no
 /// signal too ([SessionController.restore]). Signing out deletes it.
 final lastLoginStoreProvider = Provider<TokenStore>(

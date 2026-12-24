@@ -1,6 +1,6 @@
 require "test_helper"
 
-# What a child's other parent is told (questions Q28 and P28, wait for Joshua). Sat 12 Dec 2026, 8:45 am: Lisa pays for
+# What a child's other parent is told (Joshua, Q28 and P28). Sat 12 Dec 2026, 8:45 am: Lisa pays for
 # Chloe's Saturday 11:00 am lessons with Daniel (today, Sat 19 Dec and Sat 2 Jan). Tom is Chloe's other parent.
 class OtherParentsTest < ActiveSupport::TestCase
   include ActionMailer::TestHelper
