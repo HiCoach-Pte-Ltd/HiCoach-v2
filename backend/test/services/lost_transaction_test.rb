@@ -69,4 +69,56 @@ class LostTransactionTest < ActiveSupport::TestCase
     end
     assert_equal "Anna", ann.name
   end
+
+  # From another connection, so that the next thing asked of this one finds it gone.
+  def hang_up
+    pid = User.connection.select_value("SELECT pg_backend_pid()")
+    on_its_own_connection { User.connection.execute("SELECT pg_terminate_backend(#{pid})") }.join
+    gone = nil
+    wait_until("it is hung up") do
+      on_its_own_connection { gone = User.connection.select_value("SELECT count(*) FROM pg_stat_activity WHERE pid = #{pid}").zero? }.join
+      gone
+    end
+  end
+
+  { "in a transaction" => 1, "in a transaction inside another one" => 2 }.each do |where, depth|
+    test "the connection is lost as a savepoint #{where} ends, and that is rescued: nothing after it is saved by itself" do
+      inside = ->(levels, &work) { levels.zero? ? work.call : User.transaction(requires_new: true) { inside.(levels - 1, &work) } }
+      assert_raises(ActiveRecord::ActiveRecordError) do
+        inside.(depth) do
+          ann.update!(name: "Anna")
+          begin
+            User.transaction(requires_new: true) { hang_up if User.lock.find(@ben.id) }
+          rescue ActiveRecord::ConnectionFailed
+            nil
+          end
+          @ben.update!(name: "Benny")
+        end
+      end
+      assert_equal %w[Ann Ben], [ ann, ben ].map { _1.name.split.first }
+
+      User.transaction { @ben.reload.update!(name: "Benny") }
+      assert_equal "Benny", ben.name, "the next one has a connection again"
+    end
+  end
+
+  test "the connection is lost as the coach has been told that a class isn't paid: nothing of it is saved, and the next run saves it once" do
+    group_class = class_over
+    real, cut = Notify.method(:record), false
+    told = lambda do |**about|
+      real.call(**about).tap do
+        next if cut || about[:kind] != "lesson_not_paid_yet"
+
+        cut = true
+        hang_up
+      end
+    end
+    assert_error_reported(ActiveRecord::ActiveRecordError) { Notify.stub(:record, told) { ClassPaymentsJob.perform_now } }
+    assert cut
+    assert_equal [ 0, 0, nil ], [ UnpaidCharge.count, Notification.where(kind: %w[class_unpaid lesson_not_paid_yet]).count, group_class.reload.settled_at ]
+
+    2.times { ClassPaymentsJob.perform_now }
+    assert_equal [ 1, 1, 1 ], [ UnpaidCharge.count, *%w[class_unpaid lesson_not_paid_yet].map { |kind| Notification.where(kind: kind).count } ]
+    assert group_class.reload.settled_at
+  end
 end
