@@ -52,8 +52,9 @@
             <td><%= banner.starts_on.strftime("%a %-d %b %Y") %> to <%= banner.ends_on.strftime("%a %-d %b %Y") %></td>
             <td><%= banner.ends_on < @today ? "Ended" : shows(banner) %></td>
             <td class="admin-actions">
-              <%= button_to "Take down", admin_banner_path(banner), method: :delete, class: "admin-link-button admin-danger",
-                            form: { data: { ask: "Take this banner down and delete its image?" } } %>
+              <% past = banner.ends_on < @today %>
+              <%= button_to past ? "Delete" : "Take down", admin_banner_path(banner), method: :delete, class: "admin-link-button admin-danger",
+                            form: { data: { ask: past ? "Delete this past banner and its image?" : "Take this banner down and delete its image?" } } %>
             </td>
           </tr>
         <% end %>

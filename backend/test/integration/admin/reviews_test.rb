@@ -137,6 +137,29 @@ class AdminReviewsTest < ActionDispatch::IntegrationTest
     assert_equal "hidden", open.reload.outcome
   end
 
+  test "a review two people reported is one row and counts once, waiting and dealt with, and a later report is a row of its own" do
+    review = make_review(daniel, words: "Rude.")
+    report(review, reason: "Not true.", at: NOW - 2.hours)
+    lisas = ReviewReport.create!(review: review, reporter: users(:lisa), reason: "Bad words.", created_at: NOW - 1.hour)
+    both = lambda do |row|
+      assert_match(/8:00 am, by Daniel Reyes Not true\. .*9:00 am, by #{users(:lisa).name} Bad words\./, row.text.squish)
+    end
+
+    get "/admin/reviews"
+    both.call(rows.sole)
+    assert_select "nav.admin-nav a[href='/admin/reviews']", "Reviews (1)"
+    assert_select ".admin-tabs .admin-count", "1"
+
+    post "/admin/review_reports/#{lisas.id}/leave"
+    travel 1.hour
+    report(review, reason: "Still there.", at: NOW)
+    get "/admin/reviews"
+    assert_includes rows.sole.text, "Still there."
+    assert_not_includes rows.sole.text, "Bad words."
+    get "/admin/reviews", params: { view: "dealt_with" }
+    both.call(rows.sole)
+  end
+
   test "past the oldest 100 open reports, the list says so" do
     (Admin::ReviewsController::LIST_SIZE + 1).times { report(make_review(daniel)) }
     get "/admin/reviews"
