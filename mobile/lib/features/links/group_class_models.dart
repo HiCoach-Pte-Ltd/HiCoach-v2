@@ -113,6 +113,7 @@ class ClassStudent {
     this.learnerAge,
     this.paysMonthly = false,
     this.unpaidLine,
+    this.disputeLine,
     this.wayLine,
   });
 
@@ -132,6 +133,10 @@ class ClassStudent {
   /// else null.
   final String? unpaidLine;
 
+  /// What the bank did since the payment was disputed: "Lisa disputed this
+  /// payment and the bank took it back. ..."; else null.
+  final String? disputeLine;
+
   /// On the waiting list, what they picked: "Joins automatically" or "Asked to
   /// be told". Null for someone in the class.
   final String? wayLine;
@@ -146,6 +151,9 @@ class ClassStudent {
     paysMonthly: j.containsKey('pays_monthly') && jsonBool(j, 'pays_monthly'),
     unpaidLine: j.containsKey('unpaid_line')
         ? jsonOptString(j, 'unpaid_line')
+        : null,
+    disputeLine: j.containsKey('dispute_line')
+        ? jsonOptString(j, 'dispute_line')
         : null,
     wayLine: j.containsKey('way_line') ? jsonOptString(j, 'way_line') : null,
   );

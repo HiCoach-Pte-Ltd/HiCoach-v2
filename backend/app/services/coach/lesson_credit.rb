@@ -144,7 +144,19 @@ module Coach
     # What the lesson puts in the wallet when it ends: each "Paid per lesson" package's share for
     # the credit the lesson holds, worked out as Packages::Earn will (the cents the rounding leaves
     # go with the last of the credit).
-    def wallet_cents(lesson)
+    def wallet_cents(lesson) = package_uses(lesson).sum { hicoach_adds(lesson, _1) } + credit_cents(lesson)
+
+    # HiCoach's part for its own promo code, which made the money this credit was smaller (PromoCodes::HicoachPays.for_credit).
+    def hicoach_adds(lesson, use)
+      purchase = use.credit_batch.package_purchase
+      return 0 unless purchase.hicoach_adds_cents.positive? && purchase.card_payment.lesson_id != lesson.id
+
+      others = (rows[use.credit_batch_id] || []).reject { [ lesson.id, purchase.card_payment.lesson_id ].include?(_1.lesson_id) }
+      before = others.select { _1.status == "used" || before?(_1, lesson) }.sum(&:minutes)
+      ::PromoCodes::HicoachPays.credit_share(purchase, before + use.minutes) - ::PromoCodes::HicoachPays.credit_share(purchase, before)
+    end
+
+    def credit_cents(lesson)
       package_uses(lesson).sum do |use|
         purchase = use.credit_batch.package_purchase
         next 0 if purchase.upfront? || purchase.settled? || !purchase.paid?
