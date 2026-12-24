@@ -535,9 +535,16 @@ class RequestAnswer {
 
 /// One page of `GET /api/v1/coach/lessons`.
 class LessonPage {
-  const LessonPage({required this.lessons, required this.nextPage});
+  const LessonPage({
+    required this.lessons,
+    this.groupClasses = const [],
+    required this.nextPage,
+  });
 
   final List<LessonCard> lessons;
+
+  /// The page's group classes, to list among its lessons by start time.
+  final List<ClassCard> groupClasses;
 
   /// Null on the last page.
   final int? nextPage;
@@ -549,6 +556,7 @@ class LessonPage {
     }
     return LessonPage(
       lessons: _list(json, 'lessons', LessonCard.fromJson),
+      groupClasses: ClassCard.listFromJson(json, 'group_classes'),
       nextPage: next as int?,
     );
   }

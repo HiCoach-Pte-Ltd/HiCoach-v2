@@ -588,13 +588,38 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     @bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 8000)
     dispute = Payments::Chargeback.new("dst_1", now: Time.current).call
     assert_equal [ payment, 8000 ], [ dispute.card_payment, dispute.amount_cents ]
-    assert_equal "wait until the dispute is over, then settle it by hand. It was taken before the lesson: the lesson hasn't been charged yet, and the coach earns for it as usual. " \
-                 "Nothing is off the coach's wallet", Payments::Chargeback.note(dispute)
+    waits = "it was taken before the lesson, which hasn't been charged yet. Nothing is off the coach's wallet yet: " \
+            "once the lesson is charged it comes off by itself, so don't settle it by hand"
+    assert_equal waits, Payments::Chargeback.note(dispute)
     assert_empty earnings
     finish
     # Airwallex's next message about it finds the coach's pay, and takes the disputed amount as for any lesson.
     Payments::Chargeback.new("dst_1", now: Time.current).call
     assert_equal [ [ "chargeback", -8000 ], [ "lesson_charge", expected(8000) ] ], earnings.sort
+  end
+
+  test "her bank rules against HiCoach before the lesson: staff are told not to settle it, and the night after the lesson it comes off the coach once" do
+    payment = taken
+    @bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: "CHARGEBACK", status: "LOST", amount_cents: 8000)
+    dispute = Payments::Chargeback.new("dst_1", now: Time.current).call
+    assert_match(/once the lesson is charged it comes off by itself, so don't settle it by hand\z/, Payments::Chargeback.note(dispute))
+    finish
+    travel_to lesson.ends_at.tomorrow.change(hour: 4, min: 39)
+    2.times { DisputesJob.perform_now }
+    assert_equal [ [ "chargeback", -8000 ], [ "lesson_charge", expected(8000) ] ], earnings.sort
+    assert_equal "off the coach's wallet", Payments::Chargeback.note(dispute.reload)
+  end
+
+  test "her bank rules against HiCoach and the lesson is cancelled: she keeps the bank's money and not the credit, and the coach loses nothing" do
+    payment = taken
+    @bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: "CHARGEBACK", status: "LOST", amount_cents: 8000)
+    dispute = Payments::Chargeback.new("dst_1", now: Time.current).call
+    cancel
+    travel_to Time.current.tomorrow.change(hour: 4, min: 39)
+    DisputesJob.perform_now
+    assert_equal 0, CreditBatch.find_by!(payer: sarah, source: "taken_early").left_minutes
+    assert_match(/\A1 h of unused credit taken from the student/, Packages::Chargeback.note(CardDispute.find(dispute.id)))
+    assert_empty earnings
   end
 
   test "HiCoach deciding for her once it was taught gives the money back to the card, as for any charge" do
@@ -1483,8 +1508,6 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal [ 0, "needs_action" ], [ asked, place.card_payments.sole.status ]
   end
 
-  # The jobs were stopped from before the deadline until the class was over, with the bank's screen still open for the most
-  # the place could cost.
   # Sarah's place in a class of two that is over: S$80 was taken before it, S$50 is owed. Heard of only before it was owed.
   def owed_after_taken
     CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
@@ -1683,6 +1706,8 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     users(:lisa)
   end
 
+  # The jobs were stopped from before the deadline until the class was over, with the bank's screen still open for the most
+  # the place could cost.
   test "a class that ended for less than the bank's screen asked: what is owed is paid from it, and the rest is staff's to settle" do
     CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
     params = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang Tennis Centre", capacity: 2,

@@ -125,6 +125,6 @@
           <%= batch.source == "package" ? "from a package with no payment on record" : Admin::Students::ORIGINS.fetch(batch.source, batch.source).downcase_first %>.</li>
       <% end %>
     </ul>
-    <p class="admin-hint">This credit has no package payment behind it, so it has no price to send back. Settle it with the student yourself.</p>
+    <p class="admin-hint">This credit has no package payment behind it, so it has no price to send back. Ask Joshua before you promise the student anything.</p>
   <% end %>
 </section>

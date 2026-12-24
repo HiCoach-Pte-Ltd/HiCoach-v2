@@ -106,7 +106,7 @@ module Payments
         due = [ owed.amount_cents, intent.amount_cents ].min
         left = intent.amount_cents - due
         @payment.update!(status: "charged", charged_cents: intent.amount_cents, settled_at: @now)
-        # Heard of before it was owed, all of it was left over.
+        # Heard of before it was owed, or while it was disputed, all of it was left over.
         @payment.left_over_payment&.destroy!
         LeftOverPayment.record(@payment, left, subject.is_a?(GroupClassPlace) ? LeftOverPayment::CLASS_COST_LESS : LeftOverPayment::OWED_LESS)
         owed.update!(paid_at: @now)
