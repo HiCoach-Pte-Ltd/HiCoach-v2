@@ -55,9 +55,19 @@ module Payments
                                    card_payments: { group_class_place_id: places.map(&:id), payer_id: user.id })
                             .includes(:card_refund, card_payment: [ :card_disputes, { group_class_place: :group_class } ])
       left = left.reject { _1.card_payment.with_the_bank? || _1.card_refund&.settled_by_hand? || before_this?(_1) || pays_late?(_1.card_payment) }
-      cents = left.sum(&:amount_cents)
-      "The #{Copy.money(cents)} already taken from your card #{left.all? { _1.card_refund&.done? } ? 'went' : 'goes'} back to it." if cents.positive?
+      kept = kept_cents(places, user)
+      cents = left.sum(&:amount_cents) + kept
+      gone = kept.zero? && left.all? { _1.card_refund&.done? }
+      "The #{Copy.money(cents)} already taken from your card #{gone ? 'went' : 'goes'} back to it." if cents.positive?
     end
+
+    # What the place kept to be paid from (TakenEarly.keeps?), when it has nothing to pay any more and the job hasn't run since.
+    def self.kept_cents(places, user)
+      CardPayment.where(group_class_place_id: places.map(&:id), payer_id: user.id, status: "held").where.not(taken_early_at: nil)
+                 .includes(:card_disputes, group_class_place: :group_class)
+                 .select { _1.group_class_place.nothing_to_pay? && !_1.with_the_bank? }.sum(&:charged_cents)
+    end
+    private_class_method :kept_cents
 
     # Cancelled late: it pays for that at the end of the class.
     def self.pays_late?(payment) = payment.status != "released" && payment.group_class_place.to_pay?

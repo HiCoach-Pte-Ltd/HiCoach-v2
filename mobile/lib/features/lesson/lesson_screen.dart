@@ -208,7 +208,11 @@ class _Body extends ConsumerWidget {
           HcLessonAction(
             icon: disagreementIcon,
             label: form.label,
-            onTap: () => showDisagreeSheet(context, card.id, form),
+            onTap: () => showDisagreeSheet(
+              context,
+              DisagreedAbout.lesson(card.id),
+              form,
+            ),
           ),
         if (details.actions.contains(LessonAction.cancel))
           _action(context, LessonAction.cancel, student),
@@ -243,7 +247,7 @@ class _Body extends ConsumerWidget {
           StudentReportSection(lessonId: card.id, report: report),
         if (details.disagreement case final disagreement?)
           DisagreementSection(
-            lessonId: card.id,
+            about: DisagreedAbout.lesson(card.id),
             disagreement: disagreement,
             form: details.disagree,
           ),

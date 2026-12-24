@@ -55,6 +55,19 @@ class BooksJobTest < ActiveSupport::TestCase
     told
   end
 
+  # The night of the move (docs/deploy/cutover.md, "The first 24 hours"): HiCoach forgets its test payments, Airwallex doesn't.
+  test "once v2 was emptied on Tue 15 Dec, the first three mornings each name what moved that night and the two days before" do
+    JobRun.delete_all
+    CardPayment.delete_all
+    airwallex_has(*{ "int_11" => 11, "int_13" => 13, "int_14" => 14, "int_15" => 15 }.map { |id, day| line(id, at: t("2026-12-#{day} 01:30")) })
+    [ 15, 16, 17 ].zip(%w[int_13 int_14 int_15]).each do |morning, id|
+      on morning
+      assert_equal "Airwallex has a payment of S$80.00 that HiCoach doesn't have like that (#{id})", told
+    end
+    on 18
+    quiet
+  end
+
   test "one cent less is told, once" do
     airwallex_has line(cents: 7999)
     on 17

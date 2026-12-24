@@ -74,9 +74,11 @@ module Copy
     "cant_undo_no_show" => "This can't be undone any more: the 48 hours after the lesson are over.",
     # Disagreeing about a lesson, and answering the other side (Disagreements::Write)
     "cant_disagree" => "That can't be sent now: it was sent already, or the 48 hours after the lesson are over.",
+    "class_cant_disagree" => "That can't be sent now: it was sent already, or the 48 hours after the class are over.",
     "disagree_text" => "Say what happened, in up to 1,000 characters.",
     # The photos and PDFs added to it (Disagreements::Files)
     "cant_add_files" => "Files can't be added to this lesson now.",
+    "class_cant_add_files" => "Files can't be added to this class now.",
     "file_type" => "Pick a JPG or PNG photo, or a PDF.",
     "file_size" => "A file can be up to 10 MB.",
     "file_count" => "You can add up to 5 files.",

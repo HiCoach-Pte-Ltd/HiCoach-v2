@@ -2,7 +2,8 @@
 # class, the hold", Joshua, 11 Dec 2026). What CardChargesJob and CardHoldsJob do for lessons.
 #
 # - A class that has ended is charged for (GroupClasses::Settle), and so is one that the student who
-#   started it cancelled late, as soon as it is cancelled.
+#   started it cancelled late, as soon as it is cancelled. A place HiCoach decides is charged after all once the class
+#   is settled is charged by itself.
 # - A place still owed for whose late payment got as far as the hold has the money taken.
 # - A place in a class starting within 6 days, with no hold yet, gets its hold (Payments::ClassHold).
 #   A declined card, or no hold by the deadline, gives up the place (GroupClasses::PlaceLost); when
@@ -54,6 +55,9 @@ class ClassPaymentsJob < ApplicationJob
       trying("class #{group_class.id} not charged for yet") { GroupClasses::Settle.new(group_class, now: now).call }
     rescue StandardError => e
       Rails.error.report(e, handled: true, context: { class_not_charged: "GroupClass #{group_class.id}" })
+    end
+    GroupClassPlace.to_charge_after_all.find_each do |place|
+      trying("place #{place.id} not charged after all yet") { GroupClasses::Settle.new(place.group_class, now: now).finish(place) }
     end
   end
 
@@ -142,9 +146,11 @@ class ClassPaymentsJob < ApplicationJob
   # Also while staff have stopped the cards (PausesCards).
   def let_go(now)
     # Not money Airwallex has taken: it can't be let go, and staff have it on their list (LeftOverPayment).
+    # Money taken early for a place that is another payer's by now never pays for it, or that payer's own card isn't held.
     given_up = CardPayment.open.where.missing(:left_over_payment).joins(group_class_place: :group_class)
                           .where("(group_class_places.status = 'cancelled' AND group_class_places.late_charge_cents IS NULL) " \
-                                 "OR group_class_places.monthly OR (group_classes.status <> 'open' AND " \
+                                 "OR group_class_places.monthly OR (card_payments.taken_early_at IS NOT NULL AND card_payments.payer_id <> group_class_places.payer_id) " \
+                                 "OR (group_classes.status <> 'open' AND " \
                                  "(group_classes.cancelled_reason IS DISTINCT FROM 'starter' OR group_class_places.late_charge_cents IS NULL))")
     given_up.find_each do |payment|
       trying("hold #{payment.id} not released") { Payments::ReleaseHold.new(payment, now: now).call }

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/providers.dart';
 import '../../core/models/json_fields.dart';
 import '../home/home_controller.dart';
+import '../lesson/disagreement.dart' show DisagreedAbout;
 import '../schedule/schedule_controller.dart';
 import 'class_no_show.dart';
 import 'group_class_models.dart';
@@ -43,7 +44,7 @@ class GroupClassController extends AsyncNotifier<GroupClassDetails> {
           body: {'scope': scope, 'reason': ?reason, 'detail': ?detail},
         );
     final said = jsonString(json, 'said');
-    _show(json);
+    show(json);
     return said;
   }
 
@@ -56,7 +57,7 @@ class GroupClassController extends AsyncNotifier<GroupClassDetails> {
       placeId: placeId,
       counts: counts,
     );
-    _show(json);
+    show(json);
   }
 
   /// Agrees that the coach didn't show up for the student whose place it is,
@@ -70,7 +71,7 @@ class GroupClassController extends AsyncNotifier<GroupClassDetails> {
       placeId: report.id,
       agree: agree,
     );
-    _show(json);
+    show(json);
   }
 
   /// Lets anyone find the class, or only people with the link. For a weekly
@@ -79,7 +80,7 @@ class GroupClassController extends AsyncNotifier<GroupClassDetails> {
     final json = await ref
         .read(apiClientProvider)
         .patch('/api/v1/coach/group_classes/$id', body: {'listed': listed});
-    _show(json);
+    show(json);
   }
 
   /// Changes what the class is called and what it covers. [scope] is one of its
@@ -95,7 +96,7 @@ class GroupClassController extends AsyncNotifier<GroupClassDetails> {
           '/api/v1/coach/group_classes/$id/words',
           body: {'scope': scope, 'title': ?title, 'description': ?description},
         );
-    _show(json);
+    show(json);
   }
 
   /// Gives a weekly class another price or place ([terms], as the API takes
@@ -104,7 +105,7 @@ class GroupClassController extends AsyncNotifier<GroupClassDetails> {
     final json = await ref
         .read(apiClientProvider)
         .patch('/api/v1/coach/group_classes/$id/terms', body: terms);
-    _show(json);
+    show(json);
   }
 
   /// Hides the class from these students (learner ids) and nobody else. Only
@@ -119,7 +120,7 @@ class GroupClassController extends AsyncNotifier<GroupClassDetails> {
           '/api/v1/coach/group_classes/$id/hiding',
           body: {'learner_ids': learnerIds, 'changed': changed},
         );
-    _show(json);
+    show(json);
   }
 
   /// Weather stopped the class at [stoppedAt], one of the times its sheet
@@ -131,12 +132,13 @@ class GroupClassController extends AsyncNotifier<GroupClassDetails> {
           '/api/v1/coach/group_classes/$id/weather_report',
           body: {'stopped_at': stoppedAt},
         );
-    _show(json);
+    show(json);
   }
 
-  /// Shows the class as the API answered it. Schedule and Home are read
+  /// Shows the class as the API answered it, also what was written about a
+  /// student's place ([classDisagreedAbout]). Schedule and Home are read
   /// again: a cancelled class leaves them, and what it earns changes.
-  void _show(Map<String, dynamic> json) {
+  void show(Map<String, dynamic> json) {
     state = AsyncData(GroupClassDetails.fromJson(json));
     ref
       ..invalidate(scheduleProvider)
@@ -144,3 +146,13 @@ class GroupClassController extends AsyncNotifier<GroupClassDetails> {
       ..invalidate(homeControllerProvider);
   }
 }
+
+/// What the coach disagrees about when it is one student's place in class
+/// [classId]: its words and files go to the place's own address, and the class
+/// shows the answer.
+DisagreedAbout classDisagreedAbout(String classId, String placeId) =>
+    DisagreedAbout(
+      path: '/api/v1/coach/group_classes/$classId/disagreements/$placeId',
+      show: (container, answer) =>
+          container.read(groupClassProvider(classId).notifier).show(answer),
+    );

@@ -78,6 +78,8 @@ module GroupClasses
     # What one place costs: nothing once a student's report that the coach didn't show up is accepted (NoShows). A place cancelled late keeps the price it had then (LateCancel).
     def self.place_cents(place)
       return 0 if place.missed_by_coach?
+      # The money a paid month's place got back is what it costs, once HiCoach decided for the coach.
+      return place.disagreement.charge_cents if place.charged_after_all? && place.disagreement&.charge_cents
 
       place.late? ? due_cents(place.group_class, place.late_charge_cents) : final_cents(place.group_class)
     end

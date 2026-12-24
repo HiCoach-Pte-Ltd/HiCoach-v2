@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/layout/wide_layout.dart';
 import 'earnings_screen.dart';
 import 'figure_bar.dart';
 import 'stats_models.dart';
@@ -28,7 +29,7 @@ class _BusyHoursCardState extends State<BusyHoursCard> {
     final c = context.colors;
     final busy = widget.busy;
     final caption = HiCoachText.caption.copyWith(color: c.grey);
-    final labelWidth = MediaQuery.textScalerOf(context).scale(40);
+    final labelWidth = 40 * HcLayout.textSizeOf(context);
     final line = _picked?.line ?? busy.summary;
     return EarningsCard(
       title: 'Busy and empty hours',
@@ -39,7 +40,7 @@ class _BusyHoursCardState extends State<BusyHoursCard> {
         // Room for two lines, so the squares stay put under a finger.
         ConstrainedBox(
           constraints: BoxConstraints(
-            minHeight: MediaQuery.textScalerOf(context).scale(40),
+            minHeight: 40 * HcLayout.textSizeOf(context),
           ),
           child: Semantics(
             liveRegion: true,

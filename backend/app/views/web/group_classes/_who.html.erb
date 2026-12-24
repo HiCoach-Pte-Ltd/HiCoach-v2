@@ -60,4 +60,17 @@
       <% end %>
     </div>
   </details>
+  <%# Opening "Add a child" switches "Me" off until the person has set it, so that a parent there for a child
+      doesn't pay for a second place. On the press, not whenever it opens: what was typed can be put back. %>
+  <script>
+    (function () {
+      var who = document.currentScript.closest("fieldset"), me = who.querySelector("[name=myself]");
+      var children = who.querySelector("details"), chosen = false;
+      if (!me) return;
+      me.addEventListener("change", function () { chosen = true; });
+      children.querySelector("summary").addEventListener("click", function () {
+        if (!children.open && !chosen) me.checked = false;
+      });
+    })();
+  </script>
 </fieldset>

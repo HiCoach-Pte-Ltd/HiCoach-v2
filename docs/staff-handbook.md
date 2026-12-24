@@ -225,7 +225,7 @@ There is no single button for "refund this person". What works depends on when t
 | Later than 48 hours, and a card paid | An approver opens the lesson and uses "Give money back": pick how much, type why, press "Give it back". HiCoach pays it, the coach keeps the pay, and both sides read what was typed. It can be done once for a lesson. **Can't be undone.** |
 | Later than 2 weeks, and credit paid | Nothing in the panel does it. |
 | Unused hours of a package | Nothing in the panel does it for one student. "Extend" on their page gives them longer to use it. |
-| A place in a group class | Nothing in the panel does it by hand. |
+| A place in a group class | Only when they reported during the class that the coach didn't come. Up to 48 hours after the class they press "Report", and an approver can send that place's money back, or a part. See [the next section](#5-the-two-disagree-about-a-lesson). For anything else, nothing in the panel does it by hand. |
 
 **Don't promise money** for the last three. When HiCoach gives money back there **is Joshua's decision and not
 settled**. Write down who, which lesson or package, the amount and why, and ask him.
@@ -239,6 +239,9 @@ reason, is only Joshua's to give (Q57, answered 24 Dec 2026). The panel doesn't 
 class to cancel it for the weather, and the coach never answered. Nobody in the class is charged while it waits. Write to the coach
 and ask. Then an approver presses "It was played" (everybody pays the full price, and the coach is paid) or "The weather
 stopped it" (nobody pays). **Can't be undone.** If the coach answers in the app first, it leaves the list by itself.
+
+**A place in a group class** can be here too, after a report that the coach didn't come. What you decide moves the money of that one place, and
+nobody else in the class pays more or less.
 
 **How it starts.** Only the student or the coach can open one, with "Report" on the lesson, until 48 hours after it
 ends. You can't open one for them. If somebody writes to you on WhatsApp, tell them to do that today. While it is
@@ -362,11 +365,12 @@ nobody has earned it or got credit for it: the part that a lesson made shorter n
 took all that was held for it), what the two payments of a lesson made longer come to above its price, what was taken
 for a lesson or class above what was still owed for it, a place in a class that was only to be held, or a lesson
 HiCoach charged without hearing back from the bank, which was then cancelled because the coach didn't come. "Why" says
-which. Ask Joshua what to do with it (M141, or M240 for that lesson), settle it with the student, and only then press
+which. Ask Joshua what to do with it (M240 for that lesson), settle it with the student, and only then press
 "Settled". The button moves no money. A distance charge for a trip nobody made, or for a place that was changed since,
 goes back to the card by itself. It is on this list only when the student's bank was already asked about the payment.
-Money for a place in a class leaves the list by itself when the place or the class is cancelled: it goes back to the
-card. If the student's bank is dealing with that payment, or took it back, "Why" says so and what to do.
+Money taken early for a place in a class pays for the place. It is on this list only when the place or the class is
+cancelled, or costs nothing, and leaves it by itself: it goes back to the card. If the student's bank is dealing with
+that payment, or took it back, "Why" says so and what to do.
 
 ## 7. The bank took a payment back
 
