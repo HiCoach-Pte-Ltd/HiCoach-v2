@@ -25,6 +25,21 @@ class MeTest < ActionDispatch::IntegrationTest
     assert_equal "+6587654321", users(:daniel).reload.whatsapp_number
   end
 
+  # Spec, "WhatsApp numbers": told of a number in place of another, not of a first one or the same one saved again.
+  test "a changed number is told to its person once; a first one and the same one aren't" do
+    told = -> { Notification.where(user: users(:daniel), kind: "whatsapp_number_changed") }
+    headers = auth(:daniel)
+    save = ->(number) { patch "/api/v1/me", params: { whatsapp_number: number }, headers: headers, as: :json }
+    save.("9123 0001")
+    assert_empty told.call
+    2.times { save.("8765 4321") }
+    assert_equal({ "to_coach" => true }, told.call.sole.data)
+
+    users(:daniel).update!(whatsapp_number: nil)
+    save.("8765 4321")
+    assert_equal 1, told.call.count
+  end
+
   test "a number that doesn't look like one is refused, and the old one stays" do
     headers = auth(:daniel)
     [ "12345", "", nil, "not a number" ].each do |typed|

@@ -59,7 +59,7 @@
             <td><%= sg_time(group_class.created_at) %></td>
             <td><%= link_to "#{group_class.shown_title}, #{sg_time(group_class.starts_at)}", admin_group_class_path(group_class) %></td>
             <td><%= person_link group_class.coach_profile.user %></td>
-            <td><%= Admin::Reasons.state(group_class) %></td>
+            <td><%= Admin::Reasons.class_state(group_class, Time.current) %></td>
           </tr>
         <% end %>
       </tbody>

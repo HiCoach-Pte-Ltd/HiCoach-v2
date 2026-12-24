@@ -19,6 +19,7 @@ import '../../core/widgets/page_band.dart';
 import '../../core/widgets/price_advice.dart';
 import '../../core/widgets/radio_row.dart';
 import '../../core/widgets/refusal.dart';
+import '../../core/widgets/told.dart';
 import '../links/link_models.dart';
 import '../setup/setup_controller.dart';
 import '../setup/setup_models.dart';
@@ -192,11 +193,13 @@ class _PriceChangeScreenState extends ConsumerState<PriceChangeScreen> {
           if (sports.isLoading)
             Center(child: CircularProgressIndicator(color: c.emerald700))
           else ...[
-            Text(
-              sports.hasError
-                  ? "Couldn't load your sports."
-                  : "This sport isn't one you teach.",
-              style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+            HcTold(
+              child: Text(
+                sports.hasError
+                    ? "Couldn't load your sports."
+                    : "This sport isn't one you teach.",
+                style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+              ),
             ),
             if (sports.hasError) ...[
               const SizedBox(height: HiCoachShape.space8),
