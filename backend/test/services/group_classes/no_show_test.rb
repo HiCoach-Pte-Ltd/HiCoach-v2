@@ -307,12 +307,12 @@ class GroupClasses::NoShowTest < ActiveSupport::TestCase
       travel_to(at("07:00")) { GroupClasses::Leave.new(@class, users(:priya), learner_id: learners(:priya).id, scope: "this_class", now: at("07:00")).call }
       report
       answer(true)
-      said = -> { GroupClasses::Page.new(@class.reload, users(:priya), now: at("09:05")).late_lines }
+      said = -> { GroupClasses::Page.new(@class.reload, users(:priya), now: at("09:05")).then { [ *_1.late_lines, *_1.money_back_line ] } }
       assert_equal [ "Daniel didn't show up, so nothing is charged for your place." ], said.call
       payment = money_taken(fake, place(:priya))
       run_job(at("09:00"))
       travel_to(at("09:05")) do
-        assert_equal [ "Daniel didn't show up, so nothing is charged for your place. The S$#{payment.amount_cents / 100} already taken from your card goes back to it." ], said.call
+        assert_equal [ "Daniel didn't show up, so nothing is charged for your place.", "The S$#{payment.amount_cents / 100} already taken from your card goes back to it." ], said.call
         assert_goes_back(payment)
       end
     end
