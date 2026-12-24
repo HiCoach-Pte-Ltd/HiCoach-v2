@@ -34,6 +34,15 @@ module Coach
       assert_equal "Counted from 2 Dec 2026. Your own visits don't count.", page[:note]
     end
 
+    test "a time whose visits are deleted after 2 years says so" do
+      lesson("2024-10-10 17:00")
+      view("2024-12-20 10:00")
+      page = ->(period) { stats(period)[:booking_page] }
+      assert_equal [ "1", "Counted from 20 Dec 2024. Visits are kept for 2 years. Your own visits don't count." ], [ page["all"][:rows][0][:line], page["all"][:note] ]
+      assert_equal "Nothing to show. Visits are kept for 2 years.", page["2024-11"][:note]
+      assert_equal "No one opened it in January 2025.", page["2025-01"][:note]
+    end
+
     test "a weekly lesson asked for is one booking, and a lesson the coach made is none" do
       view("2026-12-02 10:00")
       series = RecurringSeries.create!(coach_profile: coach, sport: sports(:tennis), learner: learners(:marcus), payer: users(:marcus), weekday: 1,

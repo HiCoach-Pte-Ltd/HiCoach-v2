@@ -299,6 +299,9 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     names = row.map { _1["aria-label"] }
     assert_includes names, "Wed 23 Dec"
     assert_not_includes names, "Fri 25 Dec"
+    with_month = row.select { _1.at_css(".web-day-pick-number").text.include?(" ") }
+    assert_equal [ names.find { |name| name.end_with?("Jan") } ], with_month.map { _1["aria-label"] }, "only the first day of a new month says it"
+    assert_match(/\A\d Jan\z/, with_month.sole.at_css(".web-day-pick-number").text)
   end
 
   test "the part that stays on screen has the times picked, who they are for, the money line and the button" do
@@ -1007,12 +1010,12 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
         follow_redirect!
         assert_response :ok
         assert_includes response.body, "Approve your payment"
-        assert_includes response.body, "Your bank wants to approve this payment with you."
+        assert_includes response.body, "Your bank wants you to approve this payment."
         post "/account/pay/#{lesson.id}/setup", as: :json
 
         get "/home/lessons/#{lesson.id}"
         assert_select ".web-sent h2", "Booking sent"
-        assert_includes response.body, "Your bank wants to approve the payment for this lesson. Approve it now, so the lesson can go ahead when Daniel accepts."
+        assert_includes response.body, "Your bank wants you to approve the payment for this lesson. Approve it now, so the lesson can go ahead when Daniel accepts."
         assert_includes response.body, "Approve the payment"
 
         post "/account/pay/#{lesson.id}/setup", as: :json
