@@ -3484,6 +3484,7 @@ Details (Joshua agreed the drawings and these rules the same day: "Yes, looks go
 - Declining asks once, "Decline this lesson?", and can't be undone. The link closes, and the coach is told in the app. Nothing is charged and nobody gets a penalty point. No reason is asked for; "Message" is there for a student who would like another time. The coach can send a new lesson.
 - A weekly lesson is accepted or declined as a whole, not week by week.
 - A lesson nobody answers still closes at its end time, as now.
+- Someone signed in to an account the link isn't for reads neither whose lesson it is nor where (P30, waiting for Joshua): no child's name, no place, map or distance charge, and "Tennis lesson" in place of the coach's own title, which can hold the name. They still read the coach, the time, the length and the price, "This link is for another account" with "Sign out", and "Message Daniel". The child's other parent reads the name and the place, because they see all of the child's lessons. Signed out, the page shows it all, because the person it was sent to often opens it before signing in.
 - The server and hicoach.app's link page get Decline first, then the app (piece A7 of the plan). The website's button then says "Accept" too, so both use the same words.
 
 Built 12 Dec 2026 (the server and hicoach.app first, then the app's screen): Decline on the link page, its question, the declined page, telling the coach in the app, and the app's endpoints to read a lesson the coach sent and to decline it. The website's button says "Accept".
