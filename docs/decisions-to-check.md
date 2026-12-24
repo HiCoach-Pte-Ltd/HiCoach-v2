@@ -3573,7 +3573,7 @@ The next ones (S200 to S494) come from 23 and 24 Dec 2026, when many agents work
 - **S559. A day the student is away** (#1797). No times are suggested on it.
 - **S560. A holiday is taken away** (#1800). The weekly lesson comes back on the day and at the time it has now, not the one it had before.
 - **S561. Two holidays cover the same lesson** (#1829, not merged yet). It comes back when both are gone.
-- **S562. Credit for a lesson that was paid early** (#1792) reads "reserved" on the coach's page until the lesson is over.
+- **S562. Credit for a lesson that was paid early** (#1792) reads "reserved" on the coach's page until the lesson is over. Before the student accepts a link that the coach sent, it reads "once Sarah confirms".
 - **S563. When a child's birth year is deleted (P2)** (#1803). A parent whom staff only switched off still counts as a parent. For a child nobody is linked to, whoever else booked for them counts. A parent who was removed doesn't.
 - **S564. Reporting a class for 48 hours (M227)** (#1818). The button isn't there while another student's report, or a report of rain, waits for the coach, because nobody is charged until then. The coach can't open a report about a place nobody reported, he can only answer. On his page the part is headed "Reports".
 - **S565. A class that may have been too small to be held** (#1828). Staff say first whether it was held, and only then decide a report about it.
@@ -3585,6 +3585,10 @@ The next ones (S200 to S494) come from 23 and 24 Dec 2026, when many agents work
 - **S571. Statements of old-app earnings (Q14)** (#1817). The PDFs lie in a private folder that Google empties after 30 days, and each run clears the ones before.
 - **S572. A second tap of a double tap** (#1830, not merged yet) is ignored for 0.3 seconds when a sheet opens, so it can't answer a question nobody has read.
 - **S573. A coach books for a student who is away** (#1831) and reads only that it can't be booked as confirmed right now, not that the student is away.
+- **S574. A Wi-Fi that wants a sign-in first, in the apps** (#1836). It counts as no connection, so the lessons kept on the phone still show, and the app says "The Wi-Fi may need you to sign in first."
+- **S575. A phone whose clock is wrong** (#1836). From 5 minutes out, the app goes by HiCoach's time, so "Today" is today.
+- **S576. No answer in time, in a browser** (#1836). The app says that the change may have gone through and to check first. It said that HiCoach couldn't be reached, and a second press could have sent it twice.
+- **S577. Signing out on an iPhone** (#1836) also signs hicoach.app's pages inside the app out, from iOS 16. On iOS 15 Apple has no way to do that, and they stay signed in.
 
 ## Design findings
 
