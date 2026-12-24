@@ -67,7 +67,7 @@ class LessonFromTheChatStoryTest < ActionDispatch::IntegrationTest
                headers: auth(:daniel), as: :json
           assert_response :created
           card = response.parsed_body.dig("message", "card")
-          assert_equal [ "Chloe's serve", [ "Wed 16 Dec, 8:00 am", "Condo court, East Coast", "S$80" ], "Waiting for Lisa to confirm" ],
+          assert_equal [ "Chloe's serve", [ "Wed 16 Dec, 8:00 am", "Condo court, East Coast", "S$80" ], "Waiting for Lisa to accept" ],
                        card.values_at("title", "lines", "status_line")
           lesson_id = card["lesson_id"]
 
@@ -76,25 +76,25 @@ class LessonFromTheChatStoryTest < ActionDispatch::IntegrationTest
           assert_equal [ "Daniel Reyes", "Daniel Reyes" ], pushed_to(:lisa, phones)
           travel 10.minutes
           get CHAT
-          sees "Daniel: Yes, 8 am works. I'll send it now. 8:52 am Daniel: Chloe's serve Wed 16 Dec, 8:00 am Condo court, East Coast S$80 Confirm 8:53 am"
-          confirm = css_select(".web-msg-card a.web-button").find { _1.text == "Confirm" }
-          assert confirm, "The lesson card has no Confirm button"
+          sees "Daniel: Yes, 8 am works. I'll send it now. 8:52 am Daniel: Chloe's serve Wed 16 Dec, 8:00 am Condo court, East Coast S$80 Accept 8:53 am"
+          accept = css_select(".web-msg-card a.web-button").find { _1.text == "Accept" }
+          assert accept, "The lesson card has no Accept button"
 
-          # -- She opens the card's page and confirms; the price is held on her card --
-          get URI(confirm["href"]).path
+          # -- She opens the card's page and accepts; the price is held on her card --
+          get URI(accept["href"]).path
           assert_response :ok
           sees "Chloe's serve", "When Wed 16 Dec, 8:00 am", "For Chloe", "Price S$80", "Accept this lesson?",
                "S$80 is held on your card when you accept.", "Paying with Visa ending 4242"
-          post "#{URI(confirm['href']).path}/confirm"
+          post "#{URI(accept['href']).path}/confirm"
           follow_redirect!
           sees "Your lesson is booked"
           assert_equal [ 8000 ], airwallex.held.map(&:last)
 
-          # -- The card in the chat now says it is confirmed, on both sides --
+          # -- The card in the chat now says it is accepted, on both sides --
           get CHAT
-          sees "Chloe's serve Wed 16 Dec, 8:00 am Condo court, East Coast S$80 Confirmed See the lesson"
+          sees "Chloe's serve Wed 16 Dec, 8:00 am Condo court, East Coast S$80 Accepted See the lesson"
           get "/api/v1/coach/conversations/#{chat['id']}", headers: auth(:daniel)
-          assert_equal "Confirmed", response.parsed_body["messages"].last.dig("card", "status_line")
+          assert_equal "Accepted", response.parsed_body["messages"].last.dig("card", "status_line")
 
           # -- Daniel is told Lisa accepted --
           assert_includes notices_of(:daniel), { "title" => "Lesson link accepted", "body" => "Lisa accepted Chloe's lesson on Wed 16 Dec, 8:00 am.",
