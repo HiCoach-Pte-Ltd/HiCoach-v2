@@ -143,8 +143,9 @@ class _AddSportState extends ConsumerState<AddSport> {
         ],
         Text(
           choices.isEmpty
-              ? "Type it and it's added for everyone."
-              : "Not on the list? Type it and it's added for everyone.",
+              ? 'Type your sport. Every coach can pick it after that.'
+              : 'Not on the list? Type your sport. Every coach can pick it '
+                    'after that.',
           style: HiCoachText.label.copyWith(color: c.grey),
         ),
         const SizedBox(height: HiCoachShape.space8),

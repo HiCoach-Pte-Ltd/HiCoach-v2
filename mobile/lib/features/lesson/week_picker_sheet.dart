@@ -125,7 +125,9 @@ class _Failed extends StatelessWidget {
             style: HiCoachText.bodyStrong.copyWith(color: context.colors.ink),
           ),
         ),
-        OutlinedButton(onPressed: onRetry, child: const Text('Try again')),
+        // "Go back" is under it.
+        if (!refused(error))
+          OutlinedButton(onPressed: onRetry, child: const Text('Try again')),
       ],
     );
   }
@@ -214,6 +216,7 @@ class _Body extends StatelessWidget {
                         label: SgFormat.day(d.date),
                         off: d.offWord != null,
                         offWord: d.offWord ?? '',
+                        newMonth: d.date.day == 1,
                       ),
                   ],
                   selectedIndex: days.indexWhere((d) => d.date == shown.date),

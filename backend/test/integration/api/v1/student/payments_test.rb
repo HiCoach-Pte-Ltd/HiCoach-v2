@@ -84,7 +84,7 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
 
       waiting = home.call(auth(:lisa))
       assert_equal "2 payments to approve", waiting["title"]
-      assert_equal "Your bank wants to approve the payment for Chloe's lesson on Tue 15 Dec, 10:00 am. " \
+      assert_equal "Your bank wants you to approve the payment for Chloe's lesson on Tue 15 Dec, 10:00 am. " \
                    "Approve it by Mon 14 Dec, 10:00 am, or the lesson is cancelled.", waiting["payments"].first["line"]
       assert_match(/payment for Chloe's class on Wed 16 Dec, 8:00 am\. Approve it by .*, or the place is given up\./, waiting["payments"].last["line"])
       assert_equal [ path(lesson), place_path(place) ], waiting["payments"].map { _1["approve"]["api_path"] }
@@ -187,7 +187,7 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
                      "rows" => [ { "label" => "When", "value" => "Tue 15 Dec, 10:00 am" }, { "label" => "For", "value" => "Chloe" },
                                  { "label" => "Amount", "value" => "S$80" } ],
                      "nothing_line" => nil,
-                     "money_line" => "Your bank wants to approve this payment with you. Once it has, S$80 is held on your card, not taken. " \
+                     "money_line" => "Your bank wants you to approve this payment. Once you have, S$80 is held on your card, not taken. " \
                                      "It is charged when the lesson ends.",
                      "button" => "Approve with your bank", "shown_cents" => 8000, "opening_label" => "Opening the payment form",
                      "failed_line" => "The payment wasn't approved. Try again, or use a different card.",
@@ -237,7 +237,7 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
 
     get "/api/v1/student/lessons/#{lesson.id}", headers: auth(:lisa)
     assert_response :ok
-    assert_equal [ "Your bank wants to approve the payment for this lesson. Approve it now, so the lesson can go ahead " \
+    assert_equal [ "Your bank wants you to approve the payment for this lesson. Approve it now, so the lesson can go ahead " \
                    "when Daniel accepts." ], body["alerts"]
     assert_equal({ "label" => "Approve the payment", "api_path" => path(lesson) }, body["approve"])
 
@@ -256,7 +256,7 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
       waiting = CardPayment.create!(lesson: lesson, payer: lisa, payment_card: card, amount_cents: 8000, status: "needs_action",
                                     intent_id: "int_waiting")
       get "/api/v1/student/lessons/#{lesson.id}", headers: auth(:lisa)
-      assert_equal [ [ "Your bank wants to approve the payment for this lesson. Approve it by Mon 14 Dec, 10:00 am, or the lesson " \
+      assert_equal [ [ "Your bank wants you to approve the payment for this lesson. Approve it by Mon 14 Dec, 10:00 am, or the lesson " \
                        "is cancelled." ], { "label" => "Approve the payment", "api_path" => path(lesson) } ], body.values_at("alerts", "approve")
       get "/api/v1/student/lessons/#{lesson.id}", headers: tom
       assert_response :ok
@@ -533,6 +533,104 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
       assert_response :ok
       assert owed.reload.paid?
       assert_equal [ 6000 ], fake.captured.map(&:last)
+    end
+  end
+
+  test "a lesson paid another way while the bank's screen was open, then taken again: it says so, not that it wasn't approved" do
+    give_card(lisa)
+    lesson = chloes_lesson(status: "completed", starts_at: t("2026-12-10 10:00"), ends_at: t("2026-12-10 11:00"))
+    owed = UnpaidCharge.create!(lesson: lesson, payer: lisa, amount_cents: 8000, reason: "needs_approval")
+    with_payments do |fake|
+      headers = auth(:lisa)
+      intent = start(path(lesson), headers)["intent_id"]
+      owed.update!(paid_at: Time.current)
+      fake.intent_becomes(intent, "SUCCEEDED")
+
+      finish(path(lesson), headers, intent)
+      taken = "S$80 was taken from your card for this lesson. HiCoach is sorting it out, so there is nothing to approve here."
+      assert_equal [ "money_taken", taken ], error
+      get path(lesson), headers: headers
+      assert_equal taken, body["nothing_line"]
+    end
+  end
+
+  test "a class paid another way while the bank's screen was open, then taken again: the page doesn't say it was only to be held" do
+    give_card(lisa)
+    CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
+    params = { starts_at: "2026-12-10T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang Tennis Centre", capacity: 2,
+               min_students: 2, title: "Beginners' clinic", rates: [ { students: 2, hourly_rate_cents: 6000 } ] }
+    group_class = GroupClasses::Create.new(daniel, ActionController::Parameters.new(params), now: t("2026-12-08 08:45")).call
+    place = group_class.places.create!(learner: learners(:chloe), payer: lisa, status: "confirmed")
+    owed = UnpaidCharge.create!(group_class_place: place, payer: lisa, amount_cents: 6000, reason: "needs_approval")
+    with_payments do |fake|
+      headers = auth(:lisa)
+      intent = start(place_path(place), headers)["intent_id"]
+      owed.update!(paid_at: Time.current)
+      fake.intent_becomes(intent, "SUCCEEDED")
+
+      finish(place_path(place), headers, intent)
+      assert_equal [ "money_taken", "S$60 was taken from your card for this class. HiCoach is sorting it out, so there is nothing to approve here." ], error
+
+      # Still owed: asked for once staff have settled the money taken, not before.
+      owed.update!(paid_at: nil)
+      get place_path(place), headers: headers
+      assert_nil body["money_line"]
+      LeftOverPayment.sole.update!(settled_at: Time.current)
+      get place_path(place), headers: headers
+      assert_equal [ nil, "S$60 is taken from your card." ], [ body["nothing_line"], body["money_line"].to_s[/S\$60 is taken.*/] ]
+    end
+  end
+
+  # The money can't count as the place's payment yet (spec, "Money taken early", M127). Until staff have settled it, whoever
+  # paid is told so, and isn't asked again for a payment that can't be started.
+  test "a place in a class whose money was taken at the approval: every page says so, and none asks to approve again" do
+    travel_to t("2026-12-08 08:45")
+    give_card(lisa)
+    CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
+    params = { starts_at: "2026-12-12T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang Tennis Centre", capacity: 2,
+               min_students: 1, title: "Beginners' clinic", rates: [ { students: 1, hourly_rate_cents: 7000 }, { students: 2, hourly_rate_cents: 6000 } ] }
+    group_class = GroupClasses::Create.new(daniel, ActionController::Parameters.new(params), now: Time.current).call
+    place = group_class.places.create!(learner: learners(:chloe), payer: lisa, status: "confirmed")
+    taken = "S$70 was taken from your card for this class. It was only meant to be held. HiCoach is sorting it out, so there is nothing to approve here."
+    with_payments do |fake|
+      headers = auth(:lisa)
+      session = start(place_path(place), headers)
+      get "/api/v1/student/home", headers: headers
+      assert_includes response.body, place_path(place)
+      fake.intent_becomes(session["intent_id"], "SUCCEEDED")
+
+      finish(place_path(place), headers, session["intent_id"])
+      assert_equal [ 409, [ "money_taken", taken ] ], [ response.status, error ]
+      get place_path(place), headers: headers
+      assert_equal [ taken, nil, nil, nil ], body.values_at("nothing_line", "money_line", "button", "deadline_line")
+      post "#{place_path(place)}/setup", headers: headers
+      assert_equal [ 409, [ "money_taken", taken ] ], [ response.status, error ]
+      get "/api/v1/student/home", headers: headers
+      assert_not_includes response.body, place_path(place)
+
+      ClassPaymentsJob.perform_now
+      assert_empty Notification.where(user: lisa, kind: "class_needs_approval")
+      travel_to Payments::ClassHold.deadline(group_class) + 1.minute
+      ClassPaymentsJob.perform_now
+      assert_equal "cancelled", place.reload.status
+      get place_path(place), headers: headers
+      assert_equal taken, body["nothing_line"]
+      lost = Notification.where(kind: "class_place_lost")
+      assert_equal 7000, lost.find_by!(user: lisa).data["taken_cents"]
+      assert_nil lost.find_by!(user: daniel.user).data["taken_cents"]
+      # The payment still waits for the bank as HiCoach has it, but they did approve it: neither reads that they didn't.
+      assert_equal [ "card", [ false, false ] ], [ place.cancelled_reason, lost.map { _1.data["not_approved"] } ]
+      assert_empty fake.captured
+
+      LeftOverPayment.sole.update!(settled_at: Time.current)
+      get place_path(place), headers: headers
+      assert_equal "Chloe has no place in this class any more. There is nothing to approve for this class.", body["nothing_line"]
+
+      # Settled before the place is given up: the email still can't say that nothing was charged.
+      Notification.where(kind: "class_place_lost").delete_all
+      place.update_columns(status: "confirmed", cancelled_reason: nil, cancelled_at: nil)
+      ClassPaymentsJob.perform_now
+      assert_equal [ true, nil ], lost.find_by!(user: lisa).data.values_at("taken_settled", "taken_cents")
     end
   end
 

@@ -662,7 +662,7 @@ class _LessonRow extends StatelessWidget {
         ? _weekdayAndDate(day)
         : SgFormat.day(day);
     final kind = StatusChipKind.forLesson(lesson);
-    final place = lesson.placeLine;
+    final place = lesson.placeOrMissing;
     final large = HcLayout.largeTextOf(context);
     final weight = _weight(kind, day);
     final over = weight == _RowWeight.over;

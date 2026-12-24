@@ -8,7 +8,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
-import '../../core/models/short_name.dart';
+import '../../core/models/line_names.dart';
 import '../../core/widgets/radio_row.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/whole_text.dart';
@@ -78,7 +78,7 @@ class _WeatherSheetState extends ConsumerState<_WeatherSheet> {
     final container = ProviderScope.containerOf(context);
     // The person told is the payer: for a child's lesson, the parent.
     final card = widget.details.card;
-    final told = shortName(card.payerName ?? card.learnerName);
+    final told = sentenceCase(firstNameOf(card.payerName ?? card.learnerName));
     try {
       final json = await container
           .read(apiClientProvider)
@@ -126,6 +126,10 @@ class _WeatherSheetState extends ConsumerState<_WeatherSheet> {
     final c = context.colors;
     final card = widget.details.card;
     final start = SgFormat.toSingapore(card.startsAt);
+    // Cancelled or reported since: the lesson's page is as old.
+    ref.listen(weatherOptionsProvider(_id), (_, next) {
+      if (refused(next.error)) ref.invalidate(lessonDetailsProvider(_id));
+    });
     final options = ref.watch(weatherOptionsProvider(_id));
     final data = options.value;
     StopTime? chosen;
@@ -232,7 +236,7 @@ class _WeatherSheetState extends ConsumerState<_WeatherSheet> {
   }
 }
 
-/// The times didn't load: why, and "Try again".
+/// The times didn't load: why, and "Try again" when that can help.
 class WeatherTimesFailed extends StatelessWidget {
   const WeatherTimesFailed({
     super.key,
@@ -255,7 +259,8 @@ class WeatherTimesFailed extends StatelessWidget {
               : "Couldn't load the times.",
           style: HiCoachText.label.copyWith(color: c.ink),
         ),
-        TextButton(onPressed: onRetry, child: const Text('Try again')),
+        if (!refused(error))
+          TextButton(onPressed: onRetry, child: const Text('Try again')),
       ],
     );
   }

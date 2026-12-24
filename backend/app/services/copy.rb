@@ -233,7 +233,7 @@ module Copy
     "cards_off" => "Cards can't be added here yet.",
     "card_hold_unavailable" => "Your card couldn't be checked right now. Try again in a minute.",
     "card_declined" => "Your card was declined, so the lesson isn't booked. Change your card and confirm again.",
-    "card_needs_approval" => "Your bank wants to approve this payment with you. Approve it, then confirm again.",
+    "card_needs_approval" => "Your bank wants you to approve this payment. Approve it, then confirm again.",
     "nothing_to_approve" => "There is nothing to approve for this lesson.",
     "payment_not_approved" => "The payment wasn't approved. Try again, or use a different card.",
     # Coach set-up (slice 6)
@@ -298,7 +298,7 @@ module Copy
     "renew_card_needed" => "Add a card to turn it on.",
     "package_renew_closed" => "This package can't renew automatically any more.",
     "package_card_declined" => "Your card was declined, so nothing was bought. Change your card and try again.",
-    "package_needs_approval" => "Your bank wants to approve this payment with you.",
+    "package_needs_approval" => "Your bank wants you to approve this payment.",
     "link_price_changed" => "What your card pays for this lesson changed. Check it and try again.",
     "package_price_changed" => "The price changed. Check the new price and try again.",
     "book_price_changed" => "The price changed. Check the new price and try again.",
@@ -762,6 +762,9 @@ module Copy
 
   TITLE = /\A(mr|mrs|ms|miss|mdm|madam|dr|prof|coach|uncle|auntie|aunty)\.?\z/i
 
+  # How a message or an email opens: "Hi Lisa", or "Hi" for someone who has given no name yet.
+  def self.hi(name) = name == LessonLinks::Create::NEW_STUDENT ? "Hi" : "Hi #{first_name(name)}"
+
   # Starts each sentence with a capital: "the student isn't charged. the hold…" reads
   # "The student isn't charged. The hold…". A name that opens a sentence is already capitalised.
   def self.sentences(text)
@@ -817,8 +820,8 @@ module Copy
   end
 
   # The message the coach can send; they see it first and can change it.
-  def self.rain_ask_message(first_name, place, starts_at)
-    "Hi #{first_name}, it has rained near #{place} in the last hour. How does the court look? "       "Is our #{time(starts_at)} lesson still on?"
+  def self.rain_ask_message(name, place, starts_at)
+    "#{hi(name)}, it has rained near #{place} in the last hour. How does the court look? "       "Is our #{time(starts_at)} lesson still on?"
   end
 
   # What a line calls a person's calendar (spec, slice 9's choice 12): "Google Calendar" when every

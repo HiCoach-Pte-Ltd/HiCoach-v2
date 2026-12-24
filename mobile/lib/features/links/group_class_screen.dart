@@ -380,7 +380,8 @@ class _Body extends StatelessWidget {
             ],
           ),
         // Until it starts: then the lines at the top say the one price it came to.
-        if (details.rates.isNotEmpty)
+        // A cancelled class has no price to show.
+        if (details.rates.isNotEmpty && details.status != 'cancelled')
           LinkSection(
             title: 'What each student pays',
             children: [

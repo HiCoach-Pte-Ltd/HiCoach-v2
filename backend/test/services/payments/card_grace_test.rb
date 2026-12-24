@@ -47,6 +47,42 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
     end
   end
 
+  test "at night it waits until 8 am, unless the lesson is lost by then" do
+    moved(at: t("2026-12-12 05:00"))
+    booked
+    with_payments do
+      run_at(t("2026-12-12 05:10"))
+      run_at(t("2026-12-12 07:59"))
+      assert_empty reminders
+      run_at(t("2026-12-12 08:00"))
+      assert_equal [ t("2026-12-12 08:00") ], reminders.pluck(:created_at)
+
+      Notification.delete_all
+      booked.update!(starts_at: t("2026-12-14 08:00"), ends_at: t("2026-12-14 09:00"))
+      run_at(t("2026-12-12 22:00"))
+      assert_equal t("2026-12-12 22:00"), reminders.sole.created_at
+    end
+  end
+
+  test "at night a lesson of the first day is asked to be paid for at once only when it starts by 8 am" do
+    moved(at: t("2026-12-12 05:00"))
+    early, later = [ "08:00", "09:00" ].map { create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-12 #{_1}"), ends_at: t("2026-12-12 #{_1}") + 30.minutes) }
+    [ early, later ].each { V1Import.create!(v1_table: "lessons", v1_id: SecureRandom.uuid, v2_table: "lessons", v2_id: _1.id, created_at: t("2026-12-12 05:00"), booked_for: _1.starts_at) }
+    told = -> { Notification.where(user: sarah, kind: "lesson_card_missing").count }
+    with_payments do
+      later.update!(status: "cancelled")
+      run_at(t("2026-12-12 05:10"))
+      assert_equal 1, told.call
+      Notification.delete_all
+      later.update!(status: "confirmed")
+      early.update!(status: "cancelled")
+      run_at(t("2026-12-12 05:15"))
+      assert_equal 0, told.call
+      run_at(t("2026-12-12 08:00"))
+      assert_equal 1, told.call
+    end
+  end
+
   test "the coach reads by when the card is needed, not that HiCoach won't take the payment" do
     note = ->(at) { Coach::LessonDetails.new(booked.coach_profile, booked.reload, now: at).call.dig(:payment, :note) }
     moved
@@ -194,6 +230,29 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
     end
   end
 
+  test "a moved card is declined: their own Home and lesson page say so, and by when, until another card is there" do
+    moved_card
+    booked
+    page = -> { Student::LessonPage.new(booked.reload, sarah, now: now).add_card_line }
+    home = -> { Student::Home.new(sarah.reload, now: now).expired_card }
+    with_payments do |fake|
+      assert_nil page.call
+      assert_nil home.call
+
+      fake.decline_with = "insufficient_funds"
+      run_at(now)
+      assert_equal "Your card was declined. This lesson is cancelled if there is no working card by Mon 14 Dec, 10:00 am. " \
+                   "Add another card in Account, Your card.", page.call
+      assert_equal({ title: "Your card was declined", button: "Change your card",
+                     line: "Your lesson with Daniel on Tue 15 Dec, 10:00 am is cancelled if there is no working card by Mon 14 Dec, 10:00 am." }, home.call)
+
+      PaymentCard.where(user: sarah).update_all(status: "replaced")
+      give_card(sarah)
+      assert_nil page.call
+      assert_nil home.call
+    end
+  end
+
   test "after a day on which nothing ran, the next reminder still waits for 10 am" do
     moved
     lesson_on(17)
@@ -263,6 +322,149 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
     Notification.create!(user: sarah, lesson: booked, kind: "lesson_card_missing", channel: "in_app", created_at: now - 1.day)
     with_payments { run_at(t("2026-12-12 10:00")) }
     assert_equal 2, reminders.count
+  end
+
+  # A card that came over from the old app and is declined in the 2 weeks (Joshua, M122).
+  def moved_card(at: now)
+    moved(at: at)
+    give_card(sarah).tap { V1Import.create!(v1_table: "payment_methods", v1_id: SecureRandom.uuid, v2_table: "payment_cards", v2_id: _1.id, created_at: at) }
+  end
+
+  test "a moved card that is declined keeps the lesson until its deadline: another is asked for each day, and it is tried once a day" do
+    moved_card
+    booked
+    with_payments do |fake|
+      fake.decline_with = "insufficient_funds"
+      2.times { |i| run_at(now + (i * 5).minutes) }
+      assert_equal [ "confirmed", 1, 1 ], [ booked.reload.status, booked.card_payments.count, reminders.count ]
+      assert_equal "Add another card to keep your lesson on Tue 15 Dec", reminders.sole.title
+      assert_equal "Your card was declined, so the payment for your lesson with Daniel on Tue 15 Dec, 10:00 am can't be held yet. " \
+                   "Add another card by Mon 14 Dec, 10:00 am, or the lesson is cancelled.", reminders.sole.body
+      assert_equal "Sarah's card was declined. HiCoach asks Sarah for another every day. If there is no working card by Mon 14 Dec, 10:00 am, " \
+                   "the lesson is cancelled.", Coach::LessonDetails.new(booked.coach_profile, Lesson.find(booked.id), now: now).call.dig(:payment, :note)
+
+      # Tried again a day later, which doesn't make it a second notice that day.
+      [ "2026-12-13 08:45", "2026-12-13 08:50", "2026-12-13 09:55", "2026-12-13 10:00", "2026-12-13 10:05" ].each { run_at(t(_1)) }
+      assert_equal [ 2, 2 ], [ booked.card_payments.count, reminders.count ]
+
+      run_at(t("2026-12-14 10:00"))
+      assert_equal [ "cancelled", "failed_hold" ], [ booked.reload.status, booked.cancellation.reason ]
+      assert_empty CoachEarning.where(lesson: booked)
+    end
+  end
+
+  test "Airwallex can't be reached at the deadline: who had a card declined is told to check it, who added a new one isn't" do
+    moved_card
+    booked
+    other = lesson_on(16)
+    failed = ->(lesson) { Notification.find_by!(user: sarah, lesson: lesson, kind: "lesson_hold_failed").body }
+    with_payments do |fake|
+      fake.decline_with = "insufficient_funds"
+      run_at(now)
+      fake.down = true
+      run_at(t("2026-12-14 10:00"))
+      assert_equal "We couldn't hold the payment, so your lesson with Daniel on Tue 15 Dec, 10:00 am is cancelled. Nothing was charged. " \
+                   "Check your card, then book again.", failed.(booked)
+
+      PaymentCard.where(user: sarah).update_all(status: "replaced")
+      give_card(sarah)
+      run_at(other.starts_at - 1.day)
+      assert_match(/couldn't reach the bank .* nothing is wrong with your card/, failed.(other))
+    end
+  end
+
+  test "the moved card works the next day, or another is added: the lesson is held once" do
+    moved_card
+    other = lesson_on(16)
+    with_payments do |fake|
+      fake.decline_with = "insufficient_funds"
+      run_at(now)
+      fake.decline_with = nil
+      run_at(now + 5.minutes)
+      assert_equal %w[failed], other.card_payments.pluck(:status)
+      run_at(now + 1.day + 5.minutes)
+      run_at(now + 1.day + 10.minutes)
+      assert_equal %w[failed held], other.card_payments.order(:created_at).pluck(:status)
+
+      fake.decline_with = "insufficient_funds"
+      travel_to(t("2026-12-13 09:00"))
+      third = lesson_on(17)
+      run_at(t("2026-12-13 09:00"))
+      fake.decline_with = nil
+      PaymentCard.where(user: sarah).update_all(status: "replaced")
+      give_card(sarah)
+      run_at(t("2026-12-13 09:05"))
+      assert_equal %w[failed held], third.card_payments.order(:created_at).pluck(:status)
+    end
+  end
+
+  test "a moved card declined for every lesson at once loses none of them" do
+    moved_card
+    lessons = [ 15, 16, 17 ].map { lesson_on(_1) }
+    with_payments do |fake|
+      fake.decline_with = "do_not_honor"
+      run_at(now)
+    end
+    assert_equal %w[confirmed], lessons.map { _1.reload.status }.uniq
+    assert_equal "Add another card for 3 lessons", told.sole.title
+  end
+
+  # Airwallex answers with an error in place of the bank's no: the card's number came over wrong, say.
+  def refusing(fake, status: 404, &run)
+    fake.stub(:confirm_hold, ->(*, **) { raise Payments::Unavailable.new("refused", status: status, code: "resource_not_found") }, &run)
+  end
+
+  test "a moved card that Airwallex itself won't take: another is asked for at once, staff hear of it once, and a new card holds the lesson" do
+    moved_card
+    booked
+    with_payments do |fake|
+      told_staff = capture_error_reports(Payments::Unavailable) do
+        refusing(fake) { [ now, now + 5.minutes, now + 1.day + 5.minutes ].each { |at| run_at(at) } }
+      end
+      assert_equal [ "confirmed", %w[failed failed] ], [ booked.reload.status, booked.card_payments.pluck(:status) ]
+      assert_equal "Add another card to keep your lesson on Tue 15 Dec", reminders.first.title
+      assert_equal now, reminders.first.created_at
+      assert_equal 1, told_staff.size
+
+      PaymentCard.where(user: sarah).update_all(status: "replaced")
+      give_card(sarah)
+      run_at(now + 1.day + 10.minutes)
+      assert booked.card_payments.order(:created_at).last.held?
+    end
+  end
+
+  test "it isn't the card, or the money may be held all the same: nobody is asked for another, and nothing is held twice" do
+    moved_card
+    booked
+    with_payments do |fake|
+      refusing(fake, status: 403) { run_at(now) }
+      assert_equal [ "starting" ], booked.card_payments.pluck(:status)
+
+      # Airwallex held it, and answered with an error.
+      held = ->(id, **) { fake.approve(id) && raise(Payments::Unavailable.new("refused", status: 400, code: "invalid_status_for_operation")) }
+      fake.stub(:confirm_hold, held) { run_at(now + 5.minutes) }
+      run_at(now + 10.minutes)
+      assert_equal [ [ "held" ], 1 ], [ booked.card_payments.pluck(:status), fake.held.size ]
+      assert_empty reminders
+    end
+  end
+
+  test "the usual rule cancels at once: a card added in v2, and a moved one declined after the 2 weeks" do
+    moved
+    give_card(sarah)
+    booked
+    with_payments do |fake|
+      fake.decline_with = "insufficient_funds"
+      run_at(now)
+      assert_equal "cancelled", booked.reload.status
+
+      V1Import.delete_all
+      PaymentCard.where(user: sarah).update_all(status: "replaced")
+      moved_card(at: now - 14.days)
+      late = lesson_on(16)
+      run_at(now + 5.minutes)
+      assert_equal "cancelled", late.reload.status
+    end
   end
 
   test "a payer who wasn't moved, or has a card, is not reminded" do
@@ -397,9 +599,9 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
       2.times { run_at(now) }
       assert_equal "confirmed", soon.reload.status
       asked = Notification.where(lesson: soon, kind: "lesson_needs_approval").sole
-      assert_equal "Your bank wants to approve S$80 for your lesson with Daniel on Sun 13 Dec, 7:00 am. " \
+      assert_equal "Your bank wants you to approve S$80 for your lesson with Daniel on Sun 13 Dec, 7:00 am. " \
                    "Approve it now, so it's paid for when it ends. The lesson goes ahead.", asked.body
-      assert_equal "Your bank wants to approve the payment for this lesson. Approve it now, so it's paid for when it ends. The lesson goes ahead.",
+      assert_equal "Your bank wants you to approve the payment for this lesson. Approve it now, so it's paid for when it ends. The lesson goes ahead.",
                    student_page.approve_line
       assert_nil Payments::Approval.new(soon, sarah, now: now).deadline_line
       assert_equal "Sarah's bank wants Sarah to approve the payment. #{goes_ahead}", note.dig(:payment, :note)

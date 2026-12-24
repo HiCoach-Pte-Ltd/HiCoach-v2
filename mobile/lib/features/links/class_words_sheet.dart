@@ -146,6 +146,11 @@ class _ClassWordsSheetState extends ConsumerState<_ClassWordsSheet> {
               'it changed.',
               style: HiCoachText.caption.copyWith(color: c.grey),
             ),
+            Text(
+              'For another time, place or price, cancel the class and make '
+              'a new one. Your students join it from its link.',
+              style: HiCoachText.caption.copyWith(color: c.grey),
+            ),
             if (_error != null) HcRefusal(_error!),
             FilledButton(
               onPressed: _saving ? null : _save,

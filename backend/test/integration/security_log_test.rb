@@ -23,10 +23,10 @@ class SecurityLogTest < ActionDispatch::IntegrationTest
     assert_empty log(daniel)
 
     post "/api/v1/sessions", params: { email: daniel.email, password: "correct-horse" }, as: :json
-    google(uid: "g-new", email: "new@person.example") { post "/api/v1/sessions/google", params: { id_token: "x" }, as: :json }
+    google(uid: "g-new", email: "new@person.example") { post "/api/v1/sessions/google", params: { id_token: "x", adult: true }, as: :json }
     assert_response :created
     Identity::AppleToken.stub(:verify, { uid: "a-new", email: "other@person.example" }) do
-      post "/api/v1/sessions/apple", params: { identity_token: "x", name: "Other" }, as: :json
+      post "/api/v1/sessions/apple", params: { identity_token: "x", name: "Other", adult: true }, as: :json
     end
     assert_response :created
 
@@ -38,7 +38,7 @@ class SecurityLogTest < ActionDispatch::IntegrationTest
   test "hicoach.app and the admin panel" do
     post "/auth/password", params: { email: daniel.email, password: "wrong" }
     post "/auth/password", params: { email: daniel.email, password: "correct-horse" }
-    google(uid: "g-web", email: "web@person.example") { post "/auth/google", params: { credential: "x" }, as: :json }
+    google(uid: "g-web", email: "web@person.example") { post "/auth/google", params: { credential: "x", adult: true }, as: :json }
 
     assert_equal [ %w[sign_in password web] ], log(daniel)
     assert_equal [ %w[sign_in google web] ], log(User.find_by!(email: "web@person.example"))

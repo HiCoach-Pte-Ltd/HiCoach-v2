@@ -6,7 +6,6 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/models/line_names.dart';
-import '../../core/models/short_name.dart';
 import '../../core/widgets/focus_ring.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/whole_text.dart';
@@ -350,7 +349,7 @@ class _SameTimeConfirmState extends State<_SameTimeConfirm> {
         '${joinNames(others)} also asked for this time. You don\'t '
         'need to do anything else: HiCoach';
     if (others.length == 1) {
-      final other = shortName(others.first);
+      final other = firstNameOf(others.first);
       return "$also declines $other's request, tells $other the time is "
           'taken and suggests your other open times.';
     }
@@ -361,7 +360,7 @@ class _SameTimeConfirmState extends State<_SameTimeConfirm> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final first = shortName(widget.request.learnerName);
+    final first = firstNameOf(widget.request.learnerName);
     return SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(

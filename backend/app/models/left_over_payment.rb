@@ -13,6 +13,7 @@ class LeftOverPayment < ApplicationRecord
   DISTANCE = "the distance charge: no trip was made, so nobody has earned it".freeze
   OTHER_PLACE = "the distance charge for an earlier place: the lesson's place was changed since".freeze
   CHANGED = "the lesson costs less than was taken: it was changed while the student was paying".freeze
+  ONLY_HELD = "nothing was owed for it: the money was only to be held".freeze
   # A class's price falls as more come, and the approval was for the most the place could cost.
   CLASS_COST_LESS = "the class cost less than was taken: the approval was for the most the place could cost".freeze
   IN_TWO = "the lesson was changed while the student was paying, and its two payments come to more than it costs".freeze
@@ -32,6 +33,10 @@ class LeftOverPayment < ApplicationRecord
   validates :why, presence: true
 
   scope :open, -> { where(settled_at: nil) }
+
+  # Money taken at an approval for a lesson or a place that it couldn't pay for: its payment stays as it was, waiting for
+  # the bank. For a place in a class still ahead, what it counts as isn't decided (spec, "Money taken early").
+  def self.taken_for(subject) = joins(:card_payment).merge(CardPayment.about(subject).where(status: %w[starting needs_action])).first
 
   # Safe to call again: a payment has one, and the first stands. Call it with the payment locked.
   def self.record(payment, cents, why)

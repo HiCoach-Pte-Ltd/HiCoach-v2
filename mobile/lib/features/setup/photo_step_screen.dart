@@ -160,10 +160,7 @@ class _PhotoStepScreenState extends ConsumerState<PhotoStepScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: HcDialogWords(
-              'Remove $what',
-              inset: HiCoachShape.space12,
-            ),
+            child: HcDialogWords('Remove $what', inset: HiCoachShape.space12),
           ),
         ],
       ),

@@ -116,10 +116,11 @@ class Push::WordsTest < ActiveSupport::TestCase
       rate_cents: 9000, previous_rate_cents: 8000, new_booking_rate_cents: 9000, previous_new_booking_rate_cents: 8000,
       starts_on: "2026-12-24", ends_on: "2026-12-27", was_starts_on: "2026-12-21", was_ends_on: "2026-12-27", reason: "coach",
       lessons: [ { lesson_id: lesson.id, starts_at: at.("2026-12-19 09:00"), charged: false } ],
-      author_name: "Lisa Moh", stars: 5
+      author_name: "Lisa Moh", stars: 5, sent_on: "2026-12-09"
     }
     # Kinds that read a key in a shape of their own.
     only = { "distance_charge_changed" => { lessons: 1, old_cents: 0, new_cents: 1000 }, "lesson_place_changed" => { lessons: 1 }, "class_place_missed" => { reason: "declined" },
+             "owed_marked_paid" => { paid_to: "coach", noun: "lesson" },
              "class_month_unpaid" => { class_month_id: month.id, month: "2027-01-01" }, "class_month_lost" => { class_month_id: month.id, month: "2027-01-01" } }
     rules = { rule: "4% + S$1", package_rule: "4% + S$0.50 + S$0.50 an hour", now_rule: "3.6% + S$1", now_package_rule: "3.6% + S$0.50 + S$0.50 an hour" }
     only.merge!("fee_change" => rules, "fee_change_cancelled" => rules)
@@ -607,6 +608,11 @@ class Push::WordsTest < ActiveSupport::TestCase
     stopped = ->(reason, link = "https://hicoach.app/p/K7QM4-XP2RD") { words(lisa, "package_renewal_stopped", data: package.merge(reason: reason, link_url: link)) }
     assert_equal [ "Your package with Daniel didn't renew", "Your 10 hours of tennis with Daniel didn't renew. Daniel has changed it. You can buy it again at the new price.",
                    "/my/package-links/K7QM4-XP2RD", false ], said(stopped.("price_changed"))
+    shorter = package.merge(reason: "shorter_credit", weeks: 4, weeks_before: 26)
+    assert_equal "Your 10 hours of tennis with Daniel is down to its last hour. Bought again, its credit would last 4 weeks, not 26, " \
+                 "so you are asked before anything is bought.", words(lisa, "package_renews_soon", data: shorter.merge(price_cents: 76_000)).body
+    assert_equal [ "Your 10 hours of tennis with Daniel didn't renew. Bought again, its credit lasts 4 weeks, not 26. You can buy it again.", "/my/package-links/K7QM4-XP2RD" ],
+                 words(lisa, "package_renewal_stopped", data: shorter.merge(link_url: "https://hicoach.app/p/K7QM4-XP2RD")).then { [ _1.body, _1.address ] }
     assert_equal [ "Your 10 hours of tennis with Daniel didn't renew. You have no saved card. Add a card, then buy it again.", "/my/package-links/K7QM4-XP2RD" ],
                  [ stopped.("no_card").body, stopped.("no_card").address ]
     assert_equal "/my/home", stopped.("no_card", nil).address
