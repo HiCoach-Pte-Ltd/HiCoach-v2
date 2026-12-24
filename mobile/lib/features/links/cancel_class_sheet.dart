@@ -1,4 +1,3 @@
-import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/hicoach_colors.dart';
@@ -7,6 +6,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/radio_row.dart';
 import '../../core/widgets/why_picker.dart';
+import '../lesson/cancel_sheet.dart' show HappensLines;
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
 import 'group_class_models.dart';
 
@@ -312,32 +312,7 @@ class _WhatHappens extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: HiCoachShape.space8,
-        children: [
-          const HcSectionLabel('What happens'),
-          for (final line in lines)
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: HiCoachShape.space8,
-              children: [
-                ExcludeSemantics(
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 1),
-                    child: Icon(
-                      Symbols.chevron_right_rounded,
-                      size: 18,
-                      color: c.grey,
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: Text(
-                    line,
-                    style: HiCoachText.label.copyWith(color: c.ink),
-                  ),
-                ),
-              ],
-            ),
-        ],
+        children: [const HcSectionLabel('What happens'), HappensLines(lines)],
       ),
     );
   }

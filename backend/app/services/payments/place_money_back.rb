@@ -5,6 +5,8 @@ module Payments
   #
   # - The place or the class was cancelled, by anyone, or the place was given up. A place cancelled late is still
   #   charged for, from its hold (GroupClasses::Settle), so this money was on top of it.
+  # - The place was given up and taken again since, or by the child's other parent (CardPayment#left_to_staff!): it is paid
+  #   for anew, and this was for the time before.
   # - The class is over and the place costs nothing: the coach didn't show up, or weather stopped it before it began.
   #
   # Not while the student's bank is dealing with the payment, or once it took it back: it could go back twice. Staff
@@ -19,7 +21,7 @@ module Payments
 
     def self.give_back(left, now)
       payment = left.card_payment
-      return unless nothing_to_pay?(payment.group_class_place)
+      return unless payment.status == "released" || nothing_to_pay?(payment.group_class_place)
 
       payment.with_lock do
         next if left.lock!.settled? || left.card_refund_id || with_the_bank?(payment)

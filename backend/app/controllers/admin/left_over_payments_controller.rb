@@ -8,8 +8,13 @@ module Admin
 
       left = LeftOverPayment.find(params[:id])
       money = "#{left.card_payment.payer.name}'s #{Copy.money(left.amount_cents)}"
-      if left.settle(by: current_staff) then redirect_to admin_unpaid_lessons_path, notice: "#{money} is marked as settled."
-      else redirect_to admin_unpaid_lessons_path, alert: "#{money} goes back to the card by itself, so there is nothing to settle."
+      before = left.settled?
+      if !left.settle(by: current_staff)
+        redirect_to admin_unpaid_lessons_path, alert: "#{money} goes back to the card by itself, so there is nothing to settle."
+      elsif !before
+        redirect_to admin_unpaid_lessons_path, notice: "#{money} is marked as settled."
+      else
+        redirect_to admin_unpaid_lessons_path, notice: "#{money}: already settled by #{left.settled_by&.name || 'someone'} on #{sg_time(left.settled_at)}."
       end
     end
 

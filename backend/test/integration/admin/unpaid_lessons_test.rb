@@ -26,6 +26,7 @@ class AdminUnpaidLessonsTest < ActionDispatch::IntegrationTest
     NoShows::Answer.new(lesson, agree: true, now: t("2026-12-10 10:30"), by: users(:daniel)).call
     get admin_unpaid_lessons_path
     assert_includes response.body, "Unpaid (1)"
+    assert_select "h1", "Unpaid"
     assert_select "[aria-label='To give back by hand'] tbody tr", 1 do
       [ lisa.name, lisa.email, "Daniel Reyes", "S$80", "Thu 10 Dec 2026, 10:00 am" ].each { |text| assert_select "td", /#{Regexp.escape(text)}/ }
       assert_select "a[href=?]", admin_lesson_path(lesson)
@@ -245,6 +246,18 @@ class AdminUnpaidLessonsTest < ActionDispatch::IntegrationTest
     post settle_admin_left_over_payment_path(left)
     assert_equal "#{lisa.name}'s S$10 goes back to the card by itself, so there is nothing to settle.", flash[:alert]
     assert_not left.reload.settled?
+  end
+
+  test "a colleague who marks the same money later reads who settled it and when, not that they did" do
+    left = left_over
+    travel_to t("2026-12-12 08:45")
+    sam = sign_in_approver
+    post settle_admin_left_over_payment_path(left)
+    travel_to t("2026-12-12 09:30")
+    sign_in_approver("kim@hicoach.app", name: "Kim Staff")
+    post settle_admin_left_over_payment_path(left)
+    assert_equal "#{lisa.name}'s S$10: already settled by #{sam.name} on Sat 12 Dec 2026, 8:45 am.", flash[:notice]
+    assert_equal [ sam, t("2026-12-12 08:45") ], [ left.reload.settled_by, left.settled_at ]
   end
 
   test "staff who don't approve payouts see it, and can't mark it" do

@@ -500,7 +500,7 @@ void main() {
           sharing: sharing,
           reply: _page(
             _blocked(
-              'Packages are paid by card. Nothing is taken when you add it.',
+              'Packages are paid by card. Nothing is taken when you add your card.',
               button: 'Add a card to buy',
               url: _cardUrl,
             ),
@@ -509,7 +509,7 @@ void main() {
       );
       expect(
         find.text(
-          'Packages are paid by card. Nothing is taken when you add it.',
+          'Packages are paid by card. Nothing is taken when you add your card.',
         ),
         findsOneWidget,
       );
