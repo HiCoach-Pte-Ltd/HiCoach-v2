@@ -243,7 +243,7 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
         assert_equal 1, fake.released.size
 
         follow_redirect!
-        assert_includes response.body, "Your bank wants to approve this payment with you."
+        assert_includes response.body, "Your bank wants you to approve this payment."
         assert_includes response.body, "held on your card, not taken"
         assert_includes response.body, %(data-return="#{path}")
 

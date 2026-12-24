@@ -183,7 +183,7 @@ class StudentGroupClassJoinTest < ActionDispatch::IntegrationTest
         send_join(group_class)
         assert_response :conflict
         place = group_class.places.paying.sole
-        assert_equal [ "card_needs_approval", "Your bank wants to approve this payment with you.",
+        assert_equal [ "card_needs_approval", "Your bank wants you to approve this payment.",
                        "https://hicoach.app/account/pay/class/#{place.id}?return_to=%2Fg%2F#{group_class.display_code}" ],
                      error.values_at("code", "message", "web_url")
       end

@@ -1006,12 +1006,12 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
         follow_redirect!
         assert_response :ok
         assert_includes response.body, "Approve your payment"
-        assert_includes response.body, "Your bank wants to approve this payment with you."
+        assert_includes response.body, "Your bank wants you to approve this payment."
         post "/account/pay/#{lesson.id}/setup", as: :json
 
         get "/home/lessons/#{lesson.id}"
         assert_select ".web-sent h2", "Booking sent"
-        assert_includes response.body, "Your bank wants to approve the payment for this lesson. Approve it now, so the lesson can go ahead when Daniel accepts."
+        assert_includes response.body, "Your bank wants you to approve the payment for this lesson. Approve it now, so the lesson can go ahead when Daniel accepts."
         assert_includes response.body, "Approve the payment"
 
         post "/account/pay/#{lesson.id}/setup", as: :json
