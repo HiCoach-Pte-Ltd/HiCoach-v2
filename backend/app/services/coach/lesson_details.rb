@@ -116,7 +116,7 @@ module Coach
       Wallet::MOVED_CREDIT
     end
 
-    def left_said?(state) = @lesson.credit_left_minutes && !%i[waiting open held].include?(state) && back_minutes != 0
+    def left_said?(state) = @lesson.credit_left_minutes && !%i[waiting open held taken taken_waiting].include?(state) && back_minutes != 0
 
     # Of the credit a lesson that didn't go ahead had, what can be booked with again; nil for a lesson that used it.
     def back_minutes

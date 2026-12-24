@@ -107,10 +107,11 @@ module Credits
   # payer: the first name of the parent who pays, for the other parent, who reads no dates (as Student::CancelPage says it).
   # Nil when none of it had passed its last day. When the coach cancelled, it does come back: "Your 1 h of credit for the
   # lesson comes back, to book with until 9 Jan.", and only "comes back." once a booked lesson uses it.
+  # Nil too for what a removed coach pays back as money: package_paid_back says that.
   def self.gone_line(lessons, now:, part: false, payer: nil)
     gone = lessons.flat_map do |lesson|
       ended = lesson.cancellation&.cancelled_at or next []
-      lesson.credit_uses.select { _1.returned? && _1.credit_batch.expires_on < today(ended) }
+      lesson.credit_uses.select { _1.returned? && _1.credit_batch.expires_on < today(ended) && !Packages::PayBack.goes_back?(_1) }
     end
     return if gone.empty?
 
