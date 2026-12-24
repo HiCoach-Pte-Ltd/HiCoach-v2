@@ -87,7 +87,7 @@ module Coach
     def shut_line(pair)
       person = [ pair.payer, pair.learner.user ].compact.find { Identity::Access.refused?(_1) }
       name = Copy.first_name(person.name)
-      Identity::Access.closed?(person) ? "#{name} is no longer on HiCoach." : "#{name}'s account is switched off."
+      Copy.sentences(Identity::Access.closed?(person) ? "#{name} is no longer on HiCoach." : "#{name}'s account is switched off.")
     end
 
     # { learner id => [completed lessons and classes, latest start of them] }

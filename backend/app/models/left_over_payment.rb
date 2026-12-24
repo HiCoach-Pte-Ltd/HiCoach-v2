@@ -16,6 +16,7 @@ class LeftOverPayment < ApplicationRecord
   OTHER_PLACE = "the distance charge for an earlier place: the lesson's place was changed since".freeze
   CHANGED = "the lesson costs less than was taken: it was changed while the student was paying".freeze
   ALL_HELD = "all that was held was taken, and the lesson cost less".freeze
+  ONLY_HELD = "nothing was owed for it: the money was only to be held".freeze
   # A class's price falls as more come, and the approval was for the most the place could cost.
   CLASS_COST_LESS = "the class cost less than was taken: the approval was for the most the place could cost".freeze
   IN_TWO = "the lesson was changed while the student was paying, and its two payments come to more than it costs".freeze

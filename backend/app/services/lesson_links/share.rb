@@ -21,7 +21,7 @@ module LessonLinks
     end
 
     def self.greeting(lesson)
-      lesson.payer ? "Hi #{Copy.first_name(lesson.payer.name)}" : "Hi"
+      lesson.payer ? Copy.hi(lesson.payer.name) : "Hi"
     end
 
     # A parent reads "Chloe's"; a student their own "your".
