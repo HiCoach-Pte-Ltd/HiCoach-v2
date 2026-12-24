@@ -46,6 +46,15 @@ module Children
   # The login's child of that name (any case), or nil.
   def self.named(user, name) = of(user).find { _1.name.casecmp?(name.to_s.strip) }
 
+  # The child the block finds, whom nobody can take off a list (remove) until this transaction has booked for them. One
+  # taken off since the block found them is looked for again: they may not be this login's to book for any more.
+  def self.kept
+    child = yield or return
+
+    Learner.lock("FOR KEY SHARE").find_by(id: child.id)
+    Learner.uncached { yield }
+  end
+
   # The birth years offered, this year first (Singapore time).
   def self.years(now)
     this_year = now.in_time_zone("Asia/Singapore").year
@@ -74,7 +83,7 @@ module Children
   def self.find_or_add(user, name:, birth_year:, now:)
     name = name!(name)
     year = year(birth_year, now)
-    child = named(user, name)
+    child = kept { named(user, name) }
     return create(user, name, year || refuse("child_birth_year", Copy.child_birth_year(name))) unless child
 
     parent!(user, child)

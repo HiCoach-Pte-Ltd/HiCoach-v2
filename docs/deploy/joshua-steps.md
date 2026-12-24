@@ -2,7 +2,17 @@
 
 ## The order, in one table
 
-You said yes to P26 and to the test build on 24 Dec. Start with row 1: the cards take the longest of all.
+**Only an hour today?** Do these six, in this order. Other companies answer them, so each day you wait moves the opening. None of them needs a terminal.
+
+1. Row 1: is Airwallex's real account approved? (10 minutes) If it is, ask for the saved cards to move (30 minutes). It is the longest wait of all, about 4 weeks.
+2. Row 2: email 2 to Airwallex, the written yes (5 minutes). The other four emails can wait a day.
+3. Row 3: only V, steps 1 to 3, how much email Amazon lets HiCoach send (5 minutes).
+4. Row 5: is HiCoach registered on Android? (2 minutes)
+5. The message to whoever runs the old app: Q76 in [decisions-to-check.md](../decisions-to-check.md) (5 minutes).
+6. Row 4: Google's check of the name and logo (5 minutes).
+
+Rows 1 to 12 come to about 3 hours and 20 minutes of yours in all, added up from the table. Nobody has timed them.
+
 The letter is the step's name on this page. Every other name is a page in `docs/deploy/`, unless it says otherwise.
 On a phone, tap a letter to jump to its step, and swipe the table sideways to see the rest of it.
 **For** says what the step is for: the first **test** build, going **live**, or the **move** of the old app's people and data.
@@ -15,7 +25,7 @@ On a phone, tap a letter to jump to its step, and swipe the table sideways to se
 | 3 | [**V**](#v-apples-private-addresses-let-hicoachs-email-through-20-minutes-any-day-before-the-night): email that reaches everybody | Sign-in codes on the night | 20 minutes | Amazon, up to 4 days if it hasn't said yes to HiCoach | Nothing | Live, move |
 | 4 | [**E**](#e-google-calendar-20-minutes-then-googles-review), item 4: Google's check of the name and logo | Row 29 | 5 minutes | Google, 2 to 3 working days | Nothing | Live |
 | 5 | [**O**, "Before anything else"](#before-anything-else-is-hicoach-registered-on-android-2-minutes-any-day-best-this-week): is HiCoach registered on Android? | Installing HiCoach on Android phones, today's app too | 2 minutes | Nothing, if it says "Registered". If not: not known | Nothing | Live |
-| 6 | Answer the questions in [decisions-to-check.md, "Start here"](../decisions-to-check.md#start-here-what-needs-your-answer). Your "all as recommended" of 24 Dec settled most. Still open, and first: Q3, Q33, Live 4, Live 5, P38 and P41 | Rows 12 to 15 and 20 | 15 minutes | Claude, who builds what you chose | Nothing | All three |
+| 6 | Answer the questions in [decisions-to-check.md, "Start here"](../decisions-to-check.md#start-here-what-needs-your-answer). Your "all as recommended" of 24 Dec settled most. Still open, and first: Q3, Q33, Live 4, Live 5, P38, P41, and Q75 and Q76 for the night. **Q76 has a message to send to whoever runs the old app: send it now** | Rows 12 to 15 and 20 | 15 minutes | Claude, who builds what you chose | Nothing | All three |
 | 7 | [**Y**](#y-do-links-open-the-app-two-things-to-compare-5-minutes-before-the-store-release): do links open the app? Two values, one of them the app signing key | Row 20 | 5 minutes | Claude, only if a value is another one | Nothing | Live |
 | 8 | [**X**](#x-google-and-apple-in-the-browser-version-of-the-coach-app-10-minutes-before-the-night): Google and Apple in the browser version | Coaches with an old phone get in | 10 minutes | Google, up to a few hours, then Claude | Nothing | Move |
 | 9 | [**T**](#t-put-the-websites-repairs-on-hicoachapp-2-minutes): the website's repairs | A "Get the app" button that shows on tablets | 2 minutes | A few minutes | Nothing | Website |
@@ -108,6 +118,11 @@ the step. Cover every key, password, address, phone number and account number fi
 
 - **Cloud Shell.** Open <https://shell.cloud.google.com>, signed in as the owner of `hicoach-app`. Wait for a line that ends in `$`.
   Copy a whole grey block, paste it and press Enter. If a box says **Authorize**, press it.
+  - It is a black window in your browser where you give Google's computer an order in words. It runs at Google, not on your computer. Click once in the black part, then paste
+    with Ctrl and V (on a Mac: Cmd and V). Don't type anything of your own unless the step says so.
+  - Nothing moves? It is still working until the line that ends in `$` is back. If it asks for a key or a password, what you paste may not show. That is normal: press Enter.
+  - It says something in red, or something the step doesn't name? Stop, and copy what it printed to Claude, but leave out any key or password.
+  - The window closed? Open the page again. What was already done stays done. Ask Claude before you paste the same block a second time.
 - **The script `rehearsal.sh`.** Before a step that starts with `bash rehearsal.sh`, get the newest one. It prints nothing when it
   worked. If it says 404, the repository is private by now: open `deploy/rehearsal/setup.sh` on GitHub, press **Download raw file**, then in
   Cloud Shell the three dots → **Upload**, and paste `mv setup.sh rehearsal.sh`.
@@ -684,14 +699,19 @@ app uses any full-screen intent permissions":
    (`docs/deploy/rehearsal.md`, "Loading a copy of v1", says what you should see).
 4. AWS console, the same page as step 1: **Actions → Deactivate**. What you should see: **Inactive** beside the key.
 
-**The key has an end date: 15 Jan 2027, 8:00 am.** From then on Amazon refuses everything it asks, and that is on purpose: you agreed to a login that ends by itself. But the cards
-need about 5 weeks, so the night comes later than that, and its last copy is made with this login. So once the night has a date:
+**The key has an end date: 15 Jan 2027, 8:00 am** (Q75 in `docs/decisions-to-check.md`). From then on Amazon refuses everything it asks. You agreed to a login that ends by itself, but
+the cards need about 5 weeks, so the night comes later, and its last copy is made with this login. **Do nothing, and the night stops at its second step.** If your answer is yes, do this once the
+night has a date. It takes 5 minutes. Amazon's help can't be opened from Claude's machine, so **these names were not checked on the screen**:
 
-1. **It is your decision**, because it lets Claude's login work for longer. No? Then the last copy is made by you or whoever runs v1:
-   [rehearsal-aws-steps.md](../migration/rehearsal-aws-steps.md), part 2. Try that way once in the rehearsal.
-2. Yes: AWS console → **IAM → Policies** → `hicoach-rehearsal-copy` → **Edit**, as **JSON** (the buttons were not checked on the screen). Near the end is
-   `"aws:CurrentTime": "2027-01-15T00:00:00Z"`. Change only the date, to two days after the night. Save it.
-3. Tell Claude the new date. The next copy shows whether it works.
+1. AWS console → **IAM → Policies**. Type `hicoach-rehearsal-copy` in the search box and click its name.
+2. **Permissions → Edit**, and choose **JSON** if you see something else than a text that starts with `{`.
+3. Near the end, find `"aws:CurrentTime": "2027-01-15T00:00:00Z"`. Change only the date to two weeks after the night: for a night on 3 Feb it reads
+   `"2027-02-17T00:00:00Z"`. Leave `T00:00:00Z`, the quotation marks and everything else.
+4. **Next**, then **Save changes**. If it shows a red error, or asks for anything else, press **Cancel** and send Claude a picture.
+5. What you should see: the policy's page again, with the new date when you open the JSON. Tell Claude the date. The next copy shows whether it works.
+6. The key itself stays **Inactive** between copies (item 4 above).
+
+If your answer is no: `docs/migration/rehearsal-aws-steps.md`, part 2, by hand. Try it once in the rehearsal.
 
 ### S. What only a trial can answer (during the rehearsal, row 16, and after it, row 18)
 
