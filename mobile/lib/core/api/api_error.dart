@@ -19,8 +19,19 @@ class ApiError implements Exception {
   String toString() => 'ApiError($code, $message, $status)';
 }
 
+/// What a person reads when the answer came but the app can't read it, nearly
+/// always because the app is older than the server. What they asked may have
+/// been done, so it never says to do it again.
+const unreadableAnswer =
+    "The app couldn't read HiCoach's answer. Check that the app is up to date, "
+    'then look again.';
+
 /// Whether the server gave no answer to [error]'s request, or one that can't be
 /// read: what was asked may have been done all the same, so the page is read
 /// again.
 bool answerLost(Object error) =>
     error is! ApiError || error.status < 400 || error.status >= 500;
+
+/// Whether [error] says that the request never left the phone.
+bool neverSent(Object error) =>
+    error is ApiError && error.code == 'network_error';

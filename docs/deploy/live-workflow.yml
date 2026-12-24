@@ -1,0 +1,313 @@
+# =============================================================================
+# Live: the release of the live server. A DRAFT, 23 Dec 2026. Never run.
+# =============================================================================
+# It is in docs/ and not in .github/workflows/, so it can't run. Claude moves it there by a pull request when Joshua says
+# that `bash live.sh check` has no red line (docs/deploy/live.md, step 3).
+#
+# Started by hand only: there is no "push" in it. Jobs "off" takes the jobs away first of all: for a wrong charge each
+# minute counts. Then it prepares the database once, and changes the web server and the jobs worker, in that order.
+#
+# Who may release: three things at once. It runs from "main", the words RELEASE LIVE were typed, and the GitHub user who
+# pressed the button is the one named in the repository variable LIVE_RELEASER. Without that variable nobody can. A run
+# that doesn't pass shows as "skipped", and nothing has happened. GitHub's own approval button ("Required reviewers") isn't used: on
+# our plan it stops working once the repository is private, which Joshua decided on 23 Dec 2026.
+# It doesn't stop somebody who can change "main", because this file is on "main".
+# =============================================================================
+name: Live
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Type RELEASE LIVE"
+        type: string
+        required: true
+      jobs:
+        description: "The jobs: charges, payouts, notices"
+        type: choice
+        options: ["as they are", "on", "off"]
+        default: "as they are"
+      version:
+        description: "Which version: 40 letters and numbers. Empty: the one that is live now. The word newest: what the test site runs"
+        type: string
+        default: ""
+      coach_app:
+        description: "Publish coach.hicoach.app against the live server (only after the go on cutover night)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: live
+  cancel-in-progress: false
+
+env:
+  PROJECT: hicoach-live
+  REGION: asia-southeast1
+  WEB: hicoach-live-web
+  WORKER: hicoach-live-jobs
+  TASK: hicoach-live-task
+  IMAGE: asia-southeast1-docker.pkg.dev/hicoach-app/hicoach/backend
+  RUN_ACCOUNT: hicoach-live-run@hicoach-live.iam.gserviceaccount.com
+  # The variable is for one case only: a database put back beside the damaged one (docs/deploy/live.md, "Going back").
+  CLOUD_SQL: ${{ vars.LIVE_CLOUD_SQL || 'hicoach-live:asia-southeast1:hicoach-live' }}
+
+jobs:
+  backend:
+    name: Release the live server
+    # triggering_actor is whoever pressed "Re-run", so nobody else can repeat Joshua's run.
+    if: >-
+      github.ref == 'refs/heads/main' && inputs.confirm == 'RELEASE LIVE' &&
+      github.actor == vars.LIVE_RELEASER && github.triggering_actor == vars.LIVE_RELEASER
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Sign in to Google Cloud (no stored key)
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: github-live-deploy@hicoach-live.iam.gserviceaccount.com
+
+      - name: Set up the Google Cloud command line
+        uses: google-github-actions/setup-gcloud@v3
+
+      # Before anything that can fail. It takes the worker away: what is waiting stays in the database, and "on" makes the
+      # worker again.
+      - name: The jobs off
+        id: jobs_off
+        if: inputs.jobs == 'off'
+        run: |
+          gcloud run worker-pools list --project "$PROJECT" --region "$REGION" --format json > pools.json
+          if grep -q "$WORKER" pools.json; then gcloud run worker-pools delete "$WORKER" --project "$PROJECT" --region "$REGION" --quiet; fi
+          echo "Jobs: OFF. No lesson is charged and no notice goes out. A booking within 6 days still holds a card." >> "$GITHUB_STEP_SUMMARY"
+
+      # Left empty, the code doesn't change: a merge between two presses on the night can't slip in. The live version is the
+      # one visitors get, so after a release that didn't start it is still the one before.
+      - name: Which version
+        id: version
+        env:
+          ASKED: ${{ inputs.version }}
+        run: |
+          version="$ASKED"
+          if [ "$ASKED" = newest ]; then
+            image=$(gcloud run services describe hicoach-backend-staging --project hicoach-app --region "$REGION" --format json \
+              | jq -r 'select(.status.latestCreatedRevisionName == .status.latestReadyRevisionName) | .spec.template.spec.containers[0].image')
+            version=${image##*:}
+          elif [ -z "$ASKED" ]; then
+            live=$(gcloud run services describe "$WEB" --project "$PROJECT" --region "$REGION" --format json \
+              | jq -r '[.status.traffic[]? | select((.percent // 0) > 0)] | max_by(.percent) | .revisionName // empty')
+            [ -n "$live" ] || { echo "::error::Couldn't see which version is live. For the first release type newest. After it, type the version: 40 letters and numbers from the last green run."; exit 1; }
+            # Google may show the image by its fingerprint. The name it was released by is then in the note beside it.
+            version=$(gcloud run revisions describe "$live" --project "$PROJECT" --region "$REGION" --format json \
+              | jq -r '.spec.containers[0].image, .metadata.annotations["client.knative.dev/user-image"] // empty' | sed -nE 's/^.*:([0-9a-f]{40})$/\1/p' | head -1)
+          fi
+          [[ "$version" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::No version to release. Type its 40 letters and numbers, from the last green run. (Empty: the live version couldn't be read. newest: the test site is in the middle of a release.)"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Version: $version" >> "$GITHUB_STEP_SUMMARY"
+
+      # The sign-in ids and the Firebase project are the test site's own: the phone apps are built with them, and the
+      # live server must take what the apps send. A LIVE_ variable replaces one.
+      # The keys: only those that are in Secret Manager. The settings are separated by "|", because some hold commas or an "@".
+      - name: The settings
+        env:
+          JOBS: ${{ inputs.jobs }}
+          GOOGLE_CLIENT_IDS: ${{ vars.LIVE_GOOGLE_CLIENT_IDS || vars.STAGING_GOOGLE_CLIENT_IDS }}
+          GOOGLE_WEB_CLIENT_ID: ${{ vars.LIVE_GOOGLE_WEB_CLIENT_ID || vars.STAGING_GOOGLE_WEB_CLIENT_ID }}
+          APPLE_CLIENT_IDS: ${{ vars.LIVE_APPLE_CLIENT_IDS || vars.STAGING_APPLE_CLIENT_IDS }}
+          APPLE_WEB_CLIENT_ID: ${{ vars.LIVE_APPLE_WEB_CLIENT_ID || vars.STAGING_APPLE_WEB_CLIENT_ID }}
+          FCM_PROJECT: ${{ vars.LIVE_FCM_PROJECT || vars.STAGING_FCM_PROJECT }}
+          APPLE_PAY: ${{ vars.LIVE_APPLE_PAY || '0' }}
+          GOOGLE_PAY: ${{ vars.LIVE_GOOGLE_PAY || '0' }}
+          PAYNOW: ${{ vars.LIVE_PAYNOW || '0' }}
+          # A secret, not a variable: GitHub prints variables in the log, and the log is public.
+          SENTRY_DSN: ${{ secrets.LIVE_SENTRY_DSN }}
+          # Who is told when somebody is reported, if not hello@hicoach.app. A secret too, because it can be a person's own address.
+          REPORTS_EMAIL: ${{ secrets.LIVE_REPORTS_EMAIL }}
+        run: |
+          for name in GOOGLE_CLIENT_IDS GOOGLE_WEB_CLIENT_ID APPLE_CLIENT_IDS APPLE_WEB_CLIENT_ID FCM_PROJECT; do
+            [ -n "${!name}" ] || { echo "::error::STAGING_$name is empty, and so is LIVE_$name. Add one of them (docs/deploy/staging.md, steps 4 and 12)."; exit 1; }
+          done
+          case ",$GOOGLE_CLIENT_IDS," in
+            *",$GOOGLE_WEB_CLIENT_ID,"*) ;;
+            *) echo "::error::GOOGLE_CLIENT_IDS doesn't hold the web client's ID, so nobody could sign in with Google."; exit 1 ;;
+          esac
+          address=$(gcloud compute addresses describe hicoach-live --global --project "$PROJECT" --format 'value(address)')
+          # Google gives an IPv6 front door a whole /64, and names any address of it as its own.
+          address6=$(gcloud compute addresses describe hicoach-live-v6 --global --project "$PROJECT" --format 'value(address)')
+          { [ -n "$address" ] && [ -n "$address6" ]; } || { echo "::error::The front door hasn't both its addresses. Run: bash live.sh make"; exit 1; }
+
+          settings="^|^DATABASE_HOST=/cloudsql/$CLOUD_SQL|WEB_BASE_URL=https://hicoach.app|ADMIN_HOST=admin.hicoach.app"
+          settings="$settings|CORS_ORIGINS=https://coach.hicoach.app,https://hicoach-coach.web.app|LOAD_BALANCER_IPS=$address,$address6/64"
+          settings="$settings|GOOGLE_CLIENT_IDS=$GOOGLE_CLIENT_IDS|GOOGLE_WEB_CLIENT_ID=$GOOGLE_WEB_CLIENT_ID"
+          settings="$settings|APPLE_CLIENT_IDS=$APPLE_CLIENT_IDS|APPLE_WEB_CLIENT_ID=$APPLE_WEB_CLIENT_ID"
+          settings="$settings|MEDIA_BUCKET=hicoach-live-media|MEDIA_SIGNER=$RUN_ACCOUNT|FCM_PROJECT=$FCM_PROJECT"
+          settings="$settings|AIRWALLEX_LIVE=1|AIRWALLEX_APPLE_PAY=$APPLE_PAY|AIRWALLEX_GOOGLE_PAY=$GOOGLE_PAY|AIRWALLEX_PAYNOW=$PAYNOW"
+          [ -z "$SENTRY_DSN" ] || settings="$settings|SENTRY_DSN=$SENTRY_DSN"
+          [ -z "$REPORTS_EMAIL" ] || settings="$settings|REPORTS_EMAIL=$REPORTS_EMAIL"
+
+          gcloud secrets list --project "$PROJECT" --format 'value(name.basename())' > there.txt
+          gcloud run worker-pools list --project "$PROJECT" --region "$REGION" --format json > pools.json
+          secrets=""
+          # The webhook's key can be a stand-in at first, marked "waiting": without the real one HiCoach never hears that a
+          # payment went through, so the jobs can't be or go on.
+          gcloud secrets list --project "$PROJECT" --filter 'labels.waiting=yes' --format 'value(name.basename())' > waiting.txt
+          if [ -s waiting.txt ]; then
+            if [ "$JOBS" = on ] || { [ "$JOBS" != off ] && grep -q "$WORKER" pools.json; }; then
+              echo "::error::The webhook's key is only a stand-in, so the jobs can't be on. Run: bash live.sh keys webhook"; exit 1
+            fi
+            echo "The webhook's key is still a stand-in." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          # must: the server doesn't start without it (backend/lib/server_settings.rb). may: left out when it isn't there.
+          while read -r need setting secret; do
+            if grep -qx "$secret" there.txt; then
+              secrets="$secrets,$setting=$secret:latest"
+            elif [ "$need" = must ]; then
+              echo "::error::$secret isn't in Secret Manager. Run: bash live.sh keys, then bash live.sh check"; exit 1
+            fi
+          done <<'LIST'
+          must HICOACH_DATABASE_PASSWORD live-database-password
+          must SECRET_KEY_BASE live-secret-key-base
+          must DEVISE_JWT_SECRET_KEY live-devise-jwt-secret-key
+          must ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY live-ar-primary-key
+          must ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY live-ar-deterministic-key
+          must ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT live-ar-key-derivation-salt
+          must GOOGLE_MAPS_API_KEY live-google-maps-api-key
+          must AIRWALLEX_CLIENT_ID live-airwallex-client-id
+          must AIRWALLEX_API_KEY live-airwallex-api-key
+          must AIRWALLEX_WEBHOOK_SECRET live-airwallex-webhook-secret
+          must SMTP_ADDRESS live-smtp-address
+          must SMTP_USERNAME live-smtp-username
+          must SMTP_PASSWORD live-smtp-password
+          may GOOGLE_CALENDAR_CLIENT_ID live-google-calendar-client-id
+          may GOOGLE_CALENDAR_CLIENT_SECRET live-google-calendar-client-secret
+          may APPLE_TEAM_ID live-apple-team-id
+          may APPLE_SIGN_IN_KEY_ID live-apple-sign-in-key-id
+          may APPLE_SIGN_IN_KEY live-apple-sign-in-key
+          may BLOCKED_WORDS live-blocked-words
+          LIST
+          echo "SETTINGS=$settings" >> "$GITHUB_ENV"
+          echo "SECRETS=${secrets#,}" >> "$GITHUB_ENV"
+
+      # Once, before any server starts: two servers changing the database at the same moment stop each other.
+      # The same job, with other words, is what "bash live.sh staff" and "bash live.sh reviewers" run.
+      - name: Prepare the database
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          gcloud run jobs deploy "$TASK" --project "$PROJECT" --region "$REGION" \
+            --image "$IMAGE:$VERSION" --command ./bin/rails --args db:prepare \
+            --service-account "$RUN_ACCOUNT" --set-cloudsql-instances "$CLOUD_SQL" \
+            --max-retries 0 --task-timeout 30m --memory 2Gi --cpu 1 \
+            --set-env-vars "$SETTINGS" \
+            --set-secrets "$SECRETS,REVIEW_COACH_PASSWORD=live-review-coach-password:latest,REVIEW_STUDENT_PASSWORD=live-review-student-password:latest" \
+            --execute-now --wait --quiet
+
+      - name: The web server
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          gcloud run deploy "$WEB" --project "$PROJECT" --region "$REGION" \
+            --image "$IMAGE:$VERSION" --args=./bin/rails,server \
+            --service-account "$RUN_ACCOUNT" --set-cloudsql-instances "$CLOUD_SQL" \
+            --allow-unauthenticated --ingress internal-and-cloud-load-balancing \
+            --min-instances 1 --max-instances 4 --memory 1Gi --cpu 1 --timeout 3600 --cpu-throttling --cpu-boost \
+            --set-env-vars "$SETTINGS" --set-secrets "$SECRETS" --quiet
+          # After someone sent visitors to an older revision by hand, a release would otherwise get none.
+          gcloud run services update-traffic "$WEB" --project "$PROJECT" --region "$REGION" --to-latest --quiet
+
+      - name: The jobs worker
+        if: inputs.jobs != 'off'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          JOBS: ${{ inputs.jobs }}
+        run: |
+          there=0
+          gcloud run worker-pools list --project "$PROJECT" --region "$REGION" --format json > pools.json
+          if grep -q "$WORKER" pools.json; then there=1; fi
+          if [ "$JOBS" != "on" ] && [ "$there" = 0 ]; then
+            echo "Jobs: still OFF." >> "$GITHUB_STEP_SUMMARY"; exit 0
+          fi
+          gcloud run worker-pools deploy "$WORKER" --project "$PROJECT" --region "$REGION" \
+            --image "$IMAGE:$VERSION" --args=./bin/jobs --instances 1 \
+            --service-account "$RUN_ACCOUNT" --set-cloudsql-instances "$CLOUD_SQL" --memory 2Gi --cpu 1 \
+            --set-env-vars "$SETTINGS" --set-secrets "$SECRETS" --quiet
+          for _ in $(seq 1 30); do
+            curl -fsS -m 20 https://api.hicoach.app/up/jobs && { echo "Jobs: on, and running." >> "$GITHUB_STEP_SUMMARY"; exit 0; }
+            sleep 10
+          done
+          echo "::error::The jobs worker was released, but https://api.hicoach.app/up/jobs doesn't say it is running."; exit 1
+
+      - name: Say whether the jobs are off, when the run is red
+        if: (failure() || cancelled()) && inputs.jobs == 'off'
+        env:
+          ENDED: ${{ steps.jobs_off.outcome }}
+        run: |
+          if [ "$ENDED" = success ]; then
+            echo "This run is red, but the jobs were switched off before it stopped. The release itself isn't finished." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "**THE JOBS MAY STILL BE ON, and cards may still be charged.** Run this again with the jobs off." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          echo "To see it: https://api.hicoach.app/up/jobs says \"Jobs are not running.\" within 5 minutes. If it doesn't: https://console.cloud.google.com/run/worker-pools?project=$PROJECT, $WORKER, Delete." >> "$GITHUB_STEP_SUMMARY"
+
+  coach-app:
+    name: Publish coach.hicoach.app
+    needs: backend
+    if: inputs.coach_app
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      # While the test app still goes there, the next merge would put it back in front of real coaches.
+      - name: See that the test app has an address of its own
+        working-directory: .
+        env:
+          TEST_SITE: ${{ vars.STAGING_COACH_SITE }}
+        run: |
+          [ -n "$TEST_SITE" ] && [ "$TEST_SITE" != "hicoach-coach" ] || { echo "::error::First give the test app its own address: docs/deploy/staging.md, step 2, \"An address of its own\"."; exit 1; }
+
+      - name: Check out the same version
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.backend.outputs.version }}
+
+      - name: Sign in to Google Cloud (no stored key)
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+
+      - name: Set up Flutter (same version as codemagic.yaml)
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.1
+          channel: stable
+          cache: true
+
+      - name: Build the coach app for the browser
+        env:
+          GOOGLE_CLIENT_ID: ${{ vars.LIVE_GOOGLE_WEB_CLIENT_ID || vars.STAGING_GOOGLE_WEB_CLIENT_ID }}
+          APPLE_SERVICE_ID: ${{ vars.LIVE_APPLE_WEB_CLIENT_ID || vars.STAGING_APPLE_WEB_CLIENT_ID }}
+        run: |
+          flutter pub get
+          flutter build web --release --dart-define=API_BASE_URL=https://api.hicoach.app --dart-define=STUDENTS_ON_WEBSITE=true \
+            --dart-define="GOOGLE_CLIENT_ID=$GOOGLE_CLIENT_ID" --dart-define="APPLE_SERVICE_ID=$APPLE_SERVICE_ID"
+
+      - name: Set up Node.js for the Firebase CLI
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      - name: Publish
+        run: npx --yes firebase-tools@15.38.1 deploy --only hosting --project hicoach-app --non-interactive

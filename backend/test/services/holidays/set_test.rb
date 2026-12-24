@@ -71,6 +71,17 @@ module Holidays
                    [ soon.cancellation.reason, soon.cancellation.coach_holiday_id, soon.cancellation.cancelled_by_id ]
     end
 
+    test "a lesson link nobody has accepted gives no point, however near it is, and the review says none" do
+      link = create_confirmed(learner: :marcus, starts_at: t("2026-12-13 07:00"), ends_at: t("2026-12-13 08:00"), status: "waiting_for_student")
+      booked = create_confirmed(learner: :alex, starts_at: t("2026-12-13 08:30"), ends_at: t("2026-12-13 09:30"))
+      entries = set("2026-12-13", "2026-12-13")[:lessons].index_by { _1.dig(:lesson, :id) }
+      assert_equal [ "cancelled", "coach_holiday" ], [ link.reload.status, link.cancellation.reason ]
+      assert_equal [ booked.id ], PenaltyPoint.where(lesson: [ link, booked ]).pluck(:lesson_id)
+      assert_equal [ false, true ], [ link, booked ].map { entries[_1.id][:within_24_hours] }
+      assert_no_match(/penalty/i, entries[link.id][:outcome].join(" "))
+      assert_includes entries[booked.id][:outcome], "You get 1 penalty point."
+    end
+
     test "a series lesson less than 24 hours away gets exactly one point" do
       set("2026-12-12", "2026-12-12")
       assert_equal 1, PenaltyPoint.where(lesson: lessons(:chloe_today)).count

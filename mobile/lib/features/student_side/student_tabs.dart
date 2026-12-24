@@ -9,11 +9,13 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/auth/session_controller.dart';
 import '../../core/calendar/phone_calendar.dart' show phoneCalendarProvider;
+import '../../core/help_pages.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/sign_out_button.dart';
 import '../../core/widgets/tab_bar.dart';
+import '../auth/change_password_screen.dart';
 import '../chat/chat_parts.dart' show ChatRow;
 import '../settings/close_account_screen.dart' show CloseAccountScreen;
 import 'student_chat_controller.dart';
@@ -240,6 +242,14 @@ class StudentAccountScreen extends ConsumerWidget {
                         value: account.whatsapp.line ?? 'Add your number',
                         onTap: () => context.push(Routes.studentNumber),
                       ),
+                      if (ref.watch(sessionControllerProvider)
+                          case SignedIn(:final user) when user.hasPassword)
+                        _Row(
+                          key: const ValueKey('account-password'),
+                          icon: Symbols.lock_rounded,
+                          name: ChangePasswordScreen.title,
+                          onTap: () => context.push(Routes.studentPassword),
+                        ),
                     ],
                   ),
                 const SizedBox(height: HiCoachShape.space16),
@@ -276,6 +286,18 @@ class StudentAccountScreen extends ConsumerWidget {
                       name: CloseAccountScreen.title,
                       onTap: () => context.push(Routes.studentCloseAccount),
                     ),
+                  ],
+                ),
+                const SizedBox(height: HiCoachShape.space16),
+                HcList(
+                  children: [
+                    for (final page in HelpPage.values)
+                      _Row(
+                        key: ValueKey('account-${page.name}'),
+                        icon: page.icon,
+                        name: page.title,
+                        onTap: () => page.open(context, ref),
+                      ),
                   ],
                 ),
                 const SizedBox(height: HiCoachShape.space24),

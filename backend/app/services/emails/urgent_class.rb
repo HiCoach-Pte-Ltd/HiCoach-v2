@@ -13,6 +13,24 @@ module Emails
       GroupClassPlace.find_by(id: data["place_id"]) || GroupClassWait.find_by(id: data["wait_id"])
     end
 
+    # Urgent.settled? for these: place is a GroupClassPlace, a ClassMonth or, for a place that is free, the place in line.
+    def self.settled?(notification, now)
+      place = place(notification)
+      case notification.kind
+      when "class_needs_approval" then !in_class?(place, now) || place.card_payments.exists?(status: %w[held charged])
+      when "class_place_given" then !in_class?(place, now)
+      when "class_unpaid" then place&.unpaid_charge&.paid? || false
+      when "class_month_unpaid" then !place&.open?
+      when "class_place_open"
+        place&.status != "waiting" || !to_come?(place.group_class, now) || place.group_class.joined >= place.group_class.capacity
+      else false
+      end
+    end
+
+    def self.in_class?(place, now) = place&.status == "confirmed" && to_come?(place.group_class, now)
+    def self.to_come?(group_class, now) = group_class.status == "open" && group_class.starts_at > now
+    private_class_method :in_class?, :to_come?
+
     def initialize(notification)
       @notification = notification
       @data = notification.data
@@ -49,18 +67,27 @@ module Emails
     def needs_approval
       by = Time.zone.parse(@data.fetch("approve_by"))
       Message.new(subject: "Approve the payment for #{whose} class on #{day}",
-                  lines: [ "Your bank wants to approve the payment for #{whose} place in #{title} on #{day_time}.",
+                  lines: [ "Your bank wants to approve #{Copy.money(@data.fetch('amount_cents'))} for #{whose} place in #{title} on #{day_time}.",
                            "Approve it by #{Copy.day_time(by)}, or the place is given up." ],
                   button: "Approve the payment", url: WebAddress.url("account/pay/class/#{@place.id}"))
     end
 
     def place_lost
-      lines = [ "We couldn't hold the payment for #{whose} place in #{title} on #{day_time}, so the place is given up. " \
-                "Nothing was charged." ]
-      lines << "It was the third time, so the later weeks are given up too." if @data["weekly_ended"]
-      lines << "Check your card, then join again if there is still space."
-      Message.new(subject: "#{whose.upcase_first} place in the class on #{day} is given up", lines: lines,
-                  button: "Check your card", url: WebAddress.url("account/card?return_to=/g/#{@class.shared_code}"))
+      not_the_card = @data["out_of_reach"] || @data["not_approved"]
+      lines = [ "We couldn't hold the payment for #{whose} place in #{title} on #{day_time}, so the place is given up. Nothing was charged." ]
+      if @data["not_approved"]
+        lines = [ "You didn't approve the payment for #{whose} place in #{title} on #{day_time} in time, so it's given up. Nothing was charged." ]
+      elsif @data["out_of_reach"]
+        lines = [ "HiCoach couldn't reach the bank to hold the payment for #{whose} place in #{title} on #{day_time}, so it's given up. " \
+                  "Nothing was charged, and nothing is wrong with your card." ]
+      end
+      if @data["weekly_ended"]
+        lines << "It was the third time#{" a payment couldn't be held" if not_the_card}, so the later weeks are given up too."
+      end
+      lines << "#{whose == "your" ? "You keep" : "#{Copy.first_name(@place.learner.name)} keeps"} the other weeks." if @data["keeps_other_weeks"]
+      lines << (not_the_card ? "You can join again if there is still space." : "Check your card, then join again if there is still space.")
+      button, path = not_the_card ? [ "See the class", "g/#{@class.shared_code}" ] : [ "Check your card", "account/card?return_to=/g/#{@class.shared_code}" ]
+      Message.new(subject: "#{whose.upcase_first} place in the class on #{day} is given up", lines: lines, button: button, url: WebAddress.url(path))
     end
 
     # From the waiting list: they are in the class without being asked again.
@@ -71,7 +98,7 @@ module Emails
       if @data["amount_cents"]
         lines << "It's charged to your card like any class, when the class ends: #{Copy.money(@data['amount_cents'])} at most#{' each week' if every_week}."
       end
-      lines << "If it doesn't suit any more, cancel it on the class's page. That's free until #{Copy.day_time(free_until)}."
+      lines << "If it doesn't suit any more, cancel it on the class's page.#{cancelling}"
       path = @class.weekly? && !every_week ? GroupClasses::Page.week_path(@class) : "/g/#{@class.shared_code}"
       Message.new(subject: "#{who_is.upcase_first} in the class on #{day}", lines: lines, button: "See the class",
                   url: WebAddress.url(path.delete_prefix("/")))
@@ -79,6 +106,13 @@ module Emails
 
     # "you're", or "Chloe is" for a parent.
     def who_is = whose == "your" ? "you're" : "#{Copy.first_name(@place.learner.name)} is"
+
+    # As it is when the email is sent, which can be hours after they got the place.
+    def cancelling
+      return " That's free until #{Copy.day_time(free_until)}." if free_until >= Time.current
+
+      " It's too late to cancel the class on #{day} for free, so you still pay for that one." if GroupClasses::LateCancel.late?(@place, now: Time.current)
+    end
 
     # An hour after they got it, or when free cancellation ends if that is later.
     def free_until = [ Time.zone.parse(@data.fetch("free_until")), @class.cancellation_window_closes_at ].max

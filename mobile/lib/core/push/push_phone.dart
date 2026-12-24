@@ -37,6 +37,7 @@ class PushNotice {
     this.channel = 'other',
     this.login,
     this.body,
+    this.id,
   });
 
   /// Null when the push has no address: nothing to open. [body] is the
@@ -50,6 +51,7 @@ class PushNotice {
     final channel = data['channel'];
     final login = data['user'];
     final words = data['body'];
+    final id = data['notice'];
     return PushNotice(
       kind: kind is String ? kind : '',
       address: address,
@@ -57,6 +59,7 @@ class PushNotice {
       channel: channel is String ? channel : 'other',
       login: login is String && login.isNotEmpty ? login : null,
       body: words is String && words.isNotEmpty ? words : body,
+      id: id is String && id.isNotEmpty ? id : null,
     );
   }
 
@@ -77,6 +80,10 @@ class PushNotice {
 
   /// What the notice said ("Tomorrow: 2 lessons, the first at 7:30 am").
   final String? body;
+
+  /// Its id in the list of notices, which a tap marks read. Null for a chat
+  /// message, a reminder and the briefing, which aren't in the list.
+  final String? id;
 }
 
 /// A notice the app shows itself on Android: an alarm push comes data-only
@@ -133,7 +140,14 @@ LocalNotice? localNoticeFor(
         : 'other',
     fullScreen: alarm,
     data: {
-      for (final key in const ['kind', 'address', 'alarm', 'channel', 'user'])
+      for (final key in const [
+        'kind',
+        'address',
+        'alarm',
+        'channel',
+        'user',
+        'notice',
+      ])
         if (data[key] is String) key: data[key] as String,
       // The daily briefing shows its words while its list can't load. They
       // name no one ("Tomorrow: 2 lessons, the first at 7:30 am"); other
@@ -146,6 +160,13 @@ LocalNotice? localNoticeFor(
 /// An Android notice channel: a kind of notice the person can quiet on its
 /// own in the phone's settings.
 typedef NoticeChannel = ({String id, String name, bool loud});
+
+/// What Android knows [channel] by. The old app had the same app id, and
+/// Android keeps the sound and place of a channel for ever, also one that app
+/// made: under a plain "requests" of its own, a coach's alarm could stay
+/// silent. The server sends the same (`Push::Fcm`), and the manifest names
+/// the one for a push without any.
+String androidChannelId(NoticeChannel channel) => 'hicoach_${channel.id}';
 
 /// Android's notice channels, the ones the server names for each push
 /// (`Push::Words::CHANNELS`). Each plays the phone's notification sound, so

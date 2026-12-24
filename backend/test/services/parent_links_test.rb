@@ -50,6 +50,30 @@ class ParentLinksTest < ActiveSupport::TestCase
     assert_not GuardianLink.exists?(parent: users(:marcus), learner: chloe)
   end
 
+  test "a parent whose account is switched off or closed isn't shown as a parent, and takes none of the 4 places" do
+    travel 1.second
+    join
+    2.times do |i|
+      travel 1.second   # so they are listed in the order they joined
+      GuardianLink.create!(parent: User.create!(email: "p#{i}@example.sg", name: "Parent #{i}", roles: []), learner: chloe)
+    end
+    page = -> { Student::ChildrenPage.new(lisa, now: now).children.find { _1.id == chloe.id } }
+    assert_equal [ "Parents: you, Tom Lee, Parent 0, and Parent 1.", [ "Remove Tom Lee as a parent" ], "Chloe already has 4 parents, the most a child can have." ],
+                 [ page.call.parents_line, page.call.others.map(&:label), page.call.full_line ]
+
+    %i[switched_off_at closed_at].each do |shut|
+      tom.update_columns(shut => now)
+      assert_equal [ "Parents: you, Parent 0, and Parent 1.", [], nil ], [ page.call.parents_line, page.call.others, page.call.full_line ]
+      fresh = ParentLinks.create(lisa, chloe, now: now)
+      assert_equal :open, ParentLinks.state(fresh, users(:marcus), now: now)
+
+      # Switched on again, Tom is a parent as before.
+      tom.update_columns(shut => nil)
+      assert_equal "Parents: you, Tom Lee, Parent 0, and Parent 1.", page.call.parents_line
+      assert_equal :full, ParentLinks.state(fresh, users(:marcus), now: now)
+    end
+  end
+
   test "a link from a parent whose account is now switched off is closed: nobody joins and nobody is told" do
     invite
     lisa.update_columns(switched_off_at: now)
@@ -57,7 +81,7 @@ class ParentLinksTest < ActiveSupport::TestCase
     assert_equal [ :closed, :closed ], [ tom, nil ].map { ParentLinks.state(invite, _1, now: now) }
     assert_no_difference([ "GuardianLink.where(parent: tom).count", "Notification.count" ]) do
       error = refusal { join }
-      assert_equal [ "parent_link_closed", "This link has ended. Ask Lisa for a new one." ], [ error.code, error.message ]
+      assert_equal [ "parent_link_closed", "This link has ended. Ask one of the child's parents for a new one." ], [ error.code, error.message ]
     end
 
     lisa.update_columns(switched_off_at: nil)
@@ -198,7 +222,7 @@ class ParentLinksTest < ActiveSupport::TestCase
 
     assert_equal [ :closed, :closed, :closed ], [ users(:marcus), nil, tom ].map { ParentLinks.state(toms, _1, now: now) }
     error = refusal { ParentLinks.accept(toms, users(:marcus), now: now) }
-    assert_equal [ "parent_link_closed", "This link has ended. Ask Tom for a new one." ], [ error.code, error.message ]
+    assert_equal [ "parent_link_closed", "This link has ended. Ask one of the child's parents for a new one." ], [ error.code, error.message ]
     # Tom himself can't make a new one, so he is told why.
     assert_equal Copy.not_parent("Chloe"), refusal { ParentLinks.accept(toms, tom, now: now) }.message
     assert_equal [ lisa ], ParentLinks.parents(chloe)

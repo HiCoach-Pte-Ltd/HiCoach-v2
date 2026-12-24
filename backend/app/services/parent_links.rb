@@ -15,12 +15,12 @@ module ParentLinks
   MAX_PARENTS = 4
   DAYS = 7
 
-  # The child's parents, the first to join first.
-  def self.parents(child)
-    child.guardian_links.includes(:parent).order(:created_at, :id).map(&:parent)
-  end
+  # The child's parents, the first to join first. One whose account is shut is left out, here and below, and takes
+  # none of the places. shortcut: switched on again after others took the places, they make one more than
+  # MAX_PARENTS, until this matters to anyone.
+  def self.parents(child) = links(child).map(&:parent)
 
-  def self.full?(child) = child.guardian_links.count >= MAX_PARENTS
+  def self.full?(child) = links(child).size >= MAX_PARENTS
 
   # The login's link for the child that can still be used, or nil.
   def self.open_for(user, child, now:)
@@ -89,7 +89,7 @@ module ParentLinks
     case state
     when :used then "This link has already been used. #{again}"
     when :expired then "This link ended on #{Copy.day(invite.expires_at)}. #{again}"
-    when :closed then "This link has ended. #{again}"
+    when :closed then "This link has ended. Ask one of the child's parents for a new one." # who sent it can't make one
     when :own then "This is your own link. Send it to the other parent: it works once, until #{Copy.day(invite.expires_at)}."
     when :full then Copy.parent_limit(invite.learner.name)
     end
@@ -97,7 +97,7 @@ module ParentLinks
 
   # The parents of the child the login can remove: the ones who joined through the login's links.
   def self.removable_by(user, child)
-    child.guardian_links.where(invited_by_id: user.id).where.not(parent_id: user.id).includes(:parent).order(:created_at, :id).map(&:parent)
+    links(child).select { _1.invited_by_id == user.id && _1.parent_id != user.id }.map(&:parent)
   end
 
   # The login removes a parent who joined through their link. The lessons that parent booked stay
@@ -117,6 +117,11 @@ module ParentLinks
     Notify.record(user: parent, kind: "parent_removed", data: { learner_name: child.name, parent_name: user.name })
     parent
   end
+
+  def self.links(child)
+    child.guardian_links.where.not(parent_id: Identity::Access.shut.select(:id)).includes(:parent).order(:created_at, :id).to_a
+  end
+  private_class_method :links
 
   # Inside each coach's lock, as leaving a line is (GroupClasses::WaitingList.leave): a place being given right
   # now is given before this, or not at all.

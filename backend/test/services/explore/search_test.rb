@@ -179,7 +179,7 @@ class Explore::SearchTest < ActiveSupport::TestCase
   test "each card carries its coach's rating, read for the whole page in one query of the reviews" do
     review_queries = lambda do
       found = 0
-      counter = ->(*, payload) { found += 1 if payload[:sql].include?('"reviews"') && !payload[:cached] }
+      counter = ->(*, payload) { found += 1 if payload[:sql].include?('"reviews"') && !payload[:cached] && payload[:name] != "SCHEMA" }
       ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { search }
       found
     end

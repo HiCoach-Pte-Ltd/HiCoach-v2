@@ -13,7 +13,8 @@
 #             it again from this week.
 #   coach-web – builds the coach app for the browser against that backend and publishes it: a push
 #             to main goes live on coach.hicoach.app; a pull request that changes the app gets its own
-#             preview address (pr-<number>, kept 7 days; the link is in the run's summary). Firebase
+#             preview address (pr-<number>, kept 7 days; the link is in the run's summary) only while it
+#             has the label "preview": without it nothing runs. Firebase
 #             allows a site only 50 previews, so each run first deletes the previews of pull requests
 #             that are closed (the limit was reached on 8 Dec 2026 and every preview after it failed).
 #
@@ -32,6 +33,7 @@ on:
       - "mobile/**"
       - ".github/workflows/staging.yml"
   pull_request:
+    types: [opened, synchronize, reopened, labeled]
     paths:
       - "mobile/**"
       - ".github/workflows/staging.yml"
@@ -106,6 +108,9 @@ env:
   # of the live app's Firebase project. Empty until the variable is added; until then pushes are
   # recorded only, and none reaches a phone.
   FCM_PROJECT: ${{ vars.STAGING_FCM_PROJECT }}
+  # HiCoach's Sign in with Apple key (docs/deploy/joshua-steps.md, P). "1" once its three values are stored
+  # in Secret Manager; until then an account closes without telling Apple.
+  APPLE_SIGN_IN: ${{ vars.STAGING_APPLE_SIGN_IN_KEY }}
 
 jobs:
   backend:
@@ -174,6 +179,10 @@ jobs:
       # --cpu-boost gives extra processor only while the server starts, so a page that wakes it waits less.
       - name: Deploy to Cloud Run
         if: steps.live.outputs.same != '1'
+        env:
+          # Crash reports (docs/deploy/joshua-steps.md, N). A GitHub secret, so that it is hidden in this public log.
+          # Not set: nothing is reported.
+          SENTRY_SETTING: ${{ secrets.STAGING_SENTRY_DSN && format('|SENTRY_DSN={0}', secrets.STAGING_SENTRY_DSN) || '' }}
         run: |
           MORE_SECRETS=""
           if [ "$AIRWALLEX" = "1" ]; then
@@ -188,12 +197,15 @@ jobs:
           if [ "$EMAIL" = "1" ]; then
             MORE_SECRETS="$MORE_SECRETS,SMTP_ADDRESS=staging-smtp-address:latest,SMTP_USERNAME=staging-smtp-username:latest,SMTP_PASSWORD=staging-smtp-password:latest"
           fi
+          if [ "$APPLE_SIGN_IN" = "1" ]; then
+            MORE_SECRETS="$MORE_SECRETS,APPLE_TEAM_ID=staging-apple-team-id:latest,APPLE_SIGN_IN_KEY_ID=staging-apple-sign-in-key-id:latest,APPLE_SIGN_IN_KEY=staging-apple-sign-in-key:latest"
+          fi
           gcloud run deploy "$SERVICE" --project "$PROJECT" --region "$REGION" \
             --image "$IMAGE:$GITHUB_SHA" --args=./bin/rails,server \
             --service-account "$RUN_ACCOUNT" --add-cloudsql-instances "$CLOUD_SQL" \
             --allow-unauthenticated --min-instances 0 --max-instances 1 --memory 1Gi --cpu 1 --timeout 3600 \
             --no-cpu-throttling --cpu-boost \
-            --set-env-vars "^|^HICOACH_STAGING=1|SOLID_QUEUE_IN_PUMA=1|DATABASE_HOST=$DATABASE_HOST|CORS_ORIGINS=$CORS_ORIGINS|WEB_BASE_URL=$WEB_BASE_URL|GOOGLE_CLIENT_IDS=$GOOGLE_CLIENT_IDS|GOOGLE_WEB_CLIENT_ID=$GOOGLE_WEB_CLIENT_ID|APPLE_CLIENT_IDS=$APPLE_CLIENT_IDS|APPLE_WEB_CLIENT_ID=$APPLE_WEB_CLIENT_ID|MEDIA_BUCKET=$MEDIA_BUCKET|MEDIA_SIGNER=$RUN_ACCOUNT|AIRWALLEX_TEST_CARD_COUNTRIES=$AIRWALLEX_TEST_CARD_COUNTRIES|AIRWALLEX_APPLE_PAY=$AIRWALLEX_APPLE_PAY|AIRWALLEX_GOOGLE_PAY=$AIRWALLEX_GOOGLE_PAY|AIRWALLEX_PAYNOW=$AIRWALLEX_PAYNOW|FCM_PROJECT=$FCM_PROJECT$COACH_APP_SETTING" \
+            --set-env-vars "^|^HICOACH_STAGING=1|SOLID_QUEUE_IN_PUMA=1|DATABASE_HOST=$DATABASE_HOST|CORS_ORIGINS=$CORS_ORIGINS|WEB_BASE_URL=$WEB_BASE_URL|GOOGLE_CLIENT_IDS=$GOOGLE_CLIENT_IDS|GOOGLE_WEB_CLIENT_ID=$GOOGLE_WEB_CLIENT_ID|APPLE_CLIENT_IDS=$APPLE_CLIENT_IDS|APPLE_WEB_CLIENT_ID=$APPLE_WEB_CLIENT_ID|MEDIA_BUCKET=$MEDIA_BUCKET|MEDIA_SIGNER=$RUN_ACCOUNT|AIRWALLEX_TEST_CARD_COUNTRIES=$AIRWALLEX_TEST_CARD_COUNTRIES|AIRWALLEX_APPLE_PAY=$AIRWALLEX_APPLE_PAY|AIRWALLEX_GOOGLE_PAY=$AIRWALLEX_GOOGLE_PAY|AIRWALLEX_PAYNOW=$AIRWALLEX_PAYNOW|FCM_PROJECT=$FCM_PROJECT$COACH_APP_SETTING$SENTRY_SETTING" \
             --set-secrets "HICOACH_DATABASE_PASSWORD=staging-database-password:latest,SECRET_KEY_BASE=staging-secret-key-base:latest,DEVISE_JWT_SECRET_KEY=staging-devise-jwt-secret-key:latest,ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY=staging-ar-primary-key:latest,ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY=staging-ar-deterministic-key:latest,ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT=staging-ar-key-derivation-salt:latest,GOOGLE_MAPS_API_KEY=staging-google-maps-api-key:latest$MORE_SECRETS" \
             --quiet
           url=$(gcloud run services describe "$SERVICE" --project "$PROJECT" --region "$REGION" --format 'value(status.url)')
@@ -224,11 +236,15 @@ jobs:
     name: Publish the coach app
     needs: backend
     # Runs after the backend deploys, or without it on a pull request. Pull requests from forks can't
-    # sign in to Google Cloud, so only branches of this repository publish.
+    # sign in to Google Cloud, so only branches of this repository publish, and only those labelled
+    # "preview": a preview for every pull request took about three minutes of machine time each.
     if: >-
       always() && vars.STAGING_DEPLOY_SERVICE_ACCOUNT != '' &&
       (needs.backend.result == 'success' || needs.backend.result == 'skipped') &&
-      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+      (github.event_name != 'pull_request' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+      contains(github.event.pull_request.labels.*.name, 'preview') &&
+      (github.event.action != 'labeled' || github.event.label.name == 'preview')))
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:

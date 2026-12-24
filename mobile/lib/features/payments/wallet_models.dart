@@ -13,6 +13,7 @@ class Wallet {
     required this.withdraw,
     required this.onTheWay,
     this.owedLine,
+    this.movedCreditLine,
     required this.notice,
     required this.bankAccount,
     required this.withdrawals,
@@ -44,6 +45,10 @@ class Wallet {
   /// by the backend ("You owe S$80 for a payment that went back to a student.
   /// ..."); null when nothing is owed.
   final String? owedLine;
+
+  /// "Credit from the old app adds nothing to your wallet.", for a while after a
+  /// lesson that used some; null otherwise.
+  final String? movedCreditLine;
 
   /// A line the API wants shown, such as that no money is sent on the test
   /// site.
@@ -80,6 +85,9 @@ class Wallet {
       // Newer than the rest: a backend from before it sends none.
       owedLine: json.containsKey('owed_line')
           ? jsonOptString(json, 'owed_line')
+          : null,
+      movedCreditLine: json.containsKey('moved_credit_line')
+          ? jsonOptString(json, 'moved_credit_line')
           : null,
       notice: jsonOptString(json, 'notice'),
       bankAccount: bankAccount == null
@@ -228,7 +236,8 @@ class WalletEarning {
   /// that date); null once it is available.
   final DateTime? availableOn;
 
-  /// "waits for HiCoach's decision", for a lesson disagreed about; null
+  /// Said in place of that day: "waits for HiCoach's decision", for a lesson
+  /// disagreed about, or "available from 5:00 pm today" on the day itself; null
   /// otherwise.
   final String? waitingLine;
 

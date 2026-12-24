@@ -42,7 +42,7 @@ module Import
         FROM bookings b
         LEFT JOIN LATERAL (SELECT sum(duration_minutes)::integer AS minutes, bool_or(bookable_type = 'HotSlot') AS hot
                            FROM booking_items WHERE booking_id = b.id) i ON true
-        LEFT JOIN LATERAL (SELECT coalesce(nullif(address, ''), display_name) AS name FROM locations
+        LEFT JOIN LATERAL (SELECT coalesce(nullif(btrim(address), ''), nullif(btrim(display_name), '')) AS name FROM locations
                            WHERE locationable_type = 'Booking' AND locationable_id = b.id ORDER BY created_at, id LIMIT 1) loc ON true
         WHERE b.lesson_package_id IS NULL AND b.deleted_at IS NULL AND b.status IN ('waiting_for_confirmation', 'upcoming', 'cancellation_pending')
         ORDER BY b.start_at, b.id
@@ -243,7 +243,8 @@ module Import
         moved = V1Import.where(v1_table: "wallets", v2_table: "credit_batches").pluck(:v1_id, :v2_id).to_h
         @wallets.each { expected[moved[_1["id"]]] += _1["minutes"].to_i if moved.key?(_1["id"]) }
         reserved = CreditUse.where(status: "reserved").group(:credit_batch_id).sum(:minutes)
-        CreditBatch.where(source: "moved").pluck(:id, :minutes).each do |id, minutes|
+        # Only people from v1: the store reviewers' sample student holds moved credit too, when it was made before the import.
+        CreditBatch.where(source: "moved", payer_id: @payers.values).pluck(:id, :minutes).each do |id, minutes|
           raise CreditCheckFailed, "a moved student's credit left differs from v1's" unless minutes - reserved.fetch(id, 0) == expected[id]
         end
       end

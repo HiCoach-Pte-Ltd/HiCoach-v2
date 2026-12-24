@@ -13,7 +13,9 @@ import '../../core/widgets/section_label.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/page_band.dart';
+import '../../core/widgets/dialogs.dart';
 import '../../core/widgets/refusal.dart';
+import '../../core/widgets/whole_text.dart';
 import '../links/group_class_models.dart' show studentsLabel;
 import '../setup/setup_controller.dart';
 import '../setup/setup_models.dart';
@@ -211,7 +213,8 @@ class _PlannedRises extends ConsumerWidget {
     final sure = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Call off this rise?'),
+        scrollable: true,
+        title: const HcDialogTitle('Call off this rise?'),
         content: Text(
           '${rise.line} Its students are told it is off, and their lessons '
           'keep their rate. Your rate for new bookings stays as it is.',
@@ -221,10 +224,7 @@ class _PlannedRises extends ConsumerWidget {
             onPressed: () => Navigator.of(context).pop(false),
             child: const Text('Keep it'),
           ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Call it off'),
-          ),
+          const HcDangerAnswer('Call it off'),
         ],
       ),
     );
@@ -238,13 +238,7 @@ class _PlannedRises extends ConsumerWidget {
     } on ApiError catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(e.message)));
     } on FormatException {
-      messenger.showSnackBar(
-        const SnackBar(
-          content: Text(
-            'The server sent something the app does not understand.',
-          ),
-        ),
-      );
+      messenger.showSnackBar(const SnackBar(content: Text(unreadableAnswer)));
     }
   }
 
@@ -304,7 +298,7 @@ class _PlannedRises extends ConsumerWidget {
                         style: HiCoachText.bodyText.copyWith(color: c.ink),
                       ),
                       for (final s in rise.series)
-                        Text(
+                        HcWholeWords(
                           s,
                           style: HiCoachText.label.copyWith(color: c.grey),
                         ),
@@ -313,7 +307,10 @@ class _PlannedRises extends ConsumerWidget {
                 ),
                 TextButton(
                   onPressed: () => _callOff(context, ref, rise),
-                  child: const Text('Call off'),
+                  child: Text(
+                    'Call off',
+                    semanticsLabel: 'Call off, ${rise.sport}. ${rise.line}',
+                  ),
                 ),
               ],
             ),

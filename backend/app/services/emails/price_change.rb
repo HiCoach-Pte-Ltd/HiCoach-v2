@@ -18,13 +18,27 @@ module Emails
     # stops the change.
     def self.send_for(coach_profile, sport, notifications)
       notifications.select { news?(_1) && Emails.reminds?(_1.user) }.group_by(&:user).each_value do |notices|
-        Notification.where(id: notices.map(&:id)).update_all(emailed_at: Time.current)
         # After the change is saved for good: the mail is written by another process.
-        ActiveRecord.after_all_transactions_commit { ReminderMailer.price_change(coach_profile, sport, notices).deliver_later }
+        ActiveRecord.after_all_transactions_commit { queue(coach_profile, sport, notices) }
       end
     rescue StandardError => e
-      Rails.logger.error("Price emails for coach #{coach_profile.id} not queued: #{e.class}: #{e.message}")
+      not_queued(coach_profile, e)
     end
+
+    # The email first and the note that it went after it, as Urgent.deliver does.
+    # shortcut: one that couldn't be queued is only reported. Missed doesn't send it later: the coach can have changed the
+    # price again by then, so it would first have to be checked against that. Do both if this is ever reported.
+    def self.queue(coach_profile, sport, notices)
+      ReminderMailer.price_change(coach_profile, sport, notices).deliver_later
+      Notification.where(id: notices.map(&:id)).update_all(emailed_at: Time.current)
+    rescue StandardError => e
+      not_queued(coach_profile, e)
+    end
+
+    def self.not_queued(coach_profile, error)
+      Rails.error.report(error, handled: true, context: { price_email_not_queued: "Coach #{coach_profile.id}" })
+    end
+    private_class_method :queue, :not_queued
 
     def initialize(coach_profile, sport, notifications)
       @coach = Copy.first_name(coach_profile.user.name)
@@ -34,7 +48,7 @@ module Emails
 
     def message
       Message.new(subject: subject, lines: [ new_bookings, *@notices.map { line(_1) }, cancel_free ].compact,
-                  button: "See your lessons", url: WebAddress.url("home"))
+                  button: "See your lessons", url: WebAddress.url("lessons"))
     end
 
     private

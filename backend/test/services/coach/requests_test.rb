@@ -21,6 +21,34 @@ class Coach::RequestsTest < ActiveSupport::TestCase
     assert_equal 4, requests.size
   end
 
+  # The student picks who books the court and may leave the place to agree; the coach has to know before the day.
+  test "a request says no place is agreed yet, who books the court and, with several sports, which one" do
+    james = lessons(:james_wu_request)
+    lines = -> { entry("James Wu").values_at(:sport_line, :place_line) }
+    assert_equal [ nil, nil ], lines.call
+    james.update!(court_booker: "coach")
+    assert_equal [ nil, "You book the court" ], lines.call
+    james.update!(court_booker: "student", location_name: nil)
+    assert_equal [ nil, "No place agreed yet. James books the court" ], lines.call
+
+    recurring_series(:sarah_koh_wednesdays).update!(court_booker: nil, location_name: nil)
+    CoachSport.create!(coach_profile: coach, sport: Sport.create!(name: "Pickleball"), hourly_rate_cents: 6000)
+    CoachSport.create!(coach_profile: coach, sport: sports(:tennis), hourly_rate_cents: 8000) unless coach.coach_sports.many?
+    assert_equal [ "Tennis", "No place agreed yet" ], entry("Sarah Koh").values_at(:sport_line, :place_line)
+    assert_equal [ nil, nil ], entry("Alex Tan").values_at(:sport_line, :place_line)
+  end
+
+  test "a time of a booking whose own deadline has passed can't be picked any more, though the coach is free then" do
+    now = t("2026-12-14 08:30")
+    marcus = create_request(learner: :marcus, starts_at: t("2026-12-14 09:00"), ends_at: t("2026-12-14 10:00"))
+    2.times { |i| marcus.booking_times.create!(starts_at: t("2026-12-14 09:00") + i.days, ends_at: t("2026-12-14 10:00") + i.days) }
+    times = Coach::Requests.new(coach).call(now: now)[:requests].find { _1[:id] == marcus.id }[:times]
+    assert_equal [ [ "Mon 14 Dec, 9:00 am", "No longer free" ], [ "Tue 15 Dec, 9:00 am", nil ] ], times.map { _1.values_at(:label, :line) }
+    pick = ->(at) { Requests::AcceptBooking.new(coach, marcus, now: now, starts_at: t(at)).call }
+    assert_equal "time_not_free", assert_raises(Requests::Refused) { pick.("2026-12-14 09:00") }.code
+    assert_equal t("2026-12-15 09:00"), pick.("2026-12-15 09:00").lesson.starts_at
+  end
+
   test "a request says when the coach's calendar has become busy then, and accepting still works" do
     now = t("2026-12-12 08:45")
     line = ->(name) { Coach::Requests.new(coach).call(now: now)[:requests].find { _1.dig(:lesson, :learner_name) == name }[:outside_hours_line] }
@@ -85,6 +113,15 @@ class Coach::RequestsTest < ActiveSupport::TestCase
     assert_equal "Earns the same as Priya", entry("James Wu")[:same_time][:compare_line]
   end
 
+  test "a request paid with credit and one paid by card say how each pays; one paid with both is not compared" do
+    lines = -> { [ "James Wu", "Priya Lim" ].map { entry(_1)[:same_time][:compare_line] } }
+    lessons(:priya_request).update!(reserved_credit_minutes: 60)
+    assert_equal [ "Pays by card; Priya pays with credit", "Paid with credit; James pays by card" ], lines.call
+    lessons(:priya_request).update!(reserved_credit_minutes: 30)
+    assert_equal [ nil, nil ], lines.call
+    assert_equal "Paid with 30 min of credit, then by card", entry("Priya Lim").dig(:lesson, :credit, :line)
+  end
+
   test "accepting from a stack asks first until the coach says not to" do
     assert entry("James Wu")[:same_time][:confirm]
     coach.update!(confirm_same_time_accept: false)
@@ -125,6 +162,15 @@ class Coach::RequestsTest < ActiveSupport::TestCase
     assert_equal [], weather_reports(for_coach: coach_profiles(:mei))
   end
 
+  test "an answer due after midnight, or on another day than the report, says the day" do
+    lesson = lessons(:chloe_today)
+    lesson.update!(starts_at: t("2026-12-12 22:30"), ends_at: t("2026-12-12 23:30"))
+    lisa_reports_weather(stopped_at: nil, at: t("2026-12-12 22:00"))
+    assert_equal "Answer by Sun 13 Dec, 12:30 am. If you don't, it is accepted.", weather_reports.sole[:answer_by_line]
+    lesson.update!(ends_at: t("2026-12-12 22:59"))
+    assert_equal "Answer by 11:59 pm. If you don't, it is accepted.", weather_reports.sole[:answer_by_line]
+  end
+
   test "it is still listed once the lesson has ended, and gone when answered" do
     lisa_reports_weather
     lessons(:chloe_today).reload.update!(status: "completed")
@@ -150,7 +196,9 @@ class Coach::RequestsTest < ActiveSupport::TestCase
 
   test "a student's disagreement waits for Daniel's side, and is counted until he sends it" do
     lesson = lessons(:chloe_today)
-    write = ->(side, user, text) { Disagreements::Write.new(lesson, user: user, side: side, text: text, now: t("2026-12-12 12:30")).call }
+    write = lambda do |side, user, text|
+      travel_to(t("2026-12-12 12:30")) { Disagreements::Write.new(lesson, user: user, side: side, text: text, now: Time.current).call }
+    end
     disagreement = write.("student", users(:lisa), "Daniel left at 11:30.")
     entry = Coach::Requests.new(coach).call(now: t("2026-12-12 12:40"))[:disagreements].sole
     assert_equal [ disagreement.id, lesson.id ], [ entry[:id], entry[:lesson][:id] ]
@@ -192,6 +240,18 @@ class Coach::RequestsTest < ActiveSupport::TestCase
     lisa_change(scope: "until", until_on: Date.new(2027, 1, 2))
     assert_equal({ scope: "until", until_on: "2027-01-02", line: "From Sat 19 Dec until Sat 2 Jan. After that, back to Saturdays at 11:00 am." },
                  entry("Chloe")[:change])
+  end
+
+  test "a student's series change names the weeks it skips" do
+    lisa_change.reschedule_request_weeks.create!(usual_starts_at: t("2027-01-02 11:00"), choice: "skip")
+    assert_equal "From Sun 20 Dec, every Sun at 9:00 am. Skipped: Sat 2 Jan.", entry("Chloe")[:change][:line]
+  end
+
+  test "a request to move says who asked: either parent, not always the one who pays" do
+    GuardianLink.create!(parent: users(:marcus), learner: learners(:chloe))
+    lisa_change.update!(requested_by: users(:marcus))
+    assert_equal "Marcus", entry("Chloe")[:asked_by]
+    assert_nil entry("James Wu")[:asked_by]   # a booking
   end
 
   test "a student's series change competes with a series request week by week; with a one-off booking at its first time only" do
@@ -278,8 +338,8 @@ class Coach::RequestsTest < ActiveSupport::TestCase
     sarah = entry("Sarah Koh")
     series = recurring_series(:sarah_koh_wednesdays)
     assert_equal({ id: series.id, starts_at: "2026-12-16T19:00:00+08:00", ends_at: "2026-12-16T20:00:00+08:00",
-                   learner_name: "Sarah Koh", learner_age: nil, payer_name: nil, location_name: "Condo court, Tiong Bahru",
-                   private_note: nil, private_note_from: nil, status: "waiting_for_coach", late_cancellation: false, weather_stopped: false,
+                   learner_name: "Sarah Koh", learner_age: nil, payer_name: nil, location_name: "Condo court, Tiong Bahru", place_line: "Condo court, Tiong Bahru",
+                   private_note: nil, private_note_from: nil, status: "waiting_for_coach", late_cancellation: false, expired: false, new_student_title: nil, weather_stopped: false,
                    rain: nil, money: { line: "You earn S$76.12 per lesson paid by card", card_cents: 8000, coach_receives_cents: 7612 },
                    credit: nil, card_missing: false, series: { weekday: 3, starts_on: "2026-12-16" }, reschedule: nil },
                  sarah[:lesson])
@@ -350,6 +410,7 @@ class Coach::RequestsTest < ActiveSupport::TestCase
   end
 
   test "listing requests does not query once per request" do
+    Fees.find(Fees.first.id)   # read once for the process: read here, whichever test runs first
     count = 0
     counter = ->(*, payload) { count += 1 unless payload[:name] == "SCHEMA" || payload[:cached] }
     ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { requests }
@@ -362,7 +423,9 @@ class Coach::RequestsTest < ActiveSupport::TestCase
     # same-time stack: one more for the whole list. 29 with the fee the lessons were booked at: read
     # once for the process (Fees.find). 30 with students' no-show reports about group classes: one more.
     # 32 with the times the coach's calendar is busy: the coach's login and those times, read once.
-    assert_operator count, :<=, 32
+    # 33 with whether the coach teaches several sports, asked once.
+    # 35 with who asked to move a lesson and the weeks a change skips: one query each for the whole list.
+    assert_operator count, :<=, 35
   end
 
   test "another series request adds no query" do

@@ -156,6 +156,10 @@ class MyHolidayReview {
       removing = j.containsKey('removing') && jsonBool(j, 'removing'),
       startsOn = jsonOptString(j, 'starts_on'),
       endsOn = jsonOptString(j, 'ends_on'),
+      seen = {
+        for (final day in ['seen_starts_on', 'seen_ends_on'])
+          if (j.containsKey(day)) day: jsonString(j, day),
+      },
       learnerIds = j.containsKey('learner_ids')
           ? jsonStrings(j, 'learner_ids')
           : const [];
@@ -188,5 +192,9 @@ class MyHolidayReview {
   /// What to send to do it, as given (null when removing).
   final String? startsOn;
   final String? endsOn;
+
+  /// The dates the holiday had when this was asked, to send back: changed by
+  /// somebody since, nothing is done. Empty for a new holiday.
+  final Map<String, String> seen;
   final List<String> learnerIds;
 }
