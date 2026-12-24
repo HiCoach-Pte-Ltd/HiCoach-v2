@@ -12,6 +12,8 @@ import '../../core/api/api_error.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/not_loaded.dart';
+import '../../core/widgets/page_foot.dart';
+import '../../core/widgets/whole_text.dart';
 import '../chat/chat_models.dart';
 import '../chat/chat_parts.dart';
 import '../chat/half_typed.dart';
@@ -226,14 +228,17 @@ class _StudentChatScreenState extends ConsumerState<StudentChatScreen> {
       return OutlinedButton(
         onPressed: () => context.push(Routes.studentBook(chat.coach.slug)),
         style: OutlinedButton.styleFrom(backgroundColor: context.colors.paper),
-        child: const Text('Open booking page'),
+        child: const HcWholeWords(
+          'Open booking page',
+          textAlign: TextAlign.center,
+        ),
       );
     }
     if (card.url == null) return null;
     return switch (card.status) {
       'open' => FilledButton(
         onPressed: () => _openLesson(card),
-        child: const Text('Confirm'),
+        child: const HcWholeWords('Confirm'),
       ),
       'confirmed' => Align(
         alignment: Alignment.centerLeft,
@@ -261,9 +266,10 @@ class _StudentChatScreenState extends ConsumerState<StudentChatScreen> {
     final error = state.error;
     final signedOut = error is ApiError && error.status == 401;
 
-    final Widget body;
+    final Widget Function(Widget? end) body;
     if (chat != null) {
-      body = ChatMessageList(
+      body = (end) => ChatMessageList(
+        end: end,
         other: chat.coach.firstName,
         messages: chat.messages,
         hasEarlier: chat.earlier != null,
@@ -277,7 +283,7 @@ class _StudentChatScreenState extends ConsumerState<StudentChatScreen> {
         ),
       );
     } else if (state.hasError && !signedOut) {
-      body = Center(
+      body = (_) => Center(
         child: Padding(
           padding: const EdgeInsets.all(HiCoachShape.margin),
           child: HcNotLoaded(
@@ -292,7 +298,7 @@ class _StudentChatScreenState extends ConsumerState<StudentChatScreen> {
         ),
       );
     } else {
-      body = Center(
+      body = (_) => Center(
         child: CircularProgressIndicator(
           color: c.emerald700,
           semanticsLabel: 'Loading',
@@ -318,17 +324,36 @@ class _StudentChatScreenState extends ConsumerState<StudentChatScreen> {
               // Nothing to report or block until there is a chat.
               onMenu: chat?.conversationId == null ? null : () => _menu(chat!),
             ),
-            Expanded(child: body),
-            if (chat != null) _bottom(chat),
+            Expanded(
+              child: HcPageFoot(
+                page: body,
+                kept: chat != null && _writes(chat)
+                    ? (joined) => _composer(joined: joined)
+                    : null,
+                foot: chat == null ? null : _foot(chat),
+              ),
+            ),
           ],
         ),
       ),
     );
   }
 
-  /// In place of the box to write in: the blocked line, or why this login
-  /// can't write here with the way to fix it.
-  Widget _bottom(StudentChat chat) {
+  bool _writes(StudentChat chat) => chat.blocked == null && chat.canWrite;
+
+  Widget _composer({required bool joined}) => ChatComposer(
+    side: ChatSide.student,
+    controller: _text,
+    sending: _sending,
+    error: _error,
+    onSend: _send,
+    onChanged: () => setState(() {}),
+    joined: joined,
+  );
+
+  /// Under the box to write in, the coach's WhatsApp. In place of the box, the
+  /// blocked line, or why this login can't write here with the way to fix it.
+  Widget? _foot(StudentChat chat) {
     final c = context.colors;
     if (chat.blocked != null) {
       return ChatBlockedNotice(
@@ -340,7 +365,7 @@ class _StudentChatScreenState extends ConsumerState<StudentChatScreen> {
     }
     if (!chat.canWrite) {
       return switch (chat.writeLine) {
-        null => const SizedBox.shrink(),
+        null => null,
         final line => _CantWrite(
           line: line,
           error: _error,
@@ -348,27 +373,26 @@ class _StudentChatScreenState extends ConsumerState<StudentChatScreen> {
         ),
       };
     }
-    return ChatComposer(
-      side: ChatSide.student,
-      controller: _text,
-      sending: _sending,
-      error: _error,
-      onSend: _send,
-      onChanged: () => setState(() {}),
-      below: switch (chat.whatsappUrl) {
-        null => null,
-        final url => Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton.icon(
-            key: const ValueKey('chat-whatsapp'),
-            onPressed: () => _open(url, failed: "WhatsApp couldn't be opened."),
-            style: TextButton.styleFrom(foregroundColor: c.emerald700),
-            icon: const Icon(Symbols.photo_library_rounded, size: 20),
-            label: const Text('Send a photo or video on WhatsApp'),
-          ),
+    return switch (chat.whatsappUrl) {
+      null => null,
+      final url => Container(
+        color: c.paper,
+        padding: const EdgeInsets.fromLTRB(
+          HiCoachShape.space12,
+          0,
+          HiCoachShape.space12,
+          HiCoachShape.space8,
         ),
-      },
-    );
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          key: const ValueKey('chat-whatsapp'),
+          onPressed: () => _open(url, failed: "WhatsApp couldn't be opened."),
+          style: TextButton.styleFrom(foregroundColor: c.emerald700),
+          icon: const Icon(Symbols.photo_library_rounded, size: 20),
+          label: const HcWholeWords('Send a photo or video on WhatsApp'),
+        ),
+      ),
+    };
   }
 }
 
@@ -416,7 +440,10 @@ class _CantWrite extends StatelessWidget {
           FilledButton(
             key: const ValueKey('chat-add-number'),
             onPressed: onAddNumber,
-            child: const Text('Add your WhatsApp number'),
+            child: const HcWholeWords(
+              'Add your WhatsApp number',
+              textAlign: TextAlign.center,
+            ),
           ),
         ],
       ),

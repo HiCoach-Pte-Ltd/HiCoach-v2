@@ -1210,7 +1210,11 @@ void main() {
     _router(app).push(Routes.studentNumber);
     await t.pumpAndSettle();
     // At this size the words above the box fill the screen.
-    await t.scrollUntilVisible(find.byType(TextField), 200);
+    await t.scrollUntilVisible(
+      find.byType(TextField),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await t.pumpAndSettle();
     await t.enterText(find.byType(TextField), '12');
     await t.ensureVisible(find.text('Save'));

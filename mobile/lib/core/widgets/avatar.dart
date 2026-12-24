@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
+import 'whole_text.dart';
 
 /// How many pixels wide a picture shown [width] wide is kept in memory: as
 /// many as the phone shows, so a list of coaches doesn't fill a cheap phone's
@@ -36,9 +37,10 @@ class HcAvatar extends StatelessWidget {
         ? ''
         : name!.substring(0, 1).toUpperCase();
     final fallback = Center(
-      child: Text(
+      child: HcWholeText(
         initial,
         style: HiCoachText.startTime.copyWith(color: c.emerald800),
+        alignment: Alignment.center,
       ),
     );
     return ExcludeSemantics(

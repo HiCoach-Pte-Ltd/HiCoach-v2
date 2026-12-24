@@ -257,14 +257,23 @@ module Coach
       [ ("No place agreed yet" unless asked.location_name), court ].compact.join(". ").presence
     end
 
-    # What the coach should know about the time before they accept, which neither stops: "Outside your weekly hours. Your
-    # Google Calendar is busy then." nil when there is nothing. The app shows outside_hours_line as it is sent.
-    def time_line(entry) = [ outside_hours_line(entry), busy_line(entry) ].compact.join(". ").presence
+    # What the coach should know about the time before they accept, none of which stops it: "Outside your weekly hours. Your
+    # Google Calendar is busy then." or what they have on themselves (OwnPlans). nil when there is nothing. The app shows
+    # outside_hours_line as it is sent.
+    def time_line(entry)
+      said = [ own_plans.line(times_asked(entry)), busy_line(entry) ].compact.join(" ").presence
+      [ outside_hours_line(entry), said ].compact.join(". ").presence
+    end
+
+    def own_plans = @own_plans ||= OwnPlans.new(@coach, now: @now)
+
+    # For a weekly request or change, the weeks New lesson checks.
+    def times_asked(entry) = entry.occurrences ? weeks_ahead(entry) : wanted(entry)
 
     # Which of the times asked for the coach's own calendar is busy at now, as it was last read: an event added
-    # after the request. For a weekly request or change, the weeks New lesson checks.
+    # after the request.
     def busy_line(entry)
-      times = entry.occurrences ? weeks_ahead(entry) : wanted(entry)
+      times = times_asked(entry)
       busy = times.select { |time| busy_blocks.any? { Overlap.overlaps?(_1.starts_at, _1.ends_at, time.starts_at, time.ends_at) } }
       return if busy.empty?
 
