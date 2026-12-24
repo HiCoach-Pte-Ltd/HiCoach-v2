@@ -41,7 +41,7 @@ people's details, and small things. The rest of this file can wait. S107 isn't c
 
 **95 of the 179 are built already. Each goes in once it has your yes, was read once more and is green.** Each is a finished pull request, "Waits for Joshua": M116 (#1199),
 M122 (#1197), M124 (#1258), M126 (#1135), M127 (#1158), M128 (#1257), M129 (#979), M130 (#1118),
-M133 (#1198), M135 with M4 (#1126), M140 (#1547), M142 (#1579), M145 (#1115), M147 (#1159), M157 part 1 (#1129), M158 parts 1 and
+M135 with M4 (#1126), M140 (#1547), M142 (#1579), M145 (#1115), M147 (#1159), M157 part 1 (#1129), M158 parts 1 and
 2 (#1217, #1237), M159 (#1292), M163 with M164 (#1303), M168 (#1488), M170 (#1429), M171 (#1430), M172 (#1319), M214 (#1584), M179
 (#1318), P1 with M211 (#1337), P40 (#1336), P48 (#1392), P51 (#1391), P20 (#993), P21 (#1036), P22 (#1027), P23 (#1151), P24
 (#1041), P25 (#1045), P29 (#1053), P30 (#1216), P34 (#1173), P37 (#1270), Q16 (#964), Q17 (#959), Q18 (#1063), Q21
@@ -86,7 +86,6 @@ A check on 24 Dec compared 528 changes that went in since 8:00 pm on 23 Dec with
 | Number | What went in | How it comes out again |
 |---|---|---|
 | Q13 | On the night of the move most first notices about a card wait until 8 am (#1227). The email doesn't | Two lines, for this kind of notice alone |
-| M133 | Home warns those whose first lesson is weeks away too (#1532). No notice, no email | With #830 |
 | S107 | "Send a new code" tells everybody that a closed account can't be opened again (#1556). It gives nobody away | One line on the web and one in the app |
 | M157 part 2 | A refund also waits when the bank's question ran out without an answer (#929, #1212) | Not advised: S$40 and then the bank's S$80 could both go out |
 | Q59 | A notice when the iPhone's sign-in to HiCoach ends (#1508), and Schedule says when it last sent (#1545) | Both cleanly |
@@ -247,7 +246,6 @@ charged in full."
 | #830 | It is in already, before you answered: moved students read on their own screens by when a card is needed. Keep it? | Yes |
 | Q16 | The old app's students under 18 who have their own login: how do they come under a parent? | The login becomes the parent's |
 | M122 | A card that came across from the old app fails the first time: give the student until 24 hours before the lesson? | Yes |
-| M133 | A moved student with no card, whose first lesson is more than 20 days after the move, is never asked for one: ask them too? | Yes |
 | M116 | Keep moved lessons in the first 48 hours, not only 24, when there is no card? | Yes |
 | M114, M115 | A lesson under way at the move, and one whose payment can't be told | Staff settle the few by hand |
 | M139 | A student has credit in the old app with a coach who has closed their account: pay it back? | Yes, by hand before the move |
@@ -908,10 +906,6 @@ use 10 hours of tennis at S$955.
   ("It isn't cancelled"): the student is asked for a card at once and the lesson goes ahead. A card that is missing, is
   declined or needs the bank's approval doesn't cancel it. What isn't paid when it ends is owed: the student can't book
   until it is paid, and the coach is paid when the student pays.
-- **M133. Moved students who are never asked for a card.** After the move, HiCoach asks a moved student for a card for 2 weeks, once
-  the lesson is 6 days away. Someone whose first lesson is more than 20 days after the move gets no notice and no email. Only Home and
-  the lesson's page say it (#1532), and the lesson is cancelled 24 hours before it starts. `v1:check` counts them. The choices: ask everyone who came across, once the
-  lesson is 6 days away, however late it is; or your staff write to them. Recommended: ask them all.
 - **M116. A moved lesson that starts just over 24 hours after the move,** with no card saved. M117 doesn't cover it. One
   that starts 25 hours after gets about an hour to add a card, perhaps at night, and is then cancelled free. If HiCoach's
   timed jobs start later than the move, nobody may be asked at all. The night's check says how many lessons that is and

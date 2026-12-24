@@ -276,6 +276,13 @@ module Emails
       @data["declined"] ? [ "Your card was declined", "another card", "Add a new card" ] : [ no_card, "your card", "Add your card" ]
     end
 
+    # Why there is no card to hold.
+    def no_card
+      return "You have no card saved" if @data["lessons"]&.any? { _1["longer"] }
+
+      @data["card_ended"] ? "Your saved card can't be used any more" : "Your card didn't move over from the old HiCoach app"
+    end
+
     # The same for several lessons at once: each with the time it needs the card by, or what is taken for it. One that
     # has its money or was cancelled since is left out.
     def cards_missing
@@ -287,10 +294,6 @@ module Emails
                   lines: [ "#{why}. #{one ? 'This lesson needs' : 'These lessons need'} #{@data['declined'] ? 'another one' : 'one'}:",
                            *asks.filter_map { |ask| (lesson = lessons[ask["id"]]) && lesson_needs_card(lesson, ask) } ],
                   button: button, url: WebAddress.url("account/card"))
-    end
-
-    def no_card
-      @data["lessons"]&.any? { _1["longer"] } ? "You have no card saved" : "Your card didn't move over from the old HiCoach app"
     end
 
     # Payments::MadeLonger. What was changed is in the notice before this one (lesson_changed_by_hicoach).

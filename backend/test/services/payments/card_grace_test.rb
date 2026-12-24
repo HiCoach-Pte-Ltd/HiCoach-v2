@@ -94,18 +94,32 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
     end
   end
 
-  test "someone whose first hold falls due after the 2 weeks is counted as never asked, and isn't" do
+  test "someone whose first lesson is months after the move is asked once it is 6 days away, then daily, and keeps it with a card" do
     travel_to(now)
-    moved
-    inside = create_confirmed(learner: :sarah_koh, starts_at: t("2027-01-01 08:00"), ends_at: t("2027-01-01 09:00"))
-    assert_empty Payments::CardGrace.never_asked([ inside ])
-    later = create_confirmed(learner: :sarah_koh, starts_at: t("2027-01-01 09:00"), ends_at: t("2027-01-01 10:00"))
-    assert_equal [ sarah.id ], Payments::CardGrace.never_asked([ later ])
-    assert_empty Payments::CardGrace.never_asked([ inside, later ])
+    moved(at: now - 90.days)
+    kept, lost = [ 16, 17 ].map { lesson_on(_1) }
+    with_payments do
+      run_at(t("2026-12-10 09:55"))
+      assert_empty told
+      run_at(t("2026-12-10 10:00"))
+      assert_equal "Add your card to keep your lesson on Wed 16 Dec", told.sole.title
+      assert_equal [ kept.id ].to_set, Payments::CardGrace.missing_ids([ kept, lost ], now: t("2026-12-10 10:00"))
+      run_at(t("2026-12-11 10:00"))
+      assert_equal "Add your card for 2 lessons", told.last.title
 
-    inside.destroy!
-    with_payments { run_at(t("2026-12-26 09:01")) }
-    assert_empty Notification.where(kind: "lesson_card_missing")
+      # Airwallex ends the permission of the card they added: the words no longer blame the move.
+      run_at(t("2026-12-12 09:00"))
+      travel_to(t("2026-12-12 09:30"))
+      give_card(sarah).update!(status: "disabled")
+      run_at(t("2026-12-12 10:00"))
+      assert_match(/\AYour saved card can't be used any more\. These lessons need one:/, told.last.body)
+
+      give_card(sarah)
+      run_at(t("2026-12-12 10:05"))
+      assert_equal %w[held held], [ kept, lost ].map { _1.card_payments.sole.status }
+      run_at(t("2026-12-13 10:00"))
+    end
+    assert_equal 3, told.count
   end
 
   test "the notice says what to do and by when, on the phone and by email, even with a phone the push reaches" do
@@ -251,18 +265,6 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
     with_payments { run_at(now) }
     cards = Coach::LessonCard.for_list([ booked.reload ], now: now)
     assert_equal [ true ], cards.map { _1[:card_missing] }
-  end
-
-  test "after the 2 weeks a lesson not yet reminded gets none, and one already reminded keeps getting them" do
-    moved(at: now - 14.days)
-    booked
-    with_payments { run_at(now) }
-    assert_empty reminders
-    assert_not card_missing?(now)
-
-    Notification.create!(user: sarah, lesson: booked, kind: "lesson_card_missing", channel: "in_app", created_at: now - 1.day)
-    with_payments { run_at(t("2026-12-12 10:00")) }
-    assert_equal 2, reminders.count
   end
 
   # A card that came over from the old app and is declined in the 2 weeks (Joshua, M122).

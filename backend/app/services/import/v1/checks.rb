@@ -268,7 +268,7 @@ module Import
         need_card = Payments::CardGrace.without_card(@now)
         at_once = Payments::CardGrace.paid_at_once.ids
         @lines << "note  people with a lesson to come that needs a card, and no card: #{need_card.map(&:payer_id).uniq.size}, with #{need_card.size} such #{'lesson'.pluralize(need_card.size)}. " \
-                  "#{Payments::CardGrace.never_asked(need_card).size} of them are never asked for one, as their first such lesson is more than 20 days after the import"
+                  "HiCoach asks each of them once their lesson is 6 days away"
         due = need_card.reject { at_once.include?(_1.id) }.map { Payments::PlaceHold.deadline(_1) }.select { _1 <= V1Import.minimum(:created_at) + 24.hours }
         past, coming = due.partition { _1 <= @now }
         @lines << "note  lessons with no card that are cancelled with nobody asked: #{past.size} at the first run of the jobs, and #{coming.size} more " \
