@@ -151,7 +151,12 @@ module StudentHolidays
     def new_days = removing? ? nil : @new_dates[0]..@new_dates[1]
 
     def validate!
-      refuse("holiday_over") if was[1] < today
+      if was[1] < today
+        # Removed already (a second press after a lost answer): gone, as one that hadn't started is.
+        raise ActiveRecord::RecordNotFound if removing? && @holiday.removed?
+
+        refuse("holiday_over")
+      end
       return if removing?
 
       first, last = @new_dates

@@ -48,9 +48,9 @@ class PackagesScreen extends ConsumerWidget {
       return;
     }
     if (choice != 'cancel') return;
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
+    final sure = await showHcDialog<bool>(
+      context,
+      (context) => AlertDialog(
         scrollable: true,
         title: const HcDialogWords('Cancel this link?'),
         content: const HcDialogWords(
