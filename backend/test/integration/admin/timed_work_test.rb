@@ -22,10 +22,12 @@ class AdminTimedWorkTest < ActionDispatch::IntegrationTest
     with_payments { travel_to(now) { get admin_timed_work_path } }
 
     rows = cells("The last runs").index_by(&:first)
-    assert_equal [ "Lesson holds", "Sat 12 Dec 2026, 3:05 pm", "12 of 14 lessons and 1 hold failed", "" ], rows["Lesson holds"]
+    assert_equal [ "Lesson holds", "Sat 12 Dec 2026, 3:05 pm", "12 of 14 lessons and 1 hold failed", "The last run" ], rows["Lesson holds"]
     assert_equal [ "Payouts", "Sat 12 Dec 2026, 3:05 pm", "Nothing failed", "1 of 3 payouts failed, Sat 12 Dec 2026, 2:05 pm" ], rows["Payouts"]
     assert_equal [ "Refunds", "Sat 12 Dec 2026, 3:05 pm", "Nothing failed", "" ], rows["Refunds"]
     assert_equal [ "Lesson charges", "Not yet", "", "" ], rows["Lesson charges"]
+    # "pm" stays on its hour's line in a narrow column.
+    assert_equal [ "Sat 12 Dec 2026, 3:05\u00a0pm" ], css_select(".admin-when").map(&:text).uniq - [ "Not yet" ]
     assert_select ".admin-empty", "Nothing has been failing that long."
     assert_select "nav#admin-nav a", "Timed work"
   end
