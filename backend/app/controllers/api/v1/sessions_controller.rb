@@ -3,6 +3,7 @@ module Api
     class SessionsController < BaseController
       include PasswordTryLimits
 
+      self.before_parent = %w[destroy destroy_all]
       before_action :authenticate_user!, only: %i[destroy destroy_all]
       # Google's sign-in tries a password only when one is sent, to link an account.
       limit_password_tries only: %i[create google], unless: -> { action_name == "google" && params[:password].blank? }

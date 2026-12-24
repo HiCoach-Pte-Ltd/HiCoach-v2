@@ -2,6 +2,7 @@ module Api
   module V1
     # The app calls this on launch to restore a saved session.
     class MeController < BaseController
+      self.before_parent = %w[show parent]
       before_action :authenticate_user!
 
       def show

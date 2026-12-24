@@ -9,6 +9,8 @@ module Identity
   # Staff take the question away for someone it is wrong about (Admin::StudentsController).
   module ParentTakesOver
     TICK_IT = "Tick that you're the parent and 18 or over.".freeze
+    # Said to an app that asks for anything else first.
+    FIRST = "A parent takes this account over before anything else. Open HiCoach again to do that.".freeze
 
     # What the question says, or nil when there is nothing to ask.
     def self.question(user)
