@@ -119,7 +119,7 @@ class MoneyWatchJobTest < ActiveSupport::TestCase
     end
   end
 
-  test "a lesson with no card that a stop of the cards let go ahead, or be cancelled late, is told of once, and nothing is owed" do
+  test "a lesson with no card that a stop of the cards let go ahead is owed, and one cancelled late in it is only told of, once" do
     sarah = users(:sarah_koh)
     sarah.update!(airwallex_customer_id: "cus_1")
     taught, by_credit, called_off = [ [ "15 10:00", 0 ], [ "15 14:00", 60 ], [ "15 20:00", 0 ] ].map do |at, credit|
@@ -138,8 +138,9 @@ class MoneyWatchJobTest < ActiveSupport::TestCase
       assert_equal %w[completed completed cancelled], [ taught, by_credit, called_off ].map { _1.reload.status }
 
       told = capture_error_reports(MoneyWatchJob::LessonNotPaidFor) { 2.times { MoneyWatchJob.perform_now } }.map { _1.error.message }
-      assert_equal [ taught.id, called_off.id ].sort, told.map { _1[/\h{8}-\S+/] }.sort
-      assert_empty UnpaidCharge.all
+      assert_equal [ called_off.id ], told.map { _1[/\h{8}-\S+/] }
+      assert_equal [ [ taught.id, sarah.id, 8000, UnpaidCharge::NO_CARD ] ], UnpaidCharge.pluck(:lesson_id, :payer_id, :amount_cents, :reason)
+      assert_empty CoachEarning.where(lesson: taught)
       assert_empty fake.captured
     end
   end
