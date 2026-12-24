@@ -108,6 +108,7 @@ class _StudentLinkScreenState extends ConsumerState<StudentLinkScreen>
       if (p != null && place.detailText.isNotEmpty)
         'location_detail': place.detailText,
       'shown_cents': ?accept.shownCents,
+      if (p != null) 'shown_place': p.picked?.name ?? '',
     };
   }
 
@@ -640,7 +641,6 @@ class _DeclineSheetState extends ConsumerState<_DeclineSheet> {
             ),
             TextButton(
               onPressed: _sending ? null : () => Navigator.of(context).pop(),
-              style: TextButton.styleFrom(foregroundColor: c.ink),
               child: Text(decline.keep),
             ),
           ],

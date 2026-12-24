@@ -190,10 +190,7 @@ class CalendarAskSheet extends StatelessWidget {
             TextButton(
               key: const ValueKey('calendar-sheet-keep'),
               onPressed: () => Navigator.of(context).pop(false),
-              child: Text(
-                words.keepLabel,
-                style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-              ),
+              child: Text(words.keepLabel),
             ),
           ],
         ),

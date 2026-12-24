@@ -15,9 +15,11 @@ module Coach
       @travel = Travel.new(coach_profile, period: period, now: @now)
     end
 
-    # {period, ready, line, figures: nil}: whether the coach can ask now, and what to say about it.
+    # {period, ready, line, opens, figures: nil}: whether the coach can ask now, and what to say about it. opens:
+    # "trips_start" when line sends the coach there, else nil.
     def call
-      { period: period.key, ready: @travel.why_not.nil? && open?, line: @travel.why_not || (open? ? open_line : used_line), figures: nil }
+      { period: period.key, ready: @travel.why_not.nil? && open?, line: @travel.why_not || (open? ? open_line : used_line),
+        opens: ("trips_start" if @travel.no_start?), figures: nil }
     end
 
     # The same with the figures (Travel#call). Raises Used, Trips::Unavailable or Trips::NoneLeft.
@@ -25,7 +27,8 @@ module Coach
       return call if @travel.why_not
 
       mine = claim
-      { period: period.key, ready: false, line: "You can do this again from #{next_month}. The figures go when you close the app.", figures: @travel.call }
+      { period: period.key, ready: false, line: "You can do this again from #{next_month}. The figures go when you close the app.", opens: nil,
+        figures: @travel.call }
     rescue Trips::Unavailable, Trips::NoneLeft
       mine&.destroy!
       raise

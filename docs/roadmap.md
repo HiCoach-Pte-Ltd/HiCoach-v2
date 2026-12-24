@@ -235,6 +235,11 @@ on the test site on 23 Dec 2026, all but 6 (`docs/roadmap-history.md`, "The eigh
   draft "After launch: ..." on `claude/script-nonces`, first as a report that blocks nothing. On Claude's machine 1,951 pages
   worked under it. Before it is switched on, the real scripts of Airwallex, Google and Apple have to be tried on the test site,
   and every page added since has to follow it: no script inside a button, a form or a box, and the page's own mark on each `<script>`.
+- An order number made from facts, and Airwallex asked for it before a payment is made. The number says what is paid (the lesson, or
+  the package that renews) and which try it is. Today it is new each time. Why: when the database has gone back to an earlier time,
+  HiCoach would find the payment it forgot, and nobody pays twice (`docs/deploy/bad-days.md` does that by hand). What it could break: a
+  changed price under the same number, the same package bought twice on purpose, a real second try after a card said no, and a
+  coach's withdrawal that was lost. Only the real Airwallex can show whether its list knows a payment made a moment ago.
 
 ## Decisions made for Joshua
 
@@ -406,6 +411,37 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
      Recommended: yes, 4 weeks at most for illness or a coach who was away; longer only Joshua.
   82. Q58: an all-day event marked "Busy" blocks the day at Google and never on the iPhone: make both the same?
      Recommended: yes, it blocks the day.
+  83. M224 (money): the place gets nearer after S$110 was held, and the lesson costs S$80: keep the larger hold? Joshua's rule says a new hold for the new amount.
+     Recommended: yes, only S$80 is taken.
+  84. M225 (money): a coach sets a holiday for one student over a class place that is too late to cancel free: charge
+     it, as when the student sets it? Recommended: yes, unless the coach waives it.
+  85. M226 (money): S$80 taken for a class that cost S$50, approved after the class: does the S$30 go back by itself?
+     Recommended: yes.
+  86. Q59: a coach's iPhone has sent no busy times for 3 days: tell the coach once? Recommended: yes.
+  87. Q60 (privacy): a coach closes the account: delete the totals from their own calendar? Recommended: yes.
+  88. Q61 (privacy): name those totals on the privacy page? Recommended: yes.
+  89. Q62: somebody from the old app lost inbox and password: which proof, and who changes the email? Recommended:
+     two things, and Joshua changes it.
+  90. Q63: join two old accounts of one person? Recommended: no, not before the launch.
+  91. Q64: mark one absent student in a group class? Recommended: no.
+  92. Q65: a lesson is cancelled because the student has no card, and no notice reached the coach's phone: email the
+     coach? Recommended: yes, only then.
+  93. Q66: a coach's bank account is changed: email the coach? Recommended: yes, last 4 digits only.
+  94. Q67: a lesson gets another place or time and no notice reaches the student: email them? Recommended: yes.
+  95. Q68: six kinds of money news that nobody is told today: a notice in the app for each? Recommended: yes.
+  96. M227 (money): the coach never came to a class and the student didn't press the button before it ended: may they
+     report it for 48 hours, as for a lesson? Recommended: yes, for their own place, and staff decide.
+  97. Q70 (money): a lesson booked and given in hours that are lost when the data is set back: who pays the coach?
+      Recommended: HiCoach.
+  98. Q69: take out what is left of monthly payments for classes? Recommended: yes, after the opening.
+  99. M231 (money): the whole hour went back as credit: may staff still give back the S$10 distance charge?
+      Recommended: yes, staff decide.
+  100. M232 (money): the rain credit is used and the lesson was never paid: may staff let go of the part that the used credit doesn't cover?
+      Recommended: yes, staff decide.
+  101. Q71: may Claude fetch Apple's own logo for "Continue with Apple" from Apple's address? Recommended: yes.
+  102. #1245 (money): the faster hourly renewal of packages went in before the answer: keep it? Recommended: yes.
+  103. Q72: "Accept" in place of "Confirm" on a lesson card in a chat? Recommended: yes.
+  104. Q73: who may start a chat with a coach? Recommended: anyone signed in, as built.
 - The booking and payment sweep (22 Dec 2026). Each is built on the cautious side or left as it was.
   1. Answered: owed. A late cancellation whose card says no. Lisa cancels a S$80 lesson 3 hours before it, nothing was
      held, and her

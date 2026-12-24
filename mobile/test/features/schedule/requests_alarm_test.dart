@@ -224,8 +224,19 @@ void main() {
     await app.pump(t);
     await t.tap(find.byKey(const ValueKey('alarm-snooze')));
     await t.pumpAndSettle();
-    expect(find.text('test message for unavailable'), findsWidgets);
+    // The page under the alarm has the message too, but only one is drawn.
+    final messages = find.text('test message for unavailable');
+    Iterable<Element> drawn() => messages.evaluate().where(
+      (e) => DefaultTextStyle.of(e).style.color!.a > 0,
+    );
+    expect(messages, findsNWidgets(2));
+    expect(drawn(), hasLength(1));
     expect(alarm, findsOneWidget);
+    // Closed while the message is up, the page shows it.
+    await t.tap(find.byKey(const ValueKey('alarm-close')));
+    await t.pump();
+    expect(alarm, findsNothing);
+    expect(drawn(), hasLength(1));
   });
 
   testPhone('answering the last request closes the alarm and says what '

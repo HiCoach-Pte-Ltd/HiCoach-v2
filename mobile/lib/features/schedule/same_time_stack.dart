@@ -8,6 +8,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/models/line_names.dart';
 import '../../core/models/short_name.dart';
 import '../../core/widgets/focus_ring.dart';
+import '../../core/widgets/pressable.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
 import 'schedule_controller.dart' show joinNames;
 import 'schedule_models.dart';
@@ -275,7 +276,7 @@ class _NameChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Semantics(
+    return HcTapSemantics(
       button: true,
       selected: selected,
       label: 'Show $fullName',
