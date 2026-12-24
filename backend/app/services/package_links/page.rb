@@ -300,15 +300,16 @@ module PackageLinks
 
       tries = PackagePurchase.where(package_link: @link, payer: @user, paynow: true, status: "failed")
       failed, others = CardRefund.where(package_purchase: tries).partition(&:failed?)
-      going = others.sum(&:amount_cents)
-      [ ("The #{Copy.money(going)} you paid by PayNow is going back to the bank account you paid from. It can take a few days to show." if going.positive?),
+      gone, going = others.partition(&:done?).map { |refunds| refunds.sum(&:amount_cents) }
+      [ ("The #{Copy.money(gone)} you paid by PayNow went back to the bank account you paid from. It can take a few days to show." if gone.positive?),
+        ("The #{Copy.money(going)} you paid by PayNow is going back to the bank account you paid from. It can take a few days to show." if going.positive?),
         *failed.group_by { CardRefund.not_sent([ _1 ], to: "the bank account you paid from") }
                .map { |why, those| "The #{Copy.money(those.sum(&:amount_cents))} you paid by PayNow #{why}." } ].compact.join(" ").presence
     end
 
     # Above Airwallex's form, and in the app's step, when the bank wants to approve the payment with the student.
     def approve_line
-      "Your bank wants to approve this payment with you. #{Copy.money(quote.due_cents)} is taken from your card once it has."
+      "Your bank wants you to approve this payment. #{Copy.money(quote.due_cents)} is taken from your card once you have."
     end
 
     private

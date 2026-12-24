@@ -47,7 +47,7 @@ class WebAmountShownTest < ActionDispatch::IntegrationTest
       assert_equal [ "" ], css_select("[data-book-form] input[type=hidden][name=shown_cents]").map { _1["value"].to_s }, "nothing is picked yet"
       assert_nil money({}).last.presence
       line, shown = money(times: [ SUNDAY ])
-      assert_match(/\AS\$80 is held on your card/, line)
+      assert_match(/\ADaniel has to accept first\. S\$80 is held on your card/, line)
       assert_equal "8000", shown
       dearer
 
@@ -62,7 +62,7 @@ class WebAmountShownTest < ActionDispatch::IntegrationTest
       assert_select "input[name=learner_id][value='#{learners(:chloe).id}'][checked]"
 
       line, shown = money(times: [ SUNDAY ], length: "60")
-      assert_match(/\AS\$90 is held on your card/, line)
+      assert_match(/\ADaniel has to accept first\. S\$90 is held on your card/, line)
       post "#{PAGE}/book", params: { times: [ SUNDAY ], length: "60", shown_cents: shown }
       assert_equal [ 9000 ], asked.sole.card_payments.map(&:amount_cents)
     end
@@ -96,7 +96,7 @@ class WebAmountShownTest < ActionDispatch::IntegrationTest
       _, shown = money(times: [ SUNDAY ])
       dearer
       post "#{PAGE}/book", params: { times: [ SUNDAY ], shown_cents: shown }
-      assert_select ".web-book-money", /\AS\$90 is held on your card/
+      assert_select ".web-book-money", /\ADaniel has to accept first\. S\$90 is held on your card/
       assert_equal [ "9000" ], css_select("#card-ask input[name=shown_cents]").map { _1["value"] }
     end
   end

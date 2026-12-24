@@ -31,8 +31,12 @@ module Web
 
     # POST /account/pay/:lesson_id/setup {shown_cents}: what Airwallex's form needs to start. When the amount is no
     # longer the one the page said, reload says to open the page again: it comes back with the new one and why.
+    # saved: the bank had approved an earlier try already, so no form is needed and the page goes on as after one.
     def setup
       render json: @approval.start(shown_cents: params[:shown_cents])
+    rescue Payments::Approval::Approved => e
+      tell(e.payment)
+      render json: { saved: true, next: next_page }.compact
     rescue Requests::Refused => e
       changed = e.code == "amount_changed"
       flash[:pay_error] = e.message if changed

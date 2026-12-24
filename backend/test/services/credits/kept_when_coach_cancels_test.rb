@@ -131,6 +131,32 @@ class CreditsKeptWhenCoachCancelsTest < ActiveSupport::TestCase
     assert_equal [ 0, 60, 0 ], [ @lesson.reload.reserved_credit_minutes, other.reload.reserved_credit_minutes, bookable ]
   end
 
+  # What Admin::CoachRemovals pays back of a package is only what the removal itself cancelled (Packages::PayBack.booked_uses).
+  def remove
+    StaffMember.find_or_create_by!(email: "nina@hicoach.app") { |staff| staff.user = users(:nina) }.update!(approves_payouts: true)
+    Admin::CoachRemovals.remove(daniel, reason: "Stopped answering students", by: users(:nina), now: Time.current)
+    jobs
+    2.times { CardRefundsJob.perform_now }
+    [ coach_got, @purchase.reload.paid_back_cents, @fake.refunds.values.sum { _1[:amount_cents] } ]
+  end
+
+  test "HiCoach removes the coach after the coach cancelled: the hour isn't paid back, booked again or not, and the coach has it once" do
+    cancel(@lesson, at: "2026-12-12 13:00")
+    assert_equal 60, book("2026-12-20 13:00").reserved_credit_minutes
+    assert_equal [ 40_216, 0, 0 ], remove
+  end
+
+  test "on again before HiCoach removes the coach: the lesson's hour goes back to the card once, and comes off the coach once" do
+    travel_to t("2026-12-12 08:45")
+    day = Date.new(2026, 12, 14)
+    Holidays::Set.new(daniel, starts_on: day, ends_on: day, now: Time.current).call
+    jobs
+    @lesson.reload.cancellation.destroy!
+    @lesson.reload.update!(status: "confirmed")
+    coach, back, sent = remove
+    assert_equal [ 40_216, true, back ], [ coach + back, back.between?(13_405, 13_406), sent ]
+  end
+
   test "the student cancels in time, or the coach because the student asked: unchanged, the hour is gone" do
     travel_to t("2026-12-12 08:45")
     Lessons::CancelByStudent.new(sarah, @lesson, scope: "this_lesson", now: Time.current).call

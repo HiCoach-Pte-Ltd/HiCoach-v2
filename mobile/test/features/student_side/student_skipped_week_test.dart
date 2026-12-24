@@ -12,6 +12,7 @@ import 'package:hi_coach/features/student_side/student_move_screen.dart'
     show MoveFooter;
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/browser_history.dart';
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
 
@@ -214,7 +215,9 @@ void main() {
       await _tap(t, _time('Suggested, Sat 2 Jan, 10:00 am'));
       await _tap(t, _time('Sun 13 Dec, 7:00 am'));
       await t.enterText(find.byType(TextField), 'Mornings are best');
+      final told = browserHistory(t);
       await _tap(t, _ask);
+      expect(told.single.$2, isTrue, reason: "takes the form's place");
       expect(_posts(app).single.data, {
         'times': ['2027-01-02T10:00:00+08:00', '2026-12-13T07:00:00+08:00'],
         'note': 'Mornings are best',
@@ -337,7 +340,7 @@ void main() {
                 ..._example('skipped_week_sent'),
                 'approve': {
                   'lesson_id': _lessonId,
-                  'line': 'Your bank wants to approve the S\$80 hold.',
+                  'line': 'Your bank wants you to approve the S\$80 hold.',
                   'web_url': 'https://hicoach.app/account/pay/$_lessonId',
                 },
               })
@@ -349,7 +352,7 @@ void main() {
     expect(_path(app), Routes.studentLessonPayment(_lessonId));
     expect(sharing.opened, isEmpty);
     expect(
-      find.textContaining('Your bank wants to approve the S\$80 hold.'),
+      find.textContaining('Your bank wants you to approve the S\$80 hold.'),
       findsOneWidget,
     );
 
@@ -827,6 +830,7 @@ void main() {
           -200,
           scrollable: find.byType(Scrollable).first,
         );
+        await t.pumpAndSettle();
         expect(_time('Mon 14 Dec, 7:00 am').hitTestable(), findsOneWidget);
       });
     }
