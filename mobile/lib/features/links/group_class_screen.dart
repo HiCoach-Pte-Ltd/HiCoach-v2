@@ -21,6 +21,7 @@ import '../rain/rain.dart';
 import 'cancel_class_sheet.dart';
 import 'class_no_show.dart';
 import 'class_weather_sheet.dart';
+import 'class_terms_sheet.dart';
 import 'class_words_sheet.dart';
 import 'group_class_controller.dart';
 import 'group_class_models.dart';
@@ -294,6 +295,13 @@ class _Body extends StatelessWidget {
                 style: TextButton.styleFrom(padding: EdgeInsets.zero),
                 icon: const Icon(Symbols.edit_rounded, size: 18),
                 label: const Text('Edit title and description'),
+              ),
+            if (details.changeTerms != null)
+              TextButton.icon(
+                onPressed: () => showClassTermsSheet(context, details),
+                style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                icon: const Icon(Symbols.edit_calendar_rounded, size: 18),
+                label: const Text('Change price or place'),
               ),
           ],
         ),

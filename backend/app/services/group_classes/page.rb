@@ -390,6 +390,9 @@ module GroupClasses
       end
     end
 
+    # A change of this weekly class's price or place that is still to come, for whoever joins or comes already, or nil.
+    def change_line = @group_class.group_class_series&.then { @group_class.change_line(_1.coming_weeks(@now)) }
+
     # The price by class size in one sentence, for the booking page's list: "Each student pays S$90
     # with 2 in the class, S$75 with 3 or S$82.50 with 4.", or with many sizes "Each student pays
     # S$40 to S$90, by how many are in the class.".
