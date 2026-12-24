@@ -22,7 +22,8 @@
   <% calendar = @account[:google_calendar] %>
   <ul class="web-rows-list">
     <% card = @account[:card] %>
-    <% [ ([ :card, card, "/account/card" ] if card), [ :children, @account[:children], Student::ChildrenPage::PATH ], [ :holidays, @account[:holidays], Student::HolidaysPage::PATH ],
+    <% [ ([ :card, card, "/account/card" ] if card), ([ :receipt, @account[:payments], Student::PaymentHistory::PATH ] if @account[:payments]),
+         [ :children, @account[:children], Student::ChildrenPage::PATH ], [ :holidays, @account[:holidays], Student::HolidaysPage::PATH ],
          ([ :calendar_sync, calendar, Student::CalendarPage::PATH ] if calendar), [ :person, { label: "Your name", line: @account[:name] }, Web::AccountsController::NAME_PATH ],
          [ :whatsapp, @account[:whatsapp], Web::AccountsController::WHATSAPP_PATH ],
          ([ :lock, { label: "Change password" }, change_password_page_path ] if current_user.password_set?),
