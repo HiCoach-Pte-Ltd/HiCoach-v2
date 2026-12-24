@@ -133,16 +133,21 @@ module Oracle
     end
   end
 
-  # What a dispute of this payment takes off the coach: not what HiCoach still held when the bank took the money (M148).
+  # What a dispute of this payment takes off the coach: not what HiCoach still held when the bank took the money (M148), or
+  # when staff recorded a refund for its enquiry (M250).
   def off_for_dispute(p)
     has = p.card_disputes.select { |x| %w[CHARGEBACK PRE_ARBITRATION ARBITRATION].include?(x.stage) && !%w[WON REVERSED].include?(x.status) || (x.stage == "PRE_CHARGEBACK" && %w[ACCEPTED LOST].include?(x.status)) }
     d = has.sum(&:amount_cents)
-    # Of two disputes the one whose money went first has it first.
-    held = has.sort_by { @facts[:has_at][_1.airwallex_id] || now }.inject(0) { |used, x| used + (still_held(p, @facts[:has_at][x.airwallex_id] || now) - used).clamp(0, x.amount_cents) }
-    # What staff recorded of a refund made at Airwallex for an enquiry comes off once, also when the bank takes the money too.
+    # What staff recorded of a refund made at Airwallex for an enquiry counts once, also when the bank takes the money too.
     theirs = @bank.web_refunds.slice(*p.card_disputes.flat_map(&:recorded_refund_ids)).values.sum { _1[:amount_cents] }
+    went = has.map { [ @facts[:has_at][_1.airwallex_id] || now, _1.amount_cents ] }
+    went << [ p.card_disputes.filter_map(&:refund_recorded_at).max, theirs ] if theirs.positive?
+    # The money that went first has it first.
+    held = went.sort_by(&:first).inject(0) { |used, (at, cents)| used + (still_held(p, at) - used).clamp(0, cents) }
+    in_all = [ d, theirs ].max
+    held = [ held, in_all ].min
     @from_held[p.id] = held if held.positive?
-    [ d - held, theirs ].max
+    in_all - held
   end
 
   # What the lesson or class didn't cost of a payment, and hadn't gone back to the student by then. A refund the bank has is on

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_24_121500) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_24_230000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -204,6 +204,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_121500) do
     t.string "ended_note"
     t.string "ended_as"
     t.datetime "taken_at"
+    t.jsonb "recorded_refunds", default: [], null: false
     t.index ["airwallex_id"], name: "index_card_disputes_on_airwallex_id", unique: true
     t.index ["card_payment_id"], name: "index_card_disputes_on_card_payment_id"
     t.index ["class_month_id"], name: "index_card_disputes_on_class_month_id"

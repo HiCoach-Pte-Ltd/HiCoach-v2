@@ -225,19 +225,19 @@ module Student
       instead = [ failed.reject(&:settled_by_hand?).sum(&:amount_cents), charged.card_disputes.sum(&:stands_in_cents) ].min
       disputed = charged.card_disputes.select(&:money_taken?).sum(&:amount_cents)
       [ "#{Copy.money(charged.charged_cents)} charged to #{yours? ? 'your' : "#{payer_name}'s"} card",
-        *went_back(charged.card_refunds + credit_refunds, instead: instead, more: by_hand_cents),
+        *went_back(charged.card_refunds + credit_refunds, instead: instead, more: by_hand_cents, within: charged.left_over_payment&.card_refund ? Payments::Chargeback.enquiries_from_held(charged) : 0),
         ("#{Copy.money(disputed)} taken back by the bank" if disputed.positive?) ]
     end
 
-    # The lesson's own refunds come first in all: instead stands in for those that failed. more: what else went back. Said
-    # together once all of it has arrived.
-    def went_back(all, instead: 0, more: 0)
+    # The lesson's own refunds come first in all: instead stands in for those that failed. more: what else went back. within:
+    # what of that was from one that failed. Said together once all of it has arrived.
+    def went_back(all, instead: 0, more: 0, within: 0)
       failed, refunds = all.partition(&:failed?)
       arrived = refunds.all?(&:done?)
       back, gone = refunds.sum(&:amount_cents), instead + more
       back, gone = back + gone, 0 if arrived
       [ ("#{Copy.money(gone)} went back" if gone.positive?),
-        ("#{Copy.money(back)} #{arrived ? 'went' : 'is going'} back" if back.positive?), *not_sent(failed, instead) ]
+        ("#{Copy.money(back)} #{arrived ? 'went' : 'is going'} back" if back.positive?), *not_sent(failed, instead + within) ]
     end
 
     # What paid for nothing of the money taken, until staff settle it: "HiCoach is asked to settle the other S$20", after
@@ -248,8 +248,8 @@ module Student
       return @left_over if defined?(@left_over)
 
       open = LeftOverPayment.open.where(card_payment: @subject.card_payments.select { (_1.taken_early_at || _1 == charged) && _1.payer_id == @user.id }).to_a
-      # Not what their bank has taken back of it.
-      cents = open.sum { [ _1.still_cents - _1.bank_took_cents, 0 ].max }
+      # Not what their bank has taken back of it, nor what HiCoach refunded of it for the bank's enquiry.
+      cents = open.sum { [ _1.still_cents - _1.gone_cents, 0 ].max }
       what = if open.map(&:card_payment_id) == [ charged&.id ] then Payments::TakenEarly.left_words(cents, open.first.why)
       else "#{Copy.money(cents)} taken before the lesson"
       end
