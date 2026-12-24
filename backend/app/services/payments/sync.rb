@@ -54,8 +54,17 @@ module Payments
 
     def open? = CardPayment::OPEN_STATUSES.include?(@payment.status)
 
-    # Waiting for the money or the bank; or held, with nothing asked of it: a charge says what it takes before it does.
-    def waiting? = %w[starting needs_action].include?(@payment.status) || (@payment.held? && @payment.charged_cents.nil? && TakenEarly.for?(@payment.subject))
+    # Waiting for the money or the bank; or taken for a place that is owed for again; or held, with nothing asked of it: a charge says what it takes before it does.
+    def waiting?
+      %w[starting needs_action].include?(@payment.status) || owed_again? ||
+        (@payment.held? && @payment.charged_cents.nil? && TakenEarly.for?(@payment.subject))
+    end
+
+    # Its money was taken for a place in a class that was given up, taken again by the same payer and is owed for now (Unpaid.use_money_taken).
+    def owed_again?
+      owed = @payment.subject.unpaid_charge
+      @payment.status == "released" && @payment.left_over_payment&.settled? == false && !owed.nil? && !owed.paid? && owed.payer_id == @payment.payer_id
+    end
 
     NOT_SINGAPORE = "card_not_singapore".freeze
 

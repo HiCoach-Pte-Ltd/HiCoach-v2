@@ -71,6 +71,7 @@ module Payments
       lesson = charge.subject
       # A payment still waiting from an earlier try belongs to the card of that time.
       lesson.card_payments.open.where.not(status: "held").find_each { ReleaseHold.new(_1, now: now).call }
+      use_money_taken(charge, now: now)
       payment = Charge.for(lesson, now: now).call
       if payment&.status == "charged" || lesson.card_payments.exists?(status: "charged")
         charge.update!(paid_at: now)
@@ -79,6 +80,13 @@ module Payments
         charge.update!(reason: why_not(payment))
       end
       charge
+    end
+
+    # Money Airwallex took too early for a place that was given up and taken again (CardPayment#left_to_staff!) pays what its
+    # payer owes for that place, while it is still staff's to settle. Raises Unavailable when Airwallex can't be asked.
+    def self.use_money_taken(charge, now:)
+      charge.subject.card_payments.where(status: "released", payer_id: charge.payer_id).joins(:left_over_payment)
+            .merge(LeftOverPayment.open).find_each { Sync.new(_1, now: now).call }
     end
 
     # HiCoach pays the coach their usual earning now (its hold check failed, not the coach); the
@@ -112,6 +120,7 @@ module Payments
 
       lesson = charge.subject
       lesson.card_payments.open.find_each { ReleaseHold.new(_1, now: now).call }
+      use_money_taken(charge, now: now)
       paid = nil
       charge.with_lock do
         next if (paid = paid_already(charge, now))

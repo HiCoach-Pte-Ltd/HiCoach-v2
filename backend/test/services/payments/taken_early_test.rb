@@ -1317,6 +1317,63 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     end
   end
 
+  # S$80 was taken for Sarah's place before the class; she gave it up and took it again, the new hold was lost, and the
+  # class is over. by: who took it again.
+  def owed_after_taken_again(by: sarah)
+    CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
+    params = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang Tennis Centre", capacity: 2,
+               min_students: 1, title: "Clinic", rates: [ { students: 1, hourly_rate_cents: 8000 }, { students: 2, hourly_rate_cents: 5000 } ] }
+    group_class = GroupClasses::Create.new(daniel, ActionController::Parameters.new(params), now: Time.current).call
+    place = group_class.places.create!(learner: learners(:sarah_koh), payer: sarah, status: "confirmed")
+    intent = Payments::ClassApproval.new(place, sarah, now: Time.current).start.fetch(:intent_id)
+    @bank.intent_becomes(intent, "SUCCEEDED")
+    hear(intent)
+    place.update!(status: "cancelled", cancelled_at: Time.current)
+    place.update!(status: "confirmed", cancelled_at: nil, payer: by)
+    assert_equal [ "released", nil ], CardPayment.find_by!(intent_id: intent).then { [ _1.status, _1.left_over_payment.settled_at ] }
+    travel_to group_class.ends_at + 1.minute
+    UnpaidCharge.create!(group_class_place: place, payer: by, amount_cents: 8000, reason: "card_declined")
+  end
+
+  test "a place given up and taken again, and owed for: the money taken for it the first time pays, whatever is pressed" do
+    owed = owed_after_taken_again
+    presses = { "Pay now" => -> { Payments::Unpaid.settle(owed, now: Time.current) },
+                "Paid to HiCoach" => -> { assert_raises(Admin::Refused) { Payments::Unpaid.mark_paid(owed, to: "hicoach", by: approver, now: Time.current) } },
+                "her bank's screen" => lambda {
+                  refused = assert_raises(Requests::Refused) { Payments::ClassApproval.new(owed.group_class_place, sarah, now: Time.current).start }
+                  assert_equal "Your payment went through: this class is paid.", refused.message
+                } }
+    presses.each do |button, press|
+      ActiveRecord::Base.transaction do
+        owed = UnpaidCharge.find(owed.id)
+        press.call
+        assert owed.reload.paid?, button
+        assert_equal [ [ "charged", 8000 ] ], CardPayment.where(group_class_place: owed.group_class_place).pluck(:status, :charged_cents), button
+        assert_equal [ 0, [ 7612 ] ], [ LeftOverPayment.count, earned_for(owed) ], button
+        assert_empty @bank.captured, button
+        raise ActiveRecord::Rollback
+      end
+    end
+  end
+
+  test "once staff have settled the money taken the first time, or when somebody else took the place again, it pays for nothing" do
+    { "settled" => sarah, "the other parent's" => users(:lisa) }.each do |how, payer|
+      ActiveRecord::Base.transaction do
+        give_card(payer) unless payer.payment_cards.active.exists?
+        owed = owed_after_taken_again(by: payer)
+        LeftOverPayment.sole.update!(settled_at: Time.current) if payer == sarah
+        captured = @bank.captured.size
+        Payments::Unpaid.settle(owed, now: Time.current)
+        assert_equal [ [ payer, "charged" ], [ sarah, "released" ] ],
+                     CardPayment.where(group_class_place: owed.group_class_place).order(:status).map { [ _1.payer, _1.status ] }, how
+        assert_equal [ 8000 ], @bank.captured.drop(captured).map(&:last), how
+        assert_equal [ [ 8000, payer == sarah ] ], LeftOverPayment.all.map { [ _1.amount_cents, _1.settled? ] }, how
+        raise ActiveRecord::Rollback
+      end
+      travel_to t("2026-12-12 10:00")
+    end
+  end
+
   test "a lesson owed for, whose approval the bank took the money at unheard: starting again pays it and asks for no second payment" do
     lesson = create_confirmed(learner: :sarah_koh, status: "completed", starts_at: t("2026-12-13 10:00"), ends_at: t("2026-12-13 11:00"))
     owed = UnpaidCharge.create!(lesson: lesson, payer: sarah, amount_cents: 8000, reason: "needs_approval")
