@@ -484,11 +484,15 @@ module Packages
     end
 
     # They paid for this package through another link a moment ago. HiCoach answered, but the answer can have been lost on
-    # its way to their phone, so nobody can tell this press from one for a second package: it waits (AGAIN_AFTER). Not once
-    # that package has come to renew: HiCoach may then have sent them this link itself, to approve or to buy again.
+    # its way to their phone, so nobody can tell this press from one for a second package: it waits (AGAIN_AFTER). Not when
+    # that package came to renew and the renewal isn't paid: HiCoach may then have sent them this link itself, to approve
+    # or to buy again.
     def refuse_just_bought
-      paid = standing(by_hand.paid.where(renewed_at: nil, paid_at: (@now - AGAIN_AFTER)..)) or return
-      raise ::Requests::Refused.new("package_just_bought", Copy.package_just_bought(paid.paid_at, again_at: paid.paid_at + AGAIN_AFTER))
+      renewed = PackagePurchase.paid.where(payer: @user).where.not(renewed_from_id: nil).select(:renewed_from_id)
+      recent = by_hand.paid.where(paid_at: (@now - AGAIN_AFTER)..)
+      paid = standing(recent.where(renewed_at: nil).or(recent.where(id: renewed))) or return
+      raise ::Requests::Refused.new("package_just_bought", Copy.package_just_bought(
+        paid.paid_at, again_at: paid.paid_at + AGAIN_AFTER, credit_left: paid.credit_batch.left_minutes.positive?))
     end
 
     # The purchase this login has already paid for through the link, as the link stands when asked.
