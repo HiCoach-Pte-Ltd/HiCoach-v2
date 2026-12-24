@@ -323,8 +323,11 @@ module Payments
     end
 
     # A student's sentences about a lesson called off: when its money had been taken, what became of that money is said
-    # in place of "Nothing is charged.", or after them.
+    # in place of "Nothing is charged.", or after them. The same when the old app had taken it.
     def self.said(words, lesson, whose: "your", taken: (payment(lesson) if words))
+      if words && lesson.old_app_money_back?
+        return words.include?(Copy.old_app_money_back) ? words : in_place(words, Copy.old_app_money_back)
+      end
       return words unless words && taken&.status == "credited"
 
       in_place(words, came_back_line(taken, whose: whose))

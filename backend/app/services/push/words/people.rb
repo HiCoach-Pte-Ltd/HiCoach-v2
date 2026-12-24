@@ -37,7 +37,11 @@ module Push
 
         Lesson.where(payer: user, id: Cancellation.where(coach_holiday_id: holiday).select(:lesson_id)).order(:starts_at)
               .select { days.nil? || days.include?(_1.starts_at.in_time_zone.to_date) }
-              .reduce(body) { |words, lesson| Payments::TakenEarly.said(words, lesson) }
+              .reduce(body) do |words, lesson|
+          next Payments::TakenEarly.said(words, lesson) unless lesson.old_app_money_back?
+
+          "#{words} #{Copy.old_app_money_back("#{named(lesson.learner.name).upcase_first} lesson on #{Copy.day(lesson.starts_at)}")}"
+        end
       end
 
       # The review's line for a told student: "Back on Thu 24 Dec.", "Cancelled Thu 31 Dec.", or both.

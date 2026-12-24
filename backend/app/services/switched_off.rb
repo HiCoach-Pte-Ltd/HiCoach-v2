@@ -345,7 +345,9 @@ module SwitchedOff
                coach_name: about.coach_profile.user.name,
                lessons: lessons.map { { starts_at: _1.starts_at.in_time_zone.iso8601, ends_at: _1.ends_at.in_time_zone.iso8601 } } }
       theirs, others = paid.partition { _1.payer_id == about.payer_id }
-      line = theirs.select { series && _1.reload.status == "credited" }.map { Payments::TakenEarly.came_back_line(_1) }.join(" ").presence
+      line = theirs.select { series && _1.reload.status == "credited" }.map { Payments::TakenEarly.came_back_line(_1) }
+      line += lessons.select { series && _1.old_app_money_back? }.map { Copy.old_app_money_back("The lesson on #{Copy.day(_1.starts_at)}") }
+      line = line.join(" ").presence
       [ about.coach_profile.user, about.payer ].compact.uniq.reject { Identity::Access.refused?(_1) }.each do |user|
         Notify.record(user: user, kind: NOTICE, lesson: (lessons.first unless series), series: series,
                       data: { **data, line: (line if user == about.payer) }.compact)
