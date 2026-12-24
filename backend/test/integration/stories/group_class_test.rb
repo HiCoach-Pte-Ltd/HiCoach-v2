@@ -247,7 +247,7 @@ class GroupClassStoryTest < ActionDispatch::IntegrationTest
           page_says "Automatic joining stops 3 hours before the class."
           post "#{path(group_class)}/join", params: { myself: "1" }
           follow_redirect!
-          page_says "There aren't enough places left for everyone you added."
+          page_says "There's no place left in this class."
           assert_equal 3, group_class.reload.joined
         end
 

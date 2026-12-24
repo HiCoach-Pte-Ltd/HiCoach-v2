@@ -178,6 +178,44 @@ class PricesPriceEmailsTest < ActionMailer::TestCase
     assert_equal 9000, lessons(:ravi_nair_dec_28).reload.rate_cents
   end
 
+  # The mail server is silent, so the emails of every change wait and leave together.
+  def after_an_outage
+    yield
+    sent { perform_enqueued_jobs }.transform_values { words(_1) }
+  end
+
+  def changes(cents, at, **params) = travel_to(t(at)) { Prices::Change.new(daniel, @tennis.id, { hourly_rate_cents: cents, **params }, now: Time.current).call }
+
+  test "a rate that was put back while the email waited: nobody reads that it has gone up" do
+    assert_empty(after_an_outage { changes(9000, NOW) and changes(8000, "2026-12-12 09:20") })
+  end
+
+  test "a rate that changed twice while the emails waited: only the last one is told" do
+    mails = after_an_outage { changes(9000, NOW) and changes(9500, "2026-12-12 09:20") }
+    assert_includes mails.fetch(users(:alex).email), "Daniel's rate for tennis is now S$95 an hour for new bookings."
+    assert_includes mails.fetch(users(:ravi_nair).email), "has kept your weekly lesson on Mondays at 7:00 pm at S$80 an hour"
+  end
+
+  test "up, down and up again to the same rate while the emails waited is one email" do
+    mails = after_an_outage { changes(9000, NOW) and changes(8000, "2026-12-12 09:20") and changes(9000, "2026-12-12 09:40") }
+    assert_includes mails.fetch(users(:alex).email), "is now S$90 an hour for new bookings"
+  end
+
+  test "a weekly lesson's rise called off while the email waited: only that it is off" do
+    mails = after_an_outage { changes(9000, NOW, applies_to: "all_series") and changes(8000, "2026-12-12 09:20", applies_to: "all_series") }
+    assert_includes mails.fetch(users(:ravi_nair).email), "The rise to S$90 an hour we told you about is off."
+  end
+
+  test "a weekly lesson cancelled, or the emails stopped, while the email waited: no email" do
+    mails = after_an_outage do
+      changes(9000, NOW, applies_to: "all_series")
+      ravi.update!(status: "cancelled")
+      users(:lisa).update!(reminder_emails_stopped_at: t("2026-12-12 09:00"))
+    end
+    assert_not mails.key?(users(:ravi_nair).email)
+    assert_not mails.key?(users(:lisa).email)
+  end
+
   test "someone who stopped the emails gets none, and still has the notice in the app" do
     users(:ravi_nair).update!(reminder_emails_stopped_at: Time.current)
     assert_not change(9000, applies_to: "all_series").key?(users(:ravi_nair).email)

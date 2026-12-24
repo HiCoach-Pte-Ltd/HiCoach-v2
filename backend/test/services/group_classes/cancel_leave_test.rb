@@ -525,6 +525,15 @@ class GroupClasses::CancelLeaveTest < ActiveSupport::TestCase
     assert_equal "open", steady.reload.status, "a class is given its window check once"
   end
 
+  test "a class keeps the time the night before that ended free cancelling when it was made, whatever the coach picks later" do
+    coach.update!(cancellation_window_hours: 24, cancellation_night_before_minute: 21 * 60)
+    once, weekly = make_class, make_class(starts_at: "2026-12-17T10:00:00+08:00", repeats: true)
+    coach.update!(cancellation_night_before_minute: nil)
+    assert_equal [ t("2026-12-15 21:00"), t("2026-12-16 21:00") ], [ once, weekly ].map { _1.reload.cancellation_window_closes_at }
+    # The next week is Thu 31 Dec: Daniel is on holiday on Thu 24 Dec.
+    assert_equal t("2026-12-30 21:00"), weekly.group_class_series.group_classes.order(:starts_at).second.cancellation_window_closes_at
+  end
+
   test "a class made after its last check says it runs with however many join, until it has enough" do
     evening = t("2026-12-15 20:30")
     late = travel_to(evening) { make_class }
@@ -544,6 +553,8 @@ class GroupClasses::CancelLeaveTest < ActiveSupport::TestCase
     late = travel_to(evening) { make_class(min_students: 1) }
     assert_empty details(late, at: evening)[:lines].grep(/fewer than/i)
     assert_nil GroupClasses::Page.new(late, nil, now: evening).minimum_line
+    weekly = travel_to(evening) { make_class(min_students: 1, repeats: true, starts_at: "2026-12-16T14:00:00+08:00") }
+    assert_empty details(weekly, at: evening)[:lines].compact.grep(/fewer than/i)
   end
 
   test "a class made between its two checks names the second one, and says it runs once that has passed" do

@@ -103,4 +103,10 @@ abstract final class SgFormat {
   /// As [money], and "-S$80" below zero: what a payment that went back leaves.
   static String signedMoney(int cents) =>
       cents < 0 ? '-${money(-cents)}' : money(cents);
+
+  static final _minus = RegExp(r'(?<!\w)[-−](?=S\$)');
+
+  /// [text] for a screen reader, which can pass over the sign of "-S$80":
+  /// "minus S$80".
+  static String spoken(String text) => text.replaceAll(_minus, 'minus ');
 }

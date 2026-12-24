@@ -20,6 +20,8 @@
 # What Airwallex can't be reached for is left for the next run. So is a class, a place or a hold that fails for another
 # reason, which is reported; the rest go on.
 class ClassPaymentsJob < ApplicationJob
+  include KeepsFailures
+
   queue_as :default
 
   def perform
@@ -89,12 +91,11 @@ class ClassPaymentsJob < ApplicationJob
   # Told once for each payment that needs them, also by two runs at once (as CardHoldsJob#ask_to_approve).
   def ask_to_approve(place, payment)
     place.with_lock("FOR NO KEY UPDATE") do
-      asked = Notification.where(user: place.payer, kind: "class_needs_approval", created_at: payment.asked_since..).where("data->>'place_id' = ?", place.id)
-      next if asked.exists?
+      next if Notification.where(user: place.payer, kind: "class_needs_approval").exists?([ "data->>'payment_id' = ?", payment.first_asked_id ])
 
       Notify.record(user: place.payer, kind: "class_needs_approval",
                     data: GroupClasses.place_data(place).merge(
-                      amount_cents: payment.amount_cents, coach_name: place.group_class.coach_profile.user.name,
+                      payment_id: payment.first_asked_id, amount_cents: payment.amount_cents, coach_name: place.group_class.coach_profile.user.name,
                       approve_by: Payments::ClassHold.deadline(place.group_class).in_time_zone.iso8601
                     ))
     end
@@ -137,5 +138,8 @@ class ClassPaymentsJob < ApplicationJob
     Rails.logger.warn("ClassPaymentsJob: #{what}: #{e.message}")
     @out_of_reach = e.is_a?(Payments::OutOfReach)
     nil
+  ensure
+    take_up(what)
+    not_done(what, e) if e
   end
 end
