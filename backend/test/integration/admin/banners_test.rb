@@ -53,5 +53,9 @@ class AdminBannersTest < ActionDispatch::IntegrationTest
     get "/admin/banners"
     assert_select ".admin-empty", "No banner is up. Find a coach shows none."
     assert_select "tr", text: /November.*Ended/m
+    assert_select "tr button", "Delete"
+    delete "/admin/banners/#{Banner.sole.id}"
+    assert_equal "The banner is deleted.", flash[:notice]
+    assert_equal 'Deleted the past banner "November"', StaffAction.last.words
   end
 end
