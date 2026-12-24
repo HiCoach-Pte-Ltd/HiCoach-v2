@@ -219,8 +219,8 @@ module Words
     pages.each { |who, lines| lines.each { |x| see(who, x, "link to #{name_of(l)} #{st}", f); true_now(who == "link another" || who == "link signed out" ? "#{who} other" : who, x, "link to #{name_of(l)} #{st}", f) if x.match?(MONEY) && who != "link signed out" && !(o == payer && who == "link another") && !(who == "link another" && l.payer_id.nil?) && who != "link another" } }
   end
 
-  # It failed a moment ago and HiCoach asks about it at its next run.
-  def not_heard?(refund, payments) = CardRefund.under_way.exists?(airwallex_id: @bank.refunds.key(refund), updated_at: (now - 2.hours)..)
+  # It failed and HiCoach asks about it at a later run; the closing looks for one it never heard of.
+  def not_heard?(refund, payments) = CardRefund.under_way.exists?(airwallex_id: @bank.refunds.key(refund))
 
   # --- after each half hour ---
   def read_changed

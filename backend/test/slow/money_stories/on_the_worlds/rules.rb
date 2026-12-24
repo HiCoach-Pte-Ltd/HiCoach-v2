@@ -10,7 +10,7 @@ module Rules
 
   def acts_this_tick(share)
     super
-    { enquiry: 3, enquiry_moves: 25, enquiry_record: 30, was_held: 10 }.each { |name, n| e = n * share * @scale * 2.5; (e.floor + (chance(e % 1) ? 1 : 0)).times { try(name) } }
+    { enquiry: 14, enquiry_moves: 25, enquiry_record: 30, was_held: 10 }.each { |name, n| e = n * share * @scale * 2.5; (e.floor + (chance(e % 1) ? 1 : 0)).times { try(name) } }
   end
 
   def check_credit
@@ -157,7 +157,7 @@ module Rules
   end
 
   def do_was_held
-    g = someone(GroupClass.where(status: "open", settled_at: nil, said_held: nil, ends_at: ..now).order(:starts_at, :id).select { never_checked?(_1) }) or return
+    g = pick(GroupClass.where(status: "open", settled_at: nil, said_held: nil, ends_at: ..now).order(:starts_at, :id).select { never_checked?(_1) }) or return
     held = chance(0.5)
     staff("class #{held ? 'was' : 'was not'} held") { GroupClasses::WasHeld.answer(g, held: held, by: @staff, now: now); true } && met("M164 staff said it #{held ? 'was' : "wasn't"} held", g.id)
   end
