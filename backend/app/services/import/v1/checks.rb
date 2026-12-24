@@ -22,7 +22,8 @@ module Import
     # Under the bookings, the reasons of those left out. After the lines come notes that fail nothing: what the import left
     # for a person to settle by hand, the coaches with other hours on a date to come (ChangedHours), the credit it left
     # behind, what v1 had taken for lessons it left behind, credit below zero, WhatsApp numbers to ask about, coaches with
-    # two lessons at once, and card lessons v1 had no price for.
+    # two lessons at once, card lessons v1 had no price for, and the lessons whose money staff settle by hand: under way at
+    # the move, or with no telling whether v1 was paid (Joshua, 24 Dec 2026, M114 and M115), by id and price.
     #
     # The other lines of the go or no-go check (signing in, a test card, a test payout) are done by a
     # person and are not here.
@@ -47,6 +48,14 @@ module Import
       REFUNDS_OWED = "SELECT count(*) AS n FROM bookings WHERE wait_refund AND deleted_at IS NULL".freeze
       BELOW_ZERO = "SELECT count(*) AS n, round(coalesce(-sum(available_credits), 0) * 60)::bigint AS minutes FROM wallets WHERE available_credits < 0".freeze
       NO_PRICE = "SELECT id FROM bookings WHERE payment_type = 'card' AND sub_total <= 0 AND deleted_at IS NULL".freeze
+      # Moved lessons whose payment v1 doesn't tell, where PastLessons#paid says nothing: a refund, given or owed, or a cancelled credit
+      # lesson whose text says neither "No Credits" nor what came back.
+      CANT_TELL = <<~SQL.freeze
+        SELECT id FROM bookings WHERE lesson_package_id IS NULL AND deleted_at IS NULL AND (is_refund OR wait_refund
+          OR (status = 'cancelled' AND payment_type <> 'card' AND btrim(coalesce(refund_amount, '')) !~* '^no credits$|hour|minute'))
+      SQL
+      # Lessons that v1 never finished.
+      STILL_OPEN = "SELECT id, round(coalesce(sub_total, 0) * 100)::bigint AS cents FROM bookings WHERE status IN ('upcoming', 'cancellation_pending') ORDER BY start_at, id".freeze
       # Left out by the import for a person to settle (findings 9.19; plan, pieces 7 and 8).
       BY_HAND = %w[cancellation_pending_in_v1 hot_slot_open weather_request_open still_open_after_its_end credit_lesson_with_no_usable_wallet].freeze
 
@@ -189,7 +198,10 @@ module Import
 
       def notes
         by_hand = V1Import.where(skip_reason: BY_HAND).group(:skip_reason).count
-        by_hand.sort.each { |reason, count| @lines << "note  left out for a person to settle, #{reason}: #{count}" }
+        by_hand.sort.each do |reason, count|
+          @lines << "note  left out for a person to settle, #{reason}: #{count}"
+          still_open if reason == "still_open_after_its_end"
+        end
         aside = V1Import.where(v1_table: "recurring_lessons", v2_table: nil).group(:skip_reason).count
         aside.sort.each { |reason, count| @lines << "note  weekly lessons not moved, #{reason}: #{count}" }
         changed_hours
@@ -200,6 +212,8 @@ module Import
         odd_numbers
         two_at_once
         no_price
+        under_way
+        cant_tell
         start_jobs_by
       end
 
@@ -266,6 +280,39 @@ module Import
         moved = V1Import.where(v1_table: "bookings", v2_table: "lessons", v1_id: Source.rows(NO_PRICE).pluck("id")).select(:v2_id)
         lessons = moved_to_come.where(id: moved, paid_in_old_app: nil).order(:id).to_a
         @lines << "note  card lessons to come with no price in v1, free in v2 unless a price is given: #{lessons.size}"
+        @lines << "    v2 lesson ids: #{lessons.map { "#{_1.id} (#{Copy.money(_1.price_cents)})" }.join(', ')}" if lessons.any?
+      end
+
+      # Among them a lesson that ended between v1's last minute and the import, which v1 may not have charged for.
+      def still_open
+        left_out = V1Import.where(v1_table: "bookings", skip_reason: "still_open_after_its_end").pluck(:v1_id).to_set
+        rows = Source.rows(STILL_OPEN).select { left_out.include?(_1["id"]) }
+        @lines << "    v1 booking ids: #{rows.map { "#{_1['id']} (#{Copy.money(_1['cents'].to_i)})" }.join(', ')}" if rows.any?
+      end
+
+      # At the import, not now: the check can run after such a lesson is over.
+      def under_way
+        lessons = Lesson.joins("JOIN v1_imports ON v1_imports.v2_table = 'lessons' AND v1_imports.v2_id = lessons.id").where(status: "confirmed")
+                        .where("lessons.starts_at <= v1_imports.created_at AND lessons.ends_at > v1_imports.created_at").includes(:payer).order(:id).uniq
+        @lines << "note  lessons under way at the move: #{lessons.size}"
+        @lines << "    v2 lesson ids: #{lessons.map { "#{_1.id} (#{Copy.money(_1.price_cents)}, #{who_pays(_1)})" }.join(', ')}" if lessons.any?
+      end
+
+      def who_pays(lesson)
+        payment = Lessons::Payment.new(lesson, now: @now)
+        if lesson.paid_in_old_app then "paid in the old app"
+        elsif payment.nothing_to_pay? then "nothing to pay"
+        elsif payment.card_cents.zero? then "credit pays"
+        elsif Payments::PlaceHold.card_for(lesson.payer) then "the card that moved pays"
+        else "nobody pays: settle it by hand"
+        end
+      end
+
+      # The ones a coach can still give credit back for. An older one stays as it is.
+      def cant_tell
+        all = Lesson.where(paid_in_old_app: nil, id: V1Import.where(v1_table: "bookings", v2_table: "lessons", v1_id: Source.rows(CANT_TELL).pluck("id")).select(:v2_id))
+        lessons = all.where("lessons.ends_at >= ?", @now - Waivable::WAIVABLE_FOR).order(:id).to_a
+        @lines << "note  moved lessons whose payment in v1 can't be told: #{all.count}, of them #{lessons.size} that ended in the last 2 weeks or are to come"
         @lines << "    v2 lesson ids: #{lessons.map { "#{_1.id} (#{Copy.money(_1.price_cents)})" }.join(', ')}" if lessons.any?
       end
 

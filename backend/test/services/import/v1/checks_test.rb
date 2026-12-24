@@ -18,6 +18,8 @@ class Import::V1::ChecksTest < ActiveSupport::TestCase
 
   def check = travel_to(NOW) { Import::V1::Checks.call }
 
+  def moved_lesson(name) = Lesson.find(V1Import.find_by!(v1_table: "bookings", v1_id: V1Database.id("booking-#{name}")).v2_id)
+
   def line(result, start) = result.lines.find { _1.include?(start) }
 
   def series(name) = RecurringSeries.find(V1Import.find_by!(v1_table: "recurring_lessons", v1_id: V1Database.id("weekly-#{name}")).v2_id)
@@ -133,6 +135,44 @@ class Import::V1::ChecksTest < ActiveSupport::TestCase
 
     assert_match "in v2: 1 balance, 120 minutes", line(result, "credit below zero")
     assert_includes result.lines, "    v2 lesson ids: #{lesson.id} (S$80)"
+  end
+
+  test "it names the lessons under way at the move, with who pays" do
+    line_of = -> { result = check; [ line(result, "lessons under way at the move"), result.lines[result.lines.index { _1.include?("lessons under way at the move") } + 1] ] }
+    lesson = moved_lesson(:lisa_under_way)
+    assert_equal [ "note  lessons under way at the move: 1", "    v2 lesson ids: #{lesson.id} (S$80, paid in the old app)" ], line_of.call
+
+    PaymentCard.where(user_id: lesson.payer_id).delete_all
+    lesson.update_columns(paid_in_old_app: nil)
+    assert_equal "    v2 lesson ids: #{lesson.id} (S$80, nobody pays: settle it by hand)", line_of.call.last
+    lesson.update_columns(reserved_credit_minutes: 60)
+    assert_equal "    v2 lesson ids: #{lesson.id} (S$80, credit pays)", line_of.call.last
+
+    # Read after it ended, it is still named.
+    assert_equal "note  lessons under way at the move: 1", line(travel_to(NOW + 2.hours) { Import::V1::Checks.call }, "lessons under way at the move")
+  end
+
+  test "it names the lessons whose payment can't be told while a coach can still give credit back for them" do
+    lessons = %i[lisa_refund_waiting late_no_text late_other_text].map { moved_lesson(_1) }
+    named = lambda do |at|
+      lines = travel_to(at) { Import::V1::Checks.call }.lines
+      lines[lines.index { _1.include?("payment in v1 can't be told") }, 2]
+    end
+    first, ids = named.(NOW - 5.days)
+    assert_match(/told: 3, of them 3 that ended in the last 2 weeks or are to come\z/, first)
+    assert_equal lessons.map { "#{_1.id} (S$80)" }.sort, ids.delete_prefix("    v2 lesson ids: ").split(", ")
+
+    # Two weeks after the last of them nobody can give credit back any more, so none is named.
+    first, following = named.(NOW + 14.days)
+    assert_match(/told: 3, of them 0 that/, first)
+    assert_match(/\Anote/, following)
+  end
+
+  test "it names by v1's id what the old app never finished" do
+    lines = check.lines
+    at = lines.index { _1.include?("to settle, still_open_after_its_end") }
+    assert_includes lines[at + 1], "#{V1Database.id("booking-lisa_this_morning")} (S$80)"
+    assert_equal lines[at][/\d+\z/].to_i, lines[at + 1].scan("(S$").size
   end
 
   test "it gives the reason of each booking left out, and the credit in v1 that didn't move" do
