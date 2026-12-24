@@ -103,7 +103,11 @@ module Push
 
       # The wallet's words for a withdrawal: "Couldn't be paid: check your bank account, and HiCoach will send it again".
       def payout_paid
-        [ "Withdrawal paid", "#{Copy.money(@data.fetch('amount_cents'))} was paid to your #{@data.fetch('bank_account')}.", "/wallet" ]
+        paid = "#{Copy.money(@data.fetch('amount_cents'))} was paid to your #{@data.fetch('bank_account')}"
+        # The same withdrawal arrived twice (Payouts::Outcome).
+        return [ "Withdrawal paid twice", "#{paid} a second time. It is off your wallet, and your next earnings make it up.", "/wallet" ] if @data["again"]
+
+        [ "Withdrawal paid", "#{paid}.", "/wallet" ]
       end
 
       def payout_failed
@@ -167,6 +171,7 @@ module Push
       def package_renews_soon
         stops = case @data["reason"]
         when "price_changed" then "#{package_coach} has changed it since you bought it, so you are asked before anything is bought."
+        when "shorter_credit" then "Bought again, its credit would last #{@data.fetch('weeks')} weeks, not #{@data.fetch('weeks_before')}, so you are asked before anything is bought."
         when "no_card" then "It needs a saved card to renew."
         end
         return [ "Your package is nearly used up", "Your #{package_title} with #{package_coach} is down to its last hour. #{stops}", "/my/packages" ] if stops
@@ -209,6 +214,7 @@ module Push
         why, address =
           case @data.fetch("reason")
           when "price_changed" then [ "#{coach} has changed it. #{owed_first || 'You can buy it again at the new price.'}", buy_again_address ]
+          when "shorter_credit" then [ "Bought again, its credit lasts #{@data.fetch('weeks')} weeks, not #{@data.fetch('weeks_before')}. #{owed_first || 'You can buy it again.'}", buy_again_address ]
           when "account_stopped" then [ Copy.refusal("account_stopped"), nil ]
           when "no_card" then [ "You have no saved card. #{owed_first || 'Add a card, then buy it again.'}", buy_again_address ]
           when "not_finished" then [ "The payment didn't go through, and nothing was charged.#{" #{owed_first || 'You can buy it again.'}" if @data['link_url']}", buy_again_address ]

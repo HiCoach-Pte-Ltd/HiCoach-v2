@@ -152,10 +152,10 @@ class FamilyTest < ActiveSupport::TestCase
     assert_equal "Tom asked Daniel to move Chloe's lesson on Sat 19 Dec, 11:00 am to one of 2 new times.", Push::Words.for(told.sole).body
   end
 
-  test "Lisa cancelling her own lesson tells only the coach" do
+  test "Lisa cancelling her own lesson tells the coach, and Tom that it is off" do
     Lessons::CancelByStudent.new(lisa, dec_19, scope: "this_lesson", now: now).call
     assert_empty told
-    assert_empty Notification.where(user: tom)
+    assert_equal %w[child_lesson_changed], Notification.where(user: tom).pluck(:kind)
   end
 
   test "Tom asks to move a lesson: Daniel has the request and Lisa is told; both hear Daniel's answer" do

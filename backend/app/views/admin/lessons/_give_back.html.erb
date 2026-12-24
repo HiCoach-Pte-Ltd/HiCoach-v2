@@ -7,7 +7,7 @@
   <% if back.problem %>
     <p class="admin-muted"><%= back.problem %></p>
   <% elsif !approver %>
-    <p class="admin-muted">Only staff named to approve payouts can give money back.</p>
+    <p class="admin-muted">Only staff named to approve payouts can give money back.<%= ask_an_approver %></p>
   <% else %>
     <%= form_with url: admin_lesson_give_back_path(lesson), method: :post, class: "admin-stack-form",
                   data: { ask: "{minutes}? HiCoach pays it, it is final, and both sides are told." } do %>
