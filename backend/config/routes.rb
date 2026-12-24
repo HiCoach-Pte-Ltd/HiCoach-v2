@@ -492,6 +492,10 @@ Rails.application.routes.draw do
         resource :email, only: :create, controller: "email_changes"
         # The copy of their data somebody asked for.
         resource :data_copy, only: :create
+        # Staff take a parent off a child (question P53, waits for Joshua).
+        resources :children, only: [] do
+          resource :parent_removal, only: :create, controller: "parent_removals"
+        end
       end
       resources :credit_batches, only: [] do
         resource :extension, only: :create, controller: "credit_extensions"

@@ -77,8 +77,18 @@ module Student
     def question(label) = "#{label}?"
 
     def remove_lines(child)
-      others = child.parents.map { "#{_1.name}'s" }
-      [ "#{child.name} comes off your list#{" and stays on #{others.to_sentence}" if others.any?}." ]
+      others = child.parents.map(&:name)
+      return [ "#{child.name} comes off your list." ] if others.empty?
+
+      # A co-parent who paid for one of the child's lessons keeps the child on their list after they
+      # stop being a parent (they still see and pay for what they booked), so say what really happens
+      # rather than that the child comes off their list (question P53, waits for Joshua).
+      if Children.pays_for?(@user, child)
+        [ "You stop being #{child.name}'s parent: you can no longer book for #{child.name} or see the lessons and classes #{child.name}'s other parents book.",
+          "The lessons and class places you paid for stay on your pages, so #{child.name} stays on your list." ]
+      else
+        [ "#{child.name} comes off your list and stays on #{others.map { "#{_1}'s" }.to_sentence}." ]
+      end
     end
 
     def remove_parent_lines(parent, child)
