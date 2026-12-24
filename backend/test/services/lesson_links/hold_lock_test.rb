@@ -1,8 +1,8 @@
 require "test_helper"
 require "support/at_once"
 
-# Two people accept one lesson link for a new student. The hold of the one is let go for the other under the coach's
-# lock, as the lesson is booked under it: whoever is told the lesson is theirs has their money held for it.
+# Two people accept one lesson link for a new student. Whoever is told the lesson is theirs has their money held for it:
+# a hold is let go for the other only while the lesson isn't booked, and booking it keeps the hold as it is.
 class LessonLinkHoldLockTest < ActiveSupport::TestCase
   include AtOnce
 
@@ -34,11 +34,20 @@ class LessonLinkHoldLockTest < ActiveSupport::TestCase
     assert_books "2027-01-07 13:00"
   end
 
-  test "Ann accepts as Ben's lesson is being booked: his hold stays, and she reads that the link has closed" do
-    ben_stops_at(Notify, :record) { confirm(ann) }
+  # Airwallex can take many seconds, and all of Mia's other bookings would wait with Ann.
+  test "nobody else waits for Mia while Ann's hold is being let go" do
+    Payments::PlaceHold.new(@link.first_lesson, now: now, payer: ann).call
+    ben_stops_at(@bank, :release) { CoachLock.with(mia) { nil } }
+    assert @free_meanwhile
+  end
 
-    assert_equal({ "Ben Tan" => :done, "Ann Tan" => Copy.refusal("link_closed") }, @told)
-    assert_equal [ [ @ben.id, 8000 ] ], held
+  test "Ben's press comes as Ann's lesson is being booked: her hold stays, and he reads that the link has closed" do
+    Payments::PlaceHold.new(@link.first_lesson, now: now, payer: ann).call
+    # Ben has looked, the link is open, and he is about to let her hold go.
+    ben_stops_at(Payments::ReleaseHold, :new) { confirm(ann) }
+
+    assert_equal({ "Ann Tan" => :done, "Ben Tan" => Copy.refusal("link_closed") }, @told)
+    assert_equal [ [ @ann.id, 8000 ] ], held
     assert_books "2027-01-07 13:00"
   end
 
@@ -63,6 +72,7 @@ class LessonLinkHoldLockTest < ActiveSupport::TestCase
       assert arrived.pop(timeout: 5), "Ben never got there"
       second = side(&meanwhile)
       wait_until("the other is done, or waits") { !second.alive? || waiting_for_a_row.positive? }
+      @free_meanwhile = !second.alive?
       go << true
       answers(first, second)
     end
