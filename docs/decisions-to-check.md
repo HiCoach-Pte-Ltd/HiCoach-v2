@@ -946,7 +946,7 @@ M149, M150 and M156 are finished, and go in with the finished changes that wait 
   counts as the renewal: S$190.
 - **M149. A bank takes class money too early, and more than the class costs** (#1108, not merged yet). S$80 is taken and the class costs S$50. The
   S$50 pays for the class, the coach gets S$47.20, and the other S$30 stands on staff's Unpaid page. What becomes of the S$30
-  is M127 and M141.
+  is M141.
 - **M150. Disputes are asked about at Airwallex** (#1109, not merged yet), every hour while they are open, in case a message got lost. Those that
   ended in the last 90 days are asked about once a night, because American Express can open one again. A dispute that
   HiCoach was never told about is found too: the list of the last 3 days is read every hour, and that of the last 90 days once a night (#1277,
@@ -1090,10 +1090,9 @@ M149, M150 and M156 are finished, and go in with the finished changes that wait 
   Today the student has paid, is still asked to approve, and loses the place the day before the class unless staff act.
   The choices: the money pays for that place, S$50 is kept at the end and S$31.07 goes back; all of it goes back at once and
   the student approves again; or staff settle it, as now. Recommended: it pays for the place, as you decided for a lesson.
-  M127 is about the same money when the place is cancelled.
-  Good to know: sending the rest back is a refund, and Airwallex may charge for one. How much is not known yet. A place that is
-  cancelled sends nothing back by itself (M127). A student who gives the place up and takes it again
-  pays for it anew, and staff settle the first money. (Until #1626, on 24 Dec, that student lost the place at the deadline.) Here the
+  When the place is cancelled, all of it goes back to the card (M127).
+  Good to know: sending the rest back is a refund, and Airwallex may charge for one. How much is not known yet. A student who
+  gives the place up and takes it again pays for it anew, and the first money goes back to the card (M127). Here the
   class's own page says only "Your place is booked", and the payment page says that the money was taken. It is written and is being repaired (#1134).
 - **M142. HiCoach's own code, and an hour of credit.** A lesson costs S$87, HiCoach's code pays S$80 and the card S$7. The S$7 is
   taken too early and the lesson is cancelled, so the student gets 1 hour of credit. When that hour is used, the coach earns
