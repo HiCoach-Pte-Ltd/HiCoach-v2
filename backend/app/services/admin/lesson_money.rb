@@ -58,8 +58,12 @@ module Admin
       Line.new("Promo code", "#{@lesson.promo_code.code}, #{whose}: #{Copy.money(off)} off #{Copy.money(@lesson.price_cents)}") if off.positive?
     end
 
-    # The old app took the money and the coach didn't show up. Its price here is worked out from what the old app asked.
+    # The old app took the money and the coach didn't show up. Its price here is worked out from what the old app asked;
+    # once staff mark it, the amount is what they typed.
     def to_give_back
+      if (given = @lesson.old_app_refunds.standing.first)
+        return Line.new("Given back by hand, in Stripe", "#{Copy.money(given.amount_cents)}: the coach didn't show up", given.given_back_at, given.given_back_by.name)
+      end
       return unless Lesson.old_app_to_give_back.exists?(@lesson.id)
 
       Line.new("To give back by hand, in Stripe", "#{Copy.money(@lesson.price_cents)}: the coach didn't show up")

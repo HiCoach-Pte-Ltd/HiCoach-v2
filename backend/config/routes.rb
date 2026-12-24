@@ -485,6 +485,7 @@ Rails.application.routes.draw do
         end
       end
       # Money taken from a card that paid for nothing, listed on the Unpaid page.
+      resources :old_app_refunds, only: %i[create destroy]
       resources :left_over_payments, only: [] do
         post :settle, on: :member
       end
