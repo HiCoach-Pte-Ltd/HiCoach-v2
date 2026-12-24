@@ -105,6 +105,7 @@ module Admin
       "package_renews_soon" => "Package renews soon",
       "package_renewed" => "Package renewed",
       "package_renewal_stopped" => "Package didn't renew",
+      "package_renewal_off" => "Package won't renew (coach switched off)",
       "package_renewal_declined" => "Package didn't renew",
       "package_renewal_waiting" => "Package payment being checked",
       "package_renewal_needs_approval" => "Approve the payment to renew a package",

@@ -17,6 +17,7 @@
 #
 # The other side is told in the app only, once for each lesson and once for each weekly lesson
 # (lesson_cancelled_account_off), and by the class notices there are (class_left, class_cancelled).
+# A coach's students are told, on the phone too, of a package that won't renew (package_renewal_off).
 # Someone whose card was charged early for a lesson link they hadn't accepted yet is told that it is credit now
 # (link_money_back), on the phone too.
 # Switching on again brings nothing back.
@@ -384,12 +385,25 @@ module SwitchedOff
       GroupClasses::PayMonth.release(month.intent_id) if stopped
     end
 
-    # One statement, so the accounts are read as it runs: a package of one that is on again keeps renewing.
+    # The accounts are read as the packages are locked: a package of one that is on again keeps renewing.
     def stop_renewing
       shut = Identity::Access.shut.select(:id)
       packages = @booked.renewing
-      packages.where(payer_id: shut).or(packages.where(coach_profile_id: CoachProfile.where(user_id: shut).select(:id)))
-              .update_all(auto_renew: false, updated_at: @now)
+      packages = packages.where(payer_id: shut).or(packages.where(coach_profile_id: CoachProfile.where(user_id: shut).select(:id)))
+      stopped = PackagePurchase.transaction do
+        packages.lock.pluck(:id).tap { |ids| PackagePurchase.where(id: ids).update_all(auto_renew: false, updated_at: @now) }
+      end
+      PackagePurchase.where(id: stopped).includes(:package, :credit_batch, :card_disputes, :payer, :sport, coach_profile: :user).find_each do |purchase|
+        one(purchase) { tell_not_renewing(purchase) }
+      end
+    end
+
+    # Only of one that would have renewed. The words don't say that the coach's account was switched off.
+    def tell_not_renewing(purchase)
+      return if Identity::Access.refused?(purchase.payer) || !Packages::Renew.switchable?(purchase, now: @now)
+
+      Notify.record(user: purchase.payer, kind: "package_renewal_off",
+                    data: { purchase_id: purchase.id, coach_name: purchase.coach_profile.user.name, hours: purchase.hours, sport_name: purchase.sport.name })
     end
 
     def tell_left(place)

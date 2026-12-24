@@ -177,6 +177,12 @@ module Push
         [ "Your package with #{coach} didn't renew", "Your #{package_title} with #{coach} didn't renew. #{why}", address || "/my/home" ]
       end
 
+      # Its coach's account was switched off (SwitchedOff), which isn't said.
+      def package_renewal_off
+        [ "Your package with #{package_coach} won't renew", "HiCoach turned off automatic renewal for your #{package_title} with #{package_coach}. " \
+                                                            "Nothing is charged for it when the last hour is booked.", "/my/packages" ]
+      end
+
       # The price was held for a package bought by hand, and let go as Airwallex wouldn't take it (Packages::Buy.sweep).
       def package_not_bought
         [ "Your package with #{package_coach} wasn't bought",
