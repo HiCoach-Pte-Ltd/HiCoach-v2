@@ -75,8 +75,9 @@ class CardRefund < ApplicationRecord
     update!(amount_cents: amount_cents - had)
   end
 
-  # What a class didn't cost of money taken early for a place in it (Payments::ClassCharge#leave), sent when the class ended. The
-  # coach never had it. Not what staff gave back since for the place (Disagreements::ClassGiveBack): that comes off the coach.
+  # What a class didn't cost of money taken early for a place in it (Payments::ClassCharge#leave), sent when the class ended, or
+  # of money taken only after it (Payments::Sync#leave). The coach never had it. Not what staff gave back
+  # since for the place (Disagreements::ClassGiveBack): that comes off the coach.
   def over_class_cost?
     place = card_payment&.group_class_place
     return false if place.nil? || left_over_payment
@@ -87,13 +88,28 @@ class CardRefund < ApplicationRecord
 
   def back_by_hand? = failed? && !settled_by_hand? && failure_reason.to_s.include?(BACK_BY_HAND)
 
+  # Held only because the bank asks about the payment of a lesson, a class place or a class's month
+  # (Payments::Chargeback.why_no_refund): it hasn't taken any money, and HiCoach hasn't refunded any for it.
+  def waits_for_bank?
+    return false if package_purchase_id || !(status == "starting" || failed?) || settled_by_hand? || back_by_hand?
+
+    disputes = paid.card_disputes
+    disputes.any? { !_1.over? } && disputes.none? { _1.money_taken? || _1.accepted_enquiry? || _1.refunded_cents.positive? }
+  end
+
+  # Held for the bank (Payments::SendRefund::DISPUTED), which has finished and left the money the student's: staff can send it now.
+  def due_after_bank?
+    failed? && !settled_by_hand? && failure_reason == Payments::SendRefund::DISPUTED && Payments::Chargeback.why_no_refund(self).nil?
+  end
+
   # Why these refunds of one payment didn't go, to follow "S$40", in the words the student and the coach read; nil when
   # none failed. to: "your card".
   def self.not_sent(refunds, to: nil)
-    failed = refunds.select(&:failed?)
+    failed, held = refunds.select(&:failed?), refunds.select(&:waits_for_bank?)
     waiting = failed.reject(&:settled_by_hand?)
     to &&= " to #{to}"
-    if failed.empty? then nil
+    if held.any? && (failed - held).empty? then "goes back#{to} once the bank has finished looking into this payment"
+    elsif failed.empty? then nil
     elsif waiting.empty? then "was settled another way"
     elsif waiting.all?(&:back_by_hand?) then "isn't sent#{to} #{FOR_NOW}"
     else "couldn't be sent back#{to}"

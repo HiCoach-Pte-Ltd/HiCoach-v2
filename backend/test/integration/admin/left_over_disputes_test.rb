@@ -114,6 +114,10 @@ class AdminLeftOverDisputesTest < ActionDispatch::IntegrationTest
     assert_match(/Taken from the card S\$80 · recorded Sat 12 Dec 2026/, page)
     assert_not_includes page, "Charged to the card"
 
+    left.update!(taken_at: t("2026-12-10 09:00"))
+    get evidence_admin_dispute_path(CardDispute.sole)
+    assert_match(/Taken from the card S\$80 · Thu 10 Dec 2026, 9:00 am/, response.parsed_body.at_css("main").text.squish, "where HiCoach knows when the card paid")
+
     get admin_group_class_path(place.group_class)
     page = response.parsed_body.at_css("main").text.squish
     assert_includes page, "S$80: nothing was owed for it: the money was only to be held"
@@ -173,9 +177,9 @@ class AdminLeftOverDisputesTest < ActionDispatch::IntegrationTest
     travel 5.minutes
     ClassPaymentsJob.perform_now
     assert_equal [ "charged", true, earned + 1 ], [ payment.reload.status, owed.reload.paid?, CoachEarning.count ]
-    # The class cost S$50, so that is what the coach earns from, and the other S$30 is staff's to settle.
+    # The class cost S$50, so that is what the coach earns from, and the other S$30 goes back to the card.
     assert_equal [ 8000, [ place.fee.coach_receives_cents(5000) ] ], [ payment.charged_cents, CoachEarning.where(group_class_place: place).pluck(:amount_cents) ]
-    assert_equal [ [ 3000, LeftOverPayment::CLASS_COST_LESS, nil ] ], LeftOverPayment.pluck(:amount_cents, :why, :settled_at)
+    assert_equal [ [ 3000 ], 0 ], [ payment.card_refunds.pluck(:amount_cents), LeftOverPayment.count ]
   end
 
   test "a dispute heard of before the payment itself: what is owed for the lesson stays owed, and staff have the money on their list" do
@@ -390,7 +394,8 @@ class AdminLeftOverDisputesTest < ActionDispatch::IntegrationTest
     assert_equal [ [ [ 5000, "needs_action", nil ], [ 8000, "released", nil ] ], false, 8000 ], [ taken_for(place), owed.reload.paid?, left.amount_cents ]
 
     Student::CardPage.pay(User.find(sarah.id), now: Time.current, shown_cents: 5000)
-    assert_equal [ [ [ 5000, "released", nil ], [ 8000, "charged", 8000 ] ], true, 3000 ], [ taken_for(place), owed.reload.paid?, left.amount_cents ]
+    assert_equal [ [ [ 5000, "released", nil ], [ 8000, "charged", 8000 ] ], true, [ 3000 ], 0 ],
+                 [ taken_for(place), owed.reload.paid?, first.card_refunds.pluck(:amount_cents), LeftOverPayment.count ]
     assert_equal [ [ 4720 ], [] ], [ earned_for(place), @bank.captured ]
   end
 

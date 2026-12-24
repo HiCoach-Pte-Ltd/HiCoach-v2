@@ -142,4 +142,57 @@ void main() {
       expect(find.text('Go back').hitTestable(), findsOneWidget);
     });
   }
+
+  testWidgets('the second tap of a double tap neither closes the sheet nor '
+      'picks something in it', (tester) async {
+    for (final still in [false, true]) {
+      String? answer = 'nothing yet';
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildHiCoachTheme(),
+          home: MediaQuery(
+            data: MediaQueryData(disableAnimations: still),
+            child: Builder(
+              builder: (context) => Scaffold(
+                body: Center(
+                  child: FilledButton(
+                    onPressed: () async => answer = await showLessonSheet(
+                      context,
+                      (context) => SizedBox(
+                        height: 200,
+                        child: TextButton(
+                          onPressed: () => Navigator.pop(context, 'picked'),
+                          child: const Text('Pick'),
+                        ),
+                      ),
+                    ),
+                    child: const Text('Open'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      final button = tester.getCenter(find.text('Open'));
+      await tester.tapAt(button);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 150));
+      await tester.tapAt(button);
+      await tester.tap(find.text('Pick'), warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(find.text('Pick'), findsOneWidget);
+
+      // Once it is there, a tap outside closes it and a button answers.
+      await tester.tapAt(const Offset(20, 20));
+      await tester.pumpAndSettle();
+      expect(find.text('Pick'), findsNothing);
+      expect(answer, isNull);
+      await tester.tapAt(button);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Pick'));
+      await tester.pumpAndSettle();
+      expect(answer, 'picked');
+    }
+  });
 }

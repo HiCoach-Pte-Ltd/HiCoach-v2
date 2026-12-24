@@ -269,7 +269,8 @@ module Push
         return unless about.disagreement&.decided?
 
         said = Disagreements::Page.for(about, side: "student", viewer: user, now: Time.current).refund_failed_line or return
-        [ "Refund didn't go through", "#{disagreed_about.upcase_first}: #{said}", disagreement_screen ]
+        held = CardRefund.find_by(id: @data["refund_id"])&.waits_for_bank?
+        [ held ? "Refund waits for your bank" : "Refund didn't go through", "#{disagreed_about.upcase_first}: #{said}", disagreement_screen ]
       end
 
       # Staff's next try for it went through (Payments::SendRefund.tell_sent).

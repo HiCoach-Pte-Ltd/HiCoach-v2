@@ -5,9 +5,9 @@
   You can leave a lesson as it is, give all or part of it back to the student, or charge a lesson that was cancelled
   because the coach didn't show up. Money that goes back to a card comes off the coach's wallet in full, card fee included.
   Only the student or the coach can open one: "Report" on the lesson, in the app or on hicoach.app, until 48 hours after it ends.
-  In a class a student does so for their own place, and the coach only after a report that they didn't show up. What you
-  decide moves the money of that student's place only.
   After that, "Give money back" is on a lesson's own page, and HiCoach pays.
+  In a class a student presses "Report" for their own place, and the coach only after a report that they didn't show up. What you
+  decide moves the money of that student's place only.
   <% unless @approver %>Only staff named to approve payouts can decide.<%= ask_an_approver %><% end %></p>
 
 <% if @failed.any? %>
@@ -38,8 +38,8 @@
           <%= occasion.coach_profile.user.name %> on <%= sg_time(occasion.starts_at) %> (<%= left.why %>). The coach was never paid it.</p>
       <% elsif refund.over_class_cost? && (place = refund.card_payment.group_class_place) %>
         <p><strong><%= Copy.money(refund.amount_cents) %> to <%= place.payer.name %>'s card</strong>, for the class with
-          <%= place.group_class.coach_profile.user.name %> on <%= sg_time(place.group_class.starts_at) %>. It is what the class didn't cost of money the bank
-          took before it. The coach was never paid for it.</p>
+          <%= place.group_class.coach_profile.user.name %> on <%= sg_time(place.group_class.starts_at) %>. It is what the class didn't cost of the money
+          taken. The coach was never paid for it.</p>
       <% else %>
         <% subject = refund.card_payment.subject %>
         <p><strong><%= Copy.money(refund.amount_cents) %> to <%= subject.payer.name %>'s card</strong>, for the <%= refund.card_payment.noun %> with
@@ -53,6 +53,8 @@
         <p class="admin-note"><%= why %></p>
       <% elsif (late = Admin::CoachRemovals.too_late_note(refund)) %>
         <p class="admin-note"><%= late %></p>
+      <% elsif refund.due_after_bank? %>
+        <p class="admin-note"><strong>The bank has finished, and the <%= Copy.money(refund.amount_cents) %> is still <%= Copy.first_name(refund.paid.payer.name) %>'s. Send it now.</strong></p>
       <% end %>
       <% if !why && @approver && (month || purchase || left || place || subject.disagreement) %>
         <% payer = refund.paid.payer %>
@@ -176,7 +178,7 @@
           <%= select_tag :choice, options_for_select(Disagreements::Decide.choices(disagreement, now: @now, back: back), typed[:choice]),
                          prompt: "Pick one", required: true, id: "choice-#{disagreement.id}" %>
         </label>
-        <% [ Disagreements::ChargeAfterAll.for(lesson, now: @now).note, back.by_hand_note, back.cover_note, back.problem || back.credit_note, back.no_booking_note ].compact.each do |note| %>
+        <% [ Disagreements::ChargeAfterAll.for(lesson, now: @now).note, back.by_hand_note, back.bank_note, back.cover_note, back.problem || back.credit_note, back.no_booking_note ].compact.each do |note| %>
           <p class="admin-muted"><%= note %></p>
         <% end %>
         <% if by_hand_cents.positive? %>

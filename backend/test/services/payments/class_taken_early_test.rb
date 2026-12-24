@@ -84,6 +84,50 @@ class PaymentsClassTakenEarlyTest < ActiveSupport::TestCase
     assert_equal [ before, [ "To go back to the card", "S$30, being sent by Airwallex" ], [ "Coach's earning", "S$47.20" ] ], staff.call
   end
 
+  WHAT_IT_PAYS = "S$80 was already taken from your card. It pays for this class. When the class ends, what the class doesn't cost goes back to your card.".freeze
+
+  def page_lines(user = sarah) = GroupClasses::Page.new(GroupClass.find(@class.id), User.find(user.id), now: Time.current).taken_early_lines
+  def app_lines = Student::App::ClassScreen.new(GroupClass.find(@class.id), User.find(sarah.id), now: Time.current).call[:lines]
+
+  test "the class page says that the S$80 was taken, in the app too, until the class ends, and only to the one who paid" do
+    assert_empty page_lines
+    taken
+    chloe_comes
+    assert_equal [ [ WHAT_IT_PAYS ], 1, [] ], [ page_lines, app_lines.count(WHAT_IT_PAYS), page_lines(users(:lisa)) ]
+
+    mira = @class.places.create!(learner: Learner.create!(name: "Mira Koh", guardian_links: [ GuardianLink.new(parent: sarah) ]), payer: sarah, status: "confirmed")
+    assert_equal [ WHAT_IT_PAYS.sub("this class", "your place") ], page_lines, "Mira's place is held as usual"
+    mira.destroy!
+
+    CardDispute.create!(card_payment: payment, airwallex_id: "dst_1", stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 8000, opened_at: Time.current)
+    assert_empty page_lines, "the bank has it"
+    CardDispute.delete_all
+    finish
+    assert_empty page_lines
+  end
+
+  test "cancelled late, the page says that the S$80 taken pays for that" do
+    taken
+    travel_to @class.starts_at - 1.hour
+    GroupClasses::Leave.new(@class.reload, sarah, learner_id: @place.learner_id, scope: "this_class", now: Time.current).call
+    assert_equal [ WHAT_IT_PAYS ], page_lines
+  end
+
+  test "given up days after the S$80 was taken, Payments still has it on the day the card paid, for Sarah and for staff" do
+    taken
+    day = Time.current
+    rows = -> { Student::PaymentHistory.new(User.find(sarah.id)).months.flat_map(&:rows).map { [ _1.day, _1.amount ] } }
+    staff = -> { Admin::StudentPayments.new(User.find(sarah.id)).rows.map(&:at) }
+    before = [ Copy.day(day), "S$80" ]
+    assert_equal [ before ], rows.call
+
+    travel 1.day
+    @place.update!(status: "cancelled", cancelled_at: Time.current)
+    jobs
+    assert_includes rows.call, before
+    assert_equal [ day.to_date ], staff.call.map(&:to_date)
+  end
+
   test "Approve pressed again before HiCoach has heard of the S$80: no second screen opens, and it pays for the place" do
     @bank.intent_becomes(approval.start.fetch(:intent_id), "SUCCEEDED")
     told = assert_raises(Payments::Approval::Approved) { approval.start(shown_cents: 8000) }
@@ -266,6 +310,81 @@ class PaymentsClassTakenEarlyTest < ActiveSupport::TestCase
     bank_says("CHARGEBACK", "WON")
     assert_equal 4720, earnings.sum(&:last)
     assert_nil Payments::Chargeback.why_no_refund(payment.card_refunds.sole)
+  end
+
+  # Nobody heard the bank until the class was over (the jobs stood still, or she had its screen open), so S$50 is owed.
+  # Then she approves the S$80 it still asks for.
+  def approved_after
+    chloe_comes
+    intent = approval.start.fetch(:intent_id)
+    travel_to @class.ends_at + 1.minute
+    ClassPaymentsJob.perform_now
+    assert_equal 5000, owed.amount_cents
+    @bank.approve(intent)
+    @bank.intent_becomes(intent, "SUCCEEDED")
+    @bank.captured << [ intent, 8000 ]
+  end
+
+  def owed = UnpaidCharge.find_by!(group_class_place: @place)
+
+  test "approved only after the class: S$50 pays what she owes, the coach gets S$47.20 and S$30 goes back by itself, once (M226)" do
+    approved_after
+    2.times { hear }
+    2.times { CardRefundsJob.perform_now }
+    assert owed.paid?
+    assert_equal [ "charged", 8000 ], [ payment.status, payment.charged_cents ]
+    assert_equal [ [ "class_charge", 4720 ] ], earnings
+    assert_equal [ [ 3000, "sent" ] ], payment.card_refunds.pluck(:amount_cents, :status)
+    assert_equal [ [ payment.intent_id, 3000 ] ], @bank.refunds.values.map { _1.values_at(:intent_id, :amount_cents) }
+    assert_empty LeftOverPayment.all
+    assert_equal "S$80, S$30 going back", Student::PaymentLine.new(GroupClassPlace.find(@place.id), sarah).short
+  end
+
+  test "approved after the class when HiCoach has paid the coach already: the coach gets no more, and S$30 still goes back" do
+    approved_after
+    owed.update!(covered_at: Time.current)
+    hear
+    assert_empty earnings
+    assert_equal [ 3000 ], payment.card_refunds.pluck(:amount_cents)
+  end
+
+  test "approved after the class, and her bank takes the S$80 back: S$50 comes off the coach, and the S$30 isn't sent on top" do
+    approved_after
+    hear
+    bank_says("CHARGEBACK", "LOST")
+    2.times { CardRefundsJob.perform_now }
+    assert_equal [ [ "class_charge", 4720 ], [ "chargeback", -5000 ] ], earnings
+    assert_empty @bank.refunds
+  end
+
+  # HiCoach hears of the S$80 only while the bank has it: it is on staff's list, and she still owes S$50.
+  def disputed_first
+    approved_after
+    bank_says("CHARGEBACK", "REQUIRES_RESPONSE")
+    hear
+    assert_equal [ false, 8000 ], [ owed.paid?, LeftOverPayment.open.sole.amount_cents ]
+  end
+
+  test "disputed before HiCoach heard of it, and won: S$50 is paid, S$30 goes back, and staff aren't asked to give back the S$80 too" do
+    disputed_first
+    bank_says("CHARGEBACK", "WON")
+    2.times { hear }
+    2.times { CardRefundsJob.perform_now }
+    assert owed.paid?
+    assert_empty LeftOverPayment.all
+    assert_equal [ [ "class_charge", 4720 ] ], earnings
+    assert_equal [ 3000 ], @bank.refunds.values.map { _1[:amount_cents] }
+  end
+
+  test "disputed first, and staff have settled the S$80 by hand: it pays for nothing, and nothing goes back on top" do
+    disputed_first
+    LeftOverPayment.sole.update!(settled_at: Time.current)
+    bank_says("CHARGEBACK", "WON")
+    hear
+    2.times { CardRefundsJob.perform_now }
+    assert_equal [ false, true ], [ owed.paid?, LeftOverPayment.sole.settled? ]
+    assert_empty earnings
+    assert_empty @bank.refunds
   end
 
   # The bank only asks, HiCoach accepts and makes the refund in Airwallex's web app (Chargeback#record_refund).

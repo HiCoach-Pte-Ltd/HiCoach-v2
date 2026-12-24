@@ -44,7 +44,7 @@ mixin OffersLostPick<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     final login = _login;
     if (ref.read(isAndroidProvider) && login != null) {
       final store = ref.read(pickingStoreProvider);
-      final at = ref.read(clockProvider)();
+      final at = ref.read(phoneClockProvider)();
       // An older one must not be taken for this one.
       await _lost();
       await LastLoaded.keep(
@@ -70,7 +70,7 @@ mixin OffersLostPick<T extends ConsumerStatefulWidget> on ConsumerState<T> {
   Future<void> _look() async {
     final TokenStore store = ref.read(pickingStoreProvider);
     final login = _login;
-    final now = ref.read(clockProvider)();
+    final now = ref.read(phoneClockProvider)();
     final kept = login == null ? null : await LastLoaded.read(store, login);
     if (!mounted) return;
     final lost = await _lost();
