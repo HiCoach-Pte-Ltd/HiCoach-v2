@@ -1442,6 +1442,20 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     taken
   end
 
+  test "money taken early whose credit is in another lesson since, charged after all: the card pays, and each payment is said for what it is" do
+    taken
+    page = -> { Disagreements::GiveBack.new(Lesson.find(lesson.id), now: Time.current).problem }
+    charge_after_all(says: "S$80") do
+      assert_equal "The S$80 already taken from Sarah's card came back as 1 h of credit for booked or new lessons with Daniel. So there is nothing to give back.", page.()
+      create_confirmed(learner: :sarah_koh, starts_at: lesson.starts_at + 3.days, ends_at: lesson.ends_at + 3.days)
+    end
+    assert_equal [ 8000 ], @bank.captured.map(&:last)
+    theirs = Student::PaymentLine.new(Lesson.find(lesson.id), sarah)
+    assert_equal [ "S$80 charged to your card, S$80 taken before the lesson came back as 1 h of credit", "S$80" ], [ theirs.call, theirs.short ]
+    assert_equal "S$80 charged to Sarah's card, S$80 taken before the lesson came back as 1 h of credit",
+                 Coach::LessonDetails.new(daniel, Lesson.find(lesson.id), now: Time.current).call.dig(:payment, :line)
+  end
+
   test "money taken early beside credit that is in another lesson since, charged after all: the money pays its half, and the card the other" do
     half_by_credit
     charge_after_all(says: "S$80") do
@@ -1466,6 +1480,56 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     taken
     charge_after_all(says: "S$160")
     assert_equal [ [ 16_000, 2 * expected(8000) ], [], 0 ], [ paid_and_earned, @bank.captured, CreditBatch.where(payer: sarah).sum(&:left_minutes) ]
+  end
+
+  def account_off = Admin::AccountSwitches.off(sarah, reason: "Asked to be shut out", by: users(:nina), now: Time.current)
+  def not_charged = SwitchedOff.not_charged(sarah, now: Time.current).map { _1[:cents] }
+
+  # Daniel doesn't show up, and later her account is switched off. The block is what comes in between.
+  def no_show_then_account_off
+    travel_to lesson.starts_at + 30.minutes
+    NoShows::Report.new(sarah, lesson, now: Time.current).call
+    NoShows::Answer.new(lesson.reload, agree: true, now: Time.current).call
+    jobs
+    yield if block_given?
+    account_off
+    travel_to lesson.ends_at + 2.days
+  end
+
+  def after_all = Disagreements::ChargeAfterAll.new(Lesson.find(lesson.id), now: Time.current)
+
+  test "her account is off when staff charge it after all: the money taken early pays, so nothing waits and HiCoach needn't pay Daniel" do
+    taken
+    no_show_then_account_off
+    assert_equal [ "Charge it after all: S$80, from Sarah's credit first, then the card", nil ], [ after_all.label, after_all.note ]
+    CoachLock.with(daniel) { after_all.call }
+    assert_equal [ nil, [], "confirmed" ], [ after_all.not_charged_line, not_charged, lesson.reload.status ]
+    jobs
+    assert_equal [ [ 8000, expected(8000) ], "completed" ], [ paid_and_earned, lesson.reload.status ]
+    assert_nothing_more_asked
+  end
+
+  test "her account is off and the money taken early pays only half: staff read that the other S$40 waits" do
+    half_by_credit
+    no_show_then_account_off do
+      other = create_confirmed(learner: :sarah_koh, starts_at: lesson.starts_at + 1.day, ends_at: lesson.starts_at + 1.day + 30.minutes)
+      travel_to other.ends_at + 5.minutes
+      jobs
+    end
+    assert_match "so S$40 can't be charged now", after_all.note
+    CoachLock.with(daniel) { after_all.call }
+    jobs
+    assert_match "S$40 isn't charged, because Sarah's account is switched off. HiCoach can pay Daniel", after_all.not_charged_line
+    assert_equal [ [ 4000 ], "confirmed" ], [ not_charged, lesson.reload.status ]
+  end
+
+  test "taught, and her account switched off before the money pays for it: it isn't listed as not charged" do
+    taken
+    travel_to lesson.ends_at + 1.minute
+    account_off
+    assert_empty not_charged
+    jobs
+    assert_equal [ 8000, expected(8000) ], paid_and_earned
   end
 
   # Half of S$80 an hour with the code. Her 30 min of credit end on the day of the lesson, a day before HiCoach decides.
