@@ -32,7 +32,7 @@ module Web
 
     def find_coach
       @coach = ::Student::ReviewPage.coach(params[:slug])
-      return not_found unless @coach
+      return no_coach_here unless @coach
 
       @reports = ::Student::Reports.new(@coach, current_user)
       return (not_found if @reports.profile_state == :own) if params[:review].blank?
