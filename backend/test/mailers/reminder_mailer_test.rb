@@ -125,9 +125,9 @@ class ReminderMailerTest < ActionMailer::TestCase
     assert_includes words(mail), "Fix the payment: https://hicoach.app/account/pay/"
   end
 
-  test "only the person paying is emailed: not the coach, and nothing for other notices" do
+  test "only the person paying is emailed a reminder: not the coach, and nothing for other notices" do
     assert_no_enqueued_emails do
-      coach = record("lesson_hold_failed", user: users(:daniel), series_ended: false)
+      coach = record("lesson_hold_lost", user: users(:daniel), amount_cents: 8000)
       assert_nil coach.emailed_at
       record("booking_accepted")
       record("lesson_credit_given", minutes: 30)
