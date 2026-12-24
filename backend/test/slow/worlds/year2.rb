@@ -80,9 +80,11 @@ module Year2
           b = taken[p.intent_id] or next wrong!("STATEMENT #{p.intent_id} was charged and isn't in Airwallex's list")
           # Money taken before the lesson is the coach's only once the lesson is over, or is cancelled late.
           paid = p.taken_early_at && earned[o.id] || b.taken_at
-          add[counts[paid, starts, ends, went, cancelled], "lessons and classes by card", b.taken - p.left_over_payment&.amount_cents.to_i]
-          # What nobody earned, such as a distance charge for no trip, was never paid to the coach, so it doesn't go off either.
-          p.card_refunds.reject { _1.status == "failed" || _1.id == p.left_over_payment&.card_refund_id }.each { |r| add[r.created_at, "given back", -r.amount_cents] }
+          # What nobody earned, such as a distance charge for no trip or what a class didn't cost, was never paid to the coach, so it doesn't count.
+          unearned, back = p.card_refunds.reject { _1.id == p.left_over_payment&.card_refund_id }.partition(&:over_class_cost?)
+          add[counts[paid, starts, ends, went, cancelled], "lessons and classes by card", b.taken - p.left_over_payment&.amount_cents.to_i - unearned.sum(&:amount_cents)]
+          # A refund that Airwallex refused is off the coach too: it waits for staff.
+          back.each { |r| add[r.created_at, "given back", -r.amount_cents] }
         end
         # Given back by hand at Airwallex, when staff said that the coach pays (M177), and credit given back as money (M175).
         # Won later, the coach has it again from that day (seed 7301).

@@ -780,6 +780,42 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
     end
   end
 
+  # The three students' S$50 each, whatever has become of the S$10: students paid S$150, HiCoach's fee is S$8.40, Daniel received S$141.60.
+  test "S$60 was taken before a S$50 class: the yearly statement has S$50, wherever the S$10 is, and less only what staff gave back" do
+    year = ->(number) { Coach::IncomeStatement.new(CoachProfile.find(coach.id), year: number, now: t("2027-01-05 10:00")) }
+    sums = ->(number = 2026) { year.(number).then { [ _1.paid, _1.fee, _1.received ] } }
+    with_payments do |airwallex|
+      before = sums.call
+      more = -> { sums.call.zip(before).map { _1 - _2 } }
+      right = [ 15_000, 840, 14_160 ]
+      taken_early(airwallex)
+      rest = CardRefund.sole
+      assert_equal [ right, false ], [ more.call, rest.done? ], "on its way"
+      airwallex.refuse_refund = true
+      travel_to(at("09:05")) { CardRefundsJob.perform_now }
+      assert_equal [ right, "failed" ], [ more.call, rest.reload.status ], "refused, and waiting for staff"
+
+      # The spreadsheet and the PDF say the same.
+      amounts = sums.call.map { format("%.2f", _1 / 100.0) }
+      assert_equal "Total,#{amounts.join(',')}", year.(2026).to_csv.lines.last.strip
+      pdf = Coach::IncomeStatementPdf.new(year.(2026)).render
+      sums.call.each { assert_includes pdf, Copy.signed_money(_1).delete_prefix("S$") }
+
+      travel_to(at("10:00")) { Payments::SendRefund.by_hand!(rest, note: "By PayNow", hicoach_paid_cents: 1000, by: staff, now: Time.current) }
+      assert_equal [ right, true ], [ more.call, rest.reload.settled_by_hand? ], "settled by hand"
+      rest.update_columns(created_at: t("2027-01-02 09:00"))
+      assert_equal [ right, 0 ], [ more.call, year.(2027).paid ], "sent in the next year"
+      rest.update_columns(created_at: at("09:01"))
+
+      airwallex.refuse_refund = false
+      write("student")
+      decide("refunded-30")
+      given = place.disagreement.refunds.sole.amount_cents
+      assert_operator given, :<, 5000
+      assert_equal [ 15_000 - given, 840, 14_160 - given ], more.call, "staff gave back a part of it"
+    end
+  end
+
   test "S$60 was taken before the class, the no-show was agreed to and it went back, then Daniel was right after all: Lisa pays S$50 once, and he is paid once" do
     with_payments do |airwallex|
       before = wallet_cents

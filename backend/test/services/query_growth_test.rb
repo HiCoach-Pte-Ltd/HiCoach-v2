@@ -267,10 +267,12 @@ class QueryGrowthTest < ActiveSupport::TestCase
       group_class = GroupClass.create!(coach_profile: coach, sport: sports(:tennis), location_name: "Kallang Tennis Centre", capacity: 6,
                                        rates: { "1" => 9000 }, starts_at: now - n.days - 3.hours, ends_at: now - n.days - 2.hours)
       place = GroupClassPlace.create!(group_class: group_class, learner: learner, payer: parent)
-      paid.call(CardPayment.create!(group_class_place: place, payer: parent, payment_card: PaymentCard.find_by(user: parent), status: "charged",
-                                    amount_cents: 9000, charged_cents: 9000, held_at: now, settled_at: now), n, group_class_place: place)
+      payment = CardPayment.create!(group_class_place: place, payer: parent, payment_card: PaymentCard.find_by(user: parent), status: "charged",
+                                    amount_cents: 9000, charged_cents: 9000, held_at: now, settled_at: now)
+      CardRefund.create!(card_payment: payment, amount_cents: 500, status: "done") if n.odd?   # what the class didn't cost
+      paid.call(payment, n, group_class_place: place)
     end
-    assert_equal "S$640", statement.call[:paid]   # four times S$80 and S$90, less S$10 of two of each
+    assert_equal "S$630", statement.call[:paid]   # four times S$80 and S$90, less S$10 of two of each and S$5 of the other two classes
   end
 
   # What the minute's and the 5 minutes' jobs ask stays quick however many notices were sent and rows were moved: the

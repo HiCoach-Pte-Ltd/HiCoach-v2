@@ -2468,7 +2468,7 @@ Earnings dashboard:
   - Next month's forecast: the earnings expected from recurring lessons and lessons already booked, minus the lessons students' known holidays will cancel.
   - Weather patterns: the lessons and earnings lost to weather by time of day and by month.
   - New and returning students: how many of each a month, and how many profile views turned into requests and then into bookings.
-  - Yearly income statement: a download of the calendar year's earnings after the fee, month by month, for the coach's tax filing, as a PDF and as a spreadsheet file. Each month shows three amounts (Decided, 10 Dec 2026): what students paid, HiCoach's fee, and what the coach received.
+  - Yearly income statement: a download of the calendar year's earnings after the fee, month by month, for the coach's tax filing, as a PDF and as a spreadsheet file. Each month shows three amounts (Decided, 10 Dec 2026): what students paid, HiCoach's fee, and what the coach received. Money taken early that a lesson or a class then didn't cost goes back to the student, so it isn't counted in the first two, whether or not it has arrived yet.
 - The figures come from the backend; the app never works them out.
 - What it needs: real charges (slice 4), packages and credits (slice 5), and lesson places from Google Maps for the distances. It is built with Coach insights (slice 12).
 - Built in four pieces (Decided, 10 Dec 2026), each its own pull request: the Earnings screen (averages, money lost, top students, next month's forecast); teaching, called "Stats" on the screen (busy and empty hours, no-shows, answer speed, students to get in touch with); the holiday outlook; then distance travelled, real hourly earnings, profile views and the yearly income statement.
