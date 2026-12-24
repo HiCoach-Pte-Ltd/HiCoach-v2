@@ -18,6 +18,8 @@ module Identity
     # it (Q54), nor for an account staff had switched off before it was closed: that person can't start again (Access.found).
     def self.tell(email)
       return if Access.by_email(email)
+      # Staff moved an open account away from this address: that person was told so, and has nothing to start again.
+      return if EmailChange.joins(:user).merge(User.where(closed_at: nil)).exists?(from_email: EmailCodes.normal(email))
 
       user = Access.closed.order(closed_at: :desc).find_by(email: EmailCodes.normal(email))
       return unless user && Emails.on? && !Emails.sample?(user)

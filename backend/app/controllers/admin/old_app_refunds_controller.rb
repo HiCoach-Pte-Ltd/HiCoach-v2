@@ -7,13 +7,19 @@ module Admin
       approver!
       cents = self.cents(text_param(:amount))
       lesson = Lesson.find(params[:lesson_id])
-      # The lesson's lock, so two presses make one mark.
-      made = lesson.with_lock do
+      # The coach's lock, so two presses make one mark, and staff don't decide in the same moment that it went ahead.
+      made = CoachLock.with(lesson.coach_profile) do
         lesson.old_app_refunds.create!(amount_cents: cents, given_back_at: Time.current, given_back_by: current_staff) if Lesson.old_app_to_give_back.exists?(lesson.id)
       end
       return back(notice: "#{Copy.money(cents)} is marked as given back to #{lesson.payer.name}.") if made
 
-      first = lesson.old_app_refunds.standing.first or raise Refused, "This lesson has nothing to give back."
+      first = lesson.old_app_refunds.standing.first
+      # On again since they opened the page: staff decided that it went ahead after all (Disagreements::ChargeAfterAll).
+      if first.nil? && lesson.paid_in_old_app && %w[confirmed completed].include?(lesson.reload.status)
+        raise Refused, "This lesson is on, so it isn't marked. If its money went back already, tell Joshua: nobody pays for the lesson now."
+      end
+      raise Refused, "This lesson has nothing to give back." unless first
+
       back(notice: "Already marked: #{Copy.money(first.amount_cents)}, by #{first.given_back_by.name} on #{sg_time(first.given_back_at)}.")
     rescue Refused => e
       back(**refusal(e))
@@ -24,7 +30,11 @@ module Admin
       approver!
       refund = OldAppRefund.find(params[:id])
       refund.with_lock { refund.update!(undone_at: Time.current, undone_by: current_staff) unless refund.undone? }
-      back(notice: "#{refund.lesson.payer.name}'s #{Copy.money(refund.amount_cents)} is to give back again.")
+      money = "#{refund.lesson.payer.name}'s #{Copy.money(refund.amount_cents)}"
+      # On again: decided that it went ahead after all (Disagreements::ChargeAfterAll).
+      return back(notice: "#{money} isn't marked as given back any more. The lesson stays on, as paid for in the old app.") unless Lesson.old_app_to_give_back.exists?(refund.lesson_id)
+
+      back(notice: "#{money} is to give back again. The lesson isn't put on again.")
     rescue Refused => e
       back(**refusal(e))
     end
