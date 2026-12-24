@@ -24,7 +24,7 @@ module Weather
     def self.open?(subject, now:)
       occasion = ForLessonOrClass.occasion(subject)
       now >= occasion.starts_at - MINUTES_BEFORE.minutes && now < occasion.ends_at && StudentWeatherReport.about(subject).new.going? &&
-        !weather?(subject) && !StudentWeatherReport.about(subject).exists? && !NoShows.waiting?(subject) &&
+        !weather?(subject) && !StudentWeatherReport.about(subject).where.not(status: "closed").exists? && !NoShows.waiting?(subject) &&
         # As for a no-show (NoShows::Report): sent in the last second, saved after someone disagreed, or after the coach
         # gave credit back, which the report would give a second time.
         subject.try(:disagreement).nil? && subject.try(:credit_refund).nil? && (now < occasion.starts_at || stop_times(occasion, now: now).any?)
@@ -64,7 +64,9 @@ module Weather
         end
 
         stopped_at = stop_time
-        report = StudentWeatherReport.about(@subject).create!(reported_by: @user, stopped_at: stopped_at, reported_at: @now)
+        # One that closed, as when the lesson moved, is used again.
+        report = StudentWeatherReport.about(@subject).first_or_initialize
+        report.update!(reported_by: @user, stopped_at: stopped_at, reported_at: @now, status: "waiting", answered_at: nil)
         Notify.about(@subject, user: @occasion.coach_profile.user, kind: "student_weather_reported",
                      data: { stopped_at: stopped_at&.in_time_zone&.iso8601, answer_by: report.answer_by.in_time_zone.iso8601 })
         report
