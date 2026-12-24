@@ -146,6 +146,9 @@ module Payments
       lost = @lesson.card_payments.find_by(status: "held")
       return @taken || lost if lost && covers?(lost) && take(lost)
 
+      # Credit another run gave it can pay for all of it by now (take).
+      return nil unless amount.positive?
+
       payment = hold_now
       # An earlier try for less, whose answer never came, can turn out to be held: it is let go as well.
       payment = hold_now if payment&.held? && payment.taken_early_at.nil? && !covers?(payment)
@@ -165,6 +168,9 @@ module Payments
       return true if taken_before?
 
       CoachLock.with(@lesson.coach_profile) do
+        # Another run can have ended it since it was read, as owed too: credit that comes then isn't for this lesson.
+        next false unless @lesson.reload.status == "confirmed"
+
         open = @lesson.card_payments.open
         free = open.lock("FOR UPDATE SKIP LOCKED").pluck(:id)
         next false if (CardPayment.uncached { open.pluck(:id) } - free).any?
