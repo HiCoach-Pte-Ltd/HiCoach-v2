@@ -19,6 +19,7 @@ import 'find_coach_models.dart';
 import 'follows_others.dart';
 import 'holiday_models.dart';
 import 'package_models.dart';
+import 'payments_models.dart';
 import 'review_models.dart';
 import 'student_models.dart';
 
@@ -685,6 +686,17 @@ class PastLessonsController extends AsyncNotifier<PastLessons> {
         .get('$_lessons/history', query: {'page': '$page'}),
   );
 }
+
+/// "Payments" in a year; null is the newest with something in it.
+final studentPaymentsProvider = FutureProvider.autoDispose
+    .family<StudentPayments, int?>(
+      retry: (_, _) => null,
+      (ref, year) async => StudentPayments.fromJson(
+        await ref
+            .watch(apiClientProvider)
+            .get('/api/v1/student/payments', query: {'year': ?year}),
+      ),
+    );
 
 /// The Account tab. A new WhatsApp number reads it again, so its row shows
 /// the number as the server now writes it. Signing out doesn't: the sign-in
