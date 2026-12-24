@@ -21,6 +21,7 @@ import '../../core/widgets/side_by_side.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/whole_text.dart';
 import '../../core/layout/wide_layout.dart';
+import '../../core/widgets/label_and_value.dart';
 import '../lesson/series_scope_sheet.dart';
 import '../links/link_form_widgets.dart' show LinkNotice;
 import 'setup_controller.dart';
@@ -517,30 +518,28 @@ class _DaySheetState extends State<_DaySheet> {
               ],
             ),
             const SizedBox(height: HiCoachShape.space12),
-            Row(
-              children: [
-                Expanded(
-                  child: Semantics(
-                    header: true,
-                    child: Text(
-                      _blocks.isEmpty ? 'Also a day off on' : 'Same hours on',
-                      style: HiCoachText.label.copyWith(
-                        color: c.grey,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+            HcLabelAndValue(
+              oneStop: false,
+              gap: 0,
+              label: Semantics(
+                header: true,
+                child: Text(
+                  _blocks.isEmpty ? 'Also a day off on' : 'Same hours on',
+                  style: HiCoachText.label.copyWith(
+                    color: c.grey,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
-                TextButton(
-                  key: const ValueKey('hours-also-all'),
-                  onPressed: () => setState(() {
-                    final all = _everyDay;
-                    _also.clear();
-                    if (!all) _also.addAll(_others);
-                  }),
-                  child: Text(_everyDay ? 'Clear' : 'Every day'),
-                ),
-              ],
+              ),
+              value: TextButton(
+                key: const ValueKey('hours-also-all'),
+                onPressed: () => setState(() {
+                  final all = _everyDay;
+                  _also.clear();
+                  if (!all) _also.addAll(_others);
+                }),
+                child: Text(_everyDay ? 'Clear' : 'Every day'),
+              ),
             ),
             Row(
               spacing: 6,

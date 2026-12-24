@@ -216,8 +216,8 @@ class _PlannedRises extends ConsumerWidget {
       context: context,
       builder: (context) => AlertDialog(
         scrollable: true,
-        title: const HcDialogTitle('Call off this rise?'),
-        content: Text(
+        title: const HcDialogWords('Call off this rise?'),
+        content: HcDialogWords(
           '${rise.line} Its students are told it is off, and their lessons '
           'keep their rate. Your rate for new bookings stays as it is.',
         ),

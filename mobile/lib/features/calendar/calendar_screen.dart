@@ -146,8 +146,8 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
       context: context,
       builder: (context) => AlertDialog(
         scrollable: true,
-        title: const HcDialogTitle('Disconnect Google Calendar?'),
-        content: Text(
+        title: const HcDialogWords('Disconnect Google Calendar?'),
+        content: HcDialogWords(
           accessLost
               ? 'Google stopped HiCoach\'s access, so lessons already in this '
                     'Google Calendar stay there. You can connect again any time.'

@@ -310,8 +310,8 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
       context: context,
       builder: (context) => AlertDialog(
         scrollable: true,
-        title: const HcDialogTitle('Delete this package?'),
-        content: Text(
+        title: const HcDialogWords('Delete this package?'),
+        content: HcDialogWords(
           'No one can buy ${package.title} again, and it stops renewing by '
           'itself. Students who already bought it keep their credit.',
         ),

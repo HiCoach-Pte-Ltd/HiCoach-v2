@@ -8,6 +8,7 @@ import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/radio_row.dart';
 import '../../core/widgets/refusal.dart';
+import '../../core/widgets/whole_text.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
 import 'group_class_controller.dart';
 import 'group_class_models.dart';
@@ -102,7 +103,7 @@ class _ClassWordsSheetState extends ConsumerState<_ClassWordsSheet> {
             const SheetGrabber(),
             Semantics(
               header: true,
-              child: Text(
+              child: HcWholeWords(
                 'Edit title and description',
                 style: HiCoachText.title2.copyWith(color: c.ink),
               ),

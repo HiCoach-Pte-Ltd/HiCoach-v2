@@ -36,8 +36,8 @@ class _PromoCodesScreenState extends ConsumerState<PromoCodesScreen> {
       context: context,
       builder: (context) => AlertDialog(
         scrollable: true,
-        title: HcDialogTitle(code.code),
-        content: Text(words.line),
+        title: HcDialogWords(code.code),
+        content: HcDialogWords(words.line),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),

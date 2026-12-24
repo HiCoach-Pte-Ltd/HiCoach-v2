@@ -38,8 +38,8 @@ Future<bool> confirmStopTeaching(
     context: context,
     builder: (context) => AlertDialog(
       scrollable: true,
-      title: HcDialogTitle('Stop teaching ${sport.name}?'),
-      content: Text(
+      title: HcDialogWords('Stop teaching ${sport.name}?'),
+      content: HcDialogWords(
         [
           'Students can no longer book ${sport.name} with you, and your '
               '${sport.name} packages are deleted.',

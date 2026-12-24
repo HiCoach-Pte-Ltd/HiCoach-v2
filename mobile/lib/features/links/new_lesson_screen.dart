@@ -854,7 +854,10 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
                 });
                 _studentChanged();
               },
-              child: const Text('Change', semanticsLabel: 'Change student'),
+              child: const HcWholeWords(
+                'Change',
+                semanticsLabel: 'Change student',
+              ),
             ),
           ),
           if (_newStudent)

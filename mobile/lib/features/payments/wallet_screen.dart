@@ -246,8 +246,8 @@ class _BalanceState extends ConsumerState<_Balance> {
       context: context,
       builder: (context) => AlertDialog(
         scrollable: true,
-        title: HcDialogTitle('Withdraw $amount?'),
-        content: Text(
+        title: HcDialogWords('Withdraw $amount?'),
+        content: HcDialogWords(
           [
             'To be paid on ${SgFormat.day(w.withdraw.paidOn)}. A '
                 "withdrawal can't be taken back.",
@@ -261,7 +261,7 @@ class _BalanceState extends ConsumerState<_Balance> {
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Withdraw'),
+            child: const HcDialogWords('Withdraw', inset: HiCoachShape.space12),
           ),
         ],
       ),

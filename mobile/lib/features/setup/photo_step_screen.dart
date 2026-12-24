@@ -8,6 +8,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/media/media_picker.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/avatar.dart' show shownPixels;
+import '../../core/widgets/dialogs.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/section_label.dart';
@@ -148,7 +149,7 @@ class _PhotoStepScreenState extends ConsumerState<PhotoStepScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: Text('Remove your $what?'),
-        content: const Text(
+        content: const HcDialogWords(
           "Students won't see it any more. You can add another at any time.",
         ),
         actions: [
