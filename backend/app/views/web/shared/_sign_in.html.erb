@@ -4,7 +4,7 @@
     first, and a wrong password keeps the email that was typed. %>
 <div class="web-sign-in">
   <h2 class="web-box-title"><%= heading %></h2>
-  <p class="web-error" role="alert" id="sign-in-error" <%= "hidden" unless flash[:sign_in_error] %>><%= flash[:sign_in_error] %></p>
+  <p class="web-error" role="alert" id="sign-in-error" <%= "hidden" unless flash[:sign_in_error] %>><%= break_addresses(flash[:sign_in_error]) %></p>
   <%# Names only the buttons this site shows; none while neither id is set (issue #262). %>
   <% providers = [ ("Google" if google_client_id), ("Apple" if apple_client_id) ].compact %>
   <% if providers.any? %>
@@ -132,6 +132,10 @@
       if (!waiting || emailForm.elements.email.value.trim().toLowerCase() !== waiting.email) return;
       event.preventDefault();
       send("/auth/google", { credential: waiting.credential, password: emailForm.elements.password.value });
+    });
+    // "Forgot password?" takes the email typed here along (web/password_resets/new), kept out of the address and its logs.
+    emailForm.querySelector(".web-forgot").addEventListener("click", function () {
+      try { sessionStorage.setItem("forgot-email", emailForm.elements.email.value.trim()); } catch (_) {}
     });
     window.hicoachGoogle = function (response) { send("/auth/google", { credential: response.credential }); };
     var apple = document.getElementById("apple-sign-in");
