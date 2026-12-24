@@ -3419,8 +3419,8 @@ The next ones (S200 to S494) come from 23 and 24 Dec 2026, when many agents work
 - **S522. A refund that staff settled by hand while the bank had the money** (#1721). Money: when HiCoach then wins the dispute, the refund is on staff's list again, unless the student got it already.
 - **S523. Money a bank takes early, as two people press Confirm on one lesson link** (#1702). Money: it pays for the lesson, or it becomes credit, never both. Before, Ann got the lesson and S$80 of credit too. The amounts
   and the rules are the same.
-- **S524. When only the distance charge was taken early** (#1743) and none of it came back as credit, the student reads "HiCoach has settled the S$10 distance charge in it." once staff have. The coach no longer reads that
-  the rest came back.
+- **S524. When only the distance charge was taken early** (#1743), and Sarah's credit paid for the lesson, the coach reads "It goes back to Sarah's card." and no longer that the rest came back as credit. When staff settle it
+  instead, Sarah reads "HiCoach has settled the S$10 distance charge in it." once they have.
 - **S525. The coach's app with large text, or on a small phone** (#1753). The dark top of Home, Schedule, Students, Messages and the Wallet scrolls away with the page. In the sheets for cancelling, weather, skipping weeks and
   hiding a class, the title and the buttons scroll with the rest.
 - **S526. Words in the coach's app with large text** (#1753). A word wider than its space is drawn smaller and not split. Things side by side go one under the other. While a coach types a message, the top is the name alone. In
