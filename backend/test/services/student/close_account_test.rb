@@ -405,6 +405,14 @@ module Student
       assert_equal "g-2", users(:marcus).reload.google_uid
     end
 
+    test "closing deletes the ids of an account staff had switched off too, and it stays refused" do
+      sarah.update_columns(google_uid: "g-1", switched_off_at: now - 3.years, closed_at: now)
+      Identity::CloseAccount.sweep(now: now)
+      assert_nil sarah.reload.google_uid
+      refused = assert_raises(Identity::Access::Refused) { Identity::SocialLogin.google({ uid: "g-1", email: sarah.email, name: "Sarah" }, adult: true) }
+      assert_equal Identity::Access::CLOSED, refused.message
+    end
+
     test "while HiCoach still has money to give back, the WhatsApp number stays, the screen says so, and it goes once that is settled" do
       gone = "Your Google or Apple sign-in is deleted at once."
       stays = "HiCoach still has money to give back to you. Your WhatsApp number stays until that is done, and is then deleted."
