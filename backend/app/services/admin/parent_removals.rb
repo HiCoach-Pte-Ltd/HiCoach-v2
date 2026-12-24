@@ -25,7 +25,9 @@ module Admin
         raise Refused, "A child must keep at least one parent, so this one can't be removed." unless others.exists?
 
         link.destroy!
-        ParentRemoval.create!(learner: child, parent: parent, staff: by, note: reason, created_at: now)
+        # The places this parent is about to give up, read now while they are still waiting, written
+        # into the record as words so it says what was given up at that moment (question P53).
+        ParentRemoval.create!(learner: child, parent: parent, staff: by, note: note_with_places(reason, parent, child), created_at: now)
       end
       # Their places in line for the child are given up as a parent ParentLinks removes gives theirs
       # up (no place given to them and charged later, none hard-deleted). Outside the child's lock,
@@ -34,5 +36,21 @@ module Admin
       Notify.record(user: parent, kind: "parent_removed", data: { learner_name: child.name, parent_name: "HiCoach" })
       parent
     end
+
+    # The reason, with a line naming the places in line this removal gives up, where there are any and
+    # the two still fit the record. The places are kept as "left" rows too (ParentLinks.leave_lines);
+    # this is the record's own plain-words note of what went at that moment.
+    def self.note_with_places(reason, parent, child)
+      waits = GroupClassWait.waiting.where(payer: parent, learner: child)
+      count = waits.count
+      return reason if count.zero?
+
+      coaches = CoachProfile.where(id: GroupClass.where(id: waits.select(:group_class_id)).select(:coach_profile_id))
+                            .includes(:user).map { _1.user.name }.uniq.sort
+      line = "Gave up #{count} #{'place'.pluralize(count)} in line (#{coaches.join(', ')})."
+      full = "#{reason}\n\n#{line}"
+      full.length <= ParentRemoval::NOTE_MAX ? full : reason
+    end
+    private_class_method :note_with_places
   end
 end

@@ -101,59 +101,58 @@ module Children
     [ Lesson, RecurringSeries, GroupClassPlace, GroupClassMember, CoachStudent ].any? { _1.exists?(learner_id: child.id) }
   end
 
-  # A weekly lesson that is still running (not declined, cancelled, ended or turned into a class).
+  # Whether the login pays for anything of the child's: a lesson, a weekly lesson, a class place, or
+  # a coach's lessons.
+  def self.pays_for?(user, child)
+    [ Lesson, RecurringSeries, GroupClassPlace, GroupClassMember, CoachStudent ].any? { _1.exists?(learner_id: child.id, payer_id: user.id) }
+  end
+
+  # A weekly series that is still running (still books lessons ahead), as against one declined,
+  # cancelled, ended or turned into a class.
   SERIES_RUNNING = %w[waiting_for_coach waiting_for_student active].freeze
 
-  # Whether the login still pays for something of the child's that is STILL TO COME (question P53,
-  # waits for Joshua): a lesson that hasn't ended, a weekly lesson still running, a place in a class
-  # that hasn't ended, or a place in a weekly class. A lesson that is over doesn't count, so a parent
-  # who separates can leave a child once nothing is still ahead. A coach-student link on its own
-  # (CoachStudent) doesn't count either: it is only the mark of a past booking, not a thing to come.
-  # Credit isn't counted here, because it is held per coach and sport, not per child.
+  # Whether the login pays for a lesson or class of the child's that is still to come: an open lesson
+  # not yet ended, a running weekly series, a confirmed place in a class still to come or a weekly
+  # class, or being a coach's student for the child (the ongoing relationship, which holds any credit
+  # they still have). A lesson they paid for that is already over does not count (question P53, waits
+  # for Joshua: the page's recommended answer, "A parent may leave once they pay for nothing still to
+  # come"; before, anything they had ever paid for kept the child).
   def self.owes_ahead?(user, child, now)
     Lesson.where(learner_id: child.id, payer_id: user.id, status: Lesson::OPEN_STATUSES).where("ends_at > ?", now).exists? ||
       RecurringSeries.where(learner_id: child.id, payer_id: user.id, status: SERIES_RUNNING).exists? ||
       GroupClassPlace.confirmed.where(learner_id: child.id, payer_id: user.id)
                      .where(group_class_id: GroupClass.where.not(status: "cancelled").where("ends_at > ?", now)).exists? ||
-      GroupClassMember.confirmed.where(learner_id: child.id, payer_id: user.id).exists?
+      GroupClassMember.confirmed.where(learner_id: child.id, payer_id: user.id).exists? ||
+      CoachStudent.exists?(learner_id: child.id, payer_id: user.id)
   end
 
   def self.other_parents?(user, child) = child.guardian_links.where.not(parent_id: user.id).exists?
 
-  # Whether this login is a parent of the child now. A parent another parent (or staff) removed may
-  # still have the child on their list, because they paid for a lesson, but is no longer a parent.
-  def self.linked?(user, child) = child.guardian_links.exists?(parent_id: user.id)
-
-  # Whether the login can take the child off their list. A removed parent can't: the child only
-  # shows for them because they paid, and the page tells them so (Copy.not_parent). An only parent:
-  # a child who has never had a lesson or class booked. With another parent (ParentLinks): a child
-  # they pay for nothing still to come (question P53, waits for Joshua; before, anything they had
-  # ever paid for kept the child).
+  # Whether the login can take the child off their list. An only parent: a child who has never had
+  # a lesson or class booked. With another parent (ParentLinks): a child they pay for nothing still
+  # to come, so a lesson they paid for that is already over no longer holds them (question P53).
   def self.removable?(user, child, now: Time.current)
-    return false if child.guardian_links.exists? && !linked?(user, child)
-
     other_parents?(user, child) ? !owes_ahead?(user, child, now) : !used?(child)
   end
 
-  # Takes the child off the login's list, under the child's lock (with both parents leaving at once,
-  # the second is then an only parent, and a booking going through is seen). An only parent's child
-  # is deleted; with another parent linked, only this parent's link goes, and the child stays theirs.
-  def self.remove(user, child, now: Time.current)
+  # Takes the child off the login's list. An only parent's child is deleted; with another parent
+  # linked, only this parent's link goes, and the child stays the other parent's.
+  # Under the child's lock: with both parents leaving at once, the second is an only parent, and a booking that is
+  # going through is seen.
+  def self.remove(user, child)
     child.with_lock do
-      refuse("child_in_use", Copy.child_in_use(child.name, still_ahead: other_parents?(user, child))) unless removable?(user, child, now: now)
+      refuse("child_in_use", Copy.child_in_use(child.name)) unless removable?(user, child)
 
+      # They come off the waiting lists they are on.
+      waits = GroupClassWait.where(learner_id: child.id)
       if other_parents?(user, child)
+        waits.where(payer_id: user.id).delete_all
         child.guardian_links.where(parent_id: user.id).destroy_all
       else
-        GroupClassWait.where(learner_id: child.id).delete_all
+        waits.delete_all
         child.destroy!
       end
     end
-    # Their places in line for the child are given up as a parent ParentLinks removes gives theirs
-    # up, so none is given to them and charged later. Outside the child's lock, because it takes each
-    # coach's lock and nothing may hold the child's lock and a coach's at once (a booking holds the
-    # coach's and waits on the child). The child is gone in the only-parent case, its lines with it.
-    ParentLinks.leave_lines(user, child, now) unless child.destroyed?
     child
   rescue ActiveRecord::RecordNotFound
     child # removed already, by a second press or the other parent

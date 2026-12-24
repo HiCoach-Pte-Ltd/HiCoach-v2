@@ -7,10 +7,14 @@ module Admin
       paid = CoachRemovals.remove(coach, reason: text_param(:reason), by: current_staff, now: Time.current)
       students = paid.map(&:payer).uniq.size
       credit_left = CoachRemovals.plan(coach, now: Time.current).left_line
-      back = if paid.any? then "#{Copy.money(paid.sum(&:cents))} is going back to #{students == 1 ? '1 student' : "#{students} students"}."
+      late = paid.select(&:too_late?)
+      back = if paid.any? then "#{Copy.money(paid.sum(&:cents))} is #{late == paid ? 'due' : 'going back'} to #{students == 1 ? '1 student' : "#{students} students"}."
       elsif credit_left then "No money goes back."
       else "No student had unused package credit to pay back."
       end
+      waits = paid.select(&:waits).sum(&:cents)
+      back += " #{Copy.money(waits)} of it isn't sent yet, because of a dispute with the bank: see below." if waits.positive?
+      back += " #{CoachRemovals.too_late_line(late)}" if late.any?
       back = "#{back} #{credit_left} They are named below, under \"Credit that is not paid back\"." if credit_left
       left = SwitchedOff::Booked.new(coach.user, now: Time.current).left_line
       redirect_to page, **(left ? { alert: "#{name} is removed. #{back} #{AccountSwitchesController::LEFT}" } : { notice: "#{name} is removed. #{back}" })
@@ -22,7 +26,7 @@ module Admin
     def refund_again
       refund = CardRefund.where(package_purchase_id: coach.package_purchases.select(:id)).find(params[:refund_id])
       Payments::SendRefund.again!(refund, by: current_staff)
-      redirect_to page, notice: "#{Copy.money(refund.amount_cents)} is being sent back to the card again."
+      redirect_to page, notice: "#{Copy.money(refund.amount_cents)} is being sent back to the #{refund.package_purchase.paynow? ? 'bank account' : 'card'} again."
     rescue Refused => e
       redirect_to page, **refusal(e)
     end

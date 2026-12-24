@@ -76,5 +76,9 @@ class Admin::ParentRemovalsTest < ActiveSupport::TestCase
     # moment is handled under the coach's lock and nothing is charged to a removed parent.
     assert_equal "left", wait.reload.status
     assert wait.ended_at.present?
+    # The record says, in plain words, what was given up at that moment (question P53).
+    record = ParentRemoval.sole
+    assert_match "Lisa showed the separation order and asked.", record.note
+    assert_match(/Gave up 1 place in line/, record.note)
   end
 end

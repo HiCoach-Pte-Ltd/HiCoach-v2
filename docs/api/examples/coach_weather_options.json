@@ -12,6 +12,8 @@
     "private_note_from": null,
     "status": "confirmed",
     "late_cancellation": false,
+    "expired": false,
+    "new_student_title": null,
     "weather_stopped": false,
     "rain": null,
     "money": null,

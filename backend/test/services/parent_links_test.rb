@@ -139,36 +139,30 @@ class ParentLinksTest < ActiveSupport::TestCase
     assert_equal [ lisa ], ParentLinks.parents(chloe)
   end
 
-  test "a second parent with a lesson still to come can't leave the child yet (P53)" do
-    travel_to(now) do
-      join
-      create_confirmed(learner: :chloe, payer: tom, starts_at: now + 3.days, ends_at: now + 3.days + 1.hour)
-      assert_not Children.removable?(tom, chloe, now: now)
-      assert_equal "child_in_use", refusal { Children.remove(tom, chloe, now: now) }.code
-    end
+  test "a second parent who has booked for the child keeps the child on their list" do
+    join
+    CoachStudent.create!(coach_profile: coach_profiles(:daniel), payer: tom, learner: chloe, joined_on: Date.new(2026, 12, 12))
+    assert_not Children.removable?(tom, chloe)
+    assert_equal "child_in_use", refusal { Children.remove(tom, chloe) }.code
+    # Removed by Lisa, he still sees the child he pays a coach for.
+    ParentLinks.remove(lisa, chloe, tom.id)
+    assert_equal [ chloe ], Children.of(tom)
   end
 
-  test "a second parent whose bookings are all over can leave the child, coach link and all (P53)" do
-    travel_to(now) do
-      join
-      # A coach link and a lesson that is over: before P53 either kept the child; now neither is "still to come".
-      CoachStudent.create!(coach_profile: coach_profiles(:daniel), payer: tom, learner: chloe, joined_on: Date.new(2026, 12, 1))
-      create_confirmed(learner: :chloe, payer: tom, status: "completed", starts_at: now - 3.days, ends_at: now - 3.days + 1.hour)
-      assert Children.removable?(tom, chloe, now: now)
-      assert_no_difference("Learner.count") { Children.remove(tom, chloe, now: now) }
-      assert_equal [ lisa ], ParentLinks.parents(chloe)
-      # He still sees the child he paid a coach for, in his list.
-      assert_equal [ chloe ], Children.of(tom)
+  # P53 (waits for Joshua): a co-parent is held by a lesson still to come, not by one that is over.
+  test "a co-parent can leave once the lessons they paid for are over, not while one is still ahead" do
+    join
+    lesson = travel_to(now) do
+      create_confirmed(learner: :chloe, payer: tom, starts_at: now + 2.days, ends_at: now + 2.days + 1.hour)
     end
-  end
+    assert_not Children.removable?(tom, chloe, now: now), "an upcoming lesson he pays for holds him"
 
-  test "the page tells a co-parent why they can't leave yet (P53)" do
-    travel_to(now) do
-      join # Lisa has fixture lessons to come for Chloe; Tom is now a parent too.
-      child = Student::ChildrenPage.new(lisa, now: now).children.find { _1.id == chloe.id }
-      assert_not child.removable
-      assert_equal "You still pay for a lesson or class of Chloe's that is still to come, so you can leave Chloe once that's over.", child.kept_line
-    end
+    lesson.update_columns(starts_at: now - 2.days, ends_at: now - 2.days + 1.hour, status: "completed")
+    assert Children.removable?(tom, chloe, now: now), "once it is over and nothing is still ahead, he can leave"
+    assert_difference(-> { GuardianLink.where(parent: tom, learner: chloe).count }, -1) { Children.remove(tom, chloe) }
+    assert_equal [ lisa ], ParentLinks.parents(chloe)
+    # He paid for the (now past) lesson, so Chloe still shows on his list, as a removed parent's does.
+    assert_equal [ chloe ], Children.of(tom)
   end
 
   # Tom has paid Daniel for a lesson of Chloe's, so she stays on his list after Lisa removes him.
@@ -206,10 +200,6 @@ class ParentLinksTest < ActiveSupport::TestCase
 
     page = Student::ChildrenPage.new(tom, now: now).children.sole
     assert_equal [ nil, NO_LONGER, [] ], [ page.invite_path, page.full_line, page.parents ]
-    # A removed parent can't "remove" the child (it only shows because he paid), and sees no "stays
-    # on your list" line: the not-a-parent line above says what happened instead (P53).
-    assert_not page.removable
-    assert_nil page.kept_line
     assert_not_includes Student::BookingPage.new(coach_profiles(:daniel), tom, now: now).people.map(&:last), "Chloe"
   end
 

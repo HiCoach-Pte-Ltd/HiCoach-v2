@@ -35,11 +35,11 @@ module Chat
     def self.writer?(coach, user) = person?(coach, user) && user.whatsapp_number.present?
 
     # The person's message. Their first one makes the chat, so a coach's list never holds an empty one.
-    # Refused as Chat::Post refuses; nothing is made then.
-    def self.send!(coach, person, text, now: Time.current)
+    # Refused as Chat::Post refuses; nothing is made then. id: Chat::Post's.
+    def self.send!(coach, person, text, now: Time.current, id: nil)
       ApplicationRecord.transaction do
         conversation = coach.conversations.find_by(person: person) || coach.conversations.create_or_find_by!(person: person)
-        Post.new(conversation, sender: person, as: "student", text: text, now: now).call
+        Post.new(conversation, sender: person, as: "student", text: text, now: now, id: id).call
       end
     end
   end

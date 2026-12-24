@@ -9,9 +9,10 @@ module Student
     # years: the birth years to choose from, with the child's own. removable: Children.removable?.
     # parents: the child's other parents. parents_line: who else is a parent, or nil. others: the
     # parents the login can remove. invite: the login's link that is still open, or nil.
+    # editable: whether they may change the name and year; a parent another parent removed may not.
     # invite_path: where "Add another parent" posts, or nil once the child has 4 parents.
     Child = Data.define(:id, :name, :birth_year, :age_line, :years, :removable, :path, :parents, :parents_line, :others,
-                        :invite, :invite_path, :full_line, :kept_line)
+                        :editable, :invite, :invite_path, :full_line)
     # One of the child's other parents.
     Parent = Data.define(:id, :name)
     # A parent the login can remove.
@@ -50,26 +51,13 @@ module Student
         full = ParentLinks.full?(child)
         parents = (mine ? ParentLinks.parents(child) : []).reject { _1.id == @user.id }.map { Parent.new(id: _1.id, name: _1.name) }
         Child.new(id: child.id, name: child.name, birth_year: child.birth_year, age_line: self.class.age_line(child, @now),
-                  years: (years | [ child.birth_year ].compact).sort.reverse, removable: Children.removable?(@user, child, now: @now),
-                  path: path, parents: parents, parents_line: parents_line(parents), others: (mine ? others(child, path) : []), invite: (invite(child) if mine),
-                  invite_path: ("#{path}/parent_link" if mine && !full), full_line: mine ? (Copy.parent_limit(child.name) if full) : Copy.not_parent(child.name),
-                  kept_line: kept_line(child, mine))
+                  years: (years | [ child.birth_year ].compact).sort.reverse, removable: Children.removable?(@user, child),
+                  path: path, parents: parents, parents_line: parents_line(parents), others: (mine ? others(child, path) : []), editable: mine, invite: (invite(child) if mine),
+                  invite_path: ("#{path}/parent_link" if mine && !full), full_line: mine ? (Copy.parent_limit(child.name) if full) : Copy.not_parent(child.name))
       end
     end
 
-    # Why the child stays on the list when they can't be taken off, or nil when it isn't the login's
-    # to take off (a removed parent, who sees Copy.not_parent instead). A parent with another parent
-    # stays because they still pay for something to come (P53); an only parent, because the child has
-    # a lesson on record.
-    def kept_line(child, mine)
-      return unless mine
-
-      if Children.other_parents?(@user, child)
-        "You still pay for a lesson or class of #{child.name}'s that is still to come, so you can leave #{child.name} once that's over."
-      else
-        "#{child.name} has had a lesson or class booked, so #{child.name} stays on your list."
-      end
-    end
+    def kept_line(child) = "#{child.name} has had a lesson or class booked, so #{child.name} stays on your list."
 
     def add_parent_label = "Add another parent"
 
@@ -96,8 +84,8 @@ module Student
     def remove_parent_lines(parent, child)
       first = Copy.first_name(parent.name)
       in_line = "#{first}'s places in line for #{child.name} are given up. Nothing is charged." if in_line?(parent, child)
-      [ "#{parent.name} can no longer book for #{child.name} or see the lessons others book for #{child.name}.",
-        "Lessons #{first} booked stay with #{first}, who still sees them and pays for them. #{first} is told.", in_line ].compact
+      [ "#{parent.name} can no longer book for #{child.name} or see the lessons and classes others book for #{child.name}.",
+        "Lessons and class places #{first} booked stay with #{first}, who still sees them and pays for them. #{first} is told.", in_line ].compact
     end
 
     # Under "Add another parent".

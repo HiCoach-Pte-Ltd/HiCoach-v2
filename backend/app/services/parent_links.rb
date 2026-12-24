@@ -119,11 +119,9 @@ module ParentLinks
   end
   private_class_method :links
 
-  # A parent gives up their places in line for the child, inside each coach's lock, as leaving a line
-  # is (GroupClasses::WaitingList.leave): a place being given right now is given before this, or not
-  # at all. Used when this parent removes that one, when a parent leaves the child (Children.remove)
-  # and when staff remove a parent (Admin::ParentRemovals), so none of the three hard-deletes a row
-  # or a place already given.
+  # Inside each coach's lock, as leaving a line is (GroupClasses::WaitingList.leave): a place being given right
+  # now is given before this, or not at all. Public so staff removing a parent (Admin::ParentRemovals)
+  # gives up the same places the same way (question P53, waits for Joshua).
   def self.leave_lines(parent, child, now)
     waits = GroupClassWait.waiting.where(payer: parent, learner: child)
     CoachProfile.where(id: GroupClass.where(id: waits.select(:group_class_id)).select(:coach_profile_id)).order(:id).each do |coach|
