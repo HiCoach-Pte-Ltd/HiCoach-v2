@@ -118,6 +118,12 @@ class AdminStudentsPagesTest < ActionDispatch::IntegrationTest
       assert_includes response.body, admin_student_path(users(:priya))
       assert_not_includes response.body, admin_student_path(lisa)
 
+      # Whoever writes about "Chloe" is found without the parent's name: both her parents, and nobody else.
+      get admin_students_path(q: "chlo")
+      assert_equal [ lisa, users(:marcus) ].map { admin_student_path(_1) }.sort, css_select("a.admin-row-link").map { _1["href"] }.sort
+      get admin_students_path(q: "chlo", view: "owes")
+      assert_equal [ admin_student_path(lisa) ], css_select("a.admin-row-link").map { _1["href"] }
+
       get admin_students_path(q: "nobody here")
       assert_includes CGI.unescapeHTML(response.body), "No student matches “nobody here”."
     end
