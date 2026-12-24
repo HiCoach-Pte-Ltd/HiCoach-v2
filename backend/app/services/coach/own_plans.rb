@@ -1,6 +1,6 @@
 module Coach
-  # What the coach has on themselves with another coach, as a student or for a child they are a parent of, at the times a request
-  # asks for: said before they accept, and stops nothing (spec, "Parents and children").
+  # What the coach has on themselves with another coach, as a student or for a child they are a parent of, at the
+  # times a request asks for: said before they accept, and stops nothing (spec, "Google Calendar sync").
   #   "You have a lesson with Nadia on Mon 11 Jan, 10:00 am."
   #   "Your child Chloe has a class with Mia on Thu 14 Jan, 4:30 pm."
   # Never what a student of theirs has on: only the login's own, and its children's. Read once for all the requests.

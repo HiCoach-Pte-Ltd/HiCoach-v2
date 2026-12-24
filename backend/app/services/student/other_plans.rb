@@ -7,7 +7,8 @@ module Student
   # shortcut: a weekly lesson is looked at on its first day only, and a weekly request still waiting isn't looked at,
   # until parents ask for more.
   class OtherPlans
-    # user: nil when nobody is signed in. learner: nil for a child not added yet; not saved yet for someone's own first booking. times: [[starts_at, ends_at]].
+    # user: nil when nobody is signed in. learner: nil for a child not added yet; not saved yet for
+    # someone's own first booking. times: [[starts_at, ends_at]].
     def initialize(user, learner, coach_profile, times)
       @user = user
       @learner = learner
