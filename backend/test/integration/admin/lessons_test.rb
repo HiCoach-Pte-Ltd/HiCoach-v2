@@ -164,13 +164,14 @@ class AdminLessonsPagesTest < ActionDispatch::IntegrationTest
       CardPayment.create!(lesson: lesson, payer: users(:lisa), payment_card: give_card(users(:lisa)), status: "charged",
                           amount_cents: 8000, charged_cents: 8000, intent_id: "int_late", settled_at: t("2026-12-10 11:05"))
       travel_to t("2026-12-12 10:59")
+      StaffMember.create!(email: "lee@hicoach.app", approves_payouts: true)
       sign_in_staff
       get admin_lesson_path(lesson)
       assert_not_includes response.body, "Give money back"
 
       travel_to t("2026-12-12 11:00")
       get admin_lesson_path(lesson)
-      assert_includes response.body, "Only staff named to approve payouts can give money back."
+      assert_select "#give-back p", "Only staff named to approve payouts can give money back. Ask lee@hicoach.app."
       assert_select "form[action=?]", admin_lesson_give_back_path(lesson), count: 0
       post admin_lesson_give_back_path(lesson), params: { minutes: 60, words: "The coach left early." }
       assert_equal 0, CardRefund.count
