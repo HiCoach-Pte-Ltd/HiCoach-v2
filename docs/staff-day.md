@@ -115,6 +115,7 @@ The handbook has each of these in full, from ["Before you start"](staff-handbook
 | A sign-in from today | "It looks as if you got in today. Is it working now? If not, what does the screen say?" |
 
 Every message they can read on the screen is in [section 9](staff-handbook.md#9-someone-cant-sign-in) of the handbook.
+**They lost the phone itself?** [Section 21](staff-handbook.md#21-somebody-lost-their-phone) of the handbook says what to do first.
 **To Joshua:** they lost the Google or Apple account, can't open their email any more, or ask you to change their email. Also when nobody is found after
 they tried every email: some old accounts didn't move. Send him the emails.
 
