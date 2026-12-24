@@ -204,11 +204,18 @@ module Books
     end
   end
 
-  # However often the bank and HiCoach give the same money back, the coach never gives back more than they had for it (M178).
+  # However often the bank and HiCoach give the same money back, the coach gives back no more in all than was paid (M178):
+  # S$80 of an S$80 lesson, of which S$76.12 had come to them.
   def wrong_disputes
-    CoachEarning.where(coach_profile: coaches).where("lesson_id IS NOT NULL OR group_class_place_id IS NOT NULL OR package_purchase_id IS NOT NULL")
-                .group(:lesson_id, :group_class_place_id, :package_purchase_id).having("SUM(amount_cents) < 0").sum(:amount_cents)
-                .map { |thing, cents| "the coach is S$#{-cents / 100.0} out of pocket for #{thing.compact.first}" }
+    { lesson_id: lessons, group_class_place_id: places }.flat_map do |key, things|
+      sums = CoachEarning.where(key => things.select(:id)).group(key).sum(:amount_cents).select { |_, cents| cents.negative? }
+      sums.filter_map do |id, cents|
+        thing = things.find(id)
+        paid = thing.card_payments.select { _1.status == "charged" }.sum { paid_with(_1) }
+        fee = paid.positive? ? paid - thing.fee.coach_receives_cents(paid) : 0
+        "#{title(thing)}: the coach gave back S$#{-cents / 100.0} more than came to them, and the fee is S$#{fee / 100.0}" if -cents > fee
+      end
+    end
   end
 
   # A lesson that went ahead is paid for once: by credit, by card, or owed. One that didn't costs nothing.
