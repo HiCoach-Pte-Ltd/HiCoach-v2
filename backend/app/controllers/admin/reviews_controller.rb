@@ -16,11 +16,13 @@ module Admin
     # GET /reviews?view=reported|dealt_with, the second a page at a time (&page=2)
     def index
       @view = VIEWS.include?(params[:view]) ? params[:view] : "reported"
-      @reported_count = ReviewReport.open.count
-      reports = ReviewReport.includes(:handled_by, reporter: :coach_profile, review: [ { author: :coach_profile }, { coach_profile: :user } ])
+      @reported_count = ReviewReport.open.distinct.count(:review_id)
+      # A row for each review, however many people reported it.
+      reports = ReviewReport.one_a_review.includes(:handled_by, review: [ { author: :coach_profile }, { coach_profile: :user } ])
       @reports = if @view == "reported" then reports.open.order(:created_at, :id).limit(LIST_SIZE)
       else in_pages(reports.where.not(handled_at: nil).order(handled_at: :desc, id: :desc))
       end
+      @together = ReviewReport.together(@reports.to_a)
     end
 
     # POST /reviews/:id/hide {reason, from}
