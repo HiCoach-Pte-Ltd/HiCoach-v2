@@ -444,6 +444,39 @@ module Disagreements
       end
     end
 
+    # The lesson booked with the credit is cancelled after the decision, a day before its window or inside it.
+    def cancel_what_it_booked(at)
+      travel_to t(at)
+      booked = Lesson.find_by!(payer: sarah, starts_at: t("2026-12-22 10:00"))
+      Lessons::CancelByStudent.new(sarah, booked, scope: "this_lesson", now: Time.current).call
+    end
+
+    { "in time, so the credit is theirs again, once" => [ "2026-12-20 10:00", 30 ], "too late, so it is used up" => [ "2026-12-22 08:00", 0 ] }.each do |how, (at, free)|
+      test "after the decision the lesson booked with the used credit is cancelled #{how}: what stays owed is still owed" do
+        with_payments do |fake|
+          owed = rained_off_unpaid(fake)
+          decide("refunded-60")
+          cancel_what_it_booked(at)
+          assert_equal [ free, 4000, nil ], [ credit_left, *owed.reload.then { [ _1.amount_cents, _1.paid_at ] } ]
+
+          Payments::Unpaid.pay(sarah, now: Time.current)
+          assert_equal [ free, 4000 ], [ credit_left, lesson.reload.card_payments.find_by!(status: "charged").charged_cents ]
+          assert_not UnpaidCharge.owing_by?(sarah)
+        end
+      end
+    end
+
+    test "after the distance charge went back, the used hour comes free again as credit and no more money goes back" do
+      with_payments do
+        teach(surcharge_cents: 1000, surcharge_km: 5)
+        use_what_came_back(60)
+        disagree
+        decide("refunded-60")
+        cancel_what_it_booked("2026-12-20 10:00")
+        assert_equal [ 60, 1000 ], [ credit_left, refund.amount_cents ]
+      end
+    end
+
     test "with part of the rain credit used, the rest of it is taken back and only the used part stays owed" do
       with_payments do |fake|
         owed = rained_off_unpaid(fake, used: 15)
@@ -478,6 +511,18 @@ module Disagreements
         # Sarah pays the rest: it is HiCoach's, and Daniel isn't paid twice.
         Payments::Unpaid.pay(sarah, now: Time.current)
         assert_equal [ before + half, 4000 ], [ wallet_cents, paid.call ]
+      end
+    end
+
+    test "HiCoach pays Daniel only after the S$40 was let go: his year counts S$40, before and after Sarah pays" do
+      with_payments do |fake|
+        owed = rained_off_unpaid(fake)
+        decide("refunded-60")
+        Payments::Unpaid.cover(owed.reload, by: staff, now: Time.current)
+        year = -> { CoachEarning.where(lesson: lesson).map { |it| [ Coach::IncomeStatement.new(daniel, now: t("2027-01-31 10:00"), year: 2026).send(:paid_for, it), it.amount_cents ] } }
+        assert_equal [ [ 4000, 3756 ] ], year.call
+        Payments::Unpaid.pay(sarah, now: Time.current)
+        assert_equal [ [ 4000, 3756 ] ], year.call
       end
     end
 

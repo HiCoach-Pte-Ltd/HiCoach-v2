@@ -96,8 +96,10 @@ module Coach
     end
 
     # The same when only part was let go: all of it was counted when HiCoach paid the coach, and the part goes off.
+    # Paid only after the decision, it was never more than what stayed owed.
     def counted_when_covered(lesson)
       return unless lesson.is_a?(Lesson) && lesson.let_go_cents.positive? && lesson.unpaid_charge&.covered?
+      return if lesson.unpaid_charge.covered_at >= lesson.disagreement.decided_at
 
       lesson.unpaid_charge.amount_cents + lesson.let_go_cents
     end
