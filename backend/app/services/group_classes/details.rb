@@ -7,7 +7,8 @@ module GroupClasses
   #                   year" for a child whose birth year is known), and payer_name when a
   #                   parent pays; pays_monthly when a month paid before monthly payments were
   #                   taken out covers this class; unpaid_line "Not paid yet" while the place is owed
-  #                   for, without the reason
+  #                   for, without the reason; dispute_line what the bank did since the payment was
+  #                   disputed, as a lesson's screen says it
   #   can_cancel      whether the coach can still cancel it: open and not started
   #   cancel_choices  what Cancel asks, each {scope, label, reasons}: "this_class", and for a
   #                   weekly class "all_later" too; empty when it can't be cancelled. reasons are
@@ -123,7 +124,15 @@ module GroupClasses
       { learner_name: who.learner.name, learner_age: Copy.learner_age(who.learner, now),
         payer_name: (who.payer.name if who.learner.user_id != who.payer_id),
         pays_monthly: who.is_a?(GroupClassPlace) && who.monthly,
-        unpaid_line: (NOT_PAID if who.is_a?(GroupClassPlace) && who.owed_to_coach?) }
+        unpaid_line: (NOT_PAID if who.is_a?(GroupClassPlace) && who.owed_to_coach?),
+        dispute_line: (dispute_line(who) if who.is_a?(GroupClassPlace)) }
+    end
+
+    # "Lisa disputed this payment and the bank took it back. S$60 is off your wallet, and goes back if the dispute is won."
+    def self.dispute_line(place)
+      charged = CardPayment.taken(place)
+      note, cents = Coach::LessonCardMoney.dispute_note(charged) if charged
+      Coach::LessonDetailLines.payment_note(note, payer: Copy.first_name(place.payer.name), cents: cents) if note
     end
 
     def self.no_show_reports(places)
