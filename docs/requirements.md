@@ -60,6 +60,13 @@ Leaving a page or sheet of the app with something typed (Recommended: Claude's c
 - The app asks "Leave without saving?", with "What you typed isn't saved yet." and the buttons "Keep writing" and "Leave". It asks for the page's arrow, Android's Back, a sheet's "Go back", a tap beside it or a quick drag down, the menu beside the page on a tablet or computer, and a tapped notice. On an iPhone the swipe from the edge does nothing while something is typed: the page's arrow asks.
 - It doesn't ask when nothing was typed, when the words are as they were or already saved, while they are being sent, or for a search box, the word that closes an account and the sign-in pages. Only typed words count, not a day or a choice picked. A chat keeps its unsent message instead.
 - With no page under it (New lesson, or a page opened from a link), Android's Back goes where the page's arrow goes. It leaves the app only from a tab or a first screen.
+- Android's Back never turns back a page that is hidden (Recommended: Claude's choice, 24 Dec 2026). Under the coach's pop-up of waiting requests, a button press and a swipe both close the pop-up. On "Unlock your phone to use HiCoach." both leave the app for the phone's lock screen, and the page under it is still there after the unlock.
+
+How the app fits Android (Recommended: Claude's choice, 24 Dec 2026):
+
+- Android 14 and later makes small words grow more than big ones. The app's layouts for large text come on from the setting for small words, so they come on at the same setting on every phone.
+- On Android 15 and later, the phone's own Back, Home and Recents buttons are dark, on the light bar at the foot of the screen.
+- When no app on the phone can open what was tapped (Messages or Mail on a tablet), the screen says so, as it does on an iPhone.
 
 ### Google Cloud setup (Decided)
 
