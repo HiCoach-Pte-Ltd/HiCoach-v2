@@ -47,6 +47,10 @@ module Coach
           PenaltyPoint.create!(coach_profile: @coach, lesson: w[:lesson], reason: reason, given_at: @now) if reason
         end
 
+        child = OtherParents::Child.new(learner: @series.learner, payer: @series.payer, coach: @coach,
+                                        times: weeks.map { _1[:lesson]&.starts_at || _1[:occurrence].starts_at })
+        OtherParents.tell("cancelled", [ child ], series: @series)
+
         dates = weeks.map { _1[:date].iso8601 }
         { date: dates.first, dates: dates,
           line: SeriesWeekSkipLines.skipped(learner_name: @series.learner.name, payer_name: @series.payer.name,
