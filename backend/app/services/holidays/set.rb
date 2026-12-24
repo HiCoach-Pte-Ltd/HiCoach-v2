@@ -83,9 +83,10 @@ module Holidays
     def tell(payer, rows, holiday, classes)
       mine = rows.select { _1.payer == payer }
       Notify.record(user: payer, kind: "coach_holiday", holiday: holiday,
-                    data: { starts_on: @starts_on.iso8601, ends_on: @ends_on.iso8601,
+                    data: { coach_name: @coach.user.name, starts_on: @starts_on.iso8601, ends_on: @ends_on.iso8601,
                             resume_on: mine.filter_map(&:date).min&.iso8601,
                             skipped_dates: mine.flat_map(&:items).map { _1.starts_at.in_time_zone.to_date.iso8601 }.uniq.sort,
+                            cancelled_lessons: mine.flat_map(&:items).filter_map(&:lesson).map(&:id),
                             learners: mine.map { { name: _1.learner.name, cancelled: Set.days(_1.items.map(&:starts_at)), resume_on: _1.date&.iso8601 } },
                             **({ classes: [ classes ] } if classes) })
     end
