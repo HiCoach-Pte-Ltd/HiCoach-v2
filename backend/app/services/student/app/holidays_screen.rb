@@ -39,7 +39,7 @@ module Student
           rejoins: review.rejoins.map { { line: _1.line, label: review.rejoin_label, web_url: _1.url } },
           resume_lines: review.resume_lines, told_line: review.told_line,
           button: review.button, removing: review.starts_on.nil?, keep_label: review.keep_label,
-          starts_on: review.starts_on, ends_on: review.ends_on }
+          starts_on: review.starts_on, ends_on: review.ends_on, seen_starts_on: review.was[0], seen_ends_on: review.was[1] }
       end
 
       private

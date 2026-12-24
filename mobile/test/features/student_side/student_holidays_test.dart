@@ -629,6 +629,8 @@ void main() {
     expect(app.requestsTo('PATCH', '$_path/$_id').single.data, {
       'starts_on': '2026-12-19',
       'ends_on': '2026-12-26',
+      'seen_starts_on': '2026-12-19',
+      'seen_ends_on': '2027-01-09',
     });
     expect(_at(app), Routes.studentHolidays);
     expect(
@@ -721,7 +723,10 @@ void main() {
       t,
       _inSheet(find.widgetWithText(OutlinedButton, 'Remove holiday')),
     );
-    expect(app.requestsTo('DELETE', '$_path/$_id'), hasLength(1));
+    expect(app.requestsTo('DELETE', '$_path/$_id').single.data, {
+      'seen_starts_on': '2026-12-19',
+      'seen_ends_on': '2027-01-09',
+    });
     expect(
       find.text(
         'The holiday is removed. 3 weekly lessons are back on. Daniel has '

@@ -11,6 +11,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/models/short_name.dart';
 import '../../core/widgets/avatar.dart';
+import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/list_row.dart';
@@ -176,18 +177,20 @@ class _Students extends ConsumerWidget {
         onRetry: () => ref.invalidate(_studentsProvider(query)),
       ),
       data: (list) => list.isEmpty
-          ? Padding(
-              padding: const EdgeInsets.symmetric(
-                vertical: HiCoachShape.space8,
-              ),
-              child: Text(
-                query.isEmpty
-                    ? 'No students yet. They show here once they book with '
-                          'you.'
-                    : noStudentFound,
-                style: HiCoachText.label.copyWith(color: c.grey),
-              ),
-            )
+          ? query.isEmpty
+                ? const HcEmptyStateCard(
+                    title: 'No students yet',
+                    text: 'They show here once they book with you.',
+                  )
+                : Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: HiCoachShape.space8,
+                    ),
+                    child: Text(
+                      noStudentFound,
+                      style: HiCoachText.label.copyWith(color: c.grey),
+                    ),
+                  )
           : HcList(
               children: [
                 for (final s in list)
@@ -428,7 +431,10 @@ class _StudentHolidayReviewScreenState
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text(e.message)));
       // Done perhaps, its answer lost: pressing again finds out.
-      if (!answerLost(e)) _load();
+      if (!answerLost(e)) {
+        ref.invalidate(studentHolidaysProvider);
+        _load();
+      }
     } finally {
       if (mounted) setState(() => _sending = false);
     }

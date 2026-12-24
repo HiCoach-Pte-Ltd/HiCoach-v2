@@ -201,7 +201,7 @@ class _StudentHolidaysScreenState extends ConsumerState<StudentHolidaysScreen> {
   void _remove(MyHoliday holiday) => _run(
     at: holiday.id,
     review: () => _holidays.removePreview(holiday.id),
-    send: (_) => _holidays.remove(holiday.id),
+    send: (review) => _holidays.remove(holiday.id, review),
   );
 
   @override

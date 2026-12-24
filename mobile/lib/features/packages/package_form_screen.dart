@@ -429,7 +429,6 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
         const HcSectionLabel('When you are paid'),
         const SizedBox(height: HiCoachShape.space8),
         HcRadioList(
-          label: 'When you are paid',
           children: [
             HcRadioRow(
               key: const ValueKey('payout-per_lesson'),
@@ -547,7 +546,6 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
         const HcSectionLabel('Sport'),
         const SizedBox(height: HiCoachShape.space8),
         HcRadioList(
-          label: 'Sport',
           children: [
             for (final s in data.sports)
               HcRadioRow(
@@ -560,9 +558,13 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
         ),
         if (_sportError != null) ...[
           const SizedBox(height: HiCoachShape.space4),
-          Text(
-            _sportError!,
-            style: HiCoachText.label.copyWith(color: c.danger),
+          Semantics(
+            container: true,
+            liveRegion: true,
+            child: Text(
+              _sportError!,
+              style: HiCoachText.label.copyWith(color: c.danger),
+            ),
           ),
         ],
         const SizedBox(height: HiCoachShape.space24),
@@ -570,7 +572,6 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
       const HcSectionLabel('Hours'),
       const SizedBox(height: HiCoachShape.space8),
       HcRadioList(
-        label: 'Hours',
         children: [
           for (final h in data.hoursChoices)
             HcRadioRow(
@@ -610,7 +611,14 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
         ),
       ] else if (_hoursError != null) ...[
         const SizedBox(height: HiCoachShape.space4),
-        Text(_hoursError!, style: HiCoachText.label.copyWith(color: c.danger)),
+        Semantics(
+          container: true,
+          liveRegion: true,
+          child: Text(
+            _hoursError!,
+            style: HiCoachText.label.copyWith(color: c.danger),
+          ),
+        ),
       ],
       const SizedBox(height: HiCoachShape.space24),
     ];

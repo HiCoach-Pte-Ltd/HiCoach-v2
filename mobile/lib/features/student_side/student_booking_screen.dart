@@ -1533,6 +1533,15 @@ class _NextFooter extends StatelessWidget {
           Text(price, style: HiCoachText.label.copyWith(color: c.grey)),
       ],
     );
+    // One piece, so the price is read with its times and before the button,
+    // and said again when another length or time changes it.
+    final said = Semantics(
+      container: true,
+      liveRegion: true,
+      label: [...spans, ...priceLines].join('\n'),
+      excludeSemantics: true,
+      child: picked,
+    );
     final next = FilledButton(onPressed: onNext, child: Text(label));
     return _Foot(
       // Beside the button, large text would leave a start no room to be read.
@@ -1541,12 +1550,12 @@ class _NextFooter extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
               spacing: HiCoachShape.space12,
-              children: [picked, next],
+              children: [said, next],
             )
           : Row(
               spacing: HiCoachShape.space16,
               children: [
-                Expanded(child: picked),
+                Expanded(child: said),
                 ConstrainedBox(
                   constraints: const BoxConstraints(minWidth: 88),
                   child: next,
