@@ -553,7 +553,10 @@ class _StudentPackageLinkScreenState
                               style: TextButton.styleFrom(
                                 foregroundColor: c.emerald700,
                               ),
-                              child: const Text('Change'),
+                              child: const Text(
+                                'Change',
+                                semanticsLabel: 'Change your card',
+                              ),
                             ),
                         ],
                       ),

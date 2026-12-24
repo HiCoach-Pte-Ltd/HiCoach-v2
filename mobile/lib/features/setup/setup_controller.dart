@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
 import '../../core/api/api_error.dart';
+import '../../core/widgets/typed_text.dart';
 import '../home/home_controller.dart';
 import 'setup_models.dart';
 
@@ -109,10 +110,16 @@ class WeeklyHoursController extends AsyncNotifier<WeeklyHours> {
   /// Whether the screen shows hours that are neither saved nor on their way:
   /// the screen keeps this up to date, and leaving it asks first
   /// (mayLeaveHours).
-  bool unsaved = false;
+  bool get unsaved => _unsaved;
+  bool _unsaved = false;
+  set unsaved(bool now) {
+    _unsaved = now;
+    TypedText.askBeforeRefresh(this, unsaved: now);
+  }
 
   @override
   Future<WeeklyHours> build() async {
+    ref.onDispose(() => TypedText.askBeforeRefresh(this, unsaved: false));
     final json = await ref
         .watch(apiClientProvider)
         .get('/api/v1/coach/weekly_hours');

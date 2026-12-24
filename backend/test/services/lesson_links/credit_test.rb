@@ -96,7 +96,7 @@ module LessonLinks
     test "with no card yet, adding one says when it is charged" do
       link = make_link
       with_payments do
-        assert_match(/\ALessons are paid by card. Nothing is taken when you add it. S\$80 is held on your card when you accept./, page(link).card_missing_line)
+        assert_match(/\ALessons are paid by card. Nothing is taken when you add your card. S\$80 is held on your card when you accept./, page(link).card_missing_line)
       end
     end
 

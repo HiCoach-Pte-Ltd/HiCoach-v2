@@ -13,6 +13,7 @@ import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/class_card.dart';
+import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/leave_unsaved.dart';
 import '../../core/widgets/lesson_card.dart';
 import '../../core/widgets/not_loaded.dart';
@@ -73,7 +74,6 @@ class StudentScreen extends ConsumerWidget {
     DateTime now,
   ) {
     final c = context.colors;
-    final empty = HiCoachText.label.copyWith(color: c.grey);
     // The lesson or class may be changed there (moved, cancelled, its charge
     // waived), so the page is read again on the way back.
     Future<void> open(String route) async {
@@ -109,7 +109,8 @@ class StudentScreen extends ConsumerWidget {
       const SizedBox(height: HiCoachShape.space24),
       const HcSectionLabel('Coming up'),
       const SizedBox(height: HiCoachShape.space8),
-      if (comingUp.isEmpty) Text('Nothing booked', style: empty),
+      if (comingUp.isEmpty)
+        const HcEmptyStateCard(title: 'Nothing booked', text: ''),
       // A card shows the time, not the day, so the day goes above.
       for (final (startsAt, card) in comingUp) ...[
         Padding(
@@ -128,7 +129,7 @@ class StudentScreen extends ConsumerWidget {
       const HcSectionLabel('History'),
       const SizedBox(height: HiCoachShape.space8),
       if (page.history.isEmpty)
-        Text('No lessons yet', style: empty)
+        const HcEmptyStateCard(title: 'No lessons yet', text: '')
       else
         _History(
           rows: page.history,
@@ -391,50 +392,57 @@ class _HistoryRowTile extends StatelessWidget {
     final place = row.locationName;
     return HcPressable(
       onTap: onTap,
-      builder: (context, pressed) => Container(
-        color: pressed ? c.emerald50 : null,
-        padding: const EdgeInsets.symmetric(
-          horizontal: HiCoachShape.space16,
-          vertical: HiCoachShape.space12,
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    SgFormat.pastDay(start, now),
-                    style: HiCoachText.labelStrong.copyWith(color: c.ink),
-                  ),
-                  Text(
-                    SgFormat.times(start, end),
-                    style: HiCoachText.caption.copyWith(color: c.grey),
-                  ),
-                  if (row.classTitle case final title?)
+      tapInBuilder: true,
+      builder: (context, pressed) => HcTapSemantics(
+        inBuilder: true,
+        container: true,
+        button: true,
+        onTap: onTap,
+        child: Container(
+          color: pressed ? c.emerald50 : null,
+          padding: const EdgeInsets.symmetric(
+            horizontal: HiCoachShape.space16,
+            vertical: HiCoachShape.space12,
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     Text(
-                      title,
+                      SgFormat.pastDay(start, now),
+                      style: HiCoachText.labelStrong.copyWith(color: c.ink),
+                    ),
+                    Text(
+                      SgFormat.times(start, end),
                       style: HiCoachText.caption.copyWith(color: c.grey),
                     ),
-                  if (place != null)
-                    Text(
-                      place,
-                      style: HiCoachText.caption.copyWith(color: c.grey),
-                    ),
-                ],
+                    if (row.classTitle case final title?)
+                      Text(
+                        title,
+                        style: HiCoachText.caption.copyWith(color: c.grey),
+                      ),
+                    if (place != null)
+                      Text(
+                        place,
+                        style: HiCoachText.caption.copyWith(color: c.grey),
+                      ),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(width: HiCoachShape.space12),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 150),
-              child: Text(
-                row.outcome,
-                textAlign: TextAlign.end,
-                style: HiCoachText.label.copyWith(color: c.ink),
+              const SizedBox(width: HiCoachShape.space12),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 150),
+                child: Text(
+                  row.outcome,
+                  textAlign: TextAlign.end,
+                  style: HiCoachText.label.copyWith(color: c.ink),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

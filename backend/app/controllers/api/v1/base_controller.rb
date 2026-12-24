@@ -9,6 +9,8 @@ module Api
       # no notice reaches a phone that is signed out. Recommended: Claude's choice, 23 Dec 2026.
       RAN_OUT = "You were signed out, because it has been 30 days since you signed in. Sign in again to carry on and to " \
                 "get notices on your phone.".freeze
+      # The other phones after a new password: often two parents share one login. Recommended: Claude's choice, 24 Dec 2026.
+      NEW_PASSWORD = "Your password was changed, so you were signed out here. Sign in again with the new password.".freeze
 
       rescue_from ActionController::ParameterMissing do
         render_error :bad_request, "bad_request", "A required parameter is missing."
@@ -49,20 +51,25 @@ module Api
       end
 
       # Whose token this was, for one HiCoach signed that hasn't run out but is no longer allowed. It
-      # signs nobody in: it only lets a switched-off account be told why it is out.
+      # signs nobody in: it only lets a switched-off account, or a phone from before a new password, be told why it is out.
       def holder_of_ended_token
         token = Warden::JWTAuth::HeaderParser.from_env(request.env)
-        token && User.find_by(id: Warden::JWTAuth::TokenDecoder.new.call(token)["sub"])
+        return unless token
+
+        made = Warden::JWTAuth::TokenDecoder.new.call(token)
+        @new_password = SecurityEvent.exists?(user_id: made["sub"], kind: "password_changed", created_at: Time.zone.at(made["iat"])..)
+        User.find_by(id: made["sub"])
       rescue JWT::DecodeError
         nil
       end
 
-      # 401 for a switched-off account and for a sign-in whose 30 days have run out too, each with its own code: the
-      # app leaves a session on any 401, and shows these words on its sign-in screen.
+      # 401 for a switched-off account and for a sign-in that ended by itself (its 30 days, or a new password) too, each with
+      # its own code: the app leaves a session on any 401, and shows these words on its sign-in screen.
       def authenticate_user!
         return if current_user
         return render_error(:unauthorized, ::Identity::Access::CODE, @shut) if @shut
         return render_error(:unauthorized, "sign_in_ran_out", RAN_OUT) if @ran_out
+        return render_error(:unauthorized, "sign_in_ran_out", NEW_PASSWORD) if @new_password
 
         render_error :unauthorized, "unauthorized", "Sign in to continue."
       end

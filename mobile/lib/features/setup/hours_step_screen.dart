@@ -226,7 +226,7 @@ class _DayRow extends StatelessWidget {
     final lines = off
         ? [day.line ?? 'Day off']
         : [for (final b in day.blocks) b.label];
-    return Semantics(
+    return HcTapSemantics(
       button: true,
       label: '${day.name}, ${lines.join(', ')}',
       excludeSemantics: true,
@@ -537,7 +537,7 @@ class _DayPick extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Semantics(
+    return HcTapSemantics(
       button: true,
       selected: picked,
       label: name,
