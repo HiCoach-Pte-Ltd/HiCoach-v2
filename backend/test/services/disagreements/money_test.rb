@@ -326,7 +326,7 @@ module Disagreements
       end
     end
 
-    test "the distance charge alone: with a promo code it is the whole S$10, and it isn't offered with a dispute open" do
+    test "the distance charge alone: with a promo code it is the whole S$10, and it isn't offered once the bank has the money" do
       with_payments do
         code = PromoCode.create!(code: "HALF50", coach_profile: daniel, percent_off: 50)
         teach(surcharge_cents: 1000, surcharge_km: 5, promo_code: code)
@@ -334,7 +334,7 @@ module Disagreements
         use_what_came_back(60)
         disagree
         assert_equal "Give back the distance charge: S$10 to Sarah's card", choices["refunded-60"]
-        CardDispute.create!(card_payment: lesson.card_payments.sole, airwallex_id: "dst_1", stage: "RFI", status: "REQUIRES_RESPONSE",
+        CardDispute.create!(card_payment: lesson.card_payments.sole, airwallex_id: "dst_1", stage: "CHARGEBACK", status: "REQUIRES_RESPONSE",
                             amount_cents: 5000, opened_at: Time.current)
         assert_equal [ "unchanged" ], choices.keys
       end
@@ -442,11 +442,11 @@ module Disagreements
       end
     end
 
-    test "a payment the bank is looking into, or paid outside the app, can't go back to the card" do
+    test "a payment the bank has taken back, or paid outside the app, can't go back to the card" do
       with_payments do
         teach
         disagree
-        CardDispute.create!(card_payment: lesson.card_payments.sole, airwallex_id: "dst_1", stage: "RFI", status: "REQUIRES_RESPONSE",
+        CardDispute.create!(card_payment: lesson.card_payments.sole, airwallex_id: "dst_1", stage: "CHARGEBACK", status: "REQUIRES_RESPONSE",
                             amount_cents: 8000, opened_at: Time.current)
         assert_equal [ "unchanged" ], choices.keys
         assert_match(/disputed this payment/, refused { decide("refunded-60") })
@@ -1573,7 +1573,8 @@ module Disagreements
         fake.dispute_becomes("dst_1", intent_id: lesson.card_payments.sole.intent_id, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 8000)
         2.times { Payments::Chargeback.new("dst_1", now: Time.current).call }
         assert_equal before + 7612 - 8000, wallet_cents
-        assert_equal "S$40 of it off the coach's wallet; HiCoach bears S$40", Payments::Chargeback.note(CardDispute.sole)
+        assert_equal "S$40 of it off the coach's wallet; S$80 of this payment was already refunded to the card, so the student gets S$160 back for the " \
+                     "S$80 they paid; HiCoach bears S$40", Payments::Chargeback.note(CardDispute.sole)
         # Won: what Daniel paid of it comes back, and the S$40 HiCoach made up isn't paid to him twice.
         fake.dispute_becomes("dst_1", intent_id: lesson.card_payments.sole.intent_id, stage: "CHARGEBACK", status: "WON", amount_cents: 8000)
         2.times { Payments::Chargeback.new("dst_1", now: Time.current).call }

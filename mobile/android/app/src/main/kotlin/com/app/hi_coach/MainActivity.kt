@@ -7,6 +7,8 @@ import android.os.Build
 import android.os.Bundle
 import android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
 import android.view.WindowManager
+import android.webkit.CookieManager
+import android.webkit.WebStorage
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -73,6 +75,9 @@ class MainActivity : FlutterFragmentActivity() {
     //                           the screen, only when the alarm opened it
     //   unlock                  asks the phone to unlock; true once it is,
     //                           false when the coach cancels
+    // And one from sharing.dart:
+    //   forgetWebPages          signs the web view that shows hicoach.app's
+    //                           pages out, once a login has left the phone
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.app.hiCoach/alarm")
@@ -94,6 +99,13 @@ class MainActivity : FlutterFragmentActivity() {
                             })
                         // Android 7 can't be asked: the coach unlocks the usual way.
                         else -> result.success(false)
+                    }
+                    "forgetWebPages" -> {
+                        WebStorage.getInstance().deleteAllData()
+                        CookieManager.getInstance().removeAllCookies {
+                            CookieManager.getInstance().flush()
+                            result.success(null)
+                        }
                     }
                     else -> result.notImplemented()
                 }

@@ -61,6 +61,7 @@ module Disagreements
       CoachLock.with(@disagreement.subject.coach_profile) do
         @disagreement.with_lock do
           raise Admin::Refused, "That disagreement is decided already." if @disagreement.decided?
+          raise Admin::Refused, "Nothing is decided yet. #{GroupClasses::WasHeld::ASK_FIRST}" if waits_for_held?
           raise Admin::Refused, "Nothing is decided yet. More was sent about this #{@disagreement.noun} after you opened this page. Read it, then decide." if @sent && @sent != @disagreement.sent
 
           @disagreement.update!(outcome: @outcome, decision: @decision, decided_by: @by, decided_at: @now, by_hand_cents: @by_hand_cents)
@@ -74,6 +75,11 @@ module Disagreements
     end
 
     private
+
+    def waits_for_held?
+      place = @disagreement.group_class_place
+      place && GroupClasses::WasHeld.waits?(place.group_class.reload)
+    end
 
     # Before staff's choice counts: the amounts they chose from may leave out a refund made in Airwallex's web app.
     # A paid month's payment is for more than this class, so nobody can say whether money given back there was for it: a

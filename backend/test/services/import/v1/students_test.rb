@@ -32,6 +32,17 @@ class Import::V1::StudentsTest < ActiveSupport::TestCase
     assert_equal 1, report.tables["students"].notes["phone_did_not_fit"]
   end
 
+  test "a coach's number doesn't move, though they are a student too: they type it after reading who sees it" do
+    rows = Import::V1::Source.method(:rows)
+    fits = ->(sql) { rows.call(sql).each { |row| row["phone_number"] = "9123 0099" if row["id"] == V1Database.id("student-ben") && row.key?("phone_number") } }
+    report = Import::V1::Source.stub(:rows, fits) { import }
+
+    assert moved(:ben).coach_profile
+    assert_nil moved(:ben).whatsapp_number
+    assert_equal "+6591234567", moved(:lisa).whatsapp_number
+    assert_equal({ "coach_types_their_own_number" => 1 }, report.tables["students"].notes.slice("coach_types_their_own_number", "phone_did_not_fit"))
+  end
+
   test "a country code typed twice, or a 0 before the number, never makes another number" do
     {
       [ "+65", "6591234567" ] => "+6591234567", [ "65", "+65 9123 4567" ] => "+6591234567", [ nil, "6591234567" ] => "+6591234567",

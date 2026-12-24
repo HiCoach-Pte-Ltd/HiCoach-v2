@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_24_094500) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_24_113000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -861,6 +861,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_094500) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.uuid "card_refund_id"
+    t.datetime "taken_at"
     t.index ["card_payment_id"], name: "index_left_over_payments_on_card_payment_id", unique: true
     t.index ["card_refund_id"], name: "index_left_over_payments_on_card_refund_id", unique: true
     t.index ["settled_by_id"], name: "index_left_over_payments_on_settled_by_id"

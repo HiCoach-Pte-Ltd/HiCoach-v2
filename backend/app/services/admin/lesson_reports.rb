@@ -11,6 +11,7 @@ module Admin
     # How a student's report (NoShowReport, StudentWeatherReport) was answered. One nobody answered in time is
     # accepted with no answered_by.
     def self.answer(report)
+      return "nobody did during the class" unless report
       # Staff marked what the coach told them (Weather::AskTheCoach): only for a report made before a class.
       if report.try(:asks_staff?) && report.answered_by_id && report.answered_by_id != report.occasion.coach_profile.user_id
         return "the coach told HiCoach that #{report.status == 'accepted' ? "it was stopped" : "it was played"}, marked by #{report.answered_by.name}"
@@ -47,13 +48,9 @@ module Admin
         (Row.new(at: it.decided_at, what: [ "HiCoach's decision#{" (#{it.decided_by.name})" if it.decided_by}", by ].compact.join(", "), text: it.decision) if it.decided_at), *files ].compact
     end
 
-    # The report that the coach didn't show up for a place in a class, and a disagreement about it.
-    def self.place_no_show(report, by: "the student", whose: nil) = [ no_show(report, by: by), *disagreement(report.group_class_place.disagreement, by: whose) ]
-
     # All of what is said about a place in a class.
     def self.place(place)
-      report = place.no_show_report
-      [ student_weather(place.student_weather_report), *(place_no_show(report) if report) ].compact.sort_by(&:at)
+      [ student_weather(place.student_weather_report), no_show(place.no_show_report), *disagreement(place.disagreement) ].compact.sort_by(&:at)
     end
 
     def initialize(lesson)

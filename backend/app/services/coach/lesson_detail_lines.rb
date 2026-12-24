@@ -38,10 +38,12 @@ module Coach
     # came back as credit too (Payments::TakenEarly): "S$40 charged to Ravi's card, 1 credit refunded, 1 left".
     # earlier: Payments::TakenEarly.earlier_line, said last.
     # While payments are on, the card's part says what has really happened (LessonCardMoney), with
-    # four more states, and card_cents is the amount really held, charged or owed:
+    # six more states, and card_cents is the amount really held, charged or owed:
     # - held:        "S$80 held on James's card", "1 h of credit reserved, S$40 held on Ravi's card"
     #                (the hold's own amount: more than the card's part when credit came after it,
     #                and the note then says what is taken: payment_note, :held_more)
+    # - taken:       "1 h of credit reserved, S$80 charged to Ravi's card": taken before the lesson
+    # - taken_waiting: "1 h of credit once Ravi confirms, S$80 charged to Ravi's card": taken before he confirms
     # - charging:    the same after the lesson: "1 credit used, S$40 held on Ravi's card"
     # - unpaid:      "S$80 not paid yet", "1 credit used, 0 left, S$40 not paid yet"
     # - checking:    "HiCoach is still checking the payment", in place of "Nothing charged": cancelled for its payment, and
@@ -62,6 +64,8 @@ module Coach
       when :waiting then [ ("#{credits} once #{payer} confirms" if credits), ("#{card} on #{payer}'s card" if card) ].compact.join(", ")
       when :open then reserved_line(credits, "#{card} on #{payer}'s card", card, payer, payment.credit_minutes)
       when :held then reserved_line(credits, "#{card} held on #{payer}'s card", card, payer, payment.credit_minutes)
+      when :taken then paid_line(reserved_line(credits, "#{card} charged to #{payer}'s card", card, payer, payment.credit_minutes), nil, given, earlier)
+      when :taken_waiting then paid_line(("#{credits} once #{payer} confirms" if credits), "#{card} charged to #{payer}'s card", given, earlier)
       when :charging then paid_line(used, ("#{card} held on #{payer}'s card" if card), given)
       when :unpaid then paid_line(used, ("#{card} not paid yet" if card), given)
       when :paid_to_hicoach then paid_line(used, ("#{card} paid to HiCoach" if card), given)
@@ -136,6 +140,9 @@ module Coach
       end
     end
 
+    # "You earned S$76.12 after HiCoach's S$3.88 fee."
+    def self.earned(cents, fee_cents) = "You earned #{Copy.money(cents)} after HiCoach's #{Copy.money(fee_cents)} fee."
+
     # hicoach_pays: HiCoach gave the money back itself (Disagreements::LateGiveBack), so none of it came off the wallet.
     def self.payment_note(kind, payer:, at: nil, cents: nil, hicoach_pays: false)
       case kind
@@ -193,9 +200,12 @@ module Coach
       when :going_back then "#{Copy.money(cents)} is going back to #{payer}'s card."
       when :went_back then "#{Copy.money(cents)} went back to #{payer}'s card."
       when :not_back then "#{Copy.money(cents)} couldn't be sent back to #{payer}'s card.#{" It stays off your wallet, for #{payer}." unless hicoach_pays}"
+      when :back_waits_for_bank
+        "#{payer}'s bank is asking about this payment. #{Copy.money(cents)} goes back to #{payer}'s card once the bank has finished." \
+          "#{" It is off your wallet already, for #{payer}." unless hicoach_pays}"
       when :not_back_by_hand then "#{Copy.money(cents)} isn't sent to #{payer}'s card #{CardRefund::FOR_NOW}.#{" It stays off your wallet, for #{payer}." unless hicoach_pays}"
       when :settled_by_hand then "HiCoach settled #{Copy.money(cents)} for #{payer} another way.#{' It stays off your wallet.' unless hicoach_pays}"
-      when :dispute_asked then "#{payer}'s bank is asking about this payment. HiCoach is answering, and nothing has come off your wallet."
+      when :dispute_asked then "#{payer}'s bank is asking about this payment. HiCoach is answering, and nothing has come off your wallet for it."
       when :dispute_taken
         "#{payer} disputed this payment and the bank took it back. #{Copy.money(cents)} is off your wallet, and goes back if the dispute is won."
       when :dispute_lost then "#{payer} disputed this payment and the bank took it back. #{Copy.money(cents)} is off your wallet."

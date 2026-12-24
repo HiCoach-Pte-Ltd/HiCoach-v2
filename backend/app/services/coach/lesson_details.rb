@@ -99,13 +99,23 @@ module Coach
           # A lesson paid with credit in the old app says the credit, like any other (Joshua, 23 Dec 2026).
           line: (Copy.old_app_paid(@lesson) if @payment.credit_minutes.zero?) ||
                 (LessonDetailLines.payment(@payment, state: state, card_cents: money&.cents, back_minutes: back_minutes,
-                                                    given_minutes: (@lesson.credit_batches - earlier).sum(&:minutes), left: @lesson.credit_left_minutes,
+                                                    given_minutes: (@lesson.credit_batches - earlier - kept).sum(&:minutes), left: @lesson.credit_left_minutes,
                                                     earlier: Payments::TakenEarly.earlier_line(@lesson)) unless money_in_old_app?),
           note: Copy.sentences([ LessonDetailLines.payment_note(money&.note, payer: @payment.payer_first_name, at: money&.at,
                                                                                cents: money&.note_cents, hicoach_pays: @lesson.disagreement&.hicoach_pays? || false),
-                                 LessonDetailLines.promo_note(@payment), moved_credit_note ].compact.join(" ").presence),
+                                 LessonDetailLines.promo_note(@payment), earned_note(money), moved_credit_note ].compact.join(" ").presence),
           credit_left: (credit_left unless left_said?(state)) }
       end
+    end
+
+    # What the coach got for a lesson the card alone paid, once it is charged and nothing else happened to the money (P56).
+    # Read from the wallet: left out when that isn't what the fee leaves of the charge, as with a HiCoach code, which has
+    # words of its own.
+    def earned_note(money)
+      return unless money&.state == :charged && money.note.nil? && @payment.credit_minutes.zero?
+
+      earned = CoachEarning.where(lesson_id: @lesson.id).sum(:amount_cents)
+      LessonDetailLines.earned(earned, money.cents - earned) if earned.positive? && earned == @lesson.fee.coach_receives_cents(money.cents)
     end
 
     # Credit from the old app pays the coach nothing here (Credits::Settle pays for package credit alone), so say why
@@ -116,15 +126,18 @@ module Coach
       Wallet::MOVED_CREDIT
     end
 
-    def left_said?(state) = @lesson.credit_left_minutes && !%i[waiting open held].include?(state) && back_minutes != 0
+    def left_said?(state) = @lesson.credit_left_minutes && !%i[waiting open held taken taken_waiting].include?(state) && back_minutes != 0
 
     # Of the credit a lesson that didn't go ahead had, what can be booked with again; nil for a lesson that used it.
     def back_minutes
       return unless Credits::Settle.gone_back?(@lesson)
       return @payment.credit_minutes unless @cancellation
 
-      Credits.back_minutes(@lesson, on: Credits.today(@cancellation.cancelled_at))
+      Credits.back_minutes(@lesson, on: Credits.today(@cancellation.cancelled_at)) + kept.select { _1.paid_back_minutes.zero? }.sum(&:minutes)
     end
+
+    # What was past its last day and came back for 4 weeks, as the coach cancelled (Settle#keep_expired).
+    def kept = @lesson.credit_batches.select { _1.source == Credits::KEPT_SOURCE }
 
     def credit_left
       return unless @lesson.payer_id

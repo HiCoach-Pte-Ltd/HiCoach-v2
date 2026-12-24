@@ -284,6 +284,28 @@ void main() {
       expect(app.requestsTo('GET', '$path/files/file-1'), hasLength(1));
     });
 
+    testPhone('sent after a class nobody reported, it is under "Reports" with '
+        'the form to answer', (t) async {
+      const after =
+          "Lisa reported a problem with Chloe's place after the class.";
+      final app = classApp(
+        details: _class({
+          ..._report,
+          'line': after,
+          'answer_by_line': null,
+          'disagreement': said(line, [('Lisa wrote', words)]),
+          'disagree': {...form, 'label': 'Send your side'},
+        }),
+      );
+      await app.pump(t);
+      app.container.read(routerProvider).go(Routes.groupClass(classId));
+      await t.pumpAndSettle();
+      for (final shown in ['Reports', after, line, words, 'Send your side']) {
+        expect(find.text(shown), findsOneWidget, reason: shown);
+      }
+      expect(find.text('No-show report'), findsNothing);
+    });
+
     testPhone("waits in the requests, and is answered on the class under the "
         "student's words", (t) async {
       final requests = _requests()

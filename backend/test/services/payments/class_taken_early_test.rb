@@ -72,6 +72,62 @@ class PaymentsClassTakenEarlyTest < ActiveSupport::TestCase
     assert_nil UnpaidCharge.find_by(group_class_place: @place)
   end
 
+  test "staff read the S$80 once, before the class and after it, and Sarah's Payments calls it a class" do
+    taken
+    staff = -> { Admin::ClassPlaceMoney.new(GroupClassPlace.find(@place.id)).lines.map { [ _1.label, _1.value ] } }
+    before = [ "Taken from the card before the class", "S$80" ]
+    assert_equal [ before ], staff.call
+    assert_match(/, taken before the class\z/, Student::PaymentHistory.new(sarah).months.sole.rows.sole.lines.last)
+
+    chloe_comes
+    finish
+    assert_equal [ before, [ "To go back to the card", "S$30, being sent by Airwallex" ], [ "Coach's earning", "S$47.20" ] ], staff.call
+  end
+
+  WHAT_IT_PAYS = "S$80 was already taken from your card. It pays for this class. When the class ends, what the class doesn't cost goes back to your card.".freeze
+
+  def page_lines(user = sarah) = GroupClasses::Page.new(GroupClass.find(@class.id), User.find(user.id), now: Time.current).taken_early_lines
+  def app_lines = Student::App::ClassScreen.new(GroupClass.find(@class.id), User.find(sarah.id), now: Time.current).call[:lines]
+
+  test "the class page says that the S$80 was taken, in the app too, until the class ends, and only to the one who paid" do
+    assert_empty page_lines
+    taken
+    chloe_comes
+    assert_equal [ [ WHAT_IT_PAYS ], 1, [] ], [ page_lines, app_lines.count(WHAT_IT_PAYS), page_lines(users(:lisa)) ]
+
+    mira = @class.places.create!(learner: Learner.create!(name: "Mira Koh", guardian_links: [ GuardianLink.new(parent: sarah) ]), payer: sarah, status: "confirmed")
+    assert_equal [ WHAT_IT_PAYS.sub("this class", "your place") ], page_lines, "Mira's place is held as usual"
+    mira.destroy!
+
+    CardDispute.create!(card_payment: payment, airwallex_id: "dst_1", stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 8000, opened_at: Time.current)
+    assert_empty page_lines, "the bank has it"
+    CardDispute.delete_all
+    finish
+    assert_empty page_lines
+  end
+
+  test "cancelled late, the page says that the S$80 taken pays for that" do
+    taken
+    travel_to @class.starts_at - 1.hour
+    GroupClasses::Leave.new(@class.reload, sarah, learner_id: @place.learner_id, scope: "this_class", now: Time.current).call
+    assert_equal [ WHAT_IT_PAYS ], page_lines
+  end
+
+  test "given up days after the S$80 was taken, Payments still has it on the day the card paid, for Sarah and for staff" do
+    taken
+    day = Time.current
+    rows = -> { Student::PaymentHistory.new(User.find(sarah.id)).months.flat_map(&:rows).map { [ _1.day, _1.amount ] } }
+    staff = -> { Admin::StudentPayments.new(User.find(sarah.id)).rows.map(&:at) }
+    before = [ Copy.day(day), "S$80" ]
+    assert_equal [ before ], rows.call
+
+    travel 1.day
+    @place.update!(status: "cancelled", cancelled_at: Time.current)
+    jobs
+    assert_includes rows.call, before
+    assert_equal [ day.to_date ], staff.call.map(&:to_date)
+  end
+
   test "Approve pressed again before HiCoach has heard of the S$80: no second screen opens, and it pays for the place" do
     @bank.intent_becomes(approval.start.fetch(:intent_id), "SUCCEEDED")
     told = assert_raises(Payments::Approval::Approved) { approval.start(shown_cents: 8000) }
@@ -276,5 +332,77 @@ class PaymentsClassTakenEarlyTest < ActiveSupport::TestCase
     assert_equal [ [ "class_charge", 4720 ], [ "chargeback", -5000 ] ], earnings
     assert_equal [ 8000, 3000 ], CardDispute.sole.values_at(:refunded_cents, :stood_in_cents)
     assert_equal "Sarah already got all of this payment back, so the S$30 isn't sent any more.", Payments::Chargeback.why_no_refund(payment.card_refunds.sole)
+  end
+
+  # The card is held for S$80 as usual, and the class costs S$50.
+  def held_for_two
+    chloe_comes
+    ClassPaymentsJob.perform_now
+    assert_equal [ "held", 8000, nil, nil ], payment.values_at(:status, :amount_cents, :charged_cents, :taken_early_at)
+  end
+
+  # Airwallex takes all that it was to hold, and its message never comes.
+  def all_taken_unheard
+    held_for_two
+    @bank.intent_becomes(payment.intent_id, "SUCCEEDED")
+    @bank.captured << [ payment.intent_id, 8000 ]
+  end
+
+  test "S$80 was held, and Airwallex took all of it without HiCoach hearing: the coach gets S$47.20 and S$30 goes back, once" do
+    all_taken_unheard
+    finish
+    2.times { jobs }
+    assert_equal [ [ "class_charge", 4720 ] ], earnings
+    assert_equal [ "charged", 8000 ], payment.values_at(:status, :charged_cents)
+    assert_equal [ [ payment.intent_id, 3000 ] ], @bank.refunds.values.map { _1.values_at(:intent_id, :amount_cents) }
+    assert_equal "S$80, S$30 going back", Student::PaymentLine.new(GroupClassPlace.find(@place.id), sarah).short
+    assert_empty LeftOverPayment.all
+  end
+
+  test "S$80 was held, and only HiCoach's own try took S$50, its answer lost: nothing goes back" do
+    held_for_two
+    travel_to @class.ends_at + 1.minute
+    @bank.lose_answer = true
+    ClassPaymentsJob.perform_now
+    @bank.lose_answer = false
+    assert_equal [ "held", 5000 ], payment.values_at(:status, :charged_cents)
+    2.times { jobs }
+    assert_equal [ [ "class_charge", 4720 ] ], earnings
+    assert_equal [ "charged", 5000 ], payment.values_at(:status, :charged_cents)
+    assert_equal [ 0, 0 ], [ CardRefund.count, LeftOverPayment.count ]
+  end
+
+  test "her bank already has the S$80 that was taken without HiCoach hearing: the S$30 isn't sent on top, and the coach carries only the S$50" do
+    all_taken_unheard
+    @bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 8000)
+    Payments::Chargeback.new("dst_1", now: Time.current).call
+    finish
+    Payments::Chargeback.new("dst_1", now: Time.current).call
+    2.times { jobs }
+    assert_empty @bank.refunds
+    assert_equal [ [ "class_charge", 4720 ], [ "chargeback", -5000 ] ], earnings
+    assert_equal 3000, payment.card_refunds.sole.amount_cents
+  end
+
+  test "HiCoach had paid the coach while her account was off, and all S$80 turns out to be taken: the coach isn't paid again, S$30 goes back, once" do
+    held_for_two
+    travel_to @class.starts_at + 5.minutes
+    sarah.update!(switched_off_at: Time.current)
+    finish
+    assert_equal [ [], "held" ], [ earnings, payment.status ]
+    staff = User.create!(name: "Staff", email: "payouts@hicoach.app")
+    StaffMember.create!(email: staff.email, user: staff, approves_payouts: true)
+    SwitchedOff.cover(GroupClassPlace.find(@place.id), by: staff, now: Time.current)
+    @bank.intent_becomes(payment.intent_id, "SUCCEEDED")
+    @bank.captured << [ payment.intent_id, 8000 ]
+
+    sarah.update!(switched_off_at: nil)
+    2.times { jobs }
+    hear
+    assert_equal [ [ "class_charge", 4720 ] ], earnings, "what HiCoach paid, no more: the S$50 is HiCoach's"
+    assert_equal [ "charged", 8000 ], payment.values_at(:status, :charged_cents)
+    assert_equal [ 3000 ], @bank.refunds.values.map { _1[:amount_cents] }
+    assert_equal [ 5000, true, nil ], @place.reload_unpaid_charge.then { [ _1.amount_cents, _1.paid?, _1.paid_to ] }
+    assert_empty LeftOverPayment.all
   end
 end

@@ -4,7 +4,8 @@
 #   for an earlier place, when the place was changed since. It isn't owed, so it goes back to the card (card_refund;
 #   Joshua, M126), unless the student's bank is already dealing with the payment: it could then go back twice.
 # - A payment that was only to be held, for a place in a group class. It goes back to the card once the place has
-#   nothing to pay (card_refund; Payments::PlaceMoneyBack; Joshua, M127).
+#   nothing to pay (card_refund; Payments::PlaceMoneyBack; Joshua, M127). So does money for a place that HiCoach first
+#   heard of with its dispute.
 #
 # The rest is for staff to settle by hand (the admin panel's Unpaid page).
 #
@@ -17,12 +18,15 @@
 # - A payment HiCoach charged without hearing back, for a lesson that had nothing to pay by then (Payments::ReleaseHold).
 #
 # why: the reason, as staff read it. settled_at says staff have dealt with it, which moves no money.
+# taken_at: when the card paid, for money that was kept for a lesson or a place first (CardPayment#taken_early_at).
 class LeftOverPayment < ApplicationRecord
   DISTANCE = "the distance charge: no trip was made, so nobody has earned it".freeze
   OTHER_PLACE = "the distance charge for an earlier place: the lesson's place was changed since".freeze
   CHANGED = "the lesson costs less than was taken: it was changed while the student was paying".freeze
   ALL_HELD = "all that was held was taken, and the lesson cost less".freeze
   ONLY_HELD = "nothing was owed for it: the money was only to be held".freeze
+  # HiCoach first heard that it was taken when the student's bank already had it, and the lesson or class was owed for.
+  DISPUTED = "the student disputes it with their bank".freeze
   # A charge took it and its answer was lost; then a report that the coach didn't show up was accepted, say.
   ASKED_FOR = "HiCoach charged it, but the bank's answer was lost, and by the time HiCoach knew there was nothing to pay".freeze
   # A class's price falls as more come, and the approval was for the most the place could cost.
@@ -57,7 +61,7 @@ class LeftOverPayment < ApplicationRecord
     return unless cents.positive?
 
     find_or_create_by!(card_payment: payment) do |left|
-      left.assign_attributes(amount_cents: cents, why: why)
+      left.assign_attributes(amount_cents: cents, why: why, taken_at: payment.taken_early_at)
       left.card_refund = payment.card_refunds.create!(amount_cents: cents) if goes_back?(payment, why)
     end
   end
@@ -77,6 +81,12 @@ class LeftOverPayment < ApplicationRecord
 
   def settled? = settled_at.present?
 
+  # Whether the card can have paid on an earlier day than HiCoach heard of it: Airwallex's message was lost, say.
+  def taken_day_unknown? = taken_at.nil? && card_payment.created_at.to_date != created_at.to_date
+
+  # Whether Payments::PlaceMoneyBack can send it back by itself. A lesson's disputed money is for staff to settle.
+  def place_money? = why == ONLY_HELD || (why == DISPUTED && card_payment.group_class_place_id.present?)
+
   # Staff have dealt with it by hand. False, and nothing is marked, when it goes back to the card by itself.
   def settle(by:)
     with_lock do
@@ -90,7 +100,7 @@ class LeftOverPayment < ApplicationRecord
   # Of a payment for a place in a class that the student's bank is dealing with or took back: what staff read in place of
   # why. Nil for any other.
   def bank_note
-    return unless why == ONLY_HELD
+    return unless place_money?
 
     taken = card_payment.card_disputes.select(&:money_taken?).sum(&:amount_cents)
     name = Copy.first_name(card_payment.payer.name)
