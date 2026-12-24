@@ -214,3 +214,4 @@ Git joins these without a word, and the result is wrong.
 | #1623 (landed) with its older draft | **git puts `after_update_commit { tell_coach_paid }` twice in unpaid_charge.rb without a clash**; `settle_all` is main's (withdrawals made smaller are said in the last notice) |
 | #1547 (landed) with `by_hand_coach_cents` | `coach_gave_back` and `made_up` stay; make_up.rb asks `earned_refunds` as on main |
 | #1158 (landed) with the drafts | main's newer copy; `short_card` is `short_charged` and `short_owed`, with the money for used credit; **git keeps `money_taken` and `missed_late_line` twice, and two tests of unpaid_lessons_test** |
+| #1768 (landed) with the coach who has left | the draft's sentence ends "so you aren't paid that.", and coach_left_test says so too |
