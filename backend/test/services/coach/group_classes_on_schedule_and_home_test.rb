@@ -35,6 +35,10 @@ class Coach::GroupClassesOnScheduleAndHomeTest < ActiveSupport::TestCase
     group_class.update!(weather_stopped_at: t("2026-12-12 08:20"), weather_played_minutes: 30)
     assert_equal "stopped_by_weather", ended.(t("2026-12-12 09:30"))
     assert_equal "stopped_by_weather", ended.(t("2026-12-12 08:40")), "from the moment it was stopped, as a lesson says it"
+
+    place = group_class.places.first
+    NoShowReport.create!(group_class_place: place, reported_by: users(:lisa), reported_at: t("2026-12-12 08:15"), status: "accepted", answered_at: t("2026-12-12 08:40"))
+    assert_equal "missed_by_coach", ended.(t("2026-12-12 08:40")), "nobody pays for it, whatever the weather did"
   end
 
   test "Schedule lists a class from when it is made, with how many have joined" do

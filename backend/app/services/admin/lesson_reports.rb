@@ -15,6 +15,7 @@ module Admin
       if report.try(:asks_staff?) && report.answered_by_id && report.answered_by_id != report.occasion.coach_profile.user_id
         return "the coach told HiCoach that #{report.status == 'accepted' ? "it was stopped" : "it was played"}, marked by #{report.answered_by.name}"
       end
+      return "the coach didn't show up, so it wasn't asked any more" if report.try(:closed_by_no_show?)
       return ANSWERS.fetch(report.status) unless report.status == "accepted"
       return "nobody answered in time, so it stood" unless report.answered_by_id
 
