@@ -534,6 +534,11 @@ student (M60). If somebody insists, ask Joshua. If they can't sign in to do it, 
 - **ID checked:** you saw an official ID with their photo, and the face is theirs.
 - **Verified Coach:** you saw the ID and a coaching certificate.
 
+Until they are verified, the app shows coaches "Get the Verified Coach mark" in their settings and beside "Paid upfront" on a
+package. It opens a WhatsApp chat with HiCoach's number, with the first message written: "Hi HiCoach, I'd like to get the
+Verified Coach mark. My name on HiCoach is Daniel Reyes." Agree a time for a short video call. The app asks them not to send
+pictures of their ID; say so again if they offer.
+
 1. Look at the documents on a call or in person, so that no copy is sent.
 2. Open the coach's page and go to Badge. Tick what you saw. A certificate alone gives no badge.
 3. Write a short note: "Passport on a video call, STA certificate". **Never write the ID's number.**
