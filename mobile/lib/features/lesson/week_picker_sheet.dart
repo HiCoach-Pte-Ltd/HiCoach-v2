@@ -214,6 +214,7 @@ class _Body extends StatelessWidget {
                         label: SgFormat.day(d.date),
                         off: d.offWord != null,
                         offWord: d.offWord ?? '',
+                        newMonth: d.date.day == 1,
                       ),
                   ],
                   selectedIndex: days.indexWhere((d) => d.date == shown.date),

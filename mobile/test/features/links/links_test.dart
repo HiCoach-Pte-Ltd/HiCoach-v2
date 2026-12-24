@@ -1562,6 +1562,12 @@ void main() {
         Routes.invite,
       );
       expect(find.text('hicoach.app/daniel-reyes'), findsOneWidget);
+      expect(
+        find.text(
+          'Students see your free times here and ask you for a lesson.',
+        ),
+        findsOneWidget,
+      );
       expect(find.text('Ready to invite'), findsOneWidget);
       expect(find.text('1 student'), findsOneWidget);
       expect(find.text('Marcus Tan'), findsOneWidget);
