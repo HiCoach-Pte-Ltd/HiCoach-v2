@@ -58,7 +58,7 @@ class LessonLinkToPayoutStoryTest < ActionDispatch::IntegrationTest
         assert link["message"].start_with?("Hi Lisa, here's Chloe's next lesson with me: Wed 16 Dec, 8:00 am")
 
         get "/api/v1/coach/lessons/#{lesson_id}", headers: daniel_headers
-        assert_equal "Waiting for Lisa Moh to confirm", response.parsed_body.dig("link", "waiting_line")
+        assert_equal "Waiting for Lisa Moh to accept", response.parsed_body.dig("link", "waiting_line")
       end
 
       lesson = Lesson.find(lesson_id)
