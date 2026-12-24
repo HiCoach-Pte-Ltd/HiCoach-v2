@@ -220,7 +220,7 @@
           <td class="admin-actions">
             <% if @approver && !refund.undone? %>
               <%= button_to "Not given back after all", admin_old_app_refund_path(refund), method: :delete, class: "admin-link-button", form_class: "admin-row-form",
-                            form: { data: { ask: "Put #{lesson.payer.name}'s #{Copy.money(refund.amount_cents)} back on the list to give back? This moves no money." } } %>
+                            form: { data: { ask: "Put #{lesson.payer.name}'s #{Copy.money(refund.amount_cents)} back on the list to give back? This moves no money, and doesn't put the lesson on again." } } %>
             <% end %>
           </td>
         </tr>
