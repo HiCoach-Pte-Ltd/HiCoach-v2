@@ -1259,6 +1259,8 @@ Limits on passwords, messages and uploads. Each line is Recommended: Claude's ch
 
 Signing out on a shared computer (Recommended: Claude's choice, 23 Dec 2026). Signing out of hicoach.app, or being signed out by HiCoach, also has the browser drop the pages it kept, so the next person who presses Back finds the sign-in and not the lessons, children or chats of the one before. Pages stay as they were for Back while someone is signed in.
 
+The server remembers which browser sign-ins have ended (Recommended: Claude's choice, 24 Dec 2026). Signing out of hicoach.app or the admin panel, or signing in again in the same browser, ends that one sign-in for good; other browsers and phones stay signed in. The rules that end every sign-in at once are as they were: a new password, an account that is switched off or closed, and somebody taken off the staff list. The server keeps a scrambled form of the ended sign-in's number, whose it was and when, until the account ends all its sign-ins or closes. Nobody is signed out by this rule being added.
+
 Sign in with Apple works on Android as well as iOS (Decided, 6 Dec 2026). On Android it uses Apple's web sign-in, which needs a callback route on the backend and a callback screen in the Android app.
 
 - Students sign in with Google or Apple before paying. There is no guest checkout, so no guest profiles, one-time codes or account merging to build.
@@ -3429,7 +3431,7 @@ What the app's Home and Lessons say where the drawings don't (Recommended: Claud
 - A coach's credit reads "3 h of credit until 1 Oct 2027". The sport is named only when the student has credit in more than one with that coach.
   - Credit that is all on lessons to come (Recommended: Claude's choice, 23 Dec 2026). A student with none left to book with, whose credit booked lessons hold, reads "Your 6 h of credit is on lessons you've booked." on the coach's card on Home, in the app and on hicoach.app. The booking page says it too, after the line on the card, before a card is asked for. Before, the credit vanished without a word, above all for someone moved from the old app, whose weekly lessons are booked 4 weeks ahead on the night. It isn't said for a group class, which credit doesn't pay for, nor with some credit still free. While the coach hasn't answered for some of those lessons it says "Your 13 h of credit is on lessons you've booked or asked for.", as the package's own line beside it does (Recommended: Claude's choice, 24 Dec 2026).
 - A lesson's page: "Price" shows what will be paid, "30 min of credit, S$40" when credit covers part of it. Once the lesson is over, "Payment" says what was really paid, as on the website. A cancelled lesson shows no price.
-- History adds what went back: "S$80, S$40 back". Credit that came back is a sentence of its own: "Cancelled. 1 credit refunded, 10 left" when it all did, else "S$80. 0.5 credits refunded, 3.5 left". (Recommended: Claude's choice, 23 Dec 2026) A lesson not paid yet says "S$80 to pay".
+- History adds what went back: "S$80, S$40 back", and until it has arrived "S$80, S$40 going back" (Recommended: Claude's choice, 24 Dec 2026). Credit that came back is a sentence of its own: "Cancelled. 1 credit refunded, 10 left" when it all did, else "S$80. 0.5 credits refunded, 3.5 left". (Recommended: Claude's choice, 23 Dec 2026) A lesson not paid yet says "S$80 to pay".
 
 hicoach.app's pages have the same shorter words since 22 Dec 2026 (small choice 2 of 21 Dec 2026).
 

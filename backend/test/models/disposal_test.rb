@@ -32,7 +32,7 @@ class DisposalTest < ActiveSupport::TestCase
       DayHoursJob.perform_now
     end
 
-    assert_equal [ [ "calendar_busy_times", 1 ], [ "email_codes", 1 ], [ "ended_sign_ins", 1 ], [ "invited_students", 1 ] ], lines
+    assert_equal [ [ "calendar_busy_times", 1 ], [ "email_codes", 1 ], [ "ended_sign_ins", 1 ], [ "ended_web_sign_ins", 0 ], [ "invited_students", 1 ] ], lines
   end
 
   test "a line is kept for 1 year" do
