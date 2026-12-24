@@ -233,12 +233,14 @@ module Payments
         # one open payment at a time (the database's unique index), so that charge was recorded before
         # this hold could begin, and is seen here: this hold is let go and nothing is taken twice.
         @taken = @lesson.card_payments.where.not(id: payment.id).find_by(status: "charged")
-        next ReleaseHold.new(payment, now: @now).call if @taken
+        next if @taken
 
         Payments.gateway.capture(payment.intent_id, cents)
         payment.update!(status: "charged", charged_cents: cents, settled_at: @now)
         earn(cents)
       end
+      # Not with the payment's row held: money taken early becomes credit under the coach's lock (TakenEarly.let_go).
+      ReleaseHold.new(payment, now: @now).call if @taken
       true
     rescue AccountOff
       raise

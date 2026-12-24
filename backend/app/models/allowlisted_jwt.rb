@@ -28,7 +28,7 @@ class AllowlistedJwt < ApplicationRecord
   # refused already; deleting the row also removes the phone it had (push_devices, by the cascade),
   # so no push goes to a phone whose sign-in has ended.
   def self.sweep(now: Time.current)
-    Disposal.record!({ ended_sign_ins: where(exp: ..now).end_all }, at: now)
+    Disposal.record!({ ended_sign_ins: where(exp: ..now).end_all, ended_web_sign_ins: EndedWebSignIn.sweep }, at: now)
   end
 
   # Deletes sign-ins their person didn't sign out of themself, and tells whoever loses Apple Calendar with one. Returns how many.

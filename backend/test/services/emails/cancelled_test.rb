@@ -132,6 +132,24 @@ class EmailsCancelledTest < ActiveSupport::TestCase
     assert_includes words(mails.first), "place in Beginners' clinic on Sat 19 Dec, 8:00 am is given up. Nobody else is in this class now."
   end
 
+  test "only an old phone that nobody uses took the notice, and the one in use refused it: the email" do
+    old, in_use = give_phone(ravi), give_phone(ravi)
+    old.update!(last_seen_at: 8.days.ago)
+    with_push do |fake|
+      cancel
+      notice = Notification.find_by!(user: ravi, kind: "lesson_cancelled_by_coach")
+      { old => Push::Result.sent("m1"), in_use => Push::Result.failed("400 INVALID_ARGUMENT") }.each do |phone, answer|
+        fake.answer(answer)
+        Push.deliver(notice, phone)
+      end
+      assert_equal %w[failed sent], PushMessage.where(notification: notice).pluck(:outcome).sort
+
+      travel Emails::Urgent::PUSH_WAIT
+      perform_enqueued_jobs(only: UrgentEmailJob)
+      assert_enqueued_emails 1
+    end
+  end
+
   test "weekly lessons from a day on are one email that lists every one" do
     mails = emails { cancel(scope: "all_later") }
 

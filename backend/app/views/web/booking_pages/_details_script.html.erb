@@ -92,9 +92,19 @@
       wait = setTimeout(ask, 250);
     }
 
+    // What was refused is being put right: its red line goes, so it can't say "Pick at least one time." beside a picked time.
+    function mended(field) {
+      var refusal = form.querySelector("#book-error");
+      if (!refusal || !(field.name === "times[]" ? refusal.closest("#book-times") : field.getAttribute("aria-describedby") === "book-error")) return;
+      refusal.remove();
+      field.removeAttribute("aria-invalid");
+      field.removeAttribute("aria-describedby");
+    }
+
     form.addEventListener("input", rows);
     form.addEventListener("change", function (event) {
       rows();
+      mended(event.target);
       // Another length: the picks are cleared, so the money line for them goes at once.
       if (event.target.name === "length") money.textContent = form.getAttribute("data-money-general");
       if (sent.indexOf(event.target.name) >= 0) later();

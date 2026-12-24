@@ -637,6 +637,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_094500) do
     t.index ["purpose", "email"], name: "index_email_codes_on_purpose_and_email", unique: true
   end
 
+  create_table "ended_web_sign_ins", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "user_id", null: false
+    t.string "sign_in", null: false
+    t.datetime "created_at", null: false
+    t.index ["sign_in"], name: "index_ended_web_sign_ins_on_sign_in", unique: true
+  end
+
   create_table "favourites", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "user_id", null: false
     t.uuid "coach_profile_id", null: false

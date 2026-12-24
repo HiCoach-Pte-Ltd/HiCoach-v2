@@ -93,19 +93,24 @@ module Student
     # The lesson took credit alone, and as much came back.
     def all_credit_back? = !monthly? && !old_app && minutes_back && minutes_back == credit_minutes && short_card.empty? && to_charge.nil?
 
-    # What the card paid and what went back to it, or what is owed.
+    # What the card paid and what went back to it or is on its way, or what is owed. One that isn't sent yet when the bank
+    # has the money may never go, so it isn't said.
     def short_card
       unpaid = @subject.unpaid_charge
-      back = credit_refunds.reject(&:failed?).sum(&:amount_cents)
-      cost = if charged
-        back += charged.refunded_cents + charged.card_disputes.sum { _1.refunded_cents + (_1.money_taken? ? _1.amount_cents : 0) }
-        Copy.money(charged.charged_cents)
+      disputes = charged ? charged.card_disputes.to_a : []
+      taken = disputes.select(&:money_taken?)
+      going, gone = (charged ? charged.card_refunds.to_a : []).reject(&:failed?).partition(&:under_way?)
+      going = going.reject { _1.status == "starting" } if taken.any?
+      credit_going, credit_gone = credit_refunds.reject(&:failed?).partition(&:under_way?)
+      back = (gone + taken + credit_gone).sum(&:amount_cents) + disputes.sum(&:refunded_cents)
+      on_its_way = (going + credit_going).sum(&:amount_cents)
+      cost = if charged then Copy.money(charged.charged_cents)
       elsif unpaid.nil? then nil
       elsif !unpaid.paid? then "#{Copy.money(unpaid.amount_cents)} to pay"
       elsif unpaid.paid_to == UnpaidCharge::NOBODY then "nothing to pay"
       else Copy.money(unpaid.amount_cents)
       end
-      [ cost, ("#{Copy.money(back)} back" if back.positive?) ].compact
+      [ cost, ("#{Copy.money(back)} back" if back.positive?), ("#{Copy.money(on_its_way)} going back" if on_its_way.positive?) ].compact
     end
 
     # Money for the credit the lesson used, because its coach has left (Disagreements::GiveBack).

@@ -8,6 +8,7 @@ import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/features/student_side/agenda_card.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/browser_history.dart';
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
 
@@ -1990,7 +1991,9 @@ void main() {
       ]) {
         expect(find.text(words), findsOneWidget, reason: words);
       }
+      final told = browserHistory(t);
       await _tap(t, find.text('Yes, report it'));
+      expect(told.single.$2, isTrue, reason: "takes the form's place");
       expect(phone.requestsTo('POST', noShow).single.data, {
         'learner_id': _chloe,
       });
