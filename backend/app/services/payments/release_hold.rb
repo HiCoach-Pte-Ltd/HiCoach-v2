@@ -18,15 +18,21 @@ module Payments
       @payment
     rescue Unavailable
       # Airwallex won't cancel a payment whose money it took.
-      raise unless TakenEarly.for?(@payment.subject) && @payment.intent_id && Payments.gateway.intent(@payment.intent_id).status == "SUCCEEDED"
+      raise unless (TakenEarly.for?(@payment.subject) || disputed_and_owed?) && @payment.intent_id && Payments.gateway.intent(@payment.intent_id).status == "SUCCEEDED"
 
       Sync.new(@payment, now: @now).call
-      raise unless @payment.taken_early_at || @payment.status == "charged"
+      return @payment if @payment.taken_early_at || @payment.status == "charged"
+      raise unless disputed_and_owed?
 
+      # The student's bank has that money or may take it, so what is owed can be paid another way. Staff have it on their
+      # list (LeftOverPayment), also when the dispute is won after that.
+      @payment.update!(status: "released", settled_at: @now)
       @payment
     end
 
     private
+
+    def disputed_and_owed? = @payment.subject.unpaid_charge && @payment.with_the_bank?
 
     def let_go
       @payment.with_lock do
