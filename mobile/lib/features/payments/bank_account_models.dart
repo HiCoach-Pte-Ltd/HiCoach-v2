@@ -6,6 +6,7 @@ import '../../core/models/json_fields.dart';
 class BankAccountPage {
   const BankAccountPage({
     required this.currentLine,
+    required this.replaceLine,
     required this.canSave,
     required this.keptLine,
     required this.banks,
@@ -13,6 +14,10 @@ class BankAccountPage {
 
   /// "DBS / POSB account ending 4321"; null before the coach adds one.
   final String? currentLine;
+
+  /// Said before one takes the place of another: when the first payout goes
+  /// there. Null from a server that doesn't say it yet.
+  final String? replaceLine;
 
   /// False where payments are off (no Airwallex keys): the screen then shows
   /// no form.
@@ -28,6 +33,7 @@ class BankAccountPage {
     final current = jsonOptMap(json, 'bank_account');
     return BankAccountPage(
       currentLine: current == null ? null : jsonString(current, 'line'),
+      replaceLine: jsonOptString(json, 'replace_line'),
       canSave: jsonBool(json, 'can_save'),
       keptLine: jsonString(json, 'kept_line'),
       banks: jsonList(json, 'banks', Bank.fromJson),
