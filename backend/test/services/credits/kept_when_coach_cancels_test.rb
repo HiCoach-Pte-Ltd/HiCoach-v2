@@ -1,6 +1,6 @@
 require "test_helper"
 
-# M158, part 2 (waits for Joshua): an hour booked in time that has passed its last day comes back for 4 weeks when the
+# M158, part 2: an hour booked in time that has passed its last day comes back for 4 weeks when the
 # coach cancels the lesson. Sarah's 3 hours cost S$419.26: the fee is S$17.10, so S$402.16 is Daniel's, S$134.05 an hour.
 class CreditsKeptWhenCoachCancelsTest < ActiveSupport::TestCase
   include ActiveJob::TestHelper
