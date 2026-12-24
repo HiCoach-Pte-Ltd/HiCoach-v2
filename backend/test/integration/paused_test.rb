@@ -103,6 +103,7 @@ class PausedTest < ActionDispatch::IntegrationTest
     "web/lesson_moves" => %w[create take_back],
     "web/lesson_requests" => %w[accept decline],
     "web/no_shows" => %w[create take_back],
+    "web/old_accounts" => %w[create finish],
     "web/package_links" => %w[card pay promo],
     "web/package_renewals" => %w[off],
     "web/parent_links" => %w[join],
