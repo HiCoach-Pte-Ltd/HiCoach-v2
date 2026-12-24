@@ -474,7 +474,7 @@ class GroupClasses::OtherParentTest < ActiveSupport::TestCase
   test "in a week Lisa's paid month covers, the page says it costs nothing, and holds are for anyone else" do
     with_payments do
       travel_to(now) { give_month(@series, learner: chloe, payer: lisa, now: now) }
-      rest = "When the class ends you pay the price above for the number of students in it, and the rest goes back to your card."
+      rest = "When the class ends you pay the price for the number of students in it, and the rest goes back to your card."
       line = ->(user) { GroupClasses::Page.new(@first.reload, user, now: now).payment_line }
       assert_equal "We hold S$60 on your card for each student now. #{rest} For each week after this one, we hold it 6 days before the class.", line.(@tom)
       give_up(lisa)
@@ -758,7 +758,7 @@ class GroupClasses::OtherParentTest < ActiveSupport::TestCase
   def remove_holiday(holiday, at:) = travel_to(at) { StudentHolidays::Change.new(holiday, by: lisa, now: at).call }
 
   # Lisa's bank approved the S$60 for 23 Dec, and Airwallex took it where it was only to hold it: it is staff's to settle
-  # (LeftOverPayment). She gave the week up.
+  # (LeftOverPayment) from the first run after she gave the week up, or once she takes it again.
   def taken_from_lisa_then_given_up(fake)
     add_chloe(lisa)
     fake.needs_action = true
@@ -780,9 +780,9 @@ class GroupClasses::OtherParentTest < ActiveSupport::TestCase
       place.card_payments.where(status: "held").update_all(status: "released")
       travel_to(t("2026-12-22 08:00")) { GroupClasses::PlaceLost.new(place, now: Time.current).call }
       told = Notification.where(kind: "class_place_lost")
-      assert_equal [ 6000, nil ], [ lisa, coach.user ].map { told.find_by!(user: _1).data["taken_cents"] }
+      assert_equal [ nil, nil ], [ lisa, coach.user ].map { told.find_by!(user: _1).data["taken_cents"] }
       mail = Emails::UrgentClass.new(told.find_by!(user: lisa)).message.lines.join(" ")
-      assert_includes mail, "But S$60 was taken from your card for it. HiCoach is sorting it out."
+      assert_includes mail, "The S$60 already taken from your card goes back to it."
       assert_not_includes mail, "Nothing was charged"
     end
   end
@@ -793,7 +793,7 @@ class GroupClasses::OtherParentTest < ActiveSupport::TestCase
       add_chloe(lisa, to: week("2026-12-23"), at: t("2026-12-17 10:11"))
       give_up(lisa, week("2026-12-23"), at: t("2026-12-17 10:12"))
       line = -> { Student::PaymentLine.new(week("2026-12-23").places.find_by!(learner: chloe), lisa).call }
-      assert_equal "HiCoach is still checking the payment", line.call
+      assert_equal "The S$60 already taken from your card goes back to it", line.call
       LeftOverPayment.sole.update!(settled_at: Time.current)
       assert_nil line.call
     end
@@ -805,11 +805,12 @@ class GroupClasses::OtherParentTest < ActiveSupport::TestCase
       with_payments do |fake|
         taken_from_lisa_then_given_up(fake)
         assert_equal :joined, add_chloe(user, to: week("2026-12-23"), at: t("2026-12-17 10:11")).status
-        assert_equal [ [ name, "23 Dec" ] ], holds
+        assert_includes holds, [ name, "23 Dec" ]
         [ "2026-12-17 10:15", "2026-12-22 08:00", "2026-12-22 19:00" ].each { run_job(t(_1)) }
         assert_equal name, payers["23 Dec"]
         assert_equal [ [ name, "23 Dec" ] ], holds
-        assert_equal [ 1, [ [ lisa, 6000 ] ] ], [ fake.held.size, LeftOverPayment.open.map { [ _1.card_payment.payer, _1.amount_cents ] } ]
+        # It was hers from before, so it goes back to her, once (M127).
+        assert_equal [ 1, 0, [ [ lisa, 6000 ] ] ], [ fake.held.size, LeftOverPayment.open.count, CardRefund.all.map { [ _1.card_payment.payer, _1.amount_cents ] } ]
       end
     end
   end

@@ -51,6 +51,7 @@
 # reason is reported and left for the next run, and the rest go on. A run that finishes is
 # recorded (JobRun), so the admin panel can warn staff when the check has stopped.
 class CardHoldsJob < ApplicationJob
+  include PausesCards
   include KeepsFailures
 
   queue_as :default
@@ -69,7 +70,7 @@ class CardHoldsJob < ApplicationJob
     renew(now)
     place(now)
     forget_settled(now)
-    release(now)
+    let_go(now)
     JobRun.finished!(RUN_NAME, at: Time.current)
   end
 
@@ -245,7 +246,9 @@ class CardHoldsJob < ApplicationJob
     end
   end
 
-  def release(now)
+  # Also while staff have stopped the cards (PausesCards), and then nothing was asked before it.
+  def let_go(now)
+    @asked ||= Payments::AskApprovals.new(CardPayment.for_lessons, now: now)
     CardPayment.open.for_lessons.includes(:left_over_payment, lesson: :cancellation).find_each do |payment|
       next unless left_over?(payment, now)
       # Money Airwallex has taken can't be let go, and staff have it on their list, as in ClassPaymentsJob#release.

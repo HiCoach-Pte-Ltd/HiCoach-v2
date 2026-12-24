@@ -242,10 +242,13 @@ class _BalanceState extends ConsumerState<_Balance> {
       return;
     }
     final amount = SgFormat.signedMoney(w.withdraw.amountCents);
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
+    final sure = await showHcDialog<bool>(
+      context,
+      (context) => AlertDialog(
         scrollable: true,
+        // As wide as the questions on the pages beside the menu: over the whole
+        // tab it was as wide as its longest line.
+        constraints: const BoxConstraints(minWidth: 280, maxWidth: 480),
         title: HcDialogWords('Withdraw $amount?'),
         content: HcDialogWords(
           [

@@ -6,16 +6,19 @@ module Admin
     def settle
       return redirect_to(admin_unpaid_lessons_path, alert: "Only staff named to approve payouts can mark this.") unless StaffMember.approves_payouts?(current_staff)
 
-      left = LeftOverPayment.where(card_refund_id: nil).find(params[:id])
-      money = "#{left.card_payment.payer.name}'s #{Copy.money(left.amount_cents)}"
+      left = LeftOverPayment.find(params[:id])
+      money = "#{left.card_payment.payer.name}'s #{Copy.money(left.still_cents)}"
       if !left.settled? && (why_not = left.why_not_settle)
         return redirect_to(admin_unpaid_lessons_path, alert: why_not)
       end
 
-      settled = left.with_lock { left.update!(settled_at: Time.current, settled_by: current_staff) unless left.settled? }
-      return redirect_to(admin_unpaid_lessons_path, notice: "#{money} is marked as settled.") if settled
-
-      redirect_to admin_unpaid_lessons_path, notice: "#{money}: already settled by #{left.settled_by&.name || 'someone'} on #{sg_time(left.settled_at)}."
+      if !left.settle(by: current_staff)
+        redirect_to admin_unpaid_lessons_path, alert: "#{money} goes back to the card by itself, so there is nothing to settle."
+      elsif left.saved_change_to_settled_at?
+        redirect_to admin_unpaid_lessons_path, notice: "#{money} is marked as settled."
+      else
+        redirect_to admin_unpaid_lessons_path, notice: "#{money}: already settled by #{left.settled_by&.name || 'someone'} on #{sg_time(left.settled_at)}."
+      end
     end
 
     # POST /left_over_payments/:id/refund_again: a refund that didn't go through.

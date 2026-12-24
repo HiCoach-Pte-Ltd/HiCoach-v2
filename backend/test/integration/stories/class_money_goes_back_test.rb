@@ -70,7 +70,7 @@ class ClassMoneyGoesBackTest < ActionDispatch::IntegrationTest
 
       assert_nil class_screen
       dispute("2026-12-17 07:00", "REQUIRES_RESPONSE", stage: "RFI")
-      assert_equal "Sarah's bank is asking about this payment. HiCoach is answering, and nothing has come off your wallet.", class_screen
+      assert_equal "Sarah's bank is asking about this payment. HiCoach is answering, and nothing has come off your wallet for it.", class_screen
       dispute("2026-12-18 07:00", "REQUIRES_RESPONSE")
       assert_equal [ -PRICE, EARNED ], books_agree(t("2026-12-18 07:10")).values_at("available_cents", "pending_cents")
       dispute("2026-12-28 09:00", "WON")
@@ -79,6 +79,22 @@ class ClassMoneyGoesBackTest < ActionDispatch::IntegrationTest
       assert_equal notices.last, class_screen
       assert_equal "S$60 charged to your card.", student_line
       assert_equal PRICE - EARNED, hicoach_keeps(@airwallex)
+    end
+  end
+
+  test "S$20 of Sarah's S$60 went back by hand before staff give all of it back: what she spent is nothing, wherever it is read" do
+    story do
+      travel_to(t("2026-12-16 08:12")) { NoShows::Report.new(sarah, place, now: Time.current).call }
+      travel_to(t("2026-12-16 08:20")) { NoShows::Answer.new(place, agree: false, now: Time.current, by: users(:daniel)).call }
+      class_ends
+      travel_to(t("2026-12-16 10:00")) { Disagreements::Write.new(place.reload, user: sarah, side: "student", text: "The gate camera shows it.", now: Time.current).call }
+      @airwallex.refund_in_web_app(place.card_payments.sole.intent_id, 2000)
+      travel_to t("2026-12-16 15:00")
+      Disagreements::Decide.new(place.reload.disagreement, choice: "refunded-60", decision: "The camera shows it.", by: @staff, now: Time.current,
+                                                           by_hand_cents: 2000, by_hand_paid_by: "coach").call
+      CardRefundsJob.perform_now
+      books_agree(t("2026-12-16 16:00"))
+      assert_equal [ 0, 0 ], [ Admin::Students::Page.new(sarah, now: Time.current).spent_cents, PaidPages.moved_cents(sarah) ]
     end
   end
 

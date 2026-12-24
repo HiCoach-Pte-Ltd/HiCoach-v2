@@ -157,9 +157,10 @@ class PaymentsChargebackTest < ActiveSupport::TestCase
     [ payment, refund, bank ]
   end
 
-  def by_hand(refund)
+  # paid: how much of it staff say HiCoach paid.
+  def by_hand(refund, paid)
     travel 1.hour
-    Payments::SendRefund.by_hand!(refund.reload, note: "Checked at Airwallex", by: users(:nina), now: Time.current)
+    Payments::SendRefund.by_hand!(refund.reload, note: "Checked at Airwallex", hicoach_paid_cents: paid, by: users(:nina), now: Time.current)
   end
 
   def waiting = CardRefund.waiting_for_staff.pluck(:amount_cents)
@@ -174,11 +175,11 @@ class PaymentsChargebackTest < ActiveSupport::TestCase
         CardRefundsJob.perform_now
         assert_equal "failed", refund.reload.status
         assert_empty bank.("LOST", takes)
-        by_hand(refund)
+        by_hand(refund, back - had)
         assert_empty bank.("LOST", takes)
         assert_empty waiting
 
-        assert_equal "#{Copy.money(had)} came back from the bank after staff had settled it by hand: it is the student's. It is on the Disagreements page again.",
+        assert_equal "#{Copy.money(had)} came back from the bank after staff had settled it by hand: it is the student's. It is on the Unpaid page, or the Disagreements page for a refund, again.",
                      bank.("WON", takes).sole
         assert_empty bank.("WON", takes)
         assert_equal [ had ], waiting
@@ -204,11 +205,25 @@ class PaymentsChargebackTest < ActiveSupport::TestCase
       fake.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: "RFI", status: "EXPIRED", amount_cents: 8000)
       Payments::Chargeback.new("dst_1", now: Time.current).call
       CardRefundsJob.perform_now
-      by_hand(refund)
+      by_hand(refund, 4000)
       assert_empty bank.("LOST")
       assert_empty bank.("WON")
       assert_empty waiting
       assert refund.reload.settled_by_hand?
+    end
+  end
+
+  test "staff said that HiCoach had paid the refund though the bank took the money too: it isn't listed again when the dispute is won" do
+    travel_to now
+    with_payments do |fake|
+      payment, refund, bank = refund_and_dispute(fake, back: 4000)
+      bank.("REQUIRES_RESPONSE")
+      CardRefundsJob.perform_now
+      bank.("LOST")
+      by_hand(refund, 4000)
+      assert_empty bank.("WON")
+      assert_empty waiting
+      assert_equal 4000, refund.reload.hicoach_paid_cents
     end
   end
 
@@ -220,7 +235,7 @@ class PaymentsChargebackTest < ActiveSupport::TestCase
       CardRefundsJob.perform_now
       bank.("LOST", 6000)
       bank.("LOST", 1000, id: "dst_2")
-      by_hand(refund)
+      by_hand(refund, 1000)
       assert_equal 1, bank.("WON", 1000, id: "dst_2").size
       assert_equal [ 3000 ], waiting
       assert_match(/S\$10 of the S\$30 is still Sarah's/, Payments::Chargeback.why_no_refund(CardRefund.waiting_for_staff.sole))
@@ -241,7 +256,7 @@ class PaymentsChargebackTest < ActiveSupport::TestCase
         capture_error_reports(Payments::Chargeback::CameBack) { 2.times { Payments::Chargeback.new("dst_1", now: Time.current).call } }.size
       end
       assert_equal 0, bank.("LOST")
-      by_hand(refund)
+      by_hand(refund, 0)
       assert_equal 1, bank.("WON")
       assert_equal [ 95_500 ], waiting
     end
@@ -269,6 +284,7 @@ class PaymentsChargebackTest < ActiveSupport::TestCase
       assert_equal 0, available
       shown = wallet
       assert_equal "To be paid on Sun 13 Dec, less S$80 for a payment a student gets back", shown[:withdrawals].first[:line]
+      assert_match(/S\$80 .*off your wallet.* Your withdrawal of S\$1,475\.68 is now S\$1,395\.68\.\z/, told("lesson_charge_disputed").sole.body)
       assert_equal 139_568, shown.dig(:on_the_way, :amount_cents)
       assert_nil shown[:owed_line]
     end
@@ -286,6 +302,42 @@ class PaymentsChargebackTest < ActiveSupport::TestCase
     end
   end
 
+  test "the coach reads which withdrawal is smaller and which isn't paid at all" do
+    with_payments do |fake|
+      payment = charged_payment
+      Coach::Withdraw.new(daniel, now: now).call.update!(amount_cents: 142_568)
+      daniel.withdrawals.create!(amount_cents: 5000, requested_at: now + 1.minute, paid_on: Date.new(2026, 12, 13), status: "requested")
+      dispute(fake, payment, "CHARGEBACK", "REQUIRES_RESPONSE")
+      assert_equal [ 139_568 ], daniel.withdrawals.to_send.pluck(:amount_cents)
+      assert_match(/ Your withdrawal of S\$50 isn't paid: all of it goes to this\. Your withdrawal of S\$1,425\.68 is now S\$1,395\.68\.\z/, told("lesson_charge_disputed").sole.body)
+    end
+  end
+
+  # Taken before the lesson, both disputed while it had earned nothing: once it has, one look takes the money for both.
+  test "two disputes that take money at once say only once that the withdrawal is smaller" do
+    with_payments do |fake|
+      payment = charged_payment
+      payment.update!(taken_early_at: t("2026-12-05 10:00"))
+      earned = CoachEarning.where(lesson: payment.lesson).map(&:attributes)
+      CoachEarning.where(lesson: payment.lesson).delete_all
+      [ [ "dst_1", 5000 ], [ "dst_2", 3000 ] ].each do |id, cents|
+        fake.dispute_becomes(id, intent_id: payment.intent_id, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: cents)
+        Payments::Chargeback.new(id, now: now).call
+      end
+      assert_empty told("lesson_charge_disputed")
+
+      earned.each { CoachEarning.create!(_1) }
+      asked = Coach::Withdraw.new(daniel, now: now).call
+      Payments::Chargeback.new("dst_1", now: now).call
+      assert_equal [ 147_568 - 8000, 8000 ], [ asked.reload.amount_cents, asked.reduced_cents ]
+      bodies = told("lesson_charge_disputed").map(&:body)
+      assert_equal [ 1, 1 ], [ /S\$50 /, /S\$30 / ].map { |cents| bodies.grep(cents).size }
+      assert_equal 2, bodies.size
+      assert_equal 1, bodies.grep(/Your withdrawal of S\$1,475\.68 is now S\$1,395\.68\./).size
+      assert_equal 1, bodies.grep(/withdrawal/).size
+    end
+  end
+
   test "one Airwallex is sending is left alone, and the wallet goes below zero" do
     with_payments do |fake|
       payment = charged_payment
@@ -293,6 +345,7 @@ class PaymentsChargebackTest < ActiveSupport::TestCase
       asked.update!(status: "sending")
       dispute(fake, payment, "CHARGEBACK", "REQUIRES_RESPONSE")
       assert_equal [ 147_568, 0, -8000 ], [ asked.reload.amount_cents, asked.reduced_cents, available ]
+      assert_not_includes told("lesson_charge_disputed").sole.body, "withdrawal"
     end
   end
 

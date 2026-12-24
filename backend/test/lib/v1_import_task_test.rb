@@ -198,6 +198,17 @@ class V1ImportTaskTest < ActiveSupport::TestCase
     assert_equal before, [ V1Import.count, CreditBatch.count ]
   end
 
+  test "v1:coach_statements that can't write a file never prints its name, which is a coach's address" do
+    refuse = ->(*, **) { raise Errno::EACCES, "/v1-statements/daniel@example.com 1234.pdf" }
+    printed = nil
+    Dir.mktmpdir do |folder|
+      Import::V1::CoachStatements.stub(:call, refuse) do
+        printed = assert_raises(SystemExit) { run_task("v1:coach_statements", V1_DATABASE_URL: V1Database.url, V1_STATEMENTS_DIR: folder) }.message
+      end
+    end
+    assert_equal "A statement couldn't be written to the folder (EACCES). Some may be there. Run it again.", printed
+  end
+
   test "v1:coach_statements needs no import, prints counts only, and won't write into the code's own folder, which is public" do
     output = run_task("v1:coach_statements", V1_DATABASE_URL: V1Database.url)
     assert_includes output, "Nothing was written."

@@ -65,8 +65,8 @@ module Weather
 
         stopped_at = stop_time
         report = StudentWeatherReport.about(@subject).create!(reported_by: @user, stopped_at: stopped_at, reported_at: @now)
-        NoShows.notify(@occasion.coach_profile.user, "student_weather_reported", @subject,
-                       { stopped_at: stopped_at&.in_time_zone&.iso8601, answer_by: report.answer_by.in_time_zone.iso8601 })
+        Notify.about(@subject, user: @occasion.coach_profile.user, kind: "student_weather_reported",
+                     data: { stopped_at: stopped_at&.in_time_zone&.iso8601, answer_by: report.answer_by.in_time_zone.iso8601 })
         report
       end
     end

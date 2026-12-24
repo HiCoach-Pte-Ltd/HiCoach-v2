@@ -98,7 +98,7 @@ module Weather
       data = { stopped_at: report.stopped_at&.in_time_zone&.iso8601, answered: !@by.nil? }
       told = StudentHolidays.told_of(@subject)
       told |= [ @subject.payer ] unless @lesson
-      told.each { NoShows.notify(_1, kind, @subject, data) }
+      told.each { Notify.about(@subject, user: _1, kind: kind, data: data) }
     end
   end
 end

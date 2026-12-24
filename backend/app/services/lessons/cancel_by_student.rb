@@ -37,9 +37,10 @@ module Lessons
       lesson.recurring_series&.status == "active"
     end
 
-    # Checks the scope and that the lesson can be cancelled now; refuses otherwise.
+    # Checks the scope and that the lesson can be cancelled now; refuses otherwise. A lesson cancelled already says so
+    # whatever the scope: its weekly lesson may have stopped with it.
     def self.check!(lesson, scope:, now:)
-      unless SCOPES.include?(scope) && (scope == "this_lesson" || series?(lesson))
+      unless SCOPES.include?(scope) && (scope == "this_lesson" || lesson.status == "cancelled" || series?(lesson))
         raise ::Requests::Refused.new("invalid_scope", Copy.refusal("cancel_scope"))
       end
       return if cancellable?(lesson, now: now)

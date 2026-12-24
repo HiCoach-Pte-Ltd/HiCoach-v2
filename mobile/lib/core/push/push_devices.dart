@@ -181,6 +181,16 @@ class PushDevices {
     }
   }
 
+  /// Takes HiCoach's notices off the phone, as they name people and lessons:
+  /// for the next person, once a login has left.
+  Future<void> clearNotices() async {
+    try {
+      await _phone.clearNotices();
+    } on Object {
+      // They stay, and a tap opens Home for anyone but their login.
+    }
+  }
+
   /// Signing out: removes this phone from the sign-in (best effort), then
   /// throws its token away. The whole of it gives up after [_wait], so a bad
   /// connection never holds signing out up for long; the server drops the

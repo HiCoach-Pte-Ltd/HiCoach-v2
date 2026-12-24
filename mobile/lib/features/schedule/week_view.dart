@@ -641,12 +641,14 @@ class _LessonRow extends StatelessWidget {
   _RowWeight _weight(StatusChipKind kind, DateTime day) => switch (kind) {
     StatusChipKind.requested ||
     StatusChipKind.waitingForYou ||
+    StatusChipKind.waitingForAnswer ||
     StatusChipKind.rescheduleRequested => _RowWeight.needsAnswer,
     StatusChipKind.completed ||
     StatusChipKind.stoppedByWeather ||
     StatusChipKind.cancelled ||
     StatusChipKind.cancelledLate ||
     StatusChipKind.expired ||
+    StatusChipKind.missedByCoach ||
     StatusChipKind.declined => _RowWeight.over,
     StatusChipKind.confirmed || StatusChipKind.rescheduleSent =>
       day == today ? _RowWeight.today : _RowWeight.plain,

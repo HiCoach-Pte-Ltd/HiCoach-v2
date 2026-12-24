@@ -15,6 +15,9 @@ module GroupClasses
     def self.call(now:)
       GroupClass.where(status: %w[open completed], starts_at: (now - LATE)..now).where(id: GroupClassWait.waiting.where(told_at: nil).select(:group_class_id))
                 .find_each { |group_class| each_reported(group_class) { passed(group_class, now) } }
+      # Nobody can join while HiCoach is closed for a short while: they are told once it is open.
+      return if Paused.on?
+
       GroupClassSeries.where(id: remembered(now).select("group_classes.group_class_series_id"))
                       .find_each { |series| each_reported(series) { every_week(series, now) } }
     end

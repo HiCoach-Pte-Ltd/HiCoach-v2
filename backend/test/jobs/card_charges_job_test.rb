@@ -40,6 +40,29 @@ class CardChargesJobTest < ActiveJob::TestCase
     end
   end
 
+  test "while staff have stopped cards nothing is held or charged, and the next run after takes it up" do
+    give_card(sarah)
+    booked = lesson
+    with_payments do |fake|
+      pause = Pause.create!(reason: "Wrong amounts", cards_stopped: true, started_at: booked_at)
+      travel_to(booked_at) { CardHoldsJob.perform_now }
+      assert_empty booked.card_payments
+
+      pause.update!(cards_stopped: false)
+      2.times { travel_to(booked_at) { CardHoldsJob.perform_now } }
+      assert_equal [ "held", 1 ], [ booked.card_payments.sole.status, fake.held.size ]
+
+      pause.update!(cards_stopped: true)
+      run_at("2026-12-15 11:05")
+      assert_equal "confirmed", booked.reload.status
+      assert_empty fake.captured
+
+      pause.update!(ended_at: t("2026-12-15 18:00"))
+      2.times { run_at("2026-12-15 18:05") }
+      assert_equal [ "completed", 1, 1 ], [ booked.reload.status, fake.captured.size, CoachEarning.where(lesson: booked).count ]
+    end
+  end
+
   test "a lesson that fails is reported to staff and left for the next run, and the rest are charged all the same" do
     give_card(sarah)
     taught = [ lesson, lesson(starts_at: t("2026-12-15 14:00")) ]
@@ -289,7 +312,8 @@ class CardChargesJobTest < ActiveJob::TestCase
       assert_equal [ "completed", "failed" ], [ booked.reload.status, booked.card_payments.sole.status ]
       owed = booked.unpaid_charge
       assert_equal [ sarah, 8000, "issuer_declined", nil ], [ owed.payer, owed.amount_cents, owed.reason, owed.paid_at ]
-      assert_equal %w[lesson_unpaid], Notification.where(lesson: booked).pluck(:kind)
+      # Q68: the coach hears it too.
+      assert_equal({ sarah => "lesson_unpaid", booked.coach_profile.user => "lesson_not_paid_yet" }, Notification.where(lesson: booked).to_h { [ _1.user, _1.kind ] })
 
       # Later runs don't try the card again on their own.
       fake.decline_with = nil

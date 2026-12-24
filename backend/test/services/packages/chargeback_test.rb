@@ -69,6 +69,17 @@ module Packages
       assert_empty Notification.where(kind: %w[package_charge_disputed package_payment_taken_back])
     end
 
+    test "Paid upfront, with a withdrawal asked for: the coach reads what it is now" do
+      purchase = buy(payout: "upfront")
+      travel_to now
+      asked = Coach::Withdraw.new(daniel, now: now).call
+      was = asked.amount_cents
+      dispute(purchase, "CHARGEBACK", "REQUIRES_RESPONSE")
+      assert_equal was - 91_512, asked.reload.amount_cents
+      assert_operator told(daniel.user, "package_charge_disputed").sole.body, :end_with?,
+                      " Your withdrawal of #{Copy.money(was)} is now #{Copy.money(was - 91_512)}."
+    end
+
     test "Paid upfront, part used: the unused credit's value comes off the wallet, the credit is taken, and she owes for what she used" do
       purchase = buy(payout: "upfront")
       %w[2026-12-02 2026-12-03 2026-12-04 2026-12-05].each { play("#{_1} 13:00") }
@@ -348,6 +359,14 @@ module Packages
       end
       assert_empty told(sarah, "package_renews_soon")
       assert_empty @fake.captured.select { _1.second == 95_500 }.drop(2)
+    end
+
+    test "a refund settled by hand is named to staff only while the bank has the money: then the student can have it twice" do
+      purchase = buy
+      purchase.card_refunds.create!(amount_cents: 9500, status: "failed", failure_reason: "expired", settled_at: now, settled_by: users(:nina))
+      assert_not_includes Chargeback.note(dispute(purchase, "RFI", "REQUIRES_RESPONSE")).to_s, "settled by hand"
+      assert_match(/S\$95 was already settled by hand.*check that nobody got it twice/, Chargeback.note(dispute(purchase, "CHARGEBACK", "REQUIRES_RESPONSE")))
+      assert_not_includes Chargeback.note(dispute(purchase, "CHARGEBACK", "WON")).to_s, "settled by hand"
     end
 
     test "a dispute of only part of the payment takes nothing: staff settle it by hand" do

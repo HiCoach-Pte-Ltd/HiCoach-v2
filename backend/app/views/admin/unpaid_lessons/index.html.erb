@@ -128,9 +128,9 @@
           <td><%= link_to sg_time(occasion.starts_at), payment.lesson ? admin_lesson_path(payment.lesson) : admin_group_class_path(occasion) %><%= " (class)" if payment.noun == "class" %></td>
           <td><%= person_link payment.payer %><br><%= payment.payer.email %></td>
           <td><%= person_link occasion.coach_profile.user %></td>
-          <td><%= Copy.money(left.amount_cents) %></td>
+          <td><%= Copy.money(left.still_cents) %></td>
           <td><%= Copy.money(payment.charged_cents || left.amount_cents) %></td>
-          <td class="admin-text"><%= left.why.upcase_first %>
+          <td class="admin-text"><%= left.bank_note || left.why.upcase_first %><%= ". #{Copy.money(left.by_hand_cents)} of it was settled by hand before the rest came back from the bank" if left.by_hand_cents.positive? %><%= ". The bank took #{Copy.money(left.bank_took_cents)} of it back: don't give that to the student again" if left.bank_took_cents.positive? && !left.bank_note %>
             <% if payment.card_disputes.any? %><br><%= link_to "Disputed with their bank", admin_disputes_path %>: look there before you give anything back<% end %></td>
           <td><%= payment.intent_id %></td>
           <td><%= sg_time(left.created_at) %></td>
@@ -138,7 +138,7 @@
             <% if (why_not = left.why_not_settle) %>
               <%= why_not %>
             <% elsif @approver %>
-              <% ask = "Mark #{payment.payer.name}'s #{Copy.money(left.amount_cents)} as settled? This moves no money: do it once you have dealt with it." %>
+              <% ask = "Mark #{payment.payer.name}'s #{Copy.money(left.still_cents)} as settled? This moves no money: do it once you have dealt with it." %>
               <% owed = payment.subject.unpaid_charge %>
               <% ask += " #{Copy.money(owed.amount_cents)} is still owed for this #{payment.noun}. If this money paid it, press Cancel and mark that paid to HiCoach first, or the student is asked for it again." if owed && !owed.paid? %>
               <%= button_to "Settled", settle_admin_left_over_payment_path(left), class: "admin-link-button",

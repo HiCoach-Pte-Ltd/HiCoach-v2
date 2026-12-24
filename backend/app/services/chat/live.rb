@@ -8,23 +8,24 @@ module Chat
     TICKET_LIFE = 1.minute
 
     # What a signed-in login opens the live connection with. It carries the sign-in it was made in:
-    # sign_in is the app's (an AllowlistedJwt). hicoach.app's is a browser cookie the server keeps no
-    # row for, and has none.
-    def self.ticket_for(user, sign_in: nil)
-      verifier.generate([ user.id, sign_in&.id, *marks(user) ], purpose: TICKET_PURPOSE, expires_in: TICKET_LIFE)
+    # sign_in is the app's (an AllowlistedJwt), and browser the session of a page on hicoach.app.
+    def self.ticket_for(user, sign_in: nil, browser: nil)
+      carried = [ user.id, sign_in&.id, *marks(user), *(EndedWebSignIn.mark(browser) if browser) ]
+      verifier.generate(carried, purpose: TICKET_PURPOSE, expires_in: TICKET_LIFE)
     end
 
     # What a ticket carries; nil for one that is made up or past its time.
     def self.sign_in_of(ticket) = verifier.verified(ticket.to_s, purpose: TICKET_PURPOSE)
 
-    # The login of a ticket's sign-in, while that sign-in stands. nil once the app signed out or its 30
-    # days ran out, the password was changed, or the account was switched off, even if it is switched on
+    # The login of a ticket's sign-in, while that sign-in stands. nil once the app or the browser signed out,
+    # the app's 30 days ran out, the password was changed, or the account was switched off, even if it is switched on
     # again by now.
     def self.user_in(sign_in)
-      id, app_sign_in_id, *marks = sign_in
+      id, app_sign_in_id, stamp, salt, browser = sign_in
       user = id && User.find_by(id: id)
-      return if user.nil? || Identity::Access.refused?(user) || marks(user) != marks
+      return if user.nil? || Identity::Access.refused?(user) || marks(user) != [ stamp, salt ]
       return if app_sign_in_id && !user.allowlisted_jwts.where("exp > ?", Time.current).exists?(id: app_sign_in_id)
+      return if browser && EndedWebSignIn.exists?(sign_in: browser)
 
       user
     end
@@ -44,8 +45,8 @@ module Chat
 
     # One of a login's sign-ins ended by signing out. All its live connections are closed, as they are
     # found by the login only; the sign-ins that still stand connect again in a few seconds, with a new
-    # ticket. Signing out stands whatever happens here: an app's connection left open ends at its next
-    # check (ApplicationCable::Connection#close_if_signed_out), a page's when the page is left.
+    # ticket. Signing out stands whatever happens here: a connection left open ends at its next check
+    # (ApplicationCable::Connection#close_if_signed_out).
     def self.signed_out(user)
       connections(user).disconnect(reconnect: true)
     rescue StandardError => e

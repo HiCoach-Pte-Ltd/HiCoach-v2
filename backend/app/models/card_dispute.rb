@@ -19,7 +19,8 @@
 #
 # It is of a lesson's or class place's card payment, or of a package purchase (spec, "Chargebacks",
 # Joshua, 21 Dec 2026; Packages::Chargeback). While the bank has a package's money the dispute holds
-# what it took: credit_minutes of the package's unused credit, worth credit_cents to the coach. Or it is of the one
+# what it took: credit_minutes of the package's unused credit, worth credit_cents to the coach. A lesson's holds the
+# credit_minutes that had been given back for the lesson (Payments::CreditGivenBack). Or it is of the one
 # payment that took a month of a weekly class (ClassMonth): that is only recorded, and staff settle it by hand.
 class CardDispute < ApplicationRecord
   # From these stages on the bank has the money, until the dispute is won or dropped.
@@ -95,7 +96,7 @@ class CardDispute < ApplicationRecord
   def taken_cents = -coach_earnings.sum(&:amount_cents)
 
   # Whether it holds something of the coach's: money off their wallet, or a package's unused credit.
-  def off_coach? = credit_minutes.positive? || coach_earnings.sum(:amount_cents).negative?
+  def off_coach? = (package_purchase_id.present? && credit_minutes.positive?) || coach_earnings.sum(:amount_cents).negative?
 
   def needs_answer? = status == "REQUIRES_RESPONSE"
 
@@ -121,6 +122,9 @@ class CardDispute < ApplicationRecord
 
   # Whether there is a page of evidence for it (Admin::DisputeEvidence): not for a month, or when nothing was bought.
   def evidence? = !class_month && !nothing_bought?
+
+  # Whether the payment can't be given back or charged again beside it: the bank has the money, or may still take it.
+  def with_bank? = money_taken? || !over?
 
   # What it is of, who paid it, the coach they paid, and the student it was for (nil for a package).
   def paid = card_payment || package_purchase || class_month

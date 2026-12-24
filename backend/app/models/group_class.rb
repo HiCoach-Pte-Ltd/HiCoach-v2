@@ -54,8 +54,10 @@ class GroupClass < ApplicationRecord
   # them. Nothing that changes a place loads it, so there the database is always asked.
   has_many :shown_places, -> { paid_for.order(:cancelled_at, :id) }, class_name: "GroupClassPlace", inverse_of: :group_class
   has_many :month_shares, class_name: "ClassMonthShare", dependent: :destroy
-  # The reports that the coach didn't show up that the coach agreed to or left unanswered (NoShows).
-  has_many :accepted_no_shows, -> { where(status: "accepted") }, through: :places, source: :no_show_report
+  # The reports that the coach didn't show up that the coach agreed to or left unanswered (NoShows), one HiCoach overruled
+  # since included.
+  has_many :accepted_no_shows, -> { where(status: NoShowReport::MISSED) }, through: :places, source: :no_show_report
+  has_many :waiting_no_shows, -> { where(status: "waiting") }, through: :places, source: :no_show_report
   has_one :penalty_point, dependent: :destroy
 
   # Open classes with at least one student in.
@@ -96,8 +98,8 @@ class GroupClass < ApplicationRecord
 
   # What a weekly class costs in other weeks, and where they are, when that isn't as this week's page says: a change to come
   # (GroupClassSeries#change_line), and the weeks that keep the price and place their money was held at, this one or others.
-  # weeks: the weekly class's GroupClassSeries#coming_weeks.
-  def change_line(weeks)
+  # weeks: the weekly class's GroupClassSeries#coming_weeks. court: false as in GroupClassSeries#change_line.
+  def change_line(weeks, court: true)
     return unless (series = group_class_series)
 
     date = starts_at.in_time_zone.to_date
@@ -111,8 +113,8 @@ class GroupClass < ApplicationRecord
       there = "This place is for #{Copy.day(date)} only: it is the one it had when money was held for it."
       elsewhere = "On other #{series.weekday_name}s the class is at #{terms[:location_name]}." unless planned && series.next_location_name
     end
-    lines = [ only, others, there, elsewhere, (series.change_line if planned) ].compact
-    [ *lines, *series.held_lines(weeks.reject { _1.id == id }, but: lines.any?) ].join(" ").presence
+    lines = [ only, others, there, elsewhere, (series.change_line(court: court) if planned) ].compact
+    [ *lines, *series.held_lines(weeks.reject { _1.id == id }, but: lines.any?, court: court) ].join(" ").presence
   end
 
   # Anyone can find it, not only people with the link.
@@ -170,8 +172,12 @@ class GroupClass < ApplicationRecord
     rows.find { _1.status == "confirmed" } || mine.find(&:late?) || mine.last || places.build(learner: learner)
   end
 
-  # The coach didn't come, by one student's report that was accepted: nobody pays for the class.
+  # The coach didn't come, by one student's report that was accepted: nobody pays for the class. HiCoach can decide for
+  # the coach since: then the place it was about is charged after all (GroupClassPlace#missed_by_coach?), and no other.
   def missed_by_coach? = accepted_no_shows.any?
+
+  # Whether that still stands for the coach's own screens: not once HiCoach decided that they were there.
+  def coach_absent? = accepted_no_shows.any?(&:accepted?)
 
   # How many students have joined.
   def joined = shown_places.loaded? ? shown_places.count { _1.status == "confirmed" } : places.confirmed.count

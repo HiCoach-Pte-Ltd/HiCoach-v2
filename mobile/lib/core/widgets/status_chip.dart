@@ -37,11 +37,18 @@ enum StatusChipKind {
   expired('Expired', Symbols.timer_off_rounded),
   completed('Completed', Symbols.done_all_rounded),
 
+  /// A group class that is over, with a report that the coach didn't show up
+  /// still waiting for the coach.
+  waitingForAnswer('Waiting for your answer', Symbols.hourglass_empty_rounded),
+
   /// Weather stopped play: shown from the stop on, also once the lesson is
   /// charged and completed, so its history says what happened. Grey: play is
   /// over, and it was no one's doing; the cloud matches the "Weather stop"
   /// button.
   stoppedByWeather('Stopped by weather', Symbols.cloud_rounded),
+
+  /// A group class the coach missed: nobody pays for it. Looks like Cancelled.
+  missedByCoach("You didn't show up", Symbols.person_off_rounded),
 
   /// Not in the design system yet; looks like Cancelled.
   declined('Declined', Symbols.block_rounded);
@@ -78,7 +85,9 @@ enum StatusChipKind {
       switch (groupClass.ended) {
         null => null,
         'stopped_by_weather' => stoppedByWeather,
+        'missed_by_coach' => missedByCoach,
         'cancelled' => cancelled,
+        'waiting_for_answer' => waitingForAnswer,
         _ => completed,
       };
 }
@@ -117,6 +126,7 @@ class HcStatusChip extends StatelessWidget {
       // The reader has to answer.
       StatusChipKind.requested ||
       StatusChipKind.waitingForYou ||
+      StatusChipKind.waitingForAnswer ||
       StatusChipKind.rescheduleRequested => (
         c.amberSoft,
         c.amberDeep,
@@ -134,6 +144,7 @@ class HcStatusChip extends StatelessWidget {
       StatusChipKind.cancelled ||
       StatusChipKind.cancelledLate ||
       StatusChipKind.expired ||
+      StatusChipKind.missedByCoach ||
       StatusChipKind.declined => (c.paper, c.danger, c.danger, false, c.danger),
       // How a lesson ended is outlined, in the colour of the ending: green for
       // done, red for cancelled (Joshua, 21 Dec 2026: Completed read as one

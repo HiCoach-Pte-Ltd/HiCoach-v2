@@ -88,7 +88,8 @@ module Admin
       "lesson_charge" => "A lesson", "cancellation_charge" => "A cancelled lesson that was charged", "class_charge" => "A place in a group class",
       "class_month" => "A month of a weekly class", "package_upfront" => "A package paid upfront", "package_credit_used" => "A lesson from a package",
       "package_credit_expired" => "Package hours that expired", "package_paid_back" => "Package hours paid back to a student",
-      "refund" => "Given back to a student", "chargeback" => "Taken back by a bank", "chargeback_returned" => "Returned after a bank's dispute",
+      "refund" => "Given back to a student", "refund_made_up" => "Paid by HiCoach, too much was given back",
+      "chargeback" => "Taken back by a bank", "chargeback_returned" => "Returned after a bank's dispute",
       "promo_code" => "Paid by HiCoach for its promo code", "promo_code_returned" => "HiCoach's promo code, taken back"
     }.freeze
     private_constant :EARNED

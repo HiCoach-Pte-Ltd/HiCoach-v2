@@ -448,8 +448,8 @@ class _Terms extends StatelessWidget {
     );
     // Where the sentence wraps, its lines close up by the empty space above
     // the link's words, never over the words.
-    final lineHeight = MediaQuery.textScalerOf(context)
-        .scale(style.fontSize! * style.height!);
+    final lineHeight =
+        MediaQuery.textScalerOf(context).scale(style.fontSize!) * style.height!;
     // A screen reader goes by where things start, and the links start above
     // the words beside them: the sentence's own order is given.
     Widget at(double order, Widget child) =>

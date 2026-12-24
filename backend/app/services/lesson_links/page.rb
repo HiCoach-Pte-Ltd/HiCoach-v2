@@ -388,8 +388,8 @@ module LessonLinks
 
     def declined_by_viewer? = state == :declined && !@user.nil? && @lesson.cancellation&.cancelled_by_id == @user.id
 
-    # On hicoach.app, for someone without the app: nothing is emailed, and the link is somewhere in a chat.
-    def find_again_line = "To see #{@link.recurring_series ? "these lessons" : "this lesson"} again, sign in at hicoach.app."
+    # On hicoach.app, for someone without the app: the link is somewhere in a chat, and the email (Emails::LinkAccepted) can be missed.
+    def find_again_line = "You can find #{@link.recurring_series ? "these lessons" : "this lesson"} later at hicoach.app, under Lessons."
 
     # The line under the confirmed page's title.
     def confirmed_line

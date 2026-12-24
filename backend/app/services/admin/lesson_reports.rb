@@ -1,7 +1,7 @@
 module Admin
   # What the two sides reported about a lesson, oldest first: weather, no-shows and a disagreement, with how each
   # was answered. For the lesson's page and a disputed payment's evidence (DisputeEvidence).
-  # A group class place has only its student's own reports.
+  # A group class place has only its student's own reports, and a disagreement about it.
   class LessonReports
     Row = Data.define(:at, :what, :text)
 
@@ -11,11 +11,13 @@ module Admin
     # How a student's report (NoShowReport, StudentWeatherReport) was answered. One nobody answered in time is
     # accepted with no answered_by.
     def self.answer(report)
+      return "nobody did during the class" unless report
       # Staff marked what the coach told them (Weather::AskTheCoach): only for a report made before a class.
       if report.try(:asks_staff?) && report.answered_by_id && report.answered_by_id != report.occasion.coach_profile.user_id
         return "the coach told HiCoach that #{report.status == 'accepted' ? "it was stopped" : "it was played"}, marked by #{report.answered_by.name}"
       end
-      return ANSWERS.fetch(report.status) unless report.status == "accepted"
+      return "the coach didn't show up, so it wasn't asked any more" if report.try(:closed_by_no_show?)
+      return ANSWERS.fetch(report.status) unless report.status.in?(%w[accepted overruled])
       return "nobody answered in time, so it stood" unless report.answered_by_id
 
       "the coach agreed on #{report.answered_at.in_time_zone.strftime('%a %-d %b, %-l:%M %P')}"
@@ -35,11 +37,27 @@ module Admin
               text: [ ("stopped at #{Copy.time(report.stopped_at)}" if report.stopped_at), answer(report) ].compact.join(", ").upcase_first)
     end
 
+    # A disagreement about a lesson or a place in a class; none without one. by: whose place, on a page about more than one.
+    def self.disagreement(it, by: nil)
+      return [] unless it
+
+      files = it.files.map { Row.new(at: _1.attached_at, what: [ "File from the #{_1.side}", by ].compact.join(", "), text: _1.name) }
+      opened = it.hicoach_pays? ? "Money given back by HiCoach" : "Disagreement opened by the #{it.side}"
+      [ Row.new(at: it.opened_at, what: [ opened, by ].compact.join(", "), text: it.reason),
+        (Row.new(at: it.replied_at, what: [ "Reply", by ].compact.join(", "), text: it.reply) if it.replied_at),
+        (Row.new(at: it.decided_at, what: [ "HiCoach's decision#{" (#{it.decided_by.name})" if it.decided_by}", by ].compact.join(", "), text: it.decision) if it.decided_at), *files ].compact
+    end
+
+    # All of what is said about a place in a class.
+    def self.place(place)
+      [ student_weather(place.student_weather_report), no_show(place.no_show_report), *disagreement(place.disagreement) ].compact.sort_by(&:at)
+    end
+
     def initialize(lesson)
       @lesson = lesson
     end
 
-    def rows = (weather + no_shows + disagreement + files).sort_by(&:at)
+    def rows = (weather + no_shows + self.class.disagreement(@lesson.disagreement)).sort_by(&:at)
 
     private
 
@@ -55,18 +73,6 @@ module Admin
       [ self.class.no_show(@lesson.no_show_report),
         (Row.new(at: @lesson.student_no_show_at, what: "Student didn't show up, recorded by the coach",
                  text: "The coach's own record: the student isn't told of it, and the charge doesn't depend on it") if @lesson.student_no_show_at) ].compact
-    end
-
-    def disagreement
-      return [] unless (it = @lesson.disagreement)
-
-      [ Row.new(at: it.opened_at, what: it.hicoach_pays? ? "Money given back by HiCoach" : "Disagreement opened by the #{it.side}", text: it.reason),
-        (Row.new(at: it.replied_at, what: "Reply", text: it.reply) if it.replied_at),
-        (Row.new(at: it.decided_at, what: [ "HiCoach's decision", ("(#{it.decided_by.name})" if it.decided_by) ].compact.join(" "), text: it.decision) if it.decided_at) ].compact
-    end
-
-    def files
-      @lesson.disagreement_files.where.not(attached_at: nil).map { Row.new(at: _1.attached_at, what: "File from the #{_1.side}", text: _1.name) }
     end
 
     def by_coach?(report) = report.reported_by_id == @lesson.coach_profile.user_id

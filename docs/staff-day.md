@@ -168,7 +168,7 @@ with what became of the hours. The days are under **Upcoming lessons** and **Pas
 |---|---|
 | Hours left, with a last day | "You have [hours] left with [coach], until [last day]. You see it on Home, under your coach's name." |
 | "10 h package" with only 3 h left | "[Hours left] are left. The other hours paid for your lessons, or are kept for the ones you've booked: [days]." The lessons say "1 h of credit". |
-| "1 h kept for booked lessons" | "Your credit is kept for the lessons you've already booked: [days]. If you cancel one in time, its hour comes back." Leave the second sentence out when "Last day" is over: that hour doesn't come back. |
+| "1 h kept for booked lessons" | "Your credit is kept for the lessons you've already booked: [days]. If you cancel one in time, its hour comes back." Leave the second sentence out when "Last day" is over: that hour doesn't come back when the student cancels. When the coach cancels or doesn't come, it does, for 4 weeks. |
 | "1 h used by lessons" | "Your credit paid for these lessons: [days]." |
 | "2 h ended, not used" | "Your credit with [coach] could be used until [last day], so it has ended." |
 | "taken when their bank took the payment back" | "Your bank has taken back the payment for this package, so its unused hours can't be booked." |
@@ -220,9 +220,11 @@ You may write in their chat as HiCoach, from **Chats**, "Not answering". Never a
 | "Disagreement opened by the student" | "We have your report. HiCoach reads both sides and then tells you both what it decides." |
 | A group class that is still on, and no report from them | "Please open the class now and tap 'My coach didn't show up', before it ends." |
 | A group class: "The coach hasn't answered yet" | "Your report is with your coach. If they agree, or don't answer by midnight, you pay nothing for your place." |
-| A group class: "The coach said no", or it is over and they sent no report | "Thank you. I'm asking about it and will write to you again." Ask Joshua: a class has no "Report" once it is over. |
+| A group class: "The coach agreed", or "Nobody answered in time, so it stood", for any student in it | "Nobody pays for this class, so you pay nothing for your place." The class isn't cancelled, so its page still shows it. For somebody who pays by the month, what the month paid for this class goes back to the card. |
+| A group class: "The coach said no" to their report, and nobody else's stood | "Your coach says the class went ahead. If that isn't right, open the class after it ends and tap 'Report', within 48 hours. HiCoach then decides about your place." |
+| A group class that is over, and they sent no report during it | "Thank you. I'm asking about it and will write to you again." Ask Joshua: "Report" is only there for a place that was reported during the class. |
 
-A class's page has the same **Reports**. Each student reports only their own place, so look for their name.
+A class's page has the same **Reports**. Each student reports only their own place, so look for their name. One report that stood is enough for everybody.
 
 **To an approver:** the open disagreement, and a lesson paid by card when more than 48 hours have passed. **To Joshua:** the same for a lesson paid with credit, or a class. Never say who is right.
 
@@ -262,6 +264,10 @@ you.
 | "The coach hasn't answered yet" | "Your report is with your coach. If they agree, or don't answer within 1 hour after the lesson ends, the time you didn't play comes back as credit." |
 | "Coach's weather report", "The coach agreed", or "Nobody answered in time, so it stood" | "The lesson is charged, and [the time beside 'Given back as credit'] is back with you as credit with that coach." |
 | "The coach said no" | "Your coach says the lesson went ahead. If that isn't right, open the lesson after it ends and tap 'Report'. HiCoach then decides." |
+
+**A group class?** A student in it can report rain too, and the coach's answer is for everybody. These replies are for lessons: read what **Reports** says and
+write "Thank you. I'm asking about it and will write to you again." When the coach never answered a report made before the class, nobody is charged
+until an approver settles it, or the coach answers after all: [section 5](staff-handbook.md#5-the-two-disagree-about-a-lesson).
 
 **Both reported it?** Only the first report counts. A coach who comes second reads "Answer that report instead.": they open the lesson and answer it there.
 Never add the two together.
@@ -479,6 +485,9 @@ To the person: "Thank you. I'm asking about this and will write to you again." G
 - **Never change Fee, App versions, Banners, Sports or Staff** unless Joshua asked for it.
 
 ## How this was checked
+
+Read again later on 24 Dec 2026 against the code, not on a screen. Corrected then: credit past its last day, and group classes under "The coach
+didn't come" and "It's raining".
 
 On 24 Dec 2026, in the admin panel on a computer with made-up people, signed in as somebody who isn't an approver. The rules come from
 [the requirements](requirements.md), the words of the buttons from the panel itself.

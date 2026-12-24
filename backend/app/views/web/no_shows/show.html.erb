@@ -1,7 +1,7 @@
 <% content_for :title, "#{@page.title} · HiCoach" %>
 <% content_for :main_class, "web-main-detail" %>
 
-<%= render "web/shared/head", back_path: @page.back_path, back_label: @page.keep_label, title: @page.title %>
+<%= render "web/shared/head", back_path: @page.back_path, back_label: @page.keep_label, title: @page.title, line: @page.line %>
 
 <div class="web-detail">
   <div class="web-lines">

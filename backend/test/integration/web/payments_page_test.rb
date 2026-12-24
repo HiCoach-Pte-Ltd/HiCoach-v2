@@ -43,6 +43,23 @@ class WebPaymentsPageTest < ActionDispatch::IntegrationTest
     assert_select ".web-paid-total", "Total S$70"
   end
 
+  # "-S$33.33" broke after its minus sign on a small phone and with large text.
+  test "an amount stays on one line" do
+    web_sign_in(lisa)
+    get "/account/payments"
+    assert_select ".web-past-cost.web-paid-amount", "S$80"
+    rule = Rails.root.join("app/assets/stylesheets/web.css").read[/^\.web-paid-amount \{([^}]*)\}/, 1]
+    assert_includes rule.to_s, "white-space: nowrap"
+  end
+
+  # Its words print in Ink, so with "Background graphics" ticked an Ink band was a black box without words.
+  test "printed, the page's heading has no band behind it" do
+    print = Rails.root.join("app/assets/stylesheets/web.css").read[/^@media print \{.*?^\}/m]
+    assert_match(/\.web-band, \.web-head \{ background: none; \}/, print)
+    # Stronger than the light colours a coach's page gives its line, rating and marks in the band.
+    assert_match(/\.web-head \* \{ color: var\(--ink\) !important; \}/, print)
+  end
+
   test "each login reads its own: a child's other parent sees nothing of what the first paid" do
     GuardianLink.create!(parent: users(:james_wu), learner: learners(:chloe))
     web_sign_in(users(:james_wu))

@@ -449,15 +449,19 @@ class _BookingPageCard extends ConsumerWidget {
                   semanticsLabel: 'Copy your booking page address',
                 ),
               ),
-              TextButton.icon(
-                onPressed: () {
-                  unawaited(sharing.share(page.message));
-                  unawaited(markInviteDone(ref));
-                },
-                icon: const Icon(Symbols.ios_share_rounded, size: 18),
-                label: const Text(
-                  'Share',
-                  semanticsLabel: 'Share your booking page',
+              Builder(
+                builder: (button) => TextButton.icon(
+                  onPressed: () {
+                    unawaited(
+                      sharing.share(page.message, origin: placeOf(button)),
+                    );
+                    unawaited(markInviteDone(ref));
+                  },
+                  icon: const Icon(Symbols.ios_share_rounded, size: 18),
+                  label: const Text(
+                    'Share',
+                    semanticsLabel: 'Share your booking page',
+                  ),
                 ),
               ),
               TextButton.icon(

@@ -74,9 +74,11 @@ module Copy
     "cant_undo_no_show" => "This can't be undone any more: the 48 hours after the lesson are over.",
     # Disagreeing about a lesson, and answering the other side (Disagreements::Write)
     "cant_disagree" => "That can't be sent now: it was sent already, or the 48 hours after the lesson are over.",
+    "class_cant_disagree" => "That can't be sent now: it was sent already, or the 48 hours after the class are over.",
     "disagree_text" => "Say what happened, in up to 1,000 characters.",
     # The photos and PDFs added to it (Disagreements::Files)
     "cant_add_files" => "Files can't be added to this lesson now.",
+    "class_cant_add_files" => "Files can't be added to this class now.",
     "file_type" => "Pick a JPG or PNG photo, or a PDF.",
     "file_size" => "A file can be up to 10 MB.",
     "file_count" => "You can add up to 5 files.",
@@ -275,7 +277,7 @@ module Copy
     # A coach's own promo codes (Coach::PromoCodes)
     "promo_word" => "A code is 4 to 20 letters and digits.",
     "promo_taken" => "That word is already a code. Pick another.",
-    "promo_discount" => "Pick a percentage from 1 to 100, or an amount off from S$1 to S$1,000.",
+    "promo_discount" => "Pick a whole percentage from 1 to 100, or an amount off from S$1 to S$1,000.",
     "promo_weekly" => "Pick which lessons of a weekly lesson get the discount: the first, every one, or 1 to 52 weeks.",
     "promo_uses" => "The most uses is a whole number, 1 or more.",
     "promo_day" => "Pick a last day from today on.",
@@ -302,6 +304,7 @@ module Copy
     "renew_card_needed" => "Add a card to turn it on.",
     "package_renew_closed" => "This package can't renew automatically any more.",
     "package_card_declined" => "Your card was declined, so nothing was bought. Change your card and try again.",
+    "package_card_changed" => "Your card changed while you were paying, so nothing was bought. Try again to pay with the new one.",
     "package_needs_approval" => "Your bank wants you to approve this payment.",
     "link_price_changed" => "What your card pays for this lesson changed. Check it and try again.",
     "package_price_changed" => "The price changed. Check the new price and try again.",
