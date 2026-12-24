@@ -34,6 +34,7 @@ module GroupClasses
     # coach's lock.
     def self.give_up(place, now:, free: false, by: nil)
       cents = cost_cents(place, now: now) unless free
+      place.given_up_by = by if by
       place.update!(status: "cancelled", cancelled_at: now, late_charge_cents: cents)
       # The student who started the class takes it with them, so nobody else can take the place.
       return unless cents

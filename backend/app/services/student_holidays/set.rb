@@ -78,6 +78,7 @@ module StudentHolidays
         end
       end
       plan.bookings.each { ::Requests::TakeBack.new(by, _1, now: now).call }
+      plan.places.each { _1.assign_attributes(given_up_by: by, for_holiday: true) }
       GroupClasses::GiveUp.call(plan.places, now: now, free: waive)
       waive_all(plan, by: by, now: now) if waive
     end
