@@ -72,7 +72,7 @@ class CancellingWordsMatchMoneyTest < ActiveSupport::TestCase
     assert_empty wrong, wrong.join("\n")
   end
 
-  # A lesson moved from the old app that starts within 24 hours of the move goes ahead with no card saved: what is
+  # A lesson moved from the old app that starts within 48 hours of the move goes ahead with no card saved: what is
   # charged is then owed (Payments::CardGrace.paid_at_once).
   { "student_asked" => "this_lesson", "weather" => "this_lesson", "taught in part" => nil }.each do |reason, scope|
     test "a moved lesson with no card saved, #{reason}: the coach reads what is owed" do
@@ -88,6 +88,7 @@ class CancellingWordsMatchMoneyTest < ActiveSupport::TestCase
           else Coach::WeatherOptions.new(coach, lesson, now: @lesson.starts_at + 30.minutes).call.to_s
           end
           assert_includes said, "Sarah owes #{Copy.money(owed)} (no card saved)"
+          assert_no_match(/waive some or all of it afterwards/, said)
           assert_no_match(/is charged/, said)
           settle(@lesson.ends_at) if scope
           travel_to(@lesson.ends_at + 6.minutes) { CardChargesJob.perform_now } unless scope

@@ -619,6 +619,13 @@ void main() {
     );
     asked['class_lines'] = lines;
     (asked['lesson'] as Map)['money'] = null;
+    // Sarah's weekly request is for a class too.
+    (body['requests'] as List).cast<Map>().singleWhere(
+      (r) => r['kind'] == 'series',
+    )['class_lines'] = [
+      'Group class of up to 3 students.',
+    ];
+    final handle = t.ensureSemantics();
     await openRequests(
       t,
       scheduleApp(requests: body, answerReply: (_) => answered({james})),
@@ -626,6 +633,11 @@ void main() {
     for (final line in lines) {
       expect(find.text(line), findsOneWidget, reason: line);
     }
+    expect(
+      find.bySemanticsLabel(RegExp('^Weekly class request from Sarah Koh')),
+      findsOneWidget,
+    );
+    handle.dispose();
 
     await t.tap(find.widgetWithText(OutlinedButton, 'Accept').first);
     await confirmAccept(t);

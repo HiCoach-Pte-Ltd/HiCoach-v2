@@ -4,6 +4,16 @@ class User < ApplicationRecord
   # Tokens live in the allowlisted_jwts table; deleting a row revokes that token.
   include Devise::JWT::RevocationStrategies::Allowlist
 
+  # Asked at every request of the app, with its token: a sign-in still in use is kept (AllowlistedJwt#used!).
+  def self.jwt_revoked?(payload, user)
+    !user.allowlisted_jwts.find_by(payload.slice("jti", "aud"))&.used!(Time.zone.at(payload["exp"]))
+  end
+
+  # A new sign-in: 30 days, until it is used again.
+  def on_jwt_dispatch(_token, payload)
+    allowlisted_jwts.create!(jti: payload["jti"], aud: payload["aud"], exp: AllowlistedJwt::KEPT_FOR.from_now)
+  end
+
   # Password is optional: Google and Apple logins have none (encrypted_password is NULL,
   # and Devise never matches a NULL password, not even an empty one).
   devise :database_authenticatable, :jwt_authenticatable, jwt_revocation_strategy: self
@@ -23,7 +33,9 @@ class User < ApplicationRecord
   # The record of who switched the account off and on is never deleted with it: deleting the user is refused.
   has_many :account_switches, dependent: :restrict_with_exception
 
-  validates :email, presence: true, uniqueness: { case_sensitive: false }
+  validates :email, presence: true
+  # A closed account keeps its email, and its person may start again with it.
+  validates :email, uniqueness: { case_sensitive: false, conditions: -> { where(closed_at: nil) } }, unless: :closed_at
   validates :name, presence: true
   # A name a person types for themselves.
   NAME_MAX = 80

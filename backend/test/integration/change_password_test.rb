@@ -65,6 +65,31 @@ class ChangePasswordTest < ActionDispatch::IntegrationTest
     assert_equal [ 401, "unauthorized" ], [ me(again), response.parsed_body.dig("error", "code") ]
   end
 
+  # It stayed signed in when the others were signed out, so the new password isn't why it is out later.
+  test "the phone the password was changed on doesn't read that the new password signed it out" do
+    signed_out_on_all = lambda do |other|
+      travel 1.day
+      delete "/api/v1/sessions", headers: other
+      assert_response :success
+    end
+    left_for_30_days = lambda do |other|
+      travel 29.days
+      assert_equal 200, me(other)
+      travel 2.days
+      AllowlistedJwt.sweep
+      assert_equal 200, me(other)
+    end
+    [ [ signed_out_on_all, "correct-horse", NEW ], [ left_for_30_days, NEW, "another-long-one" ] ].each do |ended, current, password|
+      travel 1.minute
+      here = bearer(sign_in(:lisa, password: current))
+      travel 1.minute
+      assert_nil in_the_app(here, current: current, password: password)
+      travel 1.minute
+      ended.call(bearer(sign_in(:lisa, password: password)))
+      assert_equal [ 401, "unauthorized" ], [ me(here), response.parsed_body.dig("error", "code") ]
+    end
+  end
+
   test "in the app: a wrong password, a short new one and a login without a password change nothing" do
     here, other = auth(:lisa), auth(:lisa)
     assert_no_changes -> { lisa.reload.encrypted_password } do

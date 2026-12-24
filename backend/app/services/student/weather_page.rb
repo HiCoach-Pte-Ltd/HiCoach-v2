@@ -30,9 +30,7 @@ module Student
     # The times to pick from, during the lesson; none before it starts.
     def choices
       Weather::StudentReport.stop_times(@lesson, now: @now).map do |stop|
-        back = credit_back(stop[:unplayed_minutes])
-        Choice.new(value: stop[:stopped_at].in_time_zone.iso8601, time: Copy.time(stop[:stopped_at]),
-                   back: ("#{Copy.duration(back)} back" if back.positive?))
+        Choice.new(value: stop[:stopped_at].in_time_zone.iso8601, time: Copy.time(stop[:stopped_at]), back: note_for(stop))
       end
     end
 
@@ -73,25 +71,32 @@ module Student
     def nothing_to_pay? = Lessons::Payment.new(@lesson, now: @now).nothing_to_pay?
     def whole_lesson? = Weather.step_minutes_for(@lesson) == WeatherReport::WHOLE_LESSON
 
-    def credit_back(unplayed_minutes) = free? ? 0 : unplayed_minutes
+    def note_for(stop)
+      back = free? ? 0 : stop[:unplayed_minutes]
+      "#{Copy.duration(back)} back" if back.positive?
+    end
+
+    def once_paid = Credits::AfterPayment.once_paid(@lesson, now: @now)
 
     def what_happens
       if before_start?
         back = free? ? "Nothing is charged." : "#{nothing_to_pay? ? 'Nothing is' : 'It is still'} charged, and the whole #{Copy.duration(@lesson.duration_minutes)} " \
-                                               "comes back as credit for booked or new lessons with #{coach_first_name}."
+                                               "comes back as credit for booked or new lessons with #{coach_first_name}#{once_paid}."
         "If #{coach_first_name} agrees, the lesson is cancelled for the weather. #{back}"
       elsif free? then "This lesson is free, so no credit comes back."
       elsif whole_lesson?
         "#{coach_first_name} counts the whole lesson as played when weather stops it, so no credit comes back."
       else
-        "#{nothing_to_pay? ? 'Nothing is' : 'The lesson is still'} charged, and the time not played comes back as credit for booked or new lessons with #{coach_first_name}."
+        "#{nothing_to_pay? ? 'Nothing is' : 'The lesson is still'} charged, and the time not played comes back as credit for booked or new lessons with #{coach_first_name}#{once_paid}."
       end
     end
 
     def answer_line
       answer_by = @lesson.ends_at + StudentWeatherReport::ANSWER_HOURS.hours
       "#{coach_first_name} can agree or say no until #{self.class.at(answer_by, now: @now)}. " \
-        "If #{coach_first_name} doesn't answer by then, your report is accepted."
+        "If #{coach_first_name} doesn't answer by then, #{silence}."
     end
+
+    def silence = "your report is accepted"
   end
 end

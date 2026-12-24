@@ -89,8 +89,7 @@ class _IncomeCardState extends ConsumerState<IncomeCard> {
   ) async {
     if (_saving != null) return;
     setState(() => _saving = kind);
-    final box = button.findRenderObject()! as RenderBox;
-    final origin = box.localToGlobal(Offset.zero) & box.size;
+    final origin = placeOf(button);
     try {
       final bytes = await ref
           .read(apiClientProvider)
@@ -191,9 +190,14 @@ class _IncomeCardState extends ConsumerState<IncomeCard> {
           textStyle: HiCoachText.labelStrong,
         ),
         icon: Icon(icon, size: 20),
-        label: Text(
-          _saving == kind ? 'Saving' : label,
-          semanticsLabel: 'Save ${statement.title} as $label',
+        // One word, kept whole on a small phone.
+        label: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            _saving == kind ? 'Saving' : label,
+            semanticsLabel: 'Save ${statement.title} as $label',
+            softWrap: false,
+          ),
         ),
       ),
     );

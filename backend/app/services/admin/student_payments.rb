@@ -5,7 +5,8 @@ module Admin
   class StudentPayments
     SHOWN = 50
 
-    # record: the CardPayment, PackagePurchase or ClassMonth. at: when what happened last happened.
+    # record: the CardPayment, PackagePurchase or ClassMonth. at: when what happened last happened, or when the bank took
+    # the money, if that was before the lesson (M153): the day its own list shows.
     Row = Data.define(:record, :at, :cents, :what) do
       delegate :intent_id, :card_refunds, :card_disputes, to: :record
 
@@ -32,7 +33,7 @@ module Admin
       CardPayment.where(payer: @user)
                  .includes(:payment_card, :card_refunds, :card_disputes, :left_over_payment, lesson: [ :learner, { coach_profile: :user } ],
                                                                                              group_class_place: [ :learner, { group_class: { coach_profile: :user } } ])
-                 .map { |payment| Row.new(record: payment, at: payment.settled_at || payment.held_at || payment.created_at,
+                 .map { |payment| Row.new(record: payment, at: payment.taken_early_at || stray(payment)&.taken_at || payment.settled_at || payment.held_at || payment.created_at,
                                           cents: card_cents(payment), what: card_words(payment)) }
     end
 
@@ -45,7 +46,7 @@ module Admin
       return "Taken, and it paid for nothing" if stray(payment)
 
       case payment.status
-      when "charged" then payment.taken_early_at ? "Taken before the lesson" : "Taken"
+      when "charged" then payment.taken_early_at ? "Taken before the #{payment.noun}" : "Taken"
       when "credited" then "Taken before the lesson, and became credit"
       when "held" then held_words(payment)
       when "needs_action" then "Waiting for the bank's approval, not taken"
@@ -58,7 +59,7 @@ module Admin
     # A charge says what it takes before it asks Airwallex (Payments::Charge), so an amount on a hold means that its answer
     # hasn't come.
     def held_words(payment)
-      return "Taken before the lesson" if payment.taken_early_at
+      return "Taken before the #{payment.noun}" if payment.taken_early_at
 
       payment.charged_cents ? "Being taken: Airwallex hasn't answered yet" : "Held, not taken"
     end
