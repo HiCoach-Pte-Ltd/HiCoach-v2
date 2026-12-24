@@ -102,6 +102,7 @@ class CreditsKeptWhenCoachCancelsTest < ActiveSupport::TestCase
     cancel(@lesson, at: "2026-12-12 13:00")
     assert_equal [ 30, 30, 60 ], [ kept.minutes, lasting.reload.left_minutes, bookable ]
     assert_equal Date.new(2027, 6, 1), lasting.expires_on
+    assert_equal "1 credit refunded, 1 left", coach_reads
   end
 
   test "a holiday cancels it: the same, and taken off again the hour isn't there twice" do
@@ -232,6 +233,19 @@ class CreditsKeptWhenCoachCancelsTest < ActiveSupport::TestCase
     [ said, page ].each { assert_no_match(/to book with/, _1) }
   end
 
+  def coach_reads(lesson = @lesson) = Coach::LessonDetails.new(daniel, Lesson.find(lesson.id), now: Time.current).call[:payment][:line]
+
+  test "the coach reads after cancelling that the hour came back, not that it has expired" do
+    cancel(@lesson, at: "2026-12-12 08:45")
+    assert_equal "1 credit refunded, 1 left", coach_reads
+  end
+
+  test "the student cancels: the coach still reads that the hour has expired" do
+    travel_to t("2026-12-12 13:00")
+    Lessons::CancelByStudent.new(sarah, @lesson, scope: "this_lesson", now: Time.current).call
+    assert_equal "Sarah's 1 h of credit has expired", coach_reads
+  end
+
   def no_show(at: @lesson.starts_at + 15.minutes)
     travel_to at
     NoShows::Report.new(sarah, @lesson.reload, now: Time.current).call
@@ -320,8 +334,10 @@ class CreditsKeptWhenCoachCancelsTest < ActiveSupport::TestCase
     cancel(@lesson, at: "2026-12-12 13:00")
     assert_equal 0, bookable
     assert_includes Notification.find_by!(user: sarah, kind: "lesson_cancelled_by_coach").body, "doesn't come back"
+    assert_equal "Sarah's 1 h of credit has expired", coach_reads
     dispute("WON")
     assert_equal [ 60, Date.new(2027, 1, 9) ], [ bookable, kept.expires_on ]
+    assert_match(/\A1 credit refunded/, coach_reads)
     jobs
     assert_equal 40_216, coach_got
   end

@@ -875,7 +875,7 @@ Series cancellations and holidays (Decided): a lesson already inside the coach's
 6. For a recurring lesson, a pop-up asks whether the change applies to this lesson only or to every lesson in the series.
 7. Once accepted, the lesson moves in both Google Calendars.
 8. Reserved credits and the card hold move with the lesson. The hold is adjusted to the new time under the hold rules.
-   The coach's lesson screen says "the card hold moves with it" only when a hold is on the card, and once a lesson is cancelled it says which of its credit has expired and can't be booked with again: "Lisa's 1 h of credit has expired" (Recommended: Claude's choice, 23 Dec 2026).
+   The coach's lesson screen says "the card hold moves with it" only when a hold is on the card, and once a lesson is cancelled it says which of its credit has expired and can't be booked with again: "Lisa's 1 h of credit has expired" (Recommended: Claude's choice, 23 Dec 2026). When the coach cancelled, that credit came back (M158), so the coach reads "1 credit refunded, 1 left", as for any other credit (Recommended: Claude's choice, 24 Dec 2026).
 
 Decided: a new slot follows the same short-notice rules as a new booking, including the coach's minimum notice if set. Decided: the 1-hour auto-cancel covers new bookings only; a reschedule request with no reply leaves the confirmed lesson in place, as rule 4 says.
 

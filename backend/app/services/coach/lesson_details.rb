@@ -123,7 +123,12 @@ module Coach
       return unless Credits::Settle.gone_back?(@lesson)
       return @payment.credit_minutes unless @cancellation
 
-      Credits.back_minutes(@lesson, on: Credits.today(@cancellation.cancelled_at))
+      back = Credits.back_minutes(@lesson, on: Credits.today(@cancellation.cancelled_at))
+      return back unless Credits::KEPT_REASONS.include?(@cancellation.reason)
+
+      # The coach cancelled: what had passed its last day came back too, as credit of its own (M158).
+      kept = @lesson.credit_batches.select { _1.source == Credits::KEPT_SOURCE && _1.paid_back_minutes.zero? }.sum(&:minutes)
+      [ back + kept, @payment.credit_minutes ].min
     end
 
     def credit_left
