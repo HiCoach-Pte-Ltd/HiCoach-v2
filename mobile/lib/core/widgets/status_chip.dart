@@ -8,6 +8,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../models/class_card.dart';
 import '../models/lesson_card.dart';
+import 'whole_text.dart';
 
 /// The chips of the StatusChip component. The wording is fixed so coaches
 /// learn it (design/system/project/components/StatusChip/README.md).
@@ -167,7 +168,7 @@ class HcStatusChip extends StatelessWidget {
           ),
           const SizedBox(width: 6),
           Flexible(
-            child: Text(
+            child: HcWholeWords(
               label ?? kind.label,
               style: HiCoachText.caption.copyWith(
                 color: textColor,

@@ -19,6 +19,7 @@ import '../../core/widgets/milestone_row.dart' show HcList;
 import '../../core/widgets/page_band.dart';
 import '../../core/widgets/radio_row.dart';
 import '../../core/widgets/section_label.dart';
+import '../../core/widgets/whole_text.dart';
 import '../lesson/reschedule_options.dart' show isoDate;
 import '../links/link_form_widgets.dart' show LinkFieldButton;
 import '../links/link_models.dart' show parsePriceCents;
@@ -342,11 +343,11 @@ class _PromoCodeFormScreenState extends ConsumerState<PromoCodeFormScreen> {
                 onChanged: _sending
                     ? null
                     : (on) => edited(() => _newStudentsOnly = on),
-                title: Text(
+                title: HcWholeWords(
                   form.newStudentsLabel,
                   style: HiCoachText.bodyStrong.copyWith(color: c.ink),
                 ),
-                subtitle: Text(
+                subtitle: HcWholeWords(
                   form.newStudentsHint,
                   style: HiCoachText.label.copyWith(color: c.grey),
                 ),
