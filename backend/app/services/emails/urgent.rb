@@ -193,9 +193,14 @@ module Emails
 
     def needs_approval
       by = @data["approve_by"] && Time.zone.parse(@data["approve_by"])
+      what_then = if by then "Approve it by #{Copy.day_time(by)}, or the lesson is cancelled."
+      elsif @data["coach_decides"] == "waiting" then "Approve it now: until it's held, #{coach} can call the lesson off."
+      elsif @data["coach_decides"] then "#{coach} is still teaching it. Approve it now, or your card is tried again when the lesson ends."
+      else "Approve it now, so it's paid for when it ends. The lesson goes ahead."
+      end
       Message.new(subject: "Approve the payment for #{whose} lesson on #{day}",
                   lines: [ "Your bank wants you to approve #{Copy.money(@data.fetch('amount_cents'))} for #{whose} lesson with #{coach} on #{day_time}.",
-                           by ? "Approve it by #{Copy.day_time(by)}, or the lesson is cancelled." : "Approve it now, so it's paid for when it ends. The lesson goes ahead." ],
+                           what_then ],
                   button: "Approve the payment", url: WebAddress.url("account/pay/#{@lesson.id}"))
     end
 
@@ -242,11 +247,22 @@ module Emails
     end
 
     def hold_lost
+      return still_out_of_reach if @data["out_of_reach"]
+
       Message.new(subject: "Fix the payment for #{whose} lesson on #{day}",
                   lines: [ "We can't hold #{Copy.money(@data.fetch('amount_cents'))} on your card any more for #{whose} lesson " \
                            "with #{coach} on #{day_time}.",
                            "Fix it now. Until it's held, #{coach} can call the lesson off." ],
                   button: "Fix the payment", url: WebAddress.url("account/pay/#{@lesson.id}"))
+    end
+
+    # Nothing for them to fix: Airwallex can't be reached.
+    def still_out_of_reach
+      Message.new(subject: "The payment for #{whose} lesson on #{day} isn't held yet",
+                  lines: [ "HiCoach can't reach the bank to hold #{Copy.money(@data.fetch('amount_cents'))} for #{whose} lesson with #{coach} on #{day_time}. " \
+                           "Nothing is wrong with your card, and there is nothing you need to do.",
+                           "HiCoach keeps trying. Until it's held, #{coach} can call the lesson off." ],
+                  button: "See the lesson", url: WebAddress.url("home/lessons/#{@lesson.id}"))
     end
 
     def unpaid

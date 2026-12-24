@@ -34,7 +34,8 @@ module Payments
 
     # The same for a booked lesson that needs its hold. updated_at: when it was accepted or moved, at the earliest.
     def wait_for_hold?(lesson)
-      wait?(lesson, since: [ PlaceHold.deadline(lesson), lesson.updated_at ].max) && @now < lesson.starts_at - BEFORE_START
+      waiting = lesson.card_payments.find_by(status: "needs_action") or return false
+      wait?(lesson, since: [ PlaceHold.approve_by(lesson, waiting), lesson.updated_at ].max) && @now < lesson.starts_at - BEFORE_START
     end
 
     private
