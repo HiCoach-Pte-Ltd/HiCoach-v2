@@ -6,6 +6,7 @@
 <h1 class="admin-title"><%= @figures.title %></h1>
 <p class="admin-hint">HiCoach's own figures for the month, for the bookkeeper. All of it is by the day the money moved, in
   Singapore time, from HiCoach's records. Airwallex's statement is the one that counts for its cost.
+  A refund, dispute or payout that HiCoach couldn't count as it moved counts on the next morning, so one from the last day of a month can be in the next month's figures.
   <% unless @figures.over? %>The month isn't over: this is so far.<% end %></p>
 <p>
   <% if @earlier %><%= link_to "← #{@earlier.strftime("%B %Y")}", admin_month_path(month: @earlier.strftime("%Y-%m")) %><% end %>
