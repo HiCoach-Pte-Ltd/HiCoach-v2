@@ -24,16 +24,19 @@ class HcPageList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final rows = inReadingOrder(children);
-    final last = rows.isEmpty ? null : rows.removeLast();
+    // Every row has the same shape, the last too: when a line comes or goes
+    // under a box being typed in, the box is the same one, with its cursor and
+    // the keyboard.
     return ListView(
       physics: physics,
       padding: padding,
       children: [
-        ...rows,
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [?last, ?end],
-        ),
+        for (final (i, row) in rows.indexed)
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [row, if (i == rows.length - 1) ?end],
+          ),
+        if (rows.isEmpty) ?end,
       ],
     );
   }

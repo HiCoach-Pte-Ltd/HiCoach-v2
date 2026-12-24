@@ -339,16 +339,14 @@ class _ChatMessageListState extends State<ChatMessageList> {
             // A message with words selected would be kept once scrolled out of
             // sight, and the list then fails when a new message moves it along.
             addAutomaticKeepAlives: false,
-            padding: EdgeInsets.only(
-              top: HiCoachShape.space12,
-              bottom: end == null ? HiCoachShape.space12 : 0,
-            ),
+            padding: const EdgeInsets.only(top: HiCoachShape.space12),
             children: [
-              if (end != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: HiCoachShape.space12),
-                  child: end,
-                ),
+              // There without [end] too, so the messages keep their places
+              // (and words selected in one) as it comes and goes.
+              Padding(
+                padding: const EdgeInsets.only(top: HiCoachShape.space12),
+                child: end,
+              ),
               for (final item in items.reversed)
                 Padding(
                   padding: const EdgeInsets.symmetric(
