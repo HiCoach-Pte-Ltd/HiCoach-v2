@@ -577,6 +577,8 @@ class BookingDetails {
       promoLine = j['promo_line'] == null ? null : jsonString(j, 'promo_line'),
       title = jsonOptString(j, 'title'),
       line = jsonOptString(j, 'line'),
+      cardLine = jsonOptString(j, 'card_line'),
+      steps = j.containsKey('steps') ? jsonStrings(j, 'steps') : null,
       shownCents = jsonShownCents(j),
       weekly = switch (jsonOptMap(j, 'weekly')) {
         final w? => (
@@ -604,6 +606,12 @@ class BookingDetails {
   /// the request would be refused.
   final String? title;
   final String? line;
+
+  /// The screen's card line and steps for this request: with no card saved,
+  /// one is needed only for what credit doesn't pay for. [steps] is null from
+  /// an older server: then the screen's own two stand.
+  final String? cardLine;
+  final List<String>? steps;
 
   /// What the card pays as these words say it, sent back with the booking as
   /// it came; null while the request would be refused.

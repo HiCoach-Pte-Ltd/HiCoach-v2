@@ -249,4 +249,26 @@ class PaymentsClassTakenEarlyTest < ActiveSupport::TestCase
     assert_equal 4720, earnings.sum(&:last)
     assert_nil Payments::Chargeback.why_no_refund(payment.card_refunds.sole)
   end
+
+  # The bank only asks, HiCoach accepts and makes the refund in Airwallex's web app (Chargeback#record_refund).
+  test "HiCoach refunds all S$80 for the bank's enquiry before the class: it is recorded once the class is charged, and the coach bears S$50" do
+    taken_for_two
+    bank_says("RFI", "ACCEPTED")
+    travel 1.minute
+    @bank.refund_in_web_app(payment.intent_id, 8000)
+    assert_equal "S$80 was taken before the class, and Daniel hasn't earned it yet. Record the refund once the class on Wed 16 Dec, 8:00 am is over and charged. " \
+                 "If there is nothing to pay for the place, the money is on the Unpaid page: don't give it back a second time.",
+                 Payments::Chargeback.not_yet(CardDispute.sole)
+
+    finish
+    travel 31.minutes
+    jobs
+    made = @bank.refunds_of(payment.intent_id).sole.refund.id
+    staff = User.create!(name: "Staff", email: "payouts@hicoach.app")
+    StaffMember.create!(email: staff.email, user: staff, approves_payouts: true)
+    Payments::Chargeback.new("dst_1", now: Time.current).record_refund([ made ], by: staff)
+    assert_equal [ [ "class_charge", 4720 ], [ "chargeback", -5000 ] ], earnings
+    assert_equal [ 8000, 3000 ], CardDispute.sole.values_at(:refunded_cents, :stood_in_cents)
+    assert_equal "Sarah already got all of this payment back, so the S$30 isn't sent any more.", Payments::Chargeback.why_no_refund(payment.card_refunds.sole)
+  end
 end

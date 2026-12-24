@@ -98,6 +98,13 @@ class AdminLeftOverDisputesTest < ActionDispatch::IntegrationTest
     assert_select "td a[href=?]", admin_disputes_path, "Disputed with their bank"
   end
 
+  # With #1320: the coach earned nothing of it, so there is no refund to record and no last payout that waits for one.
+  test "an enquiry HiCoach accepted has no refund to record, and a removed coach's last payout doesn't wait for one" do
+    disputed(taken_place.card_payments.sole, stage: "RFI", status: "ACCEPTED")
+    assert_equal [ true, false, false ], CardDispute.sole.then { [ _1.accepted_enquiry?, _1.refund_to_record?, _1.refund_awaited? ] }
+    assert_not_includes disputes_page, "Record the refund"
+  end
+
   test "the evidence for the bank says what was taken, not that S$0 was charged or that it waits for an approval" do
     place = taken_place
     disputed(place.card_payments.sole)

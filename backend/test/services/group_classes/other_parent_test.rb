@@ -37,7 +37,11 @@ class GroupClasses::OtherParentTest < ActiveSupport::TestCase
     travel_to(at) { GroupClasses::Leave.new(group_class, user, learner_id: chloe.id, scope: scope, now: at).call }
   end
 
-  def run_job(at) = travel_to(at) { ClassPaymentsJob.perform_now }
+  # The check for too few students isn't what is tried here: it counts as done.
+  def run_job(at)
+    GroupClass.where(night_checked_at: nil).update_all(night_checked_at: now)
+    travel_to(at) { ClassPaymentsJob.perform_now }
+  end
   def week(date) = @series.group_classes.find_by!(starts_at: t("#{date} 08:00"))
   def member = @series.members.find_by!(learner: chloe)
 

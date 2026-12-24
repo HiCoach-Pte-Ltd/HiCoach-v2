@@ -1600,13 +1600,29 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal [ 1000 ], @bank.held.map(&:last)
   end
 
-  test "a place in a class given up while the bank's screen was open has no credit to give back: the money isn't recorded, and staff are told" do
+  # Sarah's place in a class, and her payment for it, open at the bank.
+  def place_at_the_bank
     CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
     params = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang Tennis Centre", capacity: 2,
                min_students: 2, title: "Clinic", rates: [ { students: 2, hourly_rate_cents: 6000 } ] }
     group_class = GroupClasses::Create.new(daniel, ActionController::Parameters.new(params), now: Time.current).call
     place = group_class.places.create!(learner: learners(:sarah_koh), payer: sarah, status: "confirmed")
-    intent = Payments::ClassApproval.new(place, sarah, now: Time.current).start.fetch(:intent_id)
+    [ group_class, place, Payments::ClassApproval.new(place, sarah, now: Time.current).start.fetch(:intent_id) ]
+  end
+
+  test "money taken for a place, left to staff and heard of again while nothing is owed for the place, stays staff's" do
+    _, place, intent = place_at_the_bank
+    place.update!(status: "cancelled", cancelled_at: Time.current)
+    @bank.intent_becomes(intent, "SUCCEEDED")
+    hear(intent)
+    place.card_payments.sole.left_to_staff!(now: Time.current)
+    hear(intent)
+    assert_equal "released", place.card_payments.sole.status
+    assert_left_over place.card_payments.sole.amount_cents, LeftOverPayment::ONLY_HELD
+  end
+
+  test "a place in a class given up while the bank's screen was open has no credit to give back: the money isn't recorded, and staff are told" do
+    group_class, place, intent = place_at_the_bank
     place.update!(status: "cancelled", cancelled_at: Time.current)
     @bank.intent_becomes(intent, "SUCCEEDED")
     logged = []

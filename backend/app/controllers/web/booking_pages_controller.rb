@@ -124,7 +124,7 @@ module Web
                                                         sport_id: params[:sport_id], repeat: params[:repeat], class_size: params[:class_size],
                                                         place_ticket: params[:place_ticket], place_charge_cents: params[:place_charge_cents],
                                                         promo_code: text_param(:promo_code), learner_id: params[:learner_id])
-      render partial: "money", locals: { line: money_words(page, book), shown_cents: book.shown_cents }
+      render partial: "money", locals: { line: money_words(page, book), shown_cents: book.shown_cents, card_needed: page.card_needed?(book) }
     end
 
     # POST /:slug/place {ticket, session}: the place picked in the booking form, before asking. Answers
@@ -211,7 +211,7 @@ module Web
       page = ::Student::BookingPage.new(@coach, current_user, now: Time.current, length: params[:length])
       @page = ::Student::CardPage.new(current_user, now: Time.current)
       @return_to = custom_param ? custom_page.form_path : "#{page.path}?length=#{page.length}"
-      @asking = { path: page.book_path, line: page.asking_line, credit_with: page.credit_with(book), sending: page.asking_sending, steps: page.steps,
+      @asking = { path: page.book_path, line: page.asking_line, credit_with: page.credit_with(book), sending: page.asking_sending, steps: page.steps(book),
                   times: page.asking_times(book.asked, weekly: params[:repeat].present?),
                   money: money_words(page, book),
                   fields: params.permit(*KEPT, :length, :day, :starts, :minutes, times: []).to_h.merge("card_added" => "1", "shown_cents" => book.shown_cents) }

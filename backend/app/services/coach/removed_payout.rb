@@ -45,6 +45,7 @@ module Coach
       return "Waits until #{Copy.day_year(from.to_date)}, 14 days after the removal" if @now < from
 
       return "Waits until a student's dispute is settled" if dispute_open?
+      return "Waits until the refund for a bank's enquiry is recorded on Disputes, or staff say there that none was made" if refund_awaited?
 
       return "Waits until a student's unused credit is paid back" if ::Packages::PayBack.preview(@coach, now: @now).any?
 
@@ -93,5 +94,8 @@ module Coach
 
       asked.destroy_all
     end
+
+    # It would come off this wallet, and nothing is left to take it from once the coach is paid.
+    def refund_awaited? = CardDispute.where.not(card_payment_id: nil).of_coach(@coach).any?(&:refund_awaited?)
   end
 end
