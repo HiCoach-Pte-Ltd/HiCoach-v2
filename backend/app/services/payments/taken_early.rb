@@ -193,6 +193,7 @@ module Payments
     def self.hold_for_coach(payment, lesson, minutes, cents, now, from:)
       purchase = PackagePurchase.create!(card_payment: payment, coach_profile_id: lesson.coach_profile_id, sport_id: lesson.sport_id,
                                          payer_id: payment.payer_id, fee_id: lesson.fee_id, price_cents: cents, charged_cents: cents,
+                                         hicoach_adds_cents: PromoCodes::HicoachPays.off_credit_cents(lesson, minutes, cents),
                                          expiry_weeks: Credits::GIVEN_BACK_LASTS.in_weeks.to_i, payout: "per_lesson", status: "paid", paid_at: payment.taken_early_at,
                                          intent_id: payment.intent_id)
       purchase.create_credit_batch!(payer_id: payment.payer_id, coach_profile_id: lesson.coach_profile_id, sport_id: lesson.sport_id, source: SOURCE,

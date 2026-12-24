@@ -210,23 +210,27 @@ class AirwallexWebhookTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "a saved card whose permission has ended stops being the login's card" do
+  test "a saved card whose permission has ended stops being the login's card, and they are told once" do
     card = give_card(sarah)
+    create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-22 10:00"), ends_at: t("2026-12-22 11:00"))
+    told = -> { Notification.where(user: sarah, kind: "card_stopped").count }
     today = now.in_time_zone("Asia/Singapore").to_date
     with_payments do |fake|
       # Airwallex says the permission still stands: nothing changes.
       fake.consent_becomes(card.consent_id, "VERIFIED")
       assert_equal 200, deliver(event("payment_consent.disabled", card.consent_id))
-      assert_equal card, sarah.reload.usable_card(today)
+      assert_equal [ card, 0 ], [ sarah.reload.usable_card(today), told.call ]
 
       fake.consent_becomes(card.consent_id, "DISABLED")
       assert_equal 200, deliver(event("payment_consent.disabled", card.consent_id))
       assert_equal [ "disabled", now ], [ card.reload.status, card.replaced_at ]
       assert_nil sarah.reload.usable_card(today)
+      assert_equal 1, told.call
 
       # A message about a card HiCoach has already replaced is ignored.
       assert_equal 200, deliver(event("payment_consent.disabled", card.consent_id))
       assert_equal 200, deliver(event("payment_consent.disabled", "cst_unknown"))
+      assert_equal 1, told.call
     end
   end
 end
