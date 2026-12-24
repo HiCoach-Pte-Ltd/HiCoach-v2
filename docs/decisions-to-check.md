@@ -1198,7 +1198,7 @@ All of these are merged, except where it says "not merged yet".
   and S$30 is still with HiCoach. Then the bank takes back S$30. Before, it came off the coach's wallet, who ended with S$17.20.
   Recommended: it comes from the S$30 that HiCoach still holds.
   It is in (#1546): he keeps S$47.20. If the bank takes S$50, S$30 comes from HiCoach and S$20 from the coach. A refund that HiCoach makes because the bank asks isn't in it: that is M250, and it comes
-  off the coach as before until you answer. One rare case is still being repaired: see "Seen on 24 Dec, and left for now".
+  off the coach as before until you answer. Two rare faults in it, when a refund fails late, are repaired (#1846).
 - **M153. Money taken in one year for a lesson in the next.** The bank takes S$60 on 30 December for a lesson on 2 January. Staff's
   "Spent this year" counts it in the first year until the lesson ends, and then in the second. Payments then shows 2 January, and
   the bank's own list says 30 December. Recommended: 30 December everywhere, the day the bank took it.
@@ -3615,7 +3615,8 @@ The next ones (S200 to S494) come from 23 and 24 Dec 2026, when many agents work
 
 Nothing here needs an answer.
 
-- **Being repaired.** In one rare order of a failed refund, a bank dispute and a sum that staff settled by hand, a small amount that belongs to the student can be missing from staff's list. It is being repaired.
+- When a refund fails late and money that staff had already settled comes back on their list (#1846), staff get no email about it. It is on the Disagreements page.
+- The page "Close HiCoach" says "What is shut: Nothing new". That can be read as "nothing is shut". "Anything new" would be clearer.
 - Somebody who joins a class and doesn't approve the payment within 15 minutes is let go. The page where they approve doesn't say how long they have.
 - Somebody who accepts a lesson link on hicoach.app while signed in still reads "To see this lesson again, sign in at hicoach.app."
 - A family with two children in one class gets two reminders, one for each child.
