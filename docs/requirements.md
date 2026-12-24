@@ -2501,6 +2501,7 @@ Saving a card, the first piece built (Recommended details, 8 Dec 2026):
   - "Teach it": the lesson goes ahead and the card is tried again at its end. If that fails the lesson is unpaid: the student can't book again until it is paid, and the coach is paid once the money arrives (see "A lesson that is still unpaid").
   - "Call it off": nothing is charged, the coach gets no penalty point, and it counts towards the 3 failed holds that end a series.
   - The choice shows with the coach's other requests: the pop-up, the Requests tab and the lesson itself. It is final once made (Recommended).
+  - A coach who presses when there is no choice left, because the student cancelled a moment before for example, reads "There's nothing to choose for this lesson any more: it's cancelled, you've answered, the payment is held again, or it has started." (Recommended: Claude's choice, 24 Dec 2026).
   - A card that was declined is not tried every 5 minutes; a new card, or the payment page the email opens, is (Recommended).
   - A student who cancels late while the money isn't held still owes the lesson: the card is tried then, and if that fails the lesson is unpaid (Recommended).
   - If the coach doesn't answer by the start, the lesson stays on, so nobody is left waiting at a court for a lesson that was cancelled.
