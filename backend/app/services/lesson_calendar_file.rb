@@ -5,9 +5,9 @@
 # Calendar, Outlook and Google Calendar all open it; on an iPhone, Safari offers to add it straight away.
 #
 # The file is served at a link that names nothing (calendar/lesson?t=..., calendar/class?t=...),
-# signed so that only the coach's app can make one, and good for a day.
+# signed so that only the coach's app can make one, and good for an hour.
 module LessonCalendarFile
-  LIFE = 1.day
+  LIFE = 1.hour
 
   # Each kind of link, and the status its record must have.
   KINDS = { "lesson" => [ "Lesson", "confirmed" ], "class" => [ "GroupClass", "open" ] }.freeze

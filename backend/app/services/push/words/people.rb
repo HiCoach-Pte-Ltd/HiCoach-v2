@@ -136,6 +136,13 @@ module Push
         [ title, line, coach? ? "/settings/calendar" : "/my/account/calendar" ]
       end
 
+      # The coach's iPhone has sent nothing for 3 days (PhoneCalendars.tell_quiet). Opening HiCoach there is enough when it
+      # only wasn't opened; with calendar access taken away, or on a new iPhone, the screen it opens says what to do.
+      def calendar_quiet
+        [ "Open HiCoach on your iPhone", "Your iPhone last sent your busy times on #{Copy.day(on('sent_on'))}. Times you've added " \
+                                         "to its calendar since can still be booked. Open HiCoach there, then check under Calendar that they were sent today.", "/settings/calendar" ]
+      end
+
       # The notices keep no Google account and no number: the screen each opens shows it.
       def google_calendar_connected
         [ @data["another"] ? "Another Google Calendar is connected" : "Google Calendar is connected",

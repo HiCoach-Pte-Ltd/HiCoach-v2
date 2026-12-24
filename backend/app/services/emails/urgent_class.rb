@@ -2,7 +2,7 @@ module Emails
   # The emailed reminders about a student's place in a group class (Urgent says who gets them).
   class UrgentClass
     KINDS = %w[class_needs_approval class_place_lost class_unpaid class_place_given class_place_missed
-               class_place_open class_month_unpaid class_month_lost].freeze
+               class_place_open class_every_week_open class_month_unpaid class_month_lost].freeze
 
     # The place it is about, or the month of a weekly class (ClassMonth); or the place in line, for
     # someone the waiting list passed over or told of a place. Each names who learns and pays.
@@ -23,6 +23,7 @@ module Emails
       when "class_month_unpaid" then !place&.open?
       when "class_place_open"
         place&.status != "waiting" || !to_come?(place.group_class, now) || place.group_class.joined >= place.group_class.capacity
+      when "class_every_week_open" then place.nil? || GroupClasses::WaitingList.spaces_every_week(place.group_class.group_class_series) < 1
       else false
       end
     end
@@ -46,6 +47,7 @@ module Emails
       when "class_place_given" then place_given
       when "class_place_missed" then place_missed
       when "class_place_open" then place_open
+      when "class_every_week_open" then every_week_open
       when "class_month_unpaid" then month_unpaid
       when "class_month_lost" then month_lost
       end
@@ -67,7 +69,7 @@ module Emails
     def needs_approval
       by = Time.zone.parse(@data.fetch("approve_by"))
       Message.new(subject: "Approve the payment for #{whose} class on #{day}",
-                  lines: [ "Your bank wants to approve #{Copy.money(@data.fetch('amount_cents'))} for #{whose} place in #{title} on #{day_time}.",
+                  lines: [ "Your bank wants you to approve #{Copy.money(@data.fetch('amount_cents'))} for #{whose} place in #{title} on #{day_time}.",
                            "Approve it by #{Copy.day_time(by)}, or the place is given up." ],
                   button: "Approve the payment", url: WebAddress.url("account/pay/class/#{@place.id}"))
     end
@@ -129,7 +131,7 @@ module Emails
       "declined" => "Your card was declined",
       "no_card" => "There's no card on your account that can be charged",
       "owed" => "You still have something to pay",
-      "approval" => "Your bank wanted to approve the payment, and the class was too close to wait for that"
+      "approval" => "Your bank wanted you to approve the payment, and the class was too close to wait for that"
     }.freeze
 
     def place_missed
@@ -149,12 +151,21 @@ module Emails
                   button: "See the class", url: WebAddress.url("g/#{@class.shared_code}"))
     end
 
+    # To someone who waited for one week of a weekly class and got none (GroupClasses::WaitedInVain).
+    def every_week_open
+      title = "#{@data.fetch('title')} with #{coach}"
+      Message.new(subject: "A place is free in #{title}",
+                  lines: [ "A place is free in #{title} every #{@class.group_class_series.weekday_name}, from #{day_time}.",
+                           "It isn't kept for you: the first to join the class gets it." ],
+                  button: "See the class", url: WebAddress.url("g/#{@class.shared_code}"))
+    end
+
     # @place is the ClassMonth. It is said at once, on the 1st (spec, "Monthly subscriptions").
     def month_unpaid
       month = @place.name
       money = Copy.money(@data.fetch("amount_cents"))
       why = case @data["reason"]
-      when "approval" then "Your bank wants to approve #{money} for #{month}"
+      when "approval" then "Your bank wants you to approve #{money} for #{month}"
       when "no_card" then "There's no card on your account that can be charged #{money} for #{month}"
       else "Your card was declined, so #{money} for #{month} isn't paid"
       end
