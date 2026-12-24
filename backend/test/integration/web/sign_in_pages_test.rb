@@ -27,6 +27,13 @@ class WebSignInPagesTest < ActionDispatch::IntegrationTest
     css_select(".web-page-sub").text == users(:lisa).name
   end
 
+  test "the box says the app's terms sentence, with both pages as links" do
+    get "/account"
+    assert_equal "By continuing you agree to our terms and privacy policy.", css_select("#sign-in-terms").text.squish
+    assert_equal({ "terms" => "https://hicoach.app/terms", "privacy policy" => "https://hicoach.app/privacy" },
+                 css_select("#sign-in-terms a").to_h { [ _1.text, _1["href"] ] })
+  end
+
   test "signing out has the browser drop the pages it kept, so Back on a shared computer shows none of them" do
     post "/auth/password", params: { email: LISA, password: "correct-horse", return_to: "/account" }
     assert_nil response.headers["Clear-Site-Data"]

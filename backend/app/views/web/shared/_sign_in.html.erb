@@ -85,6 +85,9 @@
       <a class="web-forgot" href="<%= forgot_password_page_path(return_to: return_to) %>">Forgot password?</a>
     <% end %>
   </details>
+  <%# The app's own sentence, word for word (sign_in_screen.dart). %>
+  <p class="web-hint" id="sign-in-terms">By continuing you agree to our <a href="<%= WebAddress.site("terms") %>" target="_blank" rel="noopener">terms</a>
+    and <a href="<%= WebAddress.site("privacy") %>" target="_blank" rel="noopener">privacy policy</a>.</p>
   <%# Sent by the script below when Google or Apple opens a moved account under another email: it
       emails a code and goes to the page that takes it (Web::SignInCodesController). %>
   <%= form_with url: "/auth/code", method: :post, id: "sign-in-code", html: { hidden: true } do %>
