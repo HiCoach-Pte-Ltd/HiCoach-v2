@@ -105,9 +105,9 @@ module Credits
   # For the student, after "Nothing is charged." for lessons cancelled free: "Your 1 h of credit for the lesson doesn't come
   # back: it expired on 8 Dec." part: some of it did come back, "The other 30 min doesn't come back: it expired on 8 Dec."
   # payer: the first name of the parent who pays, for the other parent, who reads no dates (as Student::CancelPage says it).
-  # Nil when none of it had passed its last day, and for what a removed coach pays back as money: package_paid_back says so.
-  # When the coach cancelled, it does come back: "Your 1 h of credit for the lesson comes back, to book with until 9 Jan.",
-  # and only "comes back." once a booked lesson uses it.
+  # Nil when none of it had passed its last day. When the coach cancelled, it does come back: "Your 1 h of credit for the
+  # lesson comes back, to book with until 9 Jan.", and only "comes back." once a booked lesson uses it.
+  # Nil too for what a removed coach pays back as money: package_paid_back says that.
   def self.gone_line(lessons, now:, part: false, payer: nil)
     gone = lessons.flat_map do |lesson|
       ended = lesson.cancellation&.cancelled_at or next []
