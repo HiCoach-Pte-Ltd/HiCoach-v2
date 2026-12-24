@@ -86,9 +86,7 @@ class DisputesJobTest < ActiveSupport::TestCase
                         opened_at: 1.day.ago)
     at_the_bank("dst_0", "", "")
     at_the_bank("dst_1", "CHARGEBACK", "REQUIRES_RESPONSE")
-    CardDispute.stub(:still_open, CardDispute.order(:airwallex_id)) do
-      assert_error_reported(ActiveRecord::RecordInvalid) { DisputesJob.perform_now }
-    end
+    assert_error_reported(ActiveRecord::RecordInvalid) { DisputesJob.perform_now }
     assert_equal(-8000, off_the_wallet)
   end
 
@@ -102,5 +100,40 @@ class DisputesJobTest < ActiveSupport::TestCase
     Payments.gateway = nil
     DisputesJob.perform_now
     assert_equal "PRE_CHARGEBACK", @dispute.reload.stage
+  end
+
+  # Runs the job times times and returns the disputes it asked about. Airwallex says nothing about those in silent.
+  def asked(silent, times: 1)
+    ids = []
+    answer = ->(id) { ids << id; silent.include?(id) ? raise(Payments::OutOfReach, "Net::ReadTimeout") : raise(Payments::Unavailable, "404") }
+    @bank.stub(:dispute, answer) { times.times { DisputesJob.perform_now } }
+    ids
+  end
+
+  test "while Airwallex is down a run asks about one dispute, and one it never answers about doesn't keep the others waiting" do
+    all = [ "dst_1", *%w[dst_2 dst_3 dst_4].each do |id|
+      CardDispute.create!(airwallex_id: id, card_payment: @payment, stage: "RFI", status: "REQUIRES_RESPONSE", amount_cents: 100, opened_at: 1.day.ago)
+    end ]
+    assert_equal 1, asked(all).size
+    assert_equal all, asked([ "dst_1" ], times: 60).uniq.sort
+    # One it can't be asked about alone (it answers, with a refusal) doesn't stop the run.
+    assert_equal all, asked([]).sort
+  end
+
+  test "one Airwallex never answers about doesn't keep one HiCoach never heard of from being found" do
+    at_the_bank("dst_2", "CHARGEBACK", "REQUIRES_RESPONSE")
+    real = @bank.method(:dispute)
+    @bank.stub(:dispute, ->(id) { id == "dst_1" ? raise(Payments::OutOfReach, "Net::ReadTimeout") : real.call(id) }) { DisputesJob.perform_now }
+    assert_equal "CHARGEBACK", CardDispute.find_by!(airwallex_id: "dst_2").stage
+  end
+
+  test "it runs every hour, on the live server and in development" do
+    config = YAML.load_file(Rails.root.join("config/recurring.yml"))
+    %w[production development].each do |env|
+      task = config.fetch(env).values.find { _1["class"] == "DisputesJob" }
+      due = Fugit.parse(task.fetch("schedule"))
+      hours = (0...24 * 60).filter_map { |minute| (minute / 60) if due.match?(t("2026-12-15 00:00").utc + minute.minutes) }
+      assert_equal (0..23).to_a, hours, env
+    end
   end
 end
