@@ -94,11 +94,13 @@ module Coach
       @payment_hash ||= begin
         money = LessonCardMoney.new(@lesson, @payment, now: @now).call
         state = money&.state || payment_state
+        earlier = Payments::TakenEarly.earlier_credit(@lesson)
         { credit_minutes: @payment.credit_minutes, card_cents: @payment.card_cents,
           # A lesson paid with credit in the old app says the credit, like any other (Joshua, 23 Dec 2026).
           line: (Copy.old_app_paid(@lesson) if @payment.credit_minutes.zero?) ||
                 (LessonDetailLines.payment(@payment, state: state, card_cents: money&.cents, back_minutes: back_minutes,
-                                                    given_minutes: @lesson.credit_batches.sum(&:minutes), left: @lesson.credit_left_minutes) unless money_in_old_app?),
+                                                    given_minutes: (@lesson.credit_batches - earlier).sum(&:minutes), left: @lesson.credit_left_minutes,
+                                                    earlier: Payments::TakenEarly.earlier_line(@lesson)) unless money_in_old_app?),
           note: Copy.sentences([ LessonDetailLines.payment_note(money&.note, payer: @payment.payer_first_name, at: money&.at,
                                                                                cents: money&.note_cents),
                                  LessonDetailLines.promo_note(@payment), moved_credit_note ].compact.join(" ").presence),
