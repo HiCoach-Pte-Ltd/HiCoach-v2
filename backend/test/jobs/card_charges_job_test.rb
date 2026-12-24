@@ -661,6 +661,72 @@ class CardChargesJobTest < ActiveJob::TestCase
     end
   end
 
+  # S$160 is held for 2 hours, and the lesson is 1 hour by the time it ends.
+  def made_shorter
+    give_card(sarah)
+    booked = lesson
+    booked.update!(ends_at: booked.starts_at + 2.hours)
+    hold = Payments::PlaceHold.new(booked, now: booked_at).call
+    assert_equal 16_000, hold.amount_cents
+    booked.update!(ends_at: booked.starts_at + 1.hour)
+    [ booked, hold ]
+  end
+
+  test "Airwallex took all that was held, its message was lost, and the lesson costs less by its end: the rest is on staff's list, once" do
+    with_payments do |fake|
+      ended, hold = made_shorter
+      fake.intent_becomes(hold.intent_id, "SUCCEEDED")
+      [ "2026-12-15 11:00", "2026-12-15 11:05" ].each { run_at(_1) }
+
+      assert_equal [ "completed", "charged", 16_000 ], [ ended.reload.status, *hold.reload.values_at(:status, :charged_cents) ]
+      assert_equal [ hold.id, 8000, "all that was held was taken, and the lesson cost less" ], LeftOverPayment.sole.values_at(:card_payment_id, :amount_cents, :why)
+      assert_equal [ 7612 ], CoachEarning.where(lesson: ended).pluck(:amount_cents), "the coach earns on S$80"
+      assert_empty CardRefund.all
+      assert_equal "S$160 charged to your card, HiCoach is asked to settle the other S$80", Student::PaymentLine.new(ended, sarah).call
+    end
+  end
+
+  test "the same when Airwallex can't be reached at the lesson's end: the next run finds all that was taken" do
+    with_payments do |fake|
+      ended, hold = made_shorter
+      fake.intent_becomes(hold.intent_id, "SUCCEEDED")
+      fake.down = true
+      run_at("2026-12-15 11:00")
+      assert_equal [ "held", 0 ], [ hold.reload.status, LeftOverPayment.count ]
+      fake.down = false
+      run_at("2026-12-15 11:05")
+      assert_equal [ "completed", 16_000, 8000 ], [ ended.reload.status, hold.reload.charged_cents, LeftOverPayment.sole.amount_cents ]
+      assert_equal [ 7612 ], CoachEarning.where(lesson: ended).pluck(:amount_cents)
+    end
+  end
+
+  test "HiCoach asked for S$80 of the S$160 held and only the answer was lost: nothing is left over" do
+    with_payments do |fake|
+      ended, hold = made_shorter
+      fake.lose_answer = true
+      run_at("2026-12-15 11:00")
+      fake.lose_answer = false
+      run_at("2026-12-15 11:05")
+      assert_equal [ "completed", 8000 ], [ ended.reload.status, hold.reload.charged_cents ]
+      assert_equal [ [ hold.intent_id, 8000 ] ], fake.captured
+      assert_empty LeftOverPayment.all
+    end
+  end
+
+  test "a late cancellation with S$10 for the trip in what was held, all of it taken: the S$10 is left over as the distance charge" do
+    give_card(sarah)
+    with_payments do |fake|
+      booked = lesson(surcharge_cents: 1000)
+      hold = Payments::PlaceHold.new(booked, now: booked_at).call
+      fake.intent_becomes(hold.intent_id, "SUCCEEDED")
+      travel_to(t("2026-12-15 08:00")) { Lessons::CancelByStudent.new(sarah, booked, scope: "this_lesson", now: Time.current).call }
+      run_at("2026-12-15 11:00")
+      assert_equal [ "charged", 9000 ], hold.reload.values_at(:status, :charged_cents)
+      assert_equal [ 1000, LeftOverPayment::DISTANCE ], LeftOverPayment.sole.values_at(:amount_cents, :why)
+      assert_equal [ 7612 ], CoachEarning.where(lesson: booked).pluck(:amount_cents)
+    end
+  end
+
   test "two charges at once, and the answer to the first is lost: the second knows what was taken, and credit that came since is left alone" do
     give_card(sarah)
     ended = lesson
