@@ -41,6 +41,13 @@ Map<String, dynamic> _lesson([Map<String, dynamic> changes = const {}]) => {
 Map<String, dynamic> _changed(String notice, [Map<String, dynamic>? lesson]) =>
     {'notice': notice, 'lesson': lesson ?? _lesson()};
 
+/// The lesson once it is cancelled.
+Map<String, dynamic> get _cancelled => _lesson({
+  'status': 'Cancelled',
+  'tone': 'cancelled',
+  'buttons': _noButtons,
+});
+
 const _request = {
   'id': 'r1',
   'title': 'Daniel asks to move this lesson',
@@ -963,6 +970,41 @@ void main() {
       });
     });
 
+    for (final (what, button) in [
+      ('move', 'Move lesson'),
+      ('cancel', 'Cancel lesson'),
+    ]) {
+      testPhone('$button of a lesson the other parent has just cancelled: says '
+          'so, and goes back to it as cancelled', (t) async {
+        const said = 'This lesson is already cancelled.';
+        var cancelled = false;
+        final app = await _openLesson(
+          t,
+          _app(
+            reply: (o) => switch (o.path) {
+              _lessonPath when cancelled => jsonReply(200, _cancelled),
+              _ when o.path == '$_lessonPath/$what' => jsonReply(409, {
+                'error': {'code': 'already_cancelled', 'message': said},
+              }),
+              _ => null,
+            },
+          ),
+        );
+        cancelled = true;
+        await _tap(t, find.text(button));
+        expect(find.text(said), findsOneWidget);
+        expect(find.text('Try again'), findsNothing);
+        await _tap(t, find.text('Back to the lesson'));
+        expect(
+          app.container.read(routerProvider).state.uri.path,
+          Routes.studentLesson(_id),
+        );
+        expect(find.text(said), findsNothing);
+        expect(find.text('Cancelled'), findsOneWidget);
+        expect(find.text(button), findsNothing);
+      });
+    }
+
     testPhone('says when the coach has no free time', (t) async {
       final app = await _openLesson(
         t,
@@ -1300,7 +1342,7 @@ void main() {
         t,
         _app(
           reply: (o) => o.path == '$_lessonPath/move' && !up
-              ? errorReply(409, 'reschedule_waiting')
+              ? errorReply(503, 'server_error')
               : null,
         ),
       );
@@ -1313,7 +1355,7 @@ void main() {
       app.adapter.hold = null;
       gate.complete();
       await t.pumpAndSettle();
-      expect(find.text('test message for reschedule_waiting'), findsOneWidget);
+      expect(find.text('test message for server_error'), findsOneWidget);
       up = true;
       await _tap(t, find.text('Try again'));
       expect(find.text('Sun 13 Dec'), findsOneWidget);

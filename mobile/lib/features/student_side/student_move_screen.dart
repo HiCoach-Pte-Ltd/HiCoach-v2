@@ -167,6 +167,10 @@ class _StudentMoveScreenState extends ConsumerState<StudentMoveScreen> {
     ref.listen(moveSheetProvider(_key), (_, next) {
       if (next.error case ApiError(status: 404, :final message)) {
         leaveGoneLesson(context, message);
+      } else if (refused(next.error)) {
+        // Cancelled or started since: the lesson's page under this one is as
+        // old, and is read again.
+        ref.read(studentLessonProvider(widget.id).notifier).readAgain();
       }
     });
     final state = ref.watch(moveSheetProvider(_key));
@@ -214,11 +218,12 @@ class _StudentMoveScreenState extends ConsumerState<StudentMoveScreen> {
                         HiCoachShape.space32,
                       ),
                       child: sheet == null
-                          ? StudentNotLoaded(
+                          ? StudentNotLoaded.ofLesson(
                               state: state,
                               failed: refusalMessage(state.error ?? ''),
                               onRetry: () =>
                                   ref.invalidate(moveSheetProvider(_key)),
+                              onWayOn: _leave,
                             )
                           : Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
