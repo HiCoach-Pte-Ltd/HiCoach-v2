@@ -139,6 +139,44 @@ class AtTheSameMomentTest < ActiveSupport::TestCase
     assert_equal UnpaidCharge.sole.paid_to ? [] : [ 8000 ], @bank.captured.map(&:last)
   end
 
+  def ann_buys_an_hour
+    CreditBatch.create!(payer: @ann, coach_profile: @mia, sport: @tennis, minutes: 60, source: "waiver", added_at: now, expires_on: Date.new(2027, 12, 1),
+                        lesson: ask(@ben, "2027-01-08 10:00"))
+  end
+
+  test "Airwallex is slow to take the money of a lesson that ended, as credit comes and the job runs again: the card pays, and the credit stays" do
+    ask(@ann, "2027-01-07 10:00")
+    accept(@ann, "2027-01-07 10:00")
+    travel_to t("2027-01-07 11:01")
+    again = lambda do
+      ann_buys_an_hour
+      CardChargesJob.perform_now
+    end
+    assert_equal [ :done, :done ], as_the_card_is_held(-> { CardChargesJob.perform_now }, again, asking: :capture)
+    assert_equal [ "completed", 0, [ 8000 ] ], [ anns.status, anns.reserved_credit_minutes, @bank.captured.map(&:last) ]
+    assert_books("2027-01-07 13:00")
+    assert_equal [ 0, 1 ], [ CreditUse.count, CoachEarning.where(lesson: anns).count ]
+  end
+
+  test "a run about to take the money, as credit comes and another run gives it to the lesson: the credit pays, and the card isn't charged" do
+    ask(@ann, "2027-01-07 10:00")
+    accept(@ann, "2027-01-07 10:00")
+    travel_to t("2027-01-07 11:01")
+    charge = Payments::Charge.new(anns, now: now)
+    assert charge.credit_first
+    # The other run comes when this one has settled the lesson's credit and hasn't asked Airwallex yet.
+    charge.define_singleton_method(:still_owed?) { super().tap { @other_run.call } }
+    credit_comes = lambda do
+      ann_buys_an_hour
+      CardChargesJob.perform_now
+    end
+    charge.instance_variable_set(:@other_run, credit_comes)
+    assert_raises(Payments::Unavailable) { charge.call }
+    assert_equal [ "completed", 60, [] ], [ anns.status, anns.reserved_credit_minutes, @bank.captured ]
+    assert_books("2027-01-07 13:00")
+    assert_equal [ [], %w[released] ], [ @bank.captured, anns.card_payments.pluck(:status) ]
+  end
+
   def class_of_two(start = "2027-01-07 10:00", repeats: false)
     params = { starts_at: t(start).iso8601, duration_minutes: 60, repeats: repeats, location_name: "Kallang Tennis Centre", capacity: 2,
                min_students: 2, rates: [ { students: 2, hourly_rate_cents: 6000 } ] }
