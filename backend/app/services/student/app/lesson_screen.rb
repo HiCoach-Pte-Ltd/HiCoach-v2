@@ -20,7 +20,7 @@ module Student
           lines: [ @page.intro, @page.weather_line, @page.no_show_line, @page.make_up_line ].compact,
           rows: @page.rows.map { |label, value| { label: label, value: value, maps_url: (@page.maps_url if label == "Place") } },
           notes: notes, buttons: Changes.buttons(@page), coach_request: Changes.coach_request(@page.request_card),
-          own_request: Changes.own_request(@page.own_request_card), other_times: Changes.other_times(@page, week: @page.skipped_week), report_weather: report_weather,
+          own_request: Changes.own_request(@page.own_request_card), other_times: Changes.other_times(@page, week: @page.skipped_week, label: @page.other_times_label), report_weather: report_weather,
           report_no_show: report_no_show, take_back_no_show: take_back_no_show,
           disagreement: DisagreementScreen.box(@page.disagreement, @lesson), report_disagreement: report_disagreement,
           add_disagreement_files: add_disagreement_files, review: App::Home.review(@page.review_link, coach) }
