@@ -274,7 +274,7 @@ module Payments
     # What isn't credit is on staff's list (LeftOverPayment), and the student is told so.
     def self.back_words(money, back, minutes, left, why)
       looked_at = "HiCoach is asked to settle #{left_words(left, why)}" if left.positive?
-      return "#{money} doesn't come back as credit. #{looked_at}" if minutes.zero?
+      return [ "#{money} doesn't come back as credit", looked_at ].compact.join(". ") if minutes.zero?
 
       [ "#{money} #{back}", looked_at ].compact.join(", and ")
     end
