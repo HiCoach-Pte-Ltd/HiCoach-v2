@@ -32,6 +32,19 @@ module Lessons
     # lesson itself keeps its charge, because its money was taken already.
     attr_reader :new_charge
 
+    # A note the coach's screen showed (shown) reads otherwise by now: it was rewritten on another phone. Nothing is
+    # changed. notes: { note_for_student: "Bring water" }, as each reads now.
+    class NoteChanged < ::Requests::Refused
+      attr_reader :notes
+
+      def initialize(notes)
+        @notes = notes
+        super("note_changed", Copy.changed_since("you", "on another phone or computer"))
+      end
+    end
+
+    # params[:shown] ({ note_for_student:, private_note: }): the notes sent, as the screen showed them. An older app
+    # doesn't send it, and its notes are saved as before.
     # by_hicoach: staff change it (Admin::ChangeLesson), who tell of the new place and its charge themselves.
     def initialize(coach_profile, lesson, params, now:, by_hicoach: false)
       @coach = coach_profile
@@ -47,6 +60,7 @@ module Lessons
         @lesson.reload
         series = series_changed
         changes = read_changes
+        check_notes!(changes)
         lessons = [ @lesson, *(later(series) if series) ]
         charges = lessons.map { surcharge_changes(_1, changes) }
         series_charge = surcharge_changes(series, changes) if series
@@ -111,6 +125,21 @@ module Lessons
       end
       changes.merge!(place_changes(changes)) if PLACE_PARAMS.any? { @params.key?(_1) }
       changes
+    end
+
+    def check_notes!(changes)
+      shown = @params[:shown]
+      return unless shown.respond_to?(:key?)
+
+      before = ::Coach::PreviousNotes.new(@lesson, now: @now)
+      now = { note_for_student: -> { before.note_for_student }, private_note: -> { before.private_note } }.filter_map do |key, previous|
+        column = FIELDS.dig(key, 0)
+        next unless changes.key?(column) && shown[key].is_a?(String)
+
+        note = (@lesson[column].presence || previous.call&.text).to_s
+        [ key, note.presence ] unless [ shown[key].strip, changes[column] ].include?(note.strip)
+      end.to_h
+      raise NoteChanged, now if now.any?
     end
 
     # The place the words were picked as, and the "Court or meeting point" line. New words need a
