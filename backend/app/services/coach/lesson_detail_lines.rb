@@ -238,7 +238,7 @@ module Coach
     # "Lisa's note: Football on Saturdays", whoever of the family asked, as on the Requests list; nil once answered.
     def self.note(request)
       text = request.student_note_for_coach.presence if request.status == "waiting"
-      "#{Copy.first_name(request.requested_by.name)}'s note: #{text}" if text
+      "#{Copy.first_name(request.requested_by.name).upcase_first}'s note: #{text}" if text
     end
     private_class_method :note
 
@@ -258,7 +258,7 @@ module Coach
       stands =
         if request.scope == "this_lesson" then "#{Copy.day_time(lesson.starts_at)} stands until #{payer} answers."
         else
-          "#{Copy.first_name(lesson.learner.name)}'s lessons stay on #{Copy.weekday_plural(pattern.to_date.cwday)} " \
+          "#{Copy.first_name(lesson.learner.name).upcase_first}'s lessons stay on #{Copy.weekday_plural(pattern.to_date.cwday)} " \
             "at #{Copy.time(pattern)} until #{payer} answers."
         end
       card = Payments::TakenEarly.payment(lesson) ? "card payment" : "card hold"
@@ -279,7 +279,7 @@ module Coach
 
     # "Alex's lessons already use 45 min of it, so you can't give back less."
     def self.waiver_taken(minutes, payer:)
-      "#{payer}'s lessons already use #{Copy.duration(minutes)} of it, so you can't give back less."
+      Copy.sentences("#{payer}'s lessons already use #{Copy.duration(minutes)} of it, so you can't give back less.")
     end
 
     # "Waived Sat 12 Dec: 1 credit refunded to James." (the date of the latest change).
@@ -378,9 +378,9 @@ module Coach
       else
         "#{payer}'s card can't be held for this lesson any more (#{money})."
       end
-      "#{what} If you teach it, the card " \
+      Copy.sentences("#{what} If you teach it, the card " \
         "is tried again at the end, and you're paid once the money arrives. If you call it off, #{payer} isn't charged and " \
-        "you get no penalty point."
+        "you get no penalty point.")
     end
 
     # "Answer by Sat 12 Dec, 11:00 am. If you don't, the lesson stays on."

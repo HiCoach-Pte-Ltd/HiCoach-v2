@@ -102,15 +102,19 @@ module Payments
     end
 
     # By when a booked lesson needs the card its payer, moved from the old app, doesn't have: said on their own pages
-    # whether or not a notice has gone yet (Student::LessonPage, CardPage). Nil when nothing cancels it for that: credit
-    # pays, it goes ahead whatever the card does (paid_at_once), or the week is sent as a link instead.
+    # whether or not a notice has gone yet (Student::LessonPage, CardPage). So does one whose moved card was declined for
+    # it (declined?). Nil when nothing cancels it for that: credit pays, it goes ahead whatever the card does
+    # (paid_at_once), or the week is sent as a link instead.
     def self.needs_card_by(lesson, now)
-      return unless Payments.on? && lesson.status == "confirmed" && lesson.payer && no_card?(lesson.payer)
+      return unless Payments.on? && lesson.status == "confirmed" && lesson.payer && (no_card?(lesson.payer) || declined?(lesson))
       return if paid_at_once?(lesson) || Series::WeekAsLink.for?(lesson) || LostHold.payment_for(lesson) || lesson.card_payments.any?(&:held?)
 
       by = PlaceHold.deadline(lesson)
       by if by > now && Lessons::Payment.new(lesson, now: now).card_cents.positive?
     end
+
+    # Whether a lesson waits for another card: a moved card was declined for it, and the card the payer has now was too.
+    def self.declined?(lesson) = moved_card_failed?(lesson) && !declined_payment(lesson).nil?
 
     # The first try on the card the payer has now that their bank said no to; nil when it wasn't tried yet.
     def self.declined_payment(lesson)
