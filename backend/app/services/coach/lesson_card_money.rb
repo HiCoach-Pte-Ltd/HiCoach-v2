@@ -72,7 +72,7 @@ module Coach
       if charged.earned_refunds.none? && (charged.taken_early_at || charged.left_over_payment)
         over = charged.left_over_payment
         note = if charged.held? then :taken_early
-        elsif Credits::Settle.gone_back?(@lesson) then part_back(over)
+        elsif Credits::Settle.gone_back?(@lesson) then part_back(over, charged)
         elsif over && !over.settled? && over.card_refund_id.nil? then charged.taken_early_at ? :taken_early_over : :taken_over
         end
         return Money.new(state: :charged, cents: charged.charged_cents, note: note, note_cents: over&.amount_cents)
@@ -92,11 +92,15 @@ module Coach
       Money.new(state: :charged, cents: charged.charged_cents, note: note, note_cents: cents)
     end
 
-    # What is left over of money that came back as credit goes to the card, or staff settle it.
-    def part_back(left)
-      if left.nil? then :taken_early_back
-      elsif left.card_refund_id then :taken_early_rest_to_card
-      else left.settled? ? :taken_early_part_back_settled : :taken_early_part_back
+    # What is left over of money that came back as credit goes to the card, or staff settle it. All of it is left over when
+    # credit had paid for the lesson and the card only for the distance.
+    def part_back(left, charged)
+      return :taken_early_back if left.nil?
+
+      none = left.amount_cents == charged.charged_cents
+      if left.card_refund_id then none ? :taken_early_to_card : :taken_early_rest_to_card
+      elsif left.settled? then none ? :taken_early_not_back_settled : :taken_early_part_back_settled
+      else none ? :taken_early_not_back : :taken_early_part_back
       end
     end
 
