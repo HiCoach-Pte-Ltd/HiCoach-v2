@@ -75,7 +75,7 @@ module Student
 
         about = subject(payment.subject)
         how = payment.payment_card.label
-        how += ", taken before the lesson" if payment.taken_early_at
+        how += ", taken before the #{payment.noun}" if payment.taken_early_at
         [ row(at, about, [ about[:when], how ], cents, :card), *back(payment, about, :card), *by_hand(payment, about) ]
       end
     end

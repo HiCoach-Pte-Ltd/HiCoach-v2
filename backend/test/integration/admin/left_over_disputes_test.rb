@@ -111,7 +111,7 @@ class AdminLeftOverDisputesTest < ActionDispatch::IntegrationTest
     sign_in_staff
     get evidence_admin_dispute_path(CardDispute.sole)
     page = response.parsed_body.at_css("main").text.squish
-    assert_match(/Taken from the card S\$80/, page)
+    assert_match(/Taken from the card S\$80 · recorded Sat 12 Dec 2026/, page)
     assert_not_includes page, "Charged to the card"
 
     get admin_group_class_path(place.group_class)
