@@ -7,7 +7,7 @@ require "net/smtp"
 # (Packages::PayBack), and to a person whose account closes because they haven't signed in for 3 years
 # (Identity::Inactive), and for a lesson or class the coach cancelled when no phone was told
 # (Emails::Cancelled), for one that gets another place or time (Emails::Moved) and for what became of a request or a
-# lesson the coach booked (Emails::Answered), and to the coach for one HiCoach cancelled over its payment, likewise, and
+# lesson the coach booked (Emails::Answered), to whoever accepts a lesson link (Emails::LinkAccepted), to the coach for one HiCoach cancelled over its payment, likewise, and
 # to a coach whose bank account was replaced (Coach::SaveBankAccount), and to both addresses of an account that opens
 # with another email now (Admin::OldAccounts), and to the old address when staff change a sign-in email (Admin::EmailChanges); nothing else is emailed. Staff get two kinds: somebody was reported (ReportAlert), and work waits for them in the panel (StaffWork).
 #
