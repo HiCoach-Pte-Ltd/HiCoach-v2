@@ -38,13 +38,21 @@ class CardPayment < ApplicationRecord
   validate :for_one_thing
 
   # The day the card paid, for the month's figures.
-  after_save { MoneyMove.took(self, charged_cents, taken_early_at || settled_at || Time.current) if charged_cents && (taken_early_at || %w[charged credited].include?(status)) }
+  after_save { MoneyMove.keep(self) }
   # Credit for weather waits until the lesson's money is there (Credits::AfterPayment).
   after_save { Credits::AfterPayment.follow(lesson_id) if saved_change_to_status? && %w[held charged].include?(status) }
 
   scope :open, -> { where(status: OPEN_STATUSES) }
 
   def held? = status == "held"
+
+  def keep_money_lines(late: false)
+    if taken_early_at || %w[charged credited].include?(status)
+      MoneyMove.took(self, charged_cents || amount_cents, taken_early_at || settled_at || Time.current)
+    elsif late && left_over_payment
+      MoneyMove.took(self, left_over_payment.amount_cents, left_over_payment.taken_at || left_over_payment.created_at)
+    end
+  end
 
   # A charge asked for this money, and its answer never came: it isn't known yet whether it was taken
   # (Payments::Charge#taken_before?).

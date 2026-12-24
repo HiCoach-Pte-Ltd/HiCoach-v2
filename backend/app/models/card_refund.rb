@@ -42,11 +42,7 @@ class CardRefund < ApplicationRecord
   # Kept when it is sent again: the try that failed still has to have come back (Payments::CompareBooks).
   before_save { self.failed_at = Time.current if will_save_change_to_status?(to: "failed") }
   # Each time the money left Airwallex or came back, for the month's figures.
-  after_save do
-    MoneyMove.follow(self, "refunded", %w[sent done].include?(status) ? amount_cents : 0)
-    MoneyMove.settled(self, hicoach_paid_cents || amount_cents) if settled_at && saved_change_to_settled_at?
-    MoneyMove.follow(self, "covered", settled_at ? amount_cents - (hicoach_paid_cents || amount_cents) : 0)
-  end
+  after_save { MoneyMove.keep(self) }
   # An earlier refund of the payment that staff gave back at Airwallex and marked as settled is known already.
   before_create { self.by_hand_cents = paid.card_refunds.settled_by_hand.maximum(:by_hand_cents).to_i if by_hand_cents.zero? }
 
@@ -57,6 +53,15 @@ class CardRefund < ApplicationRecord
   # Those the payer hasn't got back yet, as far as HiCoach knows: under way, or waiting for staff.
   scope :unfinished, -> { where.not(status: "done").where(settled_at: nil) }
   scope :settled_by_hand, -> { where.not(settled_at: nil) }
+
+  def keep_money_lines(late: false)
+    MoneyMove.follow(self, "refunded", %w[sent done].include?(status) ? amount_cents : 0)
+    by_hand = hicoach_paid_cents || amount_cents
+    if late then MoneyMove.follow(self, "by_hand", by_hand) if settled_at && left_over_payment.nil?
+    elsif settled_at && saved_change_to_settled_at? then MoneyMove.settled(self, by_hand)
+    end
+    MoneyMove.follow(self, "covered", settled_at ? amount_cents - by_hand : 0)
+  end
 
   def failed? = status == "failed"
   # Airwallex said no, at once or later. Otherwise it failed here: a dispute, no answer, or money already given back by hand.

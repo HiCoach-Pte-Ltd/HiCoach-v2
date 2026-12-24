@@ -258,6 +258,45 @@ class AdminMonthFiguresTest < ActiveSupport::TestCase
     assert_equal [ { fees: 388, airwallex_cost: -314, promo_codes: -1000 }, { paid_in: 8000, moved_cost: -314 }, { coaches: 8612 } ], read
   end
 
+  # A lesson of S$80 with half of it refunded, one the bank took back, and a payout: each line of theirs in turn is lost.
+  test "a line that is missing shows in red, not as parts that agree, and is there again the next morning" do
+    lesson = taught
+    lesson.card_payments.sole.card_refunds.create!(amount_cents: 4000, status: "sent", airwallex_id: "rfd_1")
+    disputed = taught("2026-12-11 10:00").card_payments.sole
+    @bank.dispute_becomes("dst_1", intent_id: disputed.intent_id, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 8000)
+    Payments::Chargeback.new("dst_1", now: Time.current).call
+    withdrawal = Withdrawal.create!(coach_profile: daniel, amount_cents: 1000, status: "sending", requested_at: Time.current, paid_on: Date.new(2026, 12, 13))
+    Payout.create!(withdrawal: withdrawal, amount_cents: 1000, status: "sent", airwallex_id: "pay_1", staff: staff, recipient_id: "ben_1", bank: "dbs", last4: "4321", request_id: "req_1")
+    travel 1.minute
+    assert_empty MoneyMove.missing
+    before = figures.parts
+
+    { "taken" => 160, "refunded" => 40, "disputed" => 80, "paid_out" => 10 }.each do |kind, dollars|
+      MoneyMove.where(kind: kind).delete_all
+      assert_equal 0, figures.unexplained_cents, "why the parts alone can't tell"
+      assert_match(/\AS\$#{dollars} that moved isn't counted yet/, figures.warnings.sole)
+      assert_equal "Don't use yet", file.last.second
+      BooksJob.perform_now
+      travel 1.minute
+      assert_equal [ [], before ], [ figures.warnings, figures.parts ], kind
+    end
+  end
+
+  test "a line that can't be saved doesn't stop the charge: the card is charged once, and the line is added the next morning" do
+    broken = ->(*) { MoneyMove.connection.execute("SELECT 1 / 0") }
+    lesson = nil
+    reported = capture_error_reports(ActiveRecord::StatementInvalid) { MoneyMove.stub(:took, broken) { lesson = taught } }
+    assert_equal [ "completed", [ [ "charged", 8000 ] ] ], [ lesson.status, lesson.card_payments.pluck(:status, :charged_cents) ]
+    assert_equal [ [ lesson.card_payments.sole.intent_id, 8000 ] ], @bank.captured
+    assert_equal 7612, CoachEarning.where(lesson: lesson).sum(:amount_cents)
+    assert_equal "CardPayment #{lesson.card_payments.sole.id}", reported.first.context[:month_line_missing]
+    assert_match(/\AS\$80 that moved isn't counted yet/, figures.warnings.sole)
+
+    BooksJob.perform_now
+    assert_empty figures.warnings
+    assert_equal({ paid_in: 8000, moved_cost: -314 }, read.second)
+  end
+
   test "the file has one figure a row, and a figure taken off isn't in it" do
     taught
     travel_to t("2027-01-05 10:00")

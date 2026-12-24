@@ -154,6 +154,7 @@ class AdminMonthFiguresClosedTest < ActiveSupport::TestCase
 
     kept = -> { MoneyMove.group(:record_id, :kind).sum(:cents) }
     before, was = kept.call, rows("2026-12")
+    assert_empty MoneyMove.missing
     assert_equal %w[by_hand covered disputed recorded refunded taken], before.keys.map(&:last).uniq.sort
     MoneyMove.delete_all
     CreateMoneyMoves.new.then { |it| it.verbose = false; it.fill }

@@ -31,7 +31,7 @@ class CreateMoneyMoves < ActiveRecord::Migration[8.1]
       UNION ALL
       SELECT id, 'refunded', amount_cents, created_at, false FROM card_refunds WHERE status IN ('sent', 'done')
       UNION ALL
-      SELECT p.id, 'taken', COALESCE(CASE WHEN p.status IN ('charged', 'credited') OR p.taken_early_at IS NOT NULL THEN p.charged_cents END, l.amount_cents),
+      SELECT p.id, 'taken', COALESCE(CASE WHEN p.status IN ('charged', 'credited') OR p.taken_early_at IS NOT NULL THEN p.charged_cents END, l.amount_cents, p.amount_cents),
              COALESCE(p.taken_early_at, l.taken_at, CASE WHEN p.status IN ('charged', 'credited') THEN p.settled_at END, l.created_at, p.created_at), true
       FROM card_payments p LEFT JOIN left_over_payments l ON l.card_payment_id = p.id
       WHERE p.status IN ('charged', 'credited') OR p.taken_early_at IS NOT NULL OR l.id IS NOT NULL
@@ -47,7 +47,7 @@ class CreateMoneyMoves < ActiveRecord::Migration[8.1]
       UNION ALL
       SELECT id, 'by_hand', by_hand_cents, by_hand_at, true FROM left_over_payments WHERE settled_at IS NULL AND by_hand_cents > 0
       UNION ALL
-      SELECT id, 'recorded', refunded_cents, refund_recorded_at, true FROM card_disputes WHERE refunded_cents > 0
+      SELECT id, 'recorded', refunded_cents, COALESCE(refund_recorded_at, opened_at), true FROM card_disputes WHERE refunded_cents > 0
       UNION ALL
       SELECT d.id, 'disputed', d.amount_cents, COALESCE(d.taken_at, d.opened_at), d.taken_at IS NOT NULL FROM card_disputes d WHERE #{TAKEN}
       UNION ALL

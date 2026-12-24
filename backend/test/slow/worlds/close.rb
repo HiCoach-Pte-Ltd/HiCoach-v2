@@ -77,6 +77,7 @@ module Close
     lines = @bank.quietly { @bank.transactions(from: Time.at(0)) }
     by_web = @bank.refunds.select { |_, r| r[:request_id].nil? }
     first, last = Admin::MonthFigures.first_month, now.to_date.beginning_of_month
+    MoneyMove.missing.each { wrong!("MONTH the lines of #{_1.model} #{_1.id} are #{_1.cents} off") }
     (first..last).select { _1.day == 1 }.each do |month|
       figures = Admin::MonthFigures.new(month, now: now)
       kept = @months&.fetch(month, nil)

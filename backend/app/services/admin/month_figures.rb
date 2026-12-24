@@ -82,12 +82,24 @@ module Admin
       moved_cents + outside_cents - own_cents - (held_cents - before)
     end
 
+    # Money that moved and isn't in any figure (MoneyMove.missing), which unexplained_cents can't see: the same lines count in
+    # what moved and in what HiCoach holds.
+    def missing = @missing ||= MoneyMove.missing
+    def right? = unexplained_cents.zero? && missing.empty?
+
+    # Why these figures can't be used yet; empty when they can.
+    def warnings
+      [ ("#{missing.sum(&:cents).then { Copy.money(_1) }} that moved isn't counted yet, in this month or another. HiCoach adds it by itself in the morning. Don't use these figures before that, and tell Joshua if this still shows tomorrow." if missing.any?),
+        ("The three parts differ by #{format('S$%.2f', unexplained_cents / 100.0)}. Don't use these figures yet: tell Joshua." unless unexplained_cents.zero?) ].compact
+    end
+
     # shortcut: every cell is in quotes by hand; use a library if a cell ever holds a line break.
     # A file for Excel, Numbers or Google Sheets, one figure a row. It starts with a mark that tells Excel the text is UTF-8.
     def to_csv
       rows = [ [ "Month", "Part", "Figure", "S$", "Note" ] ]
       outside = Row.new(key: "outside", label: "Students paid HiCoach outside Airwallex", cents: outside_cents, note: "As staff marked it")
       { **parts, "Paid outside Airwallex" => [ outside ] }.each { |part, list| list.select(&:shown).each { rows << [ @month.strftime("%Y-%m"), part, _1.label, format("%.2f", _1.cents / 100.0), _1.note ] } }
+      warnings.each { rows << [ @month.strftime("%Y-%m"), "Don't use yet", "", "", _1 ] }
       "\uFEFF#{rows.map { |row| row.map { "\"#{_1.to_s.gsub('"', '""')}\"" }.join(",") }.join("\r\n")}\r\n"
     end
 

@@ -32,9 +32,11 @@
 <% if @figures.outside_cents.positive? %>
   <p class="admin-hint">Students also paid HiCoach <%= Copy.money(@figures.outside_cents) %> outside Airwallex, as staff marked it.</p>
 <% end %>
-<% if @figures.unexplained_cents.zero? %>
+<% if @figures.right? %>
   <p class="admin-hint">The three parts agree to the cent.</p>
 <% else %>
-  <p class="admin-flash admin-flash-error" role="alert">The three parts differ by S$<%= format("%.2f", @figures.unexplained_cents / 100.0) %>. Don't use these figures yet: tell Joshua.</p>
+  <% @figures.warnings.each do |line| %>
+    <p class="admin-flash admin-flash-error" role="alert"><%= line %></p>
+  <% end %>
 <% end %>
 <% end %>
