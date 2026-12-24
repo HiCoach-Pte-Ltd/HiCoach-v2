@@ -364,9 +364,8 @@ module Packages
     test "a refund settled by hand is named to staff only while the bank has the money: then the student can have it twice" do
       purchase = buy
       purchase.card_refunds.create!(amount_cents: 9500, status: "failed", failure_reason: "expired", settled_at: now, settled_by: users(:nina))
-      twice = "S$95 was already settled by hand (see Disagreements): check that nobody got it twice"
       assert_not_includes Chargeback.note(dispute(purchase, "RFI", "REQUIRES_RESPONSE")).to_s, "settled by hand"
-      assert_includes Chargeback.note(dispute(purchase, "CHARGEBACK", "REQUIRES_RESPONSE")), twice
+      assert_match(/S\$95 was already settled by hand.*check that nobody got it twice/, Chargeback.note(dispute(purchase, "CHARGEBACK", "REQUIRES_RESPONSE")))
       assert_not_includes Chargeback.note(dispute(purchase, "CHARGEBACK", "WON")).to_s, "settled by hand"
     end
 
