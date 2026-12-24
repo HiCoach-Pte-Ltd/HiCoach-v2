@@ -10,7 +10,7 @@ module Admin
     def index
       disputes = CardDispute.includes(:coach_earnings, :refund_recorded_by, :no_refund_by, :ended_by, card_payment: [ :payer, :card_refunds, :card_disputes, :left_over_payment, { lesson: [ :learner, { coach_profile: :user } ],
                                                           group_class_place: [ :learner, { group_class: { coach_profile: :user } } ] } ],
-                                      package_purchase: [ :payer, :sport, :unpaid_charges, :card_refunds, { coach_profile: :user } ],
+                                      package_purchase: [ :payer, :sport, :unpaid_charges, :card_refunds, { card_payment: :card_refunds }, { coach_profile: :user } ],
                                       class_month: [ :payer, :learner, :shares, :card_refunds, { group_class_series: { coach_profile: :user } } ])
       @open = disputes.still_open.order(Arel.sql("status <> 'REQUIRES_RESPONSE', respond_by IS NULL, respond_by, opened_at"))
       @over_count = CardDispute.over.count

@@ -840,7 +840,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_094500) do
     t.uuid "settled_by_id"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.uuid "card_refund_id"
     t.index ["card_payment_id"], name: "index_left_over_payments_on_card_payment_id", unique: true
+    t.index ["card_refund_id"], name: "index_left_over_payments_on_card_refund_id", unique: true
     t.index ["settled_by_id"], name: "index_left_over_payments_on_settled_by_id"
   end
 
@@ -1848,6 +1850,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_094500) do
   add_foreign_key "invited_students", "coach_profiles"
   add_foreign_key "learners", "users"
   add_foreign_key "left_over_payments", "card_payments"
+  add_foreign_key "left_over_payments", "card_refunds"
   add_foreign_key "left_over_payments", "users", column: "settled_by_id"
   add_foreign_key "lesson_changes", "lessons"
   add_foreign_key "lesson_changes", "users", column: "staff_id"
