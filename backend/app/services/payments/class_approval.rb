@@ -38,8 +38,13 @@ module Payments
     def nothing_line = early_line || super
     def approved_line(payment) = early_line || super
 
-    # Someone joining has no place until they approve, and the class can fill up meanwhile.
-    def deadline_line = (reason == :join ? "You have the place once you approve it. It isn't kept for you until then." : super)
+    # Someone joining has no place until every place they join with is approved, and the class can fill up meanwhile.
+    def deadline_line
+      return super unless reason == :join
+      return "You have the places once you have approved them all. They aren't kept for you until then." if joining.many?
+
+      "You have the place once you approve it. It isn't kept for you until then."
+    end
 
     def gone_line = ("#{Copy.first_name(learner_name)} has no place in this class any more." if @lesson.status == "cancelled")
 
@@ -52,9 +57,12 @@ module Payments
     end
 
     # Another place this login is joining the class with, whose payment isn't held yet.
-    def next_place = occasion.places.paying.where(payer: @user).order(:created_at, :id).find { !_1.held? }
+    def next_place = joining.order(:created_at, :id).find { !_1.held? }
 
     private
+
+    # Every place this login is joining the class with, held already or not.
+    def joining = occasion.places.paying.where(payer: @user)
 
     # Money that was taken already where it was only to be held goes back another way (TakenEarly).
     def join(payment)
