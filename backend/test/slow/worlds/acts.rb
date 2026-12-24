@@ -4,7 +4,7 @@ module Acts
   A_DAY = {
     book: 26, book_weekly: 1.6, lesson_link: 3, book_confirmed: 2, buy_package: 4, cancel: 5, cancel_late: 3, coach_cancel: 3, move: 6, propose: 3,
     student_weather: 2, coach_weather: 2, no_show: 1.5, student_no_show: 1.5, waive: 2, disagree: 2.5, coach_disagree: 0.8, new_card: 2.5, pay_owed: 6, approve: 14,
-    make_class: 1.0, join_class: 7, join_line: 3, leave_class: 1.5, class_weather: 0.4, class_rain: 1.0, class_cancel: 0.25, class_no_show: 0.4, end_series: 0.4,
+    make_class: 1.0, join_class: 7, join_line: 3, leave_class: 1.5, class_weather: 0.4, class_rain: 1.0, class_cancel: 0.25, class_no_show: 0.4, class_disagree: 1.0, end_series: 0.4,
     coach_holiday: (ENV["BACK"] ? 0.6 : 0.12), student_holiday: 0.6, change_holiday: (ENV["BACK"] ? 1.5 : 0.25), skip_week: 0.4, make_up: 0.5, withdraw: 2.0, staff_length: 1.2, staff_move: 0.6, edit_place: 0.6, lower_price: 1.5,
     price_change: 0.12, auto_renew: 0.8, card_trouble: 1.0, card_fine: 2.0, card_asks: 0.8, hold_lapses: 1.5, dispute: 0.5, dispute_moves: 1.2, record_refund: 1.5, decide: 3,
     unpaid_buttons: 0.6, left_over: 0.4, refund_again: 0.8, switch_off: 0.06, switch_on: 0.08, close_student: 0.05, take_back: 1.0, report_back: 0.3,
@@ -16,7 +16,7 @@ module Acts
   # Not cancelling: with 4 times as much of it hardly a lesson was taught, and none was charged.
   STORMY = %i[move propose staff_length staff_move edit_place lower_price lapse_soon hold_lapses card_trouble card_fine card_asks approve new_card dispute dispute_moves record_refund decide disagree coach_disagree
               student_weather coach_weather no_show student_no_show waive twice refund_again unpaid_buttons pay_owed take_back confirmed_by_credit package_with_code buy_package class_weather class_rain class_no_show leave_class join_class join_line auto_renew make_class report_back].freeze
-  DAY = (STORM > 0 ? A_DAY.merge(new_code: 1, lapse_soon: 2, confirmed_by_credit: 1, package_with_code: 1).to_h { |k, v| [ k, STORMY.include?(k) ? v * STORM : %i[book book_weekly lesson_link book_confirmed].include?(k) ? v * 4 : %i[cancel cancel_late coach_cancel].include?(k) ? v * 0.5 : v ] } : A_DAY.merge(new_code: 0.7, lapse_soon: 0.6, confirmed_by_credit: 0.8, package_with_code: 0.6)).merge(ENV["EARLY"] ? { early: 40, early_pay: 40, card_asks: 12, join_class: 14, approve: 3, pay_owed: 1, left_over: 0.1 } : {}).merge(ENV["SILENT"] ? { owed_twice: 25, card_trouble: 14, pay_owed: 1 } : {}).merge(ENV["RAIN"] ? { three_in_a_day: 14, cloudburst: 60, student_weather: 25, coach_weather: 25, card_trouble: 14, lapse_soon: 14, pay_owed: 1.5, unpaid_buttons: 1.5, class_rain: 50, class_no_show: 40, join_class: 60, lower_price: 12, dispute: 6, dispute_moves: 12, record_refund: 8 } : {}).merge(ENV["JOBS_OFF"] ? { make_class: 24, join_class: 40, leave_class: 12, card_stops: 16 } : {}).merge(ENV["LINKS"] ? { two_links: 25 } : {}).merge(ENV["YEAR2"] ? { swap_payer: 3, price_change: 1.5, new_code: 1.5, change_fee: 0 } : {}).freeze
+  DAY = (STORM > 0 ? A_DAY.merge(new_code: 1, lapse_soon: 2, confirmed_by_credit: 1, package_with_code: 1).to_h { |k, v| [ k, STORMY.include?(k) ? v * STORM : %i[book book_weekly lesson_link book_confirmed].include?(k) ? v * 4 : %i[cancel cancel_late coach_cancel].include?(k) ? v * 0.5 : v ] } : A_DAY.merge(new_code: 0.7, lapse_soon: 0.6, confirmed_by_credit: 0.8, package_with_code: 0.6)).merge(ENV["EARLY"] ? { early: 40, early_pay: 40, card_asks: 12, join_class: 14, approve: 3, pay_owed: 1, left_over: 0.1 } : {}).merge(ENV["SILENT"] ? { owed_twice: 25, card_trouble: 14, pay_owed: 1 } : {}).merge(ENV["RAIN"] ? { three_in_a_day: 14, cloudburst: 60, student_weather: 25, coach_weather: 25, card_trouble: 14, lapse_soon: 14, pay_owed: 1.5, unpaid_buttons: 1.5, class_rain: 50, class_no_show: 40, class_disagree: 40, decide: 9, join_class: 60, lower_price: 12, dispute: 6, dispute_moves: 12, record_refund: 8 } : {}).merge(ENV["JOBS_OFF"] ? { make_class: 24, join_class: 40, leave_class: 12, card_stops: 16 } : {}).merge(ENV["LINKS"] ? { two_links: 25 } : {}).merge(ENV["YEAR2"] ? { swap_payer: 3, price_change: 1.5, new_code: 1.5, change_fee: 0 } : {}).freeze
 
   def do_lapse_soon
     p = someone(CardPayment.where(status: "held").where(lesson_id: Lesson.where(status: "confirmed", starts_at: now..(now + 26.hours)).select(:id)).order(:created_at, :id)) or return
@@ -371,22 +371,33 @@ module Acts
     call(:post, coach_user(coach_of(l)), "coach/lessons/#{l.id}/disagreement", { text: "I was there." })
   end
 
+  # About one place in a class, once the report that the coach didn't come is answered (#937). HiCoach refuses it when the
+  # report was agreed to and the student sends it.
+  def do_class_disagree
+    p = someone(GroupClassPlace.confirmed.joins(:group_class, :no_show_report).where.missing(:disagreement).where(no_show_reports: { status: %w[accepted declined] })
+                               .where("group_classes.ends_at > ?", now - 47.hours).order("group_class_places.created_at", :id)) or return
+    if chance(0.5) then call(:post, coach_user(coach_of(p.group_class)), "coach/group_classes/#{p.group_class_id}/disagreements/#{p.id}", { text: "I was there." })
+    else call(:post, @by_id[p.payer_id], "student/group_classes/#{p.group_class_id}/disagreements/#{p.id}", { text: "It wasn't a full class." })
+    end
+  end
+
   def do_decide
     d = someone(Disagreement.undecided.order(:created_at, :id)) or return
-    p = d.lesson.card_payments.find_by(status: "charged")
-    return refund_by_hand(d, p) if p && chance(0.25) && !@facts[:by_hand].key?(d.lesson_id)
+    about = d.subject
+    p = about.card_payments.find_by(status: "charged")
+    return refund_by_hand(d, p) if p && chance(0.25) && !@facts[:by_hand].key?(about.id)
     return if p && @bank.unrecorded.any? { |_, r| r[:intent_id] == p.intent_id } # staff record an enquiry's refund first
-    back = by_hand_cents(d.lesson_id)
-    choices = @bank.quietly { Disagreements::Decide.choices(d, now: now, back: Disagreements::GiveBack.new(d.lesson, now: now, by_hand_cents: back)) }.map(&:last)
+    back = by_hand_cents(about.id)
+    choices = @bank.quietly { Disagreements::Decide.choices(d, now: now, back: Disagreements::GiveBack.for(about, now: now, by_hand_cents: back)) }.map(&:last)
     c = pick(choices)
     c = "charged" if choices.include?("charged") && chance(0.7)
-    @facts[:nobody_books][d.id] = true if @gone[coach_of(d.lesson).user_id]
+    @facts[:nobody_books][d.id] = true if @gone[about.coach_profile.user_id]
     pays = pick(%w[coach hicoach]) if back.positive?
     staff("decide #{c[/\A[a-z]+/]}") do
       Disagreements::Decide.new(d, choice: c, decision: "Looked into it.", by: @staff, now: now, by_hand_cents: back, by_hand_paid_by: pays).call
-      @facts[:by_hand][d.lesson_id].merge!(pays: pays, at: now) if pays
+      @facts[:by_hand][about.id].merge!(pays: pays, at: now) if pays
     end
-    note("disagreement on #{d.lesson_id}: #{c}")
+    note("disagreement on #{about.id}#{' (class place)' if d.group_class_place_id}: #{c}")
   end
 
   # Somebody gives money back in Airwallex's web app because of the report, before staff decide it in HiCoach (M177).
@@ -398,10 +409,10 @@ module Acts
     @bank.web_refund(p.intent_id, cents)
     id = (@bank.refunds.keys - known).sole
     @bank.by_hand << id
-    @facts[:by_hand][d.lesson_id] = { id: id, intent: p.intent_id }
-    note("#{cents} of #{p.intent_id} is refunded by hand at Airwallex, for the report about #{d.lesson_id}")
+    @facts[:by_hand][d.subject.id] = { id: id, intent: p.intent_id }
+    note("#{cents} of #{p.intent_id} is refunded by hand at Airwallex, for the report about #{d.subject.id}")
   end
-  def by_hand_cents(lesson_id) = @bank.web_refunds[@facts[:by_hand].dig(lesson_id, :id)]&.fetch(:amount_cents).to_i
+  def by_hand_cents(id) = @bank.web_refunds[@facts[:by_hand].dig(id, :id)]&.fetch(:amount_cents).to_i
 
   # --- cards ------------------------------------------------------------------------------------------
 
