@@ -72,6 +72,8 @@ module Oracle
       return
     end
     return if (can ? can.cancelled_at : l.ends_at) > now - 75.minutes || @outage_ends > now - 1.hour
+    # Paid just now, and the answer was lost: HiCoach's next run finds the money. The check of every lesson looks again.
+    return if @bank.just_lost?(now) && l.card_payments.any? { _1.held? && _1.updated_at > now - 30.minutes }
     return if NoShowReport.where(lesson_id: l.id, status: "waiting").exists?
 
     code = codes[l.promo_code_id]
@@ -510,6 +512,11 @@ module Oracle
     # that the next run puts right.
     @errors.all.reject! { |e| (id = e.inspect[/LessonNotHeld: Lesson (\S+) is on/, 1]) && (Lesson.find(id).status != "confirmed" || CardPayment.exists?(lesson_id: id, status: "held") || Lesson.find(id).then { _1.reserved_credit_minutes >= _1.duration_minutes } || @jobs_off) }
     @errors.all.reject! { |e| @jobs_off && e.inspect.include?("StuckMoneyJob::Stuck") }
+    # Told at 9:13 am of lessons only, and all of them are settled by the evening: a late payment was on its way.
+    @errors.all.reject! do |e|
+      ids = e.inspect[/Money that has stopped moving: \d+ lessons?".*lessons: \[(.*?)\]/m, 1]&.scan(/\h{8}-[\h-]{27}/)
+      ids&.any? && Lesson.where(id: ids, status: "confirmed").none? && CardPayment.where(lesson_id: ids, status: "held").none?
+    end
     # A refund made at Airwallex that nobody has recorded yet is told to staff every morning.
     @errors.all.reject! { |e| e.inspect.include?("BooksJob::Differ") && @bank.refunds.any? { |id, r| r[:request_id].nil? && e.inspect.include?(id) } }
     @errors.all.each { |e| wrong!("an error was reported: #{e.inspect[0, 900].sub(/\A\["[^"]+", /, '[')}") }
