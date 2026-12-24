@@ -45,7 +45,7 @@ class PackageCreditStoryTest < ActionDispatch::IntegrationTest
         sees "Paying with Visa ending 4242", "Pay S$750", "S$750 is taken from your card now."
         post "#{link_page}/buy"
         follow_redirect!
-        sees "Your package is bought", "Daniel has been told. You now have 10 h of tennis credit, expires 11 Dec 2027."
+        sees "Your package is bought", "Daniel has been told. You now have 10 h of tennis credit. It expires on 11 Dec 2027."
         assert_equal [ 75_000 ], airwallex.captured.map(&:last)
 
         # -- She sees the credit on her home, on hicoach.app and in the app, and so does Daniel --

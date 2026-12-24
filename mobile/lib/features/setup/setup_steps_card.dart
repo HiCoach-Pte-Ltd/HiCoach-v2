@@ -7,6 +7,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/layout/wide_layout.dart';
+import '../../core/widgets/label_and_value.dart';
 import '../../core/widgets/pressable.dart';
 import 'setup_models.dart';
 
@@ -89,24 +90,21 @@ class SetupStepsCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
+          HcLabelAndValue(
+            oneStop: false,
+            gap: 0,
             crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Expanded(
-                child: Semantics(
-                  header: true,
-                  child: Text(
-                    p.title,
-                    style: HiCoachText.title2.copyWith(color: c.ink),
-                  ),
-                ),
+            label: Semantics(
+              header: true,
+              child: Text(
+                p.title,
+                style: HiCoachText.title2.copyWith(color: c.ink),
               ),
-              Text(
-                p.label,
-                style: HiCoachText.bodyStrong.copyWith(color: c.emerald700),
-              ),
-            ],
+            ),
+            value: Text(
+              p.label,
+              style: HiCoachText.bodyStrong.copyWith(color: c.emerald700),
+            ),
           ),
           const SizedBox(height: HiCoachShape.space12),
           _Bar(done: p.doneCount, total: p.total),
@@ -135,29 +133,22 @@ class _Bar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Semantics(
-      label: 'Setup steps done',
-      value: '$done of $total',
-      child: ExcludeSemantics(
-        child: Row(
-          spacing: HiCoachShape.space4,
-          children: [
-            for (var i = 0; i < total; i++)
-              Expanded(
-                child: Container(
-                  key: i < done ? const ValueKey('setup-bar-done') : null,
-                  height: 6,
-                  decoration: BoxDecoration(
-                    color: i < done ? c.emerald600 : c.emerald200,
-                    borderRadius: BorderRadius.circular(
-                      HiCoachShape.radiusPill,
-                    ),
-                  ),
-                ),
+    // Says nothing to a screen reader: "2 of 6 done" stands above it.
+    return Row(
+      spacing: HiCoachShape.space4,
+      children: [
+        for (var i = 0; i < total; i++)
+          Expanded(
+            child: Container(
+              key: i < done ? const ValueKey('setup-bar-done') : null,
+              height: 6,
+              decoration: BoxDecoration(
+                color: i < done ? c.emerald600 : c.emerald200,
+                borderRadius: BorderRadius.circular(HiCoachShape.radiusPill),
               ),
-          ],
-        ),
-      ),
+            ),
+          ),
+      ],
     );
   }
 }
@@ -274,7 +265,7 @@ class _StepRow extends StatelessWidget {
     );
     if (route == null) return row;
     void open() => openSetupStep(context, step.key, onSkipped: onSkipped);
-    return Semantics(
+    return HcTapSemantics(
       button: true,
       label:
           '${step.title}, ${done

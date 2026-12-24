@@ -166,6 +166,19 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
   end
 
   # HiCoach bears what the student gets twice, so the coach never gives back more than was charged (Joshua, 23 Dec 2026).
+  test "the bank takes S$80 a moment before HiCoach's S$40 is sent: staff don't read that the student has it twice" do
+    story do
+      taught
+      decide(disagree, "refunded-30")
+      dispute(TAKEN)
+      assert_equal "S$80 (S$40 of it off the coach's wallet; S$40 that HiCoach gave back isn't sent yet: look here again in 10 minutes)", staff_read_of_dispute("Open disputes")
+      get evidence_admin_dispute_path(CardDispute.sole)
+      assert_empty css_select("#refunds")
+      CardRefundsJob.perform_now
+      assert_equal "S$80 (S$40 of it off the coach's wallet; the coach had given back S$40 for a refund that didn't go through: don't send it again)", staff_read_of_dispute("Open disputes")
+    end
+  end
+
   test "S$40 refunded, then the bank takes all S$80: the coach gives back S$80 in all, and HiCoach the other S$40" do
     story do
       taught

@@ -131,7 +131,9 @@ module Emails
 
     def self.message(notification)
       if PACKAGE_KINDS.include?(notification.kind)
-        return notification.kind == "package_renewal_declined" ? package_declined(notification.data) : package_approve(notification.data)
+        about = notification.kind == "package_renewal_declined" ? package_declined(notification.data) : package_approve(notification.data)
+        owed = Student::CardPage.owed_before_buying(notification.user)
+        return owed ? owed_first(about, owed, notification.data) : about
       end
 
       (UrgentClass::KINDS.include?(notification.kind) ? UrgentClass : self).new(notification).message
@@ -156,6 +158,13 @@ module Emails
                            "Open the package, pay, and approve it with your bank." ],
                   button: "Approve the payment", url: data.fetch("link_url"))
     end
+
+    # The package's page takes no payment while they owe something, so the email leads to what is owed.
+    def self.owed_first(message, owed, data)
+      Message.new(subject: "Your package with #{Copy.first_name(data.fetch('coach_name'))} didn't renew", lines: [ message.lines.first, owed ],
+                  button: Student::CardPage::OWED_BUTTON, url: WebAddress.url(Student::CardPage::WEB_PATH))
+    end
+    private_class_method :owed_first
 
     def initialize(notification)
       @notification = notification
@@ -192,6 +201,7 @@ module Emails
     def hold_failed
       return out_of_reach if @data["out_of_reach"]
       return not_approved if @data["not_approved"]
+      return still_checking if @data["checking"]
 
       # Not every failed hold is the card's fault. Or there is no card: someone moved from the old app never added one.
       why, again, button =
@@ -209,7 +219,12 @@ module Emails
     # The hold failed because Airwallex couldn't be reached, so nothing here sends them to their card.
     def out_of_reach
       not_the_card "HiCoach couldn't reach the bank to hold the payment for #{whose} lesson with #{coach} on #{day_time}, so it's cancelled. " \
-                   "Nothing was charged, and nothing is wrong with your card."
+                   "#{@data["checking"] ? CardPayment::STILL_CHECKING : "Nothing was charged, and nothing is wrong with your card."}"
+    end
+
+    # Airwallex couldn't say whether the bank had approved the payment, so the money may have been taken.
+    def still_checking
+      not_the_card "We couldn't hold the payment for #{whose} lesson with #{coach} on #{day_time}, so it's cancelled. #{CardPayment::STILL_CHECKING}"
     end
 
     # The bank asked them to approve the payment, and they hadn't by the deadline.
