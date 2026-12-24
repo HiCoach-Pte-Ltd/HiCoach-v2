@@ -15,6 +15,7 @@ import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/page_band.dart';
 import '../../core/widgets/page_list.dart';
 import '../../core/widgets/tab_bar.dart';
+import '../../core/widgets/told.dart';
 import '../links/link_models.dart' show noStudentFound;
 import 'students_controller.dart';
 import 'student_card.dart';
@@ -55,10 +56,12 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
     } else if (state.hasError && !signedOut) {
       children = [
         const SizedBox(height: HiCoachShape.space40),
-        Text(
-          "Couldn't load your students.",
-          textAlign: TextAlign.center,
-          style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+        HcTold(
+          child: Text(
+            "Couldn't load your students.",
+            textAlign: TextAlign.center,
+            style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+          ),
         ),
         const SizedBox(height: HiCoachShape.space16),
         Center(
