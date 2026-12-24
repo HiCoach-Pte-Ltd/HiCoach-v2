@@ -74,6 +74,19 @@ module Lessons
       assert_includes notice.body, LINE
     end
 
+    test "a switched-off coach's weekly lessons: the one notice names each week whose money goes back" do
+      series = RecurringSeries.create!(coach_profile: daniel, sport: sports(:tennis), learner: learners(:chloe), payer: lisa, weekday: 5,
+                                       start_minute: 10 * 60, duration_minutes: 60, starts_on: Date.new(2026, 12, 18), status: "active", rate_cents: 8000)
+      weeks = %w[2026-12-18 2026-12-25 2027-01-01].map { |day| lesson("#{day} 10:00", recurring_series: series, series_usual_starts_at: t("#{day} 10:00"), paid_in_old_app: day != "2027-01-01") }
+      Admin::AccountSwitches.off(daniel.user, by: users(:marcus), reason: "Test", now: Time.current)
+      assert_equal [ true, true, false ], weeks.map { listed?(_1) }
+      body = Notification.find_by!(user: lisa, recurring_series: series, kind: "lesson_cancelled_account_off").body
+      assert_includes body, "The lesson on Fri 18 Dec was paid for in the old app, so HiCoach gives the money back. " \
+                            "The lesson on Fri 25 Dec was paid for in the old app, so HiCoach gives the money back."
+      assert_not_includes body, "1 Jan"
+      assert_not_includes body, "Nothing is charged"
+    end
+
     test "whatever the reason, exactly the cancellations that aren't charged are on the list" do
       booked = lesson
       booked.update!(status: "cancelled")
