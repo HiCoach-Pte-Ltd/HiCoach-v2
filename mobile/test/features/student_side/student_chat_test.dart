@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/providers.dart';
 import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/core/widgets/typed_text.dart';
+import 'package:hi_coach/core/auth/session_controller.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/features/chat/chat_models.dart' show ChatBlock;
 import 'package:hi_coach/features/student_side/student_chat_models.dart';
@@ -404,6 +406,28 @@ void main() {
       expect(t.takeAnnouncements().map((a) => a.message), ['Sent']);
     });
 
+    testPhone('a message half typed is there when they come back, until they '
+        'sign out', (t) async {
+      final app = _app();
+      await _openDaniel(t, app);
+      await t.enterText(_box, 'Shall we');
+      expect(TypedText.asksBeforeRefresh, isTrue);
+      await t.tap(find.byTooltip('Back'));
+      await t.pumpAndSettle();
+      expect(_box, findsNothing);
+      app.container
+          .read(routerProvider)
+          .push(Routes.studentChat('daniel-reyes'));
+      await t.pumpAndSettle();
+      expect(t.widget<TextField>(_box).controller!.text, 'Shall we');
+      expect(_sent(app, 'POST', '$_daniel/messages'), isEmpty);
+
+      app.container.read(sessionControllerProvider.notifier).signOut().ignore();
+      await t.pumpAndSettle();
+      expect(_box, findsNothing);
+      expect(TypedText.asksBeforeRefresh, isFalse);
+    });
+
     testPhone('a message whose answer is lost is sent once', (t) async {
       var arrived = false;
       final app = _app(
@@ -654,7 +678,7 @@ void main() {
       await _openDaniel(t, app);
       await _menu(t, 'menu-block');
       expect(find.text('Block Daniel?'), findsOneWidget);
-      await t.tap(find.widgetWithText(FilledButton, 'Block Daniel'));
+      await t.tap(find.widgetWithText(OutlinedButton, 'Block Daniel'));
       await t.pumpAndSettle();
       expect(_sent(app, 'POST', '$_daniel/block'), hasLength(1));
       expect(

@@ -264,6 +264,12 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
         'to hello@hicoach.app.',
         style: HiCoachText.label.copyWith(color: c.grey),
       ),
+      const SizedBox(height: HiCoachShape.space8),
+      Text(
+        "Closed your account? No code is sent, because it can't be opened "
+        'again.',
+        style: HiCoachText.label.copyWith(color: c.grey),
+      ),
     ];
   }
 

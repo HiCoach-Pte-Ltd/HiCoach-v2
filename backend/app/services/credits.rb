@@ -55,7 +55,8 @@ module Credits
   # What becomes of the credit a booked lesson reserved if it is cancelled free (Settle, which gives it back with the
   # last day it always had): back, the Balance the payer can book with again; and expired_minutes, past their last
   # day expired_on, which can't be booked with any more. Credit of a package whose payment the payer's bank took back
-  # is taken as it comes free (Packages::Chargeback), so it is in neither.
+  # is taken as it comes free (Packages::Chargeback), and so is weather credit of a lesson that isn't paid
+  # (AfterPayment), so they are in neither.
   Freed = Data.define(:back, :expired_minutes, :expired_on)
   # What it reads of a lesson's credit uses, for a list of lessons to load at once.
   FREED_READS = { credit_batch: { package_purchase: :card_disputes } }.freeze
@@ -68,7 +69,7 @@ module Credits
     return Freed.new(back: Balance.new(lesson.reserved_credit_minutes, nil, 0), expired_minutes: 0, expired_on: nil) if uses.empty?
 
     expired, open = uses.partition { _1.credit_batch.expires_on < today(now) }
-    open.reject! { taken_by_bank?(_1) }
+    open.reject! { taken_once_free?(_1) }
     first_day = open.map { _1.credit_batch.expires_on }.min
     Freed.new(back: Balance.new(open.sum(&:minutes), first_day, open.select { _1.credit_batch.expires_on == first_day }.sum(&:minutes)),
               expired_minutes: expired.sum(&:minutes), expired_on: expired.map { _1.credit_batch.expires_on }.max)
@@ -80,6 +81,22 @@ module Credits
     back = "#{Copy.credits(back_minutes)} goes back to #{payer}'s credits" if back_minutes.positive?
     left = back ? "the other #{Copy.duration(expired_minutes)}" : "#{payer}'s #{Copy.credits(expired_minutes)}"
     [ back, ("#{left} doesn't go back, because it has expired" if expired_minutes.positive?) ].compact
+  end
+
+  # For the student, after "Nothing is charged." for lessons cancelled free: "Your 1 h of credit for the lesson doesn't come
+  # back: it expired on 8 Dec." part: some of it did come back, "The other 30 min doesn't come back: it expired on 8 Dec."
+  # payer: the first name of the parent who pays, for the other parent, who reads no dates (as Student::CancelPage says it).
+  # Nil when none of it had passed its last day.
+  def self.gone_line(lessons, now:, part: false, payer: nil)
+    gone = lessons.flat_map do |lesson|
+      ended = lesson.cancellation&.cancelled_at or next []
+      lesson.credit_uses.select { _1.returned? && _1.credit_batch.expires_on < today(ended) }
+    end
+    return if gone.empty?
+
+    length = gone.sum(&:minutes)
+    credit = part ? "The other #{Copy.duration(length)}" : "#{payer ? "#{payer}'s" : 'Your'} #{Copy.credits(length)} for the #{'lesson'.pluralize(lessons.size)}"
+    "#{credit} doesn't come back: #{payer ? 'it has expired' : "it expired on #{expiry_day(gone.map { _1.credit_batch.expires_on }.max, now)}"}."
   end
 
   # "3 h of tennis credit, expires 1 Oct"; "3 h of tennis credit, 1 h expires 1 Oct" when only part
@@ -111,13 +128,18 @@ module Credits
     return lesson.reserved_credit_minutes if uses.empty?
 
     uses.select { %w[reserved returned].include?(_1.status) }
-        .reject { _1.credit_batch.expires_on < on || taken_by_bank?(_1) }
+        .reject { _1.credit_batch.expires_on < on || taken_once_free?(_1) }
         .sum(&:minutes)
   end
 
   # Whether this credit is taken as it comes free: its package's whole payment is with the payer's bank. A dispute of
   # part of the payment takes no credit (Packages::Chargeback).
   def self.taken_by_bank?(use) = use.credit_batch.package_purchase&.card_disputes&.any? { Packages::Chargeback.taking?(_1) }
+
+  def self.taken_once_free?(use)
+    batch = use.credit_batch
+    taken_by_bank?(use) || (batch.source == "weather" && AfterPayment.unpaid?(batch.lesson, now: Time.current))
+  end
 
   # Whether some of the credit of a lesson cancelled free at that time is from a package and past its last day: the coach is
   # then paid for it as for any credit that runs out (Packages::Earn.expired).

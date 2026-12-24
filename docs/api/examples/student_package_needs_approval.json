@@ -1,10 +1,10 @@
 {
   "error": {
     "code": "card_needs_approval",
-    "message": "Your bank wants to approve this payment with you.",
+    "message": "Your bank wants you to approve this payment.",
     "web_url": "https://hicoach.app/p/K7QM4-XP2RD?approve=1&auto_renew=1",
     "approve": {
-      "line": "Your bank wants to approve this payment with you. S$955 is taken from your card once it has.",
+      "line": "Your bank wants you to approve this payment. S$955 is taken from your card once you have.",
       "button": "Approve with your bank",
       "opening_label": "Opening the payment form",
       "failed_line": "The payment wasn't approved. Try again, or use a different card.",

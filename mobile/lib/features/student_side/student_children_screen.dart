@@ -10,6 +10,7 @@ import '../../core/api/api_error.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/hc_text_field.dart';
+import '../../core/widgets/whole_text.dart';
 import '../lesson/series_scope_sheet.dart' show showLessonSheet;
 import '../links/link_form_widgets.dart' show LinkDropdown;
 import '../links/share_link_sheet.dart' show LinkAddressBox;
@@ -341,30 +342,37 @@ class _ChildCardState extends State<_ChildCard> {
               ],
             ),
           ),
-          HcTextField(
-            label: words.name,
-            controller: _name,
-            saved: child.name,
-            enabled: on,
-            maxLength: widget.nameMax,
-            textCapitalization: TextCapitalization.words,
-          ),
-          KeyedSubtree(
-            key: ValueKey('year-$_form'),
-            child: _yearList(
-              words: words,
-              years: child.years,
-              value: _year,
-              onChanged: (year) => _year = year,
+          if (child.editable) ...[
+            HcTextField(
+              label: words.name,
+              controller: _name,
+              saved: child.name,
+              enabled: on,
+              maxLength: widget.nameMax,
+              textCapitalization: TextCapitalization.words,
             ),
-          ),
+            KeyedSubtree(
+              key: ValueKey('year-$_form'),
+              child: _yearList(
+                words: words,
+                years: child.years,
+                value: _year,
+                onChanged: (year) => _year = year,
+              ),
+            ),
+          ],
           if (widget.refusal case final refusal?) StudentRefusal(refusal),
-          OutlinedButton(
-            onPressed: on
-                ? () => widget.onSave(_name.text.trim(), _year)
-                : null,
-            child: Text(words.save),
-          ),
+          if (child.editable)
+            OutlinedButton(
+              onPressed: on
+                  ? () => widget.onSave(_name.text.trim(), _year)
+                  : null,
+              child: HcWholeWords(
+                words.save,
+                textAlign: TextAlign.center,
+                semanticsLabel: '${words.save} ${child.name}',
+              ),
+            ),
           if (child.removeLabel case final label?)
             TextButton(
               onPressed: on ? () => widget.onRemove(label) : null,
@@ -397,13 +405,16 @@ class _ChildCardState extends State<_ChildCard> {
             OutlinedButton.icon(
               onPressed: () => widget.onWhatsapp(invite.whatsappUrl),
               icon: const Icon(Symbols.chat_bubble_rounded, size: 18),
-              label: Text(invite.sendLabel),
+              label: HcWholeWords(
+                invite.sendLabel,
+                textAlign: TextAlign.center,
+              ),
             ),
           ] else if (child.addParent case final add?) ...[
             OutlinedButton.icon(
               onPressed: on ? widget.onAddParent : null,
               icon: const Icon(Symbols.person_add_rounded, size: 18),
-              label: Text(add.label),
+              label: HcWholeWords(add.label, textAlign: TextAlign.center),
             ),
             grey(add.hint),
           ] else if (child.fullLine case final line?)
@@ -463,7 +474,10 @@ class _AddChild extends StatelessWidget {
         ),
         _yearList(words: words, years: years, value: year, onChanged: onYear),
         if (refusal case final refusal?) StudentRefusal(refusal),
-        FilledButton(onPressed: sending ? null : onAdd, child: Text(words.add)),
+        FilledButton(
+          onPressed: sending ? null : onAdd,
+          child: HcWholeWords(words.add, textAlign: TextAlign.center),
+        ),
       ],
     );
   }
