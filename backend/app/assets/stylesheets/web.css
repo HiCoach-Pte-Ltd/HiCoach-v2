@@ -1569,4 +1569,6 @@ a.web-explore-banner:focus-visible { outline: 2px solid var(--emerald-700); outl
   /* A month keeps its name and total with its first payment. */
   .web-section-label, .web-paid-total, .web-paid-total + .web-hint { break-after: avoid; }
   .web-band, .web-band *, .web-head, .web-head * { color: var(--ink); }
+  /* Also with "Background graphics" ticked, when the band would print and hide those words. */
+  .web-band, .web-head { background: none; }
 }

@@ -52,6 +52,12 @@ class WebPaymentsPageTest < ActionDispatch::IntegrationTest
     assert_includes rule.to_s, "white-space: nowrap"
   end
 
+  # Its words print in Ink, so with "Background graphics" ticked an Ink band was a black box without words.
+  test "printed, the page's heading has no band behind it" do
+    print = Rails.root.join("app/assets/stylesheets/web.css").read[/^@media print \{.*?^\}/m]
+    assert_match(/\.web-band, \.web-head \{ background: none; \}/, print)
+  end
+
   test "each login reads its own: a child's other parent sees nothing of what the first paid" do
     GuardianLink.create!(parent: users(:james_wu), learner: learners(:chloe))
     web_sign_in(users(:james_wu))
