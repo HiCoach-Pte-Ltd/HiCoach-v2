@@ -11,8 +11,13 @@ side on the same database. These rules keep that safe. They come from trying it 
    being null. What is new gets a new name. `backend/test/lib/released_app_test.rb` stops the rest.
 2. **A new word goes under a new key** when the app knows only some words of the old one: status, state, kind, scope,
    blocked, sent_by. An older app that meets a word it doesn't know there can't open the whole screen.
+   No test stops this one. The first app refuses an unknown word in a lesson's `status` and `court_booker`, a move's
+   `status`, `requested_by` and `scope`, the `state` of a time in the coach's picker, a request's `kind`, and the `state` of
+   a card on the student's Home and Lessons. A new kind of request for the coach goes in a list of its own, as `class_no_show_reports`
+   does. An older app doesn't show it, so whatever waits there must also end by itself.
 3. **The server never starts demanding something new in a request.** Without it, the server does what it did before, or
    refuses with a sentence the person can act on. The app shows the server's own sentence.
+   A check of what the person was shown (`shown`, `seen_starts_on`, `shown_place`) runs only when the app sends it.
 4. **A migration only adds.** Taking away, renaming or demanding a column takes two releases: first the code stops using
    it, then it goes. `backend/test/db/release_safe_migrations_test.rb` stops the rest.
 5. **A job's name and arguments keep working for one release,** and a new argument has a default. The old worker runs for
@@ -33,6 +38,19 @@ side on the same database. These rules keep that safe. They come from trying it 
 4. In the first release after the first three months, take the line "Had the old HiCoach app? Sign in the same way as before."
    off the sign-in screen (`mobile/lib/features/auth/sign_in_screen.dart`).
 5. Raise "Oldest version allowed" (`joshua-steps.md`, K) only once the new version is in that store for everyone.
+
+## Trying an app that is out against a newer server
+
+Claude does this in a copy of the code, before a release that changes many answers:
+
+1. **What the app asks.** Take `backend/test` from the commit the app was built from, and run `test/integration/api` against
+   the new server. Read each failure. Changed words and a second press that now answers as the first are fine. A refusal
+   where there was none, or a key that is gone, isn't.
+2. **What the app reads.** Keep every answer the new server's own tests get, and read each with the older app's models.
+
+Done on 24 Dec 2026 with the app of 1cc4c5111 and the server of f05a56d21, about an hour of merges later: 1,244 tests of the
+app's requests, 19 that read differently, none that harms. The app read all of about 5,600 answers. Some small answers (a link
+to open, "done") were only compared by reading the code. Not tried on a phone.
 
 ## Before a release that changes money
 
