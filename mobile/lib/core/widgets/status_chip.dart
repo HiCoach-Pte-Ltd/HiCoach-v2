@@ -37,6 +37,10 @@ enum StatusChipKind {
   expired('Expired', Symbols.timer_off_rounded),
   completed('Completed', Symbols.done_all_rounded),
 
+  /// A group class that is over, with a report that the coach didn't show up
+  /// still waiting for the coach.
+  waitingForAnswer('Waiting for your answer', Symbols.hourglass_empty_rounded),
+
   /// Weather stopped play: shown from the stop on, also once the lesson is
   /// charged and completed, so its history says what happened. Grey: play is
   /// over, and it was no one's doing; the cloud matches the "Weather stop"
@@ -83,6 +87,7 @@ enum StatusChipKind {
         'stopped_by_weather' => stoppedByWeather,
         'missed_by_coach' => missedByCoach,
         'cancelled' => cancelled,
+        'waiting_for_answer' => waitingForAnswer,
         _ => completed,
       };
 }
@@ -121,6 +126,7 @@ class HcStatusChip extends StatelessWidget {
       // The reader has to answer.
       StatusChipKind.requested ||
       StatusChipKind.waitingForYou ||
+      StatusChipKind.waitingForAnswer ||
       StatusChipKind.rescheduleRequested => (
         c.amberSoft,
         c.amberDeep,

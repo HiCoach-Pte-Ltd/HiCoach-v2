@@ -176,6 +176,14 @@ class _ParentTakesOverScreenState extends ConsumerState<ParentTakesOverScreen> {
               onPressed: _adult && !_sending ? () => _send(ask) : null,
               child: const Text('Continue'),
             ),
+            if (!_adult) ...[
+              const SizedBox(height: HiCoachShape.space8),
+              Text(
+                'Tick the box above to continue.',
+                textAlign: TextAlign.center,
+                style: HiCoachText.caption.copyWith(color: c.grey),
+              ),
+            ],
             const SizedBox(height: HiCoachShape.space24),
             Text(
               ask.helpLine,

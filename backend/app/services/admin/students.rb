@@ -205,7 +205,7 @@ module Admin
         held = lesson.card_payments.find(&:held?) unless charged
         parts << "#{Copy.money(held.amount_cents)} held" if held
         parts << "#{Copy.money(charged.charged_cents)} charged" if charged
-        refunds = charged ? charged.card_refunds.to_a : []
+        refunds = [ *charged&.card_refunds, *lesson.disagreement&.card_refunds ]
         done, under_way = refunds.select(&:done?).sum(&:amount_cents), refunds.select(&:under_way?).sum(&:amount_cents)
         parts << "#{Copy.money(done)} given back" if done.positive?
         parts << "#{Copy.money(under_way)} being sent back" if under_way.positive?
@@ -228,7 +228,7 @@ module Admin
       def own_learners = @own_learners ||= user.learners.ids
 
       def lessons
-        theirs.includes(:learner, :sport, :cancellation, :unpaid_charge, :credit_batches, card_payments: %i[card_refunds card_disputes], coach_profile: :user)
+        theirs.includes(:learner, :sport, :cancellation, :unpaid_charge, :credit_batches, disagreement: :card_refunds, card_payments: %i[card_refunds card_disputes], coach_profile: :user)
       end
     end
   end
