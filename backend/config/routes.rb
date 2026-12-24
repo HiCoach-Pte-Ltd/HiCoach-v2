@@ -116,6 +116,8 @@ Rails.application.routes.draw do
             post :wait_way
             post :stop_waiting
             # Reporting that the coach didn't show up for one learner's place, and taking it back (ClassNoShowsController).
+            get :weather, to: "class_weather_reports#show"
+            post :weather, to: "class_weather_reports#create"
             get :no_show, to: "class_no_shows#show"
             post :no_show, to: "class_no_shows#create"
             post "no_show/take_back", to: "class_no_shows#take_back"
@@ -306,6 +308,8 @@ Rails.application.routes.draw do
             post "late_cancels/:place_id", action: :late_cancel, as: :late_cancel
             post "no_show_reports/:place_id/agree", action: :agree_no_show, as: :agree_no_show
             post "no_show_reports/:place_id/decline", action: :decline_no_show, as: :decline_no_show
+            post "student_weather/:place_id/agree", action: :agree_weather, as: :agree_weather
+            post "student_weather/:place_id/decline", action: :decline_weather, as: :decline_weather
             get :weather_options
             post :weather_report
             get :hiding
@@ -405,7 +409,9 @@ Rails.application.routes.draw do
         resources :messages, only: :create, controller: "chat_messages"
       end
       resources :chat_openings, only: :index
-      resources :group_classes, only: :show
+      resources :group_classes, only: :show do
+        post :was_held, on: :member
+      end
       get "response_times", to: "response_times#index", as: :response_times
       # What the last runs of the money jobs couldn't do (Admin::TimedWork).
       get "timed_work", to: "timed_work#index", as: :timed_work
@@ -510,10 +516,15 @@ Rails.application.routes.draw do
       resources :disputes, only: :index do
         # A disputed lesson's, class place's or package's evidence in one page (Admin::DisputeEvidence).
         get :evidence, on: :member
+        # The refund of an enquiry HiCoach accepted, made in Airwallex's web app.
+        get :refunds, on: :member
+        post :record_refund, on: :member
+        post :no_refund, on: :member
         # An enquiry of the bank that Airwallex never says the end of.
         post :end_enquiry, on: :member
       end
       # The dispute log: lessons a student or coach disagrees about.
+      resources :class_weather_answers, only: :create
       resources :disagreements, only: :index do
         member do
           post :decide
@@ -648,6 +659,8 @@ Rails.application.routes.draw do
     post "home/lessons/:id/no-show", to: "no_shows#create"
     post "home/lessons/:id/no-show/take_back", to: "no_shows#take_back"
     # The same for one student's place in a group class, by the place's id.
+    get "home/classes/:id/weather", to: "class_weather_reports#show", as: :student_class_weather_page
+    post "home/classes/:id/weather", to: "class_weather_reports#create"
     get "home/classes/:id/no-show", to: "class_no_shows#show", as: :student_class_no_show_page
     post "home/classes/:id/no-show", to: "class_no_shows#create"
     post "home/classes/:id/no-show/take_back", to: "class_no_shows#take_back"

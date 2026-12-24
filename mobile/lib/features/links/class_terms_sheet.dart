@@ -128,70 +128,65 @@ class _ClassTermsSheetState extends ConsumerState<_ClassTermsSheet> {
     final c = context.colors;
     final planned = widget.terms.line;
     return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.viewInsetsOf(context).bottom,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(
+          HiCoachShape.space20,
+          HiCoachShape.space8,
+          HiCoachShape.space20,
+          HiCoachShape.space24,
         ),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(
-            HiCoachShape.space20,
-            HiCoachShape.space8,
-            HiCoachShape.space20,
-            HiCoachShape.space24,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: HiCoachShape.space16,
-            children: [
-              const SheetGrabber(),
-              Semantics(
-                header: true,
-                child: Text(
-                  'Change price or place',
-                  style: HiCoachText.title2.copyWith(color: c.ink),
-                ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: HiCoachShape.space16,
+          children: [
+            const SheetGrabber(),
+            Semantics(
+              header: true,
+              child: Text(
+                'Change price or place',
+                style: HiCoachText.title2.copyWith(color: c.ink),
               ),
-              if (planned != null) LinkNotice(text: planned),
-              Text(
-                r'What each student pays an hour (S$), by how many have joined '
-                'when the class starts.',
-                style: HiCoachText.label.copyWith(color: c.grey),
-              ),
-              ClassRateBoxes(
-                sizes: _rates.keys,
-                controllerFor: (n) => _rates[n]!,
-                badSizes: _badRates,
-                onTyped: (n) =>
-                    setState(() => _badRates = {..._badRates}..remove(n)),
-                enabled: !_saving,
-              ),
-              HcPlaceField(controller: _place, enabled: !_saving),
-              LinkFieldButton(
-                label: 'A higher price or another place starts from',
-                value: SgFormat.day(_startsOn),
-                icon: Symbols.calendar_today_rounded,
-                onTap: _saving ? () {} : _pickStart,
-              ),
-              Text(
-                'That is at least 14 days after your students are told. A '
-                'lower price starts with the next class no card is held for '
-                "yet. Everyone is told, and whoever doesn't want it can leave.",
-                style: HiCoachText.caption.copyWith(color: c.grey),
-              ),
-              if (_error != null) HcRefusal(_error!),
-              FilledButton(
-                onPressed: _saving ? null : _save,
-                child: Text(_saving ? 'Saving…' : 'Save and tell students'),
-              ),
-              TextButton(
-                onPressed: _saving
-                    ? null
-                    : () => Navigator.of(context).maybePop(),
-                child: const Text('Go back'),
-              ),
-            ],
-          ),
+            ),
+            if (planned != null) LinkNotice(text: planned),
+            Text(
+              r'What each student pays an hour (S$), by how many have joined '
+              'when the class starts.',
+              style: HiCoachText.label.copyWith(color: c.grey),
+            ),
+            ClassRateBoxes(
+              sizes: _rates.keys,
+              controllerFor: (n) => _rates[n]!,
+              badSizes: _badRates,
+              onTyped: (n) =>
+                  setState(() => _badRates = {..._badRates}..remove(n)),
+              enabled: !_saving,
+            ),
+            HcPlaceField(controller: _place, enabled: !_saving),
+            LinkFieldButton(
+              label: 'A higher price or another place starts from',
+              value: SgFormat.day(_startsOn),
+              icon: Symbols.calendar_today_rounded,
+              onTap: _saving ? () {} : _pickStart,
+            ),
+            Text(
+              'That is at least 14 days after your students are told. A '
+              'lower price starts with the next class no card is held for '
+              "yet. Everyone is told, and whoever doesn't want it can leave.",
+              style: HiCoachText.caption.copyWith(color: c.grey),
+            ),
+            if (_error != null) HcRefusal(_error!),
+            FilledButton(
+              onPressed: _saving ? null : _save,
+              child: Text(_saving ? 'Saving…' : 'Save and tell students'),
+            ),
+            TextButton(
+              onPressed: _saving
+                  ? null
+                  : () => Navigator.of(context).maybePop(),
+              child: const Text('Go back'),
+            ),
+          ],
         ),
       ),
     );

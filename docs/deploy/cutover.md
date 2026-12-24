@@ -304,7 +304,7 @@ and `live.md`, "The night", has each one to paste.
    no-go", step 3. It is the same on the way in: somebody can have joined in the days since hicoach.app moved.
    Not `db:drop`: the database refuses it while the web server is connected (tried 23 Dec 2026). No command
    removes only imported rows. A copy imported before 23 Dec 2026 (pull request #723) needs importing
-   again too: it didn't write down which lessons came as booked, so a lesson within 24 hours of the import
+   again too: it didn't write down which lessons came as booked, so a lesson within 48 hours of the import
    is cancelled there instead of going ahead.
 6. **A dry run, then the real run.** Read the dry run's report before the real one.
 
@@ -353,9 +353,8 @@ and `live.md`, "The night", has each one to paste.
 
    The list stays in Google Cloud and never goes into the repository or a chat. The last lines give, by v2 login id, the
    people who have a lesson to come that needs a card and have none: HiCoach asks each of them once their lesson is within
-   6 days, then each day, for the first 2 weeks. Whoever's first such lesson is more than 20 days after the import is
-   never asked, and the lesson is cancelled 24 hours before it starts: the last line names them, so write to them
-   yourself. The line above them also has people whose lessons their credit pays for, or who have none booked. A second
+   6 days, then each day, however long after the import that is. With no card by then, the lesson is cancelled 24 hours
+   before it starts. The line above them also has people whose lessons their credit pays for, or who have none booked. A second
    list, for cards added after Stripe's export, is read the same way on any later day. After a no-go, `v1:empty` counts
    these cards among its rows of cards: they are
    safe to delete, because the same list gives them back at the next try.
@@ -391,10 +390,10 @@ and `live.md`, "The night", has each one to paste.
    many would be cancelled at the first run of the jobs, how many more in the day after the import, and the
    time the jobs must be running by. A student whose saved card didn't move has none yet, and a lesson must have its card held 24 hours
    before it starts, or by the end of its free cancellation if that is earlier. The first run of the jobs
-   cancels, free, every lesson already past that time, and its student was never asked for a card. For
-   example: the import runs at 1 am, the jobs start at 5 am, and a lesson at 4 am the next day is cancelled.
-   A lesson that starts within 24 hours of the import is safe: it goes ahead, and its student is asked to
-   pay at once.
+   cancels, free, every lesson already past that time, and its student was never asked for a card. A lesson
+   that starts within 48 hours of the import is safe: it goes ahead, and its student is asked to
+   pay at once. So with a free cancellation time of 24 hours, this note says 0 at the first run of the jobs if they start within a day. With 48
+   hours it may not. For example: the import runs at 1 am on Monday, the jobs start at 5 am, and a lesson at 3 am on Wednesday is cancelled.
 9. **Go, as soon as the check passes.** The photos (9b) come before this if there is time. Just before the "Go", whoever runs v1 takes
    the last look at the old app ("If something is wrong at a step", below): every time it shows must be before the minute the copy
    began. Then v1's Stripe holds for lessons still to come are written down and released
@@ -669,18 +668,20 @@ already paid for card lessons (pull request #904). Without that, more people are
 | Within 5 minutes of the jobs starting, at any hour | The price of each lesson in the next 6 days held on a moved card. Held, not taken | 4 lessons, 3 people, S$283 |
 | At each lesson's deadline, 24 hours before it starts | A lesson with no card by then is cancelled, free. The student gets an email, the coach a notice in the app | 2 lessons: one at 8 am the first morning, one the next afternoon |
 | When a lesson ends | The held price is taken, or the credit used | 3 cards charged, S$210. 2 lessons on credit |
-| When a lesson that started within 24 hours of the move ends without a card | "Your lesson isn't paid for yet". The student can't book until it is | 1 person, S$74 |
+| When a lesson that started within 48 hours of the move ends without a card | "Your lesson isn't paid for yet". The student can't book until it is | 1 person, S$74 |
 | 10 am the next day | "Add your card" again, once a day, to whoever still needs one | 4 people |
 | 3:17 am | Weekly lessons get their next week | 1 lesson |
+
+This walk was before lessons in the second 24 hours were kept too (M116). The first of the 2 cancelled lessons now goes ahead,
+and is owed if nobody adds a card.
 
 Nobody else hears anything: 13 emails to 6 people in two days, out of 771 logins. Nobody gets a push until they have
 opened the new app. No coach is paid until they add a bank account.
 
-- **Some are asked for a card too late to answer.** With the jobs on at 1:30 am, a student with a lesson at 8 am the next day had
-  until 8 am that morning to add a card. Theirs is the only "Add your card" that still goes out at night, and they slept through it.
-  Everybody else is told at 8:00 am. Somebody with a lesson at 8:30 am the next day then has 30 minutes. So ring or message
-  everybody without a card whose lesson starts before 9:00 am the next day, and their coaches, yourself before the go. The check's note
-  says how many lessons need a card within a day of the import, and by when the first one does.
+- **Some have about a day to add a card.** A lesson in the first 48 hours goes ahead without one. A lesson early on the third day
+  needs one 24 hours before it. With the jobs on at 1:30 am, its student is told at 8:00 am, so there is less than a day left. An
+  "Add your card" goes out at night only when 8:00 am is too late for it. The check's note says how many lessons need a card within a
+  day of the import, and by when the first one does. Ring or message those students and their coaches yourself before the go.
 
 ## The first 24 hours: what staff see
 
@@ -709,7 +710,7 @@ closing an account. A larger made-up v1: 23 bookings to come and 24 credit balan
 | Notices about a lesson before the move | 0 | 0 |
 | Lessons charged to a card | 3 | 7 |
 | Lessons cancelled because nobody added a card | 8 | 7 |
-| Lessons still owed for (they started within 24 hours of the move) | 2 | 1 |
+| Lessons still owed for (they started within 24 hours of the move; it is 48 now) | 2 | 1 |
 | Moved credit lost | 0 minutes of 5,153 | 0 minutes of 5,153 |
 | Emails | 30, to 6 people | 38, to 8 people |
 
@@ -760,8 +761,7 @@ stand-in. The jobs that run every few minutes ran in 9 minutes of each hour, the
 | bookings v1 still owes a refund on | any are left: settle them in v1 first |
 
 The line "left out" under v1's bookings gives the reason for each one left out. The `note` lines fail nothing. One counts
-the credit v1 still shows somebody and v2 doesn't, for each reason (step 8). One gives how many people have a lesson to come that needs a card and have none, and
-how many of those HiCoach never asks, because their first such lesson is more than 20 days after the import. The others
+the credit v1 still shows somebody and v2 doesn't, for each reason (step 8). One gives how many people have a lesson to come that needs a card and have none. The others
 list what the import left for a person to settle ("Before the night", above).
 
 Five more notes, best read on the rehearsal's check, a week before the night:

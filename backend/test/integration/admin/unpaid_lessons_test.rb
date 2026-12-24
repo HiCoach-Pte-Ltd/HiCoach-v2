@@ -39,6 +39,49 @@ class AdminUnpaidLessonsTest < ActionDispatch::IntegrationTest
     assert_includes response.body, ">Unpaid</a>"
   end
 
+  # A class on Wed 16 Dec, 8 to 9 am, that needs 2 and has Marcus alone; its check at 8 pm the evening before never ran.
+  def class_to_ask_about
+    travel_to t("2026-12-12 08:45")
+    CoachSport.create!(coach_profile: coach_profiles(:daniel), sport: sports(:tennis), hourly_rate_cents: 8000)
+    params = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang", capacity: 4, min_students: 2,
+               title: "Beginners' clinic", rates: [ 2, 3, 4 ].map { { students: _1, hourly_rate_cents: 6000 } } }
+    group_class = GroupClasses::Create.new(coach_profiles(:daniel), ActionController::Parameters.new(params), now: Time.current).call
+    give_card(users(:marcus))
+    GroupClasses::Join.new(group_class, users(:marcus), now: Time.current, myself: true).call
+    travel_to t("2026-12-16 09:05")
+    group_class
+  end
+
+  test "a class whose check never ran is listed to ask the coach about, and an approver marks the answer" do
+    with_payments do
+      group_class = class_to_ask_about
+      sign_in_staff
+      get admin_unpaid_lessons_path
+      assert_includes response.body, "Unpaid (1)"
+      assert_select "#ask ~ div tbody tr", 1 do
+        [ "Beginners' clinic", "Daniel Reyes", "1, needs 2", "S$60", "Wed 16 Dec 2026, 8:00 am" ].each { |text| assert_select "td", /#{Regexp.escape(text)}/ }
+        assert_select "button", 0
+      end
+      post was_held_admin_group_class_path(group_class), params: { held: "no" }
+      follow_redirect!
+      assert_select "[data-refused]", /Only staff named to approve payouts/
+      assert_equal "open", group_class.reload.status
+
+      sign_in_approver
+      get admin_unpaid_lessons_path
+      assert_select "#ask ~ div button", /It was held|It wasn't held/
+      post was_held_admin_group_class_path(group_class), params: { held: "maybe" }
+      assert_response :bad_request
+      post was_held_admin_group_class_path(group_class), params: { held: "no" }
+      follow_redirect!
+      assert_includes response.body, "is marked as not held. Nobody is charged, and they and the coach are told."
+      assert_select "#ask", 0
+      assert_equal "cancelled", group_class.reload.status
+      get admin_group_class_path(group_class)
+      assert_select ".admin-hint", /The coach said it wasn't held: marked by Sam Staff, Wed 16 Dec 2026, 9:05 am/
+    end
+  end
+
   test "signed out, the page asks to sign in" do
     get admin_unpaid_lessons_path
     assert_redirected_to admin_sign_in_path

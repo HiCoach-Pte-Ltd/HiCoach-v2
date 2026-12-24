@@ -87,6 +87,15 @@ module Credits
       end
     end
 
+    test "what she owes for another lesson isn't the sum she reads this credit waits for" do
+      with_payments do |fake|
+        other = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-08 10:00"), ends_at: t("2026-12-08 11:00"), status: "completed")
+        UnpaidCharge.create!(lesson: other, payer: sarah, amount_cents: 6500, reason: "declined")
+        owed_after_rain(fake)
+        assert_includes says("2026-12-15 09:00"), "S$80 isn't paid yet. Once it is, you get 1 credit"
+      end
+    end
+
     test "a card that says no again brings nothing" do
       with_payments do |fake|
         owed_after_rain(fake)

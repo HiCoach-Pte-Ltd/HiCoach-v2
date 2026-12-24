@@ -131,7 +131,7 @@ class CoachRequestsApiTest < ActionDispatch::IntegrationTest
     get_requests(as: :new_coach)
     assert_response :ok
     assert_equal({ "requests" => [], "weather_reports" => [], "no_show_reports" => [], "lost_holds" => [],
-                   "disagreements" => [], "late_class_cancels" => [], "class_no_show_reports" => [], "rain_notices" => [],
+                   "disagreements" => [], "late_class_cancels" => [], "class_no_show_reports" => [], "class_weather_reports" => [], "rain_notices" => [],
                    "snoozed_until" => nil, "news_mark" => NoticeList.mark(users(:new_coach)), "unread_messages" => 0 }, response.parsed_body)
   end
 

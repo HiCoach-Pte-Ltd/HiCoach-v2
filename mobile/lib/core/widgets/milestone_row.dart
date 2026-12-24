@@ -4,6 +4,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import 'pressable.dart';
+import 'whole_text.dart';
 
 /// One step "on your way", in the under-way look: icon on Emerald 50, the
 /// count in words and, when [progress] is given, a bar
@@ -52,12 +53,15 @@ class HcMilestoneRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
+                  HcWholeWords(
                     title,
                     style: HiCoachText.bodyStrong.copyWith(color: c.ink),
                   ),
                   const SizedBox(height: 2),
-                  Text(sub, style: HiCoachText.label.copyWith(color: c.grey)),
+                  HcWholeWords(
+                    sub,
+                    style: HiCoachText.label.copyWith(color: c.grey),
+                  ),
                   if (progress != null) ...[
                     const SizedBox(height: HiCoachShape.space4),
                     ExcludeSemantics(
