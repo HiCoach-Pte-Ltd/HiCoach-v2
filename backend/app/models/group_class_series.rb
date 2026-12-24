@@ -82,7 +82,8 @@ class GroupClassSeries < ApplicationRecord
       date = week.starts_at.in_time_zone.to_date
       price = price_words(week.rates)
       price = nil if price == price_words((yield(date) if block_given?) || terms_on(date)[:rates])
-      place = "the class is at #{week.location_name}" unless week.location_name == terms_on(date)[:location_name]
+      at = Places.line(week)
+      place = "the class is at #{at}" unless at == Places.words(*terms_on(date).values_at(:location_name, :location_detail))
       next unless price || place
 
       kept = if price && place then "as when money was held for it" else "the #{price ? 'price' : 'place'} it had when money was held for it" end
