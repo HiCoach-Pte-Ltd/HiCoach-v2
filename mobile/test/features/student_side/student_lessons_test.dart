@@ -151,6 +151,7 @@ void main() {
         'Next lesson',
         'Waiting for you',
         'Waiting for your coach',
+        'Coming up',
         'Your coach',
       ];
       for (final name in names) {
@@ -168,6 +169,7 @@ void main() {
       );
       expect(find.text('Accept this lesson?'), findsOneWidget);
       expect(_blockOf(t, _cardOn('Sat 19 Dec')), _colors.amberSoft);
+      expect(_blockOf(t, _cardOn('Sat 2 Jan')), _colors.emerald50);
       // The section's name already says who it waits for.
       expect(find.text('Waiting for Daniel'), findsNothing);
       expect(find.text('Daniel Reyes'), findsOneWidget);

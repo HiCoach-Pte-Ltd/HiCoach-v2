@@ -28,6 +28,9 @@ module Student
     # The one Home shows as the next: the first of those, past a lesson or class weather stopped while it is still on.
     def next_up = upcoming.find { !self.class.stopped?(_1) }
 
+    # The rest of upcoming, after the next one. One that somebody asked to move is under what waits, and not here again.
+    def later = (upcoming - [ next_up ]).reject { moving?(_1) }
+
     # Whether weather stopped it partway: a Lesson, or the class of a GroupClassPlace.
     def self.stopped?(booked) = (booked.is_a?(Lesson) ? booked.weather_report : booked.group_class.weather_stopped_at).present?
 

@@ -64,6 +64,22 @@
       "status": "Waiting for Daniel"
     }
   ],
+  "coming_up": [
+    {
+      "kind": "lesson",
+      "id": "00000000-0000-4000-8000-000000000004",
+      "state": "booked",
+      "starts_at": "2027-01-02T11:00:00+08:00",
+      "day": "Sat 2 Jan",
+      "time": "11:00 am",
+      "length": "1 h",
+      "title": "Tennis with Daniel",
+      "who": "Chloe",
+      "place": "Condo court, East Coast",
+      "line": null,
+      "status": null
+    }
+  ],
   "coaches": [
     {
       "id": "00000000-0000-4000-8000-000000000020",

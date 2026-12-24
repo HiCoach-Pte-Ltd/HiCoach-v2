@@ -127,9 +127,8 @@ module Student
     # The next confirmed lesson or class that hasn't ended, or nil.
     def next_lesson = @agenda.next_up&.then { cards.booked(_1) }
 
-    # The confirmed lessons and group classes after the next one, up to 4 weeks from now. One that somebody asked
-    # to move is under what waits, and not here again.
-    def later_lessons = (@agenda.upcoming - [ @agenda.next_up ]).reject { @agenda.moving?(_1) }.map { cards.booked(_1) }
+    # The confirmed lessons and group classes after the next one, up to 4 weeks from now.
+    def later_lessons = @agenda.later.map { cards.booked(_1) }
 
     # The coach's disagreements about a lesson, lesson links to confirm and the coach's reschedule
     # requests to answer.
