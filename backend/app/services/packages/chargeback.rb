@@ -154,10 +154,10 @@ module Packages
     end
 
     # What HiCoach gave back for a lesson that credit paid for (Disagreements::GiveBack) and that never reached the student:
-    # the bank gave it to them instead, so they don't owe that credit. One settled by hand did when staff said HiCoach paid it.
-    # shortcut: all of it or nothing, also when staff paid only what the bank's part left. Upgrade: keep how much they paid.
+    # the bank gave it to them instead, so they don't owe that credit. Of one settled by hand, what staff said HiCoach paid
+    # did reach them.
     def self.never_sent_cents(purchase)
-      purchase.card_refunds.reject { _1.disagreement_id.nil? || %w[sent done].include?(_1.status) || _1.hicoach_paid }.sum(&:amount_cents)
+      purchase.card_refunds.reject { _1.disagreement_id.nil? || %w[sent done].include?(_1.status) }.sum { _1.amount_cents - _1.hicoach_paid_cents.to_i }
     end
 
     # What the coach is told when a dispute they read of while it was open is lost (Payments::Chargeback).

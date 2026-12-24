@@ -207,7 +207,7 @@ class BooksJobTest < ActiveSupport::TestCase
     airwallex_has line, left
     on 17
     assert_equal kept(""), told
-    Payments::SendRefund.by_hand!(refund, note: "Paid by PayNow", hicoach_paid: true, by: ops, now: Time.current)
+    Payments::SendRefund.by_hand!(refund, note: "Paid by PayNow", hicoach_paid_cents: refund.amount_cents, by: ops, now: Time.current)
     [ 18, 19 ].each { |day| on(day) && quiet }
 
     JobRun.finished!(BooksJob::DAYS, at: t("2026-12-15 00:00"))
