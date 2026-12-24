@@ -50,7 +50,7 @@ class NotDeclinedTest < ActiveSupport::TestCase
     end
   end
 
-  test "Marcus tries and his bank wants to approve it first: the lesson is still open, and Sarah is told to try again" do
+  test "Marcus tries and his bank wants to approve it first: the lesson is still open, and Sarah has it at her first press" do
     open_link
     with_payments do |bank|
       meanwhile(bank, :create_payment) do
@@ -58,25 +58,54 @@ class NotDeclinedTest < ActiveSupport::TestCase
         assert_equal "card_needs_approval", refusal { accept(marcus) }.first
         bank.needs_action = false
       end
-      assert_equal [ "card_hold_unavailable", "Your card couldn't be checked right now. Try again in a minute." ], refusal { accept(sarah) }
       assert_equal :confirmed, accept(sarah).status
-      assert_equal [ [ sarah.id, 8000 ] ], CardPayment.where(status: "held").pluck(:payer_id, :amount_cents)
+      assert_equal [ [ sarah.id, 8000 ] ], held
     end
   end
 
-  test "Marcus's card is held just before Sarah's would be: his money never pays for her lesson" do
+  test "Marcus's card is held just before Sarah's would be: his is let go, and her own pays for her lesson" do
     open_link
     with_payments do
-      real, first = Payments::PlaceHold.method(:new), true
-      Payments::PlaceHold.stub(:new, lambda { |lesson, **more|
-        real.call(lesson, now: now, payer: marcus).call if first
-        first = false
-        real.call(lesson, **more)
-      }) { assert_equal "card_hold_unavailable", refusal { accept(sarah) }&.first }
-      assert_equal "waiting_for_student", @link.first_lesson.reload.status
-      assert_equal :confirmed, accept(sarah).status
-      assert_equal [ sarah.id ], CardPayment.where(status: "held").pluck(:payer_id)
+      his_first(1) { assert_equal :confirmed, accept(sarah).status }
+      assert_equal [ [ sarah.id, 8000 ] ], held
     end
+  end
+
+  test "Marcus's card is held first each time: Sarah is told to try again, and nothing of hers is held" do
+    open_link
+    with_payments do
+      his_first(2) { assert_equal [ "card_hold_unavailable", Copy.refusal("card_hold_unavailable") ], refusal { accept(sarah) } }
+      assert_equal "waiting_for_student", @link.first_lesson.reload.status
+      assert_equal [ [ marcus.id, 8000 ] ], held
+    end
+  end
+
+  # His bank took it where it should have held it, and Airwallex's message hasn't come: HiCoach hears of it as Sarah accepts.
+  test "Marcus's bank took the money and nobody has heard yet: Sarah has the lesson at her first press, on her own card, and he has credit" do
+    open_link
+    with_payments do |bank|
+      intent = Payments::Approval.new(@link.first_lesson, marcus, now: now).start.fetch(:intent_id)
+      bank.approve(intent)
+      bank.capture(intent, 8000)
+
+      assert_equal :confirmed, accept(sarah).status
+      assert_equal [ sarah.id, "confirmed" ], @link.first_lesson.reload.then { [ _1.payer_id, _1.status ] }
+      assert_equal [ [ sarah.id, 8000 ] ], held
+      assert_equal [ [ marcus.id, 60 ] ], CreditBatch.where(coach_profile: daniel).pluck(:payer_id, :minutes)
+      assert_equal 1, Notification.where(user: marcus, kind: LessonLinks::MoneyBack::KIND).count
+      assert_equal [ [ intent, 8000 ] ], bank.captured
+    end
+  end
+
+  def held = CardPayment.where(status: "held").pluck(:payer_id, :amount_cents)
+
+  # Marcus's card is held for the lesson just before Sarah's would be, this many times.
+  def his_first(times, &)
+    real = Payments::PlaceHold.method(:new)
+    Payments::PlaceHold.stub(:new, lambda { |lesson, **more|
+      real.call(lesson, now: now, payer: marcus).call if (times -= 1) >= 0
+      real.call(lesson, **more)
+    }, &)
   end
 
   # Saving another card ends the permission on the old one, so its bank says no from then on.
