@@ -233,11 +233,11 @@ module Import
         @lines << "    v2 coach ids: #{coaches.uniq.sort.join(', ')}" if coaches.any?
       end
 
-      # UpcomingLessons#rate gives these the coach's own rate.
+      # UpcomingLessons#rate moves these as free, but for a price below zero, which gets the coach's own rate.
       def no_price
         moved = V1Import.where(v1_table: "bookings", v2_table: "lessons", v1_id: Source.rows(NO_PRICE).pluck("id")).select(:v2_id)
         lessons = moved_to_come.where(id: moved, paid_in_old_app: nil).order(:id).to_a
-        @lines << "note  card lessons to come with no price in v1, which cost the coach's rate in v2: #{lessons.size}"
+        @lines << "note  card lessons to come with no price in v1, free in v2 unless a price is given: #{lessons.size}"
         @lines << "    v2 lesson ids: #{lessons.map { "#{_1.id} (#{Copy.money(_1.price_cents)})" }.join(', ')}" if lessons.any?
       end
 
