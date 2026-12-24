@@ -20,6 +20,12 @@ module Packages
     def lisa = users(:lisa)
     def lessons(count, minutes: 60, **) = Array.new(count) { |week| lesson(t("2026-12-14 10:00") + week.weeks, minutes, **) }
     def lesson(at, minutes, **) = create_confirmed(learner: :chloe, payer: lisa, starts_at: at, ends_at: at + minutes.minutes, **)
+    # 4 weeks of an hour, once Daniel accepts.
+    def weekly_request
+      RecurringSeries.create!(coach_profile: daniel, sport: sports(:tennis), learner: learners(:chloe), payer: lisa, weekday: 1, start_minute: 600,
+                              duration_minutes: 60, rate_cents: 8000, starts_on: Date.new(2026, 12, 14), status: "waiting_for_coach")
+    end
+
     def said = PackageLinks::Page.new(@link, lisa, now: Time.current).renews_too_line
 
     def buy(renews: true)
@@ -69,6 +75,42 @@ module Packages
         assert_equal [ 15_000 ], bank.captured.map(&:last)
         perform_enqueued_jobs(only: RenewPackageJob) { Requests::AcceptBooking.new(daniel, request.reload, now: Time.current).call }
         assert_equal [ 15_000 ] * 2, bank.captured.map(&:last)
+      end
+    end
+
+    # What her card pays in all, by how much credit she has when she buys: 4 one-hour weeks are asked for.
+    [ [ 0, "S$300", 2 ], [ 60, "S$150", 1 ], [ 120, "S$150", 1 ], [ 180, nil, 0 ] ].each do |left, more, renewals|
+      test "a weekly lesson that waits for Daniel counts the weeks he makes by accepting it, less the #{left} minutes she has" do
+        series = weekly_request
+        if left.positive?
+          CreditBatch.create!(payer: lisa, coach_profile: daniel, sport: sports(:tennis), source: "waiver", minutes: left,
+                              added_at: 1.day.ago, expires_on: Date.new(2027, 3, 1))
+        end
+        with_payments do |bank|
+          line = "With \"Renew automatically\" on, it can renew soon: up to #{more} more is taken from your card, as your coming lessons can use all of its credit."
+          more ? assert_equal(line, said) : assert_nil(said)
+          buy
+          assert_equal [ 15_000 ], bank.captured.map(&:last)
+          perform_enqueued_jobs(only: RenewPackageJob) { Requests::AcceptSeries.new(daniel, series, now: Time.current).call }
+          assert_equal [ 15_000 ] * (renewals + 1), bank.captured.map(&:last)
+        end
+      end
+    end
+
+    test "a package she has that renews too: both renewals are said, and both are what the card pays once Daniel accepts" do
+      with_payments do |bank|
+        buy
+        # The same package can't be bought twice within 10 minutes (Buy::AGAIN_AFTER).
+        travel 1.hour
+        series = weekly_request
+        again = PackageLink.create!(coach_profile: daniel, package: @package, payer: lisa)
+        assert_equal "You already have this package, and it renews automatically. Once its last hour is booked, S$150 is taken from your card. " \
+                     "With \"Renew automatically\" on, it can renew soon: up to S$150 more is taken from your card, as your coming lessons can use all of its credit.",
+                     PackageLinks::Page.new(again, lisa, now: Time.current).renews_too_line
+        perform_enqueued_jobs(only: RenewPackageJob) { Buy.new(again, lisa, now: Time.current, auto_renew: true).call }
+        assert_equal [ 15_000 ] * 2, bank.captured.map(&:last)
+        perform_enqueued_jobs(only: RenewPackageJob) { Requests::AcceptSeries.new(daniel, series, now: Time.current).call }
+        assert_equal [ 15_000 ] * 4, bank.captured.map(&:last)
       end
     end
 

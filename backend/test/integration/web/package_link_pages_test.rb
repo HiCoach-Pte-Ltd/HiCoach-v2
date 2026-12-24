@@ -148,7 +148,7 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
         get path
         assert_includes response.body, "Paying with Visa ending 4242"
         assert_includes response.body, "Pay S$955"
-        assert_includes response.body, "S$955 is taken from your card now."
+        assert_includes response.body, "S$955 is taken from your card now for 10 hours of tennis with Daniel."
 
         post "#{path}/buy"
         assert_redirected_to path

@@ -8,8 +8,8 @@ class GroupClasses::WaitedInVainTest < ActiveSupport::TestCase
   end
 
   # A class for two on Wed 16 Dec at 8:00 am, full with Marcus and Priya. Without payments, so nothing is held.
-  def full(repeats: true)
-    asked = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang", capacity: 2, min_students: 1, title: "Clinic",
+  def full(repeats: true, title: "Clinic", hour: 8)
+    asked = { starts_at: t("2026-12-16 #{hour}:00").iso8601, duration_minutes: 60, location_name: "Kallang", capacity: 2, min_students: 1, title: title,
               repeats: repeats, rates: [ 1, 2 ].map { { students: _1, hourly_rate_cents: 6000 } } }
     GroupClasses::Create.new(coach_profiles(:daniel), ActionController::Parameters.new(asked), now: Time.current).call
                         .tap { |made| %i[marcus priya].each { join(made, _1) } }
@@ -50,6 +50,17 @@ class GroupClasses::WaitedInVainTest < ActiveSupport::TestCase
     GroupClassWait.create!(group_class: late, learner: Learner.find_by!(user: users(:lisa)), payer: users(:lisa), way: "tell")
     run_at("2026-12-24 08:01")
     assert_empty Notification.where(kind: %w[class_wait_passed class_every_week_open])
+  end
+
+  test "beside someone who got no place, whoever still has one offered as the class starts isn't told they got none" do
+    group_class = full(repeats: false)
+    wait(group_class, :nina)
+    travel_to(t("2026-12-15 08:00")) { leave(group_class, :marcus, "this_class") }
+    run_at("2026-12-15 08:08")
+    assert_equal 1, told(:nina, "class_place_open").count
+    GroupClassWait.create!(group_class: group_class, learner: Learner.find_by!(user: users(:alex)), payer: users(:alex), way: "tell")
+    run_at("2026-12-16 08:08")
+    assert_equal [ 0, 1 ], %i[nina alex].map { told(_1, "class_wait_passed").count }
   end
 
   test "whoever was told of a place that somebody else took first, or stood behind the one who got it, is told they got none" do
@@ -107,6 +118,34 @@ class GroupClasses::WaitedInVainTest < ActiveSupport::TestCase
     travel_to(t("2026-12-22 08:00")) { leave(second, :priya, "every_week") }
     run_at("2026-12-22 08:08")
     assert_equal 2, told(:nina, "class_every_week_open").count, "she comes every week herself"
+  end
+
+  test "a place every week isn't told while somebody who comes once has the next class's last place" do
+    first = full
+    wait(first, :nina)
+    run_at("2026-12-16 08:08")
+    second = week(first, 1)
+    travel_to(t("2026-12-17 08:00")) { leave(second, :marcus, "every_week") }
+    second.places.create!(learner: Learner.find_by!(user: users(:alex)), payer: users(:alex), status: "confirmed")
+    run_at("2026-12-17 08:08")
+    assert_empty told(:nina, "class_every_week_open")
+
+    run_at("2026-12-23 08:08")
+    assert_match(/every Wednesday, from Wed 30 Dec, 8:00 am/, words(told(:nina, "class_every_week_open").sole)[1])
+  end
+
+  test "news of one weekly class leaves those who waited for another to be told of theirs" do
+    first, other = full, full(title: "Rally", hour: 10)
+    wait(first, :nina)
+    wait(other, :lisa)
+    run_at("2026-12-16 10:08")
+    travel_to(t("2026-12-17 08:00")) { leave(week(first, 1), :marcus, "every_week") }
+    run_at("2026-12-17 08:08")
+    assert_equal [ 1, 0 ], %i[nina lisa].map { told(_1, "class_every_week_open").count }
+
+    travel_to(t("2026-12-18 08:00")) { leave(week(other, 1), :marcus, "every_week") }
+    run_at("2026-12-18 08:08")
+    assert_equal [ 1, 1 ], %i[nina lisa].map { told(_1, "class_every_week_open").count }
   end
 
   test "a place every week isn't told to someone the class is hidden from, whose account is off, or who waited over 6 months ago" do

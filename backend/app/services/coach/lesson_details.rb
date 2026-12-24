@@ -407,7 +407,7 @@ module Coach
       happened = happened_words(cancellation)
       return happened if happened
       if by == "student"
-        return "#{Copy.first_name(cancellation.cancelled_by.name)}'s reason: #{why}" if why.present?
+        return Copy.sentences("#{Copy.first_name(cancellation.cancelled_by.name)}'s reason: #{why}") if why.present?
 
         return ("Inside your #{@lesson.cancellation_window_name}" if cancellation.inside_window && cancellation.reason == "student")
       end
@@ -511,7 +511,7 @@ module Coach
     def edit
       return unless Lessons::EditDetails::EDITABLE_STATUSES.include?(@lesson.status) && @lesson.ends_at > @now
 
-      { scopes: series ? Lessons::EditDetails::SCOPES : [ "this_lesson" ] }
+      { scopes: series ? Lessons::EditDetails::SCOPES : [ "this_lesson" ], price: Lessons::LowerPrice.new(@lesson, now: @now).form }
     end
 
     def actions

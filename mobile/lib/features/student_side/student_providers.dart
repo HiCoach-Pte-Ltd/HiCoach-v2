@@ -19,6 +19,7 @@ import 'find_coach_models.dart';
 import 'follows_others.dart';
 import 'holiday_models.dart';
 import 'package_models.dart';
+import 'payments_models.dart';
 import 'review_models.dart';
 import 'student_models.dart';
 
@@ -285,9 +286,13 @@ class GroupClassController extends AsyncNotifier<GroupClassPage> {
       _send(apiPath, {'learner_id': learnerId, 'way': way});
 
   /// Reports at [apiPath] that the coach didn't show up for [learnerId]'s
-  /// place, or takes the report back.
-  Future<ClassAnswer> answerNoShow(String apiPath, String learnerId) =>
-      _send(apiPath, {'learner_id': learnerId});
+  /// place, or takes the report back. Or reports weather there, which
+  /// stopped play at [stoppedAt]; null before the class.
+  Future<ClassAnswer> answerNoShow(
+    String apiPath,
+    String learnerId, {
+    String? stoppedAt,
+  }) => _send(apiPath, {'learner_id': learnerId, 'stopped_at': ?stoppedAt});
 
   /// Joins the class or its waiting list at the step's [apiPath], for who
   /// [body] names.
@@ -380,6 +385,24 @@ final classNoShowScreenProvider = FutureProvider.autoDispose
         await ref
             .watch(apiClientProvider)
             .get(classNoShowPath(key.id), query: {'learner_id': key.learnerId}),
+      ),
+    );
+
+/// Reporting weather on class [id] for one learner's place: the address its
+/// `report_weather` names.
+String classWeatherPath(String id) =>
+    '/api/v1/student/group_classes/$id/weather';
+
+final classWeatherScreenProvider = FutureProvider.autoDispose
+    .family<WeatherScreen, ({String id, String learnerId})>(
+      retry: (_, _) => null,
+      (ref, key) async => WeatherScreen.fromJson(
+        await ref
+            .watch(apiClientProvider)
+            .get(
+              classWeatherPath(key.id),
+              query: {'learner_id': key.learnerId},
+            ),
       ),
     );
 
@@ -685,6 +708,17 @@ class PastLessonsController extends AsyncNotifier<PastLessons> {
         .get('$_lessons/history', query: {'page': '$page'}),
   );
 }
+
+/// "Payments" in a year; null is the newest with something in it.
+final studentPaymentsProvider = FutureProvider.autoDispose
+    .family<StudentPayments, int?>(
+      retry: (_, _) => null,
+      (ref, year) async => StudentPayments.fromJson(
+        await ref
+            .watch(apiClientProvider)
+            .get('/api/v1/student/payments', query: {'year': ?year}),
+      ),
+    );
 
 /// The Account tab. A new WhatsApp number reads it again, so its row shows
 /// the number as the server now writes it. Signing out doesn't: the sign-in

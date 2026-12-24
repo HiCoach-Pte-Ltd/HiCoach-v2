@@ -1858,6 +1858,12 @@ void main() {
               case ('POST', '/api/v1/student/card'):
                 saved = true;
                 return jsonReply(200, card);
+              case (_, '$_booking/details') when !saved:
+                return jsonReply(200, {
+                  ..._details(),
+                  'card_line': next,
+                  'steps': steps,
+                });
               case ('POST', _booking) when !saved:
                 return jsonReply(409, {
                   'error': {
@@ -1929,6 +1935,43 @@ void main() {
           'Add a card, done',
           'Book, current step',
         ]);
+      });
+
+      testPhone('with credit, the details say whether a card comes next', (
+        t,
+      ) async {
+        // The screen, before a time is picked, asks for none.
+        Map<String, Object?> request(List<String> steps, String? line) => {
+          ..._details(),
+          'steps': steps,
+          'card_line': line,
+        };
+        var covered = false;
+        final short = [steps.first, steps.last];
+        await _book(
+          t,
+          _app(
+            screen: _screen(changes: {'card_line': null, 'steps': short}),
+            reply: (o) => o.path == '$_booking/details'
+                ? jsonReply(
+                    200,
+                    covered ? request(short, null) : request(steps, next),
+                  )
+                : null,
+          ),
+        );
+        await _toDetails(t);
+        expect(find.text(next), findsOneWidget);
+        expect(_steps(t), [
+          'Pick a time, done',
+          'Add a card, current step',
+          'Book',
+        ]);
+
+        covered = true;
+        await _tap(t, find.byType(Switch));
+        expect(find.text(next), findsNothing);
+        expect(_steps(t), ['Pick a time, done', 'Book, current step']);
       });
 
       testPhone('leaving without a card sends nothing and keeps the booking', (
@@ -2435,6 +2478,29 @@ void main() {
       expect(find.text(line), findsOneWidget);
       await _tapText(t, badge);
       expect(find.text(line), findsNothing);
+    });
+
+    testPhone('what the coach wrote about themselves, after the times and '
+        'before the reviews', (t) async {
+      const about = 'Junior squads since 2012. I play on clay and hard courts.';
+      await _book(t, _app());
+      expect(find.text('About Daniel'), findsOneWidget);
+      final words = t.getTopLeft(find.text(about)).dy;
+      expect(
+        words,
+        greaterThan(t.getTopLeft(find.text('Set a custom time')).dy),
+      );
+      expect(words, lessThan(t.getTopLeft(find.text('Reviews')).dy));
+
+      final none = BookingScreen.fromJson(
+        coach({'about': null, 'about_heading': null}),
+      );
+      expect(none.coachAbout, isNull);
+      final older = _screen();
+      (older['coach'] as Map)
+        ..remove('about')
+        ..remove('about_heading');
+      expect(BookingScreen.fromJson(older).coachAbout, isNull);
     });
 
     testPhone('how fast the coach replies, under the tags; nothing until the '

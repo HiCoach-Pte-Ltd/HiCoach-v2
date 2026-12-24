@@ -11,6 +11,8 @@ require "support/at_once"
 class AtTheSameMomentTest < ActiveSupport::TestCase
   include AtOnce
 
+  CANCELLED = "This lesson is already cancelled.".freeze
+
   test "two students' requests for one time accepted at once: one is booked, the other declined and its hold let go" do
     ask(@ann, "2027-01-07 10:00")
     ask(@ben, "2027-01-07 10:30")
@@ -221,6 +223,28 @@ class AtTheSameMomentTest < ActiveSupport::TestCase
     assert_empty @bank.captured
   end
 
+  # What is saved between the card's payment and the lesson's end settles the lesson's credit too: the payment itself, as
+  # the weather credit waits for it, and the coach's answer about the weather.
+  { "Mia reports it" => false, "Ann does, and Mia agrees as the card is charged" => true }.each do |said, answered_late|
+    test "weather stops a lesson (#{said}) and a package is bought as the card is charged: the lesson is paid once" do
+      ask(@ann, "2027-01-07 10:00")
+      accept(@ann, "2027-01-07 10:00")
+      travel_to t("2027-01-07 10:30")
+      if answered_late then Weather::StudentReport.new(ann, anns, stopped_at: now, now: now).call
+      else Weather::Report.new(mia, anns, stopped_at: now, now: now).call
+      end
+      travel_to t("2027-01-07 11:01")
+      meanwhile = lambda do
+        ann_buys_an_hour
+        Weather::AnswerStudentReport.new(anns, agree: true, now: now).call if answered_late
+      end
+      assert_equal [ :done, :done ], as_the_card_is_held(-> { CardChargesJob.perform_now }, meanwhile, asking: :capture)
+      assert_equal [ "completed", 0, [ 8000 ] ], [ anns.status, anns.reserved_credit_minutes, @bank.captured.map(&:last) ]
+      assert_equal [ 0, [ 30 ] ], [ CreditUse.count, CreditBatch.where(source: "weather").pluck(:minutes) ]
+      assert_books("2027-01-07 13:00")
+    end
+  end
+
   test "a run comes late to a lesson another run has ended as owed, and credit has come: none of it is kept for the lesson" do
     ask(@ann, "2027-01-07 10:00")
     accept(@ann, "2027-01-07 10:00")
@@ -260,6 +284,63 @@ class AtTheSameMomentTest < ActiveSupport::TestCase
   end
 
   def joins(group_class, user) = -> { GroupClasses::Join.new(GroupClass.find(group_class.id), User.find(user.id), now: now, myself: true).call }
+
+  def lower(cents) = -> { Lessons::EditDetails.new(mia, anns, ActionController::Parameters.new(hourly_rate_cents: cents), now: now).call }
+  def cancel_late = -> { Lessons::CancelByStudent.new(ann, anns, scope: "this_lesson", now: now).call }
+
+  # What was held and taken, what Mia earned, and how often Ann was told of a lower price, once she cancelled late as
+  # Mia lowered it.
+  def lowered_and_cancelled(first, second, answers)
+    ask(@ann, "2027-01-07 10:00")
+    accept(@ann, "2027-01-07 10:00")
+    travel_to t("2027-01-07 08:00")
+    CardHoldsJob.perform_now
+    # In the order they finished, which can be any.
+    assert_equal answers.tally, at_once(first, second).tally
+    assert_books("2027-01-07 12:00")
+    [ anns.card_payments.pluck(:amount_cents, :charged_cents), CoachEarning.pluck(:amount_cents), Notification.where(kind: "lesson_price_lowered").count ]
+  end
+
+  test "Mia lowers S$80 to S$60 just before Ann cancels late: S$60 is taken" do
+    assert_equal [ [ [ 8000, 6000 ] ], [ 5684 ], 1 ], lowered_and_cancelled(lower(6000), cancel_late, [ :done, :done ])
+  end
+
+  test "Ann cancels late just before Mia lowers S$80 to S$60: the price stays, and S$80 is taken" do
+    assert_equal [ [ [ 8000, 8000 ] ], [ 7612 ], 0 ], lowered_and_cancelled(cancel_late, lower(6000), [ :done, CANCELLED ])
+  end
+
+  test "Mia lowers the price as the card is asked to hold S$80: the hold stays, and S$60 is taken" do
+    ask(@ann, "2027-01-13 10:00")
+    accept(@ann, "2027-01-13 10:00")
+    travel_to t("2027-01-08 10:00")
+    assert_equal [ :done, :done ], as_the_card_is_held(-> { CardHoldsJob.perform_now }, lower(6000))
+    assert_equal [ [ "held", 8000 ] ], anns.card_payments.pluck(:status, :amount_cents)
+    assert_books("2027-01-13 12:00")
+    assert_equal [ [ 6000 ], [ 5684 ] ], [ @bank.captured.map(&:last), CoachEarning.pluck(:amount_cents) ]
+  end
+
+  test "Mia lowers the price as S$80 is being taken for a late cancellation: it is refused, and S$80 stays paid" do
+    ask(@ann, "2027-01-07 10:00")
+    accept(@ann, "2027-01-07 10:00")
+    travel_to t("2027-01-07 08:00")
+    CardHoldsJob.perform_now
+    Lessons::CancelByStudent.new(ann, anns, scope: "this_lesson", now: now).call
+    @answers = Queue.new
+    arrived, go = Queue.new, gate
+    @bank.singleton_class.define_method(:capture) do |*args|
+      arrived << true
+      go.pop
+      super(*args)
+    end
+    taking = side { CardChargesJob.perform_now }
+    assert arrived.pop(timeout: 5), "the card was never charged"
+    lowering = side(&lower(6000))
+    wait_until("it is answered, or waits") { !lowering.alive? || waiting_for_a_row.positive? }
+    go << true
+    assert_equal [ :done, CANCELLED ].tally, answers(taking, lowering).tally
+    assert_equal [ [ 8000 ], [ 7612 ], 8000 ], [ @bank.captured.map(&:last), CoachEarning.pluck(:amount_cents), anns.rate_cents ]
+    assert_empty Notification.where(kind: "lesson_price_lowered")
+  end
 
   test "two students join for the last place at once: one is in, and the other's hold is let go" do
     group_class = class_of_two
@@ -416,7 +497,7 @@ class AtTheSameMomentTest < ActiveSupport::TestCase
   def anns_package_is_used_up
     @package = package(2, 19_000)
     @first = buy(@ann, @package, renew: true)
-    travel 1.minute
+    travel 11.minutes
     @bank.captured.clear
     @link = PackageLink.create!(coach_profile: @mia, package: @package)
     @open = PackagePurchase.find_by!(intent_id: Packages::Buy.new(@link, @ann, now: now).start[:intent_id]) if yield
@@ -462,7 +543,7 @@ class AtTheSameMomentTest < ActiveSupport::TestCase
     @first = buy(@ann, @package, renew: true)
     @bank.captured.clear
     @link = PackageLink.create!(coach_profile: @mia, package: @package)
-    travel 1.minute
+    travel 11.minutes
     last_hours = lambda do
       travel 1.second
       book_for(@ann, "2027-01-07 10:00")
@@ -482,7 +563,7 @@ class AtTheSameMomentTest < ActiveSupport::TestCase
     @first = buy(@ann, @package, renew: true)
     @bank.captured.clear
     @link = PackageLink.create!(coach_profile: @mia, package: @package)
-    travel 1.minute
+    travel 11.minutes
     book_for(@ann, "2027-01-08 10:00")
     ask(@ann, "2027-01-07 10:00")
     accept = lambda do

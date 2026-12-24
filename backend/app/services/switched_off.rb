@@ -351,6 +351,8 @@ module SwitchedOff
                       data: { **data, line: (line if user == about.payer) }.compact)
       end
       LessonLinks::MoneyBack.tell(others)
+      child = OtherParents::Child.new(learner: about.learner, payer: about.payer, coach: about.coach_profile, times: [ starts_at ])
+      OtherParents.tell("cancelled", [ child ], lesson: (lessons.first unless series), series: series, weekly: !series.nil? || nil)
     end
 
     def leave_classes
@@ -360,7 +362,12 @@ module SwitchedOff
         one(mine.first, mine.first.group_class.coach_profile) do
           mine = mine.select { Booked::OPEN_PLACES.include?(_1.reload.status) && off?(_1) }
           mine.each { GroupClasses::LateCancel.give_up(_1, now: @now, free: true) }
-          tell_left(mine.first) if mine.any?
+          next if mine.empty?
+
+          tell_left(mine.first)
+          OtherParents.tell_of_class("cancelled", mine.first.group_class,
+                                     mine.map { OtherParents.place(_1.group_class, learner: _1.learner, payer: _1.payer) },
+                                     weekly: mine.first.group_class.weekly? || nil)
         end
       end
       @booked.months.each { stop(_1) }
@@ -438,7 +445,7 @@ module SwitchedOff
               Payments::Charge.still_to_charge(payer: user, now: now)
     # Money taken early pays for its lesson with the account off too, within minutes (Payments::Charge#keep).
     lessons.reject! { Payments::TakenEarly.waiting(_1) }
-    places = GroupClassPlace.paid_for.where(payer: user, monthly: false).includes(:group_class, :no_show_report)
+    places = GroupClassPlace.paid_for.where(payer: user, monthly: false).includes(group_class: :accepted_no_shows)
                             .where(group_class_id: GroupClass.where(status: "open", settled_at: nil, ends_at: ..now).select(:id))
                             .reject { _1.card_payments.exists?(status: "charged") || _1.unpaid_charge }
     rows = lessons.map do |lesson|
@@ -490,8 +497,12 @@ module SwitchedOff
       end
 
       # The charging job waits for it too: if the coach didn't show up, nobody is paid for it.
-      if subject.no_show_report&.waiting?
+      if NoShows.waiting?(subject)
         raise Admin::Refused, "A report that the coach didn't show up is waiting for an answer on that #{what}. HiCoach can pay the coach once it is settled."
+      end
+
+      if place && subject.group_class.waiting_weather_report
+        raise Admin::Refused, "A weather report is waiting for an answer on that class. HiCoach can pay the coach once it is settled."
       end
 
       charge = if place
@@ -499,7 +510,7 @@ module SwitchedOff
       else
         # As CardChargesJob#finish_lessons: credit bought since booking is used first.
         if subject.status == "confirmed"
-          Credits::Settle.new(subject, now: now).call
+          Credits::Settle.new(subject, now: now, at_the_end: true).call
           subject.update!(status: "completed")
         end
         Payments::Unpaid.record(subject, nil, now: now, reason: REASON)

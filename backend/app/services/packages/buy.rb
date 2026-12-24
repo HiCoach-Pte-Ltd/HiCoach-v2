@@ -61,6 +61,8 @@ module Packages
     GIVE_UP_AFTER = 2.days
     # How long a payment that went through without the student being told answers their next press for the package.
     UNTOLD_FOR = 1.day
+    # How long after a payment the same package isn't sold to them again: their phone may never have shown the first one.
+    AGAIN_AFTER = 10.minutes
     # What tells the student that such a hold was let go (tell_let_go).
     LET_GO_KIND = "package_not_bought".freeze
 
@@ -78,7 +80,7 @@ module Packages
 
     # Returns the PackagePurchase, paid: the one this login already bought through the link when the
     # click is sent again. Raises Requests::Refused (package_link_closed, link_other_account,
-    # package_owed, package_renewing(_late), package_renewed, package_stopped, package_card_needed, package_card_declined, package_needs_approval,
+    # package_owed, package_renewing(_late), package_renewed, package_stopped, package_just_bought, package_card_needed, package_card_declined, package_needs_approval,
     # card_hold_unavailable, package_price_changed, package_still_checked, or promo_code with why the code can't be used).
     def call
       one_at_a_time do
@@ -479,6 +481,19 @@ module Packages
       refuse("account_stopped") if BookingStop.stopped?(@user)
       refuse("package_owed") if Payments.on? && UnpaidCharge.owing_by?(@user)
       refuse_renewing
+      refuse_just_bought if Payments.on?
+    end
+
+    # They paid for this package through another link a moment ago. HiCoach answered, but the answer can have been lost on
+    # its way to their phone, so nobody can tell this press from one for a second package: it waits (AGAIN_AFTER). Not when
+    # that package came to renew and the renewal isn't paid: HiCoach may then have sent them this link itself, to approve
+    # or to buy again.
+    def refuse_just_bought
+      renewed = PackagePurchase.paid.where(payer: @user).where.not(renewed_from_id: nil).select(:renewed_from_id)
+      recent = by_hand.paid.where(paid_at: (@now - AGAIN_AFTER)..)
+      paid = standing(recent.where(renewed_at: nil).or(recent.where(id: renewed))) or return
+      raise ::Requests::Refused.new("package_just_bought", Copy.package_just_bought(
+        paid.paid_at, again_at: paid.paid_at + AGAIN_AFTER, credit_left: paid.credit_batch.left_minutes.positive?))
     end
 
     # The purchase this login has already paid for through the link, as the link stands when asked.
@@ -496,9 +511,11 @@ module Packages
     def untold
       return unless theirs_to_buy?
 
-      paid = by_hand.paid.where("told_at IS NULL OR told_at > ?", @now).where(paid_at: (@now - UNTOLD_FOR)..).order(paid_at: :desc)
-      paid.find { _1.card_refunds.none? && _1.card_disputes.none?(&:money_taken?) }&.then { here(_1) }
+      standing(by_hand.paid.where("told_at IS NULL OR told_at > ?", @now).where(paid_at: (@now - UNTOLD_FOR)..))&.then { here(_1) }
     end
+
+    # The newest of these whose money hasn't gone back since.
+    def standing(paid) = paid.order(paid_at: :desc).find { _1.card_refunds.none? && _1.card_disputes.none?(&:money_taken?) }
 
     # A package they paid for through another link becomes what was bought through this one, so the page they are on says
     # so, and the other link can be bought through again. Nil when this link can't be bought through.

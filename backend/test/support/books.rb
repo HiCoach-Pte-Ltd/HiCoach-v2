@@ -1,3 +1,5 @@
+require "support/paid_pages"
+
 # What the tests of two things at the same moment and of five weeks of jobs share: a stand-in for Airwallex, people
 # who book, and the sums that must be right whatever happened. A test that includes it sets @bank, @tennis, @mia and
 # @ned (its two coaches).
@@ -135,6 +137,9 @@ module Books
     recorded = CardPayment.where(status: "charged").sum(:charged_cents) + PackagePurchase.paid.sum(:charged_cents)
     wrong = []
     wrong << "Airwallex took #{taken}, HiCoach recorded #{recorded}" if taken != recorded
+    moved = taken - CardRefund.all.reject(&:failed?).sum(&:amount_cents) - CardDispute.all.select(&:money_taken?).sum(&:amount_cents)
+    pages = User.where(id: CardPayment.select(:payer_id)).or(User.where(id: PackagePurchase.select(:payer_id))).sum { PaidPages.moved_cents(_1) }
+    wrong << "Airwallex took #{moved} in all, and the Payments pages add up to #{pages}" if moved != pages
     { lesson_id: [ lessons, %w[lesson_charge cancellation_charge] ], group_class_place_id: [ places, %w[class_charge] ] }.each do |key, (things, sources)|
       things.includes(:card_payments, :unpaid_charge).find_each do |thing|
         charged = thing.card_payments.select { _1.status == "charged" }
@@ -200,8 +205,8 @@ module Books
     coaches.flat_map do |coach|
       wallet = Coach::Wallet.new(coach, now: now).call
       earned = earnings.where(coach_profile: coach).sum(:amount_cents)
-      asked = coach.withdrawals.sum(:amount_cents)
-      paid = coach.withdrawals.where(status: "paid").sum(:amount_cents)
+      asked = coach.withdrawals.sum("amount_cents + extra_cents")
+      paid = coach.withdrawals.where(status: "paid").sum("amount_cents + extra_cents")
       sent = Payout.where(withdrawal: coach.withdrawals, status: "paid").sum(:amount_cents)
       wrong = []
       wrong << "#{coach.user.name}: #{wallet[:available_cents]} available + #{wallet[:pending_cents]} pending + #{asked} withdrawn is not the #{earned} earned" if wallet[:available_cents] + wallet[:pending_cents] + asked != earned

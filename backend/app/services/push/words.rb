@@ -38,6 +38,7 @@ module Push
     include Classes
     include Money
     include People
+    include OtherParents
 
     NEVER = %w[lesson_cancelled_account_off].freeze
     COACH_ALARMS = %w[booking_requested series_requested reschedule_requested student_weather_reported no_show_reported
@@ -104,6 +105,8 @@ module Push
       title, body, address = words
       # The lesson page's words (page_intro) say it already.
       body = Payments::TakenEarly.said(body, @lesson, whose: (@lesson.payer_id == user.id ? "your" : "#{payer}'s")) if @lesson && !coach? && body.match?(Payments::TakenEarly::NOTHING_CHARGED)
+      # "New student" reads "the student" (Copy.first_name), which can open a sentence.
+      body = body.gsub(/(\A|[.?!] )the student\b/, '\1The student')
       # The words as they were sent (Notify.record keeps them): a lesson or class moved since, or a price
       # or report changed, doesn't change what an earlier notice said. Older rows have none and read as
       # what they are about is now. The address still opens what the notice is about as it is now.
@@ -142,6 +145,7 @@ module Push
     def named_time
       case @kind
       when "booking_accepted", "reschedule_accepted" then @lesson&.starts_at
+      when "child_lesson_changed" then (@lesson&.starts_at if %w[booked moved].include?(@data["change"]))
       when "lesson_card_missing" then @data["add_by"] && Time.zone.parse(@data["add_by"])
       end
     end
@@ -152,7 +156,7 @@ module Push
       when "booking_requested" then @lesson.answer_by
       when "series_requested" then series.answer_by
       when "reschedule_requested", "reschedule_proposed" then waiting_move&.answer_by
-      when "student_weather_reported" then @lesson.student_weather_report.answer_by
+      when "student_weather_reported" then (@lesson || class_place).student_weather_report.answer_by
       when "no_show_reported" then (@lesson || class_place).no_show_report.answer_by
       when "lesson_hold_lost" then (@lesson.starts_at if coach?)
       when "lesson_link_sent" then @lesson.starts_at
@@ -176,7 +180,7 @@ module Push
       when "series_requested" then series.first_starts_at
       when "reschedule_requested" then [ @lesson.starts_at, at("starts_at") ].min
       when "no_show_reported" then nil
-      else @lesson.starts_at
+      else @lesson ? @lesson.starts_at : class_starts
       end
     end
 
@@ -256,7 +260,7 @@ module Push
 
     # The urgent email's subject, its lines and the page its button opens, for the person paying.
     def email
-      message = Emails::Urgent.message(@notification)
+      message = Emails::Urgent.message(@notification) or return
       address = if Emails::Urgent::PACKAGE_KINDS.include?(@kind) && message.url == @data["link_url"] then package_link_screen(message.url)
       # The week it names, by the class's id: the link in the email opens the next class once that place is gone.
       elsif @kind == "class_place_given" then "/my/classes/#{@data.fetch('group_class_id')}"
@@ -316,7 +320,12 @@ module Push
     end
 
     def student_weather_reported
-      report = @lesson.student_weather_report or return
+      report = (@lesson || class_place)&.student_weather_report or return
+      unless @lesson
+        words = GroupClasses::StudentWeatherWords.new(report, now: Time.current)
+        return [ "Weather report", "#{words.notice_line} #{words.answer_by_line}", report.answerable? ? REQUESTS : class_screen ]
+      end
+
       who = Copy.first_name(report.reported_by.name)
       line = if report.stopped_at
         "#{who} reported that weather stopped play at #{Copy.time(report.stopped_at)} in #{childs_lesson} on #{Copy.day(@lesson.starts_at)}."
@@ -357,8 +366,11 @@ module Push
 
     # Only the coach's: the student's is the urgent email's words.
     def lesson_hold_lost
+      on = Copy.day_time(@lesson.starts_at)
+      what = @data["out_of_reach"] ? "HiCoach can't reach the bank to hold #{payer}'s payment for #{childs_lesson} on #{on}. Nothing is wrong with #{payer}'s card." :
+                                     "#{payer}'s card can't be held for #{childs_lesson} on #{on} any more."
       [ "Payment not held",
-        "#{payer}'s card can't be held for #{childs_lesson} on #{Copy.day_time(@lesson.starts_at)} any more. " \
+        "#{what} " \
         "#{Coach::LessonDetailLines.lost_hold_answer_by(@lesson)}",
         answer_screen(LostHold.answerable.exists?(lesson_id: @lesson.id)) ]
     end
@@ -402,7 +414,7 @@ module Push
     end
 
     def our_fault(name) = (", and nothing is wrong with #{name}'s card" if @data["out_of_reach"])
-    def third_time = "It was the third time#{" a payment couldn't be held" if @data["out_of_reach"] || @data["not_approved"]}"
+    def third_time = "It was the third time#{" a payment couldn't be held" if @data["not_approved"]}"
 
     def lesson_hold_failed
       why = @data["no_card"] && !@data["card_failed"] && !@data["not_approved"] ? "#{payer} has no card saved" : not_held(payer)
@@ -418,7 +430,11 @@ module Push
              "place in #{@data.fetch('title')} on #{Copy.day_time(Time.zone.parse(@data.fetch('starts_at')))} is given up."
       money = money_of_lost(payer) if @data["out_of_reach"] || @data["checking"]
       line += " #{money}" if money
-      line += " #{third_time}, so #{name} is out of the weekly class." if @data["weekly_ended"]
+      if @data["for_everyone"]
+        line += " #{name} started it, so the #{@data['weekly_ended'] ? 'entire series' : 'class'} is cancelled for everyone."
+      elsif @data["weekly_ended"]
+        line += " #{third_time}, so #{name} is out of the weekly class."
+      end
       line += " #{name} keeps the other weeks." if @data["keeps_other_weeks"]
       [ "Class place given up", line, "/classes/#{@data.fetch('group_class_id')}" ]
     end

@@ -3,7 +3,7 @@ module Import
     # The numbers of the go or no-go check (docs/superpowers/plans/2026-12-12-v1-import.md, piece 13;
     # docs/migration/v1-findings.md, section 4, step 11). Run after the import and the fill forward, with
     # v2's job workers still off. It reads the copy of v1 and v2, writes nothing, and prints counts and
-    # v2 coach ids only, never a name or an address.
+    # coach ids only, never a name or an address.
     #
     # Each line passes or fails:
     #   - every booking v1 holds for the next 4 weeks is a lesson in v2 with the same coach and start, or
@@ -15,6 +15,8 @@ module Import
     #   - every week attached to a moved weekly lesson is one v2 recognises (its usual start)
     #   - no moved credit has more reserved or used than it holds (the import itself stops unless every
     #     balance equals v1's)
+    #   - every experience text and package bullet point v1 holds was moved, or left out for a reason the import
+    #     recorded, and each moved text is in its coach's bio, whole
     #   - v1 owes no refund (wait_refund: settled in v1 before cutover night)
     # First come the four numbers to compare with the old app itself (Noted), which a person does.
     # Under the bookings, the reasons of those left out. After the lines come notes that fail nothing: what the import left
@@ -68,6 +70,7 @@ module Import
         one_lesson_a_day
         usual_starts
         credit
+        coach_texts
         refunds_owed
         notes
         Result.new(lines: @lines, failed: @failed)
@@ -166,6 +169,19 @@ module Import
                           "#{over.size} with more taken than they hold", over.map(&:last)
       end
 
+      def coach_texts
+        words = AboutCoaches.new.experience_words
+        bios = CoachProfile.where(id: V1Import.where(v1_table: "experiences").select(:v2_id)).pluck(:id, :bio).to_h
+        { "experiences" => "coaches' experience texts", "achievements" => "packages' bullet points" }.each do |table, name|
+          in_v1 = Source.columns(table).any? ? Source.rows("SELECT count(*) AS n FROM #{table}").first["n"].to_i : 0
+          moved, left_out = V1Import.where(v1_table: table).pluck(:v1_id, :v2_id).partition(&:last)
+          gone = moved.reject { |v1_id, coach| words[v1_id].present? && bios[coach].to_s.include?(words[v1_id]) }
+          unknown = in_v1 - moved.size - left_out.size
+          line unknown.zero? && gone.empty?, "#{name}: #{in_v1} in v1, #{moved.size - gone.size} in the coach's bio in v2, #{left_out.size} left out with a reason, " \
+                                             "#{gone.size} moved but not in the bio, #{unknown} not accounted for", gone.map(&:last)
+        end
+      end
+
       def refunds_owed
         owed = Source.rows(REFUNDS_OWED).first["n"].to_i
         line owed.zero?, "bookings v1 still owes a refund on: #{owed} (settle them in v1 before cutover night)"
@@ -178,6 +194,7 @@ module Import
         aside.sort.each { |reason, count| @lines << "note  weekly lessons not moved, #{reason}: #{count}" }
         changed_hours
         credit_left_behind
+        no_name
         taken_for_lessons_left_behind
         credit_below_zero
         odd_numbers
@@ -197,6 +214,17 @@ module Import
         CreditLeft.wallets.group_by { _1["reason"] }.sort.each do |reason, wallets|
           @lines << "note  credit in v1 that didn't move, #{reason}: #{wallets.size} #{'balance'.pluralize(wallets.size)}, #{wallets.sum { _1['minutes'].to_i }} minutes"
         end
+      end
+
+      # Moved without a name (findings 9.14). A student reads "New student" until they give one. A coach's page and
+      # its address are made from the start of their email, so each needs a name in v1 before the last import.
+      def no_name
+        logins = User.where(name_needed: true, id: V1Import.where(v1_table: "users").select(:v2_id))
+        profiles = CoachProfile.where(user_id: logins.select(:id)).select(:id)
+        coaches = V1Import.where(v1_table: "coaches", v2_table: "coach_profiles", v2_id: profiles).pluck(:v1_id).sort
+        @lines << "note  people who aren't coaches moved without a name, who give one at their first sign-in: #{logins.count - coaches.size}"
+        @lines << "note  coaches moved without a name, to be given one in v1 before the night: #{coaches.size}"
+        @lines << "    v1 coach ids: #{coaches.join(', ')}" if coaches.any?
       end
 
       # What v1 had taken for lessons that aren't in v2: it is in no balance and in no note above.
@@ -252,7 +280,7 @@ module Import
         need_card = Payments::CardGrace.without_card(@now)
         at_once = Payments::CardGrace.paid_at_once.ids
         @lines << "note  people with a lesson to come that needs a card, and no card: #{need_card.map(&:payer_id).uniq.size}, with #{need_card.size} such #{'lesson'.pluralize(need_card.size)}. " \
-                  "#{Payments::CardGrace.never_asked(need_card).size} of them are never asked for one, as their first such lesson is more than 20 days after the import"
+                  "HiCoach asks each of them once their lesson is 6 days away"
         due = need_card.reject { at_once.include?(_1.id) }.map { Payments::PlaceHold.deadline(_1) }.select { _1 <= V1Import.minimum(:created_at) + 24.hours }
         past, coming = due.partition { _1 <= @now }
         @lines << "note  lessons with no card that are cancelled with nobody asked: #{past.size} at the first run of the jobs, and #{coming.size} more " \

@@ -21,7 +21,7 @@ module Student
 
       def call
         coach = @page.coach
-        { code: @link.display_code, state: @page.state.to_s, title: @page.title, intro: @page.intro,
+        { code: @link.display_code, state: @page.state.to_s, title: @page.band_title, intro: @page.intro,
           coach: { id: coach.id, slug: coach.slug, name: @page.coach_name, first_name: @page.coach_first_name, photo_url: @page.coach_photo_url },
           rows: (@page.rows.map { |label, value| { label: label, value: value } } if @page.rows?) || [],
           deal: @page.deal,
