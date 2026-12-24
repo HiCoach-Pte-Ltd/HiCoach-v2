@@ -26,6 +26,8 @@ Rails.application.routes.draw do
           post :google
           post :apple
           post "apple/callback", to: "apple_callbacks#create"
+          # "Sign out on all phones": every sign-in, not only this one (session, below).
+          delete "", action: :destroy_all
         end
       end
       resource :session, only: :destroy, format: false
@@ -399,6 +401,8 @@ Rails.application.routes.draw do
       resources :chat_openings, only: :index
       resources :group_classes, only: :show
       get "response_times", to: "response_times#index", as: :response_times
+      # What the last runs of the money jobs couldn't do (Admin::TimedWork).
+      get "timed_work", to: "timed_work#index", as: :timed_work
       resources :chat_reports, only: [] do
         post :dealt_with, on: :member
       end
@@ -648,6 +652,9 @@ Rails.application.routes.draw do
     post "account/packages/:id/auto_renew_on", to: "package_renewals#on"
     # A student or parent closes their own account (Identity::CloseAccount).
     get "account/close", to: "account_closures#show"
+    # "Sign out on all phones" (Identity::SignOutEverywhere).
+    get "account/sign_out_everywhere", to: "sign_outs#show"
+    post "account/sign_out_everywhere", to: "sign_outs#create"
     post "account/close", to: "account_closures#create"
     # The card a student or parent pays with (only while payments are on).
     get "account/card", to: "cards#show", as: :card_page

@@ -267,6 +267,28 @@ void main() {
       expect(app.requestsTo('GET', _accountPath), hasLength(1));
     });
 
+    testPhone('Sign out on all phones asks first, then goes to Sign in', (
+      t,
+    ) async {
+      const notice = 'You are signed out on every phone and in every browser.';
+      final app = await _onAccount(
+        t,
+        _app(
+          reply: (o) => switch ((o.method, o.path)) {
+            ('DELETE', '/api/v1/sessions') => jsonReply(200, {
+              'notice': notice,
+            }),
+            _ => null,
+          },
+        ),
+      );
+      await _tap(t, find.text('Sign out on all phones'));
+      expect(app.requestsTo('DELETE', '/api/v1/sessions'), isEmpty);
+      await _tap(t, find.byKey(const ValueKey('calendar-sheet-confirm')));
+      expect(_at(app), Routes.signIn);
+      expect(find.text(notice), findsOneWidget);
+    });
+
     testPhone('says when it could not load, and tries again', (t) async {
       var fail = true;
       final app = await _onAccount(
@@ -689,6 +711,47 @@ void main() {
       await _tap(t, _inCard(_ethan, _button('Save')));
       expect(app.requestsTo('PATCH', '$_childrenPath/$_ethan').single.data, {
         'birth_year': 2018,
+        'shown_birth_year': '${_kids.last['birth_year']}',
+      });
+    });
+
+    testPhone('a name the other parent changed since: said on the card, what '
+        'was typed stays, and Save then sends the name seen', (t) async {
+      const said =
+          'Nothing was done: somebody changed this, after you opened it. The '
+          'name now: Ethan Lee.';
+      var changed = false;
+      final app = await _onChildren(
+        t,
+        _app(
+          reply: (o) {
+            if (o.method == 'PATCH') {
+              changed = true;
+              return _refused(409, 'child_changed', said);
+            }
+            return changed && o.path == _childrenPath
+                ? jsonReply(
+                    200,
+                    _screenWith([
+                      _kids.first,
+                      _kid(_ethan, {'name': 'Ethan Lee'}),
+                    ]),
+                  )
+                : null;
+          },
+        ),
+      );
+      await t.enterText(_nameField(_ethan), 'Ethan M');
+      await _tap(t, _inCard(_ethan, _button('Save')));
+      expect(_inCard(_ethan, find.text(said)), findsOneWidget);
+      expect(
+        t.widget<TextField>(_nameField(_ethan)).controller!.text,
+        'Ethan M',
+      );
+      await _tap(t, _inCard(_ethan, _button('Save')));
+      expect(app.requestsTo('PATCH', '$_childrenPath/$_ethan').last.data, {
+        'name': 'Ethan M',
+        'shown_name': 'Ethan Lee',
       });
     });
 
@@ -717,7 +780,9 @@ void main() {
       await _tap(t, _inCard(_ethan, _button('Save')));
       expect(app.requestsTo('PATCH', '$_childrenPath/$_ethan').single.data, {
         'name': 'Ethan M',
+        'shown_name': 'Ethan',
         'birth_year': 2018,
+        'shown_birth_year': '${_kids.last['birth_year']}',
       });
       expect(find.text('Ethan M is saved.'), findsOneWidget);
       expect(_inCard(_ethan, find.text('8 this year')), findsOneWidget);
@@ -1167,7 +1232,11 @@ void main() {
     _router(app).push(Routes.studentNumber);
     await t.pumpAndSettle();
     // At this size the words above the box fill the screen.
-    await t.scrollUntilVisible(find.byType(TextField), 200);
+    await t.scrollUntilVisible(
+      find.byType(TextField),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await t.pumpAndSettle();
     await t.enterText(find.byType(TextField), '12');
     await t.ensureVisible(find.text('Save'));

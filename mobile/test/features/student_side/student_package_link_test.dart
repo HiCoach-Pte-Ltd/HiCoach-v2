@@ -317,7 +317,7 @@ void main() {
       ),
       (
         'card_needs_approval',
-        'Your bank wants to approve this payment with you.',
+        'Your bank wants you to approve this payment.',
         'https://hicoach.app/p/K7QM4-XP2RD?approve=1&auto_renew=1',
         openOnTheWebsite,
       ),
@@ -498,7 +498,7 @@ void main() {
           sharing: sharing,
           reply: _page(
             _blocked(
-              'Packages are paid by card. Nothing is taken when you add it.',
+              'Packages are paid by card. Nothing is taken when you add your card.',
               button: 'Add a card to buy',
               url: _cardUrl,
             ),
@@ -507,7 +507,7 @@ void main() {
       );
       expect(
         find.text(
-          'Packages are paid by card. Nothing is taken when you add it.',
+          'Packages are paid by card. Nothing is taken when you add your card.',
         ),
         findsOneWidget,
       );

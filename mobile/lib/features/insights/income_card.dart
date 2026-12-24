@@ -191,9 +191,14 @@ class _IncomeCardState extends ConsumerState<IncomeCard> {
           textStyle: HiCoachText.labelStrong,
         ),
         icon: Icon(icon, size: 20),
-        label: Text(
-          _saving == kind ? 'Saving' : label,
-          semanticsLabel: 'Save ${statement.title} as $label',
+        // One word, kept whole on a small phone.
+        label: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            _saving == kind ? 'Saving' : label,
+            semanticsLabel: 'Save ${statement.title} as $label',
+            softWrap: false,
+          ),
         ),
       ),
     );

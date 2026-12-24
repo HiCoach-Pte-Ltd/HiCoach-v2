@@ -507,6 +507,7 @@ class _MoneyRow extends StatelessWidget {
     final large = _largeText(context);
     final money = Text(
       amount,
+      semanticsLabel: SgFormat.spoken(amount),
       style: HiCoachText.price.copyWith(color: waiting ? c.grey : c.ink),
     );
     return MergeSemantics(
@@ -557,7 +558,10 @@ class _BankAccountRow extends StatelessWidget {
         sub: bank.line,
         action: TextButton(
           onPressed: () => context.push(Routes.settingsBankAccount),
-          child: Text(bank.needed ? 'Add' : 'Change'),
+          child: Text(
+            bank.needed ? 'Add' : 'Change',
+            semanticsLabel: '${bank.needed ? 'Add' : 'Change'} bank account',
+          ),
         ),
       ),
     ],

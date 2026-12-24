@@ -77,7 +77,10 @@ class _WhyChip extends StatelessWidget {
     return HcPressable(
       radius: BorderRadius.circular(HiCoachShape.radiusPill),
       onTap: onTap,
-      builder: (context, pressed) => Semantics(
+      tapInBuilder: true,
+      builder: (context, pressed) => HcTapSemantics(
+        inBuilder: true,
+        container: true,
         button: true,
         selected: chosen,
         excludeSemantics: true,

@@ -36,7 +36,8 @@ module Api
         def accept
           result = ::LessonLinks::Confirm.new(@link, current_user, now: Time.current, learner_name: text_param(:learner_name),
                                               birth_year: params[:birth_year], location_name: text_param(:location_name),
-                                              location_detail: text_param(:location_detail), shown_cents: params[:shown_cents]).call
+                                              location_detail: text_param(:location_detail), shown_cents: params[:shown_cents],
+                                              shown_place: params[:shown_place]).call
           current_user.update!(roles: current_user.roles | [ @link.for_child ? "parent" : "student" ]) if result.status == :confirmed
           answered
         rescue ::Requests::Refused => e

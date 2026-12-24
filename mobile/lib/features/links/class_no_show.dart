@@ -51,8 +51,8 @@ Future<Map<String, dynamic>> sendClassNoShowAnswer(
 
 /// What the coach is told once the answer is in.
 String classNoShowSaid({required bool agree}) => agree
-    ? "Saved. That place isn't charged, and the family is told."
-    : 'Saved. The family is told you were there.';
+    ? "Saved. That place isn't charged, and they are told."
+    : 'Saved. They are told you were there.';
 
 /// Until when, and a lesson's two answers. Either can cost the coach the
 /// place's pay, so neither stands out.
@@ -60,12 +60,16 @@ class ClassNoShowAnswer extends StatelessWidget {
   const ClassNoShowAnswer({
     super.key,
     required this.answerByLine,
+    required this.who,
     required this.sending,
     this.onItsWay,
     required this.onAnswer,
   });
 
   final String answerByLine;
+
+  /// The student, said with each answer by a screen reader.
+  final String who;
 
   /// An answer is on its way: the buttons are off until it lands.
   final bool sending;
@@ -107,6 +111,8 @@ class ClassNoShowAnswer extends StatelessWidget {
                   onPressed: sending ? null : () => onAnswer(agree),
                   child: Text(
                     onItsWay == agree ? 'Sending…' : label,
+                    semanticsLabel:
+                        '${onItsWay == agree ? 'Sending…' : label}, $who',
                     textAlign: TextAlign.center,
                   ),
                 ),

@@ -130,7 +130,7 @@ class StudentPackageLinkBuyTest < ActionDispatch::IntegrationTest
   test "without a card the screen says to add one, and buying is refused with hicoach.app's card page" do
     with_payments do |fake|
       get path, headers: auth(:lisa)
-      assert_equal({ "line" => "Packages are paid by card. Nothing is taken when you add it.", "button" => "Add a card to buy",
+      assert_equal({ "line" => "Packages are paid by card. Nothing is taken when you add your card.", "button" => "Add a card to buy",
                      "web_url" => card_page }, body["buy"]["blocked"])
       assert_equal [ nil, nil ], body["buy"].values_at("paying_with", "card_url")
       assert_nil body["buy"]["api_path"]
@@ -167,7 +167,7 @@ class StudentPackageLinkBuyTest < ActionDispatch::IntegrationTest
       send_buy({ auto_renew: false })
       assert_response :conflict
       assert_matches_example "student_package_needs_approval.json", body
-      assert_equal [ "card_needs_approval", "Your bank wants to approve this payment with you.",
+      assert_equal [ "card_needs_approval", "Your bank wants you to approve this payment.",
                      "https://hicoach.app/p/#{@link.display_code}?approve=1&auto_renew=0" ], error
       assert_empty fake.captured
       assert_equal [ "failed" ], purchases.map(&:status)
@@ -200,7 +200,7 @@ class StudentPackageLinkBuyTest < ActionDispatch::IntegrationTest
     give_card(lisa)
     with_payments do |fake|
       step = refused_by_the_bank(fake, { auto_renew: false, shown_cents: 95_500 })
-      assert_equal [ "Your bank wants to approve this payment with you. S$955 is taken from your card once it has.",
+      assert_equal [ "Your bank wants you to approve this payment. S$955 is taken from your card once you have.",
                      "Approve with your bank", path("setup"), path("pay") ], step.values_at("line", "button", "setup_path", "pay_path")
 
       send_setup({ auto_renew: false, shown_cents: 95_500 })
@@ -282,7 +282,7 @@ class StudentPackageLinkBuyTest < ActionDispatch::IntegrationTest
     PromoCode.create!(code: "SUMMER", coach_profile: coach, amount_off_cents: 4000, packages: true, weekly_weeks: 1)
     with_payments do |fake|
       step = refused_by_the_bank(fake, { promo_code: "summer", shown_cents: 91_500 })
-      assert_match(/S\$915 is taken from your card once it has/, step["line"])
+      assert_match(/S\$915 is taken from your card once you have/, step["line"])
       send_setup({ promo_code: "summer", shown_cents: 91_500 })
       session = body["session"]
       assert_equal 91_500, session["amount_cents"]

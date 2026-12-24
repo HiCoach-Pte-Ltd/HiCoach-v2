@@ -21,6 +21,7 @@ module Push
         end
         line = page_intro || "#{coach_first} cancelled #{whose} lesson on #{Copy.day_time(@lesson.starts_at)}. Nothing is charged."
         more = [ ("The #{later} later #{later == 1 ? 'lesson is' : 'lessons are'} cancelled too." if later.positive?),
+                 (credit_gone(cancelled_together - [ @lesson ]) if later.positive?),
                  ("The weekly lessons have stopped." if stopped),
                  Credits.moved_line(cancelled_together, user, now: Time.current) ].compact
         # The coach's reason ends the line without a full stop.
@@ -53,7 +54,15 @@ module Push
         end
         body = "HiCoach cancelled #{what} #{when_line}. Nothing is charged."
         body = Payments::TakenEarly.in_place(body, @data["line"]) if @data["line"]
-        [ weekly ? "Weekly lessons cancelled" : "Lesson cancelled", body, address ]
+        gone = credit_gone(weekly ? switched_off_with : [ @lesson ].compact) unless coach?
+        [ weekly ? "Weekly lessons cancelled" : "Lesson cancelled", [ body, gone ].compact.join(" "), address ]
+      end
+
+      # The notices of a cancellation go to the one who pays.
+      def credit_gone(lessons) = Credits.gone_line(lessons, now: Time.current)
+
+      def switched_off_with
+        series&.lessons.to_a.select { _1.payer_id == user.id && _1.cancellation&.reason == SwitchedOff::REASON }
       end
 
       # The coach's words for whose cancellation it is (Coach::LessonDetails): "Counts as Lisa's late
@@ -161,7 +170,7 @@ module Push
         end
 
         paid = Coach::LessonDetailLines.no_show_unpaid(@lesson, on: @lesson.cancellation&.cancelled_at || Time.current)
-        [ "No-show report accepted", "You didn't answer #{no_show_by}'s report in time, so the lesson on #{Copy.day_time(@lesson.starts_at)} " \
+        [ "No-show report accepted", "You didn't answer #{no_show_by}'s report in time, so #{childs_lesson} on #{Copy.day_time(@lesson.starts_at)} " \
                                      "is cancelled#{paid}. #{Disagreements::Page.later_line}", "/lessons/#{@lesson.id}" ]
       end
 
@@ -249,11 +258,17 @@ module Push
         them = @data["scope"] == "all_later" ? "them" : "it"
         closed = @data["closed_requests"].to_i
         line = [ "HiCoach changed #{lesson_ref} on #{Copy.day_time(was)}#{": it is now #{now.to_sentence}" if now.any?}.",
+                 (new_cost if ends - starts != at("was_ends_at") - was),
                  ("The later lessons change with it." if @data["scope"] == "all_later"),
                  new_distance_charge,
                  ("Skipped: #{skipped.join(', ')}." if skipped.any?),
                  ("The request#{'s' if closed > 1} to move #{them} #{closed > 1 ? 'are' : 'is'} closed." if closed.positive?) ].compact.join(" ")
         [ "Lesson changed by HiCoach", line, lesson_screen ]
+      end
+
+      # Another length costs something else: whoever pays reads how, of this lesson. "S$160 is charged to your card when it ends."
+      def new_cost
+        ::Lessons::Payment.paid_with_line([ @lesson ], now: Time.current) if @lesson.payer_id == user.id && @lesson.status == "confirmed"
       end
 
       # For whoever pays: "The distance charge is now S$30. It was S$10."

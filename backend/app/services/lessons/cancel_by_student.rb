@@ -76,10 +76,8 @@ module Lessons
 
     # The lessons cancelled.
     def call
-      raise ArgumentError, "only the lesson's family cancels it as the student" unless Family.member?(@user, @lesson)
-
       CoachLock.with(@lesson.coach_profile) do
-        @lesson.reload
+        Family.member!(@user, @lesson.reload)
         done = cancelled_already
         next done if done
 
@@ -87,6 +85,7 @@ module Lessons
         if @note && @note.length > NOTE_MAX_LENGTH
           raise ::Requests::Refused.new("reason_needed", Copy.refusal("reason_too_long"))
         end
+        BlockedWords.check!(@note, code: "reason_needed")
 
         lessons = self.class.lessons_for(@lesson, scope: @scope, now: @now)
         if @shown_cost && @shown_cost != self.class.cost(lessons, now: @now)

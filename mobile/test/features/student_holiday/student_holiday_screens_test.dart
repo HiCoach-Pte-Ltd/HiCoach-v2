@@ -1,8 +1,10 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/core/widgets/empty_state_card.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/browser_history.dart';
 import '../../support/fake_api.dart';
 import '../students/students_screen_test.dart' show loadAppFonts;
 import '../holiday/holiday_support.dart';
@@ -115,7 +117,11 @@ TestApp studentHolidayApp({
           'notice': "Chloe's holiday, Sat 19 – Sun 20 Dec, is set. Lisa has been told.",
         }),
         ('GET', '/api/v1/coach/student_holidays/H1/change_preview') =>
-          jsonReply(200, removePreview()),
+          jsonReply(200, {
+            ...removePreview(),
+            'seen_starts_on': '2026-12-19',
+            'seen_ends_on': '2027-01-09',
+          }),
         ('DELETE', '/api/v1/coach/student_holidays/H1') => jsonReply(200, {
           'holiday': null,
           'notice':
@@ -138,6 +144,24 @@ Future<TestApp> openWho(WidgetTester t, TestApp app) async {
 }
 
 void main() {
+  testPhone('a coach with no students yet is told when they show', (t) async {
+    await openWho(
+      t,
+      studentHolidayApp(
+        other: (o) => o.path == '/api/v1/coach/students'
+            ? jsonReply(200, {'students': <Object>[]})
+            : null,
+      ),
+    );
+    expect(
+      find.widgetWithText(
+        HcEmptyStateCard,
+        'They show here once they book with you.',
+      ),
+      findsOneWidget,
+    );
+  });
+
   testPhone('lists that fail to load say so with Try again at once', (t) async {
     var down = true;
     final app = studentHolidayApp(
@@ -241,6 +265,27 @@ void main() {
     expect(find.text('Who is away?'), findsNothing);
   });
 
+  testPhone("the browser's Back from a student's holiday that is set goes to "
+      'Schedule', (t) async {
+    final app = await openWho(t, studentHolidayApp());
+    await t.tap(find.text('Chloe'));
+    await t.pumpAndSettle();
+    await pickDays(t, 'Sat 19 Dec', 'Sun 20 Dec');
+    await t.tap(find.text('Continue'));
+    await t.pumpAndSettle();
+    final told = browserHistory(t);
+    await t.tap(find.widgetWithText(OutlinedButton, 'Set holiday'));
+    await t.pumpAndSettle();
+    expect(told.single.$2, isTrue, reason: "takes the form's place");
+    app.container.read(routerProvider).pop();
+    await t.pumpAndSettle();
+    expect(find.text('Set a holiday'), findsOneWidget, reason: 'Week view');
+    expect(
+      app.requestsTo('POST', '/api/v1/coach/student_holidays'),
+      hasLength(1),
+    );
+  });
+
   testPhone('"Me" is the coach\'s own holiday', (t) async {
     await openWho(t, studentHolidayApp());
     await t.tap(find.text('Me'));
@@ -292,8 +337,8 @@ void main() {
     await t.tap(find.widgetWithText(FilledButton, 'Remove holiday'));
     await t.pumpAndSettle();
     expect(
-      app.requestsTo('DELETE', '/api/v1/coach/student_holidays/H1'),
-      hasLength(1),
+      app.requestsTo('DELETE', '/api/v1/coach/student_holidays/H1').single.data,
+      {'seen_starts_on': '2026-12-19', 'seen_ends_on': '2027-01-09'},
     );
     expect(find.text('Holiday removed'), findsOneWidget);
   });

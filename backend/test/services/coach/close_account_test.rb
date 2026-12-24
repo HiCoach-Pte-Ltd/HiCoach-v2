@@ -327,6 +327,7 @@ module Coach
       @store.put(ben.video_key, byte_size: 10, content_type: "video/mp4")
       phone = give_phone(user)
       calendar = CalendarConnection.create!(user: user, google_account: "ben.ong@gmail.example", access_token: "at", refresh_token: "rt")
+      CoachDayHours.create!(coach_profile: ben, on: Date.new(2026, 12, 1), lessons_seconds: [ 3600 ], travel_seconds: [ 0 ], free_seconds: [ 0 ], busy_seconds: [ 0 ])
       assert user.encrypted_password.present?
 
       close
@@ -340,6 +341,8 @@ module Coach
       assert_not PushDevice.exists?(phone.id)
       assert_nil user.encrypted_password
       assert_not CalendarConnection.exists?(calendar.id)
+      # The totals of the hours read from the coach's own calendar (question Q60, waits for Joshua).
+      assert_empty CoachDayHours.where(coach_profile: ben)
       # The profile picture and the showcase video, from the bucket too.
       assert_equal [ nil, nil, nil ], ben.reload.values_at(:photo_key, :video_key, :photo_url)
       assert_equal [ "coaches/#{ben.id}/photo/a.jpg", "coaches/#{ben.id}/video/b.mp4" ], @store.deleted

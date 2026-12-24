@@ -326,6 +326,7 @@ class _Body extends StatelessWidget {
                 if (report.answerByLine case final line?)
                   ClassNoShowAnswer(
                     answerByLine: line,
+                    who: report.learnerName,
                     sending: sending,
                     onItsWay: onItsWay?.place == report.id
                         ? onItsWay?.yes
@@ -353,6 +354,7 @@ class _Body extends StatelessWidget {
                 if (cancel.question != null)
                   LateCancelQuestion(
                     cancel: cancel,
+                    who: cancel.learnerName,
                     sending: sending,
                     onItsWay: onItsWay?.place == cancel.id
                         ? onItsWay?.yes
@@ -376,8 +378,9 @@ class _Body extends StatelessWidget {
                 Text(line, style: HiCoachText.caption.copyWith(color: c.grey)),
             ],
           ),
+        // Until it starts: then the lines at the top say the one price it came to.
         // A cancelled class has no price to show.
-        if (details.status != 'cancelled')
+        if (details.rates.isNotEmpty && details.status != 'cancelled')
           LinkSection(
             title: 'What each student pays',
             children: [
