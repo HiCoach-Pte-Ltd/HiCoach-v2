@@ -448,14 +448,15 @@ void main() {
       // The lesson opens with "Share the link" up.
       expect(find.text("Chloe's serve with Daniel Reyes"), findsOneWidget);
       expect(find.text('Message to Lisa'), findsOneWidget);
-      await t.tap(find.text('WhatsApp'));
+      await t.tap(find.widgetWithText(FilledButton, 'Send on WhatsApp'));
       await t.pumpAndSettle();
       expect(sharing.opened.single.host, 'wa.me');
       expect(
         sharing.opened.single.queryParameters['text'],
         linkJson['message'],
       );
-      await t.tap(find.text('Done'));
+      // Closing it is the quiet way out.
+      await t.tap(find.widgetWithText(TextButton, 'Done'));
       await t.pumpAndSettle();
       expect(find.text('Waiting for Lisa Moh to confirm'), findsOneWidget);
     });
@@ -1341,7 +1342,7 @@ void main() {
       expect(sharing.copied, [linkJson['url']]);
       // On the sheet, not on the page it covers.
       expect(find.text('Link copied').hitTestable(), findsOneWidget);
-      await t.tap(find.text('WhatsApp'));
+      await t.tap(find.widgetWithText(FilledButton, 'Send on WhatsApp'));
       await t.pumpAndSettle();
       expect(
         find

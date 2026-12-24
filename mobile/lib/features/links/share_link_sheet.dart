@@ -102,13 +102,14 @@ class _ShareLinkSheetState extends ConsumerState<ShareLinkSheet> {
                 ),
               ],
             ),
+            // The step the sheet is opened for; "Done" only closes it.
+            FilledButton.icon(
+              onPressed: () => open(ShareLinks.whatsapp(share.message)),
+              icon: const Icon(Symbols.chat_bubble_rounded),
+              label: const Text('Send on WhatsApp'),
+            ),
             Row(
               children: [
-                _ShareTarget(
-                  icon: Symbols.chat_bubble_rounded,
-                  label: 'WhatsApp',
-                  onTap: () => open(ShareLinks.whatsapp(share.message)),
-                ),
                 _ShareTarget(
                   icon: Symbols.sms_rounded,
                   label: 'Messages',
@@ -130,7 +131,7 @@ class _ShareLinkSheetState extends ConsumerState<ShareLinkSheet> {
             ),
             if (_notOpened)
               const HcRefusal("Couldn't open that app. Copy the link instead."),
-            FilledButton(
+            TextButton(
               onPressed: () => Navigator.of(context).pop(),
               child: const Text('Done'),
             ),
@@ -226,7 +227,7 @@ class _ShareTarget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    // Each target takes a quarter of the row, so four fit a narrow phone.
+    // Each target takes a third of the row, so three fit a narrow phone.
     return Expanded(
       child: HcTapSemantics(
         button: true,
