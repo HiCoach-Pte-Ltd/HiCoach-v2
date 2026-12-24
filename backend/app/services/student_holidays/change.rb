@@ -215,7 +215,8 @@ module StudentHolidays
       @back = []
       @staying = []
       series_lessons = []
-      skipped_weeks.each do |week|
+      # Those that come back at the time they had come first: it is theirs before another's that has moved to it.
+      skipped_weeks.partition { _1.lesson && week_times(_1, _1.recurring_series).first == _1.lesson.starts_at }.flatten.each do |week|
         series = week.recurring_series
         lesson = week.lesson
         # A week whose lesson something else cancelled is not this holiday's to bring back.
@@ -273,7 +274,7 @@ module StudentHolidays
       elsif lesson&.cancellation&.charged? then "charged"
       elsif away_otherwise?(series.coach_profile_id, starts_at) then "away"
       elsif CoachHoliday.overlapping(series.coach_profile_id, starts_at, ends_at) then "coach_away"
-      elsif !free?(series, starts_at, ends_at) then "taken"
+      elsif back_then?(series, starts_at, ends_at) || !free?(series, starts_at, ends_at) then "taken"
       end
     end
 
@@ -287,6 +288,11 @@ module StudentHolidays
       StudentHoliday.where(learner_id: @learner.id).where.not(id: @holiday.id)
                     .where("coach_profile_id IS NULL OR coach_profile_id = ?", coach_profile_id)
                     .where("starts_on <= :d AND ends_on >= :d", d: starts_at.in_time_zone.to_date).order(:starts_on).first
+    end
+
+    # Whether another weekly lesson with the same coach comes back at that time in this same change.
+    def back_then?(series, starts_at, ends_at)
+      @back.any? { _1.series.coach_profile_id == series.coach_profile_id && Overlap.overlaps?(_1.starts_at, _1.ends_at, starts_at, ends_at) }
     end
 
     # Whether the coach can still take the weekly lesson at that time: no lesson booked or sent as a

@@ -135,18 +135,21 @@ module Holidays
       @away = []
       @other_holiday = []
       series_lessons = []
-      SeriesWeek.where(coach_holiday: @holiday, status: "skipped")
-                .includes(lesson: :cancellation, recurring_series: %i[learner payer series_periods series_weeks]).find_each do |week|
+      weeks = SeriesWeek.where(coach_holiday: @holiday, status: "skipped")
+                        .includes(lesson: :cancellation, recurring_series: %i[learner payer series_periods series_weeks]).order(:usual_starts_at, :id).to_a
+      # Those that had their time until this holiday come first: it is theirs before another's that would come to it.
+      weeks.partition { had_time?(_1) }.flatten.each do |week|
         series = week.recurring_series
         starts_at, ends_at = week_times(week, series)
-        lesson = week.lesson if week.lesson&.status == "cancelled" && week.lesson.cancellation&.coach_holiday_id == @holiday.id
+        lesson = lesson_of(week)
         before = Series::Occurrences.new(series).time_before(week) if lesson || week.lesson.nil?
         next unless starts_at && week_freed?(before, starts_at, ends_at)
 
         series_lessons << lesson.id if lesson
         # A week another time was picked for (SkippedWeeks) stays as it is.
         if series.status != "active" || starts_at <= @now + NOTICE || SkippedWeeks.made_up?(series, week.usual_starts_at) ||
-           (before && before.first != starts_at && taken?(series, starts_at, ends_at))
+           @back.any? { Overlap.overlaps?(_1.starts_at, _1.ends_at, starts_at, ends_at) } ||
+           (before && (before.first != starts_at || (lesson && !had_time?(week))) && taken?(series, starts_at, ends_at))
           @staying << lesson if lesson
         elsif (other = other_holiday(starts_at, ends_at))
           @other_holiday << [ week, lesson, other ]
@@ -164,6 +167,18 @@ module Holidays
       end
       @back.sort_by!(&:starts_at)
       @staying.sort_by!(&:starts_at)
+    end
+
+    # The week's lesson, when this holiday keeps it cancelled.
+    def lesson_of(week)
+      week.lesson if week.lesson&.status == "cancelled" && week.lesson.cancellation&.coach_holiday_id == @holiday.id
+    end
+
+    # Whether its lesson would come back at the time it had when a holiday of the coach's cancelled it. One that a student's
+    # holiday cancelled first, and handed to this one, may have lost its time to somebody else in between.
+    def had_time?(week)
+      lesson = lesson_of(week)
+      lesson.present? && lesson.cancellation.reason == "coach_holiday" && week_times(week, week.recurring_series).first == lesson.starts_at
     end
 
     # When a skipped week would be on again.

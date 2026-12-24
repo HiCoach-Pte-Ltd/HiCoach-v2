@@ -159,6 +159,18 @@ module StudentHolidays
       assert_equal [ "holiday", away, "cancelled" ], [ week.reason, week.coach_holiday, jan_2.reload.status ]
     end
 
+    test "two weekly lessons that would come back at the same time: the one that had it does" do
+      fridays = RecurringSeries.create!(series.attributes.except("id", "created_at", "updated_at").merge("weekday" => 5, "starts_on" => day("2027-01-01")))
+      friday = create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2027-01-01 11:00"), ends_at: t("2027-01-01 12:00"))
+      friday.update!(recurring_series: fridays, series_usual_starts_at: friday.starts_at)
+      holiday = travel_to(set_at) { set(from: "2027-01-01", to: "2027-01-03") }
+      # Straight into the table: a change like it is refused while the other weekly lesson holds the time.
+      travel_to(set_at + 1.hour) { SeriesPeriod.create!(recurring_series: series, from_on: day("2027-01-02"), offset_minutes: -1440) }
+      done = travel_to(now) { change(holiday).call }
+      assert_equal [ [ friday ], [ [ jan_2, "taken" ] ] ], [ done.back.filter_map(&:lesson), done.staying.map { [ _1.lesson, _1.why ] } ]
+      assert_equal %w[confirmed cancelled], [ friday, jan_2 ].map { _1.reload.status }
+    end
+
     test "a lesson already made that Daniel is away for too comes back once his holiday goes" do
       holiday = travel_to(set_at) { set }
       away = CoachHoliday.create!(coach_profile: coach, starts_on: day("2027-01-01"), ends_on: day("2027-01-03"), set_at: set_at)
