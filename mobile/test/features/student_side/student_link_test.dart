@@ -396,6 +396,7 @@ void main() {
         'location_name': 'Condo court',
         'location_detail': 'Court 2',
         'shown_cents': 8000,
+        'shown_place': '',
       });
       expect(find.text('Your lesson is booked'), findsOneWidget);
     });
@@ -448,6 +449,7 @@ void main() {
         'learner_name': 'Chloe',
         'birth_year': 2016,
         'shown_cents': 8000,
+        'shown_place': 'Kallang Tennis Centre',
       });
     });
 

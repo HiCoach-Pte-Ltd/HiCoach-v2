@@ -315,6 +315,7 @@ module LessonLinks
 
     # The place picked so far, with its address; nil before one is picked.
     def picked_place = (@lesson.place if needs_place?)
+    def picked_place_name = (@lesson.location_name if picked_place)
     PLACE_LABEL = "Where would you like the lesson?".freeze
     def types_place? = needs_place? && !place_search? && picked_place.nil?
 
