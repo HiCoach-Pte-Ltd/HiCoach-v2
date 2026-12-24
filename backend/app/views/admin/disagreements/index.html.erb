@@ -38,8 +38,8 @@
           <%= occasion.coach_profile.user.name %> on <%= sg_time(occasion.starts_at) %> (<%= left.why %>). The coach was never paid it.</p>
       <% elsif refund.over_class_cost? && (place = refund.card_payment.group_class_place) %>
         <p><strong><%= Copy.money(refund.amount_cents) %> to <%= place.payer.name %>'s card</strong>, for the class with
-          <%= place.group_class.coach_profile.user.name %> on <%= sg_time(place.group_class.starts_at) %>. It is what the class didn't cost of money the bank
-          took before it. The coach was never paid for it.</p>
+          <%= place.group_class.coach_profile.user.name %> on <%= sg_time(place.group_class.starts_at) %>. It is what the class didn't cost of the money
+          taken. The coach was never paid for it.</p>
       <% else %>
         <% subject = refund.card_payment.subject %>
         <p><strong><%= Copy.money(refund.amount_cents) %> to <%= subject.payer.name %>'s card</strong>, for the <%= refund.card_payment.noun %> with
