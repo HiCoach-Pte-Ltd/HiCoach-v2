@@ -19,6 +19,7 @@ class AdminLeftOverDisputesTest < ActionDispatch::IntegrationTest
   def left = LeftOverPayment.sole
 
   # Sarah's place in Daniel's class on Wed 16 Dec, which costs S$80 alone and S$50 each for two. The bank took the S$80 at the approval.
+  # It went to staff, as it did before such money paid for the place (Payments::TakenEarly.keeps?).
   def taken_place
     CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
     params = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang Tennis Centre", capacity: 2,
@@ -27,7 +28,7 @@ class AdminLeftOverDisputesTest < ActionDispatch::IntegrationTest
     place = group_class.places.create!(learner: learners(:sarah_koh), payer: sarah, status: "confirmed")
     intent = Payments::ClassApproval.new(place, sarah, now: Time.current).start.fetch(:intent_id)
     @bank.intent_becomes(intent, "SUCCEEDED")
-    Payments::Sync.new(place.card_payments.sole, now: Time.current).call
+    Payments::TakenEarly.stub(:keeps?, false) { Payments::Sync.new(place.card_payments.sole, now: Time.current).call }
     assert_equal 8000, left.amount_cents
     place
   end
