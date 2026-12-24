@@ -114,8 +114,12 @@ module Emails
       " It's too late to cancel the class on #{day} for free, so you still pay for that one." if GroupClasses::LateCancel.late?(@place, now: Time.current)
     end
 
-    # An hour after they got it, or when free cancellation ends if that is later.
-    def free_until = [ Time.zone.parse(@data.fetch("free_until")), @class.cancellation_window_closes_at ].max
+    # An hour from now when this email is the first they hear of it, else until when it is free already; or when free
+    # cancellation ends if that is later.
+    def free_until
+      hour = @place.free_from_notice ? Time.current + GroupClasses::GivePlaces::FREE_FOR : @place.free_until || Time.zone.parse(@data.fetch("free_until"))
+      [ hour, @class.cancellation_window_closes_at ].max
+    end
 
     # Why a place that opened went to the next in line, by the notice's reason.
     MISSED = {

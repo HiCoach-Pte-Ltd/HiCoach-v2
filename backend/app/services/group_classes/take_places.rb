@@ -56,7 +56,7 @@ module GroupClasses
       return place.save! if place.status == "confirmed" && place.payer_id && place.payer_id != payer.id
       return unless (place.persisted? && place.status == "confirmed") || group_class.joined < group_class.capacity
 
-      place.update!(payer: payer, status: "confirmed", free_until: free_until)
+      place.update!(payer: payer, status: "confirmed", free_until: free_until, free_from_notice: false)
     end
     private_class_method :join_series, :take
   end
