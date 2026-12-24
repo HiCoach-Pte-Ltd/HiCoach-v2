@@ -99,7 +99,7 @@ module Coach
           # A lesson paid with credit in the old app says the credit, like any other (Joshua, 23 Dec 2026).
           line: (Copy.old_app_paid(@lesson) if @payment.credit_minutes.zero?) ||
                 (LessonDetailLines.payment(@payment, state: state, card_cents: money&.cents, back_minutes: back_minutes,
-                                                    given_minutes: (@lesson.credit_batches - earlier).sum(&:minutes), left: @lesson.credit_left_minutes,
+                                                    given_minutes: (@lesson.credit_batches - earlier - kept).sum(&:minutes), left: @lesson.credit_left_minutes,
                                                     earlier: Payments::TakenEarly.earlier_line(@lesson)) unless money_in_old_app?),
           note: Copy.sentences([ LessonDetailLines.payment_note(money&.note, payer: @payment.payer_first_name, at: money&.at,
                                                                                cents: money&.note_cents, hicoach_pays: @lesson.disagreement&.hicoach_pays? || false),
@@ -116,7 +116,7 @@ module Coach
       Wallet::MOVED_CREDIT
     end
 
-    def left_said?(state) = @lesson.credit_left_minutes && !%i[waiting open held].include?(state) && back_minutes != 0
+    def left_said?(state) = @lesson.credit_left_minutes && !%i[waiting open held taken taken_waiting].include?(state) && back_minutes != 0
 
     # Of the credit a lesson that didn't go ahead had, what can be booked with again; nil for a lesson that used it.
     def back_minutes
@@ -124,12 +124,14 @@ module Coach
       return @payment.credit_minutes unless @cancellation
 
       back = Credits.back_minutes(@lesson, on: Credits.today(@cancellation.cancelled_at))
+      # A lesson the coach cancelled, that was on again since, can still have what came back that time.
       return back unless Credits::KEPT_REASONS.include?(@cancellation.reason)
 
-      # The coach cancelled: what had passed its last day came back too, as credit of its own (M158).
-      kept = @lesson.credit_batches.select { _1.source == Credits::KEPT_SOURCE && _1.paid_back_minutes.zero? }.sum(&:minutes)
-      [ back + kept, @payment.credit_minutes ].min
+      [ back + kept.select { _1.paid_back_minutes.zero? }.sum(&:minutes), @payment.credit_minutes ].min
     end
+
+    # What was past its last day and came back for 4 weeks, as the coach cancelled (Settle#keep_expired).
+    def kept = @lesson.credit_batches.select { _1.source == Credits::KEPT_SOURCE }
 
     def credit_left
       return unless @lesson.payer_id

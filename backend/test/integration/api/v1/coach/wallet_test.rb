@@ -244,6 +244,14 @@ class CoachWalletApiTest < ActionDispatch::IntegrationTest
     assert_nil line.("2026-12-15 12:00")
   end
 
+  test "a coach from the old app reads for 30 days that what they earned there isn't counted here" do
+    line = ->(at) { wallet_at(at)["moved_credit_line"] }
+    coach = users(:daniel).coach_profile
+    V1Import.create!(v1_table: "coaches", v1_id: SecureRandom.uuid, v2_table: "coach_profiles", v2_id: coach.id, created_at: t("2026-12-12 01:00"))
+    assert_equal "What you earned in the old app isn't counted here.", line.("2026-12-12 08:45")
+    assert_nil line.("2027-01-11 08:45")
+  end
+
   test "where payments are off no bank account is asked for" do
     body = wallet_at("2026-12-12 08:45", as: :other_coach)
     assert_nil body["bank_account"]

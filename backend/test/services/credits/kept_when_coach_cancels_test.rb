@@ -102,7 +102,6 @@ class CreditsKeptWhenCoachCancelsTest < ActiveSupport::TestCase
     cancel(@lesson, at: "2026-12-12 13:00")
     assert_equal [ 30, 30, 60 ], [ kept.minutes, lasting.reload.left_minutes, bookable ]
     assert_equal Date.new(2027, 6, 1), lasting.expires_on
-    assert_equal "1 credit refunded, 1 left", coach_reads
   end
 
   test "a holiday cancels it: the same, and taken off again the hour isn't there twice" do
@@ -130,6 +129,23 @@ class CreditsKeptWhenCoachCancelsTest < ActiveSupport::TestCase
     @lesson.reload.cancellation.destroy!
     @lesson.reload.update!(status: "confirmed")
     assert_equal [ 0, 60, 0 ], [ @lesson.reload.reserved_credit_minutes, other.reload.reserved_credit_minutes, bookable ]
+  end
+
+  test "on again with other credit, then the student cancels: that credit comes back, and the hour of before isn't said again" do
+    travel_to t("2026-12-12 08:45")
+    day = Date.new(2026, 12, 14)
+    Holidays::Set.new(daniel, starts_on: day, ends_on: day, now: Time.current).call
+    book("2026-12-20 13:00")
+    @lesson.reload.cancellation.destroy!
+    @lesson.reload.update!(status: "confirmed")
+    lasting = give_credit(sarah, 60, expires_on: Date.new(2027, 6, 1))
+    Credits::Settle.new(@lesson.reload, now: Time.current).call
+    assert_equal [ 60, 0 ], [ @lesson.reload.reserved_credit_minutes, lasting.reload.left_minutes ]
+    travel_to t("2026-12-13 08:45")
+    Lessons::CancelByStudent.new(sarah, @lesson, scope: "this_lesson", now: Time.current).call
+    assert_equal 60, bookable
+    assert_equal "1 credit refunded, 1 left", coach_reads
+    assert_no_match(/other|comes back/, student_reads)
   end
 
   # Whichever is on again first has the hour; the other goes on the card. Daniel is paid for both: the hour, and S$80 less
@@ -219,6 +235,52 @@ class CreditsKeptWhenCoachCancelsTest < ActiveSupport::TestCase
                     "Nothing is charged. Your 1 h of credit for the lesson comes back, to book with until 9 Jan 2027."
   end
 
+  def coach_reads(lesson = @lesson) = Coach::LessonDetails.new(daniel, Lesson.find(lesson.id), now: Time.current).call[:payment][:line]
+  def student_reads(user = sarah) = Student::LessonPage.new(Lesson.find(@lesson.id), user, now: Time.current).intro
+
+  test "the coach's page says that the hour went back, also after it was booked again and its 4 weeks are over" do
+    cancel(@lesson, at: "2026-12-12 13:00")
+    assert_equal "1 credit refunded, 1 left", coach_reads
+    again = book("2026-12-20 13:00")
+    assert_equal "1 credit refunded, 1 left", coach_reads
+    Lessons::CancelByStudent.new(sarah, again, scope: "this_lesson", now: Time.current).call
+    travel_to t("2027-01-15 13:00")
+    assert_equal "1 credit refunded, 1 left", coach_reads
+  end
+
+  test "the coach's page when the student cancelled: the hour expired" do
+    travel_to t("2026-12-12 08:45")
+    Lessons::CancelByStudent.new(sarah, @lesson, scope: "this_lesson", now: Time.current).call
+    assert_equal "Sarah's 1 h of credit has expired", coach_reads
+  end
+
+  test "the coach's page when half was past its last day and half not: all of it went back" do
+    CreditUse.where(lesson: @lesson).sole.update!(minutes: 30)
+    give_credit(sarah, 30, expires_on: Date.new(2027, 6, 1)).credit_uses.create!(lesson: @lesson, minutes: 30, status: "reserved")
+    cancel(@lesson, at: "2026-12-12 13:00")
+    assert_equal "1 credit refunded, 1 left", coach_reads
+  end
+
+  test "HiCoach removes the coach later: the page says that the hour can't be used" do
+    cancel(@lesson, at: "2026-12-12 13:00")
+    remove
+    assert_includes student_reads, "Nothing is charged. Your 1 h of credit for the lesson can't be used: Daniel is no longer on HiCoach."
+  end
+
+  test "the 4 weeks were over before HiCoach removes the coach: the page still says until when it was there" do
+    cancel(@lesson, at: "2026-12-12 13:00")
+    travel_to t("2027-01-15 13:00")
+    remove
+    assert_includes student_reads, "Your 1 h of credit for the lesson comes back, to book with until 9 Jan."
+  end
+
+  test "used before HiCoach removes the coach: the page still says it came back" do
+    cancel(@lesson, at: "2026-12-12 13:00")
+    teach(book("2026-12-20 13:00"))
+    remove
+    assert_includes student_reads, "Your 1 h of credit for the lesson comes back."
+  end
+
   test "the hour goes straight to a lesson booked on a card: neither the notice nor the page says it is there to book with" do
     travel_to t("2026-12-12 08:45")
     later = book("2026-12-20 13:00")
@@ -231,19 +293,6 @@ class CreditsKeptWhenCoachCancelsTest < ActiveSupport::TestCase
     page = Student::LessonPage.new(Lesson.find(@lesson.id), sarah, now: Time.current).intro
     assert_includes page, line
     [ said, page ].each { assert_no_match(/to book with/, _1) }
-  end
-
-  def coach_reads(lesson = @lesson) = Coach::LessonDetails.new(daniel, Lesson.find(lesson.id), now: Time.current).call[:payment][:line]
-
-  test "the coach reads after cancelling that the hour came back, not that it has expired" do
-    cancel(@lesson, at: "2026-12-12 08:45")
-    assert_equal "1 credit refunded, 1 left", coach_reads
-  end
-
-  test "the student cancels: the coach still reads that the hour has expired" do
-    travel_to t("2026-12-12 13:00")
-    Lessons::CancelByStudent.new(sarah, @lesson, scope: "this_lesson", now: Time.current).call
-    assert_equal "Sarah's 1 h of credit has expired", coach_reads
   end
 
   def no_show(at: @lesson.starts_at + 15.minutes)
@@ -334,10 +383,8 @@ class CreditsKeptWhenCoachCancelsTest < ActiveSupport::TestCase
     cancel(@lesson, at: "2026-12-12 13:00")
     assert_equal 0, bookable
     assert_includes Notification.find_by!(user: sarah, kind: "lesson_cancelled_by_coach").body, "doesn't come back"
-    assert_equal "Sarah's 1 h of credit has expired", coach_reads
     dispute("WON")
     assert_equal [ 60, Date.new(2027, 1, 9) ], [ bookable, kept.expires_on ]
-    assert_match(/\A1 credit refunded/, coach_reads)
     jobs
     assert_equal 40_216, coach_got
   end
