@@ -7,7 +7,8 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/models/json_fields.dart';
 import '../../core/widgets/radio_row.dart';
-import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
+import '../lesson/series_scope_sheet.dart'
+    show LessonSheetBody, showLessonSheet;
 import '../lesson/weather_options.dart' show StopTime;
 import '../lesson/weather_sheet.dart' show WeatherTimesFailed, WhatHappens;
 import 'group_class_models.dart';
@@ -60,93 +61,68 @@ class _ClassWeatherSheetState extends ConsumerState<_ClassWeatherSheet> {
     final options = ref.watch(provider);
     final data = options.value;
     final chosen = _chosen;
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          HiCoachShape.space20,
-          HiCoachShape.space8,
-          HiCoachShape.space20,
-          HiCoachShape.space24,
+    return LessonSheetBody(
+      page: [
+        Semantics(
+          header: true,
+          child: Text(
+            'When did weather stop play?',
+            style: HiCoachText.title2.copyWith(color: c.ink),
+          ),
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: HiCoachShape.space16,
-          children: [
-            const SheetGrabber(),
-            Flexible(
-              child: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: HiCoachShape.space16,
-                  children: [
-                    Semantics(
-                      header: true,
-                      child: Text(
-                        'When did weather stop play?',
-                        style: HiCoachText.title2.copyWith(color: c.ink),
-                      ),
-                    ),
-                    Text(
-                      '${widget.details.title} · ${widget.details.joinedLine}',
-                      style: HiCoachText.bodyText.copyWith(color: c.grey),
-                    ),
-                    if (data != null) ...[
-                      Text(
-                        data.stepLine,
-                        style: HiCoachText.label.copyWith(color: c.grey),
-                      ),
-                      HcRadioList(
-                        label: 'Time weather stopped play',
-                        children: [
-                          for (final t in data.stopTimes)
-                            HcRadioRow(
-                              label: t.label,
-                              selected: t.stoppedAt == chosen?.stoppedAt,
-                              onTap: () => setState(() => _chosen = t),
-                            ),
-                        ],
-                      ),
-                      if (chosen != null) WhatHappens(lines: chosen.lines),
-                    ] else if (options.hasError)
-                      WeatherTimesFailed(
-                        error: options.error,
-                        onRetry: () => ref.invalidate(provider),
-                      )
-                    else
-                      Center(
-                        child: SizedBox.square(
-                          dimension: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: c.emerald700,
-                          ),
-                        ),
-                      ),
-                  ],
+        Text(
+          '${widget.details.title} · ${widget.details.joinedLine}',
+          style: HiCoachText.bodyText.copyWith(color: c.grey),
+        ),
+        if (data != null) ...[
+          Text(data.stepLine, style: HiCoachText.label.copyWith(color: c.grey)),
+          HcRadioList(
+            label: 'Time weather stopped play',
+            children: [
+              for (final t in data.stopTimes)
+                HcRadioRow(
+                  label: t.label,
+                  selected: t.stoppedAt == chosen?.stoppedAt,
+                  onTap: () => setState(() => _chosen = t),
                 ),
+            ],
+          ),
+          if (chosen != null) WhatHappens(lines: chosen.lines),
+        ] else if (options.hasError)
+          WeatherTimesFailed(
+            error: options.error,
+            onRetry: () => ref.invalidate(provider),
+          )
+        else
+          Center(
+            child: SizedBox.square(
+              dimension: 20,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: c.emerald700,
               ),
             ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: HiCoachShape.space4,
-              children: [
-                if (data != null)
-                  FilledButton(
-                    onPressed: chosen == null
-                        ? null
-                        : () => Navigator.of(context).pop(chosen),
-                    child: Text(chosen?.button ?? 'Weather stop'),
-                  ),
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('Go back'),
-                ),
-              ],
+          ),
+      ],
+      foot: [
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: HiCoachShape.space4,
+          children: [
+            if (data != null)
+              FilledButton(
+                onPressed: chosen == null
+                    ? null
+                    : () => Navigator.of(context).pop(chosen),
+                child: Text(chosen?.button ?? 'Weather stop'),
+              ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Go back'),
             ),
           ],
         ),
-      ),
+      ],
     );
   }
 }

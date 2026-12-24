@@ -16,6 +16,7 @@ import '../../core/models/lesson_card.dart';
 import '../../core/widgets/whole_text.dart';
 import '../../core/widgets/class_card.dart';
 import '../../core/widgets/empty_state_card.dart';
+import '../../core/widgets/label_and_value.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/lesson_card.dart';
 import '../../core/widgets/page_list.dart';
@@ -209,23 +210,19 @@ class _Grid extends StatelessWidget {
               HiCoachShape.space8,
               HiCoachShape.space4,
             ),
-            child: Row(
+            child: HcLabelAndValue(
+              oneStop: false,
+              gap: 0,
               crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Flexible(
-                  child: Text(
-                    '${SgFormat.day(mondays.first)} – '
-                    '${SgFormat.day(addDays(mondays.last, 6))}',
-                    style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-                  ),
-                ),
-                Text(
-                  '${mondays.length} weeks',
-                  style: HiCoachText.caption.copyWith(color: c.grey),
-                ),
-              ],
+              label: Text(
+                '${SgFormat.day(mondays.first)} – '
+                '${SgFormat.day(addDays(mondays.last, 6))}',
+                style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+              ),
+              value: Text(
+                '${mondays.length} weeks',
+                style: HiCoachText.caption.copyWith(color: c.grey),
+              ),
             ),
           ),
           ExcludeSemantics(
@@ -387,21 +384,24 @@ class _HolidayBlock extends StatelessWidget {
         child: Stack(
           children: [
             Row(children: cells),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: HiCoachShape.space4,
-              child: ExcludeSemantics(
-                child: Text(
-                  'Holiday',
-                  textAlign: TextAlign.center,
-                  style: HiCoachText.caption.copyWith(
-                    color: c.grey,
-                    fontWeight: FontWeight.w600,
+            // Not with large text: the word would lie over the days' numbers.
+            // The legend under the weeks says what the dashed block is.
+            if (!HcLayout.crowdedOf(context))
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: HiCoachShape.space4,
+                child: ExcludeSemantics(
+                  child: Text(
+                    'Holiday',
+                    textAlign: TextAlign.center,
+                    style: HiCoachText.caption.copyWith(
+                      color: c.grey,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ),
-            ),
           ],
         ),
       ),
@@ -703,14 +703,14 @@ class _LessonRow extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    HcWholeWords(
                       lesson.whoLabel,
                       style: HiCoachText.bodyStrong.copyWith(
                         color: over ? c.grey : c.ink,
                       ),
                     ),
                     if (place != null)
-                      Text(
+                      HcWholeWords(
                         place,
                         style: HiCoachText.label.copyWith(
                           color: weight == _RowWeight.needsAnswer
@@ -793,13 +793,13 @@ class _ClassRow extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    HcWholeWords(
                       groupClass.title,
                       style: HiCoachText.bodyStrong.copyWith(
                         color: over ? c.grey : c.ink,
                       ),
                     ),
-                    Text(
+                    HcWholeWords(
                       groupClass.placeLine,
                       style: HiCoachText.label.copyWith(color: c.grey),
                     ),
@@ -954,11 +954,11 @@ class ScheduleHolidayRow extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    HcWholeWords(
                       'Holiday · ${dayRange(holiday.startsOn, holiday.endsOn)}',
                       style: HiCoachText.bodyStrong.copyWith(color: c.ink),
                     ),
-                    Text(
+                    HcWholeWords(
                       'Lessons on these days are cancelled. '
                       'Your series resume after it.',
                       style: HiCoachText.label.copyWith(color: c.grey),

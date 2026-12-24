@@ -10,6 +10,7 @@
 # count as played (GroupClasses::WeatherStop); the students pay for those only.
 # listed: anyone can find it, on the coach's booking page (GroupClasses::Listed); otherwise only people
 # with the link. Read it with anyone?: a week of a weekly class goes by the weekly class's.
+# said_held, said_held_at, said_held_by: whether it was held, as its coach told staff (GroupClasses::WasHeld).
 # settled_at: when its students were charged, after it ended (GroupClasses::Settle).
 # started_by: the student who started it by booking the time (GroupClasses::FromRequest); nil for one the
 # coach made. surcharge_cents, surcharge_km, surcharge_when_no_trip: the coach's distance charge for its
@@ -42,6 +43,7 @@ class GroupClass < ApplicationRecord
   belongs_to :sport
   belongs_to :group_class_series, optional: true
   belongs_to :started_by, class_name: "Learner", optional: true
+  belongs_to :said_held_by, class_name: "User", optional: true
   # The booking that asked for it, for one a student started.
   has_one :asked_for, class_name: "Lesson", dependent: :nullify, inverse_of: :group_class
   # The place picked from Google's suggestions; nil for a place that was only typed.
