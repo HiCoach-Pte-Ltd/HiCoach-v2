@@ -168,6 +168,8 @@ module Packages
                        "/my/packages" ], [ notice.user, notice.body, Push::Words.for(notice).address ]
         line = -> { PackageLinks::Page.new(@link.reload, sarah, now: Time.current).sent_back_line }
         assert_equal "The S$955 you paid by PayNow couldn't be sent back to the bank account you paid from.", line.call
+        purchase.card_refunds.sole.update!(failure_reason: "S$20 #{CardRefund::BACK_BY_HAND}, so this wasn't sent")
+        assert_equal "The S$955 you paid by PayNow isn't sent to the bank account you paid from for now, because money from this payment already went back another way.", line.call
         purchase.card_refunds.sole.update!(settled_by: users(:nina), settled_at: Time.current, settled_note: "Paid by bank transfer")
         assert_equal "The S$955 you paid by PayNow was settled another way.", line.call
       end

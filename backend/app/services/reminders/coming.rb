@@ -102,14 +102,13 @@ module Reminders
 
     def self.closes_at(record) = (record.is_a?(GroupClassPlace) ? record.group_class : record).cancellation_window_closes_at
 
-    # When a lesson or place counts as booked at its time from (BOOKED_STEPS; a place: when its student
-    # last joined the class), or nil with no history. The run reads these for many at once.
-    def self.booked_at(record)
-      if record.is_a?(GroupClassPlace)
-        LessonEvent.where(group_class_id: record.group_class_id, kind: "joined").where("data->>'learner' = ?", record.learner_id).maximum(:at)
-      else
-        LessonEvent.where(lesson_id: record.id, kind: BOOKED_STEPS).maximum(:at)
-      end
+    # When each lesson or place counts as booked at its time from: a lesson at its last BOOKED_STEPS step, by its id;
+    # a place when its student last joined the class, by [the class's id, the student's]. One with no history is left out.
+    def self.booked_at(lesson_ids:, class_ids:)
+      booked = lesson_ids.empty? ? {} : LessonEvent.where(lesson_id: lesson_ids, kind: BOOKED_STEPS).group(:lesson_id).maximum(:at)
+      return booked if class_ids.empty?
+
+      booked.merge(LessonEvent.where(group_class_id: class_ids, kind: "joined").group(:group_class_id, Arel.sql("data->>'learner'")).maximum(:at))
     end
 
     # "you", or "Chloe" for a parent.
@@ -208,15 +207,10 @@ module Reminders
       end
     end
 
-    # Those booked in time (goes_at), from their history read for all at once: a lesson counts as booked
-    # at its last BOOKED_STEPS step, a place when its student last joined the class.
+    # Those booked in time (goes_at), from their history read for all at once.
     def in_time(found)
       lessons, places = found.partition { _1.kind == LESSON }
-      booked = lessons.empty? ? {} : LessonEvent.where(lesson_id: lessons.map(&:history), kind: BOOKED_STEPS).group(:lesson_id).maximum(:at)
-      unless places.empty?
-        booked = booked.merge(LessonEvent.where(group_class_id: places.map { _1.history.first }.uniq, kind: "joined")
-                                         .group(:group_class_id, Arel.sql("data->>'learner'")).maximum(:at))
-      end
+      booked = Coming.booked_at(lesson_ids: lessons.map(&:history), class_ids: places.map { _1.history.first }.uniq)
       found.select { Coming.goes_at(_1.closes_at, booked_at: booked[_1.history], now: @now) == @now }
     end
 

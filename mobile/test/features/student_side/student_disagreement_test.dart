@@ -1021,7 +1021,11 @@ void main() {
           await _type(t, _lisaWords);
           await _tap(t, _send);
           expect(t.takeException(), isNull);
-          expect(find.text(long), findsOneWidget);
+          // A bar this tall follows the page: the refusal is scrolled to, and
+          // Send is under it.
+          expect(find.text(long).hitTestable(), findsOneWidget);
+          await t.ensureVisible(_send);
+          await t.pumpAndSettle();
           expect(_send.hitTestable(), findsOne);
           // The screen keeps a third of the height to scroll in.
           expect(
@@ -1030,9 +1034,10 @@ void main() {
           );
           await t.scrollUntilVisible(
             find.text('Add a PDF'),
-            200,
+            -200,
             scrollable: find.byType(Scrollable).first,
           );
+          await t.pumpAndSettle();
           expect(find.text('Add a PDF').hitTestable(), findsOne);
         },
       );

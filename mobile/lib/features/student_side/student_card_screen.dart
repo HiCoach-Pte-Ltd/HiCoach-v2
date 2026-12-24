@@ -750,7 +750,6 @@ class _StudentPaymentScreenState extends ConsumerState<StudentPaymentScreen>
               if (screen.button != null)
                 TextButton(
                   onPressed: _busy ? null : _back,
-                  style: TextButton.styleFrom(foregroundColor: c.ink),
                   child: Text(screen.notNowLabel),
                 ),
               Text(

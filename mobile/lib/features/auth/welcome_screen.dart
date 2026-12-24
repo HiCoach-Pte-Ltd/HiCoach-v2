@@ -139,6 +139,17 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                               'You can start coaching later, from Account.',
                               style: HiCoachText.label.copyWith(color: c.grey),
                             ),
+                          const SizedBox(height: HiCoachShape.space8),
+                          // For the first three months after the move, as on
+                          // the sign-in screen: another email than before
+                          // makes a new, empty account.
+                          Text(
+                            'Had lessons or students in the old HiCoach app? '
+                            "They aren't in this account. Sign out and sign "
+                            'in the way you did before, or write to '
+                            'hello@hicoach.app.',
+                            style: HiCoachText.label.copyWith(color: c.grey),
+                          ),
                           const SizedBox(height: HiCoachShape.space16),
                           SignOutButton(enabled: !_saving),
                         ],

@@ -83,8 +83,8 @@ module Student
     def remove_parent_lines(parent, child)
       first = Copy.first_name(parent.name)
       in_line = "#{first}'s places in line for #{child.name} are given up. Nothing is charged." if in_line?(parent, child)
-      [ "#{parent.name} can no longer book for #{child.name} or see the lessons others book for #{child.name}.",
-        "Lessons #{first} booked stay with #{first}, who still sees them and pays for them. #{first} is told.", in_line ].compact
+      [ "#{parent.name} can no longer book for #{child.name} or see the lessons and classes others book for #{child.name}.",
+        "Lessons and class places #{first} booked stay with #{first}, who still sees them and pays for them. #{first} is told.", in_line ].compact
     end
 
     # Under "Add another parent".

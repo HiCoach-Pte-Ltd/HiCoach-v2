@@ -141,22 +141,6 @@ Future<bool> changeLesson(
   });
 }
 
-/// The look of a button that can't be undone (Cancel, Decline): Danger words
-/// and edge on Paper, Grey while it is off, and the focus ring in Emerald 700.
-ButtonStyle dangerButtonStyle(HiCoachColors c, {required bool ready}) =>
-    OutlinedButton.styleFrom(
-      backgroundColor: c.paper,
-      foregroundColor: c.danger,
-      disabledForegroundColor: c.grey,
-      disabledBackgroundColor: c.paper2,
-    ).copyWith(
-      side: WidgetStateProperty.resolveWith(
-        (states) => states.contains(WidgetState.focused)
-            ? BorderSide(color: c.emerald700, width: 2)
-            : BorderSide(color: ready ? c.danger : c.line, width: 1.5),
-      ),
-    );
-
 /// A refusal on the student side, the same as the coach's.
 typedef StudentRefusal = HcRefusal;
 
@@ -214,7 +198,7 @@ class SureSheet extends StatelessWidget {
             if (danger)
               OutlinedButton(
                 onPressed: () => Navigator.of(context).pop(true),
-                style: dangerButtonStyle(c, ready: true),
+                style: dangerButtonStyle(c),
                 child: HcWholeWords(label, textAlign: TextAlign.center),
               )
             else
@@ -224,7 +208,6 @@ class SureSheet extends StatelessWidget {
               ),
             TextButton(
               onPressed: () => Navigator.of(context).pop(false),
-              style: TextButton.styleFrom(foregroundColor: c.ink),
               child: Text(keepLabel),
             ),
           ],

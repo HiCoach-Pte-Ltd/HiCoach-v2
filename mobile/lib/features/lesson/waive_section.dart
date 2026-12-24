@@ -211,10 +211,7 @@ Future<void> showWaiveSheet(
             ),
             TextButton(
               onPressed: () => Navigator.of(sheet).pop(),
-              child: Text(
-                'Go back',
-                style: HiCoachText.bodyStrong.copyWith(color: sheet.colors.ink),
-              ),
+              child: const Text('Go back'),
             ),
           ],
         ),

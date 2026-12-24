@@ -109,7 +109,7 @@
         </label>
         <button type="submit" class="admin-button admin-button-secondary">Remove coach and pay students back</button>
       <% end %>
-      <p class="admin-hint"><%= user.name %> isn't told: tell them in WhatsApp. Each student is told in the app and by email what goes back.</p>
+      <p class="admin-hint"><%= user.name %> isn't told: <%= tell_them(user) %>. Each student is told in the app and by email what goes back.</p>
     <% else %>
       <p class="admin-hint">Only staff named to approve payouts can remove a coach.<%= ask_an_approver %></p>
     <% end %>
