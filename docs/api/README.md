@@ -85,6 +85,7 @@ Match on `code`; `message` is for people and can change. A few errors carry one 
 | 409 | `address_taken` | Changing the booking page address: another coach has it, or had it (old addresses keep forwarding and are never given to anyone else) |
 | 409 | `password_just_changed` | Any sign-in: the account's password changed while this one was under way. Nobody is signed in. Show `error.message` |
 | 409 | `sign_in_another_way` | Google sign-in: an account made another way (Apple, no password) has this email; it is not linked. Google or Apple sign-in: the account with this email is linked to a different Google or Apple account already (the sentence says to sign in with the password, or with the other one). Google or Apple sign-in: the account can't be matched to one HiCoach account moved from v1 (see `POST /api/v1/sessions/google`). Show `error.message` |
+| 409 | `adult_needed` | Google or Apple sign-in: nobody has this account yet, and an account is only made for someone of 18 or over. Nothing is kept. Ask, then send the same sign-in again with `"adult": true` |
 | 409 | `email_code_needed` | Google or Apple sign-in: the account is linked to a HiCoach account moved from v1 that has another email. Nobody is signed in; `error.confirmation` goes to `POST /api/v1/sign_in_codes` |
 | 422 | `invalid_date` | `from` or `to` is not a `YYYY-MM-DD` date, or `to` is before `from`; skipping a series week: `date` is not a `YYYY-MM-DD` date that is one of the series' weeks; the reschedule picker: `from` is not a `YYYY-MM-DD` date from today to 33 days ahead (the dates the picker offers; for a series change, also within 6 days of the lesson's usual date); a series change: `until_on` is missing or is not one of the series' next 26 dates (`series.until_choices`), a week in `weeks` is not one the change covers (a later week of the series up to `until_on`, not skipped or moved on its own) or its `choice` is not `skip` or `move`, or a week option's `date` is not a week the change covers; a holiday (and its preview): `starts_on` or `ends_on` is not a `YYYY-MM-DD` date, `ends_on` is before `starts_on`, or `starts_on` is before today |
 | 422 | `invalid_reason` | Cancelling (and its preview): `reason` is not one the lesson and scope can be cancelled for now (`cancel.reasons` in the lesson details): not `weather`, `student_asked` or `other`; `weather` with `all_later` ("Weather cancels one lesson, not a series. Pick another reason, or cancel this lesson only."); or `weather` more than 2 hours before the start ("A lesson can be cancelled for weather from 2 hours before it starts.") |
@@ -208,9 +209,9 @@ Body: `{"email": "...", "password": "..."}` (email is matched ignoring case and 
 
 ### POST /api/v1/sessions/google
 
-Body: `{"id_token": "<Google ID token>", "password": "<optional>"}`
+Body: `{"id_token": "<Google ID token>", "password": "<optional>", "adult": "<optional>"}`
 
-`201` `{"token": "...", "user": {...}}`. The first time creates the user (no role); after that it finds them. `401 invalid_token` if the token is not signed by Google, is expired, is for a different app, or has an unverified email.
+`201` `{"token": "...", "user": {...}}`. The first time creates the user (no role), once the person has ticked "I'm 18 or over"; after that it finds them. Without `"adult": true` (the JSON value, not a word) a first sign-in answers `409 adult_needed` and keeps nothing: show the tick, then send the same body again with it. `adult` is ignored when the account exists. `401 invalid_token` if the token is not signed by Google, is expired, is for a different app, or has an unverified email.
 
 When no login has this Google account yet but an existing login has its email, Google is linked to that login (the same user from then on) only when Google vouches for the inbox: a `gmail.com` or `googlemail.com` address (any case), or a Google Workspace account (the token has an `hd` claim). Otherwise:
 
@@ -241,11 +242,11 @@ Accounts moved from v1 (spec, "Google and Apple for accounts moved from v1"). Fo
 
 ### POST /api/v1/sessions/apple
 
-Body: `{"identity_token": "<Apple identity token>", "name": "optional", "authorization_code": "optional", "redirect_uri": "optional"}`
+Body: `{"identity_token": "<Apple identity token>", "name": "optional", "authorization_code": "optional", "redirect_uri": "optional", "adult": "optional"}`
 
 `authorization_code` is Apple's one-time code from the same sign-in, and `redirect_uri` the return address it was asked for with (Android's web sign-in and the browser version of the app; leave it out on an iPhone). HiCoach uses them only to end the sign-in at Apple when the account closes (`Identity::AppleLinks`), after the answer is sent: a wrong or missing code never changes the answer.
 
-Same as Google, the answers for accounts moved from v1 included (`email_code_needed`, `sign_in_another_way`). Apple only gives the app the person's name and email on the first sign-in, so send `name` then. A first sign-in without an email is refused (`401 invalid_token`), unless a moved account holds that Apple id: then it is `email_code_needed` as above.
+Same as Google, `adult_needed` and the answers for accounts moved from v1 included (`email_code_needed`, `sign_in_another_way`). Apple only gives the app the person's name and email on the first sign-in, so send `name` then. A first sign-in without an email is refused (`401 invalid_token`), unless a moved account holds that Apple id: then it is `email_code_needed` as above.
 
 ### POST /api/v1/sessions/apple/callback
 

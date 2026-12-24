@@ -193,7 +193,7 @@ button[aria-busy]:not(.web-button) { opacity: 0.5; }
 /* Ours to look at, Google's to press: its button is laid over the face, see-through, and stretched past
    every edge so no part of the face misses it. */
 .web-google { position: relative; overflow: hidden; }
-.web-google[hidden], .web-apple[hidden], .web-or[hidden] { display: none; }
+.web-google[hidden], .web-apple[hidden], .web-or[hidden], #sign-in-adult[hidden] { display: none; }
 .web-google-face {
   min-height: 48px; padding: 0 var(--space-4); border: 1px solid var(--grey); border-radius: inherit;
   background: var(--paper); color: var(--ink);

@@ -98,6 +98,19 @@ class EmailCodeNeeded implements Exception {
   String toString() => 'EmailCodeNeeded($provider)';
 }
 
+/// Google or Apple sign-in found nobody: an account is made only for someone
+/// of 18 or over (docs/requirements.md, "Sign-in"). [make] sends the same
+/// sign-in again, saying so, which makes the account and signs in; it throws
+/// [ApiError]. What it sends is only kept in memory.
+class AdultNeeded implements Exception {
+  const AdultNeeded(this.make);
+
+  final Future<void> Function() make;
+
+  @override
+  String toString() => 'AdultNeeded';
+}
+
 /// What the API says when a sign-in code is asked for: where it went (the
 /// address masked, "t•••@o•••.sg"), how many digits it has and how long it
 /// lasts.
@@ -303,17 +316,20 @@ class SessionController extends Notifier<SessionState> {
 
   /// Returns false when the person cancelled the Google sheet. Throws
   /// [GooglePasswordNeeded] when the existing login's password is needed
-  /// first (see [linkGoogleWithPassword]), and [EmailCodeNeeded] when a code
-  /// from the account's email is (see [signInWithCode]); other failures throw
-  /// [ApiError]. In the browser Google's own button has already given
-  /// [answer], its ID token.
+  /// first (see [linkGoogleWithPassword]), [EmailCodeNeeded] when a code from
+  /// the account's email is (see [signInWithCode]) and [AdultNeeded] for
+  /// someone new; other failures throw [ApiError]. In the browser Google's own
+  /// button has already given [answer], its ID token.
   Future<bool> signInWithGoogle({String? answer}) async {
     final idToken =
         answer ?? await ref.read(socialSignInProvider).googleIdToken();
     if (idToken == null) return false;
+    const path = '/api/v1/sessions/google';
+    final body = {'id_token': idToken};
     try {
-      await _signIn('/api/v1/sessions/google', {'id_token': idToken});
+      await _signIn(path, body);
     } on ApiError catch (e) {
+      _askForAdultIfNeeded(e, path, body);
       final email = e.details['email'];
       if (e.code == 'password_needed' && email is String) {
         throw GooglePasswordNeeded(email: email, idToken: idToken);
@@ -322,6 +338,16 @@ class SessionController extends Notifier<SessionState> {
       rethrow;
     }
     return true;
+  }
+
+  /// When the sign-in answered `adult_needed`: throws [AdultNeeded].
+  void _askForAdultIfNeeded(
+    ApiError e,
+    String path,
+    Map<String, dynamic> body,
+  ) {
+    if (e.code != 'adult_needed') return;
+    throw AdultNeeded(() => _signIn(path, {...body, 'adult': true}));
   }
 
   /// When the sign-in answered `email_code_needed`: asks for the code and
@@ -373,18 +399,21 @@ class SessionController extends Notifier<SessionState> {
       });
 
   /// Returns false when the person cancelled the Apple sheet. Throws
-  /// [EmailCodeNeeded] as [signInWithGoogle] does.
+  /// [EmailCodeNeeded] and [AdultNeeded] as [signInWithGoogle] does.
   Future<bool> signInWithApple() async {
     final result = await ref.read(socialSignInProvider).apple();
     if (result == null) return false;
+    const path = '/api/v1/sessions/apple';
+    final body = {
+      'identity_token': result.identityToken,
+      'name': ?result.name,
+      'authorization_code': ?result.authorizationCode,
+      'redirect_uri': ?result.redirectUri,
+    };
     try {
-      await _signIn('/api/v1/sessions/apple', {
-        'identity_token': result.identityToken,
-        'name': ?result.name,
-        'authorization_code': ?result.authorizationCode,
-        'redirect_uri': ?result.redirectUri,
-      });
+      await _signIn(path, body);
     } on ApiError catch (e) {
+      _askForAdultIfNeeded(e, path, body);
       await _askForCodeIfNeeded(e, 'Apple');
       rethrow;
     }
