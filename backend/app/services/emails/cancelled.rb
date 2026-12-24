@@ -17,13 +17,8 @@ module Emails
   #   lesson_hold_failed          a lesson HiCoach cancelled because no card was saved, or the payment couldn't be held
   #   class_place_lost            the same for a place in a class, when it was the last one in it
   #
-  # And, by the same rule, a lesson that gets another place or time, or that the coach asks to move (Emails::Moved).
-  #
-  # And, by the same rule, when a cancelled lesson is back on (question Q21): the person may not come, and pays.
-  #
-  #   coach_holiday_removed, coach_holiday_changed   the lessons back on because the holiday was taken away or shortened
-  #
-  # And, by the same rule, what became of something the student asked for (Emails::Answered).
+  # And a lesson that gets another place or time, or that the coach asks to move (Emails::Moved), and what became of
+  # something the student asked for (Emails::Answered).
   class Cancelled
     KINDS = %w[lesson_cancelled_by_coach week_skipped coach_holiday coach_holiday_changed coach_holiday_removed class_cancelled].concat(Moved::KINDS, Answered::KINDS).freeze
     COACH_KINDS = %w[lesson_hold_failed class_place_lost].freeze

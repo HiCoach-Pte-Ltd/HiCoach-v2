@@ -95,12 +95,9 @@ class EmailsAnsweredTest < ActiveSupport::TestCase
       happens.call
       travel Emails::Urgent::PUSH_WAIT
       perform_enqueued_jobs(only: UrgentEmailJob)
-      return not_the_change(emails(to: user) { nil } + emails(to: user) { perform_enqueued_jobs(only: SendEmailJob) })
+      return emails(to: user) { nil } + emails(to: user) { perform_enqueued_jobs(only: SendEmailJob) }
     end
   end
-
-  # A change HiCoach made has an email of its own (Emails::Moved).
-  def not_the_change(mails) = mails.reject { _1.subject == "Lesson changed by HiCoach" }
 
   def marcus = users(:marcus)
   def lesson = @lesson ||= create_confirmed(learner: :marcus, starts_at: t("2026-12-18 10:00"), ends_at: t("2026-12-18 11:00"))
@@ -116,8 +113,15 @@ class EmailsAnsweredTest < ActiveSupport::TestCase
                                             reason: "Both agreed", starts_at: t("#{day} 10:00"))
   end
 
+  # Staff's change has an email of its own (Emails::Moved): the others.
+  def besides_the_change(mails)
+    change, others = mails.partition { _1.subject == "Lesson changed by HiCoach" }
+    assert_equal 1, change.size
+    others
+  end
+
   test "an accepted move isn't emailed once the lesson has moved again or is cancelled" do
-    assert_empty after_the_push(marcus, -> { staff_move("2026-12-22") }) { answer("2026-12-21") }
+    assert_empty besides_the_change(after_the_push(marcus, -> { staff_move("2026-12-22") }) { answer("2026-12-21") })
     assert Notification.find_by!(user: marcus, kind: "reschedule_accepted").email_skipped_at
   end
 
@@ -147,7 +151,7 @@ class EmailsAnsweredTest < ActiveSupport::TestCase
       request.update!(requested_by: lisa)
       Reschedules::Answer.new(request, by: users(:daniel), accept: true, now: Time.current).call
     end
-    said = words(after_the_push(lisa, -> { staff_move("2026-12-22") }, &moved).sole)
+    said = words(besides_the_change(after_the_push(lisa, -> { staff_move("2026-12-22") }, &moved)).sole)
     assert_includes said, "Thu 17 Dec, 5:00 pm, and every later lesson with it."
     assert_includes said, "This has changed again: Chloe's first lesson is now on Tue 22 Dec, 10:00 am."
   end
@@ -164,13 +168,13 @@ class EmailsAnsweredTest < ActiveSupport::TestCase
       Notify.record(user: marcus, kind: "lesson_booked_by_coach", lesson: lesson,
                     data: { starts_at: lesson.starts_at.iso8601, ends_at: lesson.ends_at.iso8601, free_until: lesson.free_to_cancel_until.iso8601 })
     end
-    said = words(after_the_push(marcus, -> { staff_move("2026-12-22") }, &tell).sole)
+    said = words(besides_the_change(after_the_push(marcus, -> { staff_move("2026-12-22") }, &tell)).sole)
     assert_includes said, "Tue 22 Dec, 10:00 am, paid with your credit. Free to cancel until Mon 21 Dec, 10:00 am."
   end
 
   test "an accepted lesson that has moved since is told at its time now" do
     tell = -> { Notify.record(user: marcus, kind: "booking_accepted", lesson: lesson, data: {}) }
-    said = words(after_the_push(marcus, -> { staff_move("2026-12-22") }, &tell).sole)
+    said = words(besides_the_change(after_the_push(marcus, -> { staff_move("2026-12-22") }, &tell)).sole)
     assert_includes said, "Daniel accepted your lesson on Tue 22 Dec, 10:00 am."
   end
 
@@ -190,7 +194,7 @@ class EmailsAnsweredTest < ActiveSupport::TestCase
     answer("2026-12-21")
     staff_move("2026-12-22")
     perform_enqueued_jobs(only: SendEmailJob)
-    assert_empty not_the_change(ActionMailer::Base.deliveries.select { _1.to == [ marcus.email ] })
+    assert_empty besides_the_change(ActionMailer::Base.deliveries.select { _1.to == [ marcus.email ] })
   end
 
   test "a lesson the coach books as confirmed, once or weekly, is one email" do
