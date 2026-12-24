@@ -14,7 +14,7 @@ module Lessons
   # typed while place search is down, has no charge. The card always pays the charge, so a lesson that credit pays for
   # can't move to a place that has one while whoever pays has no saved card (distance_needs_card): nobody would be
   # asked for it, and the coach would be shown money that never comes. A lesson whose money Airwallex has taken already
-  # keeps the charge it was paid with (Payments::TakenEarly).
+  # keeps the charge it was paid with (Payments::TakenEarly); on a link anybody can accept, only for the one who paid.
   #
   # Whoever pays for a booked lesson is told where it is now when its place, or its court or meeting point, changes
   # (lesson_place_changed, once for all the lessons changed). For a lesson whose charge changes, the notice above says it.
@@ -75,7 +75,10 @@ module Lessons
           tell_payer(repriced, changes) if repriced.any?
           tell_place(lessons - repriced.map(&:first), changes)
         end
-        lessons.zip(charges) { |lesson, charge| lesson.update!(changes.merge(charge)) }
+        lessons.zip(charges) do |lesson, charge|
+          Payments::TakenEarly.keep_agreed(lesson) if charge.any? && Payments::TakenEarly.open_to_all?(lesson)
+          lesson.update!(changes.merge(charge))
+        end
         series&.update!(changes.slice(*SERIES_FIELDS).merge(series_charge))
         tell_other_parents(series) if %i[location_name place_id location_detail].any? { @lesson.saved_change_to_attribute?(_1) }
         # Last: it saves the lesson again, which would hide the new place from the line above.
@@ -172,7 +175,7 @@ module Lessons
     def surcharge_changes(record, changes)
       return {} unless changes.key?(:place_id)
       # Paid for already (Payments::TakenEarly): what was agreed then stays.
-      return {} if record.is_a?(Lesson) && Payments::TakenEarly.waiting(record)
+      return {} if record.is_a?(Lesson) && !Payments::TakenEarly.open_to_all?(record) && Payments::TakenEarly.waiting(record)
 
       @new_place ||= changes[:place_id] && Place.find(changes[:place_id])
       (@quotes ||= {})[record.surcharge_tiers] ||= Surcharges.quote(@coach, @new_place, tiers: record.surcharge_tiers, strict: true)
