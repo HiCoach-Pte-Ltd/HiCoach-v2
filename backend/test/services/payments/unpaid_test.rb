@@ -629,7 +629,7 @@ class PaymentsUnpaidTest < ActiveSupport::TestCase
   end
 
   def run_charges(at) = travel_to(t(at)) { CardChargesJob.perform_now }
-  def hear(payment) = Payments::Sync.new(payment, now: t("2026-12-15 11:40")).call
+  def hear_on_the_day(payment) = Payments::Sync.new(payment, now: t("2026-12-15 11:40")).call
 
   { "all of it was owed by then" => true, "nothing was owed yet" => false }.each do |order, owed_first|
     test "S$80 is taken for a lesson that now costs S$120, and #{order}: it pays its part, and S$40 is owed" do
@@ -640,7 +640,7 @@ class PaymentsUnpaidTest < ActiveSupport::TestCase
           assert_equal 12_000, booked.reload.unpaid_charge.amount_cents
         end
         assert_no_error_reported do
-          2.times { hear(payment.reload) }
+          2.times { hear_on_the_day(payment.reload) }
           2.times { |n| run_charges("2026-12-15 11:4#{5 + n}") }
         end
 
