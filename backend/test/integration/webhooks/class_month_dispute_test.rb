@@ -86,7 +86,7 @@ class ClassMonthDisputeTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "today, until Joshua decides (M123): the coach is still paid for the classes to come, and one they cancel isn't refunded while the bank has the payment" do
+  test "a month paid before monthly payments were dropped (M123): the coach is still paid for the classes to come, and one they cancel isn't refunded while the bank has the payment" do
     month_partly_used do
       bank_says("CHARGEBACK", "REQUIRES_RESPONSE")
       assert_includes disputes_page.sole, "1 of its 3 classes is over"

@@ -191,7 +191,7 @@ Under the balances is a second list: what v1 had taken, credit or card money, fo
    does it by itself. Example: 6 hours at S$80 is S$480.
 4. Keep the names out of this repository, pull requests and the chat with Claude. The ids and hours are fine.
 
-**Each coach's statement of what they earned in the old app** (Q14, waits for Joshua's yes). It doesn't move, so their Earnings page
+**Each coach's statement of what they earned in the old app** (Decided, Joshua, Q14). It doesn't move, so their Earnings page
 starts at nothing. This makes one PDF for each coach, with a page for each year: what students paid, HiCoach's fee and what the
 coach received. It reads the copy of v1, needs no import and sends nothing.
 
@@ -622,10 +622,11 @@ a payout and a card that began to say no.
 
 1. **A hold runs out.** The stand-in let each go after 7 days, as most cards do. So for six lessons and two classes nothing was held any more, and
    the card was asked afresh. Two said no: S$140 is owed, and those two coaches wait for it.
-2. **A lesson with no card isn't cancelled a day before.** It is taught, and HiCoach then says nothing is owed. This needs only 24 hours off. A repair waits
-   for Joshua's answer (M163).
+2. **A lesson with no card isn't cancelled a day before.** It is taught, and HiCoach then says nothing is owed. This needs only 24 hours off. Since #1303 it is
+   owed like any other lesson taught (Joshua, M163).
 3. **A class with too few students isn't cancelled** when the jobs were off from 8 pm the evening before until it started. The one student in it
-   was charged. Ask the coach whether the class was held. A repair waits for Joshua's answer (M164).
+   was charged. Ask the coach whether the class was held. Since #1303 nobody is
+   charged until staff mark what the coach says (Joshua, M164).
 4. **Whoever asks for a code by email gets none** while the jobs are off, so they can't set a new password. They ask again when the jobs are back.
 
 **How long the jobs may be off at most: 20 hours, and never from 8 pm until the first class of the next day starts.** Longer than that, something

@@ -54,7 +54,7 @@ this page only links to it. What to reply once you have looked in the panel is i
 
 - **They tap:** Account, Your card, Add a card.
 - **You look first:** "Credit and cards" on their page: a card "In use", or "No card saved".
-- **Good to know:** today the app asks for a card before a booking even when credit pays for all of it. Whether it should **waits for Joshua** (pull request #1292). If that is merged, tell nobody that credit needs a card.
+- **Good to know:** a request that credit pays in full needs no card. A card is still asked for when credit pays only a part, when there is a distance charge, for a weekly request, for a group class and with a promo code.
 
 ### 6. Are my old lessons still there?
 
@@ -196,7 +196,8 @@ this page only links to it. What to reply once you have looked in the panel is i
 
 - **They tap:** Home, Book.
 - **You look first:** "Credit and cards" on their page. "Extend" gives more time, up to 4 weeks for illness or a coach who was away. More than that, or another reason, is Joshua's to give. It can't be undone, and doesn't work once the credit has ended.
-- **Waits for Joshua:** money back for unused hours, and a warning before credit ends: today nobody is warned.
+- **Waits for Joshua:** money back for unused hours.
+- **Good to know:** 14 days before the last day, whoever holds the credit gets one notice if some of it isn't booked yet.
 
 ### 24. Why was my lesson cancelled?
 
