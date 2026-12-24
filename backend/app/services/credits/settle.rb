@@ -6,9 +6,10 @@ module Credits
   #
   # - Booked (waiting for the coach, or confirmed): the lesson reserves its length from the payer's
   #   credit with that coach for that sport, the batch that expires soonest first, as far as the
-  #   credit goes. Run again, it reserves credit added since (the lesson's end does this before the
-  #   card is charged), and gives back what a lesson made shorter no longer needs. A free lesson
-  #   reserves nothing. A lesson link reserves when the student confirms it.
+  #   credit goes. Run again, it reserves credit added since, and gives back what a lesson made shorter
+  #   no longer needs. A free lesson reserves nothing. A lesson link reserves when the student confirms it.
+  #   Once it is over and has a card payment, only what ends it adds credit to it (Payments::Charge#credit_first, or staff
+  #   in SwitchedOff.cover): nobody else knows whether the card is paying at this moment.
   # - Ended, or cancelled with a charge: what was reserved is used. Credit bought in a "Paid per
   #   lesson" package then pays the coach for it (Packages::Earn).
   # - Cancelled free, or declined: what was reserved goes back to its batches, which keep the expiry
@@ -102,9 +103,10 @@ module Credits
       end
     end
 
-    def initialize(lesson, now:)
+    def initialize(lesson, now:, at_the_end: false)
       @lesson = lesson
       @now = now
+      @at_the_end = at_the_end
     end
 
     def call
@@ -179,10 +181,16 @@ module Credits
       uses.reject!(&:destroyed?)
       held = uses.sum(&:minutes)
       held -= let_go(held - wanted) if held > wanted
-      held += take(wanted - held) if held < wanted
+      held += take(wanted - held) if held < wanted && (@at_the_end || !card_is_paying?)
       @lesson.update_columns(reserved_credit_minutes: held) if @lesson.reserved_credit_minutes != held
       # A request that took the last of a package renews it once the coach accepts (Packages::Renew).
       uses.map(&:credit_batch).uniq.each { renew_soon(_1) } if @lesson.saved_change_to_status == %w[waiting_for_coach confirmed]
+    end
+
+    # Money taken early has its own part of the lesson, and credit the rest (wanted_minutes).
+    def card_is_paying?
+      @lesson.ends_at <= @now && Payments::TakenEarly.waiting(@lesson).nil? &&
+        CardPayment.where(lesson_id: @lesson.id).where.not(status: %w[failed released]).exists?
     end
 
     # Takes up to `minutes` from the payer's batches, soonest expiry first. The batches are locked,

@@ -351,6 +351,8 @@ module SwitchedOff
                       data: { **data, line: (line if user == about.payer) }.compact)
       end
       LessonLinks::MoneyBack.tell(others)
+      child = OtherParents::Child.new(learner: about.learner, payer: about.payer, coach: about.coach_profile, times: [ starts_at ])
+      OtherParents.tell("cancelled", [ child ], lesson: (lessons.first unless series), series: series, weekly: !series.nil? || nil)
     end
 
     def leave_classes
@@ -360,7 +362,12 @@ module SwitchedOff
         one(mine.first, mine.first.group_class.coach_profile) do
           mine = mine.select { Booked::OPEN_PLACES.include?(_1.reload.status) && off?(_1) }
           mine.each { GroupClasses::LateCancel.give_up(_1, now: @now, free: true) }
-          tell_left(mine.first) if mine.any?
+          next if mine.empty?
+
+          tell_left(mine.first)
+          OtherParents.tell_of_class("cancelled", mine.first.group_class,
+                                     mine.map { OtherParents.place(_1.group_class, learner: _1.learner, payer: _1.payer) },
+                                     weekly: mine.first.group_class.weekly? || nil)
         end
       end
       @booked.months.each { stop(_1) }
@@ -499,7 +506,7 @@ module SwitchedOff
       else
         # As CardChargesJob#finish_lessons: credit bought since booking is used first.
         if subject.status == "confirmed"
-          Credits::Settle.new(subject, now: now).call
+          Credits::Settle.new(subject, now: now, at_the_end: true).call
           subject.update!(status: "completed")
         end
         Payments::Unpaid.record(subject, nil, now: now, reason: REASON)

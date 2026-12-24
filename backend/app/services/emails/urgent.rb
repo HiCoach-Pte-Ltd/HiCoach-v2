@@ -9,11 +9,13 @@ module Emails
   #   lesson_unpaid          the lesson went ahead and isn't paid for
   #   lesson_card_missing    a card that didn't move from the old app, or was declined after it: add one, or the lesson is
   #                          cancelled (Payments::CardGrace); emailed even when the push reached a phone
+  #   card_stopped           HiCoach can't charge the saved card any more: add one, or what is booked is lost (UrgentCard)
   #   class_needs_approval, class_place_lost, class_unpaid   the same for a place in a group class
   #                          (UrgentClass)
   #   class_place_given, class_place_missed   a class's waiting list gave them a place, which they pay
   #                          for without being asked again, or passed them over
   #   class_place_open       a place is free in a class whose waiting list they asked to be told by
+  #   class_terms_changed    a weekly class they come to changes its price or place
   #   class_every_week_open  a place is free every week in a weekly class they waited for one week of, and got none
   #   class_month_unpaid, class_month_lost   a month of a weekly class isn't paid, or the place went with it
   #   package_renewal_declined   a package's auto-renew didn't go through, so it is bought again by hand
@@ -25,12 +27,12 @@ module Emails
   # Nor someone the push of the same notice reached (slice 8, piece 11; spec, "Slice 8's choices"): a
   # person with a phone that allows notifications gets the email only after the push has had its
   # PUSH_WAIT, and none if it reached a phone (Push.reached?). Someone with no such phone is emailed at
-  # once, as before. This covers only the 14 kinds above (KINDS, UrgentClass::KINDS, PACKAGE_KINDS).
+  # once, as before. This covers only the kinds above (KINDS, UrgentClass::KINDS, PACKAGE_KINDS).
   # Price emails (Emails::PriceChange) still go to everyone, since they come "on top of the notice in the
   # app", and so do the sign-in code, password reset code and password changed emails (CodeMailer), which
   # are no notices.
   class Urgent
-    KINDS = %w[lesson_needs_approval lesson_hold_failed lesson_hold_lost lesson_unpaid lesson_card_missing].freeze
+    KINDS = %w[lesson_needs_approval lesson_hold_failed lesson_hold_lost lesson_unpaid lesson_card_missing card_stopped].freeze
     # Emailed at once even to someone whose phone the push reaches: "Cards that don't transfer" asks
     # for a push and an email both (spec, "Slice 8's choices").
     BOTH = %w[lesson_card_missing].freeze
@@ -88,6 +90,7 @@ module Emails
 
     def self.wanted?(notification)
       return package_wanted?(notification) if PACKAGE_KINDS.include?(notification.kind)
+      return Emails.reminds?(notification.user) if notification.kind == Payments::CardStopped::KIND
 
       about = UrgentClass::KINDS.include?(notification.kind) ? UrgentClass.place(notification) : notification.lesson
       user = notification.user
@@ -110,6 +113,7 @@ module Emails
       when "lesson_card_missing"
         Lesson.where(id: notification.data["lessons"]&.pluck("id") || notification.lesson_id).none? { needs_money?(_1, now) }
       when "lesson_unpaid" then notification.lesson&.unpaid_charge&.paid? || false
+      when Payments::CardStopped::KIND then UrgentCard.settled?(notification, now)
       when *UrgentClass::KINDS then UrgentClass.settled?(notification, now)
       when *PACKAGE_KINDS then bought_since?(notification)
       else false
@@ -136,6 +140,8 @@ module Emails
         owed = Student::CardPage.owed_before_buying(notification.user)
         return owed ? owed_first(about, owed, notification.data) : about
       end
+
+      return UrgentCard.new(notification).message if notification.kind == Payments::CardStopped::KIND
 
       (UrgentClass::KINDS.include?(notification.kind) ? UrgentClass : self).new(notification).message
     end
@@ -193,9 +199,14 @@ module Emails
 
     def needs_approval
       by = @data["approve_by"] && Time.zone.parse(@data["approve_by"])
+      what_then = if by then "Approve it by #{Copy.day_time(by)}, or the lesson is cancelled."
+      elsif @data["coach_decides"] == "waiting" then "Approve it now: until it's held, #{coach} can call the lesson off."
+      elsif @data["coach_decides"] then "#{coach} is still teaching it. Approve it now, or your card is tried again when the lesson ends."
+      else "Approve it now, so it's paid for when it ends. The lesson goes ahead."
+      end
       Message.new(subject: "Approve the payment for #{whose} lesson on #{day}",
                   lines: [ "Your bank wants you to approve #{Copy.money(@data.fetch('amount_cents'))} for #{whose} lesson with #{coach} on #{day_time}.",
-                           by ? "Approve it by #{Copy.day_time(by)}, or the lesson is cancelled." : "Approve it now, so it's paid for when it ends. The lesson goes ahead." ],
+                           what_then ],
                   button: "Approve the payment", url: WebAddress.url("account/pay/#{@lesson.id}"))
     end
 
@@ -242,11 +253,22 @@ module Emails
     end
 
     def hold_lost
+      return still_out_of_reach if @data["out_of_reach"]
+
       Message.new(subject: "Fix the payment for #{whose} lesson on #{day}",
                   lines: [ "We can't hold #{Copy.money(@data.fetch('amount_cents'))} on your card any more for #{whose} lesson " \
                            "with #{coach} on #{day_time}.",
                            "Fix it now. Until it's held, #{coach} can call the lesson off." ],
                   button: "Fix the payment", url: WebAddress.url("account/pay/#{@lesson.id}"))
+    end
+
+    # Nothing for them to fix: Airwallex can't be reached.
+    def still_out_of_reach
+      Message.new(subject: "The payment for #{whose} lesson on #{day} isn't held yet",
+                  lines: [ "HiCoach can't reach the bank to hold #{Copy.money(@data.fetch('amount_cents'))} for #{whose} lesson with #{coach} on #{day_time}. " \
+                           "Nothing is wrong with your card, and there is nothing you need to do.",
+                           "HiCoach keeps trying. Until it's held, #{coach} can call the lesson off." ],
+                  button: "See the lesson", url: WebAddress.url("home/lessons/#{@lesson.id}"))
     end
 
     def unpaid

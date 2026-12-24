@@ -28,6 +28,7 @@ import '../features/student_side/student_class_no_show_screen.dart';
 import '../features/student_side/student_no_show_screen.dart';
 import '../features/student_side/student_package_link_screen.dart';
 import '../features/student_side/student_packages_screen.dart';
+import '../features/student_side/student_payments_screen.dart';
 import '../features/student_side/student_review_screen.dart';
 import '../features/student_side/student_skipped_week_screen.dart';
 import '../features/student_side/student_tabs.dart';
@@ -40,6 +41,7 @@ import '../features/auth/forgot_password_screen.dart';
 import '../features/auth/google_password_screen.dart';
 import '../features/auth/holding_screen.dart';
 import '../features/auth/on_the_website_screen.dart';
+import '../features/auth/parent_takes_over_screen.dart';
 import '../features/auth/restore_screen.dart';
 import '../features/auth/sign_in_code_screen.dart';
 import '../features/auth/sign_in_screen.dart';
@@ -240,6 +242,9 @@ abstract final class Routes {
   /// `ApproveLink.route`).
   static const studentCard = '/my/account/card';
 
+  /// "Payments", from Account (push).
+  static const studentPayments = '/my/account/payments';
+
   /// "Approve your payment" for a lesson whose hold the bank wants approved,
   /// opened after a booking (push).
   static String studentLessonPayment(String lessonId) =>
@@ -260,6 +265,7 @@ abstract final class Routes {
   /// "Your name": asked right after sign-in from a login moved from the old
   /// app without a name, before the WhatsApp number.
   static const yourName = '/your-name';
+  static const parentTakesOver = '/parent-account';
 
   /// The set-up path (design Setup-path) and its steps. Open a step with
   /// `push`; it pops back to where the coach was once saved.
@@ -479,6 +485,7 @@ const _beforeHome = {
   Routes.signInGooglePassword,
   Routes.signInCode,
   Routes.signInAdult,
+  Routes.parentTakesOver,
   Routes.yourName,
   Routes.yourNumber,
   Routes.welcome,
@@ -921,6 +928,10 @@ GoRouter buildRouter({
         builder: (_, _) => const StudentChildrenScreen(),
       ),
       GoRoute(
+        path: Routes.studentPayments,
+        builder: (_, _) => const StudentPaymentsScreen(),
+      ),
+      GoRoute(
         path: Routes.studentCard,
         builder: (_, state) => StudentCardScreen(
           asking: switch (state.extra) {
@@ -987,6 +998,10 @@ GoRouter buildRouter({
         path: '/my/account/holidays/:id/dates',
         builder: (_, state) =>
             StudentHolidayChangeScreen(id: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: Routes.parentTakesOver,
+        builder: (_, _) => const ParentTakesOverScreen(),
       ),
       GoRoute(path: Routes.yourName, builder: (_, _) => const YourNameScreen()),
       GoRoute(
@@ -1353,6 +1368,11 @@ String? _redirect(
               path == Routes.signInAdult
           ? null
           : Routes.signIn,
+    // The login of a student under 18, moved from the old app: a parent takes
+    // it over before anything else.
+    SignedIn(:final user) when user.parentQuestion != null => to(
+      Routes.parentTakesOver,
+    ),
     // A login moved from the old app without a name gives one first.
     SignedIn(:final user) when user.nameNeeded => to(Routes.yourName),
     // Signing up isn't finished without a WhatsApp number.

@@ -38,6 +38,7 @@ module Push
     include Classes
     include Money
     include People
+    include OtherParents
 
     NEVER = %w[lesson_cancelled_account_off].freeze
     COACH_ALARMS = %w[booking_requested series_requested reschedule_requested student_weather_reported no_show_reported
@@ -144,6 +145,7 @@ module Push
     def named_time
       case @kind
       when "booking_accepted", "reschedule_accepted" then @lesson&.starts_at
+      when "child_lesson_changed" then (@lesson&.starts_at if %w[booked moved].include?(@data["change"]))
       when "lesson_card_missing" then @data["add_by"] && Time.zone.parse(@data["add_by"])
       end
     end
@@ -258,7 +260,7 @@ module Push
 
     # The urgent email's subject, its lines and the page its button opens, for the person paying.
     def email
-      message = Emails::Urgent.message(@notification)
+      message = Emails::Urgent.message(@notification) or return
       address = if Emails::Urgent::PACKAGE_KINDS.include?(@kind) && message.url == @data["link_url"] then package_link_screen(message.url)
       # The week it names, by the class's id: the link in the email opens the next class once that place is gone.
       elsif @kind == "class_place_given" then "/my/classes/#{@data.fetch('group_class_id')}"
@@ -359,8 +361,11 @@ module Push
 
     # Only the coach's: the student's is the urgent email's words.
     def lesson_hold_lost
+      on = Copy.day_time(@lesson.starts_at)
+      what = @data["out_of_reach"] ? "HiCoach can't reach the bank to hold #{payer}'s payment for #{childs_lesson} on #{on}. Nothing is wrong with #{payer}'s card." :
+                                     "#{payer}'s card can't be held for #{childs_lesson} on #{on} any more."
       [ "Payment not held",
-        "#{payer}'s card can't be held for #{childs_lesson} on #{Copy.day_time(@lesson.starts_at)} any more. " \
+        "#{what} " \
         "#{Coach::LessonDetailLines.lost_hold_answer_by(@lesson)}",
         answer_screen(LostHold.answerable.exists?(lesson_id: @lesson.id)) ]
     end
@@ -404,7 +409,7 @@ module Push
     end
 
     def our_fault(name) = (", and nothing is wrong with #{name}'s card" if @data["out_of_reach"])
-    def third_time = "It was the third time#{" a payment couldn't be held" if @data["out_of_reach"] || @data["not_approved"]}"
+    def third_time = "It was the third time#{" a payment couldn't be held" if @data["not_approved"]}"
 
     def lesson_hold_failed
       why = @data["no_card"] && !@data["card_failed"] && !@data["not_approved"] ? "#{payer} has no card saved" : not_held(payer)
@@ -420,7 +425,11 @@ module Push
              "place in #{@data.fetch('title')} on #{Copy.day_time(Time.zone.parse(@data.fetch('starts_at')))} is given up."
       money = money_of_lost(payer) if @data["out_of_reach"] || @data["checking"]
       line += " #{money}" if money
-      line += " #{third_time}, so #{name} is out of the weekly class." if @data["weekly_ended"]
+      if @data["for_everyone"]
+        line += " #{name} started it, so the #{@data['weekly_ended'] ? 'entire series' : 'class'} is cancelled for everyone."
+      elsif @data["weekly_ended"]
+        line += " #{third_time}, so #{name} is out of the weekly class."
+      end
       line += " #{name} keeps the other weeks." if @data["keeps_other_weeks"]
       [ "Class place given up", line, "/classes/#{@data.fetch('group_class_id')}" ]
     end

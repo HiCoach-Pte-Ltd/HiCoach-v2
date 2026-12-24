@@ -50,8 +50,8 @@ can sign in until Google is back. Whoever is signed in already can go on: don't 
    somebody may be in danger, everything else waits ([section 8](#8-someone-reports-a-chat-a-profile-or-a-review)).
 2. **Disputes**: after its "Answer by" day the bank decides without us. The nearest day is on top
    ([section 7](#7-the-bank-took-a-payment-back)).
-3. **Payouts**. Open it every day, also without a number: "Sent more than once", "Waiting too long" and "Closed and removed
-   accounts that need you" have none. The number is only what is to be sent now, with what somebody held back ([section 2](#2-it-is-sunday-the-payouts)
+3. **Payouts**. Open it every day, also without a number: "Waiting too long" and "Closed and removed accounts that need
+   you" have none. The number is what is to be sent now, with what somebody held back, and what was sent more than once ([section 2](#2-it-is-sunday-the-payouts)
    and [section 3](#3-a-payout-failed)).
 4. **Disagreements**: first the refunds that didn't go through, then what is to be decided
    ([section 5](#5-the-two-disagree-about-a-lesson)).
@@ -198,9 +198,10 @@ is safe: it stays on this list, not in the coach's wallet.
   Transfers first. Send it again only when it isn't there. Ask Joshua if you aren't sure.
 
 **"Sent more than once"** at the top of the page means that Airwallex made a payout after all that was called failed,
-and another was sent for the same withdrawal. It names the coach, both amounts and when each was approved. Nothing is
-taken back by itself, and what happens with the second payout **is Joshua's decision and not settled** (M212): tell him, and
-don't promise or ask the coach anything before. It goes from the page when one of the two comes back.
+and another was sent for the same withdrawal. It names the coach, both amounts and when each was approved. Once both have
+arrived, the second amount comes off the coach's wallet by itself, the coach is told, and their next earnings make it up. Don't
+ask the coach to send it back. Press **Dealt with** when you have read it: it moves no money. It also goes from the page when
+one of the two comes back.
 
 **Can't be undone:** a payout sent again to the wrong account. Wait for the new one.
 
@@ -270,8 +271,7 @@ The page says why, and what to do once the dispute is over. **While a dispute is
 
 If you did give the money back another way (in Airwallex's web app, or by PayNow), an approver presses "Settled another
 way?" under the refund, writes what they checked at Airwallex, and presses "Mark as settled by hand". It leaves the list,
-and HiCoach never sends it. **Can't be undone.** An answered or unanswered enquiry may never get an end from Airwallex:
-the page then says to ask them first.
+and HiCoach never sends it. **Can't be undone.**
 **The student can still get the money twice here.** HiCoach can't see what you gave back by hand. If the enquiry becomes a
 dispute after that and the bank takes the payment, a student who paid S$80 has S$160. So ask Airwallex first whether the enquiry is
 over, and give nothing back before they say so. Did it become a dispute after you gave the money back? **Disputes** then says "S$80 was
@@ -281,6 +281,11 @@ that the money went back.
 **It is on the list again, and says "S$40 came back from the bank after staff had marked S$40 as settled"?** HiCoach won the
 dispute after all, so the money the student had from their bank is gone again. Press "Send it again", unless you gave the
 student that sum yourself meanwhile.
+
+An answered or unanswered enquiry may never get an end from Airwallex, and the refund waits. Ask Airwallex first. Once
+they say the bank won't take the money, an approver opens **Disputes**, "End this enquiry", writes what Airwallex said,
+and presses "End the enquiry". Then the refund can be sent, the student can close their account and a removed coach can be
+paid out. **If the bank takes the money after all, HiCoach can lose it.**
 
 **If it says "Airwallex may still have made this refund"**, wait until the time it names before you pay the student
 another way: they could get the money twice. If it then says that Airwallex made the refund after all, there is nothing
@@ -325,8 +330,8 @@ there: send him the name, the lesson's day and the amount. The lesson stays on t
 
 **Money taken that paid for nothing.** Sometimes this list is on the same page. Airwallex took money from a card and
 nobody has earned it or got credit for it: a distance charge when no trip was made, or for an earlier place when the
-place was changed since, the part that a lesson made shorter no longer costs, what the two payments of a lesson made
-longer come to above its price, what was taken for a lesson or class above what was still owed for it, or a place in a class that
+place was changed since, the part that a lesson made shorter no longer costs (also when Airwallex took all that was held for it), what the two
+payments of a lesson made longer come to above its price, what was taken for a lesson or class above what was still owed for it, or a place in a class that
 was only to be held. "Why" says which. Ask Joshua what to do with it (M126, M127), settle it with the student, and only then press
 "Settled". The button moves no money.
 

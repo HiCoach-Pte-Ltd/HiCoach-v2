@@ -265,9 +265,10 @@ module GroupClasses
     # A place this account got from the waiting list late, which can still be given up free.
     def given_lines
       closes_at = @group_class.cancellation_window_closes_at
-      my_places.select { _1.free_until && _1.free_until >= @now && @now > closes_at }.map do |place|
+      my_places.select { (_1.waits_for_notice? || (_1.free_until && _1.free_until >= @now)) && @now > closes_at }.map do |place|
+        till = place.waits_for_notice? ? "for an hour after our message about it reaches you" : "until #{Copy.day_time(place.free_until)}"
         "#{own?(place) ? 'Your' : "#{Copy.first_name(place.learner.name)}'s"} place came from the waiting list, so you can " \
-          "cancel it for free until #{Copy.day_time(place.free_until)}."
+          "cancel it for free #{till}."
       end
     end
 
@@ -375,6 +376,9 @@ module GroupClasses
       end
     end
 
+    # A change of this weekly class's price or place that is still to come, for whoever joins or comes already, or nil.
+    def change_line = @group_class.group_class_series&.then { @group_class.change_line(_1.coming_weeks(@now)) }
+
     # The price by class size in one sentence, for the booking page's list: "Each student pays S$90
     # with 2 in the class, S$75 with 3 or S$82.50 with 4.", or with many sizes "Each student pays
     # S$40 to S$90, by how many are in the class.".
@@ -469,7 +473,7 @@ module GroupClasses
     def payment_line
       return "Payment comes in a later update: on this test site you join without paying." unless Payments.on?
 
-      most = Copy.money(Price.most_cents(@group_class))
+      most = Copy.money(Price.most_for(@group_class, nil))
       due = Payments::ClassHold.due?(@group_class, @now)
       # Not for someone added back for this week only (weekly_line).
       later = " For each week after this one, we hold it 6 days before the class." if due && @series && members_away.empty?
@@ -1005,7 +1009,7 @@ module GroupClasses
     def cancelled_title
       case @group_class.cancelled_reason
       when "too_few" then "This class isn't going ahead"
-      when "starter", SwitchedOff::REASON then "This class is cancelled"
+      when "starter", "starter_card", SwitchedOff::REASON then "This class is cancelled"
       else "#{coach_first_name} cancelled this class"
       end
     end
@@ -1034,12 +1038,22 @@ module GroupClasses
       when "too_few"
         "#{too_few_intro}, so it was cancelled. Nobody is charged. #{ask}"
       when "holiday" then "#{coach_first_name} #{coach_away_still? ? 'is away then' : 'had planned to be away'}. Nobody is charged. #{ask}"
+      when "starter_card" then "#{starter_card_intro} Nobody is charged."
       when "weather" then "It was cancelled for the weather. Nobody is charged. #{ask}"
       when SwitchedOff::REASON then "#{month_back_line}Nobody is charged."
       else
         why = "#{coach_first_name}'s reason: #{@group_class.cancelled_why}. " if @group_class.cancelled_why
         "#{why}Nobody is charged. #{ask}"
       end
+    end
+
+    # The others read only that the one who started it lost their place, not why: a card is nobody else's business.
+    def starter_card_intro
+      name = Copy.first_name(@group_class.started_by.name)
+      mine = @user && Family.places(@user).exists?(group_class: @group_class, learner_id: @group_class.started_by_id)
+      return "#{name}, who started the class, lost their place in it." unless mine
+
+      "The payment couldn't be held, and #{@group_class.started_by.user_id == @user.id ? 'you' : name} started the class, so it's cancelled for everyone."
     end
 
     # A class stays cancelled when the coach removes the holiday that cancelled it, or moves its dates.

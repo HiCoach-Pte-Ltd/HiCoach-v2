@@ -210,7 +210,7 @@ class PackagePaidOnceTest < ActionDispatch::IntegrationTest
       assert finishes.call(open[:intent_id]), where
       assert_equal [ i + 1, @two ], [ @bank.captured.size, purchases.find_by!(intent_id: open[:intent_id]).package_link ], where
       assert_equal "bought", PackageLinks::Page.new(@two.reload, ann, now: now).state.to_s, where
-      travel 1.minute
+      travel 11.minutes
     end
   end
 
@@ -241,15 +241,32 @@ class PackagePaidOnceTest < ActionDispatch::IntegrationTest
     assert_equal 2, @bank.captured.size
   end
 
-  test "bought, and told so: the other link buys a second one" do
+  test "bought and answered, but her phone may never have shown it: the other link is refused for 10 minutes, then buys a second one" do
+    travel_to t("2027-01-05 09:00:30")
     buy(phone, @two)
+    already = "You have it already: you bought this package at 9:00 am, and the credit is in your account. Nothing more is taken. " \
+              "If you want it a second time, press again from 9:11 am."
+    travel_to t("2027-01-05 09:10:29")
+    refused = [ buy(phone, @one), send_to(phone, "package_links/#{@one.display_code}/setup") ].map { _1["error"].values_at("code", "message") }
+    assert_equal [ [ "package_just_bought", already ] ] * 2, refused
+    assert_equal [ 1, 10, 1 ], [ @bank.captured.size, hours, purchases.count ]
+
+    travel_to t("2027-01-05 09:11:00")
     buy(phone, @one)
     assert_equal [ [ 95_500, 95_500 ], 20, 2 ], [ @bank.captured.map(&:last), hours, told_mia ]
+  end
+
+  test "the money of the first went back: the other link buys at once" do
+    buy(phone, @two)
+    CardRefund.create!(package_purchase: purchases.sole, amount_cents: 95_500, status: "done")
+    buy(phone, @one)
+    assert_equal 2, @bank.captured.size
   end
 
   test "answered with the first, she presses once more on a fresh link: that is a second one" do
     first_press_unheard
     buy(phone, @one)
+    travel 11.minutes
     buy(phone, @two)
     assert_equal [ 2, 20 ], [ @bank.captured.size, hours ]
   end

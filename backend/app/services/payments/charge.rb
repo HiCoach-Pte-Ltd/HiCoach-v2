@@ -177,7 +177,7 @@ module Payments
 
         # Asked again: the other run can have ended in between.
         remove_instance_variable(:@taken_before)
-        Credits::Settle.new(@lesson, now: @now).call unless taken_before?
+        Credits::Settle.new(@lesson, now: @now, at_the_end: true).call unless taken_before?
         true
       end
     end
@@ -264,8 +264,9 @@ module Payments
         # Credit another run gave the lesson since pays for part of it: the next run asks for the rest (credit_first).
         raise Unavailable, "credit came for it at the same moment" unless taken_before? || cents == [ amount_now, payment.amount_cents ].min
 
-        Payments.gateway.capture(payment.intent_id, cents)
-        payment.update!(status: "charged", charged_cents: cents, settled_at: @now)
+        over = more_taken(cents, Payments.gateway.capture(payment.intent_id, cents))
+        payment.update!(status: "charged", charged_cents: cents + over, settled_at: @now)
+        LeftOverPayment.record(payment, over, LeftOverPayment.why(payment, @lesson, over, held: true)) if over.positive?
         earn(cents)
       end
       # Not with the payment's row held: money taken early becomes credit under the coach's lock (TakenEarly.let_go).
@@ -278,6 +279,10 @@ module Payments
 
       false
     end
+
+    # Airwallex had taken all that was held for the lesson before HiCoach asked for its price, which is less by now: how
+    # much more. Staff settle that part, as of any money taken early (keep).
+    def more_taken(cents, taken) = [ taken.to_i - cents, 0 ].max
 
     # Once the money is taken: the coach's earning, and what was owed marked paid.
     def earn(cents)

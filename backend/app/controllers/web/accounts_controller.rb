@@ -57,6 +57,24 @@ module Web
       redirect_to back
     end
 
+    # POST /account/parent {name, adult, password, return_to}: a parent takes over the login of a student under 18
+    # (Identity::ParentTakesOver). It ends every sign-in, this browser's too, so the parent is at Home's sign-in buttons.
+    def parent
+      back = return_path_or_home
+      return redirect_to(back) unless current_user
+
+      notice = ::Identity::ParentTakesOver.call(current_user, name: params[:name], adult: params[:adult] == "1", password: text_param(:password), place: "web")
+      return redirect_to(back) unless notice
+
+      sign_out
+      flash[:notice] = notice
+      redirect_to student_home_page_path, status: :see_other
+    rescue Requests::Refused => e
+      flash[:parent_error] = e.message
+      flash[:name_typed] = params[:name].to_s.first(User::NAME_MAX)
+      redirect_to back
+    end
+
     private
 
     # Keeps the number typed, or says how to type one. True once kept.

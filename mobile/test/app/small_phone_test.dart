@@ -17,7 +17,7 @@ import '../support/word_split.dart';
 /// A small phone, and the same with the whole page in view, so everything on
 /// it is built.
 const _phone = Size(320, 568);
-const _tall = Size(320, 9000);
+const _tall = Size(320, 14000);
 
 /// The words cut short, but for a chat's last message, which Messages shows
 /// one line of at every size.
