@@ -33,7 +33,7 @@
 <section class="admin-card" id="booking">
   <h2 class="admin-subtitle">Booking</h2>
   <% if (stop = @page.stop) %>
-    <p><%= user.name %> can't book, confirm a lesson link, buy a package or join a class. Stopped by <%= stop.stopped_by.name %>,
+    <p><%= user.name %> can't book, accept a lesson link, buy a package or join a class. Stopped by <%= stop.stopped_by.name %>,
       <%= sg_time(stop.stopped_at) %>: <span class="admin-text"><%= stop.reason %></span></p>
     <%= button_to "Let them book again", admin_student_booking_stop_path(user), method: :delete, class: "admin-button admin-button-secondary",
                   form: { data: { ask: "Let #{user.name} book again? Nobody is told: #{tell_them(user)}." } } %>
