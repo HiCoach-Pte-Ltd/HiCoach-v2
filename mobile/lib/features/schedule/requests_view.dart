@@ -360,7 +360,8 @@ class _RequestCard extends StatelessWidget {
       radius: BorderRadius.circular(HiCoachShape.radiusLg),
       onTap: open,
       tapInBuilder: true,
-      builder: (context, pressed) => Semantics(
+      builder: (context, pressed) => HcTapSemantics(
+        inBuilder: true,
         container: true,
         // The name is a heading and the times are buttons: each piece is read
         // where it stands, not all of them before the buttons.
@@ -633,7 +634,8 @@ class _ClassCard extends StatelessWidget {
       radius: BorderRadius.circular(HiCoachShape.radiusLg),
       onTap: open,
       tapInBuilder: true,
-      builder: (context, pressed) => Semantics(
+      builder: (context, pressed) => HcTapSemantics(
+        inBuilder: true,
         container: true,
         explicitChildNodes: true,
         button: opens,
@@ -853,7 +855,7 @@ class _TimeOption extends StatelessWidget {
         ],
       ),
     );
-    return Semantics(
+    return HcTapSemantics(
       button: free,
       selected: selected,
       enabled: free && enabled,

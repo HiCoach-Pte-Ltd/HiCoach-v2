@@ -239,6 +239,23 @@ class GroupClasses::NoShowTest < ActiveSupport::TestCase
     end
   end
 
+  test "the parent who paid the month hears the answer too, when the place that week is the other parent's" do
+    weekly = travel_to(now) do
+      GroupClasses::Create.new(coach, ActionController::Parameters.new(
+                                        starts_at: "2026-12-17T08:00:00+08:00", duration_minutes: 60, repeats: true, location_name: "Kallang Tennis Centre",
+                                        capacity: 4, min_students: 1, rates: (1..4).map { { students: _1, hourly_rate_cents: 6000 } }
+                                      ), now: now).call
+    end
+    weekly.group_class_series.update!(monthly_price_cents: 18_000)
+    travel_to(now) { give_month(weekly.group_class_series, learner: learners(:chloe), payer: users(:priya), now: now) }
+    GuardianLink.find_or_create_by!(parent: lisa, learner: learners(:chloe))
+    place = weekly.places.confirmed.sole
+    place.update!(payer: lisa)
+    travel_to(t("2026-12-17 08:12")) { NoShows::Report.new(lisa, place, now: Time.current).call }
+    travel_to(t("2026-12-17 09:10")) { NoShows::Answer.new(place, agree: true, now: Time.current, by: daniel).call }
+    assert_equal [ lisa, users(:priya) ].map(&:name).sort, Notification.where(kind: "no_show_accepted").map { _1.user.name }.sort
+  end
+
   test "a family can't close their account while a report waits, and HiCoach can't pay the coach for the place" do
     with_payments do
       everyone_joins

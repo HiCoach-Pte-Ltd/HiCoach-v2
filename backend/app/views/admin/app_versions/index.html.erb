@@ -35,7 +35,7 @@
                     form: { class: "admin-inline-form", data: { ask: "Take the line down on #{row[:phones]}?" } } %>
     <% end %>
     <%= form_with url: notice_admin_app_version_path(row[:platform]), method: :put, class: "admin-stack-form",
-                  html: { "aria-labelledby": "line-#{row[:platform]}" },
+                  html: { "aria-labelledby": "versions-#{row[:platform]} line-#{row[:platform]}" },
                   data: { ask: "Show this on top of every screen on #{row[:phones]}?\n\n{words}" } do %>
       <%= hidden_field_tag :seen, seen(row[:notice]), id: nil %>
       <label class="admin-field">
