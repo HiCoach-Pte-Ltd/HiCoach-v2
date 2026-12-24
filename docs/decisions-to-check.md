@@ -40,7 +40,7 @@ your artifacts in Claude. Tap an answer to each, press "Copy my answers" and pas
 people's details, and small things. The rest of this file can wait. S107 isn't counted: it stands further down.
 
 **75 of the 173 are built already. Each goes in once it has your yes, was read once more and is green.** Each is a finished pull request, "Waits for Joshua": M116 (#1199),
-M122 (#1197), M124 (#1258), M126 (#1135), M127 (#1158), M128 (#1257), M129 (#979), M130 (#1118),
+M122 (#1197), M124 (#1258), M126 (#1135), M127 (#1158), M128 (#1257), M130 (#1118),
 M133 (#1198), M135 with M4 (#1126), M140 (#1547), M142 (#1579), M145 (#1115), M147 (#1159), M157 part 1 (#1129), M158 parts 1 and
 2 (#1217, #1237), M159 (#1292), M163 with M164 (#1303), M168 (#1488), M170 (#1429), M171 (#1430), M172 (#1319), M214 (#1584), M179
 (#1318), P1 with M211 (#1337), P40 (#1336), P48 (#1392), P51 (#1391), P20 (#993), P21 (#1036), P22 (#1027), P23 (#1151), P24
@@ -162,7 +162,6 @@ charged in full."
 
 | Number | The question | Recommended |
 |---|---|---|
-| M129 | One student reports that the coach didn't come to a class, and the coach agrees: does every student in it pay nothing? | Yes |
 | M225 | A coach sets a holiday for one student, and a class place in it is too late to cancel free. Today it isn't charged, though it is when the student sets the same holiday: the same for both? | Yes, as for a lesson |
 | M227 | A class is over, the coach never came, and the student went home without pressing "My coach didn't show up": may they still report it, as for a lesson? | Yes, for 48 hours, and your staff decide |
 | M130 | A student reports that rain stopped a class: does the coach's "yes" stop it for every student? | Yes |
@@ -1019,18 +1018,6 @@ M149, M150 and M156 are finished, and go in with the finished changes that wait 
   When Daniel doesn't answer: Lisa reports rain before the class, and he says nothing until an hour after it. The class was played in full. If
   his silence counted as a yes, 3 students would pay S$0 in place of S$150, and he would get S$0 in place of S$141.60. So, as built, your staff ask
   him, and nobody is charged until they mark what he says. For a report made during the class his silence does count as a yes, one hour after the class.
-- **M129. The coach didn't come to a class.** Three students pay S$50 each. Lisa reports it and Daniel, the coach, agrees that he
-  missed it. As built (#907), Lisa pays nothing, the other two still pay S$50 each, and Daniel gets S$47.20 for
-  each of them. A student who had cancelled late still pays too. The choices:
-  1. Only the students who report it pay nothing, as built.
-  2. Once the coach agrees or doesn't answer, everyone pays nothing.
-  3. Your staff decide each time.
-  Recommended: 2.
-  Two things to know about 2, as it is built in #979. A student who had cancelled late pays nothing either, because there was no class.
-  And each report needs its own answer. Two students report the class, Daniel says no to one and doesn't see the other. At midnight the one
-  he didn't answer counts as agreed: nobody in the class pays, and he gets nothing for it.
-  Best answered before the first real classes: a class charged under today's rule keeps the money on the day the new rule comes, although its page would
-  then say that nothing is charged.
 - **M123. A month of a weekly class that the student disputes at the bank.** Nothing to decide any more: you dropped monthly payments for classes on 11 Dec, they were taken out on
   16 Dec, and nobody on the live server can have one. The question as it was: Mei pays S$160 for 4 classes. After 2 of them she
   disputes the payment, and the bank takes the S$160 back. For a lesson, a single class or a package your rules say who

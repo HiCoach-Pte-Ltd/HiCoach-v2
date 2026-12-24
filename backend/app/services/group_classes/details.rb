@@ -26,7 +26,7 @@ module GroupClasses
   #   listed          true when anyone can find it, on the coach's booking page; false when only people
   #                   with the link can. The same for every week of a weekly class, as hidden_from is:
   #                   the names of the students it is hidden from (Hiding)
-  #   no_show_reports  each student's report that the coach didn't show up, which is about their own place (NoShows),
+  #   no_show_reports  each student's report that the coach didn't show up, which decides for the whole class (NoShows),
   #                   {id, learner_name, line, answer_by_line}: id is the place's, and answer_by_line is null once
   #                   the coach has answered
   #   can_report_weather  whether the coach can say now that weather stopped it (WeatherStop)
@@ -271,7 +271,7 @@ module GroupClasses
 
     # No one price: weather_line says what they pay, a month paid for it, or one of them pays nothing.
     def self.unpriced?(group_class, places)
-      group_class.weather_stopped_at || places.any?(&:monthly) || places.any?(&:missed_by_coach?)
+      group_class.weather_stopped_at || places.any?(&:monthly) || group_class.missed_by_coach?
     end
 
     def self.pays_line(group_class, joined)
@@ -279,7 +279,7 @@ module GroupClasses
     end
 
     # "This class has ended. Each student pays S$50." weather_line says what they pay when weather stopped it, and
-    # no_show_reports that one pays nothing.
+    # no_show_reports that nobody pays when the coach didn't show up.
     def self.ended_line(group_class, joined, places)
       # One who cancelled late can still pay, so "Nobody joined" would be wrong.
       return "This class has ended. Everyone who joined cancelled." if joined.zero? && group_class.shown_places.any?(&:late?)

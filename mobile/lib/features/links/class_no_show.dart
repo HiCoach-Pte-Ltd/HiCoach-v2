@@ -9,8 +9,8 @@ import '../../core/models/json_fields.dart';
 import '../lesson/lesson_details.dart' show StudentReportKind;
 import '../lesson/student_report.dart' show StudentReportWords;
 
-/// A student's report that the coach didn't show up for a group class, about
-/// that student's place only. Both sentences are the API's.
+/// A student's report that the coach didn't show up for a group class. Both
+/// sentences are the API's.
 class ClassNoShow {
   const ClassNoShow({
     required this.id,
