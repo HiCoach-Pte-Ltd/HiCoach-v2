@@ -304,8 +304,7 @@ nobody has earned it or got credit for it: a distance charge when no trip was ma
 place was changed since, the part that a lesson made shorter no longer costs, what the two payments of a lesson made
 longer come to above its price, what was taken for a lesson above what was still owed for it, or a place in a class that
 was only to be held. "Why" says which. Ask Joshua what to do with it (M126, M127), settle it with the student, and only then press
-"Settled". The button moves no money. While the student's bank has the payment it says "Wait until the dispute is over": if
-HiCoach wins, the money is the student's again.
+"Settled". The button moves no money.
 
 ## 7. The bank took a payment back
 

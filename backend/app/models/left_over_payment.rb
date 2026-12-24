@@ -49,10 +49,6 @@ class LeftOverPayment < ApplicationRecord
 
   def settled? = settled_at.present?
 
-  # Whether the student's bank has the payment and can still give it back. Marked as settled then, it would be on no list
-  # when the bank does.
-  def bank_may_return_it? = card_payment.card_disputes.any? { _1.money_taken? && !_1.over? }
-
   # What the student's bank took back of it (Payments::Chargeback).
   def bank_took_cents = @bank_took_cents ||= [ card_payment.card_disputes.sum { Payments::Chargeback.from_held_cents(_1) }, amount_cents ].min
 end
