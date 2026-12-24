@@ -88,7 +88,7 @@ const linkJson = {
   'heading': "Chloe's serve with Daniel Reyes",
   'message':
       "Hi Lisa, here's Chloe's next lesson with me: Sun 13 Dec, 9:00 am at "
-      'Condo court. Check the details and confirm here: '
+      'Condo court. Check the details and accept here: '
       'hicoach.app/l/K7QM4-XP2RD',
 };
 
