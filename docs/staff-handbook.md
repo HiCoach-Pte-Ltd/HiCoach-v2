@@ -71,6 +71,7 @@ the people to ask.
 | Make or stop a promo code | Hide a review, remove a photo or video, deal with reports |
 | Change the fee | Change a booked lesson, make credit last longer |
 | Name another approver | Add or remove staff, write in a chat as HiCoach |
+| Make a copy of somebody's data | |
 | | Change App versions, Banners and Sports: read [the other pages](#18-the-other-pages) first |
 
 **Finding a person.** Coaches and Students each have a search by name, email or WhatsApp number. **Lessons**
@@ -498,17 +499,25 @@ sport, or the card paid only the distance charge. "Credit and cards" on the same
 
 ## 17. Someone asks for a copy of their data
 
-The panel has no button that makes a copy. The privacy policy sends such questions to hello@hicoach.app.
+The privacy policy sends such questions to hello@hicoach.app. **Who may make the copy:** an approver.
 
 1. Be sure it is really them: the question comes from the email address on their page. If it doesn't, ask them to
    write again from that address.
 2. Write down who asked, the day, and what they want: a copy, a correction, or to have something deleted.
-3. Tell Joshua the same day. Don't send screenshots of the panel or anybody's chat: other people are in them.
+3. If they want a copy, open their page and go to "A copy of their data" at the end. Press "Make a copy". A file is saved on
+   your computer.
+4. Open the file and read it. It holds their details, children, lessons, payments and the chat messages they wrote. HiCoach
+   puts nobody else's name in it, but their own messages can name somebody. If one does, ask Joshua before you send it.
+5. Send the file to the email address on their page, and nowhere else. Then delete it from your computer.
+6. For a correction or a deletion, tell Joshua the same day. Don't send screenshots of the panel or anybody's chat: other
+   people are in them.
+
+The Staff page keeps who made a copy, of whose data, and when. The person isn't told by HiCoach.
 
 **What they can do themselves.** They change their WhatsApp number and their password under Account, or Settings for a coach. A name or an
 email address can't be changed by them or by you, so tell Joshua. To have their account deleted, they close it: see [section 10](#10-someone-asks-us-to-delete-their-account).
 
-**Not settled, ask Joshua:** what a copy holds, who makes it, and by when.
+**Not settled, ask Joshua:** by when a copy must be sent.
 
 ## 18. The other pages
 

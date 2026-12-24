@@ -467,6 +467,8 @@ Rails.application.routes.draw do
           # HiCoach pays the coach for a lesson the switched-off account isn't charged for.
           post :cover
         end
+        # The copy of their data somebody asked for.
+        resource :data_copy, only: :create
       end
       resources :credit_batches, only: [] do
         resource :extension, only: :create, controller: "credit_extensions"
