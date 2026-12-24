@@ -36,8 +36,10 @@ module Api
         end
 
         def screen = ::Student::App::PackagesScreen.new(current_user, now: Time.current).call
+        # renewed: the notice says what a renewal took, which the package's line on the screen doesn't.
         def answer(buying_cents: nil)
-          render json: { notice: ::Packages::AutoRenew.notice(@purchase, buying_cents: buying_cents), screen: screen }
+          render json: { notice: ::Packages::AutoRenew.notice(@purchase, buying_cents: buying_cents),
+                         renewed: ::Packages::AutoRenew.off_after_renewing?(@purchase), screen: screen }
         end
       end
     end

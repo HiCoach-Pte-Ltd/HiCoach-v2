@@ -24,8 +24,9 @@ module GoogleCalendar
       return refuse(tokens) unless (SCOPES - tokens.scopes).empty?
 
       calendars = GoogleCalendar.client.calendars(tokens.access_token)
-      lessons = leave_other_accounts(calendars.find(&:main)&.id)
-      connection = save(tokens, calendars, calendars.find(&:hicoach)&.id)
+      others = other_accounts(calendars.find(&:main)&.id).to_a
+      lessons = Disconnect.new(@user).call(others, now: @now)
+      connection = save(tokens, calendars, calendars.find(&:hicoach)&.id, another: others.any?)
       begin
         BusyTimes.new(connection, now: @now).call
       rescue Unavailable => e
@@ -57,19 +58,20 @@ module GoogleCalendar
 
     # Another Google account connected before is left as Disconnect leaves one: its lessons still to come go,
     # and so does HiCoach's access. Connecting the same account again keeps its connection. Answers as Disconnect.
-    def leave_other_accounts(account)
-      others = @user.calendar_connections.google.where.not(google_account: account || UNNAMED)
-      Disconnect.new(@user).call(others, now: @now)
-    end
+    def other_accounts(account) = @user.calendar_connections.google.where.not(google_account: account || UNNAMED)
 
     # hicoach_id: a calendar HiCoach made in this account before, used again rather than made twice.
-    def save(tokens, calendars, hicoach_id)
+    def save(tokens, calendars, hicoach_id, another:)
       account = calendars.find(&:main)&.id || UNNAMED
       CalendarConnection.transaction do
         # Any other connection goes, Apple Calendar's too, and its busy times with it (the database's cascade).
         mine = @user.calendar_connections
         mine.where.not(provider: "google").or(mine.where.not(google_account: account)).destroy_all
         connection = @user.calendar_connections.find_or_initialize_by(google_account: account)
+        # Told of an account that wasn't connected, not of the same one connected again.
+        if connection.new_record?
+          Notify.record(user: @user, kind: "google_calendar_connected", data: { to_coach: @user.coach_profile.present?, another: another })
+        end
         connection.hicoach_calendar_id ||= hicoach_id
         connection.list_calendars(calendars)
         connection.update!(access_token: tokens.access_token, token_expires_at: tokens.expires_at,

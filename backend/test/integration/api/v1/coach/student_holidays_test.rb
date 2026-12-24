@@ -126,4 +126,18 @@ class CoachStudentHolidaysApiTest < ActionDispatch::IntegrationTest
     assert_response :conflict
     assert_equal "Chloe already has a holiday in those dates.", body.dig("error", "message")
   end
+
+  # Lisa removes it on her phone after Daniel's request has found it.
+  test "removed by the family at the same moment: 404 with the reason" do
+    as_coach(:post, PATH, dates)
+    holiday = StudentHoliday.sole
+    changes = StudentHolidays::Change.method(:new)
+    removed_first = lambda do |found, **options|
+      changes.call(StudentHoliday.find(found.id), by: users(:lisa), now: options[:now], dates: nil).call if StudentHoliday.exists?(found.id)
+      changes.call(found, **options)
+    end
+    StudentHolidays::Change.stub(:new, removed_first) { as_coach(:delete, "#{PATH}/#{holiday.id}") }
+    assert_response :not_found
+    assert_equal [ "not_found", "That holiday isn't in your schedule." ], body["error"].values_at("code", "message")
+  end
 end
