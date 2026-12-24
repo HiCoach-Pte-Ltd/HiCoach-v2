@@ -871,7 +871,7 @@ module Disagreements
         [ page.call, line.call(sarah), coach_note.call ].each { assert_no_match(/couldn't be sent back/, _1) }
 
         travel 1.hour
-        Payments::SendRefund.by_hand!(refund, by: staff, note: "Gave the other S$45 back at Airwallex", now: Time.current)
+        Payments::SendRefund.by_hand!(refund, hicoach_paid_cents: refund.amount_cents, by: staff, note: "Gave the other S$45 back at Airwallex", now: Time.current)
         assert_includes page.call, "S$65 was settled another way."
         assert_includes line.call(sarah), "S$65 was settled another way"
         assert_includes coach_note.call, "HiCoach settled S$65 for Sarah another way. It stays off your wallet."
@@ -923,7 +923,7 @@ module Disagreements
       fake.refuse_refund = false
       travel 1.hour
       by.each { by_hand(fake, _1) }
-      Payments::SendRefund.by_hand!(first.reload, note: "Checked at Airwallex", by: staff, now: Time.current)
+      Payments::SendRefund.by_hand!(first.reload, note: "Checked at Airwallex", hicoach_paid_cents: first.amount_cents, by: staff, now: Time.current)
       Payments::SendRefund.again!(second.reload, by: staff)
       CardRefundsJob.perform_now
       [ second.reload.status, card_got(fake), payment ]
@@ -1083,7 +1083,7 @@ module Disagreements
         fake.stub(:find_refund, nil) do
           2.times { CardRefundsJob.perform_now }
           assert_equal [ "starting", nil, [ 4000 ] ], [ refund.status, refund.failure_reason, fake.refunds.values.map { _1[:amount_cents] } ]
-          assert_raises(Admin::Refused) { Payments::SendRefund.by_hand!(refund, note: "Sent by PayNow", by: staff, now: Time.current) }
+          assert_raises(Admin::Refused) { Payments::SendRefund.by_hand!(refund, note: "Sent by PayNow", hicoach_paid_cents: refund.amount_cents, by: staff, now: Time.current) }
         end
         CardRefundsJob.perform_now
         assert_equal [ "sent", 1 ], [ refund.status, fake.refunds.size ]
@@ -1105,7 +1105,7 @@ module Disagreements
           fake.stub(:find_refund, nil) { CardRefundsJob.perform_now }
           assert_equal [ "failed", nil ], [ refund.status, refund.airwallex_id ]
 
-          settle = -> { assert_raises(Admin::Refused) { Payments::SendRefund.by_hand!(refund, note: "Sent by PayNow", by: staff, now: Time.current) }.message }
+          settle = -> { assert_raises(Admin::Refused) { Payments::SendRefund.by_hand!(refund, note: "Sent by PayNow", hicoach_paid_cents: refund.amount_cents, by: staff, now: Time.current) }.message }
           assert_match(/\AAirwallex may still have made this refund\. It can be marked as settled from /, settle.call)
           travel 31.minutes
           fake.stub(:find_refund, ->(*) { raise Payments::Unavailable, "down" }) { assert_match(/\AAirwallex couldn't be reached.+Nothing was marked/, settle.call) }
@@ -1129,7 +1129,7 @@ module Disagreements
         CardRefundsJob.perform_now
         assert_equal [ "failed", Payments::NOTHING_SHOWN, 1 ], [ refund.status, refund.failure_reason, CardRefund.waiting_for_staff.count ]
         travel 31.minutes
-        Payments::SendRefund.by_hand!(refund, note: "Not at Airwallex. Refunded there by hand.", by: staff, now: Time.current)
+        Payments::SendRefund.by_hand!(refund, note: "Not at Airwallex. Refunded there by hand.", hicoach_paid_cents: refund.amount_cents, by: staff, now: Time.current)
         assert refund.settled_by_hand?
       end
     end

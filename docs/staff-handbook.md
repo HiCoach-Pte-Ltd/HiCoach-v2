@@ -241,6 +241,8 @@ still fail: wait until Airwallex shows it as accepted.
 
 1. Pick one: "Leave it as it is", "Give back 1 h (all of it): S$80 to Lisa's card", or part of it in steps of
    5 minutes. If the lesson was cancelled because the coach didn't come, "Charge it after all" is there too.
+   For a lesson a package's credit paid for, with a coach whose account is switched off or closed, the choice says
+   "S$134.05 to Lisa's card for the credit used": money, because she can't book that coach any more.
 2. Type why. **Both sides read this**, so write it politely and to both.
 3. Press the button and read the question.
 
@@ -269,7 +271,9 @@ There is no button while the student's bank has the payment, because the student
 The page says why, and what to do once the dispute is over. **While a dispute is open, wait. Don't pay it by hand.**
 
 If you did give the money back another way (in Airwallex's web app, or by PayNow), an approver presses "Settled another
-way?" under the refund, writes what they checked at Airwallex, and presses "Mark as settled by hand". It leaves the list,
+way?" under the refund, writes what they checked at Airwallex, and answers whether the student got this money from HiCoach:
+"Yes, HiCoach paid it", or "No, the bank's money covers it". With Yes, check the amount in the box first: only what HiCoach paid. Look before you press: if the bank takes the payment, a student
+who got it from HiCoach too has it twice and is asked for that amount, and one who didn't isn't. It leaves the list,
 and HiCoach never sends it. **Can't be undone.** An answered or unanswered enquiry may never get an end from Airwallex:
 the page then says to ask them first.
 **The student can still get the money twice here.** HiCoach can't see what you gave back by hand. If the enquiry becomes a
