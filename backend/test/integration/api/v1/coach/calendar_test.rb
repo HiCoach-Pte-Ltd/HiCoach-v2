@@ -114,6 +114,8 @@ class CoachCalendarApiTest < ActionDispatch::IntegrationTest
         daniel.calendar_connections.sole.update!(blocking_ids: [ FAMILY ])
         connect
         assert_equal [ FAMILY ], daniel.calendar_connections.sole.blocking_ids
+        told = -> { Notification.where(user: users(:daniel), kind: "google_calendar_connected").order(:created_at).map { _1.data["another"] } }
+        assert_equal [ false ], told.call, "the same account connected again says nothing"
 
         first = daniel.calendar_connections.sole
         CalendarEventsJob.perform_now(first.id, now: now)
@@ -123,6 +125,7 @@ class CoachCalendarApiTest < ActionDispatch::IntegrationTest
         connect
         assert_empty google.titles(first.hicoach_calendar_id), "the first account keeps no lessons HiCoach can't change any more"
         assert_equal [ first.refresh_token ], google.revoked
+        assert_equal [ false, true ], told.call
         assert_equal [ [ "daniel.work@example", [ "daniel.work@example" ] ] ], daniel.calendar_connections.map { [ _1.google_account, _1.blocking_ids ] }
       end
     end

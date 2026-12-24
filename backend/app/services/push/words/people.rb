@@ -114,6 +114,18 @@ module Push
         [ title, line, coach? ? "/settings/calendar" : "/my/account/calendar" ]
       end
 
+      # The notices keep no Google account and no number: the screen each opens shows it.
+      def google_calendar_connected
+        [ @data["another"] ? "Another Google Calendar is connected" : "Google Calendar is connected",
+          "Your lessons go into it now#{', and busy times there block bookings' if coach?}. Open this to see which Google account it is, or to disconnect it.",
+          coach? ? "/settings/calendar" : "/my/account/calendar" ]
+      end
+
+      def whatsapp_number_changed
+        [ "Your WhatsApp number was changed", "#{coach? ? 'Students' : 'Coaches'} now reach you at the new one. Open this to check the number, or to change it.",
+          coach? ? "/settings/whatsapp-number" : "/my/account/whatsapp-number" ]
+      end
+
       # A student's holiday, set by the student, a parent or the coach. The coach's address is Students
       # away (the holiday outlook), in the month the holiday starts; the family's is their Holidays.
 

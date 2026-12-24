@@ -68,8 +68,13 @@ module GoogleCalendar
       CalendarConnection.transaction do
         # Any other connection goes, Apple Calendar's too, and its busy times with it (the database's cascade).
         mine = @user.calendar_connections
+        another = mine.google.where.not(google_account: account).exists?
         mine.where.not(provider: "google").or(mine.where.not(google_account: account)).destroy_all
         connection = @user.calendar_connections.find_or_initialize_by(google_account: account)
+        # Told of an account that wasn't connected, not of the same one connected again.
+        if connection.new_record?
+          Notify.record(user: @user, kind: "google_calendar_connected", data: { to_coach: @user.coach_profile.present?, another: another })
+        end
         connection.hicoach_calendar_id ||= hicoach_id
         connection.list_calendars(calendars)
         connection.update!(access_token: tokens.access_token, token_expires_at: tokens.expires_at,

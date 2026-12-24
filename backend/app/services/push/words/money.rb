@@ -111,9 +111,21 @@ module Push
         [ "Package renewed",
           [ "Your #{package_title} with #{package_coach} renewed#{cents.positive? ? ": #{Copy.money(cents)} was charged to your card" : ''}.",
             ("It paid for #{paid} #{paid == 1 ? 'lesson' : 'lessons'} you owed." if paid.positive?),
-            ("#{Copy.credits(@data['minutes_left']).upcase_first} is left to book with #{package_coach}." if @data["minutes_left"]),
-            ("The new credit lasts until #{Copy.day_year(lasts_until)}." if lasts_until) ].compact.join(" "),
+            package_left, ("The new credit lasts until #{Copy.day_year(lasts_until)}." if lasts_until) ].compact.join(" "),
           "/my/packages" ]
+      end
+
+      # Bought through a link: a renewal's words, for a first purchase.
+      def package_bought_by_you
+        cents = @data["price_cents"].to_i
+        paid = @data["paynow"] ? "you paid #{Copy.money(cents)} by PayNow" : "#{Copy.money(cents)} was charged to your card" if cents.positive?
+        [ "Package bought",
+          [ "You bought #{package_title} with #{package_coach}#{": #{paid}" if paid}.", package_left,
+            ("The credit lasts until #{Copy.day_year(lasts_until)}." if lasts_until) ].compact.join(" "), "/my/packages" ]
+      end
+
+      def package_left
+        "#{Copy.credits(@data['minutes_left']).upcase_first} is left to book with #{package_coach}." if @data["minutes_left"]
       end
 
       # The coach can have changed how long it lasts since the last time, so the new credit's last day is said.
