@@ -142,6 +142,7 @@ module Import
         "A time, not an address." =>
           %w[calendar_connections.token_expires_at notifications.emailed_at notifications.email_skipped_at
              users.reminder_emails_stopped_at],
+        "Yes or no: whether Apple Calendar was on when staff switched the account off." => %w[account_switches.apple_calendar_was_on],
         "When staff dealt with a coach's report of a review, and which staff login: \"handled\", not a social handle." =>
           %w[review_reports.handled_at review_reports.handled_by_id],
         # The job queue's, the cache's and the live connection's own tables (db/queue_schema.rb,
