@@ -95,6 +95,7 @@ module Admin
       "lesson_not_paid_yet" => "Student hasn't paid for a lesson",
       "lesson_paid_later" => "Lesson paid later",
       "lesson_card_missing" => "Add a card for a lesson",
+      "card_stopped" => "Card can't be charged any more",
       "owed_marked_paid" => "Marked as paid",
       "lesson_charge_disputed" => "Payment disputed",
       "lesson_dispute_returned" => "Payment back",

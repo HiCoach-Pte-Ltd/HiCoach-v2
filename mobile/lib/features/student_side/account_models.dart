@@ -19,6 +19,11 @@ class StudentAccount {
         final row? => _row(row),
         null => null,
       },
+      // An older server doesn't send it: no row.
+      payments = switch (j['payments']) {
+        final Map<String, dynamic> row => _row(row),
+        _ => null,
+      },
       children = _row(jsonMap(j, 'children')),
       // Holidays and Google Calendar still send `web_url` for older app
       // builds; this one opens its own screens.
@@ -45,6 +50,9 @@ class StudentAccount {
   /// "Your card", with "Visa ending 4242" or no line before one is saved.
   /// Null while payments are off on the server: no row.
   final AccountRow? card;
+
+  /// "Payments", with no line. Null while payments are off on the server.
+  final AccountRow? payments;
 
   /// "Chloe and Ethan"; no line without a child.
   final AccountRow children;
