@@ -75,9 +75,20 @@ class _PhotoStepScreenState extends ConsumerState<PhotoStepScreen> {
     if (mounted) setState(() => _done = done.clamp(0, 1));
   }
 
+  void _notOpened(String what) {
+    if (!mounted) return;
+    setState(() {
+      _error = "Couldn't open that $what. Try again, or pick another one.";
+      _about = what;
+    });
+  }
+
   Future<void> _addPhoto() async {
     setState(() => _error = null);
-    final picked = await ref.read(mediaPickerProvider).pickPhoto();
+    final picked = await pickOrSay(
+      ref.read(mediaPickerProvider).pickPhoto,
+      failed: () => _notOpened('photo'),
+    );
     if (picked == null || !mounted) return;
     final square = await cropPhotoSquare(context, picked.bytes);
     if (square == null || !mounted) return;
@@ -92,7 +103,10 @@ class _PhotoStepScreenState extends ConsumerState<PhotoStepScreen> {
 
   Future<void> _addVideo(CoachMedia media) async {
     setState(() => _error = null);
-    final video = await ref.read(mediaPickerProvider).pickVideo();
+    final video = await pickOrSay(
+      ref.read(mediaPickerProvider).pickVideo,
+      failed: () => _notOpened('video'),
+    );
     if (video == null || !mounted) return;
     final limit = media.limitFor('video');
     final length = video.length;

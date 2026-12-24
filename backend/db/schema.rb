@@ -21,6 +21,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_090000) do
     t.string "action", null: false
     t.text "note"
     t.datetime "created_at", null: false
+    t.boolean "apple_calendar_was_on", default: false, null: false
     t.index ["staff_id"], name: "index_account_switches_on_staff_id"
     t.index ["user_id"], name: "index_account_switches_on_user_id"
   end

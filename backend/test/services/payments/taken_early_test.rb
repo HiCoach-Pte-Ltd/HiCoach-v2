@@ -154,6 +154,9 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_match(/The S\$90 already taken from your card came back as 1 h of credit for booked or new lessons with Daniel, and HiCoach is asked to settle the S\$10 distance charge in it\.\z/, page.intro)
     assert_includes coach_reads, "S$90 charged to Sarah's card"
     assert_includes coach_reads, "It was taken before the lesson. All but S$10 came back to Sarah as credit with you. HiCoach settles the S$10 with Sarah."
+    LeftOverPayment.sole.update!(settled_at: Time.current)
+    assert_no_match(/settle/, page.intro)
+    assert_match(/All but S\$10 came back to Sarah as credit with you\."/, coach_reads)
     # The coach's share is the lesson's, not the trip's.
     assert_equal expected(8000), PackagePurchase.sole.coach_cents
   end
@@ -750,6 +753,17 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     finish
     assert_equal [ [ "lesson_charge", expected(8000) ] ], earnings
     assert_left_over 8000, LeftOverPayment::CHANGED
+    # Who paid and the coach read what is over until staff settle it. Another parent doesn't.
+    line = ->(user) { Student::PaymentLine.new(Lesson.find(lesson.id), user).call }
+    assert_equal "S$160 charged to your card, HiCoach is asked to settle the other S$80", line.(sarah)
+    assert_equal "S$160 charged to Sarah's card", line.(users(:priya))
+    assert_includes coach_reads, "It was taken before the lesson, and pays for it. HiCoach settles the S$80 with Sarah."
+    LeftOverPayment.sole.tap do |over|
+      over.update!(settled_at: Time.current)
+      assert_equal "S$160 charged to your card", line.(sarah)
+      assert_no_match(/settle/, coach_reads)
+      over.update!(settled_at: nil)
+    end
     assert_equal "1 h (all of it): S$80 to Sarah's card", Disagreements::GiveBack.new(Lesson.find(lesson.id), now: Time.current).choices.first.last
 
     @bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 16_000)
@@ -887,6 +901,34 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_left_over 8000, LeftOverPayment::CHANGED
     assert_equal 8000, PackagePurchase.sole.charged_cents
     assert_includes page.intro, "The S$160 already taken from your card came back as 1 h of credit for booked or new lessons with Daniel, and HiCoach is asked to settle the other S$80."
+  end
+
+  test "made shorter, cancelled and booked again: the lesson has its money back, and staff have nothing left to settle until it is over" do
+    lesson(minutes: 120)
+    taken_after(minutes: 60)
+    cancel
+    assert_left_over 8000, LeftOverPayment::CHANGED
+    book_again
+    assert_equal 0, LeftOverPayment.count
+    finish
+    assert_equal [ [ "lesson_charge", expected(8000) ] ], earnings
+    assert_left_over 8000, LeftOverPayment::CHANGED
+  end
+
+  test "charged from two places at once, the money taken early pays the coach once" do
+    payment = taken
+    travel_to lesson.ends_at + 5.minutes
+    other = Lesson.find(lesson.id)
+    charge = Payments::Charge.new(lesson, now: Time.current)
+    first = true
+    charge.define_singleton_method(:keep) do |early|
+      Payments::Charge.new(other, now: Time.current).call if first
+      first = false
+      super(early)
+    end
+    charge.call
+    assert_equal "charged", payment.reload.status
+    assert_equal [ [ "lesson_charge", expected(8000) ] ], earnings
   end
 
   test "made longer while her bank's screen was open: as a hold that no longer covers it, the money is let go, pays its part as credit, and the card is held for the rest" do
