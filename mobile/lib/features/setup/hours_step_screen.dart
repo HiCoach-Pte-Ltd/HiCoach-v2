@@ -301,10 +301,7 @@ class _DayRow extends StatelessWidget {
               // With large text the day goes above its hours: beside them,
               // "7:00 am" had room for two figures a line.
               if (!large)
-                SizedBox(
-                  width: MediaQuery.textScalerOf(context).scale(48),
-                  child: name,
-                ),
+                SizedBox(width: 48 * HcLayout.textSizeOf(context), child: name),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -602,7 +599,7 @@ class _DayPick extends StatelessWidget {
       child: HcPressable(
         onTap: onTap,
         builder: (context, pressed) => Container(
-          height: math.max(52, MediaQuery.textScalerOf(context).scale(52)),
+          height: math.max(52, 52 * HcLayout.textSizeOf(context)),
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: picked || pressed ? c.emerald50 : c.paper,

@@ -9,7 +9,7 @@ module Student
     # The records call reads, to load with a list of lessons or places.
     LESSON_RECORDS = [ :payer, :cancellation, :unpaid_charge, :credit_batches, :lost_hold,
                        { disagreement: :card_refunds, card_payments: %i[card_refunds card_disputes left_over_payment], credit_uses: Credits::FREED_READS } ].freeze
-    PLACE_RECORDS = [ :payer, :unpaid_charge, { month_share: { class_month: :card_refunds } }, { card_payments: %i[card_refunds card_disputes left_over_payment] } ].freeze
+    PLACE_RECORDS = [ :payer, :unpaid_charge, :no_show_report, :disagreement, { month_share: { class_month: :card_refunds } }, { card_payments: %i[card_refunds card_disputes left_over_payment] } ].freeze
 
     # subject: a Lesson or a GroupClassPlace.
     def initialize(subject, user)
@@ -122,7 +122,7 @@ module Student
     # A decision keeps which refunds it was about, so the two are never the same money; an older one doesn't, so there one of
     # each counts as the same.
     def by_hand_cents
-      decided = @subject.disagreement if lesson?
+      decided = @subject.disagreement
       both = [ decided&.by_hand_cents.to_i, charged&.card_disputes.to_a.sum(&:newly_refunded_cents) ]
       decided&.by_hand_refund_ids.present? ? both.sum : both.max
     end
@@ -135,9 +135,11 @@ module Student
     def charged = @charged ||= CardPayment.taken(@subject)
 
     # A class the month's payment covers: "Paid monthly", or with the coach cancelling it "Paid monthly, S$45 came off a
-    # later month".
+    # later month", or with HiCoach giving some of it back "Paid monthly, S$20 went back to your card".
     def monthly
       share = @subject.month_share
+      back = @subject.disagreement&.refunded_cents.to_i
+      return "Paid monthly, #{Copy.money(back)} #{month_went_back([ @subject.disagreement.failed_refund ].compact, @subject.month_payer || @subject.payer)}" if back.positive?
       return "Paid monthly" unless share&.status == "back"
 
       went = if share.taken_off_id then "came off a later month"
@@ -147,6 +149,14 @@ module Student
       else "comes off a later month"
       end
       "Paid monthly, #{Copy.money(share.cents)} #{went}"
+    end
+
+    # What became of a month's money that is theirs again. failed: the refunds of it that didn't go through.
+    # to: whose card, which for a week the other parent took back is the one who paid the month.
+    def month_went_back(failed, to)
+      return "went back to #{to.id == @user.id ? 'your' : "#{Copy.first_name(to.name)}'s"} card" if failed.empty?
+
+      failed.all?(&:settled_by_hand?) ? "was settled another way" : "couldn't be sent back"
     end
 
     def cancelled? = @subject.status == "cancelled" || (!lesson? && @subject.group_class.status == "cancelled")
@@ -166,7 +176,8 @@ module Student
     # Ended a moment ago, waiting for the coach's answer to a report, or cancelled late a moment ago: the charge comes after.
     def still_to_charge?
       return false unless Payments.on?
-      return @subject.group_class.settled_at.nil? unless lesson?
+      # A place HiCoach decided is charged after all is, by itself, once its class is settled.
+      return @subject.group_class.settled_at.nil? || @subject.charged_after_all? unless lesson?
 
       @subject.status == "confirmed" || @subject.card_payments.any?(&:held?) ||
         (@subject.status == "cancelled" && charged.nil? && Payments::Charge.still_to_charge(id: @subject.id, now: Time.current).any?)

@@ -6,8 +6,8 @@ module Coach
   # Students' weather reports (weather_reports), reports that the coach didn't show up
   # (no_show_reports), lessons whose card hold was lost close to them (lost_holds) and disagreements
   # about a lesson that wait for the coach's side (disagreements), and students who cancelled a group
-  # class late (late_class_cancels), report that the coach didn't show up for it (class_no_show_reports)
-  # or report the weather in it (class_weather_reports), are lists of their own, because an installed app from before them refuses
+  # class late (late_class_cancels), report that the coach didn't show up for it (class_no_show_reports), report the weather
+  # in it (class_weather_reports) or disagree about their place in it (class_disagreements), are lists of their own, because an installed app from before them refuses
   # a request kind it doesn't know.
   class Requests
     # How many requests wait, all of those included; the Home and Schedule screens show this number.
@@ -56,9 +56,9 @@ module Coach
     end
 
     # Students' disagreements the coach hasn't answered and HiCoach hasn't decided (the same part of
-    # the spec, 11 Dec 2026).
+    # the spec, 11 Dec 2026), about a lesson or a place in a class.
     def self.waiting_disagreements(coach)
-      Disagreement.for_coach_to_answer.joins(:lesson).where(lessons: { coach_profile_id: coach.id })
+      Disagreement.for_coach_to_answer.of_coach(coach)
     end
 
     # Lessons whose card hold was lost close to them, for the coach to teach or call off (spec, "A hold
@@ -108,7 +108,7 @@ module Coach
       @taught = taught(@groups.values.flatten.map(&:learner))
       { requests: entries.map { present(_1, entries) }, weather_reports: weather_reports, no_show_reports: no_show_reports,
         lost_holds: lost_holds, disagreements: disagreements, late_class_cancels: late_class_cancels,
-        class_no_show_reports: class_no_show_reports, class_weather_reports: class_weather_reports }
+        class_no_show_reports: class_no_show_reports, class_weather_reports: class_weather_reports, class_disagreements: class_disagreements }
     end
 
     private
@@ -127,11 +127,17 @@ module Coach
       end
     end
 
-    # Oldest first. line says whose; text is what they wrote.
+    # Oldest first, about lessons and about places in classes: read once for both lists.
+    def all_disagreements
+      @all_disagreements ||= self.class.waiting_disagreements(@coach)
+                                 .preload(:opened_by, lesson: [ :learner, :payer, :recurring_series, :cancellation, :weather_report, :reschedule_requests ],
+                                                      group_class_place: [ :learner, :group_class ])
+                                 .sort_by { [ _1.opened_at, _1.id ] }
+    end
+
+    # line says whose; text is what they wrote.
     def disagreements
-      found = self.class.waiting_disagreements(@coach)
-                  .includes(:opened_by, lesson: [ :learner, :payer, :recurring_series, :cancellation, :weather_report, :reschedule_requests ])
-      found.sort_by { [ _1.opened_at, _1.id ] }.map do |disagreement|
+      all_disagreements.select(&:lesson_id).map do |disagreement|
         lesson = disagreement.lesson
         { id: disagreement.id, lesson: LessonCard.call(lesson, now: @now), learner_photo_url: lesson.learner.photo_url,
           line: "#{Copy.first_name(disagreement.opened_by.name)} disagrees about this lesson. Send your side, then HiCoach decides.",
@@ -154,6 +160,18 @@ module Coach
         learner = report.learner
         { id: report.group_class_place_id, group_class: class_ref(report.occasion), learner_name: learner.name, learner_photo_url: learner.photo_url,
           line: words.coach_line, answer_by: LessonCard.iso(report.answer_by), answer_by_line: words.answer_by_line }
+      end
+    end
+
+    # The same about a student's place in a class. id is the place's: it is answered with the class's id.
+    def class_disagreements
+      all_disagreements.select(&:group_class_place_id).map do |disagreement|
+        learner = disagreement.learner
+        whose = "#{Copy.first_name(learner.name)}'s place in " unless learner.user_id == disagreement.opened_by_id
+        { id: disagreement.group_class_place_id, group_class: class_ref(disagreement.occasion), learner_name: learner.name, learner_photo_url: learner.photo_url,
+          line: "#{Copy.first_name(disagreement.opened_by.name)} disagrees about #{whose}this class. " \
+                "Send your side, then HiCoach decides.",
+          text: disagreement.reason }
       end
     end
 

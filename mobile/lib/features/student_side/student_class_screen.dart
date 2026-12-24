@@ -14,6 +14,7 @@ import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/lesson_action_bar.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
 import '../../core/widgets/whole_text.dart';
+import '../lesson/disagreement.dart' show DisagreementBox, disagreementIcon;
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
 import '../links/link_form_widgets.dart' show LinkDropdown;
 import '../links/share_link_sheet.dart' show showShareLinkSheet;
@@ -115,6 +116,11 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
       duration: const Duration(milliseconds: 250),
       curve: Curves.easeOut,
     );
+  }
+
+  void _disagree(GroupClassPage page, ClassDisagreeAction action) {
+    setState(() => _refusal = null);
+    context.push(Routes.studentClassDisagreement(page.id, action.placeId));
   }
 
   /// The card [step] waits for, in the app, then the same sheet again: the
@@ -226,6 +232,31 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
                         ),
                   child: Text(report.label, textAlign: TextAlign.center),
                 ),
+              // As on a lesson: the family's own button sits under what was
+              // written about the place.
+              for (final one in page.disagreements)
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: HiCoachShape.space8,
+                  children: [
+                    DisagreementBox(
+                      // The API names where each file opens.
+                      filesPath: '',
+                      disagreement: one.said,
+                      asked: one.report != null,
+                    ),
+                    if (one.report case final report?)
+                      FilledButton(
+                        onPressed: () => _disagree(page, report),
+                        child: Text(report.label, textAlign: TextAlign.center),
+                      )
+                    else if (one.addFiles case final add?)
+                      OutlinedButton(
+                        onPressed: () => _disagree(page, add),
+                        child: Text(add.label, textAlign: TextAlign.center),
+                      ),
+                  ],
+                ),
               for (final wait in page.waits)
                 _WaitBox(
                   wait: wait,
@@ -316,6 +347,12 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
                       onTap: () => context.push(
                         Routes.studentClassNoShow(page.id, report.learnerId),
                       ),
+                    ),
+                  for (final report in page.reportDisagreement)
+                    HcLessonAction(
+                      icon: disagreementIcon,
+                      label: report.label,
+                      onTap: () => _disagree(page, report),
                     ),
                   for (final learner in page.learners)
                     HcLessonAction(
@@ -660,6 +697,10 @@ const _hasPlace = 'Has a place';
 
 class _JoinSheetState extends ConsumerState<_JoinSheet> {
   late bool _myself = widget.step.who.myselfTicked;
+
+  /// The person has ticked or unticked "Me". Until then adding a child unticks
+  /// it, so that a parent there for a child doesn't pay for a second place.
+  bool _myselfChosen = false;
   final _children = <String>{};
 
   /// The way to wait that is picked, sent as `way`; the API says so when
@@ -872,7 +913,10 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
           tick(
             who.myself,
             _myself,
-            (on) => setState(() => _myself = on),
+            (on) => setState(() {
+              _myself = on;
+              _myselfChosen = true;
+            }),
             placed: who.myselfIn,
           ),
           for (final child in who.children)
@@ -910,7 +954,12 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
       ],
       if (_children.length + _newChildren.length < who.mostChildren)
         OutlinedButton.icon(
-          onPressed: _sending ? null : () => setState(_addChild),
+          onPressed: _sending
+              ? null
+              : () => setState(() {
+                  _addChild();
+                  if (!_myselfChosen) _myself = false;
+                }),
           icon: const Icon(Symbols.add_rounded, size: 18),
           label: Text(newChild.button),
         ),

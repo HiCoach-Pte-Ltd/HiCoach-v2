@@ -124,7 +124,12 @@ enum CoachRequestKind {
 
   /// A student's weather report in a group class, whose answer is for everybody
   /// in it. The API lists these on their own, as `class_weather_reports`.
-  classWeather('class_weather_report');
+  classWeather('class_weather_report'),
+
+  /// A student who disagrees about their place in a group class, waiting for
+  /// the coach's side. The API lists these on their own, as
+  /// `class_disagreements`.
+  classDisagreement('class_disagreement');
 
   const CoachRequestKind(this.wire);
   final String wire;
@@ -138,8 +143,9 @@ enum CoachRequestKind {
 }
 
 /// The class behind a [CoachRequestKind.lateClassCancel], a
-/// [CoachRequestKind.classNoShow] or a [CoachRequestKind.classWeather] request,
-/// and what is asked: [cancel] or [report].
+/// [CoachRequestKind.classNoShow], a [CoachRequestKind.classWeather] or a
+/// [CoachRequestKind.classDisagreement] request, and what is asked: [cancel],
+/// [report] or [disagreement].
 class ClassRequest {
   const ClassRequest({
     required this.classId,
@@ -150,6 +156,7 @@ class ClassRequest {
     required this.learnerName,
     this.cancel,
     this.report,
+    this.disagreement,
   });
 
   final String classId;
@@ -160,6 +167,9 @@ class ClassRequest {
   final String learnerName;
   final LateCancel? cancel;
   final ClassNoShow? report;
+
+  /// What it is, and what the student wrote. It is answered on the class.
+  final ({String line, String text})? disagreement;
 
   factory ClassRequest.fromJson(
     CoachRequestKind kind,
@@ -184,6 +194,9 @@ class ClassRequest {
         ),
         _ => null,
       },
+      disagreement: kind == CoachRequestKind.classDisagreement
+          ? (line: _string(json, 'line'), text: _string(json, 'text'))
+          : null,
     );
   }
 }
@@ -225,8 +238,8 @@ class CoachRequest {
   LessonCard get lesson => _lesson!;
 
   /// Set for a [CoachRequestKind.lateClassCancel], a
-  /// [CoachRequestKind.classNoShow] or a [CoachRequestKind.classWeather], and
-  /// only then.
+  /// [CoachRequestKind.classNoShow], a [CoachRequestKind.classWeather] or a
+  /// [CoachRequestKind.classDisagreement], and only then.
   final ClassRequest? groupClass;
 
   String get learnerName => groupClass?.learnerName ?? lesson.learnerName;
@@ -282,7 +295,9 @@ class CoachRequest {
 
   /// Whether the alarm asks for it. HiCoach decides a disagreement in its own
   /// time, so one only waits in the lists.
-  bool get alarms => kind != CoachRequestKind.disagreement;
+  bool get alarms =>
+      kind != CoachRequestKind.disagreement &&
+      kind != CoachRequestKind.classDisagreement;
 
   /// One entry of `disagreements`.
   factory CoachRequest.disagreementFromJson(Map<String, dynamic> json) =>
@@ -301,7 +316,7 @@ class CoachRequest {
       );
 
   /// One entry of `late_class_cancels`, `class_no_show_reports` or
-  /// `class_weather_reports`.
+  /// `class_weather_reports`, or of `class_disagreements`.
   factory CoachRequest.classFromJson(
     CoachRequestKind kind,
     Map<String, dynamic> json,
@@ -428,6 +443,13 @@ class CoachRequest {
     ..._list(json, 'requests', CoachRequest.fromJson),
     if (json.containsKey('disagreements'))
       ..._list(json, 'disagreements', CoachRequest.disagreementFromJson),
+    if (json.containsKey('class_disagreements'))
+      ..._list(
+        json,
+        'class_disagreements',
+        (j) =>
+            CoachRequest.classFromJson(CoachRequestKind.classDisagreement, j),
+      ),
   ];
 }
 

@@ -140,8 +140,9 @@ class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
       CoachRequestKind.series => 'series',
       CoachRequestKind.reschedule => 'reschedule_requests',
       CoachRequestKind.report => null,
-      // Answered in words, on its lesson (DisagreementSection).
-      CoachRequestKind.disagreement => null,
+      // Answered in words, on its lesson or class (DisagreementSection).
+      CoachRequestKind.disagreement ||
+      CoachRequestKind.classDisagreement => null,
       CoachRequestKind.lateClassCancel ||
       CoachRequestKind.classNoShow ||
       CoachRequestKind.classWeather => null,
@@ -292,6 +293,7 @@ class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
         CoachRequestKind.reschedule => 'Lesson moved.',
         CoachRequestKind.report ||
         CoachRequestKind.disagreement ||
+        CoachRequestKind.classDisagreement ||
         CoachRequestKind.lateClassCancel ||
         CoachRequestKind.classNoShow ||
         CoachRequestKind.classWeather => 'Answered.',
