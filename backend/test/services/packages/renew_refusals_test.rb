@@ -52,12 +52,13 @@ module Packages
         @package.update!(expiry_weeks: 26)
         create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-20 10:00"), ends_at: t("2026-12-20 11:00"))
         Renew.sweep(now: Time.current)
-        assert_equal [ "shorter_credit" ], told("package_renews_soon").map { _1.data["reason"] }
-        assert_equal "Your 2 hours of tennis renews automatically. Its credit lasts shorter now than when you bought it, so you are asked before anything is bought.", renews.call
+        assert_equal "Your 2 hours of tennis with Daniel is down to its last hour. Bought again, its credit would last 26 weeks, not 52, so you are asked before anything is bought.",
+                     told("package_renews_soon").sole.body
+        assert_equal "Your 2 hours of tennis renews automatically. Bought again, its credit would last 26 weeks, not 52, so you are asked before anything is bought.", renews.call
 
         create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-20 11:00"), ends_at: t("2026-12-20 12:00"))
         assert_not_renewed(fake, purchase, "shorter_credit")
-        assert_equal "Your 2 hours of tennis with Daniel didn't renew. Its credit now lasts 26 weeks, not 52. You can buy it again.",
+        assert_equal "Your 2 hours of tennis with Daniel didn't renew. Bought again, its credit lasts 26 weeks, not 52. You can buy it again.",
                      Push::Words.for(told("package_renewal_stopped").sole).body
       end
     end

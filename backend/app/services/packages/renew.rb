@@ -299,7 +299,7 @@ module Packages
       # one that writes the time is the one that tells.
       return if PackagePurchase.where(id: @purchase.id, renew_notice_at: nil).update_all(renew_notice_at: @now, updated_at: @now).zero?
 
-      tell("package_renews_soon", price_cents: package.price_cents, reason: reason)
+      tell("package_renews_soon", price_cents: package.price_cents, reason: reason, **weeks)
     end
 
     # The new purchase is made in the same lock, so under_way? never misses it.
@@ -326,9 +326,11 @@ module Packages
 
     def stop(reason)
       link = fresh_link if package.on_sale?
-      tell("package_renewal_stopped", reason: reason, price_cents: package.price_cents, link_url: link&.url,
-                                      weeks: package.expiry_weeks, weeks_before: @purchase.expiry_weeks)
+      tell("package_renewal_stopped", reason: reason, price_cents: package.price_cents, link_url: link&.url, **weeks)
     end
+
+    # How long the credit would last bought again, and how long it lasted.
+    def weeks = { weeks: package.expiry_weeks, weeks_before: @purchase.expiry_weeks }
 
     def charge(purchase)
       return Buy.grant(purchase, charged_cents: 0, now: @now) unless Payments.on?
