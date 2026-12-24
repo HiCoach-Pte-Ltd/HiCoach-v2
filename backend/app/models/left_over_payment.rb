@@ -13,7 +13,7 @@
 # - What such money and the card's rest of the lesson, made longer meanwhile, come to more than it costs.
 # - What Airwallex took of the money held for a lesson, before HiCoach asked for its price, more than that price
 #   (Payments::Charge#more_taken).
-# - What was taken for a lesson or a class that is owed for, more than is owed by then (Payments::Sync).
+# - What was taken for a lesson that is owed for, more than is owed by then (Payments::Sync). A class's goes back to the card.
 # - A payment for something paid meanwhile (Payments::Sync).
 # - A payment HiCoach charged without hearing back, for a lesson that had nothing to pay by then (Payments::ReleaseHold).
 #
@@ -29,8 +29,6 @@ class LeftOverPayment < ApplicationRecord
   DISPUTED = "the student disputes it with their bank".freeze
   # A charge took it and its answer was lost; then a report that the coach didn't show up was accepted, say.
   ASKED_FOR = "HiCoach charged it, but the bank's answer was lost, and by the time HiCoach knew there was nothing to pay".freeze
-  # A class's price falls as more come, and the approval was for the most the place could cost.
-  CLASS_COST_LESS = "the class cost less than was taken: the approval was for the most the place could cost".freeze
   IN_TWO = "the lesson was changed while the student was paying, and its two payments come to more than it costs".freeze
   OWED_LESS = "less was owed for the lesson than was taken: it was changed or called off, or credit paid part of it, while the student was paying".freeze
 
