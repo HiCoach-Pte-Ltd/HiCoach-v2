@@ -478,12 +478,12 @@ module Student
     # 11 Dec 2026). held_cents: what asking holds on the card at once (Requests::Book#held_cents),
     # or nil while that isn't known (nothing picked yet, or no JavaScript to ask): then the line
     # says when a price is held. "S$80 is held on your card, not taken. Free to cancel until 24
-    # hours before." only when something is held at booking; else only the cancelling. credit: credit pays for
-    # all of it (Requests::Book#credit_pays?). split: it pays for a part and the card for the rest (Requests::Book#split).
+    # hours before." only when something is held at booking; else only the cancelling. credit: the minutes of credit
+    # that pay for all of it (Requests::Book#credit_paying). split: it pays for a part and the card for the rest (Requests::Book#split).
     # free: what it says about cancelling (cancel_line). booked: why the card pays, for someone whose credit is all on
     # lessons they have booked (Agenda#booked_credit_line).
-    def money_line(held_cents = nil, credit: false, split: nil, free: cancel_line, booked: booked_credit_line)
-      return "Paid with your credit. #{free}" if credit
+    def money_line(held_cents = nil, credit: nil, split: nil, free: cancel_line, booked: booked_credit_line)
+      return "#{Copy.duration(credit)} of your credit is used. #{free}" if credit
       return [ "#{Copy.duration(split.credit_minutes)} of your credit is used.", rest_line(split.card_cents, held_cents), free ].compact.join(" ") if split
       return free unless Payments.on?
 
@@ -514,7 +514,7 @@ module Student
       free = cancel_line(late, all: late.positive? && !book.weekly? && late == book.asked.runs.size, noun: book.class? ? "class" : "lesson")
       # The line about a late cancellation says it already: "once Daniel accepts, you pay".
       accept = "#{coach_first_name} has to accept first." if late.zero? && book.asked
-      [ other_plans_line(book), accept, (weekly_credit_line(book) if book.weekly?), money_line(book.held_cents, credit: book.credit_pays?, split: book.split, free: free, booked: (booked_credit_line unless book.class?)), renewal_line(book), book.least_line ].compact.join(" ")
+      [ other_plans_line(book), accept, (weekly_credit_line(book) if book.weekly?), money_line(book.held_cents, credit: book.credit_paying, split: book.split, free: free, booked: (booked_credit_line unless book.class?)), renewal_line(book), book.least_line ].compact.join(" ")
     end
 
     def other_plans_line(book)
