@@ -23,7 +23,7 @@
   <% if @error %>
     <p class="web-error" id="disagree-error" role="alert"><%= @error %></p>
   <% end %>
-  <%= form_with url: disagree_path, method: :post, class: "web-sheet" do %>
+  <%= form_with url: disagree_path, method: :post, class: "web-sheet", data: { keep_text: current_user.id } do %>
     <label class="web-field">
       <span class="web-label"><%= Disagreements::Page::FIELD %></span>
       <textarea name="text" rows="5" maxlength="<%= Disagreement::MAX_LENGTH %>" required<%= ' aria-invalid="true" aria-describedby="disagree-error"'.html_safe if @error && @text.blank? %>><%= @text %></textarea>
@@ -33,3 +33,4 @@
   <% end %>
 </div>
 <%= render "web/disagreements/add_files_script" %>
+<%= render "web/shared/keep_script" %>

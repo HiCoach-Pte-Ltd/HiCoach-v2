@@ -281,6 +281,16 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
     end
   end
 
+  test "a part that isn't whole cents goes to the nearest cent, and half a cent up" do
+    with_payments do
+      held(agree: false)
+      write("student")
+      assert_equal "Give back 5 min: S$4.17 to Lisa's card", choices["refunded-5"]
+      place.card_payments.find_by!(status: "charged").update!(charged_cents: 5010)
+      assert_equal "Give back 5 min: S$4.18 to Lisa's card", choices["refunded-5"]
+    end
+  end
+
   test "weather stopped it half way: what was played is what can go back" do
     with_payments do
       everyone_joins
@@ -370,6 +380,8 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
       run_job(at("15:05"))
       assert_equal 5000, place.unpaid_charge.amount_cents
       assert_equal({ "Marcus" => 5000, "Priya" => 5000 }, charged)
+      # Owed is settled: no later run takes it up again.
+      assert_empty GroupClassPlace.to_charge_after_all
       assert_match(/You're paid once Lisa's payment goes through/, page("coach").line)
     end
   end

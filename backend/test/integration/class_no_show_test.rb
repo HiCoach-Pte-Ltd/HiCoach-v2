@@ -113,6 +113,7 @@ class ClassNoShowTest < ActionDispatch::IntegrationTest
     assert_equal "Daniel has your report. You'll be told when Daniel answers.", body["notice"]
     assert_equal [ [], [ { "learner_id" => chloe.id, "label" => "Daniel is here now", "api_path" => api("take_back") } ] ],
                  body["group_class"].values_at("report_no_show", "take_back_no_show")
+    assert_same_when_sent_again
 
     get "/api/v1/coach/requests", headers: auth(:daniel)
     asked = body["class_no_show_reports"].sole

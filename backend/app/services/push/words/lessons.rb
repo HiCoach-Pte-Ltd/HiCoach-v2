@@ -7,16 +7,25 @@ module Push
       private
 
       # The lesson page's line for a cancelled lesson: "Daniel cancelled this lesson on Sat 12 Dec. Nothing
-      # is charged. Daniel's reason: Sick." Cancelling from a lesson on cancels the later ones too.
+      # is charged. Daniel's reason: Sick." Cancelling from a lesson on cancels the later ones too, and the weekly lessons
+      # stop: said even when only one is on the calendar yet, or the family would wait for the next.
       def lesson_cancelled_by_coach
         return unless @lesson
 
         later = Array(@data["lessons"]).size - 1
         day = Copy.day(@lesson.starts_at)
-        title = later.positive? ? "#{whose.upcase_first} lessons from #{day} are cancelled" : "#{whose.upcase_first} lesson on #{day} is cancelled"
+        stopped = @data["scope"] == "all_later"
+        title = if stopped then "#{whose.upcase_first} weekly lessons stop from #{day}"
+        elsif later.positive? then "#{whose.upcase_first} lessons from #{day} are cancelled" # A weekly lesson link taken back.
+        else "#{whose.upcase_first} lesson on #{day} is cancelled"
+        end
         line = page_intro || "#{coach_first} cancelled #{whose} lesson on #{Copy.day_time(@lesson.starts_at)}. Nothing is charged."
-        line += " The #{later} later #{later == 1 ? 'lesson is' : 'lessons are'} cancelled too." if later.positive?
-        line = [ line, Credits.moved_line(cancelled_together, user, now: Time.current) ].compact.join(" ")
+        more = [ ("The #{later} later #{later == 1 ? 'lesson is' : 'lessons are'} cancelled too." if later.positive?),
+                 ("The weekly lessons have stopped." if stopped),
+                 Credits.moved_line(cancelled_together, user, now: Time.current) ].compact
+        # The coach's reason ends the line without a full stop.
+        line = "#{line}." if more.any? && !line.end_with?(".")
+        line = [ line, *more ].join(" ")
         [ title, line, "/my/lessons/#{@lesson.id}" ]
       end
 
@@ -152,7 +161,7 @@ module Push
         end
 
         paid = Coach::LessonDetailLines.no_show_unpaid(@lesson, on: @lesson.cancellation&.cancelled_at || Time.current)
-        [ "No-show report accepted", "You didn't answer #{no_show_by}'s report in time, so the lesson on #{Copy.day_time(@lesson.starts_at)} " \
+        [ "No-show report accepted", "You didn't answer #{no_show_by}'s report in time, so #{childs_lesson} on #{Copy.day_time(@lesson.starts_at)} " \
                                      "is cancelled#{paid}. #{Disagreements::Page.later_line}", "/lessons/#{@lesson.id}" ]
       end
 
@@ -264,10 +273,28 @@ module Push
         them = @data["scope"] == "all_later" ? "them" : "it"
         closed = @data["closed_requests"].to_i
         line = [ "HiCoach changed #{lesson_ref} on #{Copy.day_time(was)}#{": it is now #{now.to_sentence}" if now.any?}.",
+                 (new_cost if ends - starts != at("was_ends_at") - was),
                  ("The later lessons change with it." if @data["scope"] == "all_later"),
+                 new_distance_charge,
                  ("Skipped: #{skipped.join(', ')}." if skipped.any?),
                  ("The request#{'s' if closed > 1} to move #{them} #{closed > 1 ? 'are' : 'is'} closed." if closed.positive?) ].compact.join(" ")
         [ "Lesson changed by HiCoach", line, lesson_screen ]
+      end
+
+      # Another length costs something else: whoever pays reads how, of this lesson. "S$160 is charged to your card when it ends."
+      def new_cost
+        ::Lessons::Payment.paid_with_line([ @lesson ], now: Time.current) if @lesson.payer_id == user.id && @lesson.status == "confirmed"
+      end
+
+      # For whoever pays: "The distance charge is now S$30. It was S$10."
+      def new_distance_charge
+        old_cents, new_cents = @data.values_at("was_surcharge_cents", "surcharge_cents")
+        return if new_cents.nil? || @lesson.payer_id != user.id
+
+        later = " for the later lessons" if @data["surcharge_later_only"]
+        each = " a lesson" if @data["scope"] == "all_later"
+        [ new_cents.zero? ? "There is no distance charge#{later} now." : "The distance charge#{later} is now #{Copy.money(new_cents)}#{each}.",
+          ("It was #{Copy.money(old_cents)}." if old_cents.positive?) ].compact.join(" ")
       end
 
       # The coach set, changed or took away the place of a booked lesson, or its court or meeting point.

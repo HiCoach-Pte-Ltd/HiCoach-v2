@@ -95,6 +95,17 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
     assert_not_includes text, "nothing charged to a card"
   end
 
+  test "a lesson cancelled in the old app says to look there for its payment, not that nothing was charged" do
+    sign_in_staff
+    disagreement
+    V1Import.create!(v1_table: "bookings", v1_id: SecureRandom.uuid, v2_table: "lessons", v2_id: lesson.id, created_at: 1.hour.from_now)
+    Cancellation.create!(lesson: lesson, reason: "coach", inside_window: false)
+    lesson.update_columns(status: "cancelled")
+    text = page
+    assert_includes text, "look in the old app for its payment"
+    assert_not_includes text, "nothing charged to a card"
+  end
+
   test "a lesson cancelled because the coach didn't show up doesn't say its credit was used: it went back" do
     sign_in_staff
     lesson.update_columns(reserved_credit_minutes: 60)

@@ -3,13 +3,16 @@
 For Joshua, and for the next Claude Code session. Read `CLAUDE.md` first. This covers everything merged since the
 hand-over of slice 7 (`2026-12-17-slice-7-handover.md`), and a few pieces merged the night before it that no hand-over
 names. `2026-12-23-build-loop-handover.md` was written halfway. It keeps more about the walk through the night, and where
-the two differ, this one is newer. Brought up to date on 24 Dec 2026 at 4:30 am, Singapore time.
+the two differ, this one is newer. Brought up to date on 24 Dec 2026 at 8:40 am, Singapore
+time, with main at `3e6d1bc0d`.
 
 ## 1. Where things stand
 
 - The app, hicoach.app's student pages, the admin panel and the move from the old app are built, apart from what waits on an
   answer of Joshua's (sections 5 and 6) and the gaps in section 8.
-- 811 pull requests were merged since that hand-over, nearly all of them from 21 Dec on.
+- About 980 pull requests were merged since that hand-over, nearly all of them from 21 Dec on. 169 of them came after 4:30 am on
+  24 Dec: section 2, "Since 4:30 am on 24 Dec", has the ones to know.
+- Twelve finished changes are held back for one yes from Joshua (section 6). About 90 more are drafts, each for a question of his.
 - **Nobody uses v2 yet.** The live server doesn't exist. No try on a real phone is written down, and no real money has moved.
 - What comes next is Joshua's: his answers, a test build on his phones, and Airwallex (section 7).
 
@@ -94,6 +97,33 @@ on GitHub have the rest.
 | The stores | Icon and name, Apple's privacy file, the texts and pictures, the reviewers' sign-ins, and the way the builds are handed over | #718, #729, #787, #1070, #1250, #1378 |
 | Crash reports, and ending Apple's sign-in with the account | Both off until Joshua sets them | #683, #767, #1209 |
 
+### Since 4:30 am on 24 Dec
+
+Most of these repair something that was untrue, lost or done twice. Few of them are new.
+
+| Area | What changed | Pull requests |
+| --- | --- | --- |
+| Pressed twice, or the answer lost | A coach, student or parent who presses again sees what the first press did. A package pressed again through another link is charged once | #1176, #1460, #1479, #1543, #1390 |
+| An older screen or phone | It no longer undoes a newer change: class rates, calendars, a coach's words and notes, a password, the staff panel | #1450, #1501, #1517, #1552, #1563 |
+| Money the bank took early | A lesson that costs less by then takes only what is owed. A place further away takes only the rest from the card. A lesson link that such money pays for asks for no card. "Charge it after all" takes the whole lesson when its other credit is used elsewhere | #1510, #1374, #1415, #1511, #1221 |
+| Money going back | HiCoach asks Airwallex what already went back before it gives money back. A refund that was made isn't called failed, one that failed is told, and staff can send an old PayNow payment back another way | #1369, #1243, #1452, #1469, #1541, #1562 |
+| One failure at a time | A class, place, package or paid month that fails doesn't stop the ones after it. Payouts and refunds stop at the first try while Airwallex is down. Two job places always stay free for money | #1305, #1531, #1474, #1476, #1484 |
+| Telling the bank's approval right | A student is told again when the amount or the time to approve has changed. A payment that wasn't approved in time says so | #1502, #1440, #1420 |
+| No signal | A student's Home opens as last read, and picked times stay | #1444, #1514 |
+| An update of the app | It never takes away what somebody was doing, and an old app says that it is old | #1449 |
+| Large text and small phones | The student pages at 200% text, the coach app on a small phone, and sheets that scroll | #1472, #1112, #1494, #1522 |
+| Staff | Long lists come a page at a time. They see what became of a student's credit, which lessons an Airwallex failure cancelled, and what the last runs of the money jobs couldn't do | #1295, #1496, #1570, #1484 |
+| People from the old app | They are told where their credit is and that they need a card, and what to do when they can't sign in | #1363, #1532, #1515 |
+| Sign-in | It works when many people share one connection, and staff hear when very many passwords are tried from one | #1485, #1516, #1525 |
+| Speed | The coach's Home, Stats and income statement, and staff's page of a person, ask the database far less | #1577, #1582, #1593 |
+| The live server | One script makes it, checks it and takes it away. `bash live.sh ready` says the evening before whether anything is missing | #1145, #1487, #1495 |
+| The night | Timed at 1, 3 and 10 times today's size. Every step was stopped halfway. It was walked again with only the pages in hand, and they were corrected | #1468, #1477, #1578, #1489 |
+| Staff's first days | A day at the desk, step by step | #1439, #1491 |
+| Joshua's steps | One table, in the order to do them | #1478, #1482 |
+
+#830 went in with #1532 before Joshua had answered. That was a mistake. No amount changed, and it comes out cleanly:
+`docs/decisions-to-check.md`, "Built before you answered".
+
 How it works, in short:
 
 - Money rules live only in `backend/app/services/`. The app and the pages show the sentences and amounts they are given.
@@ -103,8 +133,16 @@ How it works, in short:
 
 ## 3. How it was checked
 
-- **Tests.** On `23cff0213` (24 Dec, 4:14 am) GitHub ran the server's 6,673 tests and the app's 3,384. None failed. Card payments, Google
-  Calendar, email and push are stand-ins in all of them.
+- **Tests.** On `11c1e6040` (24 Dec, about 8 am) the server's 7,172 tests and the app's 3,635 ran on Claude's machine. None failed. On
+  `5a2ba48ab`, a little newer, GitHub's checks passed for both. Card payments, Google Calendar, email and push are stand-ins in all of them.
+- **The candidate for the test build: `11c1e6040`.** It is the newest commit on which both whole suites passed and a whole made-up day was
+  walked in a browser, 390 pixels wide, with nothing wrong. It has everything merged up to #1548, with #1268, #1374, #1469 and #1510. It
+  doesn't have #1415, #1484, #1511, #1543, #1562 and #1563. #1048 (P26, the
+  camera sentence) goes on top once Joshua says yes. If main has moved on, do the same checks on the newer commit before building from it.
+- **Made-up worlds** (#1523). A made-up HiCoach lives for weeks while people press at random, and every payment, refund and payout is
+  compared to the cent each evening. It runs by hand: `backend/test/slow/worlds/README.md`. It found seven faults on 23 Dec, all repaired.
+- **The pages' own scripts** were pressed in a real Chrome, for paying, a new card, booking and Google's button (#1587). Airwallex and Google were stand-ins.
+- **The rules, broken on purpose:** see "The requirements, rule by rule" below.
 - **Whole stories.** Eight stories run through the coach app's API, hicoach.app and the admin panel. Others follow one family's
   money for six weeks (#1163) and compare staff's sums with the payments under them (#857).
 - **Bad days.** A week of lessons with Airwallex down for up to 26 hours, answers lost, and the server stopped at each of its
@@ -122,7 +160,70 @@ How it works, in short:
   to the stores. That is
   mended (#1378), and only the next build can show it.
 
-## 4. What only tests or stand-ins cover
+### The requirements, rule by rule
+
+Lines 901 to 1700 of the requirements were read rule by rule: 692 rules. 319 conditions in the backend that carry the rules about money, credit,
+holds, cancelling, reports and who sees what were then picked to be broken on purpose, one at a time, each with the test file
+named for it. No rule was found missing from the app. 215 breaks were noticed by that file, 102 were not, and 2 breaks didn't load.
+What became of those 104:
+
+| What became of it | How many |
+| --- | --- |
+| New test, and it fails when the rule is broken again (#1421, #1432, #1436, #1443) | 29 |
+| New test that passes, but the rule was not broken again to prove it (#1518) | 13 |
+| Another test file noticed it when it was run | 6 |
+| Another test covers it, going by reading only | 8 |
+| The break changes nothing anyone can see, going by reading only | 12 |
+| Left without a test: response-time figures (3) and old paid months of weekly classes (4) | 7 |
+| Not known: no test was found or written, because the machine was needed for other work | 29 |
+
+Separately, seven rules without a test for their exact words got one (#1385). All of this ran on the test suite only: no real phone,
+browser or Airwallex.
+
+**The 29 not known, and what came of them since.** The paths are under `backend/app/services/`. The line numbers are those of main on 23 Dec,
+so look for the condition near the line.
+
+Ten have a test now, which fails when the rule is broken (#1569, #1586):
+
+- `no_shows/answer.rb:63`: who hears that a no-show in a paid month was accepted
+- `student_holidays/change.rb:318`: a class place given up late stays given up when the holiday is removed
+- `series/extend.rb:122`: later weeks keep the distance charge when no trip happens
+- `group_classes/create.rb:36`: a class keeps the free-cancelling time it was made with
+- `admin/student_payments.rb:63`: "Being taken", not "Held, not taken"
+- `admin/change_lesson.rb:110`: staff change a place while Google can't measure trips
+- `student_holidays/plan.rb:77`: a holiday leaves alone a booking somebody else pays for
+- `student_holidays/set.rb:113`: each coach and each parent hears only of their own class
+- `google_calendar/events.rb:94`: a place isn't named twice
+- `requests/accept_booking.rb:28`: an offered time whose deadline has passed can't be picked
+
+One became two questions for Joshua: `disagreements/give_back.rb:155`, what can still go back for a lesson whose credit has been used
+(M231 and M232).
+
+Eighteen have no new test. #1586 calls itself the last part of this list, but neither pull request says what was found for these. Take them as not
+known, money first. The words are a reading of the line, and the break may have been one part of it:
+
+- `series/extend.rb:120`: a weekly lesson's later weeks keep the series' free-cancelling time
+- `prices/change.rb:42`: who keeps the old price, in the words after a rise
+- `group_classes/rates.rb:66`: the price for each number of students, with the distance charge shared
+- `admin/student_payments.rb:71`: a package's row shows what was charged, or what is due
+- `student_holidays/change.rb:134`: whoever makes the change isn't told of it
+- `student_holidays/plan.rb:81`: which class places a holiday covers
+- `lesson_links/page.rb:34`: a claimed lesson link is for the person who claimed it
+- `reviews/allowed.rb:38`: a missed class doesn't let somebody write a review
+- `reviews/shown.rb:43`: a closed account's review says "A former student"
+- `coach/students_overview.rb:64`: who pays for a child when a parent was removed
+- `coach/badge.rb:11`: what "Verified Coach" says was checked
+- `google_calendar/events.rb:74`: only confirmed lessons go to the calendar
+- `no_shows/answer.rb:57`: a request to move the lesson ends with an accepted no-show
+- `requests/decline_competing.rb:175`: the coach hears that a link's time was taken (this break never loaded)
+- `coach/students_away.rb:116`: a student's holiday isn't listed inside the coach's own
+- `identity/close_account.rb:154`: closing an account ends its sign-ins
+- `chat/report.rb:11`: a report needs a reason, and not too long a one
+- `weather.rb:46`: a no-show report is answered before rain is reported
+
+## 4. What was never run anywhere
+
+Tests or stand-ins cover these, and nothing else does.
 
 `docs/roadmap.md`, "Not tried for real yet", is the full list. `docs/deploy/cutover.md`, "What nobody has tried yet", has the
 move's 13 rows, each with who can try it and by when.
@@ -137,121 +238,104 @@ move's 13 rows, each with who can try it and by when.
 - **The test site:** a lesson's end, a late cancellation, rain, a disagreement, buying a package and a withdrawal.
 - **The saved cards:** nobody has seen Airwallex's real list, or knows whether it may charge those cards.
 - **Other companies:** a real Google Calendar, an email through Amazon SES, and a moved person signing in with Google or Apple.
-- **The live server:** none of its commands has run on Google Cloud.
+- **The live server:** none of its commands has run on Google Cloud. `live.sh` ran against a stand-in, and the draft of the release
+  (`docs/deploy/live-workflow.yml`) never ran as a GitHub job.
+- **The iPhone app since 19 Dec:** nothing merged after that day has been compiled for an iPhone. Android's was, on 23 Dec.
+- **Speed on Google's machines:** every time in these pages was measured on Claude's machine.
+- **A screen reader:** what VoiceOver and TalkBack say was read in tests, not heard.
 
 ## 5. What waits on Joshua
 
-- **His answers:** `docs/decisions-to-check.md`, "Start here". What holds something up comes first, and "all as recommended" is
-  an answer.
+- **His answers:** `docs/decisions-to-check.md`, "Start here", and the page "HiCoach decisions explained" among his artifacts. In the
+  version of 24 Dec, 8:30 am (#1600), 170 answers are needed and 27 of them hold something up. "All as recommended" settles 156.
+- **One yes for the twelve finished changes** in section 6.
 - **His steps, with every click:** the table at the top of `docs/deploy/joshua-steps.md`.
 - **#670,** the fixes on the live website. He decided on 23 Dec to publish them, and he merges it himself.
-- **#830,** telling moved people about their card on their own screens. It waits for his word.
+- **#830.** Its words are on main already (section 2). The question is whether they stay.
 
-## 6. What is built and waits for an answer
+## 6. What is finished or built, and waits
 
-51 pull requests are open as drafts, and 49 of them wait for an answer. Each is built the recommended way, and is merged or changed once
-its question is answered. The numbers P, Q and M are those in `docs/decisions-to-check.md`.
+### Twelve that wait for one yes
 
-**Before the stores or the first test build**
+They are finished, and none of them is a question on the list. The first eight change words, pages or tests. The last four are about
+money. Go in this order, bring main into each one first, and merge it when its checks are green.
 
-| Draft | The question it waits for |
-| --- | --- |
-| #1048 | P26: a sentence about the camera in the iPhone app |
-| #959 | Q17: a tick for "I'm 18 or over" at sign-up |
-| #1063 | Q18: the word filter reads class titles and booking notes too |
-| #1337 | P1: what closing an account deletes, and what it says is kept |
-| #1354 | #1354: the website's menu on a small phone that is zoomed in. Merging it puts it live |
+| Pull request | What it does | Order |
+| --- | --- | --- |
+| #1601 | One staff test that failed by chance | First, before #1142 |
+| #1581 | Tests, and three checks that did nothing taken out | |
+| #1471 | A student is told once, not three times, that the bank wants an approval | |
+| #1236 | A cancelled lesson's notice says when its credit has expired | Before #1237 |
+| #1141 | A class's page for students: plain words before, during and after | Then close #1069, #1077, #1080, #1081, #1082, #1083, #1085 and #1089, which are inside it |
+| #1142 | Classes for coach and staff: finished ones in the lists | Then close #1026, #1057, #1071, #1072, #1078 and #1123, which are inside it |
+| #1327 | A class's page when there is no place, or it stopped, or a card is needed | |
+| #1099 | What a student reads when class money was taken early | Before #1134, and that before #1546 |
+| #1108 | A class that ended cheaper: the student pays what it cost | Before #1180 |
+| #1180 | Uses money the bank already took, and never asks for it twice | After #1108: it stands on it |
+| #1109 | HiCoach asks about each dispute it knows, in case a message is lost | Before #1277 |
+| #1277 | HiCoach finds a dispute it was never told about | After #1109: it stands on it |
 
-**Money: classes**
+Readers called these right at the heads `6031d4187` (#1099), `c94dfd731` (#1108), `47ec090ce` (#1180) and `7c4c3d617` (#1109). A new head of a money
+change is read again. For #1277 no reading is written down.
 
-| Draft | The question it waits for |
-| --- | --- |
-| #979 | M129: nobody pays for a class the coach missed |
-| #1118 | M130: a student reports rain in a class |
-| #1159 | M147: a friend left alone in a class |
-| #1303 | M163 and M164: lessons and classes the jobs missed while they were off |
+### Drafts, "Waits for Joshua"
 
-**Money the bank took early**
+95 pull requests are open as drafts. Nearly all are named "Waits for Joshua" with their question, and `docs/decisions-to-check.md`, "Start here", says which are
+finished and which are being repaired or checked. A list here would be old within the hour. Each is built the recommended way, and is merged
+or changed once its question is answered. Four aren't on that list as a question: #937 (a disagreement about a class place), #1320 (a refund made for a bank's enquiry), #1170 (M123, not needed any
+more: close it) and #1505 (browsers run only HiCoach's own scripts, for after the launch).
 
-| Draft | The question it waits for |
-| --- | --- |
-| #1135 | M126: the distance charge goes back |
-| #1158 | M127: a cancelled place in a class |
-| #1134 | M141: a class place still ahead |
+### When the answers come: the order that matters
 
-**Money: disputes, credit and codes**
+On 23 Dec 41 of the drafts were joined in one branch, which was never pushed. The newer ones were tried with Git only. What matters from it:
 
-| Draft | The question it waits for |
-| --- | --- |
-| #1129 | M157, part 1: a bank's enquiry that never ends |
-| #1257 | M128: credit given back, then the bank takes the payment |
-| #1170 | M123: a disputed month of a weekly class (the spec only) |
-| #1319 | M172: the second parent's card held though the first one's money was taken |
-| #1292 | M159: no card needed when credit covers the lesson |
-| #1217 | M158, part 1: booked credit past its last day when HiCoach removes the coach |
-| #1237 | M158, part 2: the same when the coach cancels |
-| #1126 | M135 and M4: credit that arrives after booking with a code |
-| #1115 | M145: credit for weather waits until the lesson is paid |
-| #1258 | M124: staff give money back after 48 hours |
-| #1356 | M166: what wasn't taken for a lesson made longer |
-| #1334 | Q42: Google Pay and Apple Pay on "Your card" in the app |
+1. **An answer decides.** Take only the drafts whose question was answered as built. A money draft also needs a reader's "right" for
+   exactly the head it has then.
+2. **The list of questions stops nearly every draft.** Take main's `docs/decisions-to-check.md` and `docs/roadmap.md` whole in each one, and
+   change the rows and counts once, in one docs pull request at the end.
+3. **`backend/db/schema.rb`:** keep the newest version line and every new column. #1561 (M175) needs a new migration number, because #1554 (Q54) has the same one.
+4. **Which goes first:**
+   - #1099, then #1134 (M141), then #1546 (M148).
+   - #1197 (M122), then #1198 (M133), then #1199 (M116).
+   - #1318 (M179) before #1292 (M159).
+   - #1320 before #1555 (M178).
+   - #979 (M129) before #1118 (M130). #937 clashes with both.
+   - #1135 (M126) before #1158 (M127).
+   - #1217 before #1237 (M158).
+   - #1065, then #1067, then #1139 (Q21, Q22, Q27).
+5. **Git shows no conflict for these, and the result is still wrong:**
+   - #1198 takes `DAYS` and `ends_at` out of `card_grace.rb`, and #1197 needs both. Put them back.
+   - With #979 in, `WasHeld.unknown?` of #1303 also needs `!group_class.missed_by_coach?`. Without it, a class the coach agreed they
+     missed is asked about again.
+   - #1320 and #1546 together take S$30 too much off the coach, when a refund is made for an enquiry while HiCoach still holds that money.
+     Whichever goes second must say in `payments/chargeback.rb` that held money pays first, with a test of it.
+   - #1534 (M221) changes `Chargeback.whole?` to take two arguments. Main's call in `packages/pay_back.rb` has one.
+6. **#1537 (Q58) and #1571 (S107)** need a yes of their own, because the privacy page changes in the same hour.
 
-**The move**
+### Other open pull requests
 
-| Draft | The question it waits for |
-| --- | --- |
-| #964 | Q16: the old app's students under 18 |
-| #1197 | M122: a moved card that is declined |
-| #1198 | M133: every moved student with no card is asked for one |
-| #1199 | M116: moved lessons in the first 48 hours |
-| #1201 | Q37: a moved account without a password sets one with a code |
-| #1130 | Q26: a notice 14 days before credit ends |
-| #1173 | P34: "New student" for a moved person without a name |
-| #1066 | Q24: what coaches wrote about themselves |
-| #1148 | Q29: closing HiCoach for a short while |
+These were open at the time above and need no answer of Joshua's. Each goes in once its checks are green and, where money or its words are
+concerned, a reader has called it right.
 
-**People's details and signing in**
+- **Read first, because of money or its words:** #1533 (going back to an earlier database without charging anyone twice), #1567 (a lost
+  place no longer says that nothing was charged while that isn't known), #1597 (a staff page left open changes nothing it
+  didn't show), #1603 and #1606.
+- **Smaller:** #1370, #1591, #1598, #1599, #1602, #1605, #1607 and #1608. #1600 is the newest list of questions.
 
-| Draft | The question it waits for |
-| --- | --- |
-| #1270 | P37: staying signed in |
-| #993 | P20: a parent added by one who was removed |
-| #1165 | Q28 and P28: both parents are told |
-| #1027 | P22: who may switch off someone who approves payouts |
-| #1151 | P23: correcting a name |
-| #1045 | P25: the court in a lesson link's message |
-| #1216 | P30: a lesson link opened by another account |
-| #1053 | P29: WhatsApp after a block |
-| #1041 | P24: the terms sentence on the sign-in box |
-| #1036 | P21: what staff search for stays out of web addresses |
-| #1336 | P40: accounts staff switched off |
-| #1392 | P48: a page with every payment, for parents |
-| #1391 | P51: "Find a coach" on Home when the only coach never answered |
+Seven library updates (#772 to #778) wait for Q19. #1465 changes the draft of the live release, so that the old jobs stop before the database changes.
 
-**Emails when no notice reached the phone**
-
-| Draft | The question it waits for |
-| --- | --- |
-| #1065 | Q21: a cancelled lesson is back on |
-| #1067 | Q22: a class closes by itself |
-| #1139 | Q27: what became of a request |
-
-The other two drafts wait for other pull requests and for a money review: #937 (a disagreement about a class place) and #1320 (a refund
-made for a bank's enquiry). Two that aren't drafts wait for an answer as well: #1318 (M179, a lesson made longer than its credit) and
-#1362 (the website's words about cancelling in time).
-
-About 65 finished pull requests that need no answer are open too. Those that change what is charged, paid out or given back
-say so in their title or first lines, and are read once more before they go in. Seven library updates (#772 to #778) wait for Q19.
+**Branches named `claude/saved-1224-...`** hold unfinished work, saved when the helpers stopped for some minutes on 24 Dec at 8:12 am. They were not read
+or tested as a whole. Parts are in main by now, so compare before using one.
 
 ## 7. From today to going live, in order
 
 `docs/deploy/joshua-steps.md` is the only place that has the whole order, with the clicks. If it differs from this list, that
 page is right.
 
-1. **Answers.** First "yes to P26, then start the test build". Then Live 1 to 8, and Q1, Q9, Q23,
+1. **Answers.** First "yes to P26, then start the test build". Then Live 1 to 8 and Q39, and Q1, Q3, Q9, Q18, Q23,
    P1, P38 and P39 for the stores.
 2. **Airwallex.** See whether the real account is approved. Then ask Airwallex and Stripe to move the saved cards, at least 5
-   weeks before the night. It is the longest wait. The four emails go out as well, and the first real payment waits for
+   weeks before the night. It is the longest wait. The five emails go out as well, and the first real payment waits for
    Airwallex's written yes.
 3. **The test build on real phones.** First over the old app, then the other tries. What they find is repaired before
    anything goes to a store.

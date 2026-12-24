@@ -754,7 +754,8 @@ class StudentFact extends ConsumerWidget {
     return HcPressable(
       onTap: open,
       tapInBuilder: true,
-      builder: (context, pressed) => Semantics(
+      builder: (context, pressed) => HcTapSemantics(
+        inBuilder: true,
         container: true,
         button: url != null,
         onTap: open,

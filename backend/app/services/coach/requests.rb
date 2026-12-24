@@ -149,7 +149,7 @@ module Coach
 
     # The soonest to run out unanswered first. id is the place's: it answers the report, with the class's id.
     def class_no_show_reports
-      found = self.class.waiting_class_no_shows(@coach).includes(:reported_by, group_class_place: [ :learner, :payer, :group_class ])
+      found = self.class.waiting_class_no_shows(@coach).includes(:reported_by, group_class_place: [ :learner, :payer, { group_class: :shown_places } ])
       found.sort_by { [ _1.answer_by, _1.id ] }.map do |report|
         words = ::GroupClasses::NoShowWords.new(report)
         learner = report.learner
@@ -194,12 +194,13 @@ module Coach
     end
 
     def bookings
-      self.class.waiting_bookings(@coach)
-          .includes(:learner, :payer, :recurring_series, :cancellation, :weather_report, :reschedule_requests, :booking_times)
-          .map do |lesson|
+      found = self.class.waiting_bookings(@coach)
+                  .includes(:learner, :payer, :recurring_series, :cancellation, :weather_report, :reschedule_requests, :booking_times)
+      credit = LessonCredit.for(found, now: @now)
+      found.map do |lesson|
         Entry.new(kind: "booking", id: lesson.id, made_at: lesson.created_at, learner: lesson.learner,
                   starts_at: lesson.starts_at, ends_at: lesson.ends_at,
-                  card: LessonCard.call(lesson, money: true, now: @now),
+                  card: LessonCard.call(lesson, money: true, credit: credit[lesson.id], now: @now),
                   note: lesson.student_note_for_coach, series: nil,
                   times: (lesson.times if lesson.several_times?), request: lesson)
       end
@@ -216,15 +217,16 @@ module Coach
     end
 
     def reschedules
-      self.class.waiting_reschedules(@coach)
-                       .includes(:requested_by, :reschedule_request_times, :reschedule_request_weeks,
-                                 lesson: [ :learner, :payer, :recurring_series, :cancellation, :weather_report, :reschedule_requests ])
-                       .map do |request|
+      found = self.class.waiting_reschedules(@coach)
+                  .includes(:requested_by, :reschedule_request_times, :reschedule_request_weeks,
+                            lesson: [ :learner, :payer, :recurring_series, :cancellation, :weather_report, :reschedule_requests ])
+      credit = LessonCredit.for(found.map(&:lesson), now: @now)
+      found.map do |request|
         lesson = request.lesson
         series_change = request.scope != "this_lesson"
         Entry.new(kind: "reschedule", id: request.id, made_at: request.created_at, learner: lesson.learner,
                   starts_at: request.new_starts_at, ends_at: request.new_ends_at,
-                  card: LessonCard.call(lesson, money: true, now: @now),
+                  card: LessonCard.call(lesson, money: true, credit: credit[lesson.id], now: @now),
                   note: request.student_note_for_coach, series: nil,
                   occurrences: (Series::Occurrences.for_change(request) if series_change),
                   change: (change(request) if series_change),

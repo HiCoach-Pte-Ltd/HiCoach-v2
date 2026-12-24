@@ -465,9 +465,7 @@ class _Body extends StatelessWidget {
         if (details.canCancel)
           OutlinedButton(
             onPressed: onCancel,
-            style: OutlinedButton.styleFrom(foregroundColor: c.danger).copyWith(
-              side: hcButtonSide(c, rest: BorderSide(color: c.danger)),
-            ),
+            style: dangerButtonStyle(c),
             child: const Text('Cancel class'),
           ),
       ],

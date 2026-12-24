@@ -211,6 +211,7 @@ class StudentHolidayController extends Notifier<StudentHolidayDraft?> {
         ? {'starts_on': isoDate(draft.from!), 'ends_on': isoDate(draft.to!)}
         : <String, String>{};
     final path = '/api/v1/coach/student_holidays/${draft.holidayId}';
+    final seen = draft.review?.value?.seen ?? const <String, String>{};
     final json = switch (draft.mode) {
       StudentHolidayMode.set => await api.post(
         '/api/v1/coach/student_holidays',
@@ -218,9 +219,9 @@ class StudentHolidayController extends Notifier<StudentHolidayDraft?> {
       ),
       StudentHolidayMode.change => await api.patch(
         path,
-        body: {...dates, 'waive': draft.waive},
+        body: {...dates, 'waive': draft.waive, ...seen},
       ),
-      StudentHolidayMode.remove => await _remove(api, path),
+      StudentHolidayMode.remove => await _remove(api, path, seen),
     };
     final notice = json['notice'];
     if (notice is! String) throw unexpectedAnswer;
@@ -236,9 +237,13 @@ class StudentHolidayController extends Notifier<StudentHolidayDraft?> {
   }
 
   /// One removed by a press whose answer was lost is gone: that is the answer.
-  Future<Map<String, dynamic>> _remove(ApiClient api, String path) async {
+  Future<Map<String, dynamic>> _remove(
+    ApiClient api,
+    String path,
+    Map<String, String> seen,
+  ) async {
     try {
-      return await api.delete(path);
+      return await api.delete(path, body: seen);
     } on ApiError catch (e) {
       if (e.code != 'not_found') rethrow;
       return {'notice': 'The holiday is removed.'};

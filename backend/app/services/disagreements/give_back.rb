@@ -23,8 +23,8 @@ module Disagreements
     CHANGED = "This lesson's payment changed a moment ago. Look at it again, then decide.".freeze
 
     # What it reads of a lesson, for a list of lessons to load at once.
-    READS = [ :payer, :cancellation, :unpaid_charge, :promo_code, { credit_batches: :credit_uses,
-                                                                    card_payments: %i[card_refunds card_disputes left_over_payment] } ].freeze
+    READS = [ :payer, :unpaid_charge, :promo_code, { cancellation: :moves, credit_batches: :credit_uses,
+                                                     card_payments: %i[card_refunds card_disputes left_over_payment] } ].freeze
 
     # For a lesson, or for a student's place in a group class. still_to_charge is a lesson's alone.
     def self.for(subject, now:, still_to_charge: nil, by_hand_cents: 0)
@@ -51,6 +51,8 @@ module Disagreements
 
       @problem = if charge_to_come?
         "This #{noun} isn't charged yet, so there is nothing to give back. Try again a few minutes after it ends."
+      elsif !charged_for? && @lesson.try(:cancellation)&.in_old_app?
+        "This lesson was cancelled in the old app, so nothing can go back from here. Look there for its payment."
       elsif !charged_for? then "Nothing was charged for this #{noun}, so there is nothing to give back."
       elsif paid_outside?
         "#{payer_name} paid for this #{noun} outside the app, so it can't go back to a card. Give the money back yourself."

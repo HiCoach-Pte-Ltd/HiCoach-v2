@@ -93,7 +93,7 @@ module Admin
       Payments::SendRefund.by_hand!(refund, note: text_param(:note), by: current_staff, now: Time.current)
       redirect_to admin_disagreements_path, notice: "#{Copy.money(refund.amount_cents)} is marked as settled by hand. It won't be sent from here."
     rescue Refused => e
-      redirect_to admin_disagreements_path, alert: e.message
+      redirect_to admin_disagreements_path, **refusal(e)
     end
 
     private
@@ -102,7 +102,10 @@ module Admin
     def charged_words(subject)
       charged = subject.card_payments.select { _1.status == "charged" }.sum(&:charged_cents)
       return "#{Copy.money(charged)} charged to #{subject.payer.name}'s card" if charged.positive?
-      return Copy.old_app_paid(subject)&.downcase_first || "nothing charged to a card" if subject.is_a?(Lesson)
+      if subject.is_a?(Lesson)
+        return Copy.old_app_paid(subject)&.downcase_first ||
+               (subject.cancellation&.in_old_app? ? "look in the old app for its payment" : "nothing charged to a card")
+      end
 
       subject.monthly && subject.month_share ? "#{Copy.money(subject.month_share.cents)} of a month paid ahead" : "nothing charged to a card"
     end

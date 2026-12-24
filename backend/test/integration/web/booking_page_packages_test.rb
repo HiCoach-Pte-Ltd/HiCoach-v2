@@ -176,6 +176,14 @@ class WebBookingPagePackagesTest < ActionDispatch::IntegrationTest
       assert_includes response.body, "S$955 · S$95.50 an hour"
       assert_includes response.body, "It pays for your tennis lessons in person with Daniel, of any length, until it is used up."
       assert_includes response.body, "Get this package"
+      # The way back is the list it was picked in, also when the page opens again; from Home it is Home.
+      back = -> { css_select("a.web-head-back").sole.then { [ _1["href"], _1.text.strip ] } }
+      assert_equal [ LIST, "Packages" ], back.call
+      get "/p/#{link.display_code}", params: { auto_renew: "0" }
+      assert_equal [ LIST, "Packages" ], back.call
+      get "/home"
+      get "/p/#{link.display_code}"
+      assert_equal [ "/home", "Home" ], back.call
 
       # Picked again (the back button, a second click): the same link, not another.
       assert_equal link, pick
@@ -195,7 +203,7 @@ class WebBookingPagePackagesTest < ActionDispatch::IntegrationTest
         post "/p/#{link.display_code}/buy"
         get "/p/#{link.display_code}"
         assert_includes response.body, "Your package is bought"
-        assert_includes response.body, "Daniel has been told. You now have 10 h of tennis credit, expires 11 Dec 2027."
+        assert_includes response.body, "Daniel has been told. You now have 10 h of tennis credit. It expires on 11 Dec 2027."
 
         purchase = PackagePurchase.sole
         assert_equal [ link, lisa, "paid", 95_500, 10, 95_500, 52, "per_lesson", true ],

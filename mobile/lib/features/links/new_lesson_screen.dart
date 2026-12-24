@@ -34,6 +34,7 @@ import '../packages/send_package_form.dart';
 import '../places/place_field.dart';
 import '../schedule/schedule_controller.dart';
 import '../schedule/week_view.dart' show sgDay;
+import '../settings/settings_sheets.dart' show PickTripsStart;
 import '../setup/setup_controller.dart';
 import '../setup/setup_models.dart' show CoachSport, CoachSports;
 import '../setup/setup_steps_card.dart' show setupStepAction, setupStepRoute;
@@ -478,6 +479,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
     final today = sgDay(ref.read(clockProvider)());
     final picked = await showDatePicker(
       context: context,
+      dayBuilder: hcCalendarDay,
       initialDate: _date,
       firstDate: today,
       lastDate: today.add(const Duration(days: 365)),
@@ -554,7 +556,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
         ..invalidate(requestsProvider)
         ..invalidate(homeControllerProvider)
         ..invalidate(studentsOverviewProvider);
-      if (mounted) context.go(Routes.lesson(lessonId));
+      if (mounted) openSaved(context, Routes.lesson(lessonId));
       // Told wherever the coach is now: the lesson is booked all the same.
       messenger.showSnackBar(SnackBar(content: Text(notice)));
     } on ApiError catch (e) {
@@ -604,7 +606,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
           ..invalidate(scheduleProvider)
           ..invalidate(homeControllerProvider);
         if (mounted && stillOpen(this)) {
-          context.canPop() ? context.pop() : context.go(Routes.chat(chatId));
+          leaveSaved(context, Routes.chat(chatId));
         }
         return;
       }
@@ -633,7 +635,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
         ..invalidate(scheduleProvider)
         ..invalidate(homeControllerProvider);
       if (mounted) {
-        context.go(Routes.lessonShare(lessonId));
+        openSaved(context, Routes.lessonShare(lessonId));
       } else {
         messenger.showSnackBar(
           const SnackBar(
@@ -1147,6 +1149,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
           style: HiCoachText.price.copyWith(color: c.ink),
         ),
         Text(check.priceLine, style: HiCoachText.label.copyWith(color: c.grey)),
+        if (check.pickStart) PickTripsStart(onClosed: _runCheck),
         Text(
           _chosen == null
               ? 'The student sees the price before they confirm.'

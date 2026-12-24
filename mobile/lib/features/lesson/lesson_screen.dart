@@ -879,7 +879,7 @@ class _Facts extends StatelessWidget {
     final who = switch (c.cancelledBy) {
       'student' => _sentence('${c.cancelledByName ?? student} cancelled'),
       'coach' => 'You cancelled',
-      _ => 'Cancelled',
+      _ => details.card.expired ? 'Expired' : 'Cancelled',
     };
     return '$who at ${SgFormat.time(at)} $when';
   }
@@ -924,7 +924,7 @@ class _Facts extends StatelessWidget {
         HcListRow(
           lead: HcAvatar(name: card.learnerName, photoUrl: null),
           caption: 'Student',
-          title: card.whoLabel,
+          title: card.nameLabel,
           sub: card.learnerAge,
         ),
         // Until the lesson is over, a place still to agree is said, with who
@@ -970,8 +970,10 @@ class _Facts extends StatelessWidget {
           ),
         if (cancellation != null)
           HcListRow(
-            icon: Symbols.cancel_rounded,
-            caption: 'Cancelled',
+            icon: card.expired
+                ? Symbols.timer_off_rounded
+                : Symbols.cancel_rounded,
+            caption: card.expired ? 'Expired' : 'Cancelled',
             title: _cancelledLine(cancellation),
             sub: _cancelledSub(cancellation),
           ),

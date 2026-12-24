@@ -142,15 +142,17 @@ module Student
     # "Another 3 h is kept for your coming lessons.", under the credit left to book with, as the page after buying says
     # it (PackageLinks::Page); nil with none left or none kept.
     def kept_credit_line(coach)
-      minutes = booked_credit.fetch(coach.id, 0)
+      minutes = booked_credit(coach).values.sum
       "Another #{Copy.duration(minutes)} is kept for your coming lessons." if minutes.positive? && credit(coach).any?
     end
 
     # "Your 6 h of credit is on lessons you've booked.", for someone with none left to book with who would think it is
-    # gone; nil with some left, or with none on a lesson to come.
+    # gone; nil with some left, or with none on a lesson to come. "booked or asked for" while the coach hasn't
+    # answered for some of them, as beside it the package's line has it (Packages::Renew#last_hour_line).
     def booked_credit_line(coach)
-      minutes = booked_credit.fetch(coach.id, 0)
-      "Your #{Copy.credits(minutes)} is on lessons you've booked." if minutes.positive? && credit(coach).empty?
+      booked = booked_credit(coach)
+      asked = " or asked for" if booked.key?("waiting_for_coach")
+      "Your #{Copy.credits(booked.values.sum)} is on lessons you've booked#{asked}." if booked.any? && credit(coach).empty?
     end
 
     private
@@ -173,11 +175,14 @@ module Student
       end
     end
 
-    # { coach id => the minutes of their credit that lessons to come hold }, read once for every coach.
-    def booked_credit
+    # The minutes of their credit with a coach that lessons to come hold, { lesson status => minutes }. Read once for
+    # every coach.
+    def booked_credit(coach)
       @booked_credit ||= CreditUse.where(status: "reserved").joins(:credit_batch, :lesson)
                                   .where(credit_batches: { payer_id: @user.id }, lessons: { status: Credits::Settle::BOOKED, ends_at: @now.. })
-                                  .group("credit_batches.coach_profile_id").sum(:minutes)
+                                  .group("credit_batches.coach_profile_id", "lessons.status").sum(:minutes)
+                                  .each_with_object(Hash.new { {} }) { |((id, status), minutes), all| all[id] = all[id].merge(status => minutes) }
+      @booked_credit[coach.id]
     end
 
     def horizon = @now + WEEKS_AHEAD.weeks

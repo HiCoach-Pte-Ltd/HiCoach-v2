@@ -609,7 +609,6 @@ class _LeaveSheetState extends ConsumerState<_LeaveSheet> {
               ),
             TextButton(
               onPressed: ready ? () => Navigator.of(context).pop() : null,
-              style: TextButton.styleFrom(foregroundColor: c.ink),
               child: Text(learner.keep),
             ),
           ],
