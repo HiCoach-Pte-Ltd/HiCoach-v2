@@ -193,8 +193,17 @@ module PackageLinks
     # asked for doesn't: this purchase takes its place (Packages::Buy.stands_in_for_renewal).
     # asking: the page asks first and says what they have itself (have_line).
     def renews_too_line(asking: false)
-      again = Packages::RenewsAgain.words(@package, @user, now: @now) if @user && state == :open
-      [ already_have_line || (Copy.package_left(left, now: @now) if have_some? && !asking), ("With \"#{AUTO_RENEW_LABEL}\" on, #{again}" if again) ].compact.join(" ").presence
+      [ already_have_line || (Copy.package_left(left, now: @now) if have_some? && !asking), ("With \"#{AUTO_RENEW_LABEL}\" on, #{renews_again}" if renews_again) ].compact.join(" ").presence
+    end
+
+    # "Renew automatically" starts ticked (Joshua, 11 Dec 2026), but not when their booked lessons use all of the package:
+    # it would renew in the same minute, for money the button doesn't name (M241).
+    def auto_renew_starts_on? = renews_again.nil?
+
+    private def renews_again
+      return @renews_again if defined?(@renews_again)
+
+      @renews_again = (Packages::RenewsAgain.words(@package, @user, now: @now) if @user && state == :open)
     end
 
     # Credit of this package they haven't booked or asked for: they are asked before they pay for another
