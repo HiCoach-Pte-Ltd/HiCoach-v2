@@ -258,17 +258,18 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         ),
       );
     } else if (state.hasError && !signedOut) {
-      body = Center(
-        child: Padding(
-          padding: const EdgeInsets.all(HiCoachShape.margin),
-          child: HcNotLoaded(
+      body = ListView(
+        padding: const EdgeInsets.all(HiCoachShape.margin),
+        children: [
+          const SizedBox(height: HiCoachShape.space40),
+          HcNotLoaded(
             error: state.error,
             failed: "Couldn't load this chat.",
             onRetry: () => ref.invalidate(chatThreadProvider(widget.id)),
             wayOnLabel: 'Go to your messages',
             wayOn: Routes.messages,
           ),
-        ),
+        ],
       );
     } else {
       body = Center(child: CircularProgressIndicator(color: c.emerald700));
