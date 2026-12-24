@@ -28,6 +28,8 @@
 # (GroupClasses::Join). It stays so if the weekly place ends before the payment is through.
 #
 # free_until: a place from the waiting list can be given up free until then, however close the class is.
+# free_from_notice: it can be given up free until its notice has reached the payer and for an hour after that
+# (free_until is then set anew, GivePlaces.notice_reached).
 class GroupClassPlace < ApplicationRecord
   include WritesToCalendar
 
@@ -82,6 +84,9 @@ class GroupClassPlace < ApplicationRecord
     group_class.status == "open" && (status == "confirmed" || late?)
   end
 
+  # The card was refused at the end of the class and nobody has paid the coach since, HiCoach neither.
+  def owed_to_coach? = !unpaid_charge.nil? && !unpaid_charge.paid? && !unpaid_charge.covered?
+
   # Whether money Airwallex took for it is staff's to settle: it is owed nothing, now or when the class ends
   # (Payments::ReleaseHold, TakenEarly.keeps?). Not one that is still being joined or given: the class it is for is ahead.
   def nothing_to_pay?
@@ -95,6 +100,10 @@ class GroupClassPlace < ApplicationRecord
   def missed_by_coach? = status == "confirmed" && (no_show_report&.accepted? || false)
 
   def late? = status != "confirmed" && !late_charge_cents.nil?
+
+  # free_from_notice while the notice can still reach them: once it can't, on a phone or by email, free_until counts.
+  def waits_for_notice? = free_from_notice && (Push.phones(payer).exists? || Emails.reminds?(payer))
+
   def counts? = status == "confirmed" || (late? && still_counts != false)
 
   # Who gave it up, when that isn't the payer, and whether it was for a holiday: for the history, set just before it is given up.

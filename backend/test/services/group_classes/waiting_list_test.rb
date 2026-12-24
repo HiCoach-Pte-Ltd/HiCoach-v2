@@ -99,20 +99,80 @@ class GroupClasses::WaitingListTest < ActiveSupport::TestCase
     end
   end
 
-  test "the email about a place, sent hours late, says what cancelling costs by then and names no time that has passed" do
-    with_payments do
-      group_class = full_class
-      queue_up(group_class, :lisa, at: now + 1.minute)
-      five = t("2026-12-16 05:00")
-      leave(group_class, :marcus, at: five)
-      give(group_class, at: five)
-      last_lines = ->(at) { travel_to(at) { Emails::Urgent.message(told(:lisa, "class_place_given").sole).lines.last } }
+  # Lisa gets the place of Marcus at 5:00 am, 3 hours before the class.
+  def given_at_five
+    group_class = full_class
+    queue_up(group_class, :lisa, at: now + 1.minute)
+    five = t("2026-12-16 05:00")
+    leave(group_class, :marcus, at: five)
+    give(group_class, at: five)
+    group_class
+  end
 
-      assert_equal "If it doesn't suit any more, cancel it on the class's page. That's free until Wed 16 Dec, 6:00 am.", last_lines.(t("2026-12-16 05:30"))
-      late = t("2026-12-16 07:00")
-      assert_equal 5000, GroupClasses::LateCancel.cost_cents(place_of(group_class, :lisa), now: late)
-      assert_equal "If it doesn't suit any more, cancel it on the class's page. It's too late to cancel the class on Wed 16 Dec for free, " \
-                   "so you still pay for that one.", last_lines.(late)
+  def cost(group_class, at) = GroupClasses::LateCancel.cost_cents(place_of(group_class, :lisa), now: t("2026-12-16 #{at}"))
+  def given_line(group_class, at) = GroupClasses::Page.new(group_class.reload, users(:lisa), now: t("2026-12-16 #{at}")).given_lines.sole
+  def email(at) = travel_to(t("2026-12-16 #{at}")) { ReminderMailer.urgent(told(:lisa, "class_place_given").sole).deliver_now.text_part.body.to_s }
+
+  test "the hour to give a place up free starts when the email about it goes out, however late that is, and the first counts" do
+    with_payments do
+      group_class = given_at_five
+      assert_nil cost(group_class, "06:30"), "she hasn't been told yet"
+      assert_equal "Your place came from the waiting list, so you can cancel it for free for an hour after our message about it reaches you.",
+                   given_line(group_class, "06:30")
+
+      assert_includes email("06:40"), "That's free until Wed 16 Dec, 7:40 am."
+      assert_equal "Your place came from the waiting list, so you can cancel it for free until Wed 16 Dec, 7:40 am.", given_line(group_class, "06:45")
+      assert_includes email("07:00"), "That's free until Wed 16 Dec, 7:40 am.", "a second email starts no second hour"
+      assert_equal [ nil, 5000 ], [ cost(group_class, "07:40"), cost(group_class, "07:41") ]
+      assert_includes email("07:45"), "It's too late to cancel the class on Wed 16 Dec for free, so you still pay for that one."
+    end
+  end
+
+  test "a push that reaches a phone starts the hour; one that Firebase didn't take doesn't" do
+    with_payments do
+      phone = give_phone(users(:lisa), exp: t("2027-01-10 08:00"))
+      group_class = given_at_five
+      notice = told(:lisa, "class_place_given").sole
+      with_push do |firebase|
+        firebase.answer(Push::Result.failed("INVALID_ARGUMENT"))
+        travel_to(t("2026-12-16 05:10")) { Push.deliver(notice, phone, now: Time.current) }
+        assert_nil cost(group_class, "06:11"), "nothing has reached her yet"
+        travel_to(t("2026-12-16 05:20")) { Push.deliver(notice, phone, now: Time.current) }
+      end
+      assert_equal [ nil, 5000 ], [ cost(group_class, "06:20"), cost(group_class, "06:21") ]
+    end
+  end
+
+  test "opening the notice in the app starts the hour, and so does opening the class's page" do
+    with_payments do
+      group_class = given_at_five
+      NoticeList.read(users(:lisa), told(:lisa, "class_place_given").sole.id, now: t("2026-12-16 05:10"))
+      assert_equal [ nil, 5000 ], [ cost(group_class, "06:10"), cost(group_class, "06:11") ]
+
+      place_of(group_class, :lisa).update!(free_from_notice: true)
+      GroupClasses::GivePlaces.page_opened(group_class, users(:marcus), now: t("2026-12-16 05:30"))
+      assert_nil cost(group_class, "06:31"), "someone else opened it"
+      GroupClasses::GivePlaces.page_opened(group_class, users(:lisa), now: t("2026-12-16 05:40"))
+      GroupClasses::GivePlaces.page_opened(group_class, users(:lisa), now: t("2026-12-16 06:20"))
+      assert_equal [ nil, 5000 ], [ cost(group_class, "06:40"), cost(group_class, "06:41") ], "opening it again starts no second hour"
+    end
+  end
+
+  test "the free time ends when nothing can reach her any more: the hour then counts from when the place opened" do
+    with_payments do
+      group_class = given_at_five
+      assert_nil cost(group_class, "07:30")
+      users(:lisa).update!(reminder_emails_stopped_at: t("2026-12-16 07:35"))
+      assert_equal 5000, cost(group_class, "07:59")
+      assert_empty GroupClasses::Page.new(group_class.reload, users(:lisa), now: t("2026-12-16 07:59")).given_lines
+    end
+  end
+
+  test "someone who can be reached by neither phone nor email has the hour from when the place opened" do
+    users(:lisa).update!(reminder_emails_stopped_at: now)
+    with_payments do
+      group_class = given_at_five
+      assert_equal [ nil, 5000 ], [ cost(group_class, "06:00"), cost(group_class, "06:01") ]
     end
   end
 
@@ -139,6 +199,8 @@ class GroupClasses::WaitingListTest < ActiveSupport::TestCase
       assert_nil place_of(group_class, :marcus).late_charge_cents
       assert_equal 1, told(:marcus, "class_place_taken").count
       mine = place_of(group_class, :lisa)
+      GroupClasses::GivePlaces.notice_reached(told(:lisa, "class_place_given").sole, now: five)
+      mine.reload
       assert_nil GroupClasses::LateCancel.cost_cents(mine, now: t("2026-12-16 06:00"))
       assert_equal 5000, GroupClasses::LateCancel.cost_cents(mine, now: t("2026-12-16 06:01"))
       page = GroupClasses::Page.new(group_class.reload, users(:lisa), now: t("2026-12-16 05:30"))
@@ -603,7 +665,7 @@ class GroupClasses::WaitingListTest < ActiveSupport::TestCase
     group_class = full_class
     queue_up(group_class, :lisa, at: now + 1.minute)
     details = GroupClasses::Details.call(group_class, now: now + 1.hour)
-    assert_equal [ { learner_name: users(:lisa).name, learner_age: nil, payer_name: nil, pays_monthly: false,
+    assert_equal [ { learner_name: users(:lisa).name, learner_age: nil, payer_name: nil, pays_monthly: false, unpaid_line: nil,
                      way_line: "Joins automatically" } ], details[:waiting_list]
     assert_equal "When a place opens, the first in line who chose to join automatically gets it, until 3 hours before the class. " \
                  "The others are told, and the first to join gets it.", details[:waiting_line]

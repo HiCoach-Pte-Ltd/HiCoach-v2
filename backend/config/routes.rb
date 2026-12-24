@@ -442,6 +442,7 @@ Rails.application.routes.draw do
           post :hold
           delete :hold, action: :release
           post :send_again
+          post :dealt_with
         end
       end
       resources :sports, only: %i[index update] do

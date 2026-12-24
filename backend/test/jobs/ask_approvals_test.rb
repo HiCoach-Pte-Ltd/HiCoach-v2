@@ -278,7 +278,7 @@ class AskApprovalsTest < ActiveJob::TestCase
       jobs(t("2026-12-12 10:10"))
       place.update!(payer: lisa)
       fake.down = true
-      2.times { |n| jobs(Payments::ClassHold.deadline(place.group_class) + (30 + n).minutes) } # the first gives the money to staff
+      2.times { |n| jobs(Payments::ClassHold.last_try(place.group_class) + n.minutes) } # the first gives the money to staff
 
       assert_equal %w[cancelled out_of_reach], [ place.reload.status, place.cancelled_reason ]
       Notification.where(kind: "class_place_lost").tap { assert_equal 2, _1.count }.each { assert_includes _1.body, "Nothing was charged, and nothing is wrong with" }

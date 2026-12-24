@@ -997,6 +997,22 @@ void main() {
       expect(find.text('Lisa Moh pays'), findsNWidgets(2));
     });
 
+    testPhone('says beside a name that the place is not paid yet', (t) async {
+      final details = classExample();
+      (details['group_class'] as Map<String, dynamic>)['students'] = [
+        {'learner_name': 'Marcus Tan', 'payer_name': null, 'unpaid_line': null},
+        {
+          'learner_name': 'Chloe',
+          'payer_name': 'Lisa Moh',
+          'unpaid_line': 'Not paid yet',
+        },
+      ];
+      await open(t, classApp(details: details), Routes.groupClass(classId));
+      final said = t.getCenter(find.text('Not paid yet'));
+      expect(said.dy, closeTo(t.getCenter(find.text('Chloe')).dy, 2));
+      expect(said.dx, greaterThan(t.getCenter(find.text('Chloe')).dx));
+    });
+
     testPhone('Cancel class asks first, then says who was told', (t) async {
       final app = await open(
         t,
