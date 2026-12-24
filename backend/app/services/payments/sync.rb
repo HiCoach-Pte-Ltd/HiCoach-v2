@@ -22,6 +22,7 @@ module Payments
   #   fee (spec, "Money taken early", 23 Dec 2026). For a lesson that only needed a hold it is kept as that
   #   lesson's payment, or as credit (TakenEarly). For a place in a class that only needed a hold nothing is
   #   recorded as paid and staff are told (LeftOverPayment): what happens to that money isn't decided.
+  #   Money the student disputes pays for nothing that is owed until the bank has decided: it stays owed (CardPayment#with_the_bank?).
   #   When less is owed for the lesson or class by then than was taken, it pays what is owed, and staff settle the rest.
   #
   # HiCoach never takes money here, and no charge is undone.
@@ -94,7 +95,7 @@ module Payments
         due = [ owed.amount_cents, intent.amount_cents ].min
         left = intent.amount_cents - due
         @payment.update!(status: "charged", charged_cents: intent.amount_cents, settled_at: @now)
-        # Heard of before it was owed, all of it was left over.
+        # Heard of before it was owed, or while it was disputed, all of it was left over.
         @payment.left_over_payment&.destroy!
         LeftOverPayment.record(@payment, left, subject.is_a?(GroupClassPlace) ? LeftOverPayment::CLASS_COST_LESS : LeftOverPayment::OWED_LESS)
         owed.update!(paid_at: @now)
@@ -116,6 +117,7 @@ module Payments
     def not_paid_because(owed, subject, intent)
       if owed.paid? then "what was owed is paid already"
       elsif @payment.left_over_payment&.lock!&.settled? then "staff have settled it"
+      elsif @payment.with_the_bank? then "the student disputes it with their bank"
       elsif intent.amount_cents != @payment.amount_cents then "HiCoach asked for #{@payment.amount_cents} cents"
       elsif subject.card_payments.exists?(status: "charged") then "another payment has already paid for it"
       end
