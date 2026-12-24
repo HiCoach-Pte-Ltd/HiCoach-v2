@@ -31,6 +31,7 @@ import '../../core/models/lesson_card.dart';
 import '../../core/offline/last_loaded.dart';
 import '../../core/widgets/last_updated_strip.dart';
 import '../../core/widgets/settling.dart';
+import '../../core/widgets/told.dart';
 import '../../core/widgets/waiting.dart';
 import '../notices/notice_bell.dart';
 import '../rain/rain.dart';
@@ -336,10 +337,12 @@ class _LoadFailed extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text(
-                  "Couldn't load your day.",
-                  textAlign: TextAlign.center,
-                  style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+                HcTold(
+                  child: Text(
+                    "Couldn't load your day.",
+                    textAlign: TextAlign.center,
+                    style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+                  ),
                 ),
                 const SizedBox(height: HiCoachShape.space16),
                 OutlinedButton(
@@ -527,9 +530,11 @@ class _WideHome extends StatelessWidget {
         child: Center(
           child: Column(
             children: [
-              Text(
-                "Couldn't load your day.",
-                style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+              HcTold(
+                child: Text(
+                  "Couldn't load your day.",
+                  style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+                ),
               ),
               const SizedBox(height: HiCoachShape.space16),
               OutlinedButton(
@@ -633,9 +638,11 @@ class _RequestsState extends ConsumerState<_Requests> {
         child: Row(
           children: [
             Expanded(
-              child: Text(
-                "Couldn't load your requests.",
-                style: HiCoachText.label.copyWith(color: c.danger),
+              child: HcTold(
+                child: Text(
+                  "Couldn't load your requests.",
+                  style: HiCoachText.label.copyWith(color: c.danger),
+                ),
               ),
             ),
             TextButton(
@@ -1544,6 +1551,7 @@ class _Figure extends StatelessWidget {
           const SizedBox(height: 2),
           Text(
             caption!,
+            semanticsLabel: SgFormat.spoken(caption!),
             style: HiCoachText.caption.copyWith(color: c.greyOnDark),
           ),
         ],

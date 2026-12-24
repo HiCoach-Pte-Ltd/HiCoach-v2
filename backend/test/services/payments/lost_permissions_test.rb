@@ -57,6 +57,27 @@ class PaymentsLostPermissionsTest < ActiveSupport::TestCase
     end
   end
 
+  test "a card saved while Airwallex is asked about a lost one stays the card" do
+    with_payments do |fake|
+      _, lost = lose(fake)
+      intent, = lose(fake, last4: "5454")
+      waiting, saving = true, -> { save(intent) }
+      ask = fake.method(:consent)
+      fake.define_singleton_method(:consents) { |id| super(id).select { _1.id == lost } }
+      fake.define_singleton_method(:consent) do |id|
+        ask.call(id).tap do
+          next unless waiting && id == lost
+
+          waiting = false
+          saving.call
+        end
+      end
+      assert_nil find
+      assert_equal [ "5454" ], lisa.payment_cards.active.map(&:last4)
+      assert_empty fake.disabled
+    end
+  end
+
   # The bank's page stayed open for 70 minutes, and "Use a different card" was pressed in another tab before the
   # answer was saved.
   test "a new card approved late isn't ended just before it is saved" do

@@ -469,4 +469,19 @@ class StudentHolidaysApiTest < ActionDispatch::IntegrationTest
     assert_no_difference("StudentHoliday.count") { post HOLIDAYS, params: AWAY, headers: headers, as: :json }
     assert_response :unauthorized
   end
+
+  test "a child taken off the list on another device as their holiday is set is not found, and nothing is set" do
+    ethan = Children.add(lisa, name: "Ethan", birth_year: "2019", now: Time.current)
+    headers = auth(:lisa)
+    sets = StudentHolidays::Set.method(:new)
+    removed_first = lambda do |*args, **options|
+      sets.call(*args, **options).tap { Children.remove(lisa, Learner.find(ethan.id)) }
+    end
+    StudentHolidays::Set.stub(:new, removed_first) do
+      post HOLIDAYS, params: { starts_on: "2026-12-19", ends_on: "2026-12-20", learner_ids: [ ethan.id ] }, headers: headers, as: :json
+    end
+    assert_response :not_found
+    assert_equal [ "not_found", "That child isn't on your list." ], error
+    assert_empty StudentHoliday.where(starts_on: Date.new(2026, 12, 19))
+  end
 end
