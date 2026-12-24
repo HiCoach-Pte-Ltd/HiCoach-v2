@@ -397,6 +397,9 @@ module Requests
       @learner_id ? Children.acting_for(@user).find { _1.id == @learner_id } : Learner.find_by(user: @user)
     end
 
+    # For whoever is signed in, who has no learner until they first book.
+    def for_self? = @learner_id.nil?
+
     private
 
     def credit_covers?
