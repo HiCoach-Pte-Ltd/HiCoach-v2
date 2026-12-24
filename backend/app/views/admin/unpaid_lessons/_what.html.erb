@@ -1,7 +1,7 @@
 <%# What an unpaid charge is for: the lesson's or class's time, or the package whose used credit is owed. %>
 <% if charge.for_package? %>
   <% purchase = charge.package_purchase %>
-  Credit used from <%= Copy.package_title(purchase.hours, purchase.sport.name) %>, bought <%= sg_time(purchase.paid_at) %>
+  Credit used from <%= purchase.title %>, bought <%= sg_time(purchase.paid_at) %>
 <% else %>
   <%= link_to sg_time(charge.occasion.starts_at), charge.lesson ? admin_lesson_path(charge.lesson) : admin_group_class_path(charge.occasion) %><%= " (class)" if charge.noun == "class" %>
 <% end %>

@@ -19,7 +19,8 @@ import 'students_models.dart';
 
 /// One student: who they are and who pays, the figures, the credit left and
 /// the three buttons. On the Students tab, tapping it opens the student's
-/// page ([onOpen]); the page shows the same card at its top.
+/// page ([onOpen]); the page shows the same card under its top, which has the
+/// name.
 class StudentCard extends ConsumerStatefulWidget {
   const StudentCard({
     super.key,
@@ -53,7 +54,7 @@ class StudentCardState extends ConsumerState<StudentCard> {
     } on ApiError catch (e) {
       _say(e.message);
     } on FormatException {
-      _say('The server sent something the app does not understand.');
+      _say(unreadableAnswer);
     } finally {
       if (mounted) setState(() => _opening = false);
     }
@@ -92,8 +93,7 @@ class StudentCardState extends ConsumerState<StudentCard> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final s = widget.student;
-    final sub = [?s.learnerAge, ?s.payerLine];
-    final subLine = s.payerLine == null ? null : sub.join(' · ');
+    final subLine = s.whoLine;
     final open = widget.onOpen;
     final who = Row(
       children: [
@@ -112,12 +112,13 @@ class StudentCardState extends ConsumerState<StudentCard> {
             ],
           ),
         ),
-        if (open != null)
-          Icon(Symbols.chevron_right_rounded, size: 20, color: c.grey),
+        Icon(Symbols.chevron_right_rounded, size: 20, color: c.grey),
       ],
     );
     return HcPressable(
       onTap: open,
+      radius: BorderRadius.circular(HiCoachShape.radiusLg),
+      tapInBuilder: true,
       builder: (context, pressed) => Container(
         padding: const EdgeInsets.all(HiCoachShape.space16),
         decoration: BoxDecoration(
@@ -128,11 +129,11 @@ class StudentCardState extends ConsumerState<StudentCard> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (open == null)
-              who
-            else
+            // The student's own page names them in its top.
+            if (open != null) ...[
               // Screen readers hear who it is and can open the page from here.
-              Semantics(
+              HcTapSemantics(
+                inBuilder: true,
                 button: true,
                 label: [s.name, ?subLine].join(', '),
                 hint: 'Opens their page',
@@ -144,60 +145,77 @@ class StudentCardState extends ConsumerState<StudentCard> {
                   child: Align(alignment: Alignment.centerLeft, child: who),
                 ),
               ),
-            const SizedBox(height: HiCoachShape.space12),
-            if (s.lessonsTaught > 0) ...[
-              Wrap(
-                spacing: HiCoachShape.space16,
-                runSpacing: HiCoachShape.space4,
+              const SizedBox(height: HiCoachShape.space12),
+            ],
+            // Read as one piece, between who it is and the buttons.
+            Semantics(
+              container: true,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _Figure(
-                    value: '${s.lessonsTaught}',
-                    caption: s.lessonsTaught == 1 ? 'lesson' : 'lessons',
-                  ),
-                  if (s.earned case final earned?)
-                    _Figure(value: earned, caption: 'earned'),
-                  if (s.lastLesson case final last?)
-                    _Figure(value: last, caption: 'last lesson'),
+                  if (s.lessonsTaught > 0) ...[
+                    Wrap(
+                      spacing: HiCoachShape.space16,
+                      runSpacing: HiCoachShape.space4,
+                      children: [
+                        _Figure(
+                          value: '${s.lessonsTaught}',
+                          caption: s.lessonsTaught == 1 ? 'lesson' : 'lessons',
+                        ),
+                        if (s.earned case final earned?)
+                          _Figure(value: earned, caption: 'earned'),
+                        if (s.lastLesson case final last?)
+                          _Figure(value: last, caption: 'last lesson'),
+                      ],
+                    ),
+                    if (s.nextLesson case final next?) ...[
+                      const SizedBox(height: HiCoachShape.space8),
+                      Text.rich(
+                        TextSpan(
+                          text: 'Next lesson ',
+                          children: [
+                            TextSpan(
+                              text: next,
+                              style: TextStyle(
+                                color: c.ink,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                        style: HiCoachText.label.copyWith(color: c.grey),
+                      ),
+                    ],
+                  ] else
+                    Text.rich(
+                      TextSpan(
+                        text: 'No lessons yet',
+                        children: [
+                          if (s.nextLesson case final next?) ...[
+                            const TextSpan(text: ' · Next lesson '),
+                            TextSpan(
+                              text: next,
+                              style: TextStyle(
+                                color: c.ink,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      style: HiCoachText.label.copyWith(color: c.grey),
+                    ),
+                  for (final credit in s.credit) _Credit(credit: credit),
+                  if (s.shutLine case final line?) ...[
+                    const SizedBox(height: HiCoachShape.space12),
+                    Text(
+                      line,
+                      style: HiCoachText.label.copyWith(color: c.grey),
+                    ),
+                  ],
                 ],
               ),
-              if (s.nextLesson case final next?) ...[
-                const SizedBox(height: HiCoachShape.space8),
-                Text.rich(
-                  TextSpan(
-                    text: 'Next lesson ',
-                    children: [
-                      TextSpan(
-                        text: next,
-                        style: TextStyle(
-                          color: c.ink,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                  style: HiCoachText.label.copyWith(color: c.grey),
-                ),
-              ],
-            ] else
-              Text.rich(
-                TextSpan(
-                  text: 'No lessons yet',
-                  children: [
-                    if (s.nextLesson case final next?) ...[
-                      const TextSpan(text: ' · Next lesson '),
-                      TextSpan(
-                        text: next,
-                        style: TextStyle(
-                          color: c.ink,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-                style: HiCoachText.label.copyWith(color: c.grey),
-              ),
-            for (final credit in s.credit) _Credit(credit: credit),
+            ),
             const SizedBox(height: HiCoachShape.space16),
             // One height for all three, the tallest one's when large text
             // wraps a word. With very large text they go one under another,
@@ -216,18 +234,20 @@ class StudentCardState extends ConsumerState<StudentCard> {
                     semanticsLabel: 'Message ${s.payerFirstName}',
                     onTap: _message,
                   ),
-                  _Action(
-                    icon: Symbols.add_rounded,
-                    label: 'New lesson',
-                    semanticsLabel: 'New lesson for ${s.name}',
-                    onTap: _newLesson,
-                  ),
-                  _Action(
-                    icon: Symbols.confirmation_number_rounded,
-                    label: 'Package',
-                    semanticsLabel: 'Send ${s.payerFirstName} a package',
-                    onTap: _package,
-                  ),
+                  if (s.shutLine == null) ...[
+                    _Action(
+                      icon: Symbols.add_rounded,
+                      label: 'New lesson',
+                      semanticsLabel: 'New lesson for ${s.name}',
+                      onTap: _newLesson,
+                    ),
+                    _Action(
+                      icon: Symbols.confirmation_number_rounded,
+                      label: 'Package',
+                      semanticsLabel: 'Send ${s.payerFirstName} a package',
+                      onTap: _package,
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -280,6 +300,8 @@ class _Credit extends StatelessWidget {
               child: Semantics(
                 label: 'Package used',
                 value: '${(used * 100).round()}%',
+                // The bar says its own bare number too: "70".
+                excludeSemantics: true,
                 child: ClipRRect(
                   key: const ValueKey('package-bar'),
                   borderRadius: BorderRadius.circular(HiCoachShape.radiusSm),
@@ -339,13 +361,14 @@ class _Action extends StatelessWidget {
     final large = HcLayout.largeTextOf(context);
     return Expanded(
       flex: large ? 0 : 1,
-      child: Semantics(
+      child: HcTapSemantics(
         button: true,
         label: semanticsLabel,
         excludeSemantics: true,
         onTap: onTap,
         child: HcPressable(
           onTap: onTap,
+          radius: BorderRadius.circular(HiCoachShape.radiusMd),
           builder: (context, pressed) => Container(
             constraints: const BoxConstraints(minHeight: 56),
             padding: const EdgeInsets.symmetric(

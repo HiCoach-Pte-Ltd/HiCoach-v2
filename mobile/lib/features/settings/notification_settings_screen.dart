@@ -1,5 +1,4 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -7,12 +6,13 @@ import '../../app/providers.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
-import '../../core/api/api_error.dart';
 import '../../core/auth/session_controller.dart';
 import '../../core/push/push_devices.dart';
+import '../../core/widgets/left_early.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/section_label.dart';
+import 'rates_screen.dart' show SettingsPage;
 
 /// The coach's two switches (`GET /api/v1/me/notifications`): the daily
 /// briefing and the notice of a new review.
@@ -128,77 +128,36 @@ class _NotificationSettingsScreenState
     final c = context.colors;
     final web = ref.watch(isWebProvider);
     final coach = widget.side == Side.coach;
-    void leave() => context.canPop() ? context.pop() : context.go(widget.back);
-    return Scaffold(
-      backgroundColor: c.paper,
-      body: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                HiCoachShape.space8,
-                HiCoachShape.space4,
-                HiCoachShape.space8,
-                0,
-              ),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: IconButton(
-                  tooltip: 'Back',
-                  onPressed: leave,
-                  icon: Icon(Symbols.chevron_left_rounded, color: c.ink),
-                ),
-              ),
-            ),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(
-                  HiCoachShape.space20,
-                  HiCoachShape.space8,
-                  HiCoachShape.space20,
-                  HiCoachShape.space32,
-                ),
-                children: [
-                  Semantics(
-                    header: true,
-                    child: Text(
-                      'Notifications',
-                      style: HiCoachText.title1.copyWith(color: c.ink),
-                    ),
-                  ),
-                  const SizedBox(height: HiCoachShape.space24),
-                  if (web) ...[
-                    Text(
-                      'Notifications come through the HiCoach app on your '
-                      'phone. Open this screen in the app to check them.',
-                      key: const ValueKey('notifications-web'),
-                      style: HiCoachText.bodyText.copyWith(color: c.ink),
-                    ),
-                    if (coach) ...[
-                      const SizedBox(height: HiCoachShape.space24),
-                      const _Switches(briefing: false),
-                    ],
-                  ] else ...[
-                    _ThisPhone(coachSide: coach),
-                    if (coach) const _Switches(briefing: true),
-                  ],
-                  const SizedBox(height: HiCoachShape.space24),
-                  Text(
-                    coach
-                        ? 'Notifications about anything waiting for your '
-                              "answer can't be turned off."
-                        : 'Lesson reminders, and notifications about anything '
-                              "waiting for your answer, can't be turned off.",
-                    key: const ValueKey('notifications-always'),
-                    style: HiCoachText.label.copyWith(color: c.grey),
-                  ),
-                ],
-              ),
-            ),
+    return SettingsPage(
+      title: 'Notifications',
+      back: widget.back,
+      children: [
+        if (web) ...[
+          Text(
+            'Notifications come through the HiCoach app on your '
+            'phone. Open this screen in the app to check them.',
+            key: const ValueKey('notifications-web'),
+            style: HiCoachText.bodyText.copyWith(color: c.ink),
+          ),
+          if (coach) ...[
+            const SizedBox(height: HiCoachShape.space24),
+            const _Switches(briefing: false),
           ],
+        ] else ...[
+          _ThisPhone(coachSide: coach),
+          if (coach) const _Switches(briefing: true),
+        ],
+        const SizedBox(height: HiCoachShape.space24),
+        Text(
+          coach
+              ? 'Notifications about anything waiting for your '
+                    "answer can't be turned off."
+              : 'Lesson reminders, and notifications about anything '
+                    "waiting for your answer, can't be turned off.",
+          key: const ValueKey('notifications-always'),
+          style: HiCoachText.label.copyWith(color: c.grey),
         ),
-      ),
+      ],
     );
   }
 }
@@ -456,16 +415,12 @@ class _SwitchState extends State<_Switch> {
       _sending = on;
       _error = null;
     });
+    final messenger = ScaffoldMessenger.of(context);
     try {
       await widget.save(on);
-    } on ApiError catch (e) {
-      if (mounted) setState(() => _error = e.message);
-    } on Object {
-      if (mounted) {
-        setState(
-          () => _error = "Couldn't save. Check your connection and try again.",
-        );
-      }
+    } on Object catch (e) {
+      if (saidOnceClosed(this, messenger, e)) return;
+      setState(() => _error = refusalMessage(e));
     } finally {
       if (mounted) setState(() => _sending = null);
     }

@@ -205,11 +205,50 @@ void main() {
       'account_number': '123-456 7890',
       'account_name': 'Mei Tan',
     });
-    expect(find.text('Bank account saved'), findsOneWidget);
+    expect(find.text('Bank account saved.'), findsOneWidget);
     // Back on the Wallet tab, loaded again.
     expect(app.requestsTo('GET', _wallet), hasLength(2));
     expect(find.text(added), findsOneWidget);
     expect(find.widgetWithText(TextButton, 'Change'), findsOneWidget);
+  });
+
+  testPhone("Home's card for a coach from the old app is ticked off once it is "
+      'saved', (t) async {
+    var saved = false;
+    final app = bankApp(
+      replies: {
+        ('GET', '/api/v1/coach/home'): (_) {
+          final json = _example('coach_home');
+          (json['setup'] as Map<String, dynamic>).addAll({
+            'title': 'Finish your move',
+            'label': saved ? '6 of 7 done' : '5 of 7 done',
+            'complete': false,
+            'next_step': 'bank_account',
+            'steps': [
+              {
+                'key': 'bank_account',
+                'title': 'Bank account',
+                'line': 'Add your bank account to withdraw.',
+                'done': false,
+              },
+            ],
+          });
+          return jsonReply(200, json);
+        },
+        ('PUT', _bankAccount): (_) {
+          saved = true;
+          return jsonReply(200, _page(current: 'OCBC account ending 7890'));
+        },
+      },
+    );
+    await app.pump(t);
+    expect(find.text('5 of 7 done'), findsOneWidget);
+    await t.tap(find.text('Bank account'));
+    await t.pumpAndSettle();
+    await _chooseBank(t, 'OCBC');
+    await t.enterText(_field('bank-account-number'), '123-456 7890');
+    await _save(t);
+    expect(find.text('6 of 7 done'), findsOneWidget);
   });
 
   testPhone('the Wallet tab shows where payouts go, and Change opens the '
@@ -343,12 +382,14 @@ void main() {
     await _save(t);
     await t.tap(find.widgetWithText(TextButton, 'Replace'));
     await t.pumpAndSettle();
+    // The page under this one reads its news again as this one goes.
+    await t.pumpAndSettle();
     expect(app.requestsTo('PUT', _bankAccount).single.data, {
       'bank': 'ocbc',
       'account_number': '1234567890',
       'account_name': 'Mei Ling Tan',
     });
-    expect(find.text('Bank account saved'), findsOneWidget);
+    expect(find.text('Bank account saved.'), findsOneWidget);
   });
 
   testPhone("a refusal shows at its field, or under the form when it isn't "
@@ -365,7 +406,7 @@ void main() {
     await t.enterText(_field('bank-account-number'), '12345');
     await _save(t);
     expect(find.text('test message for bank_account_number'), findsOneWidget);
-    expect(find.text('Bank account saved'), findsNothing);
+    expect(find.text('Bank account saved.'), findsNothing);
     // Still on the screen, with what was typed.
     expect(
       t.widget<TextField>(_field('bank-account-number')).controller!.text,

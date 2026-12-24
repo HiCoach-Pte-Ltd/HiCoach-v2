@@ -6,13 +6,14 @@ module Coach
   # Students' weather reports (weather_reports), reports that the coach didn't show up
   # (no_show_reports), lessons whose card hold was lost close to them (lost_holds) and disagreements
   # about a lesson that wait for the coach's side (disagreements), and students who cancelled a group
-  # class late (late_class_cancels), are lists of their own, because an
-  # installed app from before them refuses a request kind it doesn't know.
+  # class late (late_class_cancels) or report that the coach didn't show up for it
+  # (class_no_show_reports), are lists of their own, because an installed app from before them refuses
+  # a request kind it doesn't know.
   class Requests
     # How many requests wait, all of those included; the Home and Schedule screens show this number.
     def self.waiting_count(coach)
       waiting_bookings(coach).count + waiting_series(coach).count + waiting_reschedules(coach).count +
-        waiting_weather(coach).count + waiting_no_shows(coach).count + waiting_lost_holds(coach).count +
+        waiting_weather(coach).count + waiting_no_shows(coach).or(waiting_class_no_shows(coach)).count + waiting_lost_holds(coach).count +
         waiting_disagreements(coach).count + waiting_late_class_cancels(coach).size
     end
 
@@ -42,6 +43,11 @@ module Coach
     # Students' reports that the coach didn't show up, not answered yet (the same part of the spec).
     def self.waiting_no_shows(coach)
       NoShowReport.answerable.where(lessons: { coach_profile_id: coach.id })
+    end
+
+    # The same for a student's place in a group class.
+    def self.waiting_class_no_shows(coach)
+      NoShowReport.answerable.where(group_classes: { coach_profile_id: coach.id })
     end
 
     # Students' disagreements the coach hasn't answered and HiCoach hasn't decided (the same part of
@@ -92,11 +98,12 @@ module Coach
 
     def call(now: Time.current)
       @now = now
-      entries = (bookings + series_requests + reschedules).sort_by { [ _1.made_at, _1.card[:id] ] }
+      entries = (bookings + series_requests + reschedules).sort_by { [ _1.made_at, _1.starts_at, _1.card[:id] ] }
       @groups = same_time_groups(entries)
       @taught = taught(@groups.values.flatten.map(&:learner))
       { requests: entries.map { present(_1, entries) }, weather_reports: weather_reports, no_show_reports: no_show_reports,
-        lost_holds: lost_holds, disagreements: disagreements, late_class_cancels: late_class_cancels }
+        lost_holds: lost_holds, disagreements: disagreements, late_class_cancels: late_class_cancels,
+        class_no_show_reports: class_no_show_reports }
     end
 
     private
@@ -104,7 +111,7 @@ module Coach
     def weather_reports
       reports(self.class.waiting_weather(@coach).includes(:reported_by)) do |report, payment|
         payer = payment.payer_first_name
-        [ report.answer_by, LessonDetailLines.student_weather(report, payer: payer), LessonDetailLines.student_weather_answer_by(report) ]
+        [ report.answer_by, LessonDetailLines.student_weather(report, payer: payer, now: @now), LessonDetailLines.student_weather_answer_by(report) ]
       end
     end
 
@@ -130,13 +137,24 @@ module Coach
     # The soonest class first. id is the place's: it answers the question, with the class's id.
     def late_class_cancels
       self.class.waiting_late_class_cancels(@coach, now: @now).map do |place|
-        group_class = place.group_class
-        ::GroupClasses::LateCancel.about(place, asked: true, now: @now).merge(
-          group_class: { id: group_class.id, title: group_class.shown_title, starts_at: LessonCard.iso(group_class.starts_at),
-                         ends_at: LessonCard.iso(group_class.ends_at), location_name: group_class.location_name },
-          learner_photo_url: place.learner.photo_url
-        )
+        ::GroupClasses::LateCancel.about(place, asked: true, now: @now).merge(group_class: class_ref(place.group_class), learner_photo_url: place.learner.photo_url)
       end
+    end
+
+    # The soonest to run out unanswered first. id is the place's: it answers the report, with the class's id.
+    def class_no_show_reports
+      found = self.class.waiting_class_no_shows(@coach).includes(:reported_by, group_class_place: [ :learner, :payer, { group_class: :shown_places } ])
+      found.sort_by { [ _1.answer_by, _1.id ] }.map do |report|
+        words = ::GroupClasses::NoShowWords.new(report)
+        learner = report.learner
+        { id: report.group_class_place_id, group_class: class_ref(report.occasion), learner_name: learner.name, learner_photo_url: learner.photo_url,
+          line: words.coach_line, answer_by: LessonCard.iso(report.answer_by), answer_by_line: words.answer_by_line }
+      end
+    end
+
+    def class_ref(group_class)
+      { id: group_class.id, title: group_class.shown_title, starts_at: LessonCard.iso(group_class.starts_at),
+        ends_at: LessonCard.iso(group_class.ends_at), location_name: group_class.location_name }
     end
 
     def lost_holds
@@ -158,12 +176,13 @@ module Coach
     end
 
     def bookings
-      self.class.waiting_bookings(@coach)
-          .includes(:learner, :payer, :recurring_series, :cancellation, :weather_report, :reschedule_requests, :booking_times)
-          .map do |lesson|
+      found = self.class.waiting_bookings(@coach)
+                  .includes(:learner, :payer, :recurring_series, :cancellation, :weather_report, :reschedule_requests, :booking_times)
+      credit = LessonCredit.for(found, now: @now)
+      found.map do |lesson|
         Entry.new(kind: "booking", id: lesson.id, made_at: lesson.created_at, learner: lesson.learner,
                   starts_at: lesson.starts_at, ends_at: lesson.ends_at,
-                  card: LessonCard.call(lesson, money: true, now: @now),
+                  card: LessonCard.call(lesson, money: true, credit: credit[lesson.id], now: @now),
                   note: lesson.student_note_for_coach, series: nil,
                   times: (lesson.times if lesson.several_times?), request: lesson)
       end
@@ -180,14 +199,16 @@ module Coach
     end
 
     def reschedules
-      self.class.waiting_reschedules(@coach)
-                       .includes(:reschedule_request_times, lesson: [ :learner, :payer, :recurring_series, :cancellation, :weather_report, :reschedule_requests ])
-                       .map do |request|
+      found = self.class.waiting_reschedules(@coach)
+                  .includes(:requested_by, :reschedule_request_times, :reschedule_request_weeks,
+                            lesson: [ :learner, :payer, :recurring_series, :cancellation, :weather_report, :reschedule_requests ])
+      credit = LessonCredit.for(found.map(&:lesson), now: @now)
+      found.map do |request|
         lesson = request.lesson
         series_change = request.scope != "this_lesson"
         Entry.new(kind: "reschedule", id: request.id, made_at: request.created_at, learner: lesson.learner,
                   starts_at: request.new_starts_at, ends_at: request.new_ends_at,
-                  card: LessonCard.call(lesson, money: true, now: @now),
+                  card: LessonCard.call(lesson, money: true, credit: credit[lesson.id], now: @now),
                   note: request.student_note_for_coach, series: nil,
                   occurrences: (Series::Occurrences.for_change(request) if series_change),
                   change: (change(request) if series_change),
@@ -197,34 +218,77 @@ module Coach
 
     # A student's series change: its scope, until date and the line saying what it changes (the
     # Reschedule screen's: "From Sat 19 Dec until Sat 2 Jan. After that, back to Saturdays at 11:00 am."
-    # or "From Sun 20 Dec, every Sun at 9:00 am.").
+    # or "From Sun 20 Dec, every Sun at 9:00 am."), then the weeks it skips ("Skipped: Sat 2 Jan.").
     def change(request)
       lesson = request.lesson
-      from_on = lesson.series_usual_starts_at.in_time_zone.to_date
       line =
         if request.scope == "all_later" then RescheduleLines.all_later(request.new_starts_at)
-        else
-          series = lesson.recurring_series
-          back = Series::Occurrences.new(series).pattern_start((request.until_on + 7).in_time_zone + series.start_minute.minutes)
-          RescheduleLines.period(from_on, request.until_on, back)
+        else RescheduleLines.period(lesson, request.until_on)
         end
-      { scope: request.scope, until_on: request.until_on&.iso8601, line: line }
+      skipped = LessonDetailLines.skipped(request)
+      { scope: request.scope, until_on: request.until_on&.iso8601, line: [ line, skipped ].compact.join(" ") }
     end
 
     def present(entry, all)
       { kind: entry.kind, id: entry.id, lesson: entry.card, learner_photo_url: entry.learner.photo_url,
-        student_note: entry.note.presence, series: entry.series, change: entry.change, times: times(entry),
+        student_note: entry.note.presence, asked_by: asked_by(entry), series: entry.series, change: entry.change, times: times(entry),
         make_up_line: make_up_line(entry), class_lines: class_lines(entry), also_requested_by: also_requested_by(entry, all),
-        outside_hours_line: outside_hours_line(entry), same_time: same_time(entry) }
+        outside_hours_line: time_line(entry), sport_line: sport_line(entry), place_line: place_line(entry), same_time: same_time(entry) }
     end
 
-    # OUTSIDE_HOURS for a booking whose time isn't inside one block of the coach's weekly hours as
-    # they are now; nil for any other request.
+    # Which sport is asked for, for a coach who teaches more than one; nil for a request to move a lesson.
+    def sport_line(entry)
+      return if entry.kind == "reschedule"
+
+      @several_sports = @coach.coach_sports.many? if @several_sports.nil?
+      entry.request.sport.name if @several_sports
+    end
+
+    # Beside the place: "No place agreed yet. You book the court". nil for a request to move a lesson, and when the
+    # place is there and the student didn't say who books the court.
+    def place_line(entry)
+      return if entry.kind == "reschedule"
+
+      asked = entry.request
+      court = case asked.court_booker
+      when "coach" then "You book the court"
+      when "student" then "#{Copy.first_name(asked.payer.name)} books the court"
+      end
+      [ ("No place agreed yet" unless asked.location_name), court ].compact.join(". ").presence
+    end
+
+    # What the coach should know about the time before they accept, which neither stops: "Outside your weekly hours. Your
+    # Google Calendar is busy then." nil when there is nothing. The app shows outside_hours_line as it is sent.
+    def time_line(entry) = [ outside_hours_line(entry), busy_line(entry) ].compact.join(". ").presence
+
+    # Which of the times asked for the coach's own calendar is busy at now, as it was last read: an event added
+    # after the request. For a weekly request or change, the weeks New lesson checks.
+    def busy_line(entry)
+      times = entry.occurrences ? weeks_ahead(entry) : wanted(entry)
+      busy = times.select { |time| busy_blocks.any? { Overlap.overlaps?(_1.starts_at, _1.ends_at, time.starts_at, time.ends_at) } }
+      return if busy.empty?
+
+      google = CalendarConnection.all_google?([ @coach.user ])
+      return Copy.calendar_busy(google: google) if times.one?
+
+      Copy.calendar_busy(google: google, at: busy.map { entry.occurrences ? Copy.day(_1.starts_at) : Copy.day_time(_1.starts_at) })
+    end
+
+    def busy_blocks = @busy_blocks ||= @coach.user.calendar_busy_blocks.where("ends_at > ?", @now).to_a
+
+    def weeks_ahead(entry)
+      entry.occurrences.between(entry.starts_at, entry.starts_at + LessonLinks::Check::WEEKS_CHECKED.weeks).reject { _1.status == "skipped" }
+    end
+
+    # Who asked to move the lesson, by first name: either parent of a child can. nil for any other request.
+    def asked_by(entry) = (Copy.first_name(entry.request.requested_by.name) if entry.kind == "reschedule")
+
+    # OUTSIDE_HOURS for a booking whose time isn't inside one block of the coach's hours on that
+    # date as they are now; nil for any other request.
     def outside_hours_line(entry)
       return unless entry.kind == "booking"
 
-      @hours ||= @coach.weekly_availabilities.to_a
-      OUTSIDE_HOURS if ::Requests::CustomTime.outside_hours?(@hours, entry.starts_at, entry.ends_at)
+      OUTSIDE_HOURS if ::Requests::CustomTime.outside_hours?(@coach, entry.starts_at, entry.ends_at)
     end
 
     # For a request that competes with others, what the app needs to show them as one stack of cards
@@ -269,22 +333,25 @@ module Coach
     end
 
     # Against the other request that earns the most: what the coach earns, when a card alone pays for
-    # both ("S$7.72 more than Priya"); else how each pays, when one uses package credit and the other
-    # doesn't. Earnings are compared only between card-paid lessons, because what a credit lesson earns
-    # isn't on the card (LessonMoney). nil when neither can be said, such as for a series request.
+    # both ("S$7.72 more than Priya"); else how each pays, when one uses credit alone and the other a
+    # card alone. Earnings are compared only between card-paid lessons, because what a credit lesson earns
+    # isn't on the card (LessonMoney). nil when neither can be said, such as for a series request
+    # or one that credit pays for in part.
     def compare_line(entry, members)
       other = (members - [ entry ]).max_by { earns(_1) || -1 }
       name = Copy.first_name(other.learner.name)
       mine, theirs = earns(entry), earns(other)
-      if mine && theirs && !credit?(entry) && !credit?(other)
+      return if both?(entry) || both?(other)
+
+      if mine && theirs
         difference = mine - theirs
         return "Earns the same as #{name}" if difference.zero?
 
         "#{Copy.money(difference.abs)} #{difference.positive? ? 'more' : 'less'} than #{name}"
-      elsif credit?(entry) && !credit?(other) && theirs
-        "Paid from package credit; #{name} pays by card"
-      elsif !credit?(entry) && credit?(other) && mine
-        "Pays by card; #{name} pays from package credit"
+      elsif credit?(entry) && theirs
+        "Paid with credit; #{name} pays by card"
+      elsif credit?(other) && mine
+        "Pays by card; #{name} pays with credit"
       end
     end
 
@@ -293,14 +360,11 @@ module Coach
 
     def credit?(entry) = entry.card[:credit].present?
 
-    # For a booking in place of a skipped week: "Instead of Chloe's Sat 26 Dec lesson, which was
-    # skipped."; nil for any other request.
-    def make_up_line(entry)
-      lesson = entry.request if entry.kind == "booking"
-      return unless lesson&.make_up?
+    # Paid partly with credit and partly by card: its own card says both parts (LessonCredit).
+    def both?(entry) = credit?(entry) && !earns(entry).nil?
 
-      "Instead of #{entry.learner.name}'s #{Copy.day(lesson.make_up_usual_starts_at)} lesson, which was skipped."
-    end
+    # For a booking in place of a skipped week, as on the lesson's page; nil for any other request.
+    def make_up_line(entry) = (LessonDetailLines.make_up(entry.request) if entry.kind == "booking")
 
     # For a booking or a weekly request that asks for a group class: its size, what each student pays and
     # what the coach earns (GroupClasses::AskedFor); empty for any other request.

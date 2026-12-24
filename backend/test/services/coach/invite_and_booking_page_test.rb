@@ -18,7 +18,7 @@ module Coach
       page = BookingPage.new(coach).call
       assert_equal "daniel-reyes", page[:slug]
       assert_equal "https://hicoach.app/daniel-reyes", page[:url]
-      assert_equal "Hi, I've moved my bookings to HiCoach. Book your next lesson with me here: hicoach.app/daniel-reyes", page[:message]
+      assert_equal "Hi, you can now book lessons with me on HiCoach. Pick a time here: hicoach.app/daniel-reyes", page[:message]
     end
 
     test "changing the address keeps the old one for this coach only" do
@@ -53,7 +53,7 @@ module Coach
       marcus = list.add!(name: " Marcus  Tan ", mobile: "9123 4567")
       assert_equal "Marcus Tan", marcus[:name]
       assert_equal "+6591234567", marcus[:mobile]
-      assert_equal "Hi Marcus, I've moved my bookings to HiCoach. Book your next lesson with me here: hicoach.app/daniel-reyes",
+      assert_equal "Hi Marcus, you can now book lessons with me on HiCoach. Pick a time here: hicoach.app/daniel-reyes",
                    marcus[:message]
       assert marcus[:whatsapp_url].start_with?("https://wa.me/6591234567?text=Hi%20Marcus%2C")
       assert_not marcus[:sent]
@@ -78,6 +78,20 @@ module Coach
       assert_equal 1, InvitedStudent.clear_old!(now: now + 90.days)
     end
 
+    test "a student who joins goes off this coach's Invite list, known by their mobile number" do
+      users(:lisa).update!(whatsapp_number: "+6587652210")
+      daniels, meis = [ coach, coach_profiles(:mei) ].map { InviteList.new(_1, now: now) }
+      travel_to(now) do
+        daniels.add!(name: "Chloe's mum", mobile: "8765 2210")
+        daniels.add!(name: "Wei Chua", mobile: "9123 4567")
+        meis.add!(name: "Lisa", mobile: "8765 2210")
+        CoachStudent.join!(coach, payer: users(:lisa), learner: learners(:chloe), on: now.to_date)
+      end
+
+      assert_equal [ "Wei Chua" ], daniels.call[:students].map { _1[:name] }
+      assert_equal [ "Lisa" ], meis.call[:students].map { _1[:name] }
+    end
+
     test "finding a student: by the student's or the parent's name, a parent shown with the child" do
       CoachStudent.create!(coach_profile: coach, payer: users(:lisa), learner: learners(:chloe), joined_on: Date.new(2026, 9, 1))
       CoachStudent.create!(coach_profile: coach, payer: users(:marcus), learner: learners(:marcus), joined_on: Date.new(2026, 9, 1))
@@ -89,6 +103,11 @@ module Coach
       assert_equal [ "Marcus Tan" ], StudentSearch.new(coach, query: "MARC").call[:students].map { _1[:name] }
     end
 
+    test "a lesson the student cancelled a moment ago can't be changed, and says why" do
+      edit = Lessons::EditDetails.new(coach, lessons(:james_wong_cancelled), ActionController::Parameters.new(title: "Serve"), now: now)
+      assert_equal "This lesson is already cancelled.", assert_raises(::Requests::Refused) { edit.call }.message
+    end
+
     test "editing one lesson's title, notes, place and who books the court" do
       lesson = lessons(:marcus_today)
       params = ActionController::Parameters.new(title: "Serve practice", note_for_student: "Bring water.", private_note: "",
@@ -98,6 +117,26 @@ module Coach
       # An emptied note is kept as "", so the lesson doesn't show the previous lesson's note again.
       assert_equal [ "Serve practice", "Bring water.", "", "Kallang Tennis Centre", "coach" ],
                    [ lesson.title, lesson.coach_note_for_student, lesson.coach_private_note, lesson.location_name, lesson.court_booker ]
+    end
+
+    test "whoever pays for a booked lesson is told once where it is now, and not when the place stays or nobody has accepted" do
+      told = -> { Notification.where(kind: "lesson_place_changed").order(:created_at).to_a }
+      edit = ->(lesson, **params) { Lessons::EditDetails.new(coach, lesson, ActionController::Parameters.new(params), now: now).call }
+      lesson = lessons(:marcus_today)
+      edit.(lesson, title: "Serve", location_name: lesson.location_name)
+      assert_empty told.call, "the same place sent again"
+
+      edit.(lesson, location_name: "Kallang Tennis Centre", location_detail: "Court 3")
+      notice = told.call.sole
+      assert_equal [ users(:marcus), lesson, "Kallang Tennis Centre", "Court 3" ],
+                   [ notice.user, notice.lesson, *notice.data.values_at("location_name", "location_detail") ]
+
+      changed = edit.(lessons(:chloe_dec_19), location_name: "Kallang Tennis Centre", scope: "all_later")
+      assert_operator changed.size, :>, 1
+      assert_equal [ [ users(:lisa), changed.size ] ], (told.call - [ notice ]).map { [ _1.user, _1.data["lessons"] ] }
+
+      link = create_confirmed(learner: :marcus, starts_at: t("2026-12-20 07:00"), ends_at: t("2026-12-20 08:00"), status: "waiting_for_student")
+      assert_no_difference(-> { told.call.size }) { edit.(link, location_name: "Kallang Tennis Centre") }
     end
 
     test "editing all later lessons of a series changes them and the series; a lesson that has ended can't be changed" do

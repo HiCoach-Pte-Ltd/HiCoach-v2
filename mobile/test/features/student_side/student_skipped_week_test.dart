@@ -202,6 +202,7 @@ void main() {
     await _tap(t, _ask);
     expect(_posts(app).single.data, {
       'times': ['2026-12-14T07:30:00+08:00'],
+      'shown_cents': 8000,
     });
   });
 
@@ -217,6 +218,7 @@ void main() {
       expect(_posts(app).single.data, {
         'times': ['2027-01-02T10:00:00+08:00', '2026-12-13T07:00:00+08:00'],
         'note': 'Mornings are best',
+        'shown_cents': 8000,
       });
       expect(
         find.text(
@@ -232,6 +234,34 @@ void main() {
       expect(app.requestsTo('GET', _lessons).length, greaterThan(lessonsRead));
     },
   );
+
+  testPhone('a time the login is busy at says so', (t) async {
+    const line =
+        'Busy for you: your Google Calendar has something then. '
+        'You can still book it.';
+    final day = {
+      'label': 'Sun 13 Dec',
+      'slots': [
+        {
+          'label': '7:00 am',
+          'value': '2026-12-13T07:00:00+08:00',
+          'note': null,
+          'busy_label': 'Busy for you',
+        },
+      ],
+    };
+    await _open(
+      t,
+      _app(
+        screen: _screen({
+          'busy_line': line,
+          'days': [day],
+        }),
+      ),
+    );
+    expect(find.text(line), findsOneWidget);
+    expect(_time('Sun 13 Dec, 7:00 am, Busy for you'), findsOneWidget);
+  });
 
   testPhone('a time suggested and on its own day is ticked and sent once', (
     t,
@@ -258,6 +288,7 @@ void main() {
     await _tap(t, _ask);
     expect(_posts(app).single.data, {
       'times': ['2026-12-13T09:00:00+08:00'],
+      'shown_cents': 8000,
     });
   });
 
@@ -358,6 +389,139 @@ void main() {
     expect(_path(app), Routes.studentLesson(_lessonId));
   });
 
+  group('what the times picked cost is said by the button and sent:', () {
+    const held = r'S$80 is held on your card, not taken.';
+    const later = r'S$80 is paid by card.';
+    Finder money(String line) =>
+        find.descendant(of: find.byType(MoveFooter), matching: find.text(line));
+
+    testPhone('for the earliest of them, whatever order they are picked in', (
+      t,
+    ) async {
+      final app = await _open(
+        t,
+        _app(
+          screen: _screen({
+            'amounts': [
+              ..._example('skipped_week')['amounts'] as List,
+              {
+                'from': '2027-01-01T07:00:00+08:00',
+                'shown_cents': 9000,
+                'line': r'S$90 is paid by card.',
+              },
+            ],
+          }),
+        ),
+      );
+      expect(money(held), findsNothing);
+      await _tap(t, _time('Suggested, Sat 2 Jan, 10:00 am'));
+      expect(money(r'S$90 is paid by card.'), findsOneWidget);
+      await _tap(t, _time('Sun 13 Dec, 9:00 am'));
+      expect(money(held), findsOneWidget);
+      expect(money(r'S$90 is paid by card.'), findsNothing);
+      // Less than 24 hours away: what the server says of cancelling is there.
+      await _tap(t, _time('Sun 13 Dec, 7:00 am'));
+      expect(
+        money(
+          '$held For a time less than 24 hours away: once Daniel accepts, '
+          'you pay for the lesson even if you cancel.',
+        ),
+        findsOneWidget,
+      );
+      await _tap(t, _time('Sun 13 Dec, 7:00 am, chosen'));
+      await _tap(t, _time('Sun 13 Dec, 9:00 am, chosen'));
+      await _tap(t, _ask);
+      expect(_posts(app).single.data, containsPair('shown_cents', 9000));
+    });
+
+    testPhone('when it changed, nothing is asked, the new one shows and the '
+        'next press sends it', (t) async {
+      const changed = 'The price changed. Check the new price and try again.';
+      const dearer = r'S$90 is held on your card, not taken.';
+      var now = 8000;
+      final app = await _open(
+        t,
+        _app(
+          reply: (o) {
+            if (o.path != _week) return null;
+            if (o.method == 'GET') {
+              return jsonReply(
+                200,
+                _screen({
+                  'amounts': [
+                    {
+                      'from': '2026-12-13T07:00:00+08:00',
+                      'shown_cents': now,
+                      'line': now == 8000 ? held : dearer,
+                    },
+                  ],
+                }),
+              );
+            }
+            now = 9000;
+            return (o.data as Map)['shown_cents'] == now
+                ? null
+                : jsonReply(409, {
+                    'error': {'code': 'book_price_changed', 'message': changed},
+                  });
+          },
+        ),
+      );
+      await _tap(t, _time('Sun 13 Dec, 9:00 am'));
+      await t.enterText(find.byType(TextField), 'Mornings are best');
+      await _tap(t, _ask);
+      expect(_path(app), Routes.studentSkippedWeek(_cardId));
+      expect(find.text(changed), findsOneWidget);
+      expect(money(dearer), findsOneWidget);
+      expect(money(held), findsNothing);
+      expect(_time('Sun 13 Dec, 9:00 am, chosen'), findsOneWidget);
+      expect(find.text('Mornings are best'), findsOneWidget);
+
+      await _tap(t, _ask);
+      expect(_posts(app).last.data, {
+        ..._posts(app).first.data as Map,
+        'shown_cents': 9000,
+      });
+      expect(_path(app), Routes.studentLesson(_lessonId));
+    });
+
+    testPhone("the other parent's amount is sent and no line is said", (
+      t,
+    ) async {
+      final app = await _open(
+        t,
+        _app(
+          screen: _screen({
+            'amounts': [
+              {
+                'from': '2026-12-13T07:00:00+08:00',
+                'shown_cents': 8000,
+                'line': null,
+              },
+            ],
+          }),
+        ),
+      );
+      await _tap(t, _time('Sun 13 Dec, 7:00 am'));
+      expect(money(held), findsNothing);
+      expect(money(later), findsNothing);
+      await _tap(t, _ask);
+      expect(_posts(app).single.data, containsPair('shown_cents', 8000));
+    });
+
+    testPhone('a server from before this sends no amount, and none is sent', (
+      t,
+    ) async {
+      final app = await _open(t, _app(screen: _screen()..remove('amounts')));
+      await _tap(t, _time('Sun 13 Dec, 7:00 am'));
+      await _tap(t, _ask);
+      expect(
+        (_posts(app).single.data as Map).containsKey('shown_cents'),
+        isFalse,
+      );
+    });
+  });
+
   group('A refusal is said where Lisa is looking, keeping her picks:', () {
     for (final (status, code, at) in [
       (422, 'book_times', 'times'),
@@ -366,6 +530,7 @@ void main() {
       (422, 'text_too_long', 'note'),
       (409, 'coach_off', 'button'),
       (409, 'card_declined', 'button'),
+      (409, 'card_still_checked', 'button'),
       (409, 'payment_owed', 'button'),
     ]) {
       testPhone('$code by the $at', (t) async {
@@ -494,6 +659,38 @@ void main() {
     expect(find.text('test message for week_not_open'), findsOneWidget);
     expect(_path(app), Routes.studentLessons);
     expect(app.requestsTo('GET', _lessons).length, greaterThan(lessonsRead));
+  });
+
+  testPhone('the answer is lost and Ask Daniel is pressed again: the request '
+      'the first made opens, with its notice', (t) async {
+    var tries = 0;
+    final app = await _open(
+      t,
+      _app(
+        reply: (o) => o.method == 'POST' && o.path == _week && tries++ == 0
+            ? offline(o)
+            : null,
+      ),
+    );
+    await _tap(t, _time('Sun 13 Dec, 9:00 am'));
+    await t.enterText(find.byType(TextField), 'Mornings are best');
+    await _tap(t, _ask);
+    expect(_path(app), Routes.studentSkippedWeek(_cardId));
+    expect(
+      find.text(
+        'Could not reach HiCoach. Check your connection and try again.',
+      ),
+      findsOneWidget,
+    );
+    await _tap(t, _ask);
+    final sent = _posts(app).map((o) => o.data).toList();
+    expect(sent, hasLength(2));
+    expect(sent.last, sent.first);
+    expect(_path(app), Routes.studentLesson(_lessonId));
+    expect(
+      find.text(_example('skipped_week_sent')['notice'] as String),
+      findsOneWidget,
+    );
   });
 
   testPhone('opening a week that is no longer open says so too', (t) async {

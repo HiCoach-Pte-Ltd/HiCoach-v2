@@ -32,5 +32,13 @@ class CoachMakeUpBookingsApiTest < ActionDispatch::IntegrationTest
     accept(starts_at: @times.last.iso8601)
     assert_response :ok
     assert_equal [ "confirmed", @times.last ], [ @lesson.reload.status, @lesson.starts_at ]
+
+    # Its own page still says which lesson it replaces, and any other lesson's page says nothing.
+    line = lambda do |lesson|
+      travel_to(now) { get "/api/v1/coach/lessons/#{lesson.id}", headers: auth(:daniel) }
+      response.parsed_body.fetch("make_up_line")
+    end
+    assert_equal "Instead of Chloe's Sat 26 Dec lesson, which was skipped.", line.(@lesson)
+    assert_nil line.(lessons(:chloe_dec_19))
   end
 end

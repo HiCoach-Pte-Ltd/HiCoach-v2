@@ -4,8 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
 import '../../core/api/api_error.dart';
+import '../../core/api/send_once.dart';
 import '../../core/models/json_fields.dart';
 import '../chat/chat_live.dart';
+import '../chat/chat_models.dart' show ChatMessage, ownMessages;
 import 'student_chat_models.dart';
 
 const _chats = '/api/v1/student/chats';
@@ -15,12 +17,18 @@ const _chats = '/api/v1/student/chats';
 final studentChatListProvider = FutureProvider.autoDispose<StudentChatList>(
   retry: (_, _) => null,
   (ref) async {
+    // A number that goes up is a message this list doesn't show yet.
+    var loaded = false;
+    ref.listen(unreadMessagesProvider, (before, count) {
+      if (loaded && count > (before ?? count)) ref.invalidateSelf();
+    });
     final list = StudentChatList.fromJson(
       await ref.watch(apiClientProvider).get(_chats),
     );
     if (ref.mounted) {
       ref.read(unreadMessagesProvider.notifier).set(list.unread);
     }
+    loaded = true;
     return list;
   },
 );
@@ -29,7 +37,7 @@ final studentChatListProvider = FutureProvider.autoDispose<StudentChatList>(
 /// watches it. Reading the latest page reads the chat; the screen then asks
 /// for the new unread total. While there is a chat, the live connection is
 /// open and the chat is asked for again on each signal, or every 20 seconds
-/// while the connection can't be made (studentChatLiveProvider).
+/// while the connection can't be made (CableChatLive).
 final studentChatProvider = AsyncNotifierProvider.autoDispose
     .family<StudentChatController, StudentChat, String>(
       StudentChatController.new,
@@ -47,7 +55,11 @@ class StudentChatController extends AsyncNotifier<StudentChat> {
   String? _liveFor;
   bool _refreshing = false;
   bool _changedMeanwhile = false;
+  final _once = SendOnce();
 
+  /// Read again (the app is back from the background), the chat opens a new
+  /// live connection, also when it can't be read yet, and keeps the earlier
+  /// messages already shown.
   @override
   Future<StudentChat> build() async {
     ref.onDispose(() {
@@ -55,12 +67,13 @@ class StudentChatController extends AsyncNotifier<StudentChat> {
       _live = null;
       _liveFor = null;
     });
+    _listen(state.value?.conversationId);
     final chat = StudentChat.fromJson(
       await ref.watch(apiClientProvider).get(_path),
     );
     _listen(chat.conversationId);
     if (chat.conversationId != null) unawaited(_markRead());
-    return chat;
+    return state.value?.refreshedWith(chat) ?? chat;
   }
 
   /// Opens the live connection once there is a chat to listen to: the first
@@ -120,7 +133,9 @@ class StudentChatController extends AsyncNotifier<StudentChat> {
   /// The tab's number as the API now has it. A failure leaves it as it was.
   Future<void> _markRead() async {
     try {
-      final answer = await ref.read(apiClientProvider).post('$_path/read');
+      final answer = await ref
+          .read(apiClientProvider)
+          .post('$_path/read', asks: true);
       if (!ref.mounted) return;
       ref.read(unreadMessagesProvider.notifier).set(jsonInt(answer, 'unread'));
       ref.invalidate(studentChatListProvider);
@@ -133,15 +148,26 @@ class StudentChatController extends AsyncNotifier<StudentChat> {
 
   /// Sends [text]; the first message makes the chat. Throws what the API
   /// refuses with, for the screen to show.
+  /// Sent once, also when its answer is lost.
   Future<void> send(String text) async {
-    final answer = await ref
-        .read(apiClientProvider)
-        .post('$_path/messages', body: {'text': text});
-    final fresh = StudentChat.fromJson(answer);
-    if (!ref.mounted) return;
-    _show(fresh);
-    // The Messages tab under this screen shows the new last line.
-    ref.invalidate(studentChatListProvider);
+    bool isIt(ChatMessage m) => m.card == null && m.text == text;
+    final api = ref.read(apiClientProvider);
+    final shown = state.value;
+    Future<StudentChat> show(Future<Map<String, dynamic>> answer) async {
+      final fresh = StudentChat.fromJson(await answer);
+      if (!ref.mounted) return fresh;
+      _show(fresh);
+      // The Messages tab under this screen shows the new last line.
+      ref.invalidate(studentChatListProvider);
+      return fresh;
+    }
+
+    await _once(
+      text,
+      before: shown == null ? null : ownMessages(shown.messages, isIt),
+      now: () async => ownMessages((await show(api.get(_path))).messages, isIt),
+      send: () => show(api.post('$_path/messages', body: {'text': text})),
+    );
   }
 
   /// "Report this chat": sends it to HiCoach and gives the API's notice.

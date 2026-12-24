@@ -43,7 +43,7 @@ module Disagreements
 
   # Tells the other side of what this one (side, by) did.
   def self.tell_other_side(lesson, side:, by:, kind:)
-    told = side == "coach" ? StudentHolidays.told(lesson.learner) : [ lesson.coach_profile.user ]
+    told = side == "coach" ? StudentHolidays.told_of(lesson) : [ lesson.coach_profile.user ]
     told.each { Notify.record(user: _1, kind: kind, lesson: lesson, data: { by: by.name }) }
   end
 

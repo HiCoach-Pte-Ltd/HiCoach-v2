@@ -8,6 +8,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/sharing/sharing.dart';
+import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../lesson/series_scope_sheet.dart' show showLessonSheet;
 import '../links/link_form_widgets.dart' show LinkDropdown;
@@ -42,6 +43,9 @@ class _StudentChildrenScreenState extends ConsumerState<StudentChildrenScreen> {
   int _addForm = 0;
   bool _sending = false;
 
+  /// The child whose removal was sent and whose answer was lost.
+  String? _lostRemoval;
+
   /// The refusal and where it belongs: a child's id, or null for "Add a
   /// child".
   ({String? at, String message})? _refusal;
@@ -52,11 +56,13 @@ class _StudentChildrenScreenState extends ConsumerState<StudentChildrenScreen> {
     super.dispose();
   }
 
-  /// Sends one change; [done] runs once it has landed.
+  /// Sends one change; [done] runs once it has landed. [removed] is what to say
+  /// when it removes the child [at] and did so before, its answer lost.
   Future<void> _send(
     String? at,
     Future<String> Function(ChildrenController children) change, {
     VoidCallback? done,
+    String? removed,
   }) async {
     if (_sending) return;
     setState(() {
@@ -64,31 +70,29 @@ class _StudentChildrenScreenState extends ConsumerState<StudentChildrenScreen> {
       _refusal = null;
     });
     final messenger = ScaffoldMessenger.of(context);
+    final children = ref.read(childrenProvider.notifier);
     try {
-      final notice = await change(ref.read(childrenProvider.notifier));
-      if (!mounted) return;
-      done?.call();
-      if (notice.isNotEmpty) {
-        messenger
-          ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(notice)));
-      }
+      final notice = await keepUntilDone(
+        context,
+        childrenProvider,
+        () => change(children),
+      );
+      if (notice.isNotEmpty) sayNotice(messenger, notice);
+      if (mounted) done?.call();
     } on Object catch (e) {
+      if (saidOnceClosed(this, messenger, e)) return;
       // A 401 is a sign-out the session is already acting on.
-      if (!mounted || (e is ApiError && e.status == 401)) return;
-      final message = refusalMessage(e);
+      if (e is ApiError && e.status == 401) return;
+      final again = removed != null && _lostRemoval == at;
+      if (removed != null && answerLost(e)) _lostRemoval = at;
+      final message = again && e is ApiError && e.status == 404
+          ? removed
+          : refusalMessage(e);
       if (at != null && e is ApiError && e.status != 0) {
-        final gone = await ref
-            .read(childrenProvider.notifier)
-            .goneAfterReading(at);
-        if (!mounted) return;
+        final gone = await children.goneAfterReading(at);
         // The child's card has gone, and the refusal can't be said on it.
-        if (gone) {
-          messenger
-            ..hideCurrentSnackBar()
-            ..showSnackBar(SnackBar(content: Text(message)));
-          return;
-        }
+        if (gone) return sayNotice(messenger, message);
+        if (saidOnceClosed(this, messenger, e)) return;
       }
       setState(() => _refusal = (at: at, message: message));
     } finally {
@@ -107,17 +111,25 @@ class _StudentChildrenScreenState extends ConsumerState<StudentChildrenScreen> {
   );
 
   /// Asks before a change that can't be undone: "[label]?", with [label] as
-  /// the button and [line] saying what it does.
-  Future<bool> _sure(String label, String? line) async =>
+  /// the button and [line] saying what it does. [name] is who stays otherwise.
+  Future<bool> _sure(String label, String? line, String name) async =>
       await showLessonSheet<bool>(
         context,
-        (_) => SureSheet(label: label, line: line),
+        (_) => SureSheet(label: label, line: line, keepLabel: 'Keep $name'),
       ) ??
       false;
 
   Future<void> _remove(ChildEntry child, String label) async {
-    if (_sending || !await _sure(label, child.removeLine) || !mounted) return;
-    await _send(child.id, (children) => children.remove(child.id));
+    if (_sending ||
+        !await _sure(label, child.removeLine, child.name) ||
+        !mounted) {
+      return;
+    }
+    await _send(
+      child.id,
+      (children) => children.remove(child.id),
+      removed: '${child.name} is removed.',
+    );
   }
 
   Future<void> _removeParent(
@@ -126,7 +138,8 @@ class _StudentChildrenScreenState extends ConsumerState<StudentChildrenScreen> {
     String label,
     String? line,
   ) async {
-    if (_sending || !await _sure(label, line) || !mounted) return;
+    final name = child.parents.firstWhere((p) => p.id == parentId).name;
+    if (_sending || !await _sure(label, line, name) || !mounted) return;
     await _send(
       child.id,
       (children) => children.removeParent(child.id, parentId),
@@ -146,7 +159,6 @@ class _StudentChildrenScreenState extends ConsumerState<StudentChildrenScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final state = ref.watch(childrenProvider);
     final screen = state.value;
     final refusal = _refusal;
@@ -156,7 +168,7 @@ class _StudentChildrenScreenState extends ConsumerState<StudentChildrenScreen> {
         return ref.refresh(childrenProvider.future);
       },
       band: StudentPageBand(
-        when: screen?.title,
+        when: screen?.title ?? 'Your children',
         about: screen?.intro,
         back: Routes.studentAccount,
       ),
@@ -170,7 +182,7 @@ class _StudentChildrenScreenState extends ConsumerState<StudentChildrenScreen> {
             ]
           : [
               if (screen.noneLine case final line?)
-                Text(line, style: HiCoachText.bodyText.copyWith(color: c.ink)),
+                HcEmptyStateCard(title: line, text: screen.noneHint ?? ''),
               for (final child in screen.children)
                 _ChildCard(
                   key: ValueKey('child-${child.id}'),
@@ -183,7 +195,7 @@ class _StudentChildrenScreenState extends ConsumerState<StudentChildrenScreen> {
                       : null,
                   onSave: (name, year) => _send(
                     child.id,
-                    (children) => children.change(child.id, name, year),
+                    (children) => children.change(child, name, year),
                   ),
                   onRemove: (label) => _remove(child, label),
                   onRemoveParent: (id, label, line) =>
@@ -269,10 +281,13 @@ class _ChildCardState extends State<_ChildCard> {
   @override
   void didUpdateWidget(_ChildCard old) {
     super.didUpdateWidget(old);
-    final child = widget.child;
-    if (child.name != old.child.name ||
-        child.birthYear != old.child.birthYear) {
+    final (child, was) = (widget.child, old.child);
+    // What is being typed stays when the other parent changed it meanwhile.
+    if (child.name != was.name &&
+        {was.name, child.name}.contains(_name.text.trim())) {
       _name.text = child.name;
+    }
+    if (child.birthYear != was.birthYear && _year == was.birthYear) {
       _year = child.birthYear;
       _form++;
     }
@@ -326,29 +341,36 @@ class _ChildCardState extends State<_ChildCard> {
               ],
             ),
           ),
-          HcTextField(
-            label: words.name,
-            controller: _name,
-            enabled: on,
-            maxLength: widget.nameMax,
-            textCapitalization: TextCapitalization.words,
-          ),
-          KeyedSubtree(
-            key: ValueKey('year-$_form'),
-            child: _yearList(
-              words: words,
-              years: child.years,
-              value: _year,
-              onChanged: (year) => _year = year,
+          if (child.editable) ...[
+            HcTextField(
+              label: words.name,
+              controller: _name,
+              saved: child.name,
+              enabled: on,
+              maxLength: widget.nameMax,
+              textCapitalization: TextCapitalization.words,
             ),
-          ),
+            KeyedSubtree(
+              key: ValueKey('year-$_form'),
+              child: _yearList(
+                words: words,
+                years: child.years,
+                value: _year,
+                onChanged: (year) => _year = year,
+              ),
+            ),
+          ],
           if (widget.refusal case final refusal?) StudentRefusal(refusal),
-          OutlinedButton(
-            onPressed: on
-                ? () => widget.onSave(_name.text.trim(), _year)
-                : null,
-            child: Text(words.save),
-          ),
+          if (child.editable)
+            OutlinedButton(
+              onPressed: on
+                  ? () => widget.onSave(_name.text.trim(), _year)
+                  : null,
+              child: Text(
+                words.save,
+                semanticsLabel: '${words.save} ${child.name}',
+              ),
+            ),
           if (child.removeLabel case final label?)
             TextButton(
               onPressed: on ? () => widget.onRemove(label) : null,

@@ -1,7 +1,9 @@
 import 'package:airwallex_payment_flutter/types/environment.dart';
 
+import '../../app/router.dart' show Routes;
 import '../../core/models/json_fields.dart';
 import 'student_models.dart' show LessonFact;
+import 'student_providers.dart' show cardPath;
 
 // What /api/v1/student/card and /api/v1/student/payments/... answer
 // (docs/api/README.md, "Your card" and "Approving a payment with the bank",
@@ -9,7 +11,8 @@ import 'student_models.dart' show LessonFact;
 
 /// A button that opens the app's approval screen: "Approve it with your
 /// bank" on a line of what is owed, or "Approve the payment" under a
-/// lesson's alert, with the screen's address in the API.
+/// lesson's alert, with the screen's address in the API. Under a lesson still
+/// owed for it is "See what's owed", which opens "Your card".
 class ApproveLink {
   ApproveLink.fromJson(Map<String, dynamic> j)
     : label = jsonString(j, 'label'),
@@ -17,12 +20,14 @@ class ApproveLink {
 
   final String label;
 
-  /// `/api/v1/student/payments/lessons/<id>` or `.../class_places/<id>`.
+  /// `/api/v1/student/payments/lessons/<id>` or `.../class_places/<id>`, or
+  /// `/api/v1/student/card`.
   final String apiPath;
 
-  /// The app's screen for [apiPath], `/my/payments/lessons/<id>`; null for
-  /// an address of any other shape, which then opens nothing.
-  String? get route => paymentRouteFor(apiPath);
+  /// The app's screen for [apiPath], `/my/payments/lessons/<id>` or "Your
+  /// card"; null for an address of any other shape, which then opens nothing.
+  String? get route =>
+      apiPath == cardPath ? Routes.studentCard : paymentRouteFor(apiPath);
 }
 
 /// Where the approvals are in the API.
@@ -42,6 +47,15 @@ String? paymentRouteFor(String apiPath) {
     _ => null,
   };
 }
+
+/// "Your last payment didn't go through", what it was for and why, and the
+/// button to that lesson or class with the app's address of it.
+typedef LastFailed = ({
+  String title,
+  String line,
+  String button,
+  String address,
+});
 
 /// "Your card": the saved card, what is owed, and the words around them.
 /// While payments are off on the server only [title] and [offLine] are set.
@@ -63,6 +77,19 @@ class CardScreen {
         final o? => Owed.fromJson(o),
         null => null,
       },
+      // Sent since 23 Dec 2026; an older server leaves it out.
+      lastFailed = switch (j.containsKey('last_failed')
+          ? jsonOptMap(j, 'last_failed')
+          : null) {
+        final f? => (
+          title: jsonString(f, 'title'),
+          line: jsonString(f, 'line'),
+          button: jsonString(f, 'button'),
+          address: jsonString(f, 'address'),
+        ),
+        null => null,
+      },
+      shownCents = jsonShownCents(j),
       addButton = jsonOptString(j, 'add_button'),
       openingLabel = jsonOptString(j, 'opening_label'),
       formFailedLine = jsonOptString(j, 'form_failed_line'),
@@ -87,6 +114,13 @@ class CardScreen {
 
   /// What is still owed; null with nothing.
   final Owed? owed;
+
+  /// The last payment on the card, when it didn't go through; else null.
+  final LastFailed? lastFailed;
+
+  /// What "Pay now", or a card added here, takes; sent back with either. 0
+  /// with nothing owed.
+  final int? shownCents;
 
   /// "Add a card" or "Use a different card".
   final String? addButton;
@@ -118,14 +152,25 @@ class AskingCard {
   AskingCard.fromJson(Map<String, dynamic> j)
     : steps = j.containsKey('steps') ? jsonStrings(j, 'steps') : const [],
       line = jsonString(j, 'line'),
+      noneLine = j.containsKey('none_line')
+          ? jsonOptString(j, 'none_line')
+          : null,
       times = jsonStrings(j, 'times'),
-      moneyLine = jsonString(j, 'money_line');
+      moneyLine = jsonString(j, 'money_line'),
+      shownCents = jsonShownCents(j);
 
   /// The booking's steps; the card is the second.
   final List<String> steps;
   final String line;
+
+  /// In place of the card screen's own `none_line`: it names the credit that
+  /// pays first. Null from a server that doesn't send it.
+  final String? noneLine;
   final List<String> times;
   final String moneyLine;
+
+  /// What [moneyLine] says the card pays, sent with the booking that waits.
+  final int? shownCents;
 }
 
 /// `help`, a button to HiCoach's own WhatsApp chat. Read only when sent, so an
@@ -186,6 +231,7 @@ class PaymentScreen {
       nothingLine = jsonOptString(j, 'nothing_line'),
       moneyLine = jsonOptString(j, 'money_line'),
       button = jsonOptString(j, 'button'),
+      shownCents = jsonShownCents(j),
       openingLabel = jsonString(j, 'opening_label'),
       failedLine = jsonString(j, 'failed_line'),
       factsLine = jsonString(j, 'facts_line'),
@@ -212,6 +258,9 @@ class PaymentScreen {
   /// "Approve with your bank" or "Enter card details"; null with nothing to
   /// approve.
   final String? button;
+
+  /// The amount to approve, sent back with the button.
+  final int? shownCents;
   final String openingLabel;
 
   /// Said when Airwallex's screen fails without a sentence of its own.

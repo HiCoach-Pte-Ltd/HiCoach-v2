@@ -32,6 +32,16 @@ void main() {
     );
   });
 
+  test('a range names am or pm once, unless it crosses noon', () {
+    String range(int from, int to) => SgFormat.times(
+      DateTime.utc(2026, 12, 12, from),
+      DateTime.utc(2026, 12, 12, to),
+    );
+    expect(range(9, 10), '9:00 to 10:00 am');
+    expect(range(17, 18), '5:00 to 6:00 pm');
+    expect(range(11, 12), '11:00 am to 12:00 pm');
+  });
+
   test('does not depend on the device time zone', () {
     // The same instant, as an offset string and as a device-local DateTime.
     final fromApi = DateTime.parse('2026-12-12T09:00:00+08:00');
@@ -40,6 +50,23 @@ void main() {
       expect(SgFormat.time(SgFormat.toSingapore(d)), '9:00 am');
       expect(SgFormat.day(SgFormat.toSingapore(d)), 'Sat 12 Dec');
     }
+  });
+
+  test("a past day of an earlier year says its year, by Singapore's clock", () {
+    final day = DateTime.utc(2026, 12, 31);
+    // 11:59 pm on 31 December and midnight on 1 January, in Singapore.
+    expect(
+      SgFormat.pastDay(day, DateTime.utc(2026, 12, 31, 15, 59)),
+      'Thu 31 Dec',
+    );
+    expect(
+      SgFormat.pastDay(day, DateTime.utc(2026, 12, 31, 16)),
+      'Thu 31 Dec 2026',
+    );
+    expect(
+      SgFormat.pastDay(DateTime.utc(2027), DateTime.utc(2026, 12, 31)),
+      'Fri 1 Jan',
+    );
   });
 
   test('length of a lesson', () {

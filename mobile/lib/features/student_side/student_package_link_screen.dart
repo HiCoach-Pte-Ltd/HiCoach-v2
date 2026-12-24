@@ -12,9 +12,11 @@ import '../../core/api/api_error.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
+import '../../core/widgets/whole_text.dart';
 import 'booking_details.dart' show BookingRowHead, PromoCodeField;
 import 'booking_models.dart' show PromoRow;
 import 'card_form.dart';
+import 'follows_others.dart';
 import 'package_models.dart';
 import 'student_card_screen.dart' show cardFailure;
 import 'student_lesson_screen.dart' show StudentFact, StudentPageBand;
@@ -40,7 +42,8 @@ class StudentPackageLinkScreen extends ConsumerStatefulWidget {
 }
 
 class _StudentPackageLinkScreenState
-    extends ConsumerState<StudentPackageLinkScreen> {
+    extends ConsumerState<StudentPackageLinkScreen>
+    with FollowsOthers {
   /// On its way: the button is off until it lands, so a double tap buys
   /// once.
   bool _sending = false;
@@ -129,7 +132,12 @@ class _StudentPackageLinkScreenState
   /// approval, for the app in a browser) on hicoach.app.
   Future<void> _open(String url) async {
     setState(() => _refusal = null);
-    await openFix(GoRouter.of(context), ref.read(sharingProvider), url);
+    await openFix(
+      GoRouter.of(context),
+      ref.read(sharingProvider),
+      url,
+      messenger: ScaffoldMessenger.of(context),
+    );
     if (mounted) ref.invalidate(_provider);
   }
 
@@ -140,18 +148,27 @@ class _StudentPackageLinkScreenState
       _refusal = null;
     });
     final messenger = ScaffoldMessenger.of(context);
-    try {
-      final notice = await ref
-          .read(_provider.notifier)
-          .buy(apiPath, autoRenew: autoRenew, shownCents: shownCents);
-      _saySo(messenger, notice);
-      if (mounted) setState(() => _sending = false);
-    } on Object catch (e) {
-      // A 401 is a sign-out the session is already acting on.
-      if (!mounted || (e is ApiError && e.status == 401)) return;
-      final step = e is ApiError ? e.details['approve'] : null;
-      // The bank's approval, in the app where it can open Airwallex's screen.
-      if (step is Map<String, dynamic> && ref.read(cardFormProvider) != null) {
+    final control = ref.read(_provider.notifier);
+    final asksBank = ref.read(cardFormProvider) != null;
+    await keepUntilDone(context, _provider, () async {
+      try {
+        final notice = await control.buy(
+          apiPath,
+          autoRenew: autoRenew,
+          shownCents: shownCents,
+        );
+        // Still here: the page's own first line now says it.
+        if (saidOnceClosed(this, messenger, notice)) return;
+        setState(() => _sending = false);
+      } on Object catch (e) {
+        // A 401 is a sign-out the session is already acting on.
+        if (e is ApiError && e.status == 401) return;
+        final step = e is ApiError ? e.details['approve'] : null;
+        // The bank's approval, in the app where it can open Airwallex's screen.
+        if (step is! Map<String, dynamic> || !asksBank) {
+          return _refused(e, messenger, control);
+        }
+        if (saidOnceClosed(this, messenger, e)) return;
         setState(() {
           _sending = false;
           _approvalRefusal = null;
@@ -161,37 +178,29 @@ class _StudentPackageLinkScreenState
             shownCents: shownCents,
           );
         });
-      } else {
-        await _refused(e);
       }
-    }
+    });
   }
-
-  void _saySo(ScaffoldMessengerState messenger, String notice) => messenger
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(notice)));
 
   /// The buying box again, with why above it. A lost answer may have been a
   /// yes: the page is read again, and one that now reads as bought says so.
-  Future<void> _refused(Object e) async {
+  /// Left meanwhile, either is said over the page they are on.
+  Future<void> _refused(
+    Object e,
+    ScaffoldMessengerState messenger,
+    PackageLinkController control,
+  ) async {
     if (answerLost(e)) {
-      PackageLinkPage? now;
-      try {
-        now = await ref.refresh(_provider.future);
-      } on Object {
-        // Still no connection: what was refused is said over the page it had.
-      }
-      if (!mounted) return;
+      final now = await control.readAgain();
       if (now != null && now.bookButton != null) {
-        ref
-          ..invalidate(studentHomeProvider)
-          ..invalidate(studentPackagesProvider);
+        if (saidOnceClosed(this, messenger, now.intro ?? now.title)) return;
         return setState(() {
           _sending = false;
           _approval = null;
         });
       }
     }
+    if (saidOnceClosed(this, messenger, e)) return;
     final webUrl = e is ApiError ? e.details['web_url'] as String? : null;
     final promo = e is ApiError && e.code == 'promo_code';
     // Closed meanwhile, no longer this login's, the price changed, or the
@@ -223,37 +232,46 @@ class _StudentPackageLinkScreenState
     });
     final messenger = ScaffoldMessenger.of(context);
     final step = approval.step;
-    try {
-      final control = ref.read(_provider.notifier);
-      final started = await control.startApproval(
-        step,
-        autoRenew: approval.autoRenew,
-        shownCents: approval.shownCents,
-      );
-      var notice = started.notice;
-      if (started.session case final session?) {
-        // Left while it was opening: the bank isn't asked over another page.
-        if (!mounted) return;
-        if (await form.open(session) == CardFormEnd.closed) return;
-        if (mounted) setState(() => _finishing = true);
-        notice = await control.finishApproval(step, session.intentId);
+    final control = ref.read(_provider.notifier);
+    await keepUntilDone(context, _provider, () async {
+      try {
+        final started = await control.startApproval(
+          step,
+          autoRenew: approval.autoRenew,
+          shownCents: approval.shownCents,
+        );
+        var notice = started.notice;
+        if (started.session case final session?) {
+          // Left while it was opening: the bank isn't asked over another page.
+          if (!stillOpen(this)) return;
+          if (await form.open(session) == CardFormEnd.closed) return;
+          if (mounted) setState(() => _finishing = true);
+          notice = await control.finishApproval(step, session.intentId);
+        }
+        if (notice != null && saidOnceClosed(this, messenger, notice)) return;
+        setState(() => _approval = null);
+      } on Object catch (e) {
+        if (e is ApiError && e.status == 401) return;
+        if (e is ApiError && !_canApproveAgain(e)) {
+          return _refused(e, messenger, control);
+        }
+        // The answer may be all that was lost: the page then reads as bought.
+        if (!stillOpen(this) && answerLost(e)) {
+          return _refused(e, messenger, control);
+        }
+        final message = cardFailure(e, step.failedLine);
+        if (saidOnceClosed(this, messenger, message)) return;
+        setState(() => _approvalRefusal = message);
+        if (_finishing) ref.invalidate(_provider);
+      } finally {
+        if (mounted) {
+          setState(() {
+            _sending = false;
+            _finishing = false;
+          });
+        }
       }
-      if (notice != null) _saySo(messenger, notice);
-      if (mounted) setState(() => _approval = null);
-    } on Object catch (e) {
-      if (!mounted || (e is ApiError && e.status == 401)) return;
-      if (e is ApiError && !_canApproveAgain(e)) return _refused(e);
-      setState(() => _approvalRefusal = cardFailure(e, step.failedLine));
-      // The answer may be all that was lost: the page then reads as bought.
-      if (_finishing) ref.invalidate(_provider);
-    } finally {
-      if (mounted) {
-        setState(() {
-          _sending = false;
-          _finishing = false;
-        });
-      }
-    }
+    });
   }
 
   /// Whether the bank's step is still the way on after [e]: the bank or the
@@ -263,8 +281,31 @@ class _StudentPackageLinkScreenState
       const {'payment_not_approved', 'card_not_singapore'}.contains(e.code) ||
       !const {404, 409, 422}.contains(e.status);
 
+  /// The bank's step is for the price Pay sent, so it stays as it is.
+  @override
+  bool get halfDone => _sending || _approval != null || _pricing;
+
+  @override
+  Future<void> readAgain() async {
+    final read = await ref.read(_provider.notifier).follow();
+    if (read == null || !mounted) return;
+    final (:before, :now) = read;
+    setState(() {
+      _priceFailed = false;
+      if ((before.buy?.shownCents, now.buy?.shownCents)
+          case (final was?, final price?) when was != price) {
+        _refusal = (
+          message: 'The price changed. Check it before you pay.',
+          webUrl: null,
+          promo: false,
+        );
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
+    followOthers();
     final c = context.colors;
     final state = ref.watch(_provider);
     final error = state.error;
@@ -342,6 +383,7 @@ class _StudentPackageLinkScreenState
     final step = approval.step;
     return Semantics(
       container: true,
+      explicitChildNodes: true,
       child: Container(
         key: const ValueKey('package-approval'),
         padding: const EdgeInsets.all(HiCoachShape.space16),
@@ -379,7 +421,6 @@ class _StudentPackageLinkScreenState
               onPressed: _sending
                   ? null
                   : () => setState(() => _approval = null),
-              style: TextButton.styleFrom(foregroundColor: c.ink),
               child: Text(step.notNowLabel),
             ),
             Semantics(
@@ -413,6 +454,7 @@ class _StudentPackageLinkScreenState
     );
     return Semantics(
       container: true,
+      explicitChildNodes: true,
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: HiCoachShape.space16),
         decoration: BoxDecoration(
@@ -458,7 +500,7 @@ class _StudentPackageLinkScreenState
                           controlAffinity: ListTileControlAffinity.leading,
                           contentPadding: EdgeInsets.zero,
                           activeColor: c.emerald700,
-                          title: Text(
+                          title: HcWholeWords(
                             buy.autoRenewLabel,
                             style: HiCoachText.bodyStrong.copyWith(
                               color: c.ink,
@@ -511,7 +553,10 @@ class _StudentPackageLinkScreenState
                               style: TextButton.styleFrom(
                                 foregroundColor: c.emerald700,
                               ),
-                              child: const Text('Change'),
+                              child: const Text(
+                                'Change',
+                                semanticsLabel: 'Change your card',
+                              ),
                             ),
                         ],
                       ),

@@ -4,11 +4,11 @@ module Web
   # and Account (Joshua, 12 Dec 2026). Signed out, each tab shows the sign-in buttons; a lesson that is
   # neither the login's nor their child's (Family) is "not found", the same as one that doesn't exist.
   class HomeController < BaseController
-    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down }
+    limit_open_pages
 
     before_action -> { ask_for_number(request.path) }
     # A coach's page opened from here goes back to Home, not to Find a coach (BookingPagesController).
-    before_action -> { session.delete(:find_from) }
+    before_action -> { [ :find_from, :packages_of ].each { session.delete(_1) } }
 
     # GET /home
     def show
@@ -40,7 +40,7 @@ module Web
       return go_sign_in unless current_user
 
       lesson = ::Student::LessonPage.find(current_user, params[:id])
-      return not_found unless lesson
+      return not_yours("lesson") unless lesson
 
       @page = ::Student::LessonPage.new(lesson, current_user, now: Time.current)
       # The student opening a lesson the coach cancelled is when they saw it (LessonEvent).
@@ -65,7 +65,8 @@ module Web
 
       lessons = ::Lessons::CancelByStudent.new(current_user, lesson, scope: params[:scope], note: text_param(:note),
                                                                      shown_cost: text_param(:shown_cost), now: Time.current).call
-      flash[:notice] = ::Student::CancelPage.done_notice(lessons, Copy.first_name(lesson.coach_profile.user.name))
+      flash[:notice] = ::Student::CancelPage.done_notice(lessons, Copy.first_name(lesson.coach_profile.user.name), scope: params[:scope],
+                                                     user: current_user, now: Time.current)
       redirect_to lesson_path(lesson)
     rescue Requests::Refused => e
       flash[:error] = e.message
@@ -96,7 +97,7 @@ module Web
       return go_sign_in unless current_user
 
       series = ::Student::WeeklyRequestPage.find(current_user, params[:id])
-      return not_found unless series
+      return not_yours("request") unless series
 
       @page = ::Student::WeeklyRequestPage.new(series, current_user)
       redirect_to @page.class_path if @page.class_path
@@ -107,7 +108,7 @@ module Web
       return go_sign_in unless current_user
 
       series = ::Student::WeeklyRequestPage.find(current_user, params[:id])
-      return not_found unless series
+      return not_yours("request") unless series
 
       ::Requests::TakeBack.new(current_user, series, now: Time.current).call
       flash[:notice] = ::Student::LessonPage::TAKEN_BACK_NOTICE
@@ -132,7 +133,7 @@ module Web
         return
       end
 
-      ::Student::LessonPage.find(current_user, params[:id]) || (not_found && nil)
+      ::Student::LessonPage.find(current_user, params[:id]) || (not_yours("lesson") && nil)
     end
 
     def lesson_path(lesson) = "/home/lessons/#{lesson.id}"

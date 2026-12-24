@@ -71,6 +71,18 @@ module LessonLinks
       assert_equal "waiting_for_student", link.lesson.reload.status
     end
 
+    test "the court or meeting point is read by those the link is for, and nobody else" do
+      link = make_link
+      link.lesson.update!(location_detail: "Court 3")
+      place = ->(user) { page(link, user).rows.assoc("Place").last }
+      assert_equal [ "Condo court, East Coast · Court 3" ] * 2, [ users(:lisa), users(:daniel) ].map(&place)
+      assert_equal [ "Condo court, East Coast" ] * 2, [ nil, users(:marcus) ].map(&place)
+
+      confirm(link, users(:lisa))
+      assert_equal "Condo court, East Coast · Court 3", place.(users(:lisa))
+      assert_equal [ "Condo court, East Coast" ] * 2, [ nil, users(:marcus) ].map(&place)
+    end
+
     test "a new student claims the link with their name and joins Daniel's students" do
       link = make_link(student: { new: true })
       assert_equal "link_name", refusal_code { confirm(link, tom) }
@@ -118,6 +130,41 @@ module LessonLinks
       assert_not page(link, tom).needs_birth_year?
       assert GuardianLink.exists?(parent: tom, learner: learner)
       assert_includes page(link, tom).rows, [ "For", "Mia Lee" ]
+    end
+
+    test "a link for a child the parent already has books that child, not a second one of the name" do
+      ParentLinks.accept(ParentLinks.create(users(:lisa), learners(:chloe), now: now), tom, now: now)
+      link = make_link(student: { new: true, for_child: true })
+      confirm(link, users(:lisa), learner_name: "chloe", birth_year: "2017")
+      assert_equal learners(:chloe), link.lesson.reload.learner
+      assert_equal [ "Chloe" ], Children.of(users(:lisa)).map(&:name)
+      assert_includes Family.lessons(tom), link.lesson
+
+      # Tom paid for a lesson, then Lisa removed him: he can't book for Chloe this way either.
+      create_confirmed(learner: :chloe, starts_at: t("2026-12-20 09:00"), ends_at: t("2026-12-20 10:00"), payer: tom)
+      ParentLinks.remove(users(:lisa), learners(:chloe), tom.id)
+      link = make_link(starts_at: "2026-12-18T08:00:00+08:00", student: { new: true, for_child: true })
+      assert_equal "not_parent", refusal_code { confirm(link, tom, learner_name: "Chloe", birth_year: "2017") }
+      assert_equal [ "waiting_for_student", nil ], [ link.lesson.reload.status, link.reload.claimed_by ]
+    end
+
+    test "a removed parent can't be sent a lesson for the child, nor accept one sent before" do
+      ParentLinks.accept(ParentLinks.create(users(:lisa), learners(:chloe), now: now), tom, now: now)
+      CoachStudent.create!(coach_profile: coach_profiles(:daniel), payer: tom, learner: learners(:chloe), joined_on: Date.new(2026, 12, 1))
+      his = { learner_id: learners(:chloe).id, payer_id: tom.id }
+      link = make_link(student: his)
+      ParentLinks.remove(users(:lisa), learners(:chloe), tom.id, now: now)
+
+      error = assert_raises(Requests::Refused) { confirm(link, tom) }
+      assert_equal [ "not_parent", Copy.not_parent("Chloe") ], [ error.code, error.message ]
+      assert_equal "waiting_for_student", link.lesson.reload.status
+      error = assert_raises(Requests::Refused) { make_link(starts_at: "2026-12-18T08:00:00+08:00", student: his) }
+      assert_equal [ "not_parent", "Tom can't book for Chloe any more. Choose another of Chloe's parents." ], [ error.code, error.message ]
+
+      # New lesson lists Lisa for Chloe and not him; the package form still lists him.
+      listed = ->(**given) { Coach::StudentSearch.new(coach_profiles(:daniel), query: "chloe", now: now, **given).call[:students].map { _1[:name] } }
+      assert_equal [ "Lisa Moh" ], listed.(for_lesson: true)
+      assert_equal [ "Lisa Moh", "Tom Lee" ], listed.()
     end
 
     test "a link that leaves the place to the student needs it" do

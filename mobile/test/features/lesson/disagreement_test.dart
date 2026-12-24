@@ -4,6 +4,7 @@ import 'package:hi_coach/app/router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_api.dart';
+import '../../support/slow_sheet.dart';
 import '../schedule/schedule_support.dart' show scheduleApp;
 import 'lesson_support.dart';
 
@@ -148,6 +149,19 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('test message for cant_disagree'), findsOneWidget);
     expect(find.text('We finished at 12.'), findsOneWidget);
+  });
+
+  testPhone('a refusal is said on the lesson once the form is closed', (
+    t,
+  ) async {
+    final a = app(refused: () => errorReply(409, 'cant_disagree'));
+    await open(t, a, Routes.lesson(lessonId));
+    await t.tap(find.text('Report'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), 'We finished at 12.');
+    await closeSheetBeforeAnswer(t, a, find.text('Send'));
+    expect(find.text('test message for cant_disagree'), findsOneWidget);
+    expect(find.text('Report'), findsOneWidget);
   });
 
   testPhone('Lisa disagrees: Requests lists it, and Daniel sends his side on '

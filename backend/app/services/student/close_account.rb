@@ -18,6 +18,7 @@ module Student
     Item = Identity::CloseAccount::Item
     # Before where each thing is dealt with, for a login that also has coach screens.
     SCREENS = "Student screens".freeze
+    LESSONS = "/my/lessons".freeze
     HOURS = Disagreements::HOURS
 
     # A person who closed their account holds unused credit: it reached them after closing. They
@@ -49,6 +50,10 @@ module Student
       cards = PaymentCard.permitted.where(user_id: Identity::Access.closed.select(:id)).includes(user: :coach_profile).map do
         ForStaff.new(user: _1.user, line: "The saved card (#{_1.label}) isn't removed at Airwallex yet. HiCoach tries again every hour, and never charges it.")
       end
+      unasked = Payments::LostPermissions.left(Identity::Access.closed).where(card_permissions_ended_at: nil)
+                                         .where.not(id: PaymentCard.permitted.select(:user_id)).includes(:coach_profile).map do
+        ForStaff.new(user: _1, line: "Airwallex couldn't be asked yet whether it still has a card of theirs. HiCoach tries again every hour, and never charges it.")
+      end
       charges = SwitchedOff.not_charged_payers(Identity::Access.closed, now: now).includes(:coach_profile).filter_map do |user|
         cents = SwitchedOff.not_charged(user, now: now).sum { _1[:cents] }
         next if cents.zero?
@@ -56,7 +61,7 @@ module Student
         ForStaff.new(user: user, line: "#{Copy.money(cents)} for a lesson or class isn't charged, and won't be. " \
                                        "HiCoach can pay the coach: open their page, under Account.")
       end
-      (credit + cards + charges).sort_by { _1.user.name.downcase }
+      (credit + cards + unasked + charges).sort_by { _1.user.name.downcase }
     end
 
     # { the closed account => its batches of unused credit }
@@ -129,6 +134,8 @@ module Student
           card.update_columns(status: "disabled", replaced_at: card.replaced_at || @now, updated_at: @now)
         end
       end
+      # And any Airwallex has that HiCoach never heard of.
+      Identity::CloseAccount.attempt(@user, card: "permissions HiCoach doesn't know") { Payments::LostPermissions.new(@user, now: @now).end_all }
     end
 
     # --- What is outstanding ---------------------------------------------------------------------
@@ -136,7 +143,7 @@ module Student
     # Each mirrors the coach's (Coach::CloseAccount), seen from the side that pays. Requests still
     # waiting for an answer, links and waiting-list places are not here: closing closes them free.
     def outstanding
-      [ credit, lessons, weekly, classes, late_places, settling, reports, deciding, owed, disputes, pending ].compact
+      [ credit, *kept_credit, lessons, weekly, classes, late_places, settling, reports, deciding, owed, disputes, pending ].compact
     end
 
     private
@@ -150,19 +157,41 @@ module Student
       return if batches.empty?
 
       Item.new("my_credit", "You still have #{self.class.with_coaches(batches)}.",
-               "Use it first, or write to #{Emails::HELP}. Closing gives nothing up and pays nothing back.")
+               "Use it first, or write to #{Emails::HELP}. Closing gives nothing up and pays nothing back.", "/my/home")
+    end
+
+    # Credit kept for a request the coach hasn't answered, one item for each request: closing cancels the request, and
+    # the credit would come back to an account nobody can book with. Credit of a package whose payment the bank has
+    # taken back goes to nobody once the request is taken back (Packages::Chargeback.follow), so nothing is left to use.
+    def kept_credit
+      asked = Lesson.where(payer_id: @user.id, status: "waiting_for_coach").order(:starts_at, :id).includes(coach_profile: :user)
+      asked.filter_map do |lesson|
+        uses = CreditUse.where(status: "reserved", lesson_id: lesson.id).includes(credit_batch: { package_purchase: :card_disputes })
+                        .select { _1.credit_batch.expires_on >= Credits.today(@now) }
+        next if uses.empty?
+
+        gone, back = uses.partition { Credits.taken_by_bank?(_1) }
+        coach = lesson.coach_profile.user.name
+        kept = "is kept for the lesson you asked #{coach} for on #{Copy.day_time(lesson.starts_at)}."
+        Item.new("my_kept_credit",
+                 [ ("#{Copy.credits(back.sum(&:minutes))} #{kept}" if back.any?),
+                   ("#{Copy.credits(gone.sum(&:minutes))} #{kept} It doesn't come back to you, because your bank took back what you paid for it." if gone.any?) ].compact.join(" "),
+                 if back.any? then "Take the request back, then use the credit or write to #{Emails::HELP}. Closing gives nothing up and pays nothing back."
+                 else "Take the request back. This credit then no longer stops you from closing."
+                 end, "/my/lessons/#{lesson.id}")
+      end
     end
 
     def lessons
       count = theirs(Lesson).where(status: "confirmed").where("ends_at > ?", @now).count
-      Item.new("my_lessons", "#{some(count, 'lesson')} you booked #{count == 1 ? 'is' : 'are'} still to come.", "Lessons. Take or cancel each one first.") if count.positive?
+      Item.new("my_lessons", "#{some(count, 'lesson')} you booked #{count == 1 ? 'is' : 'are'} still to come.", "Lessons. Take or cancel each one first.", LESSONS) if count.positive?
     end
 
     def weekly
       count = theirs(RecurringSeries).where(status: "active").count
       return unless count.positive?
 
-      Item.new("my_weekly", "#{some(count, 'weekly lesson')} you booked #{count == 1 ? 'is' : 'are'} still running.", "Lessons. End each weekly lesson first.")
+      Item.new("my_weekly", "#{some(count, 'weekly lesson')} you booked #{count == 1 ? 'is' : 'are'} still running.", "Lessons. End each weekly lesson first.", LESSONS)
     end
 
     # A place in a class still to come, a weekly class they are in, a month of one not paid yet, and a
@@ -173,7 +202,7 @@ module Student
                     theirs(GroupClassMember).confirmed.exists? || theirs(ClassMonth).open.exists? ||
                     to_come.exists?(started_by_id: own_learners) || GroupClassSeries.exists?(status: "active", started_by_id: own_learners)
 
-      Item.new("my_classes", "You have a place in a group class still to come, or in a weekly class.", "Lessons. Give up each place first.")
+      Item.new("my_classes", "You have a place in a group class still to come, or in a weekly class.", "Lessons. Give up each place first.", LESSONS)
     end
 
     # A place given up late in a class still to come: it is charged when the class ends, from an account
@@ -199,7 +228,7 @@ module Student
                     GroupClass.exists?(status: "cancelled", cancelled_reason: "starter", settled_at: nil, id: late_in_classes)
 
       Item.new("my_settling", "A lesson or class you booked that ended, or was cancelled late, is still being charged.",
-               "Nothing to do. This takes a few minutes, or longer while a report about the lesson waits. Then try again.")
+               "Nothing to do. This takes a few minutes, or longer while a report about it waits. Then try again.")
     end
 
     # The classes that have ended in which they had a place they pay for.
@@ -210,9 +239,12 @@ module Student
     # A weather report or a report that the coach didn't show up, still waiting for the coach's answer.
     def reports
       lessons = theirs(Lesson).select(:id)
-      return unless StudentWeatherReport.answerable.exists?(lesson_id: lessons) || NoShowReport.answerable.exists?(lesson_id: lessons)
+      if StudentWeatherReport.answerable.exists?(lesson_id: lessons) || NoShowReport.answerable.exists?(lesson_id: lessons) then what = "lesson"
+      elsif NoShowReport.answerable.exists?(group_class_place_id: theirs(GroupClassPlace).select(:id)) then what = "class"
+      else return
+      end
 
-      Item.new("my_reports", "A report you sent about a lesson is waiting for the coach's answer.", "You can close once it has been answered.")
+      Item.new("my_reports", "A report you sent about a #{what} is waiting for the coach's answer.", "You can close once it has been answered.")
     end
 
     def deciding
@@ -223,16 +255,17 @@ module Student
     # An unpaid lesson or class place, and credit used from a package whose payment the bank took back.
     def owed
       cents = UnpaidCharge.owing.where(payer_id: @user.id).sum(:amount_cents)
-      Item.new("my_owed", "You still owe #{Copy.money(cents)}.", "Account, Your card. It says what the money is for and how to pay it.") if cents.positive?
+      Item.new("my_owed", "You still owe #{Copy.money(cents)}.", "Account, Your card. It says what the money is for and how to pay it.", "/my/account/card") if cents.positive?
     end
 
     # A payment they disputed with their bank, until the bank has decided. If the bank takes the money
     # they can come to owe for what they used, and if it doesn't, credit can come back to them: both
     # need an account that is open.
     def disputes
-      open = CardDispute.where.not(status: CardDispute::OVER_STATUSES)
+      open = CardDispute.still_open
       return unless open.where(card_payment_id: CardPayment.where(payer_id: @user.id).select(:id))
-                        .or(open.where(package_purchase_id: PackagePurchase.where(payer_id: @user.id).select(:id))).exists?
+                        .or(open.where(package_purchase_id: PackagePurchase.where(payer_id: @user.id).select(:id)))
+                        .or(open.where(class_month_id: ClassMonth.where(payer_id: @user.id).select(:id))).exists?
 
       Item.new("my_disputes", "Your bank is still looking at a payment you disputed.", "You can close once the bank has decided.")
     end

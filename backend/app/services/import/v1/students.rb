@@ -84,13 +84,21 @@ module Import
         { id:, user_id:, name:, created_at: rows.first["created_at"], updated_at: rows.map { _1["updated_at"] }.max }
       end
 
-      # v1 never checked the number: "+65" and "91234567", "65" and "9123 4567", or no code at all.
+      # v1 never checked the number: "+65" and "91234567", "65" and "9123 4567", "0065", the code in both ("+65" and "6591234567"),
+      # the 0 people dial inside their own country ("+44" and "07700 900123"), or no code at all. A Singapore number that
+      # isn't 8 digits after that is a mistake: it is left out, and its owner is asked for it at their first sign-in.
       def whatsapp(row)
-        number = row["phone_number"].to_s
-        return nil if number.strip.empty?
+        number = row["phone_number"].to_s.strip
+        return nil if number.empty?
 
-        code = row["phone_code"].to_s.gsub(/\D/, "")
-        WhatsappNumber.normalize(code.empty? ? number : "+#{code}#{number.gsub(/\D/, '')}")
+        unless number.start_with?("+")
+          code = row["phone_code"].to_s.gsub(/\D/, "").sub(/\A0+/, "").presence || "65"
+          digits = number.gsub(/\D/, "").delete_prefix("0")
+          digits = digits.delete_prefix("65") if code == "65" && digits.length == 10
+          number = "+#{code}#{digits}"
+        end
+        kept = WhatsappNumber.normalize(number)
+        kept unless kept&.start_with?("+65") && kept.length != "+6591234567".length
       end
 
       # Every coach and student who met in v1 are the coach's student in v2, from the Singapore day of

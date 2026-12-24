@@ -7,14 +7,18 @@ import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
-import '../../core/api/api_error.dart';
 import '../../core/auth/session_controller.dart';
 import '../../core/calendar/phone_calendar.dart';
+import '../../core/help_pages.dart';
+import '../../core/widgets/left_early.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
+import '../../core/widgets/page_band.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/sign_out_button.dart';
+import '../../core/widgets/whole_text.dart';
+import '../auth/change_password_screen.dart';
 import '../auth/whatsapp_number_screen.dart' show whatsappNumberLabel;
 import '../calendar/calendar_controller.dart';
 import '../payments/bank_account_controller.dart';
@@ -32,8 +36,6 @@ class SettingsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final c = context.colors;
-    void leave() => context.canPop() ? context.pop() : context.go(Routes.home);
     final session = ref.watch(sessionControllerProvider);
     final name = session is SignedIn ? session.user.name : null;
     final both = session is SignedIn && session.user.sides.length > 1;
@@ -48,201 +50,169 @@ class SettingsScreen extends ConsumerWidget {
     final ratingLine = ref.watch(settingsProvider).value?.ratingLine;
     // While the coach has 5 or more penalty points (slice 11, piece 10).
     final hiddenLine = ref.watch(settingsProvider).value?.hiddenLine;
-    return Scaffold(
-      backgroundColor: c.paper,
-      body: SafeArea(
-        child: Column(
+    return HcInnerPage(
+      band: HcPageBand(
+        onBack: () => leavePage(context, Routes.home),
+        title: 'Your profile and settings',
+        about: name,
+      ),
+      children: [
+        if (hiddenLine != null) ...[
+          _HiddenNotice(hiddenLine),
+          const SizedBox(height: HiCoachShape.space24),
+        ],
+        const HcSectionLabel('Profile'),
+        const SizedBox(height: HiCoachShape.space8),
+        HcList(
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                HiCoachShape.space8,
-                HiCoachShape.space4,
-                HiCoachShape.space8,
-                0,
-              ),
-              child: Row(
-                children: [
-                  SizedBox(
-                    width: 64,
-                    child: IconButton(
-                      tooltip: 'Back',
-                      onPressed: leave,
-                      icon: Icon(Symbols.chevron_left_rounded, color: c.ink),
-                    ),
-                  ),
-                ],
-              ),
+            HcListRow(
+              icon: Symbols.photo_camera_rounded,
+              title: 'Photo and showcase video',
+              sub: 'What students see first',
+              onTap: () => context.push(Routes.fromSettings(Routes.setupPhoto)),
             ),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(
-                  HiCoachShape.space20,
-                  HiCoachShape.space8,
-                  HiCoachShape.space20,
-                  HiCoachShape.space32,
-                ),
-                children: [
-                  Semantics(
-                    header: true,
-                    child: Text(
-                      'Your profile and settings',
-                      style: HiCoachText.title1.copyWith(color: c.ink),
-                    ),
-                  ),
-                  if (name != null) ...[
-                    const SizedBox(height: HiCoachShape.space4),
-                    Text(
-                      name,
-                      style: HiCoachText.bodyText.copyWith(color: c.grey),
-                    ),
-                  ],
-                  if (hiddenLine != null) ...[
-                    const SizedBox(height: HiCoachShape.space16),
-                    _HiddenNotice(hiddenLine),
-                  ],
-                  const SizedBox(height: HiCoachShape.space24),
-                  const HcSectionLabel('Profile'),
-                  const SizedBox(height: HiCoachShape.space8),
-                  HcList(
-                    children: [
-                      HcListRow(
-                        icon: Symbols.photo_camera_rounded,
-                        title: 'Photo and showcase video',
-                        sub: 'What students see first',
-                        onTap: () => context.push(
-                          Routes.fromSettings(Routes.setupPhoto),
-                        ),
-                      ),
-                      HcListRow(
-                        key: const ValueKey('settings-number'),
-                        icon: Symbols.call_rounded,
-                        title: 'WhatsApp number',
-                        sub: number == null
-                            ? 'Not added yet'
-                            : whatsappNumberLabel(number),
-                        onTap: () => context.push(Routes.settingsNumber),
-                      ),
-                      HcListRow(
-                        key: const ValueKey('settings-bank-account'),
-                        icon: Symbols.account_balance_rounded,
-                        title: 'Bank account',
-                        sub: bankLine ?? 'Where your withdrawals are paid',
-                        onTap: () => context.push(Routes.settingsBankAccount),
-                      ),
-                      HcListRow(
-                        icon: Symbols.sports_tennis_rounded,
-                        title: 'Sports and rates',
-                        sub: 'What you teach, and what an hour costs',
-                        onTap: () => context.push(Routes.settingsRates),
-                      ),
-                      HcListRow(
-                        key: const ValueKey('settings-packages'),
-                        icon: Symbols.confirmation_number_rounded,
-                        title: 'Packages',
-                        sub: 'Hours a student buys in one go',
-                        onTap: () => context.push(Routes.settingsPackages),
-                      ),
-                      HcListRow(
-                        key: const ValueKey('settings-promo-codes'),
-                        icon: Symbols.sell_rounded,
-                        title: 'Promo codes',
-                        sub: 'A discount for students who type your code',
-                        onTap: () => context.push(Routes.settingsPromoCodes),
-                      ),
-                      HcListRow(
-                        icon: Symbols.schedule_rounded,
-                        title: 'Weekly hours',
-                        sub: 'When students can book you',
-                        onTap: () => context.push(
-                          Routes.fromSettings(Routes.setupHours),
-                        ),
-                      ),
-                      // On an iPhone the row is there for Apple Calendar too,
-                      // also while Google Calendar is off on the server, and
-                      // says which calendar is connected.
-                      if (calendar != null && iphoneApple != null)
-                        HcListRow(
-                          key: const ValueKey('settings-calendar'),
-                          icon: Symbols.event_available_rounded,
-                          title: iphoneApple.rowLabel,
-                          sub:
-                              calendar.calendarLabel ??
-                              (calendar.accessLost ? 'Connect again' : null),
-                          onTap: () => context.push(Routes.settingsCalendar),
-                        )
-                      else if (calendar != null && calendar.shown)
-                        HcListRow(
-                          key: const ValueKey('settings-calendar'),
-                          icon: Symbols.event_available_rounded,
-                          title: 'Google Calendar',
-                          sub: !calendar.connected
-                              ? 'Busy times block lesson times'
-                              : calendar.accessLost
-                              ? 'Connect again'
-                              : calendar.googleAccount,
-                          onTap: () => context.push(Routes.settingsCalendar),
-                        ),
-                      HcListRow(
-                        icon: Symbols.link_rounded,
-                        title: 'Booking page',
-                        sub: 'Share it with students',
-                        onTap: () => context.push(Routes.inviteFrom(0)),
-                      ),
-                      HcListRow(
-                        key: const ValueKey('settings-reviews'),
-                        icon: Symbols.star_rounded,
-                        title: 'Reviews',
-                        sub: ratingLine,
-                        onTap: () => context.push(Routes.settingsReviews),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: HiCoachShape.space24),
-                  const _Rules(),
-                  const SizedBox(height: HiCoachShape.space24),
-                  const HcSectionLabel('Account'),
-                  const SizedBox(height: HiCoachShape.space8),
-                  HcList(
-                    children: [
-                      HcListRow(
-                        key: const ValueKey('settings-notifications'),
-                        icon: Symbols.notifications_rounded,
-                        title: 'Notifications',
-                        sub: 'This phone, the alarm and the daily briefing',
-                        onTap: () => context.push(Routes.settingsNotifications),
-                      ),
-                      if (both)
-                        HcListRow(
-                          key: const ValueKey('settings-student-side'),
-                          icon: Symbols.swap_horiz_rounded,
-                          title: 'Go to your student screens',
-                          sub: 'Lessons you booked for yourself or your child',
-                          onTap: () => ref
-                              .read(sessionControllerProvider.notifier)
-                              .useSide(Side.student),
-                        ),
-                      // The last row: the screen behind it says what closing
-                      // does before anything is closed.
-                      HcListRow(
-                        key: const ValueKey('settings-close-account'),
-                        icon: Symbols.no_accounts_rounded,
-                        title: CloseAccountScreen.title,
-                        sub: 'What it does, and what to finish first',
-                        onTap: () => context.push(Routes.settingsCloseAccount),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: HiCoachShape.space12),
-                  const SignOutButton(
-                    key: ValueKey('settings-sign-out'),
-                    icon: true,
-                  ),
-                ],
+            HcListRow(
+              key: const ValueKey('settings-number'),
+              icon: Symbols.call_rounded,
+              title: 'WhatsApp number',
+              sub: number == null
+                  ? 'Not added yet'
+                  : whatsappNumberLabel(number),
+              onTap: () => context.push(Routes.settingsNumber),
+            ),
+            HcListRow(
+              key: const ValueKey('settings-bank-account'),
+              icon: Symbols.account_balance_rounded,
+              title: 'Bank account',
+              sub: bankLine ?? 'Where your withdrawals are paid',
+              onTap: () => context.push(Routes.settingsBankAccount),
+            ),
+            HcListRow(
+              icon: Symbols.sports_tennis_rounded,
+              title: 'Sports and rates',
+              sub: 'What you teach, and what an hour costs',
+              onTap: () => context.push(Routes.settingsRates),
+            ),
+            HcListRow(
+              key: const ValueKey('settings-packages'),
+              icon: Symbols.confirmation_number_rounded,
+              title: 'Packages',
+              sub: 'Hours a student buys in one go',
+              onTap: () => context.push(Routes.settingsPackages),
+            ),
+            HcListRow(
+              key: const ValueKey('settings-promo-codes'),
+              icon: Symbols.sell_rounded,
+              title: 'Promo codes',
+              sub: 'A discount for students who type your code',
+              onTap: () => context.push(Routes.settingsPromoCodes),
+            ),
+            HcListRow(
+              icon: Symbols.schedule_rounded,
+              title: 'Weekly hours',
+              sub: 'When students can book you',
+              onTap: () => context.push(Routes.fromSettings(Routes.setupHours)),
+            ),
+            // On an iPhone the row is there for Apple Calendar too,
+            // also while Google Calendar is off on the server, and
+            // says which calendar is connected.
+            if (calendar != null && iphoneApple != null)
+              HcListRow(
+                key: const ValueKey('settings-calendar'),
+                icon: Symbols.event_available_rounded,
+                title: iphoneApple.rowLabel,
+                sub:
+                    calendar.calendarLabel ??
+                    (calendar.accessLost ? 'Connect again' : null),
+                onTap: () => context.push(Routes.settingsCalendar),
+              )
+            else if (calendar != null && calendar.shown)
+              HcListRow(
+                key: const ValueKey('settings-calendar'),
+                icon: Symbols.event_available_rounded,
+                title: 'Google Calendar',
+                sub: !calendar.connected
+                    ? 'Busy times block lesson times'
+                    : calendar.accessLost
+                    ? 'Connect again'
+                    : calendar.googleAccount,
+                onTap: () => context.push(Routes.settingsCalendar),
               ),
+            HcListRow(
+              icon: Symbols.link_rounded,
+              title: 'Booking page',
+              sub: 'Share it with students',
+              onTap: () => context.push(Routes.inviteFrom(0)),
+            ),
+            HcListRow(
+              key: const ValueKey('settings-reviews'),
+              icon: Symbols.star_rounded,
+              title: 'Reviews',
+              sub: ratingLine,
+              onTap: () => context.push(Routes.settingsReviews),
             ),
           ],
         ),
-      ),
+        const SizedBox(height: HiCoachShape.space24),
+        const _Rules(),
+        const SizedBox(height: HiCoachShape.space24),
+        const HcSectionLabel('Account'),
+        const SizedBox(height: HiCoachShape.space8),
+        HcList(
+          children: [
+            HcListRow(
+              key: const ValueKey('settings-notifications'),
+              icon: Symbols.notifications_rounded,
+              title: 'Notifications',
+              sub: 'This phone, the alarm and the daily briefing',
+              onTap: () => context.push(Routes.settingsNotifications),
+            ),
+            if (session case SignedIn(:final user) when user.hasPassword)
+              HcListRow(
+                key: const ValueKey('settings-password'),
+                icon: Symbols.lock_rounded,
+                title: ChangePasswordScreen.title,
+                sub: 'Signs out your other phones and browsers',
+                onTap: () => context.push(Routes.settingsPassword),
+              ),
+            if (both)
+              HcListRow(
+                key: const ValueKey('settings-student-side'),
+                icon: Symbols.swap_horiz_rounded,
+                title: 'Go to your student screens',
+                sub: 'Lessons you booked for yourself or your child',
+                onTap: () => ref
+                    .read(sessionControllerProvider.notifier)
+                    .useSide(Side.student),
+              ),
+            // The last row: the screen behind it says what closing
+            // does before anything is closed.
+            HcListRow(
+              key: const ValueKey('settings-close-account'),
+              icon: Symbols.no_accounts_rounded,
+              title: CloseAccountScreen.title,
+              sub: 'What it does, and what to finish first',
+              onTap: () => context.push(Routes.settingsCloseAccount),
+            ),
+          ],
+        ),
+        const SizedBox(height: HiCoachShape.space24),
+        const HcSectionLabel('Help'),
+        const SizedBox(height: HiCoachShape.space8),
+        HcList(
+          children: [
+            for (final page in HelpPage.values)
+              HcListRow(
+                key: ValueKey('settings-${page.name}'),
+                icon: page.icon,
+                title: page.title,
+                onTap: () => page.open(context, ref),
+              ),
+          ],
+        ),
+        const SizedBox(height: HiCoachShape.space12),
+        const SignOutButton(key: ValueKey('settings-sign-out'), icon: true),
+      ],
     );
   }
 }
@@ -402,12 +372,12 @@ class _CustomTimesState extends ConsumerState<_CustomTimes> {
       _sending = true;
       _error = null;
     });
+    final messenger = ScaffoldMessenger.of(context);
     try {
       await ref.read(settingsProvider.notifier).change({'custom_times': on});
-    } on ApiError catch (e) {
-      if (mounted) setState(() => _error = e.message);
-    } on FormatException {
-      if (mounted) setState(() => _error = settingsNotUnderstood);
+    } on Object catch (e) {
+      if (saidOnceClosed(this, messenger, e)) return;
+      setState(() => _error = refusalMessage(e));
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -438,13 +408,13 @@ class _CustomTimesState extends ConsumerState<_CustomTimes> {
             ),
           ),
         ),
-        title: Text(
+        title: HcWholeWords(
           'Custom times',
           style: HiCoachText.bodyStrong.copyWith(color: c.ink),
         ),
         subtitle: line == null && _error == null
             ? null
-            : Text(
+            : HcWholeWords(
                 _error ?? line!,
                 style: HiCoachText.label.copyWith(
                   color: _error == null ? c.grey : c.danger,
@@ -484,12 +454,12 @@ class _SettingSwitchState extends ConsumerState<_SettingSwitch> {
       _sending = true;
       _error = null;
     });
+    final messenger = ScaffoldMessenger.of(context);
     try {
       await ref.read(settingsProvider.notifier).change({widget.field: on});
-    } on ApiError catch (e) {
-      if (mounted) setState(() => _error = e.message);
-    } on FormatException {
-      if (mounted) setState(() => _error = settingsNotUnderstood);
+    } on Object catch (e) {
+      if (saidOnceClosed(this, messenger, e)) return;
+      setState(() => _error = refusalMessage(e));
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -543,7 +513,7 @@ class _HiddenNotice extends StatelessWidget {
       key: const ValueKey('settings-hidden-line'),
       padding: const EdgeInsets.all(HiCoachShape.space12),
       decoration: BoxDecoration(
-        color: c.paper2,
+        color: c.paper,
         border: Border.all(color: c.line),
         borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
       ),
@@ -589,12 +559,12 @@ class _TagsState extends ConsumerState<_Tags> {
       _sending = true;
       _error = null;
     });
+    final messenger = ScaffoldMessenger.of(context);
     try {
       await ref.read(settingsProvider.notifier).change({'tags': tags});
-    } on ApiError catch (e) {
-      if (mounted) setState(() => _error = e.message);
-    } on FormatException {
-      if (mounted) setState(() => _error = settingsNotUnderstood);
+    } on Object catch (e) {
+      if (saidOnceClosed(this, messenger, e)) return;
+      setState(() => _error = refusalMessage(e));
     } finally {
       if (mounted) setState(() => _sending = false);
     }

@@ -1,6 +1,4 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
-import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/push_opening.dart';
@@ -11,6 +9,7 @@ import '../../core/api/api_error.dart';
 import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/milestone_row.dart';
+import '../../core/widgets/page_band.dart';
 import '../../core/widgets/pressable.dart';
 import 'notices.dart';
 
@@ -33,85 +32,24 @@ class NoticesScreen extends ConsumerWidget {
     final signedOut =
         state.error is ApiError && (state.error! as ApiError).status == 401;
 
-    final Widget body;
-    if (list != null) {
-      body = _Notices(list: list);
-    } else if (state.hasError && !signedOut) {
-      body = _Failed(onRetry: () => ref.invalidate(noticesProvider));
-    } else {
-      body = Center(
-        child: CircularProgressIndicator(
-          color: c.emerald700,
-          semanticsLabel: 'Loading notifications',
-        ),
-      );
-    }
-
-    return Scaffold(
-      backgroundColor: c.paper2,
-      body: SafeArea(
-        bottom: false,
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            // On a computer the list keeps a readable width.
-            constraints: BoxConstraints(
-              maxWidth: HcLayout.wideOf(context) ? 720 : double.infinity,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    HiCoachShape.space8,
-                    HiCoachShape.space4,
-                    HiCoachShape.space20,
-                    HiCoachShape.space8,
-                  ),
-                  child: Row(
-                    children: [
-                      IconButton(
-                        tooltip: 'Back',
-                        onPressed: () =>
-                            context.canPop() ? context.pop() : context.go(back),
-                        icon: Icon(Symbols.chevron_left_rounded, color: c.ink),
-                      ),
-                      const SizedBox(width: HiCoachShape.space4),
-                      Expanded(
-                        child: Semantics(
-                          header: true,
-                          child: Text(
-                            'Notifications',
-                            style: HiCoachText.title1.copyWith(color: c.ink),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: RefreshIndicator(
-                    color: c.emerald700,
-                    backgroundColor: c.paper,
-                    onRefresh: () => ref.refresh(noticesProvider.future),
-                    child: body,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
+    return HcInnerPage(
+      band: HcPageBand(
+        onBack: () => leavePage(context, back),
+        title: 'Notifications',
       ),
+      onRefresh: () => ref.refresh(noticesProvider.future),
+      fill: list != null
+          ? null
+          : state.hasError && !signedOut
+          ? _Failed(onRetry: () => ref.invalidate(noticesProvider))
+          : CircularProgressIndicator(
+              color: c.emerald700,
+              semanticsLabel: 'Loading notifications',
+            ),
+      children: [if (list != null) _Notices(list: list)],
     );
   }
 }
-
-const _padding = EdgeInsets.fromLTRB(
-  HiCoachShape.space20,
-  HiCoachShape.space8,
-  HiCoachShape.space20,
-  HiCoachShape.space32,
-);
 
 class _Notices extends ConsumerStatefulWidget {
   const _Notices({required this.list});
@@ -151,23 +89,16 @@ class _NoticesState extends ConsumerState<_Notices> {
   Widget build(BuildContext context) {
     final list = widget.list;
     if (list.notices.isEmpty) {
-      return ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: _padding,
-        children: const [
-          HcEmptyStateCard(
-            key: ValueKey('notices-empty'),
-            title: 'No notifications in the last 90 days',
-            text:
-                'Changes to your lessons, and anything waiting for your '
-                'answer, show here.',
-          ),
-        ],
+      return const HcEmptyStateCard(
+        key: ValueKey('notices-empty'),
+        title: 'No notifications in the last 90 days',
+        text:
+            'Changes to your lessons, and anything waiting for your '
+            'answer, show here.',
       );
     }
-    return ListView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: _padding,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         HcList(
           children: [
@@ -204,10 +135,24 @@ class _NoticeRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final unread = !notice.read;
+    final title = Text(
+      notice.title,
+      style: HiCoachText.bodyStrong.copyWith(
+        color: c.ink,
+        fontWeight: unread ? FontWeight.w700 : FontWeight.w500,
+      ),
+    );
+    final when = Text(
+      notice.when,
+      style: HiCoachText.caption.copyWith(
+        color: unread ? c.emerald800 : c.grey,
+      ),
+    );
     return HcPressable(
       onTap: onTap,
       tapInBuilder: true,
-      builder: (context, pressed) => Semantics(
+      builder: (context, pressed) => HcTapSemantics(
+        inBuilder: true,
         container: true,
         button: true,
         onTap: onTap,
@@ -251,29 +196,20 @@ class _NoticeRow extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   spacing: 2,
                   children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Text(
-                            notice.title,
-                            style: HiCoachText.bodyStrong.copyWith(
-                              color: c.ink,
-                              fontWeight: unread
-                                  ? FontWeight.w700
-                                  : FontWeight.w500,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: HiCoachShape.space8),
-                        Text(
-                          notice.when,
-                          style: HiCoachText.caption.copyWith(
-                            color: unread ? c.emerald800 : c.grey,
-                          ),
-                        ),
-                      ],
-                    ),
+                    // Large text puts the time under the title, which keeps
+                    // its whole words.
+                    if (HcLayout.largeTextOf(context)) ...[
+                      title,
+                      when,
+                    ] else
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(child: title),
+                          const SizedBox(width: HiCoachShape.space8),
+                          when,
+                        ],
+                      ),
                     Text(
                       notice.body,
                       style: HiCoachText.label.copyWith(
@@ -301,25 +237,21 @@ class _Failed extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return ListView(
-      physics: const AlwaysScrollableScrollPhysics(),
+    return Padding(
       padding: const EdgeInsets.all(HiCoachShape.margin),
-      children: [
-        const SizedBox(height: HiCoachShape.space40),
-        Text(
-          "Couldn't load your notifications.",
-          key: const ValueKey('notices-failed'),
-          textAlign: TextAlign.center,
-          style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-        ),
-        const SizedBox(height: HiCoachShape.space16),
-        Center(
-          child: OutlinedButton(
-            onPressed: onRetry,
-            child: const Text('Try again'),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        spacing: HiCoachShape.space16,
+        children: [
+          Text(
+            "Couldn't load your notifications.",
+            key: const ValueKey('notices-failed'),
+            textAlign: TextAlign.center,
+            style: HiCoachText.bodyStrong.copyWith(color: c.ink),
           ),
-        ),
-      ],
+          OutlinedButton(onPressed: onRetry, child: const Text('Try again')),
+        ],
+      ),
     );
   }
 }

@@ -7,6 +7,11 @@ import '../core/api/api_error.dart';
 import '../core/auth/session_controller.dart';
 import '../core/auth/social_sign_in.dart';
 import '../core/auth/token_store.dart';
+import '../core/push/push_devices.dart' show appVersion;
+import 'push_opening.dart';
+import 'install_referrer.dart' show isAndroidProvider;
+import 'update_required.dart' show appVersionNameProvider;
+import 'app_line.dart';
 
 /// The API address, set at build time: `--dart-define=API_BASE_URL=https://...`.
 const apiBaseUrl = String.fromEnvironment('API_BASE_URL');
@@ -22,6 +27,20 @@ final serverHostProvider = Provider<String>(
 /// True in the browser build (the coach app ships in the browser first,
 /// Decided 7 Dec 2026). Tests set it.
 final isWebProvider = Provider<bool>((_) => kIsWeb);
+
+/// `--dart-define=STUDENTS_ON_WEBSITE=true`, for the live coach.hicoach.app
+/// only (docs/deploy/cutover.md). Off, the browser build shows the student
+/// side, as the test site does. Tests set it.
+final studentsOnWebsiteBuildProvider = Provider<bool>(
+  (_) => const bool.fromEnvironment('STUDENTS_ON_WEBSITE'),
+);
+
+/// Whether someone who is only a student or parent is sent to hicoach.app.
+/// Never in the phone apps, whatever they were built with.
+final studentsOnWebsiteProvider = Provider<bool>(
+  (ref) =>
+      ref.watch(isWebProvider) && ref.watch(studentsOnWebsiteBuildProvider),
+);
 
 final tokenStoreProvider = Provider<TokenStore>(
   (_) => const SecureTokenStore(),
@@ -49,8 +68,13 @@ final lastScheduleStoreProvider = Provider<TokenStore>(
   (_) => const SecureTokenStore('hicoach_last_schedule'),
 );
 
-/// Who was signed in, as the server last said it, so a coach's app opens with
-/// no signal too ([SessionController.restore]). Signing out deletes it.
+/// A student's or parent's Home as last loaded, kept the same way.
+final lastStudentHomeStoreProvider = Provider<TokenStore>(
+  (_) => const SecureTokenStore('hicoach_last_student_home'),
+);
+
+/// Who was signed in, as the server last said it, so the app opens with no
+/// signal too ([SessionController.restore]). Signing out deletes it.
 final lastLoginStoreProvider = Provider<TokenStore>(
   (_) => const SecureTokenStore('hicoach_last_login'),
 );
@@ -80,10 +104,17 @@ final apiClientProvider = Provider<ApiClient>((ref) {
     baseUrl: apiBaseUrl,
     tokens: ref.watch(tokenStoreProvider),
     dio: ref.watch(dioProvider),
+    app: ref.watch(isWebProvider) || ref.watch(appVersionNameProvider) == null
+        ? null
+        : '${ref.watch(isAndroidProvider) ? 'android' : 'ios'} $appVersion',
+    onRefusedPage: (words) => ref.read(appLineProvider.notifier).refused(words),
     // Read lazily: the session controller itself uses this client.
     onUnauthorized: (sent, error) => ref
         .read(sessionControllerProvider.notifier)
         .onUnauthorized(sent, error),
+    // The container's: these read through this client, and its own ref may
+    // not invalidate them.
+    onAnswerLost: () => readAfterLostAnswer(ref.container),
   );
 });
 
@@ -155,7 +186,8 @@ class RequestsAlarmClosed extends Notifier<Set<String>?> {
 
 /// How many chat messages the signed-in person hasn't read, as the API last
 /// said (Home and the Messages tab carry it, on the coach's side and the
-/// student's; reading a chat answers with the new number). Lives for the
+/// student's, and so does what is asked once a minute: the coach's requests
+/// and a student's bell; reading a chat answers with the new number). Lives for the
 /// whole session so the Messages tab's badge is the same on every tab; the
 /// app never counts it.
 final unreadMessagesProvider = NotifierProvider<UnreadMessages, int>(

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
 import '../../core/api/api_error.dart';
+import '../../core/app_in_view.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/models/json_fields.dart';
 import '../../core/offline/last_loaded.dart';
@@ -11,7 +12,9 @@ import '../home/home_controller.dart';
 import '../lesson/lesson_controller.dart';
 import '../lesson/student_report.dart';
 import '../links/group_class_controller.dart';
+import '../links/class_no_show.dart';
 import '../links/late_cancel.dart';
+import '../notices/notices.dart';
 import '../rain/rain_notice.dart';
 import 'schedule_models.dart';
 
@@ -31,7 +34,10 @@ final scheduleProvider = FutureProvider.autoDispose<ScheduleData>((ref) async {
   );
   final data = ScheduleData.fromJson(json);
   if (ref.mounted && ref.read(scheduleOfflineSinceProvider) != null) {
-    final again = Timer(const Duration(minutes: 2), ref.invalidateSelf);
+    // Coming back from the background reads Schedule by itself.
+    final again = Timer(const Duration(minutes: 2), () {
+      if (appInView) ref.invalidateSelf();
+    });
     ref.onDispose(again.cancel);
     return data;
   }
@@ -47,6 +53,27 @@ final requestsProvider =
       ScheduleController.new,
     );
 
+/// Waits until the open screens have read [lessonId] again after an answer, so
+/// "Lesson moved." isn't said over the old time. 5 seconds at most: a read that
+/// is slow or fails must not keep what happened from the coach.
+Future<void> lessonReadAgain(
+  ProviderContainer container,
+  String lessonId,
+) async {
+  final page = lessonDetailsProvider(lessonId);
+  try {
+    await Future.wait<Object?>([
+      if (container.read(scheduleProvider.exists))
+        container.read(scheduleProvider.future),
+      if (container.read(homeControllerProvider.exists))
+        container.read(homeControllerProvider.future),
+      if (container.read(page.exists)) container.read(page.future),
+    ]).timeout(const Duration(seconds: 5));
+  } on Object {
+    // The screen says itself that it couldn't be read.
+  }
+}
+
 /// How an accept or decline ended: [message] is what to tell the coach. On a
 /// failure ([ok] false) it is the API's own message, and the list was read
 /// again.
@@ -61,26 +88,47 @@ class AnswerResult {
 class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
   @override
   Future<List<CoachRequest>> build() async {
+    // Home and Schedule bring their own count. When it isn't this list's, the
+    // list is old: read it again, so Requests never shows "All caught up"
+    // beside a badge that says 1.
+    ref.listen(requestsWaitingProvider, (_, count) {
+      final list = state.value;
+      if (list == null || state.isLoading || count == list.length) return;
+      ref.invalidateSelf();
+    });
     final json = await ref
         .watch(apiClientProvider)
         .get('/api/v1/coach/requests');
     final requests = CoachRequest.listFromJson(json);
-    // Newer than the rest: a backend from before it sends none.
+    // Newer than the rest: a backend from before them sends none.
     final snoozed = json.containsKey('snoozed_until')
         ? jsonOptInstant(json, 'snoozed_until')
         : null;
+    final mark = json.containsKey('news_mark')
+        ? jsonOptString(json, 'news_mark')
+        : null;
+    final messages = json.containsKey('unread_messages')
+        ? jsonInt(json, 'unread_messages')
+        : null;
     final rain = RainNotice.listFromJson(json);
     if (ref.mounted) {
+      if (messages != null) {
+        ref.read(unreadMessagesProvider.notifier).set(messages);
+      }
       ref.read(requestsSnoozeProvider.notifier).set(snoozed);
       ref.read(rainNoticesProvider.notifier).set(rain);
+      ref.read(newsProvider.notifier).came(mark);
+      // The badges and Home's row count this list, so one taken back or
+      // arriving between two reads of Home or Schedule changes them too.
+      ref.read(requestsWaitingProvider.notifier).set(requests.length);
     }
     return requests;
   }
 
   /// Accepts or declines [request]. On success the list is replaced with the
   /// answer's, the Schedule tab badge takes the answer's count, and the
-  /// schedule and Home are read again (an accepted lesson appears in them). On an error
-  /// the list is read again.
+  /// schedule and Home are read again (an accepted lesson appears in them). When
+  /// it is refused all three are read again: the student may have taken it back.
   /// [startsAt]: the time picked, for a reschedule request offering several.
   Future<AnswerResult> answer(
     CoachRequest request, {
@@ -94,10 +142,10 @@ class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
       CoachRequestKind.report => null,
       // Answered in words, on its lesson (DisagreementSection).
       CoachRequestKind.disagreement => null,
-      CoachRequestKind.lateClassCancel => null,
+      CoachRequestKind.lateClassCancel || CoachRequestKind.classNoShow => null,
     };
-    if (request.classCancel != null) {
-      return _answerLateCancel(request, counts: accept);
+    if (request.groupClass != null) {
+      return _answerClass(request, yes: accept);
     }
     if (folder == null) return _answerReport(request, agree: accept);
     final verb = accept ? 'accept' : 'decline';
@@ -125,14 +173,14 @@ class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
       if (ref.mounted) {
         ref
           ..invalidateSelf()
+          ..invalidate(scheduleProvider)
+          ..invalidate(homeControllerProvider)
           ..invalidate(lessonDetailsProvider(request.lesson.id));
       }
       return AnswerResult.failed(e.message);
     } on FormatException {
       if (ref.mounted) ref.invalidateSelf();
-      return const AnswerResult.failed(
-        'The server sent something the app does not understand.',
-      );
+      return const AnswerResult.failed(unreadableAnswer);
     }
   }
 
@@ -169,28 +217,36 @@ class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
       return AnswerResult.failed(e.message);
     } on FormatException {
       if (ref.mounted) ref.invalidateSelf();
-      return const AnswerResult.failed(
-        'The server sent something the app does not understand.',
-      );
+      return const AnswerResult.failed(unreadableAnswer);
     }
   }
 
-  /// Whether a student who cancelled a class late still counts. The answer is
+  /// Whether a student who cancelled a class late still counts, or whether the
+  /// coach didn't show up for a student in one, as reported. The answer is
   /// the class, not the list, so the request is taken off the list here; the
   /// list is then read again, because others in the same class may be asked
   /// about at new prices, or not at all.
-  Future<AnswerResult> _answerLateCancel(
+  Future<AnswerResult> _answerClass(
     CoachRequest request, {
-    required bool counts,
+    required bool yes,
   }) async {
-    final classId = request.classCancel!.classId;
+    final classId = request.groupClass!.classId;
+    final noShow = request.kind == CoachRequestKind.classNoShow;
+    final api = ref.read(apiClientProvider);
     try {
-      await sendLateCancelChoice(
-        ref.read(apiClientProvider),
-        classId: classId,
-        placeId: request.id,
-        counts: counts,
-      );
+      noShow
+          ? await sendClassNoShowAnswer(
+              api,
+              classId: classId,
+              placeId: request.id,
+              agree: yes,
+            )
+          : await sendLateCancelChoice(
+              api,
+              classId: classId,
+              placeId: request.id,
+              counts: yes,
+            );
       if (ref.mounted) {
         final left = [
           for (final r in state.value ?? const <CoachRequest>[])
@@ -204,7 +260,7 @@ class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
           ..invalidate(groupClassProvider(classId))
           ..invalidateSelf();
       }
-      return const AnswerResult.done('Saved.');
+      return AnswerResult.done(noShow ? classNoShowSaid(agree: yes) : 'Saved.');
     } on ApiError catch (e) {
       if (ref.mounted) ref.invalidateSelf();
       return AnswerResult.failed(e.message);
@@ -230,7 +286,8 @@ class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
         CoachRequestKind.reschedule => 'Lesson moved.',
         CoachRequestKind.report ||
         CoachRequestKind.disagreement ||
-        CoachRequestKind.lateClassCancel => 'Answered.',
+        CoachRequestKind.lateClassCancel ||
+        CoachRequestKind.classNoShow => 'Answered.',
         CoachRequestKind.series =>
           '${SgFormat.everyWeekday(series?.weekday ?? SgFormat.toSingapore(request.lesson.startsAt).weekday)} confirmed.',
       },

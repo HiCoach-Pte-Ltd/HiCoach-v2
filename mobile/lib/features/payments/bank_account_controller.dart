@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
+import '../setup/setup_controller.dart';
 import 'bank_account_models.dart';
 import 'wallet_controller.dart';
 
@@ -41,5 +42,7 @@ class BankAccountController extends AsyncNotifier<BankAccountPage> {
     state = AsyncData(page);
     // The Wallet tab says where payouts go, and may have been asking for one.
     ref.invalidate(walletProvider);
+    // Home may have been asking for it too, for a coach from the old app.
+    setupChanged(ref);
   }
 }

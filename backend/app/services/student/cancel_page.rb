@@ -13,6 +13,7 @@ module Student
     # "Lisa pays S$80".
     def initialize(lesson, scope:, now:, user: nil)
       @lesson = lesson
+      @user = user
       @payer_name = Copy.first_name(Family.payer_for(user, lesson)&.name) if user
       @scope = scope.presence
       @scope = "this_lesson" if @scope.nil? && !series?
@@ -46,7 +47,8 @@ module Student
     def intro_lines
       return [ cost_line(@lesson), free_until_line ].compact unless all_later?
 
-      [ "Your #{weekly_time} lessons with #{coach_first_name} stop, and #{coach_first_name} can give the time to someone else." ]
+      whose = @user.nil? || @lesson.learner.user_id == @user.id ? "Your" : "#{Copy.first_name(@lesson.learner.name)}'s"
+      [ "#{whose} #{weekly_time} lessons with #{coach_first_name} stop, and #{coach_first_name} can give the time to someone else." ]
     end
 
     # For this and all future lessons: each lesson with what it costs.
@@ -59,16 +61,21 @@ module Student
     # What this page says it costs, in all: sent back on cancelling (Lessons::CancelByStudent).
     def shown_cost = Lessons::CancelByStudent.cost(lessons, now: @now)
 
+    # The same, said to the one who pays once someone else has cancelled this lesson late (Lessons::CancelByStudent).
+    # Asked before it is cancelled.
+    def told_line = "It was #{late_words(@lesson)}, so #{pay_clause(@lesson)}."
+
     def note_label = "Tell #{coach_first_name} why (optional)"
     def note_max = Lessons::CancelByStudent::NOTE_MAX_LENGTH
 
     def button = all_later? && lessons.size > 1 ? "Cancel these #{lessons.size} lessons" : "Cancel lesson"
     def keep_label = all_later? ? "Keep the lessons" : "Keep the lesson"
 
-    # What the lesson's page says once it is done.
-    def self.done_notice(lessons, coach_first_name)
-      done = lessons.size == 1 ? "The lesson is cancelled." : "#{lessons.size} lessons are cancelled, and the weekly lesson has stopped."
-      "#{done} #{coach_first_name} has been told."
+    # What the lesson's page says once it is done. scope: what was cancelled, this_lesson or all_later.
+    def self.done_notice(lessons, coach_first_name, scope:, user:, now:)
+      done = lessons.size == 1 ? "The lesson is cancelled" : "#{lessons.size} lessons are cancelled"
+      [ "#{done}#{', and the weekly lesson has stopped' if scope == 'all_later'}. #{coach_first_name} has been told.",
+        Credits.moved_line(lessons, user, now: now) ].compact.join(" ")
     end
 
     private
@@ -86,20 +93,24 @@ module Student
     # "Nothing is charged." with what happens to the lesson's credit, or "It's less than 24 hours before the lesson,
     # so you pay S$80 and get no credit."
     def cost_line(lesson)
-      return free_line(Credits.freed_by_cancelling(lesson, now: @now)) unless charged?(lesson)
+      return free_line(lesson, Credits.freed_by_cancelling(lesson, now: @now)) unless charged?(lesson)
 
-      "#{late_clause(lesson)}, so #{pay_clause(lesson)}."
+      "It's #{late_words(lesson)}, so #{pay_clause(lesson)}."
     end
 
     # "Nothing is charged. Your 1 h of credit comes back, and still expires on 31 Dec." Credit past its last day can't
     # be booked with again (spec, "Buying a package"). The other parent reads whose credit it is and no dates.
-    def free_line(freed)
+    # Money taken early (Payments::TakenEarly) comes back as credit too.
+    def free_line(lesson, freed)
       back, expired = freed.back, freed.expired_minutes
       whose = @payer_name ? "#{@payer_name}'s" : "your"
       why = @payer_name ? "it has expired" : "it expired on #{Credits.expiry_day(freed.expired_on, @now)}" if expired.positive?
-      return "Nothing is charged, but #{whose} #{Copy.credits(expired)} for the lesson doesn't come back: #{why}." if expired.positive? && back.none?
+      taken = Payments::TakenEarly.back_clause(lesson, now: @now)
+      if expired.positive? && back.none?
+        return "#{taken&.upcase_first || 'Nothing is charged'}, but #{whose} #{Copy.credits(expired)} for the lesson doesn't come back: #{why}."
+      end
 
-      [ "Nothing is charged.", ("#{whose.upcase_first} #{Copy.credits(back.minutes)} comes back#{expiry_clause(back)}." unless back.none?),
+      [ taken ? "#{taken.upcase_first}." : "Nothing is charged.", ("#{whose.upcase_first} #{Copy.credits(back.minutes)} comes back#{expiry_clause(back)}." unless back.none?),
         ("The other #{Copy.duration(expired)} doesn't come back: #{why}." if expired.positive?) ].compact.join(" ")
     end
 
@@ -111,12 +122,12 @@ module Student
       ", and #{part}still expires on #{Credits.expiry_day(back.expires_on, @now)}"
     end
 
-    def late_clause(lesson)
+    def late_words(lesson)
       if lesson.cancellation_night_before_minute
-        "It's after #{CancellationWindow.clock(lesson.cancellation_night_before_minute)} the night before the lesson"
+        "after #{CancellationWindow.clock(lesson.cancellation_night_before_minute)} the night before the lesson"
       else
         hours = lesson.cancellation_window_hours
-        "It's less than #{hours} #{'hour'.pluralize(hours)} before the lesson"
+        "less than #{hours} #{'hour'.pluralize(hours)} before the lesson"
       end
     end
 
@@ -125,6 +136,9 @@ module Student
       payment = Lessons::Payment.new(lesson, now: @now)
       credit = Copy.credits(payment.credit_minutes) if payment.credit_minutes.positive?
       card = Copy.money(payment.no_trip_card_cents) if payment.no_trip_card_cents.positive?
+      taken = Payments::TakenEarly.waiting(lesson)
+      return "#{"#{@payer_name ? "#{@payer_name}'s" : 'your'} #{credit} for the lesson is used, and " if credit}the " \
+             "#{Copy.money(taken.charged_cents)} already taken from the card pays for it and doesn't come back" if taken
       return other_pays_clause(credit, card) if @payer_name
 
       if credit && card then "your #{credit} for the lesson is used and you pay #{card}"

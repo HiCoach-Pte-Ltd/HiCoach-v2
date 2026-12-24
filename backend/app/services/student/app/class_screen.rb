@@ -33,6 +33,7 @@ module Student
 
       def initialize(group_class, user, now:)
         @class = group_class
+        @now = now
         @user = user
         @series = group_class.group_class_series
         @week = !@series.nil? && group_class != @series.class_to_show(now)
@@ -41,15 +42,17 @@ module Student
 
       def call
         coach = @page.coach
-        { id: @class.id, state: @page.state.to_s, weekly: @class.weekly?, title: @page.title, when: Copy.day_time(@class.starts_at),
+        { id: @class.id, state: @page.state.to_s, weekly: @class.weekly?, title: @page.title, when: Copy.past_day_time(@class.starts_at, @now),
           coach: { id: coach.id, slug: coach.slug, name: @page.coach_name, first_name: @page.coach_first_name, photo_url: @page.coach_photo_url },
-          lines: [ class_line, @page.intro, @page.weather_line, *@page.given_lines, *@page.late_lines ].compact,
+          lines: [ class_line, @page.intro, @page.weather_line, *@page.no_show_lines, *@page.given_lines, *@page.late_lines ].compact,
           waits: @page.my_wait_rows.map { wait_row(_1) },
           approvals: approvals, description: (@page.description if details?), rows: rows, notes: notes, learners: learners,
           buttons: { join: (@page.join_button if @page.can_join?), wait: wait_button,
                      message: (@page.message_label if @page.chat_path && coach.user_id != @user.id),
+                     coach_page: (@page.coach_page_label if @page.coach_page_path && coach.user_id != @user.id),
                      booking_page: (@page.booking_page_button if @page.state == :taken) },
           invite: invite,
+          report_no_show: no_shows(@page.no_show_buttons, "no_show"), take_back_no_show: no_shows(@page.no_show_take_backs, "no_show/take_back"),
           join: (join_step if @page.can_join?), wait: (wait_step if wait_button),
           web_url: web_url, chat_url: WebAddress.url("chat/#{coach.slug}") }
       end
@@ -61,12 +64,10 @@ module Student
       # Which class it is, where neither the title nor the sentences under it say ("This class is full").
       def class_line = ("#{@class.shown_title} with #{@page.coach_name}." if @page.attended? || %i[open joined].exclude?(@page.state))
 
-      # A payment for a place the bank wants approved: hicoach.app's page for it, which the app opens as its own
-      # approval screen (piece A5).
+      # A payment for a place the bank wants approved, or one that isn't paid: hicoach.app's page for it, which the app
+      # opens as its own screen (piece A5).
       def approvals
-        return [] unless Payments.on?
-
-        @page.places_to_approve.map { { line: _1.line, button: _1.button, web_url: WebAddress.url(_1.path.delete_prefix("/")) } }
+        @page.payments_waiting.map { { line: _1.line, button: _1.button, web_url: WebAddress.url(_1.path.delete_prefix("/")) } }
       end
 
       def rows
@@ -95,15 +96,17 @@ module Student
         end
       end
 
-      # The lines hicoach.app's class page writes in its own view (web/group_classes), in the same words.
-      OWES_LINE = "A lesson you've had isn't paid for yet. Pay for it before you join.".freeze
-      CARD_LINE = "Classes are paid by card. Nothing is taken when you add it.".freeze
+      # For each of the family's places, from 10 minutes into the class: reporting that the coach didn't show up, and
+      # taking the report back while it waits. learner_id is sent with either.
+      def no_shows(buttons, path)
+        buttons.map { { learner_id: _1.learner_id, label: _1.label, api_path: "#{api_path}/#{path}" } }
+      end
 
       # The join form: who, the lines under it (what is held on the card, and when), and its button. one_week: the
       # learners the lines say this week only for, and one_week_class that week's class: the app sends both back.
       def join_step
         { api_path: "#{api_path}/join", who: who("Who is joining?", @page.myself_ticked?, GroupClasses::Join),
-          one_week: @page.one_week_ids, one_week_class: @page.group_class.id, lines: [ @page.weekly_line, @page.payment_line ].compact, ways: nil, button: @page.join_button,
+          one_week: @page.one_week_ids, one_week_class: @page.group_class.id, lines: [ @page.weekly_line, @page.payment_line, *paying_with ].compact, ways: nil, button: @page.join_button,
           blocked: blocked("Add a card to join") }
       end
 
@@ -115,7 +118,7 @@ module Student
 
       # The waiting list's form, with what joining it means first, and the two ways to pick from (sent as way).
       def wait_step
-        { api_path: "#{api_path}/wait", who: who("Who is joining the waiting list?", @page.myself_waits?, GroupClasses::JoinWaitingList), lines: @page.wait_lines,
+        { api_path: "#{api_path}/wait", who: who("Who is joining the waiting list?", @page.myself_waits?, GroupClasses::JoinWaitingList), lines: [ *@page.wait_lines, *paying_with ],
           ways: { label: GroupClasses::Page::WAY_QUESTION,
                   options: @page.wait_ways.map { |way, label, line| { way: way, label: label, line: line } } },
           one_week: [], one_week_class: nil, # only joining the class has these, but the app reads both steps alike
@@ -147,11 +150,14 @@ module Student
           most_children: @page.child_fields }
       end
 
+      # "Paying with Visa ending 4242.": the card is changed under Account.
+      def paying_with = @page.paying_with&.then { "#{_1}." }
+
       # What stops this login joining for now, with the hicoach.app page that fixes it; nil when nothing does.
       def blocked(card_button)
         card_url = WebAddress.url(@page.card_page.delete_prefix("/"))
-        if @page.owes? then { line: OWES_LINE, button: "Pay for it", web_url: card_url }
-        elsif @page.card_missing? then { line: CARD_LINE, button: card_button, web_url: card_url }
+        if @page.owes? then { line: GroupClasses::Page::OWES_LINE, button: CardPage::OWED_BUTTON, web_url: card_url }
+        elsif @page.card_missing? then { line: GroupClasses::Page::CARD_LINE, button: card_button, web_url: card_url }
         end
       end
 

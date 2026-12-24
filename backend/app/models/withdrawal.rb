@@ -5,10 +5,13 @@
 # - paid: Airwallex paid it; paid_on is then the day it was paid.
 # - failed: the transfer didn't go through. The money stays out of the wallet and the withdrawal
 #   is sent again (spec, "A payout that fails", 9 Dec 2026).
+# - used_up: it was sent and failed, and payments that went back then took all of it
+#   (Payments::Chargeback.recover). It counts for nothing and is never sent; it is kept for staff,
+#   with its payouts, and reduced_cents is what was taken.
 #
 # Staff can hold one back from the list with a reason (held_at, held_by, held_reason).
 class Withdrawal < ApplicationRecord
-  STATUSES = %w[requested sending paid failed].freeze
+  STATUSES = %w[requested sending paid failed used_up].freeze
   # Those that can be sent: not yet with Airwallex, or back from it.
   TO_SEND = %w[requested failed].freeze
   HELD_REASON_MAX = 500
@@ -19,15 +22,20 @@ class Withdrawal < ApplicationRecord
   has_many :payouts, dependent: :destroy
 
   scope :to_send, -> { where(status: TO_SEND) }
-  scope :unpaid, -> { where.not(status: "paid") }
+  scope :unpaid, -> { where.not(status: %w[paid used_up]) }
 
-  validates :amount_cents, numericality: { only_integer: true, greater_than: 0 }
+  validates :amount_cents, numericality: { only_integer: true, greater_than: 0 }, unless: :used_up?
+  validates :amount_cents, numericality: { equal_to: 0 }, if: :used_up?
   validates :requested_at, :paid_on, presence: true
   validates :status, inclusion: { in: STATUSES }
   # What chargebacks took off it before it was paid (Payments::Chargeback).
   validates :reduced_cents, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
   validates :held_reason, length: { maximum: HELD_REASON_MAX }
 
+  # Why reduced_cents came off, in words: what came off the wallet since the coach asked for this.
+  def reduced_for(**words) = Coach::Wallet.taken_for(coach_profile.coach_earnings.where(earned_at: requested_at..updated_at), **words)
+
+  def used_up? = status == "used_up"
   def held? = held_at.present?
   def to_send? = TO_SEND.include?(status)
   def latest_payout = payouts.max_by(&:created_at)

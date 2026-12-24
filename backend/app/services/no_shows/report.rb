@@ -1,9 +1,10 @@
 module NoShows
   # The student, or a parent, reports that the coach didn't show up (spec, "Weather reports, coach
-  # no-show and contests", Joshua, 10 Dec 2026), from 10 minutes into the lesson until it ends. The
-  # coach is told (no_show_reported) and answers (Answer). Nothing is charged while it waits.
+  # no-show and contests", Joshua, 10 Dec 2026), from 10 minutes into the lesson until it ends, and in a
+  # group class for their own place, by the same rules. The coach is told (no_show_reported) and answers
+  # (Answer). Nothing is charged while it waits.
   #
-  # user: whoever can change the lesson (Family). The controller finds the lesson through Family.
+  # user: whoever can change the lesson or the place (Family). The controller finds it through Family.
   #
   # Refused (Requests::Refused): not_reportable (not booked, too early, ended, a no-show already
   # reported and not taken back, or weather reported that waits or was accepted; a second call gets
@@ -11,30 +12,41 @@ module NoShows
   class Report
     MINUTES_IN = 10
 
-    # Whether a no-show can be reported on the lesson now.
-    def self.open?(lesson, now:)
-      lesson.status == "confirmed" && now >= lesson.starts_at + MINUTES_IN.minutes && now < lesson.ends_at &&
-        lesson.weather_report.nil? && !Weather.student_report_waiting?(lesson) &&
-        !NoShowReport.where.not(status: "withdrawn").exists?(lesson_id: lesson.id)
+    # Whether a no-show can be reported on the Lesson or the GroupClassPlace now.
+    def self.open?(subject, now:)
+      occasion = ForLessonOrClass.occasion(subject)
+      now >= occasion.starts_at + MINUTES_IN.minutes && now < occasion.ends_at && NoShowReport.about(subject).new.going? &&
+        !weather?(subject) && !NoShowReport.where.not(status: "withdrawn").about(subject).exists? && !disagreed?(subject)
     end
 
-    def initialize(user, lesson, now:)
+    # The coach reported weather, so they were there; or the student's own weather report waits.
+    def self.weather?(subject)
+      return subject.group_class.weather_stopped_at.present? if subject.is_a?(GroupClassPlace)
+
+      subject.weather_report.present? || Weather.student_report_waiting?(subject)
+    end
+    # One sent in the lesson's last second and saved after someone disagreed about it: HiCoach decides then, and the
+    # report would cancel the lesson at midnight whatever was decided.
+    def self.disagreed?(subject) = subject.is_a?(Lesson) && subject.disagreement.present?
+    private_class_method :weather?, :disagreed?
+
+    def initialize(user, subject, now:)
       @user = user
-      @lesson = lesson
+      @subject = subject
       @now = now
     end
 
     # The NoShowReport.
     def call
-      CoachLock.with(@lesson.coach_profile) do
-        @lesson.reload
-        raise Requests::Refused.new("not_reportable", Copy.refusal("no_show_not_reportable")) unless self.class.open?(@lesson, now: @now)
+      coach = ForLessonOrClass.occasion(@subject).coach_profile
+      CoachLock.with(coach) do
+        @subject.reload
+        raise Requests::Refused.new("not_reportable", NoShows.not_reportable(@subject)) unless self.class.open?(@subject, now: @now)
 
         # One taken back is used again.
-        report = NoShowReport.find_or_initialize_by(lesson: @lesson)
+        report = NoShowReport.about(@subject).first_or_initialize
         report.update!(reported_by: @user, reported_at: @now, status: "waiting", answered_at: nil, answered_by: nil)
-        Notify.record(user: @lesson.coach_profile.user, kind: "no_show_reported", lesson: @lesson,
-                      data: { answer_by: report.answer_by.in_time_zone.iso8601 })
+        NoShows.notify(coach.user, "no_show_reported", @subject, { answer_by: report.answer_by.in_time_zone.iso8601 })
         report
       end
     end

@@ -32,13 +32,27 @@ module Api
         end
 
         # PATCH /api/v1/coach/lessons/:id {title, note_for_student, private_note, location_name, court_booker,
-        # scope}: the lesson details as they now stand.
+        # scope, shown}: the lesson details as they now stand. 409 note_changed with the notes as they read now when a
+        # note was rewritten on another phone since the screen showed it (shown).
         def update
           lesson = Lesson.find_by(id: params[:id], coach_profile: coach_profile)
           return render_error(:not_found, "not_found", Copy.refusal("not_found")) unless lesson
 
           ::Lessons::EditDetails.new(coach_profile, lesson, params, now: Time.current).call
           render json: ::Coach::LessonDetails.new(coach_profile, lesson.reload).call
+        rescue ::Lessons::EditDetails::NoteChanged => e
+          render json: { error: { code: e.code, message: e.message, notes: e.notes } }, status: e.http_status
+        rescue ::Requests::Refused => e
+          render_error e.http_status, e.code, e.message
+        end
+
+        # POST /api/v1/coach/lessons/:id/place_charge {location_name, place_id, scope}: what changing to that place would
+        # do to the distance charge. It changes nothing (a POST: the place stays out of the address).
+        def place_charge
+          lesson = Lesson.find_by(id: params[:id], coach_profile: coach_profile)
+          return render_error(:not_found, "not_found", Copy.refusal("not_found")) unless lesson
+
+          render json: { line: ::Lessons::EditDetails.new(coach_profile, lesson, params, now: Time.current).charge_line }
         rescue ::Requests::Refused => e
           render_error e.http_status, e.code, e.message
         end

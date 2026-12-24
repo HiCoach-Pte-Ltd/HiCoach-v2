@@ -4,18 +4,26 @@ module Coach
   # has saved, so nothing is stored for it, apart from the Invite step when the coach has only shared
   # their booking page (invite_step_done_at).
   #
-  # The photo step is done by the photo until the showcase video can be uploaded (the next piece).
+  # A coach who moved from the old app isn't new: the card is called "Finish your move", it also asks for the
+  # bank account, which didn't move and is needed to withdraw, and what stops bookings or payouts comes before the photo.
   class SetupProgress
     STEPS = %w[account sport photo_video rate hours invite].freeze
+    MOVED_STEPS = %w[account sport rate hours bank_account photo_video invite].freeze
+    TITLE = "Get set up".freeze
+    MOVED_TITLE = "Finish your move".freeze
 
     def initialize(coach_profile)
       @coach = coach_profile
     end
 
     def call
-      steps = STEPS.map { step(_1) }
+      moved = @coach.moved_on
+      keys = moved ? MOVED_STEPS : STEPS
+      keys -= [ "bank_account" ] unless Payments.on?
+      steps = keys.map { step(_1) }
       done = steps.count { _1[:done] }
-      { done_count: done, total: STEPS.size, label: "#{done} of #{STEPS.size} done", complete: done == STEPS.size,
+      { title: moved ? MOVED_TITLE : TITLE,
+        done_count: done, total: steps.size, label: "#{done} of #{steps.size} done", complete: done == steps.size,
         next_step: steps.find { !_1[:done] }&.fetch(:key), steps: steps, to_book: to_book }
     end
 
@@ -94,6 +102,12 @@ module Coach
       else days.map { WeeklyHours::WEEKDAYS[_1 - 1] }.join(", ")
       end
       [ "Weekly hours", line, days.any? ]
+    end
+
+    # Where payouts go. Asked for only where HiCoach has its Airwallex keys, as on the Wallet tab.
+    def bank_account
+      account = BankAccountPage.account(@coach)
+      [ "Bank account", account ? account[:line] : Wallet::BANK_NEEDED, !account.nil? ]
     end
 
     # Done once the coach has shared their booking page, invited someone, sent a lesson link or has a

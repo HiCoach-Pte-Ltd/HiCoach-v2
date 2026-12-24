@@ -14,10 +14,13 @@
         "learner_age": null,
         "payer_name": null,
         "location_name": "Condo court, Bukit Timah",
+        "place_line": "Condo court, Bukit Timah",
         "private_note": null,
         "private_note_from": null,
         "status": "confirmed",
         "late_cancellation": false,
+        "expired": false,
+        "new_student_title": null,
         "weather_stopped": false,
         "rain": null,
         "money": null,
@@ -42,10 +45,13 @@
         "learner_age": "9 this year",
         "payer_name": "Lisa Moh",
         "location_name": "Condo court, East Coast",
+        "place_line": "Condo court, East Coast",
         "private_note": null,
         "private_note_from": null,
         "status": "confirmed",
         "late_cancellation": false,
+        "expired": false,
+        "new_student_title": null,
         "weather_stopped": false,
         "rain": null,
         "money": null,
@@ -58,7 +64,7 @@
       },
       "within_24_hours": false,
       "outcome": [
-        "1 h of credit goes back to Lisa's package."
+        "1 h of credit goes back to Lisa's credits."
       ]
     }
   ],

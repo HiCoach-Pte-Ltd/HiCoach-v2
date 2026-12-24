@@ -91,13 +91,15 @@ class _StepButton extends StatelessWidget {
       tooltip: label,
       onPressed: onTap,
       icon: Icon(icon, color: disabled ? c.grey2 : c.ink),
-      style: IconButton.styleFrom(
-        minimumSize: const Size(48, 48),
-        fixedSize: const Size(48, 48),
-        backgroundColor: disabled ? c.paper2 : c.paper,
-        side: BorderSide(color: c.line),
-        shape: const CircleBorder(),
-      ),
+      style:
+          IconButton.styleFrom(
+            minimumSize: const Size(48, 48),
+            fixedSize: const Size(48, 48),
+            backgroundColor: disabled ? c.paper2 : c.paper,
+            shape: const CircleBorder(),
+          ).copyWith(
+            side: hcButtonSide(c, rest: BorderSide(color: c.line)),
+          ),
     );
   }
 }

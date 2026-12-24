@@ -4,6 +4,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import 'earnings_screen.dart';
+import 'figure_bar.dart';
 import 'stats_models.dart';
 
 /// "Busy and empty hours": the week as squares, darker the more often that
@@ -120,18 +121,24 @@ class _Square extends StatelessWidget {
   final bool picked;
   final VoidCallback onTap;
 
-  static BoxDecoration paint(HiCoachColors c, int level) => BoxDecoration(
-    color: [
-      c.paper,
-      c.emerald100,
-      c.emerald300,
-      c.emerald600,
-      c.emerald900,
-    ][level.clamp(0, 4)],
-    // The two lightest need an edge to be seen on the card.
-    border: level < 2 ? Border.all(color: c.grey2) : null,
-    borderRadius: BorderRadius.circular(4),
-  );
+  /// Never booked is white with a Grey edge; the lightest booked ones have an
+  /// Emerald edge, so the two can be told apart.
+  static BoxDecoration paint(HiCoachColors c, int level) => level <= 0
+      ? BoxDecoration(
+          color: c.paper,
+          border: Border.all(color: c.grey),
+          borderRadius: BorderRadius.circular(4),
+        )
+      : chartFill(
+          c,
+          [
+            c.emerald200,
+            c.emerald400,
+            c.emerald700,
+            c.emerald950,
+          ][level.clamp(1, 4) - 1],
+          radius: 4,
+        );
 
   @override
   Widget build(BuildContext context) {

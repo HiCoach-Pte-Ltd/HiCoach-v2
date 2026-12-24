@@ -19,14 +19,17 @@ module Student
     end
 
     # The confirmed lessons (Lesson) and group class places (GroupClassPlace) of the next 4 weeks that
-    # haven't ended.
+    # haven't ended, soonest first. Two at the same time go by the student's name, so the list never swaps them.
     def upcoming
       @upcoming ||= (confirmed_lessons.map { [ _1.starts_at, _1 ] } + class_places.map { [ _1.group_class.starts_at, _1 ] })
-                    .sort_by(&:first).map(&:last)
+                    .sort_by { |starts_at, booked| [ starts_at, booked.learner.name, booked.id ] }.map(&:last)
     end
 
-    # The one Home shows as the next: the first of those, past a lesson weather stopped while it is still on.
-    def next_up = upcoming.find { !_1.is_a?(Lesson) || _1.weather_report.nil? }
+    # The one Home shows as the next: the first of those, past a lesson or class weather stopped while it is still on.
+    def next_up = upcoming.find { !self.class.stopped?(_1) }
+
+    # Whether weather stopped it partway: a Lesson, or the class of a GroupClassPlace.
+    def self.stopped?(booked) = (booked.is_a?(Lesson) ? booked.weather_report : booked.group_class.weather_stopped_at).present?
 
     # Lessons the coach disagrees about, while the family can still send their side.
     def disagreements
@@ -37,14 +40,21 @@ module Student
     # Lesson links still open that this login may confirm: sent to them, or claimed by them.
     def open_links
       @open_links ||= begin
-        mine = LessonLink.left_joins(:lesson, :recurring_series)
-                         .where("lesson_links.claimed_by_id = :id OR lessons.payer_id = :id OR recurring_series.payer_id = :id",
-                                id: @user.id)
-                         .includes(:coach_profile, :recurring_series, :lesson)
+        mine = waiting_links.where("lesson_links.claimed_by_id = :id OR lessons.payer_id = :id OR recurring_series.payer_id = :id", id: @user.id)
         mine.select do |link|
           lesson = link.first_lesson
           LessonLinks::Page.open?(link, lesson, @now) && LessonLinks::Page.for_user?(link, lesson, @user)
         end.sort_by { _1.first_lesson.starts_at }
+      end
+    end
+
+    # Lesson links for a child of theirs that wait for the other parent, who pays: this login sees them and can't answer.
+    def other_parents_links
+      @other_parents_links ||= begin
+        children = Family.child_ids(@user)
+        theirs = waiting_links.where(lessons: { learner_id: children }).or(waiting_links.where(recurring_series: { learner_id: children }))
+        theirs.select { LessonLinks::Page.open?(_1, _1.first_lesson, @now) && LessonLinks::Page.other_parent(_1, _1.first_lesson, @user) }
+              .sort_by { _1.first_lesson.starts_at }
       end
     end
 
@@ -70,6 +80,25 @@ module Student
       found.sort_by(&:starts_at)
     end
 
+    # How long hicoach.app's Home says that something asked for wasn't booked.
+    NOT_BOOKED_SHOWN = 7.days
+    NOT_BOOKED_KINDS = %w[booking_declined series_declined time_taken request_expired].freeze
+
+    # [notice, its Lesson or RecurringSeries] for each request or lesson link that wasn't booked: the coach declined it
+    # or didn't answer, or someone else got the time. Until something newer is booked or asked for with the coach.
+    # Another time asked for a skipped week isn't here: that week is among the skipped weeks again.
+    def not_booked
+      notices = Notification.where(user_id: @user.id, kind: NOT_BOOKED_KINDS, created_at: (@now - NOT_BOOKED_SHOWN)..)
+                            .includes(lesson: %i[learner sport], recurring_series: %i[learner sport])
+      found = notices.filter_map { |notice| (record = notice.lesson || notice.recurring_series) && [ notice, record ] }
+                     .select { |_, record| %w[declined cancelled].include?(record.status) && !(record.is_a?(Lesson) && record.make_up?) }
+      return found if found.empty?
+
+      newest = [ Lesson, RecurringSeries ].map { _1.where(payer_id: @user.id, coach_profile_id: found.map { |_, record| record.coach_profile_id }).group(:coach_profile_id).maximum(:created_at) }
+      found.reject { |notice, record| newest.any? { |made| made[record.coach_profile_id]&.> notice.created_at } }
+           .sort_by { |notice, record| [ notice.data["starts_at"].to_s, record.id ] }
+    end
+
     # The skipped weeks of the weekly lessons that another time can be picked for.
     def skipped_weeks = SkippedWeeks.for_user(@user, now: @now)
 
@@ -79,14 +108,14 @@ module Student
       rows = Family.waits(@user).waiting.includes(:learner, group_class: about).filter_map do |wait|
         Wait.new(record: wait, group_class: wait.group_class) if wait.group_class.to_come?(@now)
       end
-      rows.sort_by { _1.group_class.starts_at }
+      rows.sort_by { [ _1.group_class.starts_at, _1.record.learner.name, _1.record.id ] }
     end
 
-    # Every coach the login has a lesson, a weekly request, a lesson link or a class place with, by name.
+    # Every coach who has the login or a child of theirs in Students, or the login has a lesson, a weekly request, a lesson link or a class place with, by name.
     # One whose account is switched off stays only while the login has credit with them, so the credit
     # and when it runs out stay in sight; Home then offers no booking or chat with them.
     def coaches
-      ids = CoachStudent.where(payer_id: @user.id).pluck(:coach_profile_id) +
+      ids = CoachStudent.where(payer_id: @user.id).or(CoachStudent.where(learner_id: Family.child_ids(@user))).pluck(:coach_profile_id) +
             Family.series(@user).where(status: "waiting_for_coach").pluck(:coach_profile_id) +
             Family.lessons(@user).where(status: Lesson::OPEN_STATUSES + [ "completed" ]).distinct.pluck(:coach_profile_id) +
             Family.places(@user).confirmed.joins(:group_class).distinct.pluck("group_classes.coach_profile_id") +
@@ -97,13 +126,7 @@ module Student
     end
 
     # The login's credit with a coach: [sport name, Credits::Balance] for each sport they have some in.
-    def credit(coach)
-      sports = Sport.where(id: CreditBatch.where(payer_id: @user.id, coach_profile_id: coach.id).select(:sport_id)).order(:name)
-      sports.filter_map do |sport|
-        balance = Credits.balance(payer_id: @user.id, coach_profile_id: coach.id, sport_id: sport.id, now: @now)
-        [ sport.name, balance ] unless balance.none?
-      end
-    end
+    def credit(coach) = credits.fetch(coach.id, [])
 
     # What that credit reads as: "3 h of credit until 1 Oct 2027"; with credit in more than one sport each names its own.
     def credit_lines(coach)
@@ -111,7 +134,54 @@ module Student
       credit.map { |sport_name, balance| Credits.short_line(balance, sport_name: (sport_name if credit.many?), now: @now) }
     end
 
+    # The lines on a coach's card: the credit left, or else where the credit went.
+    def coach_credit_lines(coach) = credit_lines(coach).presence || [ booked_credit_line(coach) ].compact
+
+    # "Another 3 h is kept for your coming lessons.", under the credit left to book with, as the page after buying says
+    # it (PackageLinks::Page); nil with none left or none kept.
+    def kept_credit_line(coach)
+      minutes = booked_credit(coach).values.sum
+      "Another #{Copy.duration(minutes)} is kept for your coming lessons." if minutes.positive? && credit(coach).any?
+    end
+
+    # "Your 6 h of credit is on lessons you've booked.", for someone with none left to book with who would think it is
+    # gone; nil with some left, or with none on a lesson to come. "booked or asked for" while the coach hasn't
+    # answered for some of them, as beside it the package's line has it (Packages::Renew#last_hour_line).
+    def booked_credit_line(coach)
+      booked = booked_credit(coach)
+      asked = " or asked for" if booked.key?("waiting_for_coach")
+      "Your #{Copy.credits(booked.values.sum)} is on lessons you've booked#{asked}." if booked.any? && credit(coach).empty?
+    end
+
     private
+
+    # Only links that can still be open (LessonLinks::Page.open?): the answered ones stay for good.
+    def waiting_links
+      LessonLink.left_joins(:lesson, :recurring_series).includes(:coach_profile, :recurring_series, :lesson)
+                .where("lessons.status = 'waiting_for_student' OR recurring_series.status = ?", LessonLinks::Page::OPEN_SERIES)
+    end
+
+    # { coach id => their credit }, read once for every coach: Home has a card for each.
+    def credits
+      @credits ||= begin
+        batches = Credits.open_batches_with_all_coaches(payer_id: @user.id, now: @now)
+        sports = Sport.where(id: batches.map(&:sport_id).uniq).order(:name).to_a
+        batches.group_by(&:coach_profile_id).transform_values do |theirs|
+          by_sport = theirs.group_by(&:sport_id)
+          sports.filter_map { |sport| [ sport.name, Credits.balance_of(by_sport[sport.id]) ] if by_sport[sport.id] }
+        end
+      end
+    end
+
+    # The minutes of their credit with a coach that lessons to come hold, { lesson status => minutes }. Read once for
+    # every coach.
+    def booked_credit(coach)
+      @booked_credit ||= CreditUse.where(status: "reserved").joins(:credit_batch, :lesson)
+                                  .where(credit_batches: { payer_id: @user.id }, lessons: { status: Credits::Settle::BOOKED, ends_at: @now.. })
+                                  .group("credit_batches.coach_profile_id", "lessons.status").sum(:minutes)
+                                  .each_with_object(Hash.new { {} }) { |((id, status), minutes), all| all[id] = all[id].merge(status => minutes) }
+      @booked_credit[coach.id]
+    end
 
     def horizon = @now + WEEKS_AHEAD.weeks
 
@@ -120,7 +190,7 @@ module Student
     def confirmed_lessons = lessons.where(status: "confirmed").where("ends_at > ? AND starts_at < ?", @now, horizon).includes(:weather_report)
 
     def class_places
-      Family.places(@user).confirmed.joins(:group_class)
+      Family.places(@user).confirmed.not_missed.joins(:group_class)
             .where(group_classes: { status: "open" })
             .where("group_classes.ends_at > ? AND group_classes.starts_at < ?", @now, horizon)
             .includes(:learner, group_class: [ :sport, :group_class_series, { coach_profile: :user } ])

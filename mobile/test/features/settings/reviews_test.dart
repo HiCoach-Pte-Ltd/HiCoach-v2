@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/core/api/api_error.dart' show unreadableAnswer;
 import 'package:hi_coach/core/auth/token_store.dart';
 import 'package:hi_coach/core/push/push_phone.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,6 +11,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../support/fake_api.dart';
 import '../../support/fake_push.dart';
 import '../../support/parse_example.dart';
+import '../../support/slow_answer.dart';
+import '../../support/slow_sheet.dart';
 import '../lesson/lesson_support.dart' show deepCopy;
 import 'settings_screen_test.dart' show settingsWith;
 
@@ -140,6 +143,7 @@ void main() {
       );
       await _open(t, app);
       expect(find.text("Couldn't load your reviews."), findsOneWidget);
+      expect(find.text('Reviews'), findsOneWidget);
       await t.tap(find.byKey(const ValueKey('reviews-retry')));
       await t.pumpAndSettle();
       expect(find.text('Lisa M.'), findsOneWidget);
@@ -182,7 +186,7 @@ void main() {
           }),
         ),
       );
-      expect(find.text('No reviews yet'), findsNothing);
+      expect(find.text('No reviews yet'), findsOneWidget);
       expect(find.text(_example()['empty_line'] as String), findsOneWidget);
     });
 
@@ -207,6 +211,7 @@ void main() {
         find.byKey(const ValueKey('reviews-older')),
         300,
       );
+      await t.pumpAndSettle();
       await t.tap(find.byKey(const ValueKey('reviews-older')));
       await t.pumpAndSettle();
       expect(find.text('Ana21 T.'), findsOneWidget);
@@ -221,6 +226,15 @@ void main() {
           {'page': '2'},
         ],
       );
+
+      // Read again, by pulling it down: it stays as long as it was.
+      await t.drag(find.byType(Scrollable).first, const Offset(0, 1200));
+      await t.pumpAndSettle();
+      await t.drag(find.byType(Scrollable).first, const Offset(0, 500));
+      await t.pumpAndSettle();
+      expect(app.requestsTo('GET', _path).length, 4);
+      await t.scrollUntilVisible(find.text('Ana21 T.'), 300);
+      expect(find.byKey(const ValueKey('reviews-older')), findsNothing);
     });
 
     testPhone('a review already reported shows the line, not Report', (
@@ -308,6 +322,41 @@ void main() {
       expect(find.text('Rude.'), findsOneWidget);
       expect(find.text(_reported), findsNothing);
     });
+
+    testPhone(
+      'an answer the app can\'t read doesn\'t blame the connection: the '
+      'report may have been sent',
+      (t) async {
+        final app = _app(report: () => jsonReply(200, {'review': 'sent'}));
+        await _open(t, app);
+        await _openSheet(t);
+        await t.tap(_send);
+        await t.pumpAndSettle();
+        expect(_send, findsOneWidget);
+        expect(find.text(unreadableAnswer), findsOneWidget);
+      },
+    );
+
+    testPhone('closed before the answer, the list stays and says it was sent', (
+      t,
+    ) async {
+      final app = _app();
+      await _open(t, app);
+      await _openSheet(t);
+      await closeSheetBeforeAnswer(t, app, _send);
+      expect(find.text(_thanks), findsOneWidget);
+      expect(find.text(_reported), findsOneWidget);
+      expect(_at(app), Routes.settingsReviews);
+    });
+
+    testPhone('closed before a refusal, the list says why', (t) async {
+      final app = _app(report: () => errorReply(422, 'review_reason'));
+      await _open(t, app);
+      await _openSheet(t);
+      await closeSheetBeforeAnswer(t, app, _send);
+      expect(find.text('test message for review_reason'), findsOneWidget);
+      expect(_at(app), Routes.settingsReviews);
+    });
   });
 
   testPhone('Settings has a Reviews row with the rating, which opens the '
@@ -364,7 +413,7 @@ void main() {
       findsOneWidget,
     );
     final report = t.getSemantics(_reportLisa).getSemanticsData();
-    expect(report.label, 'Report');
+    expect(report.label, 'Report the review by Lisa M.');
     expect(report.flagsCollection.isButton, isTrue);
     expect(t.getSize(_reportLisa).height, greaterThanOrEqualTo(48));
 
@@ -376,5 +425,21 @@ void main() {
     expect(find.text('Send report'), findsOneWidget);
     expect(t.takeException(), isNull);
     semantics.dispose();
+  });
+
+  group('leaving before the answer', () {
+    for (final refuses in [false, true]) {
+      testPhone('a report ${refuses ? 'refused' : 'sent'} is told', (t) async {
+        final app = _app(report: refuses ? _failed : null);
+        await _open(t, app);
+        await _openSheet(t);
+        await answeredAfter(t, app, _send, () => startClosingSheet(t));
+        expect(
+          find.text(refuses ? 'Something went wrong.' : _thanks),
+          findsOneWidget,
+        );
+        expect(_at(app), Routes.settingsReviews);
+      });
+    }
   });
 }

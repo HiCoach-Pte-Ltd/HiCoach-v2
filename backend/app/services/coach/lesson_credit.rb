@@ -10,16 +10,18 @@ module Coach
   #   "3 hours left after this lesson"
   #   "Last lesson of Marcus's 10-hour package"
   #
-  # With 2 hours or less left after the lesson, and no other package credit waiting, the card adds
-  # "A good time to offer Marcus the next package" and who to send it to. A "Paid per lesson"
+  # With 2 hours or less left after the lesson, no other package credit waiting and no package that renews by itself,
+  # the card adds "A good time to offer Marcus the next package" and who to send it to. A "Paid per lesson"
   # package also says what the lesson puts in the wallet, "S$95.85 to your wallet"; a "Paid upfront"
   # one says "Paid upfront". The lesson that finishes a package says "Finishing this package unlocks
   # Paid upfront" to a coach who can't offer that yet. Credit that came from no package (given back
-  # for weather, or waived) says "Paid with 1 h of credit". A lesson link holds no credit until the
+  # for weather, or waived) says "Paid with 1 h of credit". When a card pays for the rest, both say so:
+  # "Paid with 30 min of credit, then by card". A lesson link holds no credit until the
   # student confirms it, so it says what it would use then: "Uses 1 h of credit once Priya confirms".
   #
   # Shown for the same lessons as the card's money line (LessonMoney): still to be taught or
-  # answered. The package is named after whoever paid for it: "Lisa's" for Chloe's lesson.
+  # answered. Credit for money taken early (Payments::TakenEarly) is from no package either, and says what
+  # the lesson puts in the wallet all the same. The package is named after whoever paid for it: "Lisa's" for Chloe's lesson.
   #
   # A package is credit HiCoach has the purchase of (credit_batches.package_purchase_id). The sample
   # data's credit, written with no purchase, reads as credit from no package. A package bought on a
@@ -53,18 +55,22 @@ module Coach
     private
 
     def entry(lesson)
-      use = package_uses(lesson).first
-      return plain("Paid with #{Copy.credits(lesson.reserved_credit_minutes)}") unless use
+      use = package_uses(lesson).find { _1.credit_batch.from_package? }
+      unless use
+        cents = wallet_cents(lesson)
+        return plain(paid_with(lesson)).merge(wallet_cents: cents, wallet_line: wallet_line(lesson, cents))
+      end
 
       batch = use.credit_batch
       ahead = ahead_of(lesson, batch)
       done = [ ahead + use.minutes, batch.minutes ].min
       left = batch.minutes - done
       name = payer_first_name(lesson)
-      offer = left <= OFFER_WITHIN_MINUTES && !more_waiting?(lesson, batch)
+      offer = left <= OFFER_WITHIN_MINUTES && !more_waiting?(lesson, batch) && !renews?(lesson)
       cents = wallet_cents(lesson)
       { line: line(name, batch.minutes, ahead, done),
         done_minutes: done, total_minutes: batch.minutes,
+        part_line: (paid_with(lesson) if by_card(lesson)),
         wallet_cents: cents, wallet_line: wallet_line(lesson, cents),
         offer_line: ("A good time to offer #{name} the next package" if offer),
         unlock_line: ("Finishing this package unlocks Paid upfront" if left.zero? && !upfront_allowed?(lesson.coach_profile)),
@@ -80,9 +86,20 @@ module Coach
       end
     end
 
+    # "Paid with 1 h of credit", or both parts when a card pays too: "Paid with 30 min of credit, then by card".
+    def paid_with(lesson) = "Paid with #{Copy.credits(lesson.reserved_credit_minutes)}#{by_card(lesson)}"
+
+    # In the words of New lesson (Lessons::BookConfirmed); nil when a card pays nothing. The card's amount is on the
+    # lesson's own page only (Joshua, 9 Dec 2026).
+    def by_card(lesson)
+      return unless Lessons::Payment.new(lesson, now: @now).card_cents.positive?
+
+      lesson.reserved_credit_minutes < lesson.duration_minutes ? ", then by card" : ", and the distance charge by card"
+    end
+
     # Credit with no package to show the progress of.
     def plain(line)
-      { line: line, done_minutes: nil, total_minutes: nil,
+      { line: line, done_minutes: nil, total_minutes: nil, part_line: nil,
         wallet_cents: 0, wallet_line: nil, offer_line: nil, unlock_line: nil, offer: nil }
     end
 
@@ -104,7 +121,7 @@ module Coach
       unit ? "#{hours} #{hours == 1 ? 'hour' : 'hours'}" : hours.to_s
     end
 
-    # The lesson's uses of package credit, the batch that expires soonest first.
+    # The lesson's uses of credit that pays the coach as it is used, or did when it was bought, the batch that expires soonest first.
     def package_uses(lesson)
       (uses[lesson.id] || []).select { _1.credit_batch.package_purchase_id }
                              .sort_by { [ _1.credit_batch.expires_on, _1.credit_batch.added_at, _1.credit_batch_id ] }
@@ -132,20 +149,51 @@ module Coach
         purchase = use.credit_batch.package_purchase
         next 0 if purchase.upfront? || purchase.settled? || !purchase.paid?
 
-        batch_rows = (rows[use.credit_batch_id] || []).reject { _1.lesson_id == lesson.id }
-        ahead = batch_rows.select { _1.status == "used" || before?(_1, lesson) }
-        last = ahead.sum(&:minutes) + purchase.expired_minutes + use.minutes >= purchase.minutes
-        next purchase.hour_cents * use.minutes / 60 unless last
+        unpaid = use.minutes - paid_already(lesson, use)
+        next 0 if unpaid.zero?
 
-        still_to_come = ahead.reject { _1.status == "used" }.sum { purchase.hour_cents * _1.minutes / 60 }
-        [ purchase.coach_cents - purchase.paid_out_cents - still_to_come, 0 ].max
+        still_to_pay = unpaid_before(lesson, use)
+        # Credit taken for a dispute, or paid back as a coach is removed, brings nothing more.
+        done = purchase.earned_minutes + use.credit_batch.paid_back_minutes
+        next purchase.hour_cents * unpaid / 60 if done + still_to_pay.sum + unpaid < purchase.minutes
+
+        [ purchase.coach_cents - purchase.paid_out_cents - purchase.paid_back_cents - still_to_pay.sum { purchase.hour_cents * _1 / 60 }, 0 ].max
       end
+    end
+
+    # The minutes each lesson before this one will still bring, the soonest first.
+    def unpaid_before(lesson, use)
+      paid = paid_as_expired(use)
+      booked_before(lesson, use).sort_by { [ _1.starts_at, _1.lesson_id ] }.map do |row|
+        covered = [ row.minutes, paid ].min
+        paid -= covered
+        row.minutes - covered
+      end
+    end
+
+    # The other lessons before this one that hold credit of the batch.
+    def booked_before(lesson, use)
+      (rows[use.credit_batch_id] || []).select { _1.lesson_id != lesson.id && _1.status == "reserved" && before?(_1, lesson) }
+    end
+
+    # The batch's minutes that booked lessons hold and the coach was paid for as expired while a holiday had cancelled one
+    # of them. The first to be taught brings nothing more (Packages::Earn.paid_as_expired).
+    def paid_as_expired(use)
+      taken = (rows[use.credit_batch_id] || []).sum(&:minutes) + use.credit_batch.paid_back_minutes
+      [ use.credit_batch.package_purchase.expired_minutes - [ use.credit_batch.minutes - taken, 0 ].max, 0 ].max
+    end
+
+    def paid_already(lesson, use)
+      (paid_as_expired(use) - booked_before(lesson, use).sum(&:minutes)).clamp(0, use.minutes)
     end
 
     def wallet_line(lesson, cents)
       return "#{Copy.money(cents)} to your wallet" if cents.positive?
+      return "Paid upfront" if package_uses(lesson).any? { _1.credit_batch.package_purchase.upfront? }
 
-      "Paid upfront" if package_uses(lesson).any? { _1.credit_batch.package_purchase.upfront? }
+      paid = package_uses(lesson).find { paid_already(lesson, _1).positive? } or return
+      on = CoachEarning.where(package_purchase_id: paid.credit_batch.package_purchase_id, source: "package_credit_expired").maximum(:earned_at)
+      "Paid to your wallet on #{Copy.day(on)}" if on
     end
 
     # Whether the payer has other package credit to book with once this batch is finished: then
@@ -155,6 +203,21 @@ module Coach
         other.id != batch.id && other.payer_id == lesson.payer_id && other.coach_profile_id == lesson.coach_profile_id &&
           other.sport_id == lesson.sport_id && other.left_minutes.positive?
       end
+    end
+
+    # Whether a package of the payer's in that sport buys the next one by itself once its credit is used up. The coach
+    # isn't told that it does: the offer is only left out.
+    def renews?(lesson)
+      @renews ||= {}
+      whose = [ lesson.payer_id, lesson.coach_profile_id, lesson.sport_id ]
+      @renews.fetch(whose) { @renews[whose] = !::Packages::Renew.next_cents(packages.fetch(whose, []), now: @now).nil? }
+    end
+
+    # Every package the lessons' payers bought from their coach, by payer, coach and sport.
+    def packages
+      @packages ||= CreditBatch.where(payer_id: @lessons.map(&:payer_id).uniq, coach_profile_id: @lessons.map(&:coach_profile_id).uniq)
+                               .where.not(package_purchase_id: nil).includes(package_purchase: [ :package, :payer, :card_disputes ])
+                               .group_by { [ _1.payer_id, _1.coach_profile_id, _1.sport_id ] }
     end
 
     def payer_first_name(lesson)
@@ -186,7 +249,8 @@ module Coach
     # The package credit the lessons' payers can still book with.
     def open_batches
       @open_batches ||= CreditBatch.where(payer_id: @lessons.map(&:payer_id).uniq, coach_profile_id: @lessons.map(&:coach_profile_id).uniq)
-                                   .where.not(package_purchase_id: nil).bookable(Credits.today(@now)).includes(:credit_uses).to_a
+                                   .where.not(package_purchase_id: nil).bookable(Credits.today(@now)).not_used_up
+                                   .includes(:credit_uses).select(&:from_package?)
     end
   end
 end

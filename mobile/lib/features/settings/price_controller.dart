@@ -30,16 +30,17 @@ Future<PricePreview> fetchPricePreview(
 /// Sets a new rate for the coach's sport [sportId] ([appliesTo] is
 /// `new_bookings`, `all_series` or `some_series` with [seriesIds]; a rise
 /// starts on [startsOn]). Answers what changed, in sentences. The sports and
-/// the planned rises are read again. Throws ApiError when refused.
+/// the planned rises are read again. Throws ApiError when refused. It takes
+/// the [container], not a page's ref: the coach may leave before the answer.
 Future<List<String>> changeRate(
-  WidgetRef ref, {
+  ProviderContainer container, {
   required String sportId,
   required int cents,
   required String appliesTo,
   List<String> seriesIds = const [],
   DateTime? startsOn,
 }) async {
-  final json = await ref
+  final json = await container
       .read(apiClientProvider)
       .patch(
         '/api/v1/coach/sports/$sportId',
@@ -52,7 +53,7 @@ Future<List<String>> changeRate(
       );
   final lines = jsonStrings(json, 'lines');
   CoachSports.fromJson(json); // Throws if the sports don't parse.
-  ref
+  container
     ..invalidate(sportsProvider)
     ..invalidate(plannedRisesProvider);
   return lines;

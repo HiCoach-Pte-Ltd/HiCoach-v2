@@ -64,14 +64,25 @@ class CoachCancellationApiTest < ActionDispatch::IntegrationTest
     assert_equal "cancelled", recurring_series(:chloe_saturdays).reload.status
     assert_equal 3, Cancellation.where(lesson: recurring_series(:chloe_saturdays).lessons).count
     assert_nil response.parsed_body["series"]
+    assert_same_when_sent_again(at: t("2026-12-12 08:46"))
   end
 
-  test "test_second_call_changes_nothing" do
-    2.times { post_cancel(:priya_next_sunday, { reason: "other", scope: "this_lesson", note: "The court is closed" }) }
+  test "sent again it answers the same, with one penalty point and one notice; another reason is refused" do
+    post_cancel(:priya_next_sunday, { reason: "other", scope: "this_lesson", note: "The court is closed" })
+    assert_response :ok
+    assert_same_when_sent_again(at: t("2026-12-12 08:46"))
+    post_cancel(:priya_next_sunday, { reason: "student_asked", scope: "this_lesson", note: "The court is closed" })
     assert_response :conflict
-    assert_equal "not_cancellable", error_code
+    assert_equal [ "not_cancellable", "This lesson is already cancelled." ], response.parsed_body["error"].values_at("code", "message")
     assert_equal [ 1, 1, 1 ], [ Cancellation.where(lesson: lessons(:priya_next_sunday)).count, coach.penalty_points.count,
                                 Notification.where(kind: "lesson_cancelled_by_coach").count ]
+  end
+
+  test "cancelled for weather and sent again with its note, which weather doesn't keep: the same answer" do
+    travel_to t("2026-12-12 09:30")
+    post "/api/v1/coach/lessons/#{lessons(:chloe_today).id}/cancellation", params: { reason: "weather", note: "Heavy rain" }, headers: auth(:daniel), as: :json
+    assert_response :ok
+    assert_same_when_sent_again
   end
 
   test "an unknown or missing reason, or an unknown scope, is 422" do

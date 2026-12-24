@@ -23,6 +23,7 @@ import 'package:material_ui/material_ui.dart'
 import '../../support/fake_api.dart';
 import '../../support/fake_phone_calendar.dart';
 import '../../support/parse_example.dart';
+import '../../support/slow_answer.dart';
 
 // Apple Calendar on the coach's calendar screen (slice 9, piece 5; spec,
 // "Slice 9's choices"). The iPhone's calendars are FakePhoneCalendar and the
@@ -39,6 +40,16 @@ const _phoneId = 'phone-id-of-this-iphone';
 const _busyLine =
     'Busy times last sent from your iPhone on Sat 12 Dec, 9:00 am.';
 
+/// The sheet before Apple Calendar leaves the other iPhone.
+const _useHere = {
+  'title': 'Use this iPhone instead?',
+  'line':
+      'Using this iPhone turns Apple Calendar off on your other iPhone, and '
+      'the HiCoach calendar leaves it.',
+  'confirm_label': 'Use this iPhone',
+  'keep_label': 'Keep the other iPhone',
+};
+
 /// The test server: Google Calendar connected when [google] (connectable
 /// when [googleOn]); Apple Calendar on for this sign-in when [here], for
 /// another iPhone of the login when [elsewhere].
@@ -54,6 +65,10 @@ class _Server {
   bool googleOn;
   bool here;
   bool elsewhere;
+
+  /// What turning it on in place of Google Calendar says, when lessons are left
+  /// there.
+  String? notice;
 
   /// `GET /api/v1/coach/calendar` fails while this is set.
   bool fails = false;
@@ -83,6 +98,7 @@ class _Server {
             ? {
                 'line': 'Apple Calendar is on, on another iPhone.',
                 'button': 'Use this iPhone',
+                'replace': _useHere,
               }
             : null,
       },
@@ -126,6 +142,7 @@ class _Server {
         here = true;
         return jsonReply(200, {
           'phone_calendar': {'busy_read_at': null},
+          'notice': notice,
         });
       case ('DELETE', '/api/v1/calendar/phone'):
         if (!here && !elsewhere) return errorReply(404, 'not_found');
@@ -477,7 +494,17 @@ void main() {
       expect(_text('Apple Calendar is on, on another iPhone.'), findsOneWidget);
       expect(find.byKey(const ValueKey('apple-use')), findsNothing);
 
+      // This phone can't look into the other one's HiCoach calendar.
       await _tap(t, 'apple-use-here');
+      expect(
+        _text('${_useHere['line']} ${apple['own_events_line']}'),
+        findsOneWidget,
+      );
+      await _tap(t, 'calendar-sheet-keep');
+      expect(_turnOns(app), isEmpty);
+
+      await _tap(t, 'apple-use-here');
+      await _tap(t, 'calendar-sheet-confirm');
       expect(_turnOns(app), [
         {'phone_id': _phoneId, 'replace': true},
       ]);
@@ -549,6 +576,30 @@ void main() {
       expect(await phone.memo.read(), isNull);
       expect(_text(turnOff['done_line'] as String), findsOneWidget);
       expect(find.byKey(const ValueKey('apple-use')), findsOneWidget);
+    });
+
+    for (final (own, says) in [(true, true), (null, true), (false, false)]) {
+      testPhone('Turn off ${says ? 'says' : "doesn't say"} the person\'s own '
+          'events go, when the phone answers $own', (t) async {
+        final phone = _Phone(on: true)..calendar.ownEvents = own;
+        await _open(t, _app(_Server(here: true), phone: phone));
+        await _tap(t, 'apple-turn-off');
+        expect(
+          find.textContaining(apple['own_events_line'] as String),
+          says ? findsOneWidget : findsNothing,
+        );
+      });
+    }
+
+    testPhone('Google Calendar replaced while its lessons stay there: the '
+        'screen says so', (t) async {
+      final server = _Server(google: true)
+        ..notice = 'Lessons may still be in Google Calendar.';
+      await _open(t, _app(server, phone: _Phone()));
+      await _tap(t, 'apple-use');
+      await _tap(t, 'calendar-sheet-confirm');
+      expect(find.byKey(const ValueKey('lessons-left')), findsOneWidget);
+      expect(_text(server.notice!), findsOneWidget);
     });
 
     testPhone(
@@ -841,4 +892,58 @@ void main() {
       });
     });
   }
+
+  group('leaving before the answer', () {
+    testPhone('Apple Calendar allowed is turned on', (t) async {
+      final server = _Server();
+      final phone = _Phone(
+        calendar: FakePhoneCalendar(
+          allows: CalendarAccess.notAsked,
+          calendars: _calendars,
+          events: _events,
+        ),
+      );
+      final app = _app(server, phone: phone);
+      await _open(t, app);
+      final asked = phone.calendar.askHold = Completer<void>();
+      await t.tap(find.byKey(const ValueKey('apple-use')));
+      await t.pump();
+      await goTo(t, app, Routes.home);
+      asked.complete();
+      await t.pumpAndSettle();
+      expect(_turnOns(app), hasLength(1));
+      expect(server.here, isTrue);
+      expect(t.takeException(), isNull);
+    });
+
+    testPhone('Apple Calendar not turned on is told', (t) async {
+      // On another iPhone since the page was read.
+      final server = _Server();
+      final app = _app(server, phone: _Phone());
+      await _open(t, app);
+      server.elsewhere = true;
+      await answeredAfter(
+        t,
+        app,
+        find.byKey(const ValueKey('apple-use')),
+        () => goTo(t, app, Routes.home),
+      );
+      expect(find.text('test message for calendar_other_on'), findsOneWidget);
+    });
+
+    testPhone('Apple Calendar turned off is told', (t) async {
+      final server = _Server(here: true);
+      final app = _app(server, phone: _Phone(on: true));
+      await _open(t, app);
+      await _tap(t, 'apple-turn-off');
+      await answeredAfter(
+        t,
+        app,
+        find.byKey(const ValueKey('calendar-sheet-confirm')),
+        () => goTo(t, app, Routes.home),
+      );
+      expect(server.here, isFalse);
+      expect(find.text(turnOff['done_line'] as String), findsOneWidget);
+    });
+  });
 }

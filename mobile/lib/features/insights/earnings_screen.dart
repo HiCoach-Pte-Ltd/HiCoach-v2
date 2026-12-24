@@ -10,6 +10,7 @@ import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/whole_text.dart';
 import '../../core/widgets/label_and_value.dart';
 import '../../core/widgets/empty_state_card.dart';
+import '../../core/widgets/page_list.dart';
 import '../home/earnings_trend.dart';
 import '../payments/wallet_frame.dart';
 import 'earnings_models.dart';
@@ -102,7 +103,7 @@ class _Money extends StatelessWidget {
     // Two columns beside the menu, unless the window is squeezed to a
     // phone's width, as during a change of screen.
     if (wide && MediaQuery.sizeOf(context).width >= 860) {
-      return ListView(
+      return HcPageList(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.only(bottom: HiCoachShape.space32),
         children: [
@@ -132,16 +133,16 @@ class _Money extends StatelessWidget {
         ],
       );
     }
-    return ListView(
+    return HcPageList(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: EdgeInsets.zero,
       children: [
         _Band(page: p, card: wide),
         Padding(
           padding: EdgeInsets.fromLTRB(
-            wide ? 0 : HiCoachShape.space16,
+            wide ? 0 : HiCoachShape.margin,
             HiCoachShape.space16,
-            wide ? 0 : HiCoachShape.space16,
+            wide ? 0 : HiCoachShape.margin,
             HiCoachShape.space32,
           ),
           child: CardStack([
@@ -390,15 +391,25 @@ class _MonthsCard extends StatelessWidget {
                 for (final row in a.rows)
                   TableRow(
                     children: [
+                      // Said with each of its figures instead.
                       cell(
-                        Text(
-                          row.label,
-                          style: HiCoachText.label.copyWith(color: c.ink),
+                        ExcludeSemantics(
+                          child: Text(
+                            row.label,
+                            style: HiCoachText.label.copyWith(color: c.ink),
+                          ),
                         ),
                         first: true,
                       ),
-                      for (final value in row.values)
-                        cell(EarningsNumber(value)),
+                      for (final (i, value) in row.values.indexed)
+                        cell(
+                          Semantics(
+                            container: true,
+                            label: '${row.label}, ${a.columns[i]}: $value',
+                            excludeSemantics: true,
+                            child: EarningsNumber(value),
+                          ),
+                        ),
                     ],
                   ),
               ],

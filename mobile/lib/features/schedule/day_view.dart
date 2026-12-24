@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
@@ -8,15 +10,18 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/format/sg_format.dart';
+import '../../core/layout/wide_layout.dart';
 import '../../core/models/class_card.dart';
 import '../../core/models/day_item.dart';
 import '../../core/widgets/class_card.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/lesson_card.dart';
 import '../../core/widgets/milestone_row.dart';
-import '../../core/widgets/new_lesson_button.dart';
+import '../../core/widgets/page_list.dart';
 import '../../core/widgets/pressable.dart';
+import '../../core/widgets/whole_text.dart';
 import '../rain/rain.dart';
+import '../links/link_times.dart' show sgDateIso;
 import 'schedule_models.dart';
 import 'week_view.dart';
 
@@ -65,6 +70,7 @@ class DayView extends StatelessWidget {
           HcLessonCard(
             lesson: l,
             next: i == nextIndex,
+            underWay: item.startedBy(now),
             quietWhenConfirmed: true,
             onTap: () => context.push(Routes.lesson(l.id)),
             onAskAboutRain: () => askAboutRain(context, l),
@@ -79,6 +85,7 @@ class DayView extends StatelessWidget {
           HcClassCard(
             groupClass: g,
             next: i == nextIndex,
+            underWay: item.startedBy(now),
             over: day.isBefore(today) || (isToday && !g.endsAt.isAfter(now)),
             onTap: () => context.push(Routes.groupClass(g.id)),
           ),
@@ -92,13 +99,13 @@ class DayView extends StatelessWidget {
         .where((h) => !day.isBefore(h.startsOn) && !day.isAfter(h.endsOn))
         .firstOrNull;
     final title = isToday ? 'Today · ${SgFormat.day(day)}' : SgFormat.day(day);
-    return ListView(
+    return HcPageList(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(
         HiCoachShape.space20,
         HiCoachShape.space16,
         HiCoachShape.space20,
-        HiCoachShape.space20 + NewLessonButton.clearance,
+        HiCoachShape.space20,
       ),
       children: [
         _WeekStepper(day: day, from: data.from, to: data.to, onPick: onPickDay),
@@ -137,18 +144,28 @@ class DayView extends StatelessWidget {
         if (lessons.any((l) => l.rain != null) ||
             classes.any((g) => g.rain != null))
           const RainCredit(),
-        if (cards.isEmpty)
-          Column(
-            children: [
-              const _Note('Free day'),
-              TextButton(
-                onPressed: () => context.go(Routes.lessonLinkFrom(1)),
+        if (cards.isEmpty) ...[
+          // A holiday's own row says why there is nothing on.
+          if (holiday == null)
+            _Note(
+              day.isBefore(today) || busy.isNotEmpty
+                  ? 'No lessons'
+                  : 'Free day',
+            ),
+          if (holiday == null && !day.isBefore(today))
+            Center(
+              child: TextButton(
+                onPressed: () => context.go(
+                  Routes.lessonLinkFrom(
+                    1,
+                    date: isToday ? null : sgDateIso(day),
+                  ),
+                ),
                 style: TextButton.styleFrom(minimumSize: const Size(44, 44)),
                 child: const Text('Send a lesson link'),
               ),
-            ],
-          )
-        else if (isToday)
+            ),
+        ] else if (isToday)
           const Padding(
             padding: EdgeInsets.only(top: HiCoachShape.space8),
             child: _Note('No more lessons today'),
@@ -243,7 +260,40 @@ class _Strip extends StatelessWidget {
   final ValueChanged<DateTime> onPick;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) => MediaQuery(
+      data: MediaQuery.of(context)
+          .copyWith(textScaler: _scalerFor(context, box.maxWidth)),
+      child: Builder(builder: _days),
+    ),
+  );
+
+  /// With large text every day is drawn at the size that fits the widest, so
+  /// that the seven stay alike: each on its own, "Fri" was larger than "Thu".
+  TextScaler _scalerFor(BuildContext context, double width) {
+    final asked = MediaQuery.textScalerOf(context);
+    if (!HcLayout.largeTextOf(context)) return asked;
+    // Seven days, 4 between them, a 1px edge at each side of one.
+    final room = (width - 6 * HiCoachShape.space4) / 7 - 2;
+    var widest = 0.0;
+    for (var i = 0; i < 7; i++) {
+      final d = addDays(monday, i);
+      for (final (words, style) in [
+        (SgFormat.day(d).split(' ').first, HiCoachText.caption),
+        ('${d.day}', HiCoachText.price),
+      ]) {
+        final painter = TextPainter(
+          text: TextSpan(text: words, style: style),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        widest = math.max(widest, painter.width);
+        painter.dispose();
+      }
+    }
+    return TextScaler.linear(math.min(asked.scale(1), room / widest));
+  }
+
+  Widget _days(BuildContext context) {
     final c = context.colors;
     return Row(
       spacing: HiCoachShape.space4,
@@ -256,7 +306,7 @@ class _Strip extends StatelessWidget {
                 final isSelected = d == selected;
                 final isToday = d == today;
                 final name = SgFormat.day(d).split(' ').first;
-                return Semantics(
+                return HcTapSemantics(
                   button: true,
                   selected: isSelected,
                   label: isToday
@@ -288,14 +338,17 @@ class _Strip extends StatelessWidget {
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Text(
+                          // Whole, drawn smaller at large text, not "1 / 4".
+                          HcWholeText(
                             name,
+                            alignment: Alignment.center,
                             style: HiCoachText.caption.copyWith(
                               color: isSelected && !pressed ? c.ink : c.grey,
                             ),
                           ),
-                          Text(
+                          HcWholeText(
                             '${d.day}',
+                            alignment: Alignment.center,
                             style: HiCoachText.price.copyWith(color: c.ink),
                           ),
                         ],

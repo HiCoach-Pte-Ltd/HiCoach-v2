@@ -7,7 +7,8 @@ module Web
 
     WRONG_LOGIN = "Email or password is not right.".freeze
 
-    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down }, only: %i[create google apple]
+    # Wider than the pages' limit: nobody is signed in yet, so everyone behind a phone network's one address counts together.
+    rate_limit to: 4 * REQUESTS_A_MINUTE, within: 1.minute, by: -> { connection }, with: -> { slow_down }, only: %i[create google apple]
     # Google's sign-in tries a password only when one is sent, to link an account.
     limit_password_tries only: %i[create google], unless: -> { action_name == "google" && params[:password].blank? }
     # A sign-in that was waiting for an emailed code (SignInCodesController) ends when another starts.
@@ -24,8 +25,11 @@ module Web
     end
 
     # Read before the action too, for the limit on password tries.
-    rescue_from Identity::InvalidToken, Identity::ProviderUnavailable do
+    rescue_from Identity::InvalidToken do
       refused "That sign-in didn't work. Try again."
+    end
+    rescue_from Identity::ProviderUnavailable do
+      refused Copy.provider_unavailable(action_name)
     end
 
     # POST /auth/password {email, password, return_to}
@@ -43,11 +47,16 @@ module Web
       social_sign_in("google") { Identity::SocialLogin.google(google_claims, password: params[:password]) }
     end
 
-    # POST /auth/apple {id_token, name}: the token from Sign in with Apple, and the name Apple gives
-    # on the first sign-in only.
+    # POST /auth/apple {id_token, name, code}: the token from Sign in with Apple, the name Apple gives on the
+    # first sign-in only, and Apple's one-time code (Identity::AppleLinks).
     def apple
       token = params.require(:id_token)
-      social_sign_in("apple") { Identity::SocialLogin.apple(Identity::AppleToken.verify(token), name: params[:name]) }
+      social_sign_in("apple") do
+        claims = Identity::AppleToken.verify(token)
+        Identity::SocialLogin.apple(claims, name: params[:name]).tap do |user|
+          Identity::AppleLinks.keep_soon(user, claims, code: params[:code], redirect_uri: apple_return_url)
+        end
+      end
     end
 
     # GET /auth/apple: the return address Apple needs registered; the popup answers the page itself.
@@ -57,7 +66,9 @@ module Web
 
     # DELETE /auth {return_to}
     def destroy
+      user = current_user
       sign_out
+      ::Chat::Live.signed_out(user) if user
       redirect_to return_path
     end
 
@@ -91,7 +102,8 @@ module Web
     # on to ask for a code (SignInCodesController).
     def social_sign_in(way)
       sign_in(yield, way: way)
-      render json: { ok: true }
+      # asks: their name or number is asked before the page they came for.
+      render json: { ok: true, asks: ask_first ? true : nil }.compact
     rescue Identity::SignInCode::Needed => e
       session[:sign_in_confirmation] = e.confirmation
       render json: { code_needed: true }

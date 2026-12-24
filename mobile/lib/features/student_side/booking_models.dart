@@ -30,7 +30,18 @@ class BookingScreen {
           ? jsonOptString(jsonMap(j, 'coach'), 'reply_line')
           : null,
       reviews = BookingReviews.of(j),
+      reportReview = reportWords(j, 'review'),
+      reportCoach = reportWords(j, 'profile'),
+      coachReportedLine = j.containsKey('report')
+          ? switch (jsonOptMap(jsonMap(j, 'report'), 'profile')) {
+              final p? => jsonOptString(p, 'reported_line'),
+              null => null,
+            }
+          : null,
       priceLines = jsonStrings(j, 'price_lines'),
+      creditLines = j.containsKey('credit_lines')
+          ? jsonStrings(j, 'credit_lines')
+          : const [],
       classes = _classes(j),
       state = jsonString(j, 'state'),
       stateLine = jsonOptString(j, 'state_line'),
@@ -119,7 +130,7 @@ class BookingScreen {
   /// Null unless HiCoach has checked the coach.
   final CoachBadge? coachBadge;
 
-  /// The coach's tags in their fixed order ("Balls Provided").
+  /// The coach's tags in their fixed order ("Balls provided").
   final List<String> coachTags;
 
   /// The heart (slice 11, piece 8): whether the coach is a favourite and its
@@ -147,6 +158,14 @@ class BookingScreen {
   /// slice 11's piece 6a.
   final BookingReviews? reviews;
 
+  /// The words for reporting a review and the coach's profile to HiCoach.
+  final ReportWords? reportReview;
+  final ReportWords? reportCoach;
+
+  /// "You reported this coach. HiCoach will look at it.", while the person's
+  /// report is open.
+  final String? coachReportedLine;
+
   static ({String url, String label})? _video(Map<String, dynamic> coach) {
     if (!coach.containsKey('video_url')) return null;
     final url = jsonOptString(coach, 'video_url');
@@ -162,6 +181,9 @@ class BookingScreen {
 
   /// "Tennis · S$80 an hour".
   final List<String> priceLines;
+
+  /// The credit left with this coach: "10 h of credit until 22 Dec 2027".
+  final List<String> creditLines;
 
   /// The coach's classes anyone can join, the first [shown] of them open and
   /// the rest behind [moreLabel]; null without any, and from a server older
@@ -274,8 +296,8 @@ class BookingScreen {
   /// The general one, before a start is picked.
   final String moneyLine;
 
-  /// "You add a card next. Nothing is taken when you add it."; null with a
-  /// card, or while payments are off.
+  /// "You add a card next. Nothing is taken when you add your card."; null
+  /// with a card, or while payments are off.
   final String? cardLine;
 
   /// "Book now", and "Sending your booking" while it is on its way.
@@ -542,6 +564,7 @@ class BookingDetails {
       promoLine = j['promo_line'] == null ? null : jsonString(j, 'promo_line'),
       title = jsonOptString(j, 'title'),
       line = jsonOptString(j, 'line'),
+      shownCents = jsonShownCents(j),
       weekly = switch (jsonOptMap(j, 'weekly')) {
         final w? => (
           question: jsonString(w, 'question'),
@@ -549,6 +572,10 @@ class BookingDetails {
           yesLabel: jsonString(w, 'yes_label'),
           noLabel: jsonString(w, 'no_label'),
         ),
+        null => null,
+      },
+      weeklyShownCents = switch (jsonOptMap(j, 'weekly')) {
+        final w? => jsonShownCents(w),
         null => null,
       };
 
@@ -565,6 +592,10 @@ class BookingDetails {
   final String? title;
   final String? line;
 
+  /// What the card pays as these words say it, sent back with the booking as
+  /// it came; null while the request would be refused.
+  final int? shownCents;
+
   /// Asked before sending while "Repeat every week" is off.
   final ({
     String question,
@@ -573,6 +604,10 @@ class BookingDetails {
     String noLabel,
   })?
   weekly;
+
+  /// What is sent back in place of [shownCents] after a yes to [weekly]: what
+  /// each lesson costs, as the question says.
+  final int? weeklyShownCents;
 }
 
 /// The place picked from the suggestions, with the coach's distance charge.

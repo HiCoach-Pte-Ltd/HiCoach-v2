@@ -1,14 +1,12 @@
 # A problem the code caught and carried on from is reported with `Rails.error.report(e, handled: true)`.
-# Nothing listened to those reports, so they reached nobody. This writes each one to the log as one
-# line that starts "Error report:", where Cloud Logging keeps it and staff can search for it.
+# One nobody caught, in a page or a job, Rails reports itself. This writes each one to the log as one
+# line that starts "Error report:", where Cloud Logging keeps it, staff can search for it and an alert
+# emails them (docs/deploy/live.md, "Watching it"). A job that fails for good would otherwise tell nobody.
 # Sentry gets the same reports, without their words, when it is on (crash_reports.rb).
 class ErrorLog
   LEVELS = { error: :error, warning: :warn, info: :info }.freeze
 
-  # Errors nobody caught are already logged by Rails with their backtrace, so only caught ones are written.
   def report(error, handled:, severity:, context:, source: nil)
-    return unless handled
-
     Rails.logger.public_send(LEVELS.fetch(severity, :error),
       "Error report: #{error.class}: #{error.message} context=#{plain(context).to_json} at=#{error.backtrace&.first}")
   end

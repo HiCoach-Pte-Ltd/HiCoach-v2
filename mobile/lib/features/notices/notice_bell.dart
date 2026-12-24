@@ -36,8 +36,14 @@ class _NoticeBellState extends ConsumerState<NoticeBell> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final unread = ref.watch(unreadNoticesProvider);
-    void open() => context.push(widget.route);
-    return Semantics(
+    void open() {
+      // A list still open under this Home (a notice can open Home over it)
+      // is read again too.
+      ref.invalidate(noticesProvider);
+      context.push(widget.route);
+    }
+
+    return HcTapSemantics(
       // Its own node: beside the date it would otherwise merge with it.
       container: true,
       button: true,

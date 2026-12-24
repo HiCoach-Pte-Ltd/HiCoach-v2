@@ -2,9 +2,10 @@
 <h1 class="admin-title">Coaches</h1>
 
 <nav class="admin-tabs" aria-label="Coach lists">
-  <%= link_to "All coaches", admin_coaches_path(q: @query.presence), class: ("is-current" if @view == "all") %>
-  <%= link_to "Hidden from search", admin_coaches_path(view: "hidden", q: @query.presence), class: ("is-current" if @view == "hidden") %>
-  <%= link_to "Verified", admin_coaches_path(view: "verified", q: @query.presence), class: ("is-current" if @view == "verified") %>
+  <%= link_to "All coaches", admin_coaches_path(q: @query.presence), open_tab(@view == "all") %>
+  <%= link_to "Hidden from search", admin_coaches_path(view: "hidden", q: @query.presence), open_tab(@view == "hidden") %>
+  <%= link_to "Verified", admin_coaches_path(view: "verified", q: @query.presence), open_tab(@view == "verified") %>
+  <%= link_to "Reported", admin_profile_reports_path %>
 </nav>
 
 <% if @view == "hidden" %>
@@ -40,7 +41,5 @@
     </tbody>
   </table>
   </div>
-  <% if @coaches.size == Admin::CoachesController::LIST_SIZE && @view != "hidden" %>
-    <p class="admin-hint">The newest <%= Admin::CoachesController::LIST_SIZE %> are shown. Search to find someone else.</p>
-  <% end %>
+  <%= cut_short @coaches, "newest", "Search to find someone else." unless @view == "hidden" %>
 <% end %>

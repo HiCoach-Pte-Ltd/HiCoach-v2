@@ -30,8 +30,9 @@ module Holidays
         review = preview.call
         holiday = CoachHoliday.create!(coach_profile: @coach, starts_on: @starts_on, ends_on: @ends_on, set_at: @now)
 
-        Set.apply(preview, holiday, now: @now)
-        preview.student_rows.map(&:payer).uniq.each { tell(_1, preview.student_rows, holiday) }
+        payers = preview.student_rows.map(&:payer).uniq
+        classes = Set.apply(preview, holiday, now: @now, payers: payers)
+        payers.each { tell(_1, preview.student_rows, holiday, classes[_1.id]) }
         review.merge(done: preview.done)
       end
     end
@@ -40,7 +41,9 @@ module Holidays
     # requests, lapses the coach's proposals, and skips or cancels each lesson and week. Tells no one
     # about the holiday itself: the caller does, once per payer. Holidays::Change uses it for the days a
     # change of dates adds. Run it inside the coach's lock, with holiday.set_at the 24-hour rule's clock.
-    def self.apply(preview, holiday, now:)
+    # payers: those the caller tells. Returns what it tells them of their group classes too, by their id, so one
+    # holiday is one notice; anyone else in a class is told of the class (GroupClasses::Close).
+    def self.apply(preview, holiday, now:, payers:)
       coach_user = holiday.coach_profile.user
       preview.declined_requests.each do |request|
         if request.is_a?(RescheduleRequest) then ::Reschedules::Answer.decline!(request, by: coach_user, now: now)
@@ -51,11 +54,16 @@ module Holidays
       preview.items.each { skip_or_cancel(_1, holiday, now) }
       preview.unclaimed_links.each { LessonLinks::Withdraw.call(_1, now: now) }
       late = preview.late_classes
-      GroupClasses::Close.call(preview.classes, reason: "holiday", now: now)
+      told = {}
+      GroupClasses::Close.call(preview.classes, reason: "holiday", now: now) { |payer, data| told[payer.id] = data if payers.include?(payer) }
       late.each do
         PenaltyPoint.create!(coach_profile: holiday.coach_profile, group_class: _1, reason: "holiday_within_24_hours", given_at: now)
       end
+      told
     end
+
+    # The day of each lesson, soonest first, for a notice.
+    def self.days(times) = times.sort.map { _1.in_time_zone.to_date.iso8601 }
 
     # A series week goes through SkipWeek, which cancels its lesson and gives its point; a lesson with
     # no series cancels the same way, so the rules are one.
@@ -71,13 +79,15 @@ module Holidays
     private
 
     # One notification per payer, whatever they lost: the dates, when lessons resume (the earliest of
-    # their learners') and the dates skipped.
-    def tell(payer, rows, holiday)
+    # their learners') and the dates skipped, the same for each learner, and their group classes.
+    def tell(payer, rows, holiday, classes)
       mine = rows.select { _1.payer == payer }
       Notify.record(user: payer, kind: "coach_holiday", holiday: holiday,
                     data: { starts_on: @starts_on.iso8601, ends_on: @ends_on.iso8601,
                             resume_on: mine.filter_map(&:date).min&.iso8601,
-                            skipped_dates: mine.flat_map(&:items).map { _1.starts_at.in_time_zone.to_date.iso8601 }.uniq.sort })
+                            skipped_dates: mine.flat_map(&:items).map { _1.starts_at.in_time_zone.to_date.iso8601 }.uniq.sort,
+                            learners: mine.map { { name: _1.learner.name, cancelled: Set.days(_1.items.map(&:starts_at)), resume_on: _1.date&.iso8601 } },
+                            **({ classes: [ classes ] } if classes) })
     end
   end
 end

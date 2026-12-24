@@ -34,7 +34,7 @@ module Identity
                      "Your coaches can still read their chats with you. Nobody can send new messages.",
                      "Reviews you wrote stay, without your name.",
                      "Requests still waiting for an answer, links sent to you and waiting-list places are cancelled. Nothing is charged.",
-                     "Your photo, showcase video, password and calendar connection are deleted at once.",
+                     "Your photo, showcase video and password are deleted at once.",
                      "You are signed out on every phone and browser, and can't sign in again." ], closing.call.dig(:does, :lines)
       assert_equal "CLOSE", closing.call.dig(:confirm, :word)
     end
@@ -50,10 +50,12 @@ module Identity
       taking = lesson(daniel, @learner, user, "2026-12-15 10:00")
       give_credit(user, 120)
 
-      assert_equal [ { code: "lessons", line: "You have 1 lesson still to come.", where: "Coach screens: Schedule. Teach or cancel each one first." },
+      assert_equal [ { code: "lessons", line: "You have 1 lesson still to come.", where: "Coach screens: Schedule. Teach or cancel each one first.",
+                       address: "/schedule" },
                      { code: "my_credit", line: "You still have 2 h of credit with Daniel Reyes.",
-                       where: "Student screens: Use it first, or write to hello@hicoach.app. Closing gives nothing up and pays nothing back." },
-                     { code: "my_lessons", line: "1 lesson you booked is still to come.", where: "Student screens: Lessons. Take or cancel each one first." } ],
+                       where: "Student screens: Use it first, or write to hello@hicoach.app. Closing gives nothing up and pays nothing back.", address: "/my/home" },
+                     { code: "my_lessons", line: "1 lesson you booked is still to come.", where: "Student screens: Lessons. Take or cancel each one first.",
+                       address: "/my/lessons" } ],
                    items
       assert_equal "close_outstanding", assert_raises(::Requests::Refused) { closing.close!("CLOSE") }.code
 

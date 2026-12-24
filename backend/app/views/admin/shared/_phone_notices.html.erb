@@ -5,7 +5,7 @@
     lesson reminder and, for a coach, the next daily briefing (piece 7). An urgent email left out because
     the push reached a phone says so under that push (piece 11). user: the login the page is about. %>
 <% phones = PushDevice.where(user: user).order(last_seen_at: :desc).to_a %>
-<% pushes = PushMessage.where(user: user).includes(:message, :notification).order(created_at: :desc, id: :desc).limit(Admin::PhoneNotices::SHOWN).to_a %>
+<% pushes = PushMessage.where(user: user).includes(:message, :notification).order(created_at: :desc, id: :desc).limit(Admin::PhoneNotices::SHOWN).load %>
 <section class="admin-card" id="phone-notices">
   <h2 class="admin-subtitle">Phone notices</h2>
   <% if phones.any? %>
@@ -77,7 +77,7 @@
           <% pushes.each do |push| %>
             <tr>
               <td><%= sg_time(push.created_at) %></td>
-              <td><%= push.kind.tr("_", " ").capitalize %><% if push.alarm %><br><span class="admin-muted">Alarm</span><% end %></td>
+              <td><%= Admin::NoticeNames.of(push.kind) %><% if push.alarm %><br><span class="admin-muted">Alarm</span><% end %></td>
               <td><strong><%= push.title %></strong><br><% if push.message %><span class="admin-muted">A chat message. Its words aren't kept here: <%= link_to "open the chat", admin_chat_path(push.message.conversation_id) %> to read them.</span><% else %><%= push.body %><% end %></td>
               <td><%= Admin::PhoneNotices.outcome(push) %><% if push.answer %><br><span class="admin-muted admin-text"><%= push.answer %></span><% end %>
                 <% unless push.push_device_id %><br><span class="admin-muted">That phone is no longer signed in.</span><% end %>
@@ -87,9 +87,7 @@
         </tbody>
       </table>
     </div>
-    <% if pushes.size == Admin::PhoneNotices::SHOWN %>
-      <p class="admin-hint">The last <%= Admin::PhoneNotices::SHOWN %> are shown.</p>
-    <% end %>
+    <%= cut_short pushes, "last" %>
   <% else %>
     <p class="admin-muted">No pushes yet.</p>
   <% end %>

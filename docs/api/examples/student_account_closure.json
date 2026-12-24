@@ -13,6 +13,7 @@
       "You are signed out on every phone and browser, and can't sign in again."
     ]
   },
+  "own_events": null,
   "kept": {
     "title": "What HiCoach keeps",
     "lines": [
@@ -27,17 +28,20 @@
       {
         "code": "my_credit",
         "line": "You still have 3 h of credit with Daniel Reyes.",
-        "where": "Use it first, or write to hello@hicoach.app. Closing gives nothing up and pays nothing back."
+        "where": "Use it first, or write to hello@hicoach.app. Closing gives nothing up and pays nothing back.",
+        "address": "/my/home"
       },
       {
         "code": "my_lessons",
         "line": "2 lessons you booked are still to come.",
-        "where": "Lessons. Take or cancel each one first."
+        "where": "Lessons. Take or cancel each one first.",
+        "address": "/my/lessons"
       },
       {
         "code": "my_weekly",
         "line": "1 weekly lesson you booked is still running.",
-        "where": "Lessons. End each weekly lesson first."
+        "where": "Lessons. End each weekly lesson first.",
+        "address": "/my/lessons"
       }
     ]
   },

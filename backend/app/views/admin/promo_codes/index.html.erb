@@ -1,6 +1,8 @@
 <% content_for :title, "Promo codes" %>
 <h1 class="admin-title">Promo codes</h1>
 <p class="admin-hint">HiCoach's own codes. HiCoach pays the discount: the coach still gets the full price less the fee.
+  A code takes at most <%= Copy.money(PromoCodes::HICOACH_MOST_CENTS) %> off a lesson, and each lesson of a weekly one counts by itself.
+  Above that the student pays the rest.
   A HiCoach code works on lessons booked from a coach's page, once for each login. It doesn't work on packages,
   lesson links or group classes. A coach's own codes are made by the coach, in the app.</p>
 
@@ -17,7 +19,7 @@
       </select>
     </label>
     <label class="admin-field">
-      <span class="admin-label">How much (20 for 20%, or 10.50 for S$10.50)</span>
+      <span class="admin-label">How much (20 for 20%, or 10.50 for S$10.50; at most <%= Copy.money(PromoCodes::HICOACH_MOST_CENTS) %> comes off a lesson)</span>
       <input type="text" name="value" required inputmode="decimal" autocomplete="off" value="<%= params[:value] %>">
     </label>
     <label class="admin-field">
@@ -67,21 +69,21 @@
     <button type="submit" class="admin-button">Save code</button>
   <% end %>
 <% else %>
-  <p class="admin-hint">Only the staff who approve payouts can make or stop a HiCoach code.</p>
+  <p class="admin-hint">Only staff named to approve payouts can make or stop a HiCoach code.<%= ask_an_approver %></p>
 <% end %>
 
 <h2 class="admin-subtitle">HiCoach's codes</h2>
 <% if @codes.empty? %>
-  <p class="admin-hint">None yet.</p>
+  <p class="admin-empty">No codes yet.</p>
 <% else %>
   <div class="admin-table-scroll" role="region" tabindex="0" aria-label="HiCoach's codes">
   <table class="admin-table">
-    <thead><tr><th>Code</th><th>Discount</th><th>On a weekly lesson</th><th>Limits</th><th>Used</th><th>Paid to coaches</th><th>Last day</th><th>State</th><th></th></tr></thead>
+    <thead><tr><th>Code</th><th>Discount</th><th>On a weekly lesson</th><th>Limits</th><th>Used</th><th>Paid to coaches</th><th>Last day</th><th>State</th><th>Actions</th></tr></thead>
     <tbody>
       <% @codes.each do |code| %>
         <tr>
           <td><%= code.code %></td>
-          <td><%= code.discount_words %></td>
+          <td><%= code.discount_words %><%= ", at most #{Copy.money(PromoCodes::HICOACH_MOST_CENTS)}" if code.percent_off || code.amount_off_cents > PromoCodes::HICOACH_MOST_CENTS %></td>
           <td><%= case code.weekly_weeks when nil then "Every lesson" when 1 then "The first lesson only" else "The first #{code.weekly_weeks} weeks" end %></td>
           <td><% limits(code).each do |line| %><div><%= line %></div><% end %></td>
           <td><%= @used.fetch(code.id, 0) %><%= " of #{code.max_uses}" if code.max_uses %></td>
@@ -91,7 +93,7 @@
           <td class="admin-actions">
             <% if @approver && !code.stopped? %>
               <%= button_to "Stop", admin_promo_code_path(code), method: :delete, class: "admin-link-button admin-danger",
-                            form: { onsubmit: "return confirm('Stop #{j code.code}? It stays on lessons already booked with it.')" } %>
+                            form: { data: { ask: "Stop #{code.code}? It stays on lessons already booked with it." } } %>
             <% end %>
           </td>
         </tr>

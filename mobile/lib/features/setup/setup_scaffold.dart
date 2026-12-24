@@ -1,18 +1,20 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/widgets/page_band.dart';
+import '../../core/widgets/typed_text.dart';
 import 'setup_controller.dart';
 
 /// Leaves a set-up step: back to where the coach came from (the path or
-/// Home), or the path when the step was opened directly.
-void leaveSetupStep(BuildContext context) =>
-    context.canPop() ? context.pop() : context.go(Routes.setup);
+/// Home), or the path when the step was opened directly. [skipped] tells the
+/// path to offer the step after this one.
+void leaveSetupStep(BuildContext context, {bool skipped = false}) =>
+    context.canPop() ? context.pop(skipped) : context.go(Routes.setup);
 
 /// The step was opened from Settings (`Routes.fromSettings`): it has no
 /// step count or Skip, and saving goes back to Settings.
@@ -45,97 +47,41 @@ class SetupStepScaffold extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
-    final action = this.action;
     final fromSettings = openedFromSettings(context);
     // Nothing until the progress loads, or if it can't.
     final progress = fromSettings ? null : ref.watch(setupProvider).value;
-    return Scaffold(
-      backgroundColor: c.paper,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                HiCoachShape.space8,
-                HiCoachShape.space4,
-                HiCoachShape.space8,
-                0,
-              ),
-              child: Row(
+    return HcInnerPage(
+      band: HcPageBand(
+        onBack: () => leaveSetupStep(context),
+        trailing: fromSettings
+            ? null
+            : Wrap(
+                alignment: WrapAlignment.end,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  SizedBox(
-                    width: 64,
-                    child: IconButton(
-                      tooltip: 'Back',
-                      onPressed: () => leaveSetupStep(context),
-                      icon: Icon(Symbols.chevron_left_rounded, color: c.ink),
+                  if (progress != null)
+                    Text(
+                      progress.label,
+                      style: HiCoachText.label.copyWith(
+                        color: HcPageBand.darkOf(context)
+                            ? c.greyOnDark
+                            : c.grey,
+                      ),
                     ),
-                  ),
-                  Expanded(
-                    child: progress == null
-                        ? const SizedBox.shrink()
-                        : Text(
-                            progress.label,
-                            textAlign: TextAlign.center,
-                            style: HiCoachText.label.copyWith(color: c.grey),
-                          ),
-                  ),
-                  SizedBox(
-                    width: 64,
-                    child: fromSettings
-                        ? null
-                        : TextButton(
-                            onPressed: () => leaveSetupStep(context),
-                            child: const Text('Skip'),
-                          ),
+                  HcBandButton(
+                    'Skip',
+                    onPressed: () => TypedText.of(context)?.leave(
+                      context,
+                      () => leaveSetupStep(context, skipped: true),
+                    ),
                   ),
                 ],
               ),
-            ),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(
-                  HiCoachShape.space20,
-                  HiCoachShape.space16,
-                  HiCoachShape.space20,
-                  HiCoachShape.space24,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Semantics(
-                      header: true,
-                      child: Text(
-                        title,
-                        style: HiCoachText.title1.copyWith(color: c.ink),
-                      ),
-                    ),
-                    if (line != null) ...[
-                      const SizedBox(height: HiCoachShape.space8),
-                      Text(
-                        line!,
-                        style: HiCoachText.bodyText.copyWith(color: c.grey),
-                      ),
-                    ],
-                    const SizedBox(height: HiCoachShape.space20),
-                    ...children,
-                  ],
-                ),
-              ),
-            ),
-            if (action != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  HiCoachShape.space20,
-                  HiCoachShape.space8,
-                  HiCoachShape.space20,
-                  HiCoachShape.space16,
-                ),
-                child: SizedBox(width: double.infinity, child: action),
-              ),
-          ],
-        ),
+        title: title,
+        about: line,
       ),
+      footer: action,
+      children: children,
     );
   }
 }
@@ -163,7 +109,7 @@ class SetupLoading extends StatelessWidget {
         spacing: HiCoachShape.space16,
         children: [
           Text(
-            "Couldn't load this step.",
+            "Couldn't load this page.",
             style: HiCoachText.bodyStrong.copyWith(color: c.ink),
           ),
           OutlinedButton(onPressed: onRetry, child: const Text('Try again')),
@@ -173,9 +119,16 @@ class SetupLoading extends StatelessWidget {
   }
 }
 
-/// A step is saved: say [message], then leave the step.
+/// A step is saved: leave it, unless Back has already closed it. Settings says
+/// [message]; the set-up path shows the step ticked instead, as the bar would
+/// cover its button for the next step.
 void setupStepSaved(BuildContext context, WidgetRef ref, String message) {
   ref.invalidate(setupProvider);
-  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
-  leaveSetupStep(context);
+  if (openedFromSettings(context)) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+  if (ModalRoute.of(context)?.isActive ?? false) {
+    leaveSaved(context, Routes.setup, false);
+  }
 }

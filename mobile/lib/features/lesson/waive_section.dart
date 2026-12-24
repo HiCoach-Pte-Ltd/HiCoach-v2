@@ -6,6 +6,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
+import '../../core/widgets/left_early.dart';
 import '../../core/widgets/stepper.dart';
 import '../home/home_controller.dart';
 import '../schedule/schedule_controller.dart';
@@ -90,11 +91,7 @@ class _WaiveSectionState extends State<WaiveSection> {
       if (e.status == 401) return;
       _failed(messenger, container, e.message);
     } on FormatException {
-      _failed(
-        messenger,
-        container,
-        'The server sent something the app does not understand.',
-      );
+      _failed(messenger, container, unreadableAnswer);
     }
   }
 
@@ -214,10 +211,7 @@ Future<void> showWaiveSheet(
             ),
             TextButton(
               onPressed: () => Navigator.of(sheet).pop(),
-              child: Text(
-                'Go back',
-                style: HiCoachText.bodyStrong.copyWith(color: sheet.colors.ink),
-              ),
+              child: const Text('Go back'),
             ),
           ],
         ),

@@ -6,6 +6,7 @@
   "lesson": {
     "id": "00000000-0000-4000-8000-000000000041",
     "status": "Waiting for Daniel",
+    "tone": "waiting",
     "booked": false,
     "when": "Sun 13 Dec, 9:00 am",
     "title": "Tennis with Daniel",
@@ -19,13 +20,13 @@
     },
     "alerts": [],
     "approve": null,
-    "lines": ["If someone else is confirmed for this time first, you'll be told and can pick another time."],
+    "lines": ["Daniel has until Sun 13 Dec, 8:00 am to answer. If someone else is confirmed for this time first, you'll be told and can pick another time."],
     "rows": [
       { "label": "Place", "value": "Agree with Daniel", "maps_url": null },
       { "label": "Price", "value": "S$80", "maps_url": null }
     ],
     "notes": [{ "label": "From you", "text": "Backhand" }],
-    "buttons": { "message": "Message", "move": null, "cancel": null, "take_back": "Take back request", "no_moves_line": null },
+    "buttons": { "message": "Message", "coach_page": "Daniel's page", "move": null, "cancel": null, "take_back": "Take back request", "no_moves_line": null },
     "coach_request": null,
     "own_request": null,
     "other_times": null,

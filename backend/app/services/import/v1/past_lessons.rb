@@ -5,11 +5,12 @@ module Import
     # booking that step did not: the completed and the cancelled.
     #
     # A past lesson is history only. It comes in completed or cancelled, which v2 never holds, charges or
-    # pays out, and it gets no credit rows (credit rule, step 6). Its rate is worked out from v1's price, as
-    # for an upcoming lesson.
+    # pays out, and it gets no credit rows (credit rule, step 6), only the minutes it says it was paid with
+    # (credit_minutes). Its rate is worked out from v1's price, as for an upcoming lesson.
     #
     # Whether v1 was paid for it (Joshua, 21 Dec 2026: "yes"; lessons.paid_in_old_app, said by
-    # Copy.old_app_paid and never used to charge or pay anyone). The reading is Claude's choice, 21 Dec 2026:
+    # Copy.old_app_paid; a lesson that says so is never charged for again and pays no coach). The reading is
+    # Claude's choice, 21 Dec 2026:
     #   - paid: v1 holds a charge that went through for it (payment_transactions, "captured" and
     #     "succeeded"), or it was finished and booked with package credit (payment_type other than "card")
     #   - paid: a cancelled lesson booked with credit whose refund_amount says "No Credits". This reads v1's text as
@@ -53,20 +54,22 @@ module Import
       CREDIT_TEXTS = { /\Ano credits\z/i => "cancelled_on_credit_no_credits", /hour|minute/i => "cancelled_on_credit_given_back",
                        /\A\z/ => "cancelled_on_credit_no_text", // => "cancelled_on_credit_other_text" }.freeze
 
+      # A charge that went through for booking b.
+      CHARGED = "EXISTS (SELECT 1 FROM payment_transactions p WHERE p.payable_type = 'Booking' AND p.payable_id = b.id " \
+                "AND p.transaction_type = 'captured' AND p.status = 'succeeded')".freeze
       BOOKINGS = <<~SQL.freeze
         SELECT b.id, b.coach_id, b.student_id, b.status, b.sub_total::text AS sub_total, b.created_at, b.updated_at, b.start_at,
                b.cancelled_at, b.cancelled_user_id, b.cancellation_reason_id, b.wait_refund, c.user_id AS coach_user, s.user_id AS student_user,
                coalesce(b.due_to_weather, false) OR coalesce(cr.due_to_weather, false) OR cr.reason_type = 'due_to_weather' AS weather,
                coalesce(cr.reason_type = 'failed_card', false) AS card_failed, coalesce(i.minutes, 0) AS minutes, loc.name AS place,
                coalesce(b.is_refund, false) AS refunded, btrim(coalesce(b.refund_amount, '')) AS refund_text, b.is_full_capture, b.payment_type <> 'card' AS by_credit,
-               EXISTS (SELECT 1 FROM payment_transactions p WHERE p.payable_type = 'Booking' AND p.payable_id = b.id
-                       AND p.transaction_type = 'captured' AND p.status = 'succeeded') AS charged
+               #{CHARGED} AS charged
         FROM bookings b
         LEFT JOIN coaches c ON c.id = b.coach_id
         LEFT JOIN students s ON s.id = b.student_id
         LEFT JOIN cancellation_reasons cr ON cr.id = b.cancellation_reason_id
         LEFT JOIN LATERAL (SELECT sum(duration_minutes)::integer AS minutes FROM booking_items WHERE booking_id = b.id) i ON true
-        LEFT JOIN LATERAL (SELECT coalesce(nullif(address, ''), display_name) AS name FROM locations
+        LEFT JOIN LATERAL (SELECT coalesce(nullif(btrim(address), ''), nullif(btrim(display_name), '')) AS name FROM locations
                            WHERE locationable_type = 'Booking' AND locationable_id = b.id ORDER BY created_at, id LIMIT 1) loc ON true
         WHERE b.lesson_package_id IS NULL AND b.deleted_at IS NULL
         ORDER BY b.start_at, b.id
@@ -137,7 +140,7 @@ module Import
           starts_at: row["start_at"], ends_at: row["start_at"] + row["minutes"].to_i.minutes, status: row["status"], created_via: "student_booking",
           rate_cents: cents.positive? ? cents : @rates[coach.id].to_i, **coach.booked_settings, cancellation_window_hours: @window,
           cancellation_night_before_minute: nil, location_name: row["place"], court_booker: "student", recurring_series_id: nil,
-          series_usual_starts_at: nil, original_starts_at: nil, times_rescheduled: 0, reserved_credit_minutes: 0,
+          series_usual_starts_at: nil, original_starts_at: nil, times_rescheduled: 0, reserved_credit_minutes: credit_minutes(row),
           # As UpcomingLessons: the fee by when it was booked in the old app.
           paid_in_old_app: paid(row), fee_id: Fees.at(row["created_at"]).id, created_at: row["created_at"], updated_at: @now }
       end
@@ -149,6 +152,19 @@ module Import
         elsif truthy?(row["by_credit"]) && credit_text(row) == "cancelled_on_credit_no_credits" then true
         end
       end
+
+      # The credit the lesson says it used, or got back when it was cancelled ("1 credit used", with no balance, as v1 kept
+      # none; Joshua, 23 Dec 2026). Shown only: with no credit rows it takes nothing and gives nothing back. A lesson v1
+      # charged a card for, or whose text gives back another length than its own, says nothing of credit.
+      def credit_minutes(row)
+        return 0 if !truthy?(row["by_credit"]) || truthy?(row["charged"])
+
+        minutes = row["minutes"].to_i
+        paid(row) || (row["status"] == "cancelled" && given_back(row["refund_text"]) == minutes) ? minutes : 0
+      end
+
+      # "1 hour and 30 minutes" => 90.
+      def given_back(text) = text[/(\d+) hour/i, 1].to_i * 60 + text[/(\d+) minute/i, 1].to_i
 
       def credit_text(row) = CREDIT_TEXTS.find { |text, _| text.match?(row["refund_text"]) }.last
 

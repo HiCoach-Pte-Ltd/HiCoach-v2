@@ -1,5 +1,5 @@
 <% content_for :title, "#{@coach.name} with #{@chat.person.name}" %>
-<p class="admin-back"><%= link_to "← Chats", admin_chats_path %></p>
+<p class="admin-back"><%= link_to "← Chats", admin_chats_path(as_left: 1) %></p>
 <h1 class="admin-title"><%= render "people", chat: @chat %></h1>
 <p class="admin-hint">Between <%= person_link @coach %> and <%= person_link @chat.person %>. Your opening of this chat is logged. <%= link_to "Who has opened it", admin_chat_openings_path(chat_id: @chat.id) %></p>
 
@@ -31,6 +31,9 @@
   <% if @messages.empty? %>
     <p class="admin-empty">No messages yet.</p>
   <% end %>
+  <% if @count > @messages.size %>
+    <p class="admin-hint">The newest <%= @messages.size %> messages are shown. <%= link_to "Show all #{number_with_delimiter(@count)}", admin_chat_path(@chat, all: 1) %></p>
+  <% end %>
   <% @messages.each do |message| %>
     <article class="admin-message admin-message-<%= message.sent_by %>">
       <header>
@@ -48,6 +51,7 @@
 </section>
 
 <%= form_with url: admin_chat_messages_path(@chat), method: :post, class: "admin-reply", id: "latest" do %>
+  <%= press_field %>
   <label class="admin-field">
     <span class="admin-label">Send a message as HiCoach</span>
     <textarea name="text" rows="3" maxlength="<%= Message::MAX_LENGTH %>" required></textarea>

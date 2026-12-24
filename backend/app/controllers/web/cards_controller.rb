@@ -11,8 +11,8 @@ module Web
     # Each card set-up opens a payment with Airwallex, so they are limited more tightly than pages.
     SETUPS_A_MINUTE = 10
 
-    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down }, only: :show
-    rate_limit to: SETUPS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, name: "card",
+    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { visitor }, with: -> { slow_down }, only: :show
+    rate_limit to: SETUPS_A_MINUTE, within: 1.minute, by: -> { visitor }, name: "card",
                with: -> { render json: { error: Copy.refusal("slow_down") }, status: :too_many_requests },
                only: %i[setup create pay]
 
@@ -20,26 +20,35 @@ module Web
     before_action -> { head :not_found unless Payments.on? }, only: %i[setup create pay]
     before_action -> { ask_for_number("/account/card") }, only: :show
     before_action -> { head :forbidden unless current_user }, only: %i[setup create pay]
-    # What was picked on a booking page whose card was declined is there again after the card is changed.
-    before_action -> { flash.keep(:book_kept) }, only: %i[show create pay]
+    # What was picked on a booking page, or who on a class's, whose card was declined is there again after the card is changed.
+    before_action -> { [ :book_kept, :who_sent ].each { flash.keep(_1) } }, only: %i[show create pay]
 
     # GET /account/card?return_to=/l/CODE
     def show
       @return_to = safe_return_path(params[:return_to])
-      @page = Student::CardPage.new(current_user, now: Time.current) if current_user
+      return unless current_user
+
+      Student::CardPage.find_lost_on_opening(current_user, now: Time.current)
+      @page = Student::CardPage.new(current_user, now: Time.current)
     end
 
-    # POST /account/card/setup: what Airwallex's card form needs to start.
+    # POST /account/card/setup: what Airwallex's card form needs to start; or saved, when a card added before was
+    # found and no form is needed. next: this page, when something is owed that the card can now pay.
     def setup
+      if Student::CardPage.find_lost(current_user, now: Time.current)
+        flash[:card_paid] = Student::CardPage::SAVED
+        return render json: { saved: true, next: (card_page_path if UnpaidCharge.owing_by?(current_user)) }
+      end
+
       render json: Payments::StartCard.new(current_user).call
     rescue Payments::Unavailable => e
       unavailable(e)
     end
 
-    # POST /account/card {intent_id, return_to}: the card form finished; check with Airwallex and keep the card.
+    # POST /account/card {intent_id, return_to, shown_cents}: the card form finished; check with Airwallex and keep the card.
     # next: where the page goes. When something was owed that is this page again, which says what became of it.
     def create
-      saved = Student::CardPage.save(current_user, intent_id: params[:intent_id], now: Time.current)
+      saved = Student::CardPage.save(current_user, intent_id: params[:intent_id], now: Time.current, shown_cents: params[:shown_cents])
       if saved.paid == Student::CardPage::NOTHING_OWED
         flash[:card_paid] = Student::CardPage::SAVED
         back = safe_return_path(params[:return_to]) || card_page_path
@@ -53,9 +62,10 @@ module Web
       unavailable(e)
     end
 
-    # POST /account/card/pay {return_to}: tries the lessons that aren't paid yet on the saved card.
+    # POST /account/card/pay {return_to, shown_cents}: tries the lessons that aren't paid yet on the saved card.
+    # shown_cents, here and in create, is what the page said is owed: when it changed, nothing is taken.
     def pay
-      redirect_to after_paying(Student::CardPage.pay(current_user, now: Time.current))
+      redirect_to after_paying(Student::CardPage.pay(current_user, now: Time.current, shown_cents: params[:shown_cents]))
     rescue Payments::Unavailable => e
       Rails.logger.warn("Card page: #{e.message}")
       flash[:card_error] = Copy.refusal("card_hold_unavailable")

@@ -15,6 +15,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
+import '../../support/slow_answer.dart';
 import '../links/links_test.dart' show FakeSharing;
 
 // "Google Calendar" in the app (piece A9, 5), on the API's example answers
@@ -30,6 +31,10 @@ const _google = 'https://accounts.google.com/o/oauth2/v2/auth?state=s';
 const _results = {
   'connected':
       'Google Calendar connected. Your lessons appear in it within a minute.',
+  'connected_left':
+      'Google Calendar connected, but your coming lessons may still be in the '
+      'Google account you used before too. To remove them, delete the calendar '
+      "called HiCoach in that account's Google Calendar.",
   'cancelled': 'Nothing was connected. You can connect any time.',
 };
 
@@ -214,7 +219,7 @@ void main() {
     expect(find.byKey(const ValueKey('calendar-result')), findsNothing);
     expect(_reads(app), [null]);
 
-    await _tap(t, find.text("Google's page"));
+    await _tap(t, find.text("Open Google's page"));
     expect(sharing.opened, [Uri.parse(part['apple_url'] as String)]);
     expect(t.takeException(), isNull);
   });
@@ -224,6 +229,14 @@ void main() {
     final app = await _onCalendar(t, _app(), '?calendar=connected');
     expect(_reads(app), ['connected']);
     expect(find.text(_results['connected']!), findsOneWidget);
+  });
+
+  testPhone('another Google account with lessons still in the first: opened '
+      'from Google\'s return, the screen says so', (t) async {
+    final app = await _onCalendar(t, _app());
+    await _openAppLink(t, app, 'my/account/calendar?calendar=connected_left');
+    expect(_reads(app).last, 'connected_left');
+    expect(find.text(_results['connected_left']!), findsOneWidget);
   });
 
   testPhone('nothing connected: the status as the heading and the connect '
@@ -303,7 +316,7 @@ void main() {
     expect(_connect, findsNothing);
     expect(find.text(said), findsNothing);
     expect(
-      find.text("Connecting Google Calendar isn't available yet."),
+      find.text("Connecting Google Calendar isn't available yet"),
       findsOneWidget,
     );
     expect(find.text('See your lessons'), findsOneWidget);
@@ -373,6 +386,32 @@ void main() {
     // Back on Account, its line is read again.
     await _tap(t, find.byTooltip('Back'));
     expect(account(), greaterThan(reads));
+  });
+
+  testPhone('disconnected with lessons still in Google Calendar: it stays '
+      'on the screen, not in passing', (t) async {
+    const said = 'Your lessons may still be in it. Delete the calendar.';
+    var screen = _connected;
+    await _onCalendar(
+      t,
+      _app(
+        screen: () => screen,
+        reply: (o) {
+          if (o.method != 'DELETE') return null;
+          screen = _notConnected;
+          return jsonReply(200, {
+            'notice': said,
+            'lessons_left': true,
+            'screen': _notConnected,
+          });
+        },
+      ),
+    );
+    await _tap(t, _disconnect);
+    await _tap(t, _sure);
+    expect(find.byType(SnackBar), findsNothing);
+    expect(find.byKey(const ValueKey('lessons-left')), findsOneWidget);
+    expect(find.text(said), findsOneWidget);
   });
 
   testPhone('a refused disconnect says why under the button', (t) async {
@@ -499,7 +538,7 @@ void main() {
   });
 
   for (final (part, screen, labels) in [
-    ('connected', () => _connected, ["Google's page", 'Disconnect']),
+    ('connected', () => _connected, ["Open Google's page", 'Disconnect']),
     ('connect', () => _accessLost, ['Connect Google Calendar']),
     ('off', () => _off, ['See your lessons']),
   ]) {
@@ -640,6 +679,23 @@ void main() {
       await t.pumpAndSettle();
       expect(_at(app), '${Routes.studentCalendar}?calendar=connected');
       expect(find.text(_results['connected']!), findsOneWidget);
+    });
+  });
+
+  group('leaving before the answer', () {
+    testPhone('Disconnect refused is told', (t) async {
+      final app = _app(
+        reply: (o) => o.method == 'DELETE' ? errorReply(422, 'refused') : null,
+      );
+      await _onCalendar(t, app);
+      await _tap(t, _disconnect);
+      await answeredAfter(
+        t,
+        app,
+        _sure,
+        () => goTo(t, app, Routes.studentHome),
+      );
+      expect(find.text('test message for refused'), findsOneWidget);
     });
   });
 }

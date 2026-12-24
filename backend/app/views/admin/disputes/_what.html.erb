@@ -1,6 +1,11 @@
-<%# What was paid for: the lesson's or class's time, or the package. %>
+<%# What was paid for: the lesson's or class's time, the package, or the month of a weekly class. Under it, the evidence for the bank: in a
+    column of its own at the end it was out of sight on a computer. %>
 <% if (purchase = dispute.package_purchase) %>
-  Package: <%= Copy.package_title(purchase.hours, purchase.sport.name) %>, bought <%= sg_time(purchase.paid_at) %>
+  <%= "Package: " if purchase.package? %><%= purchase.title %>, <%= purchase.paid? ? "#{purchase.package? ? "bought" : "paid"} #{sg_time(purchase.paid_at)}" : "not bought: the payment failed" %>
+<% elsif (month = dispute.class_month) %>
+  Month of a weekly class: <%= month.group_class_series.title.presence || "Group class" %>, <%= month.month.strftime("%B %Y") %>
 <% else %>
-  <%= sg_time(dispute.card_payment.occasion.starts_at) %><%= " (class)" if dispute.card_payment.noun == "class" %>
+  <% payment = dispute.card_payment %>
+  <%= link_to sg_time(payment.occasion.starts_at), payment.lesson ? admin_lesson_path(payment.lesson) : admin_group_class_path(payment.occasion) %><%= " (class)" if payment.noun == "class" %>
 <% end %>
+<% if dispute.evidence? %><br><%= link_to "Evidence", evidence_admin_dispute_path(dispute), class: "admin-press" %><% end %>

@@ -201,7 +201,8 @@ void main() {
         isA<ApiError>().having(
           (e) => e.message,
           'message',
-          'The server sent something the app does not understand.',
+          "The app couldn't read HiCoach's answer. Check that the app is up to "
+              'date, then look again.',
         ),
       ),
     );
@@ -250,4 +251,122 @@ void main() {
       );
     });
   }
+
+  group('no answer', () {
+    const notSent =
+        'Could not reach HiCoach. Check your connection and try again.';
+    const maybeSent =
+        "HiCoach's answer didn't arrive. This may have gone through, so "
+        'check before you try again.';
+
+    Future<ApiError> error(
+      DioException Function(RequestOptions) fault,
+      Future<Object?> Function(ApiClient api) ask,
+    ) async {
+      final api = client(
+        FakeAdapter((o) => throw fault(o)),
+        InMemoryTokenStore(),
+      );
+      try {
+        await ask(api);
+      } on ApiError catch (e) {
+        return e;
+      }
+      fail('the call should have been refused');
+    }
+
+    DioException late(RequestOptions o) => DioException.receiveTimeout(
+      timeout: const Duration(seconds: 15),
+      requestOptions: o,
+    );
+
+    for (final (name, fault)
+        in <(String, DioException Function(RequestOptions))>[
+          ('comes too late', late),
+          (
+            'is cut off',
+            (o) => DioException.connectionError(
+              requestOptions: o,
+              reason: 'Connection closed before full header was received',
+            ),
+          ),
+          (
+            'breaks off half way',
+            (o) => DioException(requestOptions: o, error: 'Connection reset'),
+          ),
+          (
+            'fails in a browser, which never says how',
+            (o) => DioException.connectionError(
+              requestOptions: o,
+              reason: 'The XMLHttpRequest onError callback was called.',
+            ),
+          ),
+        ]) {
+      test('a change whose answer $name may have been done', () async {
+        for (final change in [
+          (ApiClient api) => api.post('/api/v1/x'),
+          (ApiClient api) => api.patch('/api/v1/x'),
+          (ApiClient api) => api.put('/api/v1/x'),
+          (ApiClient api) => api.delete('/api/v1/x'),
+        ]) {
+          final e = await error(fault, change);
+          expect(e.message, maybeSent);
+          expect((e.code, e.status), ('no_answer', 0));
+          expect(answerLost(e), isTrue);
+        }
+      });
+    }
+
+    for (final (name, fault)
+        in <(String, DioException Function(RequestOptions))>[
+          (
+            'never connected',
+            (o) => DioException.connectionError(
+              requestOptions: o,
+              reason: 'Failed host lookup',
+            ),
+          ),
+          (
+            'took too long to connect',
+            (o) => DioException.connectionTimeout(
+              timeout: const Duration(seconds: 15),
+              requestOptions: o,
+            ),
+          ),
+          (
+            'was never wholly sent',
+            (o) => DioException.sendTimeout(
+              timeout: const Duration(seconds: 15),
+              requestOptions: o,
+            ),
+          ),
+        ]) {
+      test('a change that $name says so', () async {
+        final e = await error(fault, (api) => api.post('/api/v1/x'));
+        expect(e.message, notSent);
+        expect(e.code, 'network_error');
+      });
+    }
+
+    test(
+      'a page, or a search, that gets no answer can be asked again',
+      () async {
+        for (final ask in [
+          (ApiClient api) => api.get('/api/v1/x'),
+          (ApiClient api) => api.post('/api/v1/x/search', asks: true),
+        ]) {
+          expect((await error(late, ask)).message, notSent);
+        }
+      },
+    );
+  });
+
+  test('an answer the app cannot read counts as lost, a refusal does not', () {
+    ApiError answered(int status) => ApiError('code', 'message', status);
+    expect(answerLost(answered(200)), isTrue);
+    expect(answerLost(answered(502)), isTrue);
+    expect(answerLost(const FormatException()), isTrue);
+    expect(answerLost(answered(422)), isFalse);
+    expect(answerLost(answered(401)), isFalse);
+  });
 }

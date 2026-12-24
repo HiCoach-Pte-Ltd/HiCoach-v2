@@ -19,14 +19,21 @@
 # Global VM Lock (GVL) it has diminishing returns and will degrade the
 # response time (latency) of the application.
 #
-# The default is set to 3 threads as it's deemed a decent compromise between
-# throughput and latency for the average Rails application.
+# 12 of them, not Rails' usual 3: a booking keeps its thread for about 2 seconds while Airwallex answers, and with
+# 3 everybody else waited behind it. Measured on two servers of the live size (23 Dec 2026), while 100 people
+# booked at once: with 3, somebody else's Home took 18 seconds; with 12, 4. The test site keeps 3: its jobs run
+# beside the pages and share its few database connections.
 #
 # Any libraries that use a connection pool or another resource pool should
 # be configured to provide at least as many connections as the number of
 # threads. This includes Active Record's `pool` parameter in `database.yml`.
-threads_count = ENV.fetch("RAILS_MAX_THREADS", 3)
+threads_count = ENV.fetch("RAILS_MAX_THREADS", ENV["SOLID_QUEUE_IN_PUMA"] ? 3 : 12)
 threads threads_count, threads_count
+
+# The most one request may hold: 2 MB. Anything bigger is refused (413) before the app reads it. HiCoach's own requests
+# are words and times (the largest is an iPhone's calendar, PhoneCalendars); photos and videos go straight to Google's
+# storage. config/initializers/json_requests.rb limits how much a small one may hold.
+http_content_length_limit 2 * 1024 * 1024
 
 # Specifies the `port` that Puma will listen on to receive requests; default is 3000.
 port ENV.fetch("PORT", 3000)

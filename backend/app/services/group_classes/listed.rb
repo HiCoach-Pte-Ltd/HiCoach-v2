@@ -16,24 +16,29 @@ module GroupClasses
     end
 
     def self.call(coach_profile, user, now:)
-      classes(coach_profile, user, now: now).map { item(Page.new(_1, user, now: now)) }
+      items(classes([ coach_profile ], user, now: now), user, now: now)
     end
 
-    # The classes themselves, soonest first: Explore::Classes lists them across coaches.
-    def self.classes(coach_profile, user, now:)
-      hidden = user ? Hiding.from(user, coach_profile) : GroupClassHiding.none
-      one_offs = coach_profile.group_classes.where(group_class_series_id: nil, listed: true, status: "open").where("starts_at > ?", now)
-                              .where.not(id: hidden.where.not(group_class_id: nil).select(:group_class_id))
-                              .includes(:sport, coach_profile: :user).to_a
-      weekly = coach_profile.group_class_series.where(listed: true)
-                            .where.not(id: hidden.where.not(group_class_series_id: nil).select(:group_class_series_id))
-                            .filter_map { _1.class_to_show(now) }.select { _1.to_come?(now) }
-      (one_offs + weekly).sort_by(&:starts_at)
+    # The classes themselves, coach by coach, each coach's soonest first: Explore::Classes lists them across coaches.
+    def self.classes(coaches, user, now:)
+      to_come = GroupClass.where(status: "open").where("starts_at > ?", now).includes(:sport, :place, :group_class_series, coach_profile: :user)
+      one_offs = to_come.where(coach_profile: coaches, group_class_series_id: nil, listed: true)
+      # The next week of each weekly class (GroupClassSeries#class_to_show).
+      weekly = to_come.where(group_class_series_id: GroupClassSeries.where(coach_profile: coaches, listed: true).select(:id))
+                      .select("DISTINCT ON (group_classes.group_class_series_id) group_classes.*").order(:group_class_series_id, :starts_at)
+      hidden = user ? Hiding.hidden_ids(user, coaches) : []
+      by_coach = (one_offs + weekly).reject { hidden.include?(_1.group_class_series_id || _1.id) }.group_by(&:coach_profile_id)
+      coaches.flat_map { by_coach.fetch(_1.id, []).sort_by(&:starts_at) }
+    end
+
+    def self.items(classes, user, now:)
+      reads = PageReads.new(classes, user)
+      classes.map { item(Page.new(_1, user, now: now, reads: reads)) }
     end
 
     def self.item(page)
       group_class = page.group_class
-      Item.new(title: group_class.shown_title, when_line: "#{Share.time_of(group_class).upcase_first} · #{Copy.duration(group_class.duration_minutes)}",
+      Item.new(title: group_class.every_week_title, when_line: "#{Share.time_of(group_class).upcase_first} · #{Copy.duration(group_class.duration_minutes)}",
                location_name: group_class.location_name, places_line: places_line(page), price_line: page.price_line,
                first_line: ("What you need first: #{page.prerequisite}" if page.prerequisite), path: "/g/#{group_class.shared_code}")
     end
@@ -44,6 +49,6 @@ module GroupClasses
 
       page.can_wait? ? "Full. You can join the waiting list." : "Full"
     end
-    private_class_method :places_line
+    private_class_method :item, :places_line
   end
 end

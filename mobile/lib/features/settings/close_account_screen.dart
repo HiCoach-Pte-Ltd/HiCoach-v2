@@ -2,12 +2,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/push_opening.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/auth/session_controller.dart' show Side;
 import '../../core/widgets/hc_text_field.dart';
+import '../../core/widgets/left_early.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
 import '../../core/widgets/refusal.dart';
@@ -56,36 +58,43 @@ class _CloseAccountScreenState extends ConsumerState<CloseAccountScreen> {
     super.dispose();
   }
 
+  /// Round the word's box, to scroll to it.
+  final _box = GlobalKey();
+
   Future<void> _close() async {
     setState(() {
       _busy = true;
       _wordError = null;
       _error = null;
     });
+    final messenger = ScaffoldMessenger.of(context);
     try {
       await ref.read(_provider.notifier).close(_word.text);
       // Signed out: the router leaves for the sign-in screen.
-    } on ApiError catch (e) {
-      if (!mounted) return;
+    } on Object catch (e) {
+      if (saidOnceClosed(this, messenger, e)) return;
+      final code = e is ApiError ? e.code : '';
       setState(() {
-        if (e.code == 'close_word') {
-          _wordError = e.message;
+        if (code == 'close_word') {
+          _wordError = refusalMessage(e);
+          // The box is far down from the button on most phones.
+          bringIntoView(() => _box.currentContext);
         } else {
-          _error = e.message;
+          _error = refusalMessage(e);
         }
       });
       // Something became outstanding: the screen now lists it.
-      if (e.code == 'close_outstanding') ref.invalidate(_provider);
-    } on FormatException {
-      if (mounted) {
-        setState(
-          () =>
-              _error = 'The server sent something the app does not understand.',
-        );
-      }
+      if (code == 'close_outstanding') ref.invalidate(_provider);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// Opens the screen where an outstanding thing is finished. Back returns
+  /// here, and the list is read again.
+  Future<void> _finish(String address) async {
+    await ref.read(pushOpeningProvider).openAddress(address);
+    if (mounted) ref.invalidate(_provider);
   }
 
   @override
@@ -167,12 +176,23 @@ class _CloseAccountScreenState extends ConsumerState<CloseAccountScreen> {
                   icon: Symbols.pending_actions_rounded,
                   title: item.line,
                   sub: item.where,
+                  onTap: item.address == null
+                      ? null
+                      : () => _finish(item.address!),
+                  trailing: item.address == null
+                      ? null
+                      : ExcludeSemantics(
+                          child: Icon(
+                            Symbols.chevron_right_rounded,
+                            color: c.grey,
+                          ),
+                        ),
                 ),
             ],
           ),
           const SizedBox(height: HiCoachShape.space24),
         ],
-        _Lines(page.does),
+        _Lines(page.does, more: page.ownEventsLine),
         const SizedBox(height: HiCoachShape.space24),
         _Lines(page.kept),
         if (confirm != null) ...[
@@ -182,22 +202,26 @@ class _CloseAccountScreenState extends ConsumerState<CloseAccountScreen> {
             style: HiCoachText.bodyStrong.copyWith(color: c.ink),
           ),
           const SizedBox(height: HiCoachShape.space12),
-          HcTextField(
-            key: const ValueKey('close-account-word'),
-            label: confirm.label,
-            controller: _word,
-            enabled: !_busy,
-            textCapitalization: TextCapitalization.characters,
-            textInputAction: TextInputAction.done,
-            maxLength: 20,
-            errorText: _wordError,
-            // The refusal was about what was typed before.
-            onChanged: (_) {
-              if (_wordError != null) setState(() => _wordError = null);
-            },
-            onSubmitted: (_) {
-              if (!_busy) _close();
-            },
+          KeyedSubtree(
+            key: _box,
+            child: HcTextField(
+              key: const ValueKey('close-account-word'),
+              label: confirm.label,
+              controller: _word,
+              search: true,
+              enabled: !_busy,
+              textCapitalization: TextCapitalization.characters,
+              textInputAction: TextInputAction.done,
+              maxLength: 20,
+              errorText: _wordError,
+              // The refusal was about what was typed before.
+              onChanged: (_) {
+                if (_wordError != null) setState(() => _wordError = null);
+              },
+              onSubmitted: (_) {
+                if (!_busy) _close();
+              },
+            ),
           ),
         ],
         if (_error != null) ...[
@@ -211,9 +235,12 @@ class _CloseAccountScreenState extends ConsumerState<CloseAccountScreen> {
 
 /// A heading and the API's sentences under it, one to a paragraph.
 class _Lines extends StatelessWidget {
-  const _Lines(this.section);
+  const _Lines(this.section, {this.more});
 
   final ClosureLines section;
+
+  /// One more sentence, after the section's own.
+  final String? more;
 
   @override
   Widget build(BuildContext context) {
@@ -223,7 +250,7 @@ class _Lines extends StatelessWidget {
       spacing: HiCoachShape.space8,
       children: [
         HcSectionLabel(section.title),
-        for (final line in section.lines)
+        for (final line in [...section.lines, ?more])
           Text(line, style: HiCoachText.bodyText.copyWith(color: c.ink)),
       ],
     );

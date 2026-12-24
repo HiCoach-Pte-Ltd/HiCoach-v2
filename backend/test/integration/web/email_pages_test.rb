@@ -11,7 +11,7 @@ class WebEmailPagesTest < ActionDispatch::IntegrationTest
     assert_equal "noindex, nofollow", response.headers["X-Robots-Tag"]
     assert_select "h1", "Stop reminder emails?"
     assert_select "form[action='#{path}'] button", "I no longer want to receive reminders"
-    assert_select "p", /you may miss important news: a lesson can be cancelled, or your\s+coach's price can go up/
+    assert_select "p", /you may miss important news: a lesson can be cancelled because its payment\s+didn't go through, or your coach's price can go up, without you hearing about it by email\./
     assert_nil marcus.reload.reminder_emails_stopped_at
   end
 
@@ -21,8 +21,8 @@ class WebEmailPagesTest < ActionDispatch::IntegrationTest
     assert_equal t("2026-12-12 08:45"), marcus.reload.reminder_emails_stopped_at
     follow_redirect!
     assert_select "h1", "Reminder emails are off"
-    assert_select "[role=status]", /We still email you about\s+your sign-in and your account, and about money HiCoach pays back to you/
-    assert_select "p", /You may miss important news: a lesson can be cancelled, or your coach's price can go up/
+    assert_select "[role=status]", /We still email you about\s+your sign-in and your account, about money HiCoach pays back to you, and when your coach cancels\s+a lesson or class/
+    assert_select "p", /You may miss important news: a lesson can be cancelled because its payment didn't go through, or\s+your coach's price can go up, without you hearing about it by email\./
     assert_select "form[action='#{path}/undo'] button", "Turn reminders back on"
 
     # Pressed again (or by the mail app's own button as well), the first time stands.
@@ -42,5 +42,21 @@ class WebEmailPagesTest < ActionDispatch::IntegrationTest
       assert_response :not_found
     end
     assert_nil marcus.reload.reminder_emails_stopped_at
+  end
+  test "opened by someone signed in to another account, it says whose emails it is not, and names nobody" do
+    other = /not the one you're signed in with/
+    get path
+    assert_no_match other, CGI.unescapeHTML(response.body)
+    users(:lisa).update!(password: "correct-horse")
+    post "/auth/password", params: { email: users(:lisa).email, password: "correct-horse", return_to: "/home" }
+    get path
+    assert_match other, CGI.unescapeHTML(response.body)
+    assert_no_match(/#{marcus.name}|#{Regexp.escape(marcus.email)}/, response.body)
+    post path
+    follow_redirect!
+    assert_match other, CGI.unescapeHTML(response.body)
+
+    get "/emails/stop/nonsense"
+    assert_includes response.body, "Open it from the email again."
   end
 end

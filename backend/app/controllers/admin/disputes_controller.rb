@@ -5,24 +5,28 @@ module Admin
   class DisputesController < BaseController
     OVER_SHOWN = 50
 
-    # GET /admin/disputes, and ?over=all for every one that is over
+    # GET /admin/disputes, and ?over=all&page=2 for every one that is over, a page at a time
     def index
-      disputes = CardDispute.includes(card_payment: [ :payer, { lesson: [ :learner, { coach_profile: :user } ],
+      disputes = CardDispute.includes(:coach_earnings, card_payment: [ :payer, :card_refunds, :card_disputes, :left_over_payment, { lesson: [ :learner, { coach_profile: :user } ],
                                                           group_class_place: [ :learner, { group_class: { coach_profile: :user } } ] } ],
-                                      package_purchase: [ :payer, :sport, :unpaid_charges, :card_refunds, { coach_profile: :user } ])
-      @open = disputes.where.not(status: CardDispute::OVER_STATUSES).order(Arel.sql("respond_by IS NULL, respond_by, opened_at"))
-      @over_count = CardDispute.where(status: CardDispute::OVER_STATUSES).count
-      @over = disputes.where(status: CardDispute::OVER_STATUSES).order(updated_at: :desc).limit(params[:over] == "all" ? nil : OVER_SHOWN)
+                                      package_purchase: [ :payer, :sport, :unpaid_charges, :card_refunds, { coach_profile: :user } ],
+                                      class_month: [ :payer, :learner, :shares, :card_refunds, { group_class_series: { coach_profile: :user } } ])
+      @open = disputes.still_open.order(Arel.sql("status <> 'REQUIRES_RESPONSE', respond_by IS NULL, respond_by, opened_at"))
+      @over_count = CardDispute.over.count
+      over = disputes.over.order(updated_at: :desc, id: :desc)
+      @over = params[:over] == "all" ? in_pages(over) : over.limit(OVER_SHOWN)
     end
 
     # GET /admin/disputes/:id/evidence: a lesson's or class place's booking, answers, calendar events, chat and
     # reports in one page to print or save as a PDF, or a package's purchase, its credit, the lessons that
-    # hold or used it and the chat. It shows the chat, so the opening is logged as for Chats.
+    # hold or used it and the chat. It shows the chat, so the opening is logged as for Chats. A month of a weekly class has none, nor a payment that bought nothing.
     def evidence
       dispute = CardDispute.includes(card_payment: [ { lesson: [ :learner, :payer, { coach_profile: :user } ] },
                                                      { group_class_place: [ :learner, :payer, { group_class: { coach_profile: :user } } ] } ],
                                      package_purchase: [ :payer, :sport, { coach_profile: :user } ])
                            .find(params[:id])
+      raise ActiveRecord::RecordNotFound unless dispute.evidence?
+
       @evidence = DisputeEvidence.new(dispute, now: Time.current)
       ChatOpening.create!(staff: current_staff, conversation: @evidence.chat, opened_at: Time.current) if @evidence.chat
     end

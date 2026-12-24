@@ -32,11 +32,11 @@ class StudentAccountApiTest < ActionDispatch::IntegrationTest
                    "web_url" => "https://hicoach.app/account/card" }, body["card"])
     assert_equal({ "label" => "Your children", "line" => "Chloe", "count" => 1,
                    "children" => [ { "id" => learners(:chloe).id, "name" => "Chloe", "age_line" => "9 this year" } ] }, body["children"])
-    assert_equal({ "label" => "Holidays", "line" => "No holidays set.", "api_path" => "/api/v1/student/holidays",
+    assert_equal({ "label" => "Holidays", "line" => "No holidays set", "api_path" => "/api/v1/student/holidays",
                    "web_url" => "https://hicoach.app/account/holidays" }, body["holidays"])
     assert_equal({ "label" => "Google Calendar", "state" => "connected", "line" => "Connected to lisa.moh@gmail.example",
                    "calendar_label" => "Google Calendar connected", "api_path" => "/api/v1/student/calendar", "web_url" => "https://hicoach.app/account/calendar" }, body["google_calendar"])
-    assert_equal({ "label" => "WhatsApp", "line" => "+65 9123 0006" }, body["whatsapp"])
+    assert_equal({ "label" => "WhatsApp number", "line" => "+65 9123 0006" }, body["whatsapp"])
   end
 
   test "the next holiday's dates, as hicoach.app's holidays page writes them" do
@@ -82,7 +82,7 @@ class StudentAccountApiTest < ActionDispatch::IntegrationTest
   test "a coach with no student side gets an empty tab with their name, as the other student endpoints give them nothing" do
     get ACCOUNT, headers: auth(:daniel)
     assert_response :ok
-    assert_equal [ "Daniel Reyes", 0, "No holidays set." ], [ body["name"], body.dig("children", "count"), body.dig("holidays", "line") ]
+    assert_equal [ "Daniel Reyes", 0, "No holidays set" ], [ body["name"], body.dig("children", "count"), body.dig("holidays", "line") ]
   end
 
   test "signed out is 401, and a switched-off account's token opens nothing" do

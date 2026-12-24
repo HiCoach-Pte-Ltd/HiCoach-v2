@@ -7,9 +7,10 @@ module Explore
     # The word for a sport in the address: "tennis".
     def self.key(sport) = sport.name.parameterize
 
-    def self.call(now: Time.current)
-      Listed.coaches(now: now).flat_map { |coach| Requests::Book.coach_sports(coach).map(&:sport) }
-            .tally.map { |sport, coaches| Entry.new(key: key(sport), name: sport.name, coaches: coaches) }
+    # coaches: Listed.coaches, for a screen that has read them (as Search and Classes take them).
+    def self.call(now: Time.current, coaches: Listed.coaches(now: now))
+      coaches.flat_map { |coach| Requests::Book.coach_sports(coach).map(&:sport) }
+            .tally.map { |sport, count| Entry.new(key: key(sport), name: sport.name, coaches: count) }
             .sort_by { [ -_1.coaches, _1.name ] }
     end
   end

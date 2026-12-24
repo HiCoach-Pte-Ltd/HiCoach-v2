@@ -68,7 +68,7 @@ class UnpaidCharge < ApplicationRecord
   # Why it isn't paid, for the payer: "your card was declined", say.
   def why
     case reason
-    when PACKAGE_DISPUTED then "your bank took back the payment for the package"
+    when PACKAGE_DISPUTED then "your bank took back the payment for #{package_purchase&.card_payment_id ? 'it' : 'the package'}"
     when "needs_approval" then "your bank wanted to approve the payment"
     when NO_CARD then "there was no card to charge"
     # Not charged while the account was switched off (SwitchedOff.cover). It doesn't say so: the payer

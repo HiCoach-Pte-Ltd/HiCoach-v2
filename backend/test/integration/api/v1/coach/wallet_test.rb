@@ -77,10 +77,28 @@ class CoachWalletApiTest < ActionDispatch::IntegrationTest
     before = wallet_at("2026-12-14 16:59")
     assert_equal [ 139_956, 7612 ], [ before["available_cents"], before["pending_cents"] ]
 
+    # On the day itself the time is said, as the money is still pending until then.
+    assert_equal [ { "amount_cents" => 7612, "available_on" => "2026-12-14", "line" => "S$76.12 available from 5:00 pm today" } ], before["pending"]
+    assert_equal [ "2026-12-14", "available from 5:00 pm today" ], before["earnings"].first.values_at("available_on", "waiting_line")
+    assert_nil wallet_at("2026-12-13 23:59")["earnings"].first["waiting_line"]
+
     after = wallet_at("2026-12-14 17:00")
     assert_equal [ 147_568, 0 ], [ after["available_cents"], after["pending_cents"] ]
     assert_empty after["pending"]
     assert_nil after["earnings"].first["available_on"]
+  end
+
+  test "money of two lessons that becomes available today at different times is said for each time" do
+    lesson = lessons(:priya_done)
+    lesson.update_columns(starts_at: t("2026-12-12 09:00"), ends_at: t("2026-12-12 10:00"))
+    CoachEarning.where(lesson: lesson).delete_all
+    earn = ->(cents, source) { CoachEarning.create!(coach_profile: daniel, lesson: lesson, amount_cents: cents, source: source, earned_at: t("2026-12-12 10:05")) }
+    earn.(5_000, "lesson_charge")
+    lines = -> { wallet_at("2026-12-14 09:00")["pending"].pluck("line") }
+    assert_equal [ "S$50 available from 10:00 am today", "S$76.12 available from 5:00 pm today" ], lines.call
+    earn.(-5_180, "refund")
+    assert_equal "S$1.80 comes off at 10:00 am today", lines.call.first
+    assert_equal [ "S$74.32 available from Mon 14 Dec" ], wallet_at("2026-12-13 09:00")["pending"].pluck("line")
   end
 
   test "what students still owe is said apart from the figures, until it is paid or HiCoach pays the coach" do
@@ -128,13 +146,24 @@ class CoachWalletApiTest < ActionDispatch::IntegrationTest
     assert_nil coach_earnings(:james_wong_late_earning).reload.withdrawal_id
   end
 
+  # Staff approve each payout, so its Sunday can pass with the money still here.
+  test "a payout whose Sunday passed without approval says it waits for it, never a day that is over" do
+    travel_to(t("2026-12-12 08:45")) { post "/api/v1/coach/withdrawals", headers: auth(:daniel) }
+    lines = ->(at) { travel_to(t(at)) { get "/api/v1/coach/wallet", headers: auth(:daniel) }; [ response.parsed_body["withdrawals"].first["line"], response.parsed_body.dig("on_the_way", "line") ] }
+    assert_equal [ "To be paid on Sun 13 Dec", "S$1,399.56 is to be paid on Sun 13 Dec." ], lines.("2026-12-13 22:00")
+    assert_equal [ "Waiting for HiCoach's approval", "S$1,399.56 is waiting for HiCoach's approval." ], lines.("2026-12-14 08:00")
+    daniel.withdrawals.order(:requested_at).last.update!(status: "sending")
+    assert_equal [ "On its way to your bank", "S$1,399.56 is on its way to your bank." ], lines.("2026-12-14 09:00")
+  end
+
   test "there is nothing to withdraw twice, and Home's wallet goes down" do
     travel_to t("2026-12-12 08:45") do
       headers = auth(:daniel)
       post "/api/v1/coach/withdrawals", headers: headers
       post "/api/v1/coach/withdrawals", headers: headers
       assert_response :conflict
-      assert_equal "nothing_to_withdraw", response.parsed_body.dig("error", "code")
+      # The wallet's own line for the one already made.
+      assert_equal [ "nothing_to_withdraw", "S$1,399.56 is to be paid on Sun 13 Dec." ], response.parsed_body["error"].values_at("code", "message")
       assert_equal 1, daniel.withdrawals.where(status: "requested").count
 
       # Home's wallet is what can be withdrawn now, as the Wallet tab (issue #248): nothing, with
@@ -197,6 +226,22 @@ class CoachWalletApiTest < ActionDispatch::IntegrationTest
 
     post "/api/v1/coach/withdrawals", headers: auth(:other_coach)
     assert_response :conflict
+  end
+
+  test "a coach who taught on credit from the old app reads why it isn't in the wallet, for 30 days" do
+    line = ->(at) { wallet_at(at)["moved_credit_line"] }
+    batch = give_credit(users(:sarah_koh), 60, source: "moved")
+    lesson = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-15 10:00"), ends_at: t("2026-12-15 11:00"))
+    Credits::TopUp.call(batch)
+    assert_nil line.("2026-12-12 08:45"), "booked, not taught yet"
+
+    lesson.reload.update!(status: "completed")
+    assert_equal "used", lesson.credit_uses.sole.status
+    assert_equal "Credit from the old app adds nothing to your wallet.", line.("2026-12-15 12:00")
+    assert_nil line.("2027-01-15 12:00")
+
+    batch.update!(source: "refund")
+    assert_nil line.("2026-12-15 12:00")
   end
 
   test "where payments are off no bank account is asked for" do

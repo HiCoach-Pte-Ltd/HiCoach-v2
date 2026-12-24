@@ -11,7 +11,7 @@ module Api
         render_error :unauthorized, "invalid_token", "That sign-in could not be verified."
       end
       rescue_from Identity::ProviderUnavailable do
-        render_error :service_unavailable, "provider_unavailable", "Sign-in with that provider is unavailable right now. Try again shortly."
+        render_error :service_unavailable, "provider_unavailable", Copy.provider_unavailable(action_name)
       end
       rescue_from Identity::SocialLogin::PasswordNeeded do |e|
         render json: { error: { code: "password_needed",
@@ -41,7 +41,9 @@ module Api
 
       def apple
         claims = Identity::AppleToken.verify(params.require(:identity_token))
-        render_signed_in Identity::SocialLogin.apple(claims, name: params[:name]), way: "apple"
+        user = Identity::SocialLogin.apple(claims, name: params[:name])
+        Identity::AppleLinks.keep_soon(user, claims, code: params[:authorization_code], redirect_uri: params[:redirect_uri])
+        render_signed_in user, way: "apple"
       end
 
       # Deletes this token's allowlist row, so it stops working. Done here rather than by
@@ -49,6 +51,7 @@ module Api
       def destroy
         token = Warden::JWTAuth::HeaderParser.from_env(request.env)
         User.revoke_jwt(Warden::JWTAuth::TokenDecoder.new.call(token), current_user)
+        ::Chat::Live.signed_out(current_user)
         head :no_content
       end
 

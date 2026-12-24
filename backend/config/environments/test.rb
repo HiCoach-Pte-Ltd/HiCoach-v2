@@ -22,6 +22,10 @@ Rails.application.configure do
   config.consider_all_requests_local = true
   config.cache_store = :null_store
 
+  # The pull request check leaves the text of every database query out of the log: nothing reads it there,
+  # and writing it took about a fifth of the tests' time.
+  config.log_level = :info if ENV["CI"].present?
+
   # Jobs asked for with perform_later are only listed, never run, so no test starts work in another
   # thread (a lesson card asks RefreshRainJob to run when its forecast has fallen behind).
   config.active_job.queue_adapter = :test

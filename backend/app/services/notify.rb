@@ -1,6 +1,7 @@
 # Records a notification for a person. Each is in-app; the kinds Push::Words has words for also go to
 # the person's phones (Push.send_for), and the few a student loses a lesson without are also emailed
-# (Emails::Urgent), unless the push reached one of their phones. A price change emails its own, one for
+# (Emails::Urgent), as is a lesson or class the coach cancelled (Emails::Cancelled), unless the push reached one
+# of their phones. A price change emails its own, one for
 # all its notices (Emails::PriceChange).
 module Notify
   def self.record(user:, kind:, lesson: nil, series: nil, holiday: nil, data: {})
@@ -13,6 +14,7 @@ module Notify
     # Before the push is queued, so the phone and the list of notices say the same.
     ActiveRecord.after_all_transactions_commit { keep_words(notification) }
     Emails::Urgent.send_for(notification)
+    Emails::Cancelled.send_for(notification)
     Push.send_for(notification)
     notification
   end

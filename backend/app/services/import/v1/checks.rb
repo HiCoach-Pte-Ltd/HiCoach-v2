@@ -8,13 +8,19 @@ module Import
     # Each line passes or fails:
     #   - every booking v1 holds for the next 4 weeks is a lesson in v2 with the same coach and start, or
     #     was left out for a reason the import recorded
+    #   - every login and every lesson booked in v1, past ones too, is in v2 or was left out for a reason: a
+    #     copy loaded after the import that knows more than the one imported fails here
     #   - every week of the next 4 of a moved weekly lesson is a lesson or a skipped week
     #   - no moved weekly lesson has two lessons on one Singapore date
     #   - every week attached to a moved weekly lesson is one v2 recognises (its usual start)
     #   - no moved credit has more reserved or used than it holds (the import itself stops unless every
     #     balance equals v1's)
     #   - v1 owes no refund (wait_refund: settled in v1 before cutover night)
-    # After them come notes that fail nothing: what the import left for a person to settle by hand.
+    # First come the four numbers to compare with the old app itself (Noted), which a person does.
+    # Under the bookings, the reasons of those left out. After the lines come notes that fail nothing: what the import left
+    # for a person to settle by hand, the coaches with other hours on a date to come (ChangedHours), the credit it left
+    # behind, what v1 had taken for lessons it left behind, credit below zero, WhatsApp numbers to ask about, coaches with
+    # two lessons at once, and card lessons v1 had no price for.
     #
     # The other lines of the go or no-go check (signing in, a test card, a test payout) are done by a
     # person and are not here.
@@ -34,7 +40,11 @@ module Import
         SELECT id, coach_id, start_at FROM bookings
         WHERE lesson_package_id IS NULL AND deleted_at IS NULL AND status IN ('waiting_for_confirmation', 'upcoming', 'cancellation_pending')
       SQL
+      # The import looks at neither a deleted booking nor the purchase of a package.
+      EVERYTHING = { "users" => "SELECT id FROM users", "bookings" => "SELECT id FROM bookings WHERE lesson_package_id IS NULL AND deleted_at IS NULL" }.freeze
       REFUNDS_OWED = "SELECT count(*) AS n FROM bookings WHERE wait_refund AND deleted_at IS NULL".freeze
+      BELOW_ZERO = "SELECT count(*) AS n, round(coalesce(-sum(available_credits), 0) * 60)::bigint AS minutes FROM wallets WHERE available_credits < 0".freeze
+      NO_PRICE = "SELECT id FROM bookings WHERE payment_type = 'card' AND sub_total <= 0 AND deleted_at IS NULL".freeze
       # Left out by the import for a person to settle (findings 9.19; plan, pieces 7 and 8).
       BY_HAND = %w[cancellation_pending_in_v1 hot_slot_open weather_request_open still_open_after_its_end credit_lesson_with_no_usable_wallet].freeze
 
@@ -47,11 +57,12 @@ module Import
       def initialize(now)
         @now = now
         @until = (now.in_time_zone.to_date + Series::Extend::AHEAD_DAYS).in_time_zone
-        @lines = []
+        @lines = Noted.lines
         @failed = 0
       end
 
       def call
+        everything
         bookings
         weeks
         one_lesson_a_day
@@ -68,6 +79,16 @@ module Import
         @failed += 1 unless passed
         @lines << "#{passed ? 'ok' : 'NO'}  #{text}"
         @lines << "    v2 coach ids: #{coaches.uniq.sort.join(', ')}" if coaches.any?
+      end
+
+      def everything
+        EVERYTHING.each do |table, sql|
+          ids = Source.rows(sql).pluck("id").to_set
+          left_out, moved = V1Import.where(v1_table: table).pluck(:v1_id, :v2_id).select { ids.include?(_1.first) }.uniq(&:first).partition { _1.last.nil? }
+          missing = ids.size - moved.size - left_out.size
+          line missing.zero?, "v1's #{table == 'users' ? 'people' : 'lessons, past ones too'}: #{ids.size} in v1, #{moved.size} in v2, " \
+                              "#{left_out.size} left out with a reason, #{missing} not accounted for"
+        end
       end
 
       def bookings
@@ -92,6 +113,8 @@ module Import
                          "#{outcomes[:missing].to_a.size} not accounted for", bad.map { profiles[_1["coach_id"]] || "not moved" }
         coaches = rows.map { _1["coach_id"] }.uniq
         @lines << "    coaches with bookings in v1: #{coaches.size}, of them all accounted for: #{(coaches - bad.map { _1['coach_id'] }).size}"
+        reasons = outcomes[:left_out].to_a.map { records[_1["id"]].skip_reason }.tally
+        @lines << "    left out: #{reasons.sort.map { |reason, count| "#{reason} #{count}" }.join(', ')}" if reasons.any?
       end
 
       def weeks
@@ -134,7 +157,9 @@ module Import
       end
 
       def credit
-        batches = CreditBatch.where(source: "moved")
+        # Only people from v1, as in UpcomingLessons#check_credit: the store reviewers' sample student holds moved credit too.
+        learners = V1Import.where(v1_table: "students", v2_table: "learners").select(:v2_id)
+        batches = CreditBatch.where(source: "moved", payer_id: Learner.where(id: learners).select(:user_id))
         taken = CreditUse.where(credit_batch_id: batches.select(:id)).where.not(status: "returned").group(:credit_batch_id).sum(:minutes)
         over = batches.pluck(:id, :minutes, :coach_profile_id).select { |id, minutes, _| taken.fetch(id, 0) > minutes }
         line over.empty?, "moved credit: #{batches.count} balances, #{batches.sum(:minutes)} minutes, #{taken.values.sum} reserved or used, " \
@@ -151,6 +176,87 @@ module Import
         by_hand.sort.each { |reason, count| @lines << "note  left out for a person to settle, #{reason}: #{count}" }
         aside = V1Import.where(v1_table: "recurring_lessons", v2_table: nil).group(:skip_reason).count
         aside.sort.each { |reason, count| @lines << "note  weekly lessons not moved, #{reason}: #{count}" }
+        changed_hours
+        credit_left_behind
+        taken_for_lessons_left_behind
+        credit_below_zero
+        odd_numbers
+        two_at_once
+        no_price
+        start_jobs_by
+      end
+
+      def changed_hours
+        days = ChangedHours.lines(@now.in_time_zone.to_date)
+        @lines << "note  dates to come on which a coach had other hours in v1 than v2 offers: #{days.size}"
+        @lines.concat(days.map { "    #{_1}" })
+      end
+
+      # Credit v1 still shows somebody, which v2 doesn't: whoever it is may ask for it.
+      def credit_left_behind
+        CreditLeft.wallets.group_by { _1["reason"] }.sort.each do |reason, wallets|
+          @lines << "note  credit in v1 that didn't move, #{reason}: #{wallets.size} #{'balance'.pluralize(wallets.size)}, #{wallets.sum { _1['minutes'].to_i }} minutes"
+        end
+      end
+
+      # What v1 had taken for lessons that aren't in v2: it is in no balance and in no note above.
+      def taken_for_lessons_left_behind
+        CreditLeft.taken.group_by { _1["reason"] }.sort.each do |reason, rows|
+          credit, card = rows.partition { CreditLeft.by_credit?(_1) }
+          what = []
+          what << "#{credit.sum { _1['minutes'].to_i }} minutes of credit for #{credit.size}" if credit.any?
+          what << "#{Copy.money(card.sum { _1['cents'].to_i })} by card for #{card.size}" if card.any?
+          @lines << "note  taken in v1 for lessons that didn't move, #{reason}: #{what.join(', ')}"
+        end
+      end
+
+      # A Singapore mobile's 8 digits behind the code of a country whose numbers are longer. Which code is right can't be told.
+      def odd_numbers
+        ids = User.where(id: V1Import.where(v1_table: "users", v2_table: "users").select(:v2_id))
+                  .where("whatsapp_number ~ '^\\+(1|44|61|86|91)[89][0-9]{7}$'").order(:id).ids
+        @lines << "note  WhatsApp numbers that look like a Singapore mobile behind another country's code: #{ids.size}"
+        @lines << "    v2 login ids: #{ids.join(', ')}" if ids.any?
+      end
+
+      # v2 has no credit below zero, so whatever such a student owes in lessons isn't carried over.
+      def credit_below_zero
+        row = Source.rows(BELOW_ZERO).first
+        @lines << "note  credit below zero in v1, which starts at nothing in v2: #{row['n']} #{'balance'.pluralize(row['n'].to_i)}, #{row['minutes']} minutes"
+      end
+
+      # v2 refuses to book a coach twice for one time, but moves what v1 had booked so.
+      def two_at_once
+        coaches = moved_to_come.joins("JOIN lessons other ON other.coach_profile_id = lessons.coach_profile_id AND other.id > lessons.id " \
+                                      "AND other.starts_at < lessons.ends_at AND other.ends_at > lessons.starts_at")
+                               .where(other: { status: Lesson::OPEN_STATUSES }).pluck(:coach_profile_id)
+        @lines << "note  pairs of lessons to come at the same time with one coach: #{coaches.size}"
+        @lines << "    v2 coach ids: #{coaches.uniq.sort.join(', ')}" if coaches.any?
+      end
+
+      # UpcomingLessons#rate gives these the coach's own rate.
+      def no_price
+        moved = V1Import.where(v1_table: "bookings", v2_table: "lessons", v1_id: Source.rows(NO_PRICE).pluck("id")).select(:v2_id)
+        lessons = moved_to_come.where(id: moved, paid_in_old_app: nil).order(:id).to_a
+        @lines << "note  card lessons to come with no price in v1, which cost the coach's rate in v2: #{lessons.size}"
+        @lines << "    v2 lesson ids: #{lessons.map { "#{_1.id} (#{Copy.money(_1.price_cents)})" }.join(', ')}" if lessons.any?
+      end
+
+      def moved_to_come
+        Lesson.where(id: V1Import.where(v1_table: "bookings", v2_table: "lessons").select(:v2_id), status: Lesson::OPEN_STATUSES).where("lessons.ends_at > ?", @now)
+      end
+
+      # The lessons, not safe as Payments::CardGrace.paid_at_once is, that must have their hold within a day of the
+      # import, and whose payer has a card to add. The first run of the holds job cancels each whose time for it is
+      # past by then, with nobody asked, so the jobs must run well before the first of them is.
+      def start_jobs_by
+        need_card = Payments::CardGrace.without_card(@now)
+        at_once = Payments::CardGrace.paid_at_once.ids
+        @lines << "note  people with a lesson to come that needs a card, and no card: #{need_card.map(&:payer_id).uniq.size}, with #{need_card.size} such #{'lesson'.pluralize(need_card.size)}. " \
+                  "#{Payments::CardGrace.never_asked(need_card).size} of them are never asked for one, as their first such lesson is more than 20 days after the import"
+        due = need_card.reject { at_once.include?(_1.id) }.map { Payments::PlaceHold.deadline(_1) }.select { _1 <= V1Import.minimum(:created_at) + 24.hours }
+        past, coming = due.partition { _1 <= @now }
+        @lines << "note  lessons with no card that are cancelled with nobody asked: #{past.size} at the first run of the jobs, and #{coming.size} more " \
+                  "in the day after the import if the jobs aren't running#{" well before #{Copy.day_time(coming.min)}" if coming.any?}"
       end
 
       def moved_series

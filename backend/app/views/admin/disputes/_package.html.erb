@@ -1,20 +1,26 @@
 <%# A disputed package payment: the purchase, what became of its credit, and the lessons that hold or used it. %>
 <section class="admin-card">
-  <h2 class="admin-subtitle">The package</h2>
+  <h2 class="admin-subtitle">The <%= evidence.what %></h2>
   <dl class="admin-facts">
-    <dt>Package</dt><dd><%= Copy.package_title(purchase.hours, purchase.sport.name).upcase_first %></dd>
-    <dt>Bought</dt><dd><%= sg_time(purchase.paid_at) %></dd>
+    <% if purchase.package? %>
+      <dt>Package</dt><dd><%= purchase.title.upcase_first %></dd>
+      <dt>Bought</dt><dd><%= sg_time(purchase.paid_at) %></dd>
+    <% else %>
+      <% lesson = purchase.card_payment.lesson %>
+      <dt>Paid for</dt><dd><%= link_to "The lesson on #{sg_time(lesson.starts_at)}", admin_lesson_path(lesson) %>, which didn't go ahead. The student got <%= purchase.title %> for it</dd>
+      <dt>Paid</dt><dd><%= sg_time(purchase.paid_at) %></dd>
+    <% end %>
     <dt>Paid by</dt><dd><%= evidence.payer.name %>, <%= evidence.payer.email %></dd>
     <dt>Coach</dt><dd><%= evidence.coach.name %>, <%= evidence.coach.email %></dd>
-    <dt>Charged to the card</dt><dd><%= Copy.money(purchase.charged_cents) %></dd>
+    <dt>Charged to the card</dt><dd><%= Copy.money((purchase.card_payment || purchase).charged_cents) %></dd>
     <% purchase.card_refunds.sort_by(&:created_at).each do |refund| %>
-      <dt>Given back to the card</dt><dd><%= Copy.money(refund.amount_cents) %>, <%= refund.standing %> (decided <%= sg_time(refund.created_at) %>)</dd>
+      <dt><%= refund.label %></dt><dd><%= Copy.money(refund.amount_cents) %>, <%= render "refund", refund: refund %></dd>
     <% end %>
   </dl>
 </section>
 
 <section class="admin-card">
-  <h2 class="admin-subtitle">The package's credit</h2>
+  <h2 class="admin-subtitle">The credit</h2>
   <dl class="admin-facts">
     <% evidence.credit.each do |line| %>
       <dt><%= line.label %></dt><dd><%= line.value %></dd>
@@ -23,12 +29,12 @@
 </section>
 
 <section class="admin-card">
-  <h2 class="admin-subtitle">Lessons paid with the package's credit</h2>
+  <h2 class="admin-subtitle">Lessons paid with this credit</h2>
   <% uses = evidence.lessons %>
   <% if uses.empty? %>
-    <p class="admin-muted">No lesson holds or has used this package's credit.</p>
+    <p class="admin-muted">No lesson holds or has used this <%= "package's " if purchase.package? %>credit.</p>
   <% else %>
-    <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Lessons paid with the package's credit">
+    <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Lessons paid with this credit">
     <table class="admin-table admin-evidence-lessons">
       <thead><tr><th>When</th><th>Student</th><th>Length</th><th>Paid with this credit</th><th>What happened</th></tr></thead>
       <tbody>

@@ -29,6 +29,11 @@ module GroupClasses
       GroupClassWait.where(group_class: group_class).exists?(id: Family.waits(user).select(:id), learner_id: learner_id.to_s, status: "left")
     end
 
+    # Whether that learner was given a place from the list: after class_not_in_line for "automatic", it was sent twice.
+    def self.given?(group_class, user, learner_id)
+      GroupClassWait.where(group_class: group_class).exists?(id: Family.waits(user).select(:id), learner_id: learner_id.to_s, status: "given")
+    end
+
     # What changing the way tells the student, on hicoach.app and in the app.
     WAY_NOTICES = { "automatic" => "You'll join automatically when a place opens and you're first in line.",
                     "tell" => "We'll tell you when there's a place. You won't join automatically." }.freeze
@@ -60,13 +65,17 @@ module GroupClasses
     def self.gives?(group_class, now) = group_class.status == "open" && now <= group_class.starts_at - AUTOMATIC_UNTIL
 
     # Everyone in line who can be given or told of a place at all, first in line first: not someone
-    # HiCoach has stopped from booking.
-    def self.line(group_class)
-      waits(group_class).includes(:learner, :payer).in_line.reject { BookingStop.stopped?(_1.payer) }
+    # HiCoach has stopped from booking. For one class, or several at once.
+    def self.line(classes)
+      line = waits(classes).includes(:learner, :payer).in_line.to_a
+      stopped = line.any? ? BookingStop.standing.where(user_id: line.map(&:payer_id)).pluck(:user_id) : []
+      line.reject { stopped.include?(_1.payer_id) }
     end
 
     # Those in line a place in this class could go to: not someone in it already, someone away that
     # day, or someone who gave up this very class since they joined the list.
+    # shortcut: two queries for each class with a place and someone in line for it, which lasts seconds
+    # (GiveClassPlacesJob); read them for a whole list at once if many classes are ever left like that.
     def self.takers(group_class, line = line(group_class))
       return [] if line.empty?
 
@@ -80,7 +89,7 @@ module GroupClasses
     def self.next_for(group_class, line = line(group_class)) = takers(group_class, line.select(&:automatic?)).first
 
     # Whether someone in line goes before a student who joins now.
-    def self.ahead?(group_class, now) = gives?(group_class, now) && next_for(group_class).present?
+    def self.ahead?(group_class, now, line = line(group_class)) = gives?(group_class, now) && next_for(group_class, line).present?
 
     # The places left in this class; for a weekly class, in this week.
     def self.spaces(group_class) = group_class.capacity - group_class.joined

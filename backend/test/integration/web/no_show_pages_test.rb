@@ -6,7 +6,8 @@ require "test_helper"
 class WebNoShowPagesTest < ActionDispatch::IntegrationTest
   def lesson = lessons(:chloe_today)
   def lesson_path = "/home/lessons/#{lesson.id}"
-  LINK = "My coach didn't show up".freeze
+  # As the page's HTML writes it.
+  LINK = CGI.escapeHTML(Student::LessonPage::NO_SHOW_LABEL).freeze
 
   def as_lisa(at, &)
     travel_to(t(at)) do
@@ -33,12 +34,12 @@ class WebNoShowPagesTest < ActionDispatch::IntegrationTest
       assert_includes response.body, "Daniel didn&#39;t show up?"
       assert_includes response.body, "Daniel is asked whether this is right, and can answer until midnight. If Daniel agrees or " \
                                      "doesn&#39;t answer, the lesson is cancelled and nothing is charged."
-      assert_includes response.body, "If Daniel says the lesson went ahead, it is charged in full."
+      assert_includes response.body, "If Daniel says the lesson went ahead, 1 h of credit is used."
 
       post "#{lesson_path}/no-show"
       assert_redirected_to lesson_path
       follow_redirect!
-      assert_includes response.body, "Daniel has your report. You&#39;ll be told when Daniel answers."
+      assert_includes response.body, "Daniel has your report. Daniel&#39;s answer shows here. To be told at once, get the HiCoach app."
       assert_includes response.body, "You reported that Daniel didn&#39;t show up. Daniel can answer until midnight. " \
                                      "If Daniel doesn&#39;t, the lesson is cancelled and nothing is charged."
       assert_includes response.body, "Daniel is here now"
@@ -65,13 +66,33 @@ class WebNoShowPagesTest < ActionDispatch::IntegrationTest
     NoShows::Report.new(users(:lisa), lesson, now: t("2026-12-12 11:12")).call
     NoShows::Answer.new(lesson, agree: false, now: t("2026-12-12 11:20"), by: users(:daniel)).call
     as_lisa("2026-12-12 11:30") { get lesson_path }
-    assert_includes response.body, "Daniel says the lesson went ahead, so it is charged in full."
+    assert_includes response.body, "Daniel says the lesson went ahead, so 1 h of credit is used."
 
     other = lessons(:chloe_dec_19)
     NoShows::Report.new(users(:lisa), other, now: other.starts_at + 12.minutes).call
     NoShows::Answer.new(other, agree: true, now: other.starts_at + 15.minutes, by: users(:daniel)).call
     as_lisa("2026-12-19 13:00") { get "/home/lessons/#{other.id}" }
     assert_includes response.body, "This lesson was cancelled because Daniel didn&#39;t show up. Nothing is charged."
+  end
+
+  test "a lesson paid for in the old app never says nothing is charged: HiCoach gives the money back" do
+    lesson.update!(paid_in_old_app: true)
+    as_lisa("2026-12-12 11:12") { get "#{lesson_path}/no-show" }
+    assert_includes response.body, "the lesson is cancelled and HiCoach gives back what was paid for it in the old app."
+
+    NoShows::Report.new(users(:lisa), lesson, now: t("2026-12-12 11:12")).call
+    as_lisa("2026-12-12 11:15") { get lesson_path }
+    assert_includes response.body, "If Daniel doesn&#39;t, the lesson is cancelled and HiCoach gives back what was paid for it in the old app."
+    report = lesson.reload.no_show_report
+    assert_includes Coach::LessonDetailLines.no_show(report, payer: "Lisa"), "and HiCoach gives Lisa back what was paid for it in the old app."
+    assert_not_includes Coach::LessonDetailLines.no_show_answer_by(report), "you aren't paid"
+
+    NoShows::Answer.new(lesson, agree: true, now: t("2026-12-12 11:20"), by: users(:daniel)).call
+    money_back = "It was paid for in the old app, so HiCoach gives the money back."
+    as_lisa("2026-12-12 11:30") { get lesson_path }
+    assert_includes response.body, "didn&#39;t show up. #{money_back}"
+    assert_not_includes response.body, "Nothing is charged"
+    assert_includes Notification.where(lesson: lesson, user: users(:lisa), kind: "no_show_accepted").sole.body, money_back
   end
 
   test "someone else's lesson is not found" do

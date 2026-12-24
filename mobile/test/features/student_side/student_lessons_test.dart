@@ -8,6 +8,8 @@ import 'package:hi_coach/app/theme/hicoach_theme.dart';
 import 'package:hi_coach/core/format/sg_format.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/core/widgets/ink_band.dart';
+import 'package:hi_coach/core/widgets/last_updated_strip.dart';
+import 'package:hi_coach/core/widgets/status_chip.dart';
 import 'package:hi_coach/features/student_side/agenda_card.dart';
 import 'package:hi_coach/features/student_side/student_models.dart';
 import 'package:material_ui/material_ui.dart';
@@ -271,15 +273,12 @@ void main() {
         find.text("Couldn't refresh this page. Try again in a minute."),
         findsOneWidget,
       );
+      // With no signal the strip says how old it is.
       down = true;
       await t.fling(find.text('Next lesson'), const Offset(0, 500), 1500);
       await t.pumpAndSettle();
-      expect(
-        find.text(
-          "Couldn't refresh this page. Check your connection and try again.",
-        ),
-        findsOneWidget,
-      );
+      expect(find.text('Daniel Reyes'), findsOneWidget);
+      expect(find.byType(LastUpdatedStrip), findsOneWidget);
     });
 
     testPhone('keeps the clock readable once the dark band has scrolled away', (
@@ -405,6 +404,40 @@ void main() {
       await app.pump(t);
       await _open(t, app, Routes.studentLessons);
       expect(find.text('Nothing coming up'), findsOneWidget);
+      expect(
+        find.text(
+          "To book a lesson, tap Book on your coach's card on Home, or open "
+          "your coach's link.",
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Find a coach'), findsNothing);
+    });
+
+    testPhone('with no coach at all, leads to Find a coach', (t) async {
+      final app = _app(
+        reply: (o) => switch (o.path) {
+          _homePath => jsonReply(200, {
+            ..._example('home'),
+            'find_coach': {
+              'title': 'No lessons yet',
+              'line': "Find a coach, or open your coach's link.",
+              'button': 'Find a coach',
+            },
+          }),
+          _lessonsPath => jsonReply(200, {'lessons': <Object?>[]}),
+          _ => null,
+        },
+      );
+      await app.pump(t);
+      await _open(t, app, Routes.studentLessons);
+      expect(
+        find.text("Find a coach, or open your coach's link."),
+        findsOneWidget,
+      );
+      await t.tap(find.text('Find a coach'));
+      await t.pumpAndSettle();
+      expect(_path(app), Routes.studentFind);
     });
 
     testPhone('opens only what has a page in the app', (t) async {
@@ -459,6 +492,46 @@ void main() {
       await t.pumpAndSettle();
       expect(_path(app), Routes.studentLessons);
       expect(find.text('December'), findsOneWidget);
+    });
+
+    testPhone('has what credit paid under the lesson, not beside it', (
+      t,
+    ) async {
+      const back = 'Cancelled. 1 credit refunded, 10 left';
+      Map<String, dynamic> row(String title, String cost) => {
+        'id': null,
+        'when': 'Wed 25 Nov, 8:00 am',
+        'title': title,
+        'who': 'Chloe',
+        'cost': cost,
+      };
+      await open(
+        t,
+        reply: (o) => o.path != _historyPath
+            ? null
+            : jsonReply(200, {
+                'months': [
+                  {
+                    'name': 'November',
+                    'lessons': [
+                      row('Short', 'S\$80'),
+                      row('Long', back),
+                      row('Credit', '1 credit used, 9 left'),
+                    ],
+                  },
+                ],
+                'next_page': null,
+              }),
+      );
+      final when = t.getRect(find.text('Wed 25 Nov, 8:00 am').last);
+      final cost = t.getRect(find.text(back));
+      expect(cost.left, when.left);
+      expect(t.getRect(find.text('1 credit used, 9 left')).left, when.left);
+      expect(cost.top, greaterThan(t.getRect(find.text('Chloe').at(1)).top));
+      expect(
+        t.getRect(find.text('S\$80')).left,
+        greaterThan(t.getRect(find.text('Chloe').first).right),
+      );
     });
 
     testPhone('opens a class it was in, and nothing for one with no page', (
@@ -608,6 +681,7 @@ void main() {
         reply: _only('$_lessonsPath/$id', {
           ..._example('lesson'),
           'status': 'Cancelled',
+          'tone': 'cancelled',
           'booked': false,
           'lines': ['Daniel cancelled this lesson.'],
           'notes': [],
@@ -621,7 +695,15 @@ void main() {
       );
       await app.pump(t);
       await _open(t, app, Routes.studentLesson(id));
-      expect(find.text('Cancelled'), findsOneWidget);
+      // The status is a chip in its own colour, as on hicoach.app.
+      expect(
+        find.descendant(
+          of: find.byType(HcStatusChip),
+          matching: find.text('Cancelled'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byIcon(StatusChipKind.cancelled.icon), findsOneWidget);
       expect(find.text('Daniel cancelled this lesson.'), findsOneWidget);
       expect(find.text('Cancel lesson'), findsNothing);
       expect(find.text('Move lesson'), findsNothing);
@@ -653,6 +735,26 @@ void main() {
         findsOneWidget,
       );
       expect(find.textContaining('hicoach.app'), findsNothing);
+    });
+
+    testPhone('a lesson still owed for has the button to "Your card"', (
+      t,
+    ) async {
+      final app = _app(
+        reply: _only('$_lessonsPath/owed', {
+          ..._example('lesson'),
+          'alerts': ["This lesson isn't paid yet: your card was declined."],
+          'approve': {
+            'label': "See what's owed",
+            'api_path': '/api/v1/student/card',
+          },
+        }),
+      );
+      await app.pump(t);
+      await _open(t, app, Routes.studentLesson('owed'));
+      await t.tap(find.text("See what's owed"));
+      await t.pumpAndSettle();
+      expect(_path(app), Routes.studentCard);
     });
 
     testPhone("beside the coach's request, the payment's button is on Paper: "

@@ -7,8 +7,8 @@ import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
-import '../../core/api/api_error.dart';
 import '../../core/widgets/hc_text_field.dart';
+import '../../core/widgets/left_early.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/price_advice.dart';
@@ -66,21 +66,23 @@ class _RateStepScreenState extends ConsumerState<RateStepScreen> {
       _sending = true;
       _error = null;
     });
+    final messenger = ScaffoldMessenger.of(context);
     final notifier = ref.read(sportsProvider.notifier);
     try {
-      for (final entry in rates.entries) {
-        await notifier.setFirstRate(entry.key.id, entry.value);
-      }
-      if (mounted) setupStepSaved(context, ref, 'Rate saved');
-    } on ApiError catch (e) {
-      if (mounted) setState(() => _error = e.message);
-    } on FormatException {
+      // Every rate typed is sent, also when the coach leaves before the last.
+      await keepUntilDone(context, sportsProvider, () async {
+        for (final entry in rates.entries) {
+          await notifier.setFirstRate(entry.key.id, entry.value);
+        }
+      });
       if (mounted) {
-        setState(
-          () =>
-              _error = 'The server sent something the app does not understand.',
-        );
+        setupStepSaved(context, ref, 'Rate saved.');
+      } else {
+        messenger.showSnackBar(const SnackBar(content: Text('Rate saved.')));
       }
+    } on Object catch (e) {
+      if (saidOnceClosed(this, messenger, e)) return;
+      setState(() => _error = refusalMessage(e));
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -139,6 +141,8 @@ class _RateStepScreenState extends ConsumerState<RateStepScreen> {
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
+                  // Enter saves, from the last box.
+                  onSubmitted: s == unrated.last ? (_) => _save(unrated) : null,
                   errorText: _errors[s.id],
                   // The coach is putting it right: what Save said no longer
                   // holds.

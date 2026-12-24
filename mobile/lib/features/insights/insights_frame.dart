@@ -7,6 +7,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/layout/wide_layout.dart';
+import '../../core/widgets/focus_ring.dart';
 import '../home/earnings_trend.dart';
 import 'earnings_models.dart';
 
@@ -127,12 +128,17 @@ class PeriodPicker extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final ink = onDark ? c.paper : c.ink;
-    Widget arrow(TrendPeriod? to, IconData icon) => IconButton(
-      tooltip: to == null ? null : 'Show ${to.label}',
-      onPressed: to == null ? null : () => onPick(to.key),
-      icon: Icon(icon),
-      color: ink,
-      disabledColor: onDark ? c.grey : c.grey2,
+    // An arrow with nowhere to go has no name to read out, so it is left out.
+    Widget arrow(TrendPeriod? to, IconData icon) => ExcludeSemantics(
+      excluding: to == null,
+      child: IconButton(
+        tooltip: to == null ? null : 'Show ${to.label}',
+        onPressed: to == null ? null : () => onPick(to.key),
+        icon: Icon(icon),
+        color: ink,
+        disabledColor: onDark ? c.grey : c.grey2,
+        style: ButtonStyle(side: hcButtonSide(c, onDark: onDark)),
+      ),
     );
     return Container(
       decoration: BoxDecoration(
@@ -144,62 +150,66 @@ class PeriodPicker extends StatelessWidget {
         children: [
           arrow(head.earlier, Symbols.chevron_left_rounded),
           Expanded(
-            child: PopupMenuButton<String>(
-              key: const ValueKey('earnings-period'),
-              tooltip: 'Choose a period',
-              position: PopupMenuPosition.under,
-              color: c.paper,
-              surfaceTintColor: c.paper,
-              shape: RoundedRectangleBorder(
-                side: BorderSide(color: c.line),
-                borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
-              ),
-              onSelected: onPick,
-              itemBuilder: (_) => [
-                for (final choice in head.choices)
-                  PopupMenuItem(
-                    value: choice.key,
-                    child: Semantics(
-                      selected: choice.key == head.period,
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              choice.label,
-                              style: HiCoachText.label.copyWith(color: c.ink),
+            child: HcFocusRing(
+              radius: BorderRadius.circular(HiCoachShape.radiusMd),
+              onDark: onDark,
+              child: PopupMenuButton<String>(
+                key: const ValueKey('earnings-period'),
+                tooltip: 'Choose a period',
+                position: PopupMenuPosition.under,
+                color: c.paper,
+                surfaceTintColor: c.paper,
+                shape: RoundedRectangleBorder(
+                  side: BorderSide(color: c.line),
+                  borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
+                ),
+                onSelected: onPick,
+                itemBuilder: (_) => [
+                  for (final choice in head.choices)
+                    PopupMenuItem(
+                      value: choice.key,
+                      child: Semantics(
+                        selected: choice.key == head.period,
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                choice.label,
+                                style: HiCoachText.label.copyWith(color: c.ink),
+                              ),
                             ),
-                          ),
-                          if (choice.key == head.period)
-                            Icon(
-                              Symbols.check_rounded,
-                              size: 18,
-                              color: c.emerald700,
-                            ),
-                        ],
+                            if (choice.key == head.period)
+                              Icon(
+                                Symbols.check_rounded,
+                                size: 18,
+                                color: c.emerald700,
+                              ),
+                          ],
+                        ),
                       ),
                     ),
+                ],
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          head.title,
+                          style: HiCoachText.labelStrong.copyWith(color: ink),
+                        ),
+                      ),
+                      const SizedBox(width: HiCoachShape.space4),
+                      ExcludeSemantics(
+                        child: Icon(
+                          Symbols.keyboard_arrow_down_rounded,
+                          size: 18,
+                          color: ink,
+                        ),
+                      ),
+                    ],
                   ),
-              ],
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 48),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Flexible(
-                      child: Text(
-                        head.title,
-                        style: HiCoachText.labelStrong.copyWith(color: ink),
-                      ),
-                    ),
-                    const SizedBox(width: HiCoachShape.space4),
-                    ExcludeSemantics(
-                      child: Icon(
-                        Symbols.keyboard_arrow_down_rounded,
-                        size: 18,
-                        color: ink,
-                      ),
-                    ),
-                  ],
                 ),
               ),
             ),

@@ -33,17 +33,20 @@ class StudentWeeklyRequestsApiTest < ActionDispatch::IntegrationTest
     assert_response :ok
     body = response.parsed_body
     assert_matches_example "student_weekly_request.json", body
-    assert_equal [ asked.id, "Waiting for Daniel", false, "Wednesdays at 7:00 am", "Tennis lesson with Daniel Reyes", "Chloe, 1 h" ],
+    assert_equal [ asked.id, "Waiting for Daniel", false, "Wednesdays at 7:00 am", "Tennis with Daniel", "Chloe, 1 h" ],
                  body.values_at("id", "status", "booked", "when", "title", "who")
+    assert_equal [ "Daniel has until Wed 16 Dec, 6:00 am to answer. If someone else is confirmed for this time first, you'll be told and can pick another time." ],
+                 body["lines"]
     assert_equal "daniel-reyes", body.dig("coach", "slug")
     assert_equal [ [ "First lesson", "Wed 16 Dec" ], [ "Place", "Condo court, East Coast" ], [ "Court", "You book it" ], [ "Price", "S$80 a lesson" ] ],
                  body["rows"].map { _1.values_at("label", "value") }
     assert_equal [ { "label" => "From you", "text" => "Before school" } ], body["notes"]
-    assert_equal [ "Message", "Take back request" ], body["buttons"].values_at("message", "take_back")
+    assert_equal [ "Message", "Daniel's page", "Take back request" ], body["buttons"].values_at("message", "coach_page", "take_back")
 
     users(:daniel).update_columns(switched_off_at: Time.current)
     get path, headers: auth(:lisa)
     assert_nil response.parsed_body["buttons"].fetch("message"), "the chat of a switched-off coach is not found"
+    assert_nil response.parsed_body["buttons"].fetch("coach_page"), "nor their page"
   end
 
   test "a distance charge has its own row, as on a lesson's page" do
@@ -58,6 +61,9 @@ class StudentWeeklyRequestsApiTest < ActionDispatch::IntegrationTest
     get path, headers: headers
     assert_response :ok
     assert_equal "Take back request", response.parsed_body.dig("buttons", "take_back")
+    assert_equal [ [ "Court", "Lisa books it" ], [ "Paid by", "Lisa Moh" ], [ "Price", "S$80 a lesson" ] ],
+                 response.parsed_body["rows"].map { _1.values_at("label", "value") }.last(3)
+    assert_equal [ { "label" => "From Lisa", "text" => "Before school" } ], response.parsed_body["notes"]
     post path(asked, "take_back"), headers: headers, as: :json
     assert_response :ok
     assert_equal "cancelled", asked.reload.status
@@ -72,10 +78,7 @@ class StudentWeeklyRequestsApiTest < ActionDispatch::IntegrationTest
                  [ body.dig("weekly_request", "status"), body.dig("weekly_request", "lines", 0), body.dig("weekly_request", "buttons", "take_back") ]
     assert_equal "cancelled", asked.reload.status
 
-    post path(asked, "take_back"), headers: auth(:lisa), as: :json
-    assert_response :conflict
-    assert_equal "not_waiting", response.parsed_body.dig("error", "code")
-
+    assert_same_when_sent_again
     get path, headers: auth(:lisa)
     assert_response :ok
     assert_equal "Not booked", response.parsed_body["status"]
@@ -95,7 +98,7 @@ class StudentWeeklyRequestsApiTest < ActionDispatch::IntegrationTest
     [ :sarah_koh, :daniel ].each do |name|
       get path, headers: auth(name)
       assert_response :not_found
-      assert_equal "not_found", response.parsed_body.dig("error", "code")
+      assert_equal [ "not_found", "That request isn't one of yours." ], response.parsed_body["error"].values_at("code", "message")
       post path(asked, "take_back"), headers: auth(name), as: :json
       assert_response :not_found
     end

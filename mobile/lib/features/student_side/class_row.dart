@@ -24,7 +24,7 @@ class ClassRowView extends ConsumerWidget {
     void open() => openPage(context, ref.read(sharingProvider), row.webUrl);
 
     Text line(String text, {Color? color}) =>
-        Text(text, style: HiCoachText.label.copyWith(color: color ?? c.ink));
+        Text(text, style: HiCoachText.label.copyWith(color: color ?? c.grey));
     return MergeSemantics(
       child: Semantics(
         button: true,
@@ -44,15 +44,16 @@ class ClassRowView extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: 2,
               children: [
-                line(row.whenLine, color: c.grey),
+                // The time leads, in Sora, as on hicoach.app and on every
+                // lesson card.
                 Text(
-                  row.title,
-                  style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+                  row.whenLine,
+                  style: HiCoachText.startTime.copyWith(color: c.ink),
                 ),
+                line(row.title, color: c.ink),
                 if (row.coachLine case final coach?) line(coach),
                 line(row.locationName),
-                if (row.distanceLine case final distance?)
-                  line(distance, color: c.grey),
+                if (row.distanceLine case final distance?) line(distance),
                 Text(
                   row.placesLine,
                   style: HiCoachText.labelStrong.copyWith(color: c.ink),

@@ -45,7 +45,7 @@ class PackageCreditStoryTest < ActionDispatch::IntegrationTest
         sees "Paying with Visa ending 4242", "Pay S$750", "S$750 is taken from your card now."
         post "#{link_page}/buy"
         follow_redirect!
-        sees "Your package is bought", "Daniel has been told. You now have 10 h of tennis credit, expires 11 Dec 2027."
+        sees "Your package is bought", "Daniel has been told. You now have 10 h of tennis credit. It expires on 11 Dec 2027."
         assert_equal [ 75_000 ], airwallex.captured.map(&:last)
 
         # -- She sees the credit on her home, on hicoach.app and in the app, and so does Daniel --
@@ -62,7 +62,7 @@ class PackageCreditStoryTest < ActionDispatch::IntegrationTest
         post "#{PAGE}/book", params: { length: "60", times: [ "2026-12-14T07:00:00+08:00" ], learner_id: learners(:chloe).id,
                                        location_name: "Condo court, East Coast", court_booker: "student" }
         follow_redirect!
-        sees "Booking sent", "Daniel has to accept before the lesson is confirmed. You'll be told when Daniel answers.", "Price 1 h of credit"
+        sees "Booking sent", "Daniel has to accept before the lesson is confirmed. Daniel's answer shows here and on Home. To be told at once, get the HiCoach app.", "Price 1 h of credit"
         @lesson_page = path
         assert_empty airwallex.held
 
@@ -83,7 +83,7 @@ class PackageCreditStoryTest < ActionDispatch::IntegrationTest
 
         # -- Lisa's lesson says the credit paid it, and her home shows 9 h left, on hicoach.app and in the app --
         get @lesson_page
-        sees "Completed", "Tennis with Daniel", "Chloe, 1 h", "Payment 1 h of credit used"
+        sees "Completed", "Tennis with Daniel", "Chloe, 1 h", "Payment 1 credit used, 9 left"
         get "/home"
         sees "9 h of credit until 11 Dec 2027"
         doesnt_see "10 h of credit"

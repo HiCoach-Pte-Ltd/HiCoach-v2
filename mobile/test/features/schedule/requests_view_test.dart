@@ -2,10 +2,14 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/app/providers.dart';
+import 'package:hi_coach/app/router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:hi_coach/features/lesson/lesson_screen.dart';
 import 'package:hi_coach/features/schedule/requests_view.dart';
 import 'package:hi_coach/features/schedule/same_time_stack.dart';
+import 'package:hi_coach/features/schedule/schedule_controller.dart';
 import 'package:hi_coach/features/schedule/schedule_models.dart';
 
 import '../../support/fake_api.dart';
@@ -87,6 +91,26 @@ void main() {
       find.text('You earn S\$76.12 per lesson paid by card'),
       findsOneWidget,
     );
+  });
+
+  testPhone('a request to move every week says so, and who asked', (t) async {
+    final body = example('coach_requests');
+    final alex = (body['requests'] as List).firstWhere(
+      (r) => r['id'] == alexRequest,
+    ) as Map<String, dynamic>;
+    alex['change'] = {
+      'scope': 'all_later',
+      'until_on': null,
+      'line': 'From Fri 15 Jan, every Fri at 4:30 pm. Skipped: Sat 30 Jan.',
+    };
+    alex['asked_by'] = 'Adam';
+    alex['student_note'] = 'Football on Saturdays';
+    await openRequests(t, scheduleApp(requests: body));
+    expect(
+      find.text('From Fri 15 Jan, every Fri at 4:30 pm. Skipped: Sat 30 Jan.'),
+      findsOneWidget,
+    );
+    expect(find.text("Adam's note"), findsOneWidget);
   });
 
   testPhone('Accept is live and posts to the booking', (t) async {
@@ -175,8 +199,18 @@ void main() {
       (<String>[], 'Every Wed confirmed.'),
     ]) {
       testPhone('skipped $skipped', (t) async {
+        final schedule = example('coach_schedule');
+        final requests = example('coach_requests');
         final app = scheduleApp(
-          answerReply: (_) => answered({sarahSeries}, skippedDates: skipped),
+          schedule: schedule,
+          requests: requests,
+          answerReply: (_) {
+            (requests['requests'] as List).removeWhere(
+              (r) => (r as Map)['id'] == sarahSeries,
+            );
+            schedule['requests_waiting'] = 3;
+            return answered({sarahSeries}, waiting: 3, skippedDates: skipped);
+          },
         );
         await openRequests(t, app);
         await t.tap(find.widgetWithText(OutlinedButton, 'Accept every Wed'));
@@ -262,7 +296,9 @@ void main() {
     );
   });
 
-  testPhone("a request for a child shows the child's age", (t) async {
+  testPhone("a request for a child shows the child's age and who pays", (
+    t,
+  ) async {
     final body = example('coach_requests');
     (((body['requests'] as List).first as Map<String, dynamic>)['lesson']
           as Map<String, dynamic>)
@@ -271,6 +307,7 @@ void main() {
       ..['payer_name'] = 'Lisa Moh';
     await openRequests(t, scheduleApp(requests: body));
     expect(find.text('Chloe, 9 this year'), findsOneWidget);
+    expect(find.text('Paid by Lisa Moh'), findsOneWidget);
     // Nobody else in the example is a child.
     expect(find.textContaining('this year'), findsOneWidget);
     expect(find.text('Sarah Koh'), findsOneWidget);
@@ -304,6 +341,52 @@ void main() {
       find.text('Lesson moved. Kim Lee was told the time is taken.'),
       findsOneWidget,
     );
+  });
+
+  testPhone('"Lesson moved." waits until the schedule has the new time', (
+    t,
+  ) async {
+    late final TestApp app;
+    final read = Completer<void>();
+    app = scheduleApp(
+      answerReply: (_) {
+        // The answer comes at once, the schedule read after it doesn't.
+        app.adapter.hold = read.future;
+        return answered({alexRequest});
+      },
+    );
+    await openRequests(t, app);
+    await t.tap(buttonOn('Alex Tan', 'Accept'));
+    await t.pump(const Duration(milliseconds: 100));
+    await t.pump(const Duration(seconds: 1));
+    expect(find.text('Alex Tan'), findsNothing);
+    expect(find.text('Lesson moved.'), findsNothing);
+    read.complete();
+    app.adapter.hold = null;
+    await t.pumpAndSettle();
+    expect(find.text('Lesson moved.'), findsOneWidget);
+  });
+
+  testPhone('"Lesson moved." is said all the same when the schedule is slow', (
+    t,
+  ) async {
+    late final TestApp app;
+    final read = Completer<void>();
+    app = scheduleApp(
+      answerReply: (_) {
+        app.adapter.hold = read.future;
+        return answered({alexRequest});
+      },
+    );
+    await openRequests(t, app);
+    await t.tap(buttonOn('Alex Tan', 'Accept'));
+    await t.pump(const Duration(milliseconds: 100));
+    await t.pump(const Duration(seconds: 5));
+    await t.pump();
+    expect(find.text('Lesson moved.'), findsOneWidget);
+    read.complete();
+    app.adapter.hold = null;
+    await t.pumpAndSettle();
   });
 
   group('Alex Tan offers three times', () {
@@ -354,6 +437,26 @@ void main() {
         expect(find.text(s), findsOneWidget, reason: s);
       }
       expect(accept(t), isNull);
+    });
+
+    testPhone("a parent's words and times are the parent's, not the child's", (
+      t,
+    ) async {
+      final body = offered();
+      final request = (body['requests'] as List).cast<Map>().singleWhere(
+        (r) => r['id'] == alexRequest,
+      );
+      request['asked_by'] = 'Lisa';
+      (request['lesson'] as Map)
+        ..['learner_name'] = 'Chloe'
+        ..['payer_name'] = 'Lisa Moh';
+      await openRequests(t, scheduleApp(requests: body));
+      expect(
+        find.text('Pick one of the times Lisa offered · 1 h'),
+        findsOneWidget,
+      );
+      expect(find.text("Lisa's note"), findsOneWidget);
+      expect(find.text("Chloe's note"), findsNothing);
     });
 
     testPhone('a time no longer free cannot be picked', (t) async {
@@ -457,6 +560,26 @@ void main() {
     });
   });
 
+  testPhone('a request says who books the court, and which sport', (t) async {
+    final body = example('coach_requests');
+    final request = (body['requests'] as List).cast<Map>().singleWhere(
+      (r) => r['id'] == james,
+    );
+    request['sport_line'] = 'Pickleball';
+    request['place_line'] = 'You book the court';
+    await openRequests(t, scheduleApp(requests: body));
+    expect(find.text('Pickleball'), findsOneWidget);
+    expect(find.text('You book the court'), findsOneWidget);
+
+    (request['lesson'] as Map)['location_name'] = null;
+    request['place_line'] = 'No place agreed yet. You book the court';
+    await openRequests(t, scheduleApp(requests: body));
+    expect(
+      find.text('No place agreed yet. You book the court'),
+      findsOneWidget,
+    );
+  });
+
   // Spec, "A custom time, 11 Dec 2026".
   testPhone('a custom time outside the weekly hours says so on its card '
       'only', (t) async {
@@ -531,6 +654,59 @@ void main() {
     }
   });
 
+  testPhone('a count that changed elsewhere reads the list again', (t) async {
+    final body = example('coach_requests');
+    final all = List.of(body['requests'] as List);
+    body['requests'] = <Object?>[];
+    final schedule = example('coach_schedule')..['requests_waiting'] = 0;
+    final app = scheduleApp(requests: body, schedule: schedule);
+    await openRequests(t, app);
+    expect(find.text('James Wu'), findsNothing);
+    int reads() => app.requestsTo('GET', '/api/v1/coach/requests').length;
+    final before = reads();
+
+    // They arrive, and Schedule is the first to hear of them.
+    body['requests'] = all;
+    schedule['requests_waiting'] = all.length;
+    app.container.invalidate(scheduleProvider);
+    await t.pumpAndSettle();
+    expect(find.text('James Wu'), findsWidgets);
+    // Once, and not again while the two agree.
+    expect(reads(), before + 1);
+  });
+
+  testPhone('a request the student took back leaves the list, both counts and '
+      'the schedule', (t) async {
+    final body = example('coach_requests');
+    final schedule = example('coach_schedule');
+    final app = scheduleApp(
+      requests: body,
+      schedule: schedule,
+      answerReply: (_) {
+        // James took it back before the coach answered.
+        (body['requests'] as List).removeAt(0);
+        schedule['requests_waiting'] = 3;
+        return errorReply(409, 'not_waiting');
+      },
+    );
+    await openRequests(t, app);
+    expect(app.container.read(requestsWaitingProvider), 4);
+    final schedules = app.requestsTo('GET', '/api/v1/coach/schedule').length;
+    await t.tap(find.widgetWithText(OutlinedButton, 'Accept').first);
+    await confirmAccept(t);
+    expect(find.text('test message for not_waiting'), findsOneWidget);
+    expect(find.text('James Wu'), findsNothing);
+    expect(app.container.read(requestsWaitingProvider), 3);
+    expect(
+      find.bySemanticsLabel(RegExp('Schedule, 3 requests waiting')),
+      findsOneWidget,
+    );
+    expect(
+      app.requestsTo('GET', '/api/v1/coach/schedule').length,
+      greaterThan(schedules),
+    );
+  });
+
   testPhone('no connection shows the message and the buttons come back', (
     t,
   ) async {
@@ -568,7 +744,7 @@ void main() {
     await t.pump();
     expect(app.adapter.requests.where((r) => r.method == 'POST'), hasLength(1));
     await t.pumpAndSettle(const Duration(milliseconds: 50));
-    expect(find.text('Lesson'), findsNothing);
+    expect(find.byType(LessonScreen), findsNothing);
     expect(app.requestsTo('GET', '/api/v1/coach/lessons/$james'), isEmpty);
     reply.complete(answered({james}));
     await t.pumpAndSettle();
@@ -578,12 +754,57 @@ void main() {
     }
   });
 
+  testPhone('the button tapped says Sending, and no other', (t) async {
+    final reply = Completer<ResponseBody>();
+    final app = scheduleApp(
+      requests: notAsking(),
+      answerReply: (_) => reply.future,
+    );
+    await openRequests(t, app);
+    final accepts = find.widgetWithText(OutlinedButton, 'Accept');
+    final before = t.widgetList(accepts).length;
+    await t.tap(accepts.first);
+    await t.pump(const Duration(milliseconds: 10));
+    expect(find.widgetWithText(OutlinedButton, 'Sending…'), findsOneWidget);
+    expect(accepts, findsNWidgets(before - 1));
+    expect(find.widgetWithText(OutlinedButton, 'Decline'), findsNWidgets(3));
+    // Tapping it again, or another, sends nothing more.
+    await t.tap(find.text('Sending…'));
+    await t.tap(find.widgetWithText(OutlinedButton, 'Decline').last);
+    await t.pump();
+    expect(app.adapter.requests.where((r) => r.method == 'POST'), hasLength(1));
+    reply.complete(answered({james}));
+    await t.pumpAndSettle();
+    expect(find.text('Sending…'), findsNothing);
+  });
+
+  testPhone('Decline says Sending too', (t) async {
+    final reply = Completer<ResponseBody>();
+    final app = scheduleApp(answerReply: (_) => reply.future);
+    await openRequests(t, app);
+    await t.tap(find.widgetWithText(OutlinedButton, 'Decline').first);
+    await t.pump(const Duration(milliseconds: 10));
+    expect(find.widgetWithText(OutlinedButton, 'Sending…'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'Decline'), findsNWidgets(2));
+    reply.complete(answered({james}));
+    await t.pumpAndSettle();
+  });
+
+  testPhone('nothing says Sending while the coach is still being asked', (
+    t,
+  ) async {
+    await openRequests(t, scheduleApp());
+    await t.tap(find.widgetWithText(OutlinedButton, 'Accept').first);
+    await t.pumpAndSettle();
+    expect(find.text('Sending…'), findsNothing);
+  });
+
   testPhone('tapping a button does not open the lesson', (t) async {
     final app = scheduleApp(answerReply: (_) => answered({james}));
     await openRequests(t, app);
     await t.tap(find.widgetWithText(OutlinedButton, 'Decline').first);
     await t.pumpAndSettle();
-    expect(find.text('Lesson'), findsNothing); // the lesson screen's title
+    expect(find.byType(LessonScreen), findsNothing);
     expect(find.text('Requests'), findsOneWidget);
     expect(app.requestsTo('GET', '/api/v1/coach/lessons/$james'), isEmpty);
   });
@@ -593,15 +814,23 @@ void main() {
     await openRequests(t, scheduleApp());
     expect(find.bySemanticsLabel(RegExp('Coming soon')), findsNothing);
     // Priya's card is behind James's: only the front card is read out.
-    expect(semantic('Accept'), findsNWidgets(2));
-    expect(semantic('Accept every Wed'), findsOneWidget);
-    expect(semantic('Decline'), findsNWidgets(3));
+    for (final who in ['James Wu', 'Alex Tan']) {
+      expect(semantic('Accept, $who'), findsOneWidget);
+      expect(semantic('Decline, $who'), findsOneWidget);
+    }
+    expect(semantic('Accept, Priya Lim'), findsNothing);
+    expect(semantic('Accept every Wed, Sarah Koh'), findsOneWidget);
+    expect(semantic('Decline, Sarah Koh'), findsOneWidget);
     expect(semantic('Show Priya Lim'), findsOneWidget);
     // A card that opens a lesson is a button; a series request opens nothing.
     final card = find.bySemanticsLabel(
       RegExp('^Booking request from James Wu'),
     );
     expect(t.getSemantics(card), isSemantics(isButton: true));
+    expect(
+      find.bySemanticsLabel(RegExp('^Weekly lesson request from Sarah Koh')),
+      findsOneWidget,
+    );
     handle.dispose();
   });
 
@@ -715,6 +944,69 @@ void main() {
       expect(patch.data, {'confirm_same_time_accept': false});
       final post = app.adapter.requests.singleWhere((r) => r.method == 'POST');
       expect(post.path, '/api/v1/coach/bookings/$james/accept');
+    });
+
+    group("Don't ask me again never holds up the answer:", () {
+      /// Accepts James's request with the question turned off, with the
+      /// setting's own answer coming from [setting].
+      Future<TestApp> accept(
+        WidgetTester t,
+        FutureOr<ResponseBody> Function(RequestOptions) setting,
+      ) async {
+        final app = scheduleApp(
+          answerReply: (_) => answered({james}),
+          settingReply: setting,
+        );
+        await openRequests(t, app);
+        await t.tap(buttonOn('James Wu', 'Accept'));
+        await t.pumpAndSettle();
+        await t.tap(find.text("Don't ask me again"));
+        await t.pumpAndSettle();
+        await t.tap(find.byKey(const ValueKey('same-time-accept')));
+        await t.pump();
+        return app;
+      }
+
+      Iterable<RequestOptions> sent(TestApp app) =>
+          app.requestsTo('POST', '/api/v1/coach/bookings/$james/accept');
+
+      testPhone('the coach leaves while the setting is saved', (t) async {
+        final setting = Completer<ResponseBody>();
+        final app = await accept(t, (_) => setting.future);
+        await t.pump(const Duration(milliseconds: 300));
+        app.container.read(routerProvider).go(Routes.students);
+        await t.pumpAndSettle();
+        setting.complete(jsonReply(200, example('coach_settings')));
+        await t.pumpAndSettle();
+        expect(sent(app), hasLength(1));
+        expect(find.text('Lesson confirmed.'), findsOneWidget);
+        expect(t.takeException(), isNull);
+      });
+
+      testPhone('the setting is slow', (t) async {
+        final setting = Completer<ResponseBody>();
+        final app = await accept(t, (_) => setting.future);
+        await t.pumpAndSettle();
+        expect(sent(app), hasLength(1));
+        expect(find.text('Lesson confirmed.'), findsOneWidget);
+        // Once it is saved the list is read again, so the next Accept
+        // doesn't ask.
+        final reads = app.requestsTo('GET', '/api/v1/coach/requests').length;
+        setting.complete(jsonReply(200, example('coach_settings')));
+        await t.pumpAndSettle();
+        expect(
+          app.requestsTo('GET', '/api/v1/coach/requests'),
+          hasLength(reads + 1),
+        );
+      });
+
+      testPhone('the setting fails', (t) async {
+        final app = await accept(t, (_) => errorReply(500, 'down'));
+        await t.pumpAndSettle();
+        expect(sent(app), hasLength(1));
+        expect(find.text('Lesson confirmed.'), findsOneWidget);
+        expect(find.text('test message for down'), findsNothing);
+      });
     });
 
     testPhone('with the question off, Accept sends at once', (t) async {

@@ -26,6 +26,13 @@ module Coach
       (1..UNTIL_CHOICES).map { first + 7 * _1 }
     end
 
+    # The ones to show: not a week that is skipped, as no lesson is in it to end on. Ending on the week before moves the
+    # same lessons.
+    def self.until_offered(lesson)
+      skipped = SeriesWeek.where(recurring_series_id: lesson.recurring_series_id, status: "skipped").pluck(:usual_starts_at)
+      until_choices(lesson) - skipped.map { _1.in_time_zone.to_date }
+    end
+
     # invalid_scope (not a series change, a one-off lesson, or a series that has ended); invalid_date (until_on missing for
     # until, or not one of the until choices).
     def self.refuse_unless_series_change!(lesson, scope, until_on)
@@ -81,10 +88,7 @@ module Coach
     def page_start = @from
 
     def scope_line
-      return RescheduleLines::ALL_LATER if @scope == "all_later"
-
-      back = Series::Occurrences.new(series).pattern_start((@until_on + 7).in_time_zone + series.start_minute.minutes)
-      RescheduleLines.period(from_on, @until_on, back)
+      @scope == "all_later" ? RescheduleLines::ALL_LATER : RescheduleLines.period(@lesson, @until_on)
     end
 
     def taken_weeks

@@ -15,6 +15,30 @@ class AdminUnpaidLessonsTest < ActionDispatch::IntegrationTest
     UnpaidCharge.create!(lesson: lesson, payer: lisa, amount_cents: 8000, reason: "issuer_declined")
   end
 
+  test "a lesson the old app was paid for, whose coach didn't show up, is listed with what to give back by hand" do
+    travel_to t("2026-12-12 08:45") # the bar counts the last 14 days
+    sign_in_staff
+    lesson = create_confirmed(learner: :chloe, payer: lisa, paid_in_old_app: true, starts_at: t("2026-12-10 10:00"), ends_at: t("2026-12-10 11:00"))
+    get admin_unpaid_lessons_path
+    assert_select "#give-back", 0
+
+    NoShows::Report.new(lisa, lesson, now: t("2026-12-10 10:20")).call
+    NoShows::Answer.new(lesson, agree: true, now: t("2026-12-10 10:30"), by: users(:daniel)).call
+    get admin_unpaid_lessons_path
+    assert_includes response.body, "Unpaid (1)"
+    assert_select "h1", "Unpaid"
+    assert_select "[aria-label='To give back by hand'] tbody tr", 1 do
+      [ lisa.name, lisa.email, "Daniel Reyes", "S$80", "Thu 10 Dec 2026, 10:00 am" ].each { |text| assert_select "td", /#{Regexp.escape(text)}/ }
+      assert_select "a[href=?]", admin_lesson_path(lesson)
+    end
+
+    # Nothing records that Stripe sent it: it stays listed, and the bar stops counting it after 14 days.
+    lesson.cancellation.update!(cancelled_at: 15.days.ago)
+    get admin_unpaid_lessons_path
+    assert_select "#give-back", 1
+    assert_includes response.body, ">Unpaid</a>"
+  end
+
   test "signed out, the page asks to sign in" do
     get admin_unpaid_lessons_path
     assert_redirected_to admin_sign_in_path
@@ -24,7 +48,7 @@ class AdminUnpaidLessonsTest < ActionDispatch::IntegrationTest
     sign_in_staff
     get admin_unpaid_lessons_path
     assert_response :ok
-    assert_includes response.body, "Nothing is owed."
+    assert_select ".admin-empty", "Nothing is owed."
     assert_includes response.body, ">Unpaid</a>"
 
     owed = owed_lesson
@@ -83,12 +107,12 @@ class AdminUnpaidLessonsTest < ActionDispatch::IntegrationTest
     staff = sign_in_approver
     body = page
     [ "Paid to HiCoach", "Paid the coach directly", "HiCoach pays the coach",
-      "Pay Daniel Reyes S\\$76.12 from HiCoach for this lesson? #{lisa.name} still owes S\\$80." ].each do |text|
+      "Pay Daniel Reyes S$76.12 from HiCoach for this lesson? #{lisa.name} still owes S$80." ].each do |text|
       assert_includes body, text
     end
     assert_not_includes body, "Only staff named to approve payouts"
-    # The apostrophe in "Lisa Moh's" is escaped (and $ too), so the browser shows the question instead of failing on it.
-    assert_includes body, "confirm('Mark #{lisa.name}\\'s S\\$80 as paid to HiCoach? Daniel Reyes is paid S\\$76.12 as usual.')"
+    # An apostrophe in the name is asked as it is written.
+    assert_includes body, "Mark #{lisa.name}'s S$80 as paid to HiCoach? Daniel Reyes is paid S$76.12 as usual."
 
     post cover_admin_unpaid_lesson_path(owed)
     body = back_on_the_page
@@ -126,10 +150,10 @@ class AdminUnpaidLessonsTest < ActionDispatch::IntegrationTest
     sign_in_approver
     body = page
     [ "Unpaid (2)", "Credit used from 10 hours of tennis", "S$366.04", "the bank took back the payment for the package",
-      "confirm('Mark Sarah Koh\\'s S\\$366.04 as paid to HiCoach? Daniel Reyes was paid already.')",
-      "confirm('Mark #{lisa.name}\\'s S\\$80 as paid to HiCoach? Daniel Reyes is paid S\\$76.12 as usual.')",
-      "Pay Daniel Reyes S\\$76.12 from HiCoach for this lesson?" ].each { assert_includes body, _1 }
-    assert_not_includes body, "S\\$74", "what S$80 brings at the fee in force now"
+      "Mark Sarah Koh's S$366.04 as paid to HiCoach? Daniel Reyes was paid already.",
+      "Mark #{lisa.name}'s S$80 as paid to HiCoach? Daniel Reyes is paid S$76.12 as usual.",
+      "Pay Daniel Reyes S$76.12 from HiCoach for this lesson?" ].each { assert_includes body, _1 }
+    assert_not_includes body, "S$74", "what S$80 brings at the fee in force now"
 
     post cover_admin_unpaid_lesson_path(lesson_owed)
     assert_includes back_on_the_page, "HiCoach has paid Daniel Reyes S$76.12 for the lesson."
@@ -173,5 +197,51 @@ class AdminUnpaidLessonsTest < ActionDispatch::IntegrationTest
     post paid_admin_unpaid_lesson_path(owed), params: { to: "hicoach" }
     assert_redirected_to admin_sign_in_path
     assert_not owed.reload.paid?
+  end
+
+  # Money taken from a card that paid for nothing (LeftOverPayment): S$10 of the S$90 taken early for Lisa's lesson with a
+  # distance charge, cancelled with no trip made.
+  def left_over
+    lesson = create_confirmed(learner: :chloe, payer: lisa, status: "completed", starts_at: t("2026-12-10 10:00"), ends_at: t("2026-12-10 11:00"))
+    payment = CardPayment.create!(lesson: lesson, payer: lisa, payment_card: give_card(lisa), status: "charged", amount_cents: 9000,
+                                  charged_cents: 9000, intent_id: "int_left", settled_at: Time.current)
+    LeftOverPayment.record(payment, 1000, LeftOverPayment::DISTANCE)
+    LeftOverPayment.sole
+  end
+
+  test "money taken that paid for nothing is listed with whose it is and why, counted in the bar, and settled by an approver" do
+    left = left_over
+    sign_in_approver
+    get admin_unpaid_lessons_path
+    assert_includes response.body, "Unpaid (1)"
+    row = css_select("div[aria-label='Money taken that paid for nothing'] tbody tr").text.squish
+    [ lisa.name, lisa.email, "Daniel Reyes", "S$10", "S$90", "The distance charge: no trip was made, so nobody has earned it", "int_left" ].each { assert_includes row, _1 }
+
+    assert_no_difference([ "CoachEarning.count", "CardRefund.count" ]) { post settle_admin_left_over_payment_path(left) }
+    follow_redirect!
+    assert_includes response.body, "#{lisa.name}&#39;s S$10 is marked as settled."
+    assert_not_includes response.body, "Money taken that paid for nothing"
+    assert_not_nil left.reload.settled_by
+  end
+
+  test "a colleague who marks the same money later reads who settled it and when, not that they did" do
+    left = left_over
+    travel_to t("2026-12-12 08:45")
+    sam = sign_in_approver
+    post settle_admin_left_over_payment_path(left)
+    travel_to t("2026-12-12 09:30")
+    sign_in_approver("kim@hicoach.app", name: "Kim Staff")
+    post settle_admin_left_over_payment_path(left)
+    assert_equal "#{lisa.name}'s S$10: already settled by #{sam.name} on Sat 12 Dec 2026, 8:45 am.", flash[:notice]
+    assert_equal [ sam, t("2026-12-12 08:45") ], [ left.reload.settled_by, left.settled_at ]
+  end
+
+  test "staff who don't approve payouts see it, and can't mark it" do
+    left = left_over
+    sign_in_staff
+    get admin_unpaid_lessons_path
+    assert_select "form[action=?]", settle_admin_left_over_payment_path(left), 0
+    post settle_admin_left_over_payment_path(left)
+    assert_not left.reload.settled?
   end
 end

@@ -7,6 +7,7 @@ import '../../app/theme/hicoach_theme.dart';
 import 'hicoach_logo.dart';
 import 'pressable.dart';
 import 'tab_bar.dart';
+import 'whole_text.dart';
 
 /// The coach app's main navigation on a computer: the bottom tabs as a dark
 /// menu down the left side, with New lesson and Invite at the bottom, and
@@ -116,18 +117,24 @@ class HcSideMenu extends StatelessWidget {
                     fit: BoxFit.scaleDown,
                     child: Text('Invite students'),
                   ),
-                  style: OutlinedButton.styleFrom(
-                    shape: const StadiumBorder(),
-                    // The app's secondary button is light, made for Paper
-                    // screens. On the dark menu it has to be dark as well,
-                    // or its light text sits on a light fill.
-                    backgroundColor: c.ink2,
-                    foregroundColor: c.paper,
-                    side: BorderSide(color: c.lineDark),
-                    textStyle: HiCoachText.label.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
+                  style:
+                      OutlinedButton.styleFrom(
+                        shape: const StadiumBorder(),
+                        // The app's secondary button is light, made for Paper
+                        // screens. On the dark menu it has to be dark as well,
+                        // or its light text sits on a light fill.
+                        backgroundColor: c.ink2,
+                        foregroundColor: c.paper,
+                        textStyle: HiCoachText.label.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ).copyWith(
+                        side: hcButtonSide(
+                          c,
+                          onDark: true,
+                          rest: BorderSide(color: c.lineDark),
+                        ),
+                      ),
                 ),
                 if (onSettings != null) ...[
                   const SizedBox(height: HiCoachShape.space12),
@@ -196,8 +203,12 @@ class _Item extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final fg = selected ? c.paper : c.greyOnDark;
+    final style = HiCoachText.label.copyWith(
+      color: fg,
+      fontWeight: FontWeight.w600,
+    );
     final radius = BorderRadius.circular(HiCoachShape.radiusMd);
-    return Semantics(
+    return HcTapSemantics(
       button: true,
       selected: selected,
       label: badge > 0 ? '$label, $badge $badgeNoun' : label,
@@ -227,13 +238,11 @@ class _Item extends StatelessWidget {
               Icon(icon, size: 22, color: selected ? c.emerald400 : fg),
               const SizedBox(width: HiCoachShape.space12),
               Expanded(
-                child: Text(
-                  label,
-                  style: HiCoachText.label.copyWith(
-                    color: fg,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
+                // A tab's one word shrinks to fit beside its number rather than
+                // break; "Profile and settings" wraps between its words.
+                child: label.contains(' ')
+                    ? Text(label, style: style)
+                    : HcWholeText(label, style: style),
               ),
               if (badge > 0)
                 Container(

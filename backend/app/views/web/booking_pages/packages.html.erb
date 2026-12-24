@@ -33,10 +33,12 @@
             <%= render "web/package_links/deal", deal: offer.deal %>
           <% end %>
           <%= render "web/home/facts", rows: offer.rows, notes: [], maps_url: nil %>
+          <%# The only package has the page's one main button; of several, none is. %>
+          <% button_class = class_names("web-button", "web-button-secondary" => @offered.offers.many?) %>
           <% if state == :open %>
-            <%= button_to offer.button, "#{@offered.path}/#{offer.id}", class: "web-button" %>
+            <%= button_to "#{@offered.path}/#{offer.id}", class: button_class do %><%= offer.button %><span class="web-sr">: <%= offer.title %></span><% end %>
           <% elsif state == :signed_out %>
-            <a class="web-button" href="#sign-in"><%= PackageLinks::Offered::SIGN_IN_BUTTON %><span class="web-sr">: <%= offer.title %></span></a>
+            <a class="<%= button_class %>" href="#sign-in"><%= PackageLinks::Offered::SIGN_IN_BUTTON %><span class="web-sr">: <%= offer.title %></span></a>
           <% end %>
         </section>
       <% end %>

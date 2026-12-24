@@ -11,8 +11,12 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
+import '../../core/api/send_once.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/hc_text_field.dart';
+import '../../core/widgets/left_early.dart';
+import '../../core/widgets/page_band.dart';
+import '../../core/widgets/typed_text.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
 import '../setup/setup_controller.dart';
 import '../setup/setup_steps_card.dart' show setupStepAction, setupStepRoute;
@@ -25,6 +29,8 @@ final inviteListProvider =
     );
 
 class InviteController extends AsyncNotifier<InviteList> {
+  final _once = SendOnce();
+
   @override
   Future<InviteList> build() async => InviteList.fromJson(
     await ref.watch(apiClientProvider).get('/api/v1/coach/invited_students'),
@@ -33,13 +39,26 @@ class InviteController extends AsyncNotifier<InviteList> {
   /// Adds a student; the API answers the whole list. Throws an [ApiError]
   /// with the API's sentence when the name or number isn't right.
   Future<void> add(String name, String mobile) async {
-    final json = await ref
-        .read(apiClientProvider)
-        .post(
-          '/api/v1/coach/invited_students',
-          body: {'name': name, 'mobile': mobile},
-        );
-    state = AsyncData(InviteList.fromJson(json));
+    final first = state.value?.students.isEmpty ?? true;
+    final api = ref.read(apiClientProvider);
+    Future<Set<String>> show(Future<Map<String, dynamic>> answer) async {
+      final list = InviteList.fromJson(await answer);
+      if (ref.mounted) state = AsyncData(list);
+      return {for (final s in list.students) s.id};
+    }
+
+    const path = '/api/v1/coach/invited_students';
+    await _once(
+      '$mobile $name',
+      before: switch (state.value) {
+        final shown? => {for (final s in shown.students) s.id},
+        null => null,
+      },
+      now: () => show(api.get(path)),
+      send: () => show(api.post(path, body: {'name': name, 'mobile': mobile})),
+    );
+    // The first student added finishes the set-up path's Invite step.
+    if (first && ref.mounted) setupChanged(ref);
   }
 
   /// The coach sent the WhatsApp message.
@@ -51,9 +70,14 @@ class InviteController extends AsyncNotifier<InviteList> {
   }
 
   Future<void> remove(String id) async {
-    await ref
-        .read(apiClientProvider)
-        .delete('/api/v1/coach/invited_students/$id');
+    try {
+      await ref
+          .read(apiClientProvider)
+          .delete('/api/v1/coach/invited_students/$id');
+    } on ApiError catch (e) {
+      // Removed by a press whose answer was lost: it only leaves the list.
+      if (e.code != 'invite_not_found') rethrow;
+    }
     final list = state.value;
     if (list == null) return;
     state = AsyncData(
@@ -127,127 +151,114 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
       _adding = true;
       _addError = null;
     });
+    final messenger = ScaffoldMessenger.of(context);
+    final list = ref.read(inviteListProvider.notifier);
     try {
-      await ref.read(inviteListProvider.notifier).add(name, mobile);
+      await keepUntilDone(
+        context,
+        inviteListProvider,
+        () => list.add(name, mobile),
+      );
+      if (!mounted) return;
       _name.clear();
       _mobile.clear();
-    } on ApiError catch (e) {
-      if (mounted) setState(() => _addError = e.message);
+    } on Object catch (e) {
+      if (saidOnceClosed(this, messenger, e)) return;
+      setState(() => _addError = refusalMessage(e));
     } finally {
       if (mounted) setState(() => _adding = false);
     }
   }
 
+  /// Adds every contact picked, also when the coach leaves before the last.
   Future<void> _fromContacts() async {
-    final picked = await ref.read(contactsPickerProvider).pick();
-    for (final contact in picked) {
-      try {
-        await ref
-            .read(inviteListProvider.notifier)
-            .add(contact.name, contact.mobile);
-      } on ApiError catch (e) {
-        if (mounted) {
-          setState(() => _addError = '${contact.name}: ${e.message}');
+    final messenger = ScaffoldMessenger.of(context);
+    final list = ref.read(inviteListProvider.notifier);
+    final contacts = ref.read(contactsPickerProvider);
+    await keepUntilDone(context, inviteListProvider, () async {
+      for (final contact in await contacts.pick()) {
+        try {
+          await list.add(contact.name, contact.mobile);
+        } on Object catch (e) {
+          // Signed out: nothing after this one can be added either.
+          if (e is ApiError && e.status == 401) return;
+          final said = '${contact.name}: ${refusalMessage(e)}';
+          stillOpen(this)
+              ? setState(() => _addError = said)
+              : _say(messenger, said);
         }
       }
-    }
+    });
   }
 
-  Future<void> _sendOnWhatsApp(InvitedStudent student) async {
-    final opened = await ref
-        .read(sharingProvider)
-        .open(Uri.parse(student.whatsappUrl));
-    if (!opened) {
-      _snack("Couldn't open WhatsApp.");
-      return;
-    }
+  Future<void> _sendOnWhatsApp(InvitedStudent student) =>
+      _change((list, messenger) async {
+        final opened = await ref
+            .read(sharingProvider)
+            .open(Uri.parse(student.whatsappUrl));
+        if (!opened) return _say(messenger, "Couldn't open WhatsApp.");
+        await list.sent(student.id);
+      });
+
+  /// Runs a change of the list to its end, also when the coach leaves, and
+  /// says why when it is refused.
+  Future<void> _change(
+    Future<void> Function(
+      InviteController list,
+      ScaffoldMessengerState messenger,
+    )
+    change,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final list = ref.read(inviteListProvider.notifier);
     try {
-      await ref.read(inviteListProvider.notifier).sent(student.id);
-    } on ApiError catch (e) {
-      _snack(e.message);
+      await keepUntilDone(
+        context,
+        inviteListProvider,
+        () => change(list, messenger),
+      );
+    } on Object catch (e) {
+      if (e is ApiError && e.status == 401) return;
+      _say(messenger, refusalMessage(e));
     }
   }
 
-  void _snack(String text) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
-  }
+  void _say(ScaffoldMessengerState messenger, String text) =>
+      messenger.showSnackBar(SnackBar(content: Text(text)));
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final list = ref.watch(inviteListProvider);
     final value = list.value;
-    return Scaffold(
-      backgroundColor: c.paper,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                HiCoachShape.space8,
-                HiCoachShape.space4,
-                HiCoachShape.space8,
-                0,
-              ),
-              child: Row(
-                children: [
-                  SizedBox(
-                    width: 64,
-                    child: IconButton(
-                      tooltip: 'Back',
-                      onPressed: _leave,
-                      icon: Icon(Symbols.chevron_left_rounded, color: c.ink),
-                    ),
-                  ),
-                  Expanded(
-                    child: Text(
-                      'Your booking page',
-                      textAlign: TextAlign.center,
-                      style: HiCoachText.label.copyWith(color: c.grey),
-                    ),
-                  ),
-                  // As wide as its word needs: in a fixed 64 "Done" broke
-                  // onto two lines.
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(minWidth: 64),
-                    child: TextButton(
-                      onPressed: _leave,
-                      child: const Text('Done', softWrap: false),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: value != null
-                  ? _body(context, value)
-                  : list.hasError
-                  ? Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        spacing: HiCoachShape.space16,
-                        children: [
-                          Text(
-                            "Couldn't load your invite list.",
-                            style: HiCoachText.bodyStrong.copyWith(
-                              color: c.ink,
-                            ),
-                          ),
-                          OutlinedButton(
-                            onPressed: () => ref.invalidate(inviteListProvider),
-                            child: const Text('Try again'),
-                          ),
-                        ],
-                      ),
-                    )
-                  : Center(
-                      child: CircularProgressIndicator(color: c.emerald700),
-                    ),
-            ),
-          ],
+    return HcInnerPage(
+      band: HcPageBand(
+        onBack: _leave,
+        trailing: HcBandButton(
+          'Done',
+          onPressed: () => TypedText.of(context)?.leave(context, _leave),
         ),
+        title: 'Your booking page',
       ),
+      fill: value != null
+          ? null
+          : list.hasError
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              spacing: HiCoachShape.space16,
+              children: [
+                Text(
+                  "Couldn't load your invite list.",
+                  style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+                ),
+                OutlinedButton(
+                  onPressed: () => ref.invalidate(inviteListProvider),
+                  child: const Text('Try again'),
+                ),
+              ],
+            )
+          : CircularProgressIndicator(color: c.emerald700),
+      children: [if (value != null) _body(context, value)],
     );
   }
 
@@ -256,127 +267,116 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
     final picker = ref.watch(contactsPickerProvider);
     final students = list.students;
     final example = students.isEmpty ? null : students.first.message;
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(
-        HiCoachShape.space20,
-        HiCoachShape.space8,
-        HiCoachShape.space20,
-        HiCoachShape.space24,
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: HiCoachShape.space16,
       children: [
+        _BookingPageCard(page: list.bookingPage),
         Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: HiCoachShape.space16,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: HiCoachShape.space4,
           children: [
-            _BookingPageCard(page: list.bookingPage),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: HiCoachShape.space4,
-              children: [
-                Semantics(
-                  header: true,
-                  child: Text(
-                    'Add your students',
-                    style: HiCoachText.title2.copyWith(color: c.ink),
-                  ),
-                ),
-                Text(
-                  'Then send each one your booking page from your own WhatsApp.',
-                  style: HiCoachText.label.copyWith(color: c.grey),
-                ),
-              ],
-            ),
-            if (picker.available)
-              OutlinedButton.icon(
-                onPressed: _fromContacts,
-                icon: const Icon(Symbols.contacts_rounded, size: 18),
-                label: const Text('Add from contacts'),
+            Semantics(
+              header: true,
+              child: Text(
+                'Add your students',
+                style: HiCoachText.title2.copyWith(color: c.ink),
               ),
-            HcTextField(
-              label: 'Name',
-              controller: _name,
-              maxLength: 80,
-              textCapitalization: TextCapitalization.words,
-              autofillHints: const [AutofillHints.name],
-              onChanged: _typed,
-            ),
-            HcTextField(
-              label: 'Mobile',
-              controller: _mobile,
-              maxLength: 20,
-              keyboardType: TextInputType.phone,
-              autofillHints: const [AutofillHints.telephoneNumber],
-              onChanged: _typed,
-              onSubmitted: (_) => _add(),
             ),
             Text(
-              'A Singapore number needs only its 8 digits; +65 is added.',
-              style: HiCoachText.caption.copyWith(color: c.grey),
+              'Then send each one your booking page from your own WhatsApp.',
+              style: HiCoachText.label.copyWith(color: c.grey),
             ),
-            if (_addError != null)
-              Text(
-                _addError!,
-                style: HiCoachText.label.copyWith(color: c.danger),
-              ),
-            FilledButton(
-              onPressed: _adding ? null : _add,
-              child: Text(_adding ? 'Adding…' : 'Add student'),
-            ),
-            if (example != null) ...[
-              Text(
-                'Your message. Each student gets it with their own name.',
-                style: HiCoachText.label.copyWith(color: c.grey),
-              ),
-              Container(
-                padding: const EdgeInsets.all(HiCoachShape.space16),
-                decoration: BoxDecoration(
-                  border: Border.all(color: c.line),
-                  borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
-                ),
-                child: Text(
-                  example,
-                  style: HiCoachText.bodyText.copyWith(color: c.ink),
-                ),
-              ),
-            ],
-            if (students.isNotEmpty) ...[
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Ready to invite',
-                      style: HiCoachText.title2.copyWith(color: c.ink),
-                    ),
-                  ),
-                  Text(
-                    list.sentCount == 0
-                        ? '${students.length} '
-                              '${students.length == 1 ? 'student' : 'students'}'
-                        : '${list.sentCount} of ${students.length} sent',
-                    style: HiCoachText.label.copyWith(color: c.grey),
-                  ),
-                ],
-              ),
-              for (final s in students)
-                _InviteRow(
-                  student: s,
-                  onSend: () => _sendOnWhatsApp(s),
-                  onRemove: () async {
-                    try {
-                      await ref.read(inviteListProvider.notifier).remove(s.id);
-                    } on ApiError catch (e) {
-                      _snack(e.message);
-                    }
-                  },
-                ),
-              Text(
-                'Send on WhatsApp opens that student\'s chat with your message '
-                'ready. You can edit it before it goes.',
-                style: HiCoachText.caption.copyWith(color: c.grey),
-              ),
-            ],
           ],
         ),
+        if (picker.available)
+          OutlinedButton.icon(
+            onPressed: _fromContacts,
+            icon: const Icon(Symbols.contacts_rounded, size: 18),
+            label: const Text('Add from contacts'),
+          ),
+        HcTextField(
+          label: 'Name',
+          controller: _name,
+          maxLength: 80,
+          textCapitalization: TextCapitalization.words,
+          autofillHints: const [AutofillHints.name],
+          onChanged: _typed,
+        ),
+        HcTextField(
+          label: 'Mobile',
+          controller: _mobile,
+          maxLength: 20,
+          keyboardType: TextInputType.phone,
+          autofillHints: const [AutofillHints.telephoneNumber],
+          onChanged: _typed,
+          onSubmitted: (_) => _add(),
+        ),
+        Text(
+          'A Singapore number needs only its 8 digits; +65 is added.',
+          style: HiCoachText.caption.copyWith(color: c.grey),
+        ),
+        if (_addError != null)
+          Semantics(
+            container: true,
+            liveRegion: true,
+            child: Text(
+              _addError!,
+              style: HiCoachText.label.copyWith(color: c.danger),
+            ),
+          ),
+        FilledButton(
+          onPressed: _adding ? null : _add,
+          child: Text(_adding ? 'Adding…' : 'Add student'),
+        ),
+        if (example != null) ...[
+          Text(
+            'Your message. Each student gets it with their own name.',
+            style: HiCoachText.label.copyWith(color: c.grey),
+          ),
+          Container(
+            padding: const EdgeInsets.all(HiCoachShape.space16),
+            decoration: BoxDecoration(
+              color: c.paper,
+              border: Border.all(color: c.line),
+              borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
+            ),
+            child: Text(
+              example,
+              style: HiCoachText.bodyText.copyWith(color: c.ink),
+            ),
+          ),
+        ],
+        if (students.isNotEmpty) ...[
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Ready to invite',
+                  style: HiCoachText.title2.copyWith(color: c.ink),
+                ),
+              ),
+              Text(
+                list.sentCount == 0
+                    ? '${students.length} '
+                          '${students.length == 1 ? 'student' : 'students'}'
+                    : '${list.sentCount} of ${students.length} sent',
+                style: HiCoachText.label.copyWith(color: c.grey),
+              ),
+            ],
+          ),
+          for (final s in students)
+            _InviteRow(
+              student: s,
+              onSend: () => _sendOnWhatsApp(s),
+              onRemove: () => _change((list, _) => list.remove(s.id)),
+            ),
+          Text(
+            'Send on WhatsApp opens that student\'s chat with your message '
+            'ready. You can edit it before it goes.',
+            style: HiCoachText.caption.copyWith(color: c.grey),
+          ),
+        ],
       ],
     );
   }
@@ -403,10 +403,6 @@ class _BookingPageCard extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: HiCoachShape.space8,
         children: [
-          Text(
-            'Your booking page',
-            style: HiCoachText.label.copyWith(color: c.grey),
-          ),
           Text(
             page.shown,
             style: HiCoachText.bodyStrong.copyWith(color: c.ink),
@@ -437,11 +433,14 @@ class _BookingPageCard extends ConsumerWidget {
                   await sharing.copy(page.url);
                   unawaited(markInviteDone(ref));
                   messenger.showSnackBar(
-                    const SnackBar(content: Text('Address copied')),
+                    const SnackBar(content: Text('Address copied.')),
                   );
                 },
                 icon: const Icon(Symbols.content_copy_rounded, size: 18),
-                label: const Text('Copy'),
+                label: const Text(
+                  'Copy',
+                  semanticsLabel: 'Copy your booking page address',
+                ),
               ),
               TextButton.icon(
                 onPressed: () {
@@ -449,7 +448,10 @@ class _BookingPageCard extends ConsumerWidget {
                   unawaited(markInviteDone(ref));
                 },
                 icon: const Icon(Symbols.ios_share_rounded, size: 18),
-                label: const Text('Share'),
+                label: const Text(
+                  'Share',
+                  semanticsLabel: 'Share your booking page',
+                ),
               ),
               TextButton.icon(
                 onPressed: () => showLessonSheet<void>(
@@ -457,7 +459,10 @@ class _BookingPageCard extends ConsumerWidget {
                   (_) => _ChangeAddressSheet(page: page),
                 ),
                 icon: const Icon(Symbols.edit_rounded, size: 18),
-                label: const Text('Change'),
+                label: const Text(
+                  'Change',
+                  semanticsLabel: 'Change your booking page address',
+                ),
               ),
             ],
           ),
@@ -498,13 +503,18 @@ class _ChangeAddressSheetState extends ConsumerState<_ChangeAddressSheet> {
       _saving = true;
       _error = null;
     });
+    final messenger = ScaffoldMessenger.of(context);
+    final list = ref.read(inviteListProvider.notifier);
     try {
-      await ref
-          .read(inviteListProvider.notifier)
-          .changeAddress(_slug.text.trim().toLowerCase());
-      if (mounted) Navigator.of(context).pop();
-    } on ApiError catch (e) {
-      if (mounted) setState(() => _error = e.message);
+      await keepUntilDone(
+        context,
+        inviteListProvider,
+        () => list.changeAddress(_slug.text.trim().toLowerCase()),
+      );
+      if (mounted) closeLessonSheet<void>(context);
+    } on Object catch (e) {
+      if (saidOnceClosed(this, messenger, e)) return;
+      setState(() => _error = refusalMessage(e));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -514,7 +524,7 @@ class _ChangeAddressSheetState extends ConsumerState<_ChangeAddressSheet> {
   Widget build(BuildContext context) {
     final c = context.colors;
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(
           HiCoachShape.space20,
           HiCoachShape.space8,
@@ -534,6 +544,7 @@ class _ChangeAddressSheetState extends ConsumerState<_ChangeAddressSheet> {
             HcTextField(
               label: 'Address: $_base…',
               controller: _slug,
+              enabled: !_saving,
               maxLength: 30,
               errorText: _error,
               onSubmitted: (_) => _save(),
@@ -576,6 +587,7 @@ class _InviteRow extends StatelessWidget {
         HiCoachShape.space12,
       ),
       decoration: BoxDecoration(
+        color: c.paper,
         border: Border.all(color: c.line),
         borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
       ),
@@ -612,12 +624,18 @@ class _InviteRow extends StatelessWidget {
             TextButton.icon(
               onPressed: onSend,
               icon: Icon(Symbols.check_rounded, size: 18, color: c.emerald700),
-              label: const Text('Sent on WhatsApp'),
+              label: Text(
+                'Sent on WhatsApp',
+                semanticsLabel: 'Sent on WhatsApp to ${student.name}',
+              ),
             )
           else
             FilledButton(
               onPressed: onSend,
-              child: const Text('Send on WhatsApp'),
+              child: Text(
+                'Send on WhatsApp',
+                semanticsLabel: 'Send on WhatsApp to ${student.name}',
+              ),
             ),
         ],
       ),

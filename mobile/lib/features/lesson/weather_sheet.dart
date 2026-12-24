@@ -8,7 +8,9 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
+import '../../core/models/short_name.dart';
 import '../../core/widgets/radio_row.dart';
+import '../../core/widgets/left_early.dart';
 import '../home/home_controller.dart';
 import '../schedule/schedule_controller.dart';
 import 'cancel_sheet.dart';
@@ -75,7 +77,7 @@ class _WeatherSheetState extends ConsumerState<_WeatherSheet> {
     final container = ProviderScope.containerOf(context);
     // The person told is the payer: for a child's lesson, the parent.
     final card = widget.details.card;
-    final told = _firstName(card.payerName ?? card.learnerName);
+    final told = shortName(card.payerName ?? card.learnerName);
     try {
       final json = await container
           .read(apiClientProvider)
@@ -100,11 +102,7 @@ class _WeatherSheetState extends ConsumerState<_WeatherSheet> {
       if (e.status == 401) return;
       _failed(messenger, container, e.message);
     } on FormatException {
-      _failed(
-        messenger,
-        container,
-        'The server sent something the app does not understand.',
-      );
+      _failed(messenger, container, unreadableAnswer);
     }
   }
 
@@ -259,8 +257,6 @@ class _WeatherSheetState extends ConsumerState<_WeatherSheet> {
     ];
   }
 }
-
-String _firstName(String name) => name.trim().split(RegExp(r'\s+')).first;
 
 /// The times didn't load: why, and "Try again".
 class WeatherTimesFailed extends StatelessWidget {

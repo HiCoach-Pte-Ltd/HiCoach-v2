@@ -5,6 +5,7 @@ module Packages
   #
   # - The lesson's unpaid minutes are taken from the new credit as used credit, and the coach is paid
   #   for them at the package's rate, like any lesson paid with credit (Earn.used).
+  # - HiCoach's part for its own promo code comes down with the part a card pays (PromoCodes::HicoachPays).
   # - A distance charge is always paid by card, so it stays owed; the UnpaidCharge is brought down to
   #   it. When nothing is left to pay, the UnpaidCharge is kept as paid to "credit" (a money record),
   #   the lesson reads as paid with credit, and a bank approval still open for it is let go.
@@ -40,7 +41,9 @@ module Packages
 
         use = CreditUse.create!(credit_batch: batch, lesson: lesson, minutes: minutes, status: "used")
         lesson.update_columns(reserved_credit_minutes: lesson.reserved_credit_minutes + minutes)
+        Credits::Settle.keep_what_is_left(lesson, now: now)
         Earn.used(use, lesson, now: now)
+        PromoCodes::HicoachPays.lower(lesson, now: now)
         cents = Lessons::Payment.new(lesson, now: now).card_cents
         if cents.zero?
           charge.update!(paid_at: now, paid_to: UnpaidCharge::CREDIT)
