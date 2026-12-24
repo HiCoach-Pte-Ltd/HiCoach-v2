@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_24_033000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_24_070000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -896,6 +896,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_033000) do
     t.datetime "student_no_show_at"
     t.integer "promo_most_cents"
     t.integer "credit_left_minutes"
+    t.integer "let_go_cents", default: 0, null: false
     t.index ["coach_profile_id", "starts_at"], name: "index_lessons_on_coach_profile_id_and_starts_at"
     t.index ["coach_profile_id"], name: "index_lessons_on_coach_profile_id"
     t.index ["learner_id"], name: "index_lessons_on_learner_id"

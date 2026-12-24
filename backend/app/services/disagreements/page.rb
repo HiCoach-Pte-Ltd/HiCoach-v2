@@ -142,6 +142,7 @@ module Disagreements
       [ ("#{Copy.money(cents)} #{not_sent(whose) || "#{sent_back? ? 'went' : 'goes'} back to #{whose} card. The bank can take some days to show it."}" if cents.positive?),
         already_back,
         ("#{yours ? "You don't" : "#{payer_name} doesn't"} owe anything for this lesson any more." if let_go?),
+        (part_let_go(yours ? "You" : payer_name) if part_let_go?),
         ("#{Credits::Said.refunded(credit, whose: (payer_name unless yours))}#{for_lessons_with}" if credit.positive?),
         ("The #{Copy.credits(taken)} given back for this lesson earlier is taken back." if taken.positive?) ].compact
     end
@@ -162,7 +163,7 @@ module Disagreements
       moved = sent_back? ? "went back to #{payer_name}'s card and came off your wallet." : "goes back to #{payer_name}'s card and comes off your wallet."
       [ ("#{Copy.money(cents)} #{not_sent("#{payer_name}'s") || moved}" if cents.positive?),
         already_back,
-        (let_go_for_coach if let_go?),
+        (let_go_for_coach if let_go? || part_let_go?),
         (credit_for_coach(credit) if credit.positive?),
         ("The #{Copy.credits(taken)} given back for this lesson earlier is taken back." if taken.positive?) ].compact
     end
@@ -190,9 +191,18 @@ module Disagreements
     # An unpaid lesson HiCoach let go.
     def let_go? = @lesson.unpaid_charge&.paid_to == UnpaidCharge::NOBODY
 
+    # Only part of it: the credit the student used pays for nothing of the lesson, so that much stays owed.
+    def part_let_go? = @lesson.let_go_cents.positive?
+
+    # "You no longer owe S$40 of this lesson. S$40 is still to pay."; the second only until it is paid.
+    def part_let_go(who)
+      still = " #{Copy.money(@lesson.unpaid_charge.amount_cents)} is still to pay." unless @lesson.unpaid_charge.paid?
+      "#{who} no longer #{who == 'You' ? 'owe' : 'owes'} #{Copy.money(@lesson.let_go_cents)} of this lesson.#{still}"
+    end
+
     def let_go_for_coach
       off = -CoachEarning.where(lesson_id: @lesson.id, source: "refund").sum(:amount_cents)
-      owed = "#{payer_name} no longer owes #{Copy.money(@lesson.unpaid_charge.amount_cents)} for this lesson, so it pays you nothing."
+      owed = part_let_go? ? part_let_go(payer_name) : "#{payer_name} no longer owes #{Copy.money(@lesson.unpaid_charge.amount_cents)} for this lesson, so it pays you nothing."
       off.positive? ? "#{owed} The #{Copy.money(off)} HiCoach paid you comes off your wallet." : owed
     end
 
