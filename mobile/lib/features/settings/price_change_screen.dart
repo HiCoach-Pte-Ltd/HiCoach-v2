@@ -7,7 +7,6 @@ import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
-import '../../core/widgets/focus_ring.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/widgets/section_label.dart';
@@ -20,6 +19,7 @@ import '../../core/widgets/page_band.dart';
 import '../../core/widgets/price_advice.dart';
 import '../../core/widgets/radio_row.dart';
 import '../../core/widgets/refusal.dart';
+import '../../core/widgets/told.dart';
 import '../links/link_models.dart';
 import '../setup/setup_controller.dart';
 import '../setup/setup_models.dart';
@@ -79,18 +79,26 @@ class _PriceChangeScreenState extends ConsumerState<PriceChangeScreen> {
     });
   }
 
-  Future<void> _check(CoachSport sport) async {
+  Future<void> _check() async {
     final cents = parseRateCents(_rate.text);
     if (cents == null) {
       setState(() => _rateError = 'Type a rate up to S\$1,000.');
       return;
     }
-    if (cents == sport.hourlyRateCents) {
-      setState(() => _rateError = 'That is your rate now.');
-      return;
-    }
     await _load(cents);
+    // The rate now is still new to a weekly lesson the coach kept at another.
+    if (mounted &&
+        _isNow(cents) &&
+        (_preview?.series.every((s) => s.stays) ?? false)) {
+      setState(() {
+        _preview = null;
+        _rateError = 'That is your rate now.';
+      });
+    }
   }
+
+  bool _isNow(int cents) =>
+      cents == _sport(ref.read(sportsProvider).value)?.hourlyRateCents;
 
   Future<void> _load(int cents) async {
     setState(() {
@@ -123,17 +131,16 @@ class _PriceChangeScreenState extends ConsumerState<PriceChangeScreen> {
   };
 
   Future<void> _pickStart(PricePreview p) async {
-    final picked = await showDatePicker(
-      context: context,
-      dayBuilder: hcCalendarDay,
-      initialDate: p.risesFromOn,
-      firstDate: p.earliestRiseOn,
-      lastDate: p.earliestRiseOn.add(const Duration(days: 365)),
+    final picked = await pickDay(
+      context,
+      now: ref.read(clockProvider)(),
+      initial: p.risesFromOn,
+      first: p.earliestRiseOn,
+      last: p.earliestRiseOn.add(const Duration(days: 365)),
       helpText: 'Rise starts',
-      builder: calendarThatFits,
     );
     if (picked == null || !mounted) return;
-    _startsOn = DateTime.utc(picked.year, picked.month, picked.day);
+    _startsOn = picked;
     await _load(p.hourlyRateCents);
   }
 
@@ -194,11 +201,13 @@ class _PriceChangeScreenState extends ConsumerState<PriceChangeScreen> {
           if (sports.isLoading)
             Center(child: CircularProgressIndicator(color: c.emerald700))
           else ...[
-            Text(
-              sports.hasError
-                  ? "Couldn't load your sports."
-                  : "This sport isn't one you teach.",
-              style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+            HcTold(
+              child: Text(
+                sports.hasError
+                    ? "Couldn't load your sports."
+                    : "This sport isn't one you teach.",
+                style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+              ),
             ),
             if (sports.hasError) ...[
               const SizedBox(height: HiCoachShape.space8),
@@ -229,7 +238,7 @@ class _PriceChangeScreenState extends ConsumerState<PriceChangeScreen> {
                 'you choose whether it reaches your weekly lessons too.',
       action: p == null
           ? FilledButton(
-              onPressed: _checking ? null : () => _check(sport),
+              onPressed: _checking ? null : _check,
               child: const Text('Continue'),
             )
           : FilledButton(
@@ -247,7 +256,7 @@ class _PriceChangeScreenState extends ConsumerState<PriceChangeScreen> {
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           errorText: _rateError,
           onChanged: (_) => _edited(),
-          onSubmitted: (_) => _check(sport),
+          onSubmitted: (_) => _check(),
         ),
         RateAdvice(
           controller: _rate,
@@ -302,14 +311,16 @@ class _PriceChangeScreenState extends ConsumerState<PriceChangeScreen> {
         label: 'Which lessons the new rate reaches',
         children: [
           for (final choice in p.choices)
-            HcRadioRow(
-              key: ValueKey('applies-${choice.key}'),
-              label: choice.label,
-              selected: _appliesTo == choice.key,
-              onTap: _sending
-                  ? null
-                  : () => setState(() => _appliesTo = choice.key),
-            ),
+            // Nothing changes for new bookings at the rate they have.
+            if (choice.key != 'new_bookings' || !_isNow(p.hourlyRateCents))
+              HcRadioRow(
+                key: ValueKey('applies-${choice.key}'),
+                label: choice.label,
+                selected: _appliesTo == choice.key,
+                onTap: _sending
+                    ? null
+                    : () => setState(() => _appliesTo = choice.key),
+              ),
         ],
       ),
       const SizedBox(height: HiCoachShape.space16),

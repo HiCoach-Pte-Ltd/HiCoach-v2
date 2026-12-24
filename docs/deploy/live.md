@@ -21,12 +21,12 @@ Never paste a password or a key into a chat, an email or the repository. The rep
 
 | Step | Your time | Waiting | What has to be there first |
 |---|---|---|---|
-| 1. Make it | 10 minutes | 20 minutes. **Costs start here** | Your answers below, and Airwallex's approval of the real account |
+| 1. Make it | 10 minutes | 20 minutes. **Costs start here** | Your answers to 4 and 5 below, and Airwallex's approval of the real account |
 | 2. Six records at GoDaddy | 10 minutes | Up to an hour, for the certificate | Step 1 |
 | 3. Google, Apple and GitHub | 20 minutes | Claude's pull request | Step 1 |
 | 4. The first release, then two more records at GoDaddy | 15 minutes | 20 minutes | Steps 2 and 3 |
 | 5. hicoach.app moves | 10 minutes | 15 minutes | No red line after step 4 |
-| 6. The word list, jobs on, what the reviewers need | 25 minutes | 10 minutes | Step 5, and the list of offensive words you approved |
+| 6. The word list, jobs on, what the reviewers need | 25 minutes | 10 minutes | Step 5, the list of offensive words you approved, and part 1 of [before-anybody-pays.md](before-anybody-pays.md) |
 | 7. The alerts | 5 minutes | | Step 6 |
 | 8. A test restore | 5 minutes | 15 minutes | Step 1 |
 
@@ -35,8 +35,8 @@ Before the night, `bash live.sh ready` says whether everything for it is there (
 
 ## Questions for Joshua
 
-"Live 1 to 8 as recommended" answers them all, and the script is set to those answers. For another answer to 2, 3 or 4, put the word in the last
-column in front of the command in step 1.
+**Only 4 and 5 are still open.** You said yes to the others on 24 Dec 2026, as recommended, and the script is set to those answers. For another answer to 2, 3 or 4, put
+the word in the last column in front of the command in step 1.
 
 | | Question | Recommended | To choose the other |
 |---|---|---|---|
@@ -142,7 +142,8 @@ Over the limit, each minute costs US$0.006 **if the organization has a way to pa
 release of the live server is one of them. So before you press it:
 
 1. Look at the plan and at the way to pay: the organization's **Settings → Billing** **(not checked: Claude can't see either)**.
-2. Tell Claude what you found. When to switch is Q39 in `docs/decisions-to-check.md`. No answer yet? Go on with item 3, and come back to this one.
+2. Tell Claude what you found. You decided on 24 Dec (Q39): switch once the many agents have stopped, with a way to pay set up first. Not there yet? Go on with item 3, and
+   come back to this one.
 
 The limits and the price were read on 23 Dec 2026 in the text GitHub publishes its help pages from. The use is an estimate: Claude added up the minutes of about 240 of the month's 5,372
 runs, picked at random. The checks have been shorter since 23 Dec (#1160), and that isn't counted here.
@@ -169,8 +170,7 @@ runs, picked at random. The checks have been shorter since 23 Dec (#1160), and t
    ```
 
    **What you should see:** no `RED`. "The jobs are OFF" is right for now.
-7. **Two more records at GoDaddy, only when item 6 has no `RED`.** First ask Claude: "is #1485 in the version I released?" It lets many people behind one phone network sign in. If it isn't,
-   release `newest` once it is in. Then add the two **AAAA** records, `api` and `admin`, as `bash live.sh records` shows them. They are for phones that reach the internet by IPv6 ("Why two addresses",
+7. **Two more records at GoDaddy, only when item 6 has no `RED`.** Add the two **AAAA** records, `api` and `admin`, as `bash live.sh records` shows them. They are for phones that reach the internet by IPv6 ("Why two addresses",
    below). After 10 minutes `bash live.sh check` says `OK` for both.
    **To undo it:** delete the two. Phones then come by the A records, as before.
 
@@ -206,7 +206,12 @@ now, it would lead visitors to join before the emptying.
 
 ### 6. The word list, jobs on, and what the reviewers need (25 minutes)
 
-Items 1 to 4 have to be done **before the apps are sent for review**.
+Items 1 to 4 have to be done **before the apps are sent for review**. **From item 2 on, a real card can be charged:** go through
+part 1 of [before-anybody-pays.md](before-anybody-pays.md) first. **Never switch the jobs on while the rehearsal's people are on the live server:** they would get emails.
+
+**First tell Claude "the live server is up, start the store build".** Item 3 needs that app on your phone, and it takes up to an hour. Claude changes two values in Codemagic
+before it starts: `API_BASE_URL` becomes `https://api.hicoach.app`, and `APPLE_REDIRECT_URI` becomes `https://api.hicoach.app/api/v1/sessions/apple/callback`.
+A build from before that talks to the test site for good.
 
 1. **The list of offensive words.** Apple asks an app with a chat for a filter (its rule 1.2), and HiCoach's checks nothing until your list is on the live server. Save the list you
    approved as `words.txt`, one on each line. In Cloud Shell: the three dots → **Upload**, then the paste below, which deletes the upload once it is kept. **The list never
@@ -229,16 +234,13 @@ Items 1 to 4 have to be done **before the apps are sent for review**.
    **Then see one real push, between 8 am and 10 pm:** sign in as Coach Sample again, allow notifications, and close the app. In the panel open their chat with
    Student Sample and send a line. It should show on your phone within a minute. Coach Sample's page in the panel, "Phone notices", says what happened to it. "Sent" means that
    Google took it. "Failed", or no line at all: copy that part to Claude. The test site can't show this, because there the web server sends the pushes, and here the jobs worker does.
-4. **At least one real coach in Find a coach**, or the reviewer finds it empty: Coach Sample isn't shown there. A coach shows once they have a sport with a rate and weekly hours, and
+4. **At least one real coach in Find a coach**, once part 2 of [before-anybody-pays.md](before-anybody-pays.md) is right, so after item 5 and step 7. Without one the reviewer finds it empty: Coach Sample isn't shown there. A coach shows once they have a sport with a rate and weekly hours, and
    "Show me in Find a coach" is on. Look in the app to see them: on the website that page is closed until the night.
    You can be that coach, or a coach who agreed to it. **Don't put a coach on the staff list for this**: staff can read everybody's chats. Send Claude their name. The night's emptying
    names everybody who joined, deletes this coach's page with the rest, and needs to be told that they are expected. Until then anybody who finds the page can ask them for a lesson.
 5. Email: use "Forgot password?" with an address that has joined the live site, and see the code arrive.
 6. Apple Pay and Google Pay: `staging.md`, steps 13 and 14, in the **real** Airwallex account. After each one add its variable in GitHub, as in step 3, with the value
    `1`: `LIVE_APPLE_PAY` or `LIVE_GOOGLE_PAY`. Then run the workflow with the jobs `as they are`. PayNow: `joshua-steps.md`, W. Cards work without all three.
-
-Codemagic, for the build that goes to the stores (Claude changes these when you say so: `joshua-steps.md`, O): `API_BASE_URL` is `https://api.hicoach.app` and `APPLE_REDIRECT_URI` is
-`https://api.hicoach.app/api/v1/sessions/apple/callback`.
 
 **To undo it:** run the workflow with the jobs `off`. Forgotten, the jobs worker costs US$36 a month, and it charges real cards and sends notices to whoever is there.
 The two sign-ins cost nothing, and the night's emptying removes them.
@@ -286,9 +288,9 @@ After each, run the workflow again with the jobs `as they are`, because a server
 
 | What you see | What it is | What you do |
 |---|---|---|
-| "HiCoach didn't start: Not set: …" in the log | A setting or key is missing, so the new version refused to start. **The version before keeps running.** The sentence names each one and never shows what a key holds | `bash live.sh check`, then `bash live.sh keys` for a key it calls missing. For anything else copy the sentence to Claude |
-| The workflow stops at "The web server" | Most often the line above. To see it: `https://console.cloud.google.com`, project `hicoach-live` → **Logs Explorer**, search `"HiCoach didn't start"`, **Run query** | As above. On a first release nothing was running before, so nothing is lost |
-| The workflow stops at "The jobs worker", after 5 minutes | The same sentence, from the jobs. **The jobs don't run meanwhile** | The same search, then the workflow again |
+| "HiCoach didn't start: Not set: …" in the log | A setting or key is missing, so the new version refused to start. **The version before keeps showing the site, but the jobs are off if they were on** (`releases.md`, "Red, and the jobs are off"). The sentence names each one and never shows what a key holds | `bash live.sh check`, then `bash live.sh keys` for a key it calls missing. For anything else copy the sentence to Claude |
+| The workflow stops at "The web server" | Most often the line above. To see it: `https://console.cloud.google.com`, project `hicoach-live` → **Logs Explorer**, search `"HiCoach didn't start"`, **Run query** | As above, then the workflow again with the jobs `as they are`. Choose `on` only if the summary of the red run says **THE JOBS ARE OFF**. On a first release nothing was running before, so nothing is lost |
+| The workflow stops at "The jobs worker", after 5 minutes | The same sentence, from the jobs. **The jobs don't run meanwhile** | The same search, then the workflow again with the jobs `on` |
 | "There is an issue connecting to your database with your username/password" in the log | **The password isn't wrong.** The database had too many connections open, and Rails words it this way | Don't change the password or run `make`. It passes by itself within minutes. Tell Claude if it comes back |
 | "The webhook's key is only a stand-in" | Airwallex's real key was left for later. HiCoach refuses every message from Airwallex until it is there | `bash live.sh keys webhook`, then the workflow again |
 | Google won't make the database, and names a "flag" | One of its three settings isn't accepted | Nothing was made. Copy the line to Claude: it is one line in the script |
@@ -298,11 +300,12 @@ After each, run the workflow again with the jobs `as they are`, because a server
 
 The web server does these by itself, jobs or no jobs:
 
-- it sends the email with a sign-in code;
 - it saves a card, and takes the money for a package somebody buys;
-- **it holds the price of a lesson within 6 days on the card, at the moment of booking.** The money isn't taken: a job takes it after the lesson. If the booking is
+- **it holds the price of a lesson, or of a place in a class, within 6 days on the card, at the moment of booking.** The money isn't taken: a job takes it after the lesson. If the booking is
   taken back or the coach says no, a job lets the hold go. With the jobs off neither happens, so the money stays held until the
   jobs run or the bank drops the hold, after about 7 days on most cards.
+
+**No email goes out while they are off, a sign-in code neither.** So nobody can set a new password then, and somebody from the old app who comes with Google or Apple for the first time can't get in.
 
 What that means between the first release and the night:
 
@@ -325,10 +328,14 @@ What that means between the first release and the night:
 | The database has more than 185 of its 200 connections open for 5 minutes, its disk is over 80% full, or it is over 90% busy for 15 minutes | One alert for each | 10 to 20 minutes |
 | Money stops moving: a payout for 3 days, a refund for 7, or a lesson or class not settled a day after it ended | "HiCoach: something failed", once for each ("Money that has stopped moving") | The next morning, 9:13 am |
 | A lesson is still on with no money held after its deadline | "HiCoach: something failed", once for each lesson | Under 2 hours |
-| A lesson, class, package, refund or payout fails in every run | A number behind "Timed work" in the admin panel, with its name on that page. An unexpected error is in "HiCoach: something failed" too | 3 hours |
+| A lesson, class, package, refund, payout or bank dispute fails in every run | A number behind "Timed work" in the admin panel, with its name on that page. An unexpected error is in "HiCoach: something failed" too | 3 hours |
 | Less was taken than a lesson costs, because it was made longer while the bank was approving the payment | "HiCoach: something failed", once for each lesson ("was taken and ... was to be paid") | A minute, then hourly at most |
 | Airwallex's messages are refused, for example because its webhook's secret changed | "HiCoach: something failed" ("Airwallex's messages are refused") | An hour |
+| Airwallex refuses for a day to say anything about a dispute it told HiCoach of | "HiCoach: something failed", once a week for each dispute ("Airwallex refuses to say how") | A day; two nights for one that is over |
+| Airwallex refuses for a day to give its list of disputes, or gives one that can't be read whole. HiCoach reads it for a dispute whose first message got lost | "HiCoach: something failed", once a week ("HiCoach can't read Airwallex's list of disputes") | A day |
 | Somebody reports a chat, a coach or a review | An email to hello@hicoach.app, with a link (`docs/staff-handbook.md`, section 8) | 15 minutes |
+| A bank's dispute has a day to answer by | An email to hello@hicoach.app, with a link | 15 minutes |
+| Disputes, disagreements, failed refunds, payouts to approve or cases on Unpaid still wait | One email with the counts, to hello@hicoach.app | Each morning, 8:39 am |
 | Airwallex moved other money than HiCoach has, also one cent | "HiCoach: something failed" ("Airwallex and HiCoach differ"), at most one a day | Two mornings later, 9:43 am |
 | The app or a page crashes | Sentry, once it is on (`joshua-steps.md`, N) | A minute |
 | The month's bill reaches half, 90% or all of US$250 | Google's billing. It only tells you; it stops nothing | A day |
@@ -338,11 +345,51 @@ What to do then, and what never to do: `bad-days.md`.
 Addresses of personal links are left out of Google's request list: step 1 sets that, and `check` looks at it. HiCoach's own lines ("Started GET") stay, without the code. **To undo it:**
 `gcloud logging sinks update _Default --project hicoach-live --remove-exclusions=link-codes`
 
+### Every timed job
+
+What `backend/config/recurring.yml` starts by itself while the jobs are on, in Singapore time. "Timed work" in the admin panel lists only the eight that
+move money or ask about it; the last column says which. An unexpected error in any other is in "HiCoach: something failed".
+
+| Job | When | What it does | On "Timed work" |
+|---|---|---|---|
+| `lapse_requests` | Every minute | Requests, lesson links and reports whose time is up are closed or accepted. Reminders, and urgent emails that couldn't go |  |
+| `card_charges` | Every 5 min | Lessons that ended, and late cancellations, are charged | Yes |
+| `card_holds` | Every 5 min | The price of lessons in the next 6 days is held. A lesson with no card in time is cancelled | Yes |
+| `class_payments` | Every 5 min | The same for classes | Yes |
+| `cancel_small_classes` | Every 5 min | A class with too few students is cancelled |  |
+| `payouts` | Every 5 min | Approved payouts are sent, and asked after | Yes |
+| `refresh_rain` | Every 5 min | Rain on the lesson cards, and rain notices |  |
+| `card_refunds` | Every 10 min | Refunds are sent, and asked after | Yes |
+| `give_class_places` | Every 10 min | Open places go to a class's waiting list | Yes |
+| `lost_jobs` | Every 10 min | Work cut off by a release or a stopped machine is done once more |  |
+| `report_alert` | Every 15 min | Emails staff about something reported, and about a bank's dispute with a day to answer by |  |
+| `calendar_busy_times` | Every 15 min | Google Calendar is read, and lessons are written to it |  |
+| `package_credits` | Hourly, at 9 past | Packages renew. Credit that ended pays the coach. The notice 14 days before credit ends | Yes |
+| `clear_solid_queue_finished_jobs` | Hourly, at 19 past | Finished work is cleared from the list |  |
+| `money_watch` | Hourly, at 21 past | Does Airwallex answer, do its messages come in, is a lesson on with no money held |  |
+| `disputes` | Hourly, at 33 past | Airwallex is asked where each bank dispute stands | Yes |
+| `clear_ended_sign_ins` | 3:11 am | Ended sign-ins are deleted |  |
+| `clear_old_records` | 3:13 am | What the retention list says is old is deleted. Accounts not used for 3 years are emailed, then closed |  |
+| `extend_series` | 3:17 am | Weekly lessons are booked 4 weeks ahead |  |
+| `extend_weekly_classes` | 3:23 am | The same for weekly classes |  |
+| `clear_email_codes` | 3:29 am | Old email codes are deleted |  |
+| `day_hours` | 3:32 am | Each coach's day is saved, and old busy times are deleted |  |
+| `clear_invited_students` | 3:41 am | Names on invite lists go after 90 days |  |
+| `clear_place_positions` | 3:47 am | Map positions go after 30 days |  |
+| `clear_failed_jobs` | 3:49 am | Old failed work is cleared from the list |  |
+| `clear_disagreement_files` | 3:53 am | Files sent with a disagreement go after 2 years |  |
+| `trip_start_positions` | 3:59 am | Where a listed coach starts from is looked up again |  |
+| `staff_work` | 8:39 am | The morning email to staff: how much waits |  |
+| `stuck_money` | 9:13 am | Looks for money that has stopped moving |  |
+| `books` | 9:43 am | Airwallex's list is compared with HiCoach's records |  |
+| `tell_quiet_iphones` | 10:23 am | A coach whose iPhone calendar has gone quiet is told |  |
+
 ## The night: the pastes for the live server
 
-These go with `cutover.md`. Do them only when Claude has read the last dress rehearsal.
+These go with `cutover.md`. Do them only when Claude has read the last dress rehearsal. **For a rehearsal** use the list in `cutover.md`, "The rehearsal, in clicks":
+it leaves out what stops the old app, turns the jobs on or releases v2.
 
-**Step 3, jobs off.** Run the workflow with the jobs `off`, and **type the version**: the 40 letters and numbers of the last dress rehearsal, from its run's summary. Have them on
+**Step 3, jobs off.** Run the workflow with the jobs `off`, and **type the version**: the 40 letters and numbers that `bash live.sh ready` prints. Have them on
 paper, and type the same ones in steps 9 and 10. The jobs go first, so they are off even when the run turns red later; its summary says so. `https://api.hicoach.app/up/jobs` must say "Jobs are not running." No lesson is charged and no
 notice goes out from here on, but a booking within 6 days still holds a card at once ("What works while the jobs are off"). So tell nobody about the new site before the go.
 
@@ -437,10 +484,10 @@ bash rehearsal.sh live import files-dry
 bash rehearsal.sh live import files-write
 ```
 
-The cards and the files may also be done on a later day, with the jobs on. The other steps refuse then.
+The cards, the files and the coaches' statements (`cutover.md`, "Before the night") may also be done on a later day, with the jobs on. The other steps refuse then.
 
 **Take v1's copy away, once nothing more has to come from it.** After it no card, photo or video can be moved. So wait for the
-second list of cards and for the photos. After a no-go do it straight away. It deletes Airwallex's list too, so before the next try run
+second list of cards, for the photos and for the coaches' statements. After a no-go do it straight away. It deletes Airwallex's list too, so before the next try run
 `cards-list` again:
 
 ```sh
@@ -461,6 +508,7 @@ It prints the one line that deletes the copies of v1's photos and videos, if the
 | `cards-lookup` | Nothing to undo: it only asks | Nothing |
 | `import cards-write` | Before the go only: `import empty` with what it names | Nothing extra |
 | `import files-write` | Nothing takes them out in one go. A coach changes their own photo or video in the app | Cents a month in storage |
+| `import statements-write` | `gcloud storage rm -r gs://hicoach-live-v1-statements`. Nobody was sent one | Google deletes the PDFs after 30 days |
 
 After the go nothing here can be undone without losing what people did since.
 
@@ -509,8 +557,8 @@ It works only for v2's own versions, not for the old app.
 ## Going back to the version before
 
 **The site broke after a release (5 minutes).** GitHub → **Actions → Live**: open the last good run and copy the version from its
-summary (40 letters and numbers). Then **Run workflow**, type `RELEASE LIVE`, paste it in **Which version**, and leave the jobs as they are. The server and
-the jobs both go back.
+summary (40 letters and numbers). Then **Run workflow**, type `RELEASE LIVE`, paste it in **Which version**, and leave the jobs `as they are`. The server and
+the jobs both go back. Choose `on` only if the summary of the red run says **THE JOBS ARE OFF**: where they are off on purpose, `on` starts charging cards and sending emails.
 
 **Faster, web pages only:** `https://console.cloud.google.com` → **Cloud Run → hicoach-live-web → Revisions**, the three dots beside the one
 before → **Manage traffic → 100%** **(not checked)**. Do the full way after: the jobs still run the new version until then.
@@ -527,9 +575,8 @@ used, **the job that charges lessons stops at that lesson and the ones after it 
 names the oldest version that is safe). Leave the new version
 running, tell Claude what is wrong, and release a fix. If you did go back, release the newer version again: the lessons that waited are then charged.
 
-**Data was damaged, not the site.** Tell Claude first. Going back to a point in time makes a new database beside the old one (as `restore-test` does,
-with another name) and the server is then pointed at it. Everything written after that time is lost, and card payments made
-after it stay taken at Airwallex, so it is the last thing to try and never done alone.
+**Data was damaged, not the site.** Tell Claude first. The steps, and what they cost, are in `bad-days.md`, "The data is gone or wrong". Everything written
+after the time you go back to is lost, and Airwallex keeps what it took, so it is the last thing to try and never done alone.
 
 ## Taking it away again
 
@@ -660,7 +707,7 @@ Claude read the code for this on 23 Dec 2026, and measured two and four web serv
 | Connections to the database | A web server answers 12 people at a time and opens up to 15 connections: 12 for the app's own data, and 1 each for the cache, the jobs' queue and the chats (pull request #983). The sum is below |
 
 **The sum of the connections.** 4 web servers at 15 are 60, and the jobs worker opens about 28: 88. While a release changes them the old and the new ones run side by side: 176 at the
-most. The database allows **200**, and PostgreSQL keeps 3 of those for its owner. Measured on 23 Dec 2026 with a release in the middle at full load: 158 open, none refused. The alert is at 185,
+most, and fewer since the old jobs stop first. The database allows **200**, and PostgreSQL keeps 3 of those for its owner. Measured on 23 Dec 2026 with a release in the middle at full load: 158 open, none refused. The alert is at 185,
 which even a busy release doesn't reach. Leave `JOB_CONCURRENCY` and `RAILS_MAX_THREADS` unset: the first starts a second set of jobs that isn't in this sum, and the second raises the 12.
 A test does the sum again when a setting in the code changes (`backend/test/config/connections_test.rb`, in #983).
 
@@ -716,7 +763,7 @@ variable, and a `LIVE_` one of the same name replaces it.
 Left alone, because the code's own value is right: `COACH_APP_URL`, `EMAIL_FROM`, `SMTP_PORT`, `STAFF_GOOGLE_DOMAIN`,
 `RAILS_LOG_LEVEL`, `RAILS_MAX_THREADS`, `JOB_CONCURRENCY`, `WEB_CONCURRENCY`, `PIDFILE`, `BUNDLE_GEMFILE`. The jobs worker sets `JOBS_WORKER` for itself, and the web server `WEB_SERVER`. Google sets `PORT` and `K_REVISION`.
 
-Used by one command only, never by the server: `EMAIL` (`live.sh staff`); `WRITE`, `MONEY_ROWS`, `PEOPLE`, `SETTLED`, `V1_CARDS_LIST`, `V1_FILES_DIR`, `V1_TEST_ACCOUNTS` and
+Used by one command only, never by the server: `EMAIL` (`live.sh staff`); `BACK_TO` (`live.sh lost-hours`); `WRITE`, `MONEY_ROWS`, `PEOPLE`, `SETTLED`, `V1_CARDS_LIST`, `V1_FILES_DIR`, `V1_STATEMENTS_DIR`, `V1_TEST_ACCOUNTS` and
 `DISABLE_DATABASE_ENVIRONMENT_CHECK` (the import and the emptying); `ONLY_IF_MISSING` (the test site's sample week).
 
 ## Where the test site's address could still reach real people
@@ -758,7 +805,7 @@ for the picture, what it says and its dates.
 1. **coach.hicoach.app.** The test site publishes there after every merge. Before the live app goes there, the test app needs an address of its
    own, or the next merge puts it back in front of real coaches. It is built and waits for you: `staging.md`, step 2, "An address of its own".
 2. **The release workflow.** It is a draft in `docs/deploy/live-workflow.yml`, outside `.github/workflows/`, so it can't run. Claude moves it after step 3.
-3. **One dress rehearsal of the whole night** on the empty live server, before the real one.
+3. **One dress rehearsal of the night's commands** on the empty live server, before the real one (`cutover.md`, "The rehearsal, in clicks").
 
 **Who can release.** The draft's first lines say how it is guarded. GitHub's own approval button ("Required reviewers") isn't used: it stops working on a private repository on
 our plan. The guard stops a slip and another person's press. It doesn't stop somebody who can change `main`, because the check is in a file on `main`. So `main` needs a rule that

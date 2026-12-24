@@ -9,7 +9,7 @@ module Payments
   # - payment_intent.*: the hold it is about is brought in line (Payments::Sync), or the package
   #   purchase or the month of a weekly class it pays for (Packages::Buy.settle, GroupClasses::PayMonth.settle).
   # - payment_consent.disabled: the saved card can no longer be charged, so it stops being the
-  #   login's card and they are asked for a card again when they next book.
+  #   login's card, and they are told at once what they lose without a new one (Payments::CardStopped).
   # - payment_dispute.*: a student disputed a charge with their bank; it is recorded and the
   #   coach's wallet follows it (Payments::Chargeback). For a package's payment its unused credit
   #   and what the student owes follow it too (Packages::Chargeback).
@@ -95,7 +95,13 @@ module Payments
       card = PaymentCard.active.find_by(consent_id: consent_id) if consent_id.present?
       return unless card && Payments.gateway.consent(consent_id).status == "DISABLED"
 
-      card.update!(status: "disabled", replaced_at: @now)
+      # The same message twice at once tells them once.
+      card.with_lock do
+        next unless card.status == "active"
+
+        card.update!(status: "disabled", replaced_at: @now)
+        CardStopped.tell(card, now: @now)
+      end
     end
   end
 end

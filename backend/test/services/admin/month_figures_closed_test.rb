@@ -1,5 +1,5 @@
 require "test_helper"
-require Rails.root.join("db/migrate/20261224080000_create_money_moves")
+require Rails.root.join("db/migrate/20261224170000_create_money_moves")
 
 # A month that is over stays as it was, for HiCoach's bookkeeper (Q20): what happens to its money in January counts in
 # January. December is read as it ends and once more after January's event, and not a cent may differ. The two months
@@ -9,6 +9,7 @@ class AdminMonthFiguresClosedTest < ActiveSupport::TestCase
     Payments.gateway = @bank = Payments::Fake.new
     travel_to t("2026-12-08 10:00")
     CoachEarning.delete_all
+    MoneyMove.delete_all
     give_card(sarah)
   end
   teardown { Payments.gateway = nil }
@@ -80,6 +81,37 @@ class AdminMonthFiguresClosedTest < ActiveSupport::TestCase
     assert_december_stays(airwallex: 8000 - 314 - 4000 - 8000, january: { "disputed" => -8000, "by_hand" => 0, "borne" => -4000 }) { bank(payment, "REQUIRES_RESPONSE") }
   end
 
+  test "S$40 the bank's money covered in December is the student's again when the bank gives it back in January" do
+    payment = taught
+    failed = refund(payment, 4000)
+    failed.update!(status: "failed", failure_reason: "no")
+    bank(payment, "LOST")
+    travel 2.hours
+    Payments::SendRefund.by_hand!(failed.reload, note: "The bank has it", hicoach_paid_cents: 0, seen: nil, by: staff, now: Time.current)
+    travel 1.minute
+    assert_equal [ 0, 0 ], rows("2026-12").values_at("by_hand", "waiting")
+    assert_december_stays(airwallex: 8000 - 314, january: { "disputed" => 8000, "by_hand" => 0, "waiting" => 4000, "borne" => 0 }) do
+      bank(payment, "WON")
+      assert_predicate CardRefund.where(settled_at: nil), :exists?
+    end
+  end
+
+  test "money that paid for nothing, settled by staff in December, and the lesson's payment changes in January" do
+    payment = taught
+    left = LeftOverPayment.create!(card_payment: create_stray(payment), amount_cents: 5000, why: LeftOverPayment::ONLY_HELD)
+    travel 1.minute
+    assert_equal [ 13_000, 5000 ], rows("2026-12").values_at("paid_in", "waiting")
+    left.settle(by: staff)
+    travel 1.minute
+    assert_equal [ -5000, 0 ], rows("2026-12").values_at("by_hand", "waiting")
+    assert_december_stays(airwallex: 13_000 - 314 - 215 - 5000, january: { "by_hand" => 0, "waiting" => 0 }) { left.card_payment.update!(status: "returned") }
+  end
+
+  # A payment for the same lesson that Airwallex took when nothing was owed.
+  def create_stray(payment)
+    payment.lesson.card_payments.create!(payer: sarah, payment_card: payment.payment_card, amount_cents: 5000, status: "released", intent_id: "int_stray", settled_at: Time.current)
+  end
+
   test "S$80 sent back in December fails in January, and is sent again" do
     refund(taught, 8000)
     CardRefundsJob.perform_now
@@ -98,11 +130,35 @@ class AdminMonthFiguresClosedTest < ActiveSupport::TestCase
   test "S$80 the bank had before HiCoach kept the days is won in January, and the page says how much isn't on its own day" do
     payment = taught
     bank(payment, "REQUIRES_RESPONSE")
+    # From before the day the bank took it was kept.
+    CardDispute.sole.update_columns(taken_at: nil)
     MoneyMove.delete_all
     CreateMoneyMoves.new.then { |it| it.verbose = false; it.fill }
     assert_match(/S\$80 of it counts on the day it was opened/, figures("2026-12").to_csv)
     assert_december_stays(airwallex: 8000 - 314, january: { "disputed" => 8000 }) { bank(payment, "WON") }
     assert_no_match(/on the day it was opened/, figures("2027-01").to_csv)
+  end
+
+  test "the lines made for what moved before they were kept come to the same as those kept as it moves" do
+    failed = refund(payment = taught, 4000)
+    failed.update!(status: "failed", failure_reason: "no")
+    bank(payment, "LOST")
+    failed.update!(settled_at: Time.current, settled_by: staff, settled_note: "Half by hand", hicoach_paid_cents: 1500)
+    left = LeftOverPayment.create!(card_payment: create_stray(payment), amount_cents: 5000, why: LeftOverPayment::ONLY_HELD)
+    left.settle(by: staff)
+    second = taught("2026-12-12 10:00")
+    refund(second, 2000).update!(status: "done")
+    @bank.dispute_becomes("dst_2", intent_id: second.intent_id, stage: "RFI", status: "ACCEPTED", amount_cents: 3000)
+    Payments::Chargeback.new("dst_2", now: Time.current).call.update!(refunded_cents: 3000, refund_recorded_at: Time.current)
+    package
+
+    kept = -> { MoneyMove.group(:record_id, :kind).sum(:cents) }
+    before, was = kept.call, rows("2026-12")
+    assert_equal %w[by_hand covered disputed recorded refunded taken], before.keys.map(&:last).uniq.sort
+    MoneyMove.delete_all
+    CreateMoneyMoves.new.then { |it| it.verbose = false; it.fill }
+    assert_equal before, kept.call
+    assert_equal was, rows("2026-12")
   end
 
   test "S$80 the bank took and gave back in December, it takes again in January" do

@@ -5,10 +5,12 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../api/api_error.dart';
+import 'told.dart';
 
 /// Why a screen has nothing to show: [failed] with "Try again", or, for
-/// something this login doesn't have (`404`), the API's sentence with a way on,
-/// because asking again gives the same answer.
+/// something the API said no to ([refused]: not this login's, or a lesson
+/// cancelled since), the API's sentence with a way on, because asking again
+/// gives the same answer.
 class HcNotLoaded extends StatelessWidget {
   const HcNotLoaded({
     super.key,
@@ -17,6 +19,7 @@ class HcNotLoaded extends StatelessWidget {
     required this.onRetry,
     required this.wayOnLabel,
     required this.wayOn,
+    this.onWayOn,
   });
 
   final Object? error;
@@ -29,23 +32,31 @@ class HcNotLoaded extends StatelessWidget {
   final String wayOnLabel;
   final String wayOn;
 
+  /// What the button does in place of opening [wayOn]: closing a sheet, or
+  /// going back to the page under this one.
+  final VoidCallback? onWayOn;
+
   @override
   Widget build(BuildContext context) {
     final missing = switch (error) {
-      ApiError(status: 404, :final message) => message,
+      ApiError(:final message) when refused(error) => message,
       _ => null,
     };
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          missing ?? failed,
-          textAlign: TextAlign.center,
-          style: HiCoachText.bodyStrong.copyWith(color: context.colors.ink),
+        HcTold(
+          child: Text(
+            missing ?? failed,
+            textAlign: TextAlign.center,
+            style: HiCoachText.bodyStrong.copyWith(color: context.colors.ink),
+          ),
         ),
         const SizedBox(height: HiCoachShape.space16),
         OutlinedButton(
-          onPressed: missing == null ? onRetry : () => context.go(wayOn),
+          onPressed: missing == null
+              ? onRetry
+              : onWayOn ?? () => context.go(wayOn),
           child: Text(missing == null ? 'Try again' : wayOnLabel),
         ),
       ],

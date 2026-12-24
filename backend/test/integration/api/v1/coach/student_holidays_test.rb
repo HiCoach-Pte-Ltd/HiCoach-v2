@@ -67,6 +67,17 @@ class CoachStudentHolidaysApiTest < ActionDispatch::IntegrationTest
     assert_equal "confirmed", lessons(:chloe_dec_19).reload.status
   end
 
+  test "one that had started, removed again: gone, as one that hadn't" do
+    as_coach(:post, PATH, dates)
+    id = body.dig("holiday", "id")
+    travel_to(t("2026-12-21 09:00")) { delete "#{PATH}/#{id}", headers: auth(:daniel), as: :json }
+    assert_equal "The holiday has ended. 2 lessons are back on. Lisa has been told.", body["notice"]
+    travel_to(t("2026-12-21 09:01")) { delete "#{PATH}/#{id}", headers: auth(:daniel), as: :json }
+    assert_response :not_found
+    assert_equal "not_found", body.dig("error", "code")
+    assert_equal Date.new(2026, 12, 20), StudentHoliday.sole.ends_on
+  end
+
   test "changing the dates asks first, then changes them" do
     as_coach(:post, PATH, dates)
     id = body.dig("holiday", "id")
@@ -125,5 +136,19 @@ class CoachStudentHolidaysApiTest < ActionDispatch::IntegrationTest
     as_coach(:post, PATH, dates.merge(starts_on: "2027-01-09", ends_on: "2027-01-10"))
     assert_response :conflict
     assert_equal "Chloe already has a holiday in those dates.", body.dig("error", "message")
+  end
+
+  # Lisa removes it on her phone after Daniel's request has found it.
+  test "removed by the family at the same moment: 404 with the reason" do
+    as_coach(:post, PATH, dates)
+    holiday = StudentHoliday.sole
+    changes = StudentHolidays::Change.method(:new)
+    removed_first = lambda do |found, **options|
+      changes.call(StudentHoliday.find(found.id), by: users(:lisa), now: options[:now], dates: nil).call if StudentHoliday.exists?(found.id)
+      changes.call(found, **options)
+    end
+    StudentHolidays::Change.stub(:new, removed_first) { as_coach(:delete, "#{PATH}/#{holiday.id}") }
+    assert_response :not_found
+    assert_equal [ "not_found", "That holiday isn't in your schedule." ], body["error"].values_at("code", "message")
   end
 end

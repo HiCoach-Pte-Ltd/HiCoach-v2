@@ -38,6 +38,8 @@ class HcPackageProgress extends StatelessWidget {
             Semantics(
               label: 'Package progress',
               value: '${(fraction * 100).round()}%',
+              // The bar says its own bare number too: "70".
+              excludeSemantics: true,
               child: ClipRRect(
                 key: const ValueKey('package-bar'),
                 borderRadius: BorderRadius.circular(HiCoachShape.radiusSm),

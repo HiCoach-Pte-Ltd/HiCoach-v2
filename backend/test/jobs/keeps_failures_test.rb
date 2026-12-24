@@ -47,12 +47,23 @@ class KeepsFailuresTest < ActiveJob::TestCase
     bad, = [ lesson("15"), lesson("16") ]
     with_payments do
       failing_for(Payments::PlaceHold, bad) { runs(CardHoldsJob) }
-      assert_equal [ "1 of 2 lessons failed", [ [ "Lesson", bad.id ] ] ], [ said("Lesson holds"), failing ]
+      assert_equal [ "1 of 2 lessons failed", [ [ "Lesson", bad.id ] ] ], [ said("Card holds"), failing ]
 
       runs(CardHoldsJob, at: now + 5.minutes)
-      assert_equal [ nil, [] ], [ said("Lesson holds"), failing ]
+      assert_equal [ nil, [] ], [ said("Card holds"), failing ]
       last = Admin::TimedWork.new(now: now).runs.first
       assert_equal [ "1 of 2 lessons failed", now, now + 5.minutes ], [ last.failed, last.failed_at, last.last_at ], "the page still says when it was"
+    end
+  end
+
+  test "holds: a run that staff's stop of the cards ended early leaves the list of what failed as it was" do
+    give_card(sarah)
+    bad = lesson("15")
+    with_payments do
+      failing_for(Payments::PlaceHold, bad) { runs(CardHoldsJob) }
+      Pause.create!(reason: "Wrong amounts", cards_stopped: true, started_at: now)
+      runs(CardHoldsJob, at: now + 5.minutes)
+      assert_equal [ "1 of 1 lesson failed", [ [ "Lesson", bad.id ] ] ], [ said("Card holds"), failing ]
     end
   end
 
@@ -63,7 +74,7 @@ class KeepsFailuresTest < ActiveJob::TestCase
       fake.down = true
       runs(CardHoldsJob)
       assert_equal now, JobRun.finished_at(CardHoldsJob::RUN_NAME)
-      assert_equal [ "2 of 2 lessons failed", lessons.map { [ "Lesson", _1.id ] }.sort ], [ said("Lesson holds"), failing ]
+      assert_equal [ "2 of 2 lessons failed", lessons.map { [ "Lesson", _1.id ] }.sort ], [ said("Card holds"), failing ]
     end
   end
 
@@ -229,7 +240,7 @@ class KeepsFailuresTest < ActiveJob::TestCase
     lesson("15")
     with_payments do
       Payments::PlaceHold.stub(:new, ->(*, **) { raise Payments::AccountOff, "off" }) { runs(CardHoldsJob) }
-      assert_equal [ nil, [] ], [ said("Lesson holds"), failing ]
+      assert_equal [ nil, [] ], [ said("Card holds"), failing ]
     end
   end
 

@@ -15,6 +15,7 @@ import '../../core/widgets/left_early.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/section_label.dart';
+import '../../core/widgets/whole_text.dart';
 import '../settings/rates_screen.dart' show SettingsPage;
 import 'calendar_controller.dart';
 import 'calendar_models.dart';
@@ -141,12 +142,12 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   }
 
   Future<void> _disconnect({required bool accessLost}) async {
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
+    final sure = await showHcDialog<bool>(
+      context,
+      (context) => AlertDialog(
         scrollable: true,
-        title: const HcDialogTitle('Disconnect Google Calendar?'),
-        content: Text(
+        title: const HcDialogWords('Disconnect Google Calendar?'),
+        content: HcDialogWords(
           accessLost
               ? 'Google stopped HiCoach\'s access, so lessons already in this '
                     'Google Calendar stay there. You can connect again any time.'
@@ -450,7 +451,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
         onPressed: _busy
             ? null
             : () => _disconnect(accessLost: page.accessLost),
-        child: const Text('Disconnect'),
+        child: const HcWholeWords('Disconnect'),
       ),
     ];
   }

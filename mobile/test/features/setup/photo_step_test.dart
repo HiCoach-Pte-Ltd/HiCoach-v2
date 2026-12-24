@@ -1,7 +1,8 @@
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
-import 'package:flutter/services.dart' show LogicalKeyboardKey;
+import 'package:flutter/services.dart'
+    show LogicalKeyboardKey, PlatformException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/media/media_picker.dart';
@@ -34,6 +35,20 @@ class FakeMediaPicker implements MediaPicker {
 
   @override
   Future<PickedPdf?> pickPdf() async => null;
+
+  @override
+  Future<LostPick?> lost() async => null;
+}
+
+/// A photo that is only in iCloud, with no signal.
+class BrokenPicker extends FakeMediaPicker {
+  @override
+  Future<PickedPhoto?> pickPhoto() async =>
+      throw PlatformException(code: 'invalid_image');
+
+  @override
+  Future<PickedVideo?> pickVideo() async =>
+      throw PlatformException(code: 'invalid_image');
 }
 
 /// A 300 by 200 PNG, as the picker would answer.
@@ -204,6 +219,23 @@ void main() {
     });
     expect(find.text('Change photo'), findsOneWidget);
     expect(find.text('Remove photo'), findsOneWidget);
+  });
+
+  testPhone('a photo or video the phone can\'t hand over says so', (t) async {
+    final m = MediaApp(picker: BrokenPicker());
+    await m.open(t);
+    await t.tap(find.text('Add a photo'));
+    await t.pumpAndSettle();
+    expect(
+      find.text("Couldn't open that photo. Try again, or pick another one."),
+      findsOneWidget,
+    );
+    await t.tap(find.text('Add a video'));
+    await t.pumpAndSettle();
+    expect(
+      find.text("Couldn't open that video. Try again, or pick another one."),
+      findsOneWidget,
+    );
   });
 
   testPhone('Back on the crop sends nothing', (t) async {

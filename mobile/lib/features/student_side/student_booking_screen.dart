@@ -20,11 +20,14 @@ import '../../core/sharing/sharing.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/day_strip.dart';
 import '../../core/widgets/ink_band.dart';
+import '../../core/widgets/page_band.dart';
+import '../../core/widgets/page_foot.dart';
 import '../../core/widgets/phone_back.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/segmented_control.dart';
 import '../../core/widgets/slot_chip.dart';
 import '../../core/widgets/typed_text.dart';
+import '../../core/widgets/whole_text.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
 import '../places/place_models.dart';
 import 'booking_coach.dart';
@@ -153,6 +156,15 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
   /// A card was added on the way: that step is done, though the screen was
   /// read before it.
   bool _cardAdded = false;
+
+  /// The steps "Your card" had, for the request it sent.
+  List<String>? _askedSteps;
+
+  List<String> _steps(BookingScreen screen) =>
+      _askedSteps ?? _details?.steps ?? screen.steps;
+
+  String? _cardLine(BookingScreen screen) =>
+      _details?.steps == null ? screen.cardLine : _details?.cardLine;
 
   late final AppLifecycleListener _resumed;
 
@@ -499,7 +511,9 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
     return true;
   }
 
+  /// The place typed or picked: what was refused about the one before goes.
   void _placeChanged() {
+    if (_refusal?.at == BookingAt.place) setState(() => _refusal = null);
     final screen = ref.read(bookingScreenProvider(_key)).value;
     if (screen != null && _step == _Step.details) _readDetails(screen);
   }
@@ -590,7 +604,7 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
                     charge,
                     style: HiCoachText.bodyText.copyWith(color: c.ink),
                   ),
-              Text(
+              HcWholeWords(
                 line,
                 style: i == weekly.lines.length - 1 && i > 0
                     ? HiCoachText.label.copyWith(color: c.grey)
@@ -600,11 +614,11 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
             const SizedBox(height: HiCoachShape.space8),
             FilledButton(
               onPressed: () => Navigator.of(sheet).pop(true),
-              child: Text(weekly.yesLabel),
+              child: HcWholeWords(weekly.yesLabel, textAlign: TextAlign.center),
             ),
             OutlinedButton(
               onPressed: () => Navigator.of(sheet).pop(false),
-              child: Text(weekly.noLabel),
+              child: HcWholeWords(weekly.noLabel, textAlign: TextAlign.center),
             ),
           ],
         ),
@@ -715,6 +729,7 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
       setState(() => _asking = false);
       if (saved != true) return;
       _cardAdded = true;
+      _askedSteps = asking?.steps;
       // "Your card" said what is held once it is sent.
       await _send(screen, shown: asking?.shownCents ?? shown);
     }
@@ -749,16 +764,22 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
     final iphone = ref.read(phoneCalendarProvider).available;
     ref.read(afterBookingProvider.notifier).hold((
       at: landsOn,
-      sent: (title: sent.sent.title, line: sent.sent.line, steps: screen.steps),
+      sent: (
+        title: sent.sent.title,
+        line: sent.sent.line,
+        steps: _steps(screen),
+      ),
       offer: sent.calendarOffer?.wordsFor(iphone: iphone),
     ));
-    router.go(Routes.studentLessons);
-    if (landsOn != Routes.studentLessons) router.push(landsOn);
-    // The bank wants to approve the hold: its approval screen, over the
-    // lesson's page, which is read again once it is approved.
-    if (sent.approve?.lessonId case final id?) {
-      router.push(Routes.studentLessonPayment(id));
-    }
+    moveOn(context, () {
+      router.go(Routes.studentLessons);
+      if (landsOn != Routes.studentLessons) router.push(landsOn);
+      // The bank wants to approve the hold: its approval screen, over the
+      // lesson's page, which is read again once it is approved.
+      if (sent.approve?.lessonId case final id?) {
+        router.push(Routes.studentLessonPayment(id));
+      }
+    });
   }
 
   /// "Your card" in the app, then the screen read again (it may be open
@@ -794,12 +815,14 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
               ),
             ),
             Expanded(
-              child: MediaQuery.removePadding(
-                context: context,
-                removeTop: true,
-                child: StudentList(
+              child: HcPageFoot(
+                foot: screen != null && screen.open
+                    ? _foot(screen, custom)
+                    : null,
+                page: (end) => StudentList(
                   // Each step opens at its top, where its heading is.
                   key: ValueKey(_step),
+                  end: end,
                   onRefresh: () async {
                     if (_step == _Step.details && screen != null) {
                       return _readDetails(screen);
@@ -831,11 +854,11 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
                         children: [
                           if (screen != null && screen.open)
                             BookingSteps(
-                              steps: screen.steps,
+                              steps: _steps(screen),
                               at: _step != _Step.details && _picked.isEmpty
                                   ? 0
                                   : _cardAdded
-                                  ? screen.steps.length - 1
+                                  ? _steps(screen).length - 1
                                   : 1,
                             ),
                           ...screen == null
@@ -858,6 +881,7 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
                               ? [
                                   ..._shut(screen),
                                   ..._classes(screen),
+                                  ..._about(screen),
                                   ..._reviews(screen),
                                   ..._reportCoach(screen),
                                 ]
@@ -890,7 +914,7 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
                                       costBefore: _costBefore,
                                     ),
                                   ),
-                                  if (screen.cardLine case final line?
+                                  if (_cardLine(screen) case final line?
                                       when !_cardAdded)
                                     Text(
                                       line,
@@ -902,6 +926,7 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
                               : [
                                   ..._classes(screen),
                                   ..._times(screen),
+                                  ..._about(screen),
                                   ..._reviews(screen),
                                   ..._reportCoach(screen),
                                 ],
@@ -912,60 +937,59 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
                 ),
               ),
             ),
-            if (screen != null && screen.open)
-              switch (_step) {
-                _Step.details => _AskFooter(
-                  button: screen.button,
-                  sendingLabel: _sending ? screen.sendingLabel : null,
-                  refusal: switch (_refusal) {
-                    (:final message, at: BookingAt.send || BookingAt.promo) =>
-                      message,
-                    _ => null,
-                  },
-                  onChangeCard: switch (_fixUrl) {
-                    final url? when _refusal != null => () => _changeCard(url),
-                    _ => null,
-                  },
-                  onAsk:
-                      _sending ||
-                          _detailsLoading ||
-                          _detailsFailed ||
-                          (_picked.isEmpty && _customTime == null)
-                      ? null
-                      : () => _ask(screen),
-                ),
-                _Step.custom => switch (custom) {
-                  null => const SizedBox.shrink(),
-                  final custom => _NextFooter(
-                    spans: [custom.span],
-                    priceLines: custom.priceLines,
-                    label: custom.nextLabel,
-                    // Only while the coach is free at the time shown.
-                    onNext:
-                        custom.free &&
-                            !_customLoading &&
-                            _customError == null &&
-                            _customPicked == null
-                        ? () => _next(screen, byCustom: true)
-                        : null,
-                  ),
-                },
-                _Step.times => _NextFooter(
-                  spans: [for (final p in _picked) p.span],
-                  // The price is one lesson's.
-                  priceLines: [
-                    for (final line in screen.lengthPriceLines)
-                      _picked.length > 1 ? '$line each' : line,
-                  ],
-                  label: 'Next',
-                  onNext: _picked.isEmpty ? null : () => _next(screen),
-                ),
-              },
           ],
         ),
       ),
     );
   }
+
+  Widget _foot(BookingScreen screen, BookingCustom? custom) => switch (_step) {
+    _Step.details => _AskFooter(
+      button: screen.button,
+      sendingLabel: _sending ? screen.sendingLabel : null,
+      refusal: switch (_refusal) {
+        (:final message, at: BookingAt.send || BookingAt.promo) => message,
+        _ => null,
+      },
+      onChangeCard: switch (_fixUrl) {
+        final url? when _refusal != null => () => _changeCard(url),
+        _ => null,
+      },
+      onAsk:
+          _sending ||
+              _detailsLoading ||
+              _detailsFailed ||
+              (_picked.isEmpty && _customTime == null)
+          ? null
+          : () => _ask(screen),
+    ),
+    _Step.custom => switch (custom) {
+      null => const SizedBox.shrink(),
+      final custom => _NextFooter(
+        spans: [custom.span],
+        priceLines: custom.priceLines,
+        label: custom.nextLabel,
+        // Only while the coach is free at the time shown.
+        onNext:
+            custom.free &&
+                !_customLoading &&
+                _customError == null &&
+                _customPicked == null
+            ? () => _next(screen, byCustom: true)
+            : null,
+      ),
+    },
+    _Step.times => _NextFooter(
+      spans: [for (final p in _picked) p.span],
+      // The price is one lesson's.
+      priceLines: [
+        for (final line in screen.lengthPriceLines)
+          _picked.length > 1 ? '$line each' : line,
+      ],
+      label: 'Next',
+      onNext: _picked.isEmpty ? null : () => _next(screen),
+    ),
+  };
 
   /// `closed`, `stopped`, `owes` or `card`: the API's line in place of the
   /// form, and for a card its button to "Your card".
@@ -1003,6 +1027,23 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
       ),
     ];
   }
+
+  /// What the coach wrote about themselves, after the times as on hicoach.app:
+  /// it can be long.
+  List<Widget> _about(BookingScreen screen) => [
+    if (screen.coachAbout case (:final heading, :final text))
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: HiCoachShape.space8,
+        children: [
+          HcSectionLabel(heading),
+          Text(
+            text,
+            style: HiCoachText.bodyText.copyWith(color: context.colors.ink),
+          ),
+        ],
+      ),
+  ];
 
   /// The newest reviews after the times, so they don't push booking down,
   /// with "Show all reviews" while more show in all. With none there is no
@@ -1108,18 +1149,27 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
         _group(screen, name, starts, dated: true),
       if (screen.noneLine case final none?)
         Text(none, style: HiCoachText.bodyStrong.copyWith(color: c.ink)),
-      // Seven days to a row, as on hicoach.app. A short last
-      // row keeps the days the width of the others.
+      // Seven days to a row, as on hicoach.app, or fewer where "2 Jan" would
+      // be drawn too small to read. A short last row keeps the days the width
+      // of the others.
       if (days.isNotEmpty)
         LayoutBuilder(
-          builder: (context, box) => Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: HiCoachShape.space8,
-            children: [
-              for (var from = 0; from < days.length; from += 7)
-                _week(screen, days, from, shown, box.maxWidth),
-            ],
-          ),
+          builder: (context, box) {
+            const gap = HiCoachShape.space4;
+            final least = 40 * HcLayout.textSizeOf(context);
+            final row = ((box.maxWidth + gap) / (least + gap)).floor().clamp(
+              1,
+              7,
+            );
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: HiCoachShape.space8,
+              children: [
+                for (var from = 0; from < days.length; from += row)
+                  _week(screen, days, from, row, shown, box.maxWidth),
+              ],
+            );
+          },
         ),
       if (shown != null)
         ..._starts(screen, days[shown])
@@ -1164,12 +1214,13 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
     BookingScreen screen,
     List<BookingDay> days,
     int from,
+    int row,
     int? shown,
     double width,
   ) {
     const gap = HiCoachShape.space4;
-    final count = (days.length - from).clamp(1, 7);
-    final day = (width - gap * 6) / 7;
+    final count = (days.length - from).clamp(1, row);
+    final day = (width - gap * (row - 1)) / row;
     final last = days[from + count - 1];
     return SizedBox(
       width: day * count + gap * (count - 1),
@@ -1178,10 +1229,17 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
             ? days[from].label
             : '${days[from].label} to ${last.label}',
         days: [
-          for (final d in days.skip(from).take(7))
-            HcDayStripDay(name: d.name, date: d.number, label: d.label),
+          for (final (i, d) in days.indexed.skip(from).take(row))
+            HcDayStripDay(
+              name: d.name,
+              date: d.number,
+              label: d.label,
+              newMonth:
+                  i > 0 &&
+                  HcDayStripDay.monthChanges(days[i - 1].label, d.label),
+            ),
         ],
-        selectedIndex: shown != null && shown >= from && shown < from + 7
+        selectedIndex: shown != null && shown >= from && shown < from + row
             ? shown - from
             : null,
         onSelected: (i) => setState(() {
@@ -1227,12 +1285,12 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
             const gap = HiCoachShape.space8;
             // Room for "Chosen" or "Busy for you" under a time: three
             // to a row on a phone, as on the move screen (the drawing
-            // has four), fewer with larger text.
-            final least = MediaQuery.textScalerOf(context)
-                .scale(dated ? 152 : 96);
+            // has four), fewer with larger text. With their day, two on an
+            // iPad as well, as on the move screen.
+            final least = (dated ? 152 : 96) * HcLayout.textSizeOf(context);
             final columns = ((box.maxWidth + gap) / (least + gap))
                 .floor()
-                .clamp(1, 4);
+                .clamp(1, dated ? 2 : 4);
             final width = (box.maxWidth - gap * (columns - 1)) / columns;
             return Wrap(
               spacing: gap,
@@ -1330,7 +1388,7 @@ class _Band extends StatelessWidget {
               children: [
                 Semantics(
                   header: true,
-                  child: Text(
+                  child: HcWholeWords(
                     title,
                     style: HiCoachText.title1.copyWith(color: c.paper),
                   ),
@@ -1366,7 +1424,7 @@ class _Band extends StatelessWidget {
                       children: [
                         Semantics(
                           header: true,
-                          child: Text(
+                          child: HcWholeWords(
                             'Book ${screen.coachName}',
                             style: HiCoachText.title2.copyWith(color: c.paper),
                           ),
@@ -1422,7 +1480,7 @@ class _Band extends StatelessWidget {
                     style: inkFocusRing(c, rest: BorderSide(color: c.line)),
                     onPressed: () => openCoachVideo(context, url: video.url),
                     icon: const Icon(Symbols.play_arrow_rounded, size: 20),
-                    label: Text(video.label),
+                    label: HcWholeWords(video.label),
                   ),
                 // The lines for no free times and for a coach who isn't
                 // taking bookings say to message them: this is where.
@@ -1431,7 +1489,7 @@ class _Band extends StatelessWidget {
                     style: inkFocusRing(c, rest: BorderSide(color: c.line)),
                     onPressed: () => context.push(Routes.studentChat(slug)),
                     icon: const Icon(Symbols.chat_bubble_rounded, size: 20),
-                    label: Text(label),
+                    label: HcWholeWords(label),
                   ),
                 // Its own way in beside booking (Joshua, 21 Dec 2026): the
                 // coach's packages on offer. Booking below stays as it is.
@@ -1440,7 +1498,7 @@ class _Band extends StatelessWidget {
                     style: inkFocusRing(c, rest: BorderSide(color: c.line)),
                     onPressed: () =>
                         context.push(Routes.studentCoachPackages(slug)),
-                    child: Text(label),
+                    child: HcWholeWords(label),
                   ),
               ],
             ),
@@ -1510,8 +1568,12 @@ class _NextFooter extends StatelessWidget {
       children: [
         ConstrainedBox(
           // Many starts scroll here, so the price and the button stay in sight.
+          // One is always whole, as large text may need more for it: a bar too
+          // tall for that goes to the end of the page (HcPageFoot).
           constraints: BoxConstraints(
-            maxHeight: MediaQuery.sizeOf(context).height / 5,
+            maxHeight: spans.length == 1
+                ? double.infinity
+                : MediaQuery.sizeOf(context).height / 5,
           ),
           child: SingleChildScrollView(
             child: Column(
@@ -1530,6 +1592,15 @@ class _NextFooter extends StatelessWidget {
           Text(price, style: HiCoachText.label.copyWith(color: c.grey)),
       ],
     );
+    // One piece, so the price is read with its times and before the button,
+    // and said again when another length or time changes it.
+    final said = Semantics(
+      container: true,
+      liveRegion: true,
+      label: [...spans, ...priceLines].join('\n'),
+      excludeSemantics: true,
+      child: picked,
+    );
     final next = FilledButton(onPressed: onNext, child: Text(label));
     return _Foot(
       // Beside the button, large text would leave a start no room to be read.
@@ -1538,12 +1609,12 @@ class _NextFooter extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
               spacing: HiCoachShape.space12,
-              children: [picked, next],
+              children: [said, next],
             )
           : Row(
               spacing: HiCoachShape.space16,
               children: [
-                Expanded(child: picked),
+                Expanded(child: said),
                 ConstrainedBox(
                   constraints: const BoxConstraints(minWidth: 88),
                   child: next,

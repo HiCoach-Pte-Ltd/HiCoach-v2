@@ -6,6 +6,10 @@ class Coach::LessonCardMoneyTest < ActiveSupport::TestCase
   # Sat 12 Dec 2026, 8:45 am Singapore time: the sample world's "now".
   def now = t("2026-12-12 08:45")
   def ended_at = t("2026-12-15 11:02")
+
+  # P56: S$80 less 3.6% and S$1.
+  EARNED = "You earned S$76.12 after HiCoach's S$3.88 fee.".freeze
+
   def sarah = users(:sarah_koh)
   def daniel = coach_profiles(:daniel)
 
@@ -89,7 +93,7 @@ class Coach::LessonCardMoneyTest < ActiveSupport::TestCase
       assert_equal [ "S$80 held on Sarah's card", "It's charged within a few minutes." ], money(booked, at: ended_at)
 
       Payments::Charge.new(booked, now: ended_at).call
-      assert_equal [ "S$80 charged to Sarah's card", nil ], money(booked, at: ended_at)
+      assert_equal [ "S$80 charged to Sarah's card", EARNED ], money(booked, at: ended_at)
     end
   end
 
@@ -104,7 +108,7 @@ class Coach::LessonCardMoneyTest < ActiveSupport::TestCase
                    money(booked, at: late)
 
       Payments::Charge.new(booked, now: late).call
-      assert_equal [ "S$80 charged to Sarah's card", nil ], money(booked, at: late)
+      assert_equal [ "S$80 charged to Sarah's card", EARNED ], money(booked, at: late)
     end
   end
 
@@ -122,7 +126,7 @@ class Coach::LessonCardMoneyTest < ActiveSupport::TestCase
                      "and you're paid once the money arrives." ], money(declined, at: ended_at)
 
       Payments::Unpaid.pay(sarah, now: t("2026-12-18 09:00"))
-      assert_equal [ "S$80 charged to Sarah's card", nil ], money(declined, at: t("2026-12-18 09:00"))
+      assert_equal [ "S$80 charged to Sarah's card", EARNED ], money(declined, at: t("2026-12-18 09:00"))
     end
   end
 
@@ -193,6 +197,17 @@ class Coach::LessonCardMoneyTest < ActiveSupport::TestCase
     end
   end
 
+  test "cancelled while Airwallex can't say whether the bank approved the payment, with part paid by credit" do
+    give_card(sarah)
+    booked = lesson(reserved_credit_minutes: 30)
+    with_payments do |fake|
+      fake.needs_action = true
+      hold(booked)
+      Payments::HoldFailed.new(booked, now: now, unsure: true).call
+      assert_match(/\A0\.5 credits refunded.*, HiCoach is still checking the payment\z/, money(booked).first)
+    end
+  end
+
   test "cancelled because Airwallex couldn't be reached: the card isn't blamed" do
     give_card(sarah)
     booked = lesson
@@ -216,7 +231,7 @@ class Coach::LessonCardMoneyTest < ActiveSupport::TestCase
 
       Payments::Charge.new(booked, now: t("2026-12-14 20:05")).call
       details = Coach::LessonDetails.new(daniel, booked.reload, now: t("2026-12-14 20:06")).call
-      assert_equal [ "S$80 charged to Sarah's card", nil ], details[:payment].values_at(:line, :note)
+      assert_equal [ "S$80 charged to Sarah's card", EARNED ], details[:payment].values_at(:line, :note)
       assert_equal "S$80 charged to Sarah's card", details.dig(:cancellation, :charged_line)
     end
   end
@@ -236,7 +251,7 @@ class Coach::LessonCardMoneyTest < ActiveSupport::TestCase
       end
 
       assert_equal [ "S$80 charged to Sarah's card",
-                     "Sarah's bank is asking about this payment. HiCoach is answering, and nothing has come off your wallet." ],
+                     "Sarah's bank is asking about this payment. HiCoach is answering, and nothing has come off your wallet for it." ],
                    disputed.call("RFI", "REQUIRES_RESPONSE")
       assert_equal [ "S$80 charged to Sarah's card",
                      "Sarah disputed this payment and the bank took it back. S$80 is off your wallet, and goes back if the dispute is won." ],
@@ -245,6 +260,25 @@ class Coach::LessonCardMoneyTest < ActiveSupport::TestCase
                    disputed.call("CHARGEBACK", "WON").last
       assert_equal "Sarah disputed this payment and the bank took it back. S$80 is off your wallet.",
                    disputed.call("PRE_ARBITRATION", "LOST").last
+    end
+  end
+
+  test "what the coach earned is said with their own code, and not beside credit or when the wallet has another sum" do
+    give_card(sarah)
+    code = daniel.promo_codes.create!(code: "SUMMER10", percent_off: 50)
+    with_code = lesson(promo_code: code)
+    part = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-15 12:00"), ends_at: t("2026-12-15 13:00"), reserved_credit_minutes: 30)
+    with_payments do
+      [ with_code, part ].each do |one|
+        Payments::Charge.new(one, now: ended_at).call
+        one.update!(status: "completed")
+      end
+      assert_equal [ "S$40 charged to Sarah's card", "Sarah used your code SUMMER10: S$40 off. You earned S$37.56 after HiCoach's S$2.44 fee." ],
+                   money(with_code, at: ended_at)
+      assert_nil money(part, at: ended_at).last
+
+      CoachEarning.create!(coach_profile: daniel, lesson: with_code, source: "refund", amount_cents: -100, earned_at: ended_at)
+      assert_equal "Sarah used your code SUMMER10: S$40 off.", money(with_code, at: ended_at).last
     end
   end
 

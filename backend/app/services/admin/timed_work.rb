@@ -1,16 +1,16 @@
 module Admin
-  # What the last runs of the jobs that hold, charge, pay out and pay back couldn't do, for the panel's Timed work page.
-  # The jobs keep it themselves (KeepsFailures).
+  # What the last runs of the jobs that hold, charge, pay out, pay back and ask about disputes couldn't do, for the
+  # panel's Timed work page. The jobs keep it themselves (KeepsFailures).
   class TimedWork
     JOBS = {
-      "CardHoldsJob" => "Lesson holds", "CardChargesJob" => "Lesson charges", "ClassPaymentsJob" => "Class payments",
+      "CardHoldsJob" => "Card holds", "CardChargesJob" => "Lesson charges", "ClassPaymentsJob" => "Class payments",
       "GiveClassPlacesJob" => "Class waiting lists", "PackageCreditsJob" => "Packages", "CardRefundsJob" => "Refunds",
-      "PayoutsJob" => "Payouts"
+      "PayoutsJob" => "Payouts", "DisputesJob" => "Bank disputes"
     }.freeze
     RECORDS = {
       "Lesson" => "lesson", "CardPayment" => "hold", "GroupClass" => "class", "GroupClassPlace" => "class place",
       "ClassMonth" => "class month", "PackagePurchase" => "package", "CardRefund" => "refund", "Payout" => "payout",
-      "CoachProfile" => "coach", "User" => "account"
+      "CoachProfile" => "coach", "User" => "account", "CardDispute" => "dispute"
     }.freeze
     WHY = { "airwallex" => "Airwallex didn't answer, or refused", "error" => "An error in HiCoach" }.freeze
     # A record is named once it has failed for this long: a short outage mends itself, and every job here has run at least

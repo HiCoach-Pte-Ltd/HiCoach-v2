@@ -22,13 +22,19 @@ module Admin
     end
 
     # The list's users, newest first: view "credit" (credit left to book with), "owes" (an unpaid
-    # lesson) or "all"; query matches the name, email or WhatsApp number.
+    # lesson) or "all"; query matches the name, email or WhatsApp number, or a child's name.
     def self.list(view:, query:, today:)
       scope = all
       scope = scope.where(id: with_credit(today).select(:payer_id)) if view == "credit"
       scope = scope.where(id: UnpaidCharge.owing.select(:payer_id)) if view == "owes"
-      scope = People.search(query, scope: scope) if query.present?
+      scope = People.search(query, scope: scope).or(scope.where(id: parents_of(query))) if query.present?
       scope.order(created_at: :desc).limit(LIST_SIZE)
+    end
+
+    # The parents of the children whose name has the query in it.
+    def self.parents_of(query)
+      children = Learner.where("name ILIKE ?", "%#{Learner.sanitize_sql_like(query)}%").select(:id)
+      GuardianLink.where(learner_id: children).select(:parent_id)
     end
 
     # Credit that can still be booked with today and has minutes left (CreditBatch#left_minutes, in SQL).
@@ -67,7 +73,8 @@ module Admin
     # Where a batch of credit came from: "10 h package", "Weather credit" ...
     ORIGINS = { "weather" => "Weather credit", "waiver" => "Waived by the coach", "refund" => "Given back by the coach",
                 "decision" => "Given back by HiCoach", "moved" => "Moved from the old app",
-                "taken_early" => "Paid before a cancelled lesson" }.freeze
+                "taken_early" => "Paid before a cancelled lesson",
+                "coach_cancelled" => "Expired credit, the coach cancelled" }.freeze
 
     def self.origin(batch)
       batch.source == "package" ? "#{Copy.duration(batch.minutes)} package" : ORIGINS.fetch(batch.source, batch.source)
@@ -170,33 +177,45 @@ module Admin
       # Card charges for lessons, packages and months of a weekly class this year, less money their bank took back in a dispute
       # and what HiCoach sent back to the card. A refund that failed hasn't gone back, and one sent again later counts from
       # then: updated_at is when it last moved on (Payments::SendRefund). Money that came in and went back for a package payment that was
-      # never a purchase is in neither (Packages::Buy.send_back).
+      # never a purchase is in neither (Packages::Buy.send_back), nor is money taken for a place in a class that only was to be held
+      # (Payments::PlaceMoneyBack).
       def spent_cents
         range = @now.in_time_zone.beginning_of_year..@now
-        charges = CardPayment.where(payer: user, status: "charged", settled_at: range)
-                             .or(CardPayment.where(payer: user, status: %w[held credited], taken_early_at: range)).sum(:charged_cents)
+        # On the day the bank took it, also when its lesson ended in another year (M153).
+        charges = CardPayment.where(payer: user, status: "charged", taken_early_at: nil, settled_at: range)
+                             .or(CardPayment.where(payer: user, status: %w[held charged credited], taken_early_at: range)).sum(:charged_cents)
         packages = PackagePurchase.packages.where(payer: user, status: "paid", paid_at: range).sum(:charged_cents)
-        taken = CardDispute.left_joins(:card_payment, :package_purchase, :class_month).where(opened_at: range)
+        # On the days "Payments" has them (Student::PaymentHistory): when the bank took the money, and when staff recorded a refund for its question.
+        taken = CardDispute.left_joins(:card_payment, :package_purchase, :class_month)
                            .where("card_payments.payer_id = :id OR package_purchases.payer_id = :id OR class_months.payer_id = :id", id: user.id)
-                           .select { _1.money_taken? && !_1.nothing_bought? }.sum(&:amount_cents)
+                           .reject { _1.nothing_bought? || _1.card_payment&.paid_for_nothing? }
+                           .sum { |dispute| (range.cover?(dispute.refund_recorded_at || dispute.opened_at) ? dispute.refunded_cents : 0) +
+                                            (dispute.money_taken? && range.cover?(dispute.taken_at || dispute.opened_at) ? dispute.amount_cents : 0) }
         months = ClassMonth.paid.where(payer: user, paid_at: range).sum(:amount_cents)
         back = CardRefund.where.not(status: "failed").left_joins(:card_payment, :class_month, :package_purchase).where(updated_at: range)
                          .where("card_payments.payer_id = :id OR class_months.payer_id = :id OR " \
                                 "(package_purchases.payer_id = :id AND package_purchases.status = 'paid')", id: user.id)
+                         .where("card_payments.status IS DISTINCT FROM 'returned'")
                          .sum(:amount_cents)
-        charges + packages + months - taken - back
+        # Given back at Airwallex by hand, from the day staff decided the disagreement about the lesson or class (Disagreements::Decide).
+        paid = CardPayment.where(payer: user, status: "charged")
+        by_hand = Disagreement.where(lesson_id: paid.select(:lesson_id)).or(Disagreement.where(group_class_place_id: paid.select(:group_class_place_id)))
+                              .where(decided_at: range).sum(:by_hand_cents)
+        charges + packages + months - taken - back - by_hand
       end
 
-      # How a lesson was or will be paid: "S$80 charged", "1 h of credit, S$80 held", "S$80 owed", or nil.
+      # How a lesson was or will be paid: "S$80 charged", "1 h of credit, S$80 held", "S$80 owed", "Paid in the old app", or nil.
       def paid_line(lesson)
-        parts = []
+        parts = [ *Copy.old_app_paid(lesson) ]
         parts << "#{Copy.duration(lesson.reserved_credit_minutes)} of credit" if lesson.reserved_credit_minutes.positive? && !Credits::Settle.gone_back?(lesson)
         charged = CardPayment.taken(lesson)
         held = lesson.card_payments.find(&:held?) unless charged
         parts << "#{Copy.money(held.amount_cents)} held" if held
         parts << "#{Copy.money(charged.charged_cents)} charged" if charged
-        refunds = charged ? charged.card_refunds.to_a : []
+        refunds = [ *charged&.card_refunds, *lesson.disagreement&.card_refunds ]
         done, under_way = refunds.select(&:done?).sum(&:amount_cents), refunds.select(&:under_way?).sum(&:amount_cents)
+        # And what somebody at HiCoach gave back at Airwallex: before staff decided a disagreement, or for a bank's enquiry.
+        done += lesson.disagreement&.by_hand_cents.to_i + charged&.card_disputes.to_a.sum(&:refunded_cents)
         parts << "#{Copy.money(done)} given back" if done.positive?
         parts << "#{Copy.money(under_way)} being sent back" if under_way.positive?
         disputed = charged ? charged.card_disputes.select(&:money_taken?).sum(&:amount_cents) : 0
@@ -218,7 +237,7 @@ module Admin
       def own_learners = @own_learners ||= user.learners.ids
 
       def lessons
-        theirs.includes(:learner, :sport, :cancellation, :unpaid_charge, :credit_batches, card_payments: %i[card_refunds card_disputes], coach_profile: :user)
+        theirs.includes(:learner, :sport, :cancellation, :unpaid_charge, :credit_batches, disagreement: :card_refunds, card_payments: %i[card_refunds card_disputes], coach_profile: :user)
       end
     end
   end

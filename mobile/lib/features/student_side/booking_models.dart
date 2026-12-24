@@ -22,6 +22,7 @@ class BookingScreen {
       coachTags = jsonMap(j, 'coach').containsKey('tags')
           ? jsonStrings(jsonMap(j, 'coach'), 'tags')
           : const [],
+      coachAbout = _about(jsonMap(j, 'coach')),
       coachHeart = _heart(jsonMap(j, 'coach')),
       messageLabel = jsonMap(j, 'coach').containsKey('message_label')
           ? jsonString(jsonMap(j, 'coach'), 'message_label')
@@ -132,6 +133,18 @@ class BookingScreen {
 
   /// The coach's tags in their fixed order ("Balls provided").
   final List<String> coachTags;
+
+  /// "About Daniel" and what the coach wrote; null when they wrote nothing,
+  /// and from a server from before it existed.
+  final ({String heading, String text})? coachAbout;
+
+  static ({String heading, String text})? _about(Map<String, dynamic> coach) {
+    if (!coach.containsKey('about')) return null;
+    final text = jsonOptString(coach, 'about');
+    return text == null
+        ? null
+        : (heading: jsonString(coach, 'about_heading'), text: text);
+  }
 
   /// The heart (slice 11, piece 8): whether the coach is a favourite and its
   /// name for a screen reader; null while the screen shows no heart, and from
@@ -296,8 +309,8 @@ class BookingScreen {
   /// The general one, before a start is picked.
   final String moneyLine;
 
-  /// "You add a card next. Nothing is taken when you add it."; null with a
-  /// card, or while payments are off.
+  /// "You add a card next. Nothing is taken when you add your card."; null
+  /// with a card, or while payments are off.
   final String? cardLine;
 
   /// "Book now", and "Sending your booking" while it is on its way.
@@ -564,6 +577,8 @@ class BookingDetails {
       promoLine = j['promo_line'] == null ? null : jsonString(j, 'promo_line'),
       title = jsonOptString(j, 'title'),
       line = jsonOptString(j, 'line'),
+      cardLine = j['card_line'] as String?,
+      steps = j.containsKey('steps') ? jsonStrings(j, 'steps') : null,
       shownCents = jsonShownCents(j),
       weekly = switch (jsonOptMap(j, 'weekly')) {
         final w? => (
@@ -591,6 +606,12 @@ class BookingDetails {
   /// the request would be refused.
   final String? title;
   final String? line;
+
+  /// The screen's card line and steps for this request: with no card saved,
+  /// one is needed only for what credit doesn't pay for. [steps] is null from
+  /// an older server: then the screen's own two stand.
+  final String? cardLine;
+  final List<String>? steps;
 
   /// What the card pays as these words say it, sent back with the booking as
   /// it came; null while the request would be refused.

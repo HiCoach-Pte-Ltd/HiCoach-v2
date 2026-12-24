@@ -80,7 +80,7 @@ module Web
       conversation = find_conversation
       return head(:not_found) unless conversation
 
-      render json: { ticket: ::Chat::Live.ticket_for(current_user), id: conversation.id }
+      render json: { ticket: ::Chat::Live.ticket_for(current_user, browser: session), id: conversation.id }
     end
 
     private
@@ -90,7 +90,7 @@ module Web
     # before any forwarding, signed in or not (Chat::StudentChat.coach).
     def find_coach
       @coach = ::Chat::StudentChat.coach(params[:slug], reader: current_user)
-      return not_found unless @coach
+      return no_coach_here unless @coach
 
       redirect_to("/chat/#{@coach.slug}", status: :moved_permanently) if @coach.slug != params[:slug]
     end

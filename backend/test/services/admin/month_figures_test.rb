@@ -8,6 +8,7 @@ class AdminMonthFiguresTest < ActiveSupport::TestCase
     travel_to t("2026-12-08 10:00")
     # Only this test's money: the sample world has earnings that no payment stands behind.
     CoachEarning.delete_all
+    MoneyMove.delete_all
     give_card(sarah)
   end
   teardown { Payments.gateway = nil }
@@ -102,11 +103,17 @@ class AdminMonthFiguresTest < ActiveSupport::TestCase
     assert_equal moved + outside, earned + held
   end
 
-  test "a package paid per lesson: its fee at once, and the coach's part is unused credit until a lesson uses it" do
+  # S$350 paid per lesson, 5 hours, by card. 3.6% of it, S$0.50 and S$0.50 an hour are HiCoach's: S$66.88 an hour is the coach's.
+  def five_hours
     package = Package.create!(coach_profile: daniel, sport: sports(:tennis), hours: 5, price_cents: 35_000, expiry_weeks: 20, payout: "per_lesson")
     purchase = PackagePurchase.create!(package: package, coach_profile: daniel, sport: sports(:tennis), payer: sarah, hours: 5, price_cents: 35_000, charged_cents: 35_000,
                                        expiry_weeks: 20, payout: "per_lesson", status: "paid", paid_at: Time.current, intent_id: "int_package")
     purchase.create_credit_batch!(payer: sarah, coach_profile: daniel, sport: sports(:tennis), source: "package", minutes: 300, added_at: Time.current, expires_on: Date.new(2027, 4, 1))
+    purchase
+  end
+
+  test "a package paid per lesson: its fee at once, and the coach's part is unused credit until a lesson uses it" do
+    five_hours
     travel 1.minute
     # 3.6% of S$350, S$0.50 and S$0.50 an hour.
     fees, cost = 1260 + 50 + 250, 1155 + 50
@@ -127,8 +134,8 @@ class AdminMonthFiguresTest < ActiveSupport::TestCase
     payment.card_refunds.create!(amount_cents: 4000, status: "failed", failure_reason: "no").tap { travel 1.minute }
   end
 
-  def settle_by_hand(refund)
-    refund.update!(settled_at: Time.current, settled_by: staff, settled_note: "Sent in the web app")
+  def settle_by_hand(refund, hicoach_paid_cents: refund.amount_cents)
+    refund.update!(settled_at: Time.current, settled_by: staff, settled_note: "Sent in the web app", hicoach_paid_cents: hicoach_paid_cents)
     travel 1.minute
   end
 
@@ -151,8 +158,97 @@ class AdminMonthFiguresTest < ActiveSupport::TestCase
   test "a refund the bank had given back before staff settled it doesn't count as sent by hand" do
     refund = failed_refund(payment = taught.card_payments.sole)
     bank_takes(payment)
-    settle_by_hand(refund)
+    settle_by_hand(refund, hicoach_paid_cents: 0)
     assert_equal [ { fees: 388, airwallex_cost: -314 }, { paid_in: 8000, disputed: -8000, moved_cost: -314 }, { coaches: -388 } ], read
+  end
+
+  # S$80 taken at the bank's approval, for a lesson that is still ahead.
+  def taken_early(starts_at, **where)
+    lesson = create_confirmed(learner: :sarah_koh, starts_at: t(starts_at), ends_at: t(starts_at) + 1.hour, **where)
+    intent = Payments::Approval.new(lesson, sarah, now: Time.current).start.fetch(:intent_id)
+    @bank.approve(intent, issuer_country: "SG")
+    @bank.intent_becomes(intent, "SUCCEEDED")
+    @bank.captured << [ intent, 9000 ]
+    Payments::Sync.new(CardPayment.find_by!(intent_id: intent), now: Time.current).call
+    travel 1.minute
+    lesson.reload
+  end
+
+  test "a S$10 distance charge that goes back to the card by itself waits only until it is sent (M126)" do
+    lesson = taken_early("2026-12-12 10:00", surcharge_cents: 1000)
+    assert_equal [ {}, { paid_in: 9000, moved_cost: -347 }, { waiting: 9000 } ], read.then { |own, *rest| [ own.except(:airwallex_cost), *rest ] }
+    Lessons::CancelByStudent.new(sarah, lesson, scope: "this_lesson", now: Time.current).call
+    travel 1.minute
+    assert_equal({ credit: 7612, waiting: 1000 }, read.last)
+    CardRefundsJob.perform_now
+    travel 1.minute
+    assert_equal [ { paid_in: 9000, refunded: -1000, moved_cost: -347 }, { credit: 7612 } ], read.last(2)
+  end
+
+  test "S$80 that HiCoach gives back itself, long after the lesson, is HiCoach's to bear and not a student who hasn't paid (M124)" do
+    payment = taught.card_payments.sole
+    payment.card_refunds.create!(amount_cents: 8000)
+    travel 1.minute
+    assert_equal [ { fees: 388, airwallex_cost: -314, borne: -8000 }, { paid_in: 8000, moved_cost: -314 }, { coaches: 7612, waiting: 8000 } ], read
+    # What HiCoach made up to a coach of a refund that was too much is HiCoach's as well (M140).
+    CoachEarning.create!(coach_profile: daniel, lesson: payment.lesson, source: "refund_made_up", amount_cents: 500, earned_at: Time.current)
+    travel 1.minute
+    assert_equal(-8500, read.first[:borne])
+  end
+
+  test "S$80 taken early for a class that costs S$50: the fee is on S$50, and S$30 goes back to the card (M141)" do
+    CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
+    params = { starts_at: "2026-12-12T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang Tennis Centre", capacity: 2,
+               min_students: 1, title: "Clinic", rates: [ { students: 1, hourly_rate_cents: 8000 }, { students: 2, hourly_rate_cents: 5000 } ] }
+    group_class = GroupClasses::Create.new(daniel, ActionController::Parameters.new(params), now: Time.current).call
+    place = group_class.places.create!(learner: learners(:sarah_koh), payer: sarah, status: "confirmed")
+    intent = Payments::ClassApproval.new(place, sarah, now: Time.current).start.fetch(:intent_id)
+    @bank.approve(intent)
+    @bank.intent_becomes(intent, "SUCCEEDED")
+    2.times { Payments::Sync.new(place.card_payments.sole, now: Time.current).call }
+    travel 1.minute
+    assert_equal({ waiting: 8000 }, read.last)
+    # A second student, who joined before payments were on.
+    group_class.places.create!(learner: learners(:chloe), payer: users(:lisa), status: "confirmed")
+    travel_to group_class.ends_at + 1.minute
+    ClassPaymentsJob.perform_now
+    travel 1.minute
+    assert_equal [ { fees: 280, airwallex_cost: -314 }, { paid_in: 8000, moved_cost: -314 }, { coaches: 4720, waiting: 3000 } ], read
+  end
+
+  test "a removed coach's credit that was paid as expired goes back to the student, off the coach" do
+    purchase = five_hours
+    earn = ->(source, cents) { CoachEarning.create!(coach_profile: daniel, package_purchase: purchase, source: source, amount_cents: cents, earned_at: Time.current) }
+    earn.("package_credit_expired", 6688)
+    travel 1.minute
+    assert_equal({ coaches: 6688, credit: 26_752 }, read.last)
+    earn.("package_paid_back", -6688)
+    purchase.card_refunds.create!(amount_cents: 6688)
+    travel 1.minute
+    assert_equal({ credit: 26_752, waiting: 6688 }, read.last)
+  end
+
+  test "S$30 given back for used credit of a coach who has left is off the coach, and leaves the unused credit as it was (M175)" do
+    purchase = five_hours
+    CoachEarning.create!(coach_profile: daniel, package_purchase: purchase, source: "package_credit_used", amount_cents: 6688, earned_at: Time.current)
+    lesson = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-07 10:00"), ends_at: t("2026-12-07 11:00"))
+    decided = Disagreement.create!(lesson: lesson, opened_by: sarah, side: "student", opened_at: Time.current, reason: "Half the time.")
+    purchase.card_refunds.create!(amount_cents: 3000, disagreement: decided)
+    CoachEarning.create!(coach_profile: daniel, package_purchase: purchase, source: "refund", amount_cents: -3000, earned_at: Time.current)
+    travel 1.minute
+    assert_equal({ coaches: 3688, credit: 26_752, waiting: 3000 }, read.last)
+    assert_nil read.first[:borne]
+  end
+
+  test "S$30 refunded at Airwallex for the bank's question counts once staff record it, and comes off the coach" do
+    payment = taught.card_payments.sole
+    @bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: "RFI", status: "ACCEPTED", amount_cents: 3000)
+    Payments::Chargeback.new("dst_1", now: Time.current).call
+    @bank.refund_in_web_app(payment.intent_id, 3000)
+    refund = Payments::Chargeback.new("dst_1", now: Time.current).refunds_to_record(by: staff).sole.refund
+    Payments::Chargeback.new("dst_1", now: Time.current).record_refund([ refund.id ], by: staff)
+    travel 1.minute
+    assert_equal [ { fees: 388, airwallex_cost: -314 }, { paid_in: 8000, by_hand: -3000, moved_cost: -314 }, { coaches: 4612 } ], read
   end
 
   test "HiCoach's own promo code costs HiCoach what the coach is paid for it" do

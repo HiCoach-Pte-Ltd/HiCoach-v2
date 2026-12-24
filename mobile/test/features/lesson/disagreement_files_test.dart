@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/media/media_picker.dart';
@@ -33,6 +34,42 @@ class FakePicker implements MediaPicker {
 
   @override
   Future<PickedPdf?> pickPdf() async => pdf;
+
+  @override
+  Future<LostPick?> lost() async => null;
+}
+
+/// The phone's own picker, over the app: the app is put away and comes back.
+class OverTheApp extends FakePicker {
+  OverTheApp(this.t, {super.pdf});
+
+  final WidgetTester t;
+
+  @override
+  Future<PickedPdf?> pickPdf() async {
+    const away = [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+    ];
+    away.forEach(t.binding.handleAppLifecycleStateChanged);
+    [
+      ...away.reversed.skip(1),
+      AppLifecycleState.resumed,
+    ].forEach(t.binding.handleAppLifecycleStateChanged);
+    return this.pdf;
+  }
+}
+
+/// A photo that is only in iCloud, with no signal.
+class BrokenPicker extends FakePicker {
+  @override
+  Future<PickedPhoto?> pickEvidencePhoto() async =>
+      throw PlatformException(code: 'invalid_image');
+
+  @override
+  Future<PickedPdf?> pickPdf() async =>
+      throw PlatformException(code: 'invalid_image');
 }
 
 class FakeSharing implements Sharing {
@@ -48,7 +85,11 @@ class FakeSharing implements Sharing {
   Future<void> copy(String text) async {}
 
   @override
-  Future<void> share(String text, {String? subject}) async {}
+  Future<void> share(
+    String text, {
+    required Rect origin,
+    String? subject,
+  }) async {}
 
   @override
   Future<void> saveFile(
@@ -213,6 +254,18 @@ void main() {
     expect(find.text('court-booking.pdf'), findsOneWidget);
   });
 
+  testPhone('the words stay when the phone opens its picker over the app', (
+    t,
+  ) async {
+    final a = FilesApp(picker: OverTheApp(t, pdf: pdf()));
+    await a.open(t);
+    await tapText(t, 'Report');
+    await t.enterText(find.byType(TextField), 'We finished at 12.');
+    await tapText(t, 'Add a PDF');
+    expect(find.text('We finished at 12.'), findsOneWidget);
+    expect(find.text('court-booking.pdf'), findsOneWidget);
+  });
+
   testPhone('a photo goes as a JPEG, and a removed file is not sent', (
     t,
   ) async {
@@ -250,6 +303,22 @@ void main() {
     expect(
       a.app.requestsTo('POST', path).single.data,
       containsPair('file_ids', ['upload-2']),
+    );
+  });
+
+  testPhone('a file the phone can\'t hand over says so', (t) async {
+    final a = FilesApp(picker: BrokenPicker());
+    await a.open(t);
+    await tapText(t, 'Report');
+    await tapText(t, 'Add a photo');
+    expect(
+      find.text("Couldn't open that photo. Try again, or pick another one."),
+      findsOneWidget,
+    );
+    await tapText(t, 'Add a PDF');
+    expect(
+      find.text("Couldn't open that PDF. Try again, or pick another one."),
+      findsOneWidget,
     );
   });
 

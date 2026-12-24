@@ -4,7 +4,8 @@
 # most 4 parents.
 #
 # Who can take a parent off a child again: the parent who sent the link they joined through (Lisa
-# removes Tom), and each parent themself (Children.remove). Tom can't remove Lisa.
+# removes Tom), and each parent themself (Children.remove). Tom can't remove Lisa. Once Lisa has removed Tom,
+# the parents Tom added count as hers, so she can remove them too; they stay until she does.
 #
 # Refused (Requests::Refused): parent_limit (the child has 4 parents), parent_link_closed (a link
 # that is used, has ended, is the login's own, whose child is full, or whose sender is no longer a
@@ -61,8 +62,8 @@ module ParentLinks
 
   def self.own?(invite, user) = user.present? && invite.invited_by_id == user.id
 
-  # The login joins as a parent of the link's child, and the parent who sent it is told
-  # (parent_joined). Someone who is a parent already changes nothing. Returns the child.
+  # The login joins as a parent of the link's child, and the child's other parents are told, who read the name on
+  # "Your children" too (parent_joined). Someone who is a parent already changes nothing. Returns the child.
   def self.accept(invite, user, now:)
     child = invite.learner
     child.with_lock do
@@ -74,7 +75,9 @@ module ParentLinks
       GuardianLink.create!(parent: user, learner: child, invited_by: invite.invited_by)
       invite.update!(used_at: now, used_by: user)
       user.update!(roles: user.roles | [ "parent" ])
-      Notify.record(user: invite.invited_by, kind: "parent_joined", data: { learner_name: child.name, parent_name: user.name })
+      (parents(child) - [ user ]).each do
+        Notify.record(user: _1, kind: "parent_joined", data: { learner_name: child.name, parent_name: user.name })
+      end
       child
     end
   end
@@ -103,12 +106,17 @@ module ParentLinks
   # theirs. Their places in line for the child are given up, so none is given to them, and charged, later. They
   # are told (parent_removed). Returns the parent removed.
   def self.remove(user, child, parent_id, now: Time.current)
-    Children.parent!(user, child)
-    link = child.guardian_links.where(invited_by_id: user.id).where.not(parent_id: user.id).find_by(parent_id: parent_id.to_s)
-    refuse("parent_remove", Copy.refusal("parent_remove")) unless link
+    # The child's row is locked, as when a parent leaves (Children.remove): one of the two parents always stays.
+    parent = child.with_lock do
+      Children.parent!(user, child)
+      link = child.guardian_links.where(invited_by_id: user.id).where.not(parent_id: user.id).find_by(parent_id: parent_id.to_s)
+      refuse("parent_remove", Copy.refusal("parent_remove")) unless link
 
-    parent = link.parent
-    link.destroy!
+      parent = link.parent
+      child.guardian_links.where(invited_by_id: parent.id).update_all(invited_by_id: user.id)
+      link.destroy!
+      parent
+    end
     leave_lines(parent, child, now)
     Notify.record(user: parent, kind: "parent_removed", data: { learner_name: child.name, parent_name: user.name })
     parent
@@ -127,7 +135,6 @@ module ParentLinks
       CoachLock.with(coach) { waits.where(group_class: GroupClass.where(coach_profile: coach)).finish!("left", now: now) }
     end
   end
-  private_class_method :leave_lines
 
   def self.refuse(code, message)
     raise Requests::Refused.new(code, message)

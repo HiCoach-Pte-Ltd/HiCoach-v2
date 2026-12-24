@@ -222,7 +222,7 @@ class StudentCardState extends ConsumerState<StudentCard> {
             // each icon beside its word: three across split "Message".
             IntrinsicHeight(
               child: Flex(
-                direction: HcLayout.largeTextOf(context)
+                direction: HcLayout.crowdedOf(context)
                     ? Axis.vertical
                     : Axis.horizontal,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -300,6 +300,8 @@ class _Credit extends StatelessWidget {
               child: Semantics(
                 label: 'Package used',
                 value: '${(used * 100).round()}%',
+                // The bar says its own bare number too: "70".
+                excludeSemantics: true,
                 child: ClipRRect(
                   key: const ValueKey('package-bar'),
                   borderRadius: BorderRadius.circular(HiCoachShape.radiusSm),
@@ -356,7 +358,7 @@ class _Action extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final large = HcLayout.largeTextOf(context);
+    final large = HcLayout.crowdedOf(context);
     return Expanded(
       flex: large ? 0 : 1,
       child: HcTapSemantics(
@@ -383,15 +385,18 @@ class _Action extends StatelessWidget {
               spacing: large ? HiCoachShape.space8 : 2,
               children: [
                 Icon(icon, size: 18, color: c.ink),
-                Text(
-                  label,
-                  maxLines: 2,
-                  textAlign: TextAlign.center,
-                  overflow: TextOverflow.ellipsis,
-                  style: HiCoachText.labelStrong.copyWith(
-                    color: c.ink,
-                    fontSize: 13,
-                    height: 16 / 13,
+                Flexible(
+                  flex: large ? 1 : 0,
+                  child: Text(
+                    label,
+                    maxLines: 2,
+                    textAlign: TextAlign.center,
+                    overflow: TextOverflow.ellipsis,
+                    style: HiCoachText.labelStrong.copyWith(
+                      color: c.ink,
+                      fontSize: 13,
+                      height: 16 / 13,
+                    ),
                   ),
                 ),
               ],

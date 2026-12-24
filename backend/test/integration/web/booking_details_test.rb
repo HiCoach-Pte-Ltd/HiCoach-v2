@@ -9,6 +9,8 @@ class WebBookingDetailsTest < ActionDispatch::IntegrationTest
   PAGE = "/daniel-reyes".freeze
   MONEY = "#{PAGE}/money".freeze
   FREE = "Free to cancel until 24 hours before.".freeze
+  # Taken out of what `line` returns; the test after it says when it is there.
+  ACCEPT = "Daniel has to accept first. ".freeze
   # Inside the 6 days: Sun 13 Dec and Wed 16 Dec. After them: Wed 23 Dec.
   SUNDAY = "2026-12-13T09:00:00+08:00".freeze
   WEDNESDAY = "2026-12-16T07:00:00+08:00".freeze
@@ -28,7 +30,8 @@ class WebBookingDetailsTest < ActionDispatch::IntegrationTest
   def line(params = {})
     at_sample_time { get MONEY, params: params }
     assert_response :ok
-    css_select("[data-book-money-line]").sole.text
+    @accept_said = css_select("[data-book-money-line]").sole.text.include?(ACCEPT)
+    css_select("[data-book-money-line]").sole.text.sub(ACCEPT, "")
   end
 
   def with_credit(minutes) = "#{Copy.duration(minutes)} of your credit is used."
@@ -52,6 +55,15 @@ class WebBookingDetailsTest < ActionDispatch::IntegrationTest
     assert_empty css_select("[data-book-form] .web-note")
     [ "Rescheduling is always free", "Your lesson is booked once Daniel accepts", "held on your card when you ask" ]
       .each { assert_not_includes response.body, _1 }
+  end
+
+  test "above Book now it says that the coach has to accept first, once a time is picked and unless the line says so already" do
+    at_sample_time { sign_in_as_lisa }
+    asked = ->(**params) { line(params).then { @accept_said } }
+    assert asked.(times: [ SUNDAY ])
+    assert asked.(times: [ SUNDAY ], repeat: "1")
+    assert_not asked.(), "nothing picked yet"
+    with_payments { assert_not asked.(times: [ "2026-12-12T17:00:00+08:00" ]), "once Daniel accepts, you pay for it" }
   end
 
   test "while payments are off nothing is held, so the line is only the cancelling" do

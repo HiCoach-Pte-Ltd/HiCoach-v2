@@ -19,6 +19,9 @@ module Coach
   # "Paid with 30 min of credit, then by card". A lesson link holds no credit until the
   # student confirms it, so it says what it would use then: "Uses 1 h of credit once Priya confirms".
   #
+  # While the payer's bank has the package's payment (Packages::Chargeback) the rest of the package can't be booked, so the
+  # card has no bar and no offer: "Paid with 1 h of credit. Sarah's bank took back the payment for the package."
+  #
   # Shown for the same lessons as the card's money line (LessonMoney): still to be taught or
   # answered. Credit for money taken early (Payments::TakenEarly) is from no package either, and says what
   # the lesson puts in the wallet all the same. The package is named after whoever paid for it: "Lisa's" for Chloe's lesson.
@@ -66,11 +69,12 @@ module Coach
       done = [ ahead + use.minutes, batch.minutes ].min
       left = batch.minutes - done
       name = payer_first_name(lesson)
-      offer = left <= OFFER_WITHIN_MINUTES && !more_waiting?(lesson, batch) && !renews?(lesson)
+      by_bank = Credits.taken_by_bank?(use)
+      offer = !by_bank && left <= OFFER_WITHIN_MINUTES && !more_waiting?(lesson, batch) && !renews?(lesson)
       cents = wallet_cents(lesson)
-      { line: line(name, batch.minutes, ahead, done),
-        done_minutes: done, total_minutes: batch.minutes,
-        part_line: (paid_with(lesson) if by_card(lesson)),
+      { line: by_bank ? "#{paid_with(lesson)}. #{name}'s bank took back the payment for the package." : line(name, batch.minutes, ahead, done),
+        done_minutes: (done unless by_bank), total_minutes: (batch.minutes unless by_bank),
+        part_line: (paid_with(lesson) if by_card(lesson) && !by_bank),
         wallet_cents: cents, wallet_line: wallet_line(lesson, cents),
         offer_line: ("A good time to offer #{name} the next package" if offer),
         unlock_line: ("Finishing this package unlocks Paid upfront" if left.zero? && !upfront_allowed?(lesson.coach_profile)),
@@ -144,7 +148,19 @@ module Coach
     # What the lesson puts in the wallet when it ends: each "Paid per lesson" package's share for
     # the credit the lesson holds, worked out as Packages::Earn will (the cents the rounding leaves
     # go with the last of the credit).
-    def wallet_cents(lesson)
+    def wallet_cents(lesson) = package_uses(lesson).sum { hicoach_adds(lesson, _1) } + credit_cents(lesson)
+
+    # HiCoach's part for its own promo code, which made the money this credit was smaller (PromoCodes::HicoachPays.for_credit).
+    def hicoach_adds(lesson, use)
+      purchase = use.credit_batch.package_purchase
+      return 0 unless purchase.hicoach_adds_cents.positive? && purchase.card_payment.lesson_id != lesson.id
+
+      others = (rows[use.credit_batch_id] || []).reject { [ lesson.id, purchase.card_payment.lesson_id ].include?(_1.lesson_id) }
+      before = others.select { _1.status == "used" || before?(_1, lesson) }.sum(&:minutes)
+      ::PromoCodes::HicoachPays.credit_share(purchase, before + use.minutes) - ::PromoCodes::HicoachPays.credit_share(purchase, before)
+    end
+
+    def credit_cents(lesson)
       package_uses(lesson).sum do |use|
         purchase = use.credit_batch.package_purchase
         next 0 if purchase.upfront? || purchase.settled? || !purchase.paid?
@@ -153,9 +169,11 @@ module Coach
         next 0 if unpaid.zero?
 
         still_to_pay = unpaid_before(lesson, use)
-        next purchase.hour_cents * unpaid / 60 if purchase.earned_minutes + still_to_pay.sum + unpaid < purchase.minutes
+        # Credit taken for a dispute, or paid back as a coach is removed, brings nothing more.
+        done = purchase.earned_minutes + use.credit_batch.paid_back_minutes
+        next purchase.hour_cents * unpaid / 60 if done + still_to_pay.sum + unpaid < purchase.minutes
 
-        [ purchase.coach_cents - purchase.paid_out_cents - still_to_pay.sum { purchase.hour_cents * _1 / 60 }, 0 ].max
+        [ purchase.coach_cents - purchase.paid_out_cents - purchase.paid_back_cents - still_to_pay.sum { purchase.hour_cents * _1 / 60 }, 0 ].max
       end
     end
 
@@ -230,7 +248,7 @@ module Coach
     # The lessons' credit, by lesson.
     def uses
       @uses ||= CreditUse.where(lesson_id: @lessons.map(&:id)).where.not(status: "returned")
-                         .includes(credit_batch: :package_purchase).group_by(&:lesson_id)
+                         .includes(credit_batch: { package_purchase: :card_disputes }).group_by(&:lesson_id)
     end
 
     def package_batch_ids

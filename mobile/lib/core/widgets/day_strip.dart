@@ -17,7 +17,14 @@ class HcDayStripDay {
     this.off = false,
     this.offWord = 'Day off',
     this.today = false,
+    this.newMonth = false,
   });
+
+  /// Whether [label] is of another month than [before], the day shown before
+  /// it: "Fri 1 Jan" after "Thu 31 Dec".
+  static bool monthChanges(String before, String label) =>
+      before.split(' ').elementAtOrNull(2) !=
+      label.split(' ').elementAtOrNull(2);
 
   /// "Sun".
   final String name;
@@ -36,6 +43,12 @@ class HcDayStripDay {
 
   /// Ringed in Ink when it is not the chosen day.
   final bool today;
+
+  /// The first day shown of another month, which then says it: "1 Jan".
+  final bool newMonth;
+
+  String get dateShown =>
+      newMonth ? label.split(' ').skip(1).take(2).join(' ') : date;
 }
 
 /// A week as tappable days, to pick a day for a new time
@@ -54,7 +67,8 @@ class HcDayStrip extends StatelessWidget {
   final int? selectedIndex;
   final ValueChanged<int> onSelected;
 
-  /// The week, for screen readers ("Sun 13 to Sat 19 Dec").
+  /// The week, for screen readers ("Sun 13 to Sat 19 Dec"), where the page
+  /// doesn't say it above the days.
   final String? label;
 
   @override
@@ -159,12 +173,18 @@ class _Day extends StatelessWidget {
                     style: dayStyle,
                     alignment: Alignment.center,
                   ),
-                  HcWholeText(
-                    day.date,
-                    style: HiCoachText.price.copyWith(
-                      color: day.off ? c.grey : c.ink,
+                  // "1 Jan" is longer than "31": smaller, clear of the edge.
+                  Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: day.newMonth ? 2 : 0,
                     ),
-                    alignment: Alignment.center,
+                    child: HcWholeText(
+                      day.dateShown,
+                      style: HiCoachText.price.copyWith(
+                        color: day.off ? c.grey : c.ink,
+                      ),
+                      alignment: Alignment.center,
+                    ),
                   ),
                   // Clear of the edge on one line; with large text "Day off"
                   // takes two, each word whole.

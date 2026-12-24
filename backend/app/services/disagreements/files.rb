@@ -58,7 +58,7 @@ module Disagreements
 
     # Where to send one file: { id, upload_url, headers, expires_at }.
     def start!(name:, content_type:, byte_size:)
-      refuse("cant_add_files") unless Disagreements.writable?(@lesson, side: @side, now: @now) || Disagreements.files_addable?(@lesson, side: @side)
+      cant_add! unless Disagreements.writable?(@lesson, side: @side, now: @now) || Disagreements.files_addable?(@lesson, side: @side)
       refuse("file_count") if left.zero? || uploads.count >= UNSENT_MAX
       extension = DisagreementFile::TYPES[content_type.to_s] || refuse("file_type")
       size = Integer(byte_size.to_s, 10, exception: false)
@@ -66,7 +66,7 @@ module Disagreements
 
       key = "disagreements/#{@lesson.id}/#{SecureRandom.uuid}.#{extension}"
       upload = store!.upload(key, content_type: content_type.to_s, max_bytes: DisagreementFile::MAX_BYTES, expires_in: UPLOAD_LINK)
-      file = DisagreementFile.create!(lesson: @lesson, uploaded_by: @user, side: @side, key: key, name: clean(name), content_type: content_type.to_s)
+      file = DisagreementFile.about(@lesson).create!(uploaded_by: @user, side: @side, key: key, name: clean(name), content_type: content_type.to_s)
       { id: file.id, upload_url: upload[:url], headers: upload[:headers], expires_at: (@now + UPLOAD_LINK).iso8601 }
     end
 
@@ -77,9 +77,10 @@ module Disagreements
 
       CoachLock.with(@lesson.coach_profile) do
         @lesson.reload
-        refuse("cant_add_files") unless Disagreements.files_addable?(@lesson, side: @side)
+        Family.member!(@user, @lesson) if @side == "student"
+        cant_add! unless Disagreements.files_addable?(@lesson, side: @side)
         @lesson.disagreement.with_lock do
-          refuse("cant_add_files") if @lesson.disagreement.decided?
+          cant_add! if @lesson.disagreement.decided?
           attach(files, @lesson.disagreement)
         end
         Disagreements.tell_other_side(@lesson, side: @side, by: @user, kind: "lesson_disagreement_files_added")
@@ -107,11 +108,11 @@ module Disagreements
     end
 
     # This person's uploads for this lesson that aren't sent yet.
-    def uploads = DisagreementFile.where(lesson: @lesson, side: @side, uploaded_by: @user, disagreement_id: nil)
+    def uploads = DisagreementFile.about(@lesson).where(side: @side, uploaded_by: @user, disagreement_id: nil)
 
     # How many more files this side can add.
     def left
-      [ DisagreementFile::MAX_EACH_SIDE - DisagreementFile.where(lesson: @lesson, side: @side).where.not(disagreement_id: nil).count, 0 ].max
+      [ DisagreementFile::MAX_EACH_SIDE - DisagreementFile.about(@lesson).where(side: @side).where.not(disagreement_id: nil).count, 0 ].max
     end
 
     private
@@ -130,6 +131,7 @@ module Disagreements
       name.to_s.scrub("").split(%r{[/\\]}).last.to_s.gsub(/[[:cntrl:]]/, "").strip.last(DisagreementFile::MAX_NAME).presence || "File"
     end
 
+    def cant_add! = raise(Disagreements.refused("cant_add_files", @lesson))
     def store! = @store || refuse("media_unavailable")
 
     def refuse(code) = raise(Requests::Refused.new(code, Copy.refusal(code)))
