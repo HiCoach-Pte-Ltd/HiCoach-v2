@@ -666,7 +666,6 @@ class MoveFooter extends StatelessWidget {
                 ),
               TextButton(
                 onPressed: onKeep,
-                style: TextButton.styleFrom(foregroundColor: c.ink),
                 child: Text(keepLabel, textAlign: TextAlign.center),
               ),
             ],

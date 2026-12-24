@@ -30,7 +30,8 @@ class HcPressable extends StatefulWidget {
   final Widget Function(BuildContext context, bool pressed) builder;
 
   /// The corners of what [builder] draws, so the focus ring and hover tint
-  /// follow its shape. Rows inside a list leave it square.
+  /// follow its shape. Rows inside a list leave it square: the list says which
+  /// of its corners they fill ([HcRowCorners]).
   final BorderRadius radius;
 
   /// Drawn on Ink or Ink 2: the hover tint is Paper instead of Ink, and the
@@ -39,6 +40,17 @@ class HcPressable extends StatefulWidget {
 
   @override
   State<HcPressable> createState() => _HcPressableState();
+}
+
+/// The corners a row fills in its list, which cuts what is drawn past them and
+/// draws its own 1px edge on top.
+class HcRowCorners extends InheritedWidget {
+  const HcRowCorners({super.key, required this.corners, required super.child});
+
+  final BorderRadius corners;
+
+  @override
+  bool updateShouldNotify(HcRowCorners old) => corners != old.corners;
 }
 
 Color _hoverTint(HiCoachColors c, bool onDark) =>
@@ -65,6 +77,9 @@ class _HcPressableState extends State<HcPressable> {
     final onTap = widget.onTap;
     if (onTap == null) return child;
     final c = context.colors;
+    final row = widget.radius == BorderRadius.zero
+        ? context.dependOnInheritedWidgetOfExactType<HcRowCorners>()
+        : null;
     return FocusableActionDetector(
       // Each caller already gives screen readers a labelled button; keyboard
       // focus does not need a second semantics node around it.
@@ -98,9 +113,13 @@ class _HcPressableState extends State<HcPressable> {
                 ? Border.all(
                     color: widget.onDark ? c.emerald400 : c.emerald700,
                     width: 2,
+                    // In a list, 1px further in: inside the list's own edge.
+                    strokeAlign: row == null
+                        ? BorderSide.strokeAlignInside
+                        : BorderSide.strokeAlignInside * 2,
                   )
                 : null,
-            borderRadius: widget.radius,
+            borderRadius: row?.corners ?? widget.radius,
           ),
           child: child,
         ),

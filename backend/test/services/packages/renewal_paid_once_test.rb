@@ -322,10 +322,10 @@ module Packages
 
     # --- What she reads and hears ---------------------------------------------------------------------------
 
-    LATE = "A payment for this package is still being checked with the bank. Until we know what became of it, nothing more is taken from your card. " \
+    LATE = "A payment for this package is still being checked with the bank. Until we know what became of it, nothing more is taken for this package. " \
            "We tell you then.".freeze
     LATE_NOTICE = "A payment for your 2 hours of tennis with Daniel is still being checked with the bank. Until we know what became of it, " \
-                  "nothing more is taken from your card. We tell you then.".freeze
+                  "nothing more is taken for this package. We tell you then.".freeze
 
     def waiting_told = told("package_renewal_waiting").order(:created_at).map { Push::Words.for(_1).body }
     def refusal(&) = assert_raises(Requests::Refused, &).message
@@ -408,6 +408,8 @@ module Packages
         first.update!(auto_renew: true)
         create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-21 10:00"), ends_at: t("2026-12-21 11:00"), status: "waiting_for_coach")
         assert_equal alone, line.call, "all asked for: the one she buys stands in for it"
+        assert_includes Student::Home.new(sarah, now: Time.current).coaches.flat_map(&:renewals).map(&:line),
+                        "Your 2 hours of tennis renews automatically. All of its credit is booked or asked for: once Daniel accepts what you asked for, S$190 is taken from your card."
       end
     end
 

@@ -3,6 +3,8 @@ module Api
     module Coach
       # Base for the coach endpoints: coach role required, and a coach login with no profile yet gets 404.
       class CoachController < BaseController
+        include SentAgainOnce
+
         # Starts of uploads, messages to students and reports of a chat: as many a minute from one login as a student's.
         def self.limit_sends(only:)
           rate_limit to: ::Web::BaseController::REQUESTS_A_MINUTE, within: 1.minute, by: -> { current_user.id },
@@ -27,15 +29,6 @@ module Api
         end
 
         def sent_again = @sent_again ||= ::Coach::SentAgain.new(coach_profile)
-
-        # Makes a change (the block) that the coach may be sending again because its answer was lost. Refused although
-        # the coach has done just that already (done, asked of SentAgain), it goes on, returning nil, and the action
-        # answers as it did the first time.
-        def once(done:)
-          yield
-        rescue ::Requests::Refused
-          raise unless done.call
-        end
 
         def require_coach_profile!
           @coach_profile = current_user.coach_profile

@@ -183,6 +183,40 @@ class _RuleSheetState extends ConsumerState<_RuleSheet> {
 Future<void> showSurchargeSheet(BuildContext context) =>
     showLessonSheet<void>(context, (_) => const _SurchargeSheet());
 
+/// "Pick where your trips start", under a line that says it is missing: opens
+/// the distance surcharges where the coach is, then calls [onClosed].
+class PickTripsStart extends ConsumerWidget {
+  const PickTripsStart({super.key, required this.onClosed});
+
+  final VoidCallback onClosed;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    // The sheet starts from the settings and saves them all, so it never opens
+    // before they are read. Watching keeps them while it is open.
+    final settings = ref.watch(settingsProvider);
+    return TextButton(
+      style: TextButton.styleFrom(padding: EdgeInsets.zero),
+      onPressed: () async {
+        if (settings.hasError) ref.invalidate(settingsProvider);
+        try {
+          await ref.read(settingsProvider.future);
+        } on Object catch (e) {
+          if (!context.mounted) return;
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(SnackBar(content: Text(refusalMessage(e))));
+          return;
+        }
+        if (!context.mounted) return;
+        await showSurchargeSheet(context);
+        if (context.mounted) onClosed();
+      },
+      child: const Text('Pick where your trips start'),
+    );
+  }
+}
+
 /// Up to this many distances (spec, "Coach set-up, 7 Dec 2026").
 const maxSurchargeTiers = 5;
 
@@ -315,7 +349,7 @@ class _SurchargeSheetState extends ConsumerState<_SurchargeSheet> {
       });
       if (mounted) closeLessonSheet<void>(context);
       messenger.showSnackBar(
-        const SnackBar(content: Text('Distance surcharges saved')),
+        const SnackBar(content: Text('Distance surcharges saved.')),
       );
     } on Object catch (e) {
       if (saidOnceClosed(this, messenger, e)) return;
