@@ -618,7 +618,8 @@ module Requests
       return child if child
 
       # On their list, because they paid, but another parent removed them: told so. Anyone else isn't told whose child it is.
-      Children.of(@user).find { _1.id == @learner_id }&.then { Children.parent!(@user, _1) }
+      # Read anew: they may have taken the child off their list since the search above (Children.kept).
+      Learner.uncached { Children.of(@user).find { _1.id == @learner_id }&.then { Children.parent!(@user, _1) } }
       refuse("book_who")
     end
 
