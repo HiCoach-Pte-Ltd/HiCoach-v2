@@ -15,7 +15,7 @@ module More
     # UNPAID=1: holds lapse and cards are declined all the time, so that staff have debts, failed refunds and disagreements to settle.
     list.merge!(lapse_soon: 90, card_trouble: 12, card_fine: 1, disagree: 80, decide: 60, cover: 25, mark_paid: 25, refund_again: 20, refund_by_hand: 14, new_card: 0.1) if ENV["UNPAID"]
     # CLASSES=1: weather, no-shows and late cancels in the classes going on, and the coach's answers to them.
-    list.merge!(class_weather: 60, class_no_show: 90, class_report_answer: 20, leave_late: 20, join_class: 30, cover: 60, mark_paid: 60) if ENV["CLASSES"]
+    list.merge!(class_weather: 60, class_no_show: 90, class_report_answer: 10, leave_late: 1.5, make_class: 5, join_class: 50, cover: 60, mark_paid: 60) if ENV["CLASSES"]
     list.merge!(EXTRA_GO) if ENV["GO"] == "1" && now > @start + (@days / 3).days
     list.each { |name, n| e = n * share * @scale * 2.5; (e.floor + (chance(e % 1) ? 1 : 0)).times { try(name) } }
   end
@@ -88,6 +88,16 @@ module More
     call(:post, @by_id[p.payer_id], "student/group_classes/#{p.group_class_id}/leave", { learner_id: p.learner_id, scope: "this_class" })
   end
   def do_friend_wait = do_join_line
+
+  # CLASSES=1: soon, in the day and for one student or more, so that classes really take place.
+  def do_make_class
+    return super unless ENV["CLASSES"]
+
+    coach = pick(live_coaches) or return
+    at = 30.times.lazy.map { free_time(coach, 90, from: 1.day, days: 5) }.find { _1 && _1.in_time_zone.hour.between?(8, 19) } or return
+    call(:post, coach_user(coach), "coach/group_classes", { sport_id: @tennis.id, starts_at: iso(at), duration_minutes: 90, repeats: chance(0.3), **coach_place, capacity: 4, min_students: 1, listed: true,
+      rates: (1..4).map { |n| { students: n, hourly_rate_cents: 100 * (90 - n * 9) + n * 7 } } })
+  end
 
   def do_class_report_answer
     r = pick(NoShowReport.where(status: "waiting").where.not(group_class_place_id: nil).to_a) or return

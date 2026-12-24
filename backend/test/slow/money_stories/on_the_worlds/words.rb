@@ -3,7 +3,7 @@ module Words
   MONEY = /S\$|charg|credit|\bheld|\bhold|\bpaid?\b|\bpays\b|\bfree\b|refund|went back|goes back|going back|comes back|\bowe|bank|settle/i
   A = 'S\$([\d,]+(?:\.\d\d)?)'
   Seen = Struct.new(:count, :example, :who)
-  F = Struct.new(:status, :reason, :stage, :held, :takes, :back, :going, :disputed, :owed, :paid_to, :reserved, :used, :given, :returned, :over, :pstat, :gone, :old, keyword_init: true)
+  F = Struct.new(:status, :reason, :stage, :held, :let, :takes, :back, :going, :disputed, :owed, :paid_to, :reserved, :used, :given, :returned, :over, :pstat, :gone, :old, keyword_init: true)
 
   def cents(s) = (s.delete(",").to_r * 100).to_i
   def amounts(line, re) = line.scan(re).flatten.compact.map { cents(_1) }
@@ -103,7 +103,7 @@ module Words
     t0, t1 = lesson ? [ x.starts_at, x.ends_at ] : [ x.group_class.starts_at, x.group_class.ends_at ]
     F.new(status: lesson ? x.status : "#{x.group_class.status}/#{x.status}#{'/late' if x.late?}", reason: lesson ? x.cancellation&.reason : [ x.cancelled_reason, x.group_class.cancelled_reason ].compact.join("/"),
           stage: now < t0 - 6.days ? "far" : now < t0 - 24.hours ? "week" : now < t0 ? "soon" : now < t1 ? "on" : "over",
-          held: @bank.held.select { ids.include?(_1.first) }.map(&:last) | ids.select { @bank.status(_1) == "REQUIRES_CAPTURE" }.map { |i| @bank.book[i].amount } | ps.select { _1.status == "held" && @bank.book[_1.intent_id]&.let_go }.map(&:amount_cents), takes: ids.map { @bank.book[_1]&.taken.to_i }.select(&:positive?),
+          held: @bank.held.select { ids.include?(_1.first) }.map(&:last) | ids.select { @bank.status(_1) == "REQUIRES_CAPTURE" }.map { |i| @bank.book[i].amount } | ps.select { _1.status == "held" && @bank.book[_1.intent_id]&.let_go }.map(&:amount_cents), let: ids.select { @bank.status(_1) == "CANCELLED" }.map { |i| @bank.book[i].amount }, takes: ids.map { @bank.book[_1]&.taken.to_i }.select(&:positive?),
           back: refunds.select { %w[SETTLED ACCEPTED].include?(_1[:state]) }.sum { _1[:amount_cents] }, going: refunds.select { _1[:state] == "RECEIVED" }.sum { _1[:amount_cents] },
           disputed: ids.sum { @bank.book[_1]&.disputed.to_i }, owed: (x.unpaid_charge&.paid_at.nil? ? x.unpaid_charge&.amount_cents : 0).to_i, paid_to: x.unpaid_charge&.paid_to,
           reserved: uses.select(&:reserved?).sum(&:minutes), used: uses.select { _1.status == "used" }.sum(&:minutes), returned: uses.select(&:returned?).sum(&:minutes),
@@ -138,7 +138,8 @@ module Words
 
   def true_now(who, line, about, f)
     bad = ->(why) { lie(why, "#{about} [#{who}] \"#{line}\" but #{fs(f)}", "[#{who}] #{f.status} #{shape(line)}") }
-    amounts(line, /#{A} (?:is )?held on/).each { bad.("held") unless f.held.include?(_1) } unless line.match?(/when you accept|days before/)
+    amounts(line, /#{A} (?:is )?held on/).each { bad.("held") unless f.held.include?(_1) } unless line.match?(/when you accept|days before|was let go/)
+    amounts(line, /#{A} held on [^.]* was let go/).each { bad.("let go") unless f.let.include?(_1) }
     amounts(line, /#{A} (?:was )?charged to/).each { bad.("charged") unless f.takes.include?(_1) }
     amounts(line, /#{A} went back/).each { bad.("went back") unless [ f.back, f.back + f.going ].include?(_1) }
     amounts(line, /#{A} is going back/).each { bad.("going back") unless f.back + f.going == _1 }
