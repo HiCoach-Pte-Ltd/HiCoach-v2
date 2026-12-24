@@ -240,7 +240,7 @@ module Payments
 
     def called_off? = %w[cancelled declined].include?(@lesson.reload.status) && !@lesson.cancellation&.charged?
     def mine? = @lesson.payer_id == @user.id
-    def paid_for = { lesson: @lesson, surcharge_cents: Lessons::Payment.new(@lesson, now: @now).surcharge_cents }
+    def paid_for = { lesson: @lesson, surcharge_cents: Lessons::Payment.new(@lesson, now: @now, confirming: @user).surcharge_cents }
 
     # The lesson link this login may confirm, when this is the lesson it books.
     def link
