@@ -169,7 +169,12 @@ void main() {
   ) async {
     await t.runAsync(loadAppFonts);
     await appWith(home()).pump(t);
-    await t.scrollUntilVisible(find.text('Alex Tan'), 300);
+    // The top scrolls too at large text: the list is the scroll area in it.
+    await t.scrollUntilVisible(
+      find.text('Alex Tan'),
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
     await t.pumpAndSettle();
     final name = t.renderObject<RenderParagraph>(
       find.descendant(

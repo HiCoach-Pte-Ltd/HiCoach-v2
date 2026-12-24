@@ -34,8 +34,8 @@ module Coach
         no_show: no_show,
         student_no_show: student_no_show,
         lost_hold: lost_hold,
-        disagreement: disagreement,
-        disagree: disagree,
+        disagreement: disagreement_page.box,
+        disagree: disagreement_page.form,
         refund: refund,
         cancel: cancel,
         link: link,
@@ -102,7 +102,7 @@ module Coach
                                                     given_minutes: (@lesson.credit_batches - earlier).sum(&:minutes), left: @lesson.credit_left_minutes,
                                                     earlier: Payments::TakenEarly.earlier_line(@lesson)) unless money_in_old_app?),
           note: Copy.sentences([ LessonDetailLines.payment_note(money&.note, payer: @payment.payer_first_name, at: money&.at,
-                                                                               cents: money&.note_cents),
+                                                                               cents: money&.note_cents, hicoach_pays: @lesson.disagreement&.hicoach_pays? || false),
                                  LessonDetailLines.promo_note(@payment), moved_credit_note ].compact.join(" ").presence),
           credit_left: (credit_left unless left_said?(state)) }
       end
@@ -317,25 +317,6 @@ module Coach
       @disagreement_page ||= Disagreements::Page.new(@lesson, side: "coach", viewer: @coach.user, now: @now)
     end
 
-    # What was written when one side disagrees about the lesson, and HiCoach's decision; nil when
-    # nobody does.
-    def disagreement
-      page = disagreement_page
-      return unless page.any?
-
-      { title: Disagreements::Page::TITLE, line: page.line, messages: page.messages.map(&:to_h),
-        add_files: (page.files_form unless page.writable?) }
-    end
-
-    # The form the coach writes in, while they can disagree or answer the student; nil otherwise.
-    def disagree
-      page = disagreement_page
-      return unless page.writable?
-
-      { label: page.open_label, title: page.form_title, lines: page.form_lines, field: Disagreements::Page::FIELD,
-        max_length: Disagreement::MAX_LENGTH, files: page.files_form }
-    end
-
     # A hold lost close to the lesson, waiting for the coach to teach it or call it off (the lost_hold
     # endpoints), or nil.
     def lost_hold
@@ -407,7 +388,7 @@ module Coach
       happened = happened_words(cancellation)
       return happened if happened
       if by == "student"
-        return "#{Copy.first_name(cancellation.cancelled_by.name)}'s reason: #{why}" if why.present?
+        return Copy.sentences("#{Copy.first_name(cancellation.cancelled_by.name)}'s reason: #{why}") if why.present?
 
         return ("Inside your #{@lesson.cancellation_window_name}" if cancellation.inside_window && cancellation.reason == "student")
       end
@@ -469,7 +450,7 @@ module Coach
     # The amounts the coach can give back, in 5-minute steps, while the cancellation, the weather
     # report or the taught lesson (anything Waivable) is waivable.
     def waiver(waivable)
-      return unless waivable.waivable?(now: @now)
+      return unless can_waive?(waivable)
 
       max = waivable.waivable_max_minutes
       payer = @payment.payer_first_name
@@ -486,6 +467,8 @@ module Coach
                                           whole_weather: (weather || waivable.is_a?(CreditRefund)) && minutes == max)
         end }
     end
+
+    def can_waive?(waivable) = waivable&.waivable?(now: @now) && !waivable.waiver_with_the_bank?
 
     # A lesson link still waiting for the student (designs Link-waiting and Link-share): who it waits
     # for, what that means, and how to share it again. nil otherwise.
@@ -511,7 +494,7 @@ module Coach
     def edit
       return unless Lessons::EditDetails::EDITABLE_STATUSES.include?(@lesson.status) && @lesson.ends_at > @now
 
-      { scopes: series ? Lessons::EditDetails::SCOPES : [ "this_lesson" ] }
+      { scopes: series ? Lessons::EditDetails::SCOPES : [ "this_lesson" ], price: Lessons::LowerPrice.new(@lesson, now: @now).form }
     end
 
     def actions
@@ -530,8 +513,7 @@ module Coach
         ("student_no_show" if StudentNoShows.open?(@lesson, now: @now)),
         ("undo_student_no_show" if student_no_show? && StudentNoShows.in_time?(@lesson, now: @now)),
         ("cancel" if cancellable?),
-        ("waive" if @cancellation&.waivable?(now: @now) || @lesson.weather_report&.waivable?(now: @now) ||
-                    credit_refund&.waivable?(now: @now)),
+        ("waive" if can_waive?(@cancellation) || can_waive?(@lesson.weather_report) || can_waive?(credit_refund)),
         ("skip_week" if series&.dig(:skip_choices)&.any?),
         # A holiday for this student, for lessons with this coach (spec, "A coach's holiday for one
         # student", Joshua, 9 Dec 2026).

@@ -89,6 +89,67 @@ class EmailsCancelledTest < ActiveSupport::TestCase
     end
   end
 
+  test "a coach with no phone is emailed when a lesson is cancelled for a missing card; the payer's email stays the reminder" do
+    lesson = create_confirmed(learner: :marcus, starts_at: t("2026-12-14 10:00"), ends_at: t("2026-12-14 11:00"))
+    mails = emails(to: coach.user) { Payments::HoldFailed.new(lesson, now: Time.current).call }
+
+    assert_equal [ "Marcus Tan's lesson on Mon 14 Dec is cancelled" ], mails.map(&:subject)
+    assert_equal "Hi Daniel, Marcus has no card saved, so the lesson with Marcus Tan on Mon 14 Dec, 10:00 am is cancelled. Nothing was charged.",
+                 words(mails.first)[/\AHi.*?charged\./]
+    assert_not_includes mails.first.html_part.body.to_s, "<a href=\"\""
+    to_marcus = ActionMailer::Base.deliveries.select { _1.to == [ users(:marcus).email ] }
+    assert_equal 1, to_marcus.size
+    assert_match "reminders", words(to_marcus.first)
+  end
+
+  test "a coach whose phone took the notice isn't emailed, nor one who called the lesson off" do
+    phone = give_phone(coach.user)
+    make = ->(day) { create_confirmed(learner: :marcus, starts_at: t("#{day} 10:00"), ends_at: t("#{day} 11:00")) }
+    with_push do
+      assert_empty emails(to: coach.user) { Payments::HoldFailed.new(make.("2026-12-14"), now: Time.current).call and after_the_pushes }
+      phone.update!(last_seen_at: 8.days.ago)
+      assert_equal 1, emails(to: coach.user) { Payments::HoldFailed.new(make.("2026-12-15"), now: Time.current).call }.size
+      assert_empty emails(to: coach.user) { Payments::HoldFailed.new(make.("2026-12-16"), now: Time.current, by: coach.user).call }
+    end
+  end
+
+  test "a coach is emailed too when there was a card and the payment couldn't be held" do
+    give_card(users(:marcus))
+    lesson = create_confirmed(learner: :marcus, starts_at: t("2026-12-14 10:00"), ends_at: t("2026-12-14 11:00"))
+    assert_equal 1, emails(to: coach.user) { Payments::HoldFailed.new(lesson, now: Time.current).call }.size
+  end
+
+  test "a class: the coach is emailed when the place given up was the last one, not while others are in it" do
+    clinic = make_class("2026-12-19")
+    give_card(users(:marcus))
+    GroupClasses::Join.new(clinic, users(:marcus), now: Time.current, myself: true).call
+    users(:marcus).payment_cards.each { _1.update!(status: "disabled") }
+    last, first = clinic.places.confirmed.partition { _1.payer == users(:marcus) }.map(&:sole)
+    assert_empty emails(to: coach.user) { GroupClasses::PlaceLost.new(first, now: Time.current).call }
+
+    mails = emails(to: coach.user) { GroupClasses::PlaceLost.new(last, now: Time.current).call }
+    assert_equal [ "Nobody is in Beginners' clinic on Sat 19 Dec now" ], mails.map(&:subject)
+    assert_includes words(mails.first), "place in Beginners' clinic on Sat 19 Dec, 8:00 am is given up. Nobody else is in this class now."
+  end
+
+  test "only an old phone that nobody uses took the notice, and the one in use refused it: the email" do
+    old, in_use = give_phone(ravi), give_phone(ravi)
+    old.update!(last_seen_at: 8.days.ago)
+    with_push do |fake|
+      cancel
+      notice = Notification.find_by!(user: ravi, kind: "lesson_cancelled_by_coach")
+      { old => Push::Result.sent("m1"), in_use => Push::Result.failed("400 INVALID_ARGUMENT") }.each do |phone, answer|
+        fake.answer(answer)
+        Push.deliver(notice, phone)
+      end
+      assert_equal %w[failed sent], PushMessage.where(notification: notice).pluck(:outcome).sort
+
+      travel Emails::Urgent::PUSH_WAIT
+      perform_enqueued_jobs(only: UrgentEmailJob)
+      assert_enqueued_emails 1
+    end
+  end
+
   test "weekly lessons from a day on are one email that lists every one" do
     mails = emails { cancel(scope: "all_later") }
 
@@ -119,15 +180,84 @@ class EmailsCancelledTest < ActiveSupport::TestCase
     assert_includes text, "See your lessons: https://hicoach.app/lessons"
   end
 
-  test "a holiday taken away before the email is due sends none" do
+  # Takes the holiday from 14 Dec away, or gives it these dates.
+  def change_holiday(**dates)
+    Holidays::Change.new(coach.coach_holidays.find_by!(starts_on: "2026-12-14"), now: Time.current, **dates.transform_values { Date.iso8601(_1) }).call
+  end
+
+  test "a holiday taken away: the lesson that is back on is emailed by the same rule" do
+    emails { holiday("2026-12-14", "2026-12-14") }
+    travel 1.minute
+    mails = emails { change_holiday }
+    assert_equal [ "Daniel's holiday is off, so lessons are back on" ], mails.map(&:subject)
+    assert_includes words(mails.first), "Daniel removed the holiday from Mon 14 Dec. Your lesson on Mon 14 Dec, 7:00 pm is back on."
+    assert_includes words(mails.first), "See your lessons: https://hicoach.app/lessons"
+    assert Notification.find_by!(user: ravi, kind: "coach_holiday_removed").emailed_at
+
+    give_phone(ravi)
+    with_push do
+      holiday("2026-12-14", "2026-12-14")
+      after_the_pushes
+      change_holiday
+      after_the_pushes
+      assert_no_enqueued_emails
+      assert_equal 1, Notification.where(user: ravi, kind: "coach_holiday_removed").where.not(email_skipped_at: nil).count
+    end
+  end
+
+  test "a holiday made shorter: the lesson back on is emailed" do
+    emails { holiday("2026-12-14", "2026-12-22") }
+    travel 1.minute
+    mails = emails { change_holiday(starts_on: "2026-12-16", ends_on: "2026-12-22") }
+    assert_equal [ "Daniel's holiday dates changed, so lessons are back on" ], mails.map(&:subject)
+    assert_includes words(mails.first), "Your lesson on Mon 14 Dec, 7:00 pm is back on."
+  end
+
+  test "a holiday moved: a lesson back on and a class cancelled are one email, which says what is cancelled first" do
+    make_class("2026-12-15")
+    emails { holiday("2026-12-14", "2026-12-14") }
+    travel 1.minute
+    mails = emails { change_holiday(starts_on: "2026-12-15", ends_on: "2026-12-15") }
+    assert_equal [ "Daniel is away, so lessons are cancelled" ], mails.map(&:subject)
+    assert_includes words(mails.first), "Your lesson on Mon 14 Dec, 7:00 pm is back on."
+    assert_includes words(mails.first), "Beginners' clinic is cancelled on Tue 15 Dec, 8:00 am."
+  end
+
+  test "a holiday taken away before anything told them of it: no email that the lesson is back on" do
     give_phone(ravi)
     with_push do |fake|
       fake.answer(Push::Result.failed("400 INVALID_ARGUMENT"))
       holiday("2026-12-14", "2026-12-14")
-      Holidays::Change.new(coach.coach_holidays.find_by!(starts_on: "2026-12-14"), now: Time.current).call
+      change_holiday
       after_the_pushes
       assert_no_enqueued_emails
     end
+  end
+
+  test "that somebody else was told of the holiday doesn't count for them" do
+    give_phone(ravi)
+    with_push do |fake|
+      fake.answer(Push::Result.failed("400 INVALID_ARGUMENT"))
+      holiday("2026-12-14", "2026-12-14")
+      own = Notification.find_by!(user: ravi, kind: "coach_holiday")
+      Notification.create!(user: users(:lisa), kind: "coach_holiday", data: own.data, created_at: own.created_at, emailed_at: Time.current)
+      travel 1.minute
+      change_holiday
+      after_the_pushes
+      assert_no_enqueued_emails
+    end
+  end
+
+  test "of two lessons back on, one that is cancelled before the email leaves isn't said to be on" do
+    emails { holiday("2026-12-14", "2026-12-22") }
+    travel 1.minute
+    change_holiday
+    later = Lesson.find_by!(payer: ravi, starts_at: t("2026-12-21 19:00"))
+    assert_equal "confirmed", later.status
+    later.update_columns(status: "cancelled")
+    text = words(emails { perform_enqueued_jobs(only: SendEmailJob) }.sole)
+    assert_includes text, "Your lesson on Mon 14 Dec, 7:00 pm is back on."
+    assert_no_match(/21 Dec/, text)
   end
 
   # The night trial of 24 Dec 2026: a student without the app wasn't told by anyone that the lesson is cancelled.
@@ -193,7 +323,7 @@ class EmailsCancelledTest < ActiveSupport::TestCase
     assert_empty(emails { holiday("2026-12-16", "2026-12-16") })
   end
 
-  test "a class the coach cancelled is emailed; one that closed because too few joined is not" do
+  test "a class the coach cancelled is emailed" do
     made = make_class("2026-12-16")
     mails = emails { GroupClasses::Cancel.new(coach, made, scope: "this_class", reason: "other", now: Time.current).call }
     assert_equal [ "Beginners' clinic is cancelled on Wed 16 Dec" ], mails.map(&:subject)
@@ -210,9 +340,24 @@ class EmailsCancelledTest < ActiveSupport::TestCase
     later = weekly.group_class_series.group_classes.order(:starts_at).second
     mails = emails { GroupClasses::Cancel.new(coach, later, scope: "all_later", reason: "other", now: Time.current).call }
     assert_no_match(/week=/, words(mails.first))
+  end
 
-    few = make_class("2026-12-17")
-    assert_empty(emails { GroupClasses::Close.call([ few ], reason: "too_few", now: Time.current) })
+  test "a class that closed because too few joined, or because the student who started it left, is emailed; one HiCoach closed isn't" do
+    few = make_class("2026-12-16")
+    few.update!(min_students: 2)
+    mails = emails { GroupClasses::Close.call([ few ], reason: "too_few", now: Time.current) }
+    assert_equal [ "Beginners' clinic is cancelled on Wed 16 Dec" ], mails.map(&:subject)
+    assert_includes words(mails.first), "so it was cancelled. Nobody is charged."
+    assert_includes words(mails.first), "See the class: #{few.url}"
+
+    started = make_class("2026-12-17")
+    started.update!(started_by: learners(:marcus))
+    mails = emails { GroupClasses::Close.call([ started ], reason: "starter", now: Time.current) }
+    assert_equal [ "Beginners' clinic is cancelled on Thu 17 Dec" ], mails.map(&:subject)
+    assert_includes words(mails.first), "Marcus, who started the class, cancelled it. You pay nothing."
+
+    closed = make_class("2026-12-18")
+    assert_empty(emails { GroupClasses::Close.call([ closed ], reason: SwitchedOff::REASON, now: Time.current) })
   end
 
   test "an email that never reached the queue goes later, once" do

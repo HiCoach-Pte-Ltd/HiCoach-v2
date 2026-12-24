@@ -8,10 +8,14 @@ module Admin
   # brings none of it back. Switching off needs a typed reason; switching on doesn't. Each is
   # recorded (AccountSwitch). The person whose account it is gets no notification, but for one: switched
   # on again, that Apple Calendar is off, if it was on before.
+  # Someone who approves payouts is switched off only by another who does, as they are taken off the
+  # staff list (StaffList), so nobody else can shut an approver out of the panel.
   module AccountSwitches
+    # A block runs once the account is off, before anything it has is closed (CoachRemovals.remove).
     def self.off(user, reason:, by:, now:)
       reason = reason.to_s.strip
       raise Refused, "You can't switch off your own account." if user.id == by.id
+      raise Refused, approver_line(user) unless may_switch_off?(user, by: by)
       raise Refused.new("Write why #{user.name}'s account is switched off.", field: :reason) if reason.empty?
       raise Refused.new("Keep the reason under #{AccountSwitch::NOTE_MAX} characters.", field: :reason) if reason.length > AccountSwitch::NOTE_MAX
 
@@ -29,6 +33,7 @@ module Admin
         Identity::Access.shut!(user, :switched_off_at, now: now)
         AccountSwitch.create!(user: user, staff: by, action: "switched_off", note: reason, apple_calendar_was_on: apple, created_at: now)
       end
+      yield if block_given?
       SwitchedOff.follow(user, now: now)
       user
     end
@@ -45,6 +50,10 @@ module Admin
       end
       Chat::Live.cut(user)
     end
+
+    def self.may_switch_off?(user, by:) = !StaffMember.approves_payouts?(user) || StaffMember.approves_payouts?(by)
+
+    def self.approver_line(user) = "#{user.name} approves payouts, so only someone else who does can switch off this account."
 
     # A closed account is never switched on here: its coach closed it themself, and what closing
     # deleted (the password, the photo) doesn't come back (Recommended: Claude's choice, 22 Dec 2026).

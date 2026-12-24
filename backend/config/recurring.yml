@@ -82,6 +82,10 @@ development:
     class: MoneyWatchJob
     queue: default
     schedule: every hour at minute 21
+  disputes:
+    class: DisputesJob
+    queue: default
+    schedule: every hour at minute 33
   stuck_money:
     class: StuckMoneyJob
     queue: default
@@ -90,6 +94,10 @@ development:
     class: ReportAlertJob
     queue: default
     schedule: "12-59/15 * * * *"
+  staff_work:
+    class: StaffWorkJob
+    queue: default
+    schedule: "39 8 * * * Asia/Singapore"
   books:
     class: BooksJob
     queue: default
@@ -112,6 +120,9 @@ development:
   clear_ended_sign_ins:
     command: "AllowlistedJwt.sweep"
     schedule: "11 3 * * * Asia/Singapore"
+  tell_quiet_iphones:
+    command: "PhoneCalendars.tell_quiet"
+    schedule: "23 10 * * * Asia/Singapore"
   clear_old_records:
     class: ClearOldRecordsJob
     queue: default
@@ -186,6 +197,10 @@ production:
     class: MoneyWatchJob
     queue: default
     schedule: every hour at minute 21
+  disputes:
+    class: DisputesJob
+    queue: default
+    schedule: every hour at minute 33
   stuck_money:
     class: StuckMoneyJob
     queue: default
@@ -194,6 +209,10 @@ production:
     class: ReportAlertJob
     queue: default
     schedule: "12-59/15 * * * *"
+  staff_work:
+    class: StaffWorkJob
+    queue: default
+    schedule: "39 8 * * * Asia/Singapore"
   books:
     class: BooksJob
     queue: default
@@ -216,6 +235,9 @@ production:
   clear_ended_sign_ins:
     command: "AllowlistedJwt.sweep"
     schedule: "11 3 * * * Asia/Singapore"
+  tell_quiet_iphones:
+    command: "PhoneCalendars.tell_quiet"
+    schedule: "23 10 * * * Asia/Singapore"
   clear_old_records:
     class: ClearOldRecordsJob
     queue: default

@@ -9,11 +9,11 @@
 <section class="admin-card" id="removal">
   <h2 class="admin-subtitle"><%= coach.removed_at ? "Removed" : "Remove this coach" %></h2>
   <% if coach.removed_at %>
-    <% refunds = CardRefund.where(package_purchase_id: coach.package_purchases.paid.select(:id)).includes(package_purchase: %i[payer sport card_disputes]).order(:created_at) %>
+    <% refunds = CardRefund.where(package_purchase_id: coach.package_purchases.paid.select(:id), disagreement_id: nil).includes(package_purchase: %i[payer sport card_disputes]).order(:created_at) %>
     <% owes = -Coach::Wallet.available_cents(coach, now) %>
     <p>Removed on <%= Copy.day_year(coach.removed_at.in_time_zone("Asia/Singapore").to_date) %>.
       <% if refunds.any? %><%= refunds.all? { _1.status == "done" } ? "Students got back" : "Students get back" %> what their unused package credit was worth, without HiCoach's fee, to the card or bank account they paid with.
-        <% if refunds.any?(&:failed?) %>Some of it didn't go through.<% elsif refunds.any? { _1.status != "done" } %>It is still being sent.<% end %><% end %></p>
+        <% if refunds.any? { _1.failed? && !_1.settled_by_hand? } %>Some of it didn't go through.<% elsif refunds.any?(&:under_way?) %>It is still being sent.<% elsif refunds.any?(&:failed?) %>What didn't go through was settled by hand.<% end %><% end %></p>
     <% if owes.positive? %>
       <p class="admin-note" id="removal-owes"><%= user.name %> owes HiCoach <%= Copy.money(owes) %>. It comes off any later earnings.</p>
     <% end %>
@@ -22,6 +22,7 @@
       <p class="admin-note" id="removal-left"><%= Copy.money(payout.left_cents) %> is left in the wallet for <%= user.name %>.
         <% if Coach::Wallet.bank_account_needed?(coach) %>There is no bank account to pay it to, so it stays here until you settle it with them.
         <% else %>It is put on the Payouts page by itself 14 days after the removal, once no student has a dispute open, and paid on the Sunday after.
+          <% if payout.kept_cents.positive? && !payout.waits_for %><%= Copy.money(payout.kept_cents) %> of it stays until a bank's enquiry is over (see Disputes).<% end %>
           <% if payout.waits_for %><%= payout.waits_for %>.<% end %><% end %></p>
     <% end %>
     <% if refunds.any? %>
@@ -69,7 +70,8 @@
     <p class="admin-hint">Removing <%= user.name %>
       <% if closed %>leaves the account closed<% else %>switches the account off<% if user.switched_off_at %> (it is already off)<% end %><% end %>
       and pays the students back for package credit they haven't used: each hour's value without HiCoach's fee, to the card
-      or bank account they paid with. Money for "Paid upfront" packages comes off the coach's wallet. If the wallet has less, HiCoach pays
+      or bank account they paid with. Money the coach already has for that credit comes off their wallet:
+      "Paid upfront" packages, and an hour of any package paid out as expired whose lesson is still booked. If the wallet has less, HiCoach pays
       the rest and the coach owes it.
       <% unless closed %>What is left in the wallet is paid out 14 days later, once no student has a dispute open.<% end %></p>
     <% if plan.rows.any? %>
@@ -125,6 +127,6 @@
           <%= batch.source == "package" ? "from a package with no payment on record" : Admin::Students::ORIGINS.fetch(batch.source, batch.source).downcase_first %>.</li>
       <% end %>
     </ul>
-    <p class="admin-hint">This credit has no package payment behind it, so it has no price to send back. Settle it with the student yourself.</p>
+    <p class="admin-hint">This credit has no package payment behind it, so it has no price to send back. Ask Joshua before you promise the student anything.</p>
   <% end %>
 </section>

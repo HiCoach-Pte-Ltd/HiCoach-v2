@@ -82,6 +82,7 @@ Map<String, dynamic> userJson({
   List<String> sides = const ['coach'],
   String? whatsappNumber = '+6591234567',
   bool nameNeeded = false,
+  Map<String, dynamic>? parentQuestion,
   bool hasPassword = false,
 }) => {
   'id': 'u1',
@@ -90,6 +91,7 @@ Map<String, dynamic> userJson({
   'sides': sides,
   'whatsapp_number': whatsappNumber,
   'name_needed': nameNeeded,
+  'parent_question': parentQuestion,
   'has_password': hasPassword,
 };
 
@@ -302,12 +304,18 @@ class TestApp {
     ],
   );
 
-  Future<void> pump(WidgetTester t) async {
+  /// [around] puts the app inside something, such as Android's own text sizes
+  /// (android_text.dart).
+  Future<void> pump(
+    WidgetTester t, {
+    Widget Function(Widget app)? around,
+  }) async {
     addTearDown(container.dispose);
+    const app = HiCoachApp();
     await t.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const HiCoachApp(),
+        child: around?.call(app) ?? app,
       ),
     );
     await t.pumpAndSettle();

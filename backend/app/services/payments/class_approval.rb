@@ -25,14 +25,18 @@ module Payments
     def hold_lost? = false
 
     def amount_cents
-      @amount_cents ||= reason == :unpaid ? @lesson.unpaid_charge.amount_cents : GroupClasses::Price.most_cents(occasion)
+      @amount_cents ||= reason == :unpaid ? @lesson.unpaid_charge.amount_cents : GroupClasses::Price.most_for(occasion, @lesson.learner_id)
     end
 
     # A place they have whose hold is waiting for their bank: approve by this time or it is given up.
     def approve_by
-      ClassHold.deadline(occasion) if reason == :hold && @lesson.card_payments.exists?(status: "needs_action")
+      waiting = @lesson.card_payments.find_by(status: "needs_action") if reason == :hold
+      ClassHold.approve_by(occasion, waiting) if waiting
     end
 
+    # Money taken early can pay for this place all the same (TakenEarly).
+    def nothing_line = early_line || super
+    def approved_line(payment) = early_line || super
     def gone_line = ("#{Copy.first_name(learner_name)} has no place in this class any more." if @lesson.status == "cancelled")
 
     # Joins the class when this was the last payment joining waited for. Refused as joining is
@@ -60,10 +64,20 @@ module Payments
     def called_off? = occasion.reload.status == "cancelled" && !@lesson.to_pay?
     def paid_for = { group_class_place: @lesson }
 
+    def early_line
+      taken = TakenEarly.waiting(@lesson) or return
+
+      "#{Copy.money(taken.charged_cents)} was already taken from your card. It pays for this class. When the class ends, what the class doesn't cost goes back to your card."
+    end
+
     def find_reason
       return nil unless Payments.on? && allowed?
       return nil if @lesson.card_payments.exists?(status: %w[held charged])
+
+      taken = LeftOverPayment.taken_for(@lesson)
+      return nil if taken && !taken.settled? && !owed_beside?(taken)
       return :unpaid if @lesson.unpaid_charge && !@lesson.unpaid_charge.paid?
+      return nil if taken
       return nil unless ClassHold.due?(occasion, @now) && occasion.status == "open" && !@lesson.monthly
 
       { "paying" => :join, "confirmed" => :hold }[@lesson.status]

@@ -52,6 +52,14 @@ module Identity
     # Every account its own person closed.
     def self.closed = User.where.not(closed_at: nil)
 
+    # The accounts a sign-in can find. Not a closed one: its email stays on its records, and the same person may have
+    # started again with it. But one that staff had switched off and HiCoach closed 3 years later (Inactive) is found,
+    # and refused: that person can't start again.
+    def self.found = User.where(closed_at: nil).or(User.where.not(switched_off_at: nil))
+
+    # The account an email signs in to, or nil. An open one comes first.
+    def self.by_email(email) = found.order(User.arel_table[:closed_at].asc.nulls_first).find_by(email: email.to_s.strip.downcase)
+
     # Shuts the account by one of SHUT_BY and ends every sign-in it has, for good: the app's tokens
     # are deleted (and each one's phone with it), and a browser's sign-in is older than
     # sign_ins_ended_at (stamp). Call it holding a lock on the user's row. Not `update!`: an account
@@ -138,8 +146,8 @@ module Identity
     end
 
     # What a sign-in handed out earlier is checked against (a browser cookie): it changes when the
-    # account is switched off and doesn't change back, so switching on again revives no old sign-in.
-    # nil for an account that was never switched off here.
+    # account's sign-ins are ended (switched off, closed, taken over by a parent, or signed out on all phones) and
+    # doesn't change back, so switching on again revives no old sign-in. nil while none were ever ended.
     def self.stamp(user) = user.sign_ins_ended_at&.to_i
   end
 end

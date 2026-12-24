@@ -8,9 +8,10 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
-import '../../core/models/short_name.dart';
+import '../../core/models/line_names.dart';
 import '../../core/widgets/radio_row.dart';
 import '../../core/widgets/left_early.dart';
+import '../../core/widgets/whole_text.dart';
 import '../home/home_controller.dart';
 import '../schedule/schedule_controller.dart';
 import 'cancel_sheet.dart';
@@ -77,7 +78,7 @@ class _WeatherSheetState extends ConsumerState<_WeatherSheet> {
     final container = ProviderScope.containerOf(context);
     // The person told is the payer: for a child's lesson, the parent.
     final card = widget.details.card;
-    final told = shortName(card.payerName ?? card.learnerName);
+    final told = sentenceCase(firstNameOf(card.payerName ?? card.learnerName));
     try {
       final json = await container
           .read(apiClientProvider)
@@ -125,6 +126,10 @@ class _WeatherSheetState extends ConsumerState<_WeatherSheet> {
     final c = context.colors;
     final card = widget.details.card;
     final start = SgFormat.toSingapore(card.startsAt);
+    // Cancelled or reported since: the lesson's page is as old.
+    ref.listen(weatherOptionsProvider(_id), (_, next) {
+      if (refused(next.error)) ref.invalidate(lessonDetailsProvider(_id));
+    });
     final options = ref.watch(weatherOptionsProvider(_id));
     final data = options.value;
     StopTime? chosen;
@@ -133,96 +138,69 @@ class _WeatherSheetState extends ConsumerState<_WeatherSheet> {
         if (t.stoppedAt == _chosen) chosen = t;
       }
     }
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          HiCoachShape.space20,
-          HiCoachShape.space8,
-          HiCoachShape.space20,
-          HiCoachShape.space24,
+    return LessonSheetBody(
+      page: [
+        Semantics(
+          header: true,
+          child: HcWholeWords(
+            data?.beforeStart == null
+                ? 'When did weather stop play?'
+                : 'Weather cancellation',
+            style: HiCoachText.title2.copyWith(color: c.ink),
+          ),
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: HiCoachShape.space16,
-          children: [
-            const SheetGrabber(),
-            Flexible(
-              child: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: HiCoachShape.space16,
-                  children: [
-                    Semantics(
-                      header: true,
-                      child: Text(
-                        data?.beforeStart == null
-                            ? 'When did weather stop play?'
-                            : 'Weather cancellation',
-                        style: HiCoachText.title2.copyWith(color: c.ink),
-                      ),
-                    ),
-                    Text(
-                      '${card.learnerName} · ${SgFormat.day(start)}, '
-                      '${SgFormat.time(start)}',
-                      style: HiCoachText.bodyText.copyWith(color: c.grey),
-                    ),
-                    if (data != null)
-                      ..._loaded(context, data, chosen)
-                    else if (options.hasError)
-                      WeatherTimesFailed(
-                        error: options.error,
-                        onRetry: () =>
-                            ref.invalidate(weatherOptionsProvider(_id)),
-                      )
-                    else
-                      Center(
-                        child: SizedBox.square(
-                          dimension: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: c.emerald700,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
+        Text(
+          '${card.learnerName} · ${SgFormat.day(start)}, '
+          '${SgFormat.time(start)}',
+          style: HiCoachText.bodyText.copyWith(color: c.grey),
+        ),
+        if (data != null)
+          ..._loaded(context, data, chosen)
+        else if (options.hasError)
+          WeatherTimesFailed(
+            error: options.error,
+            onRetry: () => ref.invalidate(weatherOptionsProvider(_id)),
+          )
+        else
+          Center(
+            child: SizedBox.square(
+              dimension: 20,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: c.emerald700,
               ),
             ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: HiCoachShape.space4,
-              children: [
-                if (data?.beforeStart case final before?) ...[
-                  // No button more than 2 hours before the start: the line
-                  // above says when weather can cancel the lesson.
-                  if (before.button case final button?)
-                    FilledButton(
-                      onPressed: _sending
-                          ? null
-                          : () =>
-                                Navigator.of(context)
-                                    .pop(const _CancelInstead()),
-                      child: Text(button),
-                    ),
-                ] else if (data != null)
-                  FilledButton(
-                    onPressed: chosen == null || _sending
-                        ? null
-                        : () => _report(chosen!),
-                    child: Text(chosen?.button ?? 'Weather stop'),
-                  ),
-                TextButton(
+          ),
+      ],
+      foot: [
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: HiCoachShape.space4,
+          children: [
+            if (data?.beforeStart case final before?) ...[
+              // No button more than 2 hours before the start: the line
+              // above says when weather can cancel the lesson.
+              if (before.button case final button?)
+                FilledButton(
                   onPressed: _sending
                       ? null
-                      : () => Navigator.of(context).pop(),
-                  child: const Text('Go back'),
+                      : () => Navigator.of(context).pop(const _CancelInstead()),
+                  child: Text(button),
                 ),
-              ],
+            ] else if (data != null)
+              FilledButton(
+                onPressed: chosen == null || _sending
+                    ? null
+                    : () => _report(chosen!),
+                child: Text(chosen?.button ?? 'Weather stop'),
+              ),
+            TextButton(
+              onPressed: _sending ? null : () => Navigator.of(context).pop(),
+              child: const Text('Go back'),
             ),
           ],
         ),
-      ),
+      ],
     );
   }
 
@@ -258,7 +236,7 @@ class _WeatherSheetState extends ConsumerState<_WeatherSheet> {
   }
 }
 
-/// The times didn't load: why, and "Try again".
+/// The times didn't load: why, and "Try again" when that can help.
 class WeatherTimesFailed extends StatelessWidget {
   const WeatherTimesFailed({
     super.key,
@@ -281,7 +259,8 @@ class WeatherTimesFailed extends StatelessWidget {
               : "Couldn't load the times.",
           style: HiCoachText.label.copyWith(color: c.ink),
         ),
-        TextButton(onPressed: onRetry, child: const Text('Try again')),
+        if (!refused(error))
+          TextButton(onPressed: onRetry, child: const Text('Try again')),
       ],
     );
   }

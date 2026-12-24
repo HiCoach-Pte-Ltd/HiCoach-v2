@@ -66,6 +66,12 @@ module StudentHolidays
     told(lesson.learner) | (lesson.learner.user_id ? [] : [ lesson.payer ].compact)
   end
 
+  # The same about a lesson or a place in a class that is reported or disagreed about. For a place, whoever pays for it and
+  # whoever paid the month that covers it always hear: it is about their money.
+  def self.told_about(subject)
+    told_of(subject) | (subject.is_a?(GroupClassPlace) ? [ subject.payer, subject.month_payer ].compact : [])
+  end
+
   # Every coach the learner has a lesson, a weekly lesson or a class place with, in one fixed order.
   def self.coaches_of(learner)
     ids = Lesson.where(learner_id: learner.id).distinct.pluck(:coach_profile_id) |

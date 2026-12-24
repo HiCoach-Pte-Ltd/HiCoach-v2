@@ -14,6 +14,7 @@ import '../../core/sharing/sharing.dart';
 import '../../core/widgets/ink_band.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/not_loaded.dart';
+import '../../core/widgets/page_band.dart';
 import '../../core/widgets/page_list.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/tab_bar.dart';
@@ -84,7 +85,8 @@ void openPage(BuildContext context, Sharing sharing, String url) {
 
 /// A lesson was found gone (`404`): says so in the API's [message] and goes
 /// back to Lessons, which no longer lists it. From a sheet, the sheet closes
-/// first. Does nothing once the page or sheet was left.
+/// first. Does nothing once the page or sheet was left. A browser's Back would
+/// find it gone again, so Lessons takes its place.
 void leaveGoneLesson(
   BuildContext context,
   String message, {
@@ -92,10 +94,9 @@ void leaveGoneLesson(
 }) {
   if (!(ModalRoute.of(context)?.isActive ?? false)) return;
   final messenger = ScaffoldMessenger.of(context);
-  final router = GoRouter.of(context);
   if (fromSheet) closeLessonSheet<Object>(context);
   sayNotice(messenger, message);
-  router.go(Routes.studentLessons);
+  openSaved(context, Routes.studentLessons);
 }
 
 /// Says [notice] in the bar at the bottom, over whichever page is on the
@@ -107,7 +108,10 @@ void sayNotice(ScaffoldMessengerState messenger, String notice) => messenger
 /// Goes back from the page at [page], unless the person already left it.
 void goBackFrom(GoRouter router, String page) {
   if (router.state.uri.path != page) return;
-  router.canPop() ? router.pop() : router.go(Routes.studentLessons);
+  leaveSaved(
+    router.routerDelegate.navigatorKey.currentContext!,
+    Routes.studentLessons,
+  );
 }
 
 /// Runs [change] on a lesson to its end, even if the person leaves [state]'s
@@ -349,6 +353,11 @@ class StudentList extends StatelessWidget {
   );
 }
 
+/// The way back from a screen or sheet opened from a lesson, when it couldn't
+/// be read, so the server sent no `back_label`. The same words the server uses.
+const backToLesson = 'Back to the lesson';
+const backToClass = 'Back to the class';
+
 /// What stands in for a screen's content until there is some: the wait, or
 /// what went wrong with a way to try again.
 class StudentNotLoaded extends StatelessWidget {
@@ -359,7 +368,18 @@ class StudentNotLoaded extends StatelessWidget {
     required this.onRetry,
     this.wayOnLabel = 'Go to your lessons',
     this.wayOn = Routes.studentLessons,
+    this.onWayOn,
   });
+
+  /// For a screen opened from a lesson: "Back to the lesson" by [onWayOn].
+  const StudentNotLoaded.ofLesson({
+    super.key,
+    required this.state,
+    required this.failed,
+    required this.onRetry,
+    required VoidCallback this.onWayOn,
+  }) : wayOnLabel = backToLesson,
+       wayOn = Routes.studentLessons;
 
   final AsyncValue<Object?> state;
 
@@ -367,9 +387,11 @@ class StudentNotLoaded extends StatelessWidget {
   final String failed;
   final VoidCallback onRetry;
 
-  /// The button in place of "Try again" for what isn't there, and its address.
+  /// The button in place of "Try again" for what the API said no to, and its
+  /// address, or what it does instead of opening one.
   final String wayOnLabel;
   final String wayOn;
+  final VoidCallback? onWayOn;
 
   @override
   Widget build(BuildContext context) {
@@ -388,6 +410,7 @@ class StudentNotLoaded extends StatelessWidget {
                 onRetry: onRetry,
                 wayOnLabel: wayOnLabel,
                 wayOn: wayOn,
+                onWayOn: onWayOn,
               ),
       ),
     );

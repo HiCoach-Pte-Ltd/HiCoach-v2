@@ -5,10 +5,16 @@ module Api
     class BaseController < ActionController::API
       include TextParams
 
-      # What somebody whose 30 days have run out reads on the app's sign-in screen. Until then nothing said why, and
-      # no notice reaches a phone that is signed out. Recommended: Claude's choice, 23 Dec 2026.
-      RAN_OUT = "You were signed out, because it has been 30 days since you signed in. Sign in again to carry on and to " \
-                "get notices on your phone.".freeze
+      # What the login of one of the old app's students under 18 may ask for before a parent has taken it over
+      # (Identity::ParentTakesOver): who is signed in, the answer, this phone, and signing out. Nothing else.
+      class_attribute :before_parent, default: []
+
+      # What somebody whose sign-in has run out reads on the app's sign-in screen: after 30 days without use, or at
+      # the end of the token itself. Recommended: Claude's choice, 23 Dec 2026.
+      NOT_USED = "You were signed out, because you hadn't opened the app here for 30 days. Sign in again to carry on and " \
+                 "to get notices on your phone.".freeze
+      RAN_OUT = "You were signed out, because it has been a long time since you signed in. Sign in again to carry on and " \
+                "to get notices on your phone.".freeze
       # The other phones after a new password: often two parents share one login. Recommended: Claude's choice, 24 Dec 2026.
       NEW_PASSWORD = "Your password was changed, so you were signed out here. Sign in again with the new password.".freeze
 
@@ -44,34 +50,58 @@ module Api
         Warden::JWTAuth::UserDecoder.new.call(token, :user, Warden::JWTAuth::EnvHelper.aud_header(request.env))
       rescue JWT::ExpiredSignature
         # Said only of a token HiCoach signed: the signature is checked before the date.
-        @ran_out = true
+        @ran_out = RAN_OUT
         nil
       rescue JWT::DecodeError
         nil
       end
 
       # Whose token this was, for one HiCoach signed that hasn't run out but is no longer allowed. It
-      # signs nobody in: it only lets a switched-off account, or a phone from before a new password, be told why it is out.
+      # signs nobody in: it only lets a switched-off account, or a phone whose sign-in ended by itself, be told why it is out.
       def holder_of_ended_token
         token = Warden::JWTAuth::HeaderParser.from_env(request.env)
-        return unless token
+        return nil unless token
 
-        made = Warden::JWTAuth::TokenDecoder.new.call(token)
-        @new_password = SecurityEvent.exists?(user_id: made["sub"], kind: "password_changed", created_at: Time.zone.at(made["iat"])..)
-        User.find_by(id: made["sub"])
+        payload = Warden::JWTAuth::TokenDecoder.new.call(token)
+        holder = User.find_by(id: payload["sub"])
+        @ran_out = why_ended(holder, payload) if holder
+        holder
       rescue JWT::DecodeError
         nil
       end
 
-      # 401 for a switched-off account and for a sign-in that ended by itself (its 30 days, or a new password) too, each with
-      # its own code: the app leaves a session on any 401, and shows these words on its sign-in screen.
+      # Why this sign-in ended by itself, when that is known. A new password deletes its row at once, and the nightly
+      # sweep deletes one that wasn't used for 30 days. With the row gone, 30 days are only said of somebody who hasn't
+      # used HiCoach at all in that time.
+      def why_ended(holder, payload)
+        return NOT_USED if holder.allowlisted_jwts.exists?(payload.slice("jti", "aud"))
+        return NEW_PASSWORD if ended_by_new_password?(holder, Time.zone.at(payload["iat"]))
+
+        NOT_USED if holder.last_seen_at.present? && holder.last_seen_at <= AllowlistedJwt::KEPT_FOR.ago
+      end
+
+      # The phone that changed the password stayed signed in, so its sign-in ended later and for another reason: 30 days
+      # without use at the earliest, or "Sign out on all phones".
+      def ended_by_new_password?(holder, signed_in_at)
+        return false if holder.sign_ins_ended_at&.>=(signed_in_at)
+
+        SecurityEvent.exists?(user: holder, kind: "password_changed", created_at: [ signed_in_at, AllowlistedJwt::KEPT_FOR.ago ].max..)
+      end
+
+      # 401 for a switched-off account and for a sign-in that ended by itself (30 days without use, its year, or a new
+      # password) too, each with its own code: the app leaves a session on any 401, and shows these words on its sign-in screen.
       def authenticate_user!
-        return if current_user
+        return ask_parent_first if current_user
         return render_error(:unauthorized, ::Identity::Access::CODE, @shut) if @shut
-        return render_error(:unauthorized, "sign_in_ran_out", RAN_OUT) if @ran_out
-        return render_error(:unauthorized, "sign_in_ran_out", NEW_PASSWORD) if @new_password
+        return render_error(:unauthorized, "sign_in_ran_out", @ran_out) if @ran_out
 
         render_error :unauthorized, "unauthorized", "Sign in to continue."
+      end
+
+      def ask_parent_first
+        return if !current_user.parent_needed || before_parent.include?(action_name)
+
+        render_error :forbidden, "parent_needed", ::Identity::ParentTakesOver::FIRST
       end
 
       # This request's own sign-in: the allowlisted_jwts row of the bearer token. Call after
@@ -115,7 +145,7 @@ module Api
 
       def user_json(user)
         { id: user.id, name: user.name, roles: user.roles, sides: ::Identity::Sides.of(user), whatsapp_number: user.whatsapp_number,
-          name_needed: user.name_needed, has_password: user.password_set? }
+          name_needed: user.name_needed, has_password: user.password_set?, parent_question: ::Identity::ParentTakesOver.question(user) }
       end
     end
   end

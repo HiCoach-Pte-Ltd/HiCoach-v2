@@ -188,10 +188,12 @@ class CancelMoveRainStoryTest < ActionDispatch::IntegrationTest
           free = response.parsed_body["days"].flat_map { |day| day["slots"].select { _1["state"] == "free" }.pluck("starts_at") }
           assert_includes free, "2026-12-17T17:00:00+08:00", "Daniel's picker doesn't offer Thu 17 Dec, 5 pm"
 
-          perform_enqueued_jobs do
+          # The email waits to see whether her phone took the notice (Emails::Moved), so it runs last.
+          perform_enqueued_jobs(except: UrgentEmailJob) do
             post "/api/v1/coach/lessons/#{lesson.id}/reschedule_requests", headers: daniel_headers, as: :json,
                                                                            params: { starts_at: "2026-12-17T17:00:00+08:00" }
           end
+          perform_enqueued_jobs(only: UrgentEmailJob)
           assert_response :created, "Daniel couldn't ask to move the lesson: #{response.body}"
           request_id = response.parsed_body.dig("reschedule", "id")
           assert_equal [ "coach", "waiting" ], response.parsed_body["reschedule"].values_at("requested_by", "status")
@@ -269,7 +271,7 @@ class CancelMoveRainStoryTest < ActionDispatch::IntegrationTest
         travel_to(t("2026-12-17 18:01")) { CardChargesJob.perform_now }
         travel_to(t("2026-12-17 18:06")) { CardChargesJob.perform_now }
         assert_equal [ [ hold, charge_cents ] ], fake.captured.select { _1.first == hold }, "Lisa wasn't charged once at the new end time"
-        assert_empty ActionMailer::Base.deliveries, "moving a lesson sent an email (spec: Channels, 9 Dec 2026)"
+        assert_empty ActionMailer::Base.deliveries, "moving a lesson, which her phone was told of, sent an email (spec: Channels)"
       end
     end
   end

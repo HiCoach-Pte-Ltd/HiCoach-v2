@@ -13,6 +13,7 @@ import '../../core/layout/wide_layout.dart';
 import '../../core/models/json_fields.dart';
 import '../../core/widgets/segmented_control.dart';
 import '../../core/widgets/told.dart';
+import '../../core/widgets/whole_text.dart';
 
 /// The answer of `GET /api/v1/coach/earnings_trend` (docs/api/README.md),
 /// parsed strictly: a missing key or a wrong type is a [FormatException].
@@ -276,7 +277,7 @@ class _TrendBody extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (t.totalLine != null)
-                Text(
+                HcWholeWords(
                   t.totalLine!,
                   semanticsLabel: SgFormat.spoken(t.totalLine!),
                   style: HiCoachText.bodyStrong.copyWith(color: c.ink),
