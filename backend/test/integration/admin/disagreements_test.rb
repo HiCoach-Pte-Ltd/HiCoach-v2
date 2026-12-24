@@ -145,6 +145,31 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
     assert_equal "unchanged", disagreement.reload.outcome
   end
 
+  # Staff opened the page with Lisa's words only. Daniel sends his, then Lisa a photo, while they type.
+  test "nothing is decided on a page opened before the other side answered or a file came: staff read it first, and what they typed is kept" do
+    sign_in_approver
+    form = -> { css_select("#disagreement-#{disagreement.id} input[name=sent]").sole["value"] }
+    disagreement
+    page
+    { "Daniel answers" => -> { Disagreements::Write.new(lesson, user: users(:daniel), side: "coach", text: "We played to 12.", now: Time.current).call },
+      "Lisa adds a photo" => lambda do
+        DisagreementFile.create!(lesson: lesson, disagreement: disagreement, side: "student", uploaded_by: users(:lisa),
+                                 key: "disagreements/x.jpg", name: "court.jpg", content_type: "image/jpeg", attached_at: Time.current)
+      end }.each do |what, sends|
+      seen = form.call
+      sends.call
+      post decide_admin_disagreement_path(disagreement), params: { choice: "refunded-30", decision: "Both photos show 11:30.", sent: seen }
+      assert_response :unprocessable_entity, what
+      assert_select ".admin-flash-error", text: "Nothing is decided yet. More was sent about this lesson after you opened this page. Read it, then decide."
+      assert_select "#disagreement-#{disagreement.id} textarea", text: "Both photos show 11:30."
+      assert_nil disagreement.reload.decided_at
+    end
+    assert_includes CGI.unescapeHTML(response.body), "We played to 12."
+    post decide_admin_disagreement_path(disagreement), params: { choice: "unchanged", decision: "The photo shows 12:00.", sent: form.call }
+    assert_redirected_to admin_disagreements_path
+    assert_equal "unchanged", disagreement.reload.outcome
+  end
+
   # Lisa closed her account after the lesson was cancelled because Daniel didn't show up; Daniel disagrees.
   test "before S$80 is charged after all, staff read that a closed account isn't charged, and the answer says the same" do
     lesson.update_columns(status: "cancelled", reserved_credit_minutes: 0)

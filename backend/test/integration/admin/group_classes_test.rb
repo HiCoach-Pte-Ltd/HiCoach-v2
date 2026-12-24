@@ -72,6 +72,7 @@ class AdminGroupClassPagesTest < ActionDispatch::IntegrationTest
       assert_select "#places a[href=?]", admin_student_path(users(:priya)), "Priya Lim"
       assert_equal [ [ "Lisa Moh", "Asked to be told" ], [ "Alex Tan", "Joins automatically" ] ], rows("waiting-list").map { _1.values_at(0, 2) }
       assert_select "#waiting-list a[href=?]", admin_student_path(users(:lisa)), "Lisa Moh"
+      assert_equal [ "Who pays" ] * 2, css_select("#places th:nth-child(2), #waiting-list th:nth-child(2)").map(&:text)
       # Read only.
       assert_select "#places form, #places button, #waiting-list form, #waiting-list button", 0
     end
