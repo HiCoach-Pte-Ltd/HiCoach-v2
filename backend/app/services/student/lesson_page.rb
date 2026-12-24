@@ -128,8 +128,13 @@ module Student
       when "declined"
         Payments::TakenEarly.said(@lesson.cancellation&.reason == "another_booking_accepted" ? TAKEN_LINE : "#{coach_first_name} couldn't take this time.", @lesson, whose: whose_card)
       when "cancelled" then Payments::TakenEarly.said(cancelled_line, @lesson, whose: whose_card)
-      when "confirmed" then [ booked_by_coach_line || free_to_cancel_line, *(money_lines if booked?) ].compact.join(" ").presence
+      when "confirmed" then [ booked_by_coach_line || free_to_cancel_line, *(money_lines if booked?), book_court_line ].compact.join(" ").presence
       end
+    end
+
+    # For the one who must book it, until the lesson starts: the "Court" row alone is easy to miss.
+    def book_court_line
+      "You book the court." if booked? && @now < @lesson.starts_at && @lesson.court_booker == "student" && other_payer.nil?
     end
 
     # What was already taken from the card for a booked lesson, and what is held on it.
@@ -487,7 +492,7 @@ module Student
         why = Copy.cancel_detail("student", cancellation.detail)
         [ cancelled, ("Reason: #{why}." if why), charge ].compact.join(" ")
       when "no_answer_from_coach" then "#{coach_first_name} didn't answer in time.#{' Nothing is charged.' unless cancellation.in_old_app?}"
-      when "request_withdrawn" then "#{who_did(cancellation.cancelled_by)} took this request back on #{on}. Nothing is charged."
+      when "request_withdrawn" then "#{who_did(cancellation.cancelled_by)} took this request back on #{on}. #{not_charged(cancellation)}"
       when "link_declined" then "#{who_did(cancellation.cancelled_by)} declined #{this_lesson(on)}. Nothing is charged."
       when "student_holiday" then holiday_line(cancellation)
       when "weather" then weather_cancelled_line(cancellation)
@@ -565,8 +570,10 @@ module Student
     # "Nothing is charged." and, for a lesson paid with credit, "1 credit refunded, 10 left." A lesson cancelled in the
     # old app says nothing of a charge (Cancellation#in_old_app?), so nil when it had no credit either.
     def not_charged(cancellation)
-      [ ("Nothing is charged." unless cancellation.in_old_app?), credit_back(cancellation) ].compact.join(" ").presence
+      [ ("Nothing is charged." unless cancellation.in_old_app?), (let_go_line(cancellation) unless @named), credit_back(cancellation) ].compact.join(" ").presence
     end
+
+    def let_go_line(cancellation) = CardPayment.let_go_line(@lesson, whose: whose_card, when_cancelled: cancellation.cancelled_at)
 
     def credit_back(cancellation)
       minutes = Credits.back_minutes(@lesson, on: Credits.today(cancellation.cancelled_at))
