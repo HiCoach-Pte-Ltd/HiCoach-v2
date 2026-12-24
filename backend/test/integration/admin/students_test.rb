@@ -264,9 +264,13 @@ class AdminStudentsPagesTest < ActionDispatch::IntegrationTest
     assert_select "#shared-whatsapp", false, "no line when the number is on one account alone"
 
     other = User.create!(name: "Lisa Second", email: "lisa.second@example.sg", whatsapp_number: "+6591237777")
+    shut = User.create!(name: "Lisa Third", email: "lisa.third@example.sg", whatsapp_number: "+6591237777", closed_at: Time.current)
     get admin_student_path(lisa)
     assert_select "#shared-whatsapp" do
       assert_select "a[href=?]", admin_student_path(other), text: "Lisa Second"
     end
+    # The email after each name (already on its own page) and "(closed)" tell two same-named people apart.
+    assert_select "#shared-whatsapp", text: /Lisa Second \(lisa\.second@example\.sg\)/
+    assert_select "#shared-whatsapp", text: /Lisa Third \(lisa\.third@example\.sg\) \(closed\)/
   end
 end

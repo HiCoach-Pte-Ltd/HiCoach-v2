@@ -1,9 +1,16 @@
 <%# Only staff see this (question P45, waits for Joshua). When a WhatsApp number is on more than one
     account, a line names the other account(s), so staff can help the person back to their first one.
     Apple's "Hide My Email" can make a second, empty account. The person is never told: families
-    share one number. user: the login the page is about. %>
+    share one number. Each other account shows its email (already on its own page), and "(closed)"
+    where the account is closed, so staff can tell two same-named people apart. user: the login the
+    page is about. %>
 <% others = Admin::SharedNumbers.others(user) %>
 <% if others.any? %>
-  <p class="admin-hint" id="shared-whatsapp">This WhatsApp number is also on
-    <%= safe_join(others.map { |other| link_to(other.name, other.coach_profile ? admin_coach_path(other.coach_profile) : admin_student_path(other)) }, ", ") %>.</p>
+  <p class="admin-hint" id="shared-whatsapp">This WhatsApp number is also on:
+    <%= safe_join(others.map do |other|
+          path = other.coach_profile ? admin_coach_path(other.coach_profile) : admin_student_path(other)
+          closed = " (closed)" if Identity::Access.closed?(other)
+          safe_join([ link_to(other.name, path), " (#{other.email})#{closed}" ])
+        end, "; ") %>.
+    Families share one number, so tell the person about another account only when it is plainly the same person.</p>
 <% end %>
