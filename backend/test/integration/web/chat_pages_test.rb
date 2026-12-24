@@ -310,7 +310,7 @@ class WebChatPagesTest < ActionDispatch::IntegrationTest
     refute_includes response.body, "Earlier messages"
   end
 
-  test "a lesson card has Confirm, which opens the lesson link; afterwards it says Confirmed" do
+  test "a lesson card has Accept, which opens the lesson link; afterwards it says Accepted" do
     CoachSport.create!(coach_profile: coach, sport: sports(:tennis), hourly_rate_cents: 8000)
     CoachStudent.create!(coach_profile: coach, payer: lisa, learner: learners(:chloe), joined_on: Date.new(2026, 9, 1))
     conversation = Conversation.create!(coach_profile: coach, person: lisa)
@@ -324,14 +324,14 @@ class WebChatPagesTest < ActionDispatch::IntegrationTest
       assert_includes response.body, "Wed 16 Dec, 8:00 am"
       assert_includes response.body, "Condo court, East Coast"
       assert_includes response.body, "S$80"
-      assert_includes response.body, %(#{link_path}">Confirm</a>)
-      refute_includes response.body, "Waiting for Lisa to confirm"
+      assert_includes response.body, %(#{link_path}">Accept</a>)
+      refute_includes response.body, "Waiting for Lisa to accept"
 
       post "#{link_path}/confirm"
       get PATH
     end
-    assert_includes response.body, "Confirmed"
-    refute_includes response.body, ">Confirm</a>"
+    assert_includes response.body, "Accepted"
+    refute_includes response.body, ">Accept</a>"
     assert_includes response.body, "See the lesson"
   end
 
