@@ -80,8 +80,8 @@ class _BankAccountScreenState extends ConsumerState<BankAccountScreen> {
         (context) => AlertDialog(
           scrollable: true,
           title: HcDialogWords('Replace your $current?'),
-          content: const HcDialogWords(
-            'Your next payouts go to the new account.',
+          content: HcDialogWords(
+            page.replaceLine ?? 'Your next payouts go to the new account.',
           ),
           actions: [
             TextButton(

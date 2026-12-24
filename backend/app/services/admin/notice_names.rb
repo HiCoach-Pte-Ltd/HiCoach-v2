@@ -105,6 +105,7 @@ module Admin
       "lesson_price_lowered" => "Lesson price lowered",
       "payout_paid" => "Withdrawal paid",
       "payout_failed" => "Withdrawal not paid",
+      "bank_account_changed" => "Bank account changed",
       "payout_held" => "Withdrawal on hold",
       "payout_released" => "Withdrawal no longer on hold",
       "fee_change" => "HiCoach's fee changes",
