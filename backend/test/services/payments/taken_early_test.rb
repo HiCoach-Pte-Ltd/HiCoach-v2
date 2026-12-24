@@ -1491,6 +1491,24 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     end
   end
 
+  test "staff press Paid to the coach for a class or a lesson the bank's money pays: they read that the coach may have to give cash back" do
+    back = ->(amount) { "#{amount} from Sarah's card pays for it. If the coach has the cash too, ask them to give it back to Sarah." }
+    owed = owed_after_taken
+    press = ->(charge) { assert_raises(Admin::Refused) { Payments::Unpaid.mark_paid(charge, to: "coach", by: approver, now: Time.current) }.message }
+    assert_equal "That class is paid already. #{back.call("S$50")}", press.call(owed)
+    assert_equal [ 4720 ], earned_for(owed)
+
+    travel_to t("2026-12-14 09:00")
+    lesson = create_confirmed(learner: :sarah_koh, status: "completed", starts_at: t("2026-12-13 10:00"), ends_at: t("2026-12-13 11:00"))
+    owed = UnpaidCharge.create!(lesson: lesson, payer: sarah, amount_cents: 8000, reason: "needs_approval")
+    @bank.intent_becomes(Payments::Approval.new(lesson, sarah, now: Time.current).start.fetch(:intent_id), "SUCCEEDED")
+    assert_equal "That lesson is paid already. #{back.call("S$80")}", press.call(owed)
+
+    # Paid outside the app: no card paid it, so there is no more to say.
+    lesson.card_payments.update_all(status: "released")
+    assert_equal "That lesson is paid already.", press.call(owed.reload)
+  end
+
   test "a lesson owed for, whose approval the bank took the money at unheard: starting again pays it and asks for no second payment" do
     lesson = create_confirmed(learner: :sarah_koh, status: "completed", starts_at: t("2026-12-13 10:00"), ends_at: t("2026-12-13 11:00"))
     owed = UnpaidCharge.create!(lesson: lesson, payer: sarah, amount_cents: 8000, reason: "needs_approval")

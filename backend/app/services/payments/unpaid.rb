@@ -133,10 +133,19 @@ module Payments
         charge.update!(paid_at: now, paid_to: to, marked_paid_by: by)
         Charge.earn(lesson, charge.amount_cents, now: now) if to == "hicoach" && !charge.covered?
       end
-      raise Admin::Refused, paid if paid
+      raise Admin::Refused, [ paid, (cash_back_line(charge) if to == "coach") ].compact.join(" ") if paid
 
       charge
     end
+
+    # The card has paid what staff were told was paid in cash, so the student may have paid twice. Nil when no card paid it.
+    def self.cash_back_line(charge)
+      return unless charge.subject.card_payments.exists?(status: "charged")
+
+      name = Copy.first_name(charge.payer.name)
+      "#{Copy.money(charge.amount_cents)} from #{name}'s card pays for it. If the coach has the cash too, ask them to give it back to #{name}."
+    end
+    private_class_method :cash_back_line
 
     # What a student owes for a disputed package's used credit, paid to HiCoach outside the app. No card
     # pays it and the coach earns nothing more: they kept their pay for that credit.
