@@ -66,6 +66,18 @@ module StudentHolidays
       assert_equal [ users(:alex) ], StudentHolidays.told(learners(:alex))
     end
 
+    test "a parent whose account is switched off or closed isn't named as told" do
+      review = -> { Coach::StudentHolidayReview.new(plan, now: now).told_line }
+      tom
+      assert_equal %w[Lisa Tom], review.call.scan(/Lisa|Tom/).sort
+      %i[switched_off_at closed_at].each do |shut|
+        tom.update_columns(shut => now)
+        assert_equal "Lisa is told.", review.call
+        assert_equal " Lisa has been told.", Coach::StudentHolidayChangeReview.have_been_told(StudentHolidays::Set.told_by_coach(plan))
+        tom.update_columns(shut => nil)
+      end
+    end
+
     test "a lesson inside the window is charged unless Daniel waives it" do
       set(from: "2026-12-12", to: "2026-12-12")
       c = lessons(:chloe_today).reload.cancellation
@@ -98,13 +110,23 @@ module StudentHolidays
       assert_nothing_raised { Set.new(lisa, learners: [ chloe ], starts_on: day("2027-01-15"), ends_on: day("2027-01-16"), now: now).call }
     end
 
+    test "a holiday another coach set is that coach's alone: it doesn't stop Daniel's, and neither sees the other's" do
+      mei = coach_profiles(:mei)
+      with_mei
+      Set.new(mei.user, learners: [ chloe ], starts_on: day("2026-12-20"), ends_on: day("2026-12-31"), now: now, coach: mei).call
+      assert_nothing_raised { set }
+      assert_equal [ [ coach ], [ mei ] ], [ coach, mei ].map { |one| StudentHolidays.set_by_coach(one, now: now).map(&:coach_profile) }
+    end
+
     test "Daniel removes it: the weeks come back, and Lisa is told, not Daniel" do
       holiday = set
+      give_credit(lisa, 60)
       done = change(holiday, by: daniel).call
       assert_equal 3, done.back.size
       assert_equal [ "confirmed", "confirmed" ], [ dec_19.reload.status, jan_2.reload.status ]
       note = told("student_holiday_removed").sole
       assert_equal [ lisa, "Daniel Reyes" ], [ note.user, note.data["changed_by_name"] ]
+      assert_match(/ Your 3 h of credit pays for them\.\z/, note.body)
     end
 
     test "Daniel shortens it, only his weeks are looked at" do

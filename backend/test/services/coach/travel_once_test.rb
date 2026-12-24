@@ -16,7 +16,7 @@ module Coach
 
     test "it can be asked once, and again from the 1st of the next month" do
       with_trips do |google|
-        assert_equal({ period: "2026-12", ready: true, figures: nil, line: "For December 2026. You can do this once a month, and the figures go when you close the app." }, once.call)
+        assert_equal({ period: "2026-12", ready: true, figures: nil, opens: nil, line: "For December 2026. You can do this once a month, and the figures go when you close the app." }, once.call)
         assert_empty google.asked, "looking whether it can be asked costs nothing"
         answer = once.look!
         assert_equal [ false, "7 km" ], [ answer[:ready], answer[:figures][:distance][:line] ]
@@ -54,12 +54,14 @@ module Coach
         assert_raises(Trips::NoneLeft) { once.look! }
         assert_empty google.asked
       end
-      assert once.call[:ready]
+      # Later than an answer that never arrived can be asked for again, and for another period.
+      assert once("2026-12-12 09:00", period: "2026-11").call[:ready]
     end
 
     test "with no trip to measure it says why, and nothing is used" do
       coach.trip_starts.delete_all
-      assert_equal [ false, "To see this, pick where your trips start in Settings.", nil ], once.call.values_at(:ready, :line, :figures)
+      assert_equal [ false, "To see this, pick where your trips start in Settings.", "trips_start", nil ],
+                   once.call.values_at(:ready, :line, :opens, :figures)
       assert_equal once.call, once.look!
       assert_empty coach.travel_looks
     end

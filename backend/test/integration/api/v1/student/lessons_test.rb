@@ -149,6 +149,10 @@ class StudentLessonsApiTest < ActionDispatch::IntegrationTest
     Conversation.create!(coach_profile: coach_profiles(:daniel), person: wei_ling)
     get "/api/v1/student/home", headers: headers
     assert_equal [ [], nil ], response.parsed_body.values_at("coaches", "find_coach")
+    coach_profiles(:daniel).user.update!(closed_at: Time.current)
+    get "/api/v1/student/home", headers: headers
+    assert_equal({ "title" => "Daniel is no longer on HiCoach", "line" => "Find a coach, or open another coach's link.", "button" => "Find a coach" },
+                 response.parsed_body["find_coach"], "Wei Ling's only coach closed their account")
     get "/api/v1/student/lessons", headers: headers
     assert_empty response.parsed_body["lessons"]
     get "/api/v1/student/lessons/history", headers: headers
@@ -292,7 +296,7 @@ class StudentLessonsApiTest < ActionDispatch::IntegrationTest
       [ today.id, SecureRandom.uuid, "nonsense" ].each do |id|
         get "/api/v1/student/lessons/#{id}", headers: headers
         assert_response :not_found
-        assert_equal "not_found", response.parsed_body.dig("error", "code")
+        assert_equal [ "not_found", "That lesson isn't one of yours." ], response.parsed_body["error"].values_at("code", "message")
       end
       get "/api/v1/student/lessons", headers: headers
       assert_not_includes response.body, today.id

@@ -1,16 +1,16 @@
-<% content_for :title, "Approve your payment · HiCoach" %>
+<% content_for :title, "#{current_user ? @approval.title : "Your payment"} · HiCoach" %>
 <% content_for :main_class, "web-main-detail" %>
 
 <%# The frame of a lesson link (there is no drawing of this page): the page's name in the Ink band with the way
     back and the coach under it, what is paid for as the fact rows, a deadline in the amber box, then the
     payment in a Paper box with one button and "Not now".
     Signed out, only the name and the sign-in box. %>
-<%= render "web/shared/head", title: current_user ? @approval.title : "Approve your payment", sheet: false,
+<%= render "web/shared/head", title: current_user ? @approval.title : "Your payment", sheet: false,
       **(current_user ? { back_path: @return_to, back_label: "Back", page: @approval } : {}) %>
 
 <div class="web-detail">
   <% if current_user.nil? %>
-    <p>Sign in to approve a payment.</p>
+    <p>Sign in to see this payment.</p>
     <div class="web-sign-in-box">
       <%= render "web/shared/sign_in", heading: "Sign in", return_to: request.path %>
     </div>
@@ -25,6 +25,7 @@
 
     <% if @approval.reason.nil? %>
       <p><%= @approval.nothing_line %></p>
+      <a class="web-button" href="/home">Your lessons</a>
     <% else %>
       <%# The sentences are the approval's own (Payments::PageBand), which the app's screen reads too. %>
       <section class="web-box" aria-label="Pay">

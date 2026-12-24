@@ -116,7 +116,36 @@ class WebChildrenPagesTest < ActionDispatch::IntegrationTest
     assert_equal [ "Chloe Moh", 2016 ], chloe.reload.then { [ _1.name, _1.birth_year ] }
   end
 
-  test "removing a child who has had a lesson is refused, and someone else's child is not found" do
+  test "a page opened before Chloe's name was changed elsewhere keeps the new name when only the year is changed" do
+    sign_in_as_lisa
+    get "/account/children"
+    form = css_select("form.web-kid-form[action$='#{chloe.id}']").first
+    shown = form.css("input[name^=shown_]").to_h { [ _1["name"], _1["value"] ] }
+    assert_equal({ "shown_name" => "Chloe", "shown_birth_year" => "2017" }, shown)
+    chloe.update!(name: "Chloe Moh")
+
+    post "/account/children/#{chloe.id}", params: { name: "Chloe", birth_year: "2016", **shown }
+    assert_equal [ "Chloe Moh", 2016 ], chloe.reload.values_at(:name, :birth_year)
+  end
+
+  test "a name typed on a page opened before Chloe's name was changed elsewhere is refused with the name there is now, then saved" do
+    sign_in_as_lisa
+    chloe.update!(name: "Chloe Moh")
+    typed = { name: "Chloe M", birth_year: "2017", shown_birth_year: "2017" }
+    post "/account/children/#{chloe.id}", params: { **typed, shown_name: "Chloe" }
+    assert_equal "Chloe Moh", chloe.reload.name
+    follow_redirect!
+    assert_includes response.body, "Nothing was done: somebody changed this, after you opened it. The name now: Chloe Moh."
+    form = css_select("form.web-kid-form[action$='#{chloe.id}']").first
+    assert_equal [ "Chloe M", "Chloe Moh" ], [ "input[name=name]", "input[name=shown_name]" ].map { form.at_css(_1)["value"] }
+
+    # Seen by now; sent twice, the second is no change by somebody.
+    2.times { post "/account/children/#{chloe.id}", params: { **typed, shown_name: "Chloe Moh" } }
+    assert_equal "Chloe M is saved.", flash[:notice]
+    assert_equal "Chloe M", chloe.reload.name
+  end
+
+  test "removing a child who has had a lesson is refused, and someone else's child is not found or removed" do
     at_sample_time do
       sign_in_as_lisa
       assert_no_difference("Learner.count") { post "#{PAGE}/#{chloe.id}/remove" }
@@ -127,8 +156,13 @@ class WebChildrenPagesTest < ActionDispatch::IntegrationTest
       assert_response :not_found
       assert_select "h1", "This child isn't on your list"
       assert_select "main a.web-button[href='#{PAGE}']", "Your children"
-      assert_no_difference("Learner.count") { post "#{PAGE}/#{learners(:marcus).id}/remove" }
-      assert_response :not_found
+      # Removing one leads to the list, in the same words whoever's it is, or if it never was.
+      [ learners(:marcus).id, "no-such-child" ].each do |id|
+        assert_no_difference("Learner.count") { post "#{PAGE}/#{id}/remove" }
+        assert_redirected_to PAGE
+        follow_redirect!
+        assert_select ".web-notice", "That child isn't on your list."
+      end
     end
     assert_equal "Marcus Tan", learners(:marcus).reload.name
   end
@@ -144,7 +178,7 @@ class WebChildrenPagesTest < ActionDispatch::IntegrationTest
     assert_select "details.web-kid label", text: "Name"
     assert_select "div[popover][role=dialog][autofocus][aria-labelledby] h2", "Remove Ethan?"
     assert_select "div[popover] p", "Ethan comes off your list."
-    assert_select "div[popover] button[popovertargetaction=hide]", "Keep it"
+    assert_select "div[popover] button[popovertargetaction=hide]", "Keep Ethan"
     assert_select "div[popover] form button.web-button-danger", "Remove Ethan"
   end
 

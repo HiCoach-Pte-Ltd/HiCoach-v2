@@ -21,7 +21,7 @@ module Student
           busy_line: @page.busy_line, suggested: (Changes.day(@page.suggestions_label, @page.suggestions) if @page.suggestions.any?),
           days: days.map { Changes.day(_1.label, _1.slots) }, fold: MovePage.fold(days),
           none_line: (@page.none_line if days.empty?), message_label: (@page.message_label if days.empty?),
-          note_label: (@page.note_label if days.any?), note_max: @page.note_max, button: (@page.button if days.any?),
+          note_label: (@page.note_label if days.any?), note_max: @page.note_max, amounts: @page.amounts.map(&:to_h), button: (@page.button if days.any?),
           back_label: @page.back_label }
       end
 

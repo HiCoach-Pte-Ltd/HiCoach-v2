@@ -96,6 +96,40 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a declined card is changed from beside the message, and who was picked is there again after it" do
+    CoachStudent.create!(coach_profile: coach, payer: lisa, learner: learners(:chloe), joined_on: Date.new(2026, 9, 1))
+    with_payments do |fake|
+      travel_to(now) do
+        sign_in_lisa
+        give_card(lisa)
+        fake.decline_with = "card_declined"
+        post "#{path}/join", params: { children: [ "Chloe" ] }
+        follow_redirect!
+        assert_select ".web-error[role=alert]", "Your card was declined, so nobody has joined. Change your card, then join again."
+        change = css_select("a.web-button").find { _1.text == "Change your card" }["href"]
+        assert_equal "/account/card?return_to=#{CGI.escape(path)}", change
+
+        get change
+        assert_select ".web-head-back[href=?]", path, text: "Back to the class"
+        fake.decline_with = nil
+        post "/account/card/setup", as: :json
+        intent = response.parsed_body["intent_id"]
+        fake.complete_setup(intent, last4: "1111")
+        post "/account/card", params: { intent_id: intent, return_to: path }, as: :json
+        get response.parsed_body["next"]
+        assert_select ".web-notice[role=status]", "Your card is saved."
+        assert_select "a", text: "Change your card", count: 0
+        # Chloe alone, as it was sent: a tick on Lisa would book her a place too.
+        assert_select "input[name='children[]'][value=Chloe][checked]"
+        assert_select "input[name=myself]:not([checked])"
+        assert_includes shown, "Visa ending 1111"
+
+        post "#{path}/join", params: { children: [ "Chloe" ] }
+        assert_equal [ "Chloe" ], @class.places.confirmed.map { _1.learner.name }
+      end
+    end
+  end
+
   test "the bank's approval has its own page, and approving it joins the class" do
     give_card(lisa)
     with_payments do |fake|
@@ -110,7 +144,7 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
         # The Ink band: the page's name, then the coach and the class under it.
         assert_select "header.web-head h1", "Approve your payment"
         assert_select "header.web-head .web-head-about", text: /Daniel Reyes\s*Beginners' clinic/
-        assert_includes shown, "S$60 is held on your card, not taken. It is the most this place can cost."
+        assert_includes shown, "Once it has, S$60 is held on your card, not taken. It is the most this place can cost."
 
         first = approve_on(fake, page.path)
         assert_equal 0, @class.joined
@@ -120,6 +154,30 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
 
         get path
         assert_includes shown, "Your places are booked"
+      end
+    end
+  end
+
+  test "the class cancelled while the bank's form is open: the page says the money is let go, not that it is held" do
+    give_card(lisa)
+    with_payments do |fake|
+      travel_to(now) do
+        GroupClasses::Join.new(@class, lisa, now: now, myself: true).call
+        place = @class.places.sole
+        place.card_payments.sole.update!(status: "released")
+        sign_in_lisa
+        post "/account/pay/class/#{place.id}/setup", as: :json
+        intent = response.parsed_body.fetch("intent_id")
+        GroupClasses::Close.call([ @class ], reason: "coach", now: now)
+        fake.approve(intent)
+        post "/account/pay/class/#{place.id}", params: { intent_id: intent }, as: :json
+        assert_response :ok
+        get path
+        assert_includes shown, "Your class on Wed 16 Dec, 8:00 am isn't going ahead, so the S$60 your bank approved isn't taken."
+        assert_not_includes shown, "is held on your card"
+
+        ClassPaymentsJob.perform_now
+        assert_includes fake.released, intent
       end
     end
   end
@@ -207,7 +265,8 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
 
         post "#{path}/leave", params: { learner_id: learner.id, scope: "every_week" }
         follow_redirect!
-        assert_includes shown, "The entire series is cancelled. Daniel has been told."
+        assert_includes shown, "The entire series is cancelled."
+        assert_equal 1, shown.scan("Daniel has been told.").size
         assert_includes shown, "You have cancelled the entire series. Your place is kept until Thu 31 Dec, which is paid for."
         assert_equal [ 10_800 ], fake.captured.map(&:last)
       end
@@ -230,6 +289,12 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
         get path
         assert_includes shown, "Your place is booked"
         assert_includes shown, "December is paid for. From 1 January you pay for each class."
+        # The email's link, opened once it is paid or too late.
+        get page
+        assert_select "main p", "December is paid for."
+        month.update_columns(status: "failed")
+        get page
+        assert_select "main p", "December can't be paid for any more."
 
         month.update!(payer: users(:marcus))
         get page
@@ -334,10 +399,24 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
       travel_to(now) do
         sign_in_lisa
         get "/account/card"
-        assert_includes shown, "S$60 for your class on Wed 16 Dec, 8:00 am isn't paid"
+        assert_includes shown, "S$60 for Chloe's class on Wed 16 Dec, 8:00 am isn't paid"
         assert_includes response.body, "/account/pay/class/#{place.id}"
         get path
         assert_includes shown, "You still have something to pay. Pay it before you join."
+      end
+      # Once it is over, its page says why and leads to where it is paid; to nobody else.
+      after = t("2026-12-16 09:30")
+      travel_to(after) do
+        sign_in_lisa
+        get path
+        assert_includes shown, "Chloe's place isn't paid yet: your bank wanted to approve the payment. Pay it on Your card."
+        assert_select "a[href=?]", "/account/card?return_to=#{CGI.escape(path)}", text: "See what's owed"
+        approvals = Student::App::ClassScreen.new(@class, lisa, now: after).call[:approvals]
+        assert_equal [ [ "See what's owed", "https://hicoach.app/account/card" ] ], approvals.map { _1.values_at(:button, :web_url) }
+        assert_empty GroupClasses::Page.new(@class, users(:marcus), now: after).payments_waiting
+        charge.update!(paid_at: after, paid_to: "hicoach")
+        assert_empty GroupClasses::Page.new(@class.reload, lisa, now: after).payments_waiting
+        charge.update!(paid_at: nil, paid_to: nil)
       end
       sign_in_staff
       get admin_unpaid_lessons_path

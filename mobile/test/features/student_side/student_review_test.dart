@@ -239,6 +239,19 @@ void main() {
       semantics.dispose();
     });
 
+    testWidgets('the five stars stay on one line on a small phone', (t) async {
+      t.view.physicalSize = const Size(320, 640);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      final app = _app();
+      await app.pump(t);
+      await _open(t, app, Routes.studentReview('daniel-reyes'));
+      final stars = find.byType(StarButton);
+      expect(stars, findsNWidgets(5));
+      expect(t.getTopLeft(stars.last).dy, t.getTopLeft(stars.first).dy);
+      expect(t.getSize(stars.last).width, greaterThanOrEqualTo(48));
+    });
+
     testPhone('saving sends the stars and words and shows the API\'s notice', (
       t,
     ) async {
@@ -255,6 +268,7 @@ void main() {
         'stars': 5,
         'words': 'Patient with Chloe.',
         'anonymous': false,
+        'changed': ['stars', 'words'],
       });
       expect(
         find.text('Thanks. Your review of Daniel is saved.'),
@@ -287,6 +301,7 @@ void main() {
         'stars': null,
         'words': 'No stars picked.',
         'anonymous': false,
+        'changed': ['words'],
       });
       expect(find.text('Pick 1 to 5 stars.'), findsOneWidget);
       expect(find.text('No stars picked.'), findsOneWidget);
@@ -373,6 +388,8 @@ void main() {
         'stars': 2,
         'words': 'Clear drills.',
         'anonymous': false,
+        // Not the name: it may have been hidden on another phone since.
+        'changed': ['stars'],
       });
       expect(find.text('Your review is changed.'), findsOneWidget);
       expect(

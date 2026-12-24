@@ -3,6 +3,6 @@ class ClearInvitedStudentsJob < ApplicationJob
   queue_as :default
 
   def perform
-    InvitedStudent.clear_old!(now: Time.current)
+    Disposal.record!({ invited_students: InvitedStudent.clear_old!(now: Time.current) }, at: Time.current)
   end
 end

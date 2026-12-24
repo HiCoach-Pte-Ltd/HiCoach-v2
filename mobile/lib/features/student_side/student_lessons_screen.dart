@@ -43,6 +43,20 @@ class _StudentLessonsScreenState extends ConsumerState<StudentLessonsScreen>
     with TakesAfterBooking {
   late int _shown = widget.history ? 1 : 0;
 
+  /// The link to History opened while this screen is already open.
+  @override
+  void didUpdateWidget(StudentLessonsScreen old) {
+    super.didUpdateWidget(old);
+    if (widget.history && !old.history) _shown = 1;
+  }
+
+  void _pick(int index) {
+    setState(() => _shown = index);
+    // Leaves the address that asks for History, so the next link to it is
+    // heard.
+    if (widget.history && index == 0) context.go(Routes.studentLessons);
+  }
+
   @override
   String get landsAt => Routes.studentLessons;
 
@@ -79,7 +93,7 @@ class _StudentLessonsScreenState extends ConsumerState<StudentLessonsScreen>
                     HcSegment('History'),
                   ],
                   selectedIndex: _shown,
-                  onChanged: (i) => setState(() => _shown = i),
+                  onChanged: _pick,
                 ),
               ],
             ),
@@ -259,7 +273,8 @@ class _Past extends StatelessWidget {
     return HcPressable(
       onTap: open,
       tapInBuilder: true,
-      builder: (context, pressed) => Semantics(
+      builder: (context, pressed) => HcTapSemantics(
+        inBuilder: true,
         container: true,
         button: page != null,
         onTap: open,

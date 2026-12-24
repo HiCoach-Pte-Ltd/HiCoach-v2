@@ -37,7 +37,7 @@ module Emails
       when "lesson_cancelled_by_coach" then !data["link_withdrawn"]
       when "week_skipped" then data["reason"] == "coach"
       when "coach_holiday" then data["skipped_dates"].present?
-      when "coach_holiday_changed" then data["cancelled_dates"].present?
+      when "coach_holiday_changed" then data["cancelled_dates"].present? || data["classes"].present?
       when "class_cancelled" then CLASS_REASONS.include?(data["reason"])
       end
     end
@@ -83,8 +83,7 @@ module Emails
                   .order(:created_at, :id).select { wanted?(_1) && act(_1) == act(notification) }
     end
 
-    # What was cancelled at once: a coach's holiday (its lessons and its classes are told of apart), or weeks of
-    # one weekly lesson. Any other notice is a cancellation of its own.
+    # What was cancelled at once: a coach's holiday, or weeks of one weekly lesson. Any other notice is a cancellation of its own.
     def self.act(notification)
       if notification.kind == "week_skipped" then [ :weeks, notification.recurring_series_id ]
       elsif notification.coach_holiday then [ :holiday, notification.coach_holiday.coach_profile_id ]
@@ -141,13 +140,21 @@ module Emails
     def self.button(notice, words)
       case notice.kind
       when "lesson_cancelled_by_coach" then { button: "See the lesson", url: WebAddress.url("home/lessons/#{notice.lesson_id}") }
-      when "class_cancelled" then { button: "See the class", url: group_class(notice).url }
+      when "class_cancelled" then { button: "See the class", url: class_url(notice) }
       when "week_skipped"
         week = words.address[%r{\A/my/weeks/(.+)\z}, 1]
         week ? { button: "Pick another time", url: WebAddress.url("home/weeks/#{week}") } : LESSONS_BUTTON.call
       else LESSONS_BUTTON.call
       end
     end
-    private_class_method :subject, :lines, :button
+
+    # For one week of a weekly class the link names the week, so its page says that week is cancelled, not only when the
+    # next class is.
+    def self.class_url(notice)
+      group_class = group_class(notice)
+      one_week = group_class.weekly? && !notice.data["every_week"]
+      one_week ? WebAddress.url(GroupClasses::Page.week_path(group_class).delete_prefix("/")) : group_class.url
+    end
+    private_class_method :subject, :lines, :button, :class_url
   end
 end

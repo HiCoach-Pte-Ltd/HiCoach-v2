@@ -11,10 +11,13 @@
         "learner_age": null,
         "payer_name": null,
         "location_name": "Kallang Tennis Centre",
+        "place_line": "Kallang Tennis Centre",
         "private_note": null,
         "private_note_from": null,
         "status": "waiting_for_coach",
         "late_cancellation": false,
+        "expired": false,
+        "new_student_title": null,
         "weather_stopped": false,
         "rain": null,
         "money": { "line": "You earn S$76.12", "card_cents": 8000, "coach_receives_cents": 7612 },
@@ -25,6 +28,7 @@
       },
       "learner_photo_url": "https://hicoach.app/assets/img/people/james-wu.webp",
       "student_note": "First lesson. I'd like to work on my serve.",
+      "asked_by": null,
       "series": null,
       "change": null,
       "times": null,
@@ -34,6 +38,8 @@
         "Priya Lim"
       ],
       "outside_hours_line": null,
+      "sport_line": null,
+      "place_line": null,
       "same_time": {
         "id": "4e57bce6-9a07-5033-b826-857ac6b2bae0",
         "history_line": "New student",
@@ -52,10 +58,13 @@
         "learner_age": null,
         "payer_name": null,
         "location_name": "Condo court, Tiong Bahru",
+        "place_line": "Condo court, Tiong Bahru",
         "private_note": null,
         "private_note_from": null,
         "status": "waiting_for_coach",
         "late_cancellation": false,
+        "expired": false,
+        "new_student_title": null,
         "weather_stopped": false,
         "rain": null,
         "money": { "line": "You earn S$76.12 per lesson paid by card", "card_cents": 8000, "coach_receives_cents": 7612 },
@@ -69,6 +78,7 @@
       },
       "learner_photo_url": null,
       "student_note": "Looking for a regular evening slot.",
+      "asked_by": null,
       "series": {
         "weekday": 3,
         "starts_on": "2026-12-16"
@@ -79,6 +89,8 @@
       "class_lines": [],
       "also_requested_by": [],
       "outside_hours_line": null,
+      "sport_line": null,
+      "place_line": null,
       "same_time": null
     },
     {
@@ -92,10 +104,13 @@
         "learner_age": null,
         "payer_name": null,
         "location_name": "Kallang Tennis Centre",
+        "place_line": "Kallang Tennis Centre",
         "private_note": null,
         "private_note_from": null,
         "status": "waiting_for_coach",
         "late_cancellation": false,
+        "expired": false,
+        "new_student_title": null,
         "weather_stopped": false,
         "rain": null,
         "money": { "line": "You earn S$76.12", "card_cents": 8000, "coach_receives_cents": 7612 },
@@ -106,6 +121,7 @@
       },
       "learner_photo_url": null,
       "student_note": null,
+      "asked_by": null,
       "series": null,
       "change": null,
       "times": null,
@@ -115,6 +131,8 @@
         "James Wu"
       ],
       "outside_hours_line": null,
+      "sport_line": null,
+      "place_line": null,
       "same_time": {
         "id": "4e57bce6-9a07-5033-b826-857ac6b2bae0",
         "history_line": "4 lessons with you since Dec 2026",
@@ -133,10 +151,13 @@
         "learner_age": null,
         "payer_name": null,
         "location_name": "Farrer Park Tennis Centre",
+        "place_line": "Farrer Park Tennis Centre",
         "private_note": null,
         "private_note_from": null,
         "status": "confirmed",
         "late_cancellation": false,
+        "expired": false,
+        "new_student_title": null,
         "weather_stopped": false,
         "rain": null,
         "money": { "line": "You earn S$76.12", "card_cents": 8000, "coach_receives_cents": 7612 },
@@ -151,6 +172,7 @@
       },
       "learner_photo_url": null,
       "student_note": "Family lunch came up, sorry.",
+      "asked_by": "Alex",
       "series": null,
       "change": null,
       "times": null,
@@ -158,6 +180,8 @@
       "class_lines": [],
       "also_requested_by": [],
       "outside_hours_line": null,
+      "sport_line": null,
+      "place_line": null,
       "same_time": null
     }
   ],
@@ -169,5 +193,6 @@
   "class_no_show_reports": [],
   "rain_notices": [],
   "snoozed_until": null,
-  "news_mark": "3791a3199962f0039e330c3b51138b1b"
+  "news_mark": "3791a3199962f0039e330c3b51138b1b",
+  "unread_messages": 0
 }

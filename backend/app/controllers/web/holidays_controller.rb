@@ -6,7 +6,7 @@ module Web
     self.tab = :account
     PATH = ::Student::HolidaysPage::PATH
 
-    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { connection }, with: -> { slow_down }
+    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { visitor }, with: -> { slow_down }
 
     before_action -> { ask_for_number(PATH) }
     before_action -> { redirect_to(PATH) unless current_user }, except: :index
@@ -30,9 +30,11 @@ module Web
 
     # POST /account/holidays {starts_on, ends_on, learner_ids[]}
     def create
-      set = ::StudentHolidays::Set.new(current_user, learners: learners, starts_on: date(:starts_on), ends_on: date(:ends_on), now: Time.current)
-      set.call
-      flash[:notice] = ::Student::HolidaysPage.set_notice(set.plan)
+      dates = { starts_on: date(:starts_on), ends_on: date(:ends_on) }
+      set = ::StudentHolidays::Set.new(current_user, learners: learners, **dates, now: Time.current)
+      again = nil
+      once(done: -> { again = sent_again.holiday(learners, **dates, now: Time.current) }) { set.call }
+      flash[:notice] = ::Student::HolidaysPage.set_notice(again || set.plan)
       redirect_to PATH
     rescue Requests::Refused => e
       back_with(e)
@@ -52,10 +54,14 @@ module Web
 
     private
 
-    # A holiday of the login's or a child's, also one a coach set; anyone else's is "not found".
+    # A holiday of the login's or a child's, also one a coach set; anyone else's is "not found". Removing one that
+    # isn't there goes back to the list, which says so: pressed again after a lost answer, it is what they wanted.
     def find_holiday
       @holiday = ::StudentHolidays.find(current_user, params[:id])
-      not_found unless @holiday
+      return redirect_to(PATH, notice: Copy.refusal("holiday_gone")) if @holiday.nil? && action_name == "remove"
+
+      not_found(title: "This holiday isn't on your list any more", line: "It may have been removed since you opened the page.",
+                way_on: [ ::Student::HolidaysPage::PATH, "Your holidays" ]) unless @holiday
     end
 
     def review_change(dates)
@@ -76,7 +82,8 @@ module Web
     end
 
     def make_change(dates)
-      change = ::StudentHolidays::Change.new(@holiday, by: current_user, now: Time.current, dates: dates).call
+      change = ::StudentHolidays::Change.new(@holiday, by: current_user, now: Time.current, dates: dates,
+                                                       seen: params.values_at(:seen_starts_on, :seen_ends_on)).call
       flash[:notice] = ::Student::HolidaysPage.changed_notice(change)
       redirect_to PATH
     rescue Requests::Refused => e

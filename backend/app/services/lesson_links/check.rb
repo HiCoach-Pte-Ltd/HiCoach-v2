@@ -39,9 +39,10 @@ module LessonLinks
       @noun = noun
     end
 
-    # { refusal: nil or { code:, message: }, warnings: [String], price:, price_line:, hourly_rate_cents:,
+    # { refusal: nil or { code:, message: }, warnings: [String], price:, price_line:, price_line_opens:, hourly_rate_cents:,
     #   usual_hourly_rate_cents:, ends_on: } (price: what the student pays for a lesson, the distance
-    #   charge included, and price_line says whether there is one; the rate the price is at, and the
+    #   charge included, and price_line says whether there is one; price_line_opens is "trips_start" when it
+    #   sends the coach there; the rate the price is at, and the
     #   coach's rate for the sport; ends_on: the last date when it stops for a weekly class, else nil)
     def call
       warnings = []
@@ -52,6 +53,7 @@ module LessonLinks
       warnings.unshift(Copy.refusal("outside_hours")) if outside_hours?
       { refusal: refusal, warnings: warnings, price: Copy.money(@form.price_cents + @quote.cents),
         price_line: [ Copy.surcharge_form_line(@quote, student_picks: @student_picks), least_line ].compact.join(" "),
+        price_line_opens: ("trips_start" if @quote.why == :no_start),
         hourly_rate_cents: @form.rate_cents, usual_hourly_rate_cents: @form.usual_rate_cents,
         ends_on: (ends_on&.iso8601 unless refusal) }
     end
@@ -97,7 +99,8 @@ module LessonLinks
       rescue Requests::Refused => e
         return { code: e.code, message: e.message } if i.zero? || e.code == "held_by_series"
 
-        warnings << "#{Copy.day(starts_at)} is taken, so that week is skipped."
+        day = Copy.day(starts_at)
+        warnings << (e.code == "on_holiday" ? "You're on holiday on #{day}, so that week is skipped." : "#{day} is taken, so that week is skipped.")
       end
       nil
     end
@@ -158,13 +161,7 @@ module LessonLinks
       false
     end
 
-    # Inside one block of the coach's hours on that weekday (Singapore time).
-    def outside_hours?
-      local = @form.starts_at.in_time_zone
-      first = local.hour * 60 + local.min
-      last = first + @form.duration_minutes
-      @coach.weekly_availabilities.where(weekday: local.to_date.cwday).none? { _1.start_minute <= first && last <= _1.end_minute }
-    end
+    def outside_hours? = Requests::CustomTime.outside_hours?(@coach, @form.starts_at, @form.ends_at)
 
     def calendar_busy?
       ends_at = @form.ends_at

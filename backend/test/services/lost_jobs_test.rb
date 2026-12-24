@@ -1,13 +1,14 @@
 require "test_helper"
 
-# A job the machine died under is run once more, and a second time is reported (LostJobs).
+# A job the machine died under, or an old worker didn't know, is run once more, and a second time is reported (LostJobs).
 class LostJobsTest < ActiveSupport::TestCase
   # The jobs' tables are in a database of their own, which the tests don't have: made here, gone after the test.
   setup do
-    travel_to t("2026-12-23 10:00")
     ActiveRecord::Schema.verbose = false
+    # Before the clock is set: loading refuses when a migration is dated a day or more after "now".
     load Rails.root.join("db/queue_schema.rb")
-    [ SolidQueue::Job, SolidQueue::FailedExecution, SolidQueue::ReadyExecution ].each(&:reset_column_information)
+    travel_to t("2026-12-23 10:00")
+    [ SolidQueue::Job, SolidQueue::FailedExecution, SolidQueue::ReadyExecution, SolidQueue::Process ].each(&:reset_column_information)
   end
 
   def job = SolidQueue::Job.order(:id).last
@@ -32,8 +33,26 @@ class LostJobsTest < ActiveSupport::TestCase
     assert_equal [ 0, 1 ], [ SolidQueue::ReadyExecution.count, SolidQueue::FailedExecution.count ]
   end
 
+  def worker(started) = SolidQueue::Process.create!(kind: "Worker", pid: 1, name: "w#{started.to_i}", last_heartbeat_at: Time.current,
+                                                     created_at: started)
+
+  test "a job the old worker didn't know in a release runs again once only new workers are left" do
+    SolidQueue::Job.enqueue(PushJob.new("n1", "d1"))
+    old = worker(1.hour.ago)
+    lost(with: SolidQueue::Job::ClassMissingError.new("PushJob"))
+    travel 2.minutes
+    worker(Time.current)
+    LostJobs.run_again
+    assert_equal 0, SolidQueue::ReadyExecution.count, "the old worker could take it again"
+
+    old.destroy!
+    LostJobs.run_again
+    assert_equal [ 1, 0 ], [ SolidQueue::ReadyExecution.count, SolidQueue::FailedExecution.count ]
+  end
+
   test "a job that failed by itself, or was lost more than a day ago, is left" do
     SolidQueue::Job.enqueue(PushJob.new("n1", "d1"))
+    worker(1.hour.ago)
     lost(with: ArgumentError.new("boom"))
     LostJobs.run_again
     assert_equal 1, SolidQueue::FailedExecution.count
@@ -42,5 +61,21 @@ class LostJobsTest < ActiveSupport::TestCase
     lost.update!(created_at: 25.hours.ago)
     LostJobs.run_again
     assert_equal [ 0, 1 ], [ SolidQueue::ReadyExecution.count, SolidQueue::FailedExecution.count ]
+  end
+
+  test "a failed job is deleted after 30 days, with what it was asked to do; a newer one and one still waiting stay" do
+    2.times { |n| SolidQueue::Job.enqueue(PushJob.new("n#{n}", "d1")) }
+    old, newer = SolidQueue::Job.order(:id).to_a
+    [ [ old, 31 ], [ newer, 29 ] ].each do |failed, days|
+      SolidQueue::ReadyExecution.where(job: failed).delete_all
+      SolidQueue::FailedExecution.create!(job: failed, exception: ArgumentError.new("boom"), created_at: days.days.ago)
+    end
+    SolidQueue::Job.enqueue(PushJob.new("n2", "d1"))
+    waiting = job
+    waiting.update!(created_at: 31.days.ago)
+
+    eval YAML.load_file(Rails.root.join("config/recurring.yml")).dig("production", "clear_failed_jobs", "command")
+    assert_equal [ newer, waiting ], SolidQueue::Job.order(:id).to_a
+    assert_equal [ newer ], SolidQueue::FailedExecution.all.map(&:job)
   end
 end

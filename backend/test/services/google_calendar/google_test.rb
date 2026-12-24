@@ -95,6 +95,14 @@ class GoogleCalendarGoogleTest < ActiveSupport::TestCase
     assert_equal "true", URI.decode_www_form(@requests[1].uri.query).to_h["showDeleted"]
   end
 
+  test "an event the person made repeat is known as one, and so is a day of it" do
+    day = { start: { dateTime: "2026-12-12T09:00:00+08:00" }, end: { dateTime: "2026-12-12T10:00:00+08:00" }, status: "confirmed" }
+    @replies.push(reply(200, day.merge(id: "e1", recurrence: [ "RRULE:FREQ=WEEKLY" ])), reply(200, items: [ day.merge(id: "e1_2", recurringEventId: "e1") ]))
+    assert @google.event("acc", "cal", "e1").repeats
+    listed = @google.events("acc", "cal", from: t("2026-12-12 00:00"), to: t("2026-12-13 00:00")).sole
+    assert_equal [ false, "e1" ], [ listed.repeats, listed.repeat_of ]
+  end
+
   test "an event Google no longer has is nil, or nothing to delete; a calendar it no longer has is CalendarGone" do
     @replies.push(reply(404, error: { code: 404 }), reply(410, error: { code: 410 }), reply(404, error: { code: 404 }))
     assert_nil @google.event("acc", "cal", "ev-1")
@@ -126,13 +134,13 @@ class GoogleCalendarGoogleTest < ActiveSupport::TestCase
     google = GoogleCalendar::Google.new(client_id: "the-client", client_secret: "the-secret")
     waits = []
     ask = -> { google.busy("acc", ids: [ "main" ], from: t("2026-12-12 08:00"), to: t("2026-12-19 08:00")) }
-    Net::HTTP.stub(:start, ->(*, **options) { waits << options.values_at(:open_timeout, :read_timeout); raise Net::ReadTimeout }) do
+    Net::HTTP.stub(:start, ->(*, **options) { waits << options.values_at(:open_timeout, :read_timeout, :max_retries); raise Net::ReadTimeout }) do
       assert_raises(GoogleCalendar::Unavailable) { GoogleCalendar.within(3) { ask.call } }
       assert_raises(GoogleCalendar::Unavailable) { GoogleCalendar.within(0) { ask.call } }
       assert_raises(GoogleCalendar::Unavailable) { ask.call }
     end
     assert_equal 2, waits.size, "out of time, Google isn't asked at all"
-    assert_operator waits.first.max, :<=, 3
-    assert_equal [ 5, 20 ], waits.last
+    assert_operator waits.first.first(2).max, :<=, 3
+    assert_equal [ 5, 20, 0 ], waits.last, "Net::HTTP doesn't ask again by itself, which would take twice as long"
   end
 end
