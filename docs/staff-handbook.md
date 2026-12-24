@@ -88,10 +88,8 @@ the people to ask.
 | Name another approver | Add or remove staff, write in a chat as HiCoach |
 | | Change App versions, Banners and Sports: read [the other pages](#18-the-other-pages) first |
 
-**Finding a person.** Coaches and Students each have a search by name, email or WhatsApp number. Students also finds a
-parent by their child's name. **Lessons**
-finds a lesson by either person. A child has no page: a parent on the phone who gives only the child's name is found with **Lessons**, and
-"paid by" on the lesson's page names the parent. A lesson's page shows every step with its time and who did it. Read it before
+**Finding a person.** Coaches and Students each have a search by name, email or WhatsApp number. A child has no page:
+**Students** finds the parent by the child's name. **Lessons** finds a lesson by either person, and "paid by" on its page names the parent. A lesson's page shows every step with its time and who did it. Read it before
 you answer anybody.
 
 **A group class** is in the Lessons list too. Its page shows each student with a place, who pays, whether the place
@@ -215,9 +213,8 @@ HiCoach has no button for "refund this person". What works depends on when they 
 **Don't promise money** for the last three. When HiCoach gives money back there **is Joshua's decision and not
 settled** (M124 for a lesson). Write down who, which lesson or package, the amount and why, and ask him.
 
-**Making credit last longer.** On the student's page, press "Extend" beside the credit, pick the day and type why.
-The latest day is one year from
-today. It can't be made shorter again, and credit that has expired can't be extended. The student is told.
+**Making credit last longer.** For illness, or a coach who was away, any staff may give up to 4 weeks after the last day it has now. Longer, or for any other
+reason, is only Joshua's to give (Q57, answered 24 Dec 2026). The panel doesn't stop you: it takes any day up to one year from today. On the student's page, press "Extend" beside the credit, pick the day and type why. It can't be made shorter again, and credit that has expired can't be extended. The student is told.
 
 ## 5. The two disagree about a lesson
 
@@ -297,8 +294,8 @@ an approver presses "Paid to HiCoach" on the same line. The coach isn't paid twi
 **Not settled:** when HiCoach pays for a student who doesn't (Q15). Ask Joshua each time.
 
 **To give back by hand.** Sometimes this list is first on the page. The old app took the money for these lessons, and
-the coach didn't come. The student is told that HiCoach gives it back. Refund the payment in Stripe, and check the amount
-there. The lesson stays on the list after that, because HiCoach can't see Stripe.
+the coach didn't come. The student is told that HiCoach gives it back. Joshua refunds the payment in Stripe, and checks the amount
+there: send him the name, the lesson's day and the amount. The lesson stays on the list after that, because HiCoach can't see Stripe.
 
 **Money taken that paid for nothing.** Sometimes this list is on the same page. Airwallex took money from a card and
 nobody has earned it or got credit for it: a distance charge when no trip was made, or for an earlier place when the
@@ -323,6 +320,9 @@ when it is that near. After that day the bank decides without us.
    once. If that is today or tomorrow, call him too: a message he reads tomorrow is too late.
 4. Write to the student. Some people press "dispute" because they didn't recognise the name on their statement, and
    can ask their bank to drop it.
+
+**A payment from the old app isn't on this page.** Its dispute is in Stripe, and that has a last day too. Does somebody write that they asked their bank for
+money from before the move? Tell Joshua the same day.
 
 **It says "Too late"?** The time to answer is over and the bank decides without HiCoach. Tell Joshua the same day. There is nothing to press.
 The line stays in the number until Airwallex says how it ended.
@@ -530,7 +530,7 @@ digits of the card on their statement, and find those lines.
 | "Taken before the lesson, and became credit" | The lesson was cancelled, or was made longer, so this payment is credit with that coach | Tell them it is in "Credit and cards" on the same page, or already used. |
 | "Taken, and it paid for nothing", or "left over" | Money came in that wasn't owed | Follow the link to **Unpaid**, and ask Joshua what to do with it. |
 | Two lines "Taken" for the same lesson, and nothing given back under them | Something went wrong | Give Joshua both of "Airwallex's id". |
-| Only one of the two | The other was paid from somebody else's login, or in the old app | Ask who else pays, and look at that person's page. |
+| Only one of the two | The other was paid from somebody else's login, or in the old app | After the move: ask who else pays, and look at that person's page. Before the move: give Joshua the day, the amount and the last 4 digits. He looks in Stripe. |
 
 **A lesson paid by card although they have a package:** the credit was used up, is with another coach or for another
 sport, or the card paid only the distance charge. "Credit and cards" on the same page shows what is left.
