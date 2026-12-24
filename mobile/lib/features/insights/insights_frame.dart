@@ -8,6 +8,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/focus_ring.dart';
+import '../../core/widgets/whole_text.dart';
 import '../home/earnings_trend.dart';
 import 'earnings_models.dart';
 
@@ -195,7 +196,7 @@ class PeriodPicker extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Flexible(
-                        child: Text(
+                        child: HcWholeWords(
                           head.title,
                           style: HiCoachText.labelStrong.copyWith(color: ink),
                         ),

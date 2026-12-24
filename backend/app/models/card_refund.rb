@@ -3,7 +3,8 @@
 # because the coach cancelled a class of it and no later month is left to take it off
 # (GroupClasses::Subscriptions), or to the card a package was paid with, because its coach was
 # removed with some of its credit unused (Packages::PayBack), or because HiCoach decided a disagreement about a lesson
-# that credit had paid for, with a coach who has left (disagreement). Payments::SendRefund asks Airwallex for it.
+# that credit had paid for, with a coach who has left (disagreement), or because part of the money paid for nothing
+# (LeftOverPayment). Payments::SendRefund asks Airwallex for it.
 #
 # - starting: decided; Airwallex hasn't been heard to accept it yet.
 # - sent: Airwallex has it (airwallex_status is its own word, RECEIVED).
@@ -30,6 +31,7 @@ class CardRefund < ApplicationRecord
   belongs_to :disagreement, optional: true
   belongs_to :settled_by, class_name: "User", optional: true
   has_one :lesson, through: :card_payment
+  has_one :left_over_payment, dependent: :nullify
 
   validates :status, inclusion: { in: STATUSES }
   validate { errors.add(:base, "is for one payment") unless [ card_payment_id, class_month_id, package_purchase_id ].one?(&:present?) }
@@ -65,7 +67,9 @@ class CardRefund < ApplicationRecord
   def list_again(had)
     why = "#{Copy.money(had)} came back from the bank after staff had marked #{Copy.money(amount_cents)} as settled#{" (\"#{settled_note}\")" if settled_note}. " \
           "It is the student's, unless they got it already"
-    return update!(settled_at: nil, settled_by: nil, settled_note: nil, hicoach_paid_cents: nil, failure_reason: why) if had == amount_cents
+    # shortcut: a distance charge's refund (LeftOverPayment) isn't split but gets smaller, because a second part would count as
+    # what was earned. What staff had settled of it is then only in the reason; split it once more than one can be linked.
+    return update!(amount_cents: had, settled_at: nil, settled_by: nil, settled_note: nil, hicoach_paid_cents: nil, failure_reason: why) if had == amount_cents || left_over_payment
 
     paid.card_refunds.create!(amount_cents: had, status: "failed", failure_reason: why, created_at: created_at)
     update!(amount_cents: amount_cents - had)

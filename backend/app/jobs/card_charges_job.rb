@@ -4,8 +4,8 @@
 # - A confirmed lesson whose end time has passed is charged for the part credits don't cover
 #   (Payments::Charge) and becomes completed. Credit the payer got since booking is used first
 #   (Credits::Settle; spec, 6: "the reserved credits, then credits the student bought after booking,
-#   then the card for the rest"). With nothing to pay by card, or a payer who has never
-#   saved a card, it just becomes completed. The money is already held, so this can't be declined;
+#   then the card for the rest"). With nothing to pay by card, or a payer who was never set up to
+#   pay by card, it just becomes completed. The money is already held, so this can't be declined;
 #   a lesson that got here with no hold (the holds check wasn't running) and is declined now is
 #   completed and recorded as unpaid (Payments::Unpaid, decided 9 Dec 2026): staff see it in the
 #   admin panel, the payer can't book until it is paid, and the coach's earning waits for the money.
@@ -108,15 +108,23 @@ class CardChargesJob < ApplicationJob
 
   # Records what a charge that didn't go through leaves owed. With no card left to try (payment is
   # nil), only a lesson its payer once had a hold for, must be paid for though the move left it no time for a hold
-  # (Payments::CardGrace), that staff made longer than its credit, or that HiCoach decided is charged after all, is owed
-  # for: any other was booked before payments were on.
+  # (Payments::CardGrace), that staff made longer than its credit, that HiCoach decided is charged after all, or that was
+  # taught because nothing cancelled it in time (missed_by_holds_check?), is owed for: any other was booked before payments
+  # were on.
   def owe(lesson, payment, now)
     return if payment&.status == "charged"
     return if payment.nil? && lesson.lost_hold.nil? && !lesson.disagreement&.charged? && !held_once?(lesson) &&
-              !Payments::CardGrace.paid_at_once?(lesson) && !Payments::MadeLonger.at(lesson)
+              !Payments::CardGrace.paid_at_once?(lesson) && !Payments::MadeLonger.at(lesson) && !missed_by_holds_check?(lesson)
 
     # As staff do who cover it in the same moment (SwitchedOff.cover): the coach's lock, then the rows.
     CoachLock.with(lesson.coach_profile) { Payments::Unpaid.record(lesson, payment, now: now) }
+  end
+
+  # Taught with no card to charge, though CardHoldsJob cancels such a lesson 24 hours before: the jobs were off from then
+  # until it started. Whose lessons those are is that job's rule (place). A week that would have gone out as a link isn't
+  # owed: its payer was never asked to accept it (Series::WeekAsLink).
+  def missed_by_holds_check?(lesson)
+    lesson.status == "completed" && (lesson.payer&.airwallex_customer_id || lesson.payer&.moved_from_v1?) && !Series::WeekAsLink.for?(lesson)
   end
 
   def held_once?(lesson) = lesson.card_payments.where(payer_id: lesson.payer_id).where.not(held_at: nil).exists?

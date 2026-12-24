@@ -4,9 +4,10 @@ import '../../app/theme/hicoach_theme.dart';
 import '../layout/wide_layout.dart';
 
 /// A label with its value at the row's end: "Weekly lessons ... S$989.56".
-/// With large text the value goes under the label when both don't fit side
-/// by side, so the label keeps its whole words (coach screens audit, finding
-/// 1: beside a wide figure, "Weekly lessons" had no room for a word).
+/// With large text (from 130% on a small phone) the value goes under the label
+/// when both don't fit side by side, so the label keeps its whole words (coach
+/// screens audit, finding 1: beside a wide figure, "Weekly lessons" had no room
+/// for a word).
 ///
 /// A screen reader reads the two as one, so a figure is never heard without
 /// what it is for ([oneStop]).
@@ -38,7 +39,7 @@ class HcLabelAndValue extends StatelessWidget {
   }
 
   Widget _both(BuildContext context) {
-    if (!HcLayout.largeTextOf(context)) {
+    if (!HcLayout.crowdedOf(context)) {
       return Row(
         crossAxisAlignment: crossAxisAlignment,
         textBaseline: TextBaseline.alphabetic,
