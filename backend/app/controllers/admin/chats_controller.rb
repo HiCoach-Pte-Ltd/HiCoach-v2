@@ -7,9 +7,9 @@ module Admin
     MESSAGES_SHOWN = 200
     VIEWS = %w[not_answering reported dealt_with all].freeze
 
-    before_action :reopen_list, :keep_list, only: :index
+    include SearchedList
 
-    # GET /chats?view=not_answering|reported|dealt_with|all&q=, and ?as_left=1 for the tab and search it was left on
+    # GET /chats?view=not_answering|reported|dealt_with|all
     def index
       @view = VIEWS.include?(params[:view]) ? params[:view] : "not_answering"
       @query = params[:q].to_s.strip

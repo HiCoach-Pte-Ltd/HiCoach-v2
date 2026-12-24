@@ -289,11 +289,14 @@ module Coach
     end
 
     # "Weather stopped play at 9:20 am: 30 min played. 0.5 credits refunded to Marcus." A free lesson
-    # gives no credit back, so its line stops after what was played.
+    # gives no credit back, so its line stops after what was played. One that isn't paid gives it later
+    # (Credits::AfterPayment): "Marcus gets 0.5 credits once the lesson is paid."
     def self.weather(report, payer:)
       line = "Weather stopped play at #{Copy.time(report.stopped_at)}#{Weather.played_words(report.played_minutes, report.unplayed_minutes)}"
       back = report.rules_credit_back_minutes
-      back.positive? ? "#{line} #{Credits::Said.refunded(back)} to #{payer}." : line
+      waiting = Credits::AfterPayment.waiting_minutes(report.lesson, now: Time.current)
+      [ line, ("#{Credits::Said.refunded(back - waiting)} to #{payer}." if back > waiting),
+        ("#{payer} gets #{Credits::Said.to_come(waiting)}#{' more' if back > waiting}#{Credits::AfterPayment.once_paid(report.lesson, now: Time.current)}." if waiting.positive?) ].compact.join(" ")
     end
 
     # A student's weather report waiting for the coach (spec, 10 Dec 2026): what agreeing does, and
