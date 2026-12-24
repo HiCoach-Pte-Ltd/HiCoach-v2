@@ -297,7 +297,7 @@ module Disagreements
         travel 1.hour
         dispute(fake, 1000, "LOST")
         travel 1.hour
-        Payments::SendRefund.by_hand!(CardRefund.find_by!(amount_cents: 8000), note: "S$70 by PayNow", by: User.find_by!(email: "samtrue@hicoach.app"), now: Time.current)
+        Payments::SendRefund.by_hand!(CardRefund.find_by!(amount_cents: 8000), note: "S$70 by PayNow", hicoach_paid_cents: 7000, by: User.find_by!(email: "samtrue@hicoach.app"), now: Time.current)
         assert_equal [ 1000 ], CardRefund.waiting_for_staff.pluck(:amount_cents)
         travel 1.hour
         assert_equal 1, capture_error_reports(Payments::Chargeback::CameBack) { dispute(fake, 1000, "WON") }.size
@@ -315,7 +315,7 @@ module Disagreements
         dispute(fake, 8400, "LOST")
         travel 1.hour
         staff = User.find_by!(email: "samtrue@hicoach.app")
-        CardRefund.order(:amount_cents).each { |refund| Payments::SendRefund.by_hand!(refund, note: "The rest by PayNow", by: staff, now: Time.current) }
+        CardRefund.order(:amount_cents).each { |refund| Payments::SendRefund.by_hand!(refund, note: "The rest by PayNow", hicoach_paid_cents: refund.left_over_payment ? 600 : 0, by: staff, now: Time.current) }
         travel 1.hour
         assert_equal 1, capture_error_reports(Payments::Chargeback::CameBack) { dispute(fake, 8400, "WON") }.size
         assert_equal [ 400, 8000 ], CardRefund.waiting_for_staff.pluck(:amount_cents).sort
