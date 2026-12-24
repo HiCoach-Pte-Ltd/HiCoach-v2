@@ -13,6 +13,7 @@ import '../../core/widgets/refusal.dart';
 import '../../core/widgets/segmented_control.dart';
 import '../../core/widgets/left_early.dart';
 import '../home/home_controller.dart';
+import '../links/link_models.dart';
 import '../places/place_field.dart';
 import '../schedule/schedule_controller.dart';
 import 'lesson_controller.dart';
@@ -69,6 +70,16 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
   late final _private = TextEditingController(
     text: widget.details.notes.private ?? '',
   );
+
+  /// The lesson's price an hour, while the coach can lower it: one lesson at a
+  /// time.
+  late final int? _rateNow = widget.scope == SeriesScope.thisLesson
+      ? widget.details.edit?.rateCents
+      : null;
+  late final _rate = TextEditingController(
+    text: _rateNow == null ? '' : rateBoxText(_rateNow),
+  );
+  String? _rateError;
   late CourtBooker? _courtBooker = widget.details.courtBooker;
 
   /// The notes as this sheet last showed them: what the boxes were filled
@@ -158,11 +169,22 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
     _place.dispose();
     _forStudent.dispose();
     _private.dispose();
+    _rate.dispose();
     super.dispose();
   }
 
   Future<void> _save() async {
     final d = widget.details;
+    final rateNow = _rateNow;
+    final rate = rateNow == null ? null : parseRateCents(_rate.text);
+    if (rateNow != null && (rate == null || rate > rateNow)) {
+      setState(
+        () => _rateError =
+            'Type a price up to S\$${rateBoxText(rateNow)}. It can only go '
+            'down.',
+      );
+      return;
+    }
     // New words, or the same words now picked as a place, send the whole
     // place; the "Court or meeting point" line can change on its own.
     final placeMoved =
@@ -186,6 +208,7 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
         },
       if (_courtBooker != null && _courtBooker != d.courtBooker)
         'court_booker': _courtBooker!.wire,
+      if (rate != rateNow) 'hourly_rate_cents': rate,
     };
     setState(() {
       _saving = true;
@@ -337,6 +360,31 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
                 textCapitalization: TextCapitalization.sentences,
               ),
               if (_privateNewer) HcNoteNow(_privateShown),
+              if (_rateNow != null)
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: HiCoachShape.space8,
+                  children: [
+                    HcTextField(
+                      label: 'S\$ an hour',
+                      controller: _rate,
+                      enabled: !_saving,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      errorText: _rateError,
+                      onChanged: (_) {
+                        if (_rateError == null) return;
+                        setState(() => _rateError = null);
+                      },
+                    ),
+                    if (widget.details.edit?.priceHint case final hint?)
+                      Text(
+                        hint,
+                        style: HiCoachText.caption.copyWith(color: c.grey),
+                      ),
+                  ],
+                ),
               if (_error != null) HcRefusal(_error!),
               FilledButton(
                 onPressed: _saving || _asking ? null : _save,
