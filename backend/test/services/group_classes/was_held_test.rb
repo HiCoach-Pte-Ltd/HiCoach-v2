@@ -46,6 +46,7 @@ class GroupClasses::WasHeldTest < ActiveSupport::TestCase
       run_jobs(ended + 7.days)
       assert_empty fake.captured
       assert_equal [ group_class ], to_ask(ended + 7.days)
+      travel_to(ended + 7.days) { assert_equal 1, StaffWork.unpaid_count }
       assert_equal [ "open", nil ], [ group_class.status, group_class.reload.settled_at ]
       assert_empty told(:marcus, "class_unpaid") + told(:marcus, "class_cancelled")
       assert_equal [ "This class has ended with fewer students than it needs. HiCoach asks you whether it was held before anyone pays." ],

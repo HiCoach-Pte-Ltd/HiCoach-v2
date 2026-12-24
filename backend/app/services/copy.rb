@@ -146,6 +146,8 @@ module Copy
     "class_payment_owed" => "#{OWES} Pay it on Your card, then join.",
     # Warnings on New lesson: they don't stop the link
     "outside_hours" => "Outside your weekly hours.",
+    "price_scope" => "Only one lesson's price can be lowered at a time. Pick this lesson only.",
+    "price_fixed" => "The price of this lesson can't be changed now.",
     "text_too_long" => "Keep the title to 60 characters, the place to 120 and each note to 300.",
     # Editing a lesson's details
     "not_editable" => "That lesson can't be changed: it has ended, or it isn't booked.",
@@ -487,6 +489,11 @@ module Copy
     payer = first_name(lesson.payer.name)
     "This place has a #{money(cents)} distance charge, which is always paid by card, and #{payer} has no saved card. " \
       "Ask #{payer} to add a card in HiCoach, then change the place."
+  end
+
+  # A price for one booked lesson that isn't lower than its own, or is under the lowest there is (Lessons::LowerPrice).
+  def self.price_lower(lesson, lowest_cents)
+    "This lesson is #{money(lesson.rate_cents)} an hour, and its price can only go down. Set it from #{money(lowest_cents)} to #{money(lesson.rate_cents)}."
   end
 
   # Before the coach saves a new place (Lessons::EditDetails#charge_line): "This place has a S$30 distance charge. It
