@@ -1,51 +1,55 @@
 module GroupClasses
-  # What is said about a report that the coach didn't show up for one student's place in a class (NoShows), to the
-  # coach and to the student or parent: a lesson's own sentences (Coach::LessonDetailLines, Student::LessonPage),
-  # about the place alone. A class isn't cancelled by a report, and the other students' places don't change.
+  # What is said about a report that the coach didn't show up for a class (NoShows), to the coach and to the student
+  # or parent: a lesson's own sentences (Coach::LessonDetailLines, Student::LessonPage). One student's report is
+  # enough: once it is accepted nobody pays for the class, though it isn't cancelled.
   class NoShowWords
-    def initialize(report)
+    # For a place whose student reported nothing: another's report can decide for them too.
+    def self.about(place) = new(place.no_show_report, place)
+
+    def initialize(report, place = report.group_class_place)
       @report = report
-      @place = report.group_class_place
+      @place = place
       @class = @place.group_class
     end
 
     # --- For the coach ------------------------------------------------------------------------------
 
-    # "Lisa reported at 9:12 am that you didn't show up. If you agree, Lisa isn't charged for Chloe's place. The other
-    # students' places don't change. You get no penalty point."
+    # "Lisa reported at 9:12 am that you didn't show up. If you agree, nobody pays for this class. You get no penalty
+    # point."
     def coach_line
-      others = " The other students' places don't change." if @class.joined > 1
-      "#{reporter} reported at #{Copy.time(@report.reported_at)} that you didn't show up. If you agree, #{if_agreed}.#{others} You get no penalty point."
+      "#{reporter} reported at #{Copy.time(@report.reported_at)} that you didn't show up. If you agree, #{nobody_pays}. You get no penalty point."
     end
 
-    # "Answer by midnight. If you don't, you aren't paid for Chloe's place."
-    def answer_by_line = "Answer by #{@report.answer_by_words}. If you don't, #{unanswered}."
+    # "Answer by midnight. If you don't, nobody pays for this class and you aren't paid for it."
+    def answer_by_line = "Answer by #{@report.answer_by_words}. If you don't, #{unpaid_line}."
 
-    # Once it is settled, on the class's screen: "You agreed that you didn't show up for Chloe, so Lisa isn't charged."
+    # Once it is settled, on the class's screen: "You agreed that you didn't show up, so nobody pays for this class."
     # An adult's report about their own place names nobody twice. nil for one taken back.
     def settled_line
-      for_whom, about = [ " for #{student}", " about #{student}" ] unless @report.about_own_place?
+      for_whom = " for #{student}" unless @report.about_own_place?
       case @report.status
       when "accepted"
-        said = @report.answered_by_id ? "You agreed that you didn't show up#{for_whom}" : "You didn't answer #{reporter}'s report#{about} in time"
-        "#{said}, so #{free? ? "nothing is charged" : back_or_not_charged}."
+        said = @report.answered_by_id ? "You agreed that you didn't show up" : "You didn't answer #{reporter}'s report in time"
+        "#{said}, so #{nobody_pays}."
       when "declined" then "#{reporter} reported that you didn't show up#{for_whom}. You said the class went ahead."
       end
     end
 
-    # What it costs the coach not to have answered, for the notice that says so.
-    def unpaid_line = "#{free? ? 'nothing is charged' : "you aren't paid"} for #{student}'s place"
+    # What it costs the coach not to answer. "nobody pays for this class and you aren't paid for it", with the class's
+    # name in place of "this class" in the notice that says so.
+    def unpaid_line(which = "this class") = "#{nobody_pays(which)}#{" and you aren't paid for it" unless free?}"
 
     # --- For the student or a parent ----------------------------------------------------------------
 
-    # How the report stands, for this login; nil for one taken back.
+    # How the report stands, for this login; nil for one taken back. Once any student's is accepted, that is said.
     def student_line(user)
-      case @report.status
+      return "#{coach} didn't show up#{" for #{student}" unless own?(user)}, so #{nothing_charged(user)}." if @class.missed_by_coach?
+
+      case @report&.status
       when "waiting"
         who = @report.reported_by_id == user.id ? "You" : reporter
         "#{who} reported that #{coach} didn't show up#{" for #{student}" unless own?(user)}. #{coach} can answer until #{@report.answer_by_words}. " \
           "If #{coach} doesn't, #{nothing_charged(user)}."
-      when "accepted" then "#{coach} didn't show up#{" for #{student}" unless own?(user)}, so #{nothing_charged(user)}."
       when "declined" then "#{went_ahead_line(user)} #{self.class.wrong_line}"
       end
     end
@@ -56,11 +60,14 @@ module GroupClasses
       "#{coach} says the class went ahead#{", so #{after}" if after}."
     end
 
-    # What that means for the place, or nil when the class is free.
+    # What that means for the place, or nil when the class is free. Weather may have stopped it too: then only the time
+    # played is paid for (Price.due_cents).
     def if_went_ahead(user)
       return if free?
 
-      @place.monthly ? "nothing comes back for #{whose(user)} place" : "#{whose(user)} place is charged in full"
+      return "nothing comes back for #{whose(user)} place" if @place.monthly
+
+      "#{whose(user)} place is charged #{(@class.weather_played_minutes || @class.duration_minutes) < @class.duration_minutes ? 'for the time played' : 'in full'}"
     end
 
     # "nothing is charged for your place", or for one a paid month covers "the money for this class goes back to your
@@ -87,22 +94,18 @@ module GroupClasses
     def student = Copy.first_name(@place.learner.name)
     def reporter = Copy.first_name(@report.reported_by.name)
     def coach = Copy.first_name(@class.coach_profile.user.name)
-    def payer = Copy.first_name((@place.month_payer if @place.monthly)&.name || @place.payer.name)
 
-    def if_agreed
-      return "nothing is charged" if free?
-      return "the money for this class goes back to #{payer}'s card" if @place.monthly
+    # With students in it who paid a month: "nobody pays for this class, what a month paid for it goes back to the card".
+    def nobody_pays(which = "this class")
+      return "nothing is charged for #{which}" if free?
 
-      "#{payer} isn't charged for #{payer == student ? 'this class' : "#{student}'s place"}"
+      "nobody pays for #{which}#{', what a month paid for it goes back to the card' if month_paid?}"
     end
 
-    def unanswered
-      return "nothing is charged for #{student}'s place" if free?
-      return "the money for this class goes back to #{payer}'s card and you aren't paid for #{student}'s place" if @place.monthly
-
-      "#{payer} isn't charged and you aren't paid for #{student}'s place"
+    # Of the places already read, where a screen has them (GroupClass#joined).
+    def month_paid?
+      shown = @class.shown_places
+      shown.loaded? ? shown.any? { _1.status == "confirmed" && _1.monthly } : @class.places.confirmed.exists?(monthly: true)
     end
-
-    def back_or_not_charged = @place.monthly ? "the money for this class goes back to #{payer}'s card" : "#{payer} isn't charged"
   end
 end

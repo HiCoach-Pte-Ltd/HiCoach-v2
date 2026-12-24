@@ -74,9 +74,9 @@ module LessonLinks
     test "the court or meeting point is read by those the link is for, and nobody else" do
       link = make_link
       link.lesson.update!(location_detail: "Court 3")
-      place = ->(user) { page(link, user).rows.assoc("Place").last }
+      place = ->(user) { page(link, user).rows.assoc("Place")&.last }
       assert_equal [ "Condo court, East Coast · Court 3" ] * 2, [ users(:lisa), users(:daniel) ].map(&place)
-      assert_equal [ "Condo court, East Coast" ] * 2, [ nil, users(:marcus) ].map(&place)
+      assert_equal [ "Condo court, East Coast", nil ], [ nil, users(:marcus) ].map(&place)
 
       confirm(link, users(:lisa))
       assert_equal "Condo court, East Coast · Court 3", place.(users(:lisa))

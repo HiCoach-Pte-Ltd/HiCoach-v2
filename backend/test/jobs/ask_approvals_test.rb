@@ -263,11 +263,27 @@ class AskApprovalsTest < ActiveJob::TestCase
       jobs(t("2026-12-12 10:10"))
       place.update!(payer: lisa)
       fake.down = true
-      jobs(Payments::ClassHold.deadline(place.group_class) + 30.minutes)
+      jobs(Payments::ClassHold.last_try(place.group_class))
 
       assert_equal %w[cancelled out_of_reach], [ place.reload.status, place.cancelled_reason ]
       Notification.where(kind: "class_place_lost").tap { assert_equal 2, _1.count }.each { assert_includes _1.body, "Nothing was charged, and nothing is wrong with" }
       assert_equal "Nothing charged", Student::PaymentLine.new(place, lisa).call
+    end
+  end
+
+  test "money taken twice for a place, and staff have settled neither: all of it goes back, and the email says so" do
+    with_payments do |fake|
+      place, intent = place_form(fake)
+      fake.intent_becomes(intent, "SUCCEEDED")
+      jobs(t("2026-12-12 10:10"))
+      first = LeftOverPayment.sole
+      again = first.card_payment.dup
+      first.card_payment.update!(status: "released") # a place has one payment under way
+      again.update!(intent_id: "int_again")
+      LeftOverPayment.record(again, 6000, first.why)
+      GroupClasses::PlaceLost.new(place, now: Payments::ClassHold.deadline(place.group_class)).call
+
+      assert_includes said("class_place_lost").first, "The S$120 already taken from your card goes back to it."
     end
   end
 

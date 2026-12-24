@@ -20,6 +20,7 @@ import '../../core/sharing/sharing.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/day_strip.dart';
 import '../../core/widgets/ink_band.dart';
+import '../../core/widgets/page_band.dart';
 import '../../core/widgets/page_foot.dart';
 import '../../core/widgets/phone_back.dart';
 import '../../core/widgets/section_label.dart';
@@ -155,6 +156,15 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
   /// A card was added on the way: that step is done, though the screen was
   /// read before it.
   bool _cardAdded = false;
+
+  /// The steps "Your card" had, for the request it sent.
+  List<String>? _askedSteps;
+
+  List<String> _steps(BookingScreen screen) =>
+      _askedSteps ?? _details?.steps ?? screen.steps;
+
+  String? _cardLine(BookingScreen screen) =>
+      _details?.steps == null ? screen.cardLine : _details?.cardLine;
 
   late final AppLifecycleListener _resumed;
 
@@ -501,7 +511,9 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
     return true;
   }
 
+  /// The place typed or picked: what was refused about the one before goes.
   void _placeChanged() {
+    if (_refusal?.at == BookingAt.place) setState(() => _refusal = null);
     final screen = ref.read(bookingScreenProvider(_key)).value;
     if (screen != null && _step == _Step.details) _readDetails(screen);
   }
@@ -717,6 +729,7 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
       setState(() => _asking = false);
       if (saved != true) return;
       _cardAdded = true;
+      _askedSteps = asking?.steps;
       // "Your card" said what is held once it is sent.
       await _send(screen, shown: asking?.shownCents ?? shown);
     }
@@ -751,16 +764,22 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
     final iphone = ref.read(phoneCalendarProvider).available;
     ref.read(afterBookingProvider.notifier).hold((
       at: landsOn,
-      sent: (title: sent.sent.title, line: sent.sent.line, steps: screen.steps),
+      sent: (
+        title: sent.sent.title,
+        line: sent.sent.line,
+        steps: _steps(screen),
+      ),
       offer: sent.calendarOffer?.wordsFor(iphone: iphone),
     ));
-    router.go(Routes.studentLessons);
-    if (landsOn != Routes.studentLessons) router.push(landsOn);
-    // The bank wants to approve the hold: its approval screen, over the
-    // lesson's page, which is read again once it is approved.
-    if (sent.approve?.lessonId case final id?) {
-      router.push(Routes.studentLessonPayment(id));
-    }
+    moveOn(context, () {
+      router.go(Routes.studentLessons);
+      if (landsOn != Routes.studentLessons) router.push(landsOn);
+      // The bank wants to approve the hold: its approval screen, over the
+      // lesson's page, which is read again once it is approved.
+      if (sent.approve?.lessonId case final id?) {
+        router.push(Routes.studentLessonPayment(id));
+      }
+    });
   }
 
   /// "Your card" in the app, then the screen read again (it may be open
@@ -835,11 +854,11 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
                         children: [
                           if (screen != null && screen.open)
                             BookingSteps(
-                              steps: screen.steps,
+                              steps: _steps(screen),
                               at: _step != _Step.details && _picked.isEmpty
                                   ? 0
                                   : _cardAdded
-                                  ? screen.steps.length - 1
+                                  ? _steps(screen).length - 1
                                   : 1,
                             ),
                           ...screen == null
@@ -862,6 +881,7 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
                               ? [
                                   ..._shut(screen),
                                   ..._classes(screen),
+                                  ..._about(screen),
                                   ..._reviews(screen),
                                   ..._reportCoach(screen),
                                 ]
@@ -894,7 +914,7 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
                                       costBefore: _costBefore,
                                     ),
                                   ),
-                                  if (screen.cardLine case final line?
+                                  if (_cardLine(screen) case final line?
                                       when !_cardAdded)
                                     Text(
                                       line,
@@ -906,6 +926,7 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
                               : [
                                   ..._classes(screen),
                                   ..._times(screen),
+                                  ..._about(screen),
                                   ..._reviews(screen),
                                   ..._reportCoach(screen),
                                 ],
@@ -1006,6 +1027,23 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
       ),
     ];
   }
+
+  /// What the coach wrote about themselves, after the times as on hicoach.app:
+  /// it can be long.
+  List<Widget> _about(BookingScreen screen) => [
+    if (screen.coachAbout case (:final heading, :final text))
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: HiCoachShape.space8,
+        children: [
+          HcSectionLabel(heading),
+          Text(
+            text,
+            style: HiCoachText.bodyText.copyWith(color: context.colors.ink),
+          ),
+        ],
+      ),
+  ];
 
   /// The newest reviews after the times, so they don't push booking down,
   /// with "Show all reviews" while more show in all. With none there is no
@@ -1181,8 +1219,15 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
             ? days[from].label
             : '${days[from].label} to ${last.label}',
         days: [
-          for (final d in days.skip(from).take(7))
-            HcDayStripDay(name: d.name, date: d.number, label: d.label),
+          for (final (i, d) in days.indexed.skip(from).take(7))
+            HcDayStripDay(
+              name: d.name,
+              date: d.number,
+              label: d.label,
+              newMonth:
+                  i > 0 &&
+                  HcDayStripDay.monthChanges(days[i - 1].label, d.label),
+            ),
         ],
         selectedIndex: shown != null && shown >= from && shown < from + 7
             ? shown - from

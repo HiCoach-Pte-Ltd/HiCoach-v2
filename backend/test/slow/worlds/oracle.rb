@@ -57,7 +57,8 @@ module Oracle
     went = l.status == "completed"
     paid_for = went || (l.status == "cancelled" && !FREE.include?(can&.reason) && (can.reason == "weather" || can.inside_window))
     if Lesson::OPEN_STATUSES.include?(l.status)
-      wrong!("#{who} ended and nothing came of it") if l.ends_at < now - 75.minutes && !off && !NoShowReport.where(lesson_id: l.id, status: "waiting").exists? && @outage_ends < now - 1.hour
+      # Charged after all: it is a booked lesson again from the moment staff decided so, hours after it ended.
+      wrong!("#{who} ended and nothing came of it") if [ l.ends_at, l.disagreement&.decided_at ].compact.max < now - 75.minutes && !off && !NoShowReport.where(lesson_id: l.id, status: "waiting").exists? && @outage_ends < now - 1.hour
       return
     end
     unless paid_for
@@ -136,7 +137,8 @@ module Oracle
     who = "class #{g.id} (#{coach_of(g).slug}, #{g.starts_at.in_time_zone.strftime('%-d %b %H:%M')}, #{g.status})"
     fee = fee_of(g.fee_id)
     return if g.places.any? { |p| (r = p.no_show_report) && (r.status == "waiting" || r.updated_at > now - 75.minutes) } # answered at 23:58: the 00:00 run takes it (seed 918)
-    missed = ->(p) { p.status == "confirmed" && p.no_show_report&.status == "accepted" }
+    # M129: one agreed report is enough, and nobody pays, also not who cancelled late.
+    missed = g.places.any? { _1.no_show_report&.status == "accepted" }
     counted = g.places.count { |p| p.status == "confirmed" || (p.status == "cancelled" && !p.late_charge_cents.nil? && p.still_counts != false) }
     minutes = ((g.ends_at - g.starts_at) / 60).round
     played = g.weather_stopped_at ? class_played(g, minutes) : minutes
@@ -146,7 +148,7 @@ module Oracle
       books = p.card_payments.filter_map { @bank.book[_1.intent_id] }
       left = p.card_payments.sum { _1.left_over_payment&.amount_cents.to_i }
       taken = books.sum(&:taken) - left
-      pays = !missed[p] && ((p.status == "confirmed" && g.status == "open") || (p.status != "confirmed" && !p.late_charge_cents.nil? && (g.status == "open" || g.cancelled_reason == "starter")))
+      pays = !missed && ((p.status == "confirmed" && g.status == "open") || (p.status != "confirmed" && !p.late_charge_cents.nil? && (g.status == "open" || g.cancelled_reason == "starter")))
       due = 0
       if pays
         size = [ [ counted, 1 ].max, g.min_students ].max
@@ -165,7 +167,8 @@ module Oracle
       base = taken.positive? ? fee.coach(taken) : (u&.covered_at || u&.paid_to == "hicoach" ? fee.coach(u.amount_cents) : 0)
       wrong!("#{name}: paid #{taken}, the coach earned #{earned}, not #{base}") if earned != base
     end
-    wrong!("#{who} was never settled") if g.status == "open" && g.settled_at.nil? && g.places.any? { _1.status == "confirmed" } && @outage_ends < now - 1.hour
+    # One whose payer is switched off waits for staff (SwitchedOff.not_charged).
+    wrong!("#{who} was never settled") if g.status == "open" && g.settled_at.nil? && g.places.any? { _1.status == "confirmed" && !@facts[:off].key?(_1.payer_id) } && @outage_ends < now - 1.hour
   end
 
   def class_played(g, minutes)
@@ -217,7 +220,36 @@ module Oracle
     end
   end
 
+  # Credit for weather waits until its lesson is paid (Joshua, M145): then all of it is there, once. While it is owed, or
+  # nobody has to pay it any more, there is only what other lessons had already taken.
+  def check_weather_credit
+    since = now - 12.days
+    rained = Lesson.where(id: WeatherReport.where(created_at: since..).select(:lesson_id)).where(status: "completed")
+    called_off = Lesson.where(status: "cancelled", id: Cancellation.where(reason: "weather", cancelled_at: since..).select(:lesson_id))
+    rained.or(called_off).includes(:cancellation, :weather_report, :unpaid_charge, :card_payments, :disagreement, :credit_uses).find_each do |l|
+      u = l.unpaid_charge
+      touched = [ l.updated_at, u&.updated_at, *l.card_payments.map(&:updated_at), l.ends_at ].compact.max
+      next if touched > now - 75.minutes || @outage_ends > now - 1.hour || price(l.rate_cents, l.duration_minutes).zero? || l.disagreement&.outcome == "refunded"
+      next if @gone[l.payer_id] || @facts[:off].key?(l.payer_id) || @gone[coach_of(l).user_id] || @facts[:off].key?(coach_of(l).user_id)
+
+      due = l.status == "completed" ? l.weather_report.unplayed_minutes : (l.cancellation.charged? ? l.duration_minutes : 0)
+      batches = CreditBatch.where(lesson_id: l.id, source: "weather").includes(:credit_uses).to_a
+      got = batches.sum(&:minutes)
+      used = batches.sum { |b| b.credit_uses.reject { _1.status == "returned" }.sum(&:minutes) }
+      # It can also wait for the lesson whose weather credit pays for this one.
+      lenders = CreditBatch.where(source: "weather", id: l.credit_uses.reject { _1.status == "returned" }.map(&:credit_batch_id)).pluck(:lesson_id)
+      lent = UnpaidCharge.where(lesson_id: lenders).where("paid_at IS NULL OR paid_to = 'nobody'").exists?
+      unpaid = u && (u.paid_at.nil? || u.paid_to == "nobody")
+      kind = unpaid ? (u.paid_at ? "let go" : "owed") : (u ? "paid after it was owed" : "paid")
+      (@rain ||= {})[[ l.id, kind ]] = due
+      if unpaid || lent then wrong!("#{name_of(l)}: weather, #{kind}, and #{got} min of credit is there, #{used} taken by lessons") if got > used
+      elsif got != due then wrong!("#{name_of(l)}: weather, #{kind}, should give #{due} min of credit, not #{got}")
+      end
+    end
+  end
+
   # A lesson booked in time, cancelled free and on again has the credit it was booked with, also past its last day.
+  # Not when the payer's other lessons took all of it while it was free: it pays for those.
   def check_on_again
     @gone_back ||= {}
     CreditUse.where(status: "returned").joins(:lesson, :credit_batch).where(lessons: { status: "cancelled", starts_at: now.. })
@@ -227,12 +259,13 @@ module Oracle
       @on_again = @on_again.to_i + 1
       batch = CreditBatch.find(b)
       has = CreditUse.where(lesson_id: l.id).where.not(status: "returned").sum(:minutes)
-      wrong!("#{name_of(l)} is on again without the #{m} min of credit it was booked with (it has #{has}; #{batch.left_minutes} left past the last day)") if has < [ m, l.duration_minutes ].min && batch.paid_back_minutes.zero?
+      wrong!("#{name_of(l)} is on again without the #{m} min of credit it was booked with (it has #{has}; #{batch.left_minutes} left past the last day)") if has < [ m, l.duration_minutes ].min && batch.left_minutes.positive? && batch.paid_back_minutes.zero?
     end
   end
 
   def check_credit
     check_on_again
+    check_weather_credit
     CreditBatch.includes(:credit_uses, :card_dispute_x) rescue nil
     CreditBatch.includes(:credit_uses, :lesson).find_each do |b|
       out = b.credit_uses.reject { _1.status == "returned" }.sum(&:minutes)
@@ -350,7 +383,7 @@ module Oracle
   end
 
   def admin_get(path)
-    s = @admin
+    s = @admin ||= admin_session
     s.get path
     if s.response.status != 200
       @admin = s = admin_session
@@ -417,6 +450,8 @@ module Oracle
     stuck
     @coaches.each_with_index { |c, i| check_pages(c) if full || i == now.to_date.yday % @coaches.size }
     check_students
+    # While the database fails, what is late is told to staff as it should be. Nothing may still be late at the end.
+    @errors.all.reject! { |e| defined?(DbFault) && !DbFault.off && e.inspect.match?(/StuckMoneyJob::Stuck|MoneyWatchJob::LessonNotHeld/) }
     @errors.all.each { |e| wrong!("an error was reported: #{e.inspect[0, 900].sub(/\A\["[^"]+", /, '[')}") }
     @errors.all.clear
   end

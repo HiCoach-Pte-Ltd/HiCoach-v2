@@ -13,6 +13,7 @@ void main() {
     ('Reviews', Routes.studentReviews('daniel-reyes')),
     ('Your card', Routes.studentCard),
     ('Your packages', Routes.studentPackages),
+    ('Payments', Routes.studentPayments),
     ('Your children', Routes.studentChildren),
     ('Holidays', Routes.studentHolidays),
     ('Google Calendar', Routes.studentCalendar),

@@ -105,6 +105,10 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
     ref.listen(cancelSheetProvider(key), (_, next) {
       if (next.error case ApiError(status: 404, :final message)) {
         _gone(message);
+      } else if (refused(next.error)) {
+        // Cancelled or started since: the lesson's page under the sheet is as
+        // old, and is read again.
+        ref.read(studentLessonProvider(widget.id).notifier).readAgain();
       }
     });
     final state = ref.watch(cancelSheetProvider(key));
@@ -124,10 +128,11 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
           children: [
             const SheetGrabber(),
             if (sheet == null || state.isLoading)
-              StudentNotLoaded(
+              StudentNotLoaded.ofLesson(
                 state: state,
                 failed: refusalMessage(state.error ?? ''),
                 onRetry: () => ref.invalidate(cancelSheetProvider(key)),
+                onWayOn: () => closeLessonSheet<void>(context),
               )
             else if (sheet.asksScope)
               // Large text can make it taller than the phone.

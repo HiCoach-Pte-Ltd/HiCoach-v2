@@ -5,7 +5,7 @@ require "test_helper"
 # at 11 today and every Saturday after.
 class WebTabPagesTest < ActionDispatch::IntegrationTest
   TABS = { "/home" => "/home", "/lessons" => "/lessons", "/home/history" => "/lessons", "/messages" => "/messages",
-           "/account" => "/account", "/account/children" => "/account", "/account/holidays" => "/account",
+           "/account" => "/account", "/account/payments" => "/account", "/account/children" => "/account", "/account/holidays" => "/account",
            "/chat/daniel-reyes" => "/messages" }.freeze
 
   def coach = coach_profiles(:daniel)
@@ -216,7 +216,7 @@ class WebTabPagesTest < ActionDispatch::IntegrationTest
   test "the old addresses still answer, and messages can't be a coach's address" do
     at_sample_time do
       sign_in(lisa)
-      %w[/home /home/history /account/children /account/holidays /account/calendar].each do |path|
+      %w[/home /home/history /account/payments /account/children /account/holidays /account/calendar].each do |path|
         get path
         assert_response :ok, path
       end

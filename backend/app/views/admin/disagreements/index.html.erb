@@ -5,6 +5,7 @@
   You can leave a lesson as it is, give all or part of it back to the student, or charge a lesson that was cancelled
   because the coach didn't show up. Money that goes back to a card comes off the coach's wallet in full, card fee included.
   Only the student or the coach can open one: "Report" on the lesson, in the app or on hicoach.app, until 48 hours after it ends.
+  After that, "Give money back" is on the lesson's own page, and HiCoach pays.
   <% unless @approver %>Only staff named to approve payouts can decide.<%= ask_an_approver %><% end %></p>
 
 <% if @failed.any? %>
@@ -31,7 +32,7 @@
           <%= occasion.coach_profile.user.name %> on <%= sg_time(occasion.starts_at) %> (<%= left.why %>). The coach was never paid it.</p>
       <% else %>
         <p><strong><%= Copy.money(refund.amount_cents) %> to <%= refund.lesson.payer.name %>'s card</strong>, for the lesson with
-          <%= refund.lesson.coach_profile.user.name %> on <%= sg_time(refund.lesson.starts_at) %>. It is already off the coach's wallet.</p>
+          <%= refund.lesson.coach_profile.user.name %> on <%= sg_time(refund.lesson.starts_at) %>. <%= refund.lesson.disagreement&.hicoach_pays? ? "HiCoach pays it." : "It is already off the coach's wallet." %></p>
       <% end %>
       <p class="admin-text"><%= refund.failure_reason %></p>
       <% if (why = Payments::Chargeback.why_no_refund(refund)) %>
@@ -53,6 +54,7 @@
           <summary>Settled another way?</summary>
           <%= form_with url: refund_by_hand_admin_disagreements_path(refund.id), method: :post, class: "admin-stack-form",
                         data: { ask: "Mark #{Copy.money(refund.amount_cents)} as settled by hand? HiCoach sends no money for it, now or later." } do %>
+            <%= hidden_field_tag :seen, why, id: nil %>
             <label class="admin-field">
               <span class="admin-label">What did you check at Airwallex, and how was it settled? Only staff read this.</span>
               <textarea name="note" rows="2" required maxlength="<%= Payments::SendRefund::NOTE_LENGTH %>"></textarea>
@@ -60,6 +62,26 @@
             <button type="submit" class="admin-button admin-button-secondary">Mark as settled by hand</button>
           <% end %>
         </details>
+      <% end %>
+    </section>
+  <% end %>
+<% end %>
+
+<% if @to_ask.any? %>
+  <h2 class="admin-subtitle" id="ask">Ask the coach: did the weather stop this class?</h2>
+  <p class="admin-hint">Before these classes a student asked to cancel for the weather, and the coach never answered. Nobody is charged
+    until you mark what the coach says, or the coach answers in the app.
+    <% unless @approver %>Only staff named to approve payouts can mark it.<%= ask_an_approver %><% end %></p>
+  <% @to_ask.each do |report| %>
+    <% group_class, coach = report.occasion, report.occasion.coach_profile.user %>
+    <section class="admin-card">
+      <p><strong><%= link_to group_class.shown_title, admin_group_class_path(group_class) %></strong>, <%= sg_time(group_class.starts_at) %>.
+        Coach: <%= person_link coach %>. Asked by <%= person_link report.reported_by %>, <%= sg_time(report.reported_at) %>.</p>
+      <% if @approver %>
+        <%= button_to "It was played", admin_class_weather_answers_path, params: { place_id: report.group_class_place_id, rained: "no" }, class: "admin-button",
+                      form: { data: { ask: "#{coach.name} says the class was played? Its students are charged the full price, and #{coach.name} is paid as usual." } } %>
+        <%= button_to "The weather stopped it", admin_class_weather_answers_path, params: { place_id: report.group_class_place_id, rained: "yes" }, class: "admin-button admin-button-secondary",
+                      form: { data: { ask: "#{coach.name} says the weather stopped it before it began? Nobody is charged, and #{coach.name} isn't paid for it." } } %>
       <% end %>
     </section>
   <% end %>

@@ -46,6 +46,7 @@ module GroupClasses
         member&.update!(status: "cancelled", cancelled_at: @now)
         tell_coach(places.first || member, places.filter_map(&:late_charge_cents).sum, about: first_class(places))
         tell_payers(places, member)
+        tell_other_parents(places, member)
         places
       end
     end
@@ -142,6 +143,14 @@ module GroupClasses
                               learner_name: (theirs.first || member).learner.name, parent_name: @user.name, every_week: every_week,
                               for_everyone: (true if @learner_id == @class.started_by_id), charged: late })
       end
+    end
+
+    # Not the one who did it, nor whoever pays for a place given up: tell_payers has them.
+    def tell_other_parents(places, member)
+      children = places.map { OtherParents.place(_1.group_class, learner: _1.learner, payer: _1.payer) }
+      children = [ OtherParents.place(@class, learner: member.learner, payer: member.payer) ] if children.empty?
+      OtherParents.tell_of_class("cancelled", first_class(places), children, by: @user, told: [ member&.payer, *places.map(&:payer) ],
+                                                                             weekly: @scope == "every_week" || nil)
     end
 
     def refuse(code)

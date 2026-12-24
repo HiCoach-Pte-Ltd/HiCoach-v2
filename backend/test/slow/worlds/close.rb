@@ -45,6 +45,7 @@ module Close
     cash = sums["taken"][0] - sums["given back"][0] - sums["paid out"][0] - taken_back
     wrong!("CLOSE Airwallex's balance #{@bank.balance} isn't taken - given back - paid out - disputed = #{cash}") if cash != @bank.balance
     check_all(full: true)
+    puts "RAIN #{(@rain || {}).keys.map(&:last).tally}"
     puts "CLOSE seed #{SEED}: " + sums.map { |k, (a, b)| "#{k} #{a}/#{b}" }.join(", ") + ", disputed #{taken_back}, balance #{@bank.balance}"
   end
 end

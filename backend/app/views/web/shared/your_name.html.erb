@@ -1,28 +1,34 @@
 <%# Asked once of a login without a name, moved from the old app (v1 findings, 9.14) or new with Google or Apple, before the page the
     person came for and before the WhatsApp number. Every page asks it, so the band has no way back;
-    signing out under the form is the way out. %>
+    signing out under the form is the way out.
+    change: opened from Account to change the name, so the band goes back there, the box holds the name kept, and
+    Save comes back with a notice (Web::AccountsController). %>
+<% change = local_assigns[:change] %>
 <% content_for :title, "Your name · HiCoach" %>
 <% content_for :main_class, "web-main-detail" %>
 
 <%= render "web/shared/head", title: "Your name", sheet: false,
-      line: "HiCoach doesn't have your name yet. Your coach sees it on your lessons and in chat." %>
+      **(change ? { back_path: "/account", back_label: "Account" } : {}),
+      line: "#{%(HiCoach doesn't have your name yet. ) unless change}Your coach sees it on your lessons and in chat." %>
 
 <div class="web-detail">
   <%= form_with url: "/account/name", method: :post, class: "web-box" do %>
-    <%= hidden_field_tag :return_to, return_to %>
+    <%= change ? hidden_field_tag(:change, "1") : hidden_field_tag(:return_to, return_to) %>
     <% error = flash[:name_error] %>
     <div class="web-field">
       <label class="web-label" for="your-name">Name</label>
       <input id="your-name" type="text" name="name" required autocomplete="name" maxlength="<%= User::NAME_MAX %>"
-             value="<%= flash[:name_typed] %>"<%= %( aria-describedby="your-name-error" aria-invalid="true").html_safe if error %>>
+             value="<%= flash[:name_typed] || (current_user.name if change) %>"<%= %( aria-describedby="your-name-error" aria-invalid="true").html_safe if error %>>
       <% if error %>
         <p class="web-field-error" id="your-name-error" role="alert"><%= icon(:error) %><span><%= error %></span></p>
       <% end %>
     </div>
-    <button type="submit" class="web-button">Continue</button>
+    <button type="submit" class="web-button"><%= change ? "Save" : "Continue" %></button>
   <% end %>
-  <%= form_with url: "/auth", method: :delete, class: "web-keep-form" do %>
-    <%= hidden_field_tag :return_to, "/home", id: nil %>
-    <button type="submit" class="web-keep">Sign out</button>
+  <% unless change %>
+    <%= form_with url: "/auth", method: :delete, class: "web-keep-form" do %>
+      <%= hidden_field_tag :return_to, "/home", id: nil %>
+      <button type="submit" class="web-keep">Sign out</button>
+    <% end %>
   <% end %>
 </div>

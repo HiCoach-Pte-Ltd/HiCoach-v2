@@ -25,12 +25,13 @@ module Payments
     def hold_lost? = false
 
     def amount_cents
-      @amount_cents ||= reason == :unpaid ? @lesson.unpaid_charge.amount_cents : GroupClasses::Price.most_cents(occasion)
+      @amount_cents ||= reason == :unpaid ? @lesson.unpaid_charge.amount_cents : GroupClasses::Price.most_for(occasion, @lesson.learner_id)
     end
 
     # A place they have whose hold is waiting for their bank: approve by this time or it is given up.
     def approve_by
-      ClassHold.deadline(occasion) if reason == :hold && @lesson.card_payments.exists?(status: "needs_action")
+      waiting = @lesson.card_payments.find_by(status: "needs_action") if reason == :hold
+      ClassHold.approve_by(occasion, waiting) if waiting
     end
 
     def gone_line = ("#{Copy.first_name(learner_name)} has no place in this class any more." if @lesson.status == "cancelled")
@@ -63,7 +64,11 @@ module Payments
     def find_reason
       return nil unless Payments.on? && allowed?
       return nil if @lesson.card_payments.exists?(status: %w[held charged])
+
+      taken = LeftOverPayment.taken_for(@lesson)
+      return nil if taken && !taken.settled? && !owed_beside?(taken)
       return :unpaid if @lesson.unpaid_charge && !@lesson.unpaid_charge.paid?
+      return nil if taken
       return nil unless ClassHold.due?(occasion, @now) && occasion.status == "open" && !@lesson.monthly
 
       { "paying" => :join, "confirmed" => :hold }[@lesson.status]

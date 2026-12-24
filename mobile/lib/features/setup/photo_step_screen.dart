@@ -8,9 +8,11 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/media/media_picker.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/avatar.dart' show shownPixels;
+import '../../core/widgets/dialogs.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/section_label.dart';
+import '../../core/widgets/whole_text.dart';
 import 'media_controller.dart';
 import 'photo_crop_screen.dart';
 import 'setup_scaffold.dart';
@@ -146,8 +148,9 @@ class _PhotoStepScreenState extends ConsumerState<PhotoStepScreen> {
     final sure = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('Remove your $what?'),
-        content: const Text(
+        scrollable: true,
+        title: HcDialogWords('Remove your $what?'),
+        content: const HcDialogWords(
           "Students won't see it any more. You can add another at any time.",
         ),
         actions: [
@@ -157,7 +160,7 @@ class _PhotoStepScreenState extends ConsumerState<PhotoStepScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: Text('Remove $what'),
+            child: HcDialogWords('Remove $what', inset: HiCoachShape.space12),
           ),
         ],
       ),
@@ -228,7 +231,7 @@ class _PhotoStepScreenState extends ConsumerState<PhotoStepScreen> {
                           children: [
                             OutlinedButton(
                               onPressed: _busy ? null : _addPhoto,
-                              child: Text(
+                              child: HcWholeWords(
                                 media.photoUrl == null
                                     ? 'Add a photo'
                                     : 'Change photo',
@@ -239,7 +242,7 @@ class _PhotoStepScreenState extends ConsumerState<PhotoStepScreen> {
                                 onPressed: _busy
                                     ? null
                                     : () => _remove('photo'),
-                                child: const Text('Remove photo'),
+                                child: const HcWholeWords('Remove photo'),
                               ),
                           ],
                         ),

@@ -15,13 +15,14 @@ import '../../core/widgets/left_early.dart';
 import '../../core/widgets/link_line.dart';
 import '../../core/widgets/not_loaded.dart';
 import '../../core/widgets/page_band.dart';
-import '../lesson/lesson_details.dart' show StudentReportKind;
+import '../../core/widgets/whole_text.dart';
 import '../lesson/student_report.dart' show StudentReportWords;
 import '../places/open_in_maps.dart';
 import '../rain/rain.dart';
 import 'cancel_class_sheet.dart';
 import 'class_no_show.dart';
 import 'class_weather_sheet.dart';
+import 'class_terms_sheet.dart';
 import 'class_words_sheet.dart';
 import 'group_class_controller.dart';
 import 'group_class_models.dart';
@@ -85,11 +86,11 @@ class _GroupClassScreenState extends ConsumerState<GroupClassScreen> {
         return 'Saved.';
       });
 
-  /// The answer to a student's report that the coach didn't show up.
+  /// The answer to a student's report: weather, or the coach not showing up.
   Future<void> _answerNoShow(ClassNoShow report, bool agree) =>
       _answer(report.id, agree, (it) async {
-        await it.answerNoShow(report.id, agree: agree);
-        return classNoShowSaid(agree: agree);
+        await it.answerNoShow(report, agree: agree);
+        return classNoShowSaid(report.kind, agree: agree);
       });
 
   Future<void> _answer(
@@ -294,7 +295,14 @@ class _Body extends StatelessWidget {
                 // In line with the rows above it.
                 style: TextButton.styleFrom(padding: EdgeInsets.zero),
                 icon: const Icon(Symbols.edit_rounded, size: 18),
-                label: const Text('Edit title and description'),
+                label: const HcWholeWords('Edit title and description'),
+              ),
+            if (details.changeTerms != null)
+              TextButton.icon(
+                onPressed: () => showClassTermsSheet(context, details),
+                style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                icon: const Icon(Symbols.edit_calendar_rounded, size: 18),
+                label: const HcWholeWords('Change price or place'),
               ),
           ],
         ),
@@ -314,28 +322,33 @@ class _Body extends StatelessWidget {
             ),
           ),
         // First of what is asked: it is about the class that is on now.
-        if (details.noShowReports.isNotEmpty)
-          LinkSection(
-            title: StudentReportKind.noShow.title,
-            children: [
-              for (final report in details.noShowReports) ...[
-                Text(
-                  report.line,
-                  style: HiCoachText.bodyText.copyWith(color: c.ink),
-                ),
-                if (report.answerByLine case final line?)
-                  ClassNoShowAnswer(
-                    answerByLine: line,
-                    who: report.learnerName,
-                    sending: sending,
-                    onItsWay: onItsWay?.place == report.id
-                        ? onItsWay?.yes
-                        : null,
-                    onAnswer: (agree) => onAnswerNoShow(report, agree),
+        for (final reports in [
+          [?details.studentWeather],
+          details.noShowReports,
+        ])
+          if (reports.isNotEmpty)
+            LinkSection(
+              title: reports.first.kind.title,
+              children: [
+                for (final report in reports) ...[
+                  Text(
+                    report.line,
+                    style: HiCoachText.bodyText.copyWith(color: c.ink),
                   ),
+                  if (report.answerByLine case final line?)
+                    ClassNoShowAnswer(
+                      kind: report.kind,
+                      answerByLine: line,
+                      who: report.learnerName,
+                      sending: sending,
+                      onItsWay: onItsWay?.place == report.id
+                          ? onItsWay?.yes
+                          : null,
+                      onAnswer: (agree) => onAnswerNoShow(report, agree),
+                    ),
+                ],
               ],
-            ],
-          ),
+            ),
         if (details.weatherLine case final line?) LinkNotice(text: line),
         if (details.canReportWeather)
           OutlinedButton(
@@ -378,32 +391,35 @@ class _Body extends StatelessWidget {
                 Text(line, style: HiCoachText.caption.copyWith(color: c.grey)),
             ],
           ),
-        LinkSection(
-          title: 'What each student pays',
-          children: [
-            Container(
-              decoration: BoxDecoration(
-                color: c.paper,
-                border: Border.all(color: c.line),
-                borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
+        // Until it starts: then the lines at the top say the one price it came to.
+        // A cancelled class has no price to show.
+        if (details.rates.isNotEmpty && details.status != 'cancelled')
+          LinkSection(
+            title: 'What each student pays',
+            children: [
+              Container(
+                decoration: BoxDecoration(
+                  color: c.paper,
+                  border: Border.all(color: c.line),
+                  borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
+                ),
+                child: Column(
+                  children: [
+                    for (final (i, rate) in details.rates.indexed)
+                      _RateRow(rate: rate, first: i == 0),
+                  ],
+                ),
               ),
-              child: Column(
-                children: [
-                  for (final (i, rate) in details.rates.indexed)
-                    _RateRow(rate: rate, first: i == 0),
-                ],
+              Text(
+                details.repeatsLine != null
+                    ? 'Each week, a student pays the rate for how many are '
+                          "in that week's class when it starts."
+                    : 'Each student pays the rate for how many have joined '
+                          'when the class starts.',
+                style: HiCoachText.caption.copyWith(color: c.grey),
               ),
-            ),
-            Text(
-              details.repeatsLine != null
-                  ? 'Each week, a student pays the rate for how many are '
-                        "in that week's class when it starts."
-                  : 'Each student pays the rate for how many have joined '
-                        'when the class starts.',
-              style: HiCoachText.caption.copyWith(color: c.grey),
-            ),
-          ],
-        ),
+            ],
+          ),
         if (description != null)
           LinkSection(
             title: 'What the class covers',
@@ -470,7 +486,10 @@ class _Fact extends StatelessWidget {
           child: Icon(icon, size: 18, color: c.grey),
         ),
         Expanded(
-          child: Text(text, style: HiCoachText.bodyText.copyWith(color: c.ink)),
+          child: HcWholeWords(
+            text,
+            style: HiCoachText.bodyText.copyWith(color: c.ink),
+          ),
         ),
       ],
     );
@@ -554,7 +573,9 @@ class _StudentList extends StatelessWidget {
 /// "Chloe", with "Lisa Moh pays" under it when a parent pays, and "Pays
 /// monthly" or "Lisa Moh pays monthly" for someone whose month, paid before
 /// monthly payments were taken out, covers this class. On the waiting list,
-/// "Joins automatically" or "Asked to be told".
+/// "Joins automatically" or "Asked to be told". "Not paid yet" stands beside the
+/// name of someone whose place is still owed for, and what the bank did with a
+/// disputed payment under it.
 class _StudentRow extends StatelessWidget {
   const _StudentRow({required this.student, required this.first});
 
@@ -578,17 +599,29 @@ class _StudentRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 2,
         children: [
-          Text(
-            student.label,
-            style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-          ),
+          if (student.unpaidLine case final line?)
+            HcLabelAndValue(
+              label: Text(
+                student.label,
+                style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+              ),
+              value: Text(
+                line,
+                style: HiCoachText.label.copyWith(color: c.grey),
+              ),
+            )
+          else
+            Text(
+              student.label,
+              style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+            ),
           if (payer != null || student.paysMonthly)
             Text(
               '${payer == null ? 'Pays' : '$payer pays'}'
               '${student.paysMonthly ? ' monthly' : ''}',
               style: HiCoachText.caption.copyWith(color: c.grey),
             ),
-          if (student.wayLine case final line?)
+          for (final line in [?student.wayLine, ?student.disputeLine])
             Text(line, style: HiCoachText.caption.copyWith(color: c.grey)),
         ],
       ),

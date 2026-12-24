@@ -8,6 +8,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../models/class_card.dart';
 import '../models/lesson_card.dart';
+import 'whole_text.dart';
 
 /// The chips of the StatusChip component. The wording is fixed so coaches
 /// learn it (design/system/project/components/StatusChip/README.md).
@@ -41,6 +42,9 @@ enum StatusChipKind {
   /// over, and it was no one's doing; the cloud matches the "Weather stop"
   /// button.
   stoppedByWeather('Stopped by weather', Symbols.cloud_rounded),
+
+  /// A group class the coach missed: nobody pays for it. Looks like Cancelled.
+  missedByCoach("You didn't show up", Symbols.person_off_rounded),
 
   /// Not in the design system yet; looks like Cancelled.
   declined('Declined', Symbols.block_rounded);
@@ -77,6 +81,8 @@ enum StatusChipKind {
       switch (groupClass.ended) {
         null => null,
         'stopped_by_weather' => stoppedByWeather,
+        'missed_by_coach' => missedByCoach,
+        'cancelled' => cancelled,
         _ => completed,
       };
 }
@@ -132,6 +138,7 @@ class HcStatusChip extends StatelessWidget {
       StatusChipKind.cancelled ||
       StatusChipKind.cancelledLate ||
       StatusChipKind.expired ||
+      StatusChipKind.missedByCoach ||
       StatusChipKind.declined => (c.paper, c.danger, c.danger, false, c.danger),
       // How a lesson ended is outlined, in the colour of the ending: green for
       // done, red for cancelled (Joshua, 21 Dec 2026: Completed read as one
@@ -166,7 +173,7 @@ class HcStatusChip extends StatelessWidget {
           ),
           const SizedBox(width: 6),
           Flexible(
-            child: Text(
+            child: HcWholeWords(
               label ?? kind.label,
               style: HiCoachText.caption.copyWith(
                 color: textColor,

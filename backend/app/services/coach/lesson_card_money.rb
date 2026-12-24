@@ -20,6 +20,27 @@ module Coach
       @now = now
     end
 
+    # What the student's bank has done with a charged payment since they disputed it (the latest dispute): the note's kind and
+    # the amount it names; nil with no dispute, or none that matters any more. Of a lesson, or of a place in a class.
+    def self.dispute_note(charged)
+      disputes = charged.card_disputes.sort_by(&:opened_at)
+      return [ :dispute_won_refunded, disputes.sum(&:taken_cents) ] if disputes.any?(&:stays_off_though_won?)
+
+      # One the bank gave up that took nothing says nothing about what HiCoach refunded for an enquiry before it.
+      dispute = disputes.reverse.find { !_1.over? || _1.money_taken? || _1.refunded_cents.positive? || _1.coach_earnings.any? } || disputes.last
+      returned = dispute&.coach_earnings&.select { _1.source == "chargeback_returned" }&.max_by(&:earned_at)
+      note = if dispute.nil? then nil
+      # Refunded in Airwallex's web app: that doesn't come back, also when the bank's own dispute is won.
+      elsif dispute.refunded_by_hicoach? then dispute.taken_cents.zero? ? :dispute_refunded_no_more : :dispute_refunded
+      elsif dispute.refunded_cents.positive? then dispute.taken_cents.zero? ? :dispute_no_more : :dispute_lost
+      elsif dispute.money_taken? && dispute.taken_cents.zero? then :dispute_no_more
+      elsif dispute.money_taken? then dispute.over? ? :dispute_lost : :dispute_taken
+      elsif returned then (:dispute_returned if charged.card_refunds.none? { _1.created_at > returned.earned_at })
+      elsif !dispute.over? then :dispute_asked
+      end
+      [ note, note == :dispute_returned ? returned.amount_cents : dispute.taken_cents ] if note
+    end
+
     def call
       return unless Payments.on? && @payment.card_cents.positive?
 
@@ -43,40 +64,44 @@ module Coach
     # Charged, with what the student's bank has done since if they disputed it (the latest dispute), or else
     # what HiCoach has sent back to the card, also after the bank gave the payment back.
     def charged_money(charged)
-      dispute = charged.card_disputes.max_by(&:opened_at)
-      returned = dispute&.coach_earnings&.select { _1.source == "chargeback_returned" }&.max_by(&:earned_at)
-      note = if dispute.nil? then nil
-      elsif dispute.money_taken? && dispute.taken_cents.zero? then :dispute_no_more
-      elsif dispute.money_taken? then dispute.over? ? :dispute_lost : :dispute_taken
-      elsif returned then (:dispute_returned if charged.card_refunds.none? { _1.created_at > returned.earned_at })
-      elsif !dispute.over? then :dispute_asked
-      end
-      if note
-        cents = note == :dispute_returned ? returned.amount_cents : dispute.taken_cents
-        return Money.new(state: :charged, cents: charged.charged_cents, note: note, note_cents: cents)
-      end
+      note, cents = self.class.dispute_note(charged)
+      return Money.new(state: :charged, cents: charged.charged_cents, note: note, note_cents: cents) if note
+
       # Taken before the lesson, where it was only to be held (Payments::TakenEarly), or more than was owed after it. What
-      # paid for nothing is named until staff have settled it.
-      if charged.card_refunds.none? && (charged.taken_early_at || charged.left_over_payment)
+      # paid for nothing is named until staff have settled it. A distance charge going back to the card is no money of the coach's.
+      if charged.earned_refunds.none? && (charged.taken_early_at || charged.left_over_payment)
         over = charged.left_over_payment
         note = if charged.held? then :taken_early
-        elsif Credits::Settle.gone_back?(@lesson)
-          if over.nil? then :taken_early_back
-          else over.settled? ? :taken_early_part_back_settled : :taken_early_part_back
-          end
-        elsif over && !over.settled? then charged.taken_early_at ? :taken_early_over : :taken_over
+        elsif Credits::Settle.gone_back?(@lesson) then part_back(over, charged)
+        elsif over && !over.settled? && over.card_refund_id.nil? then charged.taken_early_at ? :taken_early_over : :taken_over
         end
         return Money.new(state: :charged, cents: charged.charged_cents, note: note, note_cents: over&.amount_cents)
       end
 
-      # A lesson has one refund. One that failed hasn't gone back, though it is off the coach's wallet.
-      refunds = charged.card_refunds.to_a
-      note = if refunds.any?(&:settled_by_hand?) then :settled_by_hand
+      # A lesson has one refund of what was earned, or two parts of it (CardRefund#list_again). One that failed hasn't gone
+      # back, though it is off the coach's wallet. What somebody at HiCoach had given back at Airwallex before the decision
+      # counts once nothing else is on its way.
+      refunds = charged.earned_refunds
+      cents = refunds.sum(&:amount_cents)
+      note = if refunds.any?(&:settled_by_hand?) && refunds.none? { _1.failed? && !_1.settled_by_hand? } then :settled_by_hand
       elsif refunds.any?(&:back_by_hand?) then :not_back_by_hand
       elsif refunds.any?(&:failed?) then :not_back
-      elsif refunds.any? then refunds.all? { _1.status == "done" } ? :went_back : :going_back
+      elsif refunds.any?(&:under_way?) then :going_back
+      elsif (cents += @lesson.disagreement&.by_hand_cents.to_i).positive? then :went_back
       end
-      Money.new(state: :charged, cents: charged.charged_cents, note: note, note_cents: refunds.sum(&:amount_cents))
+      Money.new(state: :charged, cents: charged.charged_cents, note: note, note_cents: cents)
+    end
+
+    # What is left over of money that came back as credit goes to the card, or staff settle it. All of it is left over when
+    # credit had paid for the lesson and the card only for the distance.
+    def part_back(left, charged)
+      return :taken_early_back if left.nil?
+
+      none = left.amount_cents == charged.charged_cents
+      if left.card_refund_id then none ? :taken_early_to_card : :taken_early_rest_to_card
+      elsif left.settled? then none ? :taken_early_not_back_settled : :taken_early_part_back_settled
+      else none ? :taken_early_not_back : :taken_early_part_back
+      end
     end
 
     def held = records.find(&:held?)
@@ -91,17 +116,22 @@ module Coach
       end
       return Money.new(state: :open) unless @lesson.starts_at > @now
       return Money.new(state: :open, note: at_once_note) if @lesson.lost_hold.nil? && Payments::CardGrace.paid_at_once?(@lesson)
-      if moved_without_card?
+      if waits_for_card?
         return Money.new(state: :open, note: :no_card_yet, at: Payments::PlaceHold.deadline(@lesson))
       end
       # Booked before payments were on, by someone who has never saved a card: left as it is.
-      return Money.new(state: :open, note: :no_card) unless @lesson.payer&.airwallex_customer_id
+      return Money.new(state: :open, note: :no_card) if Payments::PlaceHold.left_alone?(@lesson)
 
       deadline = Payments::PlaceHold.deadline(@lesson)
       if @lesson.lost_hold
-        Money.new(state: :open, note: @lesson.lost_hold.waiting? ? :hold_lost : :teaching_unheld)
-      elsif records.any? { _1.status == "needs_action" }
-        Money.new(state: :open, note: :needs_approval, at: deadline)
+        out_of_reach = @lesson.lost_hold.out_of_reach?
+        Money.new(state: :open, note: @lesson.lost_hold.waiting? ? (out_of_reach ? :bank_not_reached : :hold_lost) : :teaching_unheld)
+      elsif (approval = records.find { _1.status == "needs_action" })
+        Money.new(state: :open, note: :needs_approval, at: Payments::PlaceHold.approve_by(@lesson, approval))
+      elsif @now >= deadline && records.any? { _1.status == "starting" }
+        Money.new(state: :open, note: :bank_still_tried, at: Payments::PlaceHold.last_try(@lesson))
+      elsif records.any? { _1.status == "failed" } && Payments::CardGrace.moved_card_failed?(@lesson)
+        Money.new(state: :open, note: :declined_for_now, at: deadline)
       elsif Payments::PlaceHold.due?(@lesson, @now)
         Money.new(state: :open, note: :not_held_yet, at: deadline)
       else
@@ -109,13 +139,14 @@ module Coach
       end
     end
 
-    # Someone moved from the old app whose card didn't move: the lesson is cancelled at the deadline without one
-    # (CardHoldsJob). Not a week that is sent to them as a lesson link then.
-    def moved_without_card?
-      @lesson.lost_hold.nil? && Payments::CardGrace.no_card?(@lesson.payer) && !Series::WeekAsLink.for?(@lesson)
+    # The payer has no card, because it didn't move from the old app or because none was needed until staff made the
+    # lesson longer: it is cancelled at the deadline without one (CardHoldsJob). Not a week that is sent to them as a
+    # lesson link then.
+    def waits_for_card?
+      @lesson.lost_hold.nil? && Payments::CardGrace.waits_for_card?(@lesson) && !Series::WeekAsLink.for?(@lesson)
     end
 
-    # A lesson from the old app that goes ahead whatever its card does (Payments::CardGrace.paid_at_once).
+    # A lesson that goes ahead whatever its card does (Payments::CardGrace.paid_at_once?).
     def at_once_note
       if records.any? { _1.status == "needs_action" } then :goes_ahead_approval
       elsif Payments::PlaceHold.card_for(@lesson.payer).nil? then :goes_ahead_no_card
@@ -155,6 +186,8 @@ module Coach
       cancellation = @lesson.cancellation
       return after_the_end if cancellation&.charged?
 
+      # A charge's answer was lost before the report was accepted.
+      return Money.new(state: :checking) if cancellation&.reason == "coach_no_show" && CardPayment.still_checking?(@lesson)
       return Money.new(state: :not_charged) unless cancellation&.reason == "failed_hold"
 
       note = hold_failed(cancellation)

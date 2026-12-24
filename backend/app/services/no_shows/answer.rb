@@ -6,9 +6,10 @@ module NoShows
   # Agreed, or left unanswered: the lesson is cancelled by the student with the reason coach_no_show.
   # Nothing is charged: the hold is let go and reserved credit goes back. No penalty point.
   # Said no: the lesson stays, and is charged in full at its end; the student can disagree.
-  # In a group class the report is about the student's own place: agreed, or left unanswered, that place isn't
-  # paid for (GroupClassPlace#missed_by_coach?), the money of one a paid month covers goes back to the card
-  # (GroupClasses::Subscriptions.give_back_missed), and the class and everyone else's place stay as they are.
+  # In a group class one student's report is enough: agreed, or left unanswered, nobody pays for the class
+  # (GroupClass#missed_by_coach?), what a paid month paid for it goes back to the card
+  # (GroupClasses::Subscriptions.give_back), the other students' waiting reports are settled the same way, and
+  # everyone in it, and who cancelled late, is told. Said no, that report alone is answered.
   # A lesson cancelled another way while the report waited is left as it is: the report closes and no
   # one is told.
   #
@@ -36,9 +37,9 @@ module NoShows
 
         if !report.going? then report.update!(status: "closed", answered_at: @now)
         elsif @agree
-          lesson? ? cancel(report) : GroupClasses::Subscriptions.give_back_missed(@subject, now: @now)
-          answer(report, "accepted")
-        else answer(report, "declined")
+          lesson? ? cancel(report) : miss_class
+          answer(report, "accepted", places: lesson? ? [ @subject ] : @subject.group_class.places.paid_for.includes(:learner, :payer))
+        else answer(report, "declined", places: [ @subject ])
         end
         report
       end
@@ -57,12 +58,23 @@ module NoShows
       Reschedules::LapseWaiting.for_lesson(@subject, now: @now)
     end
 
-    def answer(report, status)
+    def miss_class
+      GroupClasses::Subscriptions.give_back([ @subject.group_class ], reason: "coach_no_show", now: @now)
+      NoShowReport.waiting.where(group_class_place: @subject.group_class.places.where.not(id: @subject.id))
+                  .update_all(status: "accepted", answered_at: @now, answered_by_id: @by&.id, updated_at: @now)
+      # Nobody pays, so weather changes nothing: a student's report of it isn't asked about any more, or accepted later.
+      StudentWeatherReport.waiting.where(group_class_place: @subject.group_class.places).update_all(status: "closed", answered_at: @now, updated_at: @now)
+    end
+
+    # places: whose families are told, or the lesson.
+    def answer(report, status, places:)
       report.update!(status: status, answered_at: @now, answered_by: @by)
-      told = StudentHolidays.told_of(@subject)
-      told |= [ @subject.payer, @subject.month_payer ].compact unless lesson?
-      told += [ coach.user ] unless @by
-      told.each { NoShows.notify(_1, "no_show_#{status}", @subject, { answered: !@by.nil? }) }
+      places.each do |place|
+        told = StudentHolidays.told_of(place)
+        told |= [ place.payer, place.month_payer ].compact unless lesson?
+        told.each { NoShows.notify(_1, "no_show_#{status}", place, { answered: !@by.nil? }) }
+      end
+      NoShows.notify(coach.user, "no_show_#{status}", @subject, { answered: false }) unless @by
     end
   end
 end
