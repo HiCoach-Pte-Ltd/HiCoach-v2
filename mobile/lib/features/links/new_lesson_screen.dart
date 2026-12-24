@@ -477,18 +477,15 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
 
   Future<void> _pickDate() async {
     final today = sgDay(ref.read(clockProvider)());
-    final picked = await showDatePicker(
-      context: context,
-      dayBuilder: hcCalendarDay,
-      initialDate: _date,
-      firstDate: today,
-      lastDate: today.add(const Duration(days: 365)),
-      builder: calendarThatFits,
+    final picked = await pickDay(
+      context,
+      now: ref.read(clockProvider)(),
+      initial: _date,
+      first: today,
+      last: today.add(const Duration(days: 365)),
     );
     if (picked != null) {
-      _setTime(
-        () => _date = DateTime.utc(picked.year, picked.month, picked.day),
-      );
+      _setTime(() => _date = picked);
     }
   }
 

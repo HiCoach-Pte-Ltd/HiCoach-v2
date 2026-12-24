@@ -283,7 +283,7 @@ class _Strip extends StatelessWidget {
         ('${d.day}', HiCoachText.price),
       ]) {
         final painter = TextPainter(
-          text: TextSpan(text: words, style: style),
+          text: TextSpan(text: words, style: drawnStyle(context, style)),
           textDirection: TextDirection.ltr,
         )..layout();
         widest = math.max(widest, painter.width);
