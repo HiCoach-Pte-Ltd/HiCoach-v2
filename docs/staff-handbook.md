@@ -386,6 +386,7 @@ until 14 days after the last one. Staff can add or remove a point on the coach's
 | "used Google in the old app", or Apple, also after "Signs in with nothing yet" | Press "Continue with Google", or Apple, as in the old app. They may not know of a password: the old app made one and never showed it. |
 | "Signs in with Google" | Press "Continue with Google" and pick that same address. There is no password. |
 | "Signs in with Apple" | The same with "Continue with Apple". |
+| "Signs in with nothing yet" | They came from the old app and their password didn't. Press "Forgot password?" and set a new one with the code from the email. |
 | "Signs in with password" | Press "Forgot password?". A code comes by email and works for 15 minutes. Look in spam too. |
 | They came from the old app and now press Google or Apple | If that Google or Apple account has another email than their HiCoach account, a code goes to the HiCoach account's email, once. They type it in. With the same email there is no code. |
 | "Too many tries with this email. Try again in 15 minutes." | The password was tried 10 times. Wait 15 minutes, or press "Forgot password?" now. |

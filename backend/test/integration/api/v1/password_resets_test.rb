@@ -155,6 +155,50 @@ class Api::V1::PasswordResetsTest < ActionDispatch::IntegrationTest
     assert_nil social.reload.encrypted_password
   end
 
+  # The import leaves out a password v2 can't read (Import::V1::People, password_not_carried).
+  def moved_without_password(email: "mei.lin@example.sg", **attributes)
+    User.create!(email: email, name: "Mei Lin", roles: %w[student], **attributes).tap do |user|
+      V1Import.create!(v1_table: "users", v1_id: SecureRandom.uuid, v2_table: "users", v2_id: user.id)
+    end
+  end
+
+  test "an account moved without its password sets one with a code, once, and is told" do
+    mei = moved_without_password(v1_google_uid: "g-kept")
+    assert_equal ask("nobody@example.sg"), ask(mei.email)
+    code = emailed_code(to: mei.email)
+
+    assert_emails(1) { perform_enqueued_jobs { finish(code, email: mei.email) } }
+    assert_response :created
+    assert_equal mei.id, response.parsed_body.dig("user", "id")
+    assert_equal [ [ mei.email ], "Your HiCoach password was changed" ], ActionMailer::Base.deliveries.last.then { [ _1.to, _1.subject ] }
+
+    finish(code, email: mei.email, password: "another-battery")
+    assert_refused "invalid_code"
+
+    # Google and Apple linked afterwards open the same account, and the password still does.
+    claims = { uid: "g-new", email: mei.email, name: "Mei Lin" }
+    assert_raises(Identity::SocialLogin::PasswordNeeded) { Identity::SocialLogin.google(claims) }
+    assert_equal mei, Identity::SocialLogin.google(claims, password: "new-horse-battery")
+    assert_equal mei, Identity::SocialLogin.apple({ uid: "a-new", email: mei.email }, name: nil)
+    assert_equal mei, Identity::PasswordLogin.call(email: mei.email, password: "new-horse-battery")
+  end
+
+  test "a code for an account moved without its password runs out after 15 minutes" do
+    mei = moved_without_password
+    ask(mei.email)
+    code = emailed_code(to: mei.email)
+    travel(15.minutes + 1.second) { finish(code, email: mei.email) }
+    assert_refused "invalid_code"
+    assert_empty mei.reload.encrypted_password.to_s
+  end
+
+  test "an account moved without its password gets no code once Google or Apple is linked, or when switched off or closed" do
+    [ { google_uid: "g-1" }, { apple_uid: "a-1" }, { switched_off_at: Time.current }, { closed_at: Time.current } ].each_with_index do |attributes, i|
+      moved = moved_without_password(email: "moved#{i}@example.sg", **attributes)
+      assert_no_emails { assert_equal ask("nobody@example.sg"), ask(moved.email) }
+    end
+  end
+
   test "a wrong code is refused and the password stays" do
     ask(DANIEL)
     finish(wrong_code)
