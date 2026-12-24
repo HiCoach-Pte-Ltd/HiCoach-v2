@@ -85,6 +85,12 @@ final changedHoursStoreProvider = Provider<TokenStore>(
   (_) => const SecureTokenStore('hicoach_changed_hours'),
 );
 
+/// The page that last opened Android's photo picker, kept the same way
+/// (OffersLostPick).
+final pickingStoreProvider = Provider<TokenStore>(
+  (_) => const SecureTokenStore('hicoach_picking'),
+);
+
 /// Who was signed in, as the server last said it, so the app opens with no
 /// signal too ([SessionController.restore]). Signing out deletes it.
 final lastLoginStoreProvider = Provider<TokenStore>(

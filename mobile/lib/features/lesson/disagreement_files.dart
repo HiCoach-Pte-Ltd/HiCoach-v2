@@ -11,6 +11,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/media/bucket_upload.dart';
+import '../../core/media/lost_pick.dart';
 import '../../core/media/media_picker.dart';
 import '../../core/models/json_fields.dart';
 import '../../core/sharing/sharing.dart';
@@ -57,7 +58,13 @@ class AddFilesField extends ConsumerStatefulWidget {
   ConsumerState<AddFilesField> createState() => _AddFilesFieldState();
 }
 
-class _AddFilesFieldState extends ConsumerState<AddFilesField> {
+class _AddFilesFieldState extends ConsumerState<AddFilesField>
+    with OffersLostPick {
+  /// The lesson is in it.
+  @override
+  String get pickPage =>
+      widget.uploadPath ?? disagreementFilesPath(widget.lessonId);
+
   final _files = <ArrivedFile>[];
 
   /// The name of the file on its way.
@@ -73,13 +80,17 @@ class _AddFilesFieldState extends ConsumerState<AddFilesField> {
 
   Future<void> _addPhoto() async {
     final photo = await pickOrSay(
-      ref.read(mediaPickerProvider).pickEvidencePhoto,
+      () => pickHere(ref.read(mediaPickerProvider).pickEvidencePhoto),
       failed: () => _set(
         () => _error =
             "Couldn't open that photo. Try again, or pick another one.",
       ),
     );
-    if (photo == null) return;
+    if (photo != null && mounted) await _usePhoto(photo);
+  }
+
+  Future<void> _usePhoto(PickedPhoto photo) async {
+    leaveLostPick();
     // Photos have no name worth showing: "Photo 1", "Photo 2".
     var number = 1;
     while (_files.any((f) => f.name == 'Photo $number')) {
@@ -137,7 +148,7 @@ class _AddFilesFieldState extends ConsumerState<AddFilesField> {
         return;
       }
       final ticket = await api.post(
-        widget.uploadPath ?? disagreementFilesPath(widget.lessonId),
+        pickPage,
         body: {
           'name': name,
           'content_type': contentType,
@@ -220,6 +231,13 @@ class _AddFilesFieldState extends ConsumerState<AddFilesField> {
               error,
               style: HiCoachText.label.copyWith(color: c.danger),
             ),
+          ),
+        if (lostPick case (photo: final photo?, video: _) && final pick
+            when !full)
+          LostPickOffer(
+            pick: pick,
+            onAdd: open ? () => _usePhoto(photo) : null,
+            onLeave: leaveLostPick,
           ),
         if (!full)
           HcSideBySide(

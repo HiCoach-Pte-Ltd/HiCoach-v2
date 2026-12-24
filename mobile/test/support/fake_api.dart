@@ -237,6 +237,9 @@ class TestApp {
 
   /// The weekly hours changed and not saved, as the phone keeps them.
   final TokenStore changedHours = InMemoryTokenStore();
+
+  /// The page that last opened Android's photo picker, as the phone keeps it.
+  final TokenStore picking = InMemoryTokenStore();
   final FakeAdapter adapter;
   final SocialSignIn social;
 
@@ -285,6 +288,7 @@ class TestApp {
       lastStudentHomeStoreProvider.overrideWithValue(lastStudentHome),
       classWordsStoreProvider.overrideWithValue(classWords),
       changedHoursStoreProvider.overrideWithValue(changedHours),
+      pickingStoreProvider.overrideWithValue(picking),
       socialSignInProvider.overrideWithValue(social),
       dioProvider.overrideWithValue(Dio()..httpClientAdapter = adapter),
       clockProvider.overrideWithValue(
