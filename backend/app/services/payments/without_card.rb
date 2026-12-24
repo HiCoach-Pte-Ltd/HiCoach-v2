@@ -27,9 +27,9 @@ module Payments
     end
     private_class_method :over_in_old_app
 
-    # Not one paid by credit, or a payer who was never set up to pay by card: the jobs leave those alone at any time.
+    # Not one paid by credit, or one the jobs leave alone at any time.
     def self.nobody_pays?(lesson, now)
-      (lesson.payer.airwallex_customer_id || lesson.payer.moved_from_v1?) && (lesson.cancellation.nil? || lesson.cancellation.charged?) &&
+      !PlaceHold.left_alone?(lesson) && (lesson.cancellation.nil? || lesson.cancellation.charged?) &&
         Lessons::Payment.new(lesson, now: now).card_cents.positive?
     end
     private_class_method :nobody_pays?

@@ -271,8 +271,7 @@ The page says why, and what to do once the dispute is over. **While a dispute is
 
 If you did give the money back another way (in Airwallex's web app, or by PayNow), an approver presses "Settled another
 way?" under the refund, writes what they checked at Airwallex, and presses "Mark as settled by hand". It leaves the list,
-and HiCoach never sends it. **Can't be undone.** An answered or unanswered enquiry may never get an end from Airwallex:
-the page then says to ask them first.
+and HiCoach never sends it. **Can't be undone.**
 **The student can still get the money twice here.** HiCoach can't see what you gave back by hand. If the enquiry becomes a
 dispute after that and the bank takes the payment, a student who paid S$80 has S$160. So ask Airwallex first whether the enquiry is
 over, and give nothing back before they say so. Did it become a dispute after you gave the money back? **Disputes** then says "S$80 was
@@ -282,6 +281,11 @@ that the money went back.
 **It is on the list again, and says "S$40 came back from the bank after staff had marked S$40 as settled"?** HiCoach won the
 dispute after all, so the money the student had from their bank is gone again. Press "Send it again", unless you gave the
 student that sum yourself meanwhile.
+
+An answered or unanswered enquiry may never get an end from Airwallex, and the refund waits. Ask Airwallex first. Once
+they say the bank won't take the money, an approver opens **Disputes**, "End this enquiry", writes what Airwallex said,
+and presses "End the enquiry". Then the refund can be sent, the student can close their account and a removed coach can be
+paid out. **If the bank takes the money after all, HiCoach can lose it.**
 
 **If it says "Airwallex may still have made this refund"**, wait until the time it names before you pay the student
 another way: they could get the money twice. If it then says that Airwallex made the refund after all, there is nothing
@@ -326,8 +330,8 @@ there: send him the name, the lesson's day and the amount. The lesson stays on t
 
 **Money taken that paid for nothing.** Sometimes this list is on the same page. Airwallex took money from a card and
 nobody has earned it or got credit for it: a distance charge when no trip was made, or for an earlier place when the
-place was changed since, the part that a lesson made shorter no longer costs, what the two payments of a lesson made
-longer come to above its price, what was taken for a lesson or class above what was still owed for it, or a place in a class that
+place was changed since, the part that a lesson made shorter no longer costs (also when Airwallex took all that was held for it), what the two
+payments of a lesson made longer come to above its price, what was taken for a lesson or class above what was still owed for it, or a place in a class that
 was only to be held. "Why" says which. Ask Joshua what to do with it (M126, M127), settle it with the student, and only then press
 "Settled". The button moves no money.
 

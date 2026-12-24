@@ -78,6 +78,8 @@ class Import::V1::StudentsTest < ActiveSupport::TestCase
     assert_equal({ "deleted_in_v1" => 1, "login_not_moved" => 2 }, report.tables["students"].skipped)
     assert_equal({ "learner_already_in_v2" => 1, "same_login_as_another_student_row" => 1 }, report.tables["students"].joined)
     assert_equal 1, report.tables["students"].notes["under_18_with_own_login"]
+    assert_equal 1, report.tables["students"].notes["a_parent_is_asked_for"]
+    assert_equal [ true, false ], [ moved(:tom), moved(:lisa) ].map(&:parent_needed)
   end
 
   test "a coach's Students list has everyone they met through a booking, a wallet or a weekly lesson, from the Singapore day they first met" do

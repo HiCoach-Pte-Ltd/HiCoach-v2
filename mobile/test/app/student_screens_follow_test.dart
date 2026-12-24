@@ -53,6 +53,7 @@ final _screens = <(String, String, String, String)>[
   ('a chat', Routes.studentChat(_slug), '$_api/chats/$_slug', 'chat'),
   ('Your packages', Routes.studentPackages, '$_api/packages', 'packages'),
   ('Your card', Routes.studentCard, '$_api/card', 'card'),
+  ('Payments', Routes.studentPayments, '$_api/payments', 'payments'),
   (
     'a payment to approve',
     Routes.studentLessonPayment(_lesson),

@@ -91,6 +91,7 @@ module Admin
       "lesson_hold_lost" => "Payment not held",
       "lesson_unpaid" => "Lesson not paid for yet",
       "lesson_card_missing" => "Add a card for a lesson",
+      "card_stopped" => "Card can't be charged any more",
       "owed_marked_paid" => "Marked as paid",
       "lesson_charge_disputed" => "Payment disputed",
       "lesson_dispute_returned" => "Payment back",
@@ -118,6 +119,7 @@ module Admin
       "package_payment_taken_back" => "Package payment taken back",
       "package_payment_given_back" => "Package credit is back",
       "credit_extended" => "Credit extended",
+      "credit_ends_soon" => "Credit expires soon",
       # Holidays, families and reviews.
       "coach_holiday" => "Coach is away",
       "coach_holiday_removed" => "Coach's holiday is off",

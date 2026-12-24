@@ -63,7 +63,10 @@ module Payments
       sum = Copy.money(refund.amount_cents)
       open = paid.card_disputes.reject(&:over?)
       taken = paid.card_disputes.select(&:money_taken?)
-      bank = "The bank gave #{name} #{Copy.money(taken.sum(&:amount_cents))} of this payment back"
+      # A package's disputes can be the same money twice.
+      bought = paid.is_a?(PackagePurchase) && paid.paid?
+      gave = bought ? ::Packages::Chargeback.bank_cents(paid, taken) : taken.sum(&:amount_cents)
+      bank = "The bank gave #{name} #{Copy.money(gave)} of this payment back"
       if open.any?
         # An old enquiry beside a dispute that is lost.
         return "#{bank}, and another enquiry about it is still open, so #{sum} can't be sent from here. Ask Airwallex whether the bank can " \
@@ -71,7 +74,7 @@ module Payments
 
         now = "#{name} disputed this payment with the bank, so #{sum} can't be sent now: the bank could give it back too. "
         return "#{now}Airwallex may never say how this one ends, so ask them. Once they say the bank won't take the money, " \
-               "refund it in Airwallex's web app and mark it settled by hand." if open.all?(&:may_never_end?)
+               "end the enquiry on the Disputes page. Then you can send it here." if open.all?(&:may_never_end?)
 
         return "#{now}Wait until the dispute is over. If it is won or dropped, send it then. If it is lost, this page says what to do."
       end
@@ -81,7 +84,8 @@ module Payments
         return "HiCoach accepted the bank's enquiry about this payment at Airwallex, and its refund is made there, so #{sum} can't be sent from here: " \
                "#{name} could get it twice. Check in Airwallex's web app that #{name} got it, or refund it there. Then mark it settled by hand." if taken.empty?
         # Beside another dispute of the payment that the bank won.
-        return "#{bank}, which is all of it, so the #{sum} isn't sent any more." if taken.sum(&:amount_cents) >= (refund.card_payment ? paid.charged_cents : paid.taken_cents)
+        all = bought ? ::Packages::Chargeback.whole?(paid, taken) : gave >= (refund.card_payment ? paid.charged_cents : paid.taken_cents)
+        return "#{bank}, which is all of it, so the #{sum} isn't sent any more." if all
 
         return "#{bank}, and HiCoach accepted an enquiry about it too, so #{sum} can't be sent from here. Check in Airwallex's web app what " \
                "#{name} got, then settle by hand what is still #{name}'s."
@@ -103,6 +107,24 @@ module Payments
     # Whether staff can mark it settled by hand (SendRefund.by_hand!): not while a dispute that will end is open, when the
     # bank could still give the same money back.
     def self.can_settle?(refund) = refund.paid.card_disputes.all? { _1.over? || _1.may_never_end? }
+
+    # Staff end an enquiry Airwallex never says the end of, once Airwallex has told them the bank won't take the money: the
+    # student can close their account, a removed coach's wallet is paid out and a refund can be sent. Moves no money.
+    # Airwallex is asked first where it stands. Raises Admin::Refused, or Unavailable when Airwallex can't be asked.
+    def self.end_enquiry!(dispute, note:, by:, now:)
+      raise Admin::Refused, "Only staff named to approve payouts can end an enquiry." unless StaffMember.approves_payouts?(by)
+      raise Admin::Refused, "Write what Airwallex told you." if note.blank?
+      raise Admin::Refused, "Keep it to #{SendRefund::NOTE_LENGTH} characters." if note.length > SendRefund::NOTE_LENGTH
+
+      new(dispute.airwallex_id, now: now).call
+      CoachLock.with(dispute.coach_profile) do
+        dispute.reload
+        raise Admin::Refused, "This one can't be ended by hand. Airwallex says: #{dispute.standing}." unless dispute.may_never_end?
+
+        dispute.update!(ended_by: by, ended_at: now, ended_note: note, ended_as: dispute.state)
+      end
+      dispute
+    end
 
     # What the bank gave back of a lesson's or place's payment without it coming off the coach for the dispute.
     def self.beyond_coach(paid) = paid.card_disputes.select(&:money_taken?).sum { _1.amount_cents - _1.taken_cents }
@@ -293,7 +315,7 @@ module Payments
       settled = CoachLock.with(coach) do
         # Asked again under the lock: the first answer only said whose lock to take. Of two messages
         # about one dispute, whichever writes last then writes what Airwallex said last, not an older answer.
-        told = told_it_may_come_back?
+        told = purchase ? ::Packages::Chargeback.may_come_back(purchase) : told_it_may_come_back?
         # Locked: money that pays for something just now (Sync) has either paid it before this reads it, or sees the dispute.
         payment&.lock!
         paid = payment || purchase || month
@@ -310,7 +332,11 @@ module Payments
           ::Packages::Chargeback.settle(purchase, now: @now)
           dispute.reload
         end
-        tell_lost(dispute, coach) if told && dispute.over? && dispute.money_taken?
+        if purchase
+          tell_lost(told.reload, coach) if told&.reload&.off_coach? && !::Packages::Chargeback.may_come_back(purchase)
+        elsif told && dispute.over? && dispute.money_taken?
+          tell_lost(dispute, coach)
+        end
         dispute
       end
       purchase&.card_refunds&.each { ::Packages::PayBack.follow_up(_1) }

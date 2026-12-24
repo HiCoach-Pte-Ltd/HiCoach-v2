@@ -361,6 +361,45 @@ module Credits
       end
     end
 
+    # Weather stops the 10 am lesson at 10:30. Its 30 min go to the 12 noon one, which is called off at 10:40, and that one's
+    # hour goes to the 10 am lesson, still running. Each is paid with the other's credit, and S$40 by card.
+    def each_pays_the_other
+      give_card(sarah)
+      noon = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-15 12:00"), ends_at: t("2026-12-15 13:00"))
+      booked
+      holds_at("2026-12-14 09:05")
+      stopped_at("2026-12-15 10:30")
+      rained_off(noon, at: "2026-12-15 10:40")
+      assert_equal [ 60, 30 ], [ booked, noon ].map { _1.reload.reserved_credit_minutes }
+      noon
+    end
+
+    test "two lessons that pay for each other with their weather credit: S$40 is charged, and both credits are used once" do
+      with_payments do |fake|
+        noon = each_pays_the_other
+        2.times { charges_at("2026-12-15 11:05") }
+        assert_equal [ %w[completed cancelled], [ 4000 ] ], [ [ booked, noon ].map { _1.reload.status }, fake.captured.map(&:last) ]
+        assert_equal [ [ 30, 60 ], 0, 0 ], [ CreditBatch.where(lesson: [ booked, noon ]).pluck(:minutes).sort, credit("2026-12-15 11:06"), UnpaidCharge.count ]
+      end
+    end
+
+    test "two lessons that pay for each other, and the card says no to the S$40: only that is owed, and paid once" do
+      with_payments do |fake|
+        noon = each_pays_the_other
+        fake.intent_becomes(noon.card_payments.find_by!(status: "held").intent_id, "CANCELLED")
+        fake.decline_with = "issuer_declined"
+        2.times { charges_at("2026-12-15 11:05") }
+        assert_equal [ [ noon.id, 4000 ] ], UnpaidCharge.owing.pluck(:lesson_id, :amount_cents)
+        assert_match "0.5 credits refunded, 0 left", page_of(booked, "2026-12-15 11:10").weather_line
+        assert_match "1 credit refunded, 0 left", page_of(noon, "2026-12-15 11:10").intro
+
+        fake.decline_with = nil
+        2.times { pay_at("2026-12-15 12:00") }
+        assert_equal [ [ 4000 ], 0 ], [ fake.captured.map(&:last), UnpaidCharge.owing.count ]
+        assert_equal [ [ 30, 60 ], 0 ], [ CreditBatch.where(lesson: [ booked, noon ]).pluck(:minutes).sort, credit("2026-12-15 12:01") ]
+      end
+    end
+
     def give_back(minutes, at) = travel_to(t(at)) { Waivers::Set.new(daniel, Lesson.find(booked.id), minutes: minutes, now: Time.current).call }
 
     def can_give_back?(at)

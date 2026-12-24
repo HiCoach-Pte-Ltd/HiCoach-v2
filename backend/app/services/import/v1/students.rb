@@ -16,6 +16,10 @@ module Import
     # The phone number becomes the login's WhatsApp number when it fits v2's format and the login has none
     # yet (note phone_did_not_fit otherwise). A login v2 already had keeps its own number and roles;
     # "student" is added.
+    #
+    # Under 18 by v1's birth date, with their own login (note under_18_with_own_login): the first sign-in asks for a
+    # parent, who takes the login over (users.parent_needed, Identity::ParentTakesOver; note a_parent_is_asked_for).
+    # A coach isn't asked: the login holds their coaching too, so staff write to them. The birth date isn't kept.
     class Students
       STUDENTS = <<~SQL.freeze
         SELECT id, user_id, phone_code, phone_number, deleted_at, created_at, updated_at,
@@ -71,11 +75,14 @@ module Import
           User.where(id: list.map(&:first), whatsapp_number: nil).update_all(whatsapp_number: number)
         end
 
+        under_18 = live.select { |_, rows| rows.any? { truthy?(_1["under_18"]) } }.keys
+        asked = User.where(id: under_18).where.not(id: CoachProfile.select(:user_id)).update_all(parent_needed: true)
+
         record("students", learner_of, skipped)
         report.add("students", in_v1: students.size, written: new_learners.size, skipped: skipped.values.tally,
                                joined: joined.reject { |_, n| n.zero? },
                                notes: { "phone_did_not_fit" => live.count { |user_id, rows| numbers[user_id].nil? && rows.any? { _1["phone_number"].present? } },
-                                        "under_18_with_own_login" => live.count { |_, rows| rows.any? { truthy?(_1["under_18"]) } } }.reject { |_, n| n.zero? })
+                                        "under_18_with_own_login" => under_18.size, "a_parent_is_asked_for" => asked }.reject { |_, n| n.zero? })
         learner_of
       end
 

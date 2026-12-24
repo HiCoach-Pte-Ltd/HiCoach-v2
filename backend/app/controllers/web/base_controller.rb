@@ -166,7 +166,8 @@ module Web
 
     # Someone signed in who hasn't given their WhatsApp number is asked for it before anything else
     # (spec, "Chat, 8 Dec 2026": it is part of signing up). page: where to come back to.
-    # A login moved from v1 without a name is asked for one first (v1 findings, 9.14).
+    # A login moved from v1 without a name is asked for one first (v1 findings, 9.14), and one of a student
+    # under 18 for a parent before that (Identity::ParentTakesOver).
     def ask_for_number(page)
       return unless ask_first
 
@@ -180,7 +181,8 @@ module Web
 
     # The page that asks it, nil when nothing is missing.
     def ask_first
-      if current_user&.name_needed then "web/shared/your_name"
+      if current_user&.parent_needed then "web/shared/parent_takes_over"
+      elsif current_user&.name_needed then "web/shared/your_name"
       elsif current_user && current_user.whatsapp_number.blank? then "web/shared/whatsapp_number"
       end
     end
