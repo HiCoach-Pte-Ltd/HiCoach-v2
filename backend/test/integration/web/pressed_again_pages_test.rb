@@ -145,7 +145,7 @@ class WebPressedAgainPagesTest < ActionDispatch::IntegrationTest
       me = Learner.find_by!(user: lisa)
       assert_says(GroupClasses::WaitingList::LEFT_NOTICE) { post "#{path}/stop_waiting", params: { learner_id: me.id } }
       place.update!(status: "cancelled", cancelled_at: Time.current)
-      assert_says(GroupClasses::WaitingList::WAY_NOTICES["automatic"]) { post "#{path}/wait_way", params: { learner_id: chloe.id, way: "automatic" } }
+      assert_says("Chloe is in Clinic on Wed 16 Dec") { post "#{path}/wait_way", params: { learner_id: chloe.id, way: "automatic" } }
       assert_includes group_class.places.confirmed.pluck(:learner_id), chloe.id
     end
   end

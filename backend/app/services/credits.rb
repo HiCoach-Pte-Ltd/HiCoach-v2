@@ -82,6 +82,22 @@ module Credits
     [ back, ("#{left} doesn't go back, because it has expired" if expired_minutes.positive?) ].compact
   end
 
+  # For the student, after "Nothing is charged." for lessons cancelled free: "Your 1 h of credit for the lesson doesn't come
+  # back: it expired on 8 Dec." part: some of it did come back, "The other 30 min doesn't come back: it expired on 8 Dec."
+  # payer: the first name of the parent who pays, for the other parent, who reads no dates (as Student::CancelPage says it).
+  # Nil when none of it had passed its last day.
+  def self.gone_line(lessons, now:, part: false, payer: nil)
+    gone = lessons.flat_map do |lesson|
+      ended = lesson.cancellation&.cancelled_at or next []
+      lesson.credit_uses.select { _1.returned? && _1.credit_batch.expires_on < today(ended) }
+    end
+    return if gone.empty?
+
+    length = gone.sum(&:minutes)
+    credit = part ? "The other #{Copy.duration(length)}" : "#{payer ? "#{payer}'s" : 'Your'} #{Copy.credits(length)} for the #{'lesson'.pluralize(lessons.size)}"
+    "#{credit} doesn't come back: #{payer ? 'it has expired' : "it expired on #{expiry_day(gone.map { _1.credit_batch.expires_on }.max, now)}"}."
+  end
+
   # "3 h of tennis credit, expires 1 Oct"; "3 h of tennis credit, 1 h expires 1 Oct" when only part
   # of it expires first. The year is said when it isn't this year's: "expires 8 Dec 2027". For the
   # coach, with whose it is: "Lisa has 3 h of tennis credit left, expires 1 Oct". Nil with nothing

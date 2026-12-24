@@ -88,7 +88,7 @@ class PushDevices {
   }
 
   Future<void> _send(String token) async {
-    if (_leaving || _ref.read(sessionControllerProvider) is! SignedIn) return;
+    if (_ref.read(sessionControllerProvider) is! SignedIn) return;
     try {
       final allows = await _phone.permission();
       if (_leaving) return; // Signing out began while the phone answered.
