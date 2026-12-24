@@ -278,7 +278,7 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
       CardRefundsJob.perform_now
       assert_includes page, "S$20 of the S$80 is still Lisa's, so settle that by hand."
       travel 1.hour
-      post refund_by_hand_admin_disagreements_path(CardRefund.sole.id), params: { note: "S$20 by PayNow" }
+      post refund_by_hand_admin_disagreements_path(CardRefund.sole.id), params: { note: "S$20 by PayNow", hicoach_paid: "yes", paid: "20" }
       bank.("WON")
 
       text = page

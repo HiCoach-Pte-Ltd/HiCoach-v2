@@ -3,7 +3,7 @@
 # the change wasn't theirs. No link, and the new address is never named.
 class AccountMailer < ApplicationMailer
   def email_changed(old_email, name)
-    @name = Copy.first_name(name)
+    @hi = Copy.hi(name)
     mail(to: old_email, subject: "Your HiCoach sign-in email was changed")
   end
 
