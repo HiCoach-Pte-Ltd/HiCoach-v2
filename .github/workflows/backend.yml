@@ -5,8 +5,8 @@
 # A pull request shows a red cross if any job fails, so broken code is caught
 # before it is merged.
 #
-# One job, "Tests", because each job waits for a machine of its own and then
-# spends most of a short check on installing Ruby:
+# "Tests" runs on two machines at once, each with half of the test files: the whole
+# suite takes about 14 minutes on one. The first machine also does the short checks:
 #   style    – consistent code style (RuboCop)
 #   security – known security mistakes in our code and known flaws in the
 #              libraries we use (Ruby gems and JavaScript packages)
@@ -68,9 +68,13 @@ defaults:
 
 jobs:
   test:
-    name: Tests
+    name: Tests (${{ matrix.part }} of 2)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false # one run shows everything
+      matrix:
+        part: [1, 2]
     env:
       RUBOCOP_CACHE_ROOT: tmp/rubocop
 
@@ -133,7 +137,7 @@ jobs:
           bundler-cache: true
 
       - name: Reuse RuboCop's cache from earlier runs (faster)
-        if: steps.needed.outputs.tests == ''
+        if: matrix.part == 1 && steps.needed.outputs.tests == ''
         uses: actions/cache@v6
         env:
           DEPENDENCIES_HASH: ${{ hashFiles('backend/.ruby-version', 'backend/**/.rubocop.yml', 'backend/Gemfile.lock') }}
@@ -144,19 +148,19 @@ jobs:
             rubocop-${{ runner.os }}-${{ env.DEPENDENCIES_HASH }}-
 
       - name: Check code style (RuboCop)
-        if: ${{ !cancelled() && steps.gems.outcome == 'success' && steps.needed.outputs.tests == '' }}
+        if: ${{ !cancelled() && steps.gems.outcome == 'success' && matrix.part == 1 && steps.needed.outputs.tests == '' }}
         run: bin/rubocop -f github
 
       - name: Scan our code for security mistakes (Brakeman)
-        if: ${{ !cancelled() && steps.gems.outcome == 'success' && steps.needed.outputs.tests == '' }}
+        if: ${{ !cancelled() && steps.gems.outcome == 'success' && matrix.part == 1 && steps.needed.outputs.tests == '' }}
         run: bin/brakeman --quiet --no-pager --exit-on-warn --exit-on-error
 
       - name: Check Ruby gems for known security flaws (bundler-audit)
-        if: ${{ !cancelled() && steps.gems.outcome == 'success' && steps.needed.outputs.tests == '' }}
+        if: ${{ !cancelled() && steps.gems.outcome == 'success' && matrix.part == 1 && steps.needed.outputs.tests == '' }}
         run: bin/bundler-audit
 
       - name: Check JavaScript packages for known security flaws (importmap audit)
-        if: ${{ !cancelled() && steps.gems.outcome == 'success' && steps.needed.outputs.tests == '' }}
+        if: ${{ !cancelled() && steps.gems.outcome == 'success' && matrix.part == 1 && steps.needed.outputs.tests == '' }}
         run: bin/importmap audit
 
       - name: Run the test suite
@@ -166,9 +170,15 @@ jobs:
           RUBY_YJIT_ENABLE: "1" # Ruby's compiler, which Rails turns on in production but not in tests
           DATABASE_URL: postgres://postgres:postgres@localhost:5432
           TESTS: ${{ steps.needed.outputs.tests }}
+          PART: ${{ matrix.part }}
         run: |
+          # None named: the whole suite, as `bin/rails test` finds it.
+          files=$(xargs -n1 <<< "${TESTS:-$(find test -name '*_test.rb' -not -path 'test/system/*' -not -path 'test/fixtures/*')}")
+          mine=$(sort <<< "$files" | awk -v part="$PART" 'NR % 2 == part % 2')
+          [ -n "$mine" ] || { echo "Nothing for this half."; exit 0; }
+          echo "$(wc -w <<< "$mine") of $(wc -w <<< "$files") test files"
           bin/rails db:test:prepare
-          bin/rails test $TESTS # none named: the whole suite
+          bin/rails test $mine
 
       # Browser-based system tests (bin/rails test:system) are added once the
       # web app has pages to test.
