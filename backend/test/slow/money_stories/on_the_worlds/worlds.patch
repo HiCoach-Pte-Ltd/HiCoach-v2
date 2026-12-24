@@ -1,0 +1,55 @@
+--- a/bank.rb
++++ b/bank.rb
+@@ -107,7 +107,7 @@
+     end
+     @refunds.each do |id, r|
+       next unless r[:state] == "RECEIVED" && random.rand < 0.3
+-      refund_becomes(id, random.rand < 0.1 ? "FAILED" : "SETTLED")
++      refund_becomes(id, random.rand < (ENV["REFFAIL"] || 0.1).to_f ? "FAILED" : "SETTLED")
+     end
+   end
+ 
+--- a/run.rb
++++ b/run.rb
+@@ -19,6 +19,8 @@
+ require_relative "oracle"
+ 
+ require_relative "dbfault" if ENV["DBF"]
++require_relative "words"
++require_relative "more"
+ class Sim
+   include World, Acts, Oracle
+   attr_reader :wrong, :counts
+@@ -69,11 +71,14 @@
+         finish_approvals unless @bank.down
+         acts_this_tick(1.0 / 32) if at.hour.between?(7, 22) || (ENV["EDGE"] && (at.hour == 23 || at.hour.zero?))
+         sunday if at.sunday? && at.hour == 10 && !@bank.down
++        safely { read_changed }
+       end
+       if ENV["YEAR2"] then year2_day(d)
+       elsif d == @days * 2 / 3 && @coaches.size > 2 && !ENV["MOVE"] then remove_a_coach
+       end
+       @held_messages.shift(3).each { hook(_1) }
++      safely { read_changed }
++      safely { evening }
+       check_all(full: (d % 14) == 13 || d == @days - 1)
+       ActionMailer::Base.deliveries.clear
+       @log.flush
+@@ -101,6 +106,7 @@
+   end
+ 
+   def report
++    safely { finish_words }
+     puts "=== seed #{SEED}: #{@days} days, #{Lesson.count} lessons, #{GroupClass.count} classes, #{PackagePurchase.where(status: 'paid').count} packages, #{@bank.captured.size} payments of #{@bank.captured.sum(&:last)}, #{@bank.refunds.size} refunds, #{@bank.payouts.size} transfers, #{@disputes.size} disputes, #{UnpaidCharge.count} unpaid, faults #{@bank.faults.values.sum}"
+     if defined?(DbFault)
+       puts "DB #{DbFault::COUNT.map { |k, n| "#{k.join(' ')} #{n}" }.sort.join(', ')}"
+@@ -117,6 +123,9 @@
+ require_relative "move" if ENV["MOVE"]
+ require_relative "real_size" if ENV["REAL"]
+ 
++Sim.prepend(Words)
++Sim.prepend(More)
++
+ module AdminSignIn
+   def self.call(s, staff)
+     s.host! "www.example.com"
