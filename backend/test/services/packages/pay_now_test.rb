@@ -46,6 +46,8 @@ module Packages
         # S$955 less 3.6% + S$0.50 + S$0.50 an hour, as when paid by card.
         assert_equal [ [ "package_upfront", 91_512 ] ], CoachEarning.where(package_purchase: purchase).pluck(:source, :amount_cents)
         assert_equal 1, Notification.where(user: daniel.user, kind: "package_bought").count
+        assert_equal "You bought 10 hours of tennis with Daniel: you paid S$955 by PayNow. 10 h of credit is left to book with Daniel. " \
+                     "The credit lasts until 11 Dec 2027.", Push::Words.new(Notification.find_by!(user: sarah, kind: "package_bought_by_you")).message.body
       end
     end
 
