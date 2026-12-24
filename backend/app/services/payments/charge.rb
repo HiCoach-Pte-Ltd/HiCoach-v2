@@ -266,7 +266,7 @@ module Payments
 
         over = more_taken(cents, Payments.gateway.capture(payment.intent_id, cents))
         payment.update!(status: "charged", charged_cents: cents + over, settled_at: @now)
-        LeftOverPayment.record(payment, over, LeftOverPayment.why(payment, @lesson, over, held: true))
+        LeftOverPayment.record(payment, over, LeftOverPayment.why(payment, @lesson, over, held: true)) if over.positive?
         earn(cents)
       end
       # Not with the payment's row held: money taken early becomes credit under the coach's lock (TakenEarly.let_go).
