@@ -411,7 +411,7 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
      Recommended: yes, 4 weeks at most for illness or a coach who was away; longer only Joshua.
   82. Q58: an all-day event marked "Busy" blocks the day at Google and never on the iPhone: make both the same?
      Recommended: yes, it blocks the day.
-  83. M224 (money): the place gets nearer after S$110 was held, and the lesson costs S$80: keep the larger hold?
+  83. M224 (money): the place gets nearer after S$110 was held, and the lesson costs S$80: keep the larger hold? Joshua's rule says a new hold for the new amount.
      Recommended: yes, only S$80 is taken.
   84. M225 (money): a coach sets a holiday for one student over a class place that is too late to cancel free: charge
      it, as when the student sets it? Recommended: yes, unless the coach waives it.

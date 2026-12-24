@@ -921,7 +921,7 @@ use 10 hours of tennis at S$955.
 
 ## Money decisions of 23 Dec
 
-M149, M150 and M156 are finished, and go in with the twelve changes that wait for one yes from you in the chat. The others are merged.
+M149, M150 and M156 are finished, and go in with the finished changes that wait for one yes from you in the chat. The others are merged.
 
 - **M136. A package bought by hand while an hour is still free** (#951). Mei has 1 hour left, buys the package again for S$190
   and then books that hour. The old package renews because its last credit is booked, so she pays S$380 for two packages.
@@ -1397,10 +1397,11 @@ M149, M150 and M156 are finished, and go in with the twelve changes that wait fo
   - The student: Lisa isn't paid back, or is asked for S$80 again, for a lesson that HiCoach doesn't show her.
   Recommended: HiCoach, because the fault is HiCoach's, as in M223. It should be very rare.
 - **M224. The place gets nearer after the money is held.** Tom's lesson costs S$80 and S$30 for distance, so S$110 is held. Then it moves to a court near
-  the coach and costs S$80. Two places in the spec disagree.
+  the coach and costs S$80. Your own rule says that the hold is replaced by one for the new amount. HiCoach keeps the larger hold instead: that was Claude's choice on
+  9 December, and you should have been asked.
   - Keep the S$110 held: only S$80 is taken at the end, and the other S$30 is let go. That is how it is built.
-  - Hold S$80 anew: Tom's bank shows the right sum, but it can say no to the new hold. The lesson is then cancelled for nothing.
-  Recommended: keep it. Tom pays S$80 either way.
+  - Hold S$80 anew, as your rule says: Tom's bank shows the right sum, but it can say no to the new hold. The lesson is then cancelled for nothing.
+  Recommended: keep it. Tom pays S$80 either way, and keeping the hold can't cancel a good lesson.
 - **M231. The distance charge, when the hour itself is already back.** Tom paid S$80 for an hour with Daniel and S$10 for the distance. Daniel gives back the whole hour as
   credit, and Tom books with it. Then Tom disagrees, and your staff want him to have everything back. They can only leave it as it is, so the S$10 can't go back. If Daniel
   had given back 55 minutes, they could send S$16.67: S$6.67 for the last 5 minutes, and the S$10.
