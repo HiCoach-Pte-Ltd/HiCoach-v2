@@ -421,7 +421,6 @@ class _StudentPackageLinkScreenState
               onPressed: _sending
                   ? null
                   : () => setState(() => _approval = null),
-              style: TextButton.styleFrom(foregroundColor: c.ink),
               child: Text(step.notNowLabel),
             ),
             Semantics(
@@ -554,7 +553,10 @@ class _StudentPackageLinkScreenState
                               style: TextButton.styleFrom(
                                 foregroundColor: c.emerald700,
                               ),
-                              child: const Text('Change'),
+                              child: const Text(
+                                'Change',
+                                semanticsLabel: 'Change your card',
+                              ),
                             ),
                         ],
                       ),

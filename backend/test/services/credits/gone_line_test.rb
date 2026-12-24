@@ -66,7 +66,7 @@ class CreditsGoneLineTest < ActiveSupport::TestCase
     travel_to t("2026-12-12 07:30")
     cancel(first, scope: "all_later")
     body = told(users(:lisa), "lesson_cancelled_by_coach").first
-    assert_match(/Your 1 h of credit for the lesson doesn't come back: #{GONE}.* cancelled too\. Your 2 h of credit for the lessons doesn't come back: #{GONE}\z/, body)
+    assert_match(/Your 1 h of credit for the lesson doesn't come back: #{GONE}.* cancelled too\. Your 2 h of credit for the lessons doesn't come back: #{GONE} The weekly lessons have stopped\.\z/, body)
   end
 
   test "a holiday, and one made longer: each notice says it for the lessons it is about" do

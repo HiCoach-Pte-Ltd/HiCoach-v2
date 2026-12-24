@@ -47,6 +47,7 @@ module Payments
     rescue Unavailable => e
       @unsure[payment.subject] = e.is_a?(OutOfReach) unless anothers
       Rails.logger.warn("Payment #{payment.id} waiting for the bank not asked about: #{e.message}")
+      KeepsFailures.not_done("Payment #{payment.id}", e)
     rescue StandardError => e
       @unsure[payment.subject] = false unless anothers
       Rails.error.report(e, handled: true, context: { approval_not_asked_about: "Payment #{payment.id}" })

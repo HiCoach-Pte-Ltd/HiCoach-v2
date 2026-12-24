@@ -118,7 +118,7 @@ A phone-sized browser with nothing on it, today's code, the sample sign-ins, and
 | --- | --- |
 | Open the app, "Sign in with email", the student's password | Home, with the next lesson and "Your coach" |
 | The question about notifications | Asked once, with the reason first. "Continue" opens the phone's own question |
-| Book a lesson the sample credit pays for | The app still asks for a card: "Nothing is taken when you add it". With the pretend card: "Booking sent" |
+| Book a lesson the sample credit pays for | The app still asks for a card: "Nothing is taken when you add your card". With the pretend card: "Booking sent" |
 | Accept it as the coach (done by a command here; pressed by hand in the earlier walk) | The student is told "Your lesson is booked" |
 | Book 2 hours with 1 hour of credit left | "1 h of your credit is used. S$80 is held on your card, not taken" |
 | The lesson ends | The student's lesson says "Completed" and "S$80 charged to your card". The coach's Home says S$76.12 |

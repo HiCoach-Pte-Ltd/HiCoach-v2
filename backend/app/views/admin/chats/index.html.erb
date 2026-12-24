@@ -44,7 +44,7 @@
     <% if @requests.empty? %>
       <p class="admin-empty">No coach has left a lesson request for 24 hours.</p>
     <% else %>
-      <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Lesson requests">
+      <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Lesson requests waiting">
       <table class="admin-table">
         <thead><tr><th>Coach</th><th>Student</th><th>Lesson</th><th>Asked</th><th>Waiting</th></tr></thead>
         <tbody>
@@ -73,7 +73,7 @@
   <% else %>
     <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Reported chats">
     <table class="admin-table">
-      <thead><tr><th>Chat</th><th>Reported by</th><th>Reason</th><th>When</th><th><%= @view == "reported" ? "" : "Dealt with" %></th></tr></thead>
+      <thead><tr><th>Chat</th><th>Reported by</th><th>Reason</th><th>When</th><th><%= @view == "reported" ? "Actions" : "Dealt with" %></th></tr></thead>
       <tbody>
         <% @reports.each do |report| %>
           <tr>

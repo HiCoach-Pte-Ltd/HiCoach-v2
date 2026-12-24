@@ -8,8 +8,8 @@ import 'package:material_ui/material_ui.dart'
     show
         DropdownButtonFormField,
         FilledButton,
+        OutlinedButton,
         Size,
-        TextButton,
         TextField,
         ValueKey;
 
@@ -207,7 +207,7 @@ void main() {
     Future<void> stop() async {
       await t.tap(find.byTooltip('Stop teaching Tennis'));
       await t.pumpAndSettle();
-      await t.tap(find.widgetWithText(TextButton, 'Stop teaching Tennis'));
+      await t.tap(find.widgetWithText(OutlinedButton, 'Stop teaching Tennis'));
       await t.pumpAndSettle();
     }
 

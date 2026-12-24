@@ -85,8 +85,12 @@ module Admin
         "It is then cancelled #{cancelled}. A new day or time changes when."
     end
 
+    # The lesson's day, start and minutes as the form shows them: "2026-12-19 11:00 60". It goes along with the form (seen:),
+    # so a page from before somebody moved the lesson can't put the old time or length back.
+    def self.shown(lesson) = "#{lesson.starts_at.in_time_zone.strftime('%Y-%m-%d %H:%M')} #{lesson.duration_minutes}"
+
     def initialize(lesson, by:, now:, reason:, scope: "this_lesson", starts_at: nil, minutes: nil, place_ticket: nil,
-                   place_session: nil, location_detail: nil)
+                   place_session: nil, location_detail: nil, seen: nil)
       @lesson = lesson
       @by = by
       @now = now
@@ -97,6 +101,7 @@ module Admin
       @ticket = place_ticket.to_s.presence
       @session = place_session
       @detail = location_detail
+      @seen = seen
     end
 
     # The LessonChange.
@@ -112,6 +117,7 @@ module Admin
       change = CoachLock.with(coach) do
         @lesson.reload
         check_lesson!
+        check_seen!
         was = snapshot(@lesson)
         new_start = @starts_at || @lesson.starts_at
         new_minutes = @minutes || @lesson.duration_minutes
@@ -149,6 +155,13 @@ module Admin
       return unless all_later? && (series.nil? || @lesson.series_usual_starts_at.nil?)
 
       raise Refused, "This lesson isn't part of a running weekly lesson, so only it can be changed."
+    end
+
+    def check_seen!
+      return if @seen.nil? || @seen == self.class.shown(@lesson)
+
+      raise Refused, "This lesson was changed while the page was open. It is now on #{Copy.day_time(@lesson.starts_at)}, " \
+                     "#{Copy.duration(@lesson.duration_minutes)} long. Your change wasn't made: check the page, then send it again."
     end
 
     # Money taken early pays for the lesson as it was booked, and nothing more is taken for it or given back
@@ -218,7 +231,9 @@ module Admin
 
     def place!(pick)
       params = { location_name: pick.name, place_id: pick.place.id, location_detail: @detail, scope: @scope }
-      Lessons::EditDetails.new(coach, @lesson, ActionController::Parameters.new(params), now: @now, by_hicoach: true).call
+      edit = Lessons::EditDetails.new(coach, @lesson, ActionController::Parameters.new(params), now: @now, by_hicoach: true)
+      edit.call
+      @new_charge = edit.new_charge
     rescue ::Requests::Refused => e
       raise Refused, e.message
     end
@@ -245,7 +260,8 @@ module Admin
 
     def tell(record)
       data = { scope: @scope, lessons: @lessons, skipped_dates: @skipped.map(&:iso8601), closed_requests: @closed.size,
-               **record.became.slice(*TOLD).symbolize_keys, **record.was.slice(*TOLD).to_h { |key, value| [ :"was_#{key}", value ] } }
+               **record.became.slice(*TOLD).symbolize_keys, **record.was.slice(*TOLD).to_h { |key, value| [ :"was_#{key}", value ] },
+               **@new_charge.to_h }
       [ coach.user, @lesson.payer, *@closed.flat_map { Reschedules::Answer.told(_1) } ].compact.uniq.each do |user|
         Notify.record(user: user, kind: "lesson_changed_by_hicoach", lesson: @lesson, series: (series if all_later?), data: data)
       end
