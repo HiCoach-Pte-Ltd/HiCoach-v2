@@ -14,6 +14,7 @@ import 'package:hi_coach/features/student_side/card_form.dart';
 import 'package:hi_coach/features/student_side/card_models.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/browser_history.dart';
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
 
@@ -845,7 +846,9 @@ void main() {
       await _open(t, app);
       await _tap(t, _outlined(_approveLine));
       final reads = _count(app, 'GET', _card);
+      final told = browserHistory(t);
       await _tap(t, _filled('Approve with your bank'));
+      expect(told.single.$2, isTrue, reason: "takes the form's place");
 
       final setup =
           _example('payment_setup')['session'] as Map<String, dynamic>;

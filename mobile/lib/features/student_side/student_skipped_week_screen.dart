@@ -13,6 +13,7 @@ import '../../core/api/api_error.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/ink_band.dart';
+import '../../core/widgets/page_band.dart';
 import '../../core/widgets/page_foot.dart';
 import '../../core/widgets/page_list.dart';
 import '../../core/widgets/phone_back.dart';
@@ -174,7 +175,7 @@ class _StudentSkippedWeekScreenState
   }
 
   /// The request's own page, over Lessons.
-  void _open(GoRouter router, SkippedWeekSent sent) {
+  void _open(GoRouter router, SkippedWeekSent sent) => moveOn(context, () {
     router
       ..go(Routes.studentLessons)
       ..push(Routes.studentLesson(sent.lessonId));
@@ -182,7 +183,7 @@ class _StudentSkippedWeekScreenState
     if (sent.approve?.lessonId case final id?) {
       router.push(Routes.studentLessonPayment(id));
     }
-  }
+  });
 
   @override
   Widget build(BuildContext context) {

@@ -312,7 +312,7 @@ there: send him the name, the lesson's day and the amount. The lesson stays on t
 **Money taken that paid for nothing.** Sometimes this list is on the same page. Airwallex took money from a card and
 nobody has earned it or got credit for it: a distance charge when no trip was made, or for an earlier place when the
 place was changed since, the part that a lesson made shorter no longer costs, what the two payments of a lesson made
-longer come to above its price, what was taken for a lesson above what was still owed for it, or a place in a class that
+longer come to above its price, what was taken for a lesson or class above what was still owed for it, or a place in a class that
 was only to be held. "Why" says which. Ask Joshua what to do with it (M126, M127), settle it with the student, and only then press
 "Settled". The button moves no money.
 
@@ -350,8 +350,10 @@ follows Airwallex by itself.
 yet: the page says soon whether that money left.
 
 **"This money paid for nothing."** The disputed money is on **Unpaid** as well. Answer the bank by its day all the same. Don't
-give the money back while the dispute is open, or the student can get it twice: "Settled" isn't accepted until it is over. Once it is over, the page says what is
-left to settle.
+give the money back while the dispute is open, or the student can get it twice: **Unpaid** has no "Settled" button for it until the dispute is over, and says so. An
+enquiry counts as well. Airwallex may never say how one ends, so for one that was answered or ran out of time the button is back after
+120 days (from the enquiry, if that came later than the money), and the page names the day. Ask Airwallex first. The
+button is back at once when the bank has taken the money in another dispute that is over. Once it is over, the page says what is left to settle.
 
 **Who may do it:** any staff in the panel. Answering needs a sign-in for Airwallex.
 

@@ -12,6 +12,7 @@ import 'package:hi_coach/features/student_side/student_move_screen.dart'
     show MoveFooter;
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/browser_history.dart';
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
 
@@ -214,7 +215,9 @@ void main() {
       await _tap(t, _time('Suggested, Sat 2 Jan, 10:00 am'));
       await _tap(t, _time('Sun 13 Dec, 7:00 am'));
       await t.enterText(find.byType(TextField), 'Mornings are best');
+      final told = browserHistory(t);
       await _tap(t, _ask);
+      expect(told.single.$2, isTrue, reason: "takes the form's place");
       expect(_posts(app).single.data, {
         'times': ['2027-01-02T10:00:00+08:00', '2026-12-13T07:00:00+08:00'],
         'note': 'Mornings are best',
