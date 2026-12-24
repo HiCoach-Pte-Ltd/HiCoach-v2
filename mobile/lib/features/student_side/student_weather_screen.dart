@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/router.dart';
 import '../../core/api/api_error.dart';
+import '../../core/widgets/page_band.dart';
 import '../../core/widgets/radio_row.dart';
 import 'student_models.dart';
 import 'student_page.dart';
@@ -56,7 +57,9 @@ class _StudentWeatherScreenState extends ConsumerState<StudentWeatherScreen> {
           body: screen.beforeStart ? {} : {'stopped_at': picked},
         ),
       );
-      if (open) _leave();
+      if (open && mounted) {
+        leaveSaved(context, Routes.studentLesson(widget.id));
+      }
     } on Object catch (e) {
       if (!mounted || (e is ApiError && e.status == 401)) return;
       if (e is ApiError && e.status == 404) {
@@ -100,8 +103,8 @@ class _StudentWeatherScreenState extends ConsumerState<StudentWeatherScreen> {
     final live = _live(screen);
     return [
       if (!screen.beforeStart)
+        // The page's heading asks the question.
         HcRadioList(
-          label: screen.title,
           children: [
             for (final choice in screen.choices)
               HcRadioRow(

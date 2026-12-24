@@ -172,13 +172,14 @@ void main() {
       t,
     ) async {
       await _onAccount(t, _app());
-      expect(find.text('Lisa Moh'), findsOneWidget);
+      expect(find.text('Lisa Moh'), findsNWidgets(2));
       final rows = [
         ('Your card', 'Visa ending 4242'),
         ('Payments', null),
         ('Your children', 'Chloe'),
         ('Holidays', 'No holidays set'),
         ('Google Calendar', 'Connected to lisa.moh@gmail.example'),
+        ('Your name', 'Lisa Moh'),
         ('WhatsApp number', '+65 9123 4567'),
         ('Find a coach', null),
         ('Start coaching on HiCoach', null),
@@ -266,6 +267,28 @@ void main() {
       await _tap(t, find.text('Sign out'));
       expect(_at(app), Routes.signIn);
       expect(app.requestsTo('GET', _accountPath), hasLength(1));
+    });
+
+    testPhone('Sign out on all phones asks first, then goes to Sign in', (
+      t,
+    ) async {
+      const notice = 'You are signed out on every phone and in every browser.';
+      final app = await _onAccount(
+        t,
+        _app(
+          reply: (o) => switch ((o.method, o.path)) {
+            ('DELETE', '/api/v1/sessions') => jsonReply(200, {
+              'notice': notice,
+            }),
+            _ => null,
+          },
+        ),
+      );
+      await _tap(t, find.text('Sign out on all phones'));
+      expect(app.requestsTo('DELETE', '/api/v1/sessions'), isEmpty);
+      await _tap(t, find.byKey(const ValueKey('calendar-sheet-confirm')));
+      expect(_at(app), Routes.signIn);
+      expect(find.text(notice), findsOneWidget);
     });
 
     testPhone('says when it could not load, and tries again', (t) async {
@@ -409,6 +432,38 @@ void main() {
       await _tap(t, find.byTooltip('Back'));
       expect(_at(app), Routes.studentAccount);
     });
+  });
+
+  testPhone('"Your name" is changed, and Account shows the new name', (
+    t,
+  ) async {
+    var name = 'Lisa Moh';
+    final app = await _onAccount(
+      t,
+      _app(
+        account: () => _account({'name': name}),
+        reply: (o) {
+          if (o.method != 'PATCH' || o.path != '/api/v1/me') return null;
+          name = (o.data as Map)['name'] as String;
+          return jsonReply(200, {
+            'user': {
+              ...userJson(sides: ['student']),
+              'name': name,
+            },
+          });
+        },
+      ),
+    );
+    await _tap(t, _row('Your name'));
+    expect(_at(app), Routes.studentName);
+    expect(find.textContaining('Your coach sees it'), findsOneWidget);
+    await t.enterText(find.byType(TextField), 'Lisa Mok');
+    await _tap(t, find.text('Save'));
+    expect(_at(app), Routes.studentAccount);
+    expect(
+      find.descendant(of: _row('Your name'), matching: find.text('Lisa Mok')),
+      findsOneWidget,
+    );
   });
 
   group('the WhatsApp number', () {
@@ -1211,7 +1266,11 @@ void main() {
     _router(app).push(Routes.studentNumber);
     await t.pumpAndSettle();
     // At this size the words above the box fill the screen.
-    await t.scrollUntilVisible(find.byType(TextField), 200);
+    await t.scrollUntilVisible(
+      find.byType(TextField),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await t.pumpAndSettle();
     await t.enterText(find.byType(TextField), '12');
     await t.ensureVisible(find.text('Save'));

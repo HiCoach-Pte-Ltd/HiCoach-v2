@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/providers.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
+import 'package:hi_coach/core/widgets/empty_state_card.dart';
 import 'package:hi_coach/core/widgets/ink_band.dart';
 import 'package:hi_coach/features/chat/chat_models.dart';
 import 'package:material_ui/material_ui.dart'
@@ -293,7 +294,12 @@ void main() {
     await t.tap(find.text('New message').last);
     await t.pumpAndSettle();
     expect(
-      find.textContaining('lesson, a lesson link or a package with you'),
+      find.descendant(
+        of: find.byType(HcEmptyStateCard),
+        matching: find.textContaining(
+          'lesson, a lesson link or a package with you',
+        ),
+      ),
       findsOneWidget,
     );
   });
@@ -1600,6 +1606,24 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Thanks!'), findsOneWidget);
     expect(t.takeAnnouncements(), isEmpty);
+  });
+
+  testPhone('a screen reader hears "The student" for one with no name', (
+    t,
+  ) async {
+    final h = t.ensureSemantics();
+    final chat = _example('coach_conversation_cards') as Map;
+    (chat['conversation'] as Map)['name'] = 'New student';
+    await openLisa(
+      t,
+      chatApp(
+        replies: {('GET', '$_chats/$_lisa'): (_) => jsonReply(200, chat)},
+      ),
+    );
+    expect([
+      for (final s in spoken(t)) s.words,
+    ], contains(startsWith('The student: Can Chloe')));
+    h.dispose();
   });
 
   testPhone('a screen reader hears who wrote each message', (t) async {

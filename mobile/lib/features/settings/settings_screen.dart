@@ -17,6 +17,7 @@ import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/page_band.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/sign_out_button.dart';
+import '../../core/widgets/told.dart';
 import '../../core/widgets/whole_text.dart';
 import '../auth/change_password_screen.dart';
 import '../auth/whatsapp_number_screen.dart' show whatsappNumberLabel;
@@ -50,6 +51,7 @@ class SettingsScreen extends ConsumerWidget {
     final ratingLine = ref.watch(settingsProvider).value?.ratingLine;
     // While the coach has 5 or more penalty points (slice 11, piece 10).
     final hiddenLine = ref.watch(settingsProvider).value?.hiddenLine;
+    final about = ref.watch(settingsProvider).value?.about;
     return HcInnerPage(
       band: HcPageBand(
         onBack: () => leavePage(context, Routes.home),
@@ -70,6 +72,23 @@ class SettingsScreen extends ConsumerWidget {
               title: 'Photo and showcase video',
               sub: 'What students see first',
               onTap: () => context.push(Routes.fromSettings(Routes.setupPhoto)),
+            ),
+            if (about != null)
+              HcListRow(
+                key: const ValueKey('settings-about'),
+                icon: Symbols.person_rounded,
+                title: 'About you',
+                sub: about.text == null
+                    ? 'Not written yet'
+                    : 'What your booking page says about you',
+                onTap: () => showAboutSheet(context, about),
+              ),
+            HcListRow(
+              key: const ValueKey('settings-name'),
+              icon: Symbols.badge_rounded,
+              title: 'Your name',
+              sub: name,
+              onTap: () => context.push(Routes.settingsName),
             ),
             HcListRow(
               key: const ValueKey('settings-number'),
@@ -212,6 +231,7 @@ class SettingsScreen extends ConsumerWidget {
         ),
         const SizedBox(height: HiCoachShape.space12),
         const SignOutButton(key: ValueKey('settings-sign-out'), icon: true),
+        const SignOutEverywhereButton(),
       ],
     );
   }
@@ -234,9 +254,11 @@ class _Rules extends ConsumerWidget {
         children: [
           const HcSectionLabel('Lesson rules'),
           if (state.hasError) ...[
-            Text(
-              "Couldn't load your settings.",
-              style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+            HcTold(
+              child: Text(
+                "Couldn't load your settings.",
+                style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+              ),
             ),
             Align(
               alignment: Alignment.centerLeft,

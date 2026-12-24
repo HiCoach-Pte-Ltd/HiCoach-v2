@@ -11,7 +11,7 @@ module Student
     end
 
     # The class's own page, for the week the place is in.
-    def self.class_path(place) = Home.class_path(place.group_class, false)
+    def self.class_path(place) = Home.class_path(place.group_class)
 
     def initialize(place, user)
       super(place.group_class)

@@ -190,6 +190,10 @@ module Student
     # The coach's tags in CoachProfile::TAGS order ("Balls provided", "Kid-friendly"); [] without any.
     def tag_labels = CoachProfile::TAGS.filter_map { |key, label| label if @coach.tags.include?(key) }
 
+    # What the coach wrote about themselves (spec, "About the coach, 23 Dec 2026"), or nil: then nothing shows.
+    def about = @coach.bio.presence
+    def about_heading = "About #{coach_first_name}"
+
     # The showcase video (spec, "Photo and showcase video"): a signed link that runs out after
     # Coach::Media::READ_LINK, as the photo's does; nil without a video, or while no link can be signed.
     def video_url = @coach.video_link
@@ -498,12 +502,15 @@ module Student
     def request_money_line(book)
       late = book.late_to_cancel
       free = cancel_line(late, all: late.positive? && !book.weekly? && late == book.asked.runs.size, noun: book.class? ? "class" : "lesson")
-      [ other_plans_line(book), (weekly_credit_line(book) if book.weekly?), money_line(book.held_cents, credit: book.credit_pays?, split: book.split, free: free, booked: (booked_credit_line unless book.class?)), renewal_line(book), book.least_line ].compact.join(" ")
+      # The line about a late cancellation says it already: "once Daniel accepts, you pay".
+      accept = "#{coach_first_name} has to accept first." if late.zero? && book.asked
+      [ other_plans_line(book), accept, (weekly_credit_line(book) if book.weekly?), money_line(book.held_cents, credit: book.credit_pays?, split: book.split, free: free, booked: (booked_credit_line unless book.class?)), renewal_line(book), book.least_line ].compact.join(" ")
     end
 
     def other_plans_line(book)
       asked = book.asked if @user
-      OtherPlans.new(@user, book.known_learner, @coach, asked.runs).line if asked
+      learner = book.known_learner || (Learner.new(user: @user, name: @user.name) if book.for_self?) if asked
+      OtherPlans.new(@user, learner, @coach, asked.runs).line if asked
     end
 
     def renewal_line(book)
@@ -566,7 +573,7 @@ module Student
     def self.sent(coach_profile, made, weekly:, card:, phone: true, at: "here")
       coach = Copy.first_name(coach_profile.user.name)
       what = weekly ? "weekly booking" : "booking"
-      lesson = made.many? ? "each lesson" : "the lesson"
+      lesson = "#{made.many? ? 'each' : 'the'} #{made.first.for_class? ? 'class' : 'lesson'}"
       { "title" => made.many? ? "#{made.size} #{what}s sent" : "#{what.capitalize} sent",
         "line" => "#{coach} has to accept before #{lesson} is confirmed. #{AnswerLine.words(coach, phone: phone, at: at)}",
         "steps" => steps(card: card) }

@@ -326,6 +326,7 @@ class _Body extends StatelessWidget {
                 if (report.answerByLine case final line?)
                   ClassNoShowAnswer(
                     answerByLine: line,
+                    who: report.learnerName,
                     sending: sending,
                     onItsWay: onItsWay?.place == report.id
                         ? onItsWay?.yes
@@ -353,6 +354,7 @@ class _Body extends StatelessWidget {
                 if (cancel.question != null)
                   LateCancelQuestion(
                     cancel: cancel,
+                    who: cancel.learnerName,
                     sending: sending,
                     onItsWay: onItsWay?.place == cancel.id
                         ? onItsWay?.yes
@@ -376,32 +378,35 @@ class _Body extends StatelessWidget {
                 Text(line, style: HiCoachText.caption.copyWith(color: c.grey)),
             ],
           ),
-        LinkSection(
-          title: 'What each student pays',
-          children: [
-            Container(
-              decoration: BoxDecoration(
-                color: c.paper,
-                border: Border.all(color: c.line),
-                borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
+        // Until it starts: then the lines at the top say the one price it came to.
+        // A cancelled class has no price to show.
+        if (details.rates.isNotEmpty && details.status != 'cancelled')
+          LinkSection(
+            title: 'What each student pays',
+            children: [
+              Container(
+                decoration: BoxDecoration(
+                  color: c.paper,
+                  border: Border.all(color: c.line),
+                  borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
+                ),
+                child: Column(
+                  children: [
+                    for (final (i, rate) in details.rates.indexed)
+                      _RateRow(rate: rate, first: i == 0),
+                  ],
+                ),
               ),
-              child: Column(
-                children: [
-                  for (final (i, rate) in details.rates.indexed)
-                    _RateRow(rate: rate, first: i == 0),
-                ],
+              Text(
+                details.repeatsLine != null
+                    ? 'Each week, a student pays the rate for how many are '
+                          "in that week's class when it starts."
+                    : 'Each student pays the rate for how many have joined '
+                          'when the class starts.',
+                style: HiCoachText.caption.copyWith(color: c.grey),
               ),
-            ),
-            Text(
-              details.repeatsLine != null
-                  ? 'Each week, a student pays the rate for how many are '
-                        "in that week's class when it starts."
-                  : 'Each student pays the rate for how many have joined '
-                        'when the class starts.',
-              style: HiCoachText.caption.copyWith(color: c.grey),
-            ),
-          ],
-        ),
+            ],
+          ),
         if (description != null)
           LinkSection(
             title: 'What the class covers',
