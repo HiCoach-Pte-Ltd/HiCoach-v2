@@ -623,6 +623,33 @@ void main() {
       expect(find.text('Get set up'), findsOneWidget);
     });
 
+    testPhone("opened from Settings and the browser's page loaded again: Save "
+        'goes back to Settings', (t) async {
+      final app = setupApp(
+        replies: {
+          ('PUT', '/api/v1/coach/weekly_hours'): (_) =>
+              jsonReply(200, readExample('coach_weekly_hours')),
+        },
+      );
+      await open(t, app);
+      app.container
+          .read(routerProvider)
+          .go(Routes.fromSettings(Routes.setupHours));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Fri'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Add hours'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Done'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Save'));
+      await t.pumpAndSettle();
+      expect(
+        app.container.read(routerProvider).state.uri.path,
+        Routes.settings,
+      );
+    });
+
     testPhone('To is always an hour or more after From', (t) async {
       final app = setupApp();
       await open(t, app, Routes.setupHours);
