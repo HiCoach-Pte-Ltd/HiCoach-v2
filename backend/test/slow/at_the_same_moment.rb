@@ -11,7 +11,7 @@ require "support/books"
 # whoever takes a link that somebody else had paid for), and a package that renews, by its job or the hourly one, beside
 # "a new card".
 #
-# With 15 tries of each, the pairs of either_order take about 8 hours and the rest about 3, so its name doesn't end in _test and the normal run leaves it out. Run it by hand:
+# With 15 tries of each, the pairs of either_order take about 12 hours and the rest about 6, so its name doesn't end in _test and the normal run leaves it out. Run it by hand:
 #
 #   bin/rails test test/slow/at_the_same_moment.rb
 #   TRIES=100 bin/rails test test/slow/at_the_same_moment.rb -i /withdraws/
@@ -1101,7 +1101,8 @@ class AtTheSameMoment < ActiveSupport::TestCase
   either_order("moved from the old app without a card", happens: NO_CARD, at: "2027-01-05 09:00", now: "2027-01-13 20:00", ends: "2027-01-14 16:00") { ann_without_a_card(imported: true) }
   # The jobs were off from the day before until now.
   either_order("taught without a card", happens: [ "the holds job", "the charging job", "a new card", "pay now", "the coach didn't turn up", "staff mark it paid to HiCoach", "the account is switched off" ],
-                                        at: "2027-01-05 09:00", now: "2027-01-14 11:00", ends: "2027-01-15 13:00") { ann_without_a_card }
+                                        at: "2027-01-05 09:00", now: "2027-01-14 11:00", ends: "2027-01-15 13:00",
+                                        but: { [ "the charging job", "a new card" ] => "found without a card, and owed until she pays with the new one, as STAYS_OWED" }) { ann_without_a_card }
 
   # --- the bank takes what HiCoach refunded for its question ------------------------------------------------------------------------
 
