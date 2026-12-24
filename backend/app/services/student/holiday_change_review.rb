@@ -139,7 +139,7 @@ module Student
     def still_paid(place)
       return unless place&.late?
 
-      " #{place.payer_id == @user.id ? 'You still pay' : "#{Copy.first_name(place.payer.name)} still pays"} #{Copy.money(place.late_charge_cents)} for it."
+      " #{place.payer_id == @user.id ? 'You still pay' : "#{Copy.first_name(place.payer.name).upcase_first} still pays"} #{Copy.money(place.late_charge_cents)} for it."
     end
 
     def why_line(why, coach, learner)
