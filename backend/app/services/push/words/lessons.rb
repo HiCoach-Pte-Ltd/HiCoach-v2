@@ -200,14 +200,17 @@ module Push
         return unless class_place
 
         words = GroupClasses::NoShowWords.about(class_place)
+        title = "No-show report accepted"
         if coach?
           said = "You didn't answer #{no_show_by}'s report in time, so #{words.unpaid_line("#{class_title} on #{Copy.day_time(class_starts)}")}."
         else
-          # Not to someone who reported nothing.
-          late = "#{coach_first} didn't answer in time. " if !@data["answered"] && class_place.no_show_report&.accepted?
+          # Someone who reported nothing isn't told of a report.
+          reported = class_place.no_show_report&.accepted?
+          title = "#{coach_first} didn't show up" unless reported
+          late = "#{coach_first} didn't answer in time. " if reported && !@data["answered"]
           said = "#{late}#{coach_first} didn't show up for #{class_title} on #{Copy.day_time(class_starts)}, so #{words.nothing_charged(user)}."
         end
-        [ "No-show report accepted", said, class_screen ]
+        [ title, said, class_screen ]
       end
 
       def class_no_show_declined
