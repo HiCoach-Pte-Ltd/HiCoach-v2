@@ -868,6 +868,20 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal "Daniel couldn't take this time. The S$80 already taken from your card came back as 1 h of credit for booked or new lessons with Daniel.", page.intro
   end
 
+  test "credit beside money taken early is reserved, for the coach too, until the lesson is over" do
+    CreditBatch.create!(payer: sarah, coach_profile: daniel, sport: sports(:tennis), source: "waiver", minutes: 60, added_at: Time.current, expires_on: "2027-06-30")
+    lesson(minutes: 120)
+    Credits::Settle.new(lesson, now: Time.current).call
+    assert_equal 60, lesson.reload.reserved_credit_minutes
+    taken
+    %w[waiting_for_coach confirmed].each do |status|
+      lesson.update_columns(status: status)
+      assert_includes coach_reads, "1 h of credit reserved, S$80 charged to Sarah's card"
+    end
+    finish
+    assert_includes coach_reads, "1 credit used, 0 left, S$80 charged to Sarah's card"
+  end
+
   test "her account is switched off with the lesson ahead: the money is her credit, and nothing more is taken" do
     taken
     Admin::AccountSwitches.off(sarah, reason: "Asked to be shut out", by: users(:nina), now: Time.current)
