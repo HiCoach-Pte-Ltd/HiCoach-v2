@@ -103,12 +103,14 @@ module ParentLinks
   # theirs. Their places in line for the child are given up, so none is given to them, and charged, later. They
   # are told (parent_removed). Returns the parent removed.
   def self.remove(user, child, parent_id, now: Time.current)
-    Children.parent!(user, child)
-    link = child.guardian_links.where(invited_by_id: user.id).where.not(parent_id: user.id).find_by(parent_id: parent_id.to_s)
-    refuse("parent_remove", Copy.refusal("parent_remove")) unless link
+    # The child's row is locked, as when a parent leaves (Children.remove): one of the two parents always stays.
+    parent = child.with_lock do
+      Children.parent!(user, child)
+      link = child.guardian_links.where(invited_by_id: user.id).where.not(parent_id: user.id).find_by(parent_id: parent_id.to_s)
+      refuse("parent_remove", Copy.refusal("parent_remove")) unless link
 
-    parent = link.parent
-    link.destroy!
+      link.destroy!.parent
+    end
     leave_lines(parent, child, now)
     Notify.record(user: parent, kind: "parent_removed", data: { learner_name: child.name, parent_name: user.name })
     parent

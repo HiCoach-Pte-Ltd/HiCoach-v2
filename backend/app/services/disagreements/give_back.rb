@@ -46,6 +46,8 @@ module Disagreements
         "This lesson isn't charged yet, so there is nothing to give back. Try again a few minutes after it ends."
       elsif !charged_for? && @lesson.cancellation&.in_old_app?
         "This lesson was cancelled in the old app, so nothing can go back from here. Look there for its payment."
+      elsif !charged_for? && (early = Payments::TakenEarly.payment(@lesson))&.status == "credited"
+        "#{Payments::TakenEarly.came_back_line(early, whose: "#{payer_name}'s")} So there is nothing to give back."
       elsif !charged_for? then "Nothing was charged for this lesson, so there is nothing to give back."
       elsif paid_outside?
         "#{payer_name} paid for this lesson outside the app, so it can't go back to a card. Give the money back yourself."
