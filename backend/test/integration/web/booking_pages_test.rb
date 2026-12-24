@@ -719,6 +719,19 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     assert_equal 1, css_select("#sign-in").size
   end
 
+  test "what the coach wrote about themselves shows as typed, after the times and before the reviews, and nothing while it is empty" do
+    at_sample_time { get PAGE }
+    assert_select "#book-about", 0
+
+    coach.update!(bio: "Junior squads since 2012.\n\n<b>Clay</b> & hard courts.")
+    Review.create!(coach_profile: coach, author: users(:priya), stars: 5, words: "Patient.")
+    at_sample_time { get PAGE }
+    about = css_select("section#book-about").sole
+    assert_equal [ "About Daniel", coach.bio ], [ about.css("h2").sole.text, about.css("p").sole.text ]
+    assert_operator response.body.index('id="book"'), :<, response.body.index('id="book-about"')
+    assert_operator response.body.index('id="book-about"'), :<, response.body.index('id="book-reviews"')
+  end
+
   # Slice 11, piece 3 (plan, gap choice 9): the badge with its line, the tags and the showcase video.
   test "signed out, the page shows the badge and its line, the tags in their usual order and the video behind a button" do
     key = "coaches/#{coach.id}/video/rally.mp4"

@@ -6,7 +6,7 @@ class CodeMailer < ApplicationMailer
   # arrive late and "15 minutes" doesn't say from when. Deliver it now, never later: a queued
   # email would keep the code in the queue's table and its log.
   def code(email, name, code, purpose, ends_at)
-    @name = name
+    @hi = Copy.hi(name)
     @code = code
     @line = purpose.fetch(:line)
     @until = Copy.time(ends_at)
@@ -17,7 +17,7 @@ class CodeMailer < ApplicationMailer
   # (Identity::ChangePassword), to the account's address.
   def password_changed(user, with_code: true)
     @with_code = with_code
-    @name = Copy.first_name(user.name)
+    @hi = Copy.hi(user.name)
     # Someone who knew the old password could have connected their own, and it outlives every sign-in.
     @calendar = user.calendar_connections.readable.order(:created_at).last&.google_account
     mail(to: user.email, subject: "Your HiCoach password was changed")

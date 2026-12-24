@@ -36,7 +36,7 @@ module Coach
 
     def entry(student)
       page = WebAddress.shown(@coach.booking_page_url)
-      message = "Hi #{Copy.first_name(student.name)}, #{BookingPage::INVITE_WORDS} #{page}"
+      message = "#{Copy.hi(student.name)}, #{BookingPage::INVITE_WORDS} #{page}"
       { id: student.id, name: student.name, mobile: student.mobile, sent: student.sent_at.present?,
         message: message, whatsapp_url: "https://wa.me/#{student.mobile.delete('+')}?text=#{ERB::Util.url_encode(message)}" }
     end
