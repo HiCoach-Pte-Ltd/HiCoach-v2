@@ -249,6 +249,15 @@ class CoachHolidaysApiTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "DELETE again of a holiday that had started: gone, as one that hadn't, and the days past stay" do
+    [ "2026-12-26 09:00", "2026-12-26 09:01", "2026-12-27 00:10" ].zip([ 200, 404, 404 ]) do |at, status|
+      travel_to(t(at)) { delete christmas_path, headers: auth(:daniel) }
+      assert_equal status, response.status, response.body
+      assert_equal Date.new(2026, 12, 25), coach_holidays(:daniel_christmas).reload.ends_on
+    end
+    assert_equal "not_found", error_code
+  end
+
   test "PATCH refuses a holiday that is over, bad dates and overlaps" do
     travel_to(now) { patch christmas_path, params: { starts_on: "2026-12-27", ends_on: "2026-12-24" }, headers: auth(:daniel), as: :json }
     assert_response :unprocessable_entity

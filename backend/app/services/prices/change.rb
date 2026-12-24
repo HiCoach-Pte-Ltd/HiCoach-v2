@@ -51,7 +51,7 @@ module Prices
     private
 
     def record(plan)
-      changed = plan.chosen.reject { waiting_for_it?(plan, _1) || (plan.kind(_1) == "same" && !_1.next_rate_cents) }
+      changed = plan.chosen.reject { plan.waiting?(_1) || (plan.kind(_1) == "same" && !_1.next_rate_cents) }
       return if changed.empty? && [ nil, plan.rate_cents ].include?(plan.previous_rate_cents)
 
       rises = changed.any? { plan.kind(_1) == "rise" }
@@ -60,14 +60,9 @@ module Prices
                           rises_from: (plan.rises_from if rises))
     end
 
-    # Told already: the series waits for this rate from this day.
-    def waiting_for_it?(plan, series)
-      series.next_rate_cents == plan.rate_cents && series.next_rate_from == plan.rises_from
-    end
-
     # What reaching the series was: "rise", "drop" or "same".
     def reach(plan, change, series)
-      return "rise" if waiting_for_it?(plan, series)
+      return "rise" if plan.waiting?(series)
 
       planned_rate = series.next_rate_cents
       SeriesRates.undo_rise(series)

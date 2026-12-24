@@ -3,7 +3,7 @@
 <% content_for :preview_line, "Open it to see what the package gives and its price." %>
 <% content_for :main_class, "web-main-detail" %>
 <% state = @page.state %>
-<% approving = @approve && state == :open && current_user && !@page.stopped? && !@page.owes? && !@page.renewing? %>
+<% approving = @approve && state == :open && current_user && !@page.stopped? && !@page.paused? && !@page.owes? && !@page.renewing? %>
 
 <%# The same frame as a lesson link (there is no drawing of this page): the coach in the Ink band with the way
     back to Home for someone signed in (to the coach's packages when it was picked there), "Bought" once it is,
@@ -49,6 +49,8 @@
     <% elsif @page.stopped? %>
       <p class="web-error" role="alert"><%= Copy.refusal("account_stopped") %></p>
       <%= render "web/shared/message_hicoach" %>
+    <% elsif @page.paused? %>
+      <div class="web-box"><p role="status"><%= PackageLinks::Page::PAUSED_LINE %></p></div>
     <% elsif @page.owes? %>
       <div class="web-box">
         <p class="web-error" role="alert"><%= PackageLinks::Page::OWES_LINE %></p>
