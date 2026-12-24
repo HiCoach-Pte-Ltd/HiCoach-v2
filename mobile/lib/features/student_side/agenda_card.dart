@@ -71,7 +71,8 @@ class AgendaCardView extends StatelessWidget {
       onTap: open,
       tapInBuilder: true,
       radius: radius,
-      builder: (context, pressed) => Semantics(
+      builder: (context, pressed) => HcTapSemantics(
+        inBuilder: true,
         container: true,
         button: card.opensPage,
         onTap: open,

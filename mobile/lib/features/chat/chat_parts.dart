@@ -538,7 +538,8 @@ class ChatCardView extends StatelessWidget {
       onTap: tap,
       radius: BorderRadius.circular(HiCoachShape.radiusMd),
       tapInBuilder: true,
-      builder: (context, pressed) => Semantics(
+      builder: (context, pressed) => HcTapSemantics(
+        inBuilder: true,
         button: true,
         container: true,
         onTap: tap,
@@ -877,10 +878,7 @@ class ChatBlockSheet extends StatelessWidget {
         ),
         TextButton(
           onPressed: () => Navigator.of(context).pop(false),
-          child: Text(
-            'Go back',
-            style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-          ),
+          child: const Text('Go back'),
         ),
       ],
     );
@@ -959,10 +957,7 @@ class _ChatReportSheetState extends State<ChatReportSheet> {
         ),
         TextButton(
           onPressed: () => Navigator.of(context).maybePop(),
-          child: Text(
-            'Go back',
-            style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-          ),
+          child: const Text('Go back'),
         ),
       ],
     );
@@ -1015,7 +1010,8 @@ class ChatRow extends StatelessWidget {
     return HcPressable(
       onTap: onTap,
       tapInBuilder: true,
-      builder: (context, pressed) => Semantics(
+      builder: (context, pressed) => HcTapSemantics(
+        inBuilder: true,
         container: true,
         button: true,
         onTap: onTap,

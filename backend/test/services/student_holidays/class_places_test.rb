@@ -35,6 +35,17 @@ module StudentHolidays
       assert_equal [ [ "Chloe" ], [], [] ], note.data.values_at("learner_names", "lessons", "skipped_dates")
     end
 
+    test "with classes with two coaches, each coach is told only of their own" do
+      mei = coach_profiles(:mei)
+      hers = GroupClass.create!(coach_profile: mei, sport: sports(:tennis), starts_at: t("2026-12-22 10:00"), ends_at: t("2026-12-22 11:00"),
+                                location_name: "Bishan", capacity: 4, min_students: 1, rates: { "1" => 6000, "2" => 6000, "3" => 6000, "4" => 6000 })
+      hers.places.create!(learner: chloe, payer: lisa, status: "confirmed")
+      set("2026-12-21", "2026-12-24")
+      starts = ->(user) { Notification.find_by!(user: user, kind: "student_holiday_set").data["classes"].map { _1["starts_at"] } }
+      assert_equal %w[2026-12-23T08:00:00+08:00], starts.(users(:daniel))
+      assert_equal %w[2026-12-22T10:00:00+08:00], starts.(mei.user)
+    end
+
     test "a week made later inside a holiday has no place for Chloe; the week after it does" do
       set("2027-01-11", "2027-01-17")
       made = GroupClasses::ExtendWeekly.new(@weekly, now: t("2026-12-20 03:17")).call

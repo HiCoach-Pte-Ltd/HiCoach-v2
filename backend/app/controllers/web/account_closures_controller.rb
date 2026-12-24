@@ -13,7 +13,7 @@ module Web
     # One lesson's: a request that keeps credit.
     def self.page_for(address) = PAGES[address] || address&.[](%r{\A/my(/lessons/[\w-]+)\z}, 1)&.then { "/home#{_1}" }
 
-    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { connection }, with: -> { slow_down }
+    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { visitor }, with: -> { slow_down }
 
     before_action :sign_in_first, only: :create, unless: :current_user
 
@@ -39,7 +39,11 @@ module Web
 
     private
 
-    def sign_in_first = redirect_to(PATH, status: :see_other)
+    # Closing pressed again after a lost answer is signed out by now: the page then says that the account is closed.
+    def sign_in_first
+      flash.keep(:sign_in_error)
+      redirect_to PATH, status: :see_other
+    end
 
     def closure = ::Identity::CloseAccount.new(current_user, now: Time.current)
   end

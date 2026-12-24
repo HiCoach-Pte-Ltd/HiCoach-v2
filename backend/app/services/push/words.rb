@@ -131,8 +131,17 @@ module Push
     end
 
     # A request's notice is useful until the request runs out, and one to approve a payment, or of rain, until it is
-    # over; every other for a day.
-    def expires_at = answer_by || @notification.over_at || @notification.created_at + USEFUL_FOR
+    # over; every other for a day, or until the time it names has passed.
+    def expires_at = answer_by || @notification.over_at || [ named_time, @notification.created_at + USEFUL_FOR ].compact.min
+
+    # The words are as they were when it was recorded, so sent late this one would tell of a time that has gone: when a
+    # booked lesson starts, or by when a card is asked for.
+    def named_time
+      case @kind
+      when "booking_accepted", "reschedule_accepted" then @lesson&.starts_at
+      when "lesson_card_missing" then @data["add_by"] && Time.zone.parse(@data["add_by"])
+      end
+    end
 
     # When the request the notice is about runs out; nil when it is about none, or the request to move is closed.
     def answer_by
@@ -235,6 +244,10 @@ module Push
     # "the lesson with Marcus Tan" for the coach, "your lesson" or "Chloe's lesson" for the family.
     def lesson_ref = coach? ? "the lesson with #{learner.name}" : "#{whose} lesson"
 
+    # In a coach's notice that names a parent: "Chloe's lesson", as they can have several children with the coach. "the
+    # lesson" when the student has their own login, and so is the one named.
+    def childs_lesson = learner.user_id ? "the lesson" : "#{Copy.first_name(learner.name)}'s lesson"
+
     # "your" when the person named is the one told, else "Chloe's".
     def named(name) = name == user.name ? "your" : "#{Copy.first_name(name)}'s"
 
@@ -295,7 +308,7 @@ module Push
     def reschedule_requested
       request = waiting_move
       who = Copy.first_name((request&.requested_by || @lesson.learner).name)
-      [ "Reschedule request", "#{who} asked to move the lesson on #{Copy.day_time(@lesson.starts_at)} to #{new_time}.",
+      [ "Reschedule request", "#{who} asked to move #{childs_lesson} on #{Copy.day_time(@lesson.starts_at)} to #{new_time}.",
         answer_screen(request) ]
     end
 
@@ -303,9 +316,9 @@ module Push
       report = @lesson.student_weather_report or return
       who = Copy.first_name(report.reported_by.name)
       line = if report.stopped_at
-        "#{who} reported that weather stopped play at #{Copy.time(report.stopped_at)} in the lesson on #{Copy.day(@lesson.starts_at)}."
+        "#{who} reported that weather stopped play at #{Copy.time(report.stopped_at)} in #{childs_lesson} on #{Copy.day(@lesson.starts_at)}."
       else
-        "#{who} asks you to cancel the lesson on #{Copy.day_time(@lesson.starts_at)} for the weather."
+        "#{who} asks you to cancel #{childs_lesson} on #{Copy.day_time(@lesson.starts_at)} for the weather."
       end
       [ "Weather report", "#{line} #{Coach::LessonDetailLines.student_weather_answer_by(report)}", answer_screen(report.answerable?) ]
     end
@@ -317,10 +330,10 @@ module Push
         no_show_screen(report) ]
     end
 
-    # What a no-show report is about, for the coach: "the lesson on Sat 12 Dec, 11:00 am", or "Mira's place in Saturday
-    # beginners on Sat 12 Dec, 9:00 am", or the class alone when it is the reporter's own place.
+    # What a no-show report is about, for the coach: "the lesson on Sat 12 Dec, 11:00 am" or "Chloe's lesson on ...", or
+    # "Mira's place in Saturday beginners on Sat 12 Dec, 9:00 am", or the class alone when it is the reporter's own place.
     def no_show_of
-      return "the lesson on #{Copy.day_time(@lesson.starts_at)}" if @lesson
+      return "#{childs_lesson} on #{Copy.day_time(@lesson.starts_at)}" if @lesson
 
       whose = "#{Copy.first_name(@data.fetch('learner_name'))}'s place in " unless class_place&.no_show_report&.about_own_place?
       "#{whose}#{class_title} on #{Copy.day_time(class_starts)}"
@@ -342,8 +355,8 @@ module Push
     # Only the coach's: the student's is the urgent email's words.
     def lesson_hold_lost
       on = Copy.day_time(@lesson.starts_at)
-      what = @data["out_of_reach"] ? "HiCoach can't reach the bank to hold #{payer}'s payment for the lesson on #{on}. Nothing is wrong with #{payer}'s card." :
-                                     "#{payer}'s card can't be held for the lesson on #{on} any more."
+      what = @data["out_of_reach"] ? "HiCoach can't reach the bank to hold #{payer}'s payment for #{childs_lesson} on #{on}. Nothing is wrong with #{payer}'s card." :
+                                     "#{payer}'s card can't be held for #{childs_lesson} on #{on} any more."
       [ "Payment not held",
         "#{what} " \
         "#{Coach::LessonDetailLines.lost_hold_answer_by(@lesson)}",
@@ -355,7 +368,7 @@ module Push
     def lesson_disagreed
       by = Copy.first_name(@data["by"])
       if coach?
-        [ "Disagreement", "#{by} disagrees about the lesson on #{Copy.day_time(@lesson.starts_at)}. Send your side, then HiCoach decides.",
+        [ "Disagreement", "#{by} disagrees about #{childs_lesson} on #{Copy.day_time(@lesson.starts_at)}. Send your side, then HiCoach decides.",
           answer_screen(Disagreement.for_coach_to_answer.exists?(lesson_id: @lesson.id)) ]
       else
         [ "Disagreement", "#{by} disagrees about #{whose} lesson on #{Copy.day_time(@lesson.starts_at)}. Send your side, then HiCoach decides.",

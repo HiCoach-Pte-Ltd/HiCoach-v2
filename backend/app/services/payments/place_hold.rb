@@ -30,10 +30,11 @@ module Payments
     def self.last_try(lesson) = lesson.starts_at - LAST_TRY_BEFORE
 
     # When a payment that waits for the student's bank must be approved: the deadline, or the last try when Airwallex was
-    # reached only after the deadline, so the student couldn't have been asked before it.
+    # reached only after the deadline, so the student couldn't have been asked before it. Someone who was asked before it
+    # keeps the deadline, also when they open the approval again after it, which starts a new payment.
     def self.approve_by(occasion, payment)
       by = deadline(occasion)
-      late = payment.updated_at >= by && payment.subject.card_payments.exists?(created_at: ...by)
+      late = payment.updated_at >= by && payment.subject.card_payments.exists?(created_at: ...by) && !payment.told_before?(by)
       late ? last_try(occasion) : by
     end
 
@@ -71,6 +72,8 @@ module Payments
     rescue Unavailable => e
       # Callers tell the student or coach only that it didn't work, so why is recorded here.
       Rails.logger.warn("PlaceHold: hold for #{name} #{@lesson.id} not placed: #{e.message}")
+      # A class place is noted by the job that asked for it.
+      KeepsFailures.not_done("Lesson #{@lesson.id}", e) if @lesson.is_a?(Lesson)
       tell_staff(e, payment) if payment && answered_no?(e)
       raise
     end
@@ -142,7 +145,10 @@ module Payments
 
     # What a class's hold does differently (ClassHold): when it is, what it is for, how much, and its name.
     def occasion = @lesson
-    def what_for = { lesson: @lesson, amount_cents: Lessons::Payment.new(@lesson, now: @now, confirming: @payer).card_cents }
+    def what_for
+      pays = Lessons::Payment.new(@lesson, now: @now, confirming: @payer)
+      { lesson: @lesson, amount_cents: pays.card_cents, surcharge_cents: pays.surcharge_cents }
+    end
     def name = "lesson"
 
     def start

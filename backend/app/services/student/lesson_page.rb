@@ -96,7 +96,7 @@ module Student
       when "waiting_for_coach" then "Waiting for #{coach_first_name}"
       when "waiting_for_student" then "Waiting for #{Family.payer_for(@user, @lesson)&.then { Copy.first_name(_1.name) } || 'you'}"
       when "completed" then "Completed"
-      when "cancelled" then "Cancelled"
+      when "cancelled" then @lesson.expired? ? "Not booked" : "Cancelled"
       when "declined" then "Not booked"
       when "class_made" then "Booked"
       end
@@ -128,8 +128,14 @@ module Student
       when "declined"
         Payments::TakenEarly.said(@lesson.cancellation&.reason == "another_booking_accepted" ? TAKEN_LINE : "#{coach_first_name} couldn't take this time.", @lesson, whose: whose_card)
       when "cancelled" then Payments::TakenEarly.said(cancelled_line, @lesson, whose: whose_card)
-      when "confirmed" then [ booked_by_coach_line || free_to_cancel_line, (Payments::TakenEarly.paid_line(@lesson, whose: whose_card) || booked_held_line if booked?) ].compact.join(" ").presence
+      when "confirmed" then [ booked_by_coach_line || free_to_cancel_line, *(money_lines if booked?) ].compact.join(" ").presence
       end
+    end
+
+    # What was already taken from the card for a booked lesson, and what is held on it.
+    def money_lines
+      whose = whose_card
+      [ Payments::TakenEarly.split_line(@lesson, whose: whose), Payments::TakenEarly.paid_line(@lesson, whose: whose) || booked_held_line ]
     end
 
     # Until when a request waits: at that time it lapses (Requests::Lapse).
@@ -232,10 +238,14 @@ module Student
         (by ? "Approve it by #{Copy.day_time(by)}, or the lesson is cancelled." : "Approve it now, so it's paid for when it ends. The lesson goes ahead.")
     end
 
-    # A lesson from the old app that is never cancelled for its card (Payments::CardGrace.paid_at_once) and has no
-    # card that can pay: what to do. nil for the other parent.
+    # A lesson that is cancelled because its payer's card didn't move from the old app (Payments::CardGrace.needs_card_by),
+    # or one that is never cancelled for it (paid_at_once) and has no card that can pay: what to do. nil for the other parent.
     def add_card_line
-      return if other_payer || !Payments.on? || @lesson.status != "confirmed" || !Payments::PlaceHold.due?(@lesson, @now)
+      return if other_payer
+
+      by = Payments::CardGrace.needs_card_by(@lesson, @now)
+      return "This lesson is cancelled if there is no card by #{Copy.day_time(by)}. Add your card in Account, Your card." if by
+      return if !Payments.on? || @lesson.status != "confirmed" || !Payments::PlaceHold.due?(@lesson, @now)
       return if @lesson.card_payments.any?(&:held?) || !Payments::CardGrace.paid_at_once?(@lesson)
 
       declined = Payments::CardGrace.declined_payment(@lesson)
@@ -485,7 +495,7 @@ module Student
         charge = late_charge(cancellation)
         why = Copy.cancel_detail("student", cancellation.detail)
         [ cancelled, ("Reason: #{why}." if why), charge ].compact.join(" ")
-      when "no_answer_from_coach" then "#{coach_first_name} didn't answer in time. Nothing is charged."
+      when "no_answer_from_coach" then "#{coach_first_name} didn't answer in time.#{' Nothing is charged.' unless cancellation.in_old_app?}"
       when "request_withdrawn" then "#{who_did(cancellation.cancelled_by)} took this request back on #{on}. Nothing is charged."
       when "link_declined" then "#{who_did(cancellation.cancelled_by)} declined #{this_lesson(on)}. Nothing is charged."
       when "student_holiday" then holiday_line(cancellation)
@@ -509,7 +519,7 @@ module Student
       when SwitchedOff::REASON then SwitchedOff::LINE
       when "coach"
         why = [ Copy.cancel_detail("coach", cancellation.detail), cancellation.note.presence ].compact
-        [ "#{coach_first_name} cancelled #{this_lesson(on)}. #{not_charged(cancellation)}",
+        [ "#{coach_first_name} cancelled #{this_lesson(on)}.", not_charged(cancellation),
           ("#{coach_first_name}'s reason: #{why.join('. ')}" if why.any?) ].compact.join(" ")
       end
     end
@@ -557,8 +567,11 @@ module Student
       "It was a late cancellation#{code ? ". #{Copy.code_paid_all(code)}" : ', so the lesson is charged.'}#{gave}"
     end
 
-    # "Nothing is charged." and, for a lesson paid with credit, "1 credit refunded, 10 left."
-    def not_charged(cancellation) = [ "Nothing is charged.", credit_back(cancellation) ].compact.join(" ")
+    # "Nothing is charged." and, for a lesson paid with credit, "1 credit refunded, 10 left." A lesson cancelled in the
+    # old app says nothing of a charge (Cancellation#in_old_app?), so nil when it had no credit either.
+    def not_charged(cancellation)
+      [ ("Nothing is charged." unless cancellation.in_old_app?), credit_back(cancellation) ].compact.join(" ").presence
+    end
 
     def credit_back(cancellation)
       minutes = Credits.back_minutes(@lesson, on: Credits.today(cancellation.cancelled_at))
@@ -626,7 +639,7 @@ module Student
 
       whose = whose_card
       if payment.taken_early_at
-        back = Payments::TakenEarly.minutes_paid(@lesson, payment.charged_cents, now: @now)
+        back = Payments::TakenEarly.minutes_paid(payment, @lesson, now: @now)
         return "#{Payments::TakenEarly.paid_line(@lesson, whose: whose)} If the lesson isn't booked, it comes back as " \
                "#{Copy.credits(back)} for booked or new lessons with #{coach_first_name}."
       end

@@ -16,6 +16,8 @@
 #
 # taken_early_at: when Airwallex took the money, where it was only to hold it. Held then means that the money waits for
 # the lesson, not on the card, and charged_cents is what was taken (Payments::TakenEarly).
+#
+# surcharge_cents: the distance charge in amount_cents, for a lesson; nil for a place in a class, and before 24 Dec 2026.
 class CardPayment < ApplicationRecord
   include ForLessonOrClass
 
@@ -43,6 +45,17 @@ class CardPayment < ApplicationRecord
     payments = subject.card_payments
     payments.where(payment_card_id: payment_card_id, held_at: nil)
             .where(created_at: payments.where.not(held_at: nil).maximum(:created_at)..).minimum(:created_at)
+  end
+
+  # Whether the payer was told before then that the bank wants to approve it. A card replaced after that time changes
+  # nothing: what they were told about the card before it counts. One replaced sooner counts from when it was asked.
+  # shortcut: someone who opened the approval page themselves in the last 5 minutes before that time, with no run of the
+  # job in between to tell them, isn't seen here and gets the later time. Keep when a payment was first asked about if it matters.
+  def told_before?(time)
+    since = asked_since
+    since = subject.card_payments.maximum(:held_at) if since.nil? || since >= time
+    told = Notification.where(user: subject.payer, kind: "#{noun}_needs_approval", created_at: since...time)
+    (lesson ? told.where(lesson: lesson) : told.where("data->>'place_id' = ?", group_class_place_id)).exists?
   end
 
   # Whether the bank had asked the payer of this lesson or place to approve its payment before now, and it still waits for

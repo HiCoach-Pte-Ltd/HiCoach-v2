@@ -351,6 +351,27 @@ void main() {
     expect(find.text('What changed'), findsNothing);
   });
 
+  testPhone('a request nobody answered in time expired, and says no cancel', (
+    t,
+  ) async {
+    await pumpLesson(
+      t,
+      example: 'coach_lesson_cancelled_late',
+      change: (j) {
+        (j['lesson'] as Map)
+          ..['expired'] = true
+          ..['late_cancellation'] = false;
+        (j['cancellation'] as Map)
+          ..['reason'] = 'no_answer_from_coach'
+          ..['cancelled_by'] = null
+          ..['cancelled_by_name'] = null;
+      },
+    );
+    expect(find.text('Expired at 8:30 am today'), findsOneWidget);
+    expect(find.text('Expired'), findsNWidgets(2));
+    expect(find.text('Cancelled'), findsNothing);
+  });
+
   testPhone("the child's other parent is named: who cancelled, who accepted", (
     t,
   ) async {

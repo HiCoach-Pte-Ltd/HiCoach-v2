@@ -116,7 +116,7 @@ class CardHoldsJobTest < ActiveJob::TestCase
     assert_empty booked.card_payments
   end
 
-  # M167: nobody is at fault when Airwallex can't be reached.
+  # M155: nobody is at fault when Airwallex can't be reached.
   def unreached(at: day_before)
     give_card(sarah)
     lesson.tap do |booked|
@@ -159,11 +159,57 @@ class CardHoldsJobTest < ActiveJob::TestCase
       fake.needs_action = true
       [ 5.hours, 5.hours + 5.minutes ].each { |later| travel_to(day_before + later) { CardHoldsJob.perform_now } }
       assert_equal "confirmed", booked.reload.status
-      assert_match "Approve it by Mon 14 Dec, 10:00 pm", Notification.find_by!(lesson: booked, kind: "lesson_needs_approval").body
+      assert_match "Approve it by Mon 14 Dec, 10:00 pm", Notification.where(lesson: booked, kind: "lesson_needs_approval").sole.body
       assert_equal t("2026-12-14 22:00"), Payments::Approval.new(booked, sarah, now: day_before + 6.hours).approve_by
 
       travel_to(day_before + 12.hours) { CardHoldsJob.perform_now }
       assert_equal [ "cancelled", "not_approved" ], [ booked.reload.status, booked.cancellation.detail ]
+    end
+  end
+
+  # Opening the approval starts a new payment, after the deadline, in the minutes before the lesson is cancelled.
+  test "asked before the deadline, and the approval is opened again just after it, also with a new card: the old time stays" do
+    [ false, true ].each do |new_card|
+      ActiveRecord::Base.transaction do
+        booked = lesson
+        with_payments do |fake|
+          fake.needs_action = true
+          run_job
+          travel_to(day_before + 2.minutes) do
+            if new_card
+              sarah.payment_cards.active.update_all(status: "replaced", replaced_at: Time.current)
+              give_card(sarah)
+            end
+            Payments::Approval.new(booked.reload, sarah, now: Time.current).start
+            assert_equal day_before, Payments::Approval.new(booked.reload, sarah, now: Time.current).approve_by
+          end
+          travel_to(day_before + 5.minutes) { CardHoldsJob.perform_now }
+          assert_equal [ "cancelled", "not_approved" ], [ booked.reload.status, booked.cancellation.detail ]
+          assert_equal 1, Notification.where(lesson: booked, kind: "lesson_needs_approval").count
+        end
+        raise ActiveRecord::Rollback
+      end
+    end
+  end
+
+  test "asked about one card, and the next one couldn't be asked about before the deadline: until 12 hours before" do
+    booked = lesson
+    with_payments do |fake|
+      fake.needs_action = true
+      run_job
+      travel_to(day_before - 1.hour) do
+        sarah.payment_cards.active.update_all(status: "replaced", replaced_at: Time.current)
+        give_card(sarah)
+        CardHoldsJob.perform_now
+      end
+      new_one = booked.card_payments.order(:created_at).last
+      # As an outage leaves it: started, with no answer until after the deadline, so nobody was told.
+      new_one.update!(status: "starting")
+      Notification.where(lesson: booked, created_at: new_one.created_at..).delete_all
+      2.times { |n| travel_to(day_before + 1.hour + (n * 5).minutes) { CardHoldsJob.perform_now } }
+      assert_equal "confirmed", booked.reload.status
+      assert_equal [ day_before.iso8601, (day_before + 12.hours).iso8601 ],
+                   Notification.where(lesson: booked, kind: "lesson_needs_approval").order(:created_at).map { _1.data["approve_by"] }
     end
   end
 
@@ -490,6 +536,24 @@ class CardHoldsJobTest < ActiveJob::TestCase
       # Neither is held again: one needs no card, the other keeps the hold it has.
       assert_equal 2, CardPayment.count
       assert_equal %w[confirmed confirmed], [ part, whole ].map { _1.reload.status }
+    end
+  end
+
+  test "an old hold that can't be renewed is reported to staff, and the next lesson's is renewed all the same" do
+    give_card(sarah)
+    booked = [ lesson, lesson(starts_at: t("2026-12-14 10:00")) ]
+    with_payments do |fake|
+      run_job
+      old = booked.map { _1.card_payments.reload.sole }
+      # Both lessons came to cost more than what is held.
+      booked.each { _1.update!(rate_cents: 9000) }
+      first = old.min_by(&:id)
+      let_go = Payments::ReleaseHold.method(:new)
+      failing = ->(payment, **with) { payment == first ? raise(KeyError) : let_go.call(payment, **with) }
+
+      reports = Payments::ReleaseHold.stub(:new, failing) { capture_error_reports(KeyError) { travel_to(now + 5.minutes) { CardHoldsJob.perform_now } } }
+      assert_equal [ "Payment #{first.id}" ], reports.filter_map { _1.context[:outdated_hold_not_released] }
+      assert_equal [ 8000, 9000 ], fake.held.map(&:last).sort
     end
   end
 

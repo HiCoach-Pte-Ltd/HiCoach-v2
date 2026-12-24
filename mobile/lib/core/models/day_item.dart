@@ -30,6 +30,9 @@ class DayItem {
   /// Still planned to happen.
   final bool on;
 
+  /// It has started at [now].
+  bool startedBy(DateTime now) => !startsAt.isAfter(now);
+
   /// [lessons] and [classes] together, by start time.
   static List<DayItem> sorted(
     Iterable<LessonCard> lessons,

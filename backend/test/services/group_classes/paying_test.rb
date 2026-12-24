@@ -347,7 +347,7 @@ class GroupClasses::PayingTest < ActiveSupport::TestCase
     end
   end
 
-  # M167. The class is at 8 am, so 7 pm the day before (an hour before the check for too few students) comes first.
+  # M155. The class is at 8 am, so 7 pm the day before (an hour before the check for too few students) comes first.
   test "Airwallex out of reach at a place's deadline: it waits until an hour before the 8 pm check, and is never one of the 3" do
     series = make_class(repeats: true).group_class_series
     weeks = series.group_classes.order(:starts_at).to_a
@@ -387,6 +387,24 @@ class GroupClasses::PayingTest < ActiveSupport::TestCase
       assert_equal last, Time.zone.parse(told(:marcus, "class_needs_approval").sole.data["approve_by"])
       assert_equal last, Payments::ClassApproval.new(place_of(group_class, :marcus), users(:marcus), now: last - 5.minutes).approve_by
       run_job(last)
+      assert_equal "cancelled", place_of(group_class, :marcus).status
+    end
+  end
+
+  test "asked before a place's deadline, and the approval is opened again just after it: the old time stays" do
+    group_class = make_class(starts_at: "2026-12-23T08:00:00+08:00")
+    give_card(users(:marcus))
+    with_payments do |fake|
+      join(group_class, :marcus)
+      fake.needs_action = true
+      run_job(t("2026-12-17 08:00"))
+      deadline = Payments::ClassHold.deadline(group_class)
+      travel_to(deadline + 2.minutes) do
+        approval = -> { Payments::ClassApproval.new(place_of(group_class, :marcus), users(:marcus), now: Time.current) }
+        approval.call.start
+        assert_equal deadline, approval.call.approve_by
+      end
+      run_job(deadline + 5.minutes)
       assert_equal "cancelled", place_of(group_class, :marcus).status
     end
   end

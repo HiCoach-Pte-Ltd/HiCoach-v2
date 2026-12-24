@@ -21,6 +21,8 @@
 # What Airwallex can't be reached for is left for the next run. So is a class, a place or a hold that fails for another
 # reason, which is reported; the rest go on.
 class ClassPaymentsJob < ApplicationJob
+  include KeepsFailures
+
   queue_as :default
 
   def perform
@@ -32,7 +34,7 @@ class ClassPaymentsJob < ApplicationJob
     finish_late_payments(now)
     subscriptions = GroupClasses::Subscriptions.new(now: now)
     subscriptions.tell_before_first_hold
-    hold(now)
+    hold(now, subscriptions)
     finish_joining(now)
     subscriptions.call
     release(now)
@@ -61,12 +63,14 @@ class ClassPaymentsJob < ApplicationJob
     end
   end
 
-  def hold(now)
+  def hold(now, subscriptions)
     held = CardPayment.where(status: "held").for_classes.select(:group_class_place_id)
     due = GroupClassPlace.confirmed.where(monthly: false).joins(:group_class).where.not(id: held)
                          .where(group_classes: { status: "open", starts_at: now..(now + Lessons::Payment::HOLD_DAYS_BEFORE.days) })
     due.includes(:learner, :payer, group_class: { coach_profile: :user }).find_each do |place|
       next unless place.payer.airwallex_customer_id && Payments::ClassHold.due?(place.group_class, now)
+      # Its payer couldn't be told that it is held from now on, after a month paid in one payment.
+      next if subscriptions.untold?(place)
       # Got past the switching off: SwitchedOff.sweep gives it up free, not lost as a card that couldn't be held.
       next if Identity::Access.refused_now?(place.payer)
       waiting = place.card_payments.find_by(status: "needs_action")
@@ -145,5 +149,8 @@ class ClassPaymentsJob < ApplicationJob
     Rails.logger.warn("ClassPaymentsJob: #{what}: #{e.message}")
     @out_of_reach = e.is_a?(Payments::OutOfReach)
     nil
+  ensure
+    take_up(what)
+    not_done(what, e) if e
   end
 end

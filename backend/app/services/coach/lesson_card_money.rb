@@ -58,14 +58,15 @@ module Coach
       # Taken before the lesson, where it was only to be held (Payments::TakenEarly).
       if charged.taken_early_at && charged.card_refunds.none?
         note = if charged.held? then :taken_early
-        elsif Credits::Settle.gone_back?(@lesson) then :taken_early_back
+        elsif Credits::Settle.gone_back?(@lesson) then charged.left_over_payment ? :taken_early_part_back : :taken_early_back
         end
-        return Money.new(state: :charged, cents: charged.charged_cents, note: note)
+        return Money.new(state: :charged, cents: charged.charged_cents, note: note, note_cents: charged.left_over_payment&.amount_cents)
       end
 
       # A lesson has one refund. One that failed hasn't gone back, though it is off the coach's wallet.
       refunds = charged.card_refunds.to_a
       note = if refunds.any?(&:settled_by_hand?) then :settled_by_hand
+      elsif refunds.any?(&:back_by_hand?) then :not_back_by_hand
       elsif refunds.any?(&:failed?) then :not_back
       elsif refunds.any? then refunds.all? { _1.status == "done" } ? :went_back : :going_back
       end
