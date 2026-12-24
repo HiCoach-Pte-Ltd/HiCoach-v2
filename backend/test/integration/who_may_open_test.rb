@@ -80,7 +80,10 @@ class WhoMayOpenTest < ActionDispatch::IntegrationTest
         browser_sign_in(removed_parent)
         pages.each do |name, verb, spec|
           send(verb, fill(spec, theirs))
-          assert_response :not_found, name
+          # Removing leads to their own list, the same for a child or holiday that never was: one that is gone may be
+          # their own second press.
+          removing = verb == :post && spec.match(%r{\A(/account/(?:children|holidays))/:id/remove\z})
+          removing ? assert_redirected_to(removing[1], name) : assert_response(:not_found, name)
         end
         assert_equal before, records.map { _1.reload.attributes }
         assert_operator pages.size, :>, 40

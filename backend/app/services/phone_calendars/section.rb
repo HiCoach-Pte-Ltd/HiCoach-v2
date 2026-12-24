@@ -24,6 +24,7 @@ module PhoneCalendars
     OTHER_IPHONE_LINE = "Using this iPhone turns Apple Calendar off on your other iPhone, and the HiCoach calendar leaves it.".freeze
     GOOGLE_INSTEAD = "Apple Calendar is on. Connecting Google Calendar turns it off, and your coming lessons leave Apple Calendar on your iPhone.".freeze
 
+    # server_time: the iPhone counts from it, not from its own clock, which someone can have set by hand.
     # sign_in: this request's AllowlistedJwt (nil when it ended meanwhile). student: the student's words.
     def initialize(user, sign_in:, student:)
       @user = user
@@ -36,7 +37,7 @@ module PhoneCalendars
       here = connection.present? && @sign_in.present? && connection.allowlisted_jwt_id == @sign_in.id
       { title: TITLE, line: @student ? STUDENT_LINE : COACH_LINE, changes_line: CHANGES_LINE, use_label: USE_LABEL,
         row_label: ROW_LABEL, blocks_label: (BLOCKS_LABEL unless @student), own_events_line: OWN_EVENTS_LINE,
-        on: connection.present?, on_this_iphone: here, busy_read_at: connection&.busy_read_at&.iso8601,
+        server_time: Time.current.iso8601, on: connection.present?, on_this_iphone: here, busy_read_at: connection&.busy_read_at&.iso8601,
         busy_line: (busy_line(connection.busy_read_at) if connection&.busy_read_at),
         other_iphone: (other_iphone if connection && !here),
         replace_google: { title: "Use Apple Calendar instead?", line: GOOGLE_ON, confirm_label: USE_LABEL, keep_label: "Keep Google Calendar" },

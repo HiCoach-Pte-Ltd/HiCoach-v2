@@ -101,6 +101,7 @@ class TravelAnswer {
     required this.ready,
     required this.line,
     required this.figures,
+    this.pickStart = false,
   });
 
   /// The coach can ask now: once a month.
@@ -108,6 +109,9 @@ class TravelAnswer {
 
   /// "You can do it again from 1 January."
   final String line;
+
+  /// [line] sends the coach to pick where their trips start.
+  final bool pickStart;
 
   /// Null until the coach asks. Never kept, here or on the server.
   final Travel? figures;
@@ -117,6 +121,7 @@ class TravelAnswer {
       return TravelAnswer(
         ready: json['ready']! as bool,
         line: json['line']! as String,
+        pickStart: json['opens'] == 'trips_start',
         figures: switch (json['figures'] as Map<String, dynamic>?) {
           null => null,
           final f => Travel.fromJson(f),
