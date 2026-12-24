@@ -17,13 +17,13 @@
 #   one that credit paid for until staff made it longer isn't left alone). A payer moved from
 #   the old app with no Airwallex customer isn't left alone: they have no card, like a moved payer
 #   whose card didn't move, and the lesson is cancelled at its deadline (Joshua, 21 Dec 2026; spec,
-#   "Cards that don't transfer"). For 2 weeks after the move such a payer is told to add a card, at
+#   "Cards that don't transfer"). Such a payer is told to add a card, at
 #   once and then daily at 10 am, in one notice for all their lessons, and the coach sees "card missing" (Payments::CardGrace). A lesson
-#   that came over as booked for the 24 hours after the move is never cancelled for its card: its payer is asked
+#   that came over as booked for the 48 hours after the move is never cancelled for its card: its payer is asked
 #   to pay at once, and what isn't paid at its end is owed (CardGrace.paid_at_once). So is one that staff made longer
 #   than its credit after the deadline (Payments::MadeLonger).
-# - A card that came over from the old app and is declined in those 2 weeks doesn't cancel the lesson before its
-#   deadline: its payer is asked for another, and it is tried once a day (Joshua, M122; CardGrace.moved_card_failed?).
+# - A card that came over from the old app and is declined in the 2 weeks after the move doesn't cancel
+#   the lesson before its deadline: its payer is asked for another, and it is tried once a day (Joshua, M122; CardGrace.moved_card_failed?).
 # - A week of a weekly lesson the coach booked as confirmed, whose payer has no saved card, isn't
 #   cancelled: it is sent to them as a lesson link to accept and pay (Series::WeekAsLink).
 # - A lesson whose payer's account is switched off gets no hold (Identity::Access.check_payer!) and

@@ -8,7 +8,10 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/models/json_fields.dart';
 import '../../core/widgets/radio_row.dart';
-import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
+import '../../core/widgets/whole_text.dart';
+import '../../core/widgets/label_and_value.dart';
+import '../lesson/series_scope_sheet.dart'
+    show LessonSheetBody, showLessonSheet;
 import 'group_class_models.dart';
 
 /// "Who can find it?" for a group class: only people with the link, or anyone,
@@ -109,123 +112,95 @@ class _HideClassSheetState extends ConsumerState<_HideClassSheet> {
     final state = ref.watch(provider);
     final students = state.value;
     final grey = HiCoachText.label.copyWith(color: c.grey);
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          HiCoachShape.space20,
-          HiCoachShape.space8,
-          HiCoachShape.space20,
-          HiCoachShape.space24,
+    return LessonSheetBody(
+      page: [
+        Semantics(
+          header: true,
+          child: Text(
+            'Hide this class from',
+            style: HiCoachText.title2.copyWith(color: c.ink),
+          ),
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: HiCoachShape.space16,
-          children: [
-            const SheetGrabber(),
-            Flexible(
-              child: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: HiCoachShape.space16,
-                  children: [
-                    Semantics(
-                      header: true,
-                      child: Text(
-                        'Hide this class from',
-                        style: HiCoachText.title2.copyWith(color: c.ink),
-                      ),
-                    ),
-                    Text(
-                      "They won't see it on your booking page, and its link "
-                      'tells them it is no longer available. They are not '
-                      'told that you hid it. Hiding it from a child hides it '
-                      'from their parents too.'
-                      '${widget.details.repeatsLine == null ? '' : ' It counts for every week.'}',
-                      style: grey,
-                    ),
-                    if (students != null && students.isEmpty)
-                      Text('You have no students yet.', style: grey)
-                    else if (students != null)
-                      HcRadioList(
-                        label: 'Students',
-                        children: [
-                          for (final s in students)
-                            HcRadioRow(
-                              label: _label(s),
-                              multiple: true,
-                              selected: _hidden(s),
-                              // Already hidden: it can always be shown again.
-                              onTap: s.whyNot != null && !s.hidden
-                                  ? null
-                                  : () => setState(
-                                      () => _changed[s.id] = !_hidden(s),
-                                    ),
-                            ),
-                        ],
-                      )
-                    else if (state.hasError)
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              state.error is ApiError
-                                  ? (state.error! as ApiError).message
-                                  : "Couldn't load your students.",
-                              style: HiCoachText.label.copyWith(
-                                color: c.danger,
-                              ),
-                            ),
-                          ),
-                          TextButton(
-                            onPressed: () => ref.invalidate(provider),
-                            child: const Text('Try again'),
-                          ),
-                        ],
-                      )
-                    else
-                      Center(
-                        child: SizedBox.square(
-                          dimension: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: c.emerald700,
-                          ),
-                        ),
-                      ),
-                  ],
+        Text(
+          "They won't see it on your booking page, and its link "
+          'tells them it is no longer available. They are not '
+          'told that you hid it. Hiding it from a child hides it '
+          'from their parents too.'
+          '${widget.details.repeatsLine == null ? '' : ' It counts for every week.'}',
+          style: grey,
+        ),
+        if (students != null && students.isEmpty)
+          Text('You have no students yet.', style: grey)
+        else if (students != null)
+          HcRadioList(
+            label: 'Students',
+            children: [
+              for (final s in students)
+                HcRadioRow(
+                  label: _label(s),
+                  multiple: true,
+                  selected: _hidden(s),
+                  // Already hidden: it can always be shown again.
+                  onTap: s.whyNot != null && !s.hidden
+                      ? null
+                      : () => setState(() => _changed[s.id] = !_hidden(s)),
                 ),
+            ],
+          )
+        else if (state.hasError)
+          HcLabelAndValue(
+            oneStop: false,
+            gap: 0,
+            label: HcWholeWords(
+              state.error is ApiError
+                  ? (state.error! as ApiError).message
+                  : "Couldn't load your students.",
+              style: HiCoachText.label.copyWith(color: c.danger),
+            ),
+            value: TextButton(
+              onPressed: () => ref.invalidate(provider),
+              child: const Text('Try again'),
+            ),
+          )
+        else
+          Center(
+            child: SizedBox.square(
+              dimension: 20,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: c.emerald700,
               ),
             ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: HiCoachShape.space4,
-              children: [
-                if (students != null && students.isNotEmpty)
-                  FilledButton(
-                    onPressed: students.every((s) => _hidden(s) == s.hidden)
-                        ? null
-                        : () => Navigator.of(context).pop<HideChoice>((
-                            ids: [
-                              for (final s in students)
-                                if (_hidden(s)) s.id,
-                            ],
-                            changed: [
-                              for (final s in students)
-                                if (_hidden(s) != s.hidden) s.id,
-                            ],
-                          )),
-                    child: const Text('Save'),
-                  ),
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('Go back'),
-                ),
-              ],
+          ),
+      ],
+      foot: [
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: HiCoachShape.space4,
+          children: [
+            if (students != null && students.isNotEmpty)
+              FilledButton(
+                onPressed: students.every((s) => _hidden(s) == s.hidden)
+                    ? null
+                    : () => Navigator.of(context).pop<HideChoice>((
+                        ids: [
+                          for (final s in students)
+                            if (_hidden(s)) s.id,
+                        ],
+                        changed: [
+                          for (final s in students)
+                            if (_hidden(s) != s.hidden) s.id,
+                        ],
+                      )),
+                child: const Text('Save'),
+              ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Go back'),
             ),
           ],
         ),
-      ),
+      ],
     );
   }
 

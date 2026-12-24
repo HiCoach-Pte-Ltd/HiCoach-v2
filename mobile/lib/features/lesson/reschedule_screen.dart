@@ -686,6 +686,8 @@ class _Times extends StatelessWidget {
     final c = context.colors;
     final slots = day.slots;
     final next = day.nextFree;
+    // Half a small phone has no room for "10:00 am" at the largest text.
+    final across = MediaQuery.textScalerOf(context).scale(1) > 2 ? 1 : 2;
     final heading = HcSectionLabel(
       '${SgFormat.day(day.date)} · ${options.lengthLine}',
     );
@@ -726,7 +728,7 @@ class _Times extends StatelessWidget {
               child: Text(next.button),
             ),
           ),
-        for (var i = 0; i < slots.length; i += 2)
+        for (var i = 0; i < slots.length; i += across)
           Padding(
             padding: const EdgeInsets.only(bottom: HiCoachShape.space8),
             child: IntrinsicHeight(
@@ -734,7 +736,7 @@ class _Times extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: HiCoachShape.space8,
                 children: [
-                  for (var j = i; j < i + 2; j++)
+                  for (var j = i; j < i + across; j++)
                     Expanded(
                       child: j < slots.length
                           ? _Slot(

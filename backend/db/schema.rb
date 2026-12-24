@@ -195,6 +195,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_094500) do
     t.uuid "refund_recorded_by_id"
     t.integer "stood_in_cents", default: 0, null: false
     t.boolean "enquiry_accepted", default: false, null: false
+    t.integer "enquired_cents", default: 0, null: false
+    t.string "taken_before_ids", default: [], null: false, array: true
     t.datetime "no_refund_at"
     t.uuid "no_refund_by_id"
     t.uuid "ended_by_id"
@@ -774,10 +776,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_094500) do
     t.integer "surcharge_km"
     t.boolean "surcharge_when_no_trip", default: false, null: false
     t.uuid "fee_id", null: false
+    t.boolean "said_held"
+    t.datetime "said_held_at"
+    t.uuid "said_held_by_id"
     t.index ["coach_profile_id", "starts_at"], name: "index_group_classes_on_coach_profile_id_and_starts_at"
     t.index ["coach_profile_id"], name: "index_group_classes_on_coach_profile_id"
     t.index ["code"], name: "index_group_classes_on_code", unique: true
     t.index ["group_class_series_id"], name: "index_group_classes_on_group_class_series_id"
+    t.index ["said_held_by_id"], name: "index_group_classes_on_said_held_by_id"
     t.index ["sport_id"], name: "index_group_classes_on_sport_id"
     t.index ["place_id"], name: "index_group_classes_on_place_id"
     t.index ["started_by_id"], name: "index_group_classes_on_started_by_id"
@@ -1566,7 +1572,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_094500) do
   end
 
   create_table "student_weather_reports", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.uuid "lesson_id", null: false
+    t.uuid "lesson_id"
     t.uuid "reported_by_id", null: false
     t.datetime "stopped_at"
     t.datetime "reported_at", null: false
@@ -1575,10 +1581,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_094500) do
     t.uuid "answered_by_id"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.uuid "group_class_place_id"
     t.index ["answered_by_id"], name: "index_student_weather_reports_on_answered_by_id"
+    t.index ["group_class_place_id"], name: "index_student_weather_reports_on_group_class_place_id", unique: true
     t.index ["lesson_id"], name: "index_student_weather_reports_on_lesson_id", unique: true
     t.index ["reported_by_id"], name: "index_student_weather_reports_on_reported_by_id"
     t.index ["status"], name: "index_student_weather_reports_on_status"
+    t.check_constraint "num_nonnulls(lesson_id, group_class_place_id) = 1", name: "student_weather_reports_one_subject"
   end
 
   create_table "travel_looks", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -1831,6 +1840,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_094500) do
   add_foreign_key "group_classes", "group_class_series"
   add_foreign_key "group_classes", "places"
   add_foreign_key "group_classes", "sports"
+  add_foreign_key "group_classes", "users", column: "said_held_by_id"
   add_foreign_key "group_classes", "learners", column: "started_by_id"
   add_foreign_key "guardian_links", "learners"
   add_foreign_key "guardian_links", "users", column: "invited_by_id", on_delete: :nullify
@@ -1959,6 +1969,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_094500) do
   add_foreign_key "student_holidays", "users", column: "set_by_id"
   add_foreign_key "student_notes", "coach_profiles"
   add_foreign_key "student_notes", "learners"
+  add_foreign_key "student_weather_reports", "group_class_places"
   add_foreign_key "student_weather_reports", "lessons"
   add_foreign_key "student_weather_reports", "users", column: "answered_by_id"
   add_foreign_key "student_weather_reports", "users", column: "reported_by_id"
