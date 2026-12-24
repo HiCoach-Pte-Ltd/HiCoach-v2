@@ -55,7 +55,10 @@ module Payments
         next unless CardPayment::OPEN_STATUSES.include?(@payment.status)
 
         why = @payment.lesson_id ? LeftOverPayment::ASKED_FOR : LeftOverPayment::ONLY_HELD
-        LeftOverPayment.record(@payment, @payment.charged_cents || intent.amount_cents, why)
+        # What Airwallex took: all that was held, also when a charge asked for less. When it doesn't say, what was asked for.
+        took = intent.captured_cents || @payment.charged_cents || intent.amount_cents
+        LeftOverPayment.record(@payment, took, why)
+        @payment.charged_cents &&= took
         @payment.left_to_staff!(now: @now)
         Rails.logger.error("Payment #{@payment.id}: Airwallex took money for a lesson or a place in a class that has nothing to pay: staff must look at it.")
       end

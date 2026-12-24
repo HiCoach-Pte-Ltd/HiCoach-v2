@@ -24,6 +24,10 @@ module Disagreements
         asked.asked_for? || (left && !left.settled? && left.why == LeftOverPayment::ASKED_FOR)
       end
       return unless payment
+      if (left = payment.left_over_payment)
+        return "#{Copy.money(left.amount_cents)} was taken from the card for this lesson, so it can't be charged after all yet: the card would pay twice. " \
+               "That money is on the Unpaid page. Settle it there first."
+      end
 
       "HiCoach asked the card for #{Copy.money(payment.charged_cents)} for this lesson and the answer was lost, so it can't be charged after all " \
         "yet: the card could pay twice. If the money was taken, it is on the Unpaid page within minutes. Settle it there first."

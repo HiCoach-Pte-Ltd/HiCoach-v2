@@ -375,9 +375,14 @@ module Disagreements
 
     # S$80 is asked for at 11:00 and the answer never comes. Sarah's report, sent at 10:59:59, is saved just after, and
     # Daniel doesn't answer by midnight. taken: whether Airwallex took the money.
-    def miss_after_a_lost_answer(fake, taken: true)
+    # shorter: S$160 is held for 2 h, and the lesson is 1 h by its end; the block runs before that.
+    def miss_after_a_lost_answer(fake, taken: true, shorter: false)
       book
+      ends_at = lesson.ends_at
+      lesson.update!(ends_at: ends_at + 1.hour) if shorter
       hold = Payments::PlaceHold.new(lesson, now: Time.current).call
+      lesson.update!(ends_at: ends_at) if shorter
+      yield hold if block_given?
       travel_to t("2026-12-15 11:00")
       taken ? fake.lose_answer = true : fake.down = true
       CardChargesJob.perform_now
@@ -421,6 +426,23 @@ module Disagreements
       end
     end
 
+    # Who took it => what is on staff's list. In both, HiCoach asked for S$80 of the S$160 held.
+    { "Airwallex took all S$160 before HiCoach asked" => 16_000, "HiCoach's own try took S$80" => 8000 }.each do |what, cents|
+      test "the lesson was made shorter after S$160 was held, and #{what}: staff's list has #{Copy.money(cents)}" do
+        with_payments do |fake|
+          hold = miss_after_a_lost_answer(fake, taken: cents == 8000, shorter: true) do
+            assert_equal 16_000, _1.amount_cents
+            fake.intent_becomes(_1.intent_id, "SUCCEEDED") if cents == 16_000
+          end
+          2.times { |n| run_jobs(t("2026-12-16 00:05") + (5 * n).minutes) }
+          assert_equal [ hold.id, cents, LeftOverPayment::ASKED_FOR ], LeftOverPayment.sole.values_at(:card_payment_id, :amount_cents, :why)
+          assert_equal [ "released", cents ], [ hold.reload.status, hold.taken_cents ]
+          assert_match(/\A#{Regexp.escape(Copy.money(cents))} was taken from the card/, ChargeAfterAll.new(Lesson.find(lesson.id), now: Time.current).note)
+          assert_equal [ 0, 0, 0 ], [ credit_left, lessons_earning, CardRefund.count ]
+        end
+      end
+    end
+
     test "the family's notice doesn't say that nothing is charged while the payment is checked" do
       with_payments do |fake|
         miss_after_a_lost_answer(fake)
@@ -444,8 +466,10 @@ module Disagreements
         disagree(side: "coach", at: "2026-12-16 08:00")
         said = "HiCoach asked the card for S$80 for this lesson and the answer was lost, so it can't be charged after all yet: the card could pay twice. " \
                "If the money was taken, it is on the Unpaid page within minutes. Settle it there first."
+        on_the_list = "S$80 was taken from the card for this lesson, so it can't be charged after all yet: the card would pay twice. " \
+                      "That money is on the Unpaid page. Settle it there first."
         # Before the holds check has asked Airwallex, and once the money is on staff's list.
-        2.times do
+        [ said, on_the_list ].each do |said|
           assert_equal said, ChargeAfterAll.new(Lesson.find(lesson.id), now: Time.current).note
           assert_not choices.key?("charged")
           assert_equal(said, refused { decide("charged", at: "2026-12-16 09:00") })
