@@ -332,6 +332,10 @@ package, the unused hours are taken from the student, and they owe HiCoach for t
 was paid in one payment, nothing is taken and the coach is still paid: wait until the dispute is over, then tell Joshua. The page
 follows Airwallex by itself.
 
+**"This money paid for nothing."** The disputed money is on **Unpaid** as well. Answer the bank by its day all the same. Don't
+give the money back while the dispute is open, or the student can get it twice. Once it is over, the page says what is
+left to settle.
+
 **Who may do it:** any staff in the panel. Answering needs a sign-in for Airwallex.
 
 **Not settled, ask Joshua:** who pays the bank's dispute fee (M31), a dispute about part of a package's payment (M25), and one we win after

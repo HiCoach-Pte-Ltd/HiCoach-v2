@@ -64,6 +64,13 @@ class CardPayment < ApplicationRecord
   # What was charged, less what nobody earned of it (LeftOverPayment).
   def earned_from_cents = charged_cents - (left_over_payment&.amount_cents || 0)
 
+  # Whether this money, if Airwallex took it, has paid for nothing: it was only to be held, or was owed no more (Payments::Sync).
+  # Its status doesn't say that it was taken; its LeftOverPayment does, unless HiCoach never heard.
+  def paid_for_nothing? = status != "charged" && taken_early_at.nil?
+
+  # What Airwallex took. Ask it only of a payment whose money was taken.
+  def taken_cents = charged_cents || left_over_payment&.amount_cents || amount_cents
+
   # What HiCoach sent back to the card after a disagreement. One that failed hasn't gone back: it is still to be sent again.
   def refunded_cents = card_refunds.reject(&:failed?).sum(&:amount_cents)
 end
