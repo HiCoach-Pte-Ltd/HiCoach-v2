@@ -14,6 +14,9 @@ module Emails
     KINDS = %w[booking_accepted booking_declined series_accepted series_declined request_expired time_taken
                reschedule_accepted reschedule_declined reschedule_lapsed lesson_booked_by_coach].freeze
 
+    # Told with the lesson's time as the email leaves, not as the notice was written: it can have moved since.
+    TIMES_NOW = %w[booking_accepted lesson_booked_by_coach].freeze
+
     # Not the coach's own notice (a student answered their request), nor one about a lesson nobody asked for: the
     # coach sent it as a link, and accepting that is emailed by itself (LinkAccepted). A lesson the coach booked as
     # confirmed is told by lesson_booked_by_coach alone, a weekly one too.
@@ -65,11 +68,11 @@ module Emails
         LessonChange.where(lesson: lesson, created_at: notification.created_at..).any? { _1.was["starts_at"] != _1.became["starts_at"] }
     end
 
-    # The notice's own words, and its one button. nil for old news.
+    # The notice's words, and its one button. nil for old news.
     def self.message(notification)
       return if old_news?(notification)
 
-      words = Push::Words.for(notification) or return
+      words = Push::Words.new(notification).message(as_sent: TIMES_NOW.exclude?(notification.kind)) or return
 
       Message.new(subject: words.title, lines: [ words.body, again_line(notification) ].compact, **button(words.address))
     end

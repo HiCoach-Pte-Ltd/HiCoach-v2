@@ -165,6 +165,12 @@ class EmailsAnsweredTest < ActiveSupport::TestCase
     assert_includes said, "Tue 22 Dec, 10:00 am, paid with your credit. Free to cancel until Mon 21 Dec, 10:00 am."
   end
 
+  test "an accepted lesson that has moved since is told at its time now" do
+    tell = -> { Notify.record(user: marcus, kind: "booking_accepted", lesson: lesson, data: {}) }
+    said = words(after_the_push(marcus, -> { staff_move("2026-12-22") }, &tell).sole)
+    assert_includes said, "Daniel accepted your lesson on Tue 22 Dec, 10:00 am."
+  end
+
   test "an accepted move isn't emailed either when the lesson moves after the email is queued" do
     answer("2026-12-21")
     staff_move("2026-12-22")
