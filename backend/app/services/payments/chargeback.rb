@@ -211,9 +211,9 @@ module Payments
 
     # Makes what each dispute of a lesson's payment takes fit what the coach gave back another way since
     # (Disagreements::Decide). The coach isn't told: the decision says it. Call it inside CoachLock.
-    def self.settle_again(payment, now:) = new(nil, now: now).settle_all(payment)
+    def self.settle_again(payment, now:) = new(nil, now: now).settle_again(payment)
 
-    def settle_all(payment)
+    def settle_again(payment)
       payment.card_disputes.each { settle(_1, payment, payment.occasion.coach_profile, tell: false) }
     end
 

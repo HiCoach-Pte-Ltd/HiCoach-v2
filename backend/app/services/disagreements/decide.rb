@@ -80,6 +80,8 @@ module Disagreements
         raise Admin::Refused.new("Nothing is decided yet. Airwallex is still sending #{Copy.money(sending)} that somebody gave back there. Try again once it shows as accepted.", field: :choice)
       end
 
+      # Before the amount: one made between the two is then refused, not kept without being counted.
+      @by_hand_ids = Payments::RefundedByHand.ids(payment)
       @by_hand_cents = Payments::RefundedByHand.cents(payment)
       return if @by_hand_cents == @seen_cents
 
@@ -100,6 +102,7 @@ module Disagreements
     # What the student's bank took counts too: a dispute that is open or lost then takes that much less, so the coach gives
     # back the same whichever came first, and never more than the payment.
     def settle_by_hand(lesson)
+      @disagreement.update!(by_hand_refund_ids: @by_hand_ids)
       return @disagreement.update!(by_hand_coach_cents: 0) unless @by_hand_paid_by == "coach"
 
       payment = lesson.card_payments.find_by!(status: "charged")

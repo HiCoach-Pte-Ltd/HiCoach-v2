@@ -12,6 +12,7 @@ class Disagreement < ApplicationRecord
   # by_hand_cents: what had gone back to the card at Airwallex before the decision, without HiCoach.
   # by_hand_coach_cents: how much of that came off the coach, as staff said (M177): 0 when HiCoach pays it, nil when they
   #   weren't asked.
+  # by_hand_refund_ids: Airwallex's ids of those refunds.
   # - charged: for the coach. A lesson cancelled because the coach didn't show up went ahead after
   #   all, and is charged (Disagreements::ChargeAfterAll).
   OUTCOMES = %w[unchanged refunded charged].freeze

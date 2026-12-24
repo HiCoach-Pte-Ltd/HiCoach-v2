@@ -882,6 +882,7 @@ module Disagreements
           decide_seeing(1500, choice, paid_by: "coach")
           2.times { CardRefundsJob.perform_now }
           assert_equal [ before + 7612 - off, off, 1500 ], [ wallet_cents, card_got(fake), @disagreement.reload.by_hand_coach_cents ]
+          assert_equal fake.refunds.keys.first(1), @disagreement.by_hand_refund_ids
           assert_operator read("coach"), :end_with?, "#{rest}S$15 already went back to Sarah's card. It comes off your wallet."
           assert_no_match(/wallet/, read("student"))
         end

@@ -3,5 +3,7 @@
 class AddByHandCoachCentsToDisagreements < ActiveRecord::Migration[8.1]
   def change
     add_column :disagreements, :by_hand_coach_cents, :integer
+    # Airwallex's ids of the refunds that answer was about, so that no other page takes them off the coach again.
+    add_column :disagreements, :by_hand_refund_ids, :string, array: true, default: [], null: false
   end
 end

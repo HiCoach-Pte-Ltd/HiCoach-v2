@@ -555,6 +555,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_060000) do
     t.integer "credit_taken_back_minutes", default: 0, null: false
     t.integer "by_hand_cents", default: 0, null: false
     t.integer "by_hand_coach_cents"
+    t.string "by_hand_refund_ids", default: [], null: false, array: true
     t.index ["decided_at"], name: "index_disagreements_on_decided_at"
     t.index ["decided_by_id"], name: "index_disagreements_on_decided_by_id"
     t.index ["lesson_id"], name: "index_disagreements_on_lesson_id", unique: true
