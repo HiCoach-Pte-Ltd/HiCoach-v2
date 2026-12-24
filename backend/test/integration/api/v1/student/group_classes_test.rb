@@ -49,6 +49,33 @@ class StudentGroupClassesApiTest < ActionDispatch::IntegrationTest
   def body = response.parsed_body
   def class_left = Notification.where(user: users(:daniel), kind: "class_left")
 
+  # The page closes when the family has no place left, so the answer itself has to say it.
+  test "money taken early for a place given up: said once, in the answer when the page closes, else on the page" do
+    with_payments do |airwallex|
+      give_card(lisa)
+      { "2026-12-16" => [ chloe ], "2026-12-17" => [ chloe, Learner.find_or_create_by!(user: lisa) { _1.name = lisa.name } ] }.each do |day, learners|
+        group_class = make_class(starts_at: "#{day}T08:00:00+08:00")
+        place = learners.map { group_class.places.create!(learner: _1, payer: lisa, status: "confirmed") }.first
+        intent = Payments::ClassApproval.new(place, lisa, now: Time.current).start.fetch(:intent_id)
+        airwallex.intent_becomes(intent, "SUCCEEDED")
+        Payments::Sync.new(CardPayment.find_by!(intent_id: intent), now: Time.current).call
+
+        money = "The S$60 already taken from your card goes back to it."
+        2.times do
+          leave(group_class)
+          assert_response :ok
+          if learners.one?
+            assert_nil body.fetch("group_class")
+            assert_equal "The place is cancelled. Daniel has been told. #{money}", body["notice"]
+          else
+            assert_equal "The place is cancelled.", body["notice"]
+            assert_equal [ 1, 1 ], [ money, "Daniel has been told." ].map { body.dig("group_class", "lines").join(" ").scan(_1).size }
+          end
+        end
+      end
+    end
+  end
+
   test "Lisa reads Chloe's class with hicoach.app's words: the rows, the prices and the question Cancel asks" do
     group_class = make_class
     join(group_class)

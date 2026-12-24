@@ -52,10 +52,10 @@ module Api
         # connection), it answers as the first time did: nothing more is charged and the coach isn't told again.
         def leave
           leave = ::GroupClasses::Leave.new(@group_class, current_user, learner_id: params[:learner_id], scope: params[:scope], now: Time.current)
-          answer(leave.notice(leave.call))
+          answer(left_notice(leave, leave.call))
         rescue ::Requests::Refused => e
           left = leave.given_up
-          left ? answer(leave.notice(left)) : render_error(e.http_status, e.code, e.message)
+          left ? answer(left_notice(leave, left)) : render_error(e.http_status, e.code, e.message)
         end
 
         # POST /api/v1/student/group_classes/:id/wait_way {learner_id, way}: someone in line changes to the other way,
@@ -123,11 +123,12 @@ module Api
 
         def screen = ::Student::App::ClassScreen.new(@group_class.reload, current_user, now: Time.current).call
 
+        def left_notice(leave, left) = leave.notice(left, page_shown: readable?)
+
+        def readable? = ::Student::App::ClassScreen.readable?(@group_class, current_user)
+
         # The page as it now reads, or null once nothing lets this login read it.
-        def answer(notice)
-          readable = ::Student::App::ClassScreen.readable?(@group_class, current_user)
-          render json: { notice: notice, group_class: (screen if readable) }
-        end
+        def answer(notice) = render(json: { notice: notice, group_class: (screen if readable?) })
       end
     end
   end
