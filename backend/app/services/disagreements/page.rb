@@ -178,8 +178,9 @@ module Disagreements
       "#{given} for booked or new lessons with you. You keep what you were paid for it, so the new lesson pays nothing more."
     end
 
-    # The card has all of what HiCoach gave back (CardRefund, done). A distance charge sent back by itself isn't that.
-    def sent_back? = refunds.any? && refunds.all?(&:done?)
+    # The card has all of what HiCoach gave back (CardRefund, done), or HiCoach refunded one that failed at Airwallex (not_sent).
+    # A distance charge sent back by itself isn't that.
+    def sent_back? = refunds.any? && refunds.all? { _1.done? || _1.failed? }
 
     def refunds = @lesson.card_payments.flat_map(&:earned_refunds)
 
@@ -198,6 +199,13 @@ module Disagreements
     # When the refund didn't go through, or was held because their bank has the payment; nil when it did or is on its way.
     def not_sent(whose)
       why = CardRefund.not_sent(refunds, to: "#{whose} card") or return
+
+      # What HiCoach refunded at Airwallex instead of one that failed went back too, all of it or a part.
+      waiting = refunds.select { _1.failed? && !_1.settled_by_hand? }
+      stuck = waiting.sum(&:amount_cents)
+      left = stuck - waiting.flat_map { _1.card_payment.card_disputes }.uniq.sum(&:stands_in_cents)
+      return if waiting.any? && !left.positive?
+      return "didn't all go back to #{whose} card: #{Copy.money(left)} #{CardRefund.not_sent(waiting)}." if left < stuck
 
       "#{why}.#{" HiCoach checks what is still due#{" to you" if whose == "your"}." if refunds.any?(&:back_by_hand?)}"
     end

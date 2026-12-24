@@ -13,9 +13,10 @@ module Acts
 
   # A storm: the same people, with what goes wrong far more often.
   STORM = ENV["STORM"].to_f
-  STORMY = %i[cancel cancel_late move propose coach_cancel staff_length staff_move edit_place lapse_soon hold_lapses card_trouble card_fine card_asks approve new_card dispute dispute_moves decide disagree coach_disagree
+  # Not cancelling: with 4 times as much of it hardly a lesson was taught, and none was charged.
+  STORMY = %i[move propose staff_length staff_move edit_place lapse_soon hold_lapses card_trouble card_fine card_asks approve new_card dispute dispute_moves decide disagree coach_disagree
               student_weather coach_weather no_show student_no_show waive twice refund_again unpaid_buttons pay_owed take_back confirmed_by_credit package_with_code buy_package class_weather class_no_show leave_class join_class join_line auto_renew make_class report_back].freeze
-  DAY = (STORM > 0 ? A_DAY.merge(new_code: 1, lapse_soon: 2, confirmed_by_credit: 1, package_with_code: 1).to_h { |k, v| [ k, STORMY.include?(k) ? v * STORM : %i[book book_weekly lesson_link book_confirmed].include?(k) ? v * 2.2 : v ] } : A_DAY.merge(new_code: 0.7, lapse_soon: 0.6, confirmed_by_credit: 0.8, package_with_code: 0.6)).merge(ENV["EARLY"] ? { early: 40, early_pay: 40, card_asks: 12, join_class: 14, approve: 3, pay_owed: 1, left_over: 0.1 } : {}).merge(ENV["SILENT"] ? { owed_twice: 25, card_trouble: 14, pay_owed: 1 } : {}).merge(ENV["LINKS"] ? { two_links: 25 } : {}).merge(ENV["YEAR2"] ? { swap_payer: 3, price_change: 1.5, new_code: 1.5, change_fee: 0 } : {}).freeze
+  DAY = (STORM > 0 ? A_DAY.merge(new_code: 1, lapse_soon: 2, confirmed_by_credit: 1, package_with_code: 1).to_h { |k, v| [ k, STORMY.include?(k) ? v * STORM : %i[book book_weekly lesson_link book_confirmed].include?(k) ? v * 4 : %i[cancel cancel_late coach_cancel].include?(k) ? v * 0.5 : v ] } : A_DAY.merge(new_code: 0.7, lapse_soon: 0.6, confirmed_by_credit: 0.8, package_with_code: 0.6)).merge(ENV["EARLY"] ? { early: 40, early_pay: 40, card_asks: 12, join_class: 14, approve: 3, pay_owed: 1, left_over: 0.1 } : {}).merge(ENV["SILENT"] ? { owed_twice: 25, card_trouble: 14, pay_owed: 1 } : {}).merge(ENV["RAIN"] ? { three_in_a_day: 14, cloudburst: 60, student_weather: 25, coach_weather: 25, card_trouble: 14, lapse_soon: 14, pay_owed: 1.5, unpaid_buttons: 1.5 } : {}).merge(ENV["LINKS"] ? { two_links: 25 } : {}).merge(ENV["YEAR2"] ? { swap_payer: 3, price_change: 1.5, new_code: 1.5, change_fee: 0 } : {}).freeze
 
   def do_lapse_soon
     p = someone(CardPayment.where(status: "held").where(lesson_id: Lesson.where(status: "confirmed", starts_at: now..(now + 26.hours)).select(:id)).order(:created_at, :id)) or return
@@ -83,7 +84,7 @@ module Acts
   def coach_of(l) = @coach_by_id[l.coach_profile_id]
 
   # A time the coach isn't booked at, on the hour or half hour.
-  def free_time(coach, minutes, from: 2.hours, days: 20)
+  def free_time(coach, minutes, from: 2.hours, days: STORM > 0 ? 10 : 20)
     8.times do
       day = (now + from).to_date + @r.rand(days)
       at = day.in_time_zone + (7 * 60 + 30 * @r.rand(28)).minutes
@@ -315,6 +316,39 @@ module Acts
     n = (([ now, l.ends_at ].min - l.starts_at) / 300).floor
     at = l.starts_at + (5 * @r.rand([ n, 1 ].max)).minutes
     call(:post, coach_user(coach_of(l)), "coach/lessons/#{l.id}/weather_report", { stopped_at: iso(at) })
+  end
+
+  # Three lessons of one student with one coach, an hour or less apart, some hours from now or tomorrow.
+  def do_three_in_a_day
+    s, coach = pair
+    return unless s
+    add_card(s) unless card?(s)
+    first = free_time(coach, 60, from: 3.hours, days: 2) or return
+    [ 0, 60 + pick([ 0, 30, 60 ]), 180 + pick([ 0, 30 ]) ].each do |after|
+      call(:post, s, "student/coaches/#{coach.slug}/booking", { times: [ iso(first + after.minutes) ], length: 60, repeat: false, sport_id: coach.coach_sports.order(:hourly_rate_cents).first.sport_id,
+                                                               learner_id: (learner(s).id if s.roles.include?("parent")), court_booker: "coach" }.compact)
+      drain
+      asked = Lesson.find_by(payer_id: s.id, coach_profile_id: coach.id, starts_at: first + after.minutes, status: "waiting_for_coach") or next
+      call(:post, coach_user(coach), "coach/bookings/#{asked.id}/accept")
+      drain
+    end
+  end
+
+  # Rain while a lesson is on: it and the same student's next ones, in any order, are stopped, called off or reported.
+  def do_cloudburst
+    on = someone(running) or return
+    coach = coach_user(coach_of(on))
+    Lesson.where(payer_id: on.payer_id, coach_profile_id: on.coach_profile_id, status: "confirmed").where("ends_at > ? AND starts_at < ?", now, now + 2.hours).order(:starts_at, :id).to_a.shuffle(random: @r).each do |l|
+      next if chance(0.2)
+      theirs = chance(0.5)
+      if l.starts_at > now then theirs ? call(:post, payer_of(l), "student/lessons/#{l.id}/weather", {}) : coach_cancels(l, "weather")
+      elsif theirs then call(:post, payer_of(l), "student/lessons/#{l.id}/weather", { stopped_at: iso(stop_time(l)) })
+      else call(:post, coach, "coach/lessons/#{l.id}/weather_report", { stopped_at: iso(stop_time(l)) })
+      end
+      drain
+      call(:post, coach, "coach/lessons/#{l.id}/weather_report/agree") if theirs && chance(0.7)
+      drain
+    end
   end
 
   def do_no_show = (l = someone(running)) && call(:post, payer_of(l), "student/lessons/#{l.id}/no_show")

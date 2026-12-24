@@ -174,6 +174,26 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal 0, Payments::RefundedByHand.cents(payment.reload)
   end
 
+  test "HiCoach refunds S$40 for the bank's enquiry while the distance charge couldn't be sent back: all S$40 comes off the coach" do
+    lesson(surcharge_cents: 1000, surcharge_km: 12)
+    payment = taken
+    cancel(at: t("2026-12-17 08:00"))
+    jobs
+    @bank.captured << [ payment.intent_id, 9000 ]
+    @bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: "RFI", status: "ACCEPTED", amount_cents: 9000)
+    Payments::Chargeback.new("dst_1", now: Time.current).call
+    CardRefundsJob.perform_now
+    refund = CardRefund.sole
+    assert_equal [ "failed", refund ], [ refund.status, LeftOverPayment.sole.card_refund ]
+    assert_match(/HiCoach accepted the bank's enquiry.*so S\$10 can't be sent from here/, Payments::Chargeback.why_no_refund(refund))
+
+    made = @bank.refund_in_web_app(payment.intent_id, 4000)
+    StaffMember.create!(email: "nina@hicoach.app", user: users(:nina), approves_payouts: true)
+    travel 31.minutes
+    dispute = Payments::Chargeback.new("dst_1", now: Time.current).record_refund([ made ], by: users(:nina))
+    assert_equal [ 4000, 4000 ], [ dispute.reload.refunded_cents, dispute.taken_cents ]
+  end
+
   test "a late cancellation in the coach's app: the trip's part going back is no money of theirs" do
     lesson(surcharge_cents: 1000, surcharge_km: 12)
     taken
