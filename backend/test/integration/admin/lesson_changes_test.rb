@@ -90,7 +90,7 @@ class AdminLessonChangesTest < ActionDispatch::IntegrationTest
     sign_in_staff
     lisa.update!(airwallex_customer_id: "cus_lisa")
     with_payments { at_sample_time { get new_admin_lesson_change_path(lesson) } }
-    assert_select "#lesson-change .admin-hint", text: /Lisa Moh has no card, so the card's part of a longer lesson can't be held: .* unless they add a card before\./
+    assert_select "#lesson-change .admin-hint", text: /Lisa Moh has no card, so the card's part of a longer lesson can't be held: .* without it the lesson is cancelled on /
   end
 
   test "a refusal says why and keeps what was typed, and nothing changes" do

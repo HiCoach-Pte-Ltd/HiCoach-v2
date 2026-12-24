@@ -108,12 +108,12 @@ class CardChargesJob < ApplicationJob
 
   # Records what a charge that didn't go through leaves owed. With no card left to try (payment is
   # nil), only a lesson its payer once had a hold for, must be paid for though the move left it no time for a hold
-  # (Payments::CardGrace), or that HiCoach decided is charged after all, is owed for: any other was booked before
-  # payments were on.
+  # (Payments::CardGrace), that staff made longer than its credit, or that HiCoach decided is charged after all, is owed
+  # for: any other was booked before payments were on.
   def owe(lesson, payment, now)
     return if payment&.status == "charged"
     return if payment.nil? && lesson.lost_hold.nil? && !lesson.disagreement&.charged? && !held_once?(lesson) &&
-              !Payments::CardGrace.paid_at_once?(lesson)
+              !Payments::CardGrace.paid_at_once?(lesson) && !Payments::MadeLonger.at(lesson)
 
     # As staff do who cover it in the same moment (SwitchedOff.cover): the coach's lock, then the rows.
     CoachLock.with(lesson.coach_profile) { Payments::Unpaid.record(lesson, payment, now: now) }
