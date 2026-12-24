@@ -34,6 +34,7 @@ module Disagreements
     end
 
     def disputed? = share ? CardDispute.where(class_month: months).any? { bank_or_refunded?(_1) } : super
+    def bank_asks? = share ? CardDispute.where(class_month: months).any? { !_1.over? } : super
     def paid_in_old_app = nil
 
     def credit_paid_minutes = 0

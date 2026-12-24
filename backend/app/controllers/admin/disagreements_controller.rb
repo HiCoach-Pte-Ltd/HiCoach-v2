@@ -28,7 +28,7 @@ module Admin
                                                       card_payment: { left_over_payment: {}, card_disputes: :coach_earnings,
                                                                       lesson: [ :payer, :disagreement, { coach_profile: :user } ],
                                                                       group_class_place: [ :payer, :disagreement, { group_class: { coach_profile: :user } } ] })
-                          .order(:created_at)
+                          .order(:created_at).partition(&:due_after_bank?).flatten
       @by_hand = CardRefund.settled_by_hand.includes(:settled_by, card_payment: :payer, class_month: :payer, package_purchase: :payer)
                            .order(settled_at: :desc).limit(DECIDED_SHOWN)
       @now = Time.current

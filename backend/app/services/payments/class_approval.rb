@@ -67,7 +67,7 @@ module Payments
     def early_line
       taken = TakenEarly.waiting(@lesson) or return
 
-      "#{Copy.money(taken.charged_cents)} was already taken from your card. It pays for this class. When the class ends, what the class doesn't cost goes back to your card."
+      TakenEarly.class_line(taken.charged_cents)
     end
 
     def find_reason

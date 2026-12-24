@@ -56,6 +56,8 @@ class StaffWorkTest < ActiveSupport::TestCase
     dispute("dst_2", respond_by: t("2026-12-17 17:00"))
     dispute("dst_3", respond_by: t("2026-12-15 17:00"), status: "CHALLENGED")
     CardRefund.create!(card_payment: payment, amount_cents: 4321, status: "failed")
+    another = CardPayment.create!(lesson: lessons(:mei_nina_completed), payer: users(:priya), payment_card: payment.payment_card, amount_cents: 4321, status: "charged")
+    CardRefund.create!(card_payment: another, amount_cents: 4321, status: "failed", failure_reason: Payments::SendRefund::DISPUTED)
     UnpaidCharge.create!(lesson: lessons(:chloe_today), payer: users(:lisa), amount_cents: 8765, reason: "declined")
     disagreement(:priya_done, "Short")
     disagreement(:mei_nina_completed, "Late")
@@ -65,6 +67,7 @@ class StaffWorkTest < ActiveSupport::TestCase
     assert_equal "HiCoach: work is waiting", last.subject
     [ "2 bank disputes need HiCoach's answer. The earliest date to answer by is Thu 17 Dec, 5:00 pm. Open the list: #{WebAddress.base}/admin/disputes",
       "2 disagreements about lessons wait. Open the list: #{WebAddress.base}/admin/disagreements",
+      "1 card refund can be sent now: the bank has finished. Open the list: #{WebAddress.base}/admin/disagreements",
       "1 card refund didn't go through. Open the list: #{WebAddress.base}/admin/disagreements",
       "1 payout waits to be approved. Open the list: #{WebAddress.base}/admin/payouts",
       "1 case is on Unpaid. Open the list: #{WebAddress.base}/admin/unpaid_lessons" ].each { assert_includes words, _1 }

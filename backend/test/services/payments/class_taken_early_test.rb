@@ -84,6 +84,50 @@ class PaymentsClassTakenEarlyTest < ActiveSupport::TestCase
     assert_equal [ before, [ "To go back to the card", "S$30, being sent by Airwallex" ], [ "Coach's earning", "S$47.20" ] ], staff.call
   end
 
+  WHAT_IT_PAYS = "S$80 was already taken from your card. It pays for this class. When the class ends, what the class doesn't cost goes back to your card.".freeze
+
+  def page_lines(user = sarah) = GroupClasses::Page.new(GroupClass.find(@class.id), User.find(user.id), now: Time.current).taken_early_lines
+  def app_lines = Student::App::ClassScreen.new(GroupClass.find(@class.id), User.find(sarah.id), now: Time.current).call[:lines]
+
+  test "the class page says that the S$80 was taken, in the app too, until the class ends, and only to the one who paid" do
+    assert_empty page_lines
+    taken
+    chloe_comes
+    assert_equal [ [ WHAT_IT_PAYS ], 1, [] ], [ page_lines, app_lines.count(WHAT_IT_PAYS), page_lines(users(:lisa)) ]
+
+    mira = @class.places.create!(learner: Learner.create!(name: "Mira Koh", guardian_links: [ GuardianLink.new(parent: sarah) ]), payer: sarah, status: "confirmed")
+    assert_equal [ WHAT_IT_PAYS.sub("this class", "your place") ], page_lines, "Mira's place is held as usual"
+    mira.destroy!
+
+    CardDispute.create!(card_payment: payment, airwallex_id: "dst_1", stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 8000, opened_at: Time.current)
+    assert_empty page_lines, "the bank has it"
+    CardDispute.delete_all
+    finish
+    assert_empty page_lines
+  end
+
+  test "cancelled late, the page says that the S$80 taken pays for that" do
+    taken
+    travel_to @class.starts_at - 1.hour
+    GroupClasses::Leave.new(@class.reload, sarah, learner_id: @place.learner_id, scope: "this_class", now: Time.current).call
+    assert_equal [ WHAT_IT_PAYS ], page_lines
+  end
+
+  test "given up days after the S$80 was taken, Payments still has it on the day the card paid, for Sarah and for staff" do
+    taken
+    day = Time.current
+    rows = -> { Student::PaymentHistory.new(User.find(sarah.id)).months.flat_map(&:rows).map { [ _1.day, _1.amount ] } }
+    staff = -> { Admin::StudentPayments.new(User.find(sarah.id)).rows.map(&:at) }
+    before = [ Copy.day(day), "S$80" ]
+    assert_equal [ before ], rows.call
+
+    travel 1.day
+    @place.update!(status: "cancelled", cancelled_at: Time.current)
+    jobs
+    assert_includes rows.call, before
+    assert_equal [ day.to_date ], staff.call.map(&:to_date)
+  end
+
   test "Approve pressed again before HiCoach has heard of the S$80: no second screen opens, and it pays for the place" do
     @bank.intent_becomes(approval.start.fetch(:intent_id), "SUCCEEDED")
     told = assert_raises(Payments::Approval::Approved) { approval.start(shown_cents: 8000) }

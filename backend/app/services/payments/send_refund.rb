@@ -136,7 +136,7 @@ module Payments
     # package that their bank stops has its own notice (Packages::PayBack.follow_up).
     def tell_payer
       return if @refund.card_payment && (@refund.over_class_cost? || !about&.disagreement&.decided?)
-      return if ::Packages::PayBack.says_why?(@refund)
+      return if ::Packages::PayBack.says_why?(@refund) || told_it_waits?
 
       tell_once((about || @refund.paid).payer, "refund_failed")
       # The bank has that payment: the coach reads of the dispute, and HiCoach doesn't send this.
@@ -144,6 +144,12 @@ module Payments
 
       coach = about&.coach_profile&.user
       tell_once(coach, "student_refund_failed", amount_cents: @refund.amount_cents) if coach && !Identity::Access.refused?(coach)
+    end
+
+    # The bank was asking already when staff decided, so the decision said that it waits (Disagreements::Page).
+    def told_it_waits?
+      decided = about&.disagreement&.decided_at
+      decided.present? && @refund.waits_for_bank? && @refund.paid.card_disputes.any? { !_1.over? && _1.created_at <= decided }
     end
 
     # Who read that it couldn't be sent hears that it went back after all, once it can't fail any more ("done").

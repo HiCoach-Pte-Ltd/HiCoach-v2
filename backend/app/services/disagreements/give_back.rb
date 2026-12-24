@@ -92,6 +92,15 @@ module Disagreements
       "#{Copy.money(@by_hand_cents)} of this payment already went back at Airwallex. It counts, so only the rest is sent." if @by_hand_cents.positive?
     end
 
+    # That the student's bank asks about the payment, so what goes back waits, for staff before they pick it; nil when it doesn't.
+    def bank_note
+      return if problem || !bank_asks?
+
+      coach = Copy.first_name(@lesson.coach_profile.user.name)
+      "#{payer_name}'s bank is asking about this payment and has taken nothing. What you give back comes off #{coach}'s wallet now. " \
+        "It goes to #{payer_name}'s card once the bank has finished: send it from this page then. If the bank gives #{payer_name} the money, it isn't sent as well."
+    end
+
     # That HiCoach paid the coach for a lesson still owed for, which comes off the wallet again when staff let it go, for
     # staff before they pick it; nil when it didn't.
     def cover_note
@@ -198,8 +207,11 @@ module Disagreements
     def owing = (unpaid unless unpaid.nil? || unpaid.paid?)
     def paid_outside? = UnpaidCharge::PAID_TO.include?(unpaid&.paid_to)
     def disputed? = charged.present? && charged.card_disputes.any? { bank_or_refunded?(_1) }
-    # Money given back for the bank's enquiry (Payments::Chargeback) can't go back a second time from here.
-    def bank_or_refunded?(dispute) = dispute.with_bank? || dispute.refunded_cents.positive?
+    # Money given back for the bank's enquiry (Payments::Chargeback) can't go back a second time from here. While the bank only
+    # asks, staff can decide (Joshua, M157): the coach pays now, and the refund waits (Payments::Chargeback.why_no_refund). Not
+    # for money HiCoach gives back late: he wasn't asked about that.
+    def bank_or_refunded?(dispute) = dispute.money_taken? || dispute.refunded_cents.positive? || (@hicoach_pays && !dispute.over?)
+    def bank_asks? = charged.present? && charged.card_disputes.any? { !_1.over? }
 
     # What is charged for it hasn't been taken yet, but is about to be.
     def charge_to_come?
