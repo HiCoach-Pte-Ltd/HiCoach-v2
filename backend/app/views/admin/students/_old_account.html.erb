@@ -1,0 +1,43 @@
+<%# Opening this account with the email of the student's second, empty one (Admin::OldAccounts). For people who approve payouts. %>
+<% joins = AccountJoin.where(first: user).includes(:second, :started_by, :ended_by).order(created_at: :desc).to_a %>
+<% waiting = AccountJoin.open.where(first: user).order(:created_at).last %>
+<section class="admin-card" id="old-account">
+  <h2 class="admin-subtitle">Move to the email they use now</h2>
+  <% if waiting %>
+    <p>To <strong><%= waiting.second.email %></strong>, started by <%= waiting.started_by.name %>, <%= sg_time(waiting.created_at) %>.
+      <% if waiting.code_ok_at %>The code was typed <%= sg_time(waiting.code_ok_at) %>.
+      <% else %>Waiting for the code sent to <%= user.email %>. The student signs in with <%= waiting.second.email %> and types it on
+        <%= WebAddress.shown(WebAddress.url("account/earlier")) %>. It ends by itself after 7 days.<% end %></p>
+    <% if waiting.code_ok_at %>
+      <p class="admin-hint">This account keeps its lessons, credit, card, children and what is owed. No money moves. Only the way they sign in
+        changes. The new email <%= Admin::SignIns.ways_line(waiting.second).to_s.downcase_first %>. The earlier email, password, Google and Apple sign-in no longer open it.
+        The empty account is closed, and a card saved on it is removed. They are signed out everywhere, and an email tells the earlier address.</p>
+    <% end %>
+    <div class="admin-inline-form">
+      <% if waiting.code_ok_at %>
+        <%= button_to "Move", admin_student_old_account_path(user), method: :patch, params: { join_id: waiting.id }, class: "admin-button",
+                    form: { data: { ask: "Open #{user.name}'s account with #{waiting.second.email} from now on? #{user.email} no longer opens it. It can't be undone here." } } %>
+      <% end %>
+      <%= button_to "Stop", admin_student_old_account_path(user), method: :delete, params: { join_id: waiting.id }, class: "admin-button admin-button-secondary" %>
+    </div>
+  <% else %>
+    <p class="admin-hint">For a student who signed in with a new email and got a second, empty account. This account then opens with the new email, with
+      its lessons and credit as they are. First a code goes to <%= user.email %>, and the student types it.</p>
+    <%= form_with url: admin_student_old_account_path(user), method: :post, class: "admin-inline-form" do %>
+      <label class="admin-field">
+        <span class="admin-label">Email they use now</span>
+        <input type="email" name="email" required maxlength="254">
+      </label>
+      <button type="submit" class="admin-button admin-button-secondary">Send the code</button>
+    <% end %>
+  <% end %>
+  <% over = joins.select { _1.moved_at || _1.stopped_at } %>
+  <% if over.any? %>
+    <ul class="admin-list">
+      <% over.each do |join| %>
+        <li><%= join.moved_at ? "Moved by #{join.ended_by.name}, #{sg_time(join.moved_at)}. The earlier email was #{join.second.email}." :
+                                "Stopped by #{join.ended_by.name}, #{sg_time(join.stopped_at)}." %></li>
+      <% end %>
+    </ul>
+  <% end %>
+</section>

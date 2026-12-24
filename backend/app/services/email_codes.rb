@@ -1,5 +1,6 @@
 # A one-time code emailed to an address for a named purpose: "password_reset", and "sign_in_google"
-# and "sign_in_apple" for a moved account opened from a Google or Apple sign-in (Identity::SignInCode).
+# and "sign_in_apple" for a moved account opened from a Google or Apple sign-in (Identity::SignInCode), and
+# "old_account" for a student with two accounts (Identity::OldAccountCode).
 #
 # The code is 8 digits from SecureRandom, lasts 15 minutes and works once. Only its HMAC under the
 # app's secret is kept, one row per address and purpose, so a new code replaces the one before. Five
@@ -21,7 +22,10 @@ module EmailCodes
                                 "that Google account opens your HiCoach account every time." },
     "sign_in_apple" => { subject: "Your code to sign in to HiCoach with Apple",
                          line: "Here is your code to finish signing in to HiCoach with Apple. Once it is typed in, " \
-                               "that Apple account opens your HiCoach account every time." }
+                               "that Apple account opens your HiCoach account every time." },
+    "old_account" => { subject: "Your code to use your HiCoach account with your new email",
+                       line: "You asked HiCoach to open your account, with your lessons and credit, with the email you use now. Sign in with that " \
+                             "email on #{WebAddress.shown(WebAddress.url('account/earlier'))} and type this code there. This email address then no longer opens it." }
   }.freeze
 
   # How an address is kept and looked up: every caller's " Lisa@Example.SG " is lisa@example.sg here.

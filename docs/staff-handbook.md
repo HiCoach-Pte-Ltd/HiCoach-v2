@@ -558,6 +558,11 @@ They get an email about it, and another each day.
 2. Go through [section 9](#9-someone-cant-sign-in).
 3. An empty account, made after the move, means they came in with another email. They sign out and use the old one. A code
    goes to the old email, so they must be able to read it.
+   (Waits for Joshua's yes, P49.) If they want to keep the new email, somebody who approves payouts opens the page of the
+   account **with** the lessons, "Move to the email they use now", types the new email and presses **Send the code**. The
+   student signs in with the new email on hicoach.app/account/earlier and types the code from the old inbox. Then press
+   **Move**, and tell them. The account keeps its lessons, credit and card, and the empty one is closed. It can't be
+   undone. If HiCoach says the second account isn't empty, ask Joshua.
 4. Nobody with the old email either? Some accounts didn't move: closed ones, ones whose email was never confirmed, and
    people who had two accounts with the same email. Send Joshua the email. Don't tell the person that the old app
    knew it: someone else may be asking.

@@ -1,0 +1,33 @@
+<%# The code from the first account's email (Web::OldAccountsController). That address isn't shown: whoever is signed in
+    here hasn't shown yet that it is theirs. %>
+<% content_for :title, "Your earlier account · HiCoach" %>
+<% content_for :main_class, "web-main-detail" %>
+
+<%= render "web/shared/head", back_path: student_account_page_path, back_label: "Account", title: "Your earlier account", sheet: false,
+      line: "Your lessons and credit are on an account with another email. HiCoach can open it with the email you use now." %>
+
+<div class="web-detail">
+  <% if flash[:code_error] %>
+    <p class="web-error" id="code-error" role="alert"><%= flash[:code_error] %></p>
+  <% end %>
+  <% if flash[:code_again] %>
+    <p class="web-notice" role="status">A new code is on its way. Only the newest code works.</p>
+  <% end %>
+  <%= form_with url: old_account_page_path, method: :post, class: "web-form web-box" do %>
+    <label class="web-field">
+      <span class="web-label">Code from your earlier email</span>
+      <input type="text" name="code" required inputmode="numeric" autocomplete="one-time-code"
+             aria-describedby="<%= 'code-error ' if flash[:code_error] %>code-rule"<%= ' aria-invalid="true"'.html_safe if flash[:code_error] %>>
+      <span class="web-hint" id="code-rule"><%= EmailCodes::DIGITS %> digits, sent to the email of your earlier account. Each code lasts
+        <%= EmailCodes::LASTS.in_minutes.to_i %> minutes. Look in your spam folder too.</span>
+    </label>
+    <button type="submit" class="web-button">Check the code</button>
+  <% end %>
+  <%= form_with url: "#{old_account_page_path}/code", method: :post, class: "web-keep-form" do %>
+    <button type="submit" class="web-keep">Send a new code</button>
+  <% end %>
+  <div class="web-lines web-lines-quiet">
+    <p>When it's done, your earlier email, and the password, Google or Apple sign-in you had there, no longer open HiCoach. You sign in the way you do now.</p>
+    <p>Can't open that inbox? Write to <%= break_addresses(Emails::HELP) %>.</p>
+  </div>
+</div>

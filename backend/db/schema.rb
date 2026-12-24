@@ -10,10 +10,25 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_24_033000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_24_060000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
+
+  create_table "account_joins", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "first_id", null: false
+    t.uuid "second_id", null: false
+    t.uuid "started_by_id", null: false
+    t.uuid "ended_by_id"
+    t.datetime "code_ok_at"
+    t.datetime "moved_at"
+    t.datetime "stopped_at"
+    t.datetime "created_at", null: false
+    t.index ["ended_by_id"], name: "index_account_joins_on_ended_by_id"
+    t.index ["first_id"], name: "index_account_joins_on_first_id"
+    t.index ["second_id"], name: "index_account_joins_on_second_id"
+    t.index ["started_by_id"], name: "index_account_joins_on_started_by_id"
+  end
 
   create_table "account_switches", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "user_id", null: false
@@ -1680,6 +1695,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_033000) do
     t.index ["held_by_id"], name: "index_withdrawals_on_held_by_id"
   end
 
+  add_foreign_key "account_joins", "users", column: "ended_by_id"
+  add_foreign_key "account_joins", "users", column: "first_id"
+  add_foreign_key "account_joins", "users", column: "second_id"
+  add_foreign_key "account_joins", "users", column: "started_by_id"
   add_foreign_key "account_switches", "users"
   add_foreign_key "account_switches", "users", column: "staff_id"
   add_foreign_key "allowlisted_jwts", "users", on_delete: :cascade

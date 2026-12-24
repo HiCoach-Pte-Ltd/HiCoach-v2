@@ -460,6 +460,8 @@ Rails.application.routes.draw do
       end
       resources :students, only: %i[index show] do
         resource :booking_stop, only: %i[create destroy]
+        # Opening it with the email of the student's second, empty account.
+        resource :old_account, only: %i[create update destroy]
       end
       # Switching a whole account off and on again, from a coach's or a student's page.
       resources :accounts, only: [] do
@@ -571,6 +573,10 @@ Rails.application.routes.draw do
     post "account/name", to: "accounts#name"
     get "account/password", to: "passwords#edit", as: :change_password_page
     post "account/password", to: "passwords#update"
+    # The code from the email of the student's first account (Admin::OldAccounts).
+    get "account/earlier", to: "old_accounts#edit", as: :old_account_page
+    post "account/earlier", to: "old_accounts#finish"
+    post "account/earlier/code", to: "old_accounts#create"
     # The link at the foot of a reminder email: stop the reminders, or turn them back on.
     get "emails/stop/:token", to: "emails#show", as: :stop_emails_page
     post "emails/stop/:token", to: "emails#stop"
