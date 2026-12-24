@@ -357,6 +357,17 @@ class SwitchedOffTest < ActiveJob::TestCase
     end
   end
 
+  test "what isn't charged is listed for staff in order of date, lessons and classes together" do
+    give_card(sarah)
+    with_payments do
+      join(make_class, :sarah_koh)
+      lesson_for(starts_at: t("2026-12-16 10:00"))
+      lesson_for(starts_at: t("2026-12-15 10:00"))
+      travel_to t("2026-12-16 11:02")
+      assert_equal [ "Lesson taught", "Group class", "Lesson taught" ], SwitchedOff.not_charged(sarah, now: Time.current).map { _1[:what] }
+    end
+  end
+
   # The hold of a lesson taught on Sat 12 Dec runs out at Airwallex while the account is off, and
   # Airwallex's message about it never arrives. The account is switched on again on Sun 20 Dec.
   def taught_then_hold_runs_out(fake)
@@ -555,7 +566,7 @@ class SwitchedOffTest < ActiveJob::TestCase
       Packages::Renew.sweep(now: Time.current)
       assert_nil purchase.reload.renewal
       assert_empty fake.captured
-      assert_empty Notification.where(user: sarah)
+      assert_equal %w[package_bought_by_you], Notification.where(user: sarah).pluck(:kind), "only what she bought herself, before"
 
       travel_to t("2026-12-31 03:23")
       GroupClasses::ExtendWeekly.new(series, now: Time.current).call

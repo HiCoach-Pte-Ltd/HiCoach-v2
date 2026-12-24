@@ -14,11 +14,12 @@ module Reschedules
     # The request, withdrawn.
     def call
       lesson = @request.lesson
-      family = @request.requested_by_id != lesson.coach_profile.user_id && Family.member?(@by, lesson)
-      raise ArgumentError, "only the side that asked takes a request back" unless @request.requested_by_id == @by.id || family
+      coach_id = lesson.coach_profile.user_id
+      raise ArgumentError, "only the side that asked takes a request back" unless (@request.requested_by_id == coach_id) == (@by.id == coach_id)
 
       CoachLock.with(lesson.coach_profile) do
         @request.reload
+        Family.member!(@by, lesson) unless @by.id == coach_id
         next @request if @request.status == "withdrawn"
 
         raise ::Requests::Refused.new("not_waiting", Copy.refusal("not_waiting")) unless @request.status == "waiting"

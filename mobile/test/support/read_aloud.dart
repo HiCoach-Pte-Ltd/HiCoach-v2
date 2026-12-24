@@ -23,7 +23,10 @@ List<SemanticsData> readingOrder(WidgetTester t) {
   final out = <SemanticsData>[];
   void visit(SemanticsNode node) {
     if (node.isMergedIntoParent) return;
-    out.add(node.getSemanticsData());
+    final data = node.getSemanticsData();
+    // A page or sheet itself: its name is told when it opens, and neither
+    // VoiceOver nor TalkBack ever stops at it.
+    if (!data.flagsCollection.scopesRoute) out.add(data);
     node
         .debugListChildrenInOrder(DebugSemanticsDumpOrder.traversalOrder)
         .forEach(visit);
