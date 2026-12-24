@@ -442,6 +442,11 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
   102. #1245 (money): the faster hourly renewal of packages went in before the answer: keep it? Recommended: yes.
   103. Q72: "Accept" in place of "Confirm" on a lesson card in a chat? Recommended: yes.
   104. Q73: who may start a chat with a coach? Recommended: anyone signed in, as built.
+  105. Q74: somebody who signs in only with Google or Apple loses the phone: may staff sign it out without cancelling a lesson? Recommended: yes.
+  106. M234 (money): staff made the coach pay back S$40 by hand, and HiCoach then wins a dispute about the lesson: S$36.12 or S$76.12 for the coach?
+      Recommended: S$36.12, the staff's decision stands.
+  107. Q75: Claude's login at Amazon ends on 15 Jan 2027, before the night can be: may it work until two weeks after the night? Recommended: yes.
+  108. Q76: ask whoever runs the old app to switch on its "Update required" screen on the night? Recommended: yes.
 - The booking and payment sweep (22 Dec 2026). Each is built on the cautious side or left as it was.
   1. Answered: owed. A late cancellation whose card says no. Lisa cancels a S$80 lesson 3 hours before it, nothing was
      held, and her
