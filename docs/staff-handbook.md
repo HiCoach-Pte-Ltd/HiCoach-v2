@@ -630,7 +630,11 @@ Whoever has the phone, and can unlock it, is in HiCoach as that person. They can
 | It says | What they do |
 |---|---|
 | password | On another phone or at hicoach.app they press "Forgot password?" and set a new one. A coach does it in the HiCoach app or at coach.hicoach.app. Every phone that was signed in is then signed out. |
-| Google or Apple, and no password | HiCoach can't sign out one phone. Locking or erasing it is what helps. By itself the app is signed out 30 days after they last signed in on it. |
+| Google or Apple, and no password | They lock or erase the phone first, as in 1. Then you press "Sign out on every phone" (below). |
+
+**"Sign out on every phone"**, under "Account" on their page, signs them out of the app and hicoach.app everywhere. Nothing is cancelled. It keeps nobody out:
+whoever can unlock the phone can sign in again with the Google or Apple account on it, or with a password it has saved. So do it after 1, and after the new
+password. HiCoach doesn't tell them: write to them that they have to sign in again.
 
 **3. What you can do meanwhile.**
 
@@ -638,7 +642,7 @@ Whoever has the phone, and can unlock it, is in HiCoach as that person. They can
   they have a new phone.
 - **A coach:** look at "Payouts go to" on their page. It says which account, and when it was added. If the coach didn't add that one, "Hold back" the payout on
   **Payouts**, with the reason, and tell Joshua. The coach gets no message when the account is changed (Q66).
-- **"Switch off the account"** signs every phone out at once, but it cancels every lesson they have booked. Only when somebody is using the phone, and
+- **"Switch off the account"** also stops everybody signing in again, but it cancels every lesson they have booked. Only when somebody is using the phone, and
   after asking Joshua.
 
 Before 2 and 3, be sure who is writing: they have lost the phone with the WhatsApp number on their page. Ask them to write to hello@hicoach.app from the email on
