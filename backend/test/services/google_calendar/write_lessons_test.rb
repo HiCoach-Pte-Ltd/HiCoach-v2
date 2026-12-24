@@ -63,6 +63,18 @@ class GoogleCalendarWriteLessonsTest < ActiveSupport::TestCase
     end
   end
 
+  test "the place has its address after its name, unless the address names it already" do
+    google do
+      place = Place.create!(google_place_id: "ChIJfarrer", address: "1 Farrer Park Rd, Singapore")
+      lessons(:marcus_today).update!(place: place)
+      write
+      assert_equal "Farrer Park Tennis Centre, 1 Farrer Park Rd, Singapore", event_for(lessons(:marcus_today)).location
+      place.update!(address: "Farrer Park Tennis Centre, 1 Farrer Park Rd, Singapore")
+      write
+      assert_equal "Farrer Park Tennis Centre", event_for(lessons(:marcus_today)).location
+    end
+  end
+
   test "class titles: its own title, fewer names, and none before anyone joins" do
     google do |fake|
       make_class("2026-12-14 18:00", joined: %i[chloe alex], title: "Beginners' clinic")

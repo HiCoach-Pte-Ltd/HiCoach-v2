@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_24_033000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_24_083700) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -21,6 +21,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_033000) do
     t.string "action", null: false
     t.text "note"
     t.datetime "created_at", null: false
+    t.boolean "apple_calendar_was_on", default: false, null: false
     t.index ["staff_id"], name: "index_account_switches_on_staff_id"
     t.index ["user_id"], name: "index_account_switches_on_user_id"
   end
@@ -780,6 +781,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_033000) do
     t.datetime "finished_at", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.jsonb "details", default: {}, null: false
     t.index ["name"], name: "index_job_runs_on_name", unique: true
   end
 

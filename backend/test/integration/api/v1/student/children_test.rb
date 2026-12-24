@@ -39,6 +39,19 @@ class StudentChildrenApiTest < ActionDispatch::IntegrationTest
     assert_equal [ "Chloe M", 2016 ], chloe.reload.values_at(:name, :birth_year)
   end
 
+  test "a name or birth year the other parent changed since is not replaced unseen; an older app that says nothing saves as before" do
+    chloe.update!(name: "Chloe Moh", birth_year: 2016)
+    patch "#{CHILDREN}/#{chloe.id}", params: { name: "Chloe M", shown_name: "Chloe", birth_year: 2015, shown_birth_year: "2017" },
+                                     headers: auth(:lisa), as: :json
+    assert_response :conflict
+    assert_equal [ "child_changed", "Nothing was done: somebody changed this, after you opened it. The name now: Chloe Moh. The birth year now: 2016." ],
+                 response.parsed_body["error"].values_at("code", "message")
+    assert_equal [ "Chloe Moh", 2016 ], chloe.reload.values_at(:name, :birth_year)
+
+    patch "#{CHILDREN}/#{chloe.id}", params: { name: "Chloe M" }, headers: auth(:lisa), as: :json
+    assert_equal "Chloe M", chloe.reload.name
+  end
+
   test "a child's name sent as a list or an object adds nobody" do
     [ [ "a" ], { "x" => "a" } ].each do |name|
       assert_no_difference -> { Learner.count } do
@@ -59,7 +72,7 @@ class StudentChildrenApiTest < ActionDispatch::IntegrationTest
     assert_equal({ "name" => "Name", "birth_year" => "Birth year", "year_prompt" => "Choose a year", "save" => "Save",
                    "add_title" => "Add a child", "new_name" => "Child's name", "add" => "Add child" }, body["words"])
     assert_equal({ "id" => chloe.id, "name" => "Chloe", "birth_year" => 2017, "age_line" => "9 this year", "years" => (2009..2026).to_a.reverse,
-                   "removable" => false, "remove_label" => nil, "remove_line" => nil,
+                   "editable" => true, "removable" => false, "remove_label" => nil, "remove_line" => nil,
                    "kept_line" => "Chloe has had a lesson or class booked, so Chloe stays on your list.", "parents_line" => nil, "parents" => [],
                    "add_parent" => { "label" => "Add another parent",
                                      "hint" => "Makes a link to send to the other parent. They sign in, and can then book for Chloe and see and " \
@@ -91,6 +104,15 @@ class StudentChildrenApiTest < ActionDispatch::IntegrationTest
     assert_equal "Ethan is added.", body["notice"]
     assert_equal %w[Chloe Ethan], body.dig("screen", "children").pluck("name")
     assert_equal [ "7 this year", true, "Remove Ethan", nil ], screen_child("Ethan", body["screen"]).values_at("age_line", "removable", "remove_label", "kept_line")
+    assert_same_when_sent_again
+
+    # Another birth year is another child of that name, and one added long ago wasn't added just now.
+    [ [ 2018, 0.days ], [ 2019, 2.days ] ].each do |year, later|
+      travel_to(Time.current + later) do
+        post CHILDREN, params: { name: "Ethan", birth_year: year }, headers: auth(:lisa), as: :json
+        assert_equal [ "child_twice", "You already have a child called Ethan." ], error
+      end
+    end
 
     patch "#{CHILDREN}/#{ethan.id}", params: { name: "Ethan Moh", birth_year: "2018" }, headers: auth(:lisa), as: :json
     assert_response :ok
@@ -200,6 +222,14 @@ class StudentChildrenApiTest < ActionDispatch::IntegrationTest
     assert_operator Family.lessons(tom).count, :>, 1
     delete "#{CHILDREN}/#{chloe.id}/parents/#{tom.id}", headers: auth(:lisa)
     assert_equal [ his ], Family.lessons(tom).to_a
+
+    # Chloe stays on his list, with the reason and nothing to change that would be refused.
+    get CHILDREN, headers: tom_headers
+    row = screen_child("Chloe")
+    assert_equal [ false, "You're no longer Chloe's parent on HiCoach. To book for Chloe or change anything of Chloe's, ask another of Chloe's parents for a link." ],
+                 row.values_at("editable", "full_line")
+    get CHILDREN, headers: auth(:lisa)
+    assert screen_child("Chloe")["editable"]
   end
 
   test "Lisa removes Tom, who joined through her link; then Chloe is not found for him" do
@@ -214,6 +244,10 @@ class StudentChildrenApiTest < ActionDispatch::IntegrationTest
     assert_response :ok
     assert_equal [ "Tom Lee is no longer a parent of Chloe.", [] ], [ body["notice"], screen_child("Chloe", body["screen"])["parents"] ]
     assert Notification.exists?(user: tom, kind: "parent_removed")
+    assert_same_when_sent_again
+    # Someone who never was a parent of Chloe's, or whom another parent added, isn't named.
+    delete "#{CHILDREN}/#{chloe.id}/parents/#{users(:marcus).id}", headers: auth(:lisa)
+    assert_equal [ "parent_remove", "You can only remove a parent you added." ], error
 
     patch "#{CHILDREN}/#{chloe.id}", params: { name: "Chloe Lee", birth_year: 2017 }, headers: tom_headers, as: :json
     assert_response :not_found
@@ -232,5 +266,18 @@ class StudentChildrenApiTest < ActionDispatch::IntegrationTest
     assert_response :conflict
     assert_equal [ "parent_limit", "Chloe already has 4 parents, the most a child can have." ], error
     assert_equal 0, ParentInvite.count
+  end
+
+  test "a child removed on another device as a link is asked for is not found" do
+    ethan = Children.add(lisa, name: "Ethan", birth_year: "2019", now: Time.current)
+    headers = auth(:lisa)
+    links = ParentLinks.method(:create)
+    removed_first = lambda do |user, child, now:|
+      Children.remove(user, Learner.find(child.id))
+      links.call(user, child, now: now)
+    end
+    ParentLinks.stub(:create, removed_first) { post "#{CHILDREN}/#{ethan.id}/parent_link", headers: headers }
+    assert_response :not_found
+    assert_equal [ "not_found", "That child isn't on your list." ], error
   end
 end

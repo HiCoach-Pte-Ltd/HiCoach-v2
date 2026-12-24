@@ -1,7 +1,6 @@
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -16,6 +15,7 @@ import '../../core/format/sg_format.dart';
 import '../../core/widgets/dialogs.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/left_early.dart';
+import '../../core/widgets/page_band.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/side_by_side.dart';
 import '../home/home_controller.dart';
@@ -247,16 +247,16 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
 
   Future<void> _pickDate() async {
     final today = sgDay(ref.read(clockProvider)());
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: _date,
-      firstDate: today,
-      lastDate: today.add(const Duration(days: 365)),
-      builder: calendarThatFits,
+    final picked = await pickDay(
+      context,
+      now: ref.read(clockProvider)(),
+      initial: _date,
+      first: today,
+      last: today.add(const Duration(days: 365)),
     );
     if (picked != null) {
       _setTime(() {
-        _date = DateTime.utc(picked.year, picked.month, picked.day);
+        _date = picked;
         // An end date before the first class no longer makes sense.
         if (_endsOn != null && _endsOn!.isBefore(_date)) _endsOn = null;
       });
@@ -266,17 +266,15 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
   /// The last day the weekly class runs: from the first class, up to 2 years
   /// on. Starts 12 weeks after the first class.
   Future<void> _pickEndDate() async {
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: _endsOn ?? _date.add(const Duration(days: 7 * 12)),
-      firstDate: _date,
-      lastDate: _date.add(const Duration(days: 730)),
-      builder: calendarThatFits,
+    final picked = await pickDay(
+      context,
+      now: ref.read(clockProvider)(),
+      initial: _endsOn ?? _date.add(const Duration(days: 7 * 12)),
+      first: _date,
+      last: _date.add(const Duration(days: 730)),
     );
     if (picked != null) {
-      _setTime(
-        () => _endsOn = DateTime.utc(picked.year, picked.month, picked.day),
-      );
+      _setTime(() => _endsOn = picked);
     }
   }
 
@@ -344,7 +342,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
         ..invalidate(requestsProvider)
         ..invalidate(homeControllerProvider);
       if (mounted && stillOpen(this)) {
-        context.go(Routes.groupClassShare(id! as String));
+        openSaved(context, Routes.groupClassShare(id! as String));
       } else {
         messenger
           ..hideCurrentSnackBar()

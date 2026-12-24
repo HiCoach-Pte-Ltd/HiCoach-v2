@@ -120,7 +120,7 @@ module Payments
 
     # After the bank approved a hold: "Payment for Sun 27 Dec, 9:00 am approved. S$80 is held on your card, not taken."
     # Taken where it was only to be held, it says that. Cancelled or declined while the form was open, the hold is let go
-    # (CardHoldsJob, ClassPaymentsJob).
+    # (CardHoldsJob, ClassPaymentsJob), and so is one for a lesson that moved more than 6 days ahead meanwhile.
     def approved_line(payment)
       if payment.reload.taken_early_at && payment.held? && @lesson.reload.status == "waiting_for_student"
         return "Payment for #{when_line} approved. #{TakenEarly.taken_line(payment)} It pays for this lesson once you accept."
@@ -130,6 +130,10 @@ module Payments
 
       money = Copy.money(payment.amount_cents)
       return "#{whose.upcase_first} #{noun} on #{when_line} isn't going ahead, so the #{money} your bank approved isn't taken. The hold on your card is let go within a few minutes." if called_off?
+      if (held_again_at = occasion.starts_at - Lessons::Payment::HOLD_DAYS_BEFORE.days) > @now
+        return "#{whose.upcase_first} #{noun} moved to #{when_line}, so the #{money} your bank approved isn't taken now. " \
+          "The hold on your card is let go within a few minutes, and the payment is held again on #{Copy.day(held_again_at)}."
+      end
 
       "Payment for #{when_line} approved. #{money} is held on your card, not taken."
     end
@@ -141,7 +145,8 @@ module Payments
     end
 
     # What Airwallex's form in the browser needs. An earlier payment for the lesson that is still
-    # waiting is let go first, so the price is never asked for twice. Raises Requests::Refused
+    # waiting is let go first, so the price is never asked for twice. When its money was taken and nobody has told HiCoach
+    # yet, only what is left to pay is asked for, and nothing when nothing is left. Raises Requests::Refused
     # (nothing_to_approve, amount_changed, card_needed, card_hold_unavailable) or Unavailable.
     def start(shown_cents: nil)
       refuse("nothing_to_approve") unless reason
@@ -150,9 +155,12 @@ module Payments
       refuse("card_needed") unless card && @user.airwallex_customer_id
 
       @lesson.card_payments.open.find_each { ReleaseHold.new(_1, now: @now, keep_held: true).call }
-      refuse("nothing_to_approve") if @lesson.card_payments.exists?(status: "held")
-      payment = CardPayment.create!(payer: @user, payment_card: card, status: "needs_action", amount_cents: amount_cents, **paid_for)
-      setup = Payments.gateway.start_payment(customer_id: @user.airwallex_customer_id, amount_cents: amount_cents,
+      # One that couldn't be let go had its money taken (ReleaseHold), so there can be less to pay by now, or nothing.
+      again = self.class.new(@lesson.reload, @user, now: @now)
+      refuse("nothing_to_approve") unless again.reason
+      check_shown!(shown_cents, cents = again.amount_cents)
+      payment = CardPayment.create!(payer: @user, payment_card: card, status: "needs_action", amount_cents: cents, **paid_for)
+      setup = Payments.gateway.start_payment(customer_id: @user.airwallex_customer_id, amount_cents: cents,
                                              order_id: "#{noun}-#{payment.id}")
       payment.update!(intent_id: setup.intent_id)
       { intent_id: setup.intent_id, client_secret: setup.client_secret, currency: CURRENCY, env: Payments.gateway.env,
