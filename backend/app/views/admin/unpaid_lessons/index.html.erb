@@ -1,5 +1,5 @@
-<% content_for :title, "Unpaid lessons" %>
-<h1 class="admin-title">Unpaid lessons</h1>
+<% content_for :title, "Unpaid" %>
+<h1 class="admin-title">Unpaid</h1>
 <% if @to_give_back.any? %>
   <h2 class="admin-subtitle" id="give-back">To give back by hand</h2>
   <p class="admin-hint">The old app took the money for these lessons, and the coach didn't show up. The student is told that HiCoach
@@ -36,7 +36,7 @@
 <% else %>
   <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Unpaid">
   <table class="admin-table">
-    <thead><tr><th>Lesson or package</th><th>Owed by</th><th>Student</th><th>Coach</th><th>Owed</th><th>Why</th><th>Since</th><th></th></tr></thead>
+    <thead><tr><th>Lesson or package</th><th>Owed by</th><th>Student</th><th>Coach</th><th>Owed</th><th>Why</th><th>Since</th><th>Actions</th></tr></thead>
     <tbody>
       <% @owing.each do |charge| %>
         <% coach = charge.coach_profile.user.name %>
@@ -86,7 +86,7 @@
     <% unless @approver %>Only staff named to approve payouts can mark it.<%= ask_an_approver %><% end %></p>
   <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Money taken that paid for nothing">
   <table class="admin-table">
-    <thead><tr><th>Lesson or class</th><th>Paid by</th><th>Coach</th><th>Left over</th><th>Of</th><th>Why</th><th>Airwallex's id</th><th>Since</th><th></th></tr></thead>
+    <thead><tr><th>Lesson or class</th><th>Paid by</th><th>Coach</th><th>Left over</th><th>Of</th><th>Why</th><th>Airwallex's id</th><th>Since</th><th>Actions</th></tr></thead>
     <tbody>
       <% @left_over.each do |left| %>
         <% payment = left.card_payment %>

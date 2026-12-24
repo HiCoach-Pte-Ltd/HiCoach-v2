@@ -120,7 +120,7 @@ module Payments
 
     # After the bank approved a hold: "Payment for Sun 27 Dec, 9:00 am approved. S$80 is held on your card, not taken."
     # Taken where it was only to be held, it says that. Cancelled or declined while the form was open, the hold is let go
-    # (CardHoldsJob, ClassPaymentsJob).
+    # (CardHoldsJob, ClassPaymentsJob), and so is one for a lesson that moved more than 6 days ahead meanwhile.
     def approved_line(payment)
       if payment.reload.taken_early_at && payment.held? && @lesson.reload.status == "waiting_for_student"
         return "Payment for #{when_line} approved. #{TakenEarly.taken_line(payment)} It pays for this lesson once you accept."
@@ -130,6 +130,10 @@ module Payments
 
       money = Copy.money(payment.amount_cents)
       return "#{whose.upcase_first} #{noun} on #{when_line} isn't going ahead, so the #{money} your bank approved isn't taken. The hold on your card is let go within a few minutes." if called_off?
+      if (held_again_at = occasion.starts_at - Lessons::Payment::HOLD_DAYS_BEFORE.days) > @now
+        return "#{whose.upcase_first} #{noun} moved to #{when_line}, so the #{money} your bank approved isn't taken now. " \
+          "The hold on your card is let go within a few minutes, and the payment is held again on #{Copy.day(held_again_at)}."
+      end
 
       "Payment for #{when_line} approved. #{money} is held on your card, not taken."
     end

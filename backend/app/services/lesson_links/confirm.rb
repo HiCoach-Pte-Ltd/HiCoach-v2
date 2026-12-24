@@ -32,8 +32,9 @@ module LessonLinks
     # birth_year: for a link marked for a child, the child's (Children.year); a new child needs it.
     # location_detail: the optional "Court or meeting point" line for a place the student chooses.
     # shown_cents: Page#shown_cents as the page was drawn; nil from an app build that doesn't send it, and then nothing
-    # is compared.
-    def initialize(link, user, now:, learner_name: nil, birth_year: nil, location_name: nil, location_detail: nil, shown_cents: nil)
+    # is compared. shown_place: the picked place's name as it was drawn, "" for none yet, compared the same way.
+    def initialize(link, user, now:, learner_name: nil, birth_year: nil, location_name: nil, location_detail: nil, shown_cents: nil,
+                   shown_place: nil)
       @link = link
       @user = user
       @now = now
@@ -42,6 +43,7 @@ module LessonLinks
       @location_name = location_name.to_s.strip.presence
       @location_detail = location_detail.to_s.squish.presence
       @shown = shown_cents.to_s.strip.presence
+      @shown_place = shown_place
       @coach = link.coach_profile
     end
 
@@ -127,15 +129,23 @@ module LessonLinks
       refuse("coach_off") unless Identity::Access.bookable?(@coach)
       refuse("account_stopped") if BookingStop.stopped?(@user)
       refuse("payment_owed") if Payments.on? && UnpaidCharge.owing_by?(@user)
-      refuse("card_needed") if Page.card_needed?(lesson, @now, @user) && @user.usable_card(@now.in_time_zone("Asia/Singapore").to_date).nil?
+      page = Page.new(@link, @user, now: @now)
+      refuse("card_needed") if page.card_missing?
       # A parent another parent removed since. A week of a weekly lesson they already have stays theirs (Series::WeekAsLink).
       Children.parent!(@user, lesson.learner) unless lesson.recurring_series_id && @link.recurring_series_id.nil?
       read_inputs(lesson)
-      refuse_other_price(Page.new(@link, @user, now: @now).shown_cents)
+      refuse_other_price(page.shown_cents)
     end
 
     def refuse_other_price(cents)
       refuse("link_price_changed") if Payments.on? && @shown && @shown != cents.to_s
+    end
+
+    # Picked in another window since, at the same price or it is refused as another price.
+    def refuse_other_place(lesson)
+      return if !@shown_place.is_a?(String) || lesson.place_id.nil? || lesson.location_name == @shown_place
+
+      raise Requests::Refused.new("link_place_changed", "#{Copy.changed_since('somebody')} The place now: #{lesson.location_name}.")
     end
 
     def confirm(payment)
@@ -173,6 +183,7 @@ module LessonLinks
       return unless @link.place_chosen_by == "student"
 
       refuse("text_too_long") if @location_detail && @location_detail.length > Places::Choice::DETAIL_MAX
+      refuse_other_place(lesson)
       return if lesson.place_id # picked on the page, with its distance charge (ChoosePlace)
 
       refuse("place_pick") if @place_search

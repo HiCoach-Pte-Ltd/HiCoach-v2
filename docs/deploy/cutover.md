@@ -13,6 +13,9 @@ Empty v2 before the old app opens ("If it is a no-go").
 **Walked once from start to end, on made-up data (23 Dec 2026).** Claude ran every v2 command of the night in this page's order on its
 own machine, then a no-go, then the first two days. Nothing touched v1, Google Cloud or Airwallex.
 
+**Walked again on 24 Dec 2026**, with only this page and `live.md` in hand: every command as it is written, a card held and taken back, the
+"Go", then back from there and the whole night a second time, with the same numbers. The times are in "How long each step took".
+
 **Rehearsed once for real, for the commands of steps 6 to 8.** On 21 and 22 Dec 2026 Joshua ran the import, the
 fill forward and the check on a real copy of v1 (the snapshot of 17 Dec), and every number passed ("The
 first rehearsal", below). The rest of the night has not been rehearsed: stopping v1, taking the final
@@ -45,7 +48,7 @@ Each is an answer you can't find at 2 am. Get them the day before, except where 
 
 | What | Where it comes from |
 |---|---|
-| **The version**, on paper: 40 letters and numbers. You type the same one each time you press Live that night. It must not be older than the version the app in the stores was built from | The last dress rehearsal: **Actions → Live** → its run → the summary, "Version:" |
+| **The version**, on paper: 40 letters and numbers. You type the same one each time you press Live that night. It must not be older than the version the app in the stores was built from | `bash live.sh ready` prints it: "The version that is live." It is also on GitHub: **Actions → Live** → the newest green run → the summary, "Version:" |
 | The script `rehearsal.sh`, fetched new **that day**. An older one can stop at every `live import` with "Not understood: ." | `joshua-steps.md`, "Three things that come back in many steps" |
 | `bash rehearsal.sh live setup`, done the day before, and its key with Claude | `live.md`, "The night" |
 | Whoever stops the old app, awake, with a phone number | You |
@@ -60,6 +63,8 @@ Each is an answer you can't find at 2 am. Get them the day before, except where 
 The numbers after `import empty` (`rows=`, `people=`, `settled=`) can't be prepared: the refusal itself names them.
 
 ## The night on one page
+
+**Only for the night itself.** Its first row stops the old app. A rehearsal has its own list: "The rehearsal, in clicks", below.
 
 Your part needs your sign-in at Google, GitHub and the stores, which Claude doesn't have, and "go" is your word. Claude reads what each command prints.
 
@@ -185,7 +190,7 @@ left, the biggest unknown first. The clicks are in `joshua-steps.md` under the l
 | | What | Who can try it | When at the latest | If it goes wrong |
 |---|---|---|---|---|
 | 1 | **The moved cards**: whether Airwallex may charge them without the student there | Joshua asks Stripe and Airwallex (Q), then Claude reads what `live cards-lookup` counts | Ask 5 weeks before the night. Look the cards up as soon as the list is back | The night goes on without cards: leave them out of step 7. Everybody who pays by card adds it again, and gets "The card didn't move" |
-| 2 | **Every `live` command on Google Cloud**, with a new copy and today's code | Joshua, with Claude. The clicks are under the table | A week before the night, so that a fault can be repaired and tried again | Nobody's data is touched: the old app is only copied. Claude repairs it, and the rehearsal runs again |
+| 2 | **Every `live` command on Google Cloud**, with a new copy and today's code | Joshua, with Claude. The clicks are in "The rehearsal, in clicks", under this table | A week before the night, so that a fault can be repaired and tried again | Nobody's data is touched: the old app is only copied. Claude repairs it, and the rehearsal runs again |
 | 3 | **The live server itself**, which isn't made yet | Joshua: `live.md`, steps 1 to 6 | Before number 2, and before 4 to 8 | It can be taken away and made again (`live.md`, "Taking it away again") as long as nobody has used it |
 | 4 | **The jobs on, off and on again; going back a version; putting back a backup** | Joshua (S, rows 4 and 5; `live.md`, step 8) | Before the night, with no moved people in it | Don't set the date of the night. A no-go and a serious fault both need these |
 | 5 | **Opening the old app again** after it was stopped | Joshua decides whether it may be tried (Q35; S, row 1), whoever runs v1 does it | A week before the night | Without a try, call a no-go early: how long it takes is a guess. If it doesn't open on the night, nobody has an app until it is repaired: write to everybody ("If it is a no-go", step 6) |
@@ -198,15 +203,34 @@ left, the biggest unknown first. The clicks are in `joshua-steps.md` under the l
 | 12 | **The coaches' real photos and videos** | Joshua, with the read-only key (R) | Any day, also after the night | Nothing stops. The coach adds them again |
 | 13 | **How long the stores take** to show the new version | Nobody: only the release shows it | | People can use hicoach.app in a browser from the "Go" on. Say so in the message that goes out |
 
-**Number 2 in clicks. Nobody runs it before Joshua asks for it.**
+### The rehearsal, in clicks
 
-1. The new copy: `joshua-steps.md`, H. About 10 minutes, then up to an hour of waiting.
-2. The commands, in the order of "The night on one page", steps 4 to 8, from the table's third column. On the rehearsal server they
-   are the same without the word `live`: `rehearsal.md` has each one. On the live server they are `live.md`, "The night: the
-   pastes for the live server".
-3. After each one, paste to Claude what it printed, with the time it took, and wait for the answer.
-4. Keep the jobs `off` the whole time: with moved people in it, they would get real emails.
-5. Afterwards empty it: `live import empty`, or `joshua-steps.md`, I, for the rehearsal server.
+**The old app isn't touched. It stays open, and nobody who uses it notices anything.** The rehearsal reads a copy of its data. It is number 2 above, and
+nobody runs it before Joshua asks for it.
+
+Run only what is in this table, from top to bottom. **Not in a rehearsal:** steps 1 and 2 (they stop the old app), the one real card, the last look, step 9
+(it releases the old app's holds, turns the jobs on and releases v2) and step 10.
+
+Before you start: `https://api.hicoach.app/up/jobs` says "Jobs are not running." If it says that they run, stop: with moved people in it, they would send real emails.
+
+| | On the live server, in Cloud Shell | What you should see |
+|---|---|---|
+| 1 | `bash rehearsal.sh live setup` | A block that starts `BEGIN PGP PUBLIC KEY BLOCK`. Paste it to Claude: it can only lock a file |
+| 2 | The new copy: `joshua-steps.md`, H, steps 1 and 2. Claude locks it with the key from line 1 | Download addresses. They work for one hour |
+| 3 | `bash rehearsal.sh live load` | "Loaded." and counts. Then switch the key at Amazon off: H, step 4 |
+| 4 | `bash rehearsal.sh live import empty`, then `bash live.sh staff` | "v2 is empty." |
+| 5 | `bash rehearsal.sh live import dry`, then the same with `write` | Counts for every table, then "written to v2" |
+| 6 | `bash rehearsal.sh live import fill-dry`, then `fill` | "written to v2" and how many lessons |
+| 7 | Only if Airwallex's list is there: `bash rehearsal.sh live import cards-dry`, then `cards-write` | The number written |
+| 8 | `bash rehearsal.sh live import check` | "Every number passes." |
+| 9 | Only if the photos are copied: `bash rehearsal.sh live import files-dry`. Leave `files-write` for the night: line 10 wouldn't take the files out of the storage again | How many it would write |
+| 10 | **Always, also when it stopped halfway:** `bash rehearsal.sh live import empty`, then `bash live.sh staff` | "v2 is empty." After line 7 it refuses once and names the cards: run it again with the number it gives |
+| 11 | `bash rehearsal.sh live remove` | The copy, its key and Airwallex's list are gone. For the next time start at line 1, and put the list in again (`joshua-steps.md`, Q, step 5) |
+
+After each line, paste to Claude what it printed and how long it took, and wait for the answer. Where to get the two scripts: "Have beside you on the night", above.
+
+**On the rehearsal server instead**, the commands are the same without the word `live`, and `rehearsal.md` has each one. There is no line 1, and H has all four of
+its steps. Afterwards `bash rehearsal.sh stop` turns its database machine off.
 
 ## The night, in order
 
@@ -335,7 +359,9 @@ and `live.md`, "The night", has each one to paste.
    example: the import runs at 1 am, the jobs start at 5 am, and a lesson at 4 am the next day is cancelled.
    A lesson that starts within 24 hours of the import is safe: it goes ahead, and its student is asked to
    pay at once.
-9. **Go, as soon as the check passes.** First v1's Stripe holds for lessons still to come are written down and released
+9. **Go, as soon as the check passes.** The photos (9b) come before this if there is time. Just before the "Go", whoever runs v1 takes
+   the last look at the old app ("If something is wrong at a step", below): every time it shows must be before the minute the copy
+   began. Then v1's Stripe holds for lessons still to come are written down and released
    (the findings, section 5, step 8), so nobody has the price held twice. v1's timed jobs stay where they are, switched off,
    until the morning after the release (step 9 there): without them the old app would open again
    and take no money for any card lesson already booked. Then start v2's jobs,
@@ -736,8 +762,12 @@ twice while the machine was busy with other work. They show that no step is slow
 | `live import check` | 2 s | 5 s |
 | `live import files-dry` (12 videos of 6 MB, 24 photos) | 2 s | 5 s |
 | `live import files-write` | 2 s | 5 s |
-| Jobs on, until they answer | | 5 s |
+| Jobs on, until they answer | 17 s on 24 Dec, with all that the release does first | 5 s |
 | `reviewers:reset` | | 5 s |
+
+On 24 Dec 2026, with 60 cards in the list: `cards-lookup` 1 s, `load` 1 s, `empty` 2 s, `staff` 2 s, `dry` 5 s, `write` 5 s, `fill-dry` 3 s, `fill` 3 s,
+`cards-dry` 2 s, `cards-write` 2 s, `check` 2 s, `files-dry` 2 s, `files-write` 2 s, `reviewers` 4 s, jobs off 7 s. The first six emails went out 4 minutes
+after the jobs were on. Back after the "Go": `empty` named two cards with money held, and emptied v2 once it was given both and the number of rows.
 
 Not walked, because they need the real thing: everything on v1, Google Cloud's own waiting, the stores, a Google sign-in, a real
 card, a payout and a push to a phone. An old password was tried and works.

@@ -33,7 +33,8 @@ module Web
 
     # POST /account/calendar/turn_off: Apple Calendar off, for the signed-in person only.
     def turn_off
-      flash[:notice] = ::PhoneCalendars::Section::TURNED_OFF if PhoneCalendars.turn_off(current_user)
+      PhoneCalendars.turn_off(current_user)
+      flash[:notice] = ::PhoneCalendars::Section::TURNED_OFF
       redirect_to PATH
     end
   end
