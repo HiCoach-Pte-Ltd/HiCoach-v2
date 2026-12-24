@@ -151,6 +151,9 @@ module Packages
         assert_equal "The S$955 you paid by PayNow is going back to the bank account you paid from. It can take a few days to show.",
                      PackageLinks::Page.new(@link.reload, sarah, now: Time.current).sent_back_line
         assert_nil PackageLinks::Page.new(@link, lisa, now: Time.current).sent_back_line
+        CardRefund.sole.update!(status: "done")
+        assert_equal "The S$955 you paid by PayNow went back to the bank account you paid from. It can take a few days to show.",
+                     PackageLinks::Page.new(@link, sarah, now: Time.current).sent_back_line
       end
     end
 

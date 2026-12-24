@@ -117,7 +117,7 @@ module Disagreements
         shown = wallet("2026-12-15 15:00")
         assert_equal available, shown[:available_cents]
         assert_includes shown[:pending].pluck(:line), "S$3.88 comes off on Thu 17 Dec"
-        assert_includes shown[:earnings].pluck(:title), "Given back, Sarah Koh"
+        assert_includes shown[:earnings].pluck(:title), "HiCoach's decision, Sarah Koh"
         assert_equal available - 388, Coach::Wallet.available_cents(daniel, t("2026-12-17 11:00"))
       end
     end
@@ -132,7 +132,7 @@ module Disagreements
         withdrawal = daniel.withdrawals.create!(amount_cents: taken, status: "requested", requested_at: Time.current, paid_on: Date.new(2026, 12, 20))
         decide("refunded-60", at: "2026-12-18 10:00")
         assert_equal [ taken - 388, 388 ], withdrawal.reload.then { [ _1.amount_cents, _1.reduced_cents ] }
-        assert_includes wallet("2026-12-18 10:00")[:withdrawals].first[:line], ", less S$3.88 for a payment that went back"
+        assert_includes wallet("2026-12-18 10:00")[:withdrawals].first[:line], ", less S$3.88 for a payment a student gets back"
       end
     end
 

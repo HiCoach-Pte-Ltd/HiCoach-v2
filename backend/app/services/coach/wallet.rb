@@ -69,10 +69,10 @@ module Coach
     end
 
     # What took money off the wallet, in the words that follow "for". entries: the CoachEarnings to look at.
-    def self.taken_for(entries, went_back: "a payment that went back")
+    def self.taken_for(entries)
       sources = entries.where(amount_cents: ...0).distinct.pluck(:source)
       promo = "HiCoach's part of a promo code" if sources.include?("promo_code_returned")
-      [ (went_back if promo.nil? || sources.many?), promo ].compact.join(" and ")
+      [ ("a payment a student gets back" if promo.nil? || sources.many?), promo ].compact.join(" and ")
     end
 
     def initialize(coach_profile, now: Time.current)
@@ -185,7 +185,7 @@ module Coach
     def owed_line(available)
       return nil unless available.negative?
 
-      what = self.class.taken_for(@coach.coach_earnings.where(withdrawal_id: nil), went_back: "a payment that went back to a student")
+      what = self.class.taken_for(@coach.coach_earnings.where(withdrawal_id: nil))
       "You owe #{Copy.money(-available)} for #{what}. It comes off your next earnings, and you can withdraw again once it's cleared."
     end
 
@@ -245,7 +245,7 @@ module Coach
       end
     end
 
-    # ", less S$80 for a payment that went back" for a withdrawal a chargeback or a refund came off.
+    # ", less S$80 for a payment a student gets back" for a withdrawal a chargeback or a refund came off.
     def reduced(withdrawal)
       ", less #{Copy.money(withdrawal.reduced_cents)} for #{withdrawal.reduced_for}" if withdrawal.reduced_cents.positive?
     end
@@ -317,7 +317,8 @@ module Coach
         name ? "Lesson with #{name}, #{from}" : "Lesson #{from}"
       when "chargeback" then name ? "Disputed payment, #{name}" : "Disputed payment"
       when "chargeback_returned" then name ? "Disputed payment returned, #{name}" : "Disputed payment returned"
-      when "refund" then name ? "Given back, #{name}" : "Given back"
+      # It comes off with the decision, before the refund is sent, and also when that fails.
+      when "refund" then name ? "HiCoach's decision, #{name}" : "HiCoach's decision"
       when "promo_code" then [ "HiCoach paid for #{earning.lesson&.promo_code&.code || 'a promo code'}", name ].compact.join(", ")
       when "promo_code_returned" then [ "Taken back for #{earning.lesson&.promo_code&.code || 'a promo code'}, credit paid the lesson", name ].compact.join(", ")
       when "package_credit_expired" then buyer(earning, "#{earning.package_purchase&.package? == false ? 'Credit' : 'Package credit'} that expired unused")
