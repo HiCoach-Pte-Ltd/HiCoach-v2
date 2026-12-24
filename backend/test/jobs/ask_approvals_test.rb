@@ -251,20 +251,20 @@ class AskApprovalsTest < ActiveJob::TestCase
     place
   end
 
-  { "" => "HiCoach is still checking the payment. ", " and staff have settled" => "" }.each do |settled, money|
+  { "" => [ "But S$60 was taken from your card for it. HiCoach is sorting it out.", " HiCoach is still checking the payment." ],
+    " and staff have settled" => [ "You can join again if there is still space.", "" ] }.each do |settled, (theirs, coachs)|
     test "money known to be taken for a class place#{settled}, and the card then says no: nobody reads that it wasn't approved, or that nothing was charged" do
       with_payments do |fake|
         place = taken_then_anew(fake)
         fake.decline_with = "insufficient_funds"
-        hers = "But S\\$60 was taken from your card for it\\. HiCoach is sorting it out\\. " if settled.empty?
         LeftOverPayment.sole.update!(settled_at: t("2026-12-13 10:00")) if settled.present?
         jobs(Payments::ClassHold.deadline(place.group_class))
 
         assert_equal %w[cancelled card], [ place.reload.status, place.cancelled_reason ]
         student, coach = said("class_place_lost")
-        assert_match(/\AWe couldn't hold the payment for your place in .+, so the place is given up\. #{hers}You can join again if there is still space\.\z/, student)
-        assert_match(/\ASarah's payment couldn't be held, so Sarah's place in .+ is given up\.#{" #{money}".rstrip}\z/, coach)
-        assert_equal money.delete_suffix(". ").presence.inspect, paid(place).inspect
+        assert_match(/\AWe couldn't hold the payment for your place in .+, so the place is given up\. #{Regexp.escape(theirs)}\z/, student)
+        assert_match(/\ASarah's payment couldn't be held, so Sarah's place in .+ is given up\.#{Regexp.escape(coachs)}\z/, coach)
+        assert_equal coachs.strip.delete_suffix(".").presence.inspect, paid(place).inspect
       end
     end
   end
@@ -283,6 +283,19 @@ class AskApprovalsTest < ActiveJob::TestCase
       assert_equal %w[cancelled out_of_reach], [ place.reload.status, place.cancelled_reason ]
       Notification.where(kind: "class_place_lost").tap { assert_equal 2, _1.count }.each { assert_includes _1.body, "Nothing was charged, and nothing is wrong with" }
       assert_equal "Nothing charged", Student::PaymentLine.new(place, lisa).call
+    end
+  end
+
+  test "money taken twice for a place, and staff have settled neither: the email names all of it" do
+    with_payments do |fake|
+      place = taken_then_anew(fake)
+      first = LeftOverPayment.sole
+      again = first.card_payment.dup
+      again.update!(status: "needs_action", intent_id: "int_again")
+      LeftOverPayment.record(again, 6000, first.why)
+      GroupClasses::PlaceLost.new(place, now: Payments::ClassHold.deadline(place.group_class)).call
+
+      assert_includes said("class_place_lost").first, "But S$120 was taken from your card for it. HiCoach is sorting it out."
     end
   end
 
