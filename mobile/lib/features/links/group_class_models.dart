@@ -1,6 +1,7 @@
 import '../../core/models/json_fields.dart';
 import '../../core/models/lesson_card.dart';
 import '../places/place_models.dart';
+import '../lesson/lesson_details.dart' show StudentReportKind;
 import 'class_no_show.dart';
 import 'late_cancel.dart';
 import 'link_models.dart';
@@ -318,6 +319,7 @@ class GroupClassDetails {
     this.calendarFileUrl,
     this.lateCancels = const [],
     this.noShowReports = const [],
+    this.studentWeather,
     this.canReportWeather = false,
     this.canShare = true,
     this.weatherLine,
@@ -404,6 +406,9 @@ class GroupClassDetails {
 
   /// Students' reports that the coach didn't show up, waiting and settled.
   final List<ClassNoShow> noShowReports;
+
+  /// A student's weather report waiting for the coach's answer.
+  final ClassNoShow? studentWeather;
 
   /// The class is on, so the coach can say that weather stopped it.
   final bool canReportWeather;
@@ -494,6 +499,12 @@ class GroupClassDetails {
       noShowReports: j.containsKey('no_show_reports')
           ? jsonList(j, 'no_show_reports', ClassNoShow.fromJson)
           : const [],
+      studentWeather: switch (j.containsKey('student_weather')
+          ? jsonOptMap(j, 'student_weather')
+          : null) {
+        final r? => ClassNoShow.fromJson(r, kind: StudentReportKind.weather),
+        null => null,
+      },
       canReportWeather:
           j.containsKey('can_report_weather') &&
           jsonBool(j, 'can_report_weather'),

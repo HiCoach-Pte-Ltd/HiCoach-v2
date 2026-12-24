@@ -104,6 +104,7 @@ class RemovedParentTest < ActionDispatch::IntegrationTest
       [ "16:12", nil, "/home/classes/#{place.id}/no-show", "#{group}/no_show", { learner_id: chloe.id } ],
       [ "16:12", -> { report.(place) }, "/home/classes/#{place.id}/no-show/take_back", "#{group}/no_show/take_back", { learner_id: chloe.id } ],
       [ "10:00", nil, "#{home}/weather", "#{app}/weather" ],
+      [ "15:00", nil, "/home/classes/#{place.id}/weather", "#{group}/weather", { learner_id: chloe.id } ],
       [ "12:30", nil, "#{home}/disagree", "#{app}/disagreement", { text: "Daniel left early." } ],
       [ "12:30", wrote, "#{home}/disagree/files", "#{app}/disagreement/files", file, :put ] ]
   end

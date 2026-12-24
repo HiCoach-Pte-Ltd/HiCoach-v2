@@ -48,10 +48,8 @@ module Weather
     raise Requests::Refused.new("not_reportable", Copy.refusal(why)) if why
   end
 
-  # Whether a student's weather report on the lesson waits for the coach's answer.
-  def self.student_report_waiting?(lesson)
-    StudentWeatherReport.waiting.exists?(lesson_id: lesson.id)
-  end
+  # Whether a student's weather report on the lesson, or for the place in a class, waits for the coach's answer.
+  def self.student_report_waiting?(subject) = StudentWeatherReport.waiting.about(subject).exists?
 
   # The times play could have stopped, every 5 minutes from the start to the earlier of now and the
   # end, keeping those that leave credit to give back (with the whole-lesson choice none do, so every

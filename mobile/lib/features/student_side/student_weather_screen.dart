@@ -99,27 +99,47 @@ class _StudentWeatherScreenState extends ConsumerState<StudentWeatherScreen> {
     );
   }
 
-  List<Widget> _below(WeatherScreen screen) {
-    final live = _live(screen);
-    return [
-      if (!screen.beforeStart)
-        // The page's heading asks the question.
-        HcRadioList(
-          children: [
-            for (final choice in screen.choices)
-              HcRadioRow(
-                label: choice.label,
-                selected: choice.value == live,
-                onTap: _sending
-                    ? null
-                    : () => setState(() {
-                        _picked = choice.value;
-                        _refusal = null;
-                      }),
-              ),
-          ],
+  List<Widget> _below(WeatherScreen screen) => [
+    if (!screen.beforeStart)
+      StudentWeatherTimes(
+        screen: screen,
+        picked: _live(screen),
+        onPick: _sending
+            ? null
+            : (value) => setState(() {
+                _picked = value;
+                _refusal = null;
+              }),
+      ),
+    if (_refusal case final refusal?) StudentRefusal(refusal),
+  ];
+}
+
+/// The times play could have stopped, for a lesson and for a group class.
+class StudentWeatherTimes extends StatelessWidget {
+  const StudentWeatherTimes({
+    super.key,
+    required this.screen,
+    required this.picked,
+    required this.onPick,
+  });
+
+  final WeatherScreen screen;
+  final String? picked;
+
+  /// Null while the report is on its way.
+  final ValueChanged<String>? onPick;
+
+  @override
+  Widget build(BuildContext context) => HcRadioList(
+    // The page's heading asks the question.
+    children: [
+      for (final choice in screen.choices)
+        HcRadioRow(
+          label: choice.label,
+          selected: choice.value == picked,
+          onTap: onPick == null ? null : () => onPick!(choice.value),
         ),
-      if (_refusal case final refusal?) StudentRefusal(refusal),
-    ];
-  }
+    ],
+  );
 }

@@ -231,6 +231,11 @@ reason, is only Joshua's to give (Q57, answered 24 Dec 2026). The panel doesn't 
 
 ## 5. The two disagree about a lesson
 
+**"Ask the coach: did the weather stop this class?"** Sometimes this list is on the same page. A student asked before the
+class to cancel it for the weather, and the coach never answered. Nobody in the class is charged while it waits. Write to the coach
+and ask. Then an approver presses "It was played" (everybody pays the full price, and the coach is paid) or "The weather
+stopped it" (nobody pays). **Can't be undone.** If the coach answers in the app first, it leaves the list by itself.
+
 **How it starts.** Only the student or the coach can open one, with "Report" on the lesson, until 48 hours after it
 ends. You can't open one for them. If somebody writes to you on WhatsApp, tell them to do that today. While it is
 open, the coach's pay for the lesson waits.
@@ -370,6 +375,14 @@ follows Airwallex by itself.
 
 **"Isn't sent yet: look here again in 10 minutes."** HiCoach gave money back just before the bank took the payment. Settle nothing
 yet: the page says soon whether that money left.
+
+**You accepted an enquiry** (the bank only asked, and hadn't taken the money). Accepting it at Airwallex doesn't always
+refund the student, so look there, and refund it there if it isn't done. Once Airwallex shows the refund as accepted, an
+approver opens **Record the refund** beside it on **Disputes**. HiCoach lists the refunds it finds at Airwallex. Tick only
+those made for the enquiry, not one made for a report about the lesson: what you tick comes off the coach's wallet once. **Can't be undone.** If HiCoach doesn't find a refund that you see at Airwallex, don't make it
+again: tell Joshua. A package or a month of a weekly class has no button: tell Joshua. If the money was taken before the
+lesson, record the refund after the lesson. A removed coach isn't paid what is left until you record the refund, or press
+**No refund was made** after you have looked in Airwallex.
 
 **"This money paid for nothing."** The disputed money is on **Unpaid** as well. Answer the bank by its day all the same. Don't
 give the money back while the dispute is open, or the student can get it twice: **Unpaid** has no "Settled" button for it until the dispute is over, and says so. An
