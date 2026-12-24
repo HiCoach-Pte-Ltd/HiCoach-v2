@@ -35,6 +35,12 @@ module Web
       redirect_to return_path_or_home, status: :see_other
     end
 
+    # A parent removed as they pressed a button of a child's lesson. Its page isn't theirs any more, so Home says it.
+    rescue_from ::Family::NotTheirs do |e|
+      flash[:error] = e.message
+      redirect_to "/home", status: :see_other
+    end
+
     # Said when a page was drawn for another sign-in: they signed in or out in another tab since, so its token is
     # refused and sending from it again never works.
     OUT_OF_DATE = "This page was out of date, so nothing was sent.".freeze
@@ -162,6 +168,12 @@ module Web
     # words: other words than a coach's link's (web/shared/not_found).
     def not_found(**words)
       render "web/shared/not_found", status: :not_found, locals: words
+    end
+
+    # A coach's page at an address nobody has, or of a coach whose account was switched off, also since the page was
+    # opened. One sentence for all, so nobody is told which. Recommended: Claude's choice, 24 Dec 2026.
+    def no_coach_here
+      not_found(title: "This link doesn't work", line: "It may be mistyped, or not open any more.", way_on: [ "/explore", ::Explore::Words::TITLE ])
     end
 
     # A lesson, package or payment that isn't the signed-in login's: most often opened from an email or a message

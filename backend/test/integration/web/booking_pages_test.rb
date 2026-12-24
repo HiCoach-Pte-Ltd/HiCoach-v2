@@ -218,6 +218,24 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a coach switched off since the page was opened reads as an address nobody has: the link doesn't work, and the way to Find a coach" do
+    at_sample_time do
+      sign_in_as_lisa
+      get PAGE
+      assert_response :ok
+      coach.user.update_columns(switched_off_at: Time.current)
+      pages = [ "#{PAGE}/book", "/nobody-has-this/book" ].map do |address|
+        post address, params: { times: [ "2026-12-16T10:00" ], length: "60" }
+        assert_response :not_found
+        assert_select "h1", "This link doesn't work"
+        assert_select ".web-head-line", "It may be mistyped, or not open any more."
+        assert_select "main a.web-button[href='/explore']", "Find a coach"
+        css_select("main").text
+      end
+      assert_equal 1, pages.uniq.size
+    end
+  end
+
   test "a coach's own page and one not taking bookings have no parts to give" do
     at_sample_time do
       sign_in_as_lisa
