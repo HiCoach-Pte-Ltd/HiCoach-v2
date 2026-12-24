@@ -236,7 +236,7 @@ module Student
 
     def owed
       unpaid = @subject.unpaid_charge
-      return [] if unpaid.nil? || charged
+      return [] if unpaid.nil? || (charged && charged.status != "returned")
 
       amount = Copy.money(unpaid.amount_cents)
       return [ "#{amount} not paid yet" ] unless unpaid.paid?
@@ -270,7 +270,8 @@ module Student
     # Unless money was taken for it, or may have been (CardPayment.still_checking?), or the old app cancelled it.
     def nothing_charged
       if lesson? && @subject.cancellation&.in_old_app? then nil
-      elsif CardPayment.still_checking?(@subject) then CardPayment::STILL_CHECKING.delete_suffix(".")
+      elsif CardPayment.still_checking?(@subject)
+        ((Payments::PlaceMoneyBack.line([ @subject ], @user) unless lesson?) || CardPayment::STILL_CHECKING).delete_suffix(".")
       elsif !CardPayment.taken_and_settled?(@subject) then "Nothing charged"
       end
     end

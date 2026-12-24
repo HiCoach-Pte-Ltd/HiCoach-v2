@@ -797,7 +797,8 @@ class GroupClasses::OtherParentTest < ActiveSupport::TestCase
         [ "2026-12-17 10:15", "2026-12-22 08:00", "2026-12-22 19:00" ].each { run_job(t(_1)) }
         assert_equal name, payers["23 Dec"]
         assert_equal [ [ name, "23 Dec" ] ], holds
-        assert_equal [ 1, [ [ lisa, 6000 ] ] ], [ fake.held.size, LeftOverPayment.open.map { [ _1.card_payment.payer, _1.amount_cents ] } ]
+        # It was hers from before, so it goes back to her, once (M127).
+        assert_equal [ 1, 0, [ [ lisa, 6000 ] ] ], [ fake.held.size, LeftOverPayment.open.count, CardRefund.all.map { [ _1.card_payment.payer, _1.amount_cents ] } ]
       end
     end
   end

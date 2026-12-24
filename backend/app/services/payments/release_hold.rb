@@ -21,7 +21,8 @@ module Payments
       @payment
     rescue Unavailable
       # Airwallex won't cancel a payment whose money it took. Its message can have been lost, so what it says is recorded
-      # here: it pays for the lesson or class, or staff are told of it (LeftOverPayment).
+      # here: it pays for the lesson or class, or it is money that paid for nothing (LeftOverPayment), which PlaceMoneyBack
+      # sends back for a place in a class.
       raise unless @payment.intent_id && Payments.gateway.intent(@payment.intent_id).status == "SUCCEEDED"
 
       Sync.new(@payment, now: @now).call

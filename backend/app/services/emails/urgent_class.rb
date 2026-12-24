@@ -76,12 +76,10 @@ module Emails
 
     def place_lost
       # Money was taken, or may have been: then it isn't said that nothing was charged (GroupClasses::PlaceLost).
-      taken = @data["taken_cents"]
-      not_the_card = @data["out_of_reach"] || @data["not_approved"] || @data["checking"] || @data["taken_settled"]
-      money = if taken then "But #{Copy.money(taken)} was taken from your card for it. HiCoach is sorting it out."
-      elsif @data["checking"] then CardPayment::STILL_CHECKING
-      elsif !@data["taken_settled"] then "Nothing was charged#{", and nothing is wrong with your card" if @data["out_of_reach"]}."
-      end
+      taken = @data["checking"] || @data["taken_settled"]
+      not_the_card = @data["out_of_reach"] || @data["not_approved"] || taken
+      nothing = "Nothing was charged#{", and nothing is wrong with your card" if @data["out_of_reach"]}."
+      money = Payments::PlaceMoneyBack.line([ @place ], @place.payer) || (taken ? (CardPayment::STILL_CHECKING if @data["checking"]) : nothing)
       place = "the payment for #{whose} place in #{title} on #{day_time}"
       why = if @data["not_approved"] then "You didn't approve #{place} in time, so it's given up."
       elsif @data["out_of_reach"] then "HiCoach couldn't reach the bank to hold #{place}, so it's given up."
@@ -97,7 +95,7 @@ module Emails
       lines << "#{whose == "your" ? "You keep" : "#{Copy.first_name(@place.learner.name)} keeps"} the other weeks." if @data["keeps_other_weeks"]
       if @data["for_everyone"]
         lines << "Check your card before you book again." unless not_the_card
-      elsif !taken
+      else
         lines << (not_the_card ? "You can join again if there is still space." : "Check your card, then join again if there is still space.")
       end
       button, path = not_the_card ? [ "See the class", "g/#{@class.shared_code}" ] : [ "Check your card", "account/card?return_to=/g/#{@class.shared_code}" ]

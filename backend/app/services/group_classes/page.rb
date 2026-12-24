@@ -106,7 +106,7 @@ module GroupClasses
         started: [ "It's too late to join this one.", ("Ask #{coach_first_name} if another class is coming up." unless @user&.id == @coach.user_id) ].compact.join(" "),
         taken: "Someone booked this time with #{coach_first_name} before anyone joined the class. Ask " \
                "#{coach_first_name} for a new class, or pick a time on their booking page.",
-        cancelled: cancelled_intro
+        cancelled: [ cancelled_intro, (Payments::PlaceMoneyBack.line(my_places, @user) if state == :cancelled && @user) ].compact.join(" ")
       }[state]
     end
 

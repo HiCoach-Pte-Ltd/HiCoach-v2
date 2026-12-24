@@ -277,6 +277,30 @@ class AdminUnpaidLessonsTest < ActionDispatch::IntegrationTest
     assert_not_includes question.call, "still owed"
   end
 
+  test "money for a class place the bank is asked about: the row says so in place of settling it" do
+    left = left_over
+    left.update!(why: LeftOverPayment::ONLY_HELD)
+    dispute = CardDispute.create!(card_payment: left.card_payment, airwallex_id: "dst_1", stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 9000, opened_at: Time.current)
+    sign_in_approver
+    get admin_unpaid_lessons_path
+    assert_includes response.body, "Lisa disputed this payment with the bank (see Disputes). Wait until the dispute is over"
+    assert_select "form[action=?]", settle_admin_left_over_payment_path(left), 0
+
+    dispute.update!(status: "LOST")
+    get admin_unpaid_lessons_path
+    assert_includes response.body, "The bank gave Lisa S$90 of this payment back (see Disputes), so nothing is left to give back. Mark it settled"
+    assert_select "form[action=?]", settle_admin_left_over_payment_path(left), 1
+  end
+
+  test "money already on its way back to the card can't be marked settled" do
+    left = left_over
+    left.update!(card_refund: left.card_payment.card_refunds.create!(amount_cents: 1000))
+    sign_in_approver
+    post settle_admin_left_over_payment_path(left)
+    assert_equal "#{lisa.name}'s S$10 goes back to the card by itself, so there is nothing to settle.", flash[:alert]
+    assert_not left.reload.settled?
+  end
+
   test "a colleague who marks the same money later reads who settled it and when, not that they did" do
     left = left_over
     travel_to t("2026-12-12 08:45")

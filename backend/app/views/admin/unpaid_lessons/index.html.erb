@@ -130,12 +130,12 @@
           <td><%= person_link occasion.coach_profile.user %></td>
           <td><%= Copy.money(left.amount_cents) %></td>
           <td><%= Copy.money(payment.charged_cents || left.amount_cents) %></td>
-          <td class="admin-text"><%= left.why.upcase_first %>
+          <td class="admin-text"><%= left.bank_note || left.why.upcase_first %>
             <% if payment.card_disputes.any? %><br><%= link_to "Disputed with their bank", admin_disputes_path %>: look there before you give anything back<% end %></td>
           <td><%= payment.intent_id %></td>
           <td><%= sg_time(left.created_at) %></td>
           <td class="admin-actions">
-            <% if @approver %>
+            <% if @approver && !left.with_the_bank? %>
               <% ask = "Mark #{payment.payer.name}'s #{Copy.money(left.amount_cents)} as settled? This moves no money: do it once you have dealt with it." %>
               <% owed = payment.subject.unpaid_charge %>
               <% ask += " #{Copy.money(owed.amount_cents)} is still owed for this #{payment.noun}. If this money paid it, press Cancel and mark that paid to HiCoach first, or the student is asked for it again." if owed && !owed.paid? %>

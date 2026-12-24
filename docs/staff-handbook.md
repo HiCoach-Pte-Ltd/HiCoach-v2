@@ -326,10 +326,13 @@ there: send him the name, the lesson's day and the amount. The lesson stays on t
 **Money taken that paid for nothing.** Sometimes this list is on the same page. Airwallex took money from a card and
 nobody has earned it or got credit for it: the part that a lesson made shorter no longer costs, what the two payments of
 a lesson made longer come to above its price, what was taken for a lesson or class above what was still owed for it, or a place in
-a class that was only to be held. "Why" says which. Ask Joshua what to do with it (M127), settle it with the student, and only
+a class that was only to be held. "Why" says which. Ask Joshua what to do with it (M141), settle it with the student, and only
 then press "Settled". The button moves no money. A distance charge for a trip nobody made, or for a place that was
 changed since, goes back to the card by itself. It is on this list only when the student's bank was already asked about
 the payment.
+Money for a place in a class leaves the list by itself when the
+place or the class is cancelled: it goes back to the card. If the student's bank is dealing with that payment, or took it
+back, "Why" says so and what to do.
 
 ## 7. The bank took a payment back
 
@@ -365,7 +368,7 @@ yet: the page says soon whether that money left.
 
 **"This money paid for nothing."** The disputed money is on **Unpaid** as well. Answer the bank by its day all the same. Don't
 give the money back while the dispute is open, or the student can get it twice: "Settled" isn't accepted until it is over. Once it is over, the page says what is
-left to settle.
+left to settle. When HiCoach has won and the place is cancelled, or was paid for another way, the money goes back to the card by itself and leaves the list.
 
 **You accepted an enquiry** (the bank only asked, and hadn't taken the money). Accepting it at Airwallex doesn't always
 refund the student, so look there, and refund it there if it isn't done. Once Airwallex shows the refund as accepted, an
