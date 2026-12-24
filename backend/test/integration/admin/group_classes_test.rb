@@ -167,7 +167,7 @@ class AdminGroupClassPagesTest < ActionDispatch::IntegrationTest
       assert_equal [ 0, 0 ], [ CardPayment.where(status: "charged").count, UnpaidCharge.count ]
       sign_in_staff
       open_page(group_class, at: t("2026-12-16 10:00"))
-      assert_equal [ "Priya Lim", "Gave the place up late", "No money recorded yet" ], rows("places").second.values_at(0, 2, 3)
+      assert_equal [ "Priya Lim", "Gave the place up late", "Not charged: the class was cancelled" ], rows("places").second.values_at(0, 2, 3)
     end
   end
 
@@ -185,7 +185,7 @@ class AdminGroupClassPagesTest < ActionDispatch::IntegrationTest
       travel_to(late + 5.minutes) { ClassPaymentsJob.perform_now }
       open_page(group_class, at: late + 6.minutes)
       assert_match(/\ACharged to the card: S\$50; Coach's earning: /, rows("places").second.last)
-      assert_equal [ "No money recorded yet" ] * 2, rows("places").values_at(0, 2).map(&:last)
+      assert_equal [ "Not charged: the class was cancelled" ] * 2, rows("places").values_at(0, 2).map(&:last)
     end
   end
 
