@@ -714,8 +714,28 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
       assert_equal fee_taken - 4000, in_wallet(t("2026-12-17 13:00"))
       record_refund
       assert_equal fee_taken - 4000, in_wallet(t("2026-12-17 14:00"))
+      said = notices
       dispute(WON, 4000, id: "another")
+      assert_equal [ fee_taken - 4000, said ], [ in_wallet(t("2026-12-17 15:00")), notices ], "nothing changes for Daniel, so he isn't told"
+    end
+  end
+
+  test "the bank has S$40, then asks about the other S$40, which HiCoach refunds: Sarah has S$80 and Daniel gives back S$80, S$40 of it until the bank's is won" do
+    story do
+      taught
+      dispute(TAKEN, 4000, id: "first")
+      dispute(%w[RFI REQUIRES_RESPONSE], 4000)
+      dispute(%w[RFI ACCEPTED], 4000)
+      refund_in_web_app(4000)
+      record_refund
+      assert_equal [ fee_taken - PRICE, fee ], [ in_wallet(t("2026-12-17 14:00")), hicoach_keeps(@airwallex) ]
+      dispute(WON, 4000, id: "first")
       assert_equal fee_taken - 4000, in_wallet(t("2026-12-17 15:00"))
+      # The bank takes the enquiry's S$40 as well, under one more number: that is the refunded money again.
+      dispute(TAKEN, 4000, id: "third")
+      assert_equal fee_taken - 4000, in_wallet(t("2026-12-17 16:00"))
+      dispute(TAKEN, 4000, id: "first")
+      assert_equal fee_taken - PRICE, in_wallet(t("2026-12-17 17:00"))
     end
   end
 

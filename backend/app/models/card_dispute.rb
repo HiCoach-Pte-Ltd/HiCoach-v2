@@ -11,6 +11,7 @@
 # - refunded_cents: what HiCoach refunded in Airwallex's web app for an enquiry (RFI) it accepted, once staff recorded it
 #   (refund_recorded_by, refund_recorded_at, and Airwallex's ids of them, recorded_refund_ids; Payments::Chargeback#record_refund). The student keeps it whatever the bank does next.
 # - enquired_cents: what the bank asked about when HiCoach accepted its enquiry; 0 for any other dispute.
+# - taken_before_ids: the payment's other disputes (airwallex_id) with which the bank had money already when this one came.
 # - no_refund_at, no_refund_by: staff said that no refund is made for it, so a removed coach's payout needn't wait.
 #
 # It is of a lesson's or class place's card payment, or of a package purchase (spec, "Chargebacks",
