@@ -192,7 +192,7 @@ module Admin
                            .sum { |dispute| (range.cover?(dispute.refund_recorded_at || dispute.opened_at) ? dispute.refunded_cents : 0) +
                                             (dispute.money_taken? && range.cover?(dispute.taken_at || dispute.opened_at) ? dispute.amount_cents : 0) }
         months = ClassMonth.paid.where(payer: user, paid_at: range).sum(:amount_cents)
-        back = CardRefund.where.not(status: "failed").left_joins(:card_payment, :class_month, :package_purchase).where(updated_at: range)
+        back = CardRefund.where.not(status: %w[failed dropped]).left_joins(:card_payment, :class_month, :package_purchase).where(updated_at: range)
                          .where("card_payments.payer_id = :id OR class_months.payer_id = :id OR " \
                                 "(package_purchases.payer_id = :id AND package_purchases.status = 'paid')", id: user.id)
                          .where("card_payments.status IS DISTINCT FROM 'returned'")

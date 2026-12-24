@@ -20,6 +20,8 @@ module Disagreements
       elsif Identity::Access.closed?(payer) then ", but the card of a closed account can't be charged"
       else " once the account is on again"
       end
+      return "Charge it after all: #{Copy.money(cents)}, from the #{Copy.money(here.taken_cents)} already taken from #{payer_name}'s card#{when_off}" if here && !share
+
       "Charge it after all: #{Copy.money(cents)} to #{payer_name}'s card#{when_off}"
     end
 
@@ -37,6 +39,7 @@ module Disagreements
 
       pay_again(disagreement) if share
       @lesson.no_show_report.update!(status: "overruled")
+      Payments::StillHere.use(@lesson, now: @now) unless share
     end
 
     private

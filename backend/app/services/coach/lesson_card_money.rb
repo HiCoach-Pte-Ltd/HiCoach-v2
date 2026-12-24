@@ -48,7 +48,8 @@ module Coach
       return unless Payments.on? && @payment.card_cents.positive?
 
       charged = CardPayment.taken(@lesson)
-      return charged_money(charged) if charged
+      # What went back because the lesson had nothing to pay was never the coach's (Payments::PlaceMoneyBack).
+      return charged_money(charged) if charged && charged.status != "returned"
 
       case @lesson.status
       when "confirmed" then before_the_end
