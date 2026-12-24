@@ -128,5 +128,7 @@ void setupStepSaved(BuildContext context, WidgetRef ref, String message) {
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(message)));
   }
-  if (ModalRoute.of(context)?.isActive ?? false) leaveSetupStep(context);
+  if (ModalRoute.of(context)?.isActive ?? false) {
+    leaveSaved(context, Routes.setup, false);
+  }
 }

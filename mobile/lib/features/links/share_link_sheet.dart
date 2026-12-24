@@ -7,6 +7,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/focus_ring.dart';
+import '../../core/widgets/pressable.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/whole_text.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
@@ -227,7 +228,7 @@ class _ShareTarget extends StatelessWidget {
     final c = context.colors;
     // Each target takes a quarter of the row, so four fit a narrow phone.
     return Expanded(
-      child: Semantics(
+      child: HcTapSemantics(
         button: true,
         label: label,
         excludeSemantics: true,

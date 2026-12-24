@@ -59,7 +59,7 @@ class StudentChildrenApiTest < ActionDispatch::IntegrationTest
     assert_equal({ "name" => "Name", "birth_year" => "Birth year", "year_prompt" => "Choose a year", "save" => "Save",
                    "add_title" => "Add a child", "new_name" => "Child's name", "add" => "Add child" }, body["words"])
     assert_equal({ "id" => chloe.id, "name" => "Chloe", "birth_year" => 2017, "age_line" => "9 this year", "years" => (2009..2026).to_a.reverse,
-                   "removable" => false, "remove_label" => nil, "remove_line" => nil,
+                   "editable" => true, "removable" => false, "remove_label" => nil, "remove_line" => nil,
                    "kept_line" => "Chloe has had a lesson or class booked, so Chloe stays on your list.", "parents_line" => nil, "parents" => [],
                    "add_parent" => { "label" => "Add another parent",
                                      "hint" => "Makes a link to send to the other parent. They sign in, and can then book for Chloe and see and " \
@@ -209,6 +209,14 @@ class StudentChildrenApiTest < ActionDispatch::IntegrationTest
     assert_operator Family.lessons(tom).count, :>, 1
     delete "#{CHILDREN}/#{chloe.id}/parents/#{tom.id}", headers: auth(:lisa)
     assert_equal [ his ], Family.lessons(tom).to_a
+
+    # Chloe stays on his list, with the reason and nothing to change that would be refused.
+    get CHILDREN, headers: tom_headers
+    row = screen_child("Chloe")
+    assert_equal [ false, "You're no longer Chloe's parent on HiCoach. To book for Chloe or change anything of Chloe's, ask another of Chloe's parents for a link." ],
+                 row.values_at("editable", "full_line")
+    get CHILDREN, headers: auth(:lisa)
+    assert screen_child("Chloe")["editable"]
   end
 
   test "Lisa removes Tom, who joined through her link; then Chloe is not found for him" do

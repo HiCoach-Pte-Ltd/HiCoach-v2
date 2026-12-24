@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
 import '../../core/api/api_error.dart';
+import '../../core/widgets/typed_text.dart';
 import 'student_page_models.dart';
 
 /// The save was refused: the note was changed since on another phone.
@@ -23,12 +24,18 @@ class StudentPageController extends AsyncNotifier<StudentPage> {
   /// Whether the note box holds words that are neither saved nor on their
   /// way: the box keeps this up to date, and leaving the page asks first
   /// (mayLeaveStudent).
-  bool noteUnsaved = false;
+  bool get noteUnsaved => _noteUnsaved;
+  bool _noteUnsaved = false;
+  set noteUnsaved(bool now) {
+    _noteUnsaved = now;
+    TypedText.askBeforeRefresh(this, unsaved: now);
+  }
 
   /// Read again, the page keeps as much history as was shown, so the coach
   /// coming back from a lesson further down finds the list where it was.
   @override
   Future<StudentPage> build() async {
+    ref.onDispose(() => TypedText.askBeforeRefresh(this, unsaved: false));
     final api = ref.watch(apiClientProvider);
     final shown = state.value?.history.length ?? 0;
     var page = StudentPage.fromJson(await api.get(_path));
