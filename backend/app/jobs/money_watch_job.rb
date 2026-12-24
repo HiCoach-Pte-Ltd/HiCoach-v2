@@ -9,6 +9,8 @@
 # And, once for each lesson, when one is still on with no money held after its deadline. CardHoldsJob cancels such a lesson
 # then, unless something nobody expected stops it: the lesson would go ahead, and nobody would be told. Not while staff have
 # stopped the cards themselves (Paused).
+#
+# And, once for each, of a lesson that nobody pays for because of such a stop (Payments::WithoutCard).
 class MoneyWatchJob < ApplicationJob
   # When Airwallex's messages were last taken in, and last refused, by name (JobRun).
   HEARD = "airwallex_message_taken_in".freeze
@@ -24,6 +26,7 @@ class MoneyWatchJob < ApplicationJob
 
   class MessagesRefused < StandardError; end
   class LessonNotHeld < StandardError; end
+  class LessonNotPaidFor < StandardError; end
 
   queue_as :default
 
@@ -41,6 +44,7 @@ class MoneyWatchJob < ApplicationJob
     if executions <= 1
       tell_of_refused_messages
       tell_of_lessons_not_held(Time.current)
+      tell_of_lessons_not_paid_for(Time.current)
     end
     Payments.gateway.balance_cents
     JobRun.where(name: DOWN_TOLD).delete_all
@@ -58,6 +62,16 @@ class MoneyWatchJob < ApplicationJob
                          context: { what_it_means: "Its hold should have been placed, or the lesson cancelled, by now, and something stopped that. " \
                                                    "Open the lesson in the panel and tell the coach and the payer before it starts. Send this line to Claude" })
       JobRun.told!("not_held", [ lesson ])
+    end
+  end
+
+  def tell_of_lessons_not_paid_for(now)
+    JobRun.untold("not_paid_for", Payments::WithoutCard.lessons(now: now)).each do |lesson|
+      what = lesson.status == "cancelled" ? "was cancelled late" : "went ahead"
+      Rails.error.report(LessonNotPaidFor.new("Lesson #{lesson.id} #{what} while the cards were stopped, and its payer has no card"), handled: true,
+                         context: { what_it_means: "Nothing was charged, nothing is owed for it and the coach isn't paid. " \
+                                                   "Open the lesson in the panel and decide by hand what to do about it" })
+      JobRun.told!("not_paid_for", [ lesson ])
     end
   end
 
