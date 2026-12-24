@@ -2,7 +2,8 @@
 # class, the hold", Joshua, 11 Dec 2026). What CardChargesJob and CardHoldsJob do for lessons.
 #
 # - A class that has ended is charged for (GroupClasses::Settle), and so is one that the student who
-#   started it cancelled late, as soon as it is cancelled.
+#   started it cancelled late, as soon as it is cancelled. A place HiCoach decides is charged after all once the class
+#   is settled is charged by itself.
 # - A place still owed for whose late payment got as far as the hold has the money taken.
 # - A place in a class starting within 6 days, with no hold yet, gets its hold (Payments::ClassHold).
 #   A declined card, or no hold by the deadline, gives up the place (GroupClasses::PlaceLost); when
@@ -53,6 +54,9 @@ class ClassPaymentsJob < ApplicationJob
       trying("class #{group_class.id} not charged for yet") { GroupClasses::Settle.new(group_class, now: now).call }
     rescue StandardError => e
       Rails.error.report(e, handled: true, context: { class_not_charged: "GroupClass #{group_class.id}" })
+    end
+    GroupClassPlace.to_charge_after_all.find_each do |place|
+      trying("place #{place.id} not charged after all yet") { GroupClasses::Settle.new(place.group_class, now: now).finish(place) }
     end
   end
 

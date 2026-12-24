@@ -19,6 +19,13 @@ module Notify
     notification
   end
 
+  # The same about a Lesson, or about a student's place in a group class (GroupClassPlace).
+  def self.about(subject, user:, kind:, data: {})
+    return record(user: user, kind: kind, lesson: subject, data: data) if subject.is_a?(Lesson)
+
+    record(user: user, kind: kind, data: GroupClasses.place_data(subject).merge(data))
+  end
+
   # Working out the side must never stop the notice, or the cancellation or charge it is recorded in,
   # from going through: on an error the side is left empty and worked out when the list is read.
   def self.side_of(notification)

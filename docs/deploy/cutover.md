@@ -191,7 +191,7 @@ Under the balances is a second list: what v1 had taken, credit or card money, fo
    does it by itself. Example: 6 hours at S$80 is S$480.
 4. Keep the names out of this repository, pull requests and the chat with Claude. The ids and hours are fine.
 
-**Each coach's statement of what they earned in the old app** (Q14, waits for Joshua's yes). It doesn't move, so their Earnings page
+**Each coach's statement of what they earned in the old app** (Q14). It doesn't move, so their Earnings page
 starts at nothing. This makes one PDF for each coach, with a page for each year: what students paid, HiCoach's fee and what the
 coach received. It reads the copy of v1, needs no import and sends nothing.
 
@@ -293,8 +293,8 @@ and `live.md`, "The night", has each one to paste.
             (SELECT count(*) FROM users) AS people, (SELECT count(*) FROM bookings) AS bookings;
      ```
 3. **v2: job workers and the scheduler are off.** They stay off until step 9. Once the import's rows
-   are saved, `CardHoldsJob`, `CardChargesJob`, `ExtendSeriesJob`, `PayoutsJob` and `LapseRequestsJob`
-   would hold and charge cards, book weeks, pay coaches and lapse requests.
+   are saved, they would hold and charge cards, book weeks, pay coaches, lapse requests and tell people that their credit ends soon.
+   The switch turns all of them off at once; `live.md`, "Every timed job", lists them. None has a switch of its own.
 4. **Restore the copy and give it the read-only login** (`v1_reader`), as the rehearsal does
    (`docs/deploy/rehearsal.md`, "Loading a copy of v1"). The import refuses a login that can write. On the live server:
    `bash rehearsal.sh live load`. The commands of steps 6 to 8 have a live form too (`docs/deploy/live.md`, "The night").
@@ -305,7 +305,8 @@ and `live.md`, "The night", has each one to paste.
    Not `db:drop`: the database refuses it while the web server is connected (tried 23 Dec 2026). No command
    removes only imported rows. A copy imported before 23 Dec 2026 (pull request #723) needs importing
    again too: it didn't write down which lessons came as booked, so a lesson within 48 hours of the import
-   is cancelled there instead of going ahead.
+   is cancelled there instead of going ahead. So does one imported before pull request #964 (24 Dec 2026): it didn't mark whose login a
+   parent has to take over.
 6. **A dry run, then the real run.** Read the dry run's report before the real one.
 
    ```bash
@@ -321,6 +322,9 @@ and `live.md`, "The night", has each one to paste.
 
    Either stops, with nothing written, if a table's numbers do not add up or a moved student's credit
    differs from v1's.
+
+   The note `a_parent_is_asked_for` counts the students under 18, by their birth date in v1, who have their own login. At the first
+   sign-in the page asks for a parent, who takes the login over. That is not a fault, on the night or after it.
 7. **Let moved credit pay for the lessons already booked, and book the moved weekly lessons 4 weeks ahead.** One command
    does both. A dry run, then the real run. It says how many lessons that were booked on a card are now paid with credit.
 
@@ -622,10 +626,10 @@ a payout and a card that began to say no.
 
 1. **A hold runs out.** The stand-in let each go after 7 days, as most cards do. So for six lessons and two classes nothing was held any more, and
    the card was asked afresh. Two said no: S$140 is owed, and those two coaches wait for it.
-2. **A lesson with no card isn't cancelled a day before.** It is taught, and HiCoach then says nothing is owed. This needs only 24 hours off. A repair waits
-   for Joshua's answer (M163).
-3. **A class with too few students isn't cancelled** when the jobs were off from 8 pm the evening before until it started. The one student in it
-   was charged. Ask the coach whether the class was held. A repair waits for Joshua's answer (M164).
+2. **A lesson with no card isn't cancelled a day before.** In that week it was taught, and HiCoach said nothing was owed. This needs only 24 hours
+   off. Since #1303 (M163) the student owes it and is told, and the coach is paid once they pay. Both may have stayed at home: ask the coach.
+3. **A class with too few students isn't cancelled** when the jobs were off from 8 pm the evening before until it started. In that week the one
+   student in it was charged. Since #1303 (M164) nobody pays until staff mark on the **Unpaid** page whether the class was held: ask the coach.
 4. **Whoever asks for a code by email gets none** while the jobs are off, so they can't set a new password. They ask again when the jobs are back.
 
 **How long the jobs may be off at most: 20 hours, and never from 8 pm until the first class of the next day starts.** Longer than that, something
@@ -698,6 +702,16 @@ Walked on 23 Dec 2026 on Claude's machine, on made-up data and with a stand-in f
 
 Not tried: what Airwallex really answers for a refused card, and a real Google or Apple sign-in.
 
+**Since that walk (24 Dec 2026) staff hear more, by email.** Not walked again; the 9:43 am line was tried in a test, the others were read in the code:
+
+| When | What comes | What to do |
+|---|---|---|
+| 8:39 am, only when something waits | "HiCoach: work is waiting": how many disputes, disagreements, failed refunds, payouts and cases on Unpaid | Open each link |
+| 9:43 am, on the first three mornings | "Airwallex and HiCoach differ" names your own test payments, refunds and payouts of the night and the two days before it: emptying v2 made HiCoach forget them | Compare it with the list of your tests. Anything that isn't on it goes to Claude |
+| From 10 am on the first day | Nothing to staff. People whose moved credit ends within 14 days get their notice | Nothing |
+
+They go to hello@hicoach.app, or to the address in `REPORTS_EMAIL` (`live.md`, "Every setting and key"). Somebody has to read it from the first morning.
+
 ## The first eight days
 
 The same walk, from 1:45 am on Tue 29 Dec 2026 to 9 am on Wed 6 Jan 2027, over New Year and one Sunday. Every timed job ran at its
@@ -744,8 +758,9 @@ stand-in. The jobs that run every few minutes ran in 9 minutes of each hour, the
 
 - **A lesson on Friday can't be paid out that Sunday.** Its money is ready 48 hours after it ends, and a coach asks by Saturday
   11:59 pm. For a lesson on Fri 1 Jan the first Sunday is 10 Jan. Some coaches will ask why.
-- **Nobody is told that their credit is about to end.** In this run 10 of the 24 moved balances ended by 7 Feb, some within days,
-  and the students heard nothing. In the first week, open Students in the admin panel, pick "With unused credit", look for dates
+- **Credit that is about to end.** In this run 10 of the 24 moved balances ended by 7 Feb, some within days, and the students heard
+  nothing. Since #1130 each is told once, 14 days before, or on the first day when less is left. It is a notice in HiCoach and a push,
+  not an email, so whoever hasn't opened the new app doesn't read it. In the first week, open Students in the admin panel, pick "With unused credit", look for dates
   in the next month and write to those people. Staff can give one more time from the student's page, but only before it ends.
 - **A weekly lesson stops after three weeks without a card.** The student and the coach are told each time.
 

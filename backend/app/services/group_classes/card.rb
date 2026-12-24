@@ -19,7 +19,7 @@ module GroupClasses
 
     def self.ended(group_class, now)
       return "cancelled" if group_class.status == "cancelled"
-      return "missed_by_coach" if group_class.missed_by_coach?
+      return "missed_by_coach" if group_class.coach_absent?
       return "stopped_by_weather" if group_class.weather_stopped_at
 
       return if group_class.ends_at > now
