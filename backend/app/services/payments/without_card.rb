@@ -40,6 +40,9 @@ module Payments
     # Whether this is one of them, however long ago: past those 30 days nothing is charged for it, and it still isn't paid.
     def self.cancelled?(lesson) = !lesson.cancellation.nil? && cancelled(since: lesson.cancellation.cancelled_at).exists?(lesson.id)
 
+    # Whether staff were asked to decide about it by hand (MoneyWatchJob).
+    def self.told?(lesson) = !JobRun.finished_at("told_#{TOLD}_#{lesson.id}").nil?
+
     # The cancelled weeks of a weekly lesson the coach booked as confirmed that would have gone out as a link to accept
     # (Series::WeekAsLink): their payer had no card when the week was cancelled, or has none now. A card saved only after it
     # isn't charged for a week they never agreed to.

@@ -184,13 +184,31 @@ class Payments::CancelledInAStopTest < ActiveSupport::TestCase
     assert_equal [ [], [], [ week.id ] ], [ charged, owed, reports.map { _1.error.message[/\h{8}-\S+/] } ]
   end
 
-  test "called off for weather and never paid: the hour doesn't come by itself when it is too late to charge it" do
+  test "called off for weather and never paid: a year on it is still owed, and there is still no hour" do
     rained = lesson("2026-12-15 13:00")
     in_a_stop { call_off(rained) }
-    travel_to t("2027-01-20 10:00")
-    assert_empty Payments::Charge.cancellations_owed
+    run_jobs
+    travel_to t("2027-12-01 10:00")
+    assert_no_error_reported { 2.times { run_jobs } }
     Credits::AfterPayment.settle(rained.id)
-    assert_equal 0, credit
+    assert_equal [ [ [ rained.id, sarah.id, 8000, UnpaidCharge::NO_CARD ] ], 0 ], [ owed, credit ]
+    assert_match(/S\$80 isn't paid yet\. Once it is, you get 1 credit/, line(rained))
+  end
+
+  test "called off for weather, and nothing could record it for 30 days: staff are told once, no hour comes, and the pages say so" do
+    rained = lesson("2026-12-15 13:00")
+    in_a_stop { call_off(rained) }
+    travel_to t("2027-01-14 12:30")
+    said = "Daniel cancelled this lesson for the weather on Tue 15 Dec. Nothing was charged to your card, and no credit came back."
+    assert_equal said, line(rained)
+    reports = capture_error_reports(MoneyWatchJob::LessonNotPaidFor) { 3.times { run_jobs } }
+    assert_equal [ rained.id ], reports.map { _1.error.message[/\h{8}-\S+/] }
+    give_card(sarah)
+    run_jobs
+    assert_equal [ [], [], 0 ], [ charged, owed, credit ]
+    assert_equal "#{said} HiCoach has been asked to look at it.", line(rained)
+    assert_equal [ "Not charged through HiCoach", "Cancelled" ], Student::PaymentLine.new(Lesson.find(rained.id), sarah).then { [ _1.call, _1.short ] }
+    assert_equal "Nothing charged to Sarah's card", Coach::LessonDetails.new(coach_profiles(:daniel), Lesson.find(rained.id), now: Time.current).call[:payment][:line]
   end
 
   test "called off for weather before the cards were stopped: as always, the hour comes at once" do
