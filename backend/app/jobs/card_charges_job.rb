@@ -31,6 +31,8 @@
 # When Airwallex can't be reached, that lesson is left as it is for the next run. So is one that fails for another
 # reason, which is reported; the rest are still charged.
 class CardChargesJob < ApplicationJob
+  include KeepsFailures
+
   queue_as :default
 
   def perform
@@ -51,6 +53,7 @@ class CardChargesJob < ApplicationJob
     ended.where.not(id: NoShowReport.waiting.for_lessons.select(:lesson_id)).find_each do |lesson|
       next if @asked.wait?(lesson, since: lesson.ends_at)
 
+      take_up("Lesson #{lesson.id}")
       charge = Payments::Charge.new(lesson, now: now)
       # Under the coach's lock, as credit that arrives is given to booked lessons under it
       # (Credits::TopUp): the lesson's credit is settled by one or the other, never both at once.
@@ -69,6 +72,7 @@ class CardChargesJob < ApplicationJob
       end
     rescue Payments::Unavailable => e
       Rails.logger.warn("CardChargesJob: lesson #{lesson.id} not charged yet: #{e.message}")
+      not_done("Lesson #{lesson.id}", e)
     rescue StandardError => e
       Rails.error.report(e, handled: true, context: { lesson_not_charged: "Lesson #{lesson.id}" })
     end
@@ -80,10 +84,12 @@ class CardChargesJob < ApplicationJob
       next unless lesson.cancellation.charged?
       next if @asked.wait?(lesson, since: lesson.cancellation.cancelled_at)
 
+      take_up("Lesson #{lesson.id}")
       # Not charged only when the card couldn't be held, or said no: then it is owed, as a lesson's is.
       owe(lesson, Payments::Charge.new(lesson, now: now).call, now)
     rescue Payments::Unavailable => e
       Rails.logger.warn("CardChargesJob: cancellation of lesson #{lesson.id} not charged yet: #{e.message}")
+      not_done("Lesson #{lesson.id}", e)
     rescue StandardError => e
       Rails.error.report(e, handled: true, context: { cancellation_not_charged: "Lesson #{lesson.id}" })
     end
@@ -107,9 +113,11 @@ class CardChargesJob < ApplicationJob
   def finish_late_payments(now)
     held = CardPayment.where(status: "held").select(:lesson_id)
     UnpaidCharge.owing.where(lesson_id: held).includes(:lesson).find_each do |charge|
+      take_up("Lesson #{charge.lesson_id}")
       Payments::Unpaid.settle(charge, now: now)
     rescue Payments::Unavailable => e
       Rails.logger.warn("CardChargesJob: unpaid lesson #{charge.lesson_id} not charged yet: #{e.message}")
+      not_done("Lesson #{charge.lesson_id}", e)
     rescue StandardError => e
       Rails.error.report(e, handled: true, context: { late_payment_not_taken: "Lesson #{charge.lesson_id}" })
     end

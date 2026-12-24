@@ -64,6 +64,10 @@ that says "Too late" until the bank decides.
 **A red line at the top about card holds** ("Card holds last checked 4 h ago: lessons may go unheld.", or "Card holds haven't been checked yet") means
 HiCoach's timed work has stopped. Tell Joshua at once. You can't fix it from the panel.
 
+**A number behind "Timed work"** means something has failed for 3 hours or more: a lesson that couldn't be held or
+charged, a refund or a payout that couldn't be sent. Open the page and send Joshua its name and the times the same day.
+"Why" says whether it was Airwallex or HiCoach. A failure on that page without a number is usually over by itself.
+
 **A line at the top about Airwallex** ("6 lessons were cancelled in the last 24 hours because Airwallex couldn't be reached.")
 means the money for them couldn't be held in time, and it wasn't the students' cards. **See which** lists them, the
 soonest first, with the classes where a student lost the place. The student and the coach have been told, and nothing was charged. There is
@@ -552,6 +556,7 @@ email address can't be changed by them or by you, so tell Joshua. To have their 
 | **Banners** | The picture at the top of Find a coach, with its first and last day. | Everybody sees it from the first day. Agree it with Joshua first. |
 | **App versions** | The oldest version of the app that still works. | Older phones can't use HiCoach until they update. Only when Joshua asks for it. It asks before it saves, and the Staff page keeps who changed it. |
 | **App versions**, "The line on top of the app" | A sentence on every screen of the app, to say that something isn't working and what to do instead. iPhones and Android phones each have their own. "Put it up" shows it. | Everybody with the app reads it. Say only what you are sure of, and press "Take it down" when it works again. hicoach.app doesn't show it. |
+| **Timed work** | What HiCoach holds, charges and pays by itself, and what failed in the last run. | Read only. Tell Joshua about anything under "Failing for 3 hours or more". |
 | **Staff** | Who can sign in. Add a new colleague by their @hicoach.app address. An approver makes them an approver too with "Let them approve", and ends it with "Take away". | An approver can send money, so agree it with Joshua first. Press "Remove" the day somebody leaves: it signs them out at their next click. Only an approver can remove an approver. |
 
 ## 19. The first week after the move
