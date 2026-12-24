@@ -26,6 +26,7 @@ import '../../core/widgets/section_label.dart';
 import '../../core/widgets/segmented_control.dart';
 import '../../core/widgets/slot_chip.dart';
 import '../../core/widgets/typed_text.dart';
+import '../../core/widgets/whole_text.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
 import '../places/place_models.dart';
 import 'booking_coach.dart';
@@ -591,7 +592,7 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
                     charge,
                     style: HiCoachText.bodyText.copyWith(color: c.ink),
                   ),
-              Text(
+              HcWholeWords(
                 line,
                 style: i == weekly.lines.length - 1 && i > 0
                     ? HiCoachText.label.copyWith(color: c.grey)
@@ -601,11 +602,11 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
             const SizedBox(height: HiCoachShape.space8),
             FilledButton(
               onPressed: () => Navigator.of(sheet).pop(true),
-              child: Text(weekly.yesLabel),
+              child: HcWholeWords(weekly.yesLabel, textAlign: TextAlign.center),
             ),
             OutlinedButton(
               onPressed: () => Navigator.of(sheet).pop(false),
-              child: Text(weekly.noLabel),
+              child: HcWholeWords(weekly.noLabel, textAlign: TextAlign.center),
             ),
           ],
         ),
@@ -1332,7 +1333,7 @@ class _Band extends StatelessWidget {
               children: [
                 Semantics(
                   header: true,
-                  child: Text(
+                  child: HcWholeWords(
                     title,
                     style: HiCoachText.title1.copyWith(color: c.paper),
                   ),
@@ -1368,7 +1369,7 @@ class _Band extends StatelessWidget {
                       children: [
                         Semantics(
                           header: true,
-                          child: Text(
+                          child: HcWholeWords(
                             'Book ${screen.coachName}',
                             style: HiCoachText.title2.copyWith(color: c.paper),
                           ),
@@ -1424,7 +1425,7 @@ class _Band extends StatelessWidget {
                     style: inkFocusRing(c, rest: BorderSide(color: c.line)),
                     onPressed: () => openCoachVideo(context, url: video.url),
                     icon: const Icon(Symbols.play_arrow_rounded, size: 20),
-                    label: Text(video.label),
+                    label: HcWholeWords(video.label),
                   ),
                 // The lines for no free times and for a coach who isn't
                 // taking bookings say to message them: this is where.
@@ -1433,7 +1434,7 @@ class _Band extends StatelessWidget {
                     style: inkFocusRing(c, rest: BorderSide(color: c.line)),
                     onPressed: () => context.push(Routes.studentChat(slug)),
                     icon: const Icon(Symbols.chat_bubble_rounded, size: 20),
-                    label: Text(label),
+                    label: HcWholeWords(label),
                   ),
                 // Its own way in beside booking (Joshua, 21 Dec 2026): the
                 // coach's packages on offer. Booking below stays as it is.
@@ -1442,7 +1443,7 @@ class _Band extends StatelessWidget {
                     style: inkFocusRing(c, rest: BorderSide(color: c.line)),
                     onPressed: () =>
                         context.push(Routes.studentCoachPackages(slug)),
-                    child: Text(label),
+                    child: HcWholeWords(label),
                   ),
               ],
             ),

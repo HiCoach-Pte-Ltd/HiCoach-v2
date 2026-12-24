@@ -14,6 +14,7 @@ import '../../core/widgets/avatar.dart';
 import '../../core/widgets/ink_band.dart';
 import '../../core/widgets/page_foot.dart';
 import '../../core/widgets/phone_back.dart';
+import '../../core/widgets/whole_text.dart';
 import 'student_models.dart';
 import 'student_move_screen.dart' show MoveFooter;
 import 'student_page.dart';
@@ -259,7 +260,7 @@ class _Band extends StatelessWidget {
               children: [
                 Semantics(
                   header: true,
-                  child: Text(
+                  child: HcWholeWords(
                     screen.title,
                     style: HiCoachText.title2.copyWith(color: c.paper),
                   ),

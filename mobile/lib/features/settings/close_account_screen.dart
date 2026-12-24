@@ -14,6 +14,7 @@ import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/section_label.dart';
+import '../../core/widgets/whole_text.dart';
 import 'close_account_controller.dart';
 import 'close_account_models.dart';
 import 'rates_screen.dart' show SettingsPage;
@@ -156,13 +157,13 @@ class _CloseAccountScreenState extends ConsumerState<CloseAccountScreen> {
                         semanticsLabel: 'Closing your account',
                       ),
                     )
-                  : Text(confirm.button),
+                  : HcWholeWords(confirm.button, textAlign: TextAlign.center),
             ),
       children: [
         if (outstanding != null) ...[
           HcSectionLabel(outstanding.title),
           const SizedBox(height: HiCoachShape.space4),
-          Text(
+          HcWholeWords(
             outstanding.line,
             style: HiCoachText.bodyText.copyWith(color: c.ink),
           ),

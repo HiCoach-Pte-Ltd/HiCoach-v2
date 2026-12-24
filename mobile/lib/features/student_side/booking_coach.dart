@@ -198,7 +198,7 @@ class _CoachBadgeButtonState extends State<CoachBadgeButton> {
                       color: c.emerald400,
                     ),
                     Flexible(
-                      child: Text(
+                      child: HcWholeWords(
                         badge.label,
                         style: HiCoachText.labelStrong.copyWith(
                           color: c.emerald400,

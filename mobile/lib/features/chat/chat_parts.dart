@@ -1096,10 +1096,9 @@ class ChatRow extends StatelessWidget {
                     Row(
                       children: [
                         Expanded(
-                          child: Text(
+                          child: HcWholeWords(
                             preview,
                             maxLines: large ? 2 : 1,
-                            overflow: TextOverflow.ellipsis,
                             style: HiCoachText.label.copyWith(
                               color: hasUnread ? c.ink : c.grey,
                               fontWeight: hasUnread ? FontWeight.w600 : null,
@@ -1135,17 +1134,19 @@ class _UnreadCount extends StatelessWidget {
       label: '$count unread',
       child: ExcludeSemantics(
         child: Container(
-          constraints: const BoxConstraints(minWidth: 22),
-          height: 22,
+          constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
           padding: const EdgeInsets.symmetric(horizontal: 6),
-          alignment: Alignment.center,
           decoration: BoxDecoration(
             color: c.emerald700,
             borderRadius: BorderRadius.circular(HiCoachShape.radiusPill),
           ),
-          child: Text(
-            count > 99 ? '99+' : '$count',
-            style: HiCoachText.badge.copyWith(color: c.paper),
+          child: Center(
+            widthFactor: 1,
+            heightFactor: 1,
+            child: Text(
+              count > 99 ? '99+' : '$count',
+              style: HiCoachText.badge.copyWith(color: c.paper),
+            ),
           ),
         ),
       ),

@@ -20,6 +20,7 @@ import '../../core/widgets/phone_back.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/slot_chip.dart';
 import '../../core/widgets/typed_text.dart';
+import '../../core/widgets/whole_text.dart';
 import 'student_models.dart';
 import 'student_page.dart';
 import 'student_providers.dart';
@@ -364,7 +365,7 @@ class _Band extends StatelessWidget {
           if (title case final title?)
             Semantics(
               header: true,
-              child: Text(
+              child: HcWholeWords(
                 title,
                 style: HiCoachText.title2.copyWith(color: c.paper),
               ),
