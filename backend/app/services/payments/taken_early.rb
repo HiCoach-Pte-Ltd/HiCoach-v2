@@ -333,6 +333,20 @@ module Payments
     # what they read about the cancellation leaves out that nothing is charged.
     def self.came_back?(lesson) = payment(lesson)&.status == "credited"
 
+    # The credit that money taken early came back as, once another payment is the lesson's: charged after all
+    # (Disagreements::ChargeAfterAll) while that credit was in another lesson. No part of the lesson's own payment went back.
+    def self.earlier_credit(lesson)
+      lesson.card_payments.any? { _1.status == "charged" } ? lesson.credit_batches.select { _1.source == SOURCE } : []
+    end
+
+    # "S$80 taken before the lesson came back as 1 h of credit", beside the lesson's own payment; nil with none.
+    def self.earlier_line(lesson)
+      batches = earlier_credit(lesson)
+      return if batches.empty?
+
+      "#{Copy.money(batches.sum { _1.package_purchase.price_cents })} taken before the lesson came back as #{Copy.credits(batches.sum(&:minutes))}"
+    end
+
     # line in place of "Nothing is charged.", or after the words.
     def self.in_place(words, line) = words.sub(NOTHING_CHARGED, line).then { _1 == words ? "#{words} #{line}" : _1 }
 
