@@ -130,7 +130,12 @@ final apiClientProvider = Provider<ApiClient>((ref) {
     app: ref.watch(isWebProvider) || ref.watch(appVersionNameProvider) == null
         ? null
         : '${ref.watch(isAndroidProvider) ? 'android' : 'ios'} $appVersion',
-    onRefusedPage: (words) => ref.read(appLineProvider.notifier).refused(words),
+    onRefusedPage: (words) {
+      final line = ref.read(appLineProvider.notifier);
+      words == null ? line.forgetRefusal() : line.refused(words);
+    },
+    onServerTime: (now) => ref.read(clockDriftProvider.notifier).heard(now),
+    isWeb: ref.watch(isWebProvider),
     // Read lazily: the session controller itself uses this client.
     onUnauthorized: (sent, error) => ref
         .read(sessionControllerProvider.notifier)
@@ -141,9 +146,40 @@ final apiClientProvider = Provider<ApiClient>((ref) {
   );
 });
 
+/// The phone's own clock, right or wrong: for how long something has been kept
+/// on this phone, which must not change when the server's time is heard.
+/// Tests pin the time here.
+final phoneClockProvider = Provider<DateTime Function()>((_) => DateTime.now);
+
 /// The current instant. Screens read "now" from here (and convert with
-/// `SgFormat.toSingapore`) so tests can pin the time.
-final clockProvider = Provider<DateTime Function()>((_) => DateTime.now);
+/// `SgFormat.toSingapore`): the phone's clock, put right by the server's when
+/// it is set wrong, so "Today" is today.
+final clockProvider = Provider<DateTime Function()>((ref) {
+  final clock = ref.watch(phoneClockProvider);
+  final drift = ref.watch(clockDriftProvider);
+  return drift == Duration.zero ? clock : () => clock().add(drift);
+});
+
+/// How far the phone's clock is behind the server's (negative: ahead). Zero
+/// until an answer says otherwise, and for less than 5 minutes, which a slow
+/// answer can look like.
+final clockDriftProvider = NotifierProvider<ClockDrift, Duration>(
+  ClockDrift.new,
+);
+
+class ClockDrift extends Notifier<Duration> {
+  @override
+  Duration build() => Duration.zero;
+
+  void heard(DateTime server) {
+    final behind = server.difference(ref.read(phoneClockProvider)());
+    final now = behind.abs() < const Duration(minutes: 5)
+        ? Duration.zero
+        : behind;
+    // Not again for the seconds between two answers.
+    if ((now - state).abs() > const Duration(minutes: 1)) state = now;
+  }
+}
 
 /// How many requests wait for the coach, as the API last said (Home and
 /// Schedule both carry `requests_waiting`). Lives for the whole session so the
