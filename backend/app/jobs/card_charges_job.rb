@@ -124,10 +124,9 @@ class CardChargesJob < ApplicationJob
   # Taught with no card to charge, though CardHoldsJob cancels such a lesson 24 hours before: the jobs were off from then
   # until it started. Whose lessons those are is that job's rule (place). A week that would have gone out as a link isn't
   # owed: its payer was never asked to accept it (Series::WeekAsLink).
-  # Nor one that started while staff had stopped the cards: whether that is owed waits for Joshua (M239; Payments::WithoutCard).
+  # The same when staff had stopped the cards from then until it started (waits for Joshua, M239).
   def missed_by_holds_check?(lesson)
-    lesson.status == "completed" && (lesson.payer&.airwallex_customer_id || lesson.payer&.moved_from_v1?) && !Series::WeekAsLink.for?(lesson) &&
-      !Payments::WithoutCard.stopped_at_start?(lesson)
+    lesson.status == "completed" && (lesson.payer&.airwallex_customer_id || lesson.payer&.moved_from_v1?) && !Series::WeekAsLink.for?(lesson)
   end
 
   def held_once?(lesson) = lesson.card_payments.where(payer_id: lesson.payer_id).where.not(held_at: nil).exists?
