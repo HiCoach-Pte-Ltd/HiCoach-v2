@@ -6,6 +6,7 @@ import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/format/sg_format.dart';
 import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/whole_text.dart';
 import '../../core/widgets/label_and_value.dart';
@@ -405,7 +406,9 @@ class _MonthsCard extends StatelessWidget {
                         cell(
                           Semantics(
                             container: true,
-                            label: '${row.label}, ${a.columns[i]}: $value',
+                            label:
+                                '${row.label}, ${a.columns[i]}: '
+                                '${SgFormat.spoken(value)}',
                             excludeSemantics: true,
                             child: EarningsNumber(value),
                           ),
@@ -432,6 +435,7 @@ class EarningsNumber extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Text(
     text,
+    semanticsLabel: SgFormat.spoken(text),
     textAlign: TextAlign.right,
     style: HiCoachText.badge.copyWith(
       fontSize: 14,

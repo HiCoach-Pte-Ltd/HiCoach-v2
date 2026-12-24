@@ -145,7 +145,8 @@ module Payments
     end
 
     # What Airwallex's form in the browser needs. An earlier payment for the lesson that is still
-    # waiting is let go first, so the price is never asked for twice. Raises Requests::Refused
+    # waiting is let go first, so the price is never asked for twice. When its money was taken and nobody has told HiCoach
+    # yet, only what is left to pay is asked for, and nothing when nothing is left. Raises Requests::Refused
     # (nothing_to_approve, amount_changed, card_needed, card_hold_unavailable) or Unavailable.
     def start(shown_cents: nil)
       refuse("nothing_to_approve") unless reason
@@ -153,10 +154,13 @@ module Payments
       card = @user.payment_cards.active.first
       refuse("card_needed") unless card && @user.airwallex_customer_id
 
-      @lesson.card_payments.open.find_each { ReleaseHold.new(_1, now: @now, keep_held: true).call }
-      refuse("nothing_to_approve") if @lesson.card_payments.exists?(status: "held")
-      payment = CardPayment.create!(payer: @user, payment_card: card, status: "needs_action", amount_cents: amount_cents, **paid_for)
-      setup = Payments.gateway.start_payment(customer_id: @user.airwallex_customer_id, amount_cents: amount_cents,
+      @lesson.card_payments.open.find_each { ReleaseHold.new(_1, now: @now, keep_held: true, set_aside: true).call }
+      # One that couldn't be let go had its money taken (ReleaseHold), so there can be less to pay by now, or nothing.
+      again = self.class.new(@lesson.reload, @user, now: @now)
+      refuse("nothing_to_approve") unless again.reason
+      check_shown!(shown_cents, cents = again.amount_cents)
+      payment = CardPayment.create!(payer: @user, payment_card: card, status: "needs_action", amount_cents: cents, **paid_for)
+      setup = Payments.gateway.start_payment(customer_id: @user.airwallex_customer_id, amount_cents: cents,
                                              order_id: "#{noun}-#{payment.id}")
       payment.update!(intent_id: setup.intent_id)
       { intent_id: setup.intent_id, client_secret: setup.client_secret, currency: CURRENCY, env: Payments.gateway.env,

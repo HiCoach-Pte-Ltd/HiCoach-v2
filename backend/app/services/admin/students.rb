@@ -195,9 +195,9 @@ module Admin
         charges + packages + months - taken - back
       end
 
-      # How a lesson was or will be paid: "S$80 charged", "1 h of credit, S$80 held", "S$80 owed", or nil.
+      # How a lesson was or will be paid: "S$80 charged", "1 h of credit, S$80 held", "S$80 owed", "Paid in the old app", or nil.
       def paid_line(lesson)
-        parts = []
+        parts = [ *Copy.old_app_paid(lesson) ]
         parts << "#{Copy.duration(lesson.reserved_credit_minutes)} of credit" if lesson.reserved_credit_minutes.positive? && !Credits::Settle.gone_back?(lesson)
         charged = CardPayment.taken(lesson)
         held = lesson.card_payments.find(&:held?) unless charged

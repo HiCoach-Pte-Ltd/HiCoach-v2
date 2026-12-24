@@ -213,8 +213,10 @@ class CardHoldsJob < ApplicationJob
   end
 
   def release(now)
-    CardPayment.open.for_lessons.includes(lesson: :cancellation).find_each do |payment|
+    CardPayment.open.for_lessons.includes(:left_over_payment, lesson: :cancellation).find_each do |payment|
       next unless left_over?(payment, now)
+      # Money Airwallex has taken can't be let go, and staff have it on their list, as in ClassPaymentsJob#release.
+      next if payment.paid_for_nothing? && payment.left_over_payment
       next if @asked.wait?(payment.subject, since: payment.updated_at + LEFT_BEHIND_AFTER)
 
       take_up("hold #{payment.id}")

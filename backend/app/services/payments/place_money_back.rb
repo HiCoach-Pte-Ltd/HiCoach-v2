@@ -5,6 +5,7 @@ module Payments
   #
   # - The place or the class was cancelled, by anyone, or the place was given up. A place cancelled late is still
   #   charged for, from its hold (GroupClasses::Settle), so this money was on top of it.
+  # - It was disputed, and what was owed for the place was paid another way meanwhile (ReleaseHold).
   # - The place was given up and taken again since, or by the child's other parent (CardPayment#left_to_staff!): it is paid
   #   for anew, and this was for the time before.
   # - The class is over and the place costs nothing: the coach didn't show up, or weather stopped it before it began.
@@ -24,7 +25,8 @@ module Payments
       return unless payment.status == "released" || nothing_to_pay?(payment.group_class_place)
 
       payment.with_lock do
-        next if left.lock!.settled? || left.card_refund_id || with_the_bank?(payment)
+        # Charged: once the bank had decided, it paid what was owed for the place, a late cancellation say (Sync).
+        next if payment.status == "charged" || left.lock!.settled? || left.card_refund_id || payment.with_the_bank?
 
         left.update!(card_refund: payment.card_refunds.create!(amount_cents: left.amount_cents))
         payment.update!(status: "returned", charged_cents: left.amount_cents, settled_at: now)
@@ -37,8 +39,7 @@ module Payments
       place.status == "cancelled" || group_class.status == "cancelled" ||
         (group_class.settled_at.present? && GroupClasses::Price.place_cents(place).zero?)
     end
-    def self.with_the_bank?(payment) = payment.card_disputes.any? { _1.money_taken? || !_1.over? }
-    private_class_method :nothing_to_pay?, :with_the_bank?
+    private_class_method :nothing_to_pay?
 
     # For a student whose place was cancelled: "The S$60 already taken from your card goes back to it." Nil with none, and
     # for what went back when they had given up the same place once before. Only their own card's: a child's place can be
@@ -47,7 +48,7 @@ module Payments
       left = LeftOverPayment.where(settled_at: nil, why: LeftOverPayment::ONLY_HELD,
                                    card_payments: { group_class_place_id: places.map(&:id), payer_id: user.id })
                             .includes(:card_refund, card_payment: [ :card_disputes, { group_class_place: :group_class } ])
-      cents = left.reject { with_the_bank?(_1.card_payment) || before_this?(_1) }.sum(&:amount_cents)
+      cents = left.reject { _1.card_payment.with_the_bank? || before_this?(_1) }.sum(&:amount_cents)
       "The #{Copy.money(cents)} already taken from your card goes back to it." if cents.positive?
     end
 

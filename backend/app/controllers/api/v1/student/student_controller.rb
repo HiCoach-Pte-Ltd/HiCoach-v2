@@ -13,6 +13,9 @@ module Api
                    with: -> { render_error(:too_many_requests, "slow_down", Copy.refusal("slow_down")) }, store: Rails.cache,
                    unless: :live_request?
 
+        # A parent removed as they changed something of a child's lesson.
+        rescue_from(::Family::NotTheirs) { |e| render_error :conflict, e.code, e.message }
+
         private
 
         # An action counted on its own, as the website counts it; nil for the controller's one count.

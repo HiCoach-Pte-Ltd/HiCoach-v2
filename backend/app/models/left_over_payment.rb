@@ -70,6 +70,8 @@ class LeftOverPayment < ApplicationRecord
     elsif taken >= amount_cents then "The bank gave #{name} #{Copy.money(taken)} of this payment back (see Disputes), so nothing is left to give back. Mark it settled"
     elsif taken.positive?
       "The bank gave #{name} #{Copy.money(taken)} of this payment back (see Disputes). #{Copy.money(amount_cents - taken)} is still #{name}'s, so settle that by hand"
+    elsif card_payment.with_the_bank? && card_payment.card_disputes.any?(&:over?)
+      "HiCoach accepted #{name}'s dispute of this payment (see Disputes). Check at Airwallex that the money went back, then mark it settled"
     end
   end
 
