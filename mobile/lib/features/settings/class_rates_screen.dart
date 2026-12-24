@@ -9,6 +9,7 @@ import '../../core/widgets/dialogs.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/page_band.dart';
 import '../../core/widgets/refusal.dart';
+import '../../core/widgets/told.dart';
 import '../links/class_rate_boxes.dart';
 import '../links/group_class_models.dart';
 import '../links/link_form_widgets.dart';
@@ -142,11 +143,13 @@ class _ClassRatesScreenState extends ConsumerState<ClassRatesScreen> {
           if (sports.isLoading)
             Center(child: CircularProgressIndicator(color: c.emerald700))
           else ...[
-            Text(
-              sports.hasError
-                  ? "Couldn't load your sports."
-                  : "This sport isn't one you teach.",
-              style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+            HcTold(
+              child: Text(
+                sports.hasError
+                    ? "Couldn't load your sports."
+                    : "This sport isn't one you teach.",
+                style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+              ),
             ),
             if (sports.hasError) ...[
               const SizedBox(height: HiCoachShape.space8),
