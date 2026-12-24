@@ -571,6 +571,10 @@ module Oracle
     end
   end
 
+  # What the bank took of a payment, less what went back or is on its way: a class nobody was to pay for is paid again once
+  # staff decide that the coach was there (seed 4103).
+  def still_taken(payment) = @bank.book[payment.intent_id]&.taken.to_i - payment.card_refunds.where.not(status: "failed").sum(:amount_cents)
+
   def stuck
     return if @outage_ends > now - 3.hours
     Lesson.where(status: "waiting_for_coach", starts_at: ..now - 40.minutes).or(Lesson.where(status: "waiting_for_student", ends_at: ..now - 40.minutes)).each { wrong!("#{name_of(_1)} still waits for an answer") }
@@ -584,13 +588,12 @@ module Oracle
     PackagePurchase.where(status: "starting", created_at: ..now - 3.days).each { wrong!("package #{_1.id} of #{@by_id[_1.payer_id].name} is still starting since #{_1.created_at}") }
     CardPayment.where(created_at: now - 1.day..).where.not(intent_id: nil).each do |p|
       next unless (o = p.group_class_place || p.lesson) && o.unpaid_charge
-      # Not what went back: a class nobody was to pay for is paid again once staff decide the coach was there (seed 4103).
-      had = o.card_payments.find { |q| q.id != p.id && q.intent_id && (b = @bank.book[q.intent_id]) && b.taken - q.card_refunds.where.not(status: "failed").sum(:amount_cents) >= o.unpaid_charge.amount_cents && b.taken_at < p.created_at && !q.left_over_payment&.settled? }
+      had = o.card_payments.find { |q| q.id != p.id && q.intent_id && (b = @bank.book[q.intent_id]) && still_taken(q) >= o.unpaid_charge.amount_cents && b.taken_at < p.created_at && !q.left_over_payment&.settled? }
       wrong!("#{@by_id[p.payer_id]&.name} was asked for #{p.amount_cents} for #{o.class.name} #{o.id} after the bank had taken #{@bank.book[had.intent_id].taken} for it; the second is #{p.status}, taken #{@bank.book[p.intent_id]&.taken}") if had
     end
     UnpaidCharge.owing.for_card.where(created_at: ..now - 4.days).each do |u|
       o = u.group_class_place || u.lesson or next
-      had = o.card_payments.where.not(status: "charged").select { |p| p.intent_id && !p.left_over_payment&.settled? && @bank.book[p.intent_id]&.taken.to_i >= u.amount_cents }
+      had = o.card_payments.where.not(status: "charged").select { |p| p.intent_id && !p.left_over_payment&.settled? && still_taken(p) >= u.amount_cents }
       wrong!("#{@by_id[u.payer_id]&.name} still owes #{u.amount_cents} for #{o.class.name} #{o.id}, and the bank took #{had.map { |p| @bank.book[p.intent_id].taken }} for it") if had.any?
     end
     CardRefund.where(status: "starting", updated_at: ..now - 1.day).each { wrong!("a refund of #{_1.amount_cents} is still starting since #{_1.updated_at}") }
