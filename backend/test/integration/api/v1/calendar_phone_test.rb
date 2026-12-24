@@ -255,6 +255,24 @@ class Api::V1::CalendarPhoneTest < ActionDispatch::IntegrationTest
     assert_error 401, "account_switched_off"
   end
 
+  test "switched on again, they are told once that it is off; not while the account is off, by email, or when it wasn't on" do
+    coach_user, nina = users(:new_coach), users(:nina)
+    told = -> { Notification.where(user: coach_user, kind: "calendar_access_lost").count }
+    turn_on(sign_in(:new_coach))
+    Admin::AccountSwitches.off(coach_user, reason: "Asked to be shut out", by: nina, now: now)
+    assert_equal 0, told.call
+
+    assert_no_emails { perform_enqueued_jobs { Admin::AccountSwitches.on(coach_user, by: nina, now: now + 1.hour) } }
+    assert_equal [ "coach", "Apple Calendar is off",
+                   "Your iPhone was signed out of HiCoach. Busy times there no longer block bookings, and new lessons don't go into it. " \
+                   "Turn it on again on your iPhone to fix this.", "/settings/calendar" ], told_off(:new_coach)
+
+    # They didn't turn it on again: the next time says nothing.
+    Admin::AccountSwitches.off(coach_user, reason: "Asked again", by: nina, now: now + 2.hours)
+    Admin::AccountSwitches.on(coach_user, by: nina, now: now + 3.hours)
+    assert_equal 1, told.call
+  end
+
   test "the sweep of sign-ins whose 30 days have run out ends it" do
     travel_to(t("2026-11-10 09:00")) { turn_on(sign_in(:new_coach)) }
 

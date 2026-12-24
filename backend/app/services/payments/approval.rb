@@ -154,7 +154,7 @@ module Payments
       card = @user.payment_cards.active.first
       refuse("card_needed") unless card && @user.airwallex_customer_id
 
-      @lesson.card_payments.open.find_each { ReleaseHold.new(_1, now: @now, keep_held: true).call }
+      @lesson.card_payments.open.find_each { ReleaseHold.new(_1, now: @now, keep_held: true, set_aside: true).call }
       refuse("nothing_to_approve") if @lesson.card_payments.exists?(status: "held")
       Unpaid.use_money_taken(@lesson.unpaid_charge, now: @now) if reason == :unpaid
       # Letting go of one whose money the bank had taken can have paid it, or money taken before.

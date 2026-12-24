@@ -80,7 +80,10 @@ void main() {
           builder: (context) => TextButton(
             onPressed: () => showDialog<void>(
               context: context,
-              builder: (_) => const AlertDialog(title: Text('Sure?')),
+              builder: (_) => const AlertDialog(
+                title: Text('Sure?'),
+                semanticLabel: 'A question',
+              ),
             ),
             child: const Text('Open'),
           ),
@@ -91,6 +94,8 @@ void main() {
     await t.pumpAndSettle();
     expect(readAloud(t), contains('Sure?'));
     expect(readAloud(t), isNot(contains('Open, button')));
+    // The dialog's own name is told as it opens: no stop.
+    expect(readAloud(t), isNot(contains(contains('A question'))));
     h.dispose();
   });
 }
