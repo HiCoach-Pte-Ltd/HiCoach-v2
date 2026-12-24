@@ -38,7 +38,7 @@ module Packages
       raise Requests::Refused.new("package_renew_closed", Copy.refusal("package_renew_closed")) unless Renew.switchable?(purchase, now: now)
       raise Requests::Refused.new("card_needed", Copy.refusal("renew_card_needed")) unless user.usable_card(Credits.today(now))
       if price && shown_cents.to_s != price.to_s
-        raise Requests::Refused.new("renew_price_not_shown", "Nothing is bought yet. Turning this on now buys the next package for #{Copy.money(price)}.")
+        raise Requests::Refused.new("renew_price_not_shown", buying_line(purchase, "Nothing is bought yet. Turning this on now buys the next package for #{Copy.money(price)}.", now: now))
       end
 
       purchase.update!(auto_renew: true)
@@ -57,6 +57,13 @@ module Packages
 
       [ "Your #{latest.title} #{latest.auto_renew ? 'renews' : "won't renew"} automatically.",
         ("The next package is being bought now for #{Copy.money(buying_cents)}." if buying_cents) ].compact.join(" ")
+    end
+
+    # line: what turning it on buys now. With it, said before they do, the packages bought right after that one when their
+    # booked lessons use all of it.
+    def self.buying_line(purchase, line, now:)
+      again = RenewsAgain.words(purchase.package, purchase.payer, now: now)
+      [ line, ("Then #{again}" if again) ].compact.join(" ")
     end
 
     def self.renewed_notice(renewal)
