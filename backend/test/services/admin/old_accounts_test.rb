@@ -98,6 +98,17 @@ class Admin::OldAccountsTest < ActiveSupport::TestCase
     assert_equal Identity::Access::CLOSED, Identity::Access.sentence(@new.reload)
   end
 
+  test "somebody who closed the account they were joined to can start again, with the old email as with the new one" do
+    old_email = @lisa.email
+    @lisa.update_columns(google_uid: "g-old")
+    move(ready)
+    Identity::Access.shut!(@lisa.reload, :closed_at, now: Time.current)
+    assert_difference "User.count", 1 do
+      user = Identity::SocialLogin.google({ uid: "g-old", email: old_email, name: "Lisa", hd: "example.sg" })
+      assert_not_includes [ @lisa, @new ], user
+    end
+  end
+
   test "the code's email shows the new address in part, so somebody it isn't for can tell" do
     perform_enqueued_jobs { start }
     body = ActionMailer::Base.deliveries.last.text_part.body.to_s
