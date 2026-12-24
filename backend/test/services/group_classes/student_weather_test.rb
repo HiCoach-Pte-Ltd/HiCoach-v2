@@ -139,18 +139,44 @@ class GroupClasses::StudentWeatherTest < ActiveSupport::TestCase
     end
   end
 
-  test "asked before the class, and the coach neither answers nor comes: Lisa can say so, and nobody pays even when it is marked as played" do
+  test "asked before the class, and the coach neither answers nor comes: Lisa can say so, nobody pays, and staff aren't asked about the rain" do
     with_payments do
       everyone_joins
       report(nil, clock: "07:00")
       travel_to(at("08:15")) { NoShows::Report.new(lisa, place, now: at("08:15")).call }
       travel_to(t("2026-12-17 00:05")) { LapseRequestsJob.perform_now }
       assert_equal "accepted", place.no_show_report.status
-      Weather::AskTheCoach.answer(place, rained: false, by: approver, now: t("2026-12-17 09:00"))
+      assert_equal "closed", place.student_weather_report.status
+      assert_empty Weather::AskTheCoach.to_ask(t("2026-12-17 09:00"))
       run_job(t("2026-12-17 09:00"))
       # The coach didn't come, so nobody pays for the class (M150).
       assert_empty charged
     end
+  end
+
+  test "the coach agrees that they didn't come while rain reported before the class waits: that is closed, and nobody is told that weather stopped the class" do
+    with_payments do
+      everyone_joins
+      report(nil, clock: "07:00")
+      travel_to(at("08:20")) { NoShows::Report.new(users(:marcus), place(:marcus), now: at("08:20")).call }
+      travel_to(at("08:40")) { NoShows::Answer.new(place(:marcus), agree: true, now: at("08:40"), by: daniel).call }
+      travel_to(at("10:00")) { LapseRequestsJob.perform_now }
+      assert_equal [ "closed", nil ], [ place.student_weather_report.status, @class.reload.weather_stopped_at ]
+      assert_equal "the coach didn't show up, so it wasn't asked any more", Admin::LessonReports.answer(place.student_weather_report)
+      assert_empty words("class_weather_stopped")
+      run_job(at("10:05"))
+      assert_empty charged
+    end
+  end
+
+  test "the coach stops it for weather, and then agrees that they didn't come: the page doesn't say what each student pays for the time played" do
+    everyone_joins
+    travel_to(at("08:20")) { NoShows::Report.new(users(:marcus), place(:marcus), now: at("08:20")).call }
+    travel_to(at("08:40")) { GroupClasses::WeatherStop.new(@class.reload, now: at("08:40")).report(stopped_at: at("08:30")) }
+    line = -> { GroupClasses::Details.call(GroupClass.find(@class.id), now: at("08:45"))[:weather_line] }
+    assert_not_nil line.call
+    travel_to(at("08:45")) { NoShows::Answer.new(place(:marcus), agree: true, now: at("08:45"), by: daniel).call }
+    assert_nil line.call
   end
 
   test "play reported as stopped during the class still waits alone: silence is a yes to that" do
