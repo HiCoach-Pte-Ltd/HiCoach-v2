@@ -476,7 +476,7 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
     details = ask("/details", params: { times: [ WEDNESDAY ], class_size: "3" })
     assert_equal({ "question" => "Make this a weekly class?",
                    "lines" => [ "Every Wednesday, 7:00 to 8:00 am, with Daniel.", "Each class is free to cancel until 24 hours before." ],
-                   "yes_label" => "Repeat every week", "no_label" => "Just this class", "shown_cents" => 8000 }, details["weekly"])
+                   "yes_label" => "Repeat every week", "no_label" => "Just this class", "shown_cents" => 8000, "first_time" => false }, details["weekly"])
   end
 
   test "a time already asked for can't be picked again, and says where the request is" do
@@ -495,7 +495,7 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
     end
     assert_equal true, first_time.call
     send_it({ times: [ SUNDAY ] }, headers: headers)
-    assert_response :created
+    assert_response :ok
     assert_equal false, first_time.call
   end
 
