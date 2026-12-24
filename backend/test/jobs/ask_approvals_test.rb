@@ -190,11 +190,25 @@ class AskApprovalsTest < ActiveJob::TestCase
       fake.down = false
       jobs(at + 1.hour)
       student, coach = pages.call(at + 1.hour)
-      assert_match "S$80 already taken from your card came back as 1 h of credit", student
+      assert_equal "HiCoach couldn't reach the bank to hold the payment for this lesson, so it's cancelled. The S$80 already taken from your card " \
+                   "came back as 1 h of credit for booked or new lessons with Daniel.", student
       assert_match "S$80 charged to Sarah's card", coach
       assert_equal "HiCoach is still checking the payment", paid(place)
       LeftOverPayment.sole.update!(settled_at: at + 2.hours)
       assert_nil paid(place)
+    end
+  end
+
+  test "the same for a lesson credit paid part of: the page says what became of the money, not that nothing was charged" do
+    lesson = booked(reserved_credit_minutes: 30)
+    with_payments do |fake|
+      fake.intent_becomes(open_form(fake, lesson), "SUCCEEDED")
+      fake.down = true
+      jobs(deadline + 30.minutes)
+      fake.down = false
+      jobs(deadline + 1.hour)
+      assert_match(/so it's cancelled\. The S\$40 already taken from your card came back as 30 min of credit for booked or new lessons with Daniel\. 0\.5 credits refunded/,
+                   Student::LessonPage.new(Lesson.find(lesson.id), sarah, now: deadline + 1.hour).intro)
     end
   end
 
@@ -239,6 +253,41 @@ class AskApprovalsTest < ActiveJob::TestCase
         assert_match(/\AWe couldn't hold the payment for your place in .+, so the place is given up\. #{money}You can join again if there is still space\.\z/, student)
         assert_match(/\ASarah's payment couldn't be held, so Sarah's place in .+ is given up\.#{" #{money}".rstrip}\z/, coach)
       end
+    end
+  end
+
+  test "a place that is the other parent's now: money taken from the first parent isn't said to be hers" do
+    lisa = users(:lisa)
+    give_card(lisa)
+    with_payments do |fake|
+      place, intent = place_form(fake)
+      fake.intent_becomes(intent, "SUCCEEDED")
+      jobs(t("2026-12-12 10:10"))
+      place.update!(payer: lisa)
+      fake.down = true
+      jobs(Payments::ClassHold.deadline(place.group_class) + 30.minutes)
+
+      assert_equal %w[cancelled out_of_reach], [ place.reload.status, place.cancelled_reason ]
+      Notification.where(kind: "class_place_lost").tap { assert_equal 2, _1.count }.each { assert_includes _1.body, "Nothing was charged, and nothing is wrong with" }
+      assert_equal "Nothing charged", Student::PaymentLine.new(place, lisa).call
+    end
+  end
+
+  test "money taken twice for a place, and staff have settled one of them: the other is still looked at" do
+    with_payments do |fake|
+      place, intent = place_form(fake)
+      fake.intent_becomes(intent, "SUCCEEDED")
+      jobs(t("2026-12-12 10:10"))
+      first = LeftOverPayment.sole
+      first.update!(settled_at: t("2026-12-13 10:00"))
+      again = first.card_payment.dup
+      first.card_payment.update!(status: "released") # a place has one payment under way
+      again.update!(intent_id: "int_again")
+      LeftOverPayment.record(again, 6000, first.why)
+      GroupClasses::PlaceLost.new(place, now: Payments::ClassHold.deadline(place.group_class)).call
+
+      said("class_place_lost").each { assert_includes _1, "HiCoach is still checking the payment." }
+      assert_equal "HiCoach is still checking the payment", paid(place)
     end
   end
 
