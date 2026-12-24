@@ -134,7 +134,7 @@ module GroupClasses
     # "Mira: S$50 charged to your card." Then why the price is for more students than were in it. Not a place the
     # account still owes for: the box under it says how much (places_owed).
     def paid_line
-      lines = my_places.filter_map do |place|
+      lines = my_places.reject { owes_for?(_1) }.filter_map do |place|
         paid = Student::PaymentLine.new(place, @user).call
         "#{"#{Copy.first_name(place.learner.name)}: " unless own?(place)}#{paid}." if paid
       end
