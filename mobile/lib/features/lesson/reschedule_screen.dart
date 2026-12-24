@@ -233,6 +233,12 @@ class _RescheduleScreenState extends ConsumerState<RescheduleScreen> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    // Cancelled or started since: the lesson's page is as old.
+    ref.listen(rescheduleOptionsProvider(_query), (_, next) {
+      if (refused(next.error)) {
+        ref.invalidate(lessonDetailsProvider(widget.lessonId));
+      }
+    });
     final page = ref.watch(rescheduleOptionsProvider(_query));
     final fresh = page.value;
     if (fresh != null) _last = fresh;
@@ -328,15 +334,11 @@ class _Failed extends StatelessWidget {
   final VoidCallback onRetry;
   final VoidCallback onLeave;
 
-  /// HiCoach answered that this lesson can't be moved (it has started, or a
-  /// new time is already waiting): it would say so again.
-  bool get _refused => switch (error) {
-    ApiError(:final status) => const {403, 404, 409, 422}.contains(status),
-    _ => false,
-  };
-
   @override
   Widget build(BuildContext context) {
+    // The lesson can't be moved: it has started, or a new time is already
+    // waiting.
+    final no = refused(error);
     final message = error is ApiError
         ? (error as ApiError).message
         : "Couldn't load times.";
@@ -358,8 +360,8 @@ class _Failed extends StatelessWidget {
             ),
             const SizedBox(height: HiCoachShape.space16),
             OutlinedButton(
-              onPressed: _refused ? onLeave : onRetry,
-              child: Text(_refused ? 'Back to the lesson' : 'Try again'),
+              onPressed: no ? onLeave : onRetry,
+              child: Text(no ? 'Back to the lesson' : 'Try again'),
             ),
           ],
         ),
@@ -625,6 +627,7 @@ class _Week extends StatelessWidget {
                 off: d.offWord != null,
                 offWord: d.offWord ?? '',
                 today: d.date == today,
+                newMonth: d.date.day == 1,
               ),
           ],
           selectedIndex: days.indexWhere((d) => d.date == shown.date),

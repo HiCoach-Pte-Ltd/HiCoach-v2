@@ -4,7 +4,8 @@ module LessonLinks
   #   waiting        open: the lesson and its price; sign in, then accept (Confirm) or decline (Decline)
   #   yours          open, seen by the coach who sent it (who can't confirm it: issue #250)
   #   other_account  open, but for another account (the coach picked another student, or someone
-  #                  else claimed it); sign out to switch
+  #                  else claimed it); sign out to switch. Without the child's name and the place, but for a
+  #                  parent of the child (whose?)
   #   confirmed      booked: the booking details, for the account it's for
   #   booked         booked, seen by anyone else (no details)
   #   taken          another booking took the time: the coach's booking page, to pick a new time
@@ -96,7 +97,12 @@ module LessonLinks
 
     # Under the heading, beside the coach's photo: the coach, and which lesson while its details show.
     def about = coach_name
-    def who_line = (Coach::LessonDetailLines.title(@lesson) if details?)
+    # The coach's own title can hold the child's name ("Chloe's serve"), so a stranger reads the sport.
+    def who_line
+      return unless details?
+
+      whose? ? Coach::LessonDetailLines.title(@lesson) : "#{@lesson.sport.name} lesson"
+    end
 
     # The lesson's details show while it is open, or booked for this login.
     def details? = %i[waiting yours other_account confirmed].include?(state)
@@ -125,14 +131,19 @@ module LessonLinks
       @other_parent = self.class.other_parent(@link, @lesson, @user)&.then { Copy.first_name(_1.name) }
     end
 
+    # Whether whose lesson it is and where may be read (P30). Not by someone signed in to an account it isn't for,
+    # unless they are the child's parent too, who sees all of the child's lessons. Signed out they may: the one it was
+    # sent to often opens it before signing in.
+    def whose? = state != :other_account || Family.member?(@user, @lesson)
+
     # Label and value pairs for the lesson.
     def rows
       [
         [ "When", when_line ],
         [ "Length", Copy.duration(@lesson.duration_minutes) ],
-        [ "Place", place_line ],
+        ([ "Place", place_line ] if whose?),
         ([ "Court", court_line ] if court_line),
-        ([ "For", @lesson.learner.name ] if child_named?),
+        ([ "For", @lesson.learner.name ] if child_named? && whose?),
         [ "Price", price_line ]
       ].compact
     end
@@ -207,7 +218,7 @@ module LessonLinks
 
     def court_line
       case @lesson.court_booker
-      when "student" then "You book it"
+      when "student" then other_parent ? "#{other_parent} books it" : "You book it"
       when "coach" then "#{coach_first_name} books it"
       end
     end
@@ -227,7 +238,7 @@ module LessonLinks
     # the lesson and a S$30 distance charge, because the place is 5 km or more from where Daniel's
     # trips start. It isn't charged if the lesson is cancelled."
     def surcharge_line
-      return unless @lesson.surcharge_cents.positive?
+      return unless @lesson.surcharge_cents.positive? && whose?
 
       "The price is #{Copy.money(@lesson.price_cents)} for the lesson and a #{Copy.money(@lesson.surcharge_cents)} distance charge, " \
         "because the place is #{Copy.surcharge_band(@lesson.surcharge_km, "#{coach_first_name}'s")}. " +

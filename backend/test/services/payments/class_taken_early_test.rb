@@ -57,7 +57,7 @@ class PaymentsClassTakenEarlyTest < ActiveSupport::TestCase
     assert_equal [ [ "class_charge", 4720 ] ], earnings
     assert_equal [ "charged", 8000 ], [ payment.status, payment.charged_cents ]
     assert_equal [ [ 3000, "sent" ] ], payment.card_refunds.pluck(:amount_cents, :status)
-    assert_equal "S$80, S$30 back", Student::PaymentLine.new(GroupClassPlace.find(@place.id), sarah).short
+    assert_equal "S$80, S$30 going back", Student::PaymentLine.new(GroupClassPlace.find(@place.id), sarah).short
     assert_empty @bank.held
     assert_equal [ 8000 ], @bank.captured.map(&:last)
     assert_empty LeftOverPayment.all

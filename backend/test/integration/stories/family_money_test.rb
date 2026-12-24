@@ -85,7 +85,7 @@ class FamilyMoneyStoryTest < ActionDispatch::IntegrationTest
       perform_enqueued_jobs { Disagreements::Decide.new(report, choice: "refunded-30", decision: "Half.", by: staff, now: Time.current).call }
       told "S$40 goes back to your card."
       jobs
-      @costs[:chloe_1] = [ "S$80, S$40 back", "S$80 charged to your card, S$40 is going back", "S$80 charged, S$40 being sent back" ]
+      @costs[:chloe_1] = [ "S$80, S$40 going back", "S$80 charged to your card, S$40 is going back", "S$80 charged, S$40 being sent back" ]
       everyone_reads spent: 4000
       @bank.refund_becomes(@bank.refunds.keys.sole, "ACCEPTED")
       travel_to t("2026-12-16 09:00")
@@ -383,11 +383,11 @@ class FamilyMoneyStoryTest < ActionDispatch::IntegrationTest
     end.to_h
   end
 
-  # What a cost in History says was taken, less what went back: "S$80, S$40 back" is 4000.
+  # What a cost in History says was taken, less what went back or is going back: "S$80, S$40 back" is 4000.
   def cents_in(cost)
     return 0 if cost.end_with?("to pay")
 
-    cost.scan(/S\$([\d,.]*\d)( back)?/).sum { |amount, back| (amount.delete(",").to_r * 100).to_i * (back ? -1 : 1) }
+    cost.scan(/S\$([\d,.]*\d)( going)?( back)?/).sum { |amount, _, back| (amount.delete(",").to_r * 100).to_i * (back ? -1 : 1) }
   end
 
   def the_web_reads(history, credit, details, owed)

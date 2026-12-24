@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_24_090000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_24_093000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -514,6 +514,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_090000) do
     t.string "status", default: "reserved", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "paid_back_at"
     t.index ["credit_batch_id", "lesson_id"], name: "index_credit_uses_on_batch_and_lesson", unique: true
     t.index ["credit_batch_id"], name: "index_credit_uses_on_credit_batch_id"
     t.index ["lesson_id"], name: "index_credit_uses_on_lesson_id"
@@ -579,6 +580,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_090000) do
     t.integer "wrong_tries", default: 0, null: false
     t.index ["expires_at"], name: "index_email_codes_on_expires_at"
     t.index ["purpose", "email"], name: "index_email_codes_on_purpose_and_email", unique: true
+  end
+
+  create_table "ended_web_sign_ins", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "user_id", null: false
+    t.string "sign_in", null: false
+    t.datetime "created_at", null: false
+    t.index ["sign_in"], name: "index_ended_web_sign_ins_on_sign_in", unique: true
   end
 
   create_table "favourites", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|

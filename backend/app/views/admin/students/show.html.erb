@@ -1,6 +1,6 @@
 <% user = @page.user %>
 <% content_for :title, user.name %>
-<p class="admin-back"><%= link_to "← Students", admin_students_path(list_as_left("students")) %></p>
+<p class="admin-back"><%= link_to "← Students", admin_students_path(as_left: 1) %></p>
 <h1 class="admin-title"><%= user.name %>
   <% if Identity::Access.closed?(user) %><span class="admin-pill admin-pill-danger">Closed</span>
   <% elsif user.switched_off_at %><span class="admin-pill admin-pill-danger">Switched off</span><% end %>
@@ -13,6 +13,7 @@
 <% if (unanswered = Admin::SignIns.unanswered_line(user)) %><p class="admin-hint"><%= unanswered %></p><% end %>
 
 <%= render "admin/shared/account_switch", user: user %>
+<%= render "admin/shared/name", user: user %>
 
 <section class="admin-card" id="booking">
   <h2 class="admin-subtitle">Booking</h2>
@@ -208,7 +209,7 @@
         </tbody>
       </table>
       </div>
-      <%= cut_short lessons, "last", link_to("Find an older one", admin_lessons_path(q: user.email)) %>
+      <%= cut_short lessons, "last", link_to("Find an older one", admin_lessons_path(person: user.id)) %>
     <% else %>
       <p class="admin-muted"><%= none %></p>
     <% end %>
@@ -233,3 +234,5 @@
 <%= render "admin/shared/phone_notices", user: user %>
 
 <%= render "admin/shared/sign_ins", user: user %>
+
+<%= render "admin/shared/data_copy", user: user %>
