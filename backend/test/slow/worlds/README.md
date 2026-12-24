@@ -5,7 +5,7 @@ app lets them press, through the same addresses the app calls. Staff act through
 The scheduled jobs run at their own times. Airwallex is a stand-in that keeps its own books. The same seed number makes
 the same people. Nobody in it is real, and nothing outside this machine is asked.
 
-Run it before every release that changes money: each world with two seeds not used before.
+Run it before every release that changes money: each world with two seeds not used before. `real_size` is for a change to the scheduled jobs: one seed is enough.
 
 ## Run it
 
@@ -27,8 +27,9 @@ ruby test/slow/worlds/run.rb usual 1
 |---|---|---|
 | `usual` | 3 weeks, 3 coaches, 30 students, with far more than usual going wrong: cards refused, disputes, rain, no-shows, two presses at once, Airwallex down, answers lost | 10 min |
 | `first_month` | The 30 days after the move. A made-up old app goes through the real import, fill forward, card list and check. One moved card in four is refused at first, and coaches ask for their money every week | 13 min |
-| `year_end` | 38 days over New Year with a second parent for many children, a fee change, a coach removed and taken back, and the yearly statements | 30 min |
+| `year_end` | 38 days over New Year with a second parent for many children, a fee change, a coach removed and taken back, and the yearly statements | 45 min |
 | `failing_database` | `usual`, while the database fails in the jobs | 10 min |
+| `real_size` | 58 coaches and 1,500 students with a year behind them (57,000 lessons), then one usual week, with the clock of every job | 65 min |
 
 Two at the same time need two databases: `DATABASE_URL=postgresql:///hicoach_sim_2 ruby ...`. Any setting can be changed
 in front of the line, for example `DAYS=183 COACHES=10 STUDENTS=100 STORM=0` for half a year (hours).
@@ -56,6 +57,12 @@ Each evening, and at the end after 10 quiet days with every Airwallex answer arr
 - `PLANT=1` with `first_month` or `year_end` plants two mistakes. The run must find them.
 
 A rule that changes in the spec must be changed in `oracle.rb` too, or the run reports the new rule as wrong.
+
+## How long the jobs take (`real_size`)
+
+The table `JOB` has each job's usual and slowest run in seconds, its questions to the database and its calls to Airwallex.
+`with bank` adds 0.8 s for each call, a guess (`WAIT=2` for another). A job that runs every 5 minutes should stay well
+under 300. The seconds are this machine's, not Cloud Run's, and no job waits for another one here.
 
 ## What it doesn't cover
 

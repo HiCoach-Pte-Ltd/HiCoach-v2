@@ -557,7 +557,10 @@ class _BankAccountRow extends StatelessWidget {
         sub: bank.line,
         action: TextButton(
           onPressed: () => context.push(Routes.settingsBankAccount),
-          child: Text(bank.needed ? 'Add' : 'Change'),
+          child: Text(
+            bank.needed ? 'Add' : 'Change',
+            semanticsLabel: '${bank.needed ? 'Add' : 'Change'} bank account',
+          ),
         ),
       ),
     ],

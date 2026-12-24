@@ -281,10 +281,7 @@ class _AlarmPanelState extends ConsumerState<_AlarmPanel> {
     } on ApiError catch (e) {
       if (e.status != 401) _failed(messenger, e.message);
     } on FormatException {
-      _failed(
-        messenger,
-        'The server sent something the app does not understand.',
-      );
+      _failed(messenger, unreadableAnswer);
     }
     if (mounted) setState(() => _snoozing = false);
   }
