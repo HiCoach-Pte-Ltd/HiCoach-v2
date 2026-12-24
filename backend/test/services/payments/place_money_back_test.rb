@@ -243,6 +243,29 @@ class PaymentsPlaceMoneyBackTest < ActiveSupport::TestCase
     end
   end
 
+  # M148: what staff gave her while the bank had the rest doesn't go to the card as well.
+  [ true, false ].each do |at_airwallex|
+    test "her bank took S$20, staff gave her the S$40 #{at_airwallex ? "at Airwallex" : "by PayNow"}, and HiCoach wins after all: only S$20 goes back to the card" do
+      payment = taken
+      bank = ->(status) do
+        @bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: "CHARGEBACK", status: status, amount_cents: 2000)
+        Payments::Chargeback.new("dst_1", now: Time.current).call
+        travel 1.hour
+      end
+      bank.("LOST")
+      leave
+      jobs
+      @bank.refund_in_web_app(payment.intent_id, 4000) if at_airwallex
+      LeftOverPayment.open.sole.settle(by: users(:nina))
+      travel 1.hour
+      capture_error_reports(Payments::Chargeback::CameBack) { bank.("WON") }
+      assert_equal "The S$20 already taken from your card goes back to it.", said_on_page
+      3.times { jobs }
+      assert_equal [ *([ 4000 ] if at_airwallex), 2000 ], sent_back.map(&:last)
+      assert_equal [ "returned", 0, 0 ], [ payment.reload.status, LeftOverPayment.open.count, CardRefund.waiting_for_staff.count ]
+    end
+  end
+
   test "her bank decided twice, once for her and once for HiCoach: staff read only what it gave her" do
     payment = taken
     { "dst_1" => [ "LOST", 2000 ], "dst_2" => [ "WON", 4000 ] }.each do |id, (status, cents)|

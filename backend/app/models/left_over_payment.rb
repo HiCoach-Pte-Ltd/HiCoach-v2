@@ -19,6 +19,9 @@
 #
 # why: the reason, as staff read it. settled_at says staff have dealt with it, which moves no money.
 # taken_at: when the card paid, for money that was kept for a lesson or a place first (CardPayment#taken_early_at).
+#
+# by_hand_cents, by_hand_at: what staff had given the student of it, and when, by the time the bank's part of it came back
+# (list_again). Only the rest is still to settle.
 class LeftOverPayment < ApplicationRecord
   DISTANCE = "the distance charge: no trip was made, so nobody has earned it".freeze
   OTHER_PLACE = "the distance charge for an earlier place: the lesson's place was changed since".freeze
@@ -85,6 +88,26 @@ class LeftOverPayment < ApplicationRecord
   # Whether Payments::PlaceMoneyBack can send it back by itself. A lesson's disputed money is for staff to settle.
   def place_money? = why == ONLY_HELD || (why == DISPUTED && card_payment.group_class_place_id.present?)
 
+  # Whether staff have settled it, or a part before the bank's came back (list_again): it then pays for nothing by itself.
+  def given_by_hand? = settled? || by_hand_cents.positive?
+
+  # What the student's bank took back of it (Payments::Chargeback).
+  def bank_took_cents = @bank_took_cents ||= [ card_payment.card_disputes.sum { Payments::Chargeback.from_held_cents(_1) }, amount_cents ].min
+
+  # What is still the student's, and staff's to settle.
+  def still_cents = amount_cents - by_hand_cents
+
+  # What of it HiCoach hadn't given back at that time (Payments::Chargeback).
+  def held_at(time)
+    if settled_at && settled_at < time then 0
+    else by_hand_at && by_hand_at < time ? still_cents : amount_cents
+    end
+  end
+
+  # Settled while the bank had some of it, so staff gave the student only the rest. That came back: it is the student's.
+  # had: what the bank had.
+  def list_again(had) = update!(by_hand_cents: amount_cents - had, by_hand_at: settled_at, settled_at: nil, settled_by: nil)
+
   # Staff have dealt with it by hand. False, and nothing is marked, when it goes back to the card by itself.
   def settle(by:)
     with_lock do
@@ -104,9 +127,9 @@ class LeftOverPayment < ApplicationRecord
     name = Copy.first_name(card_payment.payer.name)
     if why_not_settle
       "#{name} disputed this payment with the bank (see Disputes). Wait until the dispute is over: if HiCoach wins, the money can still go back to the card by itself"
-    elsif taken >= amount_cents then "The bank gave #{name} #{Copy.money(taken)} of this payment back (see Disputes), so nothing is left to give back. Mark it settled"
+    elsif taken >= still_cents then "The bank gave #{name} #{Copy.money(taken)} of this payment back (see Disputes), so nothing is left to give back. Mark it settled"
     elsif taken.positive?
-      "The bank gave #{name} #{Copy.money(taken)} of this payment back (see Disputes). #{Copy.money(amount_cents - taken)} is still #{name}'s, so settle that by hand"
+      "The bank gave #{name} #{Copy.money(taken)} of this payment back (see Disputes). #{Copy.money(still_cents - taken)} is still #{name}'s, so settle that by hand"
     elsif card_payment.with_the_bank? && card_payment.card_disputes.any?(&:over?)
       "HiCoach accepted #{name}'s dispute of this payment (see Disputes). Check at Airwallex that the money went back, then mark it settled"
     end
@@ -119,7 +142,7 @@ class LeftOverPayment < ApplicationRecord
     open = card_payment.card_disputes.reject(&:over?)
     return if open.empty?
 
-    says = "The bank is still deciding about this #{Copy.money(amount_cents)}. Settle it once the dispute is over"
+    says = "The bank is still deciding about this #{Copy.money(still_cents)}. Settle it once the dispute is over"
     return "#{says}." unless open.all?(&:may_never_end?)
 
     return if card_payment.card_disputes.any?(&:money_taken?)

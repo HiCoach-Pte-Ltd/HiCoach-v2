@@ -31,7 +31,7 @@ module Payments
 
       Sync.new(@payment, now: @now).call
       return @payment if @payment.taken_early_at || @payment.status == "charged"
-      raise unless disputed_and_owed? || (@payment.subject.unpaid_charge && @payment.left_over_payment&.settled?)
+      raise unless disputed_and_owed? || (@payment.subject.unpaid_charge && @payment.left_over_payment&.given_by_hand?)
 
       # What is owed can be paid another way: staff have dealt with that money, or the student's bank has it or may take it.
       # Then staff have it on their list (LeftOverPayment), also when the dispute is won after that. Won just now, a job can

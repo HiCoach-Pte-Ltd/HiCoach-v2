@@ -828,6 +828,103 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
     end
   end
 
+  # S$60 was taken before a S$50 class. Staff give back S$25 of the S$50, and neither that nor the S$10 the class didn't cost
+  # reaches her card. The S$10 is what HiCoach still holds (M148), the S$25 came off Daniel already.
+  def two_failed_refunds(airwallex)
+    @before = wallet_cents + (3 * 4720)
+    @intent = taken_early(airwallex)
+    airwallex.refuse_refund = true
+    travel_to(at("09:05")) { CardRefundsJob.perform_now }
+    write("student")
+    decide("refunded-30")
+    travel_to(at("15:05")) { CardRefundsJob.perform_now }
+    assert_equal [ [ 1000, "failed", true ], [ 2500, "failed", false ] ], CardRefund.order(:amount_cents).map { [ _1.amount_cents, _1.status, _1.over_class_cost? ] }
+    assert_equal 2500, off_daniel
+    airwallex.refuse_refund = false
+  end
+
+  def off_daniel = @before - wallet_cents
+  def bank_answers(airwallex, status, cents, clock, stage: "CHARGEBACK", id: "dst_1")
+    airwallex.dispute_becomes(id, intent_id: @intent, stage: stage, status: status, amount_cents: cents)
+    travel_to(at(clock)) { Payments::Chargeback.new(id, now: Time.current).call }
+  end
+
+  # What the bank takes => what is off Daniel in all, and what is still to go to Lisa of the S$10 and the S$25.
+  { 400 => [ 2500, 600, 2500 ], 1000 => [ 2500, 0, 2500 ], 2500 => [ 4000, 0, 2500 ], 3500 => [ 5000, 0, 2500 ], 5000 => [ 5000, 0, 1000 ], 6000 => [ 5000, 0, 0 ] }.each do |takes, (off, rest, given)|
+    test "neither the S$10 nor staff's S$25 went back, and the bank takes #{takes} cents: #{off} is off Daniel in all, and Lisa never gets more than S$60" do
+      with_payments do |airwallex|
+        two_failed_refunds(airwallex)
+        bank_answers(airwallex, "REQUIRES_RESPONSE", takes, "16:00")
+        bank_answers(airwallex, "LOST", takes, "17:00")
+        assert_equal off, off_daniel
+        refunds = CardRefund.order(:amount_cents).to_a
+        still = ->(refund) do
+          why = Payments::Chargeback.why_no_refund(refund)
+          next refund.amount_cents if why.nil?
+
+          why.end_with?("isn't sent any more.") ? 0 : why[/S\$(\d+) of the/, 1].to_i * 100
+        end
+        assert_equal [ rest, given ], refunds.map(&still)
+        note = Payments::Chargeback.note(CardDispute.sole)
+        assert_includes note, "#{Copy.money([ takes, 1000 ].min)} comes from what HiCoach still held of this payment, so don't give that back again"
+        assert_no_match(/HiCoach bears|S\$35|class didn't cost/, note)
+        assert_equal takes > 3500, note.include?("the coach had given back S$25 for a refund that didn't go through: don't send it again")
+
+        # Staff do what they read. HiCoach wins after all: what the bank had is Lisa's, once, and Daniel is only out what staff gave.
+        travel_to(at("18:00")) { refunds.zip([ rest, given ]).each { |refund, paid| Payments::SendRefund.by_hand!(refund, note: "By PayNow", hicoach_paid_cents: paid, by: staff, now: Time.current) } }
+        capture_error_reports(Payments::Chargeback::CameBack) { bank_answers(airwallex, "WON", takes, "19:00") }
+        assert_equal 2500, off_daniel
+        assert_equal 3500 - rest - given, CardRefund.waiting_for_staff.sum(:amount_cents)
+        assert_equal [ 1000, 2500 ], CardRefund.all.group_by(&:over_class_cost?).values_at(true, false).map { |all| all.sum(&:amount_cents) }
+      end
+    end
+  end
+
+  # What HiCoach refunds at Airwallex for the bank's enquiry => what is off Daniel in all.
+  { 1000 => 2500, 2500 => 2500, 3500 => 2500, 5000 => 4000, 6000 => 5000 }.each do |refunded, off|
+    test "neither went back, and #{refunded} cents are refunded for the bank's enquiry: #{off} is off Daniel in all" do
+      with_payments do |airwallex|
+        two_failed_refunds(airwallex)
+        bank_answers(airwallex, "ACCEPTED", 6000, "16:00", stage: "RFI")
+        made = travel_to(at("16:30")) { airwallex.refund_in_web_app(@intent, refunded) }
+        travel_to(at("17:00")) { Payments::Chargeback.new("dst_1", now: Time.current).record_refund([ made ], by: staff) }
+        assert_equal off, off_daniel
+      end
+    end
+  end
+
+  test "neither went back, the bank has S$10 and then S$25 is refunded for another enquiry: only staff's S$25 is off Daniel" do
+    with_payments do |airwallex|
+      two_failed_refunds(airwallex)
+      bank_answers(airwallex, "LOST", 1000, "16:00", id: "dst_0")
+      bank_answers(airwallex, "ACCEPTED", 2500, "16:10", stage: "RFI")
+      made = travel_to(at("16:30")) { airwallex.refund_in_web_app(@intent, 2500) }
+      travel_to(at("17:00")) { Payments::Chargeback.new("dst_1", now: Time.current).record_refund([ made ], by: staff) }
+      assert_equal 2500, off_daniel
+    end
+  end
+
+  # M157 and M148 together: staff decide while the bank only asks, so the S$25 is off Daniel and waits, and so does the S$10.
+  { 1000 => 2500, 3500 => 5000 }.each do |takes, off|
+    test "staff give back S$25 while her bank only asks, and then it takes #{takes} cents: #{off} is off Daniel, and S$25 again when it is won" do
+      with_payments do |airwallex|
+        @before = wallet_cents + (3 * 4720)
+        @intent = taken_early(airwallex)
+        bank_answers(airwallex, "REQUIRES_RESPONSE", 6000, "09:03", stage: "RFI")
+        travel_to(at("09:05")) { CardRefundsJob.perform_now }
+        write("student")
+        decide("refunded-30")
+        travel_to(at("15:05")) { CardRefundsJob.perform_now }
+        assert_equal [ [ 1000, "failed" ], [ 2500, "failed" ], 2500 ], [ *CardRefund.order(:amount_cents).pluck(:amount_cents, :status), off_daniel ]
+
+        bank_answers(airwallex, "REQUIRES_RESPONSE", takes, "16:00")
+        assert_equal off, off_daniel
+        bank_answers(airwallex, "WON", takes, "17:00")
+        assert_equal [ 2500, 3500 ], [ off_daniel, CardRefund.waiting_for_staff.sum(:amount_cents) ]
+      end
+    end
+  end
+
   test "Lisa's card said no and HiCoach paid Daniel, then staff give it all back: she owes nothing, and what he was paid comes off his wallet" do
     with_payments do |airwallex|
       before = wallet_cents

@@ -60,6 +60,9 @@ class CardRefund < ApplicationRecord
   def under_way? = !failed? && !done?
   def settled_by_hand? = settled_at.present?
 
+  # What of it HiCoach hadn't given back at that time (Payments::Chargeback): nothing once Airwallex has it.
+  def held_at(time) = %w[starting failed].include?(status) && !(settled_at && settled_at < time) ? amount_cents : 0
+
   # Settled while the bank had some of it, so staff gave the student only the rest. That came back: it is the student's,
   # and waits for staff again. had: what the bank had.
   # shortcut: Airwallex's list has a first try that failed there with the whole amount, so the comparison (CompareBooks)

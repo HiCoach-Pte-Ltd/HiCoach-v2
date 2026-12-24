@@ -85,7 +85,7 @@ module Coach
         elsif Credits::Settle.gone_back?(@lesson) then part_back(over, charged)
         elsif over && !over.settled? && over.card_refund_id.nil? then charged.taken_early_at ? :taken_early_over : :taken_over
         end
-        return Money.new(state: state, cents: charged.charged_cents, note: note, note_cents: over&.amount_cents)
+        return Money.new(state: state, cents: charged.charged_cents, note: note, note_cents: over&.still_cents)
       end
 
       # A lesson has one refund of what was earned, or two parts of it (CardRefund#list_again). One that failed hasn't gone

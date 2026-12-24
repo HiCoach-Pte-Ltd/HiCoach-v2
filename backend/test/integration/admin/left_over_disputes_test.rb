@@ -423,6 +423,26 @@ class AdminLeftOverDisputesTest < ActionDispatch::IntegrationTest
     assert_equal [ [ [ 5000, "charged", 5000 ], [ 8000, "released", nil ] ], 8000 ], [ taken_for(place), left.amount_cents ]
   end
 
+  # Of the S$80 the bank took S$30, and staff gave her the other S$50. HiCoach wins: S$30 is hers, and no more is here to pay with.
+  { "her bank's screen was open" => "needs_action", "she had pressed Pay now before" => "released" }.each do |how, was|
+    test "money staff gave part of by hand doesn't pay for the class when the bank's part comes back (#{how})" do
+      place = taken_place
+      first = place.card_payments.sole
+      disputed(first, status: "LOST", cents: 3000)
+      left.update!(settled_at: Time.current)
+      instance_exec(place, &STORIES.fetch("two came, so S$50 is owed"))
+      first.reload.update!(status: was)
+      disputed(first, status: "WON", cents: 3000)
+      assert_equal [ 3000, false ], [ left.still_cents, left.settled? ]
+
+      2.times { Payments::Sync.new(CardPayment.find(first.id), now: Time.current).call }
+      assert_not UnpaidCharge.find_by!(group_class_place: place).paid?
+      Student::CardPage.pay(User.find(sarah.id), now: Time.current, shown_cents: 5000)
+      assert_equal [ [ [ 5000, "charged", 5000 ], [ 8000, "released", nil ] ], [ 4720 ] ], [ taken_for(place), earned_for(place) ]
+      assert_equal [ 3000, false, [ 5000 ] ], [ left.still_cents, left.settled?, @bank.captured.map(&:last) ]
+    end
+  end
+
   test "staff mark the S$50 paid to HiCoach while the bank is deciding; the S$80 can't be marked settled until it has" do
     place, owed = disputed_and_owed
     sign_in_approver

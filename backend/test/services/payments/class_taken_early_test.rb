@@ -275,6 +275,8 @@ class PaymentsClassTakenEarlyTest < ActiveSupport::TestCase
     assert_equal [ [ "class_charge", 4720 ], [ "chargeback", -5000 ] ], earnings
   end
 
+  def approver = StaffMember.find_or_create_by!(email: "nina@hicoach.app") { _1.assign_attributes(user: users(:nina), approves_payouts: true) }.user
+
   # Chloe comes too, so the class costs S$50 and S$30 of the S$80 is to go back.
   def taken_for_two
     chloe_comes
@@ -298,7 +300,7 @@ class PaymentsClassTakenEarlyTest < ActiveSupport::TestCase
     refund = payment.card_refunds.sole
     assert_equal [ 3000, "failed" ], [ refund.amount_cents, refund.status ]
     assert_equal "The bank gave Sarah S$80 of this payment back, so the S$30 isn't sent any more.", Payments::Chargeback.why_no_refund(refund)
-    assert_equal "S$50 of it off the coach's wallet; S$30 that the class didn't cost hasn't gone back to the card: don't send it again",
+    assert_equal "S$50 of it off the coach's wallet; S$30 comes from what HiCoach still held of this payment, so don't give that back again",
                  Payments::Chargeback.note(CardDispute.sole)
   end
 
@@ -310,6 +312,170 @@ class PaymentsClassTakenEarlyTest < ActiveSupport::TestCase
     bank_says("CHARGEBACK", "WON")
     assert_equal 4720, earnings.sum(&:last)
     assert_nil Payments::Chargeback.why_no_refund(payment.card_refunds.sole)
+  end
+
+  # M148: the S$30 the class didn't cost is still with HiCoach, as the bank asks about the payment when it is to go back.
+  # What the bank then takes back, and what the coach is left with of his S$47.20.
+  { 3000 => 4720, 5000 => 2720, 8000 => -280 }.each do |takes, left|
+    test "the bank takes #{takes} cents of the S$80 back: the S$30 HiCoach holds pays first" do
+      taken_for_two
+      part = ->(stage, status) do
+        @bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: stage, status: status, amount_cents: takes)
+        Payments::Chargeback.new("dst_1", now: Time.current).call
+      end
+      part.("RFI", "REQUIRES_RESPONSE")
+      finish
+      assert_equal "failed", payment.card_refunds.sole.status
+      dispute = part.("CHARGEBACK", "REQUIRES_RESPONSE")
+      assert_equal left, earnings.sum(&:last)
+      assert_match "S$30 comes from what HiCoach still held of this payment, so don't give that back again", Payments::Chargeback.note(dispute.reload)
+      assert_no_match(/HiCoach bears|refund that didn't go through/, Payments::Chargeback.note(dispute))
+      part.("CHARGEBACK", "LOST")
+      assert_equal left, earnings.sum(&:last)
+      assert_equal "The bank gave Sarah S$#{takes / 100} of this payment back, so the S$30 isn't sent any more.", Payments::Chargeback.why_no_refund(payment.card_refunds.sole)
+
+      part.("CHARGEBACK", "WON")
+      assert_equal 4720, earnings.sum(&:last)
+      assert_nil Payments::Chargeback.why_no_refund(payment.card_refunds.sole)
+    end
+  end
+
+  def bank_takes(cents, status, id: "dst_1")
+    travel 1.hour
+    @bank.dispute_becomes(id, intent_id: payment.intent_id, stage: "CHARGEBACK", status: status, amount_cents: cents)
+    capture_error_reports(Payments::Chargeback::CameBack) { Payments::Chargeback.new(id, now: Time.current).call }
+  end
+  def told_daniel = Notification.where(user: daniel.user, kind: %w[lesson_charge_disputed lesson_dispute_returned]).order(:created_at).map { [ _1.kind, *_1.data.values_at("amount_cents", "covered") ] }
+
+  test "the S$30 was on its way when the bank took S$30, and then it fails: HiCoach has it again, so the coach gets his S$30 back and is told, once" do
+    taken_for_two
+    finish
+    refund = payment.card_refunds.sole
+    assert_equal "sent", refund.status
+    bank_takes(3000, "REQUIRES_RESPONSE")
+    bank_takes(3000, "LOST")
+    assert_equal 1720, earnings.sum(&:last)
+
+    travel 1.day
+    @bank.refund_becomes(refund.airwallex_id, "FAILED", failure_reason: "The card is closed")
+    2.times { CardRefundsJob.perform_now }
+    assert_equal "The bank gave Sarah S$30 of this payment back, so the S$30 isn't sent any more.", Payments::Chargeback.why_no_refund(refund.reload)
+    assert_equal 4720, earnings.sum(&:last)
+    assert_equal [ [ "lesson_charge_disputed", 3000, nil ], [ "lesson_dispute_returned", 3000, true ] ], told_daniel
+    said = Push::Words.for(Notification.where(kind: "lesson_dispute_returned").sole)
+    assert_equal "Sarah's bank took this payment back, but S$30 of it comes from HiCoach and not from you. That is back in your wallet.", said.body
+  end
+
+  test "the S$30 that seemed to have failed went through after all while the bank has S$30: it comes off the coach, as when it had gone first" do
+    taken_for_two
+    travel_to @class.ends_at + 1.minute
+    @bank.lose_answer = true
+    2.times { ClassPaymentsJob.perform_now }
+    CardRefundsJob.perform_now
+    refund = payment.card_refunds.sole
+    refund.update!(status: "failed", failure_reason: "No answer")
+    @bank.lose_answer = false
+    bank_takes(3000, "REQUIRES_RESPONSE")
+    assert_equal 4720, earnings.sum(&:last)
+    Payments::SendRefund.new(refund).look_for_it
+    assert_equal [ "sent", 1720 ], [ refund.reload.status, earnings.sum(&:last) ]
+  end
+
+  test "S$30 the bank gave back is hers again while the bank has S$30 of another dispute: that comes from it, and the coach gets his back" do
+    taken_for_two
+    bank_takes(3000, "REQUIRES_RESPONSE")
+    finish
+    bank_takes(3000, "LOST")
+    assert_equal 4720, earnings.sum(&:last)
+    travel 1.day
+    Payments::SendRefund.by_hand!(payment.card_refunds.sole, note: "The bank gave it back", hicoach_paid_cents: 0, by: approver, now: Time.current)
+    bank_takes(3000, "LOST", id: "dst_2")
+    assert_equal 1720, earnings.sum(&:last)
+
+    bank_takes(3000, "WON")
+    assert_equal 4720, earnings.sum(&:last)
+    assert_equal [ [ "lesson_charge_disputed", 3000, nil ], [ "lesson_dispute_returned", 3000, true ] ], told_daniel
+    refund = CardRefund.waiting_for_staff.sole
+    assert_equal "The bank gave Sarah S$30 of this payment back, so the S$30 isn't sent any more.", Payments::Chargeback.why_no_refund(refund)
+    bank_takes(3000, "WON", id: "dst_2")
+    assert_equal [ 4720, nil ], [ earnings.sum(&:last), Payments::Chargeback.why_no_refund(refund.reload) ]
+  end
+
+  # Staff mark the S$30 as settled when the bank has it, or part of it, and the dispute is won after that. gives: what they
+  # gave her at Airwallex, if they gave the part the bank hadn't taken.
+  [ [ 8000, 0, [ 3000 ] ], [ 5000, 0, [ 3000 ] ], [ 3000, 0, [ 3000 ] ], [ 1000, 2000, [ 1000, 2000 ] ], [ 1000, 0, [ 1000, 2000 ] ] ].each do |takes, gives, refunds|
+    test "the bank took #{takes} cents, staff gave #{gives} and marked the S$30, and the dispute is won after all: what the bank had is the student's again, once" do
+      taken_for_two
+      part = ->(status) do
+        travel 1.hour
+        @bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: "CHARGEBACK", status: status, amount_cents: takes)
+        capture_error_reports(Payments::Chargeback::CameBack) { Payments::Chargeback.new("dst_1", now: Time.current).call }.map { _1.error.message }
+      end
+      part.("REQUIRES_RESPONSE")
+      finish
+      assert_empty part.("LOST")
+      travel 1.day
+      @bank.refund_in_web_app(payment.intent_id, gives) if gives.positive?
+      Payments::SendRefund.by_hand!(payment.card_refunds.sole, note: "Checked at Airwallex", hicoach_paid_cents: 3000 - refunds.first, by: approver, now: Time.current)
+      back = refunds.first
+      assert_match(/\A#{Regexp.escape(Copy.money(back))} came back from the bank/, part.("WON").sole)
+      assert_empty part.("WON")
+      assert_equal 4720, earnings.sum(&:last)
+
+      again = CardRefund.waiting_for_staff.sole
+      assert_equal [ back, refunds.sort ], [ again.amount_cents, payment.reload.card_refunds.pluck(:amount_cents).sort ]
+      assert_equal 1, payment.card_refunds.map(&:created_at).uniq.size, "it was decided when the class was charged"
+      assert_equal "#{Copy.money(back)} came back from the bank after staff had marked S$30 as settled (\"Checked at Airwallex\"). " \
+                   "It is the student's, unless they got it already", again.failure_reason
+      Payments::SendRefund.again!(again, by: approver)
+      2.times { CardRefundsJob.perform_now }
+      assert_equal [ back, *([ gives ] if gives.positive?) ].sort, @bank.refunds.values.map { _1[:amount_cents] }.sort
+      assert_empty CardRefund.waiting_for_staff
+    end
+  end
+
+  test "two disputes have S$10 and S$5 of the S$30, staff give her the other S$15, and both are won, one after the other: S$15 is hers, not more" do
+    taken_for_two
+    bank = ->(id, status, cents) do
+      travel 1.hour
+      @bank.dispute_becomes(id, intent_id: payment.intent_id, stage: "CHARGEBACK", status: status, amount_cents: cents)
+      Payments::Chargeback.new(id, now: Time.current).call
+    end
+    bank.("dst_1", "REQUIRES_RESPONSE", 1000)
+    finish
+    bank.("dst_1", "LOST", 1000)
+    bank.("dst_2", "LOST", 500)
+    travel 1.day
+    Payments::SendRefund.by_hand!(payment.card_refunds.sole, note: "S$15 by PayNow", hicoach_paid_cents: 1500, by: approver, now: Time.current)
+    bank.("dst_2", "WON", 500)
+    waiting = -> { CardRefund.waiting_for_staff.pluck(:amount_cents) }
+    assert_equal [ 1500 ], waiting.call
+    assert_match(/S\$5 of the S\$15 is still Sarah's/, Payments::Chargeback.why_no_refund(CardRefund.waiting_for_staff.sole))
+    bank.("dst_1", "WON", 1000)
+    assert_equal [ [ 1500 ], 4720 ], [ waiting.call, earnings.sum(&:last) ]
+  end
+
+  test "the bank only asked, staff gave the S$30 back by hand, and then the bank took S$30: the coach pays" do
+    taken_for_two
+    bank = ->(stage, status) do
+      @bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: stage, status: status, amount_cents: 3000)
+      Payments::Chargeback.new("dst_1", now: Time.current).call
+    end
+    bank.("RFI", "CHALLENGED")
+    finish
+    travel 1.day
+    payment.card_refunds.sole.update!(settled_at: Time.current, settled_by: users(:nina), settled_note: "PayNow")
+    travel 1.day
+    bank.("CHARGEBACK", "REQUIRES_RESPONSE")
+    assert_equal 1720, earnings.sum(&:last)
+  end
+
+  test "the S$30 went back to the card before the bank takes S$30: HiCoach holds nothing, so it is the coach's as before" do
+    taken_for_two
+    finish
+    @bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 3000)
+    Payments::Chargeback.new("dst_1", now: Time.current).call
+    assert_equal 1720, earnings.sum(&:last)
   end
 
   # Nobody heard the bank until the class was over (the jobs stood still, or she had its screen open), so S$50 is owed.
@@ -357,6 +523,20 @@ class PaymentsClassTakenEarlyTest < ActiveSupport::TestCase
     assert_empty @bank.refunds
   end
 
+  # What the bank takes => what the coach has. The S$30 above the S$50 she owed is still with HiCoach (M148 and M226).
+  { 3000 => 4720, 5000 => 2720, 8000 => -280 }.each do |takes, left|
+    test "approved after the class, and the bank takes #{takes} cents before the S$30 went back: that comes from the S$30 first" do
+      approved_after
+      hear
+      bank_takes(takes, "REQUIRES_RESPONSE")
+      2.times { CardRefundsJob.perform_now }
+      assert_equal left, earnings.sum(&:last)
+      assert_empty @bank.refunds
+      bank_takes(takes, "WON")
+      assert_equal [ 4720, 3000 ], [ earnings.sum(&:last), CardRefund.waiting_for_staff.sum(:amount_cents) ]
+    end
+  end
+
   # HiCoach hears of the S$80 only while the bank has it: it is on staff's list, and she still owes S$50.
   def disputed_first
     approved_after
@@ -376,15 +556,35 @@ class PaymentsClassTakenEarlyTest < ActiveSupport::TestCase
     assert_equal [ 3000 ], @bank.refunds.values.map { _1[:amount_cents] }
   end
 
-  test "disputed first, and staff have settled the S$80 by hand: it pays for nothing, and nothing goes back on top" do
-    disputed_first
-    LeftOverPayment.sole.update!(settled_at: Time.current)
-    bank_says("CHARGEBACK", "WON")
+  test "asked about first, and staff have settled the S$80 by hand: it pays for nothing, and nothing goes back on top" do
+    approved_after
+    bank_says("RFI", "REQUIRES_RESPONSE")
+    hear
+    LeftOverPayment.open.sole.update!(settled_at: Time.current)
+    bank_says("RFI", "WON")
     hear
     2.times { CardRefundsJob.perform_now }
     assert_equal [ false, true ], [ owed.paid?, LeftOverPayment.sole.settled? ]
     assert_empty earnings
     assert_empty @bank.refunds
+  end
+
+  # Staff can only mark it then, when the bank has all of it, and give her nothing. So what comes back is hers (M148).
+  test "disputed first and lost, staff mark the S$80 as settled as they read, and it is won after all: S$50 is paid and S$30 goes back, once" do
+    disputed_first
+    assert_match(/Settle it once the dispute is over/, LeftOverPayment.sole.why_not_settle)
+    bank_says("CHARGEBACK", "LOST")
+    left = LeftOverPayment.sole
+    assert_equal [ nil, "The bank gave Sarah S$80 of this payment back (see Disputes), so nothing is left to give back. Mark it settled" ], [ left.why_not_settle, left.bank_note ]
+    travel 1.hour
+    assert left.settle(by: approver)
+    capture_error_reports(Payments::Chargeback::CameBack) { bank_says("CHARGEBACK", "WON") }
+    2.times { hear }
+    2.times { CardRefundsJob.perform_now }
+    assert owed.paid?
+    assert_equal [ [ "class_charge", 4720 ] ], earnings
+    assert_equal [ 3000 ], @bank.refunds.values.map { _1[:amount_cents] }
+    assert_empty LeftOverPayment.all
   end
 
   # The bank only asks, HiCoach accepts and makes the refund in Airwallex's web app (Chargeback#record_refund).

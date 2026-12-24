@@ -287,7 +287,7 @@ module Payments
 
     # False when it was used, booked with, expired, paid back to the card, disputed, or the rest settled by staff.
     def self.untouched?(payment, purchase, lesson)
-      purchase.credit_batch.taken_minutes.zero? && !purchase.settled? && purchase.card_disputes.none? && !payment.left_over_payment&.settled? &&
+      purchase.credit_batch.taken_minutes.zero? && !purchase.settled? && purchase.card_disputes.none? && !payment.left_over_payment&.given_by_hand? &&
         lesson.card_payments.open.none?
     end
     private_class_method :untouched?
