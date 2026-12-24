@@ -103,7 +103,7 @@ class GroupClassSeries < ApplicationRecord
     return unless next_location_name
 
     first = first_class_from(next_on)
-    [ "From #{Copy.day(first)} the class is at #{next_location_name}.", ("Until then it's at #{location_name}." if any_before?(first)) ].compact.join(" ")
+    [ "From #{Copy.day(first)} the class is at #{Places.words(next_location_name, next_location_detail)}.", ("Until then it's at #{Places.words(location_name, location_detail)}." if any_before?(first)) ].compact.join(" ")
   end
 
   # A change that has started is the class's own price and place from now on.

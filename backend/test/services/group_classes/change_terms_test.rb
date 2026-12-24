@@ -200,11 +200,17 @@ class GroupClasses::ChangeTermsTest < ActiveSupport::TestCase
     assert_empty told_tom(&moves)
     assert_equal "/my/classes/#{@first.id}", Push::Words.for(Notification.where(user: @tom).sole).address
 
-    # The dearer price alone is off, and then the place.
-    assert_empty(told_tom { change(location_name: "Bishan Sports Hall", rates: rates(6000, 5000)) })
+    # The price alone changes a day later, up, down and back, and then the place is off.
+    day_later = t("2026-12-13 09:00")
+    [ 7500, 4000, 6000 ].each { |price| assert_empty(told_tom { change(at: day_later, location_name: "Bishan Sports Hall", rates: rates(price, 4000)) }) }
     assert_equal [ [ "Chloe's class: the change is off",
                      "#{has} The change from Wed 30 Dec we told you about is off. The place stays as it is." ] ],
                  told_tom { change(location_name: "Kallang Tennis Centre") }
+  end
+
+  test "another court at the same place is named" do
+    change(location_name: "Kallang Tennis Centre", location_detail: "Court 3")
+    assert_equal [ "From Wed 30 Dec the class is at Kallang Tennis Centre · Court 3. Until then it's at Kallang Tennis Centre." ], lines
   end
 
   test "a child's other parent hears nothing of a price, and reads which class keeps its place" do

@@ -105,7 +105,8 @@ module GroupClasses
     # A child's other parents hear of another place (OtherParents), and of one they were told of that is off, but never of a
     # price. was: what was planned before. made: the weeks made already, as they are now.
     def tell_other_parents(was, made, payers)
-      place = ->(plan) { plan.values_at(:next_on, *PLACE.map { :"next_#{_1}" }) if plan[:next_location_name] }
+      # From its first class: the earliest day the change can start moves on every day.
+      place = ->(plan) { [ @series.first_class_from(plan[:next_on]), *plan.values_at(*PLACE.map { :"next_#{_1}" }) ] if plan[:next_location_name] }
       return if place.(was) == place.(planned)
 
       off = was[:next_on] if place.(was)
