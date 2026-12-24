@@ -71,6 +71,10 @@ module Payments
   # saved card's permission that no longer works, say) can't promise.
   class OutOfReach < Unavailable; end
 
+  # Airwallex was asked to hold money on the saved card, and refused that with an error in place of a bank's no
+  # (PlaceHold). Never one about the payment itself or HiCoach's own access, which another card wouldn't help.
+  class CardRefused < Unavailable; end
+
   # Airwallex's words for "that request_id was used before", for a transfer and for a refund (its Transfers and Refunds
   # pages, 23 Dec 2026; not heard from it yet). It means that an earlier try got there, never that nothing was made.
   REQUEST_USED = %w[request_id_duplicate duplicate_request].freeze
