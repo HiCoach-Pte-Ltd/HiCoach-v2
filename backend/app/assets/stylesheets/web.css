@@ -1564,5 +1564,7 @@ a.web-explore-banner:focus-visible { outline: 2px solid var(--emerald-700); outl
   .web-tabs, .web-signout, .web-foot, .web-head-back, .web-history-pages { display: none; }
   .web-tabbed { padding-bottom: 0; }
   .web-past { break-inside: avoid; }
+  /* A month keeps its name and total with its first payment. */
+  .web-section-label, .web-paid-total, .web-paid-total + .web-hint { break-after: avoid; }
   .web-band, .web-band *, .web-head, .web-head * { color: var(--ink); }
 }
