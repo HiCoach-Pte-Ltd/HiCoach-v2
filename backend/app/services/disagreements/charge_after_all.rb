@@ -90,7 +90,7 @@ module Disagreements
         kept = (uses.reject(&:returned?) + Credits::Settle.still_booked(uses, now: @now)).map { [ _1.credit_batch, _1.minutes ] }
         open = Credits.open_batches(payer_id: @lesson.payer_id, coach_profile_id: @lesson.coach_profile_id, sport_id: @lesson.sport_id, now: @now)
         paid = Payments::TakenEarly.comes_back(@lesson, now: @now)
-        wanted = paid ? Payments::TakenEarly.credit_beside(@lesson, paid.charged_cents, now: @now) : Credits::Settle.wanted_minutes(@lesson)
+        wanted = paid ? Payments::TakenEarly.credit_beside(paid, @lesson, now: @now) : Credits::Settle.wanted_minutes(@lesson)
         own, others = open.partition { paid && _1.package_purchase&.card_payment_id == paid.id }
         shares = kept + Credits::Settle.shares(@lesson, others, wanted - kept.sum(&:last))
         shares += own.map { [ _1, _1.left_minutes ] } if shares.sum(&:last) < wanted
