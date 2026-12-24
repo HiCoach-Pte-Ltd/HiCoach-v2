@@ -58,6 +58,11 @@ body.admin { margin: 0; min-height: 100vh; background: var(--paper-2); color: va
 .admin-subtitle { font: 700 18px/1.3 var(--font-display); margin: var(--space-8) 0 var(--space-3); }
 .admin-card .admin-subtitle, .admin-note .admin-subtitle { margin-top: 0; }
 .admin-hint { color: var(--grey); margin: 0 0 var(--space-5); max-width: 70ch; }
+/* What a page's first sentences leave out, for whoever wants it. */
+.admin-how { margin: 0 0 var(--space-5); }
+.admin-hint:has(+ .admin-how) { margin-bottom: 0; }
+.admin-how summary { width: fit-content; padding: var(--space-3) 0; cursor: pointer; font-weight: 600; }
+.admin-how .admin-hint { margin-bottom: var(--space-3); }
 .admin-muted { color: var(--grey); font-size: 13px; }
 .admin-with { color: var(--grey); margin: 0 var(--space-1); }
 .admin-back { margin: 0 0 var(--space-3); }

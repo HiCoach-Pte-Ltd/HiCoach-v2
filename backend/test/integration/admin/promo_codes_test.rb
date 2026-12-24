@@ -27,7 +27,7 @@ class AdminPromoCodesTest < ActionDispatch::IntegrationTest
     assert_select "nav a.is-current", "Promo codes"
     assert_select "form[action='/admin/promo_codes'] input[name=code]"
     assert_select "th", "Paid to coaches"
-    assert_select ".admin-hint", text: /A code takes at most S\$80 off a lesson, and each lesson of a weekly one counts by itself/
+    assert_select "details .admin-hint", text: /A code takes at most S\$80 off a lesson, and each lesson of a weekly one counts by itself/
     assert_select "tr", text: /SUMMER10.*50% off, at most S\$80.*The first lesson only.*Coaches: daniel-reyes.*Sports: Tennis.*Lessons from Mon 4 Jan 2027.*Starting from 9:00 am until 5:30 pm.*1 of 100.*S\$38\.56.*Sun 31 Jan 2027.*Can be used/m
     assert_select "tr button", "Stop"
     # A renewed package's credit paid half of the lesson after all, and half of HiCoach's part came off again.

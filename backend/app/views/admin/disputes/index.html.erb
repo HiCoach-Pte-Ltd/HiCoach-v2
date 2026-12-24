@@ -1,9 +1,11 @@
 <% content_for :title, "Disputes" %>
 <h1 class="admin-title">Disputes</h1>
 <p class="admin-hint">Card charges a student has disputed with their bank. Answer each one in Airwallex's web app
-  before its date, with the lesson's evidence: the booking, the chat and any reports. While the bank has the money it
-  is off the coach's wallet, and it goes back if the dispute is won or dropped. The coach never gives back more than was
-  charged: if part was refunded before, HiCoach bears what the student gets twice. A refund not sent yet waits on
+  before its date, with the lesson's evidence: the booking, the chat and any reports.</p>
+<details class="admin-how">
+<summary>How this works</summary>
+<p class="admin-hint">While the bank has the money it is off the coach's wallet, and it goes back if the dispute is won or
+  dropped. The coach never gives back more than was charged: if part was refunded before, HiCoach bears what the student gets twice. A refund not sent yet waits on
   <%= link_to "Disagreements", admin_disagreements_path %> until the dispute is over.</p>
 <p class="admin-hint">A package is different: while the bank has its money, only the credit not yet used is taken from the
   student and comes off the coach, and the student owes HiCoach for the credit they used
@@ -12,6 +14,7 @@
   nothing off the coach's wallet, and the coach is still paid for each class to come. Wait until the dispute is over, then
   settle it by hand. A class they cancel isn't refunded while the dispute is open. It waits on
   <%= link_to "Disagreements", admin_disagreements_path %>, which says what to do once the dispute is over.</p>
+</details>
 
 <% if @open.empty? %>
   <p class="admin-empty">No open disputes.</p>
