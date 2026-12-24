@@ -54,13 +54,9 @@ class Admin::OldAccountsTest < ActiveSupport::TestCase
     @lisa.reload
     assert_equal [ "lisa.new@example.sg", "google-new", nil, nil, nil ], @lisa.values_at(:email, :google_uid, :encrypted_password, :v1_google_uid, :v1_apple_uid)
     assert_equal "active", @lisa.payment_cards.sole.status
-    assert_equal [ old_email, nil, nil ], [ @new.reload.email, @new.google_uid, @new.encrypted_password ]
+    assert_equal [ old_email, nil ], [ @new.reload.email, @new.encrypted_password ]
     assert Identity::Access.closed?(@new)
     assert_equal @lisa, Identity::SocialLogin.google({ uid: "google-new", email: "lisa.new@example.sg", name: "Lisa", hd: nil })
-    # The old Google sign-in doesn't open it, and makes no third account.
-    assert_no_difference "User.count" do
-      assert_raises(Identity::Access::Refused) { Identity::SocialLogin.google({ uid: "google-old", email: old_email, name: "Lisa", hd: "example.sg" }) }
-    end
     assert_nil Identity::PasswordLogin.call(email: "lisa.new@example.sg", password: "correct-horse")
   end
 
@@ -73,6 +69,33 @@ class Admin::OldAccountsTest < ActiveSupport::TestCase
       assert_empty @lisa.reload.calendar_connections
       assert_match "Google Calendar was disconnected", ActionMailer::Base.deliveries.last.text_part.body.to_s
     end
+  end
+
+  # Each old way in, as Google or Apple says it: the id, and an email that isn't always the account's.
+  { "the Google account it had" => [ :google, "g-old", { google_uid: "g-old" }, { email: "lisa.other@gmail.com" } ],
+    "Google with the old email, never used here before" => [ :google, "g-first-time", {}, {} ],
+    "Google that doesn't vouch for the old email" => [ :google, "g-first-time", {}, { hd: nil } ],
+    "the Google account the old app knew" => [ :google, "g-v1", { v1_google_uid: "g-v1" }, { email: "lisa.other@gmail.com" } ],
+    "the Apple account it had" => [ :apple, "a-old", { apple_uid: "a-old" }, { email: nil } ],
+    "the Apple account the old app knew" => [ :apple, "a-v1", { v1_apple_uid: "a-v1" }, { email: "hidden@privaterelay.appleid.com" } ] }.each do |what, (provider, uid, had, says)|
+    test "after the move, #{what} is told which way opens the account now, a year later too, and no new account is made" do
+      @lisa.update_columns(google_uid: nil, **had)
+      claims = { uid:, email: @lisa.email, name: "Lisa", hd: "example.sg", **says }
+      move(ready)
+      travel 13.months
+      Retention.clear_old!
+      assert_no_difference "User.count" do
+        said = assert_raises(Identity::Access::Refused) { provider == :google ? Identity::SocialLogin.google(claims) : Identity::SocialLogin.apple(claims, name: "Lisa") }
+        assert_equal "Your lessons and credit are on your account with the email l...@example.sg now. Sign in with Google there.", said.message
+      end
+    end
+  end
+
+  test "once that account is closed too, the old sign-in only hears that it is closed" do
+    @lisa.update_columns(google_uid: "g-old")
+    move(ready)
+    @lisa.reload.update_columns(closed_at: Time.current)
+    assert_equal Identity::Access::CLOSED, Identity::Access.sentence(@new.reload)
   end
 
   test "the code's email shows the new address in part, so somebody it isn't for can tell" do

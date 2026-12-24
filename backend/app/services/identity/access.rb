@@ -43,8 +43,15 @@ module Identity
     # How it was shut, for a sentence: "Ann's account is switched off".
     def self.shut_how(user) = closed?(user) ? "closed" : "switched off"
 
-    # What a shut account's own person is told.
-    def self.sentence(user) = closed?(user) ? CLOSED : SWITCHED_OFF
+    # What a shut account's own person is told. An account that was joined to their other one (Admin::OldAccounts) wasn't
+    # closed by them: they hear how that one opens, with its email in part.
+    def self.sentence(user)
+      return SWITCHED_OFF unless closed?(user)
+
+      into = AccountJoin.into(user) or return CLOSED
+      ways = [ ("Google" if into.google_uid), ("Apple" if into.apple_uid), ("your password" if into.encrypted_password.present?) ].compact
+      "Your lessons and credit are on your account with the email #{OldAccountCode.masked(into.email)} now. Sign in with #{ways.to_sentence(two_words_connector: ' or ', last_word_connector: ' or ')} there."
+    end
 
     # Every account that is shut now.
     def self.shut = SHUT_BY.map { User.where.not(_1 => nil) }.reduce(:or)

@@ -1,6 +1,7 @@
 # One time staff joined a student's two accounts (Admin::OldAccounts). first: the one with the lessons and credit, which
 # stays; second: the empty one, which gives it its email and sign-in and is closed. ended_by: who pressed "Move" or "Stop".
-# Never changed once it is over; deleted after 1 year (Retention, docs/data-retention.md: "Security log").
+# Never changed once it is over. One that was stopped is deleted after 1 year (Retention, docs/data-retention.md: "Security
+# log"). One that moved stays with the closed account: it says where that one's lessons are (into).
 class AccountJoin < ApplicationRecord
   # The student has this long to type the code; a new code can be asked for all that time.
   OPEN_FOR = 7.days
@@ -11,6 +12,11 @@ class AccountJoin < ApplicationRecord
   belongs_to :ended_by, class_name: "User", optional: true
 
   scope :open, -> { where(moved_at: nil, stopped_at: nil, created_at: OPEN_FOR.ago..) }
+
+  scope :moved, -> { where.not(moved_at: nil) }
+
+  # The account a closed one was joined to, or nil: also when that one can't be used any more either.
+  def self.into(user) = moved.where(second: user).order(:moved_at).last&.first&.then { _1 unless Identity::Access.refused?(_1) }
 
   # The one a signed-in person has a code to type for.
   def self.waiting_for(user) = user && self.open.where(second: user, code_ok_at: nil).order(:created_at).last

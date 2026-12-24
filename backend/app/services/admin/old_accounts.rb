@@ -109,11 +109,12 @@ module Admin
     end
 
     # The first account opens with the second one's email and ways in, and with nothing else: a Google or Apple sign-in or a
-    # password it had before no longer opens it. The second keeps the old email: signing in with that says the account is
-    # closed, and doesn't make a third one.
+    # password it had before no longer opens it. The second keeps the old email and the old Google and Apple ids: whoever
+    # signs in with those reads which way opens the account now (Identity::Access.sentence), and gets no third one.
     def self.take_over(first, second, now)
       old_email, new_email = first.email, second.email
       ways = second.attributes.slice("encrypted_password", "google_uid", "apple_uid").symbolize_keys
+      earlier = first.attributes.slice("google_uid", "apple_uid", "v1_google_uid", "v1_apple_uid").symbolize_keys
       number = first.whatsapp_number.presence || second.whatsapp_number
       # Apple's token goes with the sign-in it is for. The first one's old token is ended at Apple as the second account closes.
       theirs, old = [ second, first ].map { AppleLink.where(user: _1).map(&:attributes) }
@@ -123,7 +124,7 @@ module Admin
       second.update_columns(email: "#{second.id}@moving.invalid", encrypted_password: nil, google_uid: nil, apple_uid: nil)
       first.update_columns(email: new_email, **ways, v1_google_uid: nil, v1_apple_uid: nil, whatsapp_number: number, sign_ins_ended_at: now, updated_at: now)
       first.allowlisted_jwts.delete_all
-      second.update_columns(email: old_email)
+      second.update_columns(email: old_email, **earlier)
       ::Identity::Access.shut!(second, :closed_at, now: now)
     end
 
