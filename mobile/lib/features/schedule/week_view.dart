@@ -307,6 +307,27 @@ class _Legend extends StatelessWidget {
   );
 }
 
+/// A dot under a date for each of its [count] lessons and classes, 3 at most.
+/// It keeps its height with none, so that the days of a week stay alike.
+class LessonDots extends StatelessWidget {
+  const LessonDots(this.count, {super.key, required this.color});
+
+  final int count;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: 5,
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 3,
+      children: [
+        for (var i = 0; i < count.clamp(0, 3); i++) _Dot(color: color),
+      ],
+    ),
+  );
+}
+
 class _Dot extends StatelessWidget {
   const _Dot({required this.color});
 
@@ -479,17 +500,7 @@ class _Cell extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 2),
-              SizedBox(
-                height: 5,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: 3,
-                  children: [
-                    for (var i = 0; i < (lessons + classes).clamp(0, 3); i++)
-                      _Dot(color: c.emerald700),
-                  ],
-                ),
-              ),
+              LessonDots(lessons + classes, color: c.emerald700),
             ],
           ),
         ),

@@ -7,6 +7,7 @@ import 'package:hi_coach/core/widgets/class_card.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/features/schedule/requests_view.dart';
 import 'package:hi_coach/features/schedule/schedule_screen.dart';
+import 'package:hi_coach/features/schedule/week_view.dart' show LessonDots;
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -19,6 +20,20 @@ Finder semantic(String label) => find.bySemanticsLabel(label);
 
 /// Section titles are drawn as written, in sentence case.
 Finder title(String text) => find.text(text);
+
+/// The sample's Schedule with two group classes.
+Map<String, dynamic> withClasses() =>
+    example('coach_schedule')
+      ..['group_classes'] = [
+        classCard(),
+        // Early on Sunday, nobody in it yet.
+        classCard(
+          id: 'c2',
+          start: '2026-12-13T06:00:00+08:00',
+          end: '2026-12-13T07:30:00+08:00',
+          joined: 0,
+        ),
+      ];
 
 void main() {
   testPhone('week view groups lessons by week and marks the holiday', (
@@ -97,6 +112,23 @@ void main() {
     },
   );
 
+  testPhone('Day view has a dot under a date for each lesson and class', (
+    t,
+  ) async {
+    await openSchedule(t, scheduleApp(schedule: withClasses()));
+    await t.tap(find.text('Day'));
+    await t.pumpAndSettle();
+    // Mon 7 to Sun 13 Dec: nothing until today, Sat 12 Dec.
+    final dots = t.widgetList<LessonDots>(find.byType(LessonDots)).toList();
+    expect([for (final d in dots) d.count], [0, 0, 0, 0, 0, 3, 3]);
+    // Today is the day chosen: its dots are Ink on the green.
+    expect(dots[5].color, isNot(dots[6].color));
+    final heights = {
+      for (final day in ['7', '12', '13']) t.getRect(find.text(day).first).top,
+    };
+    expect(heights, hasLength(1), reason: 'the dates stay in line');
+  });
+
   testPhone('with large text the seven days of Day view are one size', (
     t,
   ) async {
@@ -124,7 +156,7 @@ void main() {
     expect(find.text('No more lessons today'), findsOneWidget);
     expect(find.text('Priya Lim'), findsNothing);
     // Another day of the week.
-    await t.tap(semantic('Sun 13 Dec'));
+    await t.tap(semantic('Sun 13 Dec, 2 lessons'));
     await t.pumpAndSettle();
     expect(find.text('Priya Lim'), findsOneWidget);
     expect(find.text('Alex Tan'), findsOneWidget);
@@ -350,19 +382,6 @@ void main() {
   });
 
   group('group classes', () {
-    Map<String, dynamic> withClasses() =>
-        example('coach_schedule')
-          ..['group_classes'] = [
-            classCard(),
-            // Early on Sunday, nobody in it yet.
-            classCard(
-              id: 'c2',
-              start: '2026-12-13T06:00:00+08:00',
-              end: '2026-12-13T07:30:00+08:00',
-              joined: 0,
-            ),
-          ];
-
     testPhone('Day view lists a class with the lessons, by start time', (
       t,
     ) async {
@@ -381,7 +400,7 @@ void main() {
       );
 
       // Sunday's class has nobody in it: it waits, before the 8 am lesson.
-      await t.tap(semantic('Sun 13 Dec'));
+      await t.tap(semantic('Sun 13 Dec, 2 lessons, 1 class'));
       await t.pumpAndSettle();
       expect(find.text('Group class · 0 of 4 joined'), findsOneWidget);
       expect(find.byIcon(Symbols.hourglass_empty_rounded), findsWidgets);

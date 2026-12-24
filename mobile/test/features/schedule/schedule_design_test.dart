@@ -124,7 +124,7 @@ void main() {
     expect(find.text('Confirmed'), findsNothing);
 
     // Sun 13 Dec: a lesson the student asked to move still says so.
-    await t.tap(find.bySemanticsLabel('Sun 13 Dec'));
+    await t.tap(find.bySemanticsLabel('Sun 13 Dec, 2 lessons'));
     await t.pumpAndSettle();
     expect(find.text('Next'), findsNothing);
     expect(find.text('Reschedule requested'), findsOneWidget);
