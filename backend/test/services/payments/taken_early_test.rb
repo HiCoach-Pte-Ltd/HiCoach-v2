@@ -722,6 +722,15 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal [ expected(8000) ], paid
   end
 
+  test "her bank takes the payment back, and the lesson its credit was booked for is cancelled: she reads why, and of no package" do
+    purchase = credited
+    booked = book("2026-12-20")
+    dispute(purchase)
+    Lessons::CancelByStudent.new(sarah, booked, scope: "this_lesson", now: Time.current).call
+    assert_match(/Nothing is charged\. Your 1 h of unused credit can't be booked: your bank took back the payment for it\.\z/,
+                 Student::LessonPage.new(Lesson.find(booked.id), sarah, now: Time.current).intro)
+  end
+
   test "her bank takes the payment back after the credit is used: the coach keeps their pay, and she owes HiCoach that" do
     purchase = credited
     end_of(book("2026-12-20"))

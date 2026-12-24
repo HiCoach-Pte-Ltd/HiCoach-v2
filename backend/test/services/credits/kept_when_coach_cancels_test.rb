@@ -389,6 +389,17 @@ class CreditsKeptWhenCoachCancelsTest < ActiveSupport::TestCase
     assert_equal 40_216, coach_got
   end
 
+  test "her bank has the money when the coach cancels: who paid reads no hour refunded until HiCoach wins, and the other parent what they read before" do
+    travel_to t("2026-12-12 08:45")
+    dispute
+    cancel(@lesson, at: "2026-12-12 13:00")
+    says = ->(user) { Student::PaymentLine.new(Lesson.find(@lesson.id), user).then { [ _1.call, _1.short ] } }
+    others = [ "1 of Sarah's credits refunded", "Cancelled. 1 of Sarah's credits refunded" ]
+    assert_equal [ [ "Nothing charged", "Cancelled" ], others ], [ says.(sarah), says.(users(:priya)) ]
+    dispute("WON")
+    assert_equal [ [ "1 credit refunded", "Cancelled. 1 credit refunded" ], others ], [ says.(sarah), says.(users(:priya)) ]
+  end
+
   test "on again while her bank has the money: the lesson has its hour, and not a second one" do
     travel_to t("2026-12-12 08:45")
     dispute
