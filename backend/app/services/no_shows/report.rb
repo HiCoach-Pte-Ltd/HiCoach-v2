@@ -4,7 +4,8 @@ module NoShows
   # group class for their own place, by the same rules. The coach is told (no_show_reported) and answers
   # (Answer). Nothing is charged while it waits.
   #
-  # user: whoever can change the lesson or the place (Family). The controller finds it through Family.
+  # user: whoever can change the lesson or the place (Family). The controller finds it through Family, and it is asked
+  # again under the coach's lock: another parent can have removed them since.
   #
   # Refused (Requests::Refused): not_reportable (not booked, too early, ended, a no-show already
   # reported and not taken back, or weather reported that waits or was accepted; a second call gets
@@ -39,7 +40,7 @@ module NoShows
     def call
       coach = ForLessonOrClass.occasion(@subject).coach_profile
       CoachLock.with(coach) do
-        @subject.reload
+        Family.member!(@user, @subject.reload)
         raise Requests::Refused.new("not_reportable", NoShows.not_reportable(@subject)) unless self.class.open?(@subject, now: @now)
 
         # One taken back is used again.

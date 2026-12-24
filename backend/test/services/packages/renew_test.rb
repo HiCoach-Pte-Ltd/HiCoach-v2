@@ -736,9 +736,9 @@ module Packages
         shown = -> { Coach::Wallet.new(coach, now: now).call }
         assert_match(/, less S\$66\.11 for HiCoach's part of a promo code\z/, shown.call[:withdrawals].sole[:line])
         CoachEarning.create!(coach_profile: coach, source: "refund", amount_cents: -8_000, earned_at: now)
-        assert_equal "You owe S$80 for a payment that went back to a student and HiCoach's part of a promo code. " \
+        assert_equal "You owe S$80 for a payment a student gets back and HiCoach's part of a promo code. " \
                      "It comes off your next earnings, and you can withdraw again once it's cleared.", shown.call[:owed_line]
-        assert_match(/, less S\$66\.11 for a payment that went back and HiCoach's part of a promo code\z/, shown.call[:withdrawals].sole[:line])
+        assert_match(/, less S\$66\.11 for a payment a student gets back and HiCoach's part of a promo code\z/, shown.call[:withdrawals].sole[:line])
       end
     end
 

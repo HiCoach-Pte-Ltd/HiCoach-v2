@@ -57,7 +57,7 @@ module Weather
     # The StudentWeatherReport.
     def call
       CoachLock.with(@occasion.coach_profile) do
-        @subject.reload
+        Family.member!(@user, @subject.reload)
         @occasion.reload
         unless self.class.open?(@subject, now: @now)
           raise Requests::Refused.new("not_reportable", Copy.refusal(@subject.is_a?(Lesson) ? "student_not_reportable" : "student_class_not_reportable"))

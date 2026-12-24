@@ -8,8 +8,8 @@ module Student
   class PaymentLine
     # The records call reads, to load with a list of lessons or places.
     LESSON_RECORDS = [ :payer, :cancellation, :unpaid_charge, :credit_batches, :lost_hold, :disagreement,
-                       { card_payments: %i[card_refunds card_disputes], credit_uses: Credits::FREED_READS } ].freeze
-    PLACE_RECORDS = [ :payer, :unpaid_charge, :no_show_report, { month_share: { class_month: :card_refunds } }, { card_payments: %i[card_refunds card_disputes] } ].freeze
+                       { card_payments: %i[card_refunds card_disputes left_over_payment], credit_uses: Credits::FREED_READS } ].freeze
+    PLACE_RECORDS = [ :payer, :unpaid_charge, :no_show_report, { month_share: { class_month: :card_refunds } }, { card_payments: %i[card_refunds card_disputes left_over_payment] } ].freeze
 
     # subject: a Lesson or a GroupClassPlace.
     def initialize(subject, user)
@@ -122,7 +122,7 @@ module Student
       went = if share.taken_off_id then "came off a later month"
       # Said of each class of the month that went back (ClassMonth#back_words).
       elsif share.refunded_at && (why = CardRefund.not_sent(share.class_month.card_refunds)) then why
-      elsif share.refunded_at then "went back to #{yours? ? 'your' : "#{payer_name}'s"} card"
+      elsif share.refunded_at then "#{share.class_month.refund_verb} back to #{yours? ? 'your' : "#{payer_name}'s"} card"
       else "comes off a later month"
       end
       "Paid monthly, #{Copy.money(share.cents)} #{went}"
