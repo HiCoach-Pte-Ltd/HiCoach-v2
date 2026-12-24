@@ -112,8 +112,8 @@ module Api
           render json: { group_class: ::GroupClasses::Details.call(group_class.reload) }
         end
 
-        # POST /api/v1/coach/group_classes/:id/no_show_reports/:place_id/agree: the coach wasn't there. It is about
-        # that student's place only. Answers the class as it is now.
+        # POST /api/v1/coach/group_classes/:id/no_show_reports/:place_id/agree: the coach wasn't there, so
+        # nobody pays for the class. Answers the class as it is now.
         def agree_no_show = answer_no_show(true)
 
         # POST /api/v1/coach/group_classes/:id/no_show_reports/:place_id/decline: the class went ahead.
