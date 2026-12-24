@@ -19,6 +19,12 @@ module GroupClasses
         !group_class.runs_with_any? && group_class.shown_places.any? { !_1.missed_by_coach? } && group_class.counted < group_class.min_students
     end
 
+    ASK_FIRST = "Ask the coach whether this class was held, and mark it on the Unpaid page. Then decide.".freeze
+
+    # Whether nobody is charged for it until staff answer, so nothing about its money can be decided either
+    # (Disagreements::Decide).
+    def self.waits?(group_class) = Payments.on? && group_class.settled_at.nil? && unknown?(group_class)
+
     # What the coach said. Held: its students are charged by the next run, as for any class. Not held: it is cancelled as
     # the check would have, free for everybody, and they and the coach are told. Raises Admin::Refused.
     def self.answer(group_class, held:, by:, now:)
