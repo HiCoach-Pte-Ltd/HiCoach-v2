@@ -24,8 +24,8 @@ module Prices
       @applies_to = params[:applies_to].presence&.to_s || "new_bookings"
       refuse("price_applies_to") unless PriceChange::APPLIES_TO.include?(@applies_to)
       @earliest_rise_on = PriceChange.earliest_rise_on(now)
-      @rises_from = read_starts_on(params[:starts_on]).in_time_zone
       @chosen_ids = @applies_to == "some_series" ? read_series_ids(params[:series_ids]) : []
+      @rises_from = read_starts_on(params[:starts_on]).in_time_zone
     end
 
     def sport_name = @coach_sport.sport.name
@@ -60,6 +60,11 @@ module Prices
       KINDS.fetch(rate_cents <=> series.rate_cents)
     end
 
+    # Told already: the series waits for this rate from this day.
+    def waiting?(series, from = rises_from)
+      series.next_rate_cents == rate_cents && series.next_rate_from == from
+    end
+
     # One-off lessons still to come, booked or asked for: they keep their price.
     def one_off_lessons
       @one_off_lessons ||= Lesson.where(coach_profile: @coach, sport_id: @coach_sport.sport_id, recurring_series_id: nil,
@@ -79,11 +84,18 @@ module Prices
       return earliest_rise_on if value.blank?
 
       date = Date.iso8601(value.to_s)
-      raise Date::Error if date < earliest_rise_on
+      raise Date::Error if date < earliest_rise_on && !saved_already?(date.in_time_zone)
 
       date
     rescue Date::Error
       raise ::Requests::Refused.new("rise_date", Copy.rise_date(earliest_rise_on))
+    end
+
+    # This same rise, pressed again after midnight because its answer was lost: the coach's rate and every lesson it
+    # reaches have it already, so it changes nothing. Its students were told 14 days before.
+    def saved_already?(from)
+      from > @now && previous_rate_cents == rate_cents && chosen.any? { waiting?(_1, from) } &&
+        chosen.all? { waiting?(_1, from) || (kind(_1) == "same" && !_1.next_rate_cents) }
     end
 
     def read_series_ids(value)

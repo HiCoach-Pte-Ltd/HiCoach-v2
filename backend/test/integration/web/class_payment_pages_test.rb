@@ -145,7 +145,8 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
         assert_select "header.web-head h1", "Approve your payment"
         assert_select "header.web-head .web-head-about", text: /Daniel Reyes\s*Beginners' clinic/
         assert_includes shown, "Once you have, S$60 is held on your card, not taken. It is the most this place can cost."
-        all = "You have the places once you have approved them all. They aren't kept for you until then."
+        all = "You have the places once you have approved them all. They aren't kept for you until then. " \
+              "Approve them all by 9:00 am, or you don't get the places."
         assert_select "[role=alert]", text: all
 
         first = approve_on(fake, page.path)
@@ -170,9 +171,30 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
         sign_in_lisa
         post "#{path}/join", params: { myself: "1" }
         follow_redirect!
-        assert_select "[role=alert]", text: "You have the place once you approve it. It isn't kept for you until then."
+        kept = "You have the place once you approve it. It isn't kept for you until then."
+        assert_select "[role=alert]", text: "#{kept} Approve it by 9:00 am, or you don't get the place."
+
+        # Past the time, until the next run of the job lets them go, approving still joins the class.
+        travel 16.minutes
+        get request.path
+        assert_select "[role=alert]", text: kept
         approve_on(fake, request.path)
         assert_equal 1, @class.joined
+      end
+    end
+  end
+
+  test "joining minutes before the class: its start is the time to approve by, and the app says the same" do
+    give_card(lisa)
+    with_payments do |fake|
+      fake.needs_action = true
+      travel_to(@class.starts_at - 5.minutes) do
+        sign_in_lisa
+        post "#{path}/join", params: { myself: "1" }
+        follow_redirect!
+        said = "You have the place once you approve it. It isn't kept for you until then. Approve it by 8:00 am, or you don't get the place."
+        assert_select "[role=alert]", text: said
+        assert_equal said, Student::App::PaymentScreen.find("class_places", request.path.split("/").last, lisa, now: Time.current).then { Student::App::PaymentScreen.new(_1).call[:deadline_line] }
       end
     end
   end

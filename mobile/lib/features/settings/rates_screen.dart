@@ -212,9 +212,9 @@ class _PlannedRises extends ConsumerWidget {
     WidgetRef ref,
     PlannedRise rise,
   ) async {
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
+    final sure = await showHcDialog<bool>(
+      context,
+      (context) => AlertDialog(
         scrollable: true,
         title: const HcDialogWords('Call off this rise?'),
         content: HcDialogWords(

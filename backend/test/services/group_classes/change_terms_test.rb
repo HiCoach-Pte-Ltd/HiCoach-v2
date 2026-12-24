@@ -222,6 +222,27 @@ class GroupClasses::ChangeTermsTest < ActiveSupport::TestCase
     assert_equal [ "From Wed 30 Dec the class is at Kallang Tennis Centre · Court 3. Until then it's at Kallang Tennis Centre." ], lines
   end
 
+  test "whoever has no place in the class reads where it moves without the court or meeting point" do
+    GroupClassSeries.where(id: @series.id).update_all(location_detail: "Meet at Block 12")
+    GroupClass.where(group_class_series_id: @series.id).update_all(location_detail: "Meet at Block 12")
+    line = ->(user, week = @first) { GroupClasses::Page.new(week.reload, user, now: now).change_line }
+    third = @series.group_classes.order(:starts_at).third
+    CardPayment.create!(group_class_place: third.places.first, payer: users(:lisa), payment_card: give_card(users(:lisa)), amount_cents: 6000, status: "held")
+
+    change(location_name: "Kallang Tennis Centre", location_detail: "Court 3", starts_on: "2027-01-06")
+    assert_match "Court 3. Until then it's at Kallang Tennis Centre · Meet at Block 12.", line.(users(:lisa))
+    [ nil, users(:marcus) ].each { assert_nil line.(_1) }
+
+    change(location_name: "Bishan Sports Hall", location_detail: "Court 5")
+    last = @series.group_classes.order(:starts_at).last
+    kept = "Wed 30 Dec the class is at Kallang Tennis Centre"
+    assert_match "#{kept} · Meet at Block 12, the place", line.(users(:lisa), last)
+    [ nil, users(:marcus) ].each do |user|
+      assert_match "#{kept}, the place it had when money was held for it.", line.(user, last)
+      assert_no_match(/Block 12|Court/, @series.group_classes.map { line.(user, _1) }.join(" "))
+    end
+  end
+
   test "a child's other parent hears nothing of a price, and reads which class keeps its place" do
     assert_empty(told_tom { change(rates: rates(7000, 5000)) })
     assert_empty(told_tom { change(rates: rates(4000, 4000)) })

@@ -444,7 +444,8 @@ module GroupClasses
     end
 
     # A change of this weekly class's price or place that is still to come, for whoever joins or comes already, or nil.
-    def change_line = @group_class.group_class_series&.then { @group_class.change_line(_1.coming_weeks(@now)) }
+    # With the court or meeting point only for those rows says it to.
+    def change_line = @group_class.group_class_series&.then { @group_class.change_line(_1.coming_weeks(@now), court: state == :joined) }
 
     # The price by class size in one sentence, for the booking page's list: "Each student pays S$90
     # with 2 in the class, S$75 with 3 or S$82.50 with 4.", or with many sizes "Each student pays
@@ -642,7 +643,10 @@ module GroupClasses
     def owes_for?(place) = Payments.on? && place.payer_id == @user.id && !place.unpaid_charge.nil? && !place.unpaid_charge.paid?
     private :owes_for?
 
+    # None while staff have stopped the cards (Paused).
     def places_to_approve
+      return [] if Paused.stops_paying?(@user)
+
       my_places.filter_map do |place|
         by = Payments::ClassApproval.new(place, @user, now: @now).approve_by
         next unless by
