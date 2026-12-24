@@ -89,7 +89,7 @@ class CoachBankAccountApiTest < ActionDispatch::IntegrationTest
     [ mail.text_part, mail.html_part ].each do |part|
       words = CGI.unescapeHTML(ActionController::Base.helpers.strip_tags(part.body.to_s)).squish
       assert_includes words, "Hi Daniel, The bank account HiCoach pays you to was changed on Sat 12 Dec, 9:05 am, Singapore time. " \
-                             "Your payouts now go to the account ending 6655. If you did this, there is nothing to do. " \
+                             "The first payout to the account ending 6655 can go on Sun 20 Dec. If you did this, there is nothing to do. " \
                              "If it wasn't you, tell us at once: write to hello@hicoach.app, or message HiCoach on WhatsApp at +65 9737 5966."
       [ "8776655", "4321", "UOB", "Daniel Lim", "receive reminders" ].each { assert_not_includes words, _1 }
     end

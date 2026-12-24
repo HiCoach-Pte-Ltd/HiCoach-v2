@@ -144,8 +144,9 @@ class PayoutsSendingTest < ActiveSupport::TestCase
     with_payments do |fake|
       fake.keep_recipients = true
       daniel.bank_accounts.sole.update!(created_at: saturday - 1.year)
-      travel_to(saturday) do
-        Coach::SaveBankAccount.new(daniel, bank: "uob", account_number: "1234567890", account_name: "Daniel Reyes", now: saturday).call
+      changed = t("2026-12-09 10:00")   # early enough for this Sunday
+      travel_to(changed) do
+        Coach::SaveBankAccount.new(daniel, bank: "uob", account_number: "1234567890", account_name: "Daniel Reyes", now: changed).call
       end
       assert_equal 2, daniel.bank_accounts.count
       asked = Coach::Withdraw.new(daniel, now: saturday).call

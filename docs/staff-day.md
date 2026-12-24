@@ -388,7 +388,7 @@ A coach. **Look:** **Earnings** on their page on **Coaches**: "Available to with
 | "To be paid on Sun [day]" | "It is paid on Sunday, [day]." |
 | "On its way to your bank" | "It is on its way. Your bank can take some days." |
 | "Couldn't be paid: check your bank account" | "Your bank didn't take the payout. Your money is safe. Please check your bank account in Settings, 'Bank account'." |
-| "Couldn't be paid. HiCoach will send it again, to your new bank account" | "Thank you for changing your bank account. We'll send it again, to the new one." |
+| "Couldn't be paid. HiCoach will send it again, to your new bank account" | "Thank you for changing your bank account. We'll send it again, to the new one." With a day behind it: "... to the new one, on Sunday, [day]." |
 | "Waiting for HiCoach's approval", or "On hold while HiCoach checks it" | "Thank you. I'm asking about it and will write to you again." |
 
 **To an approver:** the last three rows. Never ask for an account number.

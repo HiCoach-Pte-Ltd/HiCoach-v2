@@ -340,6 +340,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_25_010000) do
     t.datetime "replaced_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.date "pays_from"
     t.index ["coach_profile_id"], name: "index_coach_bank_accounts_on_coach_profile_id"
     t.index ["coach_profile_id"], name: "index_coach_bank_accounts_on_current", unique: true, where: "(replaced_at IS NULL)"
   end
