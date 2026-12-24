@@ -210,7 +210,7 @@ class _AboutSheetState extends ConsumerState<_AboutSheet> {
     try {
       await ref.read(settingsProvider.notifier).change({'about': _words.text});
       if (mounted) closeLessonSheet<void>(context);
-      messenger.showSnackBar(const SnackBar(content: Text('About you saved')));
+      messenger.showSnackBar(const SnackBar(content: Text('About you saved.')));
     } on Object catch (e) {
       if (saidOnceClosed(this, messenger, e)) return;
       setState(() => _error = refusalMessage(e));
@@ -268,11 +268,10 @@ class _AboutSheetState extends ConsumerState<_AboutSheet> {
               child: Text(_sending ? 'Saving…' : 'Save'),
             ),
             TextButton(
-              onPressed: _sending ? null : () => Navigator.of(context).pop(),
-              child: Text(
-                'Go back',
-                style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-              ),
+              onPressed: _sending
+                  ? null
+                  : () => Navigator.of(context).maybePop(),
+              child: const Text('Go back'),
             ),
           ],
         ),
