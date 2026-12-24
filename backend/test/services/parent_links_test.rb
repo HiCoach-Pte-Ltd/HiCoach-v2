@@ -195,6 +195,25 @@ class ParentLinksTest < ActiveSupport::TestCase
     assert_equal [ lisa, users(:marcus) ], ParentLinks.parents(chloe)
   end
 
+  test "a parent added by a parent Lisa removed stays, and Lisa can remove them too" do
+    marcus = users(:marcus)
+    join
+    GuardianLink.create!(parent: marcus, learner: chloe, invited_by: tom)
+    other = Learner.create!(name: "Ella")
+    GuardianLink.create!(parent: marcus, learner: other, invited_by: tom)
+    assert_equal [ tom ], ParentLinks.removable_by(lisa, chloe)
+    assert_equal "parent_remove", refusal { ParentLinks.remove(lisa, chloe, marcus.id) }.code
+
+    ParentLinks.remove(lisa, chloe, tom.id)
+    assert_equal [ lisa, marcus ], ParentLinks.parents(chloe)
+    assert_equal [ marcus ], ParentLinks.removable_by(lisa, chloe)
+    assert_empty ParentLinks.removable_by(marcus, chloe)
+    assert_equal tom, GuardianLink.find_by!(parent: marcus, learner: other).invited_by, "another child's parents aren't Lisa's to remove"
+
+    ParentLinks.remove(lisa, chloe, marcus.id)
+    assert_equal [ lisa ], ParentLinks.parents(chloe)
+  end
+
   test "a link a parent made is closed once they are no longer the child's parent" do
     join
     toms = ParentLinks.create(tom, chloe, now: now)

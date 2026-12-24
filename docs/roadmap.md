@@ -288,7 +288,7 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
      month of the
      lesson.
   2. P4 (privacy): a sentence about crash reports in the privacy policy, before they are switched on.
-  3. P20: may Lisa remove a parent that Tom added, once she has removed Tom? Recommended: yes.
+  3. Answered: yes. P20: may Lisa remove a parent that Tom added, once she has removed Tom? Recommended: yes.
   4. P21: should the admin panel's searches stay out of the web address? Recommended: yes.
   5. P22: should only someone who approves payouts be able to switch off another? Recommended: yes.
   6. P23: may people change their own name? Recommended: yes.
