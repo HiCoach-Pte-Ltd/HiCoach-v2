@@ -34,6 +34,14 @@ module Admin
       [ CANCELLED[reason], NOT_HELD[detail] || Copy.cancel_detail(reason, detail) ].compact.join(": ")
     end
 
+    # Why a lesson isn't given, as a sentence's end: "cancelled by the coach", "the coach didn't show up", "declined by the coach".
+    def self.called_off(lesson)
+      why = cancelled(lesson.cancellation&.reason)
+      return "declined by the coach" if why.empty?
+
+      why.start_with?("by ", "at ", "for ") ? "cancelled #{why}" : why
+    end
+
     # "Waiting for coach", "Cancelled"
     def self.state(record) = STATES.fetch(record.status) { record.status.tr("_", " ").capitalize }
 
