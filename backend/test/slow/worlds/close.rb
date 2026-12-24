@@ -74,7 +74,7 @@ module Close
   # own list has for that month, to the cent.
   def check_months
     lines = @bank.quietly { @bank.transactions(from: Time.at(0)) }
-    by_web = @bank.web_refunds.keys
+    by_web = @bank.refunds.select { |_, r| r[:request_id].nil? }
     first, last = Admin::MonthFigures.first_month, now.to_date.beginning_of_month
     (first..last).select { _1.day == 1 }.each do |month|
       figures = Admin::MonthFigures.new(month, now: now)
@@ -84,7 +84,7 @@ module Close
       end
       theirs = lines.select { _1.at.in_time_zone.to_date.beginning_of_month == month }
       sum = ->(*types) { theirs.select { types.include?(_1.type) }.sum(&:amount_cents) }
-      # A refund staff made in Airwallex's web app is in "Settled by hand", once they said what it was for.
+      # A refund staff made in Airwallex's web app is in "Settled by hand", once they said what it was for. HiCoach never hears of one that failed.
       sent_back = theirs.select { %w[REFUND REFUND_FAILURE].include?(_1.type) && !by_web.include?(_1.source_id) }.sum(&:amount_cents)
       ours = figures.moved.to_h { [ _1.key, _1.cents ] }
       pairs = { "paid_in" => sum.("PAYMENT"), "refunded" => sent_back, "disputed" => sum.("DISPUTE", "DISPUTE_REVERSAL"),
