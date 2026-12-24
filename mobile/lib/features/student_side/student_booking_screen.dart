@@ -1156,7 +1156,7 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
         LayoutBuilder(
           builder: (context, box) {
             const gap = HiCoachShape.space4;
-            final least = MediaQuery.textScalerOf(context).scale(40);
+            final least = 40 * HcLayout.textSizeOf(context);
             final row = ((box.maxWidth + gap) / (least + gap)).floor().clamp(
               1,
               7,

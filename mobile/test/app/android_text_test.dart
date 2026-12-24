@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/layout/wide_layout.dart';
@@ -31,6 +33,19 @@ void main() {
     );
     expect(HcLayout.textSizeOf(at), 2);
     expect(HcLayout.largeTextOf(at), isTrue);
+  });
+
+  test('no screen measures its room with a size Android leaves as it is', () {
+    final wrong = [
+      for (final file in Directory('lib').listSync(recursive: true))
+        if (file is File && file.path.endsWith('.dart'))
+          for (final m in RegExp(
+            r'textScaler(?:Of\(context\))?\s*\.scale\((\d+)',
+          ).allMatches(file.readAsStringSync()))
+            // 1 is the smallest text; 30 is the largest the app writes with.
+            if (int.parse(m.group(1)!) > 30) '${file.path}: ${m.group(0)}',
+    ];
+    expect(wrong, isEmpty, reason: 'use HcLayout.textSizeOf');
   });
 
   for (final (side, screens, make) in [
