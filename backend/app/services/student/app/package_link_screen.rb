@@ -51,7 +51,7 @@ module Student
         blocked = self.blocked
         card = @page.charges? && !blocked
         { api_path: ("#{PATH}/#{@link.display_code}/buy" unless blocked), blocked: blocked, shown_cents: @page.shown_cents,
-          auto_renew: { label: PackageLinks::Page::AUTO_RENEW_LABEL, hint: @page.auto_renew_hint(told: PackageLinks::Page::TOLD_IN_APP), checked: true },
+          auto_renew: { label: PackageLinks::Page::AUTO_RENEW_LABEL, hint: @page.auto_renew_hint(told: PackageLinks::Page::TOLD_IN_APP), checked: @page.auto_renew_starts_on? },
           promo: (promo unless blocked),
           payment_line: [ (@page.renews_too_line unless blocked), @page.payment_line ].compact.join(" "), paying_with: (@page.paying_with if card), card_url: (card_url if card),
           button: @page.buy_button }
