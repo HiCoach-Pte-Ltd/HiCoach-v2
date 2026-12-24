@@ -67,8 +67,7 @@ module LessonLinks
     # The hold a lesson starting within 6 days needs, placed before anything is confirmed and outside
     # the coach's lock (Airwallex can take seconds). Nil when none is due, or when the time has been
     # taken: confirming then closes the link.
-    # again: the second time round, once somebody else's payment stood in the way.
-    def hold_first(again: false)
+    def hold_first
       lesson = @link.first_lesson
       due = Payments::PlaceHold.due?(lesson, @now, confirming: @user)
       return unless due || leftovers(lesson).exists?
@@ -76,32 +75,19 @@ module LessonLinks
       free = CoachLock.with(@coach) do
         @link.reload
         check(lesson.reload)
-        free?(lesson)
+        free?(lesson).tap { make_way(lesson) if _1 }
       end
       return unless free
 
-      # Not let_go: when one can't be let go, nothing is confirmed.
-      leftovers(lesson).find_each do |payment|
-        # Money taken from this login, for less than the lesson costs now: it pays its part, and the hold is for the rest.
-        next Payments::TakenEarly.accept(payment, now: @now) if payment.taken_early_at && payment.payer_id == @user.id
-
-        Payments::ReleaseHold.new(payment, now: @now).call
-        MoneyBack.tell([ payment ]) unless payment.payer_id == @user.id
-      end
       # Money let go just now can be credit that pays for all of it.
       return unless Payments::PlaceHold.due?(lesson.reload, @now, confirming: @user)
 
       payment = Payments::PlaceHold.new(lesson, now: @now, payer: @user).call
       # No payment: the login isn't a customer at Airwallex yet, which adding a card makes it.
       refuse("card_needed") if payment.nil?
-      # Someone else opened the link too: their try let this one go, or this is the payment their own card is asked for,
-      # which never pays for this login's lesson. No bank said no, so it is tried once more: their payment is let go
-      # first, or becomes their credit when only letting it go showed that their bank had taken it (ReleaseHold).
-      if payment.payer_id != @user.id || payment.status == "released"
-        return hold_first(again: true) unless again
-
-        overtaken(lesson)
-      end
+      # Someone else opened the link meanwhile: their try let this one go, or this is the payment their own card is asked
+      # for, which never pays for this login's lesson. No bank said no.
+      overtaken(lesson) if payment.payer_id != @user.id || payment.status == "released"
       return payment if payment.held?
 
       # A bank that wants the student's approval: this try is let go, and the student approves a
@@ -111,6 +97,21 @@ module LessonLinks
       refuse(code)
     rescue Payments::Unavailable
       refuse("card_hold_unavailable")
+    end
+
+    # Lets go what this confirmation must not use (leftovers). Under the coach's lock, though Airwallex is asked: outside it,
+    # somebody else's hold was let go in the moment they were told the lesson was theirs, and nothing was held for it.
+    # Not let_go: when one can't be let go, nothing is confirmed.
+    def make_way(lesson)
+      leftovers(lesson).find_each do |payment|
+        # Money taken from this login, for less than the lesson costs now: it pays its part, and the hold is for the rest.
+        next Payments::TakenEarly.accept(payment, now: @now) if payment.taken_early_at && payment.payer_id == @user.id
+
+        Payments::ReleaseHold.new(payment, now: @now).call
+        # Only letting it go showed that their bank had taken it: it becomes their credit.
+        Payments::TakenEarly.let_go(payment, now: @now) if payment.held? && payment.taken_early_at
+        MoneyBack.tell([ payment ]) unless payment.payer_id == @user.id
+      end
     end
 
     # Says that the link has closed when they have the lesson by now; else it can still be had, so to try again.

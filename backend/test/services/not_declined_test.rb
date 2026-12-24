@@ -50,7 +50,7 @@ class NotDeclinedTest < ActiveSupport::TestCase
     end
   end
 
-  test "Marcus tries and his bank wants to approve it first: the lesson is still open, and Sarah has it at her first press" do
+  test "Marcus tries and his bank wants to approve it first: the lesson is still open, and Sarah is told to try again" do
     open_link
     with_payments do |bank|
       meanwhile(bank, :create_payment) do
@@ -58,25 +58,24 @@ class NotDeclinedTest < ActiveSupport::TestCase
         assert_equal "card_needs_approval", refusal { accept(marcus) }.first
         bank.needs_action = false
       end
+      assert_equal [ "card_hold_unavailable", "Your card couldn't be checked right now. Try again in a minute." ], refusal { accept(sarah) }
       assert_equal :confirmed, accept(sarah).status
-      assert_equal [ [ sarah.id, 8000 ] ], held
+      assert_equal [ [ sarah.id, 8000 ] ], CardPayment.where(status: "held").pluck(:payer_id, :amount_cents)
     end
   end
 
-  test "Marcus's card is held just before Sarah's would be: his is let go, and her own pays for her lesson" do
+  test "Marcus's card is held just before Sarah's would be: his money never pays for her lesson" do
     open_link
     with_payments do
-      his_first(1) { assert_equal :confirmed, accept(sarah).status }
-      assert_equal [ [ sarah.id, 8000 ] ], held
-    end
-  end
-
-  test "Marcus's card is held first each time: Sarah is told to try again, and nothing of hers is held" do
-    open_link
-    with_payments do
-      his_first(2) { assert_equal [ "card_hold_unavailable", Copy.refusal("card_hold_unavailable") ], refusal { accept(sarah) } }
+      real, first = Payments::PlaceHold.method(:new), true
+      Payments::PlaceHold.stub(:new, lambda { |lesson, **more|
+        real.call(lesson, now: now, payer: marcus).call if first
+        first = false
+        real.call(lesson, **more)
+      }) { assert_equal "card_hold_unavailable", refusal { accept(sarah) }&.first }
       assert_equal "waiting_for_student", @link.first_lesson.reload.status
-      assert_equal [ [ marcus.id, 8000 ] ], held
+      assert_equal :confirmed, accept(sarah).status
+      assert_equal [ sarah.id ], CardPayment.where(status: "held").pluck(:payer_id)
     end
   end
 
@@ -98,15 +97,6 @@ class NotDeclinedTest < ActiveSupport::TestCase
   end
 
   def held = CardPayment.where(status: "held").pluck(:payer_id, :amount_cents)
-
-  # Marcus's card is held for the lesson just before Sarah's would be, this many times.
-  def his_first(times, &)
-    real = Payments::PlaceHold.method(:new)
-    Payments::PlaceHold.stub(:new, lambda { |lesson, **more|
-      real.call(lesson, now: now, payer: marcus).call if (times -= 1) >= 0
-      real.call(lesson, **more)
-    }, &)
-  end
 
   # Saving another card ends the permission on the old one, so its bank says no from then on.
   def new_card
