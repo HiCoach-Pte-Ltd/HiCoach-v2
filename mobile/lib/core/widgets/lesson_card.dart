@@ -111,7 +111,8 @@ class HcLessonCard extends StatelessWidget {
       onTap: onTap,
       tapInBuilder: true,
       radius: BorderRadius.circular(HiCoachShape.radiusLg),
-      builder: (context, pressed) => Semantics(
+      builder: (context, pressed) => HcTapSemantics(
+        inBuilder: true,
         container: true,
         button: onTap != null,
         onTap: onTap,
@@ -255,7 +256,7 @@ class _AskButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Semantics(
+    return HcTapSemantics(
       button: true,
       label: label,
       excludeSemantics: true,

@@ -32,9 +32,12 @@ class CalendarBusyJob < ApplicationJob
         next
       end
 
-      GoogleCalendar.within(CalendarEventsJob::LONGEST) { GoogleCalendar::BusyTimes.new(connection, now: now).call }
-      Outage.over("google_calendar")
-      CalendarEventsJob.perform_later(connection.id)
+      GoogleCalendar.within(CalendarEventsJob::LONGEST) do
+        GoogleCalendar::BusyTimes.new(connection, now: now).call
+        Outage.over("google_calendar")
+        CalendarEventsJob.perform_later(connection.id)
+        GoogleCalendar::CalendarList.read(connection, now: now)
+      end
     rescue GoogleCalendar::Unavailable, GoogleCalendar::AccessLost => e
       Rails.logger.warn("Calendar connection #{connection.id} not brought up to date: #{e.class}: #{e.message}")
       if e.is_a?(GoogleCalendar::Unavailable)

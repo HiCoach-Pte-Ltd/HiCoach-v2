@@ -7,6 +7,9 @@ module Api
       class StudentHolidaysController < CoachController
         include HolidayDates
 
+        # Removed by another request after find_holiday: by the family, or on the coach's other device.
+        rescue_from(ActiveRecord::RecordNotFound) { holiday_not_found }
+
         # GET /api/v1/coach/student_holidays: the holidays the coach set that haven't ended.
         def index
           now = Time.current
@@ -70,7 +73,7 @@ module Api
 
         def change(holiday, new_dates)
           now = Time.current
-          done = ::StudentHolidays::Change.new(holiday, by: current_user, now: now, dates: new_dates, waive: waive?).call
+          done = ::StudentHolidays::Change.new(holiday, by: current_user, now: now, dates: new_dates, waive: waive?, seen: seen_dates).call
           render json: { holiday: (entry(holiday, now) if StudentHoliday.exists?(holiday.id)),
                          notice: ::Coach::StudentHolidayChangeReview.changed_notice(done) }
         rescue ::Requests::Refused => e
@@ -87,9 +90,11 @@ module Api
         # A holiday this coach set, or a 404 (another coach's, the student's own, or none).
         def find_holiday
           holiday = ::StudentHolidays.find_for_coach(coach_profile, params[:id])
-          render_error(:not_found, "not_found", Copy.refusal("holiday_not_found")) unless holiday
+          holiday_not_found unless holiday
           holiday
         end
+
+        def holiday_not_found = render_error(:not_found, "not_found", Copy.refusal("holiday_not_found"))
 
         def waive? = [ true, "true" ].include?(params[:waive])
 

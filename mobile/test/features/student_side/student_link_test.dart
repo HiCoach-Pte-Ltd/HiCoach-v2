@@ -53,7 +53,8 @@ Map<String, dynamic> _closed(String title, List<String> lines) => _link({
 });
 
 const _accepted = 'Daniel has been told. See you on Wed 16 Dec, 8:00 am.';
-const _cardLine = 'Lessons are paid by card. Nothing is taken when you add it.';
+const _cardLine =
+    'Lessons are paid by card. Nothing is taken when you add your card.';
 const _cardUrl =
     'https://hicoach.app/account/card?return_to=%2Fl%2FK7QM4-XP2RD';
 const _approveLine =
@@ -396,6 +397,7 @@ void main() {
         'location_name': 'Condo court',
         'location_detail': 'Court 2',
         'shown_cents': 8000,
+        'shown_place': '',
       });
       expect(find.text('Your lesson is booked'), findsOneWidget);
     });
@@ -448,6 +450,7 @@ void main() {
         'learner_name': 'Chloe',
         'birth_year': 2016,
         'shown_cents': 8000,
+        'shown_place': 'Kallang Tennis Centre',
       });
     });
 

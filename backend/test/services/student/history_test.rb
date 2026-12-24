@@ -207,11 +207,28 @@ module Student
       end
     end
 
+    test "the bank's S$80 and HiCoach's S$40: History never says S$120 came back while the S$40 hasn't" do
+      with_payments do
+        teach
+        paid = lesson.card_payments.sole
+        refund = paid.card_refunds.create!(amount_cents: 4000)
+        paid.card_disputes.create!(airwallex_id: "dst_1", stage: "CHARGEBACK", status: "LOST", amount_cents: 8000, opened_at: Time.current)
+        assert_equal "S$80, S$80 back", cost
+        refund.update!(status: "sent")
+        assert_equal "S$80, S$80 back, S$40 going back", cost
+        refund.update!(status: "done")
+        assert_equal "S$80, S$120 back", cost
+        refund.update!(status: "failed")
+        assert_equal "S$80, S$80 back", cost
+      end
+    end
+
     test "money HiCoach gave back says whether it has gone" do
       with_payments do
         teach
         refund = lesson.card_payments.sole.card_refunds.create!(amount_cents: 4000)
         assert_equal "S$80 charged to your card, S$40 is going back", payment
+        assert_equal "S$80, S$40 going back", cost
         refund.update!(status: "done")
         assert_equal "S$80 charged to your card, S$40 went back", payment
         assert_equal "S$80, S$40 back", cost
@@ -261,8 +278,8 @@ module Student
       travel_to t("2026-12-15 11:01")
       assert_equal [ "Daniel didn't show up", true ], [ item(lesson).cost, item(lesson).cost_under? ]
       cancellation.update!(reason: "failed_hold")
-      assert_equal [ "Your card couldn't be held", true ], [ item(lesson).cost, item(lesson).cost_under? ]
-      assert_equal "Sarah's card couldn't be held", cost(lesson.reload, users(:lisa))
+      assert_equal [ "Your payment couldn't be held", true ], [ item(lesson).cost, item(lesson).cost_under? ]
+      assert_equal "Sarah's payment couldn't be held", cost(lesson.reload, users(:lisa))
       cancellation.update!(detail: "not_approved")
       assert_equal [ "You didn't approve the payment", "Sarah didn't approve the payment" ], [ cost(lesson.reload, sarah), cost(lesson, users(:lisa)) ]
       cancellation.update!(detail: "out_of_reach")

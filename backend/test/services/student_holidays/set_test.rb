@@ -135,6 +135,14 @@ module StudentHolidays
       assert_not_includes Coach::Requests.waiting_bookings(coach), booking
     end
 
+    test "a booking in the dates that somebody else pays for is left for them" do
+      mine, theirs = [ users(:marcus), users(:priya) ].map.with_index do |payer, i|
+        create_request(learner: :marcus, payer: payer, starts_at: t("2026-12-21 13:00") + i.days, ends_at: t("2026-12-21 14:00") + i.days)
+      end
+      set(users(:marcus), [ learners(:marcus) ])
+      assert_equal %w[cancelled waiting_for_coach], [ mine, theirs ].map { _1.reload.status }
+    end
+
     test "dates that can't be a holiday, nobody ticked and a second holiday over the same days are refused" do
       assert_equal "invalid_date", refusal(from: "2026-12-11", to: "2026-12-20").code
       assert_equal "invalid_date", refusal(from: "2026-12-20", to: "2026-12-19").code

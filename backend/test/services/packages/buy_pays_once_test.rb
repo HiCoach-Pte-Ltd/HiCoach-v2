@@ -154,6 +154,19 @@ module Packages
       end
     end
 
+    test "the money is taken but the answer is lost, and the student opens the bank's form through another link for the package: it says the package is bought" do
+      with_payments do |fake|
+        lose_capture_answers(fake)
+        refused("card_hold_unavailable") { buy.call }
+        first = tries.sole
+        message_about(first)
+        @link = PackageLink.create!(coach_profile: daniel, package: @package)
+
+        assert_equal({ done: true }, buy.start)
+        assert_bought_once(fake, first)
+      end
+    end
+
     test "the hold is placed but its answer is lost: pressing again takes that hold, not a second one" do
       with_payments do |fake|
         hold = fake.method(:confirm_hold)

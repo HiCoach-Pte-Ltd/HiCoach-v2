@@ -266,6 +266,7 @@ module Packages
         end
       rescue Payments::Unavailable => e
         Rails.logger.warn("Package purchase #{purchase.id}: #{e.message}")
+        KeepsFailures.not_done("PackagePurchase #{purchase.id}", e)
         # By then it stops this login buying through the link, so it is reported, not only noted.
         Rails.error.report(e, handled: true, context: { package_purchase: purchase.id }) if late
       rescue StandardError => e
@@ -385,8 +386,7 @@ module Packages
       intent.consent_id.present? && purchase.payer.payment_cards.active.exists?(consent_id: intent.consent_id)
     end
 
-    # The purchase is paid: the credit, the coach's money when it is paid upfront, and the coach told;
-    # for a renewal, the student too.
+    # The purchase is paid: the credit, the coach's money when it is paid upfront, and the coach and the student told.
     def self.grant(purchase, charged_cents:, now:)
       payer = purchase.payer
       purchase.update!(status: "paid", paid_at: now, charged_cents: charged_cents, failure_code: nil, told_at: nil)
@@ -396,7 +396,7 @@ module Packages
                           expires_on: Credits.today(now) + purchase.expiry_weeks.weeks)
       unless purchase.renewed_from_id
         stands_in_for_renewal(purchase, now)
-        Renew.tell_paid(purchase)
+        told_paid = Renew.tell_paid(purchase)
       end
       # The card is charged by now: something else wrong with the login (an old WhatsApp number) never undoes it.
       unless payer.has_role?("student") || payer.has_role?("parent")
@@ -412,13 +412,14 @@ module Packages
       # card is charged by now, so a failure in handing the credit on never undoes the purchase.
       paid = PayOwed.call(purchase, now: now) if purchase.renewed_from
       Credits::TopUp.attempt(purchase)
-      if purchase.renewed_from
-        Notify.record(user: payer, kind: "package_renewed",
+      # Not twice: tell_paid can have said that this payment went through.
+      unless told_paid
+        Notify.record(user: payer, kind: purchase.renewed_from ? "package_renewed" : "package_bought_by_you",
                       data: { purchase_id: purchase.id, coach_name: purchase.coach_profile.user.name, hours: purchase.hours,
-                              sport_name: purchase.sport.name, price_cents: purchase.charged_cents, paid_lessons: paid,
+                              sport_name: purchase.sport.name, price_cents: purchase.charged_cents, paid_lessons: paid, paynow: purchase.paynow? || nil,
                               # Everything they have with the coach in the sport, not only what this package gave.
                               minutes_left: Credits.balance(payer_id: payer.id, coach_profile_id: purchase.coach_profile_id,
-                                                            sport_id: purchase.sport_id, now: now).minutes })
+                                                            sport_id: purchase.sport_id, now: now).minutes }.compact)
       end
       purchase
     end

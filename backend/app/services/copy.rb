@@ -61,7 +61,7 @@ module Copy
     "no_show_not_reportable" => "You can report once that your coach didn't show up, from 10 minutes into the lesson until it ends.",
     "class_no_show_not_reportable" => "You can report once for each place that your coach didn't show up, from 10 minutes into the class until it ends.",
     # not_waiting, for the coach's choice about a lesson whose hold was lost (Payments::AnswerLostHold)
-    "lost_hold_answered" => "There's nothing to choose for this lesson any more: you've answered, the payment is held again, or it has started.",
+    "lost_hold_answered" => "There's nothing to choose for this lesson any more: it's cancelled, you've answered, the payment is held again, or it has started.",
     # not_waiting, for the coach's choice about a student who cancelled a class late (GroupClasses::AnswerLateCancel)
     "late_cancel_answered" => "There's nothing to choose for this student any more: you've chosen, the class has started, or both choices now cost the same.",
     # not_reportable, for weather stopping a group class (GroupClasses::WeatherStop)
@@ -129,6 +129,7 @@ module Copy
     "class_weather_all_later" => "Weather cancels one class, not every week. Pick another reason, or cancel this class only.",
     "class_weather_too_early" => "A class can be cancelled for weather from 2 hours before it starts.",
     "class_full" => "There aren't enough places left for everyone you added.",
+    "class_full_one" => "There's no place left in this class.",
     "class_full_weekly" => "There aren't enough places every week for everyone you added.",
     "class_list_closed" => "The waiting list has closed: it can be joined until 3 hours before the class.",
     "class_way" => "Choose \"Join automatically\" or \"Tell me when there's a place\".",
@@ -203,7 +204,8 @@ module Copy
     "book_sport" => "Pick one of the sports this coach teaches.",
     "book_court" => "Choose who books the court, or leave it for later.",
     "book_who" => "Pick who the lesson is for.",
-    "book_times" => "Pick at least one time, and no more than 12.",
+    "book_times" => "Pick at least one time.",
+    "book_times_most" => "Pick no more than 12 times.",
     "book_length" => "Pick how long the lesson is: 30 min, 1 h, 1 h 30 min or 2 h.",
     "book_overlap" => "Two of the times you picked overlap. Pick times that don't.",
     "book_custom_off" => "This coach doesn't take custom times. Pick one of the times shown.",
@@ -826,7 +828,14 @@ module Copy
   # The Account row's line and the coach's Schedule label, from the person's connection (CalendarConnection.of);
   # nil for none, and for a Google connection that lost its access, whose own "Access lost" line stands alone.
   CALENDAR_LABELS = { "google" => "Google Calendar connected", "iphone" => "Apple Calendar connected" }.freeze
-  def self.calendar_label(connection) = (CALENDAR_LABELS[connection.provider] if connection && !connection.access_lost?)
+  # An iPhone that hasn't sent for a day (HiCoach not opened, calendar access taken away, or a new phone) says since when:
+  # what the person added there since isn't known.
+  def self.calendar_label(connection, now: Time.current)
+    return if connection.nil? || connection.access_lost?
+    return "Apple Calendar: last sent #{day(connection.busy_read_at)}" if connection.iphone? && connection.busy_read_at&.before?(now - 1.day)
+
+    CALENDAR_LABELS[connection.provider]
+  end
 
   # The label on a busy block on the coach's Schedule, from the provider of the connection the busy times came
   # from (CalendarConnection.of), so the app never chooses; nil with no calendar connected.

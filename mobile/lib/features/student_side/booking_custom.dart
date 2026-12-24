@@ -5,6 +5,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/widgets/radio_row.dart';
+import '../../core/widgets/whole_text.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
 import 'booking_details.dart' show BookingRowHead;
 import 'booking_models.dart';
@@ -154,7 +155,7 @@ Future<String?> _choose(
               const SheetGrabber(),
               Semantics(
                 header: true,
-                child: Text(
+                child: HcWholeWords(
                   name,
                   style: HiCoachText.title2.copyWith(color: sheet.colors.ink),
                 ),
@@ -162,7 +163,6 @@ Future<String?> _choose(
               Flexible(
                 child: SingleChildScrollView(
                   child: HcRadioList(
-                    label: name,
                     children: [
                       for (final choice in list)
                         HcRadioRow(

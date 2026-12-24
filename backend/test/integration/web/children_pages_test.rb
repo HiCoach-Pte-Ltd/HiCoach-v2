@@ -126,12 +126,26 @@ class WebChildrenPagesTest < ActionDispatch::IntegrationTest
 
     post "/account/children/#{chloe.id}", params: { name: "Chloe", birth_year: "2016", **shown }
     assert_equal [ "Chloe Moh", 2016 ], chloe.reload.values_at(:name, :birth_year)
-    # A name typed on purpose is saved.
-    post "/account/children/#{chloe.id}", params: { name: "Chloe M", birth_year: "2017", **shown }
-    assert_equal [ "Chloe M", 2016 ], chloe.reload.values_at(:name, :birth_year)
   end
 
-  test "removing a child who has had a lesson is refused, and someone else's child is not found" do
+  test "a name typed on a page opened before Chloe's name was changed elsewhere is refused with the name there is now, then saved" do
+    sign_in_as_lisa
+    chloe.update!(name: "Chloe Moh")
+    typed = { name: "Chloe M", birth_year: "2017", shown_birth_year: "2017" }
+    post "/account/children/#{chloe.id}", params: { **typed, shown_name: "Chloe" }
+    assert_equal "Chloe Moh", chloe.reload.name
+    follow_redirect!
+    assert_includes response.body, "Nothing was done: somebody changed this, after you opened it. The name now: Chloe Moh."
+    form = css_select("form.web-kid-form[action$='#{chloe.id}']").first
+    assert_equal [ "Chloe M", "Chloe Moh" ], [ "input[name=name]", "input[name=shown_name]" ].map { form.at_css(_1)["value"] }
+
+    # Seen by now; sent twice, the second is no change by somebody.
+    2.times { post "/account/children/#{chloe.id}", params: { **typed, shown_name: "Chloe Moh" } }
+    assert_equal "Chloe M is saved.", flash[:notice]
+    assert_equal "Chloe M", chloe.reload.name
+  end
+
+  test "removing a child who has had a lesson is refused, and someone else's child is not found or removed" do
     at_sample_time do
       sign_in_as_lisa
       assert_no_difference("Learner.count") { post "#{PAGE}/#{chloe.id}/remove" }
@@ -142,8 +156,13 @@ class WebChildrenPagesTest < ActionDispatch::IntegrationTest
       assert_response :not_found
       assert_select "h1", "This child isn't on your list"
       assert_select "main a.web-button[href='#{PAGE}']", "Your children"
-      assert_no_difference("Learner.count") { post "#{PAGE}/#{learners(:marcus).id}/remove" }
-      assert_response :not_found
+      # Removing one leads to the list, in the same words whoever's it is, or if it never was.
+      [ learners(:marcus).id, "no-such-child" ].each do |id|
+        assert_no_difference("Learner.count") { post "#{PAGE}/#{id}/remove" }
+        assert_redirected_to PAGE
+        follow_redirect!
+        assert_select ".web-notice", "That child isn't on your list."
+      end
     end
     assert_equal "Marcus Tan", learners(:marcus).reload.name
   end
@@ -199,5 +218,20 @@ class WebChildrenPagesTest < ActionDispatch::IntegrationTest
     end
     assert_includes response.body, "Birth year not given yet"
     assert_not_includes response.body, " selected>"
+  end
+
+  test "a child removed on another device as a link is asked for: the page says they aren't on the list" do
+    at_sample_time do
+      sign_in_as_lisa
+      ethan = Children.add(lisa, name: "Ethan", birth_year: "2019", now: Time.current)
+      links = ParentLinks.method(:create)
+      removed_first = lambda do |user, child, now:|
+        Children.remove(user, Learner.find(child.id))
+        links.call(user, child, now: now)
+      end
+      ParentLinks.stub(:create, removed_first) { post "#{PAGE}/#{ethan.id}/parent_link" }
+      assert_response :not_found
+      assert_includes CGI.unescapeHTML(response.body), "This child isn't on your list"
+    end
   end
 end
