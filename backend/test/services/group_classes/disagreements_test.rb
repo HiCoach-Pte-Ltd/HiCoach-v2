@@ -260,6 +260,8 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
       assert_equal before - 3000, wallet_cents
       assert_equal "HiCoach looked into it. S$30 goes back to your card. The bank can take some days to show it. S$20 already went back to your card.", page("student").line
       assert_equal "HiCoach looked into it. S$30 goes back to Lisa's card and comes off your wallet. S$20 already went back to Lisa's card.", page("coach").line
+      line = Student::PaymentLine.new(place.reload, lisa)
+      assert_equal [ "S$50 charged to your card, S$20 went back, S$30 is going back", "S$50, S$20 back, S$30 going back" ], [ line.call, line.short ]
     end
   end
 

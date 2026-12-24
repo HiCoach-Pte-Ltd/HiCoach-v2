@@ -111,7 +111,7 @@ module Student
     end
 
     # What somebody at HiCoach had given back at Airwallex before a disagreement was decided.
-    def by_hand_cents = lesson? ? @subject.disagreement&.by_hand_cents.to_i : 0
+    def by_hand_cents = @subject.disagreement&.by_hand_cents.to_i
 
     def lesson? = @subject.is_a?(Lesson)
     def yours? = @subject.payer_id == @user.id
