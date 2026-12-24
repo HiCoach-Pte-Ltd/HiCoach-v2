@@ -7,6 +7,7 @@
     "browser_line": "The app can't open the card form in a browser. Add or change your card on hicoach.app.",
     "web_url": "https://hicoach.app/account/card"
   },
+  "payments": { "label": "Payments", "line": null, "api_path": "/api/v1/student/payments" },
   "children": {
     "label": "Your children",
     "line": "Chloe",

@@ -3290,6 +3290,20 @@ Details of weather reports, no-shows and contests (Confirmed by Joshua, 11 Dec 2
 - Can't be given back from the page: a payment the student has also disputed with their bank (it is settled on Disputes), and a lesson paid outside the app (staff give that money back themselves, and nothing comes off the wallet). A lesson still owed for, whose money was taken without paying for it and is disputed, can be: nothing is owed any more, and the money stays on staff's Unpaid list, to give back by hand if HiCoach wins the dispute (Recommended: Claude's choice, 24 Dec 2026).
 - Not covered: if a student gets a refund and their bank then takes the payment back as well, both come off the coach's wallet until HiCoach wins the dispute with the refund as proof. Whether Airwallex keeps its own fee on a payment that is refunded isn't in its public documents, and needs asking.
 
+Payments page (P48; waits for Joshua's yes. All of it is Recommended: Claude's choice, 24 Dec 2026, until then):
+
+- Why: lesson history goes by the day of the lesson and has no packages and no totals, so a parent can't match it with a card statement, or show an employer or the other parent what they paid.
+- Where: "Payments" in Account, under "Your card", in the app and at `hicoach.app/account/payments`. The row is there while payments are on. No link opens the app on it, as HiCoach sends none.
+- Who: each login sees only what it paid itself. The other parent of a child sees theirs. The page says who paid ("Paid by Lisa Moh").
+- What: every payment on the day the money moved, newest first, a year at a time: lessons, classes, packages, late cancellations, what was owed and paid later, PayNow, and what was paid straight to the coach or HiCoach as staff marked it. Each has its amount, what it was for and how it was paid. A card hold isn't there until it is taken.
+- Money back is on the day it last moved on, with a minus: a refund on its way or sent, one HiCoach made for a question of the student's bank (once staff record it, #1320), or money the bank took back. A refund that failed is S$0 and says so.
+- Credit used is S$0 and says what paid for it: "1 credit used, from 10 hours of tennis bought on Tue 1 Dec". Credit given back is S$0 too.
+- Each month has a total: what was paid less what came back. When not all of it was by card, a line says how much was by card, by PayNow and paid directly.
+- Amounts are what was really charged and refunded, from the records, never worked out from a price. They follow the same rules as "Spent" on staff's page of the student.
+- What was paid in the old app isn't there, and the page says so to anyone it concerns.
+- It prints from hicoach.app, with the payer's name. The app says where to print it.
+- It isn't called a receipt or a tax invoice, and has no GST and no company details.
+
 Lesson history (piece 6e; Joshua's answers of 11 Dec 2026):
 
 - Where (Decided): a page of its own, "Lesson history", at `hicoach.app/home/history`, linked from the student's home.
