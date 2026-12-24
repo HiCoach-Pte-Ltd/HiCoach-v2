@@ -18,6 +18,8 @@ module Lessons
   #
   # Whoever pays for a booked lesson is told where it is now when its place, or its court or meeting point, changes
   # (lesson_place_changed, once for all the lessons changed). For a lesson whose charge changes, the notice above says it.
+  #
+  # hourly_rate_cents lowers the price of this lesson only (LowerPrice).
   class EditDetails
     FIELDS = { title: [ :title, LessonLinks::Form::TITLE_MAX ], note_for_student: [ :coach_note_for_student, LessonLinks::Form::TEXT_MAX ],
                private_note: [ :coach_private_note, LessonLinks::Form::TEXT_MAX ],
@@ -74,6 +76,7 @@ module Lessons
           tell_place(lessons - repriced.map(&:first), changes)
         end
         lessons.zip(charges) { |lesson, charge| lesson.update!(changes.merge(charge)) }
+        LowerPrice.new(@lesson, now: @now).call(@params[:hourly_rate_cents]) if @params.key?(:hourly_rate_cents)
         series&.update!(changes.slice(*SERIES_FIELDS).merge(series_charge))
         lessons
       end
@@ -102,6 +105,7 @@ module Lessons
       scope = @params[:scope].presence || "this_lesson"
       series = @lesson.recurring_series if @lesson.recurring_series&.status == "active"
       refuse("invalid_scope", "edit_scope") unless SCOPES.include?(scope) && (scope == "this_lesson" || series)
+      refuse("invalid_scope", "price_scope") if scope == "all_later" && @params.key?(:hourly_rate_cents)
       series if scope == "all_later"
     end
 

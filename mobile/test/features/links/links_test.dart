@@ -1500,6 +1500,47 @@ void main() {
       expect(find.text('Edit details'), findsOneWidget);
     });
 
+    testPhone('the price of one lesson goes down, never up', (t) async {
+      final lesson =
+          deepCopy(readExample('coach_lesson')) as Map<String, dynamic>;
+      const hint = 'For this lesson only. You can lower it.';
+      lesson['edit'] = {
+        'scopes': ['this_lesson', 'all_later'],
+        'price': {'hourly_rate_cents': 8000, 'hint': hint},
+      };
+      final app = await open(
+        t,
+        linksApp(
+          lesson: lesson,
+          reply: (o) => o.method == 'PATCH' ? jsonReply(200, lesson) : null,
+        ),
+        Routes.lesson(lessonId),
+      );
+      // Several lessons at once have no price to change.
+      await tapText(t, 'Edit details');
+      await tapText(t, 'This and all future lessons');
+      expect(find.text(r'S$ an hour'), findsNothing);
+      await tapText(t, 'Go back');
+
+      await tapText(t, 'Edit details');
+      await tapText(t, 'This lesson only');
+      expect(find.text(hint), findsOneWidget);
+      for (final wrong in ['90', '', 'sixty']) {
+        await typeIn(t, r'S$ an hour', wrong);
+        await tapText(t, 'Save');
+        expect(
+          find.text(r'Type a price up to S$80. It can only go down.'),
+          findsOneWidget,
+        );
+      }
+      await typeIn(t, r'S$ an hour', '60');
+      await tapText(t, 'Save');
+      expect(sentBody(app, 'PATCH', '/api/v1/coach/lessons/$lessonId'), {
+        'scope': 'this_lesson',
+        'hourly_rate_cents': 6000,
+      });
+    });
+
     testPhone('a link for a new student says "the student", not "New"', (
       t,
     ) async {
