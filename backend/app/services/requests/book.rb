@@ -614,7 +614,7 @@ module Requests
       return Learner.find_by(user: @user) || Learner.create!(user: @user, name: @user.name) unless @learner_id
       return Children.find_or_add(@user, name: @child_name, birth_year: @child_birth_year, now: @now) if @learner_id == NEW_CHILD
 
-      Children.acting_for(@user).find { _1.id == @learner_id } || refuse("book_who")
+      Children.kept { Children.acting_for(@user).find { _1.id == @learner_id } } || refuse("book_who")
     end
 
     def minute_of_day(time) = time.hour * 60 + time.min

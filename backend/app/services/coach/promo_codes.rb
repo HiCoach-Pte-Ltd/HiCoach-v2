@@ -16,7 +16,7 @@ module Coach
     INTRO = "A code takes a percentage or an amount off for a student who types it when they book from your page. " \
             "The discount comes out of what you earn, and HiCoach's fee is worked out on the price after it. " \
             "Each student can use a code once. A code doesn't work on lesson links or group classes.".freeze
-    EMPTY_LINE = "No codes yet.".freeze
+    EMPTY_LINE = "No codes yet".freeze
     FORM = {
       title: "New code", code_label: "Code", code_hint: "4 to 20 letters and digits. Students can type it in any case.",
       kind_label: "Discount",

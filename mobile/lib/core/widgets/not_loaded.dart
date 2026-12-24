@@ -5,6 +5,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../api/api_error.dart';
+import 'told.dart';
 
 /// Why a screen has nothing to show: [failed] with "Try again", or, for
 /// something this login doesn't have (`404`), the API's sentence with a way on,
@@ -38,10 +39,7 @@ class HcNotLoaded extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        // It takes the place of "Loading", so it is said by itself.
-        Semantics(
-          container: true,
-          liveRegion: true,
+        HcTold(
           child: Text(
             missing ?? failed,
             textAlign: TextAlign.center,

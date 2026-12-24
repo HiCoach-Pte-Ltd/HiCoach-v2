@@ -76,10 +76,8 @@ module Lessons
 
     # The lessons cancelled.
     def call
-      raise ArgumentError, "only the lesson's family cancels it as the student" unless Family.member?(@user, @lesson)
-
       CoachLock.with(@lesson.coach_profile) do
-        @lesson.reload
+        Family.member!(@user, @lesson.reload)
         done = cancelled_already
         next done if done
 
