@@ -19,7 +19,7 @@ module Payments
     # as it was and CardHoldsJob tries again.
     def call
       let_go
-      TakenEarly.let_go(@payment, now: @now) if @payment.held? && @payment.taken_early_at
+      TakenEarly.let_go(@payment, now: @now) if @payment.held? && @payment.taken_early_at && !(@keep_held && @payment.group_class_place)
       @payment
     rescue Unavailable
       return @payment if left_to_staff?
@@ -48,7 +48,7 @@ module Payments
     # also when HiCoach had it as held, because Airwallex's answer or message was lost. It is recorded: a place's money for
     # PlaceMoneyBack to send back, a lesson's for staff.
     def left_to_staff?
-      return false unless @payment.intent_id && nothing_to_pay?(@payment.subject)
+      return false unless @payment.intent_id && nothing_to_pay?
 
       intent = Payments.gateway.intent(@payment.intent_id)
       return false unless intent.status == "SUCCEEDED"
@@ -68,16 +68,11 @@ module Payments
       true
     end
 
-    # Not a place that is still being joined or given: the class it is for is ahead. Of a lesson, only what a charge asked
-    # for: other money is the lesson's, or credit (TakenEarly).
-    def nothing_to_pay?(subject)
-      return false if subject.unpaid_charge
-      return @payment.asked_for? && Credits::Settle.gone_back?(subject) if subject.is_a?(Lesson)
+    # Of a lesson, only what a charge asked for: other money is the lesson's, or credit (TakenEarly).
+    def nothing_to_pay?
+      lesson = @payment.lesson or return @payment.group_class_place&.nothing_to_pay?
 
-      place = subject
-      return false if %w[paying giving].include?(place.status) && place.group_class.status == "open"
-
-      place.monthly || !place.to_pay? || GroupClasses::Price.place_cents(place).zero?
+      lesson.unpaid_charge.nil? && @payment.asked_for? && Credits::Settle.gone_back?(lesson)
     end
 
     def let_go

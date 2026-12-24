@@ -2,7 +2,7 @@ module GroupClasses
   # What the coach's view of a class (Details) reads, for one class or for every class of the list at once, so a list
   # of 20 asks the database as often as a list of one. Make a new one for each answer: nothing here is read twice.
   class DetailReads
-    PLACE_READS = [ :learner, :payer, :unpaid_charge, { no_show_report: :reported_by, student_weather_report: :reported_by, card_payments: [ :card_refunds, { card_disputes: :coach_earnings } ] } ].freeze
+    PLACE_READS = [ :learner, :payer, :unpaid_charge, { no_show_report: :reported_by, disagreement: %i[files opened_by replied_by], student_weather_report: :reported_by, card_payments: [ :card_refunds, { card_disputes: :coach_earnings } ] } ].freeze
 
     def initialize(classes, now:)
       @classes = classes

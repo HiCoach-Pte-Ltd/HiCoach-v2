@@ -45,10 +45,9 @@ module Admin
     # What somebody at HiCoach gave back in Airwallex's web app, which no CardRefund says: before staff decided a
     # disagreement, and for a bank's enquiry that HiCoach accepted.
     def at_airwallex
-      # A class place has no disagreement.
-      before = @lesson.disagreement&.by_hand_cents.to_i if @lesson.is_a?(Lesson)
+      before = @lesson.disagreement&.by_hand_cents.to_i
       asked = @lesson.card_payments.flat_map(&:card_disputes).select { _1.refunded_cents.positive? }.sort_by { _1.refund_recorded_at.to_i }
-      [ (Line.new("Given back at Airwallex", "#{Copy.money(before)}, before HiCoach's decision") if before.to_i.positive?),
+      [ (Line.new("Given back at Airwallex", "#{Copy.money(before)}, before HiCoach's decision") if before.positive?),
         *asked.map { Line.new(label: "Given back at Airwallex", value: "#{Copy.money(_1.refunded_cents)}, for the bank's enquiry", at: _1.refund_recorded_at, word: "recorded") } ].compact
     end
 

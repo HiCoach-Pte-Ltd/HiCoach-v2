@@ -7,6 +7,7 @@ import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/layout/wide_layout.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/widgets/label_and_value.dart';
 import '../../core/widgets/pressable.dart';
@@ -170,7 +171,7 @@ class _Bars extends StatelessWidget {
     final most = months.fold(1, (max, m) => math.max(max, m.cents));
     // About six labels at most, always the last.
     final step = math.max(1, (months.length / 6).ceil());
-    final labelHeight = MediaQuery.textScalerOf(context).scale(16);
+    final labelHeight = 16 * HcLayout.textSizeOf(context);
 
     Widget bar(int cents, Color color) => FractionallySizedBox(
       heightFactor: cents / most,

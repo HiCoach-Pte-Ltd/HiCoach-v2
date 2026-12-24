@@ -117,19 +117,12 @@ class _StudentClassNoShowScreenState
         widget.weather
         ? classWeatherScreenProvider(key)
         : classNoShowScreenProvider(key);
-    ref.listen(provider, (_, next) {
-      switch (next.error) {
-        case ApiError(status: 404, :final message):
-          leaveGoneLesson(context, message);
-        case ApiError(code: notReportable):
-          ref.invalidate(groupClassProvider);
-      }
-    });
+    listenToReport(ref, context, provider, null);
     return StudentReportPage(
       state: ref.watch(provider),
       sending: _sending,
       refusal: _refusal,
-      backLabel: 'Back to the class',
+      backLabel: backToClass,
       onBack: _leave,
       onRetry: () => ref
         ..invalidate(classWeatherScreenProvider(key))

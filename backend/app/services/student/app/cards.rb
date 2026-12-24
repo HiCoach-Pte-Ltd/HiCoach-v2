@@ -23,7 +23,10 @@ module Student
 
       # "Daniel disagrees. Send your side."
       def disagreement(record)
-        lesson(record, state: "waiting_for_you", line: "#{Words.coach(record)} disagrees. Send your side.")
+        line = "#{Words.coach(record)} disagrees. Send your side."
+        return lesson(record, state: "waiting_for_you", line: line) if record.is_a?(Lesson)
+
+        group_class(record.group_class, record.learner, state: "waiting_for_you", line: line)
       end
 
       # A lesson, or a weekly lesson, the coach sent. Its id is the link's code, which opens it.
