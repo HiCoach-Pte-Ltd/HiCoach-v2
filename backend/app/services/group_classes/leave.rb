@@ -76,8 +76,8 @@ module GroupClasses
         elsif @scope == "every_week" then "The entire series is cancelled."
         else "The place is cancelled."
         end
-      told = "#{Copy.first_name(@coach.user.name)} has been told."
-      Page.new(@class, @user, now: @now).intro.to_s.include?(told) ? what : "#{what} #{told}"
+      said = Page.new(@class, @user, now: @now).intro.to_s
+      [ what, *[ "#{Copy.first_name(@coach.user.name)} has been told.", Payments::PlaceMoneyBack.line(left, @user) ].compact.reject { said.include?(_1) } ].join(" ")
     end
 
     private
