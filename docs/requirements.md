@@ -3932,7 +3932,7 @@ Cards that don't transfer (Decided): a recurring student whose card didn't trans
 
 For the night of the move and for a serious fault. Joshua said yes to the switch (Q29, 24 Dec 2026). How it works below is Recommended: Claude's choice, 23 Dec 2026.
 
-- One switch in the admin panel, "Close HiCoach". Off by default. Only staff who approve payouts can press it, with a reason. Each time is kept: who, why, from when until when. The other staff can read the page.
+- One switch in the admin panel, "Close HiCoach". Off by default. Only staff who approve payouts can press it, with a reason. Each time is kept: who, why, from when until when. The other staff can read the page. It says what is shut as a list: "Anything new, signing in, card holds and charges" (Recommended: Claude's choice, 25 Dec 2026).
 - While it is on, nothing new starts, in the app or on hicoach.app: no booking, class place or waiting list, package, saved card, coach's lesson or package link, or new account. A package doesn't renew and a waiting list gives no place and tells nobody of one, also when somebody in line changes how they wait; both are taken up within the hour after it opens.
 - What is booked goes on. People see, move and cancel their lessons, answer requests that were sent before, and write in chats. A payment or a bank's approval that was under way is finished, and Airwallex's messages are taken in.
 - A coach can still put up a new class, and change their packages, prices and hours. Nobody can join or buy before HiCoach opens.
