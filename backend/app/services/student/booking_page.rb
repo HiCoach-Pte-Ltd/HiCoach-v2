@@ -190,6 +190,10 @@ module Student
     # The coach's tags in CoachProfile::TAGS order ("Balls provided", "Kid-friendly"); [] without any.
     def tag_labels = CoachProfile::TAGS.filter_map { |key, label| label if @coach.tags.include?(key) }
 
+    # What the coach wrote about themselves (spec, "About the coach, 23 Dec 2026"), or nil: then nothing shows.
+    def about = @coach.bio.presence
+    def about_heading = "About #{coach_first_name}"
+
     # The showcase video (spec, "Photo and showcase video"): a signed link that runs out after
     # Coach::Media::READ_LINK, as the photo's does; nil without a video, or while no link can be signed.
     def video_url = @coach.video_link
