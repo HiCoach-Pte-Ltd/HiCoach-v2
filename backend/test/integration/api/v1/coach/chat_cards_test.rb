@@ -53,7 +53,7 @@ class CoachChatCardsApiTest < ActionDispatch::IntegrationTest
     assert_equal 0, @chat.messages.count
   end
 
-  test "a lesson card is a lesson link for the person in the chat, waiting for them to confirm" do
+  test "a lesson card is a lesson link for the person in the chat, waiting for them to accept" do
     body = nil
     assert_broadcast_on(ChatChannel.broadcasting_for(@chat), { event: "message", by: "coach" }) do
       body = post_at("/lesson_card", **lesson_form)
@@ -65,18 +65,18 @@ class CoachChatCardsApiTest < ActionDispatch::IntegrationTest
     assert_equal [ "Lesson: Wed 16 Dec, 8:00 am", "coach" ], body["message"].values_at("text", "sent_by")
     assert_equal({ "kind" => "lesson", "title" => "Chloe's serve",
                    "lines" => [ "Wed 16 Dec, 8:00 am", "Condo court, East Coast", "S$80" ], "status" => "open",
-                   "status_line" => "Waiting for Lisa to confirm", "lesson_id" => lesson.id, "url" => link.url },
+                   "status_line" => "Waiting for Lisa to accept", "lesson_id" => lesson.id, "url" => link.url },
                  body.dig("message", "card"))
     assert_equal link, @chat.messages.sole.lesson_link
     # The chat message is pushed at once, so the lesson isn't told a second time.
     assert_not Notification.exists?(kind: "lesson_link_sent")
   end
 
-  test "the card follows the lesson: confirmed, then cancelled" do
+  test "the card follows the lesson: accepted, then cancelled" do
     post_at("/lesson_card", **lesson_form)
     lesson = LessonLink.sole.first_lesson
     lesson.update!(status: "confirmed")
-    assert_equal %w[confirmed Confirmed], chat_at.dig("messages", 0, "card").values_at("status", "status_line")
+    assert_equal %w[confirmed Accepted], chat_at.dig("messages", 0, "card").values_at("status", "status_line")
 
     lesson.update_columns(status: "cancelled")
     assert_equal %w[closed Cancelled], chat_at.dig("messages", 0, "card").values_at("status", "status_line")
@@ -150,7 +150,7 @@ class CoachChatCardsApiTest < ActionDispatch::IntegrationTest
                    "lesson_id" => nil, "url" => nil }, chat_at.dig("messages", 0, "card"))
   end
 
-  test "a lesson card for someone new is the chat person's to confirm, and they may choose the place" do
+  test "a lesson card for someone new is the chat person's to accept, and they may choose the place" do
     body = post_at("/lesson_card", **lesson_form(student: { new: true, for_child: true }, place_chosen_by: "student",
                                                  location_name: nil, title: nil))
     assert_response :created
